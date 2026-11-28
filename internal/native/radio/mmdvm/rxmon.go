@@ -94,7 +94,7 @@ func (d *Driver) doRetune(ctx context.Context, w *writer, frames <-chan Frame, r
 		r.done <- err
 		return nil
 	}
-	steps := [][]byte{SetMode(ModeIdle), SetFreq(r.f), cfg, SetMode(ModeDMR)}
+	steps := [][]byte{SetMode(ModeIdle), SetFreq(r.f), cfg, SetMode(d.s.Hat)}
 	var failed error
 	for i, b := range steps {
 		err := d.command(ctx, w, frames, rdErr, b)

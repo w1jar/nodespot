@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
+import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -100,4 +100,17 @@ test('a call heard on the radio says via RF', () => {
   assert.equal(sourceShort(rf), 'BrandMeister TG 91 via RF');
   assert.equal(sourceLabel(base), 'BrandMeister · TG 91');
   assert.equal(sourceShort(base), 'BrandMeister TG 91');
+});
+
+test('an RF call heard with no mode selected says it is not passed on', () => {
+  const rf: NowCall = { ...base, kind: 'rf', via: 'rf', slot: 2, noMode: true, call: undefined, first: undefined, name: undefined, city: undefined, state: undefined, country: undefined };
+  assert.equal(noModeNote(rf), 'No mode selected: this call is not passed on');
+  assert.equal(noModeNote({ ...rf, active: false }), '');
+  assert.equal(noModeNote(base), '');
+  assert.equal(noModeNote(null), '');
+  assert.equal(sourceLabel(rf), 'No mode · TG 91 · via RF');
+  assert.equal(sourceShort(rf), 'No mode TG 91 via RF');
+  const talk = stripState({ current: rf, recent: [] });
+  assert.match(ariaLabel(talk, Date.parse(rf.start) + 5000), /Open details\. No mode selected: this call is not passed on\.$/);
+  assert.doesNotMatch(ariaLabel(stripState({ current: base, recent: [] }), Date.parse(base.start)), /No mode/);
 });

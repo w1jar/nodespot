@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -96,4 +96,30 @@ test('receive texts', () => {
   assert.equal(modemRXText(modem({ rxState: 'receiving', rxCall: { slot: 2, src: 1234567, dst: 91, since: '2026-11-28T00:00:00Z' } })), 'Receiving a call on slot 2: 1234567 → 91');
   assert.match(modemRXText(modem({ rxState: 'receiving', rxCall: { slot: 2, src: 1234567, dst: 7654321, private: true, since: '' } })), /private 7654321/);
   assert.match(modemRXText(modem({ rxState: 'detect' })), /no receive frequency/);
+});
+
+test('hat modes: YSF, NXDN and P25 say "Not tested yet" and cannot be selected or saved', () => {
+  assert.equal(MMDVM_HAT_NOT_TESTED, 'Not tested yet');
+  assert.deepEqual(MMDVM_HAT_MODES.map(hatLabel), ['DMR', 'YSF (Not tested yet)', 'NXDN (Not tested yet)', 'P25 (Not tested yet)']);
+  const f = mmdvmForm(undefined);
+  assert.equal(f.hatMode, 'dmr');
+  assert.equal(mmdvmError(f), '');
+  for (const h of ['ysf', 'nxdn', 'p25']) {
+    assert.equal(hatSelectable(h, false), false, h);
+    assert.match(mmdvmError({ ...f, hatMode: h }), /not tested yet/, h);
+    assert.deepEqual(mmdvmConfig({ ...f, hatMode: h }), {}, h);
+  }
+  assert.equal(hatSelectable('dmr', false), true);
+  assert.match(mmdvmError({ ...f, hatMode: 'dstar' }), /hat mode/);
+});
+
+test('hat modes: saved experimental settings round-trip', () => {
+  const c = { hatMode: 'p25', experimentalModes: true, p25Nac: 1000, nxdnRan: 5 };
+  const f = mmdvmForm(c);
+  assert.equal(mmdvmError(f), '');
+  assert.equal(hatSelectable('p25', f.experimental), true);
+  assert.deepEqual(mmdvmConfig(f), c);
+  assert.match(mmdvmError({ ...f, p25Nac: 4096 }), /NAC/);
+  assert.match(mmdvmError({ ...f, nxdnRan: 64 }), /RAN/);
+  assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
 });

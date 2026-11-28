@@ -188,3 +188,25 @@ func WriteVW(frame []byte, j int, f [11]byte) {
 		setBit(blk, imbeInterleave[i], getBit(cw[:], i))
 	}
 }
+
+// InterleaveIMBE returns the 18-byte interleaved on-air block of an 11-byte
+// IMBE frame (FEC plus the interleave of WriteVW). Other framings that carry
+// the same codeword, such as a P25 LDU, use it.
+func InterleaveIMBE(f [11]byte) (blk [18]byte) {
+	cw := imbe.EncodeFEC(imbe.UnpackVectors(&f))
+	for i := 0; i < 144; i++ {
+		setBit(blk[:], imbeInterleave[i], getBit(cw[:], i))
+	}
+	return blk
+}
+
+// DeinterleaveIMBE is the inverse of InterleaveIMBE; errs is the number of
+// bit errors the FEC corrected.
+func DeinterleaveIMBE(blk [18]byte) (f [11]byte, errs int) {
+	var cw [18]byte
+	for i := 0; i < 144; i++ {
+		setBit(cw[:], i, getBit(blk[:], imbeInterleave[i]))
+	}
+	v, _, et := imbe.DecodeFEC(&cw)
+	return imbe.PackVectors(v), et
+}

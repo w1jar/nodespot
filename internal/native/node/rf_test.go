@@ -163,3 +163,55 @@ func TestModemInfoReceiveStates(t *testing.T) {
 		}
 	}
 }
+
+// timerRF and timerModem record the timers the engine passes down.
+type timerRF struct {
+	fakeRF
+	hang, tx time.Duration
+}
+
+func (r *timerRF) SetTimers(hang, tx time.Duration) {
+	r.mu.Lock()
+	r.hang, r.tx = hang, tx
+	r.mu.Unlock()
+}
+
+type timerModem struct {
+	testModem
+	tx time.Duration
+}
+
+func (m *timerModem) SetTXTimeout(d time.Duration) {
+	m.mu.Lock()
+	m.tx = d
+	m.mu.Unlock()
+}
+
+// A changed advanced TX timeout or hang time reaches the hat's RF endpoint
+// and driver when the config is committed (as SaveStation does), without a restart.
+func TestAdvancedTimersReachModem(t *testing.T) {
+	rfl := &timerRF{fakeRF: fakeRF{slots: []int{2}}}
+	m := &timerModem{testModem: testModem{st: radio.ModemStatus{Open: true}}}
+	e, _ := rfEngine(t, rfl, m, 441000000)
+	c := e.Config()
+	c.Station.Advanced.TxTimeoutS = 45
+	c.Station.Advanced.HangMS = 1200
+	e.opMu.Lock()
+	err := e.commit(c, false)
+	e.opMu.Unlock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rfl.mu.Lock()
+	hang, tx := rfl.hang, rfl.tx
+	rfl.mu.Unlock()
+	if hang != 1200*time.Millisecond || tx != 45*time.Second {
+		t.Errorf("endpoint timers hang %v, tx %v", hang, tx)
+	}
+	m.mu.Lock()
+	dtx := m.tx
+	m.mu.Unlock()
+	if dtx != 45*time.Second+ModemTXTimeoutMargin {
+		t.Errorf("driver TX timeout %v", dtx)
+	}
+}

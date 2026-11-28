@@ -1,6 +1,6 @@
 <script lang="ts">
   import { app, clock } from '../lib/store.svelte';
-  import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, placeFull, qrzUrl, radioidUrl, sinceSec, sourceDetail, sourceLabel, sourceShort, stripState, who } from '../lib/nowcalling';
+  import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeFull, qrzUrl, radioidUrl, sinceSec, sourceDetail, sourceLabel, sourceShort, stripState, who } from '../lib/nowcalling';
   import type { SheetRow } from '../lib/nowcalling';
   import type { NowCall } from '../lib/types';
   import NowCallingStrip from './NowCallingStrip.svelte';
@@ -41,12 +41,13 @@
 </script>
 
 {#if st.mode === 'talking'}
-  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} source={sourceLabel(st.call)} main={mainLine(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
+  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} source={sourceLabel(st.call)} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
 {:else if st.mode === 'idle'}
   <NowCallingStrip mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} onclick={() => (open = true)} />
 {/if}
 
 <NowCallingSheet bind:open title={st.mode === 'talking' ? 'Now calling' : 'Last heard'} rows={shown ? rowsOf(shown) : []} links={shown ? linksOf(shown) : []}>
+  {#if shown && noModeNote(shown)}<p class="badge border-warn text-warn" data-testid="nc-sheet-note">{noModeNote(shown)}</p>{/if}
   <section aria-label="Recent">
     <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Recent</h3>
     {#if recent.length === 0}

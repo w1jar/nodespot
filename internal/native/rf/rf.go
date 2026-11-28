@@ -40,12 +40,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -80,6 +82,11 @@ type Config struct {
 	Prebuffer int
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
 	SimplexSlot int
+	// Codec is the codec of the frames the radio carries: network.CodecAMBE
+	// (the zero value: DMR, YSF DN, NXDN) or network.CodecIMBE (P25). A
+	// mode linked to a slot must carry the same codec, and network frames
+	// of the other codec (YSF Voice FR) are dropped with a log line.
+	Codec network.Codec
 	// ReceiveOnly makes the endpoint carry RF calls to the network only:
 	// network calls are not sent to the radio (they are ignored, so they
 	// neither take the slot nor fail on the radio). Use it with a radio
@@ -144,7 +151,9 @@ type SlotStatus struct {
 	Timeouts uint64 `json:"timeouts"` // calls cut by the TX timeout
 	Filled   uint64 `json:"filled"`   // silence frames sent for missing network frames
 	Errors   uint64 `json:"errors"`   // radio or mode calls that failed
-	// NoMode counts RF calls dropped because no mode is linked to the slot.
+	// NoMode counts RF calls heard while no mode is linked to the slot:
+	// shown when no mode is selected, dropped when the selected mode cannot
+	// carry them. Either way they are not passed on.
 	NoMode uint64 `json:"noMode"`
 	// NetSkipped counts network calls ignored because the radio only
 	// receives (Config.ReceiveOnly).
@@ -176,6 +185,7 @@ type slot struct {
 	rfNet   bool // the mode took the header
 	rfCut   bool // TX timeout: the rest is dropped
 	rfGone  uint64
+	rfBare  bool // no mode is selected: the call is shown, not passed on
 
 	// Network call.
 	netCall  uint64 // the mode's call id
@@ -184,6 +194,7 @@ type slot struct {
 	netLast  time.Time
 	netCut   bool // TX timeout: held until the network call ends
 	pre      [][]byte
+	foreign  uint64 // network frames of the wrong codec this call
 	txCall   uint64 // our call id on the radio
 	txStart  time.Time
 	txFrames int
@@ -212,6 +223,70 @@ type Endpoint struct {
 	running bool
 	ids     uint64
 	dropped uint64
+
+	// blocked names the selected mode that cannot carry RF calls ("": none
+	// is selected). unlinkedHint is advice for the log when none is.
+	blocked      string
+	unlinkedHint string
+	onTalk       func(mode.Event)
+}
+
+// SetTimers changes the hang time and the TX timeout (a value of 0 or less
+// takes the default). A call on the air keeps the hang it was given; the
+// TX timeout applies to calls already running too.
+func (e *Endpoint) SetTimers(hang, txTimeout time.Duration) {
+	if hang <= 0 {
+		hang = DefaultHang
+	}
+	if txTimeout <= 0 {
+		txTimeout = DefaultTXTimeout
+	}
+	e.mu.Lock()
+	e.cfg.Hang, e.cfg.TXTimeout = hang, txTimeout
+	e.mu.Unlock()
+}
+
+// SetUnlinked tells the endpoint why a slot has no mode. blocked is the
+// selected mode that cannot carry RF calls, or "" when no mode is selected;
+// hint says what to select, for the log. With no mode selected an RF call is
+// reported as a talker (see SetTalkHandler) but not passed on; with a
+// blocked mode it is only counted and logged.
+func (e *Endpoint) SetUnlinked(blocked, hint string) {
+	e.mu.Lock()
+	e.blocked, e.unlinkedHint = blocked, hint
+	e.mu.Unlock()
+}
+
+// SetTalkHandler sets f to receive talk start and talk end events (Mode
+// mode.RFOnly) for RF calls heard while no mode is selected, so they show as
+// "via RF" although nothing is sent anywhere. f is called with the
+// endpoint's lock held: it must not call the endpoint.
+func (e *Endpoint) SetTalkHandler(f func(mode.Event)) {
+	e.mu.Lock()
+	e.onTalk = f
+	e.mu.Unlock()
+}
+
+// bareTalk reports the start or end of the RF call s shows with no mode.
+func (e *Endpoint) bareTalk(s *slot, start bool, at time.Time) {
+	if e.onTalk == nil {
+		return
+	}
+	if !start {
+		e.onTalk(mode.Event{Kind: mode.EventTalkEnd, Mode: mode.RFOnly, At: at})
+		return
+	}
+	h := s.rfHdr
+	tgt := h.Room
+	if tgt == "" && h.TG != 0 {
+		tgt = strconv.FormatUint(uint64(h.TG), 10)
+	}
+	call := ""
+	if h.Src != "" && h.Src != strconv.FormatUint(uint64(h.SrcID), 10) {
+		call = h.Src
+	}
+	e.onTalk(mode.Event{Kind: mode.EventTalkStart, Mode: mode.RFOnly, At: at, Talker: &mode.Talker{
+		Callsign: call, ID: h.SrcID, Target: tgt, Via: "rf", Slot: s.n, NoMode: true, Since: at}})
 }
 
 // New returns an endpoint for r. Its slots are 1 and 2 for a two-slot
@@ -270,7 +345,7 @@ func (e *Endpoint) Link(slotN int, m mode.FrameMode) error {
 		return ErrNoSlot
 	}
 	if m != nil {
-		if c, ok := m.FrameCodec(); ok && c != network.CodecAMBE {
+		if c, ok := m.FrameCodec(); ok && c != e.cfg.Codec {
 			return ErrNoFrames
 		}
 	}
@@ -521,9 +596,9 @@ func (e *Endpoint) onRF(ev rfEvent) {
 }
 
 func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
-	if s.m == nil {
+	if s.m == nil && e.blocked != "" {
 		s.st.NoMode++
-		e.log.Info("rf: RF call dropped: no mode on the slot can carry it", "slot", s.n, "src", h.SrcID, "tg", h.TG)
+		e.log.Info("rf: RF call not passed on: "+e.blocked+" is selected but cannot carry it", "slot", s.n, "src", h.SrcID, "tg", h.TG)
 		e.snap(s)
 		return
 	}
@@ -551,6 +626,19 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.state, s.since = StateRF, now
 	s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
 	s.rfCut = false
+	if s.m == nil {
+		// No mode is selected: show the talker, send nothing.
+		s.rfNet, s.rfBare = false, true
+		s.st.NoMode++
+		msg := "no mode is selected"
+		if e.unlinkedHint != "" {
+			msg += " (" + e.unlinkedHint + ")"
+		}
+		e.log.Info("rf: RF call not passed on: "+msg, "slot", s.n, "src", h.SrcID, "tg", h.TG)
+		e.bareTalk(s, true, now)
+		e.snap(s)
+		return
+	}
 	s.rfNet = true
 	hh := h
 	hh.Slot = s.n
@@ -564,17 +652,25 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 
 func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 	s.rfLast = now
-	if s.rfCut || !s.rfNet {
+	if s.rfCut || (!s.rfNet && !s.rfBare) {
 		return
 	}
 	if now.Sub(s.rfStart) > e.cfg.TXTimeout {
 		s.rfCut = true
 		s.st.Timeouts++
 		e.log.Info("rf: RF call cut by the TX timeout", "slot", s.n, "src", s.rfHdr.SrcID)
-		_ = s.m.EndFrames()
+		if s.rfBare {
+			s.rfBare = false
+			e.bareTalk(s, false, now)
+		} else {
+			_ = s.m.EndFrames()
+		}
 		return
 	}
-	f.Codec = network.CodecAMBE
+	if s.m == nil {
+		return
+	}
+	f.Codec = e.cfg.Codec
 	if err := s.m.SendFrame(f); err != nil {
 		s.st.Errors++
 	}
@@ -587,6 +683,10 @@ func (e *Endpoint) endRF(s *slot, now time.Time, hang bool) {
 	}
 	if s.rfNet && !s.rfCut && s.m != nil {
 		_ = s.m.EndFrames()
+	}
+	if s.rfBare {
+		s.rfBare = false
+		e.bareTalk(s, false, now)
 	}
 	s.lastRFSrc, s.lastRFEnd = s.rfHdr.SrcID, now
 	s.rfGone = s.rfCall
@@ -619,7 +719,7 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 			return
 		}
 		s.netLast = now
-		e.netVoice(s, ev.Frame.Data, now)
+		e.netVoice(s, ev.Frame.Codec, ev.Frame.Data, now)
 	case mode.FrameEnd:
 		if s.netCall != ev.Call {
 			return
@@ -652,12 +752,37 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	}
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
-	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
+	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	e.snap(s)
 }
 
-func (e *Endpoint) netVoice(s *slot, data []byte, now time.Time) {
-	if len(data) != dmr.AMBELen {
+func codecName(c network.Codec) string {
+	if c == network.CodecIMBE {
+		return "IMBE"
+	}
+	return "AMBE+2"
+}
+
+// frameLen is the frame size of a codec in bytes.
+func frameLen(c network.Codec) int {
+	if c == network.CodecIMBE {
+		return p25.IMBELen
+	}
+	return dmr.AMBELen
+}
+
+func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.Time) {
+	if codec != e.cfg.Codec {
+		// A voice frame of the other codec (YSF Voice FR is IMBE; the
+		// radio carries AMBE+2, or the reverse). Logged once per call.
+		s.foreign++
+		if s.foreign == 1 {
+			e.log.Info("rf: network voice frame dropped: its codec is not the radio's "+
+				"("+codecName(codec)+" frame, the radio carries "+codecName(e.cfg.Codec)+")", "slot", s.n)
+		}
+		return
+	}
+	if len(data) != frameLen(e.cfg.Codec) {
 		return
 	}
 	switch s.state {
@@ -712,7 +837,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 
 func (e *Endpoint) write(s *slot, data []byte) {
 	s.txFrames++
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: network.CodecAMBE, Data: data}); err != nil {
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data}); err != nil {
 		s.st.Errors++
 	}
 }
@@ -801,8 +926,11 @@ func (e *Endpoint) housekeeping() {
 func (e *Endpoint) fill(s *slot, now time.Time) {
 	due := int(now.Sub(s.txStart)/audio.FrameDuration) + 1
 	for s.txFrames+e.cfg.Prebuffer < due {
-		silence := dmr.SilenceAMBE
-		e.write(s, silence[:])
+		silence := dmr.SilenceAMBE[:]
+		if e.cfg.Codec == network.CodecIMBE {
+			silence = p25.IMBESilence[:]
+		}
+		e.write(s, silence)
 		s.st.Filled++
 	}
 }

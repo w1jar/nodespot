@@ -1,0 +1,140 @@
+package mmdvm
+
+import (
+	"log/slog"
+	"strconv"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/network/p25"
+	"github.com/w1jar/nodespot/internal/dv/p25air"
+)
+
+// DefaultP25NAC is the network access code used when none is set, and
+// P25NACAny is the "receive any NAC" code.
+const (
+	DefaultP25NAC = 0x293
+	P25NACAny     = 0xF7E
+)
+
+// p25Hat carries P25 Phase 1 voice between the modem and the node: one
+// IMBE frame per 20 ms, nine to an LDU, as the P25 network client does.
+type p25Hat struct {
+	nac uint16
+	log *slog.Logger
+
+	rxOn  bool
+	rxSrc uint32
+
+	lc    [p25air.LCLen]byte
+	voice [][11]byte
+	ldu2  bool // the next LDU to send is an LDU2
+}
+
+func (p *p25Hat) codec() network.Codec { return network.CodecIMBE }
+func (p *p25Hat) size() int            { return p25.IMBELen }
+func (p *p25Hat) space(s Status) int   { return s.P25Space }
+func (p *p25Hat) rxReset()             { p.rxOn, p.rxSrc = false, 0 }
+
+func (p *p25Hat) rx(data []byte, lost bool, o hatOut) {
+	if lost {
+		if p.rxOn {
+			o.end()
+		}
+		return
+	}
+	nac, duid, ok := p25air.ParseHeader(data)
+	if !ok || (p.nac != P25NACAny && nac != p.nac) {
+		return
+	}
+	switch duid {
+	case p25air.DUIDTDU, p25air.DUIDTDULC:
+		if p.rxOn {
+			o.end()
+		}
+	case p25air.DUIDLDU1, p25air.DUIDLDU2:
+		l, ok := p25air.DecodeLDU(data)
+		if !ok {
+			return
+		}
+		if duid == p25air.DUIDLDU1 {
+			var src, dst uint32
+			priv := false
+			if l.InfoOK {
+				dst = uint32(l.Info[3])<<16 | uint32(l.Info[4])<<8 | uint32(l.Info[5])
+				src = uint32(l.Info[6])<<16 | uint32(l.Info[7])<<8 | uint32(l.Info[8])
+				priv = l.Info[0]&0x3F == p25.LCFUnit
+			}
+			if p.rxOn && l.InfoOK && src != p.rxSrc {
+				o.end()
+			}
+			if !p.rxOn {
+				o.start(network.CallHeader{Src: strconv.FormatUint(uint64(src), 10), SrcID: src, TG: dst, Private: priv})
+				p.rxOn, p.rxSrc = true, src
+			}
+		}
+		if !p.rxOn {
+			return // an LDU2 with no LDU1 before it
+		}
+		for _, v := range l.Voice {
+			o.voice(v[:])
+		}
+	}
+}
+
+func (p *p25Hat) txStart(h network.CallHeader) [][]byte {
+	p.lc = [p25air.LCLen]byte{}
+	if h.Private {
+		p.lc[0] = p25.LCFUnit
+	} else {
+		p.lc[0] = p25.LCFGroup
+	}
+	p.lc[3], p.lc[4], p.lc[5] = byte(h.TG>>16), byte(h.TG>>8), byte(h.TG)
+	p.lc[6], p.lc[7], p.lc[8] = byte(h.SrcID>>16), byte(h.SrcID>>8), byte(h.SrcID)
+	p.voice, p.ldu2 = nil, false
+	return nil // no header data unit: receivers join on the first LDU1
+}
+
+func (p *p25Hat) sendLDU() []byte {
+	var v [9][11]byte
+	copy(v[:], p.voice)
+	var f []byte
+	if p.ldu2 {
+		es := make([]byte, p25air.ESLen)
+		es[9] = p25.AlgClear
+		f = p25air.EncodeLDU(p.nac, p25air.DUIDLDU2, v, es, [2]byte{})
+	} else {
+		f = p25air.EncodeLDU(p.nac, p25air.DUIDLDU1, v, p.lc[:], [2]byte{})
+	}
+	p.ldu2 = !p.ldu2
+	p.voice = p.voice[:0]
+	out, _ := P25LDU(f)
+	return out
+}
+
+func (p *p25Hat) txVoice(data []byte) [][]byte {
+	var v [11]byte
+	copy(v[:], data)
+	p.voice = append(p.voice, v)
+	if len(p.voice) == 9 {
+		return [][]byte{p.sendLDU()}
+	}
+	return nil
+}
+
+func (p *p25Hat) txEnd() [][]byte {
+	var out [][]byte
+	if len(p.voice) > 0 {
+		for len(p.voice) < 9 {
+			p.voice = append(p.voice, p25.IMBESilence)
+		}
+		out = append(out, p.sendLDU())
+	}
+	if p.ldu2 { // the last LDU was an LDU1: finish the pair
+		for len(p.voice) < 9 {
+			p.voice = append(p.voice, p25.IMBESilence)
+		}
+		out = append(out, p.sendLDU())
+	}
+	tdu, _ := P25LDU(p25air.EncodeTDU(p.nac))
+	return append(out, tdu)
+}

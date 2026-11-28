@@ -7,6 +7,22 @@ export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
 
+/** The modes a hat can run. YSF, NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED, cannot be selected and are refused on save. */
+export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
+  { value: 'dmr', label: 'DMR', tested: true },
+  { value: 'ysf', label: 'YSF', tested: false },
+  { value: 'nxdn', label: 'NXDN', tested: false },
+  { value: 'p25', label: 'P25', tested: false },
+];
+export const MMDVM_HAT_NOT_TESTED = 'Not tested yet';
+export const MMDVM_DEFAULT_P25_NAC = 659; // 0x293
+
+/** The label of a hat mode in the picker: the untested ones say so. */
+export const hatLabel = (h: { label: string; tested: boolean }): string => (h.tested ? h.label : `${h.label} (${MMDVM_HAT_NOT_TESTED})`);
+
+/** True when a hat mode can be picked: tested, or experimental modes are on in the saved settings. */
+export const hatSelectable = (value: string, experimental: boolean): boolean => !!MMDVM_HAT_MODES.find((h) => h.value === value && (h.tested || experimental));
+
 /** True when the radio preset is the MMDVM modem. */
 export const isMMDVM = (preset: string | undefined): boolean => (preset ?? '').trim().toLowerCase() === MMDVM_PRESET;
 
@@ -18,6 +34,7 @@ export interface MMDVMForm {
   device: string; baud: number; duplex: boolean;
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; allowTx: boolean; resetGpio: Num;
+  hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
 }
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
@@ -29,6 +46,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: c?.duplex ?? true,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
+    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '',
   };
 }
 
@@ -74,6 +92,10 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.rfPower) && (!Number.isInteger(+f.rfPower) || +f.rfPower < 0 || +f.rfPower > 100)) return 'RF power must be 0 to 100%';
   if (!blank(f.colorCode) && (!Number.isInteger(+f.colorCode) || +f.colorCode < 0 || +f.colorCode > 15)) return 'The color code must be 0 to 15';
   if (!blank(f.resetGpio) && (!Number.isInteger(+f.resetGpio) || +f.resetGpio < 0 || +f.resetGpio > 1023)) return 'The reset GPIO must be 0 to 1023';
+  if (!MMDVM_HAT_MODES.some((h) => h.value === f.hatMode)) return 'The hat mode must be DMR, YSF, NXDN or P25';
+  if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
+  if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
+  if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -93,6 +115,11 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.colorCode) && +f.colorCode !== MMDVM_DEFAULT_COLOR_CODE) c.colorCode = +f.colorCode;
   if (f.allowTx) c.allowTx = true;
   if (!blank(f.resetGpio)) c.resetGpio = +f.resetGpio;
+  // The hat mode and the experimental setting are kept as saved: only a tested mode (or one the saved settings already allow) is written.
+  if (f.hatMode !== 'dmr' && hatSelectable(f.hatMode, f.experimental)) c.hatMode = f.hatMode;
+  if (f.experimental) c.experimentalModes = true;
+  if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
+  if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   return c;
 }
 

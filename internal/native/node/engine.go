@@ -149,6 +149,11 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
 	e.ctx, e.stop = context.WithCancel(context.Background())
+	if t, ok := o.RF.(interface{ SetTalkHandler(func(mode.Event)) }); ok {
+		// An RF call heard with no mode selected shows as "via RF" in Now
+		// calling and Last heard, though nothing is passed on.
+		t.SetTalkHandler(e.rfOnlyEvent)
+	}
 	return e, nil
 }
 
@@ -594,6 +599,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	e.cfg = c.Clone()
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.applyModemTimers(c)
 	if apply {
 		e.applyModes(c)
 	}
@@ -645,6 +651,39 @@ func (e *Engine) activeInstance() *instance {
 	return e.active
 }
 
+// ModemTXTimeoutMargin keeps the MMDVM driver's own TX timeout a little
+// behind the RF endpoint's, so the endpoint normally ends a long call first.
+const ModemTXTimeoutMargin = 2 * time.Second
+
+// applyModemTimers passes the hang time and TX timeout of the advanced
+// settings to the modem's RF endpoint and driver, so a change takes effect
+// without a restart. Radios without them ignore it.
+func (e *Engine) applyModemTimers(c *Config) {
+	adv := c.Station.Advanced
+	if t, ok := e.o.RF.(interface {
+		SetTimers(hang, txTimeout time.Duration)
+	}); ok {
+		t.SetTimers(adv.Hang(), adv.TxTimeout())
+	}
+	if t, ok := e.o.Modem.(interface{ SetTXTimeout(time.Duration) }); ok {
+		t.SetTXTimeout(adv.TxTimeout() + ModemTXTimeoutMargin)
+	}
+}
+
+// rfOnlyEvent folds a talk event of an RF call heard with no mode selected
+// into the last-heard list and the event stream, as a mode's own would be.
+func (e *Engine) rfOnlyEvent(ev mode.Event) {
+	switch ev.Kind {
+	case mode.EventTalkStart:
+		if ev.Talker != nil {
+			e.heard.start(ev.Mode, *ev.Talker)
+		}
+	case mode.EventTalkEnd:
+		e.heard.end(ev.Mode, ev.At)
+	}
+	e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev})
+}
+
 // syncRF links the active mode to the RF endpoint, or unlinks it. RF calls
 // are carried to a mode that takes AMBE frames (the DMR networks:
 // BrandMeister, TGIF, other masters). Any other active mode (AllStar,
@@ -661,15 +700,31 @@ func (e *Engine) syncRF(in *instance) {
 	slot := slots[len(slots)-1] // slot 2; the only slot of a simplex modem
 	note := ""
 	var fm mode.FrameMode
+	frames := e.o.ModemConfig.RFFrames()
+	pick := "select a mode that carries the same voice frames"
+	if e.o.ModemConfig.HatMode == "" || e.o.ModemConfig.HatMode == HatDMR {
+		pick = "select BrandMeister, TGIF or another DMR network"
+	}
+	hint := " " + strings.ToUpper(pick[:1]) + pick[1:] + "."
 	if in != nil {
 		var ok bool
 		if fm, ok = in.m.(mode.FrameMode); !ok {
-			note = "RF calls are not passed to " + in.name + ": it does not carry DMR AMBE frames. Select BrandMeister, TGIF or another DMR network."
+			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
 			fm = nil
 		}
 	}
 	if err := e.o.RF.Link(slot, fm); err != nil && in != nil && note == "" {
-		note = "RF calls are not passed to " + in.name + ": it does not carry DMR AMBE frames (" + err.Error() + "). Select BrandMeister, TGIF or another DMR network."
+		note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames (" + err.Error() + ")." + hint
+	}
+	// With no mode selected the endpoint still shows an RF call as a
+	// talker (nothing is sent); with a mode that cannot carry it, it only
+	// drops the call.
+	blocked := ""
+	if in != nil && fm == nil {
+		blocked = in.name
+	}
+	if u, ok := e.o.RF.(interface{ SetUnlinked(blocked, hint string) }); ok {
+		u.SetUnlinked(blocked, pick)
 	}
 	e.mu.Lock()
 	changed := e.rfNote != note

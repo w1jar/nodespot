@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 	"github.com/w1jar/nodespot/internal/native/rf"
@@ -13,10 +14,6 @@ import (
 
 // modemTXDelay is the transmit delay of a typical Pi-Star setup.
 const modemTXDelay = 100 * time.Millisecond
-
-// modemTXTimeoutMargin keeps the driver's own TX timeout a little behind the
-// endpoint's, so the endpoint normally ends a long call first.
-const modemTXTimeoutMargin = 2 * time.Second
 
 // modemSettings are the driver settings for the mmdvm preset.
 //
@@ -33,11 +30,16 @@ const modemTXTimeoutMargin = 2 * time.Second
 // power, and network calls are sent over the hat.
 func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 	rx, tx, receive := m.ModemFreq()
-	transmit := receive && m.AllowTX
+	// Only the DMR hat transmits: the YSF, NXDN and P25 hat modes keep
+	// transmit inhibited whatever Allow transmit says.
+	transmit := receive && m.AllowTX && m.HatMode == node.HatDMR
 	s := mmdvm.Settings{
 		Port: m.Device, Baud: m.Baud,
 		Modem:      mmdvm.Config{Duplex: false, ColorCode: uint8(m.ColorCode)},
 		Freq:       mmdvm.Freq{RX: rx, TX: tx, Power: 0},
+		Hat:        m.HatByte(),
+		P25NAC:     uint16(m.P25NAC),
+		NXDNRAN:    m.NXDNRAN,
 		AllowTX:    transmit,
 		RXOnly:     receive && !transmit,
 		DetectOnly: !receive,
@@ -63,9 +65,13 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 	log = log.With("radio", "mmdvm")
 	adv := cfg.Station.Advanced
 	ms := modemSettings(m, log)
-	ms.TXTimeout = adv.TxTimeout() + modemTXTimeoutMargin
+	ms.TXTimeout = adv.TxTimeout() + node.ModemTXTimeoutMargin
 	d := mmdvm.New(ms)
-	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: !ms.AllowTX, Logger: log})
+	codec := network.CodecAMBE
+	if m.HatMode == node.HatP25 {
+		codec = network.CodecIMBE
+	}
+	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: !ms.AllowTX, Codec: codec, Logger: log})
 	r := &modemRunner{d: d, ep: ep}
 	r.wg.Add(1)
 	go func() {
@@ -75,9 +81,9 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 		}
 	}()
 	if ms.AllowTX {
-		log.Info("mmdvm modem (transmit allowed)", "device", m.Device, "baud", m.Baud, "duplex", m.Duplex, "rfPower", m.RFPower)
+		log.Info("mmdvm modem (transmit allowed)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplex", m.Duplex, "rfPower", m.RFPower)
 	} else if ms.RXOnly {
-		log.Info("mmdvm modem (receive only, simplex)", "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
+		log.Info("mmdvm modem (receive only, simplex)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
 	} else {
 		log.Info("mmdvm modem (detect only: no receive frequency set)", "device", m.Device, "baud", m.Baud)
 	}

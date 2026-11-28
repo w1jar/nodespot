@@ -51,13 +51,13 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 
 | Pi-Star feature | nodespot status |
 | --- | --- |
-| DMR to BrandMeister | have (bm mode); RF side M3 (receive) and M4 (transmit, to test on air) |
-| DMR to TGIF | have (tgif mode); RF side M3 (receive) and M4 (transmit, to test on air) |
-| DMR to other Homebrew masters | have (dmr mode); RF side M3 (receive) and M4 (transmit, to test on air) |
-| Duplex hat, two slots | M4 built, not yet tested on air (duplex wake-up, receive while the hat transmits); second slot M5 |
+| DMR to BrandMeister | have (bm mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
+| DMR to TGIF | have (tgif mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
+| DMR to other Homebrew masters | have (dmr mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
+| Duplex hat, two slots | M4, tested on the owner's hat: duplex wake-up, receive, and the Parrot reply; second slot M5 |
 | One network per slot (DMRGateway style) | M5 (fixed one network per slot); rewrite rules later |
-| DMR talkgroup changes from the radio (group call to a TG) | M4 built, to test on air |
-| BrandMeister Parrot (TG 9990) | have; M4 on-air test still to do |
+| DMR talkgroup changes from the radio (group call to a TG) | M4 built; a group call from the network to a TG in the RX group list is not tested yet |
+| BrandMeister Parrot (TG 9990) | have; M4 tested on air: a private call to Parrot 9990 was answered and heard on the handheld, in simplex and in duplex |
 | Last heard, now calling | have; "via RF" tag M3 |
 | Dashboard modem status (version, state, overflows) | M2, M6 |
 | Modem detection and info | M2 |
@@ -93,7 +93,7 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 
 ### What can't be tested yet
 
-- YSF, NXDN, P25 and M17 on RF: the AT-D868UV is DMR and analog only.
+- YSF, NXDN, P25 and M17 on RF: the AT-D868UV is DMR and analog only. YSF, NXDN and P25 hat modes are implemented and software-tested but disabled and untested on the air; see [MMDVM-YSF.md](MMDVM-YSF.md), [MMDVM-NXDN.md](MMDVM-NXDN.md) and [MMDVM-P25.md](MMDVM-P25.md).
 - D-Star on RF: no D-Star radio, and the hat's D-Star support is unknown.
 - A second simultaneous DMR station on the other slot: there is one handheld. M5 tests the second slot from the network side and by switching the radio between slots.
 - Other hat models, the full-size MMDVM board and other Pi models.
@@ -410,7 +410,7 @@ The hat cannot hear a handheld in duplex until it transmits (see "Receive: duple
   - **Driver.** `mmdvm.Settings.RXOnly` makes the driver configure and listen but never transmit: it forces `AllowTX` off, `Modem.Duplex` off and `Freq.Power` 0, sends SET_FREQ (TX offsets and all), SET_CONFIG with the simplex bit and then SET_MODE DMR, and starts the status poll. `DetectOnly` (the M2 mode) clears `RXOnly`. `Driver.StartTX` returns `ErrTXInhibited`, and the serial writer drops any DMR_DATA1, DMR_DATA2, DMR_START or DMR_SHORTLC frame with a warning and counts it (`BlockedTX()`); tests assert the counter stays 0 and that the fake modem saw no such frame. A NAK of SET_FREQ (a frequency the board refuses) is reported with the band hint and the driver reopens the port as before.
   - **RX path.** `ModemStatus` gains `Receive` and `RXCall` (slot, source, destination, private, since). The driver decodes the burst stream into a call as before: header, voice, terminator, or DMR_LOST (the call ends as lost), and the AMBE frames go to the sink unchanged.
   - **Endpoint.** `rf.Config.ReceiveOnly` ignores a call from the network: the call is dropped and counted (`NetSkipped`), nothing is queued for the modem. An RF call with no mode linked is counted (`NoMode`) and logged.
-  - **Engine.** `node.Options.RF` takes an `RFLink` (`Slots()` and `Link(slot, FrameMode)`), which `cmd/nodespot-node` fills with the endpoint. `Engine.syncRF` links slot 2 to the active mode when it is a `mode.FrameMode` that carries AMBE (BrandMeister, TGIF and DMR networks, `*dv.Mode`), and unlinks it whenever the active mode changes. With any other active mode (ASL, EchoLink, YSF, Parrot, M17, or none) RF calls are not passed on: the modem card says "RF calls are not passed to <mode>: ..." and the endpoint logs the call. Cross-mode bridging is M7.
+  - **Engine.** `node.Options.RF` takes an `RFLink` (`Slots()` and `Link(slot, FrameMode)`), which `cmd/nodespot-node` fills with the endpoint. `Engine.syncRF` links slot 2 to the active mode when it is a `mode.FrameMode` that carries AMBE (BrandMeister, TGIF and DMR networks, `*dv.Mode`), and unlinks it whenever the active mode changes. With any other active mode (ASL, EchoLink, Parrot, M17, or none; with a YSF or NXDN hat the YSF and NXDN modes also pass, with a P25 hat only P25 does) RF calls are not passed on: the modem card says "RF calls are not passed to <mode>: ..." and the endpoint logs the call. Cross-mode bridging is M7.
 
     - **RF before login.** `SendHeader` on a login network (BrandMeister, TGIF, DMR) with no target tuned refuses the RF call with `ErrNotLoggedIn` ("dv: not logged in yet") until the master has accepted the login, so the call is no longer shown as talking and then lost. The rf log line says "not logged in yet"; `ErrNotLinked` stays for the other cases.
     - **Vocoder badges.** With the mmdvm preset (`radio.preset` in the node status) the UI never shows "Needs vocoder" or the "no voice" toast: BrandMeister, TGIF and DMR pass frames as they are, YSF repacks DN and the Parrot can echo frames, and every other mode shows a muted "RF calls not passed in this preview" badge. P25, M17, ASL and EchoLink would need the software AMBE vocoder once RF calls pass between modes (M7). Without the mmdvm preset the badges are unchanged.
@@ -453,7 +453,14 @@ sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1]
 
 ### M4: DMR TX and duplex
 
-Status: **built, not yet tested on air.** Everything below is covered by tests against the fake modem; the hat has not transmitted with this code.
+Status: **built and tested on the owner's hat.** Everything below is also covered by tests against the fake modem. Verified on the air:
+
+- Simplex: a private call to Parrot 9990 was answered and heard on the handheld.
+- The TX timeout cut the call. This only took effect after a restart following a change of `txTimeoutS`; that is fixed, the timeout now applies as soon as it is saved.
+- Stopping the service in the middle of a reply unkeyed the hat.
+- Duplex works: the wake-up, receive, and the Parrot reply.
+
+**Not tested yet:** a group call from the network to a talkgroup that is in the RX group list.
 
 - **Allow transmit.** The existing `allowTx` switch (off by default, forced off on restore). With it off, or with no receive frequency, the node behaves exactly as in M3: RF power 0, simplex, the write filter that drops any transmit frame, and the endpoint receives only. With it on and a receive frequency set, the driver is the full one (`Settings.AllowTX`; `RXOnly` off) and `ModemInfo.transmit` is true. Calibrate always runs receive only, whatever the switch says.
 - **TX path.** A network call for slot 2 is written as DMR_DATA2: the header (LC and slot type), the voice bursts with the AMBE bytes unchanged, and the terminator, after SET_MODE DMR and DMR_START 1 in duplex. Each slot has a queue and a playout tick. The driver writes to the hat only while GET_STATUS reports space for that slot (more than one free, counting down, minus the frames written since the poll), so the hat's FIFO never overflows and no NAK 5 is expected. The rf endpoint's prebuffer fills gaps with silence.

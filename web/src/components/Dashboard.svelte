@@ -6,7 +6,7 @@
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
   import { favoriteActive, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
-  import { agoText, who } from '../lib/nowcalling';
+  import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import type { Favorite, RadioLevels, Reading } from '../lib/types';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -139,7 +139,7 @@
           <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
           {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
           {:else if talker}<span class="min-w-0 truncate"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}</span>
-          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><b class="font-mono">{who(app.nowcalling.current)}</b></span>
+          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><b class="font-mono">{who(app.nowcalling.current)}</b>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
           {:else}<span class="text-muted">Nobody is talking</span>{/if}
         </div>
       </div>

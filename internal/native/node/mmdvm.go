@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -30,6 +31,19 @@ const (
 	// modem reset pin.
 	MaxGPIO = 1023
 )
+
+// Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN
+// and P25 are implemented but untested on the air, so they are refused
+// unless MMDVMConfig.ExperimentalModes is on.
+const (
+	HatDMR  = "dmr"
+	HatYSF  = "ysf"
+	HatNXDN = "nxdn"
+	HatP25  = "p25"
+)
+
+// HatModes are the accepted hatMode values; the last three are untested.
+var HatModes = []string{HatDMR, HatYSF, HatNXDN, HatP25}
 
 // MMDVMBauds are the UART speeds MMDVM boards use.
 var MMDVMBauds = []int{38400, 57600, 115200, 230400, 460800}
@@ -66,6 +80,17 @@ type MMDVMConfig struct {
 	AllowTX bool `json:"allowTx,omitempty"`
 	// ResetGPIO is the GPIO line that resets the modem, if it is wired.
 	ResetGPIO *int `json:"resetGpio,omitempty"`
+	// HatMode is the mode the modem runs: "dmr" (default), or "ysf",
+	// "nxdn" or "p25". A hat runs one of them in simplex.
+	HatMode string `json:"hatMode,omitempty"`
+	// ExperimentalModes allows the untested hat modes (ysf, nxdn, p25).
+	// Off by default; with it off the backend refuses them on save and
+	// the node runs DMR whatever is stored.
+	ExperimentalModes bool `json:"experimentalModes,omitempty"`
+	// P25NAC is the P25 network access code, 0 to 4095 (default 659, hex
+	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
+	P25NAC  *int `json:"p25Nac,omitempty"`
+	NXDNRAN *int `json:"nxdnRan,omitempty"`
 }
 
 // MMDVMSettings is an MMDVMConfig with the defaults filled in.
@@ -84,12 +109,19 @@ type MMDVMSettings struct {
 	RXLevel    int    `json:"rxLevel"`
 	TXLevel    int    `json:"txLevel"`
 	ResetGPIO  *int   `json:"resetGpio,omitempty"`
+	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
+	// ExperimentalModes is on.
+	HatMode           string `json:"hatMode"`
+	ExperimentalModes bool   `json:"experimentalModes"`
+	P25NAC            int    `json:"p25Nac"`
+	NXDNRAN           int    `json:"nxdnRan"`
 }
 
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: DefaultMMDVMDevice, Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel}
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if m == nil {
 		return s
 	}
@@ -116,11 +148,62 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	if m.TXLevel != nil {
 		s.TXLevel = *m.TXLevel
 	}
+	s.ExperimentalModes = m.ExperimentalModes
+	if m.P25NAC != nil {
+		s.P25NAC = *m.P25NAC
+	}
+	if m.NXDNRAN != nil {
+		s.NXDNRAN = *m.NXDNRAN
+	}
+	if m.ExperimentalModes && validHat(m.HatMode) && m.HatMode != "" {
+		s.HatMode = m.HatMode
+	}
 	if m.ResetGPIO != nil {
 		v := *m.ResetGPIO
 		s.ResetGPIO = &v
 	}
 	return s
+}
+
+func validHat(h string) bool {
+	if h == "" {
+		return true
+	}
+	for _, v := range HatModes {
+		if v == h {
+			return true
+		}
+	}
+	return false
+}
+
+// DefaultP25NAC is the P25 network access code used when none is set.
+const DefaultP25NAC = 0x293
+
+// HatByte is the modem mode of the hat mode.
+func (s MMDVMSettings) HatByte() byte {
+	switch s.HatMode {
+	case HatYSF:
+		return mmdvm.ModeYSF
+	case HatNXDN:
+		return mmdvm.ModeNXDN
+	case HatP25:
+		return mmdvm.ModeP25
+	}
+	return mmdvm.ModeDMR
+}
+
+// RFFrames says what RF voice frames the modem carries, for the notes.
+func (s MMDVMSettings) RFFrames() string {
+	switch s.HatMode {
+	case HatYSF:
+		return "YSF DN (AMBE+2)"
+	case HatNXDN:
+		return "NXDN (AMBE+2)"
+	case HatP25:
+		return "P25 (IMBE)"
+	}
+	return "DMR AMBE"
 }
 
 // ModemFreq is what the node sends the modem in SET_FREQ: the receive
@@ -211,6 +294,17 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.ColorCode != nil && (*m.ColorCode < 0 || *m.ColorCode > 15) {
 		errs = append(errs, errors.New("MMDVM: color code must be 0 to 15"))
+	}
+	if !validHat(m.HatMode) {
+		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))
+	} else if m.HatMode != "" && m.HatMode != HatDMR && !m.ExperimentalModes {
+		errs = append(errs, fmt.Errorf("MMDVM: %s is not tested yet. Turn on experimental modes (experimentalModes) to use it", strings.ToUpper(m.HatMode)))
+	}
+	if m.P25NAC != nil && (*m.P25NAC < 0 || *m.P25NAC > 0xFFF) {
+		errs = append(errs, errors.New("MMDVM: P25 NAC must be 0 to 4095"))
+	}
+	if m.NXDNRAN != nil && (*m.NXDNRAN < 0 || *m.NXDNRAN > 63) {
+		errs = append(errs, errors.New("MMDVM: NXDN RAN must be 0 to 63"))
 	}
 	if m.ResetGPIO != nil && (*m.ResetGPIO < 0 || *m.ResetGPIO > MaxGPIO) {
 		errs = append(errs, fmt.Errorf("MMDVM: reset GPIO must be 0 to %d", MaxGPIO))
@@ -308,7 +402,7 @@ func (e *Engine) ModemInfo() ModemInfo {
 	}
 	rxHz, _, receive := cur.ModemFreq()
 	mi := ModemInfo{Configured: radio.Preset(r.Preset) == radio.PresetMMDVM, Running: e.o.Modem != nil,
-		Device: cur.Device, Baud: cur.Baud, DetectOnly: !receive, Receive: receive, Transmit: receive && cur.AllowTX}
+		Device: cur.Device, Baud: cur.Baud, DetectOnly: !receive, Receive: receive, Transmit: receive && cur.AllowTX && cur.HatMode == HatDMR}
 	if e.o.Modem == nil {
 		return mi
 	}
@@ -327,11 +421,15 @@ func (e *Engine) ModemInfo() ModemInfo {
 		mi.RXState = "listening"
 	}
 	if receive {
-		if cur.Duplex && !cur.AllowTX {
-			mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits. With Allow transmit off the modem listens in simplex on slot 2; turn Allow transmit on for duplex.")
-		}
-		if cur.AllowTX {
-			mi.Notes = append(mi.Notes, "Transmit is on: network calls on slot 2 are sent over the hat.")
+		if cur.HatMode != HatDMR {
+			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is implemented but not tested on the air yet. The modem listens in simplex and never transmits, even with Allow transmit on.")
+		} else {
+			if cur.Duplex && !cur.AllowTX {
+				mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits. With Allow transmit off the modem listens in simplex on slot 2; turn Allow transmit on for duplex.")
+			}
+			if cur.AllowTX {
+				mi.Notes = append(mi.Notes, "Transmit is on: network calls on slot 2 are sent over the hat.")
+			}
 		}
 		if !s.Open && s.DuplexCapable && rxHz < mmdvm.UHFMinHz {
 			mi.Notes = append(mi.Notes, "A dual-chip hat takes only UHF (420 MHz and up).")

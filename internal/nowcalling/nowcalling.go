@@ -57,6 +57,9 @@ type Call struct {
 	// an RF call.
 	Via  string `json:"via,omitempty"`
 	Slot int    `json:"slot,omitempty"`
+	// NoMode is true for an RF call heard while no mode is selected: it is
+	// shown, but not passed on.
+	NoMode bool `json:"noMode,omitempty"`
 	// Start is RFC 3339 UTC. End is empty while talking.
 	Start  string `json:"start"`
 	End    string `json:"end,omitempty"`
@@ -97,7 +100,7 @@ func id(m string, start time.Time, call string) string {
 
 // fromTalker builds a call from what the node reported.
 func fromTalker(m string, t mode.Talker, start time.Time) Call {
-	c := Call{Kind: m, Call: t.Callsign, Name: t.Name, Location: t.Place, Target: t.Target, Via: t.Via, Slot: t.Slot, start: start}
+	c := Call{Kind: m, Call: t.Callsign, Name: t.Name, Location: t.Place, Target: t.Target, Via: t.Via, Slot: t.Slot, NoMode: t.NoMode, start: start}
 	if t.ID != 0 {
 		c.DMRID = strconv.FormatUint(uint64(t.ID), 10)
 	}

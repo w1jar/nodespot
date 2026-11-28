@@ -53,12 +53,17 @@ export function mainLine(c: NowCall): string {
 function targetPart(c: NowCall): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
-  if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif') return `TG ${t}`;
+  if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}`;
   return t;
 }
 
 /** The "via RF" tag of a call that came in over the radio; '' for a network call. */
 export const viaTag = (via: string | undefined): string => (via === 'rf' ? 'via RF' : '');
+
+/** The note for an RF call heard while no mode is selected and still going; '' for any other call. */
+export function noModeNote(c: Pick<NowCall, 'noMode' | 'active'> | null | undefined): string {
+  return c?.noMode && c.active ? 'No mode selected: this call is not passed on' : '';
+}
 
 /** "AllStar", "BrandMeister · TG 91", "YSF · Room". The target name is left to sourceDetail. A call heard on the hat adds "via RF". */
 export function sourceLabel(c: NowCall): string {
@@ -142,7 +147,7 @@ export function idleLine(c: NowCall, now: number): string {
 
 /** The spoken label of the strip button. */
 export function ariaLabel(s: StripState, now: number): string {
-  if (s.mode === 'talking') return `Now calling: ${mainLine(s.call)}, ${sourceLabel(s.call)}, ${mmss(durationSec(s.call, now) ?? 0)}. Open details.`;
+  if (s.mode === 'talking') return `Now calling: ${mainLine(s.call)}, ${sourceLabel(s.call)}, ${mmss(durationSec(s.call, now) ?? 0)}. Open details.${noModeNote(s.call) ? ` ${noModeNote(s.call)}.` : ''}`;
   if (s.mode === 'idle') return `${idleLine(s.call, now)}. Open recent calls.`;
   return '';
 }

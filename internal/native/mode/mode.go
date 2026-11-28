@@ -31,6 +31,10 @@ const (
 	NXDN     = "nxdn"
 	M17      = "m17"
 	EchoTest = "echotest" // local echo test, no network
+	// RFOnly is the pseudo mode name of an RF call heard while no mode is
+	// selected: it is shown (Via "rf", Talker.NoMode) and nothing is passed
+	// on. It is not a mode the operator can select.
+	RFOnly = "rf"
 )
 
 // Target is where a mode connects: a node number (AllStar), a callsign,
@@ -71,9 +75,12 @@ type Talker struct {
 	// Via is "rf" when the talker is on this node's own radio (a handheld
 	// on the MMDVM modem) and empty when the network sent the call. Slot is
 	// the DMR slot of an RF call.
-	Via   string    `json:"via,omitempty"`
-	Slot  int       `json:"slot,omitempty"`
-	Since time.Time `json:"since"`
+	Via  string `json:"via,omitempty"`
+	Slot int    `json:"slot,omitempty"`
+	// NoMode is true for an RF call heard while no mode is selected: it is
+	// shown, but not passed on.
+	NoMode bool      `json:"noMode,omitempty"`
+	Since  time.Time `json:"since"`
 }
 
 // EventKind says what an Event reports.

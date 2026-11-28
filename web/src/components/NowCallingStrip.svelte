@@ -2,21 +2,22 @@
   // The Now Calling strip: a full-width button under the header. Plain display props only.
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Clock from '@lucide/svelte/icons/clock';
-  let { mode, label, source = '', main = '', secs = '', idle = '', onclick }: {
+  let { mode, label, source = '', main = '', secs = '', idle = '', note = '', onclick }: {
     mode: 'talking' | 'idle'; label: string;
     /** Talking: the source line ("AllStar", "DMR · TG 91"), the main line and the elapsed "mm:ss". Idle: the one-line text. */
-    source?: string; main?: string; secs?: string; idle?: string; onclick: () => void;
+    source?: string; main?: string; secs?: string; idle?: string; /** Talking: a short note under the main line. */ note?: string; onclick: () => void;
   } = $props();
 </script>
 
 <button type="button" {onclick} aria-label={label} aria-haspopup="dialog"
   class="nc-strip block w-full text-left border-t {mode === 'talking' ? 'nc-tx border-transparent' : 'border-line bg-surface text-muted hover:text-fg'}">
-  <span class="mx-auto flex max-w-[1100px] items-center gap-3 px-3 sm:px-4 h-[52px] {mode === 'talking' ? 'py-1.5' : ''}">
+  <span class="mx-auto flex max-w-[1100px] items-center gap-3 px-3 sm:px-4 {note ? 'min-h-[64px]' : 'h-[52px]'} {mode === 'talking' ? 'py-1.5' : ''}">
     {#if mode === 'talking'}
       <span class="nc-dot shrink-0" aria-hidden="true"></span>
       <span class="min-w-0 flex-1">
         <span class="block truncate text-[11px] font-semibold uppercase tracking-wide opacity-90">Now calling · {source}</span>
         <span class="block truncate text-[15px] font-bold leading-tight">{main}</span>
+        {#if note}<span class="block truncate text-[11px] font-semibold opacity-90" data-testid="nc-note">{note}</span>{/if}
       </span>
       <span class="shrink-0 font-mono text-sm font-semibold tabular-nums">{secs}</span>
       <ChevronRight size={18} class="shrink-0" aria-hidden="true" />

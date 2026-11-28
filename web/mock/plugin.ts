@@ -265,7 +265,9 @@ const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) |
 const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, location: c.place, ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
 const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.name, place: h.place, id: h.id, mode: h.mode, target: h.target }, h.mode);
 const nowCalling = () => ({
-  current: talker ? callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since)) : null,
+  // With no mode selected an RF call (the MMDVM hat) shows as "via RF" and is not passed on.
+  current: talker ? (active ? callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since))
+    : { ...callOf({ callsign: '', name: '', place: '', id: talker.id, mode: 'rf', target: '91' }, true, Date.parse(talker.since)), via: 'rf', slot: 2, noMode: true }) : null,
   recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => callOf(callFor(h), false, h.start, h.end)),
 });
 const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => enrich(h, h.mode)).map((h) => ({ mode: h.mode, callsign: h.callsign, name: h.name, place: h.place, ...(h.id ? { id: h.id } : {}), target: h.target, start: iso(h.start), ...(h.end ? { end: iso(h.end), durationNs: (h.end - h.start) * 1e6 } : {}) }));
@@ -353,8 +355,13 @@ export function mockApi(): Plugin {
       setInterval(() => {
         tick++;
         // A talker on the active mode for 8 s of every 30 s, once it is connected.
-        const want = active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || tick % 30 < 8);
-        if (want && !talker) {
+        const rfOnly = !active && nodeRunning && (station.radio as Record<string, any>).preset === 'mmdvm' && tick % 30 < 8;
+        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || tick % 30 < 8));
+        if (rfOnly && !talker) {
+          talker = { callsign: '', name: '', place: '', id: 1234567, since: iso(now()) };
+          heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now() });
+          event('talk_start', { talker });
+        } else if (want && !talker) {
           const pool = CALLERS.filter((c) => c.mode === active); const c = (mockTalker === 'remote' ? pool[pool.length - 1] : pool[tick % Math.max(1, pool.length)]) ?? CALLERS[0];
           talker = { callsign: c.callsign, name: c.name, place: c.place, id: c.id, since: iso(now()) }; cos = true;
           heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now() });

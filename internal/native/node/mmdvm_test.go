@@ -35,7 +35,7 @@ func ip(v int) *int { return &v }
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
-		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50}
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
@@ -93,6 +93,15 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"rx level", MMDVMConfig{RXLevel: ip(101)}, "level"},
 		{"tx level", MMDVMConfig{TXLevel: ip(-1)}, "level"},
 		{"levels set", MMDVMConfig{RXLevel: ip(0), TXLevel: ip(100), TXInvert: bp(false)}, ""},
+		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
+		{"ysf refused", MMDVMConfig{HatMode: "ysf"}, "not tested yet"},
+		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
+		{"p25 refused", MMDVMConfig{HatMode: "p25"}, "not tested yet"},
+		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
+		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
+		{"unknown hat", MMDVMConfig{HatMode: "dstar", ExperimentalModes: true}, "hat mode"},
+		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
+		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 	}
 	for _, tc := range cases {
 		m := tc.m
@@ -256,6 +265,7 @@ func TestModemInfoTransmit(t *testing.T) {
 		{"off", MMDVMConfig{RXFreqHz: 441000000}, false},
 		{"on", MMDVMConfig{RXFreqHz: 441000000, AllowTX: true}, true},
 		{"on, no frequency", MMDVMConfig{AllowTX: true}, false},
+		{"hat mode, transmit inhibited", MMDVMConfig{RXFreqHz: 441000000, AllowTX: true, HatMode: HatYSF, ExperimentalModes: true, Duplex: bp(false)}, false},
 	} {
 		m := &testModem{st: radio.ModemStatus{Open: true, DuplexCapable: true, Duplex: true}}
 		mi := mmdvmEngineWith(t, m, nil, &tc.m).ModemInfo()
@@ -266,5 +276,20 @@ func TestModemInfoTransmit(t *testing.T) {
 		if got := strings.Contains(notes, "Transmit is on"); got != tc.want {
 			t.Errorf("%s: notes %q", tc.name, notes)
 		}
+	}
+}
+
+// A hat mode takes effect only with the experimental setting on, whatever
+// a stored or restored config says.
+func TestMMDVMHatResolved(t *testing.T) {
+	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
+		t.Errorf("p25 without the experimental setting: %+v", got)
+	}
+	got := (&MMDVMConfig{HatMode: "p25", ExperimentalModes: true, P25NAC: ip(0x123), NXDNRAN: ip(7)}).Resolved()
+	if got.HatMode != HatP25 || got.P25NAC != 0x123 || got.NXDNRAN != 7 || got.HatByte() != 4 {
+		t.Errorf("p25 experimental: %+v", got)
+	}
+	if (&MMDVMConfig{}).Resolved().ExperimentalModes {
+		t.Error("experimental modes are on by default")
 	}
 }

@@ -84,6 +84,8 @@ type Modem struct {
 	prevMode   byte   // m_modemState_prev: the mode ifConf last ran for
 	vseq       [2]uint8
 	rxErr      *RXErrorModel
+	hatFIFO    int               // frames queued for the hat mode (YSF, NXDN or P25)
+	hatSent    map[byte][][]byte // accepted hat data frames by command
 	rxBursts   uint64
 }
 
@@ -127,6 +129,7 @@ func (m *Modem) Serve(rw io.ReadWriteCloser) {
 	m.configured, m.duplex, m.mode, m.tx = false, false, mmdvm.ModeIdle, false
 	m.tuned, m.prevMode = nil, mmdvm.ModeIdle
 	m.fifo = [2]int{}
+	m.hatFIFO = 0
 	m.vseq = [2]uint8{}
 	m.notifyLocked()
 	m.mu.Unlock()
@@ -197,6 +200,7 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 	case mmdvm.CmdGetStatus:
 		if m.o.AutoDrain {
 			m.fifo = [2]int{}
+			m.hatFIFO = 0
 		}
 		modes := m.modes
 		if !m.configured {
@@ -204,7 +208,9 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 		}
 		s := mmdvm.Status{Protocol: m.o.Protocol, EnabledModes: modes, Mode: m.mode,
 			DMRSpace1: m.o.Space - m.fifo[0], DMRSpace2: m.o.Space - m.fifo[1]}
-		if m.tx || m.fifo[0]+m.fifo[1] > 0 {
+		hs := m.o.Space - m.hatFIFO
+		s.YSFSpace, s.P25Space, s.NXDNSpace = hs, hs, hs
+		if m.tx || m.fifo[0]+m.fifo[1]+m.hatFIFO > 0 {
 			s.Flags |= mmdvm.FlagTX
 		}
 		if !m.duplex {
@@ -240,6 +246,9 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 		if m.mode != mmdvm.ModeDMR {
 			m.tx = false
 			m.fifo = [2]int{}
+		}
+		if !mmdvm.IsHatMode(m.mode) {
+			m.hatFIFO = 0
 		}
 		reply(mmdvm.Ack(f.Cmd))
 	case mmdvm.CmdDMRData1, mmdvm.CmdDMRData2:
@@ -285,6 +294,23 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 			m.fifo[p[0]-1] = 0
 			m.aborts[p[0]-1]++
 		}
+	case mmdvm.CmdYSFData, mmdvm.CmdNXDNData, mmdvm.CmdP25Hdr, mmdvm.CmdP25LDU:
+		want, bit, size := hatOf(f.Cmd)
+		switch {
+		case !m.configured || m.modes&bit == 0 || (m.mode != mmdvm.ModeIdle && m.mode != want):
+			nak(mmdvm.ReasonWrongState)
+		case !size(len(p)):
+			nak(mmdvm.ReasonBadData)
+		case m.hatFIFO >= m.o.Space:
+			nak(mmdvm.ReasonNoSpace)
+		default:
+			m.mode = want
+			m.hatFIFO++
+			if m.hatSent == nil {
+				m.hatSent = map[byte][][]byte{}
+			}
+			m.hatSent[f.Cmd] = append(m.hatSent[f.Cmd], append([]byte(nil), p...))
+		}
 	case mmdvm.CmdDMRShortLC:
 		if !m.duplex || len(p) != mmdvm.ShortLCLen {
 			nak(mmdvm.ReasonBadData)
@@ -302,8 +328,28 @@ func (m *Modem) modeEnabled(mode byte) bool {
 		return true
 	case mmdvm.ModeDMR:
 		return m.modes&0x02 != 0
+	case mmdvm.ModeYSF:
+		return m.modes&0x04 != 0
+	case mmdvm.ModeP25:
+		return m.modes&0x08 != 0
+	case mmdvm.ModeNXDN:
+		return m.modes&0x10 != 0
 	}
 	return false
+}
+
+// hatOf is the mode, the SET_CONFIG enable bit and the frame length check of
+// a hat data command.
+func hatOf(cmd byte) (mode, bit byte, size func(int) bool) {
+	switch cmd {
+	case mmdvm.CmdYSFData:
+		return mmdvm.ModeYSF, 0x04, func(n int) bool { return n == mmdvm.YSFFrameLen }
+	case mmdvm.CmdNXDNData:
+		return mmdvm.ModeNXDN, 0x10, func(n int) bool { return n == mmdvm.NXDNFrameLen }
+	case mmdvm.CmdP25Hdr:
+		return mmdvm.ModeP25, 0x08, func(n int) bool { return n == mmdvm.P25HdrLen }
+	}
+	return mmdvm.ModeP25, 0x08, func(n int) bool { return n > 0 && n <= mmdvm.P25LDULen }
 }
 
 // setConfig checks and applies a SET_CONFIG payload; nonzero is a NAK.
@@ -334,9 +380,13 @@ func (m *Modem) setConfig(p []byte) mmdvm.Reason {
 	}
 	m.configured, m.duplex, m.cc, m.mode = true, duplex, cc, initial
 	// CSerialPort::setConfig always runs ifConf for the first enabled mode
-	// (the fake knows DMR only).
-	if m.modes&0x02 != 0 {
-		m.ifConf(mmdvm.ModeDMR)
+	// (DMR first, then the hat modes).
+	for _, c := range []struct{ bit, mode byte }{{0x02, mmdvm.ModeDMR}, {0x04, mmdvm.ModeYSF},
+		{0x08, mmdvm.ModeP25}, {0x10, mmdvm.ModeNXDN}} {
+		if m.modes&c.bit != 0 {
+			m.ifConf(c.mode)
+			break
+		}
 	}
 	return 0
 }
@@ -403,6 +453,48 @@ func (m *Modem) InjectFrames(slot int, fs []dmr.TXFrame) error {
 
 // InjectLost sends DMR_LOST for slot.
 func (m *Modem) InjectLost(slot int) error { return m.send(mmdvm.DMRLost(slot)) }
+
+// InjectYSF sends one received 120-byte YSF frame.
+func (m *Modem) InjectYSF(frame []byte) error { return m.injectHat(mmdvm.YSFData, frame) }
+
+// InjectNXDN sends one received 48-byte NXDN frame.
+func (m *Modem) InjectNXDN(frame []byte) error { return m.injectHat(mmdvm.NXDNData, frame) }
+
+// InjectP25 sends one received P25 LDU or terminator frame.
+func (m *Modem) InjectP25(frame []byte) error { return m.injectHat(mmdvm.P25LDU, frame) }
+
+// InjectHatLost sends YSF_LOST, NXDN_LOST or P25_LOST for the mode.
+func (m *Modem) InjectHatLost(mode byte) error {
+	switch mode {
+	case mmdvm.ModeYSF:
+		return m.send(mmdvm.YSFLost())
+	case mmdvm.ModeNXDN:
+		return m.send(mmdvm.NXDNLost())
+	case mmdvm.ModeP25:
+		return m.send(mmdvm.P25Lost())
+	}
+	return errors.New("fake: not a hat mode")
+}
+
+func (m *Modem) injectHat(build func([]byte) ([]byte, error), frame []byte) error {
+	b, err := build(frame)
+	if err != nil {
+		return err
+	}
+	return m.send(b)
+}
+
+// HatSent returns a copy of the frames accepted for a hat data command
+// (CmdYSFData, CmdNXDNData, CmdP25Hdr or CmdP25LDU), without the command.
+func (m *Modem) HatSent(cmd byte) [][]byte {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out [][]byte
+	for _, f := range m.hatSent[cmd] {
+		out = append(out, append([]byte(nil), f...))
+	}
+	return out
+}
 
 // SetSilent makes the modem read and log commands but answer nothing.
 func (m *Modem) SetSilent(on bool) {

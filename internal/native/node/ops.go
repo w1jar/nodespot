@@ -55,8 +55,11 @@ type RadioStatus struct {
 	Product  string `json:"product,omitempty"`
 	Detected bool   `json:"detected,omitempty"`
 	SA818    bool   `json:"sa818"`
-	PTT      bool   `json:"ptt"`
-	COS      bool   `json:"cos"`
+	// HatMode is the mode the MMDVM modem runs ("dmr", "ysf", "nxdn" or
+	// "p25"); empty with any other preset.
+	HatMode string `json:"hatMode,omitempty"`
+	PTT     bool   `json:"ptt"`
+	COS     bool   `json:"cos"`
 	// NeedsTuning is true when a radio is present, its sound chip has a
 	// receive level control and the audio has not been tuned (or the reminder
 	// dismissed) for this hardware: the page shows "tune your audio".
@@ -111,6 +114,10 @@ func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
 	e.mu.Lock()
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
+	hat := ""
+	if e.o.Modem != nil {
+		hat = e.o.ModemConfig.HatMode
+	}
 	st := Status{
 		Callsign: e.cfg.Station.Callsign,
 		Started:  e.started,
@@ -118,7 +125,7 @@ func (e *Engine) Status() Status {
 			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos,
 			Level: e.inputLevelLocked(), LastRx: e.sx.lastRx,
 			Preset: string(e.info.Interface.Preset), Chip: e.info.Chip, USBID: e.info.USBID,
-			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818,
+			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
 			NeedsTuning: needsTuning,
@@ -392,6 +399,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 	e.cfg = c.Clone()
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.applyModemTimers(c)
 	if same {
 		return nil
 	}

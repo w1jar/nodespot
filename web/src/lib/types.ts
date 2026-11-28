@@ -84,7 +84,7 @@ export interface NodeJSON {
      * network out; restarts when the active mode changes. */
     netDropped?: number;
     /** The preset in use and the interface found (chip name, USB id). */
-    preset?: string; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
+    preset?: string; hatMode?: string; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
     /** The summary of the last local transmission, kept until the next. */
     lastRx?: RxSummary;
@@ -198,6 +198,10 @@ export interface MMDVMConfig {
   rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
   rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
+  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last three are not tested yet and are refused unless experimentalModes is on (set in node.json only). */
+  hatMode?: string; experimentalModes?: boolean;
+  /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
+  p25Nac?: number; nxdnRan?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */
@@ -382,6 +386,7 @@ export interface NowCall {
   target?: string; targetName?: string;
   /** Where the name and place came from when not the radioid.net list ("hamdb.org"). */ source?: string;
   /** "rf" when the call came in over the radio (the MMDVM hat); slot is the DMR time slot. */ via?: string; slot?: number;
+  /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
   start: string; end?: string; active: boolean;
 }
 export interface NowCalling { current: NowCall | null; recent: NowCall[] }
