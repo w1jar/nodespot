@@ -661,15 +661,20 @@ func (e *Engine) syncRF(in *instance) {
 	slot := slots[len(slots)-1] // slot 2; the only slot of a simplex modem
 	note := ""
 	var fm mode.FrameMode
+	frames := e.o.ModemConfig.RFFrames()
+	hint := " Select a mode that carries the same voice frames."
+	if e.o.ModemConfig.HatMode == "" || e.o.ModemConfig.HatMode == HatDMR {
+		hint = " Select BrandMeister, TGIF or another DMR network."
+	}
 	if in != nil {
 		var ok bool
 		if fm, ok = in.m.(mode.FrameMode); !ok {
-			note = "RF calls are not passed to " + in.name + ": it does not carry DMR AMBE frames. Select BrandMeister, TGIF or another DMR network."
+			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
 			fm = nil
 		}
 	}
 	if err := e.o.RF.Link(slot, fm); err != nil && in != nil && note == "" {
-		note = "RF calls are not passed to " + in.name + ": it does not carry DMR AMBE frames (" + err.Error() + "). Select BrandMeister, TGIF or another DMR network."
+		note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames (" + err.Error() + ")." + hint
 	}
 	e.mu.Lock()
 	changed := e.rfNote != note

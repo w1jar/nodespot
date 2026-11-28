@@ -134,6 +134,7 @@ func start(t *testing.T, slots int, cfg Config) *harness {
 	h.e = New(h.r, cfg)
 	for i, n := range h.e.Slots() {
 		h.m[i] = newFakeMode("DMR" + string(rune('A'+i)))
+		h.m[i].codec = cfg.Codec
 		if err := h.e.Link(n, h.m[i]); err != nil {
 			t.Fatal(err)
 		}

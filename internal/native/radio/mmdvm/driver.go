@@ -90,6 +90,17 @@ type Settings struct {
 	// back into the driver. It changes nothing about how calls are handled.
 	RXMonitor func(RXEvent)
 
+	// Hat is the mode the hat runs: ModeDMR (the default), or ModeYSF,
+	// ModeNXDN or ModeP25. A hat mode is simplex only, enables just that
+	// mode in SET_CONFIG and switches the modem to it at start-up. The
+	// node's software refuses these modes unless experimental modes are
+	// switched on (they have never been on the air).
+	Hat byte
+	// P25NAC is the P25 network access code (default 0x293; 0xF7E receives
+	// any). NXDNRAN is the NXDN radio access number, 0 to 63.
+	P25NAC  uint16
+	NXDNRAN int
+
 	StatusInterval  time.Duration
 	Inactivity      time.Duration // no status reply this long: close and reopen
 	BootWait        time.Duration // wait after opening, before GET_VERSION
@@ -139,7 +150,20 @@ func (s *Settings) defaults() {
 	if s.Logger == nil {
 		s.Logger = slog.New(slog.DiscardHandler)
 	}
-	s.Modem.Modes.DMR = true
+	if !IsHatMode(s.Hat) {
+		s.Hat = ModeDMR
+	}
+	s.Modem.Modes = Modes{DMR: s.Hat == ModeDMR, YSF: s.Hat == ModeYSF, P25: s.Hat == ModeP25,
+		NXDN: s.Hat == ModeNXDN}
+	if s.Hat != ModeDMR {
+		s.Modem.Duplex = false
+		s.Modem.Modes.DMR = false
+	}
+	if s.P25NAC == 0 {
+		s.P25NAC = DefaultP25NAC
+	}
+	s.P25NAC &= 0xFFF
+	s.NXDNRAN &= 0x3F
 	s.Modem.InitialMode = ModeIdle
 	if s.DetectOnly {
 		s.AllowTX = false
@@ -198,6 +222,14 @@ type Driver struct {
 	rxCall *radio.RXCall
 
 	blocked atomic.Uint64 // transmit frames the RXOnly write filter dropped
+
+	// Hat modes (YSF, NXDN, P25): the translator, and its transmit queue
+	// of modem frames under mu. hatDropped counts YSF Voice FR frames
+	// dropped.
+	hat        hatCodec
+	hq         [][]byte
+	hatCall    uint64
+	hatDropped atomic.Uint64
 }
 
 type txSlot struct {
@@ -228,6 +260,7 @@ func New(s Settings) *Driver {
 	for i := range d.rx {
 		d.rx[i].rx = dmr.NewRX()
 	}
+	d.hat = newHat(&d.s, d.log, &d.hatDropped)
 	return d
 }
 
@@ -273,6 +306,10 @@ func (d *Driver) Status() radio.ModemStatus {
 	return st
 }
 
+// HatDropped counts the YSF Voice FR frames dropped because the node carries
+// DN (AMBE+2) voice only.
+func (d *Driver) HatDropped() uint64 { return d.hatDropped.Load() }
+
 // BlockedTX counts the transmit frames the receive-only write filter
 // dropped. It stays 0 unless something asked the driver to transmit.
 func (d *Driver) BlockedTX() uint64 { return d.blocked.Load() }
@@ -316,6 +353,14 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	if !d.open {
 		return ErrNotOpen
 	}
+	if d.hat != nil {
+		if d.hatCall != 0 {
+			d.queueHatLocked(d.hat.txEnd())
+		}
+		d.hatCall = h.Call
+		d.queueHatLocked(d.hat.txStart(h))
+		return nil
+	}
 	t := &d.tx[i]
 	if t.tx != nil {
 		d.queueLocked(i, t.tx.End())
@@ -329,6 +374,18 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 
 // WriteVoice adds one AMBE frame to the transmission f.Call.
 func (d *Driver) WriteVoice(f network.VoiceFrame) error {
+	if d.hat != nil {
+		if len(f.Data) != d.hat.size() || f.Codec != d.hat.codec() {
+			return ErrBadFrame
+		}
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.hatCall == 0 || d.hatCall != f.Call {
+			return ErrNoCall
+		}
+		d.queueHatLocked(d.hat.txVoice(f.Data))
+		return nil
+	}
 	if len(f.Data) != dmr.AMBELen {
 		return ErrBadFrame
 	}
@@ -354,6 +411,14 @@ func (d *Driver) EndTX(slot int) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.hat != nil {
+		if d.hatCall == 0 {
+			return ErrNoCall
+		}
+		d.queueHatLocked(d.hat.txEnd())
+		d.hatCall = 0
+		return nil
+	}
 	t := &d.tx[i]
 	if t.tx == nil {
 		return ErrNoCall
@@ -370,9 +435,24 @@ func (d *Driver) Abort() {
 	for i := range d.tx {
 		d.tx[i] = txSlot{}
 	}
+	d.hq, d.hatCall = nil, 0
 	d.abort = d.open && !d.s.DetectOnly
 	d.mu.Unlock()
 	d.poke()
+}
+
+// queueHatLocked queues modem frames of a hat mode.
+func (d *Driver) queueHatLocked(fs [][]byte) {
+	for _, f := range fs {
+		if len(d.hq) >= d.s.QueueLen {
+			d.st.Dropped++
+			continue
+		}
+		d.hq = append(d.hq, f)
+	}
+	if len(fs) > 0 {
+		d.poke()
+	}
 }
 
 func (d *Driver) queueLocked(i int, fs []dmr.TXFrame) {
@@ -476,6 +556,7 @@ func (d *Driver) session(ctx context.Context) error {
 		for i := range d.tx {
 			d.tx[i] = txSlot{}
 		}
+		d.hq, d.hatCall = nil, 0
 		d.st.Open, d.st.TX = false, false
 		d.mu.Unlock()
 		close(done)
@@ -568,7 +649,8 @@ type writer struct {
 // txCommand is true for the commands that carry or start a transmission.
 func txCommand(cmd byte) bool {
 	switch cmd {
-	case CmdDMRData1, CmdDMRData2, CmdDMRStart, CmdDMRShortLC:
+	case CmdDMRData1, CmdDMRData2, CmdDMRStart, CmdDMRShortLC,
+		CmdYSFData, CmdNXDNData, CmdP25Hdr, CmdP25LDU:
 		return true
 	}
 	return false
@@ -600,6 +682,8 @@ func (d *Driver) reader(port io.Reader, frames chan<- Frame, rdErr chan<- error,
 				switch f.Cmd {
 				case CmdDMRData1, CmdDMRData2, CmdDMRLost1, CmdDMRLost2:
 					d.onRX(f)
+				case CmdYSFData, CmdYSFLost, CmdNXDNData, CmdNXDNLost, CmdP25Hdr, CmdP25LDU, CmdP25Lost:
+					d.onHatRX(f)
 				case CmdDebug1, CmdDebug2, CmdDebug3, CmdDebug4, CmdDebug5, CmdDebugDump:
 					d.log.Debug("mmdvm: modem debug", "text", cleanText(f.Payload))
 				default:
@@ -653,8 +737,8 @@ func (d *Driver) startup(ctx context.Context, w *writer, frames <-chan Frame, rd
 		}
 		return verr
 	}
-	if !v.DMR() {
-		return fmt.Errorf("mmdvm: the modem (%s) has no DMR", v.Description)
+	if !v.Has(d.s.Hat) {
+		return fmt.Errorf("mmdvm: the modem (%s) has no %s", v.Description, ModeName(d.s.Hat))
 	}
 	b := ParseBoard(v.Description)
 	d.mu.Lock()
@@ -683,10 +767,10 @@ func (d *Driver) startup(ctx context.Context, w *writer, frames <-chan Frame, rd
 	if err := d.command(ctx, w, frames, rdErr, cfg); err != nil {
 		return err
 	}
-	if d.s.RXOnly {
+	if d.s.RXOnly || d.hat != nil {
 		// Receive needs the mode: the modem starts idle and a simplex
-		// modem only listens in DMR mode.
-		return d.command(ctx, w, frames, rdErr, SetMode(ModeDMR))
+		// modem only listens in its (DMR or hat) mode.
+		return d.command(ctx, w, frames, rdErr, SetMode(d.s.Hat))
 	}
 	return nil
 }
@@ -775,6 +859,9 @@ func (d *Driver) onFrame(f Frame) {
 			d.polls = d.polls[1:]
 		}
 		d.space = [2]int{s.DMRSpace1 - int(d.written[0]-since[0]), s.DMRSpace2 - int(d.written[1]-since[1])}
+		if d.hat != nil {
+			d.space[1] = d.hat.space(s) - int(d.written[1]-since[1])
+		}
 		d.st.Mode = int(s.Mode)
 		d.st.State = ModeName(s.Mode)
 		d.st.Flags = int(s.Flags)
@@ -825,7 +912,20 @@ func (d *Driver) playout(w *writer) error {
 			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
 		}
 		out = append(out, SetMode(ModeIdle))
+		if d.hat != nil {
+			out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
+			d.hq, d.hatCall = nil, 0
+		}
 		d.started, d.wake = false, false
+	}
+	if d.hat != nil && d.s.AllowTX {
+		for len(d.hq) > 0 && d.space[1] > 1 {
+			out = append(out, d.hq[0])
+			d.hq = d.hq[1:]
+			d.space[1]--
+			d.written[1]++
+			d.lastAct = now
+		}
 	}
 	queued := false
 	for i := range d.tx {
@@ -966,6 +1066,9 @@ func (d *Driver) sinkVoice(f network.VoiceFrame) {
 func (d *Driver) endRXLocked(i int) {
 	r := &d.rx[i]
 	r.rx.Reset()
+	if d.hat != nil {
+		d.hat.rxReset()
+	}
 	if !r.active {
 		return
 	}

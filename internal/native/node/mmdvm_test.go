@@ -34,7 +34,7 @@ func ip(v int) *int { return &v }
 
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
-	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1}
+	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1, HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
@@ -89,6 +89,15 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"power", MMDVMConfig{RFPower: ip(101)}, "RF power"},
 		{"color code", MMDVMConfig{ColorCode: ip(16)}, "color code"},
 		{"reset gpio", MMDVMConfig{ResetGPIO: ip(-1)}, "reset GPIO"},
+		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
+		{"ysf refused", MMDVMConfig{HatMode: "ysf"}, "not tested yet"},
+		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
+		{"p25 refused", MMDVMConfig{HatMode: "p25"}, "not tested yet"},
+		{"ysf experimental", MMDVMConfig{HatMode: "ysf", ExperimentalModes: true, Duplex: bp(false)}, ""},
+		{"p25 experimental", MMDVMConfig{HatMode: "p25", ExperimentalModes: true}, ""},
+		{"unknown hat", MMDVMConfig{HatMode: "dstar", ExperimentalModes: true}, "hat mode"},
+		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
+		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
 	}
 	for _, tc := range cases {
 		m := tc.m
@@ -232,5 +241,20 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 				t.Fatalf("restart asked %v, status %v, want %v", got, e.Status().RestartRequired, tt.want)
 			}
 		})
+	}
+}
+
+// A hat mode takes effect only with the experimental setting on, whatever
+// a stored or restored config says.
+func TestMMDVMHatResolved(t *testing.T) {
+	if got := (&MMDVMConfig{HatMode: "p25"}).Resolved(); got.HatMode != HatDMR || got.HatByte() != 2 {
+		t.Errorf("p25 without the experimental setting: %+v", got)
+	}
+	got := (&MMDVMConfig{HatMode: "p25", ExperimentalModes: true, P25NAC: ip(0x123), NXDNRAN: ip(7)}).Resolved()
+	if got.HatMode != HatP25 || got.P25NAC != 0x123 || got.NXDNRAN != 7 || got.HatByte() != 4 {
+		t.Errorf("p25 experimental: %+v", got)
+	}
+	if (&MMDVMConfig{}).Resolved().ExperimentalModes {
+		t.Error("experimental modes are on by default")
 	}
 }

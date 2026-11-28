@@ -137,18 +137,33 @@ export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
 }
 
-/** The DMR networks: with the MMDVM hat they take the RF calls as raw AMBE frames, with no vocoder. */
-export const MMDVM_DMR_MODES = ['bm', 'dmr', 'tgif'] as const;
+/** The mode the MMDVM hat runs: "dmr" (also when unset), "ysf", "nxdn" or "p25". */
+export type HatMode = 'dmr' | 'ysf' | 'nxdn' | 'p25';
+const hatOf = (hat?: string): HatMode => (hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');
 
-/** The modes that would need the software AMBE vocoder with the hat once RF calls pass between modes (not in this preview). */
-export const MMDVM_VOCODER_MODES = ['p25', 'm17', 'allstar', 'echolink'] as const;
+/**
+ * The modes whose frames match the hat's voice codec, so RF calls pass as they are with no vocoder. A DMR, YSF or NXDN hat
+ * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it.
+ */
+export function mmdvmDirectModes(hat?: string): readonly string[] {
+  return hatOf(hat) === 'p25' ? ['p25'] : ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'];
+}
+
+/**
+ * The modes that would need the software AMBE vocoder to reach the hat's RF calls, by hat mode (RF calls are not passed to them in
+ * this preview; this is the matrix for when they are). DMR or YSF hat: ASL, EchoLink, P25 and M17. NXDN hat: the same.
+ * P25 hat: the DMR networks, YSF and NXDN. D-Star is not covered.
+ */
+export function mmdvmVocoderModes(hat?: string): readonly string[] {
+  return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
+}
 
 /** True when RF calls of the hat would need the vocoder to reach this mode (for later; nothing passes yet). */
-export const mmdvmWouldNeedVocoder = (name: string | undefined): boolean => (MMDVM_VOCODER_MODES as readonly string[]).includes(name ?? '');
+export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(name ?? '');
 
-/** The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, or a DMR network). */
-export function rfNotPassedText(m: ModeInfo | undefined, preset?: string): string {
-  if (!m || !isMMDVM(preset) || (MMDVM_DMR_MODES as readonly string[]).includes(m.name)) return '';
+/** The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, or a mode that takes the hat's frames). */
+export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: string): string {
+  if (!m || !isMMDVM(preset) || mmdvmDirectModes(hat).includes(m.name)) return '';
   return 'RF calls not passed in this preview';
 }
 

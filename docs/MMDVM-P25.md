@@ -1,0 +1,136 @@
+# MMDVM hat: P25
+
+Status: implemented in software, **not tested on the air**, disabled by default.
+Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
+[MMDVM-NXDN.md](MMDVM-NXDN.md).
+
+## How to turn it on
+
+P25 is refused unless `experimentalModes` is on in `station.radio.mmdvm` of
+`node.json` (default off, no switch in the web UI, which shows "P25 (Not tested
+yet)" as a disabled choice):
+
+```json
+"mmdvm": { "hatMode": "p25", "experimentalModes": true, "p25Nac": 659, "rxFreqHz": 441000000 }
+```
+
+The backend refuses `hatMode: "p25"` without the experimental setting, and a
+node that loads such a file anyway runs DMR.
+
+## What was built
+
+| Piece | Where |
+|---|---|
+| `P25_HDR` 0x30, `P25_LDU` 0x31, `P25_LOST` 0x32, SET_CONFIG bit 0x08, SET_MODE 4, P25 space field and TX level | `mmdvm/command.go`, `hatframes.go` |
+| P25 Phase 1 air frames (sync, NID, status symbols, link control, low speed data, IMBE voice) | new package `internal/dv/p25air` |
+| Call logic and NAC filter | `mmdvm/hat_p25.go` |
+| IMBE interleave for the air | `internal/dv/ysf` (`InterleaveIMBE`, shared with YSF Voice FR) |
+| RF endpoint with an IMBE codec | `internal/native/rf` (`Config.Codec`) |
+
+## Implementation choices and the reason for each
+
+1. **The host builds the air frame.** An LDU1 or LDU2 is 216 bytes (1728 bits:
+   1680 data bits plus a 2-bit status symbol after every 70 data bits). The modem
+   only modulates. Reason: same as for YSF and NXDN.
+2. **The new `p25air` package is written from the standard as remembered, with
+   no other project as a source.** It holds the sync word, the NID (12-bit NAC and
+   4-bit DUID protected by BCH(63,16) plus a parity bit), the nine IMBE frames in
+   the order the standard gives, the link control words and the low speed data.
+   Reason: the repo had only the network-side P25 record format, not the air
+   format.
+3. **Link control is Reed-Solomon (24,12,13) over GF(64)** in an LDU1 (9 bytes:
+   LCF, manufacturer, service options, destination, source) and **encryption sync
+   RS(24,16,9)** in an LDU2 (12 bytes: message indicator, algorithm, key ID). Each
+   6-bit word gets a Hamming (10,6,3) code. Reason: that is the standard's layout.
+   **On receive, RS errors are only flagged, not corrected.** Reason: a first
+   version needs to show if real frames decode at all before it earns a corrector.
+4. **IMBE, 11 bytes per 20 ms, nine per LDU.** The network client's P25 codec is
+   IMBE (`CodecIMBE`). Reason: the RF endpoint is codec-aware
+   (`rf.Config.Codec`), so a P25 hat links to the P25 reflector with no
+   vocoder. DMR, YSF and NXDN need one through this hat (see the badge matrix in
+   MMDVM.md).
+5. **No header data unit (HDU) is sent on transmit.** Receivers join on the
+   first LDU1. Reason: an HDU adds message-indicator and key state for a first
+   test that sends clear voice only. If radios fail to open on LDU1 alone, add the
+   HDU (the frame builder and the 99-byte `P25_HDR` command exist).
+6. **The call ends with a terminator data unit (TDU).** If the call stops in the
+   middle of an LDU pair, the last LDU is padded with IMBE silence and the pair
+   finished. Reason: radios expect LDU1 and LDU2 in pairs.
+7. **NAC filter on receive.** Frames whose NAC differs from `p25Nac` (default
+   0x293, 659) are ignored; NAC 0xF7E means "receive any". Transmit uses
+   `p25Nac`. Reason: the standard's usual default and the way to keep a busy
+   channel out of the node.
+8. **An LDU1 starts a call from its link control** (source and destination as
+   24-bit IDs; the unit-to-unit format means a private call). An LDU2 with no
+   LDU1 before it is ignored. A TDU, TDU with link control or `P25_LOST` ends it.
+9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, as for the
+   other hat modes. `P25Level` is a driver setting and not exposed yet.
+
+## Verified in software only
+
+- `p25air` self round trips: NID encode and decode with and without bit errors,
+  an LDU1 and LDU2 with voice, link control and encryption sync, status symbols
+  at their positions, a TDU, and link control errors being flagged.
+- The command frames and the fake modem's P25 handling.
+- RX: an LDU1, LDU2 and TDU give one call with the right source and destination
+  and 18 exact IMBE frames; a frame with another NAC is ignored.
+- TX: 18 IMBE frames give an LDU1, an LDU2 and a TDU that decode back to the same
+  voice and link control.
+- The RF endpoint carries IMBE both ways and refuses a mode with the other codec.
+
+This only proves the encoder and decoder agree with each other.
+
+## Not verified (the risks)
+
+- The command bytes 0x30, 0x31 and 0x32, the mode bit 0x08, SET_MODE 4, and the
+  space field position (from memory of the protocol).
+- The **BCH generator** of the NID (octal 6331141367235453), the **bit positions
+  of the status symbols and their values** (the idle value used is 0x2), the
+  **layout of the link control words**, and the **low speed data code** (a
+  shortened cyclic (16,8,5) code with generator 0x139). Any of these being wrong
+  makes real radios ignore our frames or our node ignore theirs, and the self
+  round trip cannot show it.
+- The IMBE interleave (shared with YSF VW, itself unverified).
+- That radios accept a call with no HDU.
+- That an LDU1 with errors in its RS words is still worth decoding as voice.
+- RX offset and deviation.
+
+## On-air test plan
+
+Equipment: the hat into a dummy load at the lowest power, one P25 Phase 1 radio
+(conventional, clear voice, no encryption) on a UHF channel in the hat's band,
+a spectrum display or service monitor. Use the placeholder NAC 659 and unit
+1234567 in shared logs.
+
+1. **Start-up.** `hatMode: "p25"`, `experimentalModes: true`, receive frequency,
+   `p25Nac: 659`. Expected: no NAK on SET_CONFIG or SET_MODE; modem mode P25.
+2. **NAC.** Set the radio to NAC 659 and key. Expected: a call starts with the
+   radio's unit ID. If nothing is heard, set `p25Nac` to 3958 (0xF7E, any NAC) and
+   try again; if that works, the NID layout is right but the NAC differs, and if
+   it does not, suspect the NID (BCH, parity) or the sync word. Then try NAC 1 on
+   the radio with the node at 659: it must be ignored.
+3. **RX offset.** Sweep the offset in steps while keying every few seconds and
+   record the range where LDU1 decodes (NID ok, link control ok). Use the centre.
+4. **Deviation.** Receive with the radio's normal setting, then check the
+   modulation with a monitor. P25 Phase 1 is C4FM at fixed deviation, so a
+   decode failure at a good offset points to the modem's input level, not a mode
+   setting. Record the RX level that decodes best.
+5. **Voice quality, RX.** Talk 10 seconds to a P25 reflector (placeholder
+   `p25.example.net`) with a second listener. If link control decodes but the
+   audio is garbled, suspect the IMBE interleave. Save the raw LDU for comparison.
+6. **Link control.** Group call, then a unit-to-unit call. The node must show
+   group or private, and the right source and destination.
+7. **TX (after a release enables `AllowTX` for hat modes).** Lowest `P25Level`
+   into a dummy load; send a reflector call. First check the carrier on a
+   spectrum display: modulation present, no spurs. The radio must open on
+   the LDU1 (no HDU). If it does not, add an HDU and retest. Raise the level in
+   steps and measure deviation; record the level that gives the standard C4FM
+   deviation (the radio's documentation or a service monitor's P25 mode will say
+   which). Record the TX offset by counting the carrier.
+8. **Pairing.** Send a call that ends mid-LDU (stop the reflector call at an odd
+   moment). The radio must receive the padded last LDU pair and the TDU and
+   drop squelch cleanly.
+9. **Abort.** Stop the service mid-call; the transmitter must stop within a
+   second.
+10. Record results here; remove the "Not tested yet" UI label only when steps 1
+    to 9 pass.

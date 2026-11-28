@@ -42,6 +42,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -76,6 +77,11 @@ type Config struct {
 	Prebuffer int
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
 	SimplexSlot int
+	// Codec is the codec of the frames the radio carries: network.CodecAMBE
+	// (the zero value: DMR, YSF DN, NXDN) or network.CodecIMBE (P25). A
+	// mode linked to a slot must carry the same codec, and network frames
+	// of the other codec (YSF Voice FR) are dropped with a log line.
+	Codec network.Codec
 	// ReceiveOnly makes the endpoint carry RF calls to the network only:
 	// network calls are not sent to the radio (they are ignored, so they
 	// neither take the slot nor fail on the radio). Use it with a radio
@@ -180,6 +186,7 @@ type slot struct {
 	netLast  time.Time
 	netCut   bool // TX timeout: held until the network call ends
 	pre      [][]byte
+	foreign  uint64 // network frames of the wrong codec this call
 	txCall   uint64 // our call id on the radio
 	txStart  time.Time
 	txFrames int
@@ -266,7 +273,7 @@ func (e *Endpoint) Link(slotN int, m mode.FrameMode) error {
 		return ErrNoSlot
 	}
 	if m != nil {
-		if c, ok := m.FrameCodec(); ok && c != network.CodecAMBE {
+		if c, ok := m.FrameCodec(); ok && c != e.cfg.Codec {
 			return ErrNoFrames
 		}
 	}
@@ -570,7 +577,7 @@ func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 		_ = s.m.EndFrames()
 		return
 	}
-	f.Codec = network.CodecAMBE
+	f.Codec = e.cfg.Codec
 	if err := s.m.SendFrame(f); err != nil {
 		s.st.Errors++
 	}
@@ -615,7 +622,7 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 			return
 		}
 		s.netLast = now
-		e.netVoice(s, ev.Frame.Data, now)
+		e.netVoice(s, ev.Frame.Codec, ev.Frame.Data, now)
 	case mode.FrameEnd:
 		if s.netCall != ev.Call {
 			return
@@ -648,12 +655,37 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	}
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
-	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
+	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	e.snap(s)
 }
 
-func (e *Endpoint) netVoice(s *slot, data []byte, now time.Time) {
-	if len(data) != dmr.AMBELen {
+func codecName(c network.Codec) string {
+	if c == network.CodecIMBE {
+		return "IMBE"
+	}
+	return "AMBE+2"
+}
+
+// frameLen is the frame size of a codec in bytes.
+func frameLen(c network.Codec) int {
+	if c == network.CodecIMBE {
+		return p25.IMBELen
+	}
+	return dmr.AMBELen
+}
+
+func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.Time) {
+	if codec != e.cfg.Codec {
+		// A voice frame of the other codec (YSF Voice FR is IMBE; the
+		// radio carries AMBE+2, or the reverse). Logged once per call.
+		s.foreign++
+		if s.foreign == 1 {
+			e.log.Info("rf: network voice frame dropped: its codec is not the radio's "+
+				"("+codecName(codec)+" frame, the radio carries "+codecName(e.cfg.Codec)+")", "slot", s.n)
+		}
+		return
+	}
+	if len(data) != frameLen(e.cfg.Codec) {
 		return
 	}
 	switch s.state {
@@ -710,7 +742,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 
 func (e *Endpoint) write(s *slot, data []byte) {
 	s.txFrames++
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: network.CodecAMBE, Data: data}); err != nil {
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data}); err != nil {
 		s.st.Errors++
 	}
 }
@@ -779,8 +811,11 @@ func (e *Endpoint) housekeeping() {
 func (e *Endpoint) fill(s *slot, now time.Time) {
 	due := int(now.Sub(s.txStart)/audio.FrameDuration) + 1
 	for s.txFrames+e.cfg.Prebuffer < due {
-		silence := dmr.SilenceAMBE
-		e.write(s, silence[:])
+		silence := dmr.SilenceAMBE[:]
+		if e.cfg.Codec == network.CodecIMBE {
+			silence = p25.IMBESilence[:]
+		}
+		e.write(s, silence)
 		s.st.Filled++
 	}
 }

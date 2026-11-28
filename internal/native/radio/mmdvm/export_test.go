@@ -17,3 +17,9 @@ func FilterWrite(w io.Writer, frames ...[]byte) int {
 	_ = wr.write(frames...)
 	return int(n.Load())
 }
+
+// RFToPayload and PayloadToRF expose the NXDN frame conversion to the tests.
+var (
+	RFToPayload = rfToPayload
+	PayloadToRF = payloadToRF
+)

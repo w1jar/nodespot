@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, isShari, pinError, radioBody, resolveInterface } from '../../lib/radio';
-  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -94,6 +94,27 @@
       <label class="label" for="rt-mm-gpio">Reset GPIO (optional)</label>
       <input id="rt-mm-gpio" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="1023" step="1" bind:value={mf.resetGpio} placeholder="Not wired" />
     </div>
+  </div>
+  <div class="grid gap-3 sm:grid-cols-3">
+    <div>
+      <label class="label" for="rt-mm-hat">Hat mode</label>
+      <select id="rt-mm-hat" class="input" bind:value={mf.hatMode} data-testid="mm-hat">
+        {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
+      </select>
+      <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. YSF, NXDN and P25 are implemented but not tested on the air.</p>
+    </div>
+    {#if mf.hatMode === 'p25'}
+    <div>
+      <label class="label" for="rt-mm-nac">P25 NAC</label>
+      <input id="rt-mm-nac" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="4095" step="1" bind:value={mf.p25Nac} placeholder="659" />
+    </div>
+    {/if}
+    {#if mf.hatMode === 'nxdn'}
+    <div>
+      <label class="label" for="rt-mm-ran">NXDN RAN</label>
+      <input id="rt-mm-ran" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="63" step="1" bind:value={mf.nxdnRan} placeholder="0" />
+    </div>
+    {/if}
   </div>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. This preview receives only: it sends the hat the frequency with the transmit power at 0, so it never transmits.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}

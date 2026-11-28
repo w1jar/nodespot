@@ -101,6 +101,28 @@ type Version struct {
 // they are taken to.
 func (v Version) DMR() bool { return v.Protocol < 2 || v.Cap1&0x02 != 0 }
 
+// Has reports whether the modem can run mode (a ModeX value). Protocol 1
+// modems do not say; they are taken to. Protocol 2 modems list DMR, YSF,
+// P25 and NXDN in capability byte 1.
+func (v Version) Has(mode byte) bool {
+	if v.Protocol < 2 {
+		return true
+	}
+	switch mode {
+	case ModeDStar:
+		return v.Cap1&0x01 != 0
+	case ModeDMR:
+		return v.Cap1&0x02 != 0
+	case ModeYSF:
+		return v.Cap1&0x04 != 0
+	case ModeP25:
+		return v.Cap1&0x08 != 0
+	case ModeNXDN:
+		return v.Cap1&0x10 != 0
+	}
+	return false
+}
+
 // CPUName names the CPU of a protocol 2 modem.
 func (v Version) CPUName() string {
 	if v.Protocol < 2 {

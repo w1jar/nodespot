@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 	"github.com/w1jar/nodespot/internal/native/rf"
@@ -22,6 +23,9 @@ func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 		Port: m.Device, Baud: m.Baud,
 		Modem:      mmdvm.Config{Duplex: false, ColorCode: uint8(m.ColorCode)},
 		Freq:       mmdvm.Freq{RX: rx, TX: tx, Power: 0},
+		Hat:        m.HatByte(),
+		P25NAC:     uint16(m.P25NAC),
+		NXDNRAN:    m.NXDNRAN,
 		AllowTX:    false,
 		RXOnly:     receive,
 		DetectOnly: !receive,
@@ -41,7 +45,11 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 	log = log.With("radio", "mmdvm")
 	d := mmdvm.New(modemSettings(m, log))
 	adv := cfg.Station.Advanced
-	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: true, Logger: log})
+	codec := network.CodecAMBE
+	if m.HatMode == node.HatP25 {
+		codec = network.CodecIMBE
+	}
+	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: true, Codec: codec, Logger: log})
 	r := &modemRunner{d: d, ep: ep}
 	r.wg.Add(1)
 	go func() {
@@ -51,7 +59,7 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 		}
 	}()
 	if _, _, receive := m.ModemFreq(); receive {
-		log.Info("mmdvm modem (receive only, simplex)", "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
+		log.Info("mmdvm modem (receive only, simplex)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
 	} else {
 		log.Info("mmdvm modem (detect only: no receive frequency set)", "device", m.Device, "baud", m.Baud)
 	}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
+import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall } from './types';
 
 const bm: ModeInfo = {
@@ -133,12 +133,40 @@ test('needsVocoder with the mmdvm preset: never, and RF calls are not passed to 
   }
   assert.equal(needsVocoder(mk('ysf'), off, 'shari'), true);
   assert.equal(needsVocoder(mk('ysf'), off, ''), true);
-  for (const n of ['bm', 'dmr', 'tgif']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), '', n);
-  for (const n of ['ysf', 'echotest', 'p25', 'm17', 'allstar', 'echolink', 'nxdn']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), 'RF calls not passed in this preview', n);
+  for (const n of ['bm', 'dmr', 'tgif', 'ysf', 'nxdn']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), '', n);
+  for (const n of ['echotest', 'p25', 'm17', 'allstar', 'echolink']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), 'RF calls not passed in this preview', n);
   assert.equal(rfNotPassedText(mk('ysf'), 'shari'), '');
-  assert.equal(rfNotPassedText(mk('ysf'), undefined), '');
+  assert.equal(rfNotPassedText(mk('p25'), undefined), '');
   assert.equal(rfNotPassedText(undefined, 'mmdvm'), '');
-  assert.deepEqual(['p25', 'm17', 'allstar', 'echolink', 'ysf', 'bm', 'echotest'].filter(mmdvmWouldNeedVocoder), ['p25', 'm17', 'allstar', 'echolink']);
+});
+
+const ALL = ['allstar', 'echolink', 'bm', 'dmr', 'tgif', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'];
+const needing = (hat?: string) => ALL.filter((n) => mmdvmWouldNeedVocoder(n, hat));
+
+test('vocoder matrix: a DMR or YSF hat needs it for ASL, EchoLink, P25 and M17', () => {
+  for (const hat of [undefined, '', 'dmr', 'ysf', 'unknown']) assert.deepEqual(needing(hat), ['allstar', 'echolink', 'p25', 'm17'], String(hat));
+  assert.deepEqual(mmdvmVocoderModes('dmr'), ['allstar', 'echolink', 'p25', 'm17']);
+});
+
+test('vocoder matrix: a P25 hat needs it for the DMR networks, YSF and NXDN', () => {
+  assert.deepEqual(needing('p25'), ['bm', 'dmr', 'tgif', 'ysf', 'nxdn']);
+});
+
+test('vocoder matrix: an NXDN hat is the same as DMR', () => {
+  assert.deepEqual(needing('nxdn'), needing('dmr'));
+  assert.deepEqual(needing('nxdn'), ['allstar', 'echolink', 'p25', 'm17']);
+});
+
+test('RF calls pass without a vocoder to the modes of the hat codec, and only those', () => {
+  for (const hat of ['dmr', 'ysf', 'nxdn']) assert.deepEqual([...mmdvmDirectModes(hat)], ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'], hat);
+  assert.deepEqual([...mmdvmDirectModes('p25')], ['p25']);
+  for (const hat of ['dmr', 'ysf', 'nxdn', 'p25']) {
+    for (const n of ALL) assert.ok(!(mmdvmDirectModes(hat).includes(n) && mmdvmWouldNeedVocoder(n, hat)), `${hat} ${n}`);
+  }
+  const mk = (name: string): ModeInfo => ({ name, title: name, configured: true, active: false });
+  assert.equal(rfNotPassedText(mk('p25'), 'mmdvm', 'p25'), '');
+  assert.equal(rfNotPassedText(mk('bm'), 'mmdvm', 'p25'), 'RF calls not passed in this preview');
+  assert.equal(rfNotPassedText(mk('ysf'), 'mmdvm', 'nxdn'), '');
 });
 
 test('vocoderBusy: while the install job runs', () => {

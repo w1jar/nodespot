@@ -1,0 +1,155 @@
+# MMDVM hat: YSF
+
+Status: implemented in software, **not tested on the air**, disabled by default.
+This page says what was built and why, what the tests prove, what they do not,
+and the exact plan for the first on-air test. It is part of
+[MMDVM.md](MMDVM.md); the NXDN and P25 pages are [MMDVM-NXDN.md](MMDVM-NXDN.md)
+and [MMDVM-P25.md](MMDVM-P25.md).
+
+## How to turn it on
+
+YSF is refused unless the experimental setting is on. It is named
+`experimentalModes` in `station.radio.mmdvm` of `node.json`, defaults to off,
+and has no switch in the web UI on purpose: the UI shows "YSF (Not tested yet)"
+as a disabled choice. To try it, stop the node, edit `node.json`:
+
+```json
+"mmdvm": { "hatMode": "ysf", "experimentalModes": true, "rxFreqHz": 441000000 }
+```
+
+then start the node. The backend refuses `hatMode: "ysf"` on save without
+`experimentalModes`, and a node that loads such a file anyway runs DMR.
+
+## What was built
+
+| Piece | Where |
+|---|---|
+| Commands `YSF_DATA` 0x10, `YSF_LOST` 0x11, SET_CONFIG mode bit 0x04, SET_MODE 3, free-space field of GET_STATUS, low-deviation flag | `internal/native/radio/mmdvm/command.go`, `hatframes.go` |
+| Air frame to network voice and back | `internal/native/radio/mmdvm/hat_ysf.go`, using `internal/dv/ysf` |
+| Hat frames to the RF endpoint and the YSF client | `hatrx.go`, `internal/native/rf` (`Config.Codec`), `Engine.syncRF` |
+| Fake modem with YSF | `internal/native/radio/mmdvm/fake` |
+
+The driver is native Go written from the protocol; nothing is copied from other
+projects.
+
+## Implementation choices and the reason for each
+
+1. **The host builds the whole 120-byte air frame; the modem only modulates.**
+   `YSF_DATA` carries sync (5 bytes), FICH (25 bytes) and the 90-byte payload,
+   with no control byte. Reason: the modem firmware does no YSF framing for
+   transmit, and the repo already has the encoders (`internal/dv/ysf`) that the
+   network client uses, so one code path serves both.
+2. **Only DN (V/D mode 2, AMBE+2) voice is carried.** A DN frame holds five AMBE
+   frames, which is what the YSF network client sends and receives
+   (`CodecAMBE`, 7 bytes). Reason: the node's RF path moves one codec per radio
+   (AMBE for DMR, YSF DN and NXDN). No transcoding is needed and no vocoder.
+3. **VW (Voice FR, full-rate IMBE) frames are dropped, counted and logged.** The
+   driver counts them (`Driver.HatDropped`) and logs once per call at Info:
+   `mmdvm: YSF Voice FR (VW) frame dropped: only DN (AMBE+2) voice is carried; ...`. Reason:
+   silently losing audio would look like a broken radio; one line per call does
+   not flood the log. The call itself stays up, so DN frames that follow still
+   pass. The other direction is guarded in the RF endpoint: a network voice frame
+   whose codec is not the radio's is dropped and logged once per call.
+4. **A header frame starts the call, a terminator or YSF_LOST ends it.** The
+   source callsign comes from the CSD1 field of the header (the second 10 bytes).
+   Reason: that is where YSF puts it. A communications frame with no header
+   before it (late entry) starts a call with an empty source.
+5. **The destination field is written as `ALL`, the source as the station
+   callsign (upper case, padded to 10).** Reason: the network client does the
+   same; receivers show the source.
+6. **FICH on transmit: CS 2, FT 6, FN counting 0 to 6, DT 2 (V/D mode 2).** The
+   low-deviation bit of the FICH is not set. Reason: these are the values the
+   network client already puts in its frames; the bit belongs to the radio's own
+   deviation setting and is unverified.
+7. **A damaged FICH inside a call is treated as a DN communications frame.**
+   Reason: the FICH has Golay protection; a call that has started is far more
+   likely to be DN than anything else, and dropping the frame would cut audio.
+8. **A hat mode runs simplex, enables only its own mode in SET_CONFIG and sets
+   it with SET_MODE.** Reason: a dual-chip hat needs the chip set to one mode;
+   enabling other modes lets the firmware switch away mid-call. The abort path
+   sends SET_MODE idle then YSF again, so a stale transmit is cleared.
+9. **Transmit is implemented but stays inhibited by the node** (`AllowTX` is
+   false in `cmd/nodespot-node/modem.go`, as for DMR). Reason: the project's
+   standing rule for the preview, and nothing here has been on the air.
+10. **Transmit levels and low deviation are driver settings only** (`YSFLevel`
+    and `YSFLowDeviation` in `mmdvm.Config`); the node does not expose them yet.
+    Reason: the right values are what the on-air test finds; a UI field before
+    that would invite guessing.
+
+## Verified in software only
+
+- Frame builders and parsers: lengths, command bytes, rejection of short frames.
+- SET_CONFIG sets only the YSF bit; SET_MODE 3 is sent at start-up.
+- RX: a generated header, DN frames and terminator reach the sink as one call
+  with the right source and the exact AMBE bytes; `YSF_LOST` ends a call.
+- VW: frames are dropped, counted, logged once per call, and DN after them still
+  passes.
+- TX: network AMBE frames come out as header, communications frames with five
+  AMBE each (padded with silence), terminator; every frame decodes with the repo's
+  own decoder.
+- Transmit stays refused on a receive-only driver.
+- The RF endpoint drops and logs a foreign-codec frame once per call.
+
+All frames in the tests are made with the repo's own encoders, so a test can
+only prove the encoder and decoder agree with each other.
+
+## Not verified (assumptions that need the air)
+
+- The command bytes 0x10 and 0x11, the mode bit 0x04, SET_MODE 3 and the space
+  field position were written from memory of the protocol, not checked against a
+  modem. The first test is whether the modem ACKs SET_MODE 3 and reports YSF.
+- That the modem wants the sync bytes in `YSF_DATA` (it is assumed to take the
+  frame as built, 120 bytes).
+- That a real radio's FICH, CSD and DN frames decode the way the generated ones
+  do (bit order and interleave come from the repo's network-side code).
+- The RX offset and deviation needed for a clean decode.
+- DG-ID: the FICH carries it; the driver passes frames whatever the DG-ID is and
+  writes DG-ID 0 on transmit. Radios set to a DG-ID other than 0 may not open
+  their squelch on our transmit.
+- Voice quality of DN through the node (frame boundaries, silence padding).
+
+## On-air test plan
+
+Equipment: the hat on a dummy load first, power at the lowest setting, one YSF
+radio (a handheld) close by on a UHF channel inside the hat's band, and a
+second receiver or spectrum display if available. Use placeholder identities in
+any shared logs (N0CALL). Do each step before the next; stop at the first
+failure and record the log.
+
+1. **Start-up.** Set `hatMode: "ysf"`, `experimentalModes: true` and a receive
+   frequency. Start the node and read the modem card and log. Expected: modem
+   answers, mode YSF enabled, no NAK on SET_CONFIG or SET_MODE. A NAK means the
+   mode bit or mode number is wrong.
+2. **RX offset calibration.** Key the handheld in plain YSF DN with a known
+   callsign every few seconds. Run `nodespot-node calibrate` style sweeps
+   (receive only, power 0) over the offset range, one call per step, and note the
+   offsets where the header decodes (FICH Golay OK, callsign correct). Pick the
+   centre of the working range as `rxOffsetHz`. Repeat on a second frequency.
+   Record: working range width, and the callsign error rate at the centre.
+3. **Low and high deviation.** Receive the same call with the handheld set to
+   normal deviation and then to its narrow setting (and the hat's
+   `YSFLowDeviation` off, then on). Record which combination decodes cleanly. The
+   result decides whether `YSFLowDeviation` needs a setting in the node.
+4. **DN voice quality (RX).** Link the node to a YSF reflector (placeholder host
+   `ysf.example.net`) and a second node (placeholder 1997) listening. Talk 10
+   seconds with a counted phrase. Judge intelligibility; count dropped or
+   repeated frames in the log. A DN frame is five AMBE frames, so a lost frame
+   shows as a 100 ms gap.
+5. **VW drop.** Set the handheld to Voice FR (full rate) and key. Expected: the
+   call shows, no audio reaches the reflector, one log line "YSF Voice FR (VW)
+   frame dropped" per call, and `HatDropped` rises. Then switch back to DN and
+   confirm the next call passes.
+6. **FICH and DG-ID handling.** Set the handheld DG-ID to 0, then to 5, then to
+   99. Record whether the node still receives each. Expected: all pass (the node
+   ignores DG-ID). Check the FICH fields in a debug log: FI, CS, FN and FT should
+   count 0 to 6 in a long call.
+7. **TX (only after steps 1 to 6 pass, and only after a release enables
+   `AllowTX` for hat modes).** Into a dummy load, lowest level (`YSFLevel`
+   10%), send a call from the reflector side. Watch the handheld: it must open
+   squelch, show the source callsign and play intelligible audio. Raise the level
+   in steps while measuring deviation on a service monitor; record the level that
+   gives the radio's nominal deviation. Then check both deviation settings again.
+   Finally test the timeout and an abort by stopping the service mid-call: the
+   transmitter must drop within a second.
+8. **Results.** Record every number above in this page's "Verified" list and
+   remove the "Not tested yet" label in the UI only when steps 1 to 7 pass.
