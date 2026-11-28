@@ -104,7 +104,7 @@ const iface = (preset: string, audio: boolean, o: Record<string, unknown>) => ({
 const presets = [
   { name: 'shari', title: 'SHARI', description: 'The SHARI board: a CM108B sound chip and an SA818 radio module. PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input. The node programs the SA818.', defaults: iface('shari', true, { pttPin: 3, cos: 'gpio2', sa818: true }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
-  { name: 'mmdvm', title: 'MMDVM hat (early preview)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). Early preview: the node detects the hat and shows its status; it does not receive or transmit on RF yet.', defaults: iface('mmdvm', false, {}) },
+  { name: 'mmdvm', title: 'MMDVM hat (early preview)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). Early preview: the node receives from a handheld, and sends network calls over the hat when Allow transmit is on.', defaults: iface('mmdvm', false, {}) },
   { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
 ];
 const usbChip = radioPresent ? { chip: 'CM108B', usbId: '0d8c:0012', product: 'USB Audio Device' } : {};

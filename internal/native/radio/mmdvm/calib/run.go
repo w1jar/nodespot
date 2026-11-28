@@ -81,7 +81,7 @@ func (e errStandalone) Error() string { return standaloneNote(int(e)) }
 func (o Options) settings() (node.MMDVMSettings, string) {
 	if sa := o.Standalone; sa != nil {
 		ms := (*node.MMDVMConfig)(nil).Resolved()
-		ms.Duplex = false
+		ms.Duplex, ms.RFPower = false, 0
 		ms.RXFreqHz, ms.TXFreqHz, ms.RXOffsetHz = sa.RXFreq, sa.TXFreq, sa.Offset
 		if sa.Baud > 0 {
 			ms.Baud = sa.Baud

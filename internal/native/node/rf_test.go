@@ -145,9 +145,9 @@ func TestModemInfoReceiveStates(t *testing.T) {
 	}{
 		{"no frequency", 0, radio.ModemStatus{Open: true}, "detect", "Set the receive frequency"},
 		{"not open yet", 441000000, radio.ModemStatus{}, "configured", "simplex on slot 2"},
-		{"listening", 441000000, radio.ModemStatus{Open: true}, "listening", "Duplex receive needs transmit"},
+		{"listening", 441000000, radio.ModemStatus{Open: true}, "listening", "hears nothing from a handheld until it transmits"},
 		{"receiving", 441000000, radio.ModemStatus{Open: true,
-			RXCall: &radio.RXCall{Slot: 2, Src: 1234567, Dst: 91, Since: now}}, "receiving", "later release"},
+			RXCall: &radio.RXCall{Slot: 2, Src: 1234567, Dst: 91, Since: now}}, "receiving", "turn Allow transmit on for duplex"},
 	}
 	for _, c := range cases {
 		e, _ := rfEngine(t, nil, &testModem{st: c.st}, c.freq)

@@ -51,13 +51,13 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 
 | Pi-Star feature | nodespot status |
 | --- | --- |
-| DMR to BrandMeister | have (bm mode); RF side M3/M4 |
-| DMR to TGIF | have (tgif mode); RF side M3/M4 |
-| DMR to other Homebrew masters | have (dmr mode); RF side M3/M4 |
-| Duplex hat, two slots | M4 (a duplex hat hears nothing until it transmits) and M5 |
+| DMR to BrandMeister | have (bm mode); RF side M3 (receive) and M4 (transmit, to test on air) |
+| DMR to TGIF | have (tgif mode); RF side M3 (receive) and M4 (transmit, to test on air) |
+| DMR to other Homebrew masters | have (dmr mode); RF side M3 (receive) and M4 (transmit, to test on air) |
+| Duplex hat, two slots | M4 built, not yet tested on air (duplex wake-up, receive while the hat transmits); second slot M5 |
 | One network per slot (DMRGateway style) | M5 (fixed one network per slot); rewrite rules later |
-| DMR talkgroup changes from the radio (group call to a TG) | M4 |
-| BrandMeister Parrot (TG 9990) | have; RF test in M4 |
+| DMR talkgroup changes from the radio (group call to a TG) | M4 built, to test on air |
+| BrandMeister Parrot (TG 9990) | have; M4 on-air test still to do |
 | Last heard, now calling | have; "via RF" tag M3 |
 | Dashboard modem status (version, state, overflows) | M2, M6 |
 | Modem detection and info | M2 |
@@ -326,11 +326,11 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 
 | Setting | Notes |
 | --- | --- |
-| Preset `mmdvm` and the serial port | Detected; `/dev/serial0` by default |
+| Preset `mmdvm` and the serial port | `/dev/serial0` by default |
 | RX and TX frequency | Validated against the band table (see Regulatory) |
 | Offsets | RX and TX offset in Hz, for hats that need trimming |
-| RX and TX level, TX delay | Advanced |
-| RF power | Hotspot boards only; low default |
+| RX and TX level, TX invert | `rxLevel`, `txLevel` (default 50), `txInvert` (default on); in `node.json`, kept by the settings page. TX delay is fixed at 100 ms |
+| RF power | `rfPower`, default 100 (a Pi-Star-style default): set a low value before the first test |
 | Duplex | From the board, overridable |
 | Color code | 0 to 15, default 1 |
 | Slots | Default slot for simplex use and mode selection |
@@ -367,7 +367,7 @@ Read a Pi-Star backup zip: the MMDVMHost config for frequencies, color code, dup
 - **Frequency plan checks.** A built-in band table (the amateur bands the hat can cover, typically 2 m and 70 cm) rejects frequencies outside them. A warning, not a block, for frequencies inside satellite subbands and other segments where hotspots are discouraged. Region differences are an open item; the table is a sanity check, not legal advice.
 - **Timeouts.** The TX timeout is hard: network audio stops going to RF after `advanced.txTimeoutS`. A watchdog in the RF endpoint aborts TX if no frame has arrived from the network for 300 ms.
 - **Abort on failure.** On SIGTERM, a panic, a lost network or a serial error, the driver sends DMR_ABORT for both slots and DMR_START 0, and drops to idle mode.
-- **Low power.** The default RF power is the lowest the board offers.
+- **Low power.** The default RF power is 100 (as in Pi-Star), so set `rfPower` low before the first transmit test, into a dummy load.
 - **ID.** DMR transmissions carry the source DMR ID in the LC for every call. Whether a CW ID is also needed on RF, as on analog, depends on the region and is a decision for the owner; the analog station ID stays as it is for analog radios.
 - **No unattended TX on setup.** Test tones and calibration never key up without a dummy load warning.
 
@@ -449,13 +449,40 @@ sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1]
 - **Suggestion.** The lowest-BER point, then its contiguous neighbors within max(1 percentage point, 25% of the minimum); the suggestion is the middle of that run, rounded away from zero. It is flagged "edge" when the run touches the end of the sweep (widen the range) and "flat" when every point is good (any offset in the range works; nothing to tune).
 - **Retune.** `mmdvm.Driver.Retune` sends SET_MODE idle, SET_FREQ (power 0, the new RX and the same TX offset), SET_CONFIG (the same simplex RX-only config as setup) and SET_MODE DMR inside the driver's session, without closing the port. Each must be ACKed; a NAK is reported and the driver stays up. SET_CONFIG is what reaches the chip; idle then DMR alone left the old frequency (BER stayed flat on a real hat), see "Retuning the radio".
 
-- **Not included.** TX calibration and the firmware's own calibration modes (carrier, BER and RSSI tests) are not used. Transmit comes with M4.
+- **Not included.** TX calibration and the firmware's own calibration modes (carrier, BER and RSSI tests) are not used. Saving an RX offset does not touch the TX offset: the TX frequency is the transmit frequency (the receive frequency when unset) plus `txOffsetHz`, unchanged by the RX offset.
 
 ### M4: DMR TX and duplex
 
-- Allow transmit, TX path, timeouts, abort.
-- Duplex: answer the radio's wake-up CSBK by starting TX (DMR_START 1), then receive on both slots while the hat transmits its downlink.
-- **Test:** into a dummy load, lowest power, AT-D868UV close by. Private call to Parrot 9990; the reply plays on the handheld. Then a group call from the network side to a talkgroup in the handheld's receive group list. Check the TX timeout and abort with a long call and by stopping the service mid-call.
+Status: **built, not yet tested on air.** Everything below is covered by tests against the fake modem; the hat has not transmitted with this code.
+
+- **Allow transmit.** The existing `allowTx` switch (off by default, forced off on restore). With it off, or with no receive frequency, the node behaves exactly as in M3: RF power 0, simplex, the write filter that drops any transmit frame, and the endpoint receives only. With it on and a receive frequency set, the driver is the full one (`Settings.AllowTX`; `RXOnly` off) and `ModemInfo.transmit` is true. Calibrate always runs receive only, whatever the switch says.
+- **TX path.** A network call for slot 2 is written as DMR_DATA2: the header (LC and slot type), the voice bursts with the AMBE bytes unchanged, and the terminator, after SET_MODE DMR and DMR_START 1 in duplex. Each slot has a queue and a playout tick. The driver writes to the hat only while GET_STATUS reports space for that slot (more than one free, counting down, minus the frames written since the poll), so the hat's FIFO never overflows and no NAK 5 is expected. The rf endpoint's prebuffer fills gaps with silence.
+- **End of a call.** The terminator is queued after the last burst; after the hang (`TXHang`) the driver sends DMR_START 0 and SET_MODE idle, so the idle hat can report the next wake-up.
+- **TX timeout.** The endpoint stops network audio to RF after `advanced.txTimeoutS`. The driver has its own backstop, `Settings.TXTimeout` (default 180 s; the node sets it to the endpoint's timeout plus 2 s): when a call runs past it the driver queues the terminator, drops the rest of that call's audio, counts it (`txTimeouts` in the status) and logs a warning. A cut call never leaves the hat keyed.
+- **Abort.** `Abort` (service stop, serial error, panic path) sends DMR_ABORT for both slots, DMR_START 0 and SET_MODE idle. `AbortSlot(slot)` cuts one slot short (DMR_ABORT for that slot, then the terminator) and leaves the other alone. The rf endpoint uses it when a slot is unlinked mid network call (a mode change), and falls back to the normal end of transmission for a radio without it. A mode change during a call therefore stops the transmission at once instead of playing out the queue.
+- **Contention.** As in "Routing and contention": an RF call wins over a network call that has not started, a network call on the air is not cut by RF on the same slot, and the loop guard and hang apply unchanged.
+- **Duplex.** The hat is set up in duplex (SET_CONFIG with the duplex bit). A duplex hat hears nothing but the radio's wake-up CSBK while idle; the driver answers the first burst it hears with SET_MODE DMR and DMR_START 1, then receives while the hat transmits its downlink, and stops the downlink after the hang. Simplex still works: a simplex hat is put in DMR mode at start-up, and transmits on its one slot without DMR_START.
+- **Defaults** (used only where a setting is unset; saved values are never overridden): duplex on, `txInvert` on, RF power 100, `rxLevel` and `txLevel` 50, 115200 baud, `/dev/serial0`. TX delay is 100 ms in transmit mode. `txInvert`, `rxLevel` and `txLevel` are set in `node.json` (0 to 100 for the levels); the settings page keeps them when it saves.
+- **Calibrate and TX.** Saving an RX offset changes `rxOffsetHz` only. The TX frequency stays the transmit frequency (receive frequency when unset) plus `txOffsetHz`, so a calibrated RX offset does not move the transmit frequency. There is no TX calibration.
+
+Still to check on air:
+
+- The duplex wake-up: that the first burst the idle hat reports is the handheld's CSBK and that DMR_START 1 is answered in time for the handheld to send its voice.
+- That the handheld accepts the downlink: slot 2, color code, and the reply timing (no early clipping of the Parrot reply).
+- Which slot and talkgroup the network sends calls on (BrandMeister slot mapping) and the talkgroup subscription for the group-call test.
+- TX delay 100 ms and TX/RX levels 50 on this board.
+- The TX timeout and abort on a real hat (the fake modem cannot show a stuck carrier).
+
+**Hardware test (owner).** Dummy load on the hat's antenna port, no antenna. Set `rfPower` to a low value (for example 5) in Settings > Station > Radio first: the default is 100. Handheld close by, on the hat's frequency and color code, slot 2, receive group list with the test talkgroups and Parrot.
+
+1. Turn Allow transmit on, save, and wait for the node to restart. The modem card should say "Transmit is on".
+2. Private call to Parrot 9990. Speak a few seconds, release. The Parrot reply should play on the handheld. In the log: the wake-up, DMR_START 1, the header, the bursts and the terminator, with no NAK.
+3. A group call from the network side to a talkgroup in the handheld's receive group list (key up another station or use the network's test tool). The call should be heard on the handheld, and the dashboard should show it.
+4. Long call: hold the PTT on a group call longer than the TX timeout. Network audio to RF must stop at the timeout (the log shows the timeout), the hat must unkey, and the next call must work.
+5. Stop the service (`sudo systemctl stop nodespot-node`) while a call is playing to the handheld. The hat must unkey at once (the carrier detect LED or a spectrum view goes quiet) and the log shows the abort.
+6. Turn Allow transmit off again and repeat step 2: nothing should be sent, and the node should behave as in M3.
+
+Stop at once and check the wiring and the settings if the hat stays keyed, the handheld hears nothing, or the log shows NAKs.
 
 ### M5: second slot
 
@@ -493,6 +520,6 @@ sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1]
 ## Owner decisions
 
 1. **Networks:** all of the DMR networks nodespot already has: BrandMeister, TGIF and DMR - Other (Homebrew masters, including DMR+). Each slot can be linked to any of them.
-2. **Duplex:** the dual-slot hat runs duplex, with both slots in use. Because a duplex hat hears nothing from a handheld until it transmits, M3 receives in simplex and duplex arrives with transmit in M4.
+2. **Duplex:** the dual-slot hat runs duplex, with both slots in use. Because a duplex hat hears nothing from a handheld until it transmits, M3 receives in simplex and duplex arrives with transmit in M4 (built, to test on air).
 
 Smaller design choices (a CW ID on RF, a separate DMR hang time) are noted where they arise and decided when the milestone is built.

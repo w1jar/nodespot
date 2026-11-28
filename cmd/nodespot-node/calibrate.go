@@ -121,6 +121,11 @@ func runCalibrate(args []string, in io.Reader, out, stderr io.Writer) int {
 			}
 			return func() { _ = term.Restore(fd, old) }, nil
 		},
-		Settings: func(m node.MMDVMSettings) mmdvm.Settings { return modemSettings(m, log) },
+		// Calibrating only receives: the receive-only setup, whatever Allow
+		// transmit says.
+		Settings: func(m node.MMDVMSettings) mmdvm.Settings {
+			m.AllowTX = false
+			return modemSettings(m, log)
+		},
 	})
 }

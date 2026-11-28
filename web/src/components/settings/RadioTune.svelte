@@ -37,7 +37,7 @@
     try { const body = stationBody(st, sa818);
       if (sa818) body.radio = sa818Body(body.radio);
       if (info) body.radio = radioBody(body.radio, info.presets, isShari(info));
-      if (mmdvm) body.radio.mmdvm = mmdvmConfig(mf);
+      if (mmdvm) { const k = st.radio.mmdvm; body.radio.mmdvm = { ...mmdvmConfig(mf), ...(k?.txInvert !== undefined && { txInvert: k.txInvert }), ...(k?.rxLevel !== undefined && { rxLevel: k.rxLevel }), ...(k?.txLevel !== undefined && { txLevel: k.txLevel }) }; }
       await api.saveStation(body); await refreshNode(); await load(); toast('Radio settings saved'); } catch (e) { toastError(e); } finally { busy = false; }
   }
   // The frequency rules as a live message (the node checks the same rules); nothing else changes while it shows.
@@ -76,15 +76,15 @@
     </div>
     <div>
       <label class="label" for="rt-mm-rxoff">Receive offset (Hz)</label>
-      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="0" />
+      <input id="rt-mm-rxoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.rxOffsetHz} placeholder="100" />
     </div>
     <div>
       <label class="label" for="rt-mm-txoff">Transmit offset (Hz)</label>
-      <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="0" />
+      <input id="rt-mm-txoff" class="input tabular-nums" type="number" inputmode="numeric" min="-100000" max="100000" step="1" bind:value={mf.txOffsetHz} placeholder="100" />
     </div>
     <div>
       <label class="label" for="rt-mm-power">RF power (%)</label>
-      <input id="rt-mm-power" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={mf.rfPower} placeholder="0" />
+      <input id="rt-mm-power" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={mf.rfPower} placeholder="100" />
     </div>
     <div>
       <label class="label" for="rt-mm-cc">Color code</label>
@@ -95,10 +95,10 @@
       <input id="rt-mm-gpio" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="1023" step="1" bind:value={mf.resetGpio} placeholder="Not wired" />
     </div>
   </div>
-  <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. This preview receives only: it sends the hat the frequency with the transmit power at 0, so it never transmits.</p>
+  <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. With Allow transmit off the node only receives: it sends the hat the frequency with the transmit power at 0, so it never transmits. With it on, the RF power below is what the hat transmits at; test into a dummy load at a low power first.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
-  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. Duplex receive needs transmit, which comes in a later release; for now the node listens in simplex on slot 2. A duplex hat takes UHF only.</span></span></label>
-  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. This preview never transmits, whatever this says.</span></span></label>
+  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>
+  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. When on, calls from the network on slot 2 are sent over the hat (a transmitter on the air: use a dummy load and low power to test).</span></span></label>
   <p class="text-xs text-muted">Saving a change here restarts the node to reopen the modem.</p>
 {/snippet}
 

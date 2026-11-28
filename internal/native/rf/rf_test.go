@@ -25,12 +25,13 @@ type fakeRadio struct {
 	writes chan network.VoiceFrame
 	ends   chan int
 	aborts chan struct{}
+	cuts   chan int
 }
 
 func newFakeRadio(slots int) *fakeRadio {
 	return &fakeRadio{slots: slots, runs: make(chan network.Sink, 1), runErr: make(chan error, 1),
 		starts: make(chan network.CallHeader, 16), writes: make(chan network.VoiceFrame, 1024),
-		ends: make(chan int, 16), aborts: make(chan struct{}, 16)}
+		ends: make(chan int, 16), aborts: make(chan struct{}, 16), cuts: make(chan int, 16)}
 }
 
 func (r *fakeRadio) Slots() int { return r.slots }
@@ -52,6 +53,7 @@ func (r *fakeRadio) StartTX(h network.CallHeader) error {
 }
 func (r *fakeRadio) WriteVoice(f network.VoiceFrame) error { r.writes <- f; return nil }
 func (r *fakeRadio) EndTX(slot int) error                  { r.ends <- slot; return nil }
+func (r *fakeRadio) AbortSlot(slot int) error              { r.cuts <- slot; return nil }
 func (r *fakeRadio) Abort()                                { r.aborts <- struct{}{} }
 func (r *fakeRadio) Status() radio.ModemStatus             { return radio.ModemStatus{} }
 func (r *fakeRadio) Close() error                          { return nil }
@@ -693,4 +695,56 @@ func TestRunTwice(t *testing.T) {
 	if err := h.e.Run(context.Background()); !errors.Is(err, ErrRunning) {
 		t.Errorf("second Run: %v", err)
 	}
+}
+
+// Unlinking a slot while a network call is on the air cuts that slot short
+// at once (AbortSlot) instead of letting the queued audio play out.
+func TestUnlinkCutsNetworkCall(t *testing.T) {
+	h := start(t, 2, Config{})
+	m := h.m[0]
+	m.header(5, src)
+	for i := range 3 {
+		m.frame(5, i)
+	}
+	recv(t, h.r.starts, "StartTX")
+	h.sync()
+	if err := h.e.Link(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	if slot := recv(t, h.r.cuts, "AbortSlot"); slot != 1 {
+		t.Errorf("AbortSlot(%d)", slot)
+	}
+	none(t, h.r.ends, "EndTX")
+}
+
+// noCutRadio is a radio that cannot cut one slot short.
+type noCutRadio struct{ *fakeRadio }
+
+func (noCutRadio) AbortSlot() {} // hides fakeRadio.AbortSlot
+
+// A radio with no AbortSlot gets the normal end of transmission instead.
+func TestUnlinkWithoutAbortSlot(t *testing.T) {
+	r := newFakeRadio(2)
+	clk := &clock{t: time.Unix(1_800_000_000, 0)}
+	e := New(noCutRadio{r}, Config{Now: clk.Now, Tick: time.Hour})
+	m := newFakeMode("DMRA")
+	if err := e.Link(1, m); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, m.frames, "SetFrames")
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- e.Run(ctx) }()
+	defer func() { cancel(); recv(t, done, "Run to return") }()
+	recv(t, r.runs, "radio Run")
+	m.header(5, src)
+	for i := range 3 {
+		m.frame(5, i)
+	}
+	recv(t, r.starts, "StartTX")
+	if err := e.Link(1, nil); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, r.ends, "EndTX")
+	none(t, r.cuts, "AbortSlot")
 }

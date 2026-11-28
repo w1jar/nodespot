@@ -1,7 +1,7 @@
 <script lang="ts">
   // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the admin actions
   // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). Early preview: the
-  // node sets up the hat in simplex and passes DMR calls heard from a handheld on slot 2 to the linked DMR network. It never transmits on RF yet.
+  // node sets up the hat in simplex and passes DMR calls heard from a handheld on slot 2 to the linked DMR network. It transmits on RF only when Allow transmit is on.
   import { api } from '../../lib/api';
   import { isAdmin } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
@@ -42,7 +42,7 @@
     <h2 class="text-base font-semibold">MMDVM modem</h2>
     <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{modemStateText(m)}</span>
   </div>
-  <p class="text-xs text-muted">Early preview: the node sets up the hat in simplex and passes DMR calls heard from a handheld on slot 2 to the linked DMR network. It never transmits on RF yet.</p>
+  <p class="text-xs text-muted">Early preview: the node sets up the hat in simplex and passes DMR calls heard from a handheld on slot 2 to the linked DMR network. It transmits on RF only when Allow transmit is on.</p>
 
   {#if m?.running}
     <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">

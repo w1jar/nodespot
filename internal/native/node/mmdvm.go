@@ -15,6 +15,11 @@ const (
 	DefaultMMDVMDevice    = "/dev/serial0"
 	DefaultMMDVMBaud      = 115200
 	DefaultMMDVMColorCode = 1
+	// DefaultMMDVMRFPower, DefaultMMDVMLevel and the TX invert default are
+	// what a typical Pi-Star setup uses (RFLevel 100, RX and TX levels 50,
+	// TXInvert on). They apply only where the setting is unset.
+	DefaultMMDVMRFPower = 100
+	DefaultMMDVMLevel   = 50
 	// MaxMMDVMOffsetHz bounds the RX and TX trim offsets.
 	MaxMMDVMOffsetHz = 100000
 	// MinMMDVMFreqHz and MaxMMDVMFreqHz are a sanity range, not a band
@@ -44,9 +49,16 @@ type MMDVMConfig struct {
 	TXFreqHz   uint32 `json:"txFreqHz,omitempty"`
 	RXOffsetHz int    `json:"rxOffsetHz,omitempty"`
 	TXOffsetHz int    `json:"txOffsetHz,omitempty"`
-	// RFPower is the transmit level in percent, 0 to 100 (unset: 0, the
-	// lowest the board offers).
+	// RFPower is the transmit level in percent, 0 to 100 (unset: 100, as a
+	// typical Pi-Star setup). It is sent to the hat only while Allow
+	// transmit is on; a receive-only modem always gets 0.
 	RFPower *int `json:"rfPower,omitempty"`
+	// TXInvert inverts the modem's transmit signal (unset: on). RXLevel and
+	// TXLevel are the receive and DMR transmit levels in percent, 0 to 100
+	// (unset: 50).
+	TXInvert *bool `json:"txInvert,omitempty"`
+	RXLevel  *int  `json:"rxLevel,omitempty"`
+	TXLevel  *int  `json:"txLevel,omitempty"`
 	// ColorCode is the DMR color code, 0 to 15 (default 1).
 	ColorCode *int `json:"colorCode,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
@@ -68,12 +80,16 @@ type MMDVMSettings struct {
 	RFPower    int    `json:"rfPower"`
 	ColorCode  int    `json:"colorCode"`
 	AllowTX    bool   `json:"allowTx"`
+	TXInvert   bool   `json:"txInvert"`
+	RXLevel    int    `json:"rxLevel"`
+	TXLevel    int    `json:"txLevel"`
 	ResetGPIO  *int   `json:"resetGpio,omitempty"`
 }
 
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
-	s := MMDVMSettings{Device: DefaultMMDVMDevice, Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode}
+	s := MMDVMSettings{Device: DefaultMMDVMDevice, Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel}
 	if m == nil {
 		return s
 	}
@@ -93,6 +109,13 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		s.ColorCode = *m.ColorCode
 	}
 	s.AllowTX = m.AllowTX
+	s.TXInvert = on(m.TXInvert, true)
+	if m.RXLevel != nil {
+		s.RXLevel = *m.RXLevel
+	}
+	if m.TXLevel != nil {
+		s.TXLevel = *m.TXLevel
+	}
 	if m.ResetGPIO != nil {
 		v := *m.ResetGPIO
 		s.ResetGPIO = &v
@@ -181,6 +204,11 @@ func (m *MMDVMConfig) validate() []error {
 	if m.RFPower != nil && (*m.RFPower < 0 || *m.RFPower > 100) {
 		errs = append(errs, errors.New("MMDVM: RF power must be 0 to 100%"))
 	}
+	for name, v := range map[string]*int{"receive level": m.RXLevel, "transmit level": m.TXLevel} {
+		if v != nil && (*v < 0 || *v > 100) {
+			errs = append(errs, fmt.Errorf("MMDVM: %s must be 0 to 100%%", name))
+		}
+	}
 	if m.ColorCode != nil && (*m.ColorCode < 0 || *m.ColorCode > 15) {
 		errs = append(errs, errors.New("MMDVM: color code must be 0 to 15"))
 	}
@@ -213,10 +241,12 @@ type ModemInfo struct {
 	Baud      int    `json:"baud"`
 	// DetectOnly is true when no receive frequency is set: the node only
 	// identifies and watches the modem. Receive is true when it is set up
-	// to receive DMR (simplex, receive only; it never transmits in this
-	// release).
+	// to receive DMR. Transmit is true when Allow transmit is on as well:
+	// the node then also sends network calls to RF, and a duplex modem runs
+	// duplex.
 	DetectOnly bool `json:"detectOnly"`
 	Receive    bool `json:"receive"`
+	Transmit   bool `json:"transmit"`
 	// RXState is "" (not running), "detect", "configured" (set up, the
 	// modem not open yet), "listening" or "receiving".
 	RXState string `json:"rxState,omitempty"`
@@ -278,7 +308,7 @@ func (e *Engine) ModemInfo() ModemInfo {
 	}
 	rxHz, _, receive := cur.ModemFreq()
 	mi := ModemInfo{Configured: radio.Preset(r.Preset) == radio.PresetMMDVM, Running: e.o.Modem != nil,
-		Device: cur.Device, Baud: cur.Baud, DetectOnly: !receive, Receive: receive}
+		Device: cur.Device, Baud: cur.Baud, DetectOnly: !receive, Receive: receive, Transmit: receive && cur.AllowTX}
 	if e.o.Modem == nil {
 		return mi
 	}
@@ -297,8 +327,11 @@ func (e *Engine) ModemInfo() ModemInfo {
 		mi.RXState = "listening"
 	}
 	if receive {
-		if cur.Duplex {
-			mi.Notes = append(mi.Notes, "Duplex receive needs transmit, which comes in a later release. For now the modem listens in simplex on slot 2.")
+		if cur.Duplex && !cur.AllowTX {
+			mi.Notes = append(mi.Notes, "A duplex hat hears nothing from a handheld until it transmits. With Allow transmit off the modem listens in simplex on slot 2; turn Allow transmit on for duplex.")
+		}
+		if cur.AllowTX {
+			mi.Notes = append(mi.Notes, "Transmit is on: network calls on slot 2 are sent over the hat.")
 		}
 		if !s.Open && s.DuplexCapable && rxHz < mmdvm.UHFMinHz {
 			mi.Notes = append(mi.Notes, "A dual-chip hat takes only UHF (420 MHz and up).")

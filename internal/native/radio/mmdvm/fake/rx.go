@@ -99,3 +99,21 @@ func (m *Modem) PlayCall(ctx context.Context, c RXCall) error {
 	}
 	return nil
 }
+
+// InjectWakeUp sends what an idle duplex hat reports when a radio wakes it
+// up: one MS-sourced data-sync CSBK burst with the color code, on slot 1 or
+// 2, as DMR_DATA with control 0x43. Like the firmware it reports nothing
+// ([ErrNoRX]) unless the modem is configured, idle and in duplex; once the
+// host has started the downlink the radio's voice is heard instead.
+func (m *Modem) InjectWakeUp(slot int, cc uint8) error {
+	m.mu.Lock()
+	ok := m.configured && m.duplex && !m.tx && (m.mode == mmdvm.ModeIdle || m.mode == mmdvm.ModeDMR)
+	m.mu.Unlock()
+	if !ok {
+		return ErrNoRX
+	}
+	var b dmr.Burst
+	b.PutSync(dmr.SyncMSData)
+	b.PutSlotType(dmr.SlotType{CC: cc, DataType: dmr.DataCSBK})
+	return m.InjectDMR(slot, mmdvm.Control(dmr.FrameDataSync, uint8(dmr.DataCSBK)), b)
+}

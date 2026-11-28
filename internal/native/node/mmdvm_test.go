@@ -34,7 +34,8 @@ func ip(v int) *int { return &v }
 
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
-	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1}
+	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
@@ -89,6 +90,9 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"power", MMDVMConfig{RFPower: ip(101)}, "RF power"},
 		{"color code", MMDVMConfig{ColorCode: ip(16)}, "color code"},
 		{"reset gpio", MMDVMConfig{ResetGPIO: ip(-1)}, "reset GPIO"},
+		{"rx level", MMDVMConfig{RXLevel: ip(101)}, "level"},
+		{"tx level", MMDVMConfig{TXLevel: ip(-1)}, "level"},
+		{"levels set", MMDVMConfig{RXLevel: ip(0), TXLevel: ip(100), TXInvert: bp(false)}, ""},
 	}
 	for _, tc := range cases {
 		m := tc.m
@@ -124,9 +128,14 @@ func TestMMDVMConfigLoads(t *testing.T) {
 
 func mmdvmEngine(t *testing.T, m Modem, changed func()) *Engine {
 	t.Helper()
+	return mmdvmEngineWith(t, m, changed, nil)
+}
+
+func mmdvmEngineWith(t *testing.T, m Modem, changed func(), mm *MMDVMConfig) *Engine {
+	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes = nil
-	cfg.Station.Radio = RadioConfig{Preset: "mmdvm"}
+	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mm}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
 		Modem: m, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(), RadioChanged: changed, Now: time.Now,
@@ -202,7 +211,8 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 	}{
 		{"nothing", func(*RadioConfig) {}, false},
 		{"defaults spelled out", func(r *RadioConfig) {
-			r.MMDVM = &MMDVMConfig{Device: "/dev/serial0", Baud: 115200, ColorCode: ip(1)}
+			r.MMDVM = &MMDVMConfig{Device: "/dev/serial0", Baud: 115200, ColorCode: ip(1), RFPower: ip(100),
+				TXInvert: bp(true), RXLevel: ip(50), TXLevel: ip(50)}
 		}, false},
 		{"device", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{Device: "/dev/ttyAMA0"} }, true},
 		{"color code", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{ColorCode: ip(2)} }, true},
@@ -232,5 +242,29 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 				t.Fatalf("restart asked %v, status %v, want %v", got, e.Status().RestartRequired, tt.want)
 			}
 		})
+	}
+}
+
+// Transmit shows in the modem info only with a receive frequency and Allow
+// transmit on; the notes say which mode the hat is in.
+func TestModemInfoTransmit(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		m    MMDVMConfig
+		want bool
+	}{
+		{"off", MMDVMConfig{RXFreqHz: 441000000}, false},
+		{"on", MMDVMConfig{RXFreqHz: 441000000, AllowTX: true}, true},
+		{"on, no frequency", MMDVMConfig{AllowTX: true}, false},
+	} {
+		m := &testModem{st: radio.ModemStatus{Open: true, DuplexCapable: true, Duplex: true}}
+		mi := mmdvmEngineWith(t, m, nil, &tc.m).ModemInfo()
+		if mi.Transmit != tc.want {
+			t.Errorf("%s: transmit %v", tc.name, mi.Transmit)
+		}
+		notes := strings.Join(mi.Notes, "|")
+		if got := strings.Contains(notes, "Transmit is on"); got != tc.want {
+			t.Errorf("%s: notes %q", tc.name, notes)
+		}
 	}
 }

@@ -20,6 +20,10 @@
 //     and its remaining frames dropped; a network call longer than
 //     TXTimeout is ended on the radio and the slot is held until the
 //     network call ends.
+//   - Unlink (the active mode changes): a network call on the air is cut
+//     short with the radio's AbortSlot when it has one (the queued frames
+//     are dropped and the call ends at once), otherwise ended behind its
+//     queued frames; a call still prebuffering is dropped.
 //   - Frame timeout: a call with no frame for FrameTimeout ends.
 //   - Loop guard: a network call whose source ID is that of the slot's RF
 //     call that ended within LoopGuard is dropped, and so is an RF call
@@ -673,9 +677,7 @@ func (e *Endpoint) netVoice(s *slot, data []byte, now time.Time) {
 			s.netCut = true
 			s.st.Timeouts++
 			e.log.Info("rf: network call cut by the TX timeout", "slot", s.n, "src", s.netHdr.SrcID)
-			if err := e.r.EndTX(s.n); err != nil {
-				s.st.Errors++
-			}
+			e.stopTX(s, false)
 			return
 		}
 		e.write(s, data)
@@ -719,21 +721,41 @@ func (e *Endpoint) write(s *slot, data []byte) {
 func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	switch s.state {
 	case StatePending:
-		if len(s.pre) > 0 && !s.netCut {
-			e.startNetTX(s, now) // a call shorter than the prebuffer
+		// A call shorter than the prebuffer still goes out when it ended
+		// by itself; one cut off (hang false: the mode was unlinked) does
+		// not start on the air now.
+		if hang && len(s.pre) > 0 && !s.netCut {
+			e.startNetTX(s, now)
 		}
 	case StateNet:
 	default:
 		return
 	}
 	if s.state == StateNet && !s.netCut {
-		if err := e.r.EndTX(s.n); err != nil {
-			s.st.Errors++
-		}
+		e.stopTX(s, !hang)
 	}
 	s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	s.pre, s.txCall = nil, 0
 	e.toHang(s, now, false, hang)
+}
+
+// slotAborter is a radio that can cut one slot's transmission short.
+type slotAborter interface{ AbortSlot(slot int) error }
+
+// stopTX ends the slot's transmission on the radio. With cut set (the mode
+// behind the call went away) a radio that can drops what is still queued
+// and ends the call at once; otherwise the call ends behind its queued
+// frames.
+func (e *Endpoint) stopTX(s *slot, cut bool) {
+	var err error
+	if a, ok := e.r.(slotAborter); ok && cut {
+		err = a.AbortSlot(s.n)
+	} else {
+		err = e.r.EndTX(s.n)
+	}
+	if err != nil {
+		s.st.Errors++
+	}
 }
 
 // dropNet forgets the pending network call: its frames are ignored.

@@ -192,11 +192,12 @@ export interface Station {
   advanced: StationAdvanced;
   active?: { mode: string; target?: Target };
 }
-/** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, color code 1, transmit off. Frequencies in Hz. */
+/** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, RF power 100, color code 1, TX invert on, levels 50, transmit off. Frequencies in Hz. txInvert, rxLevel and txLevel are set in node.json only; the form keeps them. */
 export interface MMDVMConfig {
   device?: string; baud?: number; duplex?: boolean;
   rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
   rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
+  txInvert?: boolean; rxLevel?: number; txLevel?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */
@@ -208,6 +209,8 @@ export interface ModemInfo {
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
   /** True when a receive frequency is set and the node listens (simplex, slot 2). */
   receive?: boolean;
+  /** True when Allow transmit is on and the node sends network calls on slot 2 over the hat. */
+  transmit?: boolean;
   /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
   rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
   rxCall?: ModemCall;

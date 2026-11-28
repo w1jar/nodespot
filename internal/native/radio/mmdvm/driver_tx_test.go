@@ -1,0 +1,312 @@
+package mmdvm_test
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
+	"github.com/w1jar/nodespot/internal/native/radio/mmdvm/fake"
+)
+
+// decodeBursts decodes the BS-sourced bursts a duplex modem was given.
+func decodeBursts(bursts []dmr.Burst) (lc dmr.LC, voice []dmr.AMBE, ended bool) {
+	rx := dmr.NewRX()
+	vseq := 0
+	for _, b := range bursts {
+		s, _ := dmr.MatchSync(&b, dmr.SyncMaxBitError)
+		var res dmr.RXResult
+		switch s {
+		case dmr.SyncBSData:
+			st, _ := b.SlotType()
+			res = rx.Push(dmr.FrameDataSync, uint8(st.DataType), &b)
+		case dmr.SyncBSVoice:
+			vseq = 0
+			res = rx.Push(dmr.FrameVoiceSync, 0, &b)
+		default:
+			vseq++
+			res = rx.Push(dmr.FrameVoice, uint8(vseq), &b)
+		}
+		if res.LCValid {
+			lc = res.LC
+		}
+		if res.HasVoice {
+			voice = append(voice, res.Voice[:]...)
+		}
+		ended = ended || res.End
+	}
+	return lc, voice, ended
+}
+
+// A network call for slot 2 reaches the serial side as DMR_DATA2 frames: the
+// header, the voice bursts with the AMBE bytes unchanged, and the terminator,
+// after SET_MODE DMR and DMR_START 1, with nothing on slot 1.
+func TestNetworkCallFrames(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, nil)
+	h.waitOpen()
+	ambe := testAMBE(12)
+	if err := h.d.StartTX(network.CallHeader{Call: 11, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range ambe {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 11, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	want := len(voiceCall(ambe, false))
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) >= want })
+	lc, got, ended := decodeBursts(h.m.Sent(2))
+	if lc.Src != testSrc || lc.Dst != testTG || lc.Private() || !ended {
+		t.Errorf("LC %+v ended %v", lc, ended)
+	}
+	if len(got) < len(ambe) {
+		t.Fatalf("%d frames on the air, want %d", len(got), len(ambe))
+	}
+	for i, a := range ambe {
+		if got[i] != a {
+			t.Fatalf("frame %d: % X, want % X", i, got[i], a)
+		}
+	}
+	if n := len(h.m.Sent(1)); n != 0 {
+		t.Errorf("%d bursts on slot 1", n)
+	}
+	cmds := h.m.Commands()
+	mode, st, data := cmdIndex(cmds, mmdvm.CmdSetMode, mmdvm.ModeDMR), cmdIndex(cmds, mmdvm.CmdDMRStart, 1), cmdIndex(cmds, mmdvm.CmdDMRData2)
+	if mode < 0 || st < mode || data < st {
+		t.Errorf("SET_MODE DMR at %d, DMR_START 1 at %d, first data at %d", mode, st, data)
+	}
+	if s := h.d.Status(); s.NAKs != 0 || !s.TXAllowed {
+		t.Errorf("status %+v", s)
+	}
+}
+
+// The driver never writes into a full FIFO: with a small FIFO that drains
+// slowly, a long call arrives complete, in order, with no NAK 5 and no
+// overflow flag, and the FIFO never holds more than it can.
+func TestFIFOSpaceRespected(t *testing.T) {
+	const space = 4
+	h := start(t, fake.Options{Space: space}, nil)
+	h.waitOpen()
+	ambe := testAMBE(45)
+	if err := h.d.StartTX(network.CallHeader{Call: 4, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range ambe {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 4, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	want := len(voiceCall(ambe, false))
+	for len(h.m.Sent(2)) < want {
+		h.waitModem(func(s fake.State) bool { return s.FIFO[1] > 0 || len(h.m.Sent(2)) >= want })
+		if f := h.m.State().FIFO[1]; f > space {
+			t.Fatalf("FIFO holds %d of %d", f, space)
+		}
+		h.m.Drain(2, 2) // the air takes two bursts at a time
+		time.Sleep(time.Millisecond)
+	}
+	if s := h.d.Status(); s.NAKs != 0 || s.TXOverflows != 0 || s.Dropped != 0 {
+		t.Errorf("NAKs %d, overflows %d, dropped %d (%s)", s.NAKs, s.TXOverflows, s.Dropped, s.Error)
+	}
+	if _, got, ended := decodeBursts(h.m.Sent(2)); !ended || len(got) < len(ambe) {
+		t.Errorf("%d frames, ended %v", len(got), ended)
+	} else {
+		for i, a := range ambe {
+			if got[i] != a {
+				t.Fatalf("frame %d differs", i)
+			}
+		}
+	}
+}
+
+// A transmission longer than the TX timeout is ended with a terminator, the
+// rest of its audio is dropped, and the modem is not left keyed: the next
+// call goes out normally.
+func TestTXTimeout(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.TXTimeout = 60 * time.Millisecond
+		s.TXHang = 20 * time.Millisecond
+	})
+	h.waitOpen()
+	if err := h.d.StartTX(network.CallHeader{Call: 1, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range testAMBE(6) {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.waitModem(func(fake.State) bool { return h.d.Status().TXTimeouts == 1 })
+	h.waitModem(func(fake.State) bool { _, _, ended := decodeBursts(h.m.Sent(2)); return ended })
+	n := len(h.m.Sent(2))
+	// More audio for the cut call is dropped, not an error and not on air.
+	for _, a := range testAMBE(9) {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The hat is released although the call was never ended.
+	h.waitModem(func(s fake.State) bool { return !s.TX && s.Mode == mmdvm.ModeIdle })
+	if got := len(h.m.Sent(2)); got != n {
+		t.Errorf("%d bursts after the timeout, %d before", got, n)
+	}
+	if st := h.d.Status(); st.TXTimeouts != 1 {
+		t.Errorf("timeouts %d", st.TXTimeouts)
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Errorf("EndTX of the cut call: %v", err)
+	}
+	// A new call transmits again.
+	if err := h.d.StartTX(network.CallHeader{Call: 2, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.TX && len(h.m.Sent(2)) > n })
+}
+
+// Abort drops everything queued and releases the modem; AbortSlot cuts one
+// slot short and leaves the other alone.
+func TestAbortSlot(t *testing.T) {
+	h := start(t, fake.Options{Space: 4}, nil)
+	h.waitOpen()
+	for slot := 1; slot <= 2; slot++ {
+		if err := h.d.StartTX(network.CallHeader{Call: uint64(slot), SrcID: testSrc, TG: testTG, Slot: slot}); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range testAMBE(30) {
+			if err := h.d.WriteVoice(network.VoiceFrame{Call: uint64(slot), Data: a[:]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	h.waitModem(func(s fake.State) bool { return s.FIFO == [2]int{3, 3} })
+	before := len(h.m.Sent(2))
+	if err := h.d.AbortSlot(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.Aborts == [2]int{0, 1} })
+	// The terminator follows the abort, and the audio queued behind it never
+	// goes out.
+	h.m.Drain(2, 4)
+	h.waitModem(func(fake.State) bool { _, _, ended := decodeBursts(h.m.Sent(2)); return ended })
+	cmds := h.m.Commands()
+	if cmdIndex(cmds, mmdvm.CmdDMRAbort, 2) < 0 || cmdIndex(cmds, mmdvm.CmdDMRAbort, 1) >= 0 {
+		t.Error("DMR_ABORT is not for slot 2 only")
+	}
+	if got := len(h.m.Sent(2)); got > before+2 {
+		t.Errorf("%d bursts on slot 2 after the abort (%d before)", got-before, before)
+	}
+	// Slot 1 plays on.
+	n := len(h.m.Sent(1))
+	h.m.Drain(1, 4)
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(1)) > n })
+	if err := h.d.WriteVoice(network.VoiceFrame{Call: 2, Data: make([]byte, 7)}); !errors.Is(err, mmdvm.ErrNoCall) {
+		t.Errorf("write to the aborted call: %v", err)
+	}
+	if err := h.d.AbortSlot(3); !errors.Is(err, mmdvm.ErrBadSlot) {
+		t.Errorf("slot 3: %v", err)
+	}
+	// Abort of everything.
+	h.d.Abort()
+	h.waitModem(func(s fake.State) bool { return !s.TX && s.Mode == mmdvm.ModeIdle && s.Aborts[0] >= 1 })
+}
+
+// With transmit not allowed nothing reaches the modem to transmit: no calls,
+// no DMR_START, no DMR_DATA, even when a radio wakes the hat or audio is
+// offered.
+func TestTXOffSendsNothing(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.AllowTX = false })
+	h.waitOpen()
+	if err := h.d.StartTX(network.CallHeader{Call: 1, Slot: 2}); !errors.Is(err, mmdvm.ErrTXInhibited) {
+		t.Fatalf("StartTX: %v", err)
+	}
+	if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: make([]byte, 7)}); !errors.Is(err, mmdvm.ErrNoCall) {
+		t.Errorf("WriteVoice: %v", err)
+	}
+	if err := h.m.InjectWakeUp(1, 1); err != nil {
+		t.Fatal(err)
+	}
+	n := h.m.Count(mmdvm.CmdGetStatus)
+	h.waitModem(func(fake.State) bool { return h.m.Count(mmdvm.CmdGetStatus) >= n+5 })
+	for _, c := range []byte{mmdvm.CmdDMRStart, mmdvm.CmdDMRData1, mmdvm.CmdDMRData2, mmdvm.CmdDMRShortLC} {
+		if h.m.Count(c) != 0 {
+			t.Errorf("%s sent with transmit off", mmdvm.CommandName(c))
+		}
+	}
+	if s := h.m.State(); s.TX || s.Mode == mmdvm.ModeDMR {
+		t.Errorf("modem %+v", s)
+	}
+	if h.d.Status().TXAllowed {
+		t.Error("status says transmit is allowed")
+	}
+}
+
+// A duplex hat that hears the radio's wake-up CSBK starts its downlink
+// (SET_MODE DMR, DMR_START 1); the radio's call is then received, and the
+// downlink stops again after the hang with the modem back to idle, ready for
+// the next wake-up.
+func TestDuplexWakeUp(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.TXHang = 150 * time.Millisecond })
+	h.waitOpen()
+	// Before the wake-up a duplex hat hears no voice.
+	if err := h.m.PlayCall(h.ctx, fake.RXCall{Src: testSrc, Dst: testTG, CC: 1}); !errors.Is(err, fake.ErrNoRX) {
+		t.Fatalf("PlayCall before the wake-up: %v", err)
+	}
+	if err := h.m.InjectWakeUp(1, 1); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.TX && s.Mode == mmdvm.ModeDMR })
+	cmds := h.m.Commands()
+	if cmdIndex(cmds, mmdvm.CmdSetMode, mmdvm.ModeDMR) < 0 || cmdIndex(cmds, mmdvm.CmdDMRStart, 1) < 0 {
+		t.Error("no SET_MODE DMR and DMR_START 1")
+	}
+	if n := h.m.Count(mmdvm.CmdDMRData1) + h.m.Count(mmdvm.CmdDMRData2); n != 0 {
+		t.Errorf("%d data frames sent for a wake-up", n)
+	}
+	// Now the radio's call is heard on its slot.
+	call := fake.RXCall{Slot: 1, Src: testSrc, Dst: testTG, CC: 1, AMBE: testAMBE(6), Interval: time.Millisecond}
+	if err := h.m.PlayCall(h.ctx, call); err != nil {
+		t.Fatal(err)
+	}
+	if hd := h.s.expect(t, h.ctx, "header").h; hd.Src != "1234567" || hd.TG != testTG || hd.Slot != 1 {
+		t.Errorf("header %+v", hd)
+	}
+	for range 6 {
+		h.s.expect(t, h.ctx, "voice")
+	}
+	h.s.expect(t, h.ctx, "end")
+	// The downlink stops after the hang and the modem idles.
+	h.waitModem(func(s fake.State) bool { return !s.TX && s.Mode == mmdvm.ModeIdle })
+	if cmdIndex(h.m.Commands(), mmdvm.CmdDMRStart, 0) < 0 {
+		t.Error("no DMR_START 0")
+	}
+	// The next wake-up works again.
+	if err := h.m.InjectWakeUp(2, 1); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(s fake.State) bool { return s.TX })
+	if st := h.d.Status(); st.NAKs != 0 {
+		t.Errorf("NAKs %d: %s", st.NAKs, st.Error)
+	}
+}
+
+// A simplex modem with transmit allowed is put in DMR mode at start-up so
+// it listens, and transmits on its one slot with no DMR_START.
+func TestSimplexTXSetup(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.Modem.Duplex = false })
+	h.waitOpen()
+	if cmdIndex(h.m.Commands(), mmdvm.CmdSetMode, mmdvm.ModeDMR) < 0 {
+		t.Error("no SET_MODE DMR in simplex")
+	}
+	if err := h.m.PlayCall(h.ctx, fake.RXCall{Src: testSrc, Dst: testTG, CC: 1, AMBE: testAMBE(3), Interval: time.Millisecond}); err != nil {
+		t.Fatalf("a simplex hat hears at once: %v", err)
+	}
+	h.s.expect(t, h.ctx, "header")
+}
