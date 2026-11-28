@@ -1,4 +1,5 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
+import { isMMDVM } from './mmdvm.ts';
 import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NowCall, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
@@ -131,8 +132,24 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
 }
 
 /** True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered. */
-export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null): boolean {
+export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string): boolean {
+  if (isMMDVM(preset)) return false; // with the hat, DMR frames pass as they are and the other modes get no RF calls yet
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
+}
+
+/** The DMR networks: with the MMDVM hat they take the RF calls as raw AMBE frames, with no vocoder. */
+export const MMDVM_DMR_MODES = ['bm', 'dmr', 'tgif'] as const;
+
+/** The modes that would need the software AMBE vocoder with the hat once RF calls pass between modes (not in this preview). */
+export const MMDVM_VOCODER_MODES = ['p25', 'm17', 'allstar', 'echolink'] as const;
+
+/** True when RF calls of the hat would need the vocoder to reach this mode (for later; nothing passes yet). */
+export const mmdvmWouldNeedVocoder = (name: string | undefined): boolean => (MMDVM_VOCODER_MODES as readonly string[]).includes(name ?? '');
+
+/** The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, or a DMR network). */
+export function rfNotPassedText(m: ModeInfo | undefined, preset?: string): string {
+  if (!m || !isMMDVM(preset) || (MMDVM_DMR_MODES as readonly string[]).includes(m.name)) return '';
+  return 'RF calls not passed in this preview';
 }
 
 /** Whether to keep polling GET /api/vocoder: an install is running. */

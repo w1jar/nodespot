@@ -64,7 +64,7 @@
     if (busy || !op) return;
     busy = String(f.id);
     try { await api.select(f.mode, targetBody(f.target, f.label && f.label !== f.target ? { name: f.label } : {})); toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}`);
-      if (isAdmin() && needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
+      if (isAdmin() && needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const talker = $derived(node?.mode?.talker);
   /** A local station is transmitting into the receiver and its audio goes to the active mode. */

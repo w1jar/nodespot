@@ -5,6 +5,14 @@ Release notes are taken from the section of the tag being released
 
 ## [1.0.3] - 2026-11-28
 
+### Changed
+- MMDVM hat: the "Needs vocoder" badge and the "no voice until the AMBE vocoder is installed" toast no longer show for any mode with the mmdvm preset. BrandMeister, TGIF and DMR pass RF calls as raw AMBE frames, so they need no vocoder; every other mode shows a muted "RF calls not passed in this preview" badge instead. Without the mmdvm preset nothing changes.
+
+### Fixed
+- MMDVM hat: an RF call heard before the DMR network had logged in was shown as talking but silently lost. The node now refuses it, and the log says "not logged in yet".
+- A BrandMeister, TGIF or DMR login that stays pending now asks whether another device is logged in with the same DMR ID.
+- docs/DV.md no longer describes an ESSID in the identity; it explains the Hotspot ID of the DMR and TGIF modes and how to run a second device on BrandMeister.
+
 ### Added
 - Early preview: an "MMDVM hat (early preview)" radio interface in Settings > Station > Radio, for an MMDVM hat on the Pi's GPIO header. The node opens `/dev/serial0` (115200 baud by default), reads the board, firmware version, protocol and build date, and polls its status (state, flags, buffer overflows). With a receive frequency set it also configures the hat in simplex (transmit power 0) and receives DMR on slot 2 from a handheld, passing the call to the linked BrandMeister, TGIF or DMR network as it was heard (no re-encoding), and showing the talker as "via RF" in Now calling and Last heard. It never transmits on RF and plays nothing from the network to RF yet. A duplex hat hears nothing from a handheld until it transmits, so duplex receive comes with transmit in a later release. With another mode active (AllStar, EchoLink, YSF and so on) RF calls are not passed on, and the modem card says so. Allow transmit is off by default, has no effect in this preview, and is turned off whenever a backup is restored.
 - The radio page's MMDVM modem card shows the board (and whether it can run duplex), firmware, protocol, state, flags, overflow counts and the last error, with "Reset modem" (closes the serial port and opens it again) and "Prepare the Pi" for admins. Prepare the Pi removes the serial console from `cmdline.txt`, sets `enable_uart=1` and `dtoverlay=disable-bt` under `[all]` in `config.txt`, stops and disables `serial-getty@ttyAMA0` and `hciuart` where they exist, and says when a reboot is needed; running it again changes nothing. The card also checks `/dev/serial0` (where it points and whether the node can open it).

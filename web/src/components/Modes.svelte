@@ -8,7 +8,7 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import {
     CONFIRM_MS, defaultFavName, favoriteActive, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, m17Split, modeChip, modeTitle, movedIds,
-    needsVocoder, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
+    needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
@@ -113,7 +113,7 @@
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
-  function noVoiceWarning() { if (admin && needsVocoder(info, voc)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
+  function noVoiceWarning() { if (admin && needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
   const connect = (t = value, name = pickedName) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : 'Enter a target', 'error'); return; }
     return run(async () => { await api.select(sel, targetBody(t, name ? { name } : {})); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}`, sel);
@@ -173,7 +173,8 @@
   }
   // ---- The settings section: collapsible; a mode that is not ready opens it.
   let openFor = $state<Record<string, boolean>>({});
-  const vocNeeded = $derived(admin && needsVocoder(info, voc));
+  const preset = $derived(app.node?.radio.preset);
+  const vocNeeded = $derived(admin && needsVocoder(info, voc, preset));
   const settingsOpen = $derived(openFor[sel] ?? (!!info && (!info.configured || vocNeeded)));
 
   // The software AMBE vocoder: an install is a helper job; the shared store polls until it ends.
@@ -218,7 +219,7 @@
             <span class="size-2 shrink-0 rounded-full {DOT[c.tone]}" aria-hidden="true"></span>
             <span class="font-medium">{m.title || modeTitle(m.name)}</span>
             <span class="text-xs {TXT[c.tone]}">{c.text}</span>
-            {#if admin && needsVocoder(m, voc)}<span class="badge border-warn !px-1.5 !py-0 text-[11px] text-warn" data-testid="mode-vocoder-badge">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
+            {#if rfNotPassedText(m, preset)}<span class="badge !px-1.5 !py-0 text-[11px] text-muted" data-testid="mode-rf-badge">{rfNotPassedText(m, preset)}</span>{:else if admin && needsVocoder(m, voc, preset)}<span class="badge border-warn !px-1.5 !py-0 text-[11px] text-warn" data-testid="mode-vocoder-badge">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
           </button>
           {/if}
         {/each}
@@ -409,12 +410,12 @@
               {#if settingsOpen}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight size={16} aria-hidden="true" />{/if}
               <span>{title} settings</span>
               {#if hidden.includes(sel)}<span class="badge text-muted" data-testid="hidden-badge">Hidden</span>{/if}
-              {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
+              {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset)}</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
             </button>
             {#if settingsOpen}
               <div id="mode-settings" class="border-t border-line p-3">
                 {@render hideSwitch()}
-                {#key sel}<ModeSettings {info} vocoder={voc} onvocoder={setVocoder} />{/key}
+                {#key sel}<ModeSettings {info} vocoder={voc} {preset} onvocoder={setVocoder} />{/key}
               </div>
             {/if}
           </div>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
+import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall } from './types';
 
 const bm: ModeInfo = {
@@ -122,6 +122,23 @@ test('needsVocoder: only an AMBE mode, and only until the vocoder runs', () => {
   assert.equal(needsVocoder(plain, off), false);
   assert.equal(needsVocoder(ambe, null), false);
   assert.equal(needsVocoder(undefined, off), false);
+});
+
+test('needsVocoder with the mmdvm preset: never, and RF calls are not passed to the other modes', () => {
+  const off = { installed: false, active: false, needed: [], supported: true };
+  const mk = (name: string): ModeInfo => ({ name, title: name, configured: true, active: false, needsAmbe: true });
+  for (const n of ['bm', 'dmr', 'tgif', 'ysf', 'echotest', 'p25', 'm17', 'allstar', 'echolink']) {
+    assert.equal(needsVocoder(mk(n), off, 'mmdvm'), false, n);
+    assert.equal(needsVocoder(mk(n), off, ' MMDVM '), false, n);
+  }
+  assert.equal(needsVocoder(mk('ysf'), off, 'shari'), true);
+  assert.equal(needsVocoder(mk('ysf'), off, ''), true);
+  for (const n of ['bm', 'dmr', 'tgif']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), '', n);
+  for (const n of ['ysf', 'echotest', 'p25', 'm17', 'allstar', 'echolink', 'nxdn']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), 'RF calls not passed in this preview', n);
+  assert.equal(rfNotPassedText(mk('ysf'), 'shari'), '');
+  assert.equal(rfNotPassedText(mk('ysf'), undefined), '');
+  assert.equal(rfNotPassedText(undefined, 'mmdvm'), '');
+  assert.deepEqual(['p25', 'm17', 'allstar', 'echolink', 'ysf', 'bm', 'echotest'].filter(mmdvmWouldNeedVocoder), ['p25', 'm17', 'allstar', 'echolink']);
 });
 
 test('vocoderBusy: while the install job runs', () => {

@@ -719,8 +719,21 @@ func (m *Mode) housekeeping() {
 		if d := m.netDetail(); d != "" {
 			msg += ": " + d
 		}
+		msg += m.loginHint()
 		m.SetState(mode.StateConnecting, "waiting for login", msg)
 	}
+}
+
+// loginHint is appended to the "not logged in yet" message of the DMR
+// networks: the usual cause of a login that never completes.
+func (m *Mode) loginHint() string {
+	switch m.Name() {
+	case mode.BM:
+		return " (is another device logged in with the same DMR ID? BrandMeister keeps the first login)"
+	case mode.TGIF, mode.DMR:
+		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
+	}
+	return ""
 }
 
 func (m *Mode) netDetail() string {
@@ -755,9 +768,11 @@ func (m *Mode) Status() mode.Status {
 var (
 	ErrNotStarted = errors.New("dv: mode is not started")
 	ErrNotLinked  = errors.New("dv: no link to transmit on")
-	ErrNoTX       = errors.New("dv: no transmission")
-	ErrCodec      = errors.New("dv: frame codec does not match the network")
-	ErrBusy       = errors.New("dv: transmit queue full")
+	// ErrNotLoggedIn: a login network (the DMR networks) has not accepted the login yet, so a call would be lost.
+	ErrNotLoggedIn = errors.New("dv: not logged in yet")
+	ErrNoTX        = errors.New("dv: no transmission")
+	ErrCodec       = errors.New("dv: frame codec does not match the network")
+	ErrBusy        = errors.New("dv: transmit queue full")
 )
 
 // FrameCodec is the network's codec.
@@ -798,7 +813,13 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	case n == nil:
 		m.mu.Unlock()
 		return ErrNotStarted
-	case m.pending || (m.target == nil && (h.TG == 0 || !m.d.login)):
+	case m.pending:
+		m.mu.Unlock()
+		return ErrNotLinked
+	case m.target == nil && m.d.login && !m.loggedIn:
+		m.mu.Unlock()
+		return ErrNotLoggedIn
+	case m.target == nil && (h.TG == 0 || !m.d.login):
 		m.mu.Unlock()
 		return ErrNotLinked
 	}

@@ -9,7 +9,7 @@
   import ModeFields from './ModeFields.svelte';
   import Confirm from './Confirm.svelte';
 
-  let { info, vocoder = null, onvocoder }: { info: ModeInfo; vocoder?: Vocoder | null; onvocoder?: (v: Vocoder) => void } = $props();
+  let { info, vocoder = null, preset, onvocoder }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void } = $props();
   const mode = $derived(info.name);
   let draft = $state<Record<string, string>>({});
   let ids = $state<StationValues | undefined>(undefined);
@@ -58,7 +58,7 @@
 
   // The software AMBE vocoder (AMBE modes): installing is a helper job, the page above polls until it ends.
   let vocBusy = $state(false);
-  const vocNeeded = $derived(needsVocoder(info, vocoder));
+  const vocNeeded = $derived(needsVocoder(info, vocoder, preset));
   async function installVocoder() {
     if (vocBusy) return;
     vocBusy = true;
