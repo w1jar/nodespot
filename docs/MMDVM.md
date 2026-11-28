@@ -56,7 +56,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | DMR to other Homebrew masters | have (dmr mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
 | Duplex hat, two slots | M4, tested on the owner's hat: duplex wake-up, receive, and the Parrot reply; second slot M5 |
 | One network per slot (DMRGateway style) | M5 (fixed one network per slot); rewrite rules later |
-| DMR talkgroup changes from the radio (group call to a TG) | have for BrandMeister, TGIF and DMR (see "Talkgroup changes from the radio"); TG 4000 unlinks; tests use fake networks, not yet tried on air; a group call from the network to a TG in the RX group list is not tested yet |
+| DMR talkgroup changes from the radio (group call to a TG) | have for BrandMeister, TGIF and DMR (see "Talkgroup changes from the radio"); BrandMeister tested on air with the owner's hat (retune, TG 4000 unlink, no retune while a network call plays); TGIF and DMR (Homebrew/DMR+) not tested on air; a group call from the network to a TG in the RX group list is not tested yet |
 | BrandMeister Parrot (TG 9990) | have; M4 tested on air: a private call to Parrot 9990 was answered and heard on the handheld, in simplex and in duplex |
 | Last heard, now calling | have; "via RF" tag M3 |
 | Dashboard modem status (version, state, overflows) | M2, M6 |
@@ -283,8 +283,10 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 
 A group call keyed on the hat to a talkgroup the DMR mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as Pi-Star does. It applies to BrandMeister, TGIF and DMR. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
 
+Status: **tested on air with BrandMeister** on the owner's hat. Keying TG 3100 retuned the mode, the dashboard target switched, BrandMeister did not answer "Talkgroup Blocked", and replies on that talkgroup were heard. Keying up again on the same talkgroup did not retune. A private call to Parrot 9990 was answered and did not retune. TG 4000 unlinked the mode, and the call was not passed on. A key-up while a network call was playing did not retune, and the network call kept playing. **TGIF and DMR (Homebrew/DMR+) masters are not tested on air**; their retune is covered by fake-network tests only.
+
 - **Order on BrandMeister.** The subscription is sent before the voice header. The tune (CANCELLING, then SUBSCRIPTION) is written synchronously, before the header is queued for the encoder, and both go out on the one Rewind socket, so the master sees them in that order and answers no "Talkgroup Blocked". The node does not wait for the master's echo of the subscription (the client ignores it); there is no timer in the path.
-- **TGIF and DMR.** TGIF links a talkgroup dynamically, so the retune sets the target (and sends the usual short link burst, option `tune_kerchunk`) and the call itself carries the talkgroup. A DMR master that keeps a dynamic talkgroup for a while (DMR+) is logged in to again on a retune, as for a UI tune; the call's header waits behind that (at most 3 s) and the call's frames queue behind the header. If the login does not finish in time the call goes out anyway and may be lost.
+- **TGIF and DMR.** TGIF links a talkgroup dynamically, so the retune sets the target (and sends the usual short link burst, option `tune_kerchunk`) and the call itself carries the talkgroup. A DMR master that keeps a dynamic talkgroup for a while (DMR+) is logged in to again on a retune, as for a UI tune; the call's header waits behind that (at most 3 s) and the call's frames queue behind the header. If the login does not finish in time the call goes out anyway and may be lost. Not tested on air, TGIF retune included. Open questions: the sticky-talkgroup behavior on DMR+ masters, and the frame queue being shorter than the 3 s re-login wait.
 - **TG 4000** unlinks, as the UI's unlink does (the log says "unlinked from RF"). The call itself is not passed on, and no talker is shown.
 - **Never a retune** for a private call (the BrandMeister Parrot, TG 9990, stays as it was, also when keyed as a group call), while a network call is playing or the slot is busy with network audio (the call then keeps the old behavior), or while the mode is not logged in yet.
 - **No return timer.** The mode stays on the last talkgroup keyed. A restart comes back to it, as for a UI tune.
@@ -466,9 +468,10 @@ sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1]
 Status: **built and tested on the owner's hat.** Everything below is also covered by tests against the fake modem. Verified on the air:
 
 - Simplex: a private call to Parrot 9990 was answered and heard on the handheld.
-- The TX timeout cut the call. This only took effect after a restart following a change of `txTimeoutS`; that is fixed, the timeout now applies as soon as it is saved.
+- The TX timeout cut the call. This only took effect after a restart following a change of `txTimeoutS`; that is fixed, and tested on air: lowering `advanced.txTimeoutS` without a restart cut a long call at the new value.
 - Stopping the service in the middle of a reply unkeyed the hat.
 - Duplex works: the wake-up, receive, and the Parrot reply.
+- No mode selected: an RF call showed as "via RF" in Now calling, with the note "No mode selected: this call is not passed on", and appeared in Last heard (tested on air with BrandMeister).
 
 **Not tested yet:** a group call from the network to a talkgroup that is in the RX group list.
 
@@ -488,7 +491,7 @@ Still to check on air:
 - That the handheld accepts the downlink: slot 2, color code, and the reply timing (no early clipping of the Parrot reply).
 - Which slot and talkgroup the network sends calls on (BrandMeister slot mapping) and the talkgroup subscription for the group-call test.
 - TX delay 100 ms and TX/RX levels 50 on this board.
-- The TX timeout and abort on a real hat (the fake modem cannot show a stuck carrier).
+- The abort on a mode change during a network call (the stop on service stop and the TX timeout cut are confirmed on air).
 
 **Hardware test (owner).** Dummy load on the hat's antenna port, no antenna. Set `rfPower` to a low value (for example 5) in Settings > Station > Radio first: the default is 100. Handheld close by, on the hat's frequency and color code, slot 2, receive group list with the test talkgroups and Parrot.
 
