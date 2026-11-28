@@ -55,6 +55,13 @@
 // with FLCO 0x03 (unit to unit), destination the target, source the own DMR
 // ID. Unlink tunes TG 4000, BrandMeister's disconnect talkgroup.
 //
+// Order: Tune writes CANCELLING and SUBSCRIPTION before it returns, and
+// StartTX writes the voice headers on the same socket after that. A caller
+// that retunes for a call (an RF call to another talkgroup) calls Tune and
+// then StartTX, so the master has the subscription before the header and
+// does not answer "Talkgroup Blocked". The echo of the subscription is not
+// waited for.
+//
 // Debug logging: SetLogger gives the network a logger (the node passes its
 // own, so the lines show with the node's -debug flag). It logs the login,
 // each subscription sent, tx start/end, rx start/end and, at most once a

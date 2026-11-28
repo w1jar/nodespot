@@ -43,8 +43,11 @@ func TestSendHeaderBeforeLogin(t *testing.T) {
 	if h := recvT(t, n.starts, "StartTX"); h.TG != 9 {
 		t.Errorf("StartTX %+v", h)
 	}
-	// Without a talkgroup there is still nothing to send on.
+	// The RF call to TG 9 tuned the mode to it. Unlinked, there is nothing to send on.
 	_ = m.EndFrames()
+	if err := m.Disconnect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
 	if err := m.SendHeader(network.CallHeader{SrcID: 1234567}); !errors.Is(err, ErrNotLinked) {
 		t.Errorf("SendHeader with no talkgroup: %v", err)
 	}

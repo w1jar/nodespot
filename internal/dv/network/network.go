@@ -65,6 +65,15 @@ type Network interface {
 	Status() ctl.NetStatus
 }
 
+// Settler is implemented by a network whose Tune finishes in the
+// background (a master that is logged in to again). WaitTuned blocks until
+// the tune has taken effect or ctx ends, so that a call sent after a retune
+// does not go out ahead of it. A network whose Tune is complete when it
+// returns does not implement it.
+type Settler interface {
+	WaitTuned(ctx context.Context) error
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

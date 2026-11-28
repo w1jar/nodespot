@@ -56,7 +56,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | DMR to other Homebrew masters | have (dmr mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
 | Duplex hat, two slots | M4, tested on the owner's hat: duplex wake-up, receive, and the Parrot reply; second slot M5 |
 | One network per slot (DMRGateway style) | M5 (fixed one network per slot); rewrite rules later |
-| DMR talkgroup changes from the radio (group call to a TG) | M4 built; a group call from the network to a TG in the RX group list is not tested yet |
+| DMR talkgroup changes from the radio (group call to a TG) | have for BrandMeister, TGIF and DMR (see "Talkgroup changes from the radio"); TG 4000 unlinks; tests use fake networks, not yet tried on air; a group call from the network to a TG in the RX group list is not tested yet |
 | BrandMeister Parrot (TG 9990) | have; M4 tested on air: a private call to Parrot 9990 was answered and heard on the handheld, in simplex and in duplex |
 | Last heard, now calling | have; "via RF" tag M3 |
 | Dashboard modem status (version, state, overflows) | M2, M6 |
@@ -275,9 +275,19 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 - **Timeouts.** An RF call longer than `advanced.txTimeoutS` (default 180 s) is cut on the network side. A network call longer than the TX timeout is cut on RF and the slot is held off until the network call ends. Missing frames for 300 ms (the DV `DefaultTxTimeout`) end a call; DMR_LOST ends an RF call at once.
 - **Loop prevention.** Calls carry a source tag (rf or net) and the source ID. Frames the node just sent to RF are never taken back from RF; a network call whose source ID matches an RF call that ended within 2 s on the same slot is dropped. Two slots are never linked to the same network target.
 - **TX and RX priority.** On a duplex hat RX and TX run at once on different slots. On a simplex hat, RX always beats TX.
-- **Mode switching.** Selecting a mode applies to the default slot (slot 2) and waits for that slot's current call to end, up to the hang time, then switches. A switch from the radio (group call to a talkgroup) tunes the slot's network to that talkgroup, as Pi-Star users expect.
+- **Mode switching.** Selecting a mode applies to the default slot (slot 2) and waits for that slot's current call to end, up to the hang time, then switches. A switch from the radio (group call to a talkgroup) tunes the slot's network to that talkgroup, as Pi-Star users expect (see "Talkgroup changes from the radio").
 - **Schedules.** Schedules work through the Linker (Connect, Disconnect, Linked), which selects a mode. On the hat they act on the default slot, unchanged. Per-slot schedules are later. A manual change pauses or cancels the schedule as today.
 - **Now calling and Last heard.** RF talkers show with a "via RF" tag and the slot (`ctl.Talk` has a `Slot` field). Network talkers keep their source.
+
+### Talkgroup changes from the radio
+
+A group call keyed on the hat to a talkgroup the DMR mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as Pi-Star does. It applies to BrandMeister, TGIF and DMR. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
+
+- **Order on BrandMeister.** The subscription is sent before the voice header. The tune (CANCELLING, then SUBSCRIPTION) is written synchronously, before the header is queued for the encoder, and both go out on the one Rewind socket, so the master sees them in that order and answers no "Talkgroup Blocked". The node does not wait for the master's echo of the subscription (the client ignores it); there is no timer in the path.
+- **TGIF and DMR.** TGIF links a talkgroup dynamically, so the retune sets the target (and sends the usual short link burst, option `tune_kerchunk`) and the call itself carries the talkgroup. A DMR master that keeps a dynamic talkgroup for a while (DMR+) is logged in to again on a retune, as for a UI tune; the call's header waits behind that (at most 3 s) and the call's frames queue behind the header. If the login does not finish in time the call goes out anyway and may be lost.
+- **TG 4000** unlinks, as the UI's unlink does (the log says "unlinked from RF"). The call itself is not passed on, and no talker is shown.
+- **Never a retune** for a private call (the BrandMeister Parrot, TG 9990, stays as it was, also when keyed as a group call), while a network call is playing or the slot is busy with network audio (the call then keeps the old behavior), or while the mode is not logged in yet.
+- **No return timer.** The mode stays on the last talkgroup keyed. A restart comes back to it, as for a UI tune.
 
 ## Pi setup
 

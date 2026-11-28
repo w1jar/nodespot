@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
@@ -134,4 +135,29 @@ func TestMigrateDefaultReflector(t *testing.T) {
 	if _, ok := g.e.Config().Modes[mode.P25].Values["address"]; ok {
 		t.Error("the old key was kept")
 	}
+}
+
+// A mode that retunes itself from RF (or unlinks) is remembered like a tune
+// from the UI.
+func TestRFRetuneIsRemembered(t *testing.T) {
+	g := newRigAt(t, quietConfig(), filepath.Join(t.TempDir(), "tune.json"))
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	f := g.fake(mode.BM)
+	f.Retune(&mode.Target{ID: "3100"})
+	waitTune := func(what string, ok func(Tune) bool) {
+		t.Helper()
+		deadline := time.Now().Add(10 * time.Second)
+		for {
+			if tn, _ := g.e.tuneOf(mode.BM); ok(tn) {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("timed out waiting for %s", what)
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+	waitTune("the retune", func(tn Tune) bool { return tn.Target != nil && tn.Target.ID == "3100" })
+	f.Retune(nil)
+	waitTune("the unlink", func(tn Tune) bool { return tn.Target == nil && tn.Unlinked })
 }

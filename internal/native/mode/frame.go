@@ -1,6 +1,10 @@
 package mode
 
-import "github.com/w1jar/nodespot/internal/dv/network"
+import (
+	"errors"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+)
 
 // FrameKind says what a FrameEvent carries.
 type FrameKind int
@@ -51,4 +55,18 @@ type FrameMode interface {
 	SendFrame(f network.VoiceFrame) error
 	// EndFrames ends the transmission behind the frames already queued.
 	EndFrames() error
+}
+
+// ErrCallConsumed is returned by SendHeader when the mode took the call
+// for itself and passes nothing on (an RF call to the unlink talkgroup).
+// It is not a failure: the caller drops the call's frames quietly.
+var ErrCallConsumed = errors.New("mode: call consumed, not passed on")
+
+// Retuner is a Mode that can change its own target, as when an RF call
+// keys a talkgroup other than the tuned one. The node sets the callback
+// so that such a change is remembered like one made from the UI.
+type Retuner interface {
+	// OnRetune sets f, called after the mode retuned itself from RF with
+	// the new target, or with nil after it unlinked. f must not block.
+	OnRetune(f func(t *Target))
 }

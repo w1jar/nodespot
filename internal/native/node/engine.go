@@ -324,6 +324,9 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
+	if r, ok := m.(mode.Retuner); ok {
+		r.OnRetune(func(t *mode.Target) { go e.retuned(in, t) })
+	}
 	var bg sync.WaitGroup
 	if b, ok := m.(mode.Background); ok {
 		bg.Add(1)
@@ -500,6 +503,32 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 		saveErr = errors.Join(saveErr, e.persistActive(&Selection{Mode: n}))
 	}
 	return errors.Join(connErr, saveErr)
+}
+
+// retuned remembers a target change the mode made itself (an RF call to
+// another talkgroup, or to the unlink talkgroup) like one made from the UI:
+// the next activation, or a restart, comes back to it. The mode's own
+// target is what counts, so a UI tune made in the meantime is not undone.
+func (e *Engine) retuned(in *instance, t *mode.Target) {
+	e.opMu.Lock()
+	defer e.opMu.Unlock()
+	e.mu.Lock()
+	cur := e.modes[in.name] == in
+	e.mu.Unlock()
+	if !cur {
+		return
+	}
+	now := in.m.Status().Target
+	switch {
+	case t == nil && now == nil:
+		if err := e.setTune(in.name, Tune{Unlinked: true}); err != nil {
+			e.logf(e.now(), "saving the tune of %s: %v", in.name, err)
+		}
+	case t != nil && now != nil && now.ID == t.ID:
+		if err := e.setTune(in.name, Tune{Target: cloneTarget(now)}); err != nil {
+			e.logf(e.now(), "saving the tune of %s: %v", in.name, err)
+		}
+	}
 }
 
 // resetRadioLocked forgets the link between the radio and the old mode.

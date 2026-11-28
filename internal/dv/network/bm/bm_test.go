@@ -969,3 +969,45 @@ func TestParrotNeedsPrivateSubscription(t *testing.T) {
 		t.Fatalf("frames %d", len(s.frames))
 	}
 }
+
+// An RF call to another talkgroup retunes the mode first: the master must
+// have the new subscription before the voice header (it answers a header for
+// a talkgroup the connection is not subscribed to with "Talkgroup Blocked").
+func TestSubscriptionBeforeHeaderOnRFRetune(t *testing.T) {
+	m, n, _ := login(t)
+	ctx := context.Background()
+	if err := n.Tune(ctx, ctl.Target{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "first subscription", func() bool { return len(m.packets(typSubscription)) == 1 })
+
+	// What the mode does for an RF call to TG 3100: tune, then StartTX.
+	if err := n.Tune(ctx, ctl.Target{TG: 3100}); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.StartTX(network.CallHeader{Call: 9, Src: "N0CALL", SrcID: testID, TG: 3100}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "voice headers", func() bool { return len(m.packets(typVoiceHeader)) == 3 })
+
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cancelAt, subAt, hdrAt := -1, -1, -1
+	for i, p := range m.pkts {
+		switch {
+		case p.typ == typSubscription && len(p.payload) == 8 &&
+			binary.LittleEndian.Uint32(p.payload) == sessionGroup && binary.LittleEndian.Uint32(p.payload[4:]) == 3100:
+			subAt = i
+		case p.typ == typCancelling && subAt < 0:
+			cancelAt = i // the last one before the subscription
+		case p.typ == typVoiceHeader && hdrAt < 0:
+			hdrAt = i
+		}
+	}
+	if cancelAt < 0 || subAt < 0 || hdrAt < 0 {
+		t.Fatalf("cancel %d, subscription %d, header %d", cancelAt, subAt, hdrAt)
+	}
+	if !(cancelAt < subAt && subAt < hdrAt) {
+		t.Fatalf("order on the wire: cancelling %d, subscription %d, voice header %d", cancelAt, subAt, hdrAt)
+	}
+}

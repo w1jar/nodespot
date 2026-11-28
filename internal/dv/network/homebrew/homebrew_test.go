@@ -914,3 +914,35 @@ func TestRXLateEntryNoHeader(t *testing.T) {
 		t.Fatal("end id")
 	}
 }
+
+// WaitTuned holds a call back while a retune logs in again, so the call goes
+// out on the new session after the link, and returns at once otherwise.
+func TestDMRWaitTunedAfterRetune(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	ctx := context.Background()
+	w := network.Network(n).(network.Settler)
+	if err := n.Tune(ctx, ctl.Target{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WaitTuned(ctx); err != nil {
+		t.Fatalf("no reconnect pending: %v", err)
+	}
+	if err := n.Tune(ctx, ctl.Target{TG: 3100}); err != nil {
+		t.Fatal(err)
+	}
+	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := w.WaitTuned(wctx); err != nil {
+		t.Fatalf("WaitTuned: %v", err)
+	}
+	// Settled: the client is logged in again and has sent the link to TG 3100
+	// (the master's record of it may lag the client by a moment).
+	if !s.hasLogin(ctl.LoginOK) || s.nLogin(ctl.LoginOK) < 2 {
+		t.Fatal("WaitTuned returned before the new login")
+	}
+	waitFor(t, "link on the new session", func() bool {
+		return strings.Contains(strings.Join(m.tags(), " "), "RPTCL RPTL DMRD:3100")
+	})
+}

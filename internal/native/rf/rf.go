@@ -642,7 +642,10 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.rfNet = true
 	hh := h
 	hh.Slot = s.n
-	if err := s.m.SendHeader(hh); err != nil {
+	if err := s.m.SendHeader(hh); errors.Is(err, mode.ErrCallConsumed) {
+		// The mode took the call for itself (an unlink): nothing is passed on.
+		s.rfNet = false
+	} else if err != nil {
 		s.rfNet = false
 		s.st.Errors++
 		e.log.Warn("rf: the mode refused the RF call", "slot", s.n, "err", err)

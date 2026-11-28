@@ -26,6 +26,15 @@ const (
 	DefaultTxTimeout = 300 * time.Millisecond  // a transmission with no audio this long ends
 	DefaultLoginWait = 12 * time.Second        // how long a connect shows "waiting for login" before an error
 	stopWait         = 3 * time.Second
+	// settleWait bounds how long a call after an RF retune waits for the
+	// network to finish tuning (a master that is logged in to again).
+	settleWait = 3 * time.Second
+)
+
+// Talkgroups with a meaning of their own for a call from RF.
+const (
+	unlinkTG = 4000 // an RF call to it unlinks, as the UI's unlink does
+	parrotTG = 9990 // the parrot: a private call, never a retune
 )
 
 // Options are injectable for tests. Zero values use the real thing.
@@ -65,6 +74,7 @@ type job struct {
 	start *network.CallHeader // the first frame of a transmission: StartTX first
 	raw   bool                // data is already coded (frame passthrough)
 	only  bool                // start only, no voice frame (SendHeader)
+	wait  bool                // the call follows an RF retune: let the network finish tuning before StartTX
 }
 
 type sink struct {
@@ -124,6 +134,8 @@ type Mode struct {
 	tx     uint64 // call id, 0 = none
 	txSeq  uint32
 	txLast time.Time
+	// onRetune is told of a retune or unlink that an RF call caused.
+	onRetune func(*mode.Target)
 	// rfTalk is true while the transmission is an RF call's (SendHeader)
 	// and its talker is shown.
 	rfTalk bool
@@ -142,7 +154,17 @@ type Mode struct {
 var (
 	_ mode.Mode      = (*Mode)(nil)
 	_ mode.FrameMode = (*Mode)(nil)
+	_ mode.Retuner   = (*Mode)(nil)
 )
+
+// OnRetune sets the function called after an RF call retuned the mode (the
+// new target) or unlinked it (nil), so the node can remember it like a tune
+// made from the UI.
+func (m *Mode) OnRetune(f func(*mode.Target)) {
+	m.mu.Lock()
+	m.onRetune = f
+	m.mu.Unlock()
+}
 
 // New builds the DV mode name from its settings.
 func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
@@ -458,6 +480,15 @@ func (m *Mode) encoder(ctx context.Context, n network.Network, ambe vocoder.AMBE
 				continue
 			}
 			if j.start != nil {
+				if j.wait {
+					// Frames queue behind this job, so the call stays in
+					// order while the network finishes tuning.
+					if st, ok := n.(network.Settler); ok {
+						wctx, cancel := context.WithTimeout(ctx, settleWait)
+						_ = st.WaitTuned(wctx)
+						cancel()
+					}
+				}
 				if err := n.StartTX(*j.start); err != nil {
 					m.env.Logger().Warn(m.d.name+": start transmit", "err", err)
 					failed = j.call
@@ -806,14 +837,24 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // talkgroup and private flag of h are used when h.TG is set (the radio
 // user's choice); otherwise the mode's target supplies them. The source
 // is h.SrcID and h.Src when set, else the node's own.
+//
+// On a DMR network (BrandMeister, TGIF, DMR) a group call from RF to a
+// talkgroup other than the target's retunes the mode first, through
+// Connect as a tune from the UI does; see rfRetune.
 func (m *Mode) SendHeader(h network.CallHeader) error {
+	retuned, err := m.rfRetune(h)
+	if err != nil {
+		return err
+	}
 	m.mu.Lock()
 	n := m.n
 	switch {
 	case n == nil:
 		m.mu.Unlock()
 		return ErrNotStarted
-	case m.pending:
+	case m.pending && !retuned:
+		// (After a retune the network may be logging in again, which marks
+		// the mode pending; the header job waits for it, see rfRetune.)
 		m.mu.Unlock()
 		return ErrNotLinked
 	case m.target == nil && m.d.login && !m.loggedIn:
@@ -849,7 +890,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		}
 	}
 	select {
-	case m.enc <- job{call: id, start: &hdr, only: true}:
+	case m.enc <- job{call: id, start: &hdr, only: true, wait: retuned}:
 		return nil
 	default:
 		m.mu.Lock()
@@ -862,6 +903,87 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 			m.TalkEnd()
 		}
 		return ErrBusy
+	}
+}
+
+// rfRetune is the first step of SendHeader on a DMR network, a radio keying
+// up the way a hotspot's radio does with Pi-Star: a group call to a
+// talkgroup the mode is not tuned to tunes the mode to it first, through
+// Connect (the target, state and network subscription change exactly as for
+// a tune from the UI), and a call to TG 4000 unlinks, through Disconnect,
+// and is not passed on (ErrCallConsumed). It does nothing for a private call
+// (the parrot, TG 9990, included), a mode that is not logged in, or while a
+// network call is being received: SendHeader then works as before.
+//
+// The tune is done when it returns: BrandMeister's CANCELLING and
+// SUBSCRIPTION are written before the voice header is queued, on one
+// socket, so the master sees them in that order and the call is not
+// answered with "Talkgroup Blocked". retuned is true when the call follows
+// a retune; the header job then also waits for a network that tunes in the
+// background (network.Settler: DMR - Other logs in again).
+func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
+	if !m.d.login || h.TG == 0 || h.Private || h.TG == parrotTG {
+		return false, nil
+	}
+	m.mu.Lock()
+	if m.n == nil || m.pending || !m.loggedIn || m.rxOn {
+		m.mu.Unlock()
+		return false, nil
+	}
+	var from *mode.Target
+	if m.target != nil {
+		c := *m.target
+		from = &c
+	}
+	cur := m.nt
+	m.mu.Unlock()
+	log := m.env.Logger()
+
+	if h.TG == unlinkTG {
+		if from != nil {
+			log.Info(m.d.name+": unlinked from RF (TG 4000)", "from", fromName(from))
+			if err := m.Disconnect(context.Background()); err != nil {
+				return false, err
+			}
+			m.retuned(nil)
+		}
+		return false, mode.ErrCallConsumed
+	}
+	if from != nil && cur.TG == h.TG && !cur.Private {
+		return false, nil
+	}
+	t := mode.Target{ID: strconv.FormatUint(uint64(h.TG), 10)}
+	if from != nil {
+		t.Slot = from.Slot
+	}
+	log.Info(m.d.name+": retuned from RF", "from", fromName(from), "to", describe(t))
+	if err := m.Connect(context.Background(), t); err != nil {
+		return false, err
+	}
+	m.mu.Lock()
+	var now *mode.Target
+	if m.target != nil {
+		c := *m.target
+		now = &c
+	}
+	m.mu.Unlock()
+	m.retuned(now)
+	return true, nil
+}
+
+func fromName(t *mode.Target) string {
+	if t == nil {
+		return "none"
+	}
+	return describe(*t)
+}
+
+func (m *Mode) retuned(t *mode.Target) {
+	m.mu.Lock()
+	f := m.onRetune
+	m.mu.Unlock()
+	if f != nil {
+		f(t)
 	}
 }
 

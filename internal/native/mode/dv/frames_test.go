@@ -22,11 +22,12 @@ type chanNet struct {
 	starts chan network.CallHeader
 	voice  chan network.VoiceFrame
 	ends   chan uint64
+	unl    chan struct{}
 }
 
 func newChanNet(c network.Codec) *chanNet {
 	return &chanNet{codec: c, ran: make(chan network.Sink, 1), tunes: make(chan ctl.Target, 16),
-		starts: make(chan network.CallHeader, 16), voice: make(chan network.VoiceFrame, 256), ends: make(chan uint64, 16)}
+		starts: make(chan network.CallHeader, 16), voice: make(chan network.VoiceFrame, 256), ends: make(chan uint64, 16), unl: make(chan struct{}, 16)}
 }
 
 func (n *chanNet) Mode() string          { return "FAKE" }
@@ -38,7 +39,7 @@ func (n *chanNet) Run(ctx context.Context, s network.Sink) error {
 	return nil
 }
 func (n *chanNet) Tune(_ context.Context, t ctl.Target) error { n.tunes <- t; return nil }
-func (n *chanNet) Unlink(context.Context) error               { return nil }
+func (n *chanNet) Unlink(context.Context) error               { n.unl <- struct{}{}; return nil }
 func (n *chanNet) StartTX(h network.CallHeader) error         { n.starts <- h; return nil }
 func (n *chanNet) WriteVoice(f network.VoiceFrame) error      { n.voice <- f; return nil }
 func (n *chanNet) EndTX(c uint64) error                       { n.ends <- c; return nil }

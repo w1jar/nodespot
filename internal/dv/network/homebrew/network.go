@@ -68,6 +68,7 @@ type Net struct {
 	rxAnySlot  bool // deliver calls of both slots (DMR - Other; TGIF filters on slot)
 
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
+	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
 
 	kcMu     sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
 	mu       sync.Mutex
@@ -247,6 +248,7 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 			bk = n.bkMax
 		}
 	}
+	n.settled()
 	n.setLogin(ctl.LoginOff, "")
 	n.mu.Lock()
 	n.sink = nil
@@ -503,12 +505,43 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 // relink re-applies the tuned TG after a (re)login: the master forgets
 // dynamic TGs when the session ends.
 func (n *Net) relink() {
+	defer n.settled()
 	n.mu.Lock()
 	t := n.target
 	slot := n.slot
 	n.mu.Unlock()
 	if t != nil && n.kerchunk {
 		_ = n.kerchunkTo(t.TG, slot, t.Private)
+	}
+}
+
+// settled ends the wait of WaitTuned: the master is logged in again and
+// the target is linked.
+func (n *Net) settled() {
+	n.mu.Lock()
+	ch := n.settle
+	n.settle = nil
+	n.mu.Unlock()
+	if ch != nil {
+		close(ch)
+	}
+}
+
+// WaitTuned blocks while a retune is still re-logging in to the master
+// (DMR - Other drops a talkgroup only with a fresh login), so that a call
+// sent next goes out on the new session, after the link.
+func (n *Net) WaitTuned(ctx context.Context) error {
+	n.mu.Lock()
+	ch := n.settle
+	n.mu.Unlock()
+	if ch == nil {
+		return nil
+	}
+	select {
+	case <-ch:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -528,6 +561,9 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	// talkgroup to another logs in again, and relink() tunes the new one.
 	reconnect := n.mode == ctl.ModeDMR && n.ready && old != nil && !old.Private && old.TG != 0 &&
 		!t.Private && t.TG != old.TG
+	if reconnect && n.settle == nil {
+		n.settle = make(chan struct{})
+	}
 	n.mu.Unlock()
 	if reconnect {
 		select {
