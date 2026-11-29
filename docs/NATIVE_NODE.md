@@ -354,7 +354,7 @@ The tabs edit `station.advanced`, `station.id` and the `station.radio` module va
 |---|---|---|---|
 | Receive gain, radio to network | `advanced.rxGainDb` | -20 to 20 dB | 0 |
 | Transmit gain, network to radio | `advanced.txGainDb` | -20 to 20 dB | 0 |
-| Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off | off |
+| Software pre-emphasis (transmit) and de-emphasis (receive) | `advanced.flatAudio` | on/off; unset is automatic | on for an SA818 whose own emphasis is off, otherwise off |
 | PL filter (receive) | `advanced.plFilter` | on/off; unset is automatic | on, off for an SA818 |
 | SA818 filters | `radio.sa818Filter.{emphasis,highPass,lowPass}` | on/off each | emphasis off, high-pass and low-pass on |
 | SA818 volume | `radio.sa818Volume` | 1 to 8 | 8 |
@@ -379,7 +379,7 @@ The tabs edit `station.advanced`, `station.id` and the `station.radio` module va
 | CW level | `id.levelDb` | -60 to -1 dBFS | -24 |
 | Voice file | `id.voiceFile` | absolute path of an 8 kHz mono WAV, else CW | CW |
 
-Retired keys are migrated when the config is read: `agcTargetDb` becomes both `rxAgcTargetDb` and `txAgcTargetDb` (unless they are set), and `preEmphasis` or `deEmphasis` set to true becomes `flatAudio: true` (unless it is set); the old keys are dropped on the next save.
+Retired keys are migrated when the config is read: `agcTargetDb` becomes both `rxAgcTargetDb` and `txAgcTargetDb` (unless they are set), and `preEmphasis` or `deEmphasis` set to true becomes `flatAudio: true` (both false becomes `flatAudio: false`; neither applies when `flatAudio` is set); the old keys are dropped on the next save.
 
 Audio processing order. Receive (radio to network): PL filter, software de-emphasis (when on), receive gain, AGC. Transmit (network to radio): transmit gain, software pre-emphasis (when on), AGC. The core runs at 8 kHz in 20 ms frames; the filters are designed for that rate (`internal/native/audio/dsp.go`). The static gain is exact (a power of ten of the dB value) and soft-limited. The emphasis filters are the two-way radio curve, as in AllStarLink's simpleusb: de-emphasis is a first-order low-pass with a 300 Hz corner (time constant about 530 microseconds), so the audio falls 6 dB per octave across the voice band, and pre-emphasis is its exact inverse, a high-pass rising 6 dB per octave. Both are normalized to 0 dB at 1 kHz and follow the analog curve within 0.3 dB from 300 Hz to 3 kHz at 8 kHz (pre-emphasis is -7.8 dB at 300 Hz and +9.2 dB at 3 kHz). Pre-emphasis output is soft-clipped and saturated, so full-scale speech cannot wrap; no separate limiter is needed. Software emphasis is for a radio whose own emphasis is off. For a SHARI or other SA818 radio, use the SA818 filters' emphasis off and software emphasis on, or the SA818's emphasis on and software emphasis off, but never both: the audio would get emphasis twice (Settings shows a warning when both are on). The PL filter is a 4th-order Butterworth at 300 Hz (about -3 dB at 300 Hz and more than 20 dB down at 100 Hz).
 

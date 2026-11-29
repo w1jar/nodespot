@@ -6,7 +6,7 @@ import type { Sa818Filter, Sa818Last, Sa818Programmed, Station, StationAdvanced,
 export interface NumField { key: string; label: string; unit: string; min: number; max: number; step: number; def: number; help: string; keepZero?: boolean }
 
 /** Defaults of the node (config.go and audio/agc.go). */
-export const AGC_DEFAULTS = { modeAgc: true, radioAgc: true, flatAudio: false } as const;
+export const AGC_DEFAULTS = { modeAgc: true, radioAgc: true, } as const;
 
 /** The SA818 filter flags and the node's defaults when none is stored: emphasis off, high-pass and low-pass on. */
 export const SA818_FILTER_KEYS = ['emphasis', 'highPass', 'lowPass'] as const;
@@ -94,6 +94,7 @@ function cleanBool(o: Record<string, unknown>, key: keyof typeof AGC_DEFAULTS): 
 export function audioBody(base: Station, adv: StationAdvanced, id: StationId): Station {
   const a = cleanNums({ ...adv }, [...GAIN_FIELDS, ...AGC_FIELDS, ...TIMER_FIELDS, ...DELAY_FIELDS]) as Record<string, unknown>;
   if (typeof a.plFilter !== 'boolean') delete a.plFilter; // unset is automatic
+  if (typeof a.flatAudio !== 'boolean') delete a.flatAudio; // unset is automatic, so an explicit off is kept
   for (const k of Object.keys(AGC_DEFAULTS) as (keyof typeof AGC_DEFAULTS)[]) cleanBool(a, k);
   const i = cleanNums({ ...id }, ID_FIELDS) as Record<string, unknown>;
   if (typeof i.voiceFile === 'string') { const v = i.voiceFile.trim(); if (v === '') delete i.voiceFile; else i.voiceFile = v; }
@@ -109,6 +110,10 @@ export function audioDirty(base: Station, adv: StationAdvanced, id: StationId): 
 
 /** The PL filter as the node will run it: the saved choice, else automatic (on unless the radio is an SA818). */
 export function effectivePL(adv: StationAdvanced, sa818: boolean): boolean { return adv.plFilter ?? !sa818; }
+
+/** The software pre- and de-emphasis as the node will run it: the saved choice, else automatic (on for an SA818 whose own
+ * emphasis, as saved, is off; off for any other radio). */
+export function effectiveFlat(adv: StationAdvanced, sa818: boolean, sa818Emphasis: boolean): boolean { return adv.flatAudio ?? (sa818 && !sa818Emphasis); }
 
 /** The SA818 volume limits: 1 to 8, empty is the node's 8. */
 export const SA818_VOLUME_DEFAULT = 8;

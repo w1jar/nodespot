@@ -252,14 +252,17 @@ func TestAudioDefaults(t *testing.T) {
 	var c Config
 	for _, sa818 := range []bool{false, true} {
 		p := paramsFor(&c, sa818)
-		if p.rxGainDb != 0 || p.txGainDb != 0 || p.flatAudio || p.rxOnDelay != 0 || p.hangTail != 0 {
+		if p.rxGainDb != 0 || p.txGainDb != 0 || p.rxOnDelay != 0 || p.hangTail != 0 {
 			t.Fatalf("defaults = %+v", p)
 		}
 		if p.plFilter != !sa818 {
 			t.Fatalf("PL filter with sa818=%v: %v", sa818, p.plFilter)
 		}
+		if p.flatAudio != sa818 {
+			t.Fatalf("software emphasis with sa818=%v: %v", sa818, p.flatAudio)
+		}
 	}
-	c.Station.Advanced = Advanced{PLFilter: bp(true), FlatAudio: true, RxGainDB: 3, TxGainDB: -4, RxOnDelayMS: 50, TxOffDelayMS: 300}
+	c.Station.Advanced = Advanced{PLFilter: bp(true), FlatAudio: bp(true), RxGainDB: 3, TxGainDB: -4, RxOnDelayMS: 50, TxOffDelayMS: 300}
 	p := paramsFor(&c, true)
 	if !p.plFilter || !p.flatAudio || p.rxGainDb != 3 || p.txGainDb != -4 ||
 		p.rxOnDelay != 50*time.Millisecond || p.hangTail != 300*time.Millisecond {
@@ -409,10 +412,10 @@ func TestMigrateEmphasis(t *testing.T) {
 		`{"preEmphasis":false,"deEmphasis":false}`: false,
 		`{"deEmphasis":true,"flatAudio":false}`:    false,
 		`{"flatAudio":true}`:                       true,
-		`{}`:                                       false,
+		`{"flatAudio":false}`:                      false,
 	} {
 		a := loadAdvanced(t, adv).Station.Advanced
-		if a.FlatAudio != want {
+		if a.FlatAudio == nil || *a.FlatAudio != want {
 			t.Errorf("%s: flatAudio %v, want %v", adv, a.FlatAudio, want)
 		}
 		b, _ := json.Marshal(a)
@@ -422,8 +425,59 @@ func TestMigrateEmphasis(t *testing.T) {
 	}
 	// A mix of every retired key still loads.
 	a := loadAdvanced(t, `{"courtesyTone":true,"agcTargetDb":-20,"deEmphasis":true,"hangMs":300}`).Station.Advanced
-	if !a.FlatAudio || a.RxAGCTarget != -20 || a.HangMS != 300 {
+	if a.FlatAudio == nil || !*a.FlatAudio || a.RxAGCTarget != -20 || a.HangMS != 300 {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// With no flatAudio key (and no retired one) it stays unset, which is
+// automatic, and the unset key is not written back.
+func TestFlatAudioUnsetRoundTrip(t *testing.T) {
+	a := loadAdvanced(t, `{}`).Station.Advanced
+	if a.FlatAudio != nil {
+		t.Fatalf("unset became %v", *a.FlatAudio)
+	}
+	b, _ := json.Marshal(a)
+	if strings.Contains(string(b), "flatAudio") {
+		t.Fatalf("unset saved as %s", b)
+	}
+	for _, v := range []bool{true, false} {
+		b, _ := json.Marshal(Advanced{FlatAudio: bp(v)})
+		var back Advanced
+		if err := json.Unmarshal(b, &back); err != nil || back.FlatAudio == nil || *back.FlatAudio != v {
+			t.Fatalf("round trip of %v: %s, %+v, %v", v, b, back, err)
+		}
+	}
+}
+
+// Software emphasis is on by default for an SA818 only, and off when the
+// module's own emphasis is on; a saved choice wins.
+func TestFlatDefault(t *testing.T) {
+	for _, tc := range []struct {
+		adv                Advanced
+		sa818, ownEmphasis bool
+		want               bool
+	}{
+		{Advanced{}, false, false, false},
+		{Advanced{}, true, false, true},
+		{Advanced{}, true, true, false},
+		{Advanced{}, false, true, false},
+		{Advanced{FlatAudio: bp(false)}, true, false, false},
+		{Advanced{FlatAudio: bp(true)}, false, false, true},
+		{Advanced{FlatAudio: bp(true)}, true, true, true},
+	} {
+		if got := tc.adv.Flat(tc.sa818, tc.ownEmphasis); got != tc.want {
+			t.Errorf("%+v sa818=%v own=%v: %v, want %v", tc.adv, tc.sa818, tc.ownEmphasis, got, tc.want)
+		}
+	}
+	var c Config
+	c.Station.Radio.SA818Filter = &SA818Filter{Emphasis: bp(true)}
+	if paramsFor(&c, true).flatAudio {
+		t.Fatal("software emphasis on top of the SA818's own")
+	}
+	c.Station.Radio.SA818Filter = nil
+	if !paramsFor(&c, true).flatAudio {
+		t.Fatal("SA818 default is off")
 	}
 }
 

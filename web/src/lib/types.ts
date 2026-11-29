@@ -159,7 +159,8 @@ export interface StationAdvanced {
   /** Static gain, -20 to 20 dB: radio to network and network to radio. 0 or unset is none. */
   rxGainDb?: number; txGainDb?: number;
   /** flatAudio: software pre- and de-emphasis, the two-way radio curve (6 dB per octave); use it when the radio's own
-   * emphasis is off (data port, discriminator, SA818 with its emphasis off). plFilter unset is automatic: on, unless the radio is an SA818. */
+   * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
+   * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */
   flatAudio?: boolean; plFilter?: boolean;
   /** Carrier debounce before a receive counts (0 to 1000 ms) and extra hang time (0 to 2000 ms). */
   rxOnDelayMs?: number; txOffDelayMs?: number;

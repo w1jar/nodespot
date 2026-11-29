@@ -6,7 +6,7 @@
   import { api } from '../../lib/api';
   import { isAdmin, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, effectivePL, sa818EmphasisOn, withKeys } from '../../lib/audio';
+  import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
   import { hasSA818, isShari, resolveInterface } from '../../lib/radio';
   import type { RadioInfo, RadioLevels, Station, StationAdvanced, StationId } from '../../lib/types';
@@ -21,8 +21,10 @@
   // Without the radio info (an old node) the SA818 port decides, as in the radio card.
   const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, isShari(info))) : !!saved.radio.sa818Port) : false);
   const plOn = $derived(effectivePL(adv, sa818));
+  // Unset is automatic: on for an SA818 whose own emphasis (as saved) is off, as the node decides it.
+  const flatOn = $derived(effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
   // Software emphasis on top of the SA818's own (as last programmed) would apply it twice.
-  const doubleEmphasis = $derived(sa818 && !!adv.flatAudio && sa818EmphasisOn(info));
+  const doubleEmphasis = $derived(sa818 && flatOn && sa818EmphasisOn(info));
 
   function fill(s: Station) { saved = s; adv = { ...s.advanced }; id = { ...s.id }; err = ''; }
   async function load() {
@@ -87,7 +89,7 @@
           <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Advanced</summary>
           <div class="space-y-4 border-t border-line p-3">
             <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit a SHARI or a radio's speaker and mic jacks.</p>
-            <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={!!adv.flatAudio} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). Off by default.</span></span></label>
+            <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={flatOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}</span></span></label>
             {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}
             <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={plOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
             {#if lv?.BoostAvailable}

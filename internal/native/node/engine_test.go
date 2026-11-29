@@ -40,7 +40,8 @@ func quietConfig() *Config {
 			Callsign: "N0CALL",
 			ID:       IDConfig{Enabled: off()},
 			// No key-up delay: tests count frames from the step PTT keys.
-			Advanced: Advanced{ModeAGC: off(), RadioAGC: off(), TxOnDelayMS: intp(0)},
+			// The test radio is an SA818: software emphasis is off so levels stay as sent.
+			Advanced: Advanced{ModeAGC: off(), RadioAGC: off(), TxOnDelayMS: intp(0), FlatAudio: bp(false)},
 		},
 		Modes: map[string]mode.Settings{
 			mode.AllStar: {Values: map[string]string{"node": "1999"}},
