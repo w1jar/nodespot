@@ -80,6 +80,19 @@ var (
 	_ mode.Searcher = (*Mode)(nil)
 )
 
+// NoSuffixWarning is logged (and shown by the web form) when an explicit
+// EchoLink callsign has neither -L nor -R. It does not block the login.
+const NoSuffixWarning = "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R."
+
+// RejectedMessage is the status error when the directory refuses the
+// login for callsign. The directory gives one answer for a wrong password,
+// an unvalidated account and an unknown callsign, so the text covers all.
+func RejectedMessage(callsign string) string {
+	return "EchoLink refused the login for " + callsign + ". A radio node logs in as CALLSIGN-L or CALLSIGN-R, " +
+		"which is a separate EchoLink registration from your plain callsign, with its own password. " +
+		"Check that " + callsign + " is validated at echolink.org and that the password is the one for " + callsign + "."
+}
+
 // New builds the mode from its settings.
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	call := strings.ToUpper(s.Get(KeyCallsign, ""))
@@ -87,7 +100,10 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		if env.Callsign == "" {
 			return nil, errors.New("set the station callsign or an EchoLink callsign")
 		}
-		call = strings.ToUpper(env.Callsign) + "-L"
+		call = strings.ToUpper(env.Callsign) + nodeSuffix(s.Get(KeyNodeType, ""))
+	}
+	if !strings.HasSuffix(call, suffixSimplex) && !strings.HasSuffix(call, suffixRepeat) {
+		env.Logger().Warn("echolink: " + NoSuffixWarning)
 	}
 	cfg := el.Config{
 		Callsign: call,
@@ -162,10 +178,14 @@ func (m *Mode) login(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		rejected := errors.Is(err, el.ErrBadLogon)
 		msg := fmt.Sprintf("directory login: %v", err)
-		m.env.Logger().Warn("echolink: "+msg, "callsign", m.cfg.Callsign)
+		if rejected {
+			msg = RejectedMessage(m.cfg.Callsign)
+		}
+		m.env.Logger().Warn("echolink: "+fmt.Sprintf("directory login: %v", err), "callsign", m.cfg.Callsign)
 		m.SetState(mode.StateError, "", msg)
-		if errors.Is(err, el.ErrBadLogon) {
+		if rejected {
 			return // a wrong password will not fix itself
 		}
 		select {

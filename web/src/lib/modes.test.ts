@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
+import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall } from './types';
 
 const bm: ModeInfo = {
@@ -54,6 +54,21 @@ test('the callsign falls back to the station, with the EchoLink suffix', () => {
   assert.equal(stationHint(el.fields![0], { callsign: 'n0call' }), 'from station: N0CALL-L');
   assert.equal(stationHint(el.fields![0], {}), 'the station has no callsign yet');
   assert.equal(stationValue({ key: 'id', label: 'DMR ID', kind: 'number', stationDefault: 'dmrId' }, { dmrId: 1234567 }), '1234567');
+});
+
+test('the EchoLink placeholder follows the node type, and an explicit callsign without -L or -R warns', () => {
+  const f = { key: 'callsign', label: 'EchoLink callsign', kind: 'text' as const, required: true, stationDefault: 'callsign' as const, stationSuffix: '-L', stationSuffixFrom: 'nodetype' };
+  const st = { callsign: 'n0call' };
+  assert.equal(stationValue(f, st), 'N0CALL-L');
+  assert.equal(stationValue(f, st, {}), 'N0CALL-L');
+  assert.equal(stationValue(f, st, { nodetype: 'Simplex link (-L)' }), 'N0CALL-L');
+  assert.equal(stationValue(f, st, { nodetype: 'Repeater (-R)' }), 'N0CALL-R');
+  assert.equal(stationHint(f, st, { nodetype: 'Repeater (-R)' }), 'from station: N0CALL-R');
+  assert.equal(callsignWarning(f, ''), '');
+  assert.equal(callsignWarning(f, 'n0call-r'), '');
+  assert.equal(callsignWarning(f, 'N0CALL-L'), '');
+  assert.match(callsignWarning(f, 'N0CALL'), /single-user login/);
+  assert.equal(callsignWarning({ ...f, key: 'other', stationSuffix: undefined }, 'N0CALL'), '');
 });
 
 test('the not-ready text names what is missing and says login only for passwords', () => {
