@@ -10,9 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/radioid"
 )
 
 // Display defaults.
@@ -325,9 +327,54 @@ func (e *Engine) DisplaySource(ip func() string) display.Source {
 	return &displaySource{e: e, ip: ip}
 }
 
+// Person is who a DMR ID or callsign belongs to.
+type Person struct{ Callsign, Name, Place string }
+
+// Lookup finds the person behind a DMR ID or a callsign (0 and "" skip a
+// key). It is called from the display loop, so it must answer from memory
+// and never wait or use the network.
+type Lookup func(id uint32, call string) (Person, bool)
+
+// RadioIDLookup is the Lookup of a radioid.net list, the one the web app
+// resolves callers with: by DMR ID, then by callsign. The place is "City, ST"
+// for a US caller and "City, State, Country" otherwise.
+func RadioIDLookup(l interface {
+	ByID(uint32) (radioid.User, bool)
+	ByCallsign(string) (radioid.User, bool)
+}) Lookup {
+	return func(id uint32, call string) (Person, bool) {
+		u, ok := radioid.User{}, false
+		if id != 0 {
+			u, ok = l.ByID(id)
+		}
+		if !ok && call != "" {
+			u, ok = l.ByCallsign(baseCall(call))
+		}
+		if !ok {
+			return Person{}, false
+		}
+		return Person{u.Callsign, u.Name(), hamdb.Info{City: u.City, State: u.State, Country: u.Country}.Place()}, true
+	}
+}
+
+// baseCall strips a portable or SSID part ("/P", "-7") from a callsign.
+func baseCall(call string) string {
+	if i := strings.IndexAny(call, "-/ "); i > 0 {
+		return call[:i]
+	}
+	return call
+}
+
+// DisplaySourceWith returns the display source of e that names callers with look
+// (nil: callers show as the network sent them).
+func (e *Engine) DisplaySourceWith(ip func() string, look Lookup) display.Source {
+	return &displaySource{e: e, ip: ip, look: look}
+}
+
 type displaySource struct {
-	e  *Engine
-	ip func() string
+	e    *Engine
+	ip   func() string
+	look Lookup
 }
 
 func (s *displaySource) Config() display.Config {
@@ -390,14 +437,14 @@ func (s *displaySource) Snapshot() display.Snapshot {
 		snap.Status = "No network"
 	}
 	if m != nil && m.Talker != nil {
-		snap.Call = callFrom(m.Mode, m.Title, *m.Talker, m.Target)
+		snap.Call = callFrom(m.Mode, m.Title, *m.Talker, m.Target, s.look)
 		return snap
 	}
 	// An RF call heard while no mode is selected is only in the heard list.
 	for _, h := range s.e.Heard(3) {
 		if h.End.IsZero() && h.Via == "rf" && s.e.now().Sub(h.Start) < rfCallMaxAge {
 			t := mode.Talker{Callsign: h.Callsign, Name: h.Name, Target: h.Target, Via: h.Via, Slot: h.Slot, Since: h.Start}
-			snap.Call = callFrom(h.Mode, "", t, nil)
+			snap.Call = callFrom(h.Mode, "", t, nil, s.look)
 			break
 		}
 	}
@@ -416,10 +463,27 @@ func tgNumber(id string) int {
 
 // callFrom turns a talker into the call the screen shows. RX is a call from
 // our radio to the network; anything else is the network to our radio.
-func callFrom(modeName, title string, t mode.Talker, target *mode.Target) *display.Call {
+// Like the web app, it fills the empty callsign, name and place from look
+// (a DMR ID is the usual case); with no entry the DMR ID shows as the callsign.
+func callFrom(modeName, title string, t mode.Talker, target *mode.Target, look Lookup) *display.Call {
 	c := &display.Call{
-		Callsign: t.Callsign, Name: t.Name, Slot: t.Slot,
+		Callsign: t.Callsign, Name: t.Name, Place: t.Place, Slot: t.Slot,
 		TX: t.Via != "rf", Since: t.Since, Mode: title,
+	}
+	// AllStar nodes and the echo test are not people; they are left as sent.
+	if look != nil && modeName != mode.AllStar && modeName != mode.EchoTest &&
+		(t.ID != 0 || t.Callsign != "") && (c.Callsign == "" || c.Name == "" || c.Place == "") {
+		if p, ok := look(t.ID, t.Callsign); ok {
+			if c.Callsign == "" {
+				c.Callsign = p.Callsign
+			}
+			if c.Name == "" {
+				c.Name = p.Name
+			}
+			if c.Place == "" {
+				c.Place = p.Place
+			}
+		}
 	}
 	if c.Callsign == "" && t.ID != 0 {
 		c.Callsign = strconv.FormatUint(uint64(t.ID), 10)

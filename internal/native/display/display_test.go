@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -232,6 +233,13 @@ func TestScreens(t *testing.T) {
 	if f == g {
 		t.Error("call screens equal")
 	}
+	// The place is drawn on its own line, between the name and the mode.
+	CallScreen(&f, Call{Callsign: "N1CALL", Name: "Pat", Mode: "BrandMeister", Since: now}, now)
+	CallScreen(&g, Call{Callsign: "N1CALL", Name: "Pat", Place: "Springfield, IL", Mode: "BrandMeister", Since: now}, now)
+	if f == g {
+		t.Error("the place should change the picture")
+	}
+	CallScreen(&g, Call{Callsign: "N1CALL", Name: strings.Repeat("W", 40), Place: strings.Repeat("W", 40), Mode: strings.Repeat("W", 40)}, now)
 	TestPattern(&f, SSD1306, 0x3c)
 	if !f.Get(0, 0) || !f.Get(127, 63) {
 		t.Error("pattern border")

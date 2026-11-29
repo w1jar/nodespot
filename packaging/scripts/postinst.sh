@@ -27,7 +27,14 @@ configure_user() {
 				--gecos "nodespot web control panel" --shell /usr/sbin/nologin nodespot
 		fi
 	fi
-	install -d -m 0750 -o nodespot -g nodespot "$DATADIR"
+	# 0751: other users may open a file here by name but not list the
+	# directory. Only the public radioid.net list (user.csv, 0644) is meant
+	# for that: nodespot-node reads it to show callers on the status display.
+	# The database and every other file stay 0600/0640.
+	install -d -m 0751 -o nodespot -g nodespot "$DATADIR"
+	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta"; do
+		[ -f "$f" ] && chmod 0644 "$f"
+	done
 }
 
 # The native node runs as its own user, so it never gets access to

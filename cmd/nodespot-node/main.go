@@ -32,6 +32,7 @@ import (
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/radioid"
 )
 
 var version = "dev"
@@ -56,6 +57,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
+	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -161,7 +163,13 @@ func run(args []string, stderr io.Writer) (code int) {
 	}
 	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
 	// default); a missing display is a status, never a failure.
-	disp := display.NewManager(e.DisplaySource(node.CachedIP(node.LocalIP, 15*time.Second)), func() display.ModemSerial { return hatSerial })
+	// Callers are named from the web app's radioid.net list when this process
+	// can read it; the list is indexed in the background, never on the render path.
+	var look node.Lookup
+	if *ridPath != "" {
+		look = node.RadioIDLookup(radioid.NewReader(*ridPath))
+	}
+	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look), func() display.ModemSerial { return hatSerial })
 	dctx, cancelDisplay := context.WithCancel(ctx)
 	displayDone := make(chan struct{})
 	go func() {

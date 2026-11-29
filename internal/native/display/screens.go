@@ -9,6 +9,8 @@ import (
 type Call struct {
 	Callsign string
 	Name     string
+	// Place is where the caller is ("City, ST"); empty when unknown.
+	Place string
 	// TG is the talk group, 0 when the mode has none.
 	TG   int
 	Slot int // 0 when the mode has no slots
@@ -54,7 +56,7 @@ func Idle(f *Frame, s Snapshot, now time.Time) {
 }
 
 // CallScreen draws a call: direction, TG and slot, and the elapsed seconds on
-// a bar on top, then the callsign large and the name.
+// a bar on top, then the callsign large, the name, the place and the mode.
 func CallScreen(f *Frame, c Call, now time.Time) {
 	f.Clear()
 	f.Fill(0, 0, Width, 11, true)
@@ -74,10 +76,13 @@ func CallScreen(f *Frame, c Call, now time.Time) {
 	f.Text(Width-2-TextWidth(secs, 1), 2, secs, 1, false)
 	f.Text(0, 16, Fit(orDash(c.Callsign), 10), 2, true)
 	if c.Name != "" {
-		f.Text(0, 38, Fit(c.Name, 21), 1, true)
+		f.Text(0, 34, Fit(c.Name, 21), 1, true)
+	}
+	if c.Place != "" {
+		f.Text(0, 43, Fit(c.Place, 21), 1, true)
 	}
 	if c.Mode != "" {
-		f.Text(0, 52, Fit(c.Mode, 21), 1, true)
+		f.Text(0, 53, Fit(c.Mode, 21), 1, true)
 	}
 }
 

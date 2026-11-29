@@ -143,9 +143,9 @@ func TestNxL3Actions(t *testing.T) {
 		t.Errorf("%q", cmds)
 	}
 	// A DMR call on slot 1, then back to idle: the call end (64) goes first.
-	call := nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", Slot: 1, TG: 91})
+	call := nxCall(c, Call{Callsign: "N1CALL", Name: "Alex", Place: "Springfield, IL", Slot: 1, TG: 91})
 	cmds, page, sent := nxBuild(c, call, 80, "MMDVM", map[string]string{})
-	for _, w := range []string{"MMDVM.status.val=3", "MMDVM.status.val=62", "t13.txt=\"N1CALL\"", "t19.txt=\"Alex\"", "MMDVM.status.val=78"} {
+	for _, w := range []string{"MMDVM.status.val=3", "MMDVM.status.val=62", "t13.txt=\"N1CALL\"", "t19.txt=\"Alex\"", "t15.txt=\"Springfield, IL\"", "MMDVM.status.val=78"} {
 		if !contains(cmds, w) {
 			t.Errorf("L3 call lacks %q in %q", w, cmds)
 		}

@@ -3,7 +3,7 @@
 nodespot-node can drive a small status display. Early preview: **not tested on hardware yet** (neither the OLED nor the Nextion). Both show the same information.
 
 - **Idle:** the callsign, the time, the mode and the node's IP address.
-- **During a call:** the callsign of the talker, the name, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network).
+- **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign.
 
 Settings are in **Settings > Station > Radio > Display** (admin only, with its own Save). Everything applies as soon as it is saved, without a restart: changing the chip, bus, address, port or speed closes the old connection and opens the new one. The card shows whether the display was found and the reason when not. "Show test pattern" (OLED) or "Show test message" (Nextion) shows a test for about 10 seconds; the display must be on and saved first.
 
@@ -65,6 +65,7 @@ Idle                        Call                         Test
 | N0CALL        12:34    |  | N0CALL         RX      |  | #### test pattern ##### |
 | DMR                    |  | N1CALL  (name)        |  | border, grid, corners   |
 | 192.0.2.10           |  | TG 91  TS2             |  | and the chip name       |
+|                        |  | (place)  (mode)        |  |                         |
 +------------------------+  +------------------------+  +------------------------+
 ```
 
@@ -104,7 +105,7 @@ Every instruction ends with three `0xFF` bytes. When the connection opens nodesp
 | Page | When | Boxes |
 | --- | --- | --- |
 | `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, nodespot has no value for them), `t31` the mode (the layout's box for the place; there is no box for the mode); `l3` also `t4` callsign and `t5` |
-| `DMR` | a DMR call | slot 1: `t0` ("1 R CALL"), `t1` ("TG91"), alias `t8`; slot 2: `t2`, `t3`, alias `t9`. The other slot shows "N Listening". `l3` also `t13` callsign, `t19` (slot 1) or `t14` (slot 2) name |
+| `DMR` | a DMR call | slot 1: `t0` ("1 R CALL"), `t1` ("TG91"), alias `t8`; slot 2: `t2`, `t3`, alias `t9`. The other slot shows "N Listening". `l3` also `t13` callsign, `t19` (slot 1) or `t14` (slot 2) name, `t15` place |
 | `DStar`, `P25`, `NXDN` | a call in that mode | `t0` caller; `P25` and `NXDN` also `t1` ("TG91"); `l3` NXDN also `t18` callsign and `t19` name |
 | `YSF` | a YSF call, and any mode without a page of its own | `t0` caller; `t1` (the DG-ID box, shows the mode name for modes without a page) |
 

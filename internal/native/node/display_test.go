@@ -2,6 +2,7 @@ package node
 
 import (
 	"errors"
+	"github.com/w1jar/nodespot/internal/radioid"
 	"strings"
 	"testing"
 	"time"
@@ -111,11 +112,11 @@ func TestDisplaySourceSnapshot(t *testing.T) {
 }
 
 func TestDisplayCallDirection(t *testing.T) {
-	rf := callFrom(mode.BM, "BrandMeister", mode.Talker{Callsign: "N1CALL", Via: "rf", Slot: 1, Target: "9"}, nil)
+	rf := callFrom(mode.BM, "BrandMeister", mode.Talker{Callsign: "N1CALL", Via: "rf", Slot: 1, Target: "9"}, nil, nil)
 	if rf.TX || rf.TG != 9 || rf.Slot != 1 {
 		t.Errorf("rf %+v", rf)
 	}
-	id := callFrom(mode.AllStar, "AllStar", mode.Talker{ID: 1234567, Target: "5"}, nil)
+	id := callFrom(mode.AllStar, "AllStar", mode.Talker{ID: 1234567, Target: "5"}, nil, nil)
 	if !id.TX || id.Callsign != "1234567" || id.TG != 0 {
 		t.Errorf("network %+v", id)
 	}
@@ -241,5 +242,66 @@ func TestNextionValidate(t *testing.T) {
 	// A screen on another port than the modem's is fine on an MMDVM node.
 	if err := check(nx("/dev/ttyUSB0"), "mmdvm", "/dev/serial0"); err != nil {
 		t.Errorf("another port: %v", err)
+	}
+}
+
+// fakeList is a radioid list of two people (made-up data).
+type fakeList struct{}
+
+func (fakeList) ByID(id uint32) (radioid.User, bool) {
+	if id == 1234567 {
+		return radioid.User{ID: id, Callsign: "N1CALL", First: "Pat", Last: "Lee", City: "Springfield", State: "IL", Country: "United States"}, true
+	}
+	return radioid.User{}, false
+}
+
+func (fakeList) ByCallsign(c string) (radioid.User, bool) {
+	if c == "N2CALL" {
+		return radioid.User{ID: 7654321, Callsign: "N2CALL", First: "Sam", City: "Springfield", State: "IL", Country: "United States"}, true
+	}
+	return radioid.User{}, false
+}
+
+func TestDisplayCallResolvesCaller(t *testing.T) {
+	look := RadioIDLookup(fakeList{})
+	// A DMR ID that is in the list: callsign, name and place.
+	c := callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567, Target: "91"}, nil, look)
+	if c.Callsign != "N1CALL" || c.Name != "Pat Lee" || c.Place != "Springfield, IL" || c.TG != 91 {
+		t.Errorf("by id %+v", c)
+	}
+	// An ID that is not in the list falls back to the number.
+	c = callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 7000001, Target: "91"}, nil, look)
+	if c.Callsign != "7000001" || c.Name != "" || c.Place != "" {
+		t.Errorf("unknown id %+v", c)
+	}
+	// A callsign-only talker is looked up by name, with a portable suffix cut.
+	c = callFrom(mode.TGIF, "TGIF", mode.Talker{Callsign: "N2CALL/P"}, nil, look)
+	if c.Callsign != "N2CALL/P" || c.Name != "Sam" || c.Place != "Springfield, IL" {
+		t.Errorf("by callsign %+v", c)
+	}
+	// What the network sent is kept; only empty fields are filled.
+	c = callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567, Callsign: "N3CALL", Name: "Kit"}, nil, look)
+	if c.Callsign != "N3CALL" || c.Name != "Kit" || c.Place != "Springfield, IL" {
+		t.Errorf("sent fields %+v", c)
+	}
+	// AllStar is not looked up; no lookup shows the number.
+	c = callFrom(mode.AllStar, "AllStar", mode.Talker{ID: 1234567}, nil, look)
+	if c.Callsign != "1234567" || c.Name != "" {
+		t.Errorf("allstar %+v", c)
+	}
+	c = callFrom(mode.BM, "BrandMeister", mode.Talker{ID: 1234567}, nil, nil)
+	if c.Callsign != "1234567" {
+		t.Errorf("no lookup %+v", c)
+	}
+}
+
+func TestDisplaySourceResolvesTalker(t *testing.T) {
+	g := newRig(t, quietConfig())
+	src := g.e.DisplaySourceWith(func() string { return "192.0.2.7" }, RadioIDLookup(fakeList{}))
+	g.sel(mode.BM, &mode.Target{ID: "91", Slot: 2})
+	g.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234567, Target: "91", Since: g.clock()})
+	s := src.Snapshot()
+	if s.Call == nil || s.Call.Callsign != "N1CALL" || s.Call.Name != "Pat Lee" || s.Call.Place != "Springfield, IL" {
+		t.Errorf("call %+v", s.Call)
 	}
 }

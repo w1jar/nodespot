@@ -219,6 +219,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 	}
 	who := nxText(orDash(call.Callsign), 10)
 	alias := nxText(call.Name, 24)
+	place := nxText(call.Place, 24)
 	tg := ""
 	if call.TG > 0 {
 		tg = fmt.Sprintf("TG%d", call.TG)
@@ -282,7 +283,7 @@ func nxCall(c NextionConfig, call Call) nxPlan {
 			nameBox = "t14"
 		}
 		p.Cmds = append(p.Cmds, nxSet("t13", who, 0), nxSet(nameBox, alias, 0),
-			nxSet("t15", "", 0), nxSet("t16", "", 0), nxSet("t17", "", 78))
+			nxSet("t15", place, 0), nxSet("t16", "", 0), nxSet("t17", "", 78))
 	}
 	p.Cmds = append(p.Cmds, nxSet(tg1, tg, act[1]))
 	if c.hasAlias() {
