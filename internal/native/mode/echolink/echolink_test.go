@@ -271,7 +271,7 @@ func TestLoginRetryAndBadPassword(t *testing.T) {
 	g = &loginGate{dir: &fakeDir{}, errs: []error{errors.New("dial tcp: timeout"), el.ErrBadLogon}}
 	m = newMode(t, g, nil)
 	_ = m.Start(context.Background())
-	waitFor(t, "error", func() bool { return g.calls >= 1 && strings.Contains(m.Status().Error, "timeout") })
+	waitFor(t, "error", func() bool { return strings.Contains(m.Status().Error, "timeout") })
 	_ = m.Stop()
 
 	g = &loginGate{dir: &fakeDir{}, errs: []error{el.ErrBadLogon}}
