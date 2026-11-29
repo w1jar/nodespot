@@ -46,6 +46,10 @@ type Field struct {
 	// (EchoLink adds "-L" to the station callsign). The UI shows it in the
 	// "from station" hint.
 	StationSuffix string `json:"stationSuffix,omitempty"`
+	// StationSuffixFrom names a FieldSelect of the same mode whose chosen
+	// option ends in a suffix in parentheses, such as "Repeater (-R)". That
+	// suffix replaces StationSuffix while the select holds such an option.
+	StationSuffixFrom string `json:"stationSuffixFrom,omitempty"`
 	// HostList names a host list (GET /api/hostlists?mode=<HostList>) the
 	// UI offers as a picker for this text field: HostListBM or
 	// HostListDMROther. A pick fills the field with the list entry's host

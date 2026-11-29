@@ -172,6 +172,32 @@ func TestConfig(t *testing.T) {
 	}
 }
 
+func TestNodeType(t *testing.T) {
+	g := &loginGate{dir: &fakeDir{}}
+	for _, c := range []struct {
+		set  map[string]string
+		want string
+	}{
+		{map[string]string{KeyNodeType: NodeSimplex}, "N0CALL-L"},
+		{map[string]string{KeyNodeType: NodeRepeater}, "N0CALL-R"},
+		{map[string]string{KeyNodeType: NodeRepeater, KeyCallsign: "n1call-l"}, "N1CALL-L"},
+		{map[string]string{KeyCallsign: "n1call"}, "N1CALL"},
+	} {
+		if m := newMode(t, g, c.set); m.cfg.Callsign != c.want {
+			t.Errorf("%v: callsign %q, want %q", c.set, m.cfg.Callsign, c.want)
+		}
+	}
+	if nodeSuffix("nonsense") != "-L" || nodeSuffix("") != "-L" {
+		t.Fatal("unknown node type is not -L")
+	}
+	if err := Spec().Check(mode.Settings{Values: map[string]string{KeyPassword: "x", KeyNodeType: "Base"}}); err == nil {
+		t.Fatal("bad node type accepted")
+	}
+	if err := Spec().CheckEnv(mode.Env{Callsign: "N0CALL"}, mode.Settings{Values: map[string]string{KeyPassword: "x"}}); err != nil {
+		t.Fatalf("no node type key: %v", err)
+	}
+}
+
 func TestPendingTargetAndAudio(t *testing.T) {
 	g := &loginGate{dir: &fakeDir{}, open: make(chan struct{})}
 	m := newMode(t, g, nil)
@@ -242,6 +268,12 @@ func TestLoginRetryAndBadPassword(t *testing.T) {
 	}
 	_ = m.Stop()
 
+	g = &loginGate{dir: &fakeDir{}, errs: []error{errors.New("dial tcp: timeout"), el.ErrBadLogon}}
+	m = newMode(t, g, nil)
+	_ = m.Start(context.Background())
+	waitFor(t, "error", func() bool { return g.calls >= 1 && strings.Contains(m.Status().Error, "timeout") })
+	_ = m.Stop()
+
 	g = &loginGate{dir: &fakeDir{}, errs: []error{el.ErrBadLogon}}
 	m = newMode(t, g, nil)
 	_ = m.Start(context.Background())
@@ -249,6 +281,9 @@ func TestLoginRetryAndBadPassword(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	if g.calls != 1 {
 		t.Fatalf("retried after a refused logon: %d", g.calls)
+	}
+	if e := m.Status().Error; !strings.Contains(e, "refused the login for N0CALL-L") || !strings.Contains(e, "validated at echolink.org") {
+		t.Fatalf("rejection message: %q", e)
 	}
 	if strings.Contains(m.Status().Error, "pw-secret") {
 		t.Fatal("password in status")
