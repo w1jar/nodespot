@@ -170,8 +170,8 @@ function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return 
 
 /** The station.advanced keys each Settings, Station tab edits. A tab saves only its own keys over the station as saved now,
  * so a change made on the other tab (or a tuning slider) is kept. */
-export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key).concat(['flatAudio', 'plFilter']);
-export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc']);
+export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key);
+export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter']);
 
 /** A copy of base where each of keys takes the edited value (left out when edited has none). */
 export function withKeys(base: StationAdvanced, edited: StationAdvanced, keys: readonly string[]): StationAdvanced {

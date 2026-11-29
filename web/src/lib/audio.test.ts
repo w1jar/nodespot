@@ -168,12 +168,17 @@ test('AGC: both directions on by default, separate targets', () => {
 });
 
 test('each tab saves only its own keys', () => {
-  assert.ok(RADIO_ADV_KEYS.includes('hangMs') && RADIO_ADV_KEYS.includes('flatAudio') && RADIO_ADV_KEYS.includes('plFilter'));
+  assert.ok(RADIO_ADV_KEYS.includes('hangMs') && !RADIO_ADV_KEYS.includes('flatAudio') && !RADIO_ADV_KEYS.includes('plFilter'));
   assert.ok(AUDIO_ADV_KEYS.includes('rxAgcTargetDb') && AUDIO_ADV_KEYS.includes('radioAgc') && AUDIO_ADV_KEYS.includes('rxGainDb'));
+  assert.ok(AUDIO_ADV_KEYS.includes('flatAudio') && AUDIO_ADV_KEYS.includes('plFilter'));
   assert.equal(RADIO_ADV_KEYS.some((k) => AUDIO_ADV_KEYS.includes(k)), false);
   const saved = { hangMs: 900, rxGainDb: 3, md380: 'x' };
   assert.deepEqual(withKeys(saved, { hangMs: 700, rxGainDb: -1 }, RADIO_ADV_KEYS), { hangMs: 700, rxGainDb: 3, md380: 'x' });
   assert.deepEqual(withKeys(saved, { hangMs: 700 }, AUDIO_ADV_KEYS), { hangMs: 900, md380: 'x' });
+  // The Timing and ID save keeps the Audio tab's emphasis and PL filter; the Audio save keeps the timers.
+  const both = { hangMs: 900, flatAudio: false, plFilter: true };
+  assert.deepEqual(withKeys(both, { hangMs: 700 }, RADIO_ADV_KEYS), { hangMs: 700, flatAudio: false, plFilter: true });
+  assert.deepEqual(withKeys(both, { flatAudio: true, hangMs: 1 }, AUDIO_ADV_KEYS), { hangMs: 900, flatAudio: true });
 });
 
 test('dirty', () => {
