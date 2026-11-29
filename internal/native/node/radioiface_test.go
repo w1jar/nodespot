@@ -149,7 +149,7 @@ func TestStatusAndRadioInfo(t *testing.T) {
 		t.Fatalf("status radio = %+v", st)
 	}
 	d := e.RadioInfo()
-	if d.Preset != "uri" || len(d.Presets) != 3 || d.Interface.PTTPin != 3 || !d.Interface.COSActiveLow || d.RestartRequired || d.Resolved == nil {
+	if d.Preset != "uri" || len(d.Presets) != 5 || d.Interface.PTTPin != 3 || !d.Interface.COSActiveLow || d.RestartRequired || d.Resolved == nil {
 		t.Fatalf("detail = %+v", d)
 	}
 	// Choosing another preset is a pending change.
@@ -170,7 +170,7 @@ func TestStatusAndRadioInfo(t *testing.T) {
 	}
 	// With no info at all the node is the legacy SHARI.
 	e = newRadioEngine(t, quietConfig(), radio.Info{}, nil)
-	if st := e.Status().Radio; !st.Present || st.Preset != "shari" || !st.SA818 {
+	if st := e.Status().Radio; !st.Present || st.Preset != "shari-usb" || !st.SA818 {
 		t.Fatalf("legacy status = %+v", st)
 	}
 }
@@ -221,7 +221,7 @@ func TestRadioInfoOp(t *testing.T) {
 	if err := json.Unmarshal(mustJSON(t, r.Data), &d); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Presets) != 3 || d.Interface.Preset != radio.PresetSHARI {
+	if len(d.Presets) != 5 || d.Interface.Preset != radio.PresetSHARI {
 		t.Fatalf("detail = %+v", d)
 	}
 }
@@ -241,7 +241,7 @@ func TestRadioInfoAudioUnsupportedOn32Bit(t *testing.T) {
 		t.Fatalf("32-bit: %+v", d)
 	}
 	// Not a hard block: the presets and the resolved interface are still reported.
-	if len(d.Presets) != 3 || d.Resolved == nil {
+	if len(d.Presets) != 5 || d.Resolved == nil {
 		t.Fatalf("detail = %+v", d)
 	}
 }

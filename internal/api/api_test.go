@@ -828,7 +828,7 @@ func TestRadioInfoAndPreset(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/radio/info", nil, &d); c != 200 {
 		t.Fatal(c)
 	}
-	if len(d.Presets) != 3 || d.Presets[0].Name != "shari" || d.Interface.Preset == "" {
+	if len(d.Presets) != 5 || d.Presets[0].Name != "shari-usb" || d.Interface.Preset == "" {
 		t.Fatalf("%+v", d)
 	}
 	// A bad preset is refused with the node's words; a good one is saved.

@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/w1jar/nodespot/internal/native/radio/cm108"
+	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
 // Preset names a ready-made set of interface settings.
@@ -12,27 +13,70 @@ type Preset string
 
 const (
 	// PresetAuto (the empty string) is what a config with no preset means:
-	// the SHARI if one is detected, otherwise no radio.
+	// the SA818 radio board that detection guesses (see [Info.AutoPreset]),
+	// otherwise no radio.
 	PresetAuto Preset = ""
-	// PresetSHARI is the SHARI: a CM108B sound chip wired to an SA818
-	// module (carrierfrom=usbinvert, ctcssfrom=no, PTT not inverted).
-	PresetSHARI Preset = "shari"
+	// PresetSHARIUSB is the SHARI USB (for a Pi 3 or Pi 4): a CM108-family
+	// sound chip wired to an SA818 module, programmed over the board's CH340
+	// USB serial bridge (carrierfrom=usbinvert, ctcssfrom=no, PTT not
+	// inverted).
+	PresetSHARIUSB Preset = "shari-usb"
+	// PresetSHARIPiHat is the SHARI PiHat and the Pi Zero board: the same
+	// sound chip wiring as the SHARI USB, with the SA818 on the Pi's own UART
+	// (/dev/serial0) instead of a USB serial bridge.
+	PresetSHARIPiHat Preset = "shari-pihat"
+	// PresetSA818 is a generic SA818 radio board: the SHARI's defaults, with
+	// the serial port and the carrier polarity left as explicit choices.
+	PresetSA818 Preset = "sa818"
 	// PresetURI is a generic CM108 or CM119 board wired to an external
 	// radio, such as a URI-style or RA-style interface. The radio's
 	// frequency and tones are set on the radio itself.
 	PresetURI Preset = "uri"
 	// PresetNone is a radioless node: no audio, no PTT.
 	PresetNone Preset = "none"
+
+	// PresetLegacySHARI is the name the SHARI USB preset had before 1.0.6.
+	// Configs that still say it keep working: it is read as PresetSHARIUSB.
+	PresetLegacySHARI Preset = "shari"
+	// PresetSHARI is PresetSHARIUSB, under the name older code used.
+	PresetSHARI = PresetSHARIUSB
 )
+
+// SA818Group is the picker group of the SA818 radio board presets.
+const SA818Group = "SA818 radio board"
+
+// Canonical returns the current name of a preset: the legacy "shari" is the
+// SHARI USB. Other names, known or not, are returned as they are.
+func Canonical(p Preset) Preset {
+	if p == PresetLegacySHARI {
+		return PresetSHARIUSB
+	}
+	return p
+}
+
+// IsSA818Board reports whether p is one of the SA818 radio board presets.
+func IsSA818Board(p Preset) bool {
+	switch Canonical(p) {
+	case PresetSHARIUSB, PresetSHARIPiHat, PresetSA818:
+		return true
+	}
+	return false
+}
 
 // Source and pin names, shared with the HID layer.
 type Source = cm108.Source
 
-// Interface is the resolved set of settings the driver runs with. The invert
-// settings are "active low": the carrier or tone input counts as present
-// when its pin is low, or the PTT pin is driven low to transmit. They are
-// simpleusb's invertptt and carrierfrom=usb (active low), against
-// carrierfrom=usbinvert (present when high), which is the SHARI's.
+// Interface is the resolved set of settings the driver runs with.
+//
+// The active-low settings are read at the sound chip's pin, as the HID report
+// gives it. PTTActiveLow drives the PTT pin low to transmit (simpleusb's
+// invertptt=1). COSActiveLow reads the carrier as present when the COS pin is
+// low, which is simpleusb's carrierfrom=usb; COSActiveLow false reads it as
+// present when the pin is high, which is carrierfrom=usbinvert, the SHARI's
+// setting. chan_simpleusb.c computes its carrier the same way: the pin bit
+// set reads as no signal for usb, and as a signal for usbinvert. The ASL
+// documentation's "usb is active high" describes the COS line as the radio
+// drives it, ahead of the interface's input stage, not the pin itself.
 type Interface struct {
 	// Preset is the preset it came from (never PresetAuto).
 	Preset Preset `json:"preset"`
@@ -51,9 +95,20 @@ type Interface struct {
 	// the carrier needs both COS and CTCSS present.
 	CTCSS          Source `json:"ctcss"`
 	CTCSSActiveLow bool   `json:"ctcssActiveLow"`
+	// COSLED is the GPIO (1 to 4) of a carrier LED the node lights while the
+	// receiver hears a carrier (the SHARI's yellow LED, GPIO4); 0 for none.
+	COSLED int `json:"cosLed,omitempty"`
+	// DefaultRxBoostOff is true when the preset turns the sound chip's receive
+	// boost off while the station has no setting of its own (the SA818 boards:
+	// the vendor manuals all set RX Boost to disabled).
+	DefaultRxBoostOff bool `json:"defaultRxBoostOff,omitempty"`
 	// SA818 is true when the interface has an SA818 module the node
 	// programs. Otherwise the frequency and tones are set on the radio.
 	SA818 bool `json:"sa818"`
+	// SA818Port is how the node reaches the SA818: "usb" (the CH340 USB
+	// serial bridge), "uart" (the Pi's own serial port), "auto" (the bridge
+	// when one is plugged in, else the UART) or a /dev path. Empty means usb.
+	SA818Port string `json:"sa818Port,omitempty"`
 }
 
 // PresetInfo describes one preset for the pickers.
@@ -61,18 +116,52 @@ type PresetInfo struct {
 	Name        Preset `json:"name"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
+	// Group is the picker group the preset is listed under ("SA818 radio
+	// board"); empty for the others.
+	Group string `json:"group,omitempty"`
 	// Defaults are the settings the preset fills in.
 	Defaults Interface `json:"defaults"`
 }
 
+// shariDefaults are the SHARI's settings, which the SA818 board presets share:
+// PTT on GPIO3 (not inverted), the carrier from GPIO2 (volume down) present
+// when the pin is high (usbinvert), no CTCSS input, the SA818 programmed, the
+// receive boost off unless the station says otherwise.
+func shariDefaults(p Preset, port string) Interface {
+	return Interface{Preset: p, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, CTCSS: cm108.SourceNone, SA818: true, SA818Port: port, DefaultRxBoostOff: true}
+}
+
+// shariLED is the SHARI boards' yellow COS LED: the sound chip's GPIO4.
+const shariLED = 4
+
+// withLED returns in with the carrier LED on GPIO n.
+func withLED(in Interface, n int) Interface { in.COSLED = n; return in }
+
 var presets = []PresetInfo{
 	{
-		Name:  PresetSHARI,
-		Title: "SHARI",
-		Description: "The SHARI board: a CM108B sound chip and an SA818 radio module. " +
-			"PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input. " +
-			"The node programs the SA818.",
-		Defaults: Interface{Preset: PresetSHARI, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, CTCSS: cm108.SourceNone, SA818: true},
+		Name:  PresetSHARIUSB,
+		Title: "SHARI USB (Pi3/Pi4)",
+		Group: SA818Group,
+		Description: "The SHARI USB boards: the SHARI PiXX (Pi3U, Pi3V, Pi4U and Pi4V) and the SHARI USB. A CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. " +
+			"PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input, yellow carrier light on GPIO4.",
+		Defaults: withLED(shariDefaults(PresetSHARIUSB, sa818.PortUSB), shariLED),
+	},
+	{
+		Name:  PresetSHARIPiHat,
+		Title: "SHARI PiHat / Pi Zero",
+		Group: SA818Group,
+		Description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. " +
+			"The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. " +
+			"The Pi's serial port must be switched over once (Prepare serial port, then a restart).",
+		Defaults: withLED(shariDefaults(PresetSHARIPiHat, sa818.PortUART), shariLED),
+	},
+	{
+		Name:  PresetSA818,
+		Title: "Generic SA818 board",
+		Group: SA818Group,
+		Description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; " +
+			"choose the SA818's serial port and the carrier polarity to match the board.",
+		Defaults: shariDefaults(PresetSA818, sa818.PortAuto),
 	},
 	{
 		Name:  PresetURI,
@@ -94,7 +183,9 @@ var presets = []PresetInfo{
 func Presets() []PresetInfo { return append([]PresetInfo(nil), presets...) }
 
 // LookupPreset returns the preset called name.
+// The legacy name "shari" finds the SHARI USB.
 func LookupPreset(name Preset) (PresetInfo, bool) {
+	name = Canonical(name)
 	for _, p := range presets {
 		if p.Name == name {
 			return p, true
@@ -114,6 +205,9 @@ type Overrides struct {
 	CTCSSActiveLow *bool
 	// SA818 forces SA818 programming on or off.
 	SA818 *bool
+	// SA818Port picks the SA818's serial port ("usb", "uart" or a /dev
+	// path); empty and "auto" keep the preset's.
+	SA818Port string
 }
 
 // Equal reports whether two override sets are the same.
@@ -121,23 +215,36 @@ func (o Overrides) Equal(p Overrides) bool {
 	eq := func(a, b *bool) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 	return o.PTTPin == p.PTTPin && o.COS == p.COS && o.CTCSS == p.CTCSS &&
 		eq(o.PTTActiveLow, p.PTTActiveLow) && eq(o.COSActiveLow, p.COSActiveLow) &&
-		eq(o.CTCSSActiveLow, p.CTCSSActiveLow) && eq(o.SA818, p.SA818)
+		eq(o.CTCSSActiveLow, p.CTCSSActiveLow) && eq(o.SA818, p.SA818) && o.SA818Port == p.SA818Port
 }
 
-// Resolve applies overrides to a preset. PresetAuto resolves to the SHARI
-// when shari is true (a SHARI was detected) and to none otherwise. An unknown
-// preset or an impossible pin combination is an error. The none preset
-// ignores overrides: there is no interface to apply them to.
+// Resolve applies overrides to a preset. PresetAuto resolves to the SHARI USB
+// when shari is true (a SHARI was detected) and to none otherwise; see
+// [ResolveAuto] for the other guesses. The legacy name "shari" is the SHARI
+// USB.
 func Resolve(p Preset, ov Overrides, shari bool) (Interface, error) {
+	auto := PresetNone
+	if shari {
+		auto = PresetSHARIUSB
+	}
+	return ResolveAuto(p, ov, auto)
+}
+
+// ResolveAuto applies overrides to a preset, with PresetAuto standing for
+// auto (the detected guess; empty is none). An unknown preset or an
+// impossible pin combination is an error. The none preset ignores
+// overrides: there is no interface to apply them to.
+func ResolveAuto(p Preset, ov Overrides, auto Preset) (Interface, error) {
 	if p == PresetAuto {
-		p = PresetNone
-		if shari {
-			p = PresetSHARI
+		p = auto
+		if p == PresetAuto {
+			p = PresetNone
 		}
 	}
+	p = Canonical(p)
 	info, ok := LookupPreset(p)
 	if !ok {
-		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari, uri or none)", p)
+		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari-usb, shari-pihat, sa818, uri or none)", p)
 	}
 	in := info.Defaults
 	if p == PresetNone {
@@ -164,6 +271,13 @@ func Resolve(p Preset, ov Overrides, shari bool) (Interface, error) {
 	if ov.SA818 != nil {
 		in.SA818 = *ov.SA818
 	}
+	if ov.SA818Port != "" && ov.SA818Port != sa818.PortAuto {
+		in.SA818Port = ov.SA818Port
+	}
+	// The LED pin is the preset's; a pin the operator moved onto it wins.
+	if in.COSLED != 0 && (in.COSLED == in.PTTPin || in.COSLED == in.COS.Pin() || in.COSLED == in.CTCSS.Pin()) {
+		in.COSLED = 0
+	}
 	return in, in.Validate()
 }
 
@@ -173,6 +287,9 @@ func (in Interface) Validate() error {
 		return nil
 	}
 	var errs []error
+	if in.COSLED < 0 || in.COSLED > 4 {
+		errs = append(errs, errors.New("COS LED pin must be GPIO1 to GPIO4"))
+	}
 	if in.PTTPin < 1 || in.PTTPin > 4 {
 		errs = append(errs, errors.New("PTT pin must be GPIO1 to GPIO4"))
 	}

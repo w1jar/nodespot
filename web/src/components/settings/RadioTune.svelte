@@ -6,7 +6,7 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
-  import { hasSA818, isShari, pinError, radioBody, resolveInterface } from '../../lib/radio';
+  import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -14,7 +14,7 @@
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), prog = $state(false);
-  const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, isShari(info)) : undefined);
+  const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   // Without the info (an old node) the SA818 port decides, as before presets existed.
   const sa818 = $derived(info ? hasSA818(iface) : !!st?.radio.sa818Port);
   async function load() {
@@ -31,7 +31,7 @@
     busy = true;
     try { const body = stationBody(st, sa818);
       if (sa818) body.radio = sa818Body(body.radio);
-      if (info) body.radio = radioBody(body.radio, info.presets, isShari(info));
+      if (info) body.radio = radioBody(body.radio, info.presets, autoPreset(info));
       await api.saveStation(body); await refreshNode(); await load(); toast('Radio settings saved'); } catch (e) { toastError(e); } finally { busy = false; }
   }
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
@@ -40,14 +40,14 @@
   function setFilter(k: (typeof SA818_FILTER_KEYS)[number], on: boolean) { if (st) st.radio.sa818Filter = { ...st.radio.sa818Filter, [k]: on }; }
   async function program() {
     prog = true;
-    try { await api.radioProgram(); toast('Radio programmed'); } catch (e) { toastError(e); } finally { prog = false; }
+    try { await api.radioProgram(); toast('Radio programmed'); try { info = await api.radioInfo(); } catch { /* keep the old info */ } } catch (e) { toastError(e); } finally { prog = false; }
   }
 </script>
 
 {#if st && info}
   <section class="card space-y-3 p-4" aria-label="Interface">
     <h2 class="text-base font-semibold">Interface</h2>
-    <RadioPicker bind:st {info} idPrefix="rt" />
+    <RadioPicker bind:st {info} idPrefix="rt" onprogram={program} programming={prog} />
     {#if info.restartRequired}<p class="text-sm text-muted">The node restarts to use the saved interface settings.</p>{/if}
   </section>
 {/if}
@@ -89,7 +89,7 @@
         <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         {#if sa818}<button class="btn" type="button" onclick={program} disabled={prog}>{prog ? 'Programming…' : 'Program the SA818'}</button>{/if}
       </div>
-      {#if sa818}<p class="text-xs text-muted">{#if st.radio.sa818Port}SA818 on <span class="font-mono">{st.radio.sa818Port}</span>.{:else}The node finds the SA818's serial port itself.{/if} Saving programs the radio when a module value changed.</p>{/if}
+      {#if sa818}<p class="text-xs text-muted">{#if info?.sa818Device}SA818 serial port in use: <span data-testid="sa818-device">{portName(info.sa818Device)}</span>{iface?.sa818Port && !iface.sa818Port.startsWith('/dev/') ? ` (${portLabel(iface.sa818Port)})` : ''}.{:else if info?.sa818DeviceError}<span class="text-warn">SA818 serial port: {info.sa818DeviceError}.</span>{:else if st.radio.sa818Port}SA818 on <span class="font-mono">{portLabel(st.radio.sa818Port)}</span>.{:else}The node finds the SA818's serial port itself.{/if} Saving programs the radio when a module value changed.</p>{/if}
     </form>
   </section>
 {/if}

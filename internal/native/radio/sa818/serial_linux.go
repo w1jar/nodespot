@@ -3,6 +3,7 @@ package sa818
 import (
 	"fmt"
 	"path/filepath"
+	"time"
 
 	"golang.org/x/sys/unix"
 
@@ -106,3 +107,18 @@ func (p *Port) Write(b []byte) (int, error) {
 
 // Close releases the port.
 func (p *Port) Close() error { return unix.Close(p.fd) }
+
+// ProbeTimeout is how long [Probe] waits for the module's answer.
+const ProbeTimeout = 300 * time.Millisecond
+
+// Probe opens path at 9600 8N1, sends one AT+DMOCONNECT and waits up to
+// timeout for an SA818's +DMOCONNECT:0. It sends nothing else. The caller
+// makes sure path is not a console.
+func Probe(path string, timeout time.Duration) error {
+	p, err := OpenSerial(path)
+	if err != nil {
+		return err
+	}
+	defer p.Close()
+	return probe(p, timeout, nil)
+}

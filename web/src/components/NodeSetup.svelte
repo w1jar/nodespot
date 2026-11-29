@@ -5,7 +5,7 @@
   import { app, refreshNode } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { stationBody, validateStation } from '../lib/station';
-  import { detectedLabel, hasSA818, isShari, pinError, radioBody, resolveInterface } from '../lib/radio';
+  import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../lib/radio';
   import type { RadioInfo, Station } from '../lib/types';
   import StationFields from './StationFields.svelte';
   import RadioPicker from './RadioPicker.svelte';
@@ -15,8 +15,10 @@
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), loaded = $state(false);
   // The channel fields show only when the chosen interface programs an SA818; an old node without info keeps the old rule.
-  const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, isShari(info)) : undefined);
+  const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   const radio = $derived(info ? hasSA818(iface) : (app.node?.radio.present ?? true));
+  // The board the node recognized (what Automatic picks), e.g. "SHARI PiHat / Pi Zero"; '' when none.
+  const board = $derived(info?.guess && info.guess !== 'none' ? (findPreset(info.presets, info.guess)?.title ?? '') : '');
 
   async function load() {
     try {
@@ -36,7 +38,7 @@
     busy = true;
     try {
       const body = stationBody(st, radio);
-      if (info) body.radio = radioBody(body.radio, info.presets, isShari(info));
+      if (info) body.radio = radioBody(body.radio, info.presets, autoPreset(info));
       await api.saveStation(body);
       await refreshNode();
       toast('Station saved');
@@ -74,7 +76,8 @@
         <h2 class="text-base font-semibold">Detected hardware</h2>
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt class="text-muted">Radio</dt><dd>{info ? (detectedLabel(info) || 'No USB radio interface found') : (app.node?.radio.present ?? true) ? 'Present' : 'None (the node runs without a radio)'}</dd>
-          {#if radio && st.radio.sa818Port}<dt class="text-muted">SA818 port</dt><dd class="font-mono">{st.radio.sa818Port}</dd>{/if}
+          {#if board}<dt class="text-muted">Board</dt><dd data-testid="setup-board">{board} (SA818 radio board)</dd>{/if}
+          {#if radio && (info?.sa818Device || st.radio.sa818Port)}<dt class="text-muted">SA818 port</dt><dd>{info?.sa818Device ? portName(info.sa818Device) : portLabel(st.radio.sa818Port)}</dd>{/if}
         </dl>
       </section>
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}

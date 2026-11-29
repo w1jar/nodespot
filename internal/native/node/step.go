@@ -6,6 +6,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
 // stepParams are the station settings the 20 ms step uses, derived from
@@ -67,6 +68,7 @@ type simplex struct {
 	pttStuck bool
 
 	cos      bool      // last carrier state seen
+	led      bool      // the carrier LED state last written
 	rfStart  time.Time // a local transmission into the receiver began
 	rfSentTo mode.Mode // the mode that received its audio
 	rfLocked bool      // timed out: ignore the carrier until it drops
@@ -145,6 +147,23 @@ func (e *Engine) Run(ctx context.Context, clock audio.Clock) {
 	}
 }
 
+// stepLED lights the board's carrier LED (the SHARI's yellow one) while the
+// receiver has a carrier, as the vendor's rpt.conf does with RPT_RXKEYED. It
+// writes only on a change, and a failed write is logged and not repeated until the next change.
+func (e *Engine) stepLED(carrier bool, now time.Time) {
+	if e.info.Interface.COSLED == 0 || carrier == e.sx.led {
+		return
+	}
+	l, ok := e.o.Radio.(radio.COSLEDer)
+	if !ok {
+		return
+	}
+	e.sx.led = carrier // a failed write is logged once, not retried every frame
+	if err := l.SetCOSLED(carrier); err != nil {
+		e.logf(now, "radio carrier LED: %v", err)
+	}
+}
+
 // Step runs one 20 ms frame of the simplex logic at now. It never blocks.
 func (e *Engine) Step(now time.Time) {
 	e.mu.Lock()
@@ -167,6 +186,7 @@ func (e *Engine) Step(now time.Time) {
 		s.cos = carrier
 		e.publishOn(EventCOS, carrier, now)
 	}
+	e.stepLED(carrier, now)
 	// The carrier counts as a received signal after it has been present for
 	// the receive-on delay. While we transmit it is not trusted, and the
 	// delay starts again from the moment we unkey.

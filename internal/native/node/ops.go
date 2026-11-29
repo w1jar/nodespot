@@ -250,6 +250,9 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
+	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
+		return fmt.Errorf("radio: %w", err)
+	}
 	if err := e.commit(c, true); err != nil {
 		return err
 	}
@@ -274,7 +277,7 @@ func (e *Engine) SaveStation(st Station) error {
 // it is open now. The preset and overrides are resolved first, so naming the
 // preset that was already chosen automatically changes nothing.
 func (e *Engine) wiringChanged(r RadioConfig) bool {
-	iface, err := r.Interface(e.info.SHARI)
+	iface, err := r.InterfaceFor(e.info.AutoPreset())
 	return err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port
 }
 
@@ -478,10 +481,17 @@ func (e *Engine) DismissTuning() error {
 
 func (e *Engine) applyVolumes(r RadioConfig) error {
 	var errs []error
-	if r.RxBoost != nil {
+	boost := r.RxBoost
+	if boost == nil && e.info.Interface.DefaultRxBoostOff {
+		// The SA818 boards' manuals all switch the boost off; a setting of
+		// the station's own wins.
+		off := false
+		boost = &off
+	}
+	if boost != nil {
 		// A chip with no boost control has nothing to apply: not an error.
 		if b, ok := e.o.Radio.(radio.Booster); ok && e.o.Radio.Levels().BoostAvailable {
-			if err := b.SetBoost(*r.RxBoost); err != nil {
+			if err := b.SetBoost(*boost); err != nil {
 				errs = append(errs, fmt.Errorf("radio receive boost: %w", err))
 			}
 		}
@@ -551,8 +561,11 @@ func (e *Engine) program(r RadioConfig) error {
 		return fmt.Errorf("radio: %w", err)
 	}
 	rc := e.o.RadioConfig
-	if r.SA818Port != "" {
-		rc.SA818Port = r.SA818Port
+	// The port comes from the resolved interface: the preset's (usb or
+	// uart), or the one r picks.
+	rc.SA818Port = e.info.Interface.SA818Port
+	if iface, err := r.InterfaceFor(e.info.AutoPreset()); err == nil && iface.SA818 {
+		rc.SA818Port = iface.SA818Port
 	}
 	if err := e.o.Program(rc, s); err != nil {
 		return fmt.Errorf("programming the SA818: %w", err)
@@ -662,7 +675,7 @@ func (e *Engine) RadioInfo() RadioDetail {
 	if Is32Bit {
 		d.AudioUnsupported, d.AudioUnsupportedReason = true, AudioUnsupported32
 	}
-	if iface, err := r.Interface(e.info.SHARI); err == nil {
+	if iface, err := r.InterfaceFor(e.info.AutoPreset()); err == nil {
 		d.Resolved = &iface
 	}
 	if e.hasSA818() {
