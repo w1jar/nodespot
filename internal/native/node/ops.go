@@ -185,8 +185,9 @@ type ModeInfo struct {
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
-	// Last is the target the mode reconnects to when activated (nil after
-	// an explicit disconnect, or when it never connected).
+	// Last is the last target, shown with Reconnect; the mode reconnects to
+	// it when activated unless the operator disconnected (nil when it never
+	// connected).
 	Last   *mode.Target `json:"last,omitempty"`
 	Status *mode.Status `json:"status,omitempty"`
 	Error  string       `json:"error,omitempty"` // why it could not be built

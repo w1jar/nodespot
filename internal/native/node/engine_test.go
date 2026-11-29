@@ -40,7 +40,8 @@ func quietConfig() *Config {
 			Callsign: "N0CALL",
 			ID:       IDConfig{Enabled: off()},
 			// No key-up delay: tests count frames from the step PTT keys.
-			Advanced: Advanced{ModeAGC: off(), RadioAGC: off(), TxOnDelayMS: intp(0)},
+			// The test radio is an SA818: software emphasis is off so levels stay as sent.
+			Advanced: Advanced{ModeAGC: off(), RadioAGC: off(), TxOnDelayMS: intp(0), FlatAudio: bp(false)},
 		},
 		Modes: map[string]mode.Settings{
 			mode.AllStar: {Values: map[string]string{"node": "1999"}},
@@ -239,7 +240,7 @@ func TestSelectSavesAndRestores(t *testing.T) {
 	if err := g2.e.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if tn, ok := g2.e.tuneOf(mode.BM); !ok || tn.Target != nil || !tn.Unlinked {
+	if tn, ok := g2.e.tuneOf(mode.BM); !ok || tn.Target == nil || tn.Target.ID != "3100" || !tn.Unlinked {
 		t.Fatalf("after disconnect tune = %+v", tn)
 	}
 	// An explicit disconnect survives a restart: the mode comes back
@@ -270,7 +271,7 @@ func TestReactivateReconnectsLastTarget(t *testing.T) {
 	if c := g.fake(mode.BM).Connects(); len(c) != 2 {
 		t.Fatalf("bm connects %+v after a repeated select", c)
 	}
-	// An explicit disconnect forgets the link; a later activation stays unlinked.
+	// An explicit disconnect keeps the target but a later activation stays unlinked.
 	if err := g.e.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}

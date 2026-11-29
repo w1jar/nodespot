@@ -1,6 +1,6 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
 import { isMMDVM } from './mmdvm.ts';
-import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NowCall, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NodeJSON, NowCall, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
@@ -431,4 +431,18 @@ export function elapsedText(startMs: number, nowMs: number): string {
 export function vocoderStartMs(v: Vocoder | null, firstSeen: number): number {
   const t = v?.jobStarted ? Date.parse(v.jobStarted) : NaN;
   return Number.isFinite(t) ? t : firstSeen;
+}
+
+/**
+ * Whether the modes list (GET /api/modes, with each mode's `last`) must be re-read after a node status:
+ * when the list is empty, the active mode changed, or the active mode's link target or linked state changed.
+ * One refresh per change, not per status.
+ */
+export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJSON, haveModes: boolean): boolean {
+  if (!haveModes || !prev) return true;
+  if ((prev.active ?? '') !== (next.active ?? '')) return true;
+  const a = prev.mode, b = next.mode;
+  if ((a?.state === 'connected') !== (b?.state === 'connected')) return true;
+  const key = (t?: Target) => (t ? [t.id, t.host ?? '', t.port ?? '', t.slot ?? '', t.private ? 1 : 0].join('|') : '');
+  return key(a?.target) !== key(b?.target);
 }

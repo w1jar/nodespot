@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.5] - 2026-11-29
+## [1.0.6] - 2026-11-29
 
 ### Changed
 - Settings > Station > Audio now explains when the AGC is used: for every call through an analog radio (SHARI or a USB interface), in any mode including the digital modes decoded by the software AMBE vocoder, and never on the MMDVM hat, which passes DMR calls as digital frames. On an MMDVM node the tab shows the DMR receive level (moved from Settings > Station > Radio, with its own Save) in place of the analog level meters, test tone and AGC.
@@ -29,6 +29,16 @@ Release notes are taken from the section of the tag being released
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
 - MMDVM hat: a "DMR receive level" setting (`voiceLevelDb`, Settings > Station > Audio, 0, -3, -6, -9, -12, -18 or -24 dB, default 0 dB as received) lowers the network DMR calls the hat transmits to your radio, for handhelds that are too loud even at their lowest volume. Only the 5-bit gain field of each AMBE+2 voice frame is rewritten, with no audio decode, so the radio's decoder lands on the original level minus the setting; the rest of the frame, erasure and tone frames, calls from the radio to the network and the other hat modes are untouched. Very quiet talkers cannot go below the codec's minimum. It is part of the saved settings and backups, and applies from the next call without a restart. Tested on air: -9 dB gave a subtle but audible drop; use -12 to -24 dB for a bigger one. See docs/MMDVM.md.
+
+## [1.0.5] - 2026-11-29
+
+### Changed
+- Settings: software pre- and de-emphasis and the PL filter moved from Timing and ID to the Audio tab.
+- SA818 radios (SHARI and similar): software pre- and de-emphasis is now on by default, as the SHARI manual recommends with the module's own emphasis off. Audio no longer sounds muffled on a fresh install. A saved setting is kept; existing SA818 nodes that never changed it switch to on unless the module's own emphasis is on.
+
+### Fixed
+- Software pre- and de-emphasis now use the two-way radio curve (6 dB per octave across the voice band, as in AllStarLink's simpleusb) instead of the 75 µs broadcast curve, which changed the sound too little to hear. The setting is renamed "Software pre- and de-emphasis", and it warns when the SA818's emphasis is on too.
+- Modes page: after connecting to another target in the same mode and then disconnecting, "Last" showed the earlier target. The page now refreshes the modes when the link changes, and a disconnect keeps the last target for "Last" and Reconnect without reconnecting to it automatically.
 
 ## [1.0.4] - 2026-11-29
 

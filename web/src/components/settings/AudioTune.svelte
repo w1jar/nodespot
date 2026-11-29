@@ -1,22 +1,22 @@
 <script lang="ts">
   // The Audio tab: a two-step tuning wizard (receive, then transmit), the AGC both ways, and (collapsed) the static gain, the AGC's
-  // maximum gain and the sound chip's counters. The tuning sliders are the sound chip's mixer levels when it has them, else the
+  // maximum gain, the filters (software emphasis and the PL filter) and the sound chip's counters. The tuning sliders are the sound chip's mixer levels when it has them, else the
   // static gain in station.advanced. Mixer levels apply at once; the AGC and gain are saved in station.advanced, with no restart.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { app, isAdmin, refreshNode } from '../../lib/store.svelte';
   import { router } from '../../lib/router.svelte';
+  import { hasSA818, isShari, resolveInterface } from '../../lib/radio';
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, fieldError, withKeys } from '../../lib/audio';
+  import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
   import { stationBody } from '../../lib/station';
-  import { isShari, resolveInterface } from '../../lib/radio';
   import { MMDVM_VOICE_LEVELS, MMDVM_VOICE_LEVEL_HELP, isMMDVM, voiceLevelBody, voiceLevelLabel } from '../../lib/mmdvm';
 
-  let lv = $state<RadioLevels | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
+  let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
   let err = $state(''), busy = $state(false), step = $state<1 | 2>(1), toneBusy = $state(false), sw = $state(false);
   const admin = $derived(isAdmin());
   const present = $derived(app.node?.radio.present ?? false);
@@ -30,9 +30,17 @@
   const tone = $derived(!!app.node?.radio.testTone);
   const echoActive = $derived(app.node?.active === 'echotest');
 
+  // Without the radio info (an old node) the SA818 port decides, as in the radio card.
+  const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, isShari(info))) : !!saved.radio.sa818Port) : false);
+  const plOn = $derived(effectivePL(adv, sa818));
+  // Unset is automatic: on for an SA818 whose own emphasis (as saved) is off, as the node decides it.
+  const flatOn = $derived(effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
+  // Software emphasis on top of the SA818's own (as last programmed) would apply it twice.
+  const doubleEmphasis = $derived(sa818 && flatOn && sa818EmphasisOn(info));
+
   // The MMDVM hat passes DMR calls as digital frames: the analog level tools and the AGC do not apply, and the DMR receive level
   // (saved on its own, over the station as saved now) is shown instead.
-  let info = $state<RadioInfo | null>(null), vl = $state(0), vlBusy = $state(false);
+  let vl = $state(0), vlBusy = $state(false);
   const mmdvm = $derived(!!saved && isMMDVM((info ? resolveInterface(saved.radio, info.presets, isShari(info))?.preset : undefined) ?? saved.radio.preset));
   const vlSaved = $derived(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
   async function saveLevel(ev: Event) {
@@ -301,6 +309,19 @@
       </fieldset>
       {@render saveRow()}
     </section>
+
+    {#if present}
+      <section class="card mt-4 space-y-3 p-4" aria-label="Filters">
+        <h2 class="text-base font-semibold">Filters</h2>
+        <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit a SHARI or a radio's speaker and mic jacks.</p>
+        <fieldset class="space-y-3" disabled={!admin}>
+          <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={flatOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}</span></span></label>
+          {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}
+          <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={plOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
+        </fieldset>
+        {@render saveRow()}
+      </section>
+    {/if}
 
     <details class="card mt-4" data-testid="audio-advanced">
       <summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Advanced</summary>

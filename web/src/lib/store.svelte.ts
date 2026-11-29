@@ -1,3 +1,4 @@
+import { needsModesRefresh } from './modes';
 import { api, probeServer, setUnauthorizedHandler } from './api';
 import type { NowCalling, ManualAction, SchedulesSnapshot, UpdatesBadge, Favorite, Heard, ModeInfo, NodeJSON, NodeEvent, SystemInfo, User } from './types';
 import { navigate } from './router.svelte';
@@ -120,9 +121,9 @@ export function startEvents() {
   });
   es.addEventListener('node', (e) => {
     app.conn = 'live';
-    const before = app.node?.active;
+    const before = app.node;
     setNode(parse<NodeJSON>(e));
-    if (before !== app.node?.active || !app.modes.length) void refreshModes().catch(() => {});
+    if (app.node && needsModesRefresh(before, app.node, app.modes.length > 0)) void refreshModes().catch(() => {});
   });
   es.addEventListener('nodeevent', (e) => {
     const ev = parse<NodeEvent>(e);

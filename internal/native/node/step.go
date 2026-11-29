@@ -31,7 +31,7 @@ type stepParams struct {
 }
 
 // paramsFor derives the step settings; sa818 says the radio interface has an
-// SA818 (which decides the PL filter default).
+// SA818 (which decides the PL filter and software emphasis defaults).
 func paramsFor(c *Config, sa818 bool) stepParams {
 	st := c.Station
 	p := stepParams{
@@ -42,7 +42,7 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 		voice:     st.ID.VoiceFile,
 
 		rxGainDb: st.Advanced.RxGainDB, txGainDb: st.Advanced.TxGainDB,
-		flatAudio: st.Advanced.FlatAudio,
+		flatAudio: st.Advanced.Flat(sa818, st.Radio.Filters().Emphasis),
 		plFilter:  st.Advanced.PL(sa818),
 		rxOnDelay: st.Advanced.RxOnDelay(), hangTail: st.Advanced.TxOffDelay(),
 		txOnDelay: st.Advanced.TxOnDelay(),

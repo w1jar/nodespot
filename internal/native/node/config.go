@@ -236,10 +236,12 @@ type Advanced struct {
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
 	TxGainDB float64 `json:"txGainDb,omitempty"`
 	// FlatAudio says the radio's audio is flat (a data port or the
-	// discriminator): the node then applies software 75 microsecond
-	// pre-emphasis to the audio to the radio and the matching de-emphasis to
-	// the audio from it (default off).
-	FlatAudio bool `json:"flatAudio,omitempty"`
+	// discriminator): the node then applies software two-way radio
+	// pre-emphasis (6 dB per octave, as in simpleusb) to the audio to the radio
+	// and the matching de-emphasis to the audio from it. Unset is automatic:
+	// on for an SA818 whose own emphasis is off (the SHARI manual's setup),
+	// off for any other radio, which has its own emphasis. See Flat.
+	FlatAudio *bool `json:"flatAudio,omitempty"`
 	// PLFilter is the ~300 Hz high-pass on the received audio that removes
 	// sub-audible tones. Unset is automatic: on, unless the interface has an
 	// SA818, whose own high-pass does the job.
@@ -337,8 +339,8 @@ func (a Advanced) TxTimeout() time.Duration { return secs(a.TxTimeoutS, DefaultT
 //   - "courtesyTone" (retired) is dropped;
 //   - "agcTargetDb" (one target for both directions) sets "rxAgcTargetDb"
 //     and "txAgcTargetDb" when those are absent;
-//   - "preEmphasis" and "deEmphasis": either one true sets "flatAudio"
-//     when that is absent.
+//   - "preEmphasis" and "deEmphasis": either one true sets "flatAudio" true
+//     (both false sets it false) when that is absent.
 //
 // The old keys are never written again: the next save has only the new ones.
 func (a *Advanced) UnmarshalJSON(b []byte) error {
@@ -361,7 +363,7 @@ func (a *Advanced) UnmarshalJSON(b []byte) error {
 			}
 		}
 	}
-	flat := false
+	flat, legacy := false, false
 	for _, k := range []string{"preEmphasis", "deEmphasis"} {
 		v, ok := raw[k]
 		if !ok {
@@ -373,10 +375,12 @@ func (a *Advanced) UnmarshalJSON(b []byte) error {
 		if err := json.Unmarshal(v, &on); err != nil {
 			return fmt.Errorf("advanced %s: %w", k, err)
 		}
-		flat = flat || on
+		flat, legacy = flat || on, true
 	}
-	if _, set := raw["flatAudio"]; flat && !set {
-		raw["flatAudio"] = json.RawMessage("true")
+	// A retired switch was an explicit choice, off included: keep it explicit,
+	// as unset is now automatic.
+	if _, set := raw["flatAudio"]; legacy && !set {
+		raw["flatAudio"] = json.RawMessage(strconv.FormatBool(flat))
 	}
 	if !migrated {
 		return json.Unmarshal(b, (*plain)(a))
@@ -409,6 +413,15 @@ func (a Advanced) AGC() (rx, tx audio.AGCParams, modeOn, radioOn bool) {
 // PL reports whether the PL (sub-audible tone) high-pass is on. sa818 says
 // the interface has an SA818, which has its own high-pass: unset is then off.
 func (a Advanced) PL(sa818 bool) bool { return on(a.PLFilter, !sa818) }
+
+// Flat reports whether the software pre- and de-emphasis is on. sa818 says
+// the interface has an SA818 and sa818Emphasis that the module's own emphasis
+// is on (RadioConfig.Filters().Emphasis). Unset is on only for an SA818 whose
+// own emphasis is off: with it on, the audio would get emphasis twice. Any
+// other radio has its own emphasis, so unset is off there.
+func (a Advanced) Flat(sa818, sa818Emphasis bool) bool {
+	return on(a.FlatAudio, sa818 && !sa818Emphasis)
+}
 
 // RxOnDelay is the carrier debounce.
 func (a Advanced) RxOnDelay() time.Duration { return time.Duration(a.RxOnDelayMS) * time.Millisecond }
