@@ -15,11 +15,11 @@ func TestPresetDefaults(t *testing.T) {
 		preset Preset
 		want   Interface
 	}{
-		{PresetSHARIUSB, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", SA818: true, SA818Port: "usb"}},
-		{PresetSHARIPiHat, Interface{Preset: PresetSHARIPiHat, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", SA818: true, SA818Port: "uart"}},
-		{PresetSA818, Interface{Preset: PresetSA818, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", SA818: true, SA818Port: "auto"}},
+		{PresetSHARIUSB, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "usb"}},
+		{PresetSHARIPiHat, Interface{Preset: PresetSHARIPiHat, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "uart"}},
+		{PresetSA818, Interface{Preset: PresetSA818, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", DefaultRxBoostOff: true, SA818: true, SA818Port: "auto"}},
 		// The legacy name is the SHARI USB, unchanged.
-		{PresetLegacySHARI, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", SA818: true, SA818Port: "usb"}},
+		{PresetLegacySHARI, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "usb"}},
 		{PresetURI, Interface{Preset: PresetURI, Audio: true, PTTPin: 3, COS: "gpio2", COSActiveLow: true, CTCSS: "none"}},
 		{PresetNone, Interface{Preset: PresetNone, COS: "none", CTCSS: "none"}},
 	}
@@ -216,5 +216,51 @@ func TestInterfaceSquelch(t *testing.T) {
 	}
 	if uri.Squelch().COS != cm108.SourceGPIO2 {
 		t.Error("COS source")
+	}
+}
+
+func TestSHARILEDAndBoostDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		p   Preset
+		led int
+		off bool
+	}{
+		{PresetSHARIUSB, 4, true}, {PresetSHARIPiHat, 4, true}, {PresetSA818, 0, true}, {PresetURI, 0, false}, {PresetNone, 0, false},
+	} {
+		in, err := Resolve(tc.p, Overrides{}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in.COSLED != tc.led || in.DefaultRxBoostOff != tc.off {
+			t.Errorf("%s: led %d boostOff %v, want %d %v", tc.p, in.COSLED, in.DefaultRxBoostOff, tc.led, tc.off)
+		}
+	}
+	// A pin moved onto the LED's pin wins: the LED is dropped, not an error.
+	for _, ov := range []Overrides{{PTTPin: 4}, {COS: "gpio4"}, {CTCSS: "gpio4"}} {
+		in, err := Resolve(PresetSHARIUSB, ov, false)
+		if err != nil || in.COSLED != 0 {
+			t.Errorf("%+v: led %d, err %v", ov, in.COSLED, err)
+		}
+	}
+	if err := (Interface{Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 5}).Validate(); err == nil {
+		t.Error("LED pin 5 accepted")
+	}
+}
+
+func TestPiHatDescriptionsSaySHARIPiXXIsUSB(t *testing.T) {
+	usb, _ := LookupPreset(PresetSHARIUSB)
+	hat, _ := LookupPreset(PresetSHARIPiHat)
+	if hat.Title != "SHARI PiHat / Pi Zero" {
+		t.Errorf("title %q", hat.Title)
+	}
+	for _, w := range []string{"Pi3U", "Pi4V", "PiXX"} {
+		if !strings.Contains(usb.Description, w) || !strings.Contains(hat.Description, w) {
+			t.Errorf("missing %q", w)
+		}
+	}
+	for _, w := range []string{"PiHat Neo", "Unistorm", "52Pi"} {
+		if !strings.Contains(hat.Description, w) {
+			t.Errorf("PiHat description lacks %q", w)
+		}
 	}
 }

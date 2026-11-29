@@ -71,7 +71,7 @@ func ParseOSRelease(s string) string {
 func HardwareChoice(model, goarch string) string {
 	m := strings.ToLower(model)
 	switch {
-	case strings.Contains(m, "raspberry pi 5"):
+	case strings.Contains(m, "raspberry pi 5"), strings.Contains(m, "raspberry pi compute module 5"):
 		return HWPi5
 	case strings.Contains(m, "raspberry pi 4"), strings.Contains(m, "raspberry pi compute module 4"):
 		return HWPi4

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -78,13 +78,25 @@ test('tone input sources have their own wording and no always-open', () => {
 
 test('audio warning only for audio presets on a 32-bit board', () => {
   const on = { audioUnsupported: true, audioUnsupportedReason: 'Analog radio interfaces are not supported on 32-bit boards.' };
-  assert.match(audioWarning(on, presets[0].defaults), /not supported on 32-bit boards/);
-  assert.match(audioWarning(on, presets[1].defaults), /32-bit/);
+  assert.match(audioWarning(on, presets[1].defaults), /not supported on 32-bit boards/);
   assert.equal(audioWarning(on, presets[2].defaults), '');
   assert.equal(audioWarning(on, undefined), '');
   assert.equal(audioWarning({}, presets[0].defaults), '');
   assert.equal(audioWarning({ audioUnsupported: false }, presets[0].defaults), '');
-  assert.match(audioWarning({ audioUnsupported: true }, presets[0].defaults), /32-bit/);
+  assert.match(audioWarning({ audioUnsupported: true }, presets[1].defaults), /32-bit/);
+});
+
+test('an SA818 board on a 32-bit board gets the plain note, and programming is not blocked', () => {
+  const on = { audioUnsupported: true, audioUnsupportedReason: 'long server text' };
+  assert.equal(audioWarning(on, presets[0].defaults), SA818_32BIT_NOTE);
+  assert.match(SA818_32BIT_NOTE, /32-bit system/);
+  assert.match(SA818_32BIT_NOTE, /can program the radio/);
+  assert.match(SA818_32BIT_NOTE, /Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS/);
+  assert.equal(audioWarning({}, presets[0].defaults), '');
+  assert.equal(audioWarning({ audioUnsupported: false }, presets[0].defaults), '');
+  // The URI and none presets keep their own behavior.
+  assert.notEqual(audioWarning(on, presets[1].defaults), SA818_32BIT_NOTE);
+  assert.equal(audioWarning(on, presets[2].defaults), '');
 });
 
 const boards: RadioPreset[] = [

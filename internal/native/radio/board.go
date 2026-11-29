@@ -37,6 +37,17 @@ func IsRaspberryPi(procRoot string) bool {
 	return err == nil && strings.HasPrefix(string(b), "Raspberry Pi")
 }
 
+// IsPi5 reports whether the device tree model under procRoot (default /proc)
+// is a Raspberry Pi 5 (or a 500 or Compute Module 5), where the header UART is
+// ttyAMA0 and serial0 is the debug UART.
+func IsPi5(procRoot string) bool {
+	if procRoot == "" {
+		procRoot = "/proc"
+	}
+	b, err := os.ReadFile(filepath.Join(procRoot, "device-tree", "model"))
+	return err == nil && sa818.IsPi5Model(strings.TrimSpace(strings.Trim(string(b), "\x00")))
+}
+
 // uartTarget returns the UART a device is: the link target of serial0, or the
 // device's own name.
 func uartTarget(dev string) string {
@@ -56,7 +67,11 @@ func (c Config) uartConsole(dev string) string {
 	if err != nil {
 		return ""
 	}
-	arg, _ := sa818.ConsoleOnUART(string(b), uartTarget(dev))
+	target := uartTarget(dev)
+	if IsPi5(c.procRoot()) {
+		target = "" // a console on any UART, the debug UART included, counts
+	}
+	arg, _ := sa818.ConsoleOnUART(string(b), target)
 	return arg
 }
 
@@ -67,10 +82,10 @@ func (c Config) inspectUART(probe bool) *UARTInfo {
 	if !IsRaspberryPi(c.procRoot()) {
 		return nil
 	}
-	env := sa818.PortEnv{DevRoot: c.devRoot(), Exists: fileExists}
+	env := sa818.PortEnv{DevRoot: c.devRoot(), Exists: fileExists, Pi5: IsPi5(c.procRoot())}
 	dev, err := env.FindUART()
 	if err != nil {
-		return &UARTInfo{Device: filepath.Join(c.devRoot(), sa818.UARTNames[0]),
+		return &UARTInfo{Device: filepath.Join(c.devRoot(), sa818.UARTNamesFor(env.Pi5)[0]),
 			Reason: "The Pi's serial port is not enabled yet. Press Prepare serial port to turn it on."}
 	}
 	u := &UARTInfo{Device: dev, Target: uartTarget(dev), Exists: true}

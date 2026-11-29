@@ -15,22 +15,36 @@ const piCmdline = "console=serial0,115200 console=tty1 root=PARTUUID=00000000-02
 // /dev/serial0 (a link to a ttyS0 file), running the console of running.
 func sa818Pi(t *testing.T, cmdline, config, running string, uart bool) (*Ops, *fakeRunner, SA818SerialPaths) {
 	t.Helper()
+	return sa818PiModel(t, "Raspberry Pi Zero 2 W Rev 1.0", cmdline, config, running, uart)
+}
+
+func sa818PiModel(t *testing.T, model, cmdline, config, running string, uart bool) (*Ops, *fakeRunner, SA818SerialPaths) {
+	t.Helper()
 	dir := t.TempDir()
 	p := SA818SerialPaths{BootDir: filepath.Join(dir, "boot"), ProcCmdline: filepath.Join(dir, "cmdline"),
 		DevDir: filepath.Join(dir, "dev"), Model: filepath.Join(dir, "model")}
 	for _, d := range []string{p.BootDir, p.DevDir} {
 		os.MkdirAll(d, 0o755)
 	}
-	os.WriteFile(p.Model, []byte("Raspberry Pi Zero 2 W Rev 1.0\x00"), 0o644)
+	os.WriteFile(p.Model, []byte(model+"\x00"), 0o644)
 	os.WriteFile(filepath.Join(p.BootDir, "cmdline.txt"), []byte(cmdline), 0o644)
 	if config != "" {
 		os.WriteFile(filepath.Join(p.BootDir, "config.txt"), []byte(config), 0o644)
 	}
 	os.WriteFile(p.ProcCmdline, []byte(running), 0o644)
 	if uart {
-		os.WriteFile(filepath.Join(p.DevDir, "ttyS0"), nil, 0o666)
-		os.Chmod(filepath.Join(p.DevDir, "ttyS0"), 0o666)
-		os.Symlink("ttyS0", filepath.Join(p.DevDir, "serial0"))
+		// The Pi 5's header UART is ttyAMA0 (after dtparam=uart0); its
+		// serial0 is the debug UART, ttyAMA10.
+		hdr, link := "ttyS0", "ttyS0"
+		if strings.Contains(model, "Raspberry Pi 5") {
+			hdr, link = "ttyAMA0", "ttyAMA10"
+			os.WriteFile(filepath.Join(p.DevDir, link), nil, 0o666)
+			os.Symlink(link, filepath.Join(p.DevDir, "serial0"))
+		} else {
+			os.Symlink(link, filepath.Join(p.DevDir, "serial0"))
+		}
+		os.WriteFile(filepath.Join(p.DevDir, hdr), nil, 0o666)
+		os.Chmod(filepath.Join(p.DevDir, hdr), 0o666)
 	}
 	f := &fakeRunner{rules: map[string]resp{}}
 	o := &Ops{Run: f, SA818Serial: p, LookPath: func(string) (string, error) { return "", errors.New("not found") }}
@@ -182,11 +196,11 @@ func TestSA818EnableUART(t *testing.T) {
 		{"dtparam=audio=on", "dtparam=audio=on\n# nodespot: the Pi's serial port for the SA818\nenable_uart=1\n"},
 	}
 	for _, tc := range tests {
-		got, _ := sa818EnableUART([]byte(tc.in))
+		got, _ := sa818EnableUART([]byte(tc.in), false)
 		if string(got) != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.in, got, tc.want)
 		}
-		if !sa818UARTEnabled(got) {
+		if !sa818UARTEnabled(got, false) {
 			t.Errorf("%q: not enabled after", tc.in)
 		}
 	}
@@ -206,5 +220,114 @@ func TestSA818SerialOverSocket(t *testing.T) {
 	}
 	if _, err := c.SA818SerialPrepare(context.Background()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+const pi5Model = "Raspberry Pi 5 Model B Rev 1.0"
+
+// On a Pi 5 the header UART is ttyAMA0, turned on by dtparam=uart0 (what
+// raspi-config does there), and serial0 is the debug UART, never used.
+func TestSA818SerialPrepareFilesPi5(t *testing.T) {
+	cmd := "console=ttyAMA10,115200 console=serial0,115200 console=tty1 root=PARTUUID=00000000-02 rootwait\n"
+	o, _, p := sa818PiModel(t, pi5Model, cmd, "dtparam=audio=on\nenable_uart=1\n", cmd, false)
+	res, err := o.SA818SerialPrepare(context.Background())
+	if err != nil || res.Method != "files" || len(res.Changes) != 2 || !res.RebootNeeded {
+		t.Fatalf("%+v, %v", res, err)
+	}
+	if got := readBoot(t, p, "cmdline.txt"); strings.Contains(got, "ttyAMA10") || strings.Contains(got, "serial0") || !strings.HasPrefix(got, "console=tty1 root=") {
+		t.Errorf("cmdline.txt = %q", got)
+	}
+	if got := readBoot(t, p, "config.txt"); got != "dtparam=audio=on\nenable_uart=1\n# nodespot: the Pi's serial port for the SA818\ndtparam=uart0=on\n" {
+		t.Errorf("config.txt = %q", got)
+	}
+	// Again: nothing more to change.
+	if res, err = o.SA818SerialPrepare(context.Background()); err != nil || len(res.Changes) != 0 {
+		t.Fatalf("second run: %+v, %v", res, err)
+	}
+}
+
+func TestSA818SerialPrepareRaspiConfigPi5(t *testing.T) {
+	o, f, p := sa818PiModel(t, pi5Model, "console=tty1\n", "", "console=tty1", false)
+	o.LookPath = func(string) (string, error) { return "/usr/bin/raspi-config", nil }
+	f.rules["raspi-config nonint"] = resp{}
+	// raspi-config's Pi 5 branch writes dtparam=uart0=on and leaves a
+	// debug-UART console it does not know about.
+	f.hook = func(cmd string) {
+		if cmd == "raspi-config nonint do_serial_hw 0" {
+			os.WriteFile(filepath.Join(p.BootDir, "config.txt"), []byte("dtparam=uart0=on\n"), 0o644)
+			os.WriteFile(filepath.Join(p.BootDir, "cmdline.txt"), []byte("console=ttyAMA10,115200 console=tty1\n"), 0o644)
+		}
+	}
+	if _, err := o.SA818SerialPrepare(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := readBoot(t, p, "config.txt"); got != "dtparam=uart0=on\n" {
+		t.Errorf("config.txt = %q", got)
+	}
+	if got := readBoot(t, p, "cmdline.txt"); got != "console=tty1\n" {
+		t.Errorf("cmdline.txt = %q", got)
+	}
+}
+
+func TestSA818SerialCheckPi5(t *testing.T) {
+	probed := []string{}
+	probe := func(p string) error { probed = append(probed, p); return nil }
+	// Ready: the header UART, never serial0 (the debug UART).
+	o, _, _ := sa818PiModel(t, pi5Model, "console=tty1\n", "dtparam=uart0=on\n", "console=tty1", true)
+	o.SA818Serial.Probe = probe
+	c, _ := o.SA818SerialCheck(context.Background(), true)
+	if !c.Pi5 || !strings.HasSuffix(c.Device, "/ttyAMA0") || c.Target != "ttyAMA0" || !c.UARTEnabled || !c.Prepared || !c.Ready || !c.Answered {
+		t.Fatalf("ready: %+v", c)
+	}
+	if len(probed) != 1 || !strings.HasSuffix(probed[0], "/ttyAMA0") {
+		t.Errorf("probed %v", probed)
+	}
+	// enable_uart=1 alone does not turn the header UART on.
+	o, _, _ = sa818PiModel(t, pi5Model, "console=tty1\n", "enable_uart=1\n", "console=tty1", false)
+	c, _ = o.SA818SerialCheck(context.Background(), true)
+	if c.UARTEnabled || c.Prepared || c.Exists || c.Probed || !strings.HasSuffix(c.Device, "/ttyAMA0") {
+		t.Fatalf("enable_uart only: %+v", c)
+	}
+	// A console on the debug UART (ttyAMA10 or serial0) counts: nothing is sent.
+	for _, run := range []string{"console=ttyAMA10,115200 console=tty1", "console=serial0,115200 console=tty1"} {
+		probed = nil
+		o, _, _ = sa818PiModel(t, pi5Model, "console=tty1\n", "dtparam=uart0=on\n", run, true)
+		o.SA818Serial.Probe = probe
+		c, _ = o.SA818SerialCheck(context.Background(), true)
+		if !c.ConsoleRunning || c.Ready || c.Probed || len(probed) != 0 {
+			t.Errorf("%q: %+v, probed %v", run, c, probed)
+		}
+	}
+	// Another Pi still uses serial0 and enable_uart.
+	o, _, _ = sa818Pi(t, "console=tty1\n", "enable_uart=1\n", "console=tty1", true)
+	if c, _ = o.SA818SerialCheck(context.Background(), false); c.Pi5 || !strings.HasSuffix(c.Device, "/serial0") || !c.Ready {
+		t.Errorf("non-Pi 5: %+v", c)
+	}
+}
+
+func TestSA818EnableUARTPi5(t *testing.T) {
+	tests := []struct{ in, want string }{
+		{"", "# nodespot: the Pi's serial port for the SA818\ndtparam=uart0=on\n"},
+		{"enable_uart=1\n", "enable_uart=1\n# nodespot: the Pi's serial port for the SA818\ndtparam=uart0=on\n"},
+		{"dtparam=uart0=on\n", "dtparam=uart0=on\n"},
+		{"dtparam=uart0\n", "dtparam=uart0\n"},
+		{"dtparam=uart0=off # off\n", "dtparam=uart0=on\n"},
+		{"dtparam=audio=on\n[pi5]\ndtparam=uart0=on\n", "dtparam=audio=on\n[pi5]\ndtparam=uart0=on\n\n[all]\n# nodespot: the Pi's serial port for the SA818\ndtparam=uart0=on\n"},
+	}
+	for _, tc := range tests {
+		got, _ := sa818EnableUART([]byte(tc.in), true)
+		if string(got) != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.in, got, tc.want)
+		}
+		if !sa818UARTEnabled(got, true) {
+			t.Errorf("%q: not enabled after", tc.in)
+		}
+	}
+	if sa818UARTEnabled([]byte("enable_uart=1\n"), true) || sa818UARTEnabled([]byte("dtparam=uart0=on\n"), false) {
+		t.Error("the Pi 5 and other Pis share a setting")
+	}
+	out, removed := sa818RemoveConsole([]byte("console=ttyAMA10,115200 console=tty1 quiet\n"))
+	if string(out) != "console=tty1 quiet\n" || len(removed) != 1 {
+		t.Errorf("remove: %q %v", out, removed)
 	}
 }

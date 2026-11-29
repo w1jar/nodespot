@@ -55,6 +55,13 @@ type Booster interface {
 	SetBoost(on bool) error
 }
 
+// COSLEDer is implemented by a [Radio] that can light a carrier LED (a GPIO
+// of the sound chip, see Interface.COSLED). SetCOSLED does nothing when the
+// interface has no LED.
+type COSLEDer interface {
+	SetCOSLED(on bool) error
+}
+
 // Radio is the interface to a radio, real or fake.
 type Radio interface {
 	// Capture returns the received audio, one frame per 20 ms. The channel is

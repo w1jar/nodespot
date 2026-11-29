@@ -509,3 +509,117 @@ func TestIdentify(t *testing.T) {
 		}
 	}
 }
+
+// The COS LED (the SHARI's yellow LED on GPIO4) shares the output byte with
+// PTT on GPIO3: each write keeps the other's state.
+func TestCOSLEDKeepsPTT(t *testing.T) {
+	h := &fakeHID{}
+	d, err := NewDevice(Info{}, h, Config{LEDGPIO: 4, Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	step := func(name string, do func() error, want byte) {
+		t.Helper()
+		if err := do(); err != nil {
+			t.Fatal(err)
+		}
+		got := h.last()
+		if got[2] != want || got[3] != 0x0c {
+			t.Errorf("%s: report %v, want data %#x mask 0x0c", name, got, want)
+		}
+	}
+	step("led on", func() error { return d.SetLED(true) }, 0x08)
+	step("ptt on", func() error { return d.SetPTT(true) }, 0x0c)
+	step("led off while keyed", func() error { return d.SetLED(false) }, 0x04)
+	step("led on", func() error { return d.SetLED(true) }, 0x0c)
+	step("ptt off keeps led", func() error { return d.SetPTT(false) }, 0x08)
+}
+
+func TestCOSLEDActiveLowPTTAndMask(t *testing.T) {
+	h := &fakeHID{}
+	d, err := NewDevice(Info{}, h, Config{LEDGPIO: 4, PTTActiveLow: true, Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	// Idle with active-low PTT: the PTT pin is high, the LED off.
+	if got := h.last(); got[2] != 0x04 {
+		t.Errorf("idle report %v", got)
+	}
+	d.SetLED(true)
+	if got := h.last(); got[2] != 0x0c {
+		t.Errorf("led on report %v", got)
+	}
+	// An LED pin outside the default mask is added to it.
+	h2 := &fakeHID{}
+	d2, err := NewDevice(Info{}, h2, Config{LEDGPIO: 1, Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d2.Close()
+	if got := h2.last(); got[3] != 0x0d {
+		t.Errorf("mask %v", got)
+	}
+}
+
+func TestCOSLEDOffOnClose(t *testing.T) {
+	h := &fakeHID{}
+	d, err := NewDevice(Info{}, h, Config{LEDGPIO: 4, Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.SetLED(true)
+	d.SetPTT(true)
+	if err := d.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if got := h.last(); got[2] != 0 {
+		t.Errorf("PTT or LED still on after Close: %v", got)
+	}
+}
+
+func TestNoLEDPinIsANoOp(t *testing.T) {
+	h := &fakeHID{}
+	d, err := NewDevice(Info{}, h, Config{Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	n := len(h.writes)
+	if err := d.SetLED(true); err != nil || len(h.writes) != n {
+		t.Errorf("SetLED without a pin wrote: %v %d", err, len(h.writes)-n)
+	}
+}
+
+func TestCOSLEDPinConflicts(t *testing.T) {
+	for _, c := range []Config{
+		{LEDGPIO: 3},                     // the PTT pin
+		{LEDGPIO: 2},                     // the default COS input
+		{LEDGPIO: 4, CTCSS: SourceGPIO4}, // a CTCSS input
+		{LEDGPIO: 5},
+	} {
+		c.Clock = &manualClock{}
+		if _, err := NewDevice(Info{}, &fakeHID{}, c); err == nil {
+			t.Errorf("%+v accepted", c)
+		}
+	}
+}
+
+func TestCOSLEDWriteErrorKeepsState(t *testing.T) {
+	h := &fakeHID{}
+	d, err := NewDevice(Info{}, h, Config{LEDGPIO: 4, Clock: &manualClock{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	h.failW = true
+	if err := d.SetLED(true); err == nil {
+		t.Fatal("expected error")
+	}
+	h.failW = false
+	d.SetPTT(true)
+	if got := h.last(); got[2] != 0x04 {
+		t.Errorf("a failed LED write was remembered: %v", got)
+	}
+}

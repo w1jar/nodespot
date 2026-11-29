@@ -47,7 +47,7 @@
       {/each}
     </select>
     {#if preset}<p class="mt-1 text-xs text-muted">{preset.description}</p>{/if}
-    {#if warn32}<p class="mt-2 text-sm text-warn" role="alert" data-testid="audio-unsupported">{warn32}</p>{/if}
+    {#if warn32 && !onUART}<p class="mt-2 text-sm text-warn" role="alert" data-testid="audio-unsupported">{warn32}</p>{/if}
     <p class="mt-1 text-xs text-muted" data-testid="detected">{found ? `Detected: ${found}${info.product ? ', ' + info.product : ''}` : 'No USB radio interface detected.'}{#if guess}{found ? '. ' : ' '}Looks like: {guess.title}.{/if}</p>
   </div>
   {#if name === 'sa818' && iface?.audio}
@@ -68,7 +68,7 @@
       </div>
     </div>
   {/if}
-  {#if onUART}<SerialSetup pihat={name === 'shari-pihat'} programmed={!!info.sa818Programmed} {onprogram} {programming} />{/if}
+  {#if onUART}<SerialSetup pihat={name === 'shari-pihat'} note32={warn32} programmed={!!info.sa818Programmed} {onprogram} {programming} />{/if}
   {#if iface?.audio}
     <details class="rounded-md border border-border p-3">
       <summary class="cursor-pointer text-sm font-medium">Advanced: pins and polarity</summary>

@@ -199,6 +199,8 @@ export interface RadioInterface {
   ctcss: string; ctcssActiveLow: boolean; sa818: boolean;
   /** The SA818 serial port choice (auto, usb, uart or a /dev path); absent when the preset has none. */
   sa818Port?: string;
+  /** The GPIO (1 to 4) of the board's carrier light, absent when it has none. */
+  cosLed?: number;
 }
 export interface Sa818Filter { emphasis?: boolean; highPass?: boolean; lowPass?: boolean }
 /** What the SA818's filters were last programmed to (from its state file); absent when never programmed. */

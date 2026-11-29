@@ -95,6 +95,13 @@ type Interface struct {
 	// the carrier needs both COS and CTCSS present.
 	CTCSS          Source `json:"ctcss"`
 	CTCSSActiveLow bool   `json:"ctcssActiveLow"`
+	// COSLED is the GPIO (1 to 4) of a carrier LED the node lights while the
+	// receiver hears a carrier (the SHARI's yellow LED, GPIO4); 0 for none.
+	COSLED int `json:"cosLed,omitempty"`
+	// DefaultRxBoostOff is true when the preset turns the sound chip's receive
+	// boost off while the station has no setting of its own (the SA818 boards:
+	// the vendor manuals all set RX Boost to disabled).
+	DefaultRxBoostOff bool `json:"defaultRxBoostOff,omitempty"`
 	// SA818 is true when the interface has an SA818 module the node
 	// programs. Otherwise the frequency and tones are set on the radio.
 	SA818 bool `json:"sa818"`
@@ -118,27 +125,35 @@ type PresetInfo struct {
 
 // shariDefaults are the SHARI's settings, which the SA818 board presets share:
 // PTT on GPIO3 (not inverted), the carrier from GPIO2 (volume down) present
-// when the pin is high (usbinvert), no CTCSS input, the SA818 programmed.
+// when the pin is high (usbinvert), no CTCSS input, the SA818 programmed, the
+// receive boost off unless the station says otherwise.
 func shariDefaults(p Preset, port string) Interface {
-	return Interface{Preset: p, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, CTCSS: cm108.SourceNone, SA818: true, SA818Port: port}
+	return Interface{Preset: p, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, CTCSS: cm108.SourceNone, SA818: true, SA818Port: port, DefaultRxBoostOff: true}
 }
+
+// shariLED is the SHARI boards' yellow COS LED: the sound chip's GPIO4.
+const shariLED = 4
+
+// withLED returns in with the carrier LED on GPIO n.
+func withLED(in Interface, n int) Interface { in.COSLED = n; return in }
 
 var presets = []PresetInfo{
 	{
 		Name:  PresetSHARIUSB,
 		Title: "SHARI USB (Pi3/Pi4)",
 		Group: SA818Group,
-		Description: "The SHARI USB board: a CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. " +
-			"PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input.",
-		Defaults: shariDefaults(PresetSHARIUSB, sa818.PortUSB),
+		Description: "The SHARI USB boards: the SHARI PiXX (Pi3U, Pi3V, Pi4U and Pi4V) and the SHARI USB. A CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. " +
+			"PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input, yellow carrier light on GPIO4.",
+		Defaults: withLED(shariDefaults(PresetSHARIUSB, sa818.PortUSB), shariLED),
 	},
 	{
 		Name:  PresetSHARIPiHat,
 		Title: "SHARI PiHat / Pi Zero",
 		Group: SA818Group,
-		Description: "The SHARI PiHat or Pi Zero board: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. " +
+		Description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. " +
+			"The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. " +
 			"The Pi's serial port must be switched over once (Prepare serial port, then a restart).",
-		Defaults: shariDefaults(PresetSHARIPiHat, sa818.PortUART),
+		Defaults: withLED(shariDefaults(PresetSHARIPiHat, sa818.PortUART), shariLED),
 	},
 	{
 		Name:  PresetSA818,
@@ -259,6 +274,10 @@ func ResolveAuto(p Preset, ov Overrides, auto Preset) (Interface, error) {
 	if ov.SA818Port != "" && ov.SA818Port != sa818.PortAuto {
 		in.SA818Port = ov.SA818Port
 	}
+	// The LED pin is the preset's; a pin the operator moved onto it wins.
+	if in.COSLED != 0 && (in.COSLED == in.PTTPin || in.COSLED == in.COS.Pin() || in.COSLED == in.CTCSS.Pin()) {
+		in.COSLED = 0
+	}
 	return in, in.Validate()
 }
 
@@ -268,6 +287,9 @@ func (in Interface) Validate() error {
 		return nil
 	}
 	var errs []error
+	if in.COSLED < 0 || in.COSLED > 4 {
+		errs = append(errs, errors.New("COS LED pin must be GPIO1 to GPIO4"))
+	}
 	if in.PTTPin < 1 || in.PTTPin > 4 {
 		errs = append(errs, errors.New("PTT pin must be GPIO1 to GPIO4"))
 	}

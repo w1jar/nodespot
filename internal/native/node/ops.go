@@ -481,10 +481,17 @@ func (e *Engine) DismissTuning() error {
 
 func (e *Engine) applyVolumes(r RadioConfig) error {
 	var errs []error
-	if r.RxBoost != nil {
+	boost := r.RxBoost
+	if boost == nil && e.info.Interface.DefaultRxBoostOff {
+		// The SA818 boards' manuals all switch the boost off; a setting of
+		// the station's own wins.
+		off := false
+		boost = &off
+	}
+	if boost != nil {
 		// A chip with no boost control has nothing to apply: not an error.
 		if b, ok := e.o.Radio.(radio.Booster); ok && e.o.Radio.Levels().BoostAvailable {
-			if err := b.SetBoost(*r.RxBoost); err != nil {
+			if err := b.SetBoost(*boost); err != nil {
 				errs = append(errs, fmt.Errorf("radio receive boost: %w", err))
 			}
 		}

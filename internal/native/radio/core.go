@@ -42,6 +42,11 @@ type Keyer interface {
 	Close() error
 }
 
+// LEDKeyer is implemented by a [Keyer] with a carrier LED pin.
+type LEDKeyer interface {
+	SetLED(bool) error
+}
+
 // Mixer is the sound chip's volume control. It may be nil.
 type Mixer interface {
 	SetCaptureVolume(float64) error
@@ -221,6 +226,14 @@ func (c *core) SetPTT(on bool) error {
 			break
 		}
 		return c.p.Playback.Stop()
+	}
+	return nil
+}
+
+// SetCOSLED implements COSLEDer.
+func (c *core) SetCOSLED(on bool) error {
+	if k, ok := c.p.PTT.(LEDKeyer); ok {
+		return k.SetLED(on)
 	}
 	return nil
 }

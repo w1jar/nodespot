@@ -44,7 +44,7 @@ func probeSA818(path string) error { return sa818.Probe(path, sa818.ProbeTimeout
 // refuses a UART that carries the kernel console, so nothing is ever written
 // to a login console.
 func SA818Port(cfg Config, choice string) (sa818.ResolvedPort, error) {
-	env := sa818.PortEnv{DevRoot: cfg.devRoot(), Exists: fileExists,
+	env := sa818.PortEnv{DevRoot: cfg.devRoot(), Exists: fileExists, Pi5: IsPi5(cfg.procRoot()),
 		FindUSB: func() (string, error) { return sa818.FindPort(cfg.SysRoot, cfg.DevRoot) }}
 	res, err := sa818.SelectPort(choice, env)
 	if err != nil {
@@ -96,7 +96,7 @@ func Open(cfg Config) (Radio, Info, error) {
 	}
 	keyer, err := cm108.Open(cm108.Config{
 		SysRoot: cfg.SysRoot, DevRoot: cfg.DevRoot, BusPath: info.BusPath,
-		PTTGPIO: iface.PTTPin, PTTActiveLow: iface.PTTActiveLow,
+		PTTGPIO: iface.PTTPin, PTTActiveLow: iface.PTTActiveLow, LEDGPIO: iface.COSLED,
 		COS: iface.COS, COSActiveLow: iface.COSActiveLow,
 		CTCSS: iface.CTCSS, CTCSSActiveLow: iface.CTCSSActiveLow,
 	})

@@ -24,7 +24,8 @@ Services
                         socket: /run/nodespot-node/control.sock (user "nodespot" is a
                         member of group "nodespot-node" to reach it). It is in the
                         "audio" and "dialout" groups: dialout opens the SA818 on a
-                        SHARI PiHat's Raspberry Pi serial port (/dev/serial0).
+                        SHARI PiHat's Raspberry Pi serial port (/dev/serial0, or
+                        /dev/ttyAMA0 on a Pi 5).
                         Logs: journalctl -u nodespot-node
 
 Firewall

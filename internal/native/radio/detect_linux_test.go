@@ -160,3 +160,43 @@ func TestDetectConsoleOnUART(t *testing.T) {
 		t.Errorf("program with the console: %v", err)
 	}
 }
+
+// On a Pi 5 the header UART is ttyAMA0; serial0 is the debug UART (ttyAMA10)
+// and is never probed. A console on the debug UART keeps the port untouched.
+func TestDetectPi5UART(t *testing.T) {
+	root := t.TempDir()
+	chipDev(t, root, "013a")
+	setup := func(cmdline string, header bool) (Config, *[]string) {
+		proc, dev := fakePi(t, cmdline, false)
+		os.WriteFile(filepath.Join(proc, "device-tree", "model"), []byte("Raspberry Pi 5 Model B Rev 1.0\x00"), 0o644)
+		os.WriteFile(filepath.Join(dev, "ttyAMA10"), nil, 0o644)
+		os.Symlink("ttyAMA10", filepath.Join(dev, "serial0"))
+		if header {
+			os.WriteFile(filepath.Join(dev, "ttyAMA0"), nil, 0o644)
+		}
+		var probed []string
+		return Config{SysRoot: root, DevRoot: dev, ProcRoot: proc, ProbeSA818: func(p string) error { probed = append(probed, filepath.Base(p)); return nil }}, &probed
+	}
+	// Header UART off: serial0 exists but is the debug UART.
+	cfg, probed := setup("console=tty1", false)
+	_, info, _ := Open(cfg)
+	if len(*probed) != 0 || info.UART == nil || info.UART.Exists || filepath.Base(info.UART.Device) != "ttyAMA0" {
+		t.Errorf("header UART off: probed %v, %+v", *probed, info.UART)
+	}
+	// Header UART on: probed once, on ttyAMA0.
+	cfg, probed = setup("console=tty1", true)
+	_, info, _ = Open(cfg)
+	if len(*probed) != 1 || (*probed)[0] != "ttyAMA0" || info.Guess != PresetSHARIPiHat {
+		t.Errorf("header UART on: probed %v, guess %q", *probed, info.Guess)
+	}
+	// A console on the debug UART: nothing is sent, programming is refused.
+	cfg, probed = setup("console=ttyAMA10,115200 console=tty1", true)
+	_, info, _ = Open(cfg)
+	if len(*probed) != 0 || info.UART == nil || info.UART.Console == "" {
+		t.Errorf("debug console: probed %v, %+v", *probed, info.UART)
+	}
+	cfg.SA818Port = "uart"
+	if err := ProgramSA818(cfg, sa818.Settings{}); err == nil || !strings.Contains(err.Error(), "login screen") {
+		t.Errorf("program with a debug console: %v", err)
+	}
+}

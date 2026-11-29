@@ -161,9 +161,13 @@ export function detectedLabel(i: { chip?: string; usbId?: string } | undefined):
 /** True when an SA818 radio board was found (an old node's flag; autoPreset says which board). */
 export const isShari = (info: Pick<RadioInfo, 'shari'> | null | undefined): boolean => !!info?.shari;
 
-/** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None (radioless)" is fine. */
+/** The note for an SA818 radio board on a 32-bit board: the radio can still be programmed, but there is no radio audio. */
+export const SA818_32BIT_NOTE = "This Pi runs the 32-bit system. nodespot can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS.";
+
+/** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None (radioless)" is fine. An SA818 board gets its own short note. */
 export function audioWarning(info: Pick<RadioInfo, 'audioUnsupported' | 'audioUnsupportedReason'>, iface: RadioInterface | undefined): string {
   if (!info.audioUnsupported || !iface?.audio) return '';
+  if (iface.sa818) return SA818_32BIT_NOTE;
   return info.audioUnsupportedReason || 'Analog radio interfaces are not supported on 32-bit boards.';
 }
 

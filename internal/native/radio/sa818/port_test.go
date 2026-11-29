@@ -113,6 +113,8 @@ func TestConsoleOnUART(t *testing.T) {
 		{base + " console=ttyAMA0", "/dev/ttyAMA0", "console=ttyAMA0"},
 		{"consoleblank=0 xconsole=serial0", "", ""},
 		{"console=ttyUSB0,115200", "", ""},
+		// The Pi 5's debug UART.
+		{base + " console=ttyAMA10,115200", "", "console=ttyAMA10,115200"},
 	}
 	for _, tc := range tests {
 		got, on := ConsoleOnUART(tc.cmdline, tc.target)
@@ -148,5 +150,33 @@ func TestProbe(t *testing.T) {
 	f = &fakeSerial{reply: func(string) string { return "+DMOCONNECT:1\r\n" }}
 	if err := probe(f, 300*time.Millisecond, clk); err == nil {
 		t.Error("refusal counted as an answer")
+	}
+}
+
+func TestFindUARTPi5(t *testing.T) {
+	have := map[string]bool{"/fake/serial0": true, "/fake/ttyAMA10": true, "/fake/ttyS0": true}
+	env := PortEnv{DevRoot: "/fake", Pi5: true, Exists: func(p string) bool { return have[p] }}
+	// serial0 is the debug UART on a Pi 5: it is never the answer.
+	if _, err := env.FindUART(); err == nil {
+		t.Error("the Pi 5's debug UART or the mini UART was used")
+	}
+	if got, err := (PortEnv{DevRoot: "/fake", Exists: func(p string) bool { return have[p] }}).FindUART(); err != nil || got != "/fake/serial0" {
+		t.Errorf("other Pi: %q, %v", got, err)
+	}
+	have["/fake/ttyAMA0"] = true
+	if got, err := env.FindUART(); err != nil || got != "/fake/ttyAMA0" {
+		t.Errorf("Pi 5 with uart0 on: %q, %v", got, err)
+	}
+	if got, _ := SelectPort(PortUART, env); got.Path != "/fake/ttyAMA0" || got.Kind != KindUART {
+		t.Errorf("uart on a Pi 5: %+v", got)
+	}
+}
+
+func TestIsPi5Model(t *testing.T) {
+	for m, want := range map[string]bool{"Raspberry Pi 5 Model B Rev 1.0": true, "Raspberry Pi 500 Rev 1.0": true, "Raspberry Pi Compute Module 5 Rev 1.0": true,
+		"Raspberry Pi 4 Model B Rev 1.5": false, "Raspberry Pi Zero 2 W Rev 1.0": false, "": false} {
+		if IsPi5Model(m) != want {
+			t.Errorf("IsPi5Model(%q) = %v", m, !want)
+		}
 	}
 }

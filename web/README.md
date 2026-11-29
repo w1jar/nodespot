@@ -11,7 +11,7 @@ npm run dev:mock   # no backend needed: in-memory API + simulated keying (mock/p
 npm run check      # svelte-check / TypeScript
 ```
 
-Mock logins: `admin`, `op` (operator) or `guest` (viewer), password `pass`. `MOCK_SETUP=1 npm run dev:mock` starts in first-run setup mode (setup code `123456`).
+Mock logins: `admin`, `op` (operator) or `guest` (viewer), password `pass`. `MOCK_SETUP=1 npm run dev:mock` starts in first-run setup mode (setup code `123456`). `MOCK_32BIT=1` pretends to be a 32-bit board, so the radio picker shows the 32-bit note.
 
 ## Build and embed
 

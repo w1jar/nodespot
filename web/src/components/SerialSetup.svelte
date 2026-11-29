@@ -8,7 +8,7 @@
   import { pihatSteps, type StepState } from '../lib/radio';
   import Confirm from './Confirm.svelte';
   import Check from '@lucide/svelte/icons/check';
-  let { pihat, programmed = false, onprogram, programming = false }: {
+  let { pihat, programmed = false, onprogram, programming = false, note32 = '' }: {
     /** The SHARI PiHat preset (else another board with the SA818 on the Pi's serial port). */
     pihat: boolean;
     /** The radio was programmed before. */
@@ -16,6 +16,8 @@
     /** The Program button of the page; without it step 3 points to the page's save button. */
     onprogram?: () => void | Promise<void>;
     programming?: boolean;
+    /** The note for a 32-bit board (the radio can be programmed, but there is no radio audio); empty on a 64-bit board. */
+    note32?: string;
   } = $props();
 
   let serial = $state<Sa818SerialCheck | null>(null), prep = $state<Sa818SerialPrepare | null>(null);
@@ -67,6 +69,7 @@
   </span>
 {/snippet}
 
+{#if note32}<p class="mb-2 text-sm text-warn" role="status" data-testid="audio-unsupported-pihat">{note32}</p>{/if}
 {#if serial}
   <div class="rounded-md border border-border p-3 text-sm" data-testid="sa818-serial">
     {#if steps.notPi}
