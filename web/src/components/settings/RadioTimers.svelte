@@ -1,31 +1,25 @@
 <script lang="ts">
-  // The radio's timing and ID, and (collapsed) how its audio is wired: flat audio, the PL filter and the
-  // microphone boost. Saved in station.advanced and station.id; the node applies a save at once, with no restart. Empty means
-  // the default. The SA818 filters are with the other SA818 values on the Channel card.
-  // The audio levels and AGC are on the Audio tab.
+  // The radio's timing and ID, and (collapsed) the microphone boost. Saved in station.advanced and station.id; the node applies
+  // a save at once, with no restart. Empty means the default. The SA818 filters are with the other SA818 values on the Channel card.
+  // The audio levels, AGC, software emphasis and PL filter are on the Audio tab.
   import { api } from '../../lib/api';
   import { isAdmin, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, effectivePL, withKeys } from '../../lib/audio';
+  import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import { hasSA818, isShari, resolveInterface } from '../../lib/radio';
-  import type { RadioInfo, RadioLevels, Station, StationAdvanced, StationId } from '../../lib/types';
+  import type { RadioLevels, Station, StationAdvanced, StationId } from '../../lib/types';
 
   let { onsaved }: { onsaved?: () => void } = $props();
   let saved = $state<Station | null>(null), adv = $state<StationAdvanced>({}), id = $state<StationId>({});
-  let info = $state<RadioInfo | null>(null), lv = $state<RadioLevels | null>(null);
+  let lv = $state<RadioLevels | null>(null);
   let err = $state(''), busy = $state(false);
   const admin = $derived(isAdmin());
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const dirty = $derived(!!saved && audioDirty(saved, adv, id));
-  // Without the radio info (an old node) the SA818 port decides, as in the radio card.
-  const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, isShari(info))) : !!saved.radio.sa818Port) : false);
-  const plOn = $derived(effectivePL(adv, sa818));
 
   function fill(s: Station) { saved = s; adv = { ...s.advanced }; id = { ...s.id }; err = ''; }
   async function load() {
     try { fill(await api.station()); } catch (e) { toastError(e); }
-    try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
     try { lv = await api.radio(); } catch { /* the radio may be absent */ }
   }
   $effect(() => { load(); });
@@ -81,17 +75,14 @@
           </div>
         </fieldset>
 
-        <details class="rounded border border-line" data-testid="radio-advanced">
-          <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Advanced</summary>
-          <div class="space-y-4 border-t border-line p-3">
-            <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit a SHARI or a radio's speaker and mic jacks.</p>
-            <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={!!adv.flatAudio} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Radio audio is flat (data port or discriminator)<span class="block text-xs text-muted">The node adds 75 µs pre-emphasis to transmit and de-emphasis to receive. Off by default.</span></span></label>
-            <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={plOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
-            {#if lv?.BoostAvailable}
+        {#if lv?.BoostAvailable}
+          <details class="rounded border border-line" data-testid="radio-advanced">
+            <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Advanced</summary>
+            <div class="space-y-4 border-t border-line p-3">
               <label class="flex cursor-pointer items-start gap-2 text-sm"><input id="rt-boost" type="checkbox" class={chk} checked={!!lv.Boost} onchange={(e) => boost(e.currentTarget.checked)} /><span>Mic boost<span class="block text-xs text-muted">The sound chip's microphone boost on receive. Applies at once.</span></span></label>
-            {/if}
-          </div>
-        </details>
+            </div>
+          </details>
+        {/if}
       </fieldset>
 
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}

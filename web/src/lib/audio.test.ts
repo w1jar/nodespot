@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioBody, audioDirty, audioError, effectivePL, fieldError, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
+import { audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, filterOn, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
 import type { Station } from './types';
 
 const base = (): Station => ({ callsign: 'N0CALL', radio: { frequencyMHz: 146.52 }, id: { enabled: true, wpm: 20, extra: 1 }, advanced: { hangMs: 700, md380: '127.0.0.1:2470', modeAgc: false }, dmrId: 1234567 });
@@ -37,7 +37,8 @@ test('flat audio and PL in the body', () => {
   assert.equal(out.advanced.rxGainDb, undefined);
   assert.equal(out.advanced.txGainDb, -3.5);
   assert.equal(out.advanced.flatAudio, true);
-  assert.equal(audioBody(b, { ...b.advanced, flatAudio: false }, b.id).advanced.flatAudio, undefined); // off is the default
+  assert.equal(audioBody(b, { ...b.advanced, flatAudio: false }, b.id).advanced.flatAudio, false); // an explicit off is kept: unset means automatic
+  assert.equal(audioBody(b, { ...b.advanced, flatAudio: undefined }, b.id).advanced.flatAudio, undefined);
   assert.equal(out.advanced.plFilter, false); // an explicit off is kept: unset means automatic
   assert.equal(out.advanced.txOffDelayMs, 250);
   assert.equal(audioBody(b, { ...b.advanced, plFilter: undefined }, b.id).advanced.plFilter, undefined);
@@ -61,6 +62,15 @@ test('effective PL', () => {
   assert.equal(effectivePL({}, true), false);
   assert.equal(effectivePL({ plFilter: true }, true), true);
   assert.equal(effectivePL({ plFilter: false }, false), false);
+});
+
+test('effective software emphasis', () => {
+  assert.equal(effectiveFlat({}, true, false), true); // SA818, own emphasis off: on
+  assert.equal(effectiveFlat({}, true, true), false); // the module's own emphasis is on: no double emphasis
+  assert.equal(effectiveFlat({}, false, false), false); // other radios: off
+  assert.equal(effectiveFlat({ flatAudio: false }, true, false), false);
+  assert.equal(effectiveFlat({ flatAudio: true }, false, false), true);
+  assert.equal(effectiveFlat({ flatAudio: true }, true, true), true);
 });
 
 test('SA818 filter defaults: emphasis off, high-pass and low-pass on', () => {
@@ -149,7 +159,7 @@ test('body keeps other fields and leaves defaults out', () => {
 });
 
 test('AGC: both directions on by default, separate targets', () => {
-  assert.deepEqual(AGC_DEFAULTS, { modeAgc: true, radioAgc: true, flatAudio: false });
+  assert.deepEqual(AGC_DEFAULTS, { modeAgc: true, radioAgc: true });
   assert.equal(audioError({ rxAgcTargetDb: -41 }, {}) !== '', true);
   assert.equal(audioError({ txAgcTargetDb: -5 }, {}) !== '', true);
   assert.equal(audioError({ rxAgcTargetDb: -40, txAgcTargetDb: -6 }, {}), '');
@@ -158,12 +168,17 @@ test('AGC: both directions on by default, separate targets', () => {
 });
 
 test('each tab saves only its own keys', () => {
-  assert.ok(RADIO_ADV_KEYS.includes('hangMs') && RADIO_ADV_KEYS.includes('flatAudio') && RADIO_ADV_KEYS.includes('plFilter'));
+  assert.ok(RADIO_ADV_KEYS.includes('hangMs') && !RADIO_ADV_KEYS.includes('flatAudio') && !RADIO_ADV_KEYS.includes('plFilter'));
   assert.ok(AUDIO_ADV_KEYS.includes('rxAgcTargetDb') && AUDIO_ADV_KEYS.includes('radioAgc') && AUDIO_ADV_KEYS.includes('rxGainDb'));
+  assert.ok(AUDIO_ADV_KEYS.includes('flatAudio') && AUDIO_ADV_KEYS.includes('plFilter'));
   assert.equal(RADIO_ADV_KEYS.some((k) => AUDIO_ADV_KEYS.includes(k)), false);
   const saved = { hangMs: 900, rxGainDb: 3, md380: 'x' };
   assert.deepEqual(withKeys(saved, { hangMs: 700, rxGainDb: -1 }, RADIO_ADV_KEYS), { hangMs: 700, rxGainDb: 3, md380: 'x' });
   assert.deepEqual(withKeys(saved, { hangMs: 700 }, AUDIO_ADV_KEYS), { hangMs: 900, md380: 'x' });
+  // The Timing and ID save keeps the Audio tab's emphasis and PL filter; the Audio save keeps the timers.
+  const both = { hangMs: 900, flatAudio: false, plFilter: true };
+  assert.deepEqual(withKeys(both, { hangMs: 700 }, RADIO_ADV_KEYS), { hangMs: 700, flatAudio: false, plFilter: true });
+  assert.deepEqual(withKeys(both, { flatAudio: true, hangMs: 1 }, AUDIO_ADV_KEYS), { hangMs: 900, flatAudio: true });
 });
 
 test('dirty', () => {
@@ -173,4 +188,14 @@ test('dirty', () => {
   assert.equal(audioDirty(b, { ...b.advanced, hangMs: 800 }, b.id), true);
   assert.equal(audioDirty(b, b.advanced, { ...b.id, enabled: false }), true);
   assert.equal(audioDirty(b, { ...b.advanced, modeAgc: undefined }, b.id), true);
+});
+
+test('sa818EmphasisOn: the last programmed emphasis flag', () => {
+  const filters = { emphasis: true, highPass: true, lowPass: true };
+  assert.equal(sa818EmphasisOn(undefined), false);
+  assert.equal(sa818EmphasisOn(null), false);
+  assert.equal(sa818EmphasisOn({}), false);
+  assert.equal(sa818EmphasisOn({ sa818Filters: filters }), true);
+  assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters }, sa818Filters: { ...filters, emphasis: false } }), true);
+  assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters: { ...filters, emphasis: false } } }), false);
 });

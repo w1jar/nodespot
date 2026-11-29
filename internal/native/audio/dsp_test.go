@@ -108,33 +108,53 @@ func TestPLFilter(t *testing.T) {
 	closeTo(t, "500 Hz", at(500), 0, 1)
 }
 
+// analogDeemph is the analog two-way radio de-emphasis 1/(1+s/wc), corner
+// EmphasisCornerHz, normalized to 0 dB at 1 kHz.
+func analogDeemph(f float64) float64 {
+	fc := EmphasisCornerHz
+	return -10*math.Log10(1+(f/fc)*(f/fc)) + 10*math.Log10(1+(1000/fc)*(1000/fc))
+}
+
 func TestDeemphasisSlope(t *testing.T) {
 	// Against the analog 1/(1+s tau), normalized to 0 dB at 1 kHz, over the
-	// voice band at 8 kHz.
-	fc := 1 / (2 * math.Pi * EmphasisTau)
-	analog := func(f float64) float64 {
-		return -10*math.Log10(1+(f/fc)*(f/fc)) + 10*math.Log10(1+(1000/fc)*(1000/fc))
-	}
+	// voice band at 8 kHz: 7.8 dB at 300 Hz, -9.2 dB at 3 kHz.
+	closeTo(t, "corner", EmphasisCornerHz, 300, 1e-9)
+	closeTo(t, "tau us", EmphasisTau*1e6, 530.5, 0.1)
 	d := NewDeemphasis(SampleRate)
 	closeTo(t, "1 kHz", d.Response(1000, SampleRate), 0, 0.01)
-	for _, f := range []float64{300, 500, 2000, 2500, 3000} {
-		closeTo(t, "8 kHz analog match", d.Response(f, SampleRate)-analog(f), 0, 1.0)
+	for _, f := range []float64{300, 500, 1000, 2000, 2500, 3000} {
+		closeTo(t, "8 kHz analog match", d.Response(f, SampleRate)-analogDeemph(f), 0, 1.0)
 	}
+	closeTo(t, "300 Hz", d.Response(300, SampleRate), 7.8, 1.0)
+	closeTo(t, "3 kHz", d.Response(3000, SampleRate), -9.2, 1.0)
+	// 6 dB per octave: 1 kHz to 2 kHz drops about 5.7 dB, 1.5 to 3 kHz 5.9.
+	closeTo(t, "octave 1-2 kHz", d.Response(1000, SampleRate)-d.Response(2000, SampleRate), 5.7, 1.0)
+	closeTo(t, "octave 1.5-3 kHz", d.Response(1500, SampleRate)-d.Response(3000, SampleRate), 5.9, 1.0)
 	if d.Response(3000, SampleRate) >= d.Response(2000, SampleRate) {
 		t.Error("response does not fall above the corner")
 	}
-	// At a high sample rate the full slope is visible: 6 dB per octave
-	// above the 2.1 kHz corner (as the analog filter approaches it).
+	// At a high sample rate the match is tighter still.
 	const hi = 48000
 	d48 := NewDeemphasis(hi)
 	closeTo(t, "48k 1 kHz", d48.Response(1000, hi), 0, 0.01)
-	closeTo(t, "48k slope 8.5k to 17k", d48.Response(8488, hi)-d48.Response(16976, hi), 6, 0.6)
-	closeTo(t, "48k slope 4.2k to 8.5k", d48.Response(4244, hi)-d48.Response(8488, hi), 5.3, 0.8)
+	for _, f := range []float64{300, 600, 1200, 2400, 4800} {
+		closeTo(t, "48k analog match", d48.Response(f, hi)-analogDeemph(f), 0, 0.5)
+	}
 	// On samples.
 	e := NewDeemphasis(SampleRate)
 	closeTo(t, "measured 1 kHz", measure(1000, 0.3, e.Process), 0, 0.5)
 	e = NewDeemphasis(SampleRate)
-	closeTo(t, "measured 3 kHz", measure(3000, 0.3, e.Process), analog(3000), 1.0)
+	closeTo(t, "measured 3 kHz", measure(3000, 0.3, e.Process), analogDeemph(3000), 1.0)
+}
+
+func TestPreemphasisSlope(t *testing.T) {
+	// The mirror of the analog curve: -7.8 dB at 300 Hz, +9.2 dB at 3 kHz.
+	pre := NewPreemphasis(SampleRate)
+	for _, f := range []float64{300, 500, 1000, 2000, 3000} {
+		closeTo(t, "pre analog match", pre.Response(f, SampleRate)+analogDeemph(f), 0, 1.0)
+	}
+	closeTo(t, "300 Hz", pre.Response(300, SampleRate), -7.8, 1.0)
+	closeTo(t, "3 kHz", pre.Response(3000, SampleRate), 9.2, 1.0)
 }
 
 func TestPreemphasisIsInverse(t *testing.T) {
@@ -143,7 +163,7 @@ func TestPreemphasisIsInverse(t *testing.T) {
 	for _, f := range []float64{100, 300, 600, 1000, 2000, 2500, 3000} {
 		closeTo(t, "pre x de", pre.Response(f, SampleRate)+de.Response(f, SampleRate), 0, 0.01)
 	}
-	if pre.Response(3000, SampleRate) < 3.5 {
+	if pre.Response(3000, SampleRate) < 8 {
 		t.Errorf("pre-emphasis at 3 kHz = %.1f dB, want a lift", pre.Response(3000, SampleRate))
 	}
 	// Chained on samples, flat in the voice band.
@@ -151,14 +171,46 @@ func TestPreemphasisIsInverse(t *testing.T) {
 		p, d := NewPreemphasis(SampleRate), NewDeemphasis(SampleRate)
 		closeTo(t, "round trip", measure(f, 0.1, func(fr *Frame) { p.Process(fr); d.Process(fr) }), 0, 0.7)
 	}
-	// Stable: bounded output on a long full-scale Nyquist-rate input.
+	// Stable and finite: a long full-scale Nyquist-rate input and full-scale
+	// 3 kHz speech-like input never wrap (the output is soft-clipped and
+	// saturated) and never produce NaN.
+	for _, hz := range []float64{4000, 3000} {
+		p := NewPreemphasis(SampleRate)
+		d := NewDeemphasis(SampleRate)
+		var f Frame
+		n := 0
+		for fr := 0; fr < 100; fr++ {
+			for i := range f {
+				f[i] = int16(32767 * math.Sin(2*math.Pi*hz*float64(n)/SampleRate))
+				n++
+			}
+			p.Process(&f)
+			d.Process(&f)
+			for _, v := range f {
+				if v < -32768 || v > 32767 {
+					t.Fatalf("sample %d out of range", v)
+				}
+			}
+		}
+		if math.IsNaN(p.z) || math.IsNaN(d.z) || math.IsInf(p.z, 0) {
+			t.Fatalf("state is %v / %v at %v Hz", p.z, d.z, hz)
+		}
+	}
+	// A full-scale frame: the lifted peaks saturate rather than wrap.
 	p := NewPreemphasis(SampleRate)
 	var f Frame
-	for fr := 0; fr < 100; fr++ {
-		for i := range f {
-			f[i] = 20000 * int16(1-2*(i%2))
+	for i := range f {
+		f[i] = int16(32767 * math.Sin(2*math.Pi*3000*float64(i)/SampleRate))
+	}
+	p.Process(&f)
+	pk := 0
+	for _, v := range f {
+		if a := int(math.Abs(float64(v))); a > pk {
+			pk = a
 		}
-		p.Process(&f)
+	}
+	if pk < 30000 || pk > 32768 {
+		t.Errorf("full-scale 3 kHz after pre-emphasis peaks at %d, want soft-clipped near full scale", pk)
 	}
 }
 

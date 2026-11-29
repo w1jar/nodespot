@@ -6,7 +6,7 @@ import type { Sa818Filter, Sa818Last, Sa818Programmed, Station, StationAdvanced,
 export interface NumField { key: string; label: string; unit: string; min: number; max: number; step: number; def: number; help: string; keepZero?: boolean }
 
 /** Defaults of the node (config.go and audio/agc.go). */
-export const AGC_DEFAULTS = { modeAgc: true, radioAgc: true, flatAudio: false } as const;
+export const AGC_DEFAULTS = { modeAgc: true, radioAgc: true, } as const;
 
 /** The SA818 filter flags and the node's defaults when none is stored: emphasis off, high-pass and low-pass on. */
 export const SA818_FILTER_KEYS = ['emphasis', 'highPass', 'lowPass'] as const;
@@ -94,6 +94,7 @@ function cleanBool(o: Record<string, unknown>, key: keyof typeof AGC_DEFAULTS): 
 export function audioBody(base: Station, adv: StationAdvanced, id: StationId): Station {
   const a = cleanNums({ ...adv }, [...GAIN_FIELDS, ...AGC_FIELDS, ...TIMER_FIELDS, ...DELAY_FIELDS]) as Record<string, unknown>;
   if (typeof a.plFilter !== 'boolean') delete a.plFilter; // unset is automatic
+  if (typeof a.flatAudio !== 'boolean') delete a.flatAudio; // unset is automatic, so an explicit off is kept
   for (const k of Object.keys(AGC_DEFAULTS) as (keyof typeof AGC_DEFAULTS)[]) cleanBool(a, k);
   const i = cleanNums({ ...id }, ID_FIELDS) as Record<string, unknown>;
   if (typeof i.voiceFile === 'string') { const v = i.voiceFile.trim(); if (v === '') delete i.voiceFile; else i.voiceFile = v; }
@@ -109,6 +110,10 @@ export function audioDirty(base: Station, adv: StationAdvanced, id: StationId): 
 
 /** The PL filter as the node will run it: the saved choice, else automatic (on unless the radio is an SA818). */
 export function effectivePL(adv: StationAdvanced, sa818: boolean): boolean { return adv.plFilter ?? !sa818; }
+
+/** The software pre- and de-emphasis as the node will run it: the saved choice, else automatic (on for an SA818 whose own
+ * emphasis, as saved, is off; off for any other radio). */
+export function effectiveFlat(adv: StationAdvanced, sa818: boolean, sa818Emphasis: boolean): boolean { return adv.flatAudio ?? (sa818 && !sa818Emphasis); }
 
 /** The SA818 volume limits: 1 to 8, empty is the node's 8. */
 export const SA818_VOLUME_DEFAULT = 8;
@@ -156,12 +161,17 @@ export function programmedText(info?: { sa818Programmed?: Sa818Last; sa818Filter
   parts.push(`emphasis ${flag(f.emphasis)}`, `high-pass ${flag(f.highPass)}`, `low-pass ${flag(f.lowPass)}`);
   return `Last programmed: ${parts.join(', ')}`;
 }
+/** True when the SA818 was last programmed with its own emphasis on (an old node reports only the filters). With the software
+ * emphasis on too, the audio gets emphasis twice. */
+export function sa818EmphasisOn(info?: { sa818Programmed?: Sa818Last; sa818Filters?: Sa818Programmed } | null): boolean {
+  return (info?.sa818Programmed?.filters ?? info?.sa818Filters)?.emphasis === true;
+}
 function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])); }
 
 /** The station.advanced keys each Settings, Station tab edits. A tab saves only its own keys over the station as saved now,
  * so a change made on the other tab (or a tuning slider) is kept. */
-export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key).concat(['flatAudio', 'plFilter']);
-export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc']);
+export const RADIO_ADV_KEYS: readonly string[] = [...TIMER_FIELDS, ...DELAY_FIELDS].map((f) => f.key);
+export const AUDIO_ADV_KEYS: readonly string[] = [...GAIN_FIELDS, ...AGC_FIELDS].map((f) => f.key).concat(['modeAgc', 'radioAgc', 'flatAudio', 'plFilter']);
 
 /** A copy of base where each of keys takes the edited value (left out when edited has none). */
 export function withKeys(base: StationAdvanced, edited: StationAdvanced, keys: readonly string[]): StationAdvanced {

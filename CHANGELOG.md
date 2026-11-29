@@ -5,7 +5,12 @@ Release notes are taken from the section of the tag being released
 
 ## [1.0.5] - 2026-11-29
 
+### Changed
+- Settings: software pre- and de-emphasis and the PL filter moved from Timing and ID to the Audio tab.
+- SA818 radios (SHARI and similar): software pre- and de-emphasis is now on by default, as the SHARI manual recommends with the module's own emphasis off. Audio no longer sounds muffled on a fresh install. A saved setting is kept; existing SA818 nodes that never changed it switch to on unless the module's own emphasis is on.
+
 ### Fixed
+- Software pre- and de-emphasis now use the two-way radio curve (6 dB per octave across the voice band, as in AllStarLink's simpleusb) instead of the 75 µs broadcast curve, which changed the sound too little to hear. The setting is renamed "Software pre- and de-emphasis", and it warns when the SA818's emphasis is on too.
 - Modes page: after connecting to another target in the same mode and then disconnecting, "Last" showed the earlier target. The page now refreshes the modes when the link changes, and a disconnect keeps the last target for "Last" and Reconnect without reconnecting to it automatically.
 
 ## [1.0.4] - 2026-11-29
