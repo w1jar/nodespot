@@ -478,3 +478,38 @@ func TestTGIFNeedsPassword(t *testing.T) {
 		t.Fatal("save with no password was accepted")
 	}
 }
+
+// A Homebrew-style network (DMR+, TGIF) sends the DMR ID as the source
+// string, not a callsign: the talker has the ID and no callsign, so the API
+// finds the callsign by ID. A real callsign (BrandMeister) passes through.
+func TestTalkerCallsignFromHeader(t *testing.T) {
+	for _, tc := range []struct {
+		name, src, want string
+	}{
+		{"numeric source", "1234567", ""},
+		{"callsign", "N1CALL", "N1CALL"},
+		{"no source", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fn := &fakeNet{codec: network.CodecAMBE, login: true, ran: make(chan struct{})}
+			s := mode.Settings{Values: base[mode.TGIF], Reflectors: reflectors}
+			m, err := New(mode.TGIF, mode.Env{Callsign: "n0call"}, s, Options{
+				NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return fn, nil },
+				AMBE:       fakeAMBE{}, RxSilence: 80 * time.Millisecond, TxTimeout: time.Hour,
+				Tick: 5 * time.Millisecond,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := m.Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			<-fn.ran
+			fn.sink.Header(network.CallHeader{Call: 7, Src: tc.src, SrcID: 1234567, TG: 777})
+			waitFor(t, "talking", m.Talking)
+			if tk := m.Status().Talker; tk == nil || tk.Callsign != tc.want || tk.ID != 1234567 {
+				t.Fatalf("talker %+v, want callsign %q and ID 1234567", tk, tc.want)
+			}
+		})
+	}
+}

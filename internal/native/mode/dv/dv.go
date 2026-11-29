@@ -562,7 +562,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if tgt == "" && h.TG != 0 {
 			tgt = strconv.FormatUint(uint64(h.TG), 10)
 		}
-		m.TalkStart(mode.Talker{Callsign: h.Src, ID: h.SrcID, Target: tgt, Since: now})
+		m.TalkStart(mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now})
 	case ev.frame != nil:
 		f := ev.frame
 		m.mu.Lock()
