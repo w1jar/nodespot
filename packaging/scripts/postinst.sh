@@ -172,7 +172,8 @@ first_install_message() {
 	[ -n "$ip" ] || ip=$(hostname 2>/dev/null || echo localhost)
 	code=
 	n=0
-	while [ "$n" -lt 5 ] && [ ! -s "$DATADIR/setup-code" ]; do
+	while [ "$n" -lt 60 ] && [ ! -s "$DATADIR/setup-code" ]; do
+		[ "$n" -ne 3 ] || echo "nodespot: waiting for nodespot to start (up to a minute on slow boards)..."
 		sleep 1
 		n=$((n + 1))
 	done
