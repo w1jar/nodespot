@@ -3,14 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.6] - 2026-11-29
+## [1.0.7] - 2026-11-29
 
 ### Changed
+- The Pi's boot files (`cmdline.txt`, `config.txt`) are now edited by one shared code path for the MMDVM hat, the I2C display and the SA818 serial port setup: the same `/boot/firmware` or `/boot` detection and the same `.nodespot-orig` backup of each file's first original.
 - Settings > Station > Audio now explains when the AGC is used: for every call through an analog radio (SHARI or a USB interface), in any mode including the digital modes decoded by the software AMBE vocoder, and never on the MMDVM hat, which passes DMR calls as digital frames. On an MMDVM node the tab shows the DMR receive level (moved from Settings > Station > Radio, with its own Save) in place of the analog level meters, test tone and AGC.
 - MMDVM hat vocoder badges now depend on the hat mode (the correction to the entry below: with the default DMR hat, YSF and NXDN pass RF calls as raw AMBE frames too). With a DMR, YSF or NXDN hat, ASL, EchoLink, P25 and M17 would need the software AMBE vocoder; with a P25 hat, BrandMeister, TGIF, DMR, YSF and NXDN would. D-Star is out of scope.
 - MMDVM hat: the "Needs vocoder" badge and the "no voice until the AMBE vocoder is installed" toast no longer show for any mode with the mmdvm preset. BrandMeister, TGIF and DMR pass RF calls as raw AMBE frames, so they need no vocoder; every other mode shows a muted "RF calls not passed in this preview" badge instead. Without the mmdvm preset nothing changes.
 
 ### Fixed
+- MMDVM hat on a Raspberry Pi 5: the serial port defaults to `/dev/ttyAMA0` (`serial0` is the debug UART there), and Prepare the Pi turns the port on with `dtparam=uart0=on` (no `disable-bt`, which a Pi 5 does not need), as the SA818 PiHat setup does.
+- With an MMDVM hat as the radio, the SA818 serial check no longer sends the SA818 test command to the Pi's serial port, where the hat is.
 - MMDVM hat: an RF call heard while no mode is selected was dropped silently (the log said "no mode on the slot can carry it") and never showed as a talker. It now shows as "via RF" in Now calling and Last heard, with the note "No mode selected: this call is not passed on", and the log says "RF call not passed on: no mode is selected (select BrandMeister, TGIF or another DMR network)". Nothing is sent anywhere, and the call ends on its terminator or the timeouts. A selected mode that cannot carry RF calls keeps its own message and shows no talker. Tested on air with BrandMeister.
 - MMDVM hat: changing the TX timeout (`advanced.txTimeoutS`) or the hang time in Settings did not reach the hat until nodespot-node was restarted. Both are now applied to the RF endpoint and the modem driver as soon as they are saved. Tested on air with BrandMeister: lowering the timeout without a restart cut a long call at the new value.
 - MMDVM hat: an RF call heard before the DMR network had logged in was shown as talking but silently lost. The node now refuses it, and the log says "not logged in yet".
@@ -29,6 +32,23 @@ Release notes are taken from the section of the tag being released
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
 - MMDVM hat: a "DMR receive level" setting (`voiceLevelDb`, Settings > Station > Audio, 0, -3, -6, -9, -12, -18 or -24 dB, default 0 dB as received) lowers the network DMR calls the hat transmits to your radio, for handhelds that are too loud even at their lowest volume. Only the 5-bit gain field of each AMBE+2 voice frame is rewritten, with no audio decode, so the radio's decoder lands on the original level minus the setting; the rest of the frame, erasure and tone frames, calls from the radio to the network and the other hat modes are untouched. Very quiet talkers cannot go below the codec's minimum. It is part of the saved settings and backups, and applies from the next call without a restart. Tested on air: -9 dB gave a subtle but audible drop; use -12 to -24 dB for a bigger one. See docs/MMDVM.md.
+
+## [1.0.6] - 2026-11-29
+
+### Added
+- SA818 radio board presets: SHARI USB (Pi3/Pi4), SHARI PiHat / Pi Zero and a generic SA818 board, grouped as "SA818 radio board" in the radio interface picker, which also shows the board the node recognized.
+- SHARI PiHat / Pi Zero support: the node programs the SA818 over the Raspberry Pi's serial port (`/dev/serial0`, 9600 8N1). With the preset on automatic, a sound chip without a USB serial bridge and an SA818 answering on the Pi's serial port is recognized as a PiHat; the check sends a single connect command, only on a Raspberry Pi and never to a serial port with a login console on it. A guided setup card (three steps, one restart) walks through it: "Prepare serial port" turns the serial port on and the login console off (raspi-config, or the boot files with a backup copy), "Restart" reboots the Pi and the page reconnects by itself, then the radio is programmed. The messages are plain sentences with the action to take. The node service gets access to the serial port (`dialout` group).
+- Generic SA818 board preset, with a choice of the SA818's serial port (automatic, USB serial bridge, the Pi's serial port or a device path) and of the carrier polarity in AllStar's wording (`carrierfrom=usb` or `usbinvert`).
+- Radio settings show the SA818 serial port in use.
+- Carrier light (COS LED): the SHARI USB and SHARI PiHat presets light the board's LED on the sound chip's GPIO4 while the receiver has a carrier, without disturbing PTT, and turn it off when the radio closes.
+- A short note on 32-bit boards for the SA818 presets and the PiHat card: the radio can be programmed, but radio audio is not supported there.
+
+### Changed
+- RX Boost is off by default for the SA818 presets (SHARI USB, SHARI PiHat and generic SA818); a value set by the user is kept.
+- The SHARI USB and SHARI PiHat descriptions say which boards use which: the PiHat, PiHat Neo and the Unistorm and 52Pi case versions use PiHat; the SHARI PiXX (Pi3U, Pi3V, Pi4U, Pi4V) use USB.
+- Raspberry Pi 5: the SA818 serial port is `/dev/ttyAMA0` (not `serial0`, which is the debug port there), preparing it adds `dtparam=uart0=on`, and a console on the debug port (`ttyAMA10`) counts as a console on the port.
+- The SHARI preset is now "SHARI USB (Pi3/Pi4)" (`shari-usb`) in the SA818 radio board family. Saved configs with the old `shari` preset keep working unchanged, and so does the remembered audio tune; the node status and radio info now report the preset as `shari-usb`.
+- Docs: the carrier polarity is explained at the sound chip's pin, as AllStarLink's simpleusb reads it (`carrierfrom=usb`: carrier when the pin is low). Behavior is unchanged.
 
 ## [1.0.5] - 2026-11-29
 

@@ -42,6 +42,10 @@ type Config struct {
 	PTTGPIO int
 	// PTTActiveLow drives the pin low to transmit (chan_simpleusb invertptt).
 	PTTActiveLow bool
+	// LEDGPIO is a GPIO pin (1 to 4) that drives a carrier (COS) LED, high
+	// while the receiver hears a carrier (the SHARI's yellow LED on GPIO4).
+	// 0 is none. It is an output, so it is added to the OutputMask.
+	LEDGPIO int
 	// OutputMask is the GPIO direction byte. The PTT pin is always added.
 	// Default [DefaultOutputMask] without the pins read as COS or CTCSS.
 	OutputMask byte
@@ -77,6 +81,17 @@ func (c Config) withDefaults() (Config, byte, error) {
 	if err != nil {
 		return c, 0, err
 	}
+	var ledBit byte
+	if c.LEDGPIO != 0 {
+		b, err := GPIOBit(c.LEDGPIO)
+		if err != nil {
+			return c, 0, err
+		}
+		if c.LEDGPIO == c.PTTGPIO {
+			return c, 0, fmt.Errorf("cm108: GPIO%d cannot be both the PTT output and the LED", c.LEDGPIO)
+		}
+		ledBit = b
+	}
 	if c.COS == "" {
 		c.COS = SourceGPIO2
 	}
@@ -93,6 +108,9 @@ func (c Config) withDefaults() (Config, byte, error) {
 		if in.Pin() == c.PTTGPIO {
 			return c, 0, fmt.Errorf("cm108: GPIO%d cannot be both the PTT output and an input", c.PTTGPIO)
 		}
+		if c.LEDGPIO != 0 && in.Pin() == c.LEDGPIO {
+			return c, 0, fmt.Errorf("cm108: GPIO%d cannot be both the LED output and an input", c.LEDGPIO)
+		}
 	}
 	if c.COS.Pin() != 0 && c.COS == c.CTCSS {
 		return c, 0, fmt.Errorf("cm108: COS and CTCSS cannot both use GPIO%d", c.COS.Pin())
@@ -105,7 +123,7 @@ func (c Config) withDefaults() (Config, byte, error) {
 			}
 		}
 	}
-	c.OutputMask |= bit
+	c.OutputMask |= bit | ledBit
 	if c.Debounce == 0 {
 		c.Debounce = 30 * time.Millisecond
 	}
@@ -123,10 +141,12 @@ type Device struct {
 	Info Info
 	cfg  Config
 	pttB byte
+	ledB byte // the LED pin's bit, 0 for none
 	hid  HID
 
 	mu   sync.Mutex
 	ptt  bool
+	led  bool
 	cos  *Debouncer
 	subs chan bool
 
@@ -147,6 +167,9 @@ func NewDevice(info Info, hid HID, cfg Config) (*Device, error) {
 		stop: make(chan struct{}), done: make(chan struct{}),
 		cos: NewDebouncer(cfg.Debounce, false),
 	}
+	if cfg.LEDGPIO != 0 {
+		d.ledB, _ = GPIOBit(cfg.LEDGPIO)
+	}
 	// Program the pin directions and make sure we are not keyed.
 	if err := d.SetPTT(false); err != nil {
 		return nil, fmt.Errorf("cm108: initialize outputs: %w", err)
@@ -160,20 +183,44 @@ func NewDevice(info Info, hid HID, cfg Config) (*Device, error) {
 	return d, nil
 }
 
-// SetPTT keys or unkeys the transmitter.
+// SetPTT keys or unkeys the transmitter. The LED pin keeps its state.
 func (d *Device) SetPTT(on bool) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	var data byte
-	if on != d.cfg.PTTActiveLow {
-		data = d.pttB
-	}
-	rep := OutputReport(data, d.cfg.OutputMask)
-	if err := d.hid.WriteReport(rep[:]); err != nil {
+	if err := d.writeLocked(on, d.led); err != nil {
 		return fmt.Errorf("cm108: set PTT: %w", err)
 	}
 	d.ptt = on
 	return nil
+}
+
+// SetLED lights or darkens the carrier LED (Config.LEDGPIO). It does nothing
+// when there is no LED pin. The PTT pin keeps its state: the output byte is
+// rebuilt from the state the device keeps, not read back from the chip.
+func (d *Device) SetLED(on bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.ledB == 0 {
+		return nil
+	}
+	if err := d.writeLocked(d.ptt, on); err != nil {
+		return fmt.Errorf("cm108: set LED: %w", err)
+	}
+	d.led = on
+	return nil
+}
+
+// writeLocked sends the output report for the wanted PTT and LED states.
+func (d *Device) writeLocked(ptt, led bool) error {
+	var data byte
+	if ptt != d.cfg.PTTActiveLow {
+		data |= d.pttB
+	}
+	if led {
+		data |= d.ledB
+	}
+	rep := OutputReport(data, d.cfg.OutputMask)
+	return d.hid.WriteReport(rep[:])
 }
 
 // PTT reports the last state written.
@@ -244,6 +291,9 @@ func (d *Device) Close() error {
 	d.once.Do(func() {
 		close(d.stop)
 		<-d.done
+		d.mu.Lock()
+		d.led = false // the LED goes out with the carrier it shows
+		d.mu.Unlock()
 		err = d.SetPTT(false)
 		if cerr := d.hid.Close(); err == nil {
 			err = cerr

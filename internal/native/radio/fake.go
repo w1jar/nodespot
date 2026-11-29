@@ -28,6 +28,7 @@ type Fake struct {
 	boost   bool
 	closed  bool
 	pttErr  error
+	ledLog  []bool
 	rx, tx  audio.Meter
 	dropped atomic.Uint64
 }
@@ -122,6 +123,21 @@ func (f *Fake) SetPTT(on bool) error {
 	f.ptt = on
 	f.pttLog = append(f.pttLog, on)
 	return nil
+}
+
+// SetCOSLED implements COSLEDer, recording each call.
+func (f *Fake) SetCOSLED(on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ledLog = append(f.ledLog, on)
+	return nil
+}
+
+// LEDLog returns every SetCOSLED value, in order.
+func (f *Fake) LEDLog() []bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]bool(nil), f.ledLog...)
 }
 
 // PTT implements Radio.

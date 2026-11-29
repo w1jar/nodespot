@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -161,6 +161,10 @@ export const api = {
   displayTest: () => req<DisplayStatus>('POST', '/display/test'),
   /** Turns the Pi's I2C bus on; says whether a reboot is needed. Admin. */
   displayPrepare: () => req<I2CPrepareResult>('POST', '/display/prepare'),
+  /** Whether the Pi's serial port is ready for an SA818 (admin); probe also asks the module (only when the port is ready). */
+  sa818SerialCheck: (probe = false) => req<Sa818SerialCheck>('GET', `/radio/sa818/serial${probe ? '?probe=1' : ''}`),
+  /** Turns the Pi's serial port on and its console off (admin); a reboot is needed afterward. */
+  sa818SerialPrepare: () => req<Sa818SerialPrepare>('POST', '/radio/sa818/serial/prepare'),
   /** Keys the transmitter with a 1 kHz tone for `seconds` (1 to 10; unset is 5). Admin. */
   testTone: (seconds?: number) => req<NodeJSON>('POST', '/radio/tone', seconds ? { seconds } : undefined),
   stopTestTone: () => req<NodeJSON>('DELETE', '/radio/tone'),

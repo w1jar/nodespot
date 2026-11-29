@@ -1,10 +1,7 @@
 package helper
 
 import (
-	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,7 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
+
+	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
 // The MMDVM hat's serial port (docs/MMDVM.md, Pi setup). rf-prepare frees
@@ -26,20 +24,6 @@ const (
 	OpRFDeviceCheck = "rf-device-check"
 )
 
-// RFPaths are the files rf-prepare and rf-device-check read and edit; the
-// zero value means the defaults. Injectable for tests.
-type RFPaths struct {
-	BootDir     string // default /boot/firmware (cmdline.txt, config.txt)
-	ProcCmdline string // default /proc/cmdline: the running kernel's command line
-	DevDir      string // default /dev
-	Model       string // default /proc/device-tree/model
-}
-
-func (p RFPaths) boot() string    { return orDefault(p.BootDir, "/boot/firmware") }
-func (p RFPaths) cmdline() string { return orDefault(p.ProcCmdline, "/proc/cmdline") }
-func (p RFPaths) dev() string     { return orDefault(p.DevDir, "/dev") }
-func (p RFPaths) model() string   { return orDefault(p.Model, "/proc/device-tree/model") }
-
 // The UART the hat is on and the services that hold it on Raspberry Pi OS.
 // hciuart is absent on newer releases (Debian 13); a missing unit is fine.
 const (
@@ -48,9 +32,6 @@ const (
 )
 
 var rfUnits = []string{"serial-getty@ttyAMA0.service", "hciuart.service"}
-
-// maxBootFile bounds cmdline.txt and config.txt.
-const maxBootFile = 64 << 10
 
 func init() {
 	registerSysOp(OpRFPrepare, func(o *Ops, ctx context.Context, _ *SysRequest) (any, error) {
@@ -90,8 +71,8 @@ type RFPrepareResult struct {
 type RFDeviceCheck struct {
 	Model string `json:"model"`
 	Pi    bool   `json:"pi"`
-	// Device is the port the hat is opened on (/dev/serial0); LinkTarget
-	// what it points to ("ttyAMA0" when the PL011 is free for the hat).
+	// Device is the port the hat is opened on (/dev/serial0, or /dev/ttyAMA0
+	// on a Pi 5, where serial0 is the debug UART); LinkTarget what it points to ("ttyAMA0" when the PL011 is free for the hat).
 	Device     string `json:"device"`
 	LinkTarget string `json:"linkTarget,omitempty"`
 	Exists     bool   `json:"exists"`
@@ -116,14 +97,7 @@ type RFDeviceCheck struct {
 // errNotPi refuses rf-prepare on other hardware.
 var errNotPi = errors.New("this is not a Raspberry Pi; rf-prepare edits the Raspberry Pi boot files only")
 
-func (o *Ops) piModel() (string, bool) {
-	b, _, err := readRegular(o.RF.model(), 4096)
-	if err != nil {
-		return "", false
-	}
-	m := strings.TrimSpace(strings.TrimRight(string(b), "\x00"))
-	return m, strings.HasPrefix(m, "Raspberry Pi")
-}
+func (o *Ops) piModel() (string, bool) { return o.RF.piModel() }
 
 // RFPrepare edits cmdline.txt and config.txt and disables the units that
 // hold the UART. Running it again changes nothing.
@@ -134,8 +108,8 @@ func (o *Ops) RFPrepare(ctx context.Context) (RFPrepareResult, error) {
 	if !pi {
 		return res, errNotPi
 	}
-	boot := o.RF.boot()
-	cmdPath, cfgPath := filepath.Join(boot, "cmdline.txt"), filepath.Join(boot, "config.txt")
+	pi5 := sa818.IsPi5Model(model)
+	cmdPath, cfgPath := o.RF.files()
 
 	cmd, cmdMode, err := readBootFile(cmdPath)
 	if err != nil {
@@ -150,14 +124,11 @@ func (o *Ops) RFPrepare(ctx context.Context) (RFPrepareResult, error) {
 		res.Changes = append(res.Changes, "Removed the serial console ("+strings.Join(removed, " ")+") from cmdline.txt")
 	}
 
-	cfg, cfgMode, err := readBootFile(cfgPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		cfg, cfgMode, err = nil, 0o644, nil
-	}
+	cfg, cfgMode, err := readConfigFile(cfgPath)
 	if err != nil {
 		return res, err
 	}
-	if out, added := ensureUARTConfig(cfg); len(added) > 0 {
+	if out, added := ensureHatUARTConfig(cfg, pi5); len(added) > 0 {
 		edited = true
 		if err := writeBootFile(cfgPath, out, cfgMode); err != nil {
 			return res, fmt.Errorf("write config.txt: %w", err)
@@ -173,7 +144,7 @@ func (o *Ops) RFPrepare(ctx context.Context) (RFPrepareResult, error) {
 		res.Units = append(res.Units, ru)
 	}
 
-	res.Reasons = o.rfRebootReasons(edited)
+	res.Reasons = o.rfRebootReasons(edited, pi5)
 	res.RebootNeeded = len(res.Reasons) > 0
 	return res, nil
 }
@@ -211,7 +182,7 @@ func (o *Ops) rfDisableUnit(ctx context.Context, unit string) RFUnit {
 
 // rfRebootReasons says why the running system does not match the boot
 // files yet. edited is true when rf-prepare just changed a boot file.
-func (o *Ops) rfRebootReasons(edited bool) []string {
+func (o *Ops) rfRebootReasons(edited, pi5 bool) []string {
 	var why []string
 	if edited {
 		why = append(why, "The boot settings changed")
@@ -221,7 +192,13 @@ func (o *Ops) rfRebootReasons(edited bool) []string {
 			why = append(why, "The running system still has a serial console on the UART")
 		}
 	}
-	if t, _ := os.Readlink(filepath.Join(o.RF.dev(), rfSerialLink)); t != rfUART && filepath.Base(t) != rfUART {
+	if pi5 {
+		// On a Pi 5 serial0 is the debug UART; the header's is ttyAMA0, which
+		// exists once dtparam=uart0=on is in effect.
+		if _, err := os.Stat(filepath.Join(o.RF.dev(), rfUART)); err != nil {
+			why = append(why, "/dev/"+rfUART+" does not exist yet")
+		}
+	} else if t, _ := os.Readlink(filepath.Join(o.RF.dev(), rfSerialLink)); t != rfUART && filepath.Base(t) != rfUART {
 		why = append(why, "/dev/serial0 does not point at "+rfUART+" yet")
 	}
 	return why
@@ -232,8 +209,14 @@ func (o *Ops) RFDeviceCheck(context.Context) (RFDeviceCheck, error) {
 	var c RFDeviceCheck
 	c.Model, c.Pi = o.piModel()
 	dev := o.RF.dev()
-	c.Device = "/dev/" + rfSerialLink
-	link := filepath.Join(dev, rfSerialLink)
+	pi5 := sa818.IsPi5Model(c.Model)
+	// On a Pi 5 serial0 points at the debug UART: the hat is on ttyAMA0.
+	name := rfSerialLink
+	if pi5 {
+		name = rfUART
+	}
+	c.Device = "/dev/" + name
+	link := filepath.Join(dev, name)
 	if t, err := os.Readlink(link); err == nil {
 		c.LinkTarget = t
 	}
@@ -246,11 +229,11 @@ func (o *Ops) RFDeviceCheck(context.Context) (RFDeviceCheck, error) {
 			c.NodeAccess = perm&0o006 == 0o006 || (c.Group == o.nodeUser() && perm&0o060 == 0o060)
 		}
 	}
-	boot := o.RF.boot()
-	if b, _, err := readBootFile(filepath.Join(boot, "config.txt")); err == nil {
-		c.UARTEnabled, c.BTDisabled = uartConfigState(b)
+	cmdPath, cfgPath := o.RF.files()
+	if b, _, err := readBootFile(cfgPath); err == nil {
+		c.UARTEnabled, c.BTDisabled = hatUARTConfigState(b, pi5)
 	}
-	if b, _, err := readBootFile(filepath.Join(boot, "cmdline.txt")); err == nil {
+	if b, _, err := readBootFile(cmdPath); err == nil {
 		_, removed := removeSerialConsole(b)
 		c.ConsoleOnUART = len(removed) > 0
 	}
@@ -265,13 +248,13 @@ func (o *Ops) RFDeviceCheck(context.Context) (RFDeviceCheck, error) {
 		c.Problems = append(c.Problems, "The Pi is not prepared for the hat yet (Prepare the Pi)")
 	}
 	ready := c.Pi && c.UARTEnabled && c.BTDisabled && !c.ConsoleOnUART
-	running := filepath.Base(c.LinkTarget) == rfUART && !c.ConsoleRunning
+	running := (pi5 && c.Exists || filepath.Base(c.LinkTarget) == rfUART) && !c.ConsoleRunning
 	c.RebootNeeded = ready && !running
 	if c.RebootNeeded {
 		c.Problems = append(c.Problems, "Reboot to apply the boot settings")
 	}
 	if !c.Exists {
-		c.Problems = append(c.Problems, "/dev/serial0 does not exist")
+		c.Problems = append(c.Problems, c.Device+" does not exist")
 	} else if !c.NodeAccess {
 		c.Problems = append(c.Problems, "The node service cannot open "+c.Device+" (group "+c.Group+", "+c.Mode+")")
 	}
@@ -306,36 +289,7 @@ func isSerialConsole(arg string) bool {
 // from a kernel command line, keeping everything else in order. removed
 // lists what was dropped; out is b unchanged when nothing was.
 func removeSerialConsole(b []byte) (out []byte, removed []string) {
-	line, rest, _ := bytes.Cut(b, []byte("\n"))
-	var kept []string
-	for _, f := range strings.Fields(string(line)) {
-		if isSerialConsole(f) {
-			removed = append(removed, f)
-			continue
-		}
-		kept = append(kept, f)
-	}
-	if len(removed) == 0 {
-		return b, nil
-	}
-	out = []byte(strings.Join(kept, " ") + "\n")
-	if len(bytes.TrimSpace(rest)) > 0 { // cmdline.txt is one line; keep anything after it
-		out = append(out, rest...)
-	}
-	return out, removed
-}
-
-// configLine is an active config.txt setting: "key=value", with comments
-// and surrounding space removed.
-func configLine(l string) string {
-	if i := strings.IndexByte(l, '#'); i >= 0 {
-		l = l[:i]
-	}
-	return strings.TrimSpace(l)
-}
-
-func isSection(l string) bool {
-	return strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]")
+	return removeConsoleArgs(b, isSerialConsole)
 }
 
 // uartConfigState reports whether enable_uart=1 and the disable-bt overlay
@@ -357,6 +311,29 @@ func uartConfigState(b []byte) (uart, bt bool) {
 		}
 	}
 	return uart, bt
+}
+
+// hatUARTConfigState is uartConfigState for the Pi model: on a Pi 5 the
+// header UART needs dtparam=uart0=on (as for the SA818) and Bluetooth is not
+// on it, so there is no overlay to check.
+func hatUARTConfigState(b []byte, pi5 bool) (uart, bt bool) {
+	if pi5 {
+		return uartEnabled(b, true), true
+	}
+	return uartConfigState(b)
+}
+
+// ensureHatUARTConfig is ensureUARTConfig for the Pi model: on a Pi 5 it only
+// turns UART0 on (dtparam=uart0=on, shared with the SA818 code).
+func ensureHatUARTConfig(b []byte, pi5 bool) (out []byte, added []string) {
+	if !pi5 {
+		return ensureUARTConfig(b)
+	}
+	out, changed := enableUART(b, true, "the Pi 5 header UART for the MMDVM hat")
+	if !changed {
+		return b, nil
+	}
+	return out, []string{"dtparam=uart0=on"}
 }
 
 // ensureUARTConfig sets enable_uart=1 and dtoverlay=disable-bt under [all].
@@ -393,94 +370,9 @@ func ensureUARTConfig(b []byte) (out []byte, added []string) {
 	}
 	text := strings.Join(lines, "\n")
 	if len(tail) > 0 {
-		last := "[all]"
-		for _, raw := range lines {
-			if l := configLine(raw); isSection(l) {
-				last = l
-			}
-		}
-		if text != "" && !strings.HasSuffix(text, "\n") {
-			text += "\n"
-		}
-		if last != "[all]" {
-			text += "\n[all]\n"
-		}
-		text += "# nodespot: the PL011 UART for the MMDVM hat\n" + strings.Join(tail, "\n") + "\n"
+		text = appendUnderAll(text, lastSection(lines), "the PL011 UART for the MMDVM hat", tail)
 	}
 	return []byte(text), added
-}
-
-// readBootFile reads a boot file (a regular file, not a symlink, bounded).
-func readBootFile(path string) ([]byte, fs.FileMode, error) {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, 0, fmt.Errorf("%s is not a regular file", path)
-	}
-	b, _, err := readRegular(path, maxBootFile)
-	if err != nil {
-		return nil, 0, err
-	}
-	return b, fi.Mode().Perm(), nil
-}
-
-// writeBootFile replaces path: a temp file in the same directory, fsync,
-// rename. The boot partition is FAT, which has no owners or modes, so a
-// failed chmod is not an error. The first edit keeps a copy of the
-// original as <name>.nodespot-orig.
-func writeBootFile(path string, data []byte, mode fs.FileMode) error {
-	dir := filepath.Dir(path)
-	orig := path + ".nodespot-orig"
-	if _, err := os.Lstat(orig); errors.Is(err, fs.ErrNotExist) {
-		if old, _, err := readRegular(path, maxBootFile); err == nil {
-			if err := writeBootTemp(dir, orig, old, mode); err != nil {
-				return err
-			}
-		}
-	}
-	return writeBootTemp(dir, path, data, mode)
-}
-
-func writeBootTemp(dir, path string, data []byte, mode fs.FileMode) error {
-	var rnd [8]byte
-	if _, err := rand.Read(rnd[:]); err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, ".nodespot-tmp-"+hex.EncodeToString(rnd[:]))
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o644)
-	if err != nil {
-		return err
-	}
-	ok := false
-	defer func() {
-		if !ok {
-			f.Close()
-			os.Remove(tmp)
-		}
-	}()
-	if mode != 0 {
-		_ = f.Chmod(mode)
-	}
-	if _, err := f.Write(data); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return err
-	}
-	ok = true
-	if d, err := os.Open(dir); err == nil {
-		_ = d.Sync()
-		d.Close()
-	}
-	return nil
 }
 
 // RFPrepare calls rf-prepare.

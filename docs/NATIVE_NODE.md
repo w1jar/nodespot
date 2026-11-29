@@ -4,7 +4,7 @@ Research notes, 2026-11-26. Sizes and times are estimates, not measured from a p
 
 ## Goal
 
-> **Update:** the design is now *modes*. AllStar, EchoLink, BrandMeister, DMR (other Homebrew masters), YSF, P25, NXDN and M17 are equal modes, exactly one active at a time. The radio (the SHARI, or a fake radio on a radioless node) is the one fixed local end: the active mode's audio goes out to the radio and the radio's audio goes out to it. Networks are never bridged. There is no ASL3 import and no rollback to Asterisk: nodespot is a fresh install. Where the notes below say otherwise (USRP, a DV bridge, ASL3 upgrades, running beside Asterisk), the modes design wins.
+> **Update:** the design is now *modes*. AllStar, EchoLink, BrandMeister, DMR (other Homebrew masters), YSF, P25, NXDN and M17 are equal modes, exactly one active at a time. The radio (an SA818 radio board such as the SHARI, or a fake radio on a radioless node) is the one fixed local end: the active mode's audio goes out to the radio and the radio's audio goes out to it. Networks are never bridged. There is no ASL3 import and no rollback to Asterisk: nodespot is a fresh install. Where the notes below say otherwise (USRP, a DV bridge, ASL3 upgrades, running beside Asterisk), the modes design wins.
 
 Register on AllStarLink, get a node number, install nodespot, enter a few numbers and passwords, and be on AllStar and EchoLink. DV setup stays as it is today.
 
@@ -17,7 +17,7 @@ Register on AllStarLink, get a node number, install nodespot, enter a few number
 
 **One screen, no wizards.** Those fields are the whole setup: fill them in, save, and the node registers and is on the air. Nothing else is asked.
 
-- **Detected, not asked:** the SHARI's CM108B sound chip and its PTT and COS pins, and the SA818's serial port. No sound card or "usbinvert" choice.
+- **Detected, not asked:** the SA818 radio board (SHARI USB or SHARI PiHat), its CM108-family sound chip and its PTT and COS pins, and the SA818's serial port. No sound card choice; only the generic SA818 board offers a "usbinvert" choice.
 - **Levels:** our AGC handles receive and network audio. At most a single TX deviation slider, set once.
 - **Gone:** rpt.conf, iax.conf, extensions.conf, simpleusb.conf and the wizards that write them, plus Asterisk restarts after a change. Settings apply live.
 - **Upgrades from ASL3:** a one-time import reads the existing config and fills in the same screen. New installs never see it.
@@ -102,13 +102,13 @@ nodespot needs a small part of what Asterisk and app\_rpt offer: AllStar linking
 
 **Left out on purpose:** dialplan, SIP, voicemail, CDR, AMI, autopatch, remote base, macros, the scheduler, DTMF commands (none are used today; maybe later) and most telemetry voice files apart from the ID. Stats posting comes later as an opt-in setting.
 
-**Radio hardware (SHARI).** The SHARI pairs the SA818 radio module with two USB chips:
+**Radio hardware (SA818 radio boards).** The SHARI USB pairs the SA818 radio module with two USB chips (the PiHat and Pi Zero boards program the SA818 over the Pi's serial port instead of the USB serial chip):
 
 | Part | Job | Native node |
 | --- | --- | --- |
 | SA818 | The radio: transmit, receive, squelch, CTCSS/DCS | Nothing at run time; it just keys and opens squelch |
 | USB sound chip (CM108B on our SHARI) | Audio both ways; its GPIO pins key PTT and read COS (the SA818's squelch line) | Our audio and HID code, replacing chan\_simpleusb, with our AGC |
-| USB serial (usually CH340) | Programs the SA818: frequency, tones, squelch, volume, filters | An SA818 settings page, replacing `sa818-menu` |
+| USB serial (usually CH340), or the Pi's serial port on PiHat boards | Programs the SA818: frequency, tones, squelch, volume, filters | An SA818 settings page, replacing `sa818-menu` |
 
 The SA818 cannot report its settings back, so we keep our own copy, as `/etc/sa818.conf` does today.
 
@@ -118,13 +118,45 @@ The SA818 cannot report its settings back, so we keep our own copy, as `/etc/sa8
 
 | Preset | PTT | COS (carrier) | CTCSS input | SA818 |
 | --- | --- | --- | --- | --- |
-| `shari` | GPIO3, not inverted | GPIO2 (volume down), present when high (`carrierfrom=usbinvert`) | none (`ctcssfrom=no`) | programmed by the node |
+| `shari-usb` (SHARI USB, Pi3/Pi4; the old `shari`; the SHARI PiXX boards Pi3U, Pi3V, Pi4U and Pi4V) | GPIO3, not inverted | GPIO2 (volume down), present when high (`carrierfrom=usbinvert`) | none (`ctcssfrom=no`); carrier light (COS LED) on GPIO4 | programmed by the node over the board's CH340 USB serial bridge |
+| `shari-pihat` (SHARI PiHat / Pi Zero; the SHARI PiHat Neo and the Unistorm and 52Pi case versions) | GPIO3, not inverted | GPIO2, present when high (`carrierfrom=usbinvert`) | none; carrier light (COS LED) on GPIO4 | programmed by the node over the Pi's serial port (`/dev/serial0`) |
+| `sa818` (generic SA818 board) | GPIO3, not inverted | GPIO2, present when high by default; the picker offers `carrierfrom=usb` or `usbinvert` | none | programmed by the node; the serial port is a choice (automatic by default) |
 | `uri` (generic CM108/CM119 board on an external radio, URI-style or RA-style) | GPIO3, not inverted | GPIO2 (volume down), present when low (`carrierfrom=usb`) | none | no: set frequency and tone on the radio |
 | `none` | no PTT | none | none | no (radioless: the fake radio, no audio) |
 
 The `mmdvm` preset (early preview) is not a USB sound chip: it is an MMDVM hat on the Pi's UART, set in `station.radio.mmdvm` (`device`, default `/dev/serial0`; `baud`, default 115200; `duplex`, default on; `rxFreqHz`, `txFreqHz`, `rxOffsetHz`, `txOffsetHz`, `rfPower`, `colorCode` (default 1), `allowTx` (default off, forced off on restore), `txInvert`, `rxLevel`, `txLevel` and the optional `resetGpio`). The pin overrides do not apply to it. With a receive frequency set, the node sets the hat up in simplex (transmit power 0) and passes DMR calls heard from a handheld on slot 2 to the active BrandMeister, TGIF or DMR network, shown as "via RF" in Now calling and Last heard. With Allow transmit off (the default) it never transmits on RF. With Allow transmit on, calls from the network on slot 2 are sent over the hat (RF power defaults to 100, so set it low and test into a dummy load first), and a duplex hat is set up in duplex; a duplex hat hears nothing from a handheld until it transmits, so with Allow transmit off it listens in simplex. Transmit is built but not yet tested on air. Without a receive frequency it only detects the hat and polls its status. See [MMDVM.md](MMDVM.md). To tune the receive offset against a handheld, run `sudo nodespot-node calibrate` (manual, or `-sweep`; it stops the node service while it runs and starts it again); on a Pi with no node installed, use the standalone form `sudo nodespot-node calibrate -rxfreq 433500000` (no config is read and nothing is saved; it prints the offset to enter in Settings > Station > Radio); see "Calibrate" in MMDVM.md.
 
-The pins are the chip's four GPIOs, which the HID input byte reports as volume up (GPIO1), volume down (GPIO2), mute playback (GPIO3) and mute record (GPIO4). COS can also be `none` (never a carrier) or `always` (squelch held open). When a CTCSS input is set, the carrier needs both COS and the tone input, as simpleusb does with `ctcssfrom`. The "active low" settings are simpleusb's `invertptt` and `carrierfrom=usb`. SA818 programming, the frequency, the tone and the squelch level apply only when the interface has an SA818; otherwise they are hidden because they are set on the external radio. A config with no preset keeps today's behavior: the SHARI when one is detected (a CM108B chip, or a CH340 serial bridge beside any supported chip), otherwise none. VOX squelch is not implemented.
+The pins are the chip's four GPIOs, which the HID input byte reports as volume up (GPIO1), volume down (GPIO2), mute playback (GPIO3) and mute record (GPIO4). COS can also be `none` (never a carrier) or `always` (squelch held open). When a CTCSS input is set, the carrier needs both COS and the tone input, as simpleusb does with `ctcssfrom`. The "active low" settings are simpleusb's `invertptt` and `carrierfrom=usb`. SA818 programming, the frequency, the tone and the squelch level apply only when the interface has an SA818; otherwise they are hidden because they are set on the external radio. A config with no preset is automatic: the board the node recognizes (see SA818 radio boards below), otherwise none. VOX squelch is not implemented.
+
+**SA818 radio boards.** The picker groups the boards that pair a CM108-family sound chip with an SA818 module as "SA818 radio board". They share the sound chip wiring and differ in how the SA818 is programmed:
+
+| Board | Preset | SA818 serial port | Detected as |
+| --- | --- | --- | --- |
+| SHARI USB (Pi3/Pi4) | `shari-usb` | `usb`: the CH340 USB serial bridge on the board | a CM108-family chip with a CH340 beside it, or a CM108B on its own (as before 1.0.6) |
+| SHARI PiHat / Pi Zero | `shari-pihat` | `uart`: the Pi's own serial port on the GPIO header (`/dev/serial0`, else `/dev/ttyAMA0`, else `/dev/ttyS0`; on a Raspberry Pi 5 `/dev/ttyAMA0` only, because `serial0` points to the debug port there), 9600 8N1 | a CM108-family chip, no CH340, and an SA818 answering on the Pi's serial port |
+| Generic SA818 board (other makers) | `sa818` | `auto` (the USB bridge when one is plugged in, else the Pi's serial port), `usb`, `uart` or a `/dev` path | never guessed: pick it |
+
+`station.radio.sa818Port` overrides the preset's port with `auto`, `usb`, `uart` or a device path such as `/dev/ttyUSB1`; empty (or `auto` on a preset with its own port) keeps the preset's. Configs saved with `"preset": "shari"` and audio tunes remembered as `shari:<USB id>` keep working: the node reads them as `shari-usb` and does not rewrite the file, so an older nodespot can still read it. The node status and the radio info now report the preset as `shari-usb`.
+
+**Setting up a SHARI PiHat.** On the PiHat the radio module is connected to the Pi's own serial port. The Pi uses that port for a text login screen by default, so nodespot needs to switch it over once. It takes one restart. In the web page (Settings, Radio, or the first-run setup) pick SHARI PiHat / Pi Zero. A card titled "Set up your SHARI PiHat" then shows three steps, each marked done, current or to do:
+
+1. **Turn on the Pi's serial port.** Press **Prepare serial port**.
+2. **Restart the Pi.** Press **Restart** and confirm. It takes about a minute, and the page reconnects by itself.
+3. **Program the radio.** Press **Program the radio** (in the first-run setup, **Finish setup** does it when it saves your channel).
+
+When all three are done the card shrinks to "Your SHARI PiHat is set up". If a step fails, the card says what to do, for example to check that the PiHat is seated firmly on the Pi's pins and press **Check again**. A computer that is not a Raspberry Pi gets "The PiHat needs a Raspberry Pi. This computer is not one." The technical details follow.
+
+The PiHat check at startup is careful with the serial port, because a Pi's serial port can be a login console or another device. The node sends one `AT+DMOCONNECT` with a 300 ms timeout, and nothing else, only when all of these hold: the preset is automatic, the board is a Raspberry Pi (from the device tree's model), a CM108-family chip was found, no CH340 is plugged in, the serial port device exists and the running kernel has no console on it. The radio info's `uart` reports what it saw (`device`, `target`, `exists`, `console`, `probed`, `answered`, `reason`). The node never programs the SA818 over a serial port with a console on it. A PiHat whose serial port is not prepared yet (console still on) is guessed as `shari-usb` when its chip is a CM108B, as before 1.0.6; pick SHARI PiHat / Pi Zero and prepare the port. The PiHat presets are for the SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: use SHARI USB for them.
+
+**Carrier light (COS LED).** Both SHARI presets (`shari-usb` and `shari-pihat`) light the board's carrier LED, wired to the sound chip's GPIO4 (preset field `cosLed`, 0 means none), while the receiver has a carrier. The node writes only when the carrier changes, keeps the PTT bit (GPIO3) as it is, and turns the light off when the radio closes. The generic SA818 and URI presets have no LED.
+
+**RX Boost.** For the SA818 presets (`shari-usb`, `shari-pihat`, `sa818`) the module's RX Boost is off unless the user sets it; a value set by the user is always kept.
+
+**32-bit boards.** On a 32-bit board nodespot can program the SA818 but does not support radio audio. The radio card shows: "This Pi runs the 32-bit system. nodespot can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS." Nothing is blocked.
+
+**Preparing the Pi's serial port (PiHat / Pi Zero).** Raspberry Pi OS ships the serial port off or with a login console on it. In the web UI, pick SHARI PiHat / Pi Zero; the radio card then shows the port's state and a **Prepare serial port** button when it is not ready. The helper (`sa818-serial-prepare`) runs `raspi-config nonint do_serial_hw 0` and `raspi-config nonint do_serial_cons 1` when raspi-config is installed, and in any case makes sure `config.txt` has `enable_uart=1` (on a Raspberry Pi 5, `dtparam=uart0=on` instead) and `cmdline.txt` has no `console=serial0` (or `ttyAMA0`/`ttyAMA10`/`ttyS0`) argument, keeping the original next to each file it edits as `<file>.nodespot-orig` (`/boot/firmware`, else `/boot`). **A reboot is needed** afterward. By hand it is the same: `sudo raspi-config` → Interface Options → Serial Port → login shell *No*, hardware *Yes*, then reboot. On boards that put Bluetooth on the PL011, `serial0` is the mini UART (`ttyS0`); at the SA818's 9600 baud that is fine, so Bluetooth does not need to be turned off. **Raspberry Pi 5.** `serial0` points to the 3-pin debug UART (`ttyAMA10`), not to the header. The header pins 8 and 10 are UART0, `/dev/ttyAMA0`, which is off until `dtparam=uart0=on` is in `config.txt` (`enable_uart=1` does not turn it on). The node detects a Pi 5 from the device tree model, uses `ttyAMA0`, and treats a console on any `ttyAMA*` (including `ttyAMA10`) as a console on the port, so it never probes or programs a port with a console on it. This is from Raspberry Pi's UART documentation and raspi-config; whether a console on the debug port is stripped is the conservative choice, not something the sources require. The node service runs with the `dialout` group and its unit allows `/dev/ttyAMA*` (which covers `ttyAMA0` and `ttyAMA10`) and `/dev/ttyS0` (`DeviceAllow`); the package adds `nodespot-node` to `dialout`. `sa818-serial-check` (`GET /api/radio/sa818/serial`) reports the state: device and target, enabled, console configured and running, whether the node can open it, and with `?probe=1` whether the SA818 answers.
+
+**Carrier polarity (`carrierfrom`).** chan\_simpleusb computes `keyed = !(hid_input & cos_bit)`: with `carrierfrom=usb` a carrier is present when the chip's input pin reads **low**, and with `carrierfrom=usbinvert` when it reads **high**. nodespot uses the same pin-level meaning: "Invert COS (low is carrier)" (`cosActiveLow`) is `carrierfrom=usb`. The SHARI boards (from Kits 4 Hams) use `usbinvert`: their pin reads high while a carrier is present. Some documents call `usb` "active high": that describes the radio's COS line before the interface's inverting input stage, not the pin the chip reads, so both statements agree. If a generic board reports a carrier only when the channel is quiet, switch the polarity.
 
 ## Lessons from QSO One
 

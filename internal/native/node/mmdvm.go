@@ -13,7 +13,10 @@ import (
 
 // MMDVM defaults.
 const (
-	DefaultMMDVMDevice    = "/dev/serial0"
+	DefaultMMDVMDevice = "/dev/serial0"
+	// DefaultMMDVMDevicePi5 is the default on a Raspberry Pi 5, where serial0
+	// is the debug UART and the header's UART is ttyAMA0.
+	DefaultMMDVMDevicePi5 = "/dev/ttyAMA0"
 	DefaultMMDVMBaud      = 115200
 	DefaultMMDVMColorCode = 1
 	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
@@ -124,9 +127,18 @@ type MMDVMSettings struct {
 	NXDNRAN           int    `json:"nxdnRan"`
 }
 
+// defaultMMDVMDevice is the serial port used when none is set: /dev/serial0,
+// or /dev/ttyAMA0 on a Pi 5.
+func defaultMMDVMDevice() string {
+	if radio.IsPi5("") {
+		return DefaultMMDVMDevicePi5
+	}
+	return DefaultMMDVMDevice
+}
+
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
-	s := MMDVMSettings{Device: DefaultMMDVMDevice, Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
+	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
 		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if m == nil {

@@ -102,19 +102,41 @@ let audioTuned = process.env.MOCK_TUNED === '1';
 // The radio interface presets, as the node lists them. MOCK_NO_RADIO=1 is a node with no USB interface.
 const iface = (preset: string, audio: boolean, o: Record<string, unknown>) => ({ preset, audio, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false, ...o });
 const presets = [
-  { name: 'shari', title: 'SHARI', description: 'The SHARI board: a CM108B sound chip and an SA818 radio module. PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input. The node programs the SA818.', defaults: iface('shari', true, { pttPin: 3, cos: 'gpio2', sa818: true }) },
+  { name: 'shari-usb', title: 'SHARI USB (Pi3/Pi4)', group: 'SA818 radio board', description: "The SHARI USB boards: the SHARI PiXX (Pi3U, Pi3V, Pi4U and Pi4V) and the SHARI USB. A CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input, yellow carrier light on GPIO4.", defaults: iface('shari-usb', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'usb' }) },
+  { name: 'shari-pihat', title: 'SHARI PiHat / Pi Zero', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
+  { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
   { name: 'mmdvm', title: 'MMDVM hat (early preview)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). Early preview: the node receives from a handheld, and sends network calls over the hat when Allow transmit is on.', defaults: iface('mmdvm', false, {}) },
   { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
 ];
 const usbChip = radioPresent ? { chip: 'CM108B', usbId: '0d8c:0012', product: 'USB Audio Device' } : {};
+// MOCK_PIHAT=1 is a SHARI PiHat: no USB serial bridge, the SA818 on the Pi's serial port, which starts unprepared
+// (Prepare serial port then asks for a reboot).
+const piHat = process.env.MOCK_PIHAT === '1';
+// MOCK_32BIT=1 is a 32-bit (armhf) board: analog radio audio is not supported, the pages show a note (nothing is blocked).
+const board32 = process.env.MOCK_32BIT === '1';
+const autoName = radioPresent ? (piHat ? 'shari-pihat' : 'shari-usb') : 'none';
+// Prepare serial port edits the boot settings (prepared); the next reboot applies them (rebooted), then the port is ready.
+// MOCK_NOT_PI=1 makes the computer not a Raspberry Pi.
+let serialPrepared = false, serialRebooted = false;
+const serialCheck = (probe = false) => {
+  const pi = process.env.MOCK_NOT_PI !== '1', ready = serialRebooted && serialPrepared;
+  return {
+    model: pi ? 'Raspberry Pi Zero 2 W Rev 1.0' : 'Generic x86 PC', pi, device: '/dev/serial0', target: 'ttyS0', exists: ready, group: 'dialout', mode: 'crw-rw----',
+    nodeAccess: ready, uartEnabled: serialPrepared, consoleConfigured: !serialPrepared, consoleRunning: !ready && !serialPrepared,
+    ...(!ready && !serialPrepared ? { console: 'console=serial0,115200' } : {}), probed: ready && probe, answered: ready && probe,
+    ready, prepared: serialPrepared, rebootNeeded: serialPrepared && !ready,
+    problems: !pi ? ["The PiHat needs a Raspberry Pi. This computer is not one."] : ready ? [] : serialPrepared ? ['The Pi needs a restart to finish switching the serial port.'] : ['Something else is using the serial port (a login screen). Press Prepare serial port to switch it over.'],
+  };
+};
+const canonical = (n: string) => (n === 'shari' ? 'shari-usb' : n);
 /** The settings the saved station would run with (the mock applies a save at once). */
-const resolved = () => {
+const resolved = (): Record<string, any> => {
   const r = station.radio as Record<string, any>;
-  const name = r.preset || (radioPresent ? 'shari' : 'none');
-  const d = presets.find((x) => x.name === name)!.defaults;
+  const name = canonical(r.preset || autoName);
+  const d = (presets.find((x) => x.name === name) ?? presets[presets.length - 1]!).defaults as Record<string, any>;
   if (!d.audio) return { ...d };
-  return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818 };
+  return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818, sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port };
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
@@ -533,7 +555,18 @@ export function mockApi(): Plugin {
         if (p === '/radio/info' && m === 'GET') {
           if (!isAdmin) return forbid();
           const r = resolved();
-          return json(res, 200, { present: radioPresent && r.audio, detected: radioPresent, ...usbChip, shari: radioPresent, interface: r, preset: station.radio.preset ?? '', presets, resolved: r, ...(programmedFilters ? { sa818Filters: programmedFilters } : {}), ...(programmedSA818 ? { sa818Programmed: programmedSA818 } : {}) });
+          const dev = !r.sa818 ? {} : r.sa818Port === 'uart' || ((!r.sa818Port || r.sa818Port === 'auto') && piHat) ? (serialPrepared && serialRebooted ? { sa818Device: '/dev/serial0' } : serialPrepared ? { sa818DeviceError: 'The Pi needs a restart to finish switching the serial port.' } : { sa818DeviceError: "The Pi's serial port is not turned on yet. Press Prepare serial port, then restart the Pi." }) : r.sa818Port?.startsWith('/dev/') ? { sa818Device: r.sa818Port } : { sa818Device: '/dev/ttyUSB0' };
+          return json(res, 200, { present: radioPresent && r.audio, detected: radioPresent, ...usbChip, shari: radioPresent, guess: autoName, ...(board32 ? { audioUnsupported: true, audioUnsupportedReason: 'Analog radio interfaces (USB sound cards, SA818 audio, AllStarLink or EchoLink voice through a local radio) are not supported on 32-bit boards. Use a 64-bit OS (Raspberry Pi Zero 2 W or newer) for them. On this board, pick None (radioless): AllStarLink and EchoLink still connect to their networks, but no audio reaches a local radio.' } : {}), serialBridge: radioPresent && !piHat, ...(piHat ? { uart: { device: '/dev/serial0', target: 'ttyS0', exists: false, probed: false, answered: false, reason: "The Pi's serial port is not enabled yet. Press Prepare serial port to turn it on." } } : {}), ...dev, interface: r, preset: station.radio.preset ?? '', presets, resolved: r, ...(programmedFilters ? { sa818Filters: programmedFilters } : {}), ...(programmedSA818 ? { sa818Programmed: programmedSA818 } : {}) });
+        }
+        if (p === '/radio/sa818/serial' && m === 'GET') {
+          if (!isAdmin) return forbid();
+          return json(res, 200, serialCheck(url.searchParams.get('probe') === '1'));
+        }
+        if (p === '/radio/sa818/serial/prepare' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          const changes = serialPrepared ? [] : ['Switched off the login screen on the serial port.', "Turned on the Pi's serial port."];
+          serialPrepared = true;
+          return json(res, 200, { model: 'Raspberry Pi Zero 2 W Rev 1.0', method: 'raspi-config', changes, rebootNeeded: true, reasons: ['The Pi needs a restart to use the new settings.'] });
         }
         if (p === '/radio/modem' && m === 'GET') {
           if (!isAdmin) return forbid();
@@ -672,7 +705,7 @@ export function mockApi(): Plugin {
         }
         if (p === '/system/reboot' && m === 'POST') {
           if (!isAdmin) return forbid();
-          osReboot = false; broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined));
+          serialRebooted = true; osReboot = false; broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined));
           setTimeout(() => restartClients(), 500);
           return json(res, 202, { ok: true });
         }

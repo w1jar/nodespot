@@ -157,7 +157,7 @@ func TestRFPrepareNotPi(t *testing.T) {
 // A unit that cannot be disabled is a note, not a failure; a symlinked boot
 // file is refused.
 func TestRFPrepareErrors(t *testing.T) {
-	g := newRFRig(t, "Raspberry Pi 5 Model B Rev 1.0", "root=/dev/mmcblk0p2 rootwait\n", "")
+	g := newRFRig(t, "Raspberry Pi 4 Model B Rev 1.5", "root=/dev/mmcblk0p2 rootwait\n", "")
 	o, _ := rfOps(t, g, map[string]resp{
 		"systemctl show -p LoadState -p ActiveState -p UnitFileState serial-getty@ttyAMA0.service": {out: rfShowOn},
 		"systemctl show -p LoadState -p ActiveState -p UnitFileState hciuart.service":              {code: 1},
@@ -286,5 +286,52 @@ func TestRFOverSocket(t *testing.T) {
 	o.RF.Model = filepath.Join(g.dir, "missing")
 	if _, err := c.RFPrepare(context.Background()); err == nil || !strings.Contains(err.Error(), "not a Raspberry Pi") {
 		t.Fatalf("not a Pi: %v", err)
+	}
+}
+
+// On a Pi 5 the hat's UART is ttyAMA0 (serial0 is the debug UART) and it
+// needs dtparam=uart0=on, not enable_uart or disable-bt.
+func TestRFPreparePi5(t *testing.T) {
+	g := newRFRig(t, "Raspberry Pi 5 Model B Rev 1.0", "console=serial0,115200 console=tty1 rootwait\n", rfConfigTX)
+	rules := map[string]resp{
+		"systemctl show -p LoadState -p ActiveState -p UnitFileState serial-getty@ttyAMA0.service": {out: rfShowGone},
+		"systemctl show -p LoadState -p ActiveState -p UnitFileState hciuart.service":              {out: rfShowGone},
+	}
+	o, _ := rfOps(t, g, rules)
+	c, _ := o.RFDeviceCheck(context.Background())
+	if c.Device != "/dev/ttyAMA0" || c.UARTEnabled || !c.ConsoleOnUART {
+		t.Errorf("before %+v", c)
+	}
+	res, err := o.RFPrepare(context.Background())
+	if err != nil || !res.RebootNeeded {
+		t.Fatalf("prepare %+v %v", res, err)
+	}
+	cfg := g.read(t, "config.txt")
+	if !strings.HasPrefix(cfg, rfConfigTX) || !strings.HasSuffix(cfg, "\ndtparam=uart0=on\n") || strings.Contains(cfg, "enable_uart") ||
+		strings.Contains(cfg, "disable-bt") || strings.Count(cfg, "[all]") != 1 {
+		t.Errorf("config.txt %q", cfg)
+	}
+	if got := g.read(t, "config.txt.nodespot-orig"); got != rfConfigTX {
+		t.Errorf("backup %q", got)
+	}
+	c, _ = o.RFDeviceCheck(context.Background())
+	if !c.UARTEnabled || !c.BTDisabled || c.ConsoleOnUART || !c.RebootNeeded {
+		t.Errorf("prepared %+v", c)
+	}
+	// After the reboot ttyAMA0 exists (a character device) and the console is gone.
+	if err := os.WriteFile(g.proc, []byte("console=tty1 rootwait\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/dev/null", filepath.Join(g.dev, "ttyAMA0")); err != nil {
+		t.Fatal(err)
+	}
+	c, _ = o.RFDeviceCheck(context.Background())
+	if !c.Exists || c.RebootNeeded || len(c.Problems) != 0 {
+		t.Errorf("rebooted %+v", c)
+	}
+	before := g.read(t, "config.txt")
+	res, err = o.RFPrepare(context.Background())
+	if err != nil || len(res.Changes) != 0 || res.RebootNeeded || g.read(t, "config.txt") != before {
+		t.Errorf("again %+v %v", res, err)
 	}
 }

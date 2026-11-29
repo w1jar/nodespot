@@ -5,9 +5,12 @@
 // Audio is the node contract: signed 16-bit mono PCM at 8000 Hz in 20 ms
 // frames. The sound chip runs at 48000 Hz; the alsa subpackage converts.
 //
-// The interface is one USB driver with presets: the SHARI (a CM108B and an
-// SA818), a generic CM108/CM119 interface wired to an external radio
-// (URI-style) and none (radioless). A preset fills in the PTT pin, the COS and
+// The interface is one USB driver with presets: the SA818 radio boards (the
+// SHARI USB, whose SA818 is on a CH340 USB serial bridge; the SHARI PiHat and
+// Pi Zero board, whose SA818 is on the Pi's UART; and a generic SA818 board
+// with the port and polarity chosen), a generic CM108/CM119 interface wired
+// to an external radio (URI-style) and none (radioless). The old preset name
+// "shari" is the SHARI USB. A preset fills in the PTT pin, the COS and
 // CTCSS inputs and their polarity, and whether the SA818 is programmed;
 // [Overrides] change single settings. See [Resolve].
 //

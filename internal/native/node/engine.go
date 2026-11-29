@@ -31,7 +31,7 @@ type Options struct {
 	// opened from.
 	RadioConfig radio.Config
 	// RadioInfo is what radio.Open reported: the interface in use and the
-	// chip found. Zero means the legacy case: a SHARI, or none when
+	// chip found. Zero means the legacy case: a SHARI USB, or none when
 	// RadioAbsent.
 	RadioInfo radio.Info
 	// RadioChanged, when set, is called in its own goroutine after a saved

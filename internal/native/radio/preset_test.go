@@ -15,7 +15,11 @@ func TestPresetDefaults(t *testing.T) {
 		preset Preset
 		want   Interface
 	}{
-		{PresetSHARI, Interface{Preset: PresetSHARI, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", SA818: true}},
+		{PresetSHARIUSB, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "usb"}},
+		{PresetSHARIPiHat, Interface{Preset: PresetSHARIPiHat, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "uart"}},
+		{PresetSA818, Interface{Preset: PresetSA818, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", DefaultRxBoostOff: true, SA818: true, SA818Port: "auto"}},
+		// The legacy name is the SHARI USB, unchanged.
+		{PresetLegacySHARI, Interface{Preset: PresetSHARIUSB, Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 4, DefaultRxBoostOff: true, SA818: true, SA818Port: "usb"}},
 		{PresetURI, Interface{Preset: PresetURI, Audio: true, PTTPin: 3, COS: "gpio2", COSActiveLow: true, CTCSS: "none"}},
 		{PresetNone, Interface{Preset: PresetNone, COS: "none", CTCSS: "none"}},
 	}
@@ -118,15 +122,92 @@ func TestPresetList(t *testing.T) {
 			t.Errorf("%s does not resolve: %v", p.Name, err)
 		}
 	}
-	if !reflect.DeepEqual(names, []Preset{PresetSHARI, PresetURI, PresetMMDVM, PresetNone}) {
+	if !reflect.DeepEqual(names, []Preset{PresetSHARIUSB, PresetSHARIPiHat, PresetSA818, PresetURI, PresetMMDVM, PresetNone}) {
 		t.Errorf("names = %v", names)
 	}
 	if _, ok := LookupPreset("x"); ok {
 		t.Error("found a preset that does not exist")
 	}
+	for _, p := range Presets() {
+		if (p.Group == SA818Group) != IsSA818Board(p.Name) {
+			t.Errorf("%s: group %q", p.Name, p.Group)
+		}
+	}
+	if p, ok := LookupPreset(PresetLegacySHARI); !ok || p.Name != PresetSHARIUSB {
+		t.Errorf("legacy shari: %+v, %v", p, ok)
+	}
+}
+
+func TestLegacyAlias(t *testing.T) {
+	if Canonical("shari") != PresetSHARIUSB || Canonical(PresetURI) != PresetURI || Canonical("") != "" {
+		t.Error("Canonical")
+	}
+	if !IsSA818Board("shari") || IsSA818Board(PresetURI) || IsSA818Board(PresetNone) {
+		t.Error("IsSA818Board")
+	}
+	// An old config with overrides resolves exactly as the SHARI USB does.
+	ov := Overrides{PTTActiveLow: ptr(true), COSActiveLow: ptr(true)}
+	a, err1 := Resolve("shari", ov, false)
+	b, err2 := Resolve(PresetSHARIUSB, ov, false)
+	if err1 != nil || err2 != nil || a != b || a.Preset != PresetSHARIUSB {
+		t.Errorf("legacy %+v %v, current %+v %v", a, err1, b, err2)
+	}
+}
+
+func TestResolveAutoGuess(t *testing.T) {
+	for _, auto := range []Preset{PresetSHARIUSB, PresetSHARIPiHat, PresetNone} {
+		got, err := ResolveAuto(PresetAuto, Overrides{}, auto)
+		if err != nil || got.Preset != auto {
+			t.Errorf("auto as %s: %+v, %v", auto, got, err)
+		}
+	}
+	if got, _ := ResolveAuto(PresetAuto, Overrides{}, ""); got.Preset != PresetNone {
+		t.Errorf("auto with no guess: %+v", got)
+	}
+	// A chosen preset ignores the guess.
+	if got, _ := ResolveAuto(PresetURI, Overrides{}, PresetSHARIPiHat); got.Preset != PresetURI {
+		t.Errorf("chosen preset: %+v", got)
+	}
+}
+
+func TestResolvePort(t *testing.T) {
+	tests := []struct {
+		p    Preset
+		port string
+		want string
+	}{
+		{PresetSHARIUSB, "", "usb"},
+		{PresetSHARIUSB, "auto", "usb"},
+		{PresetSHARIUSB, "/dev/ttyUSB1", "/dev/ttyUSB1"},
+		{PresetSHARIPiHat, "", "uart"},
+		{PresetSHARIPiHat, "/dev/ttyAMA0", "/dev/ttyAMA0"},
+		{PresetSA818, "", "auto"},
+		{PresetSA818, "uart", "uart"},
+		{PresetSA818, "usb", "usb"},
+		{PresetNone, "uart", ""},
+	}
+	for _, tc := range tests {
+		got, err := Resolve(tc.p, Overrides{SA818Port: tc.port}, false)
+		if err != nil || got.SA818Port != tc.want {
+			t.Errorf("%s with %q: %q, %v; want %q", tc.p, tc.port, got.SA818Port, err, tc.want)
+		}
+	}
+	if (Overrides{SA818Port: "usb"}).Equal(Overrides{SA818Port: "uart"}) {
+		t.Error("Equal ignores the port")
+	}
 }
 
 func TestInterfaceSquelch(t *testing.T) {
+	// The generic SA818 board starts from the SHARI's polarity, and its
+	// polarity choice is carrierfrom=usb (cosActiveLow) or usbinvert.
+	gen, _ := Resolve(PresetSA818, Overrides{}, false)
+	if !gen.Squelch().Carrier(0x02) || gen.Squelch().Carrier(0x00) {
+		t.Error("generic SA818 default squelch")
+	}
+	gen, _ = Resolve(PresetSA818, Overrides{COSActiveLow: ptr(true)}, false)
+	if gen.Squelch().Carrier(0x02) || !gen.Squelch().Carrier(0x00) {
+		t.Error("generic SA818 with carrierfrom=usb")
+	}
 	in, _ := Resolve(PresetSHARI, Overrides{}, false)
 	// SHARI: carrier present when GPIO2 is high.
 	if !in.Squelch().Carrier(0x02) || in.Squelch().Carrier(0x00) {
@@ -139,5 +220,51 @@ func TestInterfaceSquelch(t *testing.T) {
 	}
 	if uri.Squelch().COS != cm108.SourceGPIO2 {
 		t.Error("COS source")
+	}
+}
+
+func TestSHARILEDAndBoostDefaults(t *testing.T) {
+	for _, tc := range []struct {
+		p   Preset
+		led int
+		off bool
+	}{
+		{PresetSHARIUSB, 4, true}, {PresetSHARIPiHat, 4, true}, {PresetSA818, 0, true}, {PresetURI, 0, false}, {PresetNone, 0, false},
+	} {
+		in, err := Resolve(tc.p, Overrides{}, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if in.COSLED != tc.led || in.DefaultRxBoostOff != tc.off {
+			t.Errorf("%s: led %d boostOff %v, want %d %v", tc.p, in.COSLED, in.DefaultRxBoostOff, tc.led, tc.off)
+		}
+	}
+	// A pin moved onto the LED's pin wins: the LED is dropped, not an error.
+	for _, ov := range []Overrides{{PTTPin: 4}, {COS: "gpio4"}, {CTCSS: "gpio4"}} {
+		in, err := Resolve(PresetSHARIUSB, ov, false)
+		if err != nil || in.COSLED != 0 {
+			t.Errorf("%+v: led %d, err %v", ov, in.COSLED, err)
+		}
+	}
+	if err := (Interface{Audio: true, PTTPin: 3, COS: "gpio2", CTCSS: "none", COSLED: 5}).Validate(); err == nil {
+		t.Error("LED pin 5 accepted")
+	}
+}
+
+func TestPiHatDescriptionsSaySHARIPiXXIsUSB(t *testing.T) {
+	usb, _ := LookupPreset(PresetSHARIUSB)
+	hat, _ := LookupPreset(PresetSHARIPiHat)
+	if hat.Title != "SHARI PiHat / Pi Zero" {
+		t.Errorf("title %q", hat.Title)
+	}
+	for _, w := range []string{"Pi3U", "Pi4V", "PiXX"} {
+		if !strings.Contains(usb.Description, w) || !strings.Contains(hat.Description, w) {
+			t.Errorf("missing %q", w)
+		}
+	}
+	for _, w := range []string{"PiHat Neo", "Unistorm", "52Pi"} {
+		if !strings.Contains(hat.Description, w) {
+			t.Errorf("PiHat description lacks %q", w)
+		}
 	}
 }

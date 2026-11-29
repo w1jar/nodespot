@@ -113,19 +113,10 @@ func i2cArgs(r *I2CRequest) (bus int, addr uint8, err error) {
 	return bus, uint8(a), nil
 }
 
-// i2cConfigPath is config.txt: /boot/firmware/config.txt, or on an older
-// image /boot/config.txt when the former does not exist (only when the boot
-// directory is the default one).
+// i2cConfigPath is config.txt in the boot directory (see BootPaths).
 func (o *Ops) i2cConfigPath() string {
-	p := filepath.Join(o.RF.boot(), "config.txt")
-	if o.RF.BootDir == "" {
-		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
-			if _, err := os.Lstat("/boot/config.txt"); err == nil {
-				return "/boot/config.txt"
-			}
-		}
-	}
-	return p
+	_, cfg := o.RF.files()
+	return cfg
 }
 
 // dtparamEntries splits an active dtparam= line into its entries (nil for another line).
@@ -249,10 +240,7 @@ func (o *Ops) I2CPrepare(ctx context.Context, r *I2CRequest) (I2CPrepareResult, 
 		return res, errors.New("this is not a Raspberry Pi; i2c-prepare edits the Raspberry Pi boot files only")
 	}
 	cfgPath := o.i2cConfigPath()
-	cfg, mode, err := readBootFile(cfgPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		cfg, mode, err = nil, 0o644, nil
-	}
+	cfg, mode, err := readConfigFile(cfgPath)
 	if err != nil {
 		return res, err
 	}

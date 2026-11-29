@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
 const iface = (preset: string, o: Partial<RadioInterface>): RadioInterface => ({ ...base, preset, ...o });
 const presets: RadioPreset[] = [
-  { name: 'shari', title: 'SHARI', description: '', defaults: iface('shari', { audio: true, pttPin: 3, cos: 'gpio2', sa818: true }) },
+  { name: 'shari-usb', title: 'SHARI USB (Pi3/Pi4)', description: '', group: 'SA818 radio board', defaults: iface('shari-usb', { audio: true, pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'usb' }) },
   { name: 'uri', title: 'URI', description: '', defaults: iface('uri', { audio: true, pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
   { name: 'none', title: 'None', description: '', defaults: iface('none', {}) },
 ];
 type R = Station['radio'];
 
 test('automatic is the SHARI when one was found, else none', () => {
-  assert.equal(presetName('', true), 'shari');
+  assert.equal(presetName('', true), 'shari-usb');
   assert.equal(presetName(undefined, false), 'none');
   assert.equal(presetName('uri', true), 'uri');
 });
@@ -34,6 +34,7 @@ test('the none preset ignores overrides', () => {
 
 test('SA818 fields only when the interface programs one', () => {
   assert.equal(hasSA818(resolveInterface({ preset: 'shari' }, presets, false)), true);
+  assert.equal(hasSA818(resolveInterface({ preset: 'shari-usb' }, presets, false)), true);
   assert.equal(hasSA818(resolveInterface({ preset: 'uri' }, presets, false)), false);
   assert.equal(hasSA818(resolveInterface({ preset: 'uri', sa818: true }, presets, false)), true);
   assert.equal(hasSA818(resolveInterface({ preset: 'none', sa818: true }, presets, false)), false);
@@ -42,8 +43,8 @@ test('SA818 fields only when the interface programs one', () => {
 
 test('picking a preset resets the overrides', () => {
   const r: R = { preset: 'uri', pttGpio: 4, cosSource: 'gpio1', sa818: true, tone: '100.0' };
-  pickPreset(r, 'shari');
-  assert.deepEqual(r, { preset: 'shari', tone: '100.0' });
+  pickPreset(r, 'shari-usb');
+  assert.deepEqual(r, { preset: 'shari-usb', tone: '100.0' });
 });
 
 test('only overrides that differ from the preset are saved', () => {
@@ -88,11 +89,142 @@ test('the mmdvm preset has no pins and keeps its modem settings', () => {
 
 test('audio warning only for audio presets on a 32-bit board', () => {
   const on = { audioUnsupported: true, audioUnsupportedReason: 'Analog radio interfaces are not supported on 32-bit boards.' };
-  assert.match(audioWarning(on, presets[0].defaults), /not supported on 32-bit boards/);
-  assert.match(audioWarning(on, presets[1].defaults), /32-bit/);
+  assert.match(audioWarning(on, presets[1].defaults), /not supported on 32-bit boards/);
   assert.equal(audioWarning(on, presets[2].defaults), '');
   assert.equal(audioWarning(on, undefined), '');
   assert.equal(audioWarning({}, presets[0].defaults), '');
   assert.equal(audioWarning({ audioUnsupported: false }, presets[0].defaults), '');
-  assert.match(audioWarning({ audioUnsupported: true }, presets[0].defaults), /32-bit/);
+  assert.match(audioWarning({ audioUnsupported: true }, presets[1].defaults), /32-bit/);
+});
+
+test('an SA818 board on a 32-bit board gets the plain note, and programming is not blocked', () => {
+  const on = { audioUnsupported: true, audioUnsupportedReason: 'long server text' };
+  assert.equal(audioWarning(on, presets[0].defaults), SA818_32BIT_NOTE);
+  assert.match(SA818_32BIT_NOTE, /32-bit system/);
+  assert.match(SA818_32BIT_NOTE, /can program the radio/);
+  assert.match(SA818_32BIT_NOTE, /Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS/);
+  assert.equal(audioWarning({}, presets[0].defaults), '');
+  assert.equal(audioWarning({ audioUnsupported: false }, presets[0].defaults), '');
+  // The URI and none presets keep their own behavior.
+  assert.notEqual(audioWarning(on, presets[1].defaults), SA818_32BIT_NOTE);
+  assert.equal(audioWarning(on, presets[2].defaults), '');
+});
+
+const boards: RadioPreset[] = [
+  presets[0]!,
+  { name: 'shari-pihat', title: 'SHARI PiHat / Pi Zero', description: '', group: SA818_GROUP, defaults: iface('shari-pihat', { audio: true, pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
+  { name: 'sa818', title: 'Generic SA818 board', description: '', group: SA818_GROUP, defaults: iface('sa818', { audio: true, pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
+  presets[1]!, presets[2]!,
+];
+
+test('the old shari preset is the SHARI USB', () => {
+  assert.equal(canonicalPreset('shari'), 'shari-usb');
+  assert.equal(canonicalPreset(' uri '), 'uri');
+  assert.equal(canonicalPreset(undefined), '');
+  assert.equal(presetName('shari', false), 'shari-usb');
+  assert.equal(findPreset(boards, 'shari')?.name, 'shari-usb');
+  assert.deepEqual(resolveInterface({ preset: 'shari' }, boards, false), boards[0]!.defaults);
+  for (const n of ['shari', 'shari-usb', 'shari-pihat', 'sa818']) assert.equal(isSA818Board(n), true, n);
+  for (const n of ['uri', 'none', '', undefined]) assert.equal(isSA818Board(n), false, String(n));
+});
+
+test('automatic follows the node guess', () => {
+  assert.equal(autoPreset({ shari: true, guess: 'shari-pihat' }), 'shari-pihat');
+  assert.equal(autoPreset({ shari: true }), 'shari-usb');
+  assert.equal(autoPreset({ shari: false, guess: 'none' }), 'none');
+  assert.equal(autoPreset({ shari: false }), 'none');
+  assert.equal(autoPreset(null), 'none');
+  assert.equal(presetName('', 'shari-pihat'), 'shari-pihat');
+  assert.equal(presetName('', ''), 'none');
+  assert.equal(presetName('uri', 'shari-pihat'), 'uri');
+  assert.equal(resolveInterface({}, boards, 'shari-pihat')!.sa818Port, 'uart');
+});
+
+test('presets group under the SA818 radio board', () => {
+  const g = groupPresets(boards);
+  assert.deepEqual(g.map((x) => [x.group, x.presets.map((p) => p.name)]), [
+    [SA818_GROUP, ['shari-usb', 'shari-pihat', 'sa818']],
+    ['', ['uri', 'none']],
+  ]);
+  assert.deepEqual(groupPresets([]), []);
+  // A named group collects its presets even when they are apart; ungrouped runs stay apart.
+  const mixed = [boards[3]!, boards[0]!, boards[4]!, boards[1]!];
+  assert.deepEqual(groupPresets(mixed).map((x) => [x.group, x.presets.map((p) => p.name)]), [
+    ['', ['uri']], [SA818_GROUP, ['shari-usb', 'shari-pihat']], ['', ['none']],
+  ]);
+});
+
+test('the SA818 port override', () => {
+  assert.equal(resolveInterface({ preset: 'sa818' }, boards, false)!.sa818Port, 'auto');
+  assert.equal(resolveInterface({ preset: 'sa818', sa818Port: 'uart' }, boards, false)!.sa818Port, 'uart');
+  assert.equal(resolveInterface({ preset: 'shari-usb', sa818Port: 'auto' }, boards, false)!.sa818Port, 'usb');
+  assert.equal(resolveInterface({ preset: 'shari-pihat', sa818Port: '/dev/ttyAMA0' }, boards, false)!.sa818Port, '/dev/ttyAMA0');
+  assert.deepEqual(radioBody({ preset: 'shari-pihat', sa818Port: 'uart' }, boards, false), { preset: 'shari-pihat' });
+  assert.deepEqual(radioBody({ preset: 'sa818', sa818Port: 'uart' }, boards, false), { preset: 'sa818', sa818Port: 'uart' });
+  const r: R = { preset: 'sa818', sa818Port: 'uart' };
+  pickPreset(r, 'shari-usb');
+  assert.deepEqual(r, { preset: 'shari-usb' });
+});
+
+test('port labels and the UART', () => {
+  assert.match(portLabel('uart'), /Raspberry Pi serial port/);
+  assert.match(portLabel('USB'), /USB serial bridge/);
+  assert.match(portLabel('auto'), /Automatic/);
+  assert.match(portLabel(''), /USB serial bridge/);
+  assert.equal(portLabel('/dev/ttyUSB1'), '/dev/ttyUSB1');
+  for (const c of ['uart', 'auto', '/dev/serial0', '/dev/ttyAMA0', '/dev/ttyS0']) assert.equal(usesUART(c), true, c);
+  for (const c of ['usb', '', undefined, '/dev/ttyUSB0', '/dev/ttySX']) assert.equal(usesUART(c), false, String(c));
+});
+
+test('carrier polarity in the carrierfrom wording', () => {
+  assert.equal(carrierFrom(true), 'usb');
+  assert.equal(carrierFrom(false), 'usbinvert');
+  assert.equal(cosActiveLowFrom('usb'), true);
+  assert.equal(cosActiveLowFrom('usbinvert'), false);
+  for (const c of CARRIER_FROM) assert.equal(carrierFrom(cosActiveLowFrom(c.value)), c.value);
+  // The SHARI's carrier is present when the pin is high: usbinvert.
+  assert.equal(carrierFrom(boards[0]!.defaults.cosActiveLow), 'usbinvert');
+  assert.equal(carrierFrom(boards[3]!.defaults.cosActiveLow), 'usb');
+});
+
+test('serial port card state', () => {
+  assert.equal(serialState(null), 'na');
+  assert.equal(serialState({ pi: false, ready: false, prepared: false, rebootNeeded: false }), 'na');
+  assert.equal(serialState({ pi: true, ready: true, prepared: true, rebootNeeded: false }), 'ready');
+  assert.equal(serialState({ pi: true, ready: false, prepared: true, rebootNeeded: true }), 'reboot');
+  assert.equal(serialState({ pi: true, ready: false, prepared: false, rebootNeeded: false }), 'prepare');
+  assert.equal(serialState({ pi: true, ready: true, prepared: false, rebootNeeded: false }), 'prepare');
+});
+
+test('pihatSteps: the three steps from the serial port check', () => {
+  const c = (o: object) => ({ pi: true, ready: false, prepared: false, rebootNeeded: false, answered: false, ...o });
+  // Unknown check: the first step is up.
+  assert.deepEqual(pihatSteps(null), { notPi: false, prepare: 'current', restart: 'todo', program: 'todo', restartNeeded: false, allDone: false });
+  // Not a Pi: nothing to do.
+  const np = pihatSteps(c({ pi: false }));
+  assert.equal(np.notPi, true); assert.equal(np.allDone, false);
+  // Fresh Pi: prepare is the current step.
+  let s = pihatSteps(c({}));
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded, s.allDone], ['current', 'todo', 'todo', false, false]);
+  // Prepared, restart pending (from the check, or from the Prepare answer alone).
+  s = pihatSteps(c({ prepared: true, rebootNeeded: true }));
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded], ['done', 'current', 'todo', true]);
+  s = pihatSteps(c({}), { rebootNeeded: true });
+  assert.deepEqual([s.prepare, s.restart, s.restartNeeded], ['done', 'current', true]);
+  assert.equal(pihatSteps(c({}), { rebootNeeded: false }).prepare, 'current');
+  // Port ready after the restart: programming is next; the Prepare answer no longer asks for a restart.
+  s = pihatSteps(c({ ready: true, prepared: true }), { rebootNeeded: true });
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded, s.allDone], ['done', 'done', 'current', false, false]);
+  // Programmed before, or the SA818 answered: all done.
+  assert.equal(pihatSteps(c({ ready: true, prepared: true }), null, true).allDone, true);
+  s = pihatSteps(c({ ready: true, prepared: true, answered: true }));
+  assert.deepEqual([s.program, s.allDone], ['done', true]);
+  // Programmed but the port is not ready (stale record): not all done.
+  assert.equal(pihatSteps(c({}), null, true).allDone, false);
+});
+
+test('portName: the Pi\'s own port by name, other devices as they are', () => {
+  assert.equal(portName('/dev/serial0'), "the Pi's serial port");
+  assert.equal(portName('/dev/ttyAMA0'), "the Pi's serial port");
+  assert.equal(portName('/dev/ttyUSB0'), '/dev/ttyUSB0');
 });

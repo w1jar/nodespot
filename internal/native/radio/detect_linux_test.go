@@ -4,7 +4,10 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
 // usbDev adds a fake USB device to a sysfs tree. kids lists directories made
@@ -96,10 +99,104 @@ func TestOpenChoosesPreset(t *testing.T) {
 	root2 := t.TempDir()
 	chipDev(t, root2, "0012")
 	_, info, _ = Open(Config{SysRoot: root2, DevRoot: root2})
-	if info.Interface.Preset != PresetSHARI || !info.Interface.SA818 || info.Chip != "CM108B" {
+	if info.Interface.Preset != PresetSHARIUSB || !info.Interface.SA818 || info.Chip != "CM108B" || info.Guess != PresetSHARIUSB {
 		t.Errorf("auto with a CM108B: %+v", info)
 	}
 	if _, _, err := Open(Config{SysRoot: root2, DevRoot: root2, Preset: PresetURI, Overrides: Overrides{PTTPin: 2}}); err == nil {
 		t.Error("pin conflict accepted")
+	}
+}
+
+func TestDetectPiHat(t *testing.T) {
+	root := t.TempDir()
+	usbDev(t, root, "1-1.2", "0d8c", "013c", "1-1.2:1.0/sound/card2", "1-1.2:1.3/0003:0D8C:013C.0004/hidraw/hidraw3")
+	probes := 0
+	answer := func(string) error { probes++; return nil }
+
+	proc, dev := fakePi(t, "console=tty1", true)
+	cfg := Config{SysRoot: root, DevRoot: dev, ProcRoot: proc, ProbeSA818: answer}
+	// Detect never probes.
+	info, err := Detect(cfg)
+	if err != nil || info.Guess != PresetNone || info.SHARI || probes != 0 || info.UART == nil || info.UART.Probed {
+		t.Fatalf("detect: %+v, %v", info, err)
+	}
+	// Open with the automatic preset probes once and picks the PiHat.
+	_, info, _ = Open(cfg)
+	if probes != 1 || info.Guess != PresetSHARIPiHat || !info.SHARI || info.Interface.Preset != PresetSHARIPiHat ||
+		info.Interface.SA818Port != "uart" || info.SA818Device != filepath.Join(dev, "serial0") {
+		t.Errorf("auto: probes %d, %+v", probes, info)
+	}
+	// A chosen preset does not probe.
+	_, info, _ = Open(Config{SysRoot: root, DevRoot: dev, ProcRoot: proc, ProbeSA818: answer, Preset: PresetSHARIPiHat})
+	if probes != 1 || info.Interface.Preset != PresetSHARIPiHat || info.SA818Device == "" {
+		t.Errorf("chosen: probes %d, %+v", probes, info)
+	}
+	// With the serial bridge plugged in, the UART is left alone.
+	usbDev(t, root, "1-1.4", "1a86", "7523", "1-1.4:1.0/ttyUSB0")
+	_, info, _ = Open(cfg)
+	if probes != 1 || info.Guess != PresetSHARIUSB || info.UART != nil || !info.SerialBridge {
+		t.Errorf("bridge: probes %d, %+v", probes, info)
+	}
+}
+
+func TestDetectConsoleOnUART(t *testing.T) {
+	root := t.TempDir()
+	chipDev(t, root, "013a")
+	probes := 0
+	proc, dev := fakePi(t, "console=serial0,115200 console=tty1", true)
+	cfg := Config{SysRoot: root, DevRoot: dev, ProcRoot: proc, ProbeSA818: func(string) error { probes++; return nil }}
+	_, info, _ := Open(cfg)
+	if probes != 0 || info.Guess != PresetNone || info.UART == nil || info.UART.Console == "" {
+		t.Errorf("console: probes %d, %+v", probes, info)
+	}
+	// The PiHat preset resolves, but the port is refused, and so is
+	// programming.
+	cfg.Preset = PresetSHARIPiHat
+	_, info, _ = Open(cfg)
+	if info.SA818Device != "" || !strings.Contains(info.SA818DeviceError, "login screen") {
+		t.Errorf("pihat with the console: %+v", info)
+	}
+	if err := ProgramSA818(Config{DevRoot: dev, ProcRoot: proc, SA818Port: "uart"}, sa818.Settings{}); err == nil || !strings.Contains(err.Error(), "login screen") {
+		t.Errorf("program with the console: %v", err)
+	}
+}
+
+// On a Pi 5 the header UART is ttyAMA0; serial0 is the debug UART (ttyAMA10)
+// and is never probed. A console on the debug UART keeps the port untouched.
+func TestDetectPi5UART(t *testing.T) {
+	root := t.TempDir()
+	chipDev(t, root, "013a")
+	setup := func(cmdline string, header bool) (Config, *[]string) {
+		proc, dev := fakePi(t, cmdline, false)
+		os.WriteFile(filepath.Join(proc, "device-tree", "model"), []byte("Raspberry Pi 5 Model B Rev 1.0\x00"), 0o644)
+		os.WriteFile(filepath.Join(dev, "ttyAMA10"), nil, 0o644)
+		os.Symlink("ttyAMA10", filepath.Join(dev, "serial0"))
+		if header {
+			os.WriteFile(filepath.Join(dev, "ttyAMA0"), nil, 0o644)
+		}
+		var probed []string
+		return Config{SysRoot: root, DevRoot: dev, ProcRoot: proc, ProbeSA818: func(p string) error { probed = append(probed, filepath.Base(p)); return nil }}, &probed
+	}
+	// Header UART off: serial0 exists but is the debug UART.
+	cfg, probed := setup("console=tty1", false)
+	_, info, _ := Open(cfg)
+	if len(*probed) != 0 || info.UART == nil || info.UART.Exists || filepath.Base(info.UART.Device) != "ttyAMA0" {
+		t.Errorf("header UART off: probed %v, %+v", *probed, info.UART)
+	}
+	// Header UART on: probed once, on ttyAMA0.
+	cfg, probed = setup("console=tty1", true)
+	_, info, _ = Open(cfg)
+	if len(*probed) != 1 || (*probed)[0] != "ttyAMA0" || info.Guess != PresetSHARIPiHat {
+		t.Errorf("header UART on: probed %v, guess %q", *probed, info.Guess)
+	}
+	// A console on the debug UART: nothing is sent, programming is refused.
+	cfg, probed = setup("console=ttyAMA10,115200 console=tty1", true)
+	_, info, _ = Open(cfg)
+	if len(*probed) != 0 || info.UART == nil || info.UART.Console == "" {
+		t.Errorf("debug console: probed %v, %+v", *probed, info.UART)
+	}
+	cfg.SA818Port = "uart"
+	if err := ProgramSA818(cfg, sa818.Settings{}); err == nil || !strings.Contains(err.Error(), "login screen") {
+		t.Errorf("program with a debug console: %v", err)
 	}
 }

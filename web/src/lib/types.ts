@@ -174,12 +174,14 @@ export interface Station {
   dmrId?: number; nxdnId?: number;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
-    /** "", "shari", "uri", "mmdvm" or "none"; empty is automatic. The settings below override the preset's; unset keeps the preset's. */
+    /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
     preset?: string;
     /** The MMDVM modem, used with the mmdvm preset. */
     mmdvm?: MMDVMConfig;
     pttGpio?: number; pttActiveLow?: boolean; cosSource?: string; cosActiveLow?: boolean;
-    ctcssSource?: string; ctcssActiveLow?: boolean; sa818?: boolean; sa818Port?: string;
+    ctcssSource?: string; ctcssActiveLow?: boolean; sa818?: boolean;
+    /** The SA818's serial port: "auto" (or empty), "usb", "uart" (the Pi's serial port) or a /dev path. */
+    sa818Port?: string;
     /** Microphone boost of the sound chip, when it has the control. */
     rxBoost?: boolean;
     /** The SA818's filter flags, written to the module only by Program. Unset flags take the defaults: emphasis off, high-pass and low-pass on. */
@@ -293,19 +295,38 @@ export interface NextionCheck { port: string; modem: boolean; exists: boolean; h
 export interface RadioInterface {
   preset: string; audio: boolean; pttPin: number; pttActiveLow: boolean; cos: string; cosActiveLow: boolean;
   ctcss: string; ctcssActiveLow: boolean; sa818: boolean;
+  /** The SA818 serial port choice (auto, usb, uart or a /dev path); absent when the preset has none. */
+  sa818Port?: string;
+  /** The GPIO (1 to 4) of the board's carrier light, absent when it has none. */
+  cosLed?: number;
 }
 export interface Sa818Filter { emphasis?: boolean; highPass?: boolean; lowPass?: boolean }
 /** What the SA818's filters were last programmed to (from its state file); absent when never programmed. */
 export interface Sa818Programmed { emphasis: boolean; highPass: boolean; lowPass: boolean; at?: string }
 /** What the SA818 was last programmed with besides the frequency and tone; tail is absent when no tail command was sent. */
 export interface Sa818Last { squelch: number; volume: number; tail?: boolean; filters: Sa818Programmed; at?: string }
-export interface RadioPreset { name: string; title: string; description: string; defaults: RadioInterface }
+/** group: the picker group, such as "SA818 radio board"; absent for presets listed on their own. */
+export interface RadioPreset { name: string; title: string; description: string; group?: string; defaults: RadioInterface }
+/** The Pi's serial port as the node saw it at startup (only without a USB serial bridge). */
+export interface RadioUART { device: string; target?: string; exists: boolean; console?: string; probed: boolean; answered: boolean; reason?: string }
+/** GET /api/radio/sa818/serial (admin): whether the Pi's serial port is ready for an SA818. */
+export interface Sa818SerialCheck {
+  model: string; pi: boolean; device: string; target?: string; exists: boolean; group?: string; mode?: string; nodeAccess: boolean;
+  uartEnabled: boolean; consoleConfigured: boolean; consoleRunning: boolean; console?: string;
+  probed: boolean; answered: boolean; probeError?: string; ready: boolean; prepared: boolean; rebootNeeded: boolean; problems?: string[];
+}
+/** POST /api/radio/sa818/serial/prepare (admin). */
+export interface Sa818SerialPrepare { model: string; method: string; changes: string[]; notes?: string[]; rebootNeeded: boolean; reasons?: string[] }
 /** GET /api/radio/info (admin). */
 export interface RadioInfo {
   present: boolean; detected: boolean; chip?: string; usbId?: string; product?: string; busPath?: string; shari: boolean;
   interface: RadioInterface; preset: string; presets: RadioPreset[]; resolved?: RadioInterface; restartRequired?: boolean;
   sa818Filters?: Sa818Programmed;
   sa818Programmed?: Sa818Last;
+  /** What automatic resolves to on this node (shari-usb, shari-pihat or none); absent on an old node. serialBridge: a CH340 was found. */
+  guess?: string; serialBridge?: boolean; uart?: RadioUART;
+  /** The SA818's serial device in use, or why none was found. */
+  sa818Device?: string; sa818DeviceError?: string;
   /** True on a 32-bit board (armhf), where analog radio interfaces are not supported (not blocked: the pages warn). */
   audioUnsupported?: boolean; audioUnsupportedReason?: string;
 }

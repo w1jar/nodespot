@@ -71,6 +71,9 @@ type Ops struct {
 	// (defaults below); injectable for tests.
 	// Wifi holds the WiFi manager paths (sys_wifi.go); all optional.
 	Wifi WifiPaths
+	// SA818Serial holds the boot files and devices of the SA818 serial port
+	// ops (sys_sa818serial.go); the zero value means the defaults.
+	SA818Serial SA818SerialPaths
 
 	RebootFile     string
 	RebootPkgsFile string

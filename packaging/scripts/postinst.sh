@@ -56,6 +56,10 @@ configure_node_user() {
 	if getent group i2c >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx i2c; then
 		adduser nodespot-node i2c >/dev/null
 	fi
+	# The Pi's serial port (an SA818 on the UART: SHARI PiHat, Pi Zero board).
+	if getent group dialout >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx dialout; then
+		adduser nodespot-node dialout >/dev/null
+	fi
 	if ! id -nG nodespot | tr ' ' '\n' | grep -qx nodespot-node; then
 		adduser nodespot nodespot-node >/dev/null
 	fi

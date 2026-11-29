@@ -229,3 +229,12 @@ func (f *fakeSys) I2CDeviceCheck(_ context.Context, bus int, addr uint8) (helper
 	return helper.I2CDeviceCheck{Pi: true, Device: fmt.Sprintf("/dev/i2c-%d", bus), Exists: true, NodeAccess: true,
 		ConfigEnabled: true, Address: fmt.Sprintf("0x%02x", addr), Found: addr == 0x3d}, nil
 }
+
+func (f *fakeSys) SA818SerialCheck(_ context.Context, probe bool) (helper.SA818SerialCheck, error) {
+	f.rec(fmt.Sprint("sa818-check=", probe))
+	return helper.SA818SerialCheck{Pi: true, Device: "/dev/serial0", Exists: true, Ready: true, Probed: probe, Answered: probe}, nil
+}
+func (f *fakeSys) SA818SerialPrepare(context.Context) (helper.SA818SerialPrepareResult, error) {
+	f.rec("sa818-prepare")
+	return helper.SA818SerialPrepareResult{Method: "files", Changes: []string{"x"}, RebootNeeded: true}, nil
+}
