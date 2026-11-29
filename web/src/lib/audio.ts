@@ -156,6 +156,11 @@ export function programmedText(info?: { sa818Programmed?: Sa818Last; sa818Filter
   parts.push(`emphasis ${flag(f.emphasis)}`, `high-pass ${flag(f.highPass)}`, `low-pass ${flag(f.lowPass)}`);
   return `Last programmed: ${parts.join(', ')}`;
 }
+/** True when the SA818 was last programmed with its own emphasis on (an old node reports only the filters). With the software
+ * emphasis on too, the audio gets emphasis twice. */
+export function sa818EmphasisOn(info?: { sa818Programmed?: Sa818Last; sa818Filters?: Sa818Programmed } | null): boolean {
+  return (info?.sa818Programmed?.filters ?? info?.sa818Filters)?.emphasis === true;
+}
 function sortKeys(o: Record<string, unknown>): Record<string, unknown> { return Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])); }
 
 /** The station.advanced keys each Settings, Station tab edits. A tab saves only its own keys over the station as saved now,

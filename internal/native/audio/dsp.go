@@ -3,7 +3,8 @@ package audio
 import "math"
 
 // Station audio conditioning: static gain, the PL (CTCSS) high-pass filter and
-// the 75 microsecond pre-emphasis and de-emphasis. The filters are designed for
+// the two-way radio pre-emphasis and de-emphasis (6 dB per octave, as in
+// AllStarLink's simpleusb). The filters are designed for
 // any sample rate (the node runs them at SampleRate, 8 kHz). Processing is in
 // place on a Frame, uses fixed-size state and allocates nothing.
 
@@ -13,11 +14,13 @@ const (
 	MaxStaticGainDb = 20
 )
 
-// Emphasis time constant (75 microseconds, corner 2122 Hz) and the PL filter
-// corner.
+// Emphasis corner (a 300 Hz one-pole low-pass for de-emphasis, time constant
+// about 530 microseconds, so 6 dB per octave across the voice band) and the PL
+// filter corner.
 const (
-	EmphasisTau = 75e-6
-	PLCornerHz  = 300.0
+	EmphasisCornerHz = 300.0
+	EmphasisTau      = 1 / (2 * math.Pi * EmphasisCornerHz)
+	PLCornerHz       = 300.0
 	// levelRefHz is where pre- and de-emphasis are normalized to 0 dB.
 	levelRefHz = 1000.0
 	// emphasisMatchFrac is the frequency, as a fraction of the sample rate,
@@ -116,7 +119,7 @@ func biquadMag(q biquad, hz, fs float64) float64 {
 }
 
 // Emphasis is a first-order section: (g (b0 + b1 z^-1)) / (1 + a1 z^-1).
-// It is a de-emphasis (low-pass shelf at 2122 Hz) or the matching
+// It is a de-emphasis (one-pole low-pass, corner 300 Hz) or the matching
 // pre-emphasis (high-frequency lift), both at 0 dB at 1 kHz. It is not safe
 // for concurrent use.
 type Emphasis struct {
@@ -135,8 +138,8 @@ func firstOrder(n0, n1, d0, d1, fs float64) *Emphasis {
 	return e
 }
 
-// emphasisDesign returns the pole p = exp(-1/(fs tau)) of the analog 75
-// microsecond low-pass (matched pole) and the position -rho of a zero that makes
+// emphasisDesign returns the pole p = exp(-1/(fs tau)) of the analog 300 Hz
+// two-way radio low-pass (matched pole) and the position -rho of a zero that makes
 // the digital gain follow the analog one at emphasisMatchFrac of fs. A matched
 // pole alone leaves too little droop near Nyquist and the bilinear transform
 // too much; this zero keeps the response within a fraction of a dB of the
@@ -144,7 +147,7 @@ func firstOrder(n0, n1, d0, d1, fs float64) *Emphasis {
 // rates.
 func emphasisDesign(fs float64) (p, rho float64) {
 	p = math.Exp(-1 / (fs * EmphasisTau))
-	fc := 1 / (2 * math.Pi * EmphasisTau)
+	fc := EmphasisCornerHz
 	an := func(f float64) float64 { return 1 / (1 + (f/fc)*(f/fc)) } // power gain
 	fm := emphasisMatchFrac * fs
 	want := an(fm) / an(levelRefHz)
@@ -164,15 +167,15 @@ func emphasisDesign(fs float64) (p, rho float64) {
 	return p, (lo + hi) / 2
 }
 
-// NewDeemphasis returns the 75 microsecond de-emphasis for sample rate fs
-// (corner 2122 Hz, 6 dB per octave above it, as far as the sample rate
-// allows), with 0 dB at 1 kHz.
+// NewDeemphasis returns the two-way radio de-emphasis for sample rate fs (corner
+// 300 Hz, 6 dB per octave above it, as far as the sample rate allows), with
+// 0 dB at 1 kHz.
 func NewDeemphasis(fs float64) *Emphasis {
 	p, rho := emphasisDesign(fs)
 	return firstOrder(1, rho, 1, -p, fs)
 }
 
-// NewPreemphasis returns the 75 microsecond pre-emphasis for fs: the exact
+// NewPreemphasis returns the two-way radio pre-emphasis for fs: the exact
 // inverse of [NewDeemphasis] (stable: its pole is the de-emphasis zero), with
 // 0 dB at 1 kHz.
 func NewPreemphasis(fs float64) *Emphasis {

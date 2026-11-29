@@ -232,9 +232,9 @@ type Advanced struct {
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
 	TxGainDB float64 `json:"txGainDb,omitempty"`
 	// FlatAudio says the radio's audio is flat (a data port or the
-	// discriminator): the node then applies software 75 microsecond
-	// pre-emphasis to the audio to the radio and the matching de-emphasis to
-	// the audio from it (default off).
+	// discriminator): the node then applies software two-way radio
+	// pre-emphasis (6 dB per octave, as in simpleusb) to the audio to the radio
+	// and the matching de-emphasis to the audio from it (default off).
 	FlatAudio bool `json:"flatAudio,omitempty"`
 	// PLFilter is the ~300 Hz high-pass on the received audio that removes
 	// sub-audible tones. Unset is automatic: on, unless the interface has an

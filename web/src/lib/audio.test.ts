@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { audioBody, audioDirty, audioError, effectivePL, fieldError, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
+import { audioBody, audioDirty, audioError, effectivePL, fieldError, filterOn, programmedText, sa818EmphasisOn, sa818Body, sa818VolumeError, tailChoice, tailValue, TAIL_CHOICES, withKeys, AGC_DEFAULTS, AGC_FIELDS, AUDIO_ADV_KEYS, RADIO_ADV_KEYS, SA818_FILTER_DEFAULTS, DELAY_FIELDS, GAIN_FIELDS, TIMER_FIELDS, ID_FIELDS } from './audio.ts';
 import type { Station } from './types';
 
 const base = (): Station => ({ callsign: 'N0CALL', radio: { frequencyMHz: 146.52 }, id: { enabled: true, wpm: 20, extra: 1 }, advanced: { hangMs: 700, md380: '127.0.0.1:2470', modeAgc: false }, dmrId: 1234567 });
@@ -173,4 +173,14 @@ test('dirty', () => {
   assert.equal(audioDirty(b, { ...b.advanced, hangMs: 800 }, b.id), true);
   assert.equal(audioDirty(b, b.advanced, { ...b.id, enabled: false }), true);
   assert.equal(audioDirty(b, { ...b.advanced, modeAgc: undefined }, b.id), true);
+});
+
+test('sa818EmphasisOn: the last programmed emphasis flag', () => {
+  const filters = { emphasis: true, highPass: true, lowPass: true };
+  assert.equal(sa818EmphasisOn(undefined), false);
+  assert.equal(sa818EmphasisOn(null), false);
+  assert.equal(sa818EmphasisOn({}), false);
+  assert.equal(sa818EmphasisOn({ sa818Filters: filters }), true);
+  assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters }, sa818Filters: { ...filters, emphasis: false } }), true);
+  assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters: { ...filters, emphasis: false } } }), false);
 });

@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.5] - 2026-11-29
+
+### Fixed
+- Software pre- and de-emphasis now use the two-way radio curve (6 dB per octave across the voice band, as in AllStarLink's simpleusb) instead of the 75 µs broadcast curve, which changed the sound too little to hear. The setting is renamed "Software pre- and de-emphasis", and it warns when the SA818's emphasis is on too.
+
 ## [1.0.4] - 2026-11-29
 
 ### Fixed
