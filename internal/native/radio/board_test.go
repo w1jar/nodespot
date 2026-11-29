@@ -73,7 +73,7 @@ func TestInspectUART(t *testing.T) {
 	// The console on the UART: never probed.
 	proc, dev = fakePi(t, "console=serial0,115200 console=tty1", true)
 	u = Config{ProcRoot: proc, DevRoot: dev, ProbeSA818: answer}.inspectUART(true)
-	if u == nil || !u.Exists || u.Probed || probed != 0 || u.Console != "console=serial0,115200" || !strings.Contains(u.Reason, "console") {
+	if u == nil || !u.Exists || u.Probed || probed != 0 || u.Console != "console=serial0,115200" || !strings.Contains(u.Reason, "login screen") {
 		t.Errorf("console on the UART: %+v, probed %d", u, probed)
 	}
 	// Free and enabled, but no probe asked for.

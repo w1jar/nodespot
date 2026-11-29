@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -171,4 +171,37 @@ test('serial port card state', () => {
   assert.equal(serialState({ pi: true, ready: false, prepared: true, rebootNeeded: true }), 'reboot');
   assert.equal(serialState({ pi: true, ready: false, prepared: false, rebootNeeded: false }), 'prepare');
   assert.equal(serialState({ pi: true, ready: true, prepared: false, rebootNeeded: false }), 'prepare');
+});
+
+test('pihatSteps: the three steps from the serial port check', () => {
+  const c = (o: object) => ({ pi: true, ready: false, prepared: false, rebootNeeded: false, answered: false, ...o });
+  // Unknown check: the first step is up.
+  assert.deepEqual(pihatSteps(null), { notPi: false, prepare: 'current', restart: 'todo', program: 'todo', restartNeeded: false, allDone: false });
+  // Not a Pi: nothing to do.
+  const np = pihatSteps(c({ pi: false }));
+  assert.equal(np.notPi, true); assert.equal(np.allDone, false);
+  // Fresh Pi: prepare is the current step.
+  let s = pihatSteps(c({}));
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded, s.allDone], ['current', 'todo', 'todo', false, false]);
+  // Prepared, restart pending (from the check, or from the Prepare answer alone).
+  s = pihatSteps(c({ prepared: true, rebootNeeded: true }));
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded], ['done', 'current', 'todo', true]);
+  s = pihatSteps(c({}), { rebootNeeded: true });
+  assert.deepEqual([s.prepare, s.restart, s.restartNeeded], ['done', 'current', true]);
+  assert.equal(pihatSteps(c({}), { rebootNeeded: false }).prepare, 'current');
+  // Port ready after the restart: programming is next; the Prepare answer no longer asks for a restart.
+  s = pihatSteps(c({ ready: true, prepared: true }), { rebootNeeded: true });
+  assert.deepEqual([s.prepare, s.restart, s.program, s.restartNeeded, s.allDone], ['done', 'done', 'current', false, false]);
+  // Programmed before, or the SA818 answered: all done.
+  assert.equal(pihatSteps(c({ ready: true, prepared: true }), null, true).allDone, true);
+  s = pihatSteps(c({ ready: true, prepared: true, answered: true }));
+  assert.deepEqual([s.program, s.allDone], ['done', true]);
+  // Programmed but the port is not ready (stale record): not all done.
+  assert.equal(pihatSteps(c({}), null, true).allDone, false);
+});
+
+test('portName: the Pi\'s own port by name, other devices as they are', () => {
+  assert.equal(portName('/dev/serial0'), "the Pi's serial port");
+  assert.equal(portName('/dev/ttyAMA0'), "the Pi's serial port");
+  assert.equal(portName('/dev/ttyUSB0'), '/dev/ttyUSB0');
 });

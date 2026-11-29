@@ -125,7 +125,7 @@ type SA818SerialCheck struct {
 	Problems     []string `json:"problems,omitempty"`
 }
 
-var errSA818NotPi = errors.New("this is not a Raspberry Pi; preparing the serial port edits the Raspberry Pi boot files only")
+var errSA818NotPi = errors.New("The PiHat needs a Raspberry Pi. This computer is not one.")
 
 func (o *Ops) sa818PiModel() (string, bool) {
 	b, _, err := readRegular(o.SA818Serial.model(), 4096)
@@ -164,7 +164,7 @@ func (o *Ops) SA818SerialPrepare(ctx context.Context) (SA818SerialPrepareResult,
 	if _, err := lp("raspi-config"); err == nil {
 		res.Method = "raspi-config"
 		if err := o.sa818RaspiConfig(ctx); err != nil {
-			res.Notes = append(res.Notes, err.Error()+"; the boot files were edited instead")
+			res.Notes = append(res.Notes, "The Pi's setup tool did not finish ("+err.Error()+"), so nodespot changed the settings itself.")
 			res.Method = "files"
 		}
 	} else {
@@ -178,10 +178,10 @@ func (o *Ops) SA818SerialPrepare(ctx context.Context) (SA818SerialPrepareResult,
 	afterCmd, _, _ := readRegular(cmdPath, sa818MaxBootFile)
 	afterCfg, _, _ := readRegular(cfgPath, sa818MaxBootFile)
 	if !bytes.Equal(beforeCmd, afterCmd) {
-		res.Changes = append(res.Changes, "Removed the serial console from cmdline.txt")
+		res.Changes = append(res.Changes, "Switched off the login screen on the serial port.")
 	}
 	if !bytes.Equal(beforeCfg, afterCfg) {
-		res.Changes = append(res.Changes, "Enabled the serial port (enable_uart=1) in config.txt")
+		res.Changes = append(res.Changes, "Turned on the Pi's serial port.")
 	}
 	res.Reasons = o.sa818RebootReasons(len(res.Changes) > 0)
 	res.RebootNeeded = len(res.Reasons) > 0
@@ -235,15 +235,15 @@ func (o *Ops) sa818EditBootFiles() error {
 func (o *Ops) sa818RebootReasons(edited bool) []string {
 	var why []string
 	if edited {
-		why = append(why, "The boot settings changed")
+		why = append(why, "The Pi needs a restart to use the new settings.")
 	}
 	if b, _, err := readRegular(o.SA818Serial.cmdline(), sa818MaxBootFile); err == nil {
-		if arg, on := sa818.ConsoleOnUART(string(b), ""); on {
-			why = append(why, "The running system still has a console on the serial port ("+arg+")")
+		if _, on := sa818.ConsoleOnUART(string(b), ""); on {
+			why = append(why, "The Pi still shows a login screen on the serial port until it restarts.")
 		}
 	}
 	if _, err := o.sa818Env().FindUART(); err != nil {
-		why = append(why, "The serial port device does not exist yet")
+		why = append(why, "The serial port is not available until the Pi restarts.")
 	}
 	return why
 }
@@ -290,21 +290,19 @@ func (o *Ops) SA818SerialCheck(_ context.Context, probe bool) (SA818SerialCheck,
 	c.Prepared = c.Pi && c.UARTEnabled && !c.ConsoleConfigured
 	c.Ready = c.Exists && !c.ConsoleRunning
 	c.RebootNeeded = c.Prepared && !c.Ready
+	// Plain sentences, each with the action to take; the fields above stay machine-readable.
 	switch {
 	case !c.Pi:
-		c.Problems = append(c.Problems, "This is not a Raspberry Pi")
-	case !c.Prepared && !c.Ready:
-		c.Problems = append(c.Problems, "The serial port is not prepared (Prepare serial port, then reboot)")
+		c.Problems = append(c.Problems, "The PiHat needs a Raspberry Pi. This computer is not one.")
 	case c.RebootNeeded:
-		c.Problems = append(c.Problems, "Reboot to apply the serial port settings")
+		c.Problems = append(c.Problems, "The Pi needs a restart to finish switching the serial port.")
+	case c.ConsoleRunning:
+		c.Problems = append(c.Problems, "Something else is using the serial port (a login screen). Press Prepare serial port to switch it over.")
+	case !c.Exists:
+		c.Problems = append(c.Problems, "The Pi's serial port is turned off. Press Prepare serial port to turn it on.")
 	}
-	if !c.Exists {
-		c.Problems = append(c.Problems, c.Device+" does not exist: the serial port is not enabled")
-	} else if !c.NodeAccess {
-		c.Problems = append(c.Problems, "The node service cannot open "+c.Device+" (group "+c.Group+", "+c.Mode+")")
-	}
-	if c.ConsoleRunning {
-		c.Problems = append(c.Problems, "The login console is on the serial port ("+c.Console+"); nothing is sent to it")
+	if c.Pi && c.Exists && !c.NodeAccess {
+		c.Problems = append(c.Problems, "nodespot is not allowed to use the serial port yet. Restarting the Pi usually fixes this.")
 	}
 	if probe && c.Ready {
 		p := o.SA818Serial.Probe
@@ -314,7 +312,7 @@ func (o *Ops) SA818SerialCheck(_ context.Context, probe bool) (SA818SerialCheck,
 		c.Probed = true
 		if err := p(c.Device); err != nil {
 			c.ProbeError = err.Error()
-			c.Problems = append(c.Problems, "The SA818 did not answer on "+c.Device)
+			c.Problems = append(c.Problems, "The radio module did not answer. Check that the PiHat is seated firmly on the Pi's pins, then press Check again.")
 		} else {
 			c.Answered = true
 		}

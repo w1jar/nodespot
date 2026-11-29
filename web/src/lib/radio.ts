@@ -175,3 +175,40 @@ export function serialState(c: Pick<Sa818SerialCheck, 'pi' | 'ready' | 'prepared
   if (c.rebootNeeded) return 'reboot';
   return 'prepare';
 }
+
+/** One step of the PiHat setup checklist. */
+export type StepState = 'done' | 'current' | 'todo';
+export interface PihatSteps {
+  /** The check found a computer that is not a Raspberry Pi: there is nothing to set up. */
+  notPi: boolean;
+  /** 1 Turn on the Pi's serial port, 2 Restart the Pi, 3 Program the radio. */
+  prepare: StepState; restart: StepState; program: StepState;
+  /** The Pi needs a restart before the port can be used. */
+  restartNeeded: boolean;
+  /** Every step is done: the card can collapse. */
+  allDone: boolean;
+}
+
+/** The three PiHat setup steps from the serial port check, the last Prepare answer (a restart is needed until the check says the
+ * port is ready) and whether the radio was programmed or answered. Step 1 counts as done once the boot settings are right, even
+ * while the restart is still to do. An unknown check (null) leaves every step to do. */
+export function pihatSteps(
+  check: Pick<Sa818SerialCheck, 'pi' | 'ready' | 'prepared' | 'rebootNeeded' | 'answered'> | null | undefined,
+  prep?: { rebootNeeded: boolean } | null,
+  programmed = false,
+): PihatSteps {
+  if (!check) return { notPi: false, prepare: 'current', restart: 'todo', program: 'todo', restartNeeded: false, allDone: false };
+  if (!check.pi) return { notPi: true, prepare: 'todo', restart: 'todo', program: 'todo', restartNeeded: false, allDone: false };
+  const ready = serialState(check) === 'ready';
+  const restartNeeded = !ready && (serialState(check) === 'reboot' || !!prep?.rebootNeeded);
+  const programDone = check.answered || programmed;
+  const prepare: StepState = ready || restartNeeded ? 'done' : 'current';
+  const restart: StepState = ready ? 'done' : restartNeeded ? 'current' : 'todo';
+  const program: StepState = programDone ? 'done' : ready ? 'current' : 'todo';
+  return { notPi: false, prepare, restart, program, restartNeeded, allDone: ready && programDone };
+}
+
+/** What to show for an SA818 serial device: the Pi's own port by name, any other device as its path. */
+export function portName(device: string): string {
+  return /^\/dev\/(serial|ttyama|ttys)\d+$/i.test(device.trim()) ? "the Pi's serial port" : device;
+}

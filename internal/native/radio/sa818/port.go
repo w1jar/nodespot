@@ -29,7 +29,7 @@ const (
 var UARTNames = []string{"serial0", "ttyAMA0", "ttyS0"}
 
 // ErrNoUART is returned when none of the Pi's UART devices exists.
-var ErrNoUART = errors.New("sa818: no Raspberry Pi serial port (/dev/serial0, /dev/ttyAMA0 or /dev/ttyS0) found")
+var ErrNoUART = errors.New("The Pi's serial port is not turned on yet. Press Prepare serial port, then restart the Pi.")
 
 // Port kinds, as reported by [ResolvedPort].
 const (
@@ -114,7 +114,7 @@ func SelectPort(choice string, env PortEnv) (ResolvedPort, error) {
 		if p, err := env.FindUART(); err == nil {
 			return ResolvedPort{Path: p, Kind: KindUART}, nil
 		}
-		return ResolvedPort{}, fmt.Errorf("sa818: no USB serial bridge and no Raspberry Pi serial port found")
+		return ResolvedPort{}, errors.New("The radio module's serial port was not found. Check the USB cable, or on a Raspberry Pi press Prepare serial port.")
 	}
 	if err := CheckPortChoice(choice); err != nil {
 		return ResolvedPort{}, err

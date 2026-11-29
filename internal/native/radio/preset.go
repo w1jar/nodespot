@@ -136,8 +136,8 @@ var presets = []PresetInfo{
 		Name:  PresetSHARIPiHat,
 		Title: "SHARI PiHat / Pi Zero",
 		Group: SA818Group,
-		Description: "The SHARI PiHat or Pi Zero board: the same sound chip wiring, with the SA818 on the Raspberry Pi's serial port (/dev/serial0). " +
-			"The serial port must be enabled and free of the login console.",
+		Description: "The SHARI PiHat or Pi Zero board: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. " +
+			"The Pi's serial port must be switched over once (Prepare serial port, then a restart).",
 		Defaults: shariDefaults(PresetSHARIPiHat, sa818.PortUART),
 	},
 	{

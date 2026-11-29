@@ -52,7 +52,7 @@ func SA818Port(cfg Config, choice string) (sa818.ResolvedPort, error) {
 	}
 	if res.Kind == sa818.KindUART {
 		if c := cfg.uartConsole(res.Path); c != "" {
-			return res, fmt.Errorf("sa818: the kernel console is on %s (%s); prepare the serial port and reboot first", res.Path, c)
+			return res, errors.New("Something else is using the serial port (a login screen). Press Prepare serial port to switch it over, then restart the Pi.")
 		}
 	}
 	return res, nil

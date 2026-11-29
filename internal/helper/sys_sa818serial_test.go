@@ -167,7 +167,7 @@ func TestSA818SerialCheck(t *testing.T) {
 	// The UART off.
 	o, _, _ = sa818Pi(t, "console=tty1\n", "", "console=tty1", false)
 	c, _ = o.SA818SerialCheck(context.Background(), true)
-	if c.Exists || c.Ready || c.Probed || !strings.Contains(strings.Join(c.Problems, " "), "does not exist") {
+	if c.Exists || c.Ready || c.Probed || !strings.Contains(strings.Join(c.Problems, " "), "turned off") {
 		t.Fatalf("UART off: %+v", c)
 	}
 }

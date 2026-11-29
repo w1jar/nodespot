@@ -5,7 +5,7 @@
   import { app, refreshNode } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { stationBody, validateStation } from '../lib/station';
-  import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, portLabel, radioBody, resolveInterface } from '../lib/radio';
+  import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../lib/radio';
   import type { RadioInfo, Station } from '../lib/types';
   import StationFields from './StationFields.svelte';
   import RadioPicker from './RadioPicker.svelte';
@@ -77,7 +77,7 @@
         <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt class="text-muted">Radio</dt><dd>{info ? (detectedLabel(info) || 'No USB radio interface found') : (app.node?.radio.present ?? true) ? 'Present' : 'None (the node runs without a radio)'}</dd>
           {#if board}<dt class="text-muted">Board</dt><dd data-testid="setup-board">{board} (SA818 radio board)</dd>{/if}
-          {#if radio && (info?.sa818Device || st.radio.sa818Port)}<dt class="text-muted">SA818 port</dt><dd class="font-mono">{info?.sa818Device || portLabel(st.radio.sa818Port)}</dd>{/if}
+          {#if radio && (info?.sa818Device || st.radio.sa818Port)}<dt class="text-muted">SA818 port</dt><dd>{info?.sa818Device ? portName(info.sa818Device) : portLabel(st.radio.sa818Port)}</dd>{/if}
         </dl>
       </section>
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}

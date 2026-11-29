@@ -153,10 +153,10 @@ func TestDetectConsoleOnUART(t *testing.T) {
 	// programming.
 	cfg.Preset = PresetSHARIPiHat
 	_, info, _ = Open(cfg)
-	if info.SA818Device != "" || !strings.Contains(info.SA818DeviceError, "console") {
+	if info.SA818Device != "" || !strings.Contains(info.SA818DeviceError, "login screen") {
 		t.Errorf("pihat with the console: %+v", info)
 	}
-	if err := ProgramSA818(Config{DevRoot: dev, ProcRoot: proc, SA818Port: "uart"}, sa818.Settings{}); err == nil || !strings.Contains(err.Error(), "console") {
+	if err := ProgramSA818(Config{DevRoot: dev, ProcRoot: proc, SA818Port: "uart"}, sa818.Settings{}); err == nil || !strings.Contains(err.Error(), "login screen") {
 		t.Errorf("program with the console: %v", err)
 	}
 }

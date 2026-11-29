@@ -1,7 +1,6 @@
 package radio
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -72,15 +71,15 @@ func (c Config) inspectUART(probe bool) *UARTInfo {
 	dev, err := env.FindUART()
 	if err != nil {
 		return &UARTInfo{Device: filepath.Join(c.devRoot(), sa818.UARTNames[0]),
-			Reason: "the Pi's serial port is not enabled (no /dev/serial0, ttyAMA0 or ttyS0)"}
+			Reason: "The Pi's serial port is not enabled yet. Press Prepare serial port to turn it on."}
 	}
 	u := &UARTInfo{Device: dev, Target: uartTarget(dev), Exists: true}
 	if u.Console = c.uartConsole(dev); u.Console != "" {
-		u.Reason = fmt.Sprintf("not probed: the kernel console is on the serial port (%s), so nothing is written to it", u.Console)
+		u.Reason = "Something else is using the serial port (a login screen), so nothing was sent to it. Press Prepare serial port to switch it over."
 		return u
 	}
 	if !probe {
-		u.Reason = "not probed: a preset is chosen"
+		u.Reason = "Not checked, because a radio board is chosen by hand."
 		return u
 	}
 	p := c.ProbeSA818
@@ -89,7 +88,7 @@ func (c Config) inspectUART(probe bool) *UARTInfo {
 	}
 	u.Probed = true
 	if err := p(dev); err != nil {
-		u.Reason = err.Error()
+		u.Reason = "The radio module did not answer. Check that the PiHat is seated firmly on the Pi's pins, then press Check again."
 		return u
 	}
 	u.Answered = true
