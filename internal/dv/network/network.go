@@ -5,6 +5,7 @@ package network
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"sync"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -40,6 +41,17 @@ type CallHeader struct {
 	Room    string
 	Slot    int
 	Private bool
+}
+
+// Callsign is the callsign of the caller to show: h.Src, or "" when Src is
+// only the decimal form of SrcID (the Homebrew-style networks, DMR+ and
+// TGIF among them, send no callsign, and the digits are not one). The ID is
+// then resolved to a callsign through the radioid.net list.
+func (h CallHeader) Callsign() string {
+	if h.Src == "" || h.Src == strconv.FormatUint(uint64(h.SrcID), 10) {
+		return ""
+	}
+	return h.Src
 }
 
 // Sink receives what a network hears. Calls come from the network's

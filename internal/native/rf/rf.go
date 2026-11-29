@@ -281,10 +281,7 @@ func (e *Endpoint) bareTalk(s *slot, start bool, at time.Time) {
 	if tgt == "" && h.TG != 0 {
 		tgt = strconv.FormatUint(uint64(h.TG), 10)
 	}
-	call := ""
-	if h.Src != "" && h.Src != strconv.FormatUint(uint64(h.SrcID), 10) {
-		call = h.Src
-	}
+	call := h.Callsign()
 	e.onTalk(mode.Event{Kind: mode.EventTalkStart, Mode: mode.RFOnly, At: at, Talker: &mode.Talker{
 		Callsign: call, ID: h.SrcID, Target: tgt, Via: "rf", Slot: s.n, NoMode: true, Since: at}})
 }

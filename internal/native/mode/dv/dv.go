@@ -623,7 +623,7 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if tgt == "" && h.TG != 0 {
 			tgt = strconv.FormatUint(uint64(h.TG), 10)
 		}
-		m.TalkStart(mode.Talker{Callsign: h.Src, ID: h.SrcID, Target: tgt, Since: now})
+		m.TalkStart(mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now})
 	case ev.frame != nil:
 		f := ev.frame
 		m.mu.Lock()
@@ -1003,10 +1003,7 @@ func (m *Mode) rfTalkStart(h, hdr network.CallHeader) {
 	if tgt == "" && hdr.TG != 0 {
 		tgt = strconv.FormatUint(uint64(hdr.TG), 10)
 	}
-	call := ""
-	if h.Src != "" && h.Src != strconv.FormatUint(uint64(hdr.SrcID), 10) {
-		call = h.Src
-	}
+	call := network.CallHeader{Src: h.Src, SrcID: hdr.SrcID}.Callsign()
 	m.TalkStart(mode.Talker{Callsign: call, ID: hdr.SrcID, Target: tgt, Via: "rf", Slot: h.Slot, Since: m.Now()})
 }
 
