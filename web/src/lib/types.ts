@@ -202,6 +202,8 @@ export interface MMDVMConfig {
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
+  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
+  voiceLevelDb?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */

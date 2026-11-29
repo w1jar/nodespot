@@ -70,6 +70,10 @@ type Settings struct {
 	// AllowTX lets the node transmit. Without it StartTX fails and the
 	// duplex downlink is never started.
 	AllowTX bool
+	// VoiceLevelDb lowers the level of the DMR voice the hat transmits, in
+	// dB (-24 to 0; 0 leaves frames as received). Only the gain field of
+	// each frame is rewritten. It is read at the start of each call.
+	VoiceLevelDb int
 	// SimplexSlot is the slot number a simplex modem's one slot has
 	// (default 2).
 	SimplexSlot int
@@ -248,6 +252,8 @@ type txSlot struct {
 	// cut is true once the TX timeout ended the transmission: further
 	// voice for the call is dropped until EndTX.
 	cut bool
+	// gain lowers the level of the call's voice frames (nil: unchanged).
+	gain *dmr.GainAdjuster
 }
 
 type rxSlot struct {
@@ -381,6 +387,10 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	t.call, t.cut, t.start = h.Call, false, time.Now()
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex})
+	t.gain = nil
+	if d.s.VoiceLevelDb < 0 {
+		t.gain = dmr.NewGainAdjuster(d.s.VoiceLevelDb)
+	}
 	d.queueLocked(i, t.tx.Start())
 	return nil
 }
@@ -409,6 +419,9 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 	for i := range d.tx {
 		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
 			if !t.cut {
+				if t.gain != nil {
+					a = t.gain.Adjust(a)
+				}
 				d.queueLocked(i, t.tx.Write(a))
 			}
 			return nil
@@ -1031,6 +1044,14 @@ func (d *Driver) SetTXTimeout(t time.Duration) {
 	}
 	d.mu.Lock()
 	d.s.TXTimeout = t
+	d.mu.Unlock()
+}
+
+// SetVoiceLevelDb changes the DMR voice level (see Settings.VoiceLevelDb).
+// It applies from the next call.
+func (d *Driver) SetVoiceLevelDb(db int) {
+	d.mu.Lock()
+	d.s.VoiceLevelDb = db
 	d.mu.Unlock()
 }
 

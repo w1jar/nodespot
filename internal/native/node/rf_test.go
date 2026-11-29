@@ -179,6 +179,13 @@ func (r *timerRF) SetTimers(hang, tx time.Duration) {
 type timerModem struct {
 	testModem
 	tx time.Duration
+	db int
+}
+
+func (m *timerModem) SetVoiceLevelDb(db int) {
+	m.mu.Lock()
+	m.db = db
+	m.mu.Unlock()
 }
 
 func (m *timerModem) SetTXTimeout(d time.Duration) {
@@ -196,6 +203,7 @@ func TestAdvancedTimersReachModem(t *testing.T) {
 	c := e.Config()
 	c.Station.Advanced.TxTimeoutS = 45
 	c.Station.Advanced.HangMS = 1200
+	c.Station.Radio.MMDVM = &MMDVMConfig{VoiceLevelDb: ip(-9)}
 	e.opMu.Lock()
 	err := e.commit(c, false)
 	e.opMu.Unlock()
@@ -213,5 +221,11 @@ func TestAdvancedTimersReachModem(t *testing.T) {
 	m.mu.Unlock()
 	if dtx != 45*time.Second+ModemTXTimeoutMargin {
 		t.Errorf("driver TX timeout %v", dtx)
+	}
+	m.mu.Lock()
+	db := m.db
+	m.mu.Unlock()
+	if db != -9 {
+		t.Errorf("driver voice level %d dB", db)
 	}
 }

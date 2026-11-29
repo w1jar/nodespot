@@ -7,6 +7,13 @@ export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
 
+/** The DMR receive level choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
+export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
+export const MMDVM_VOICE_LEVEL_HELP = 'Lowers network calls sent to your radio, for radios that are too loud even at the lowest volume. Only the hat\'s audio changes; your other channels stay as they are.';
+
+/** The label of a DMR receive level: "0 dB (as received)" or "−6 dB". */
+export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);
+
 /** The modes a hat can run. YSF, NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED, cannot be selected and are refused on save. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
   { value: 'dmr', label: 'DMR', tested: true },
@@ -35,6 +42,8 @@ export interface MMDVMForm {
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; allowTx: boolean; resetGpio: Num;
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
+  /** DMR receive level in dB, -24 to 0. */
+  voiceLevelDb: number;
 }
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
@@ -46,7 +55,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: c?.duplex ?? true,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
-    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '',
+    hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
   };
 }
 
@@ -96,6 +105,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
+  if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The DMR receive level must be -24 to 0 dB';
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -120,6 +130,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (f.experimental) c.experimentalModes = true;
   if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
+  if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   return c;
 }
 

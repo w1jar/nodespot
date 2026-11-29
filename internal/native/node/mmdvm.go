@@ -16,6 +16,8 @@ const (
 	DefaultMMDVMDevice    = "/dev/serial0"
 	DefaultMMDVMBaud      = 115200
 	DefaultMMDVMColorCode = 1
+	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
+	MinVoiceLevelDb = -24
 	// DefaultMMDVMRFPower, DefaultMMDVMLevel and the TX invert default are
 	// what a typical Pi-Star setup uses (RFLevel 100, RX and TX levels 50,
 	// TXInvert on). They apply only where the setting is unset.
@@ -75,6 +77,9 @@ type MMDVMConfig struct {
 	TXLevel  *int  `json:"txLevel,omitempty"`
 	// ColorCode is the DMR color code, 0 to 15 (default 1).
 	ColorCode *int `json:"colorCode,omitempty"`
+	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
+	// (default 0: as received). It is applied live, from the next call.
+	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -108,7 +113,9 @@ type MMDVMSettings struct {
 	TXInvert   bool   `json:"txInvert"`
 	RXLevel    int    `json:"rxLevel"`
 	TXLevel    int    `json:"txLevel"`
-	ResetGPIO  *int   `json:"resetGpio,omitempty"`
+	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
+	VoiceLevelDb int  `json:"voiceLevelDb"`
+	ResetGPIO    *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -147,6 +154,9 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.TXLevel != nil {
 		s.TXLevel = *m.TXLevel
+	}
+	if m.VoiceLevelDb != nil {
+		s.VoiceLevelDb = *m.VoiceLevelDb
 	}
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
@@ -294,6 +304,9 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.ColorCode != nil && (*m.ColorCode < 0 || *m.ColorCode > 15) {
 		errs = append(errs, errors.New("MMDVM: color code must be 0 to 15"))
+	}
+	if m.VoiceLevelDb != nil && (*m.VoiceLevelDb < MinVoiceLevelDb || *m.VoiceLevelDb > 0) {
+		errs = append(errs, fmt.Errorf("MMDVM: DMR receive level must be %d to 0 dB", MinVoiceLevelDb))
 	}
 	if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))

@@ -697,6 +697,9 @@ func (e *Engine) applyModemTimers(c *Config) {
 	if t, ok := e.o.Modem.(interface{ SetTXTimeout(time.Duration) }); ok {
 		t.SetTXTimeout(adv.TxTimeout() + ModemTXTimeoutMargin)
 	}
+	if t, ok := e.o.Modem.(interface{ SetVoiceLevelDb(int) }); ok {
+		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
+	}
 }
 
 // rfOnlyEvent folds a talk event of an RF call heard with no mode selected

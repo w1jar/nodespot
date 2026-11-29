@@ -35,15 +35,16 @@ func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 	transmit := receive && m.AllowTX && m.HatMode == node.HatDMR
 	s := mmdvm.Settings{
 		Port: m.Device, Baud: m.Baud,
-		Modem:      mmdvm.Config{Duplex: false, ColorCode: uint8(m.ColorCode)},
-		Freq:       mmdvm.Freq{RX: rx, TX: tx, Power: 0},
-		Hat:        m.HatByte(),
-		P25NAC:     uint16(m.P25NAC),
-		NXDNRAN:    m.NXDNRAN,
-		AllowTX:    transmit,
-		RXOnly:     receive && !transmit,
-		DetectOnly: !receive,
-		Logger:     log,
+		Modem:        mmdvm.Config{Duplex: false, ColorCode: uint8(m.ColorCode)},
+		Freq:         mmdvm.Freq{RX: rx, TX: tx, Power: 0},
+		Hat:          m.HatByte(),
+		VoiceLevelDb: m.VoiceLevelDb,
+		P25NAC:       uint16(m.P25NAC),
+		NXDNRAN:      m.NXDNRAN,
+		AllowTX:      transmit,
+		RXOnly:       receive && !transmit,
+		DetectOnly:   !receive,
+		Logger:       log,
 	}
 	if transmit {
 		s.Modem = mmdvm.Config{Duplex: m.Duplex, ColorCode: uint8(m.ColorCode), TXInvert: m.TXInvert,

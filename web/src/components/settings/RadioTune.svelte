@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, isShari, pinError, radioBody, resolveInterface } from '../../lib/radio';
-  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, MMDVM_VOICE_LEVELS, MMDVM_VOICE_LEVEL_HELP, voiceLevelLabel, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -102,6 +102,13 @@
         {#each MMDVM_HAT_MODES as h (h.value)}<option value={h.value} disabled={!hatSelectable(h.value, mf.experimental) && h.value !== mf.hatMode}>{hatLabel(h)}</option>{/each}
       </select>
       <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. YSF, NXDN and P25 are implemented but not tested on the air.</p>
+    </div>
+    <div>
+      <label class="label" for="rt-mm-vlevel">DMR receive level</label>
+      <select id="rt-mm-vlevel" class="input" bind:value={mf.voiceLevelDb} data-testid="mm-vlevel">
+        {#each MMDVM_VOICE_LEVELS as db (db)}<option value={db}>{voiceLevelLabel(db)}</option>{/each}
+      </select>
+      <p class="mt-1 text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
     </div>
     {#if mf.hatMode === 'p25'}
     <div>

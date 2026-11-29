@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -31,6 +31,19 @@ test('settings round-trip, frequencies in MHz', () => {
   assert.equal(f.rxMHz, 441.456789);
   assert.equal(mmdvmError(f), '');
   assert.deepEqual(mmdvmConfig(f), c);
+});
+
+test('DMR receive level', () => {
+  assert.deepEqual(MMDVM_VOICE_LEVELS, [0, -3, -6, -9, -12, -18, -24]);
+  assert.equal(voiceLevelLabel(0), '0 dB (as received)');
+  assert.equal(voiceLevelLabel(-6), '\u22126 dB');
+  assert.equal(mmdvmForm(undefined).voiceLevelDb, 0);
+  assert.equal(mmdvmForm({ voiceLevelDb: -12 }).voiceLevelDb, -12);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: -12 })), { voiceLevelDb: -12 });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: 0 })), {});
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /receive level/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /receive level/);
+  assert.equal(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -24 }), '');
 });
 
 test('validation', () => {

@@ -42,6 +42,9 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	if got := (&MMDVMConfig{}).Resolved(); !got.Equal(want) || got.AllowTX {
 		t.Errorf("empty: %+v", got)
 	}
+	if got := (&MMDVMConfig{VoiceLevelDb: ip(-12)}).Resolved(); got.VoiceLevelDb != -12 {
+		t.Errorf("voice level %d", got.VoiceLevelDb)
+	}
 	off := false
 	got := (&MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 460800, Duplex: &off, ColorCode: ip(0), RFPower: ip(50),
 		ResetGPIO: ip(12), AllowTX: true}).Resolved()
@@ -93,6 +96,9 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"rx level", MMDVMConfig{RXLevel: ip(101)}, "level"},
 		{"tx level", MMDVMConfig{TXLevel: ip(-1)}, "level"},
 		{"levels set", MMDVMConfig{RXLevel: ip(0), TXLevel: ip(100), TXInvert: bp(false)}, ""},
+		{"voice level too low", MMDVMConfig{VoiceLevelDb: ip(-25)}, "receive level"},
+		{"voice level positive", MMDVMConfig{VoiceLevelDb: ip(3)}, "receive level"},
+		{"voice level min", MMDVMConfig{VoiceLevelDb: ip(-24)}, ""},
 		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
 		{"ysf refused", MMDVMConfig{HatMode: "ysf"}, "not tested yet"},
 		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
@@ -227,6 +233,8 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 		{"color code", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{ColorCode: ip(2)} }, true},
 		{"allow transmit", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{AllowTX: true} }, true},
 		{"preset", func(r *RadioConfig) { r.Preset = "none" }, true},
+		// The DMR receive level is applied live: no restart.
+		{"voice level", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{VoiceLevelDb: ip(-12)} }, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

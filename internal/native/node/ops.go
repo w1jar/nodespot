@@ -285,7 +285,14 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 		return true
 	}
 	// Any MMDVM setting reopens the modem with the new settings.
-	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !r.MMDVM.Resolved().Equal(e.o.ModemConfig))
+	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
+}
+
+// sameWiring is Equal without the DMR receive level, which is applied to the
+// running modem and needs no reopen.
+func sameWiring(a, b MMDVMSettings) bool {
+	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
+	return a.Equal(b)
 }
 
 // hasSA818 reports whether the radio in use has an SA818 module to program.

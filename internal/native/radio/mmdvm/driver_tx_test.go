@@ -310,3 +310,80 @@ func TestSimplexTXSetup(t *testing.T) {
 	}
 	h.s.expect(t, h.ctx, "header")
 }
+
+// With a voice level of -12 dB the voice bursts carry frames with only the
+// gain field rewritten (and lower); with 0 dB they are the frames as given.
+func TestVoiceLevel(t *testing.T) {
+	// Frames with a plain voice pitch and a loud gain index (b2 = 24).
+	frames := make([]dmr.AMBE, 12)
+	for i := range frames {
+		a := testAMBE(12)[i]
+		a[0] &= 0x0F            // d[0..3] = 0: pitch below 120
+		a[1] = a[1]&0x0F | 0xC0 // d[8..11] = 1100
+		a[4] &^= 0x08           // d[36] = 0: b2 = 11000 = 24
+		frames[i] = a
+	}
+	run := func(call uint64, db int) []dmr.AMBE {
+		h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.VoiceLevelDb = db })
+		h.waitOpen()
+		if err := h.d.StartTX(network.CallHeader{Call: call, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range frames {
+			if err := h.d.WriteVoice(network.VoiceFrame{Call: call, Data: a[:]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := h.d.EndTX(2); err != nil {
+			t.Fatal(err)
+		}
+		h.waitModem(func(fake.State) bool {
+			_, _, ended := decodeBursts(h.m.Sent(2))
+			return ended
+		})
+		_, got, _ := decodeBursts(h.m.Sent(2))
+		if len(got) < len(frames) {
+			t.Fatalf("%d frames of %d", len(got), len(frames))
+		}
+		return got
+	}
+	gain := func(a dmr.AMBE) int {
+		v := 0
+		for _, p := range []int{8, 9, 10, 11, 36} {
+			v <<= 1
+			if a[p>>3]&(0x80>>(p&7)) != 0 {
+				v |= 1
+			}
+		}
+		return v
+	}
+	for i, got := range run(1, 0)[:len(frames)] {
+		if got != frames[i] {
+			t.Fatalf("0 dB: frame %d changed", i)
+		}
+	}
+	adj := run(2, -12)
+	changed := 0
+	for i, a := range frames {
+		g := adj[i]
+		if g != a {
+			changed++
+		}
+		if gain(g) >= gain(a) {
+			t.Errorf("frame %d: gain index %d, was %d", i, gain(g), gain(a))
+		}
+		// everything but the five gain bits is as sent
+		x := g
+		for k := range x {
+			x[k] = g[k] ^ a[k]
+		}
+		x[1] &= 0x0F  // d[8..11]
+		x[4] &^= 0x08 // d[36]
+		if x != (dmr.AMBE{}) {
+			t.Errorf("frame %d: bits outside the gain field changed", i)
+		}
+	}
+	if changed == 0 {
+		t.Error("no frame was adjusted")
+	}
+}
