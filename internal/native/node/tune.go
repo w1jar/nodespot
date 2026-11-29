@@ -20,8 +20,8 @@ const tuneVersion = 1
 
 // Tune is what one mode remembers: the last target it was linked to. The
 // node reconnects to it when the mode is activated, unless the operator
-// unlinked on purpose (Unlinked). A link that dropped or failed does not
-// change it.
+// unlinked on purpose (Unlinked); the target is then kept for "Last" and
+// Reconnect. A link that dropped or failed does not change it.
 type Tune struct {
 	Target   *mode.Target `json:"target,omitempty"`
 	Unlinked bool         `json:"unlinked,omitempty"`
@@ -51,9 +51,6 @@ func loadTunes(path string) (map[string]Tune, error) {
 	for n, t := range f.Modes {
 		if t.Target != nil && strings.TrimSpace(t.Target.ID) == "" {
 			t.Target = nil
-		}
-		if t.Target != nil {
-			t.Unlinked = false
 		}
 		out[strings.ToLower(n)] = t
 	}
@@ -126,10 +123,14 @@ func cloneTarget(t *mode.Target) *mode.Target {
 }
 
 // lastTarget returns the target mode n reconnects to when activated, or
-// nil.
+// nil (also after an explicit disconnect, which keeps the target only for
+// display).
 func (e *Engine) lastTarget(n string) *mode.Target {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if e.tunes[n].Unlinked {
+		return nil
+	}
 	return cloneTarget(e.tunes[n].Target)
 }
 
