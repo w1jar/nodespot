@@ -300,13 +300,17 @@ You need an AllStarLink account with a node number and a node password.
 
 ### EchoLink
 
-A radio node needs its own EchoLink registration. It logs in as your callsign followed by **-L** (a link) or **-R** (a repeater), for example `N0CALL-L`. This is a separate registration from your personal EchoLink account, with its own password. Ask EchoLink for a node registration if you do not have one.
+A radio node needs its own EchoLink registration. It logs in as your callsign followed by **-L** (a simplex link) or **-R** (a repeater), for example `N0CALL-L`. `N0CALL-L` and `N0CALL-R` are two separate EchoLink registrations, each with its own password, and each must be validated at echolink.org. Neither is the callsign you use in the EchoLink phone app. Register and validate the one you need before you connect.
 
 1. Open **Modes, EchoLink, EchoLink settings**.
-2. **EchoLink callsign:** your callsign with `-L` or `-R`. If you leave it empty, nodespot uses your station callsign with `-L` added (the box shows it as "from station").
-3. **EchoLink password:** the password of that node registration.
-4. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
-5. Search for a callsign or node number in **Connect to a node** and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
+2. **Node type:** choose **Simplex link (-L)** (the default) for a node with one radio on one frequency, or **Repeater (-R)** if the node works as a repeater.
+3. **EchoLink callsign:** leave it empty to log in as your station callsign plus the suffix of the node type, for example `N0CALL-L`. The box shows that name in gray as a placeholder ("from station: N0CALL-L"), and it changes when you change the node type. If you type a callsign, it is used exactly as typed and the node type is ignored.
+4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; nodespot does not block the login.
+5. **EchoLink password:** the password of that node registration (the `-L` or `-R` one, not the phone app's).
+6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
+7. Search for a callsign or node number in **Connect to a node** and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
+
+If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
 ![EchoLink](images/manual/mode-echolink.png)
 
@@ -470,7 +474,7 @@ Open the mode's settings and press **Install** in the yellow box. See [The softw
 It is missing a required value, usually a password or an ID. Open its settings and fill in the fields marked with a red star. For DMR, add your DMR ID in **Settings, Station, Station**.
 
 **EchoLink does not log in.**
-Use the node registration (callsign-L or callsign-R) and its own password, not your personal EchoLink login. Make EchoLink the active mode; the directory search only works once it has logged in.
+The message names the callsign nodespot used ("EchoLink refused the login for N0CALL-L"). Check that this exact callsign (the `-L` or `-R` one) is validated at echolink.org and that the password is the one for it, not your phone app's. To log in as the other kind, change **Node type** (with the callsign box empty) or type the full callsign. Make EchoLink the active mode; the directory search only works once it has logged in.
 
 **The reflector or talkgroup list is empty.**
 The lists download once a day. Open **Settings, Station, Host lists** and press **Refresh**. The node needs internet access.

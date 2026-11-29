@@ -8,8 +8,8 @@ Release notes are taken from the section of the tag being released
 ### Added
 - EchoLink node type setting: "Simplex link (-L)" (the default) or "Repeater (-R)". With an empty EchoLink callsign the login uses the station callsign plus that suffix, and the placeholder in the form follows the choice. Saved configs without the setting keep logging in as -L.
 - A warning (not a block) under an EchoLink callsign without -L or -R: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R."
-
 - Installation and configuration manual (docs/MANUAL.md) with screenshots, and a PDF of it (docs/nodespot-manual.pdf, rebuilt with make manual).
+- The project page (GitHub Pages) links to the manual and its PDF.
 
 ### Changed
 - The EchoLink callsign and password help explain that CALLSIGN-L and CALLSIGN-R are separate EchoLink registrations with their own passwords, to be validated at echolink.org, not the phone app's callsign.

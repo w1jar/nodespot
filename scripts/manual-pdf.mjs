@@ -5,19 +5,20 @@
 //
 // MANUAL.md is turned into HTML by the small dependency-free converter below (it handles only what the manual uses:
 // headings, paragraphs, nested lists, tables, code blocks, block quotes, rules, and inline code, bold, italic, links
-// and images), then printed with Playwright Chromium (require('playwright') must resolve): Letter size, a page
+// and images), then printed with Playwright Chromium (found in node_modules or the global node root): Letter size, a page
 // break before each main section, and a footer "nodespot <version> manual" with page numbers. The version is read from
 // the line "For nodespot X.Y.Z" in MANUAL.md. Images are resolved relative to docs/.
+// The Contents page numbers come from a first pass: every main section starts on a new page, so each section is
+// printed on its own to count its pages (counted in the PDF itself, no extra tools), then the whole manual is printed
+// with the numbers filled in and the entries linked to their headings.
 // When the UI changes, rerun "make manual" (it retakes the screenshots first, then rebuilds the PDF).
-import { createRequire } from 'node:module';
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const require = createRequire(import.meta.url);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.error('Playwright is not available (require("playwright") failed).'); process.exit(1); }
+import { loadPlaywright } from './manual-playwright.mjs';
+const { chromium } = loadPlaywright();
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const docs = join(root, 'docs');
@@ -146,31 +147,60 @@ th { background: #f1f5f9; }
 hr { border: 0; border-top: 1px solid #cbd5e1; margin: .3in 0 .1in; }
 img { display: block; margin: .08in 0 .14in; border: 1px solid #cbd5e1; border-radius: 4px; break-inside: avoid; }
 img.shot { max-width: 100%; max-height: 4.6in; width: auto; height: auto; }
-img.imager { width: 75%; height: auto; }
-li img.imager { width: 75%; }
-h2#contents + ol { columns: 2; column-gap: .4in; list-style-position: inside; padding-left: 0; }
+img.imager { width: 44%; height: auto; margin-bottom: .08in; }
+p:has(+ p > img.imager), p:has(+ img.imager) { break-after: avoid; }
+h2#contents + ol { list-style: none; padding-left: 0; counter-reset: c; }
+h2#contents + ol li { display: flex; align-items: baseline; counter-increment: c; margin: 0 0 .05in; }
+h2#contents + ol li::before { content: counter(c) "."; width: .3in; }
+h2#contents + ol li a { flex: none; }
+h2#contents + ol li::after { content: ""; order: 1; }
+.dots { order: 2; flex: 1; border-bottom: 1px dotted #94a3b8; margin: 0 6px; transform: translateY(-3px); }
+.pg { order: 3; }
 `;
 
-const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(titleLine.replace(/^# /, ''))}</title>
-<base href="${pathToFileURL(docs).href}/"><style>${css}</style></head><body>${body}</body></html>`;
 
 const outPdf = join(docs, 'nodespot-manual.pdf');
+const pageCount = (buf) => (buf.toString('latin1').match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+
+/** Section HTML chunks: the front matter (title, intro, Contents), then one chunk per "##" section. */
+const parts = body.split(/(?=<h2 id="(?!contents")[^"]*">)/);
+const pageHtml = (inner) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${esc(titleLine.replace(/^# /, ''))}</title>
+<base href="${pathToFileURL(docs).href}/"><style>${css}</style></head><body>${inner}</body></html>`;
+
+const footer = `<div style="width:100%;font:8pt Helvetica,Arial,sans-serif;color:#64748b;padding:0 0.85in;display:flex;justify-content:space-between"><span>nodespot ${esc(version)} manual</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`;
+const pdfOpts = {
+  format: 'Letter', printBackground: true, displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer,
+  margin: { top: '0.9in', bottom: '0.95in', left: '0.85in', right: '0.85in' },
+};
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   // A file:// page, so the images next to the manual load (setContent pages cannot read local files).
   const tmp = mkdtempSync(join(tmpdir(), 'manual-'));
-  writeFileSync(join(tmp, 'manual.html'), html);
-  await page.goto(pathToFileURL(join(tmp, 'manual.html')).href, { waitUntil: 'load' });
-  rmSync(tmp, { recursive: true, force: true });
-  await page.evaluate(() => Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
-  const broken = await page.evaluate(() => [...document.images].filter((im) => !im.naturalWidth).map((im) => im.getAttribute('src')));
-  if (broken.length) { console.error('Missing images: ' + broken.join(', ')); process.exitCode = 1; }
-  await page.pdf({
-    path: outPdf, format: 'Letter', printBackground: true, displayHeaderFooter: true,
-    headerTemplate: '<span></span>',
-    footerTemplate: `<div style="width:100%;font:8pt Helvetica,Arial,sans-serif;color:#64748b;padding:0 0.85in;display:flex;justify-content:space-between"><span>nodespot ${esc(version)} manual</span><span>Page <span class="pageNumber"></span> of <span class="totalPages"></span></span></div>`,
-    margin: { top: '0.9in', bottom: '0.95in', left: '0.85in', right: '0.85in' },
-  });
+  async function render(inner, opts = {}) {
+    writeFileSync(join(tmp, 'manual.html'), pageHtml(inner));
+    await page.goto(pathToFileURL(join(tmp, 'manual.html')).href, { waitUntil: 'load' });
+    await page.evaluate(() => Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; }))));
+    const broken = await page.evaluate(() => [...document.images].filter((im) => !im.naturalWidth).map((im) => im.getAttribute('src')));
+    if (broken.length) { console.error('Missing images: ' + broken.join(', ')); process.exitCode = 1; }
+    return page.pdf({ ...pdfOpts, ...opts });
+  }
+  try {
+    // Pass 1: the page each section starts on.
+    const start = {};
+    let next = 1;
+    for (const part of parts) {
+      const id = (part.match(/^<h2 id="([^"]+)"/) || [])[1];
+      if (id) start[id] = next;
+      next += pageCount(await render(part));
+    }
+    // Pass 2: the whole manual, Contents with numbers and links.
+    const withNumbers = parts.map((part, k) => k ? part : part.replace(/<li><a href="#([^"]+)">(.*?)<\/a>\s*<\/li>/g,
+      (m, id, t) => start[id] ? `<li><a href="#${id}">${t}</a><span class="dots"></span><a class="pg" href="#${id}">${start[id]}</a></li>` : m)).join('');
+    const pdf = await render(withNumbers);
+    writeFileSync(outPdf, pdf);
+    console.log(`Sections start on pages: ${Object.entries(start).map(([k, v]) => `${k}=${v}`).join(', ')}; total ${pageCount(pdf)}`);
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
 } finally { await browser.close(); }
 console.log(`Wrote ${outPdf} (${(statSync(outPdf).size / 1024 / 1024).toFixed(2)} MB)`);

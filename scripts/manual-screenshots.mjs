@@ -6,19 +6,17 @@
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the light theme and writes docs/images/manual/*.png
 // (device scale factor 2, cropped to the card or element). When the UI changes, rerun this script, then
-// "make manual" to rebuild the PDF. Needs Playwright with Chromium (require('playwright') must resolve) and web/node_modules.
+// "make manual" to rebuild the PDF. Needs Playwright with Chromium (found in node_modules or the global node root) and web/node_modules.
 //
 // The Raspberry Pi Imager pictures (imager-*.png) are supplied by the project owner; this script does not touch them.
-import { createRequire } from 'node:module';
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
-let chromium;
-try { ({ chromium } = require('playwright')); } catch { console.error('Playwright is not available (require("playwright") failed).'); process.exit(1); }
+import { loadPlaywright } from './manual-playwright.mjs';
+const { chromium } = loadPlaywright();
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'docs/images/manual');
@@ -148,12 +146,24 @@ try {
   // Backup and restore, updates, diagnostics
   await go(page, main.url, '/settings/maintenance/backup');
   await save(section(page, 'Backup'), 'backup');
+  // The mock reports a 2.0.0 install; show the manual's version as installed and up to date instead (this page only).
+  await page.route('**/api/updates', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, installed: '1.0.7', candidate: '1.0.7', upgradable: false, notes: null, checked: new Date().toISOString() } });
+  });
+  await page.route('**/api/system', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.0.7', updateAvailable: false, updateVersion: '' } });
+  });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
+  await page.unroute('**/api/updates'); await page.unroute('**/api/system');
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
-  await go(page, main.url, '/settings/system/wifi');
-  await save(page.locator('main'), 'wifi');
 
   // A phone-size view of the dashboard and the Modes page
   const phone = await newPage(browser, main.url, 390, 900);
