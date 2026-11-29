@@ -112,3 +112,18 @@ func TestTalkerLookup(t *testing.T) {
 		t.Fatalf("AllStar heard row: %+v", l)
 	}
 }
+
+// A DMR+ or TGIF call arrives with the DMR ID and no callsign (the talker
+// has Callsign ""): "Now calling" and the node status get the callsign from
+// the radioid.net list instead of showing the digits.
+func TestNowCallingCallsignFromID(t *testing.T) {
+	e := newEnv(t, opts{radioid: fakeRadioID(t)})
+	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	e.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234568, Target: "91"})
+	n := e.waitNode("the talker", func(n api.NodeJSON) bool { return talkerOf(n) != nil && talkerOf(n).ID == 1234568 })
+	if tk := talkerOf(n); tk.Callsign != "N1CALL" {
+		t.Fatalf("talker %+v", tk)
+	}
+}
