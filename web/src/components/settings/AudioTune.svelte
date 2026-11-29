@@ -11,7 +11,10 @@
   import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, fieldError, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
-  import type { AutosetStatus, InputLevel, RadioLevels, Station, StationAdvanced } from '../../lib/types';
+  import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
+  import { stationBody } from '../../lib/station';
+  import { isShari, resolveInterface } from '../../lib/radio';
+  import { MMDVM_VOICE_LEVELS, MMDVM_VOICE_LEVEL_HELP, isMMDVM, voiceLevelBody, voiceLevelLabel } from '../../lib/mmdvm';
 
   let lv = $state<RadioLevels | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
   let err = $state(''), busy = $state(false), step = $state<1 | 2>(1), toneBusy = $state(false), sw = $state(false);
@@ -27,9 +30,28 @@
   const tone = $derived(!!app.node?.radio.testTone);
   const echoActive = $derived(app.node?.active === 'echotest');
 
-  function fill(s: Station) { saved = s; adv = { ...s.advanced }; err = ''; }
+  // The MMDVM hat passes DMR calls as digital frames: the analog level tools and the AGC do not apply, and the DMR receive level
+  // (saved on its own, over the station as saved now) is shown instead.
+  let info = $state<RadioInfo | null>(null), vl = $state(0), vlBusy = $state(false);
+  const mmdvm = $derived(!!saved && isMMDVM((info ? resolveInterface(saved.radio, info.presets, isShari(info))?.preset : undefined) ?? saved.radio.preset));
+  const vlSaved = $derived(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
+  async function saveLevel(ev: Event) {
+    ev.preventDefault();
+    vlBusy = true;
+    try {
+      const fresh = await api.station();
+      await api.saveStation(stationBody(voiceLevelBody(fresh, vl), false));
+      await refreshNode(); await load(); toast('DMR receive level saved');
+    } catch (e) { toastError(e); } finally { vlBusy = false; }
+  }
+
+  function fill(s: Station) { saved = s; adv = { ...s.advanced }; err = ''; vl = s.radio.mmdvm?.voiceLevelDb ?? 0; }
   async function loadLevels() { try { lv = await api.radio(); } catch { /* the radio may be absent */ } }
-  async function load() { try { fill(await api.station()); } catch (e) { toastError(e); } await loadLevels(); }
+  async function load() {
+    try { fill(await api.station()); } catch (e) { toastError(e); }
+    try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
+    await loadLevels();
+  }
   $effect(() => { load(); const t = setInterval(loadLevels, 2000); return () => clearInterval(t); });
 
   // The live receive bar (only an "is it moving" indicator: the numbers flicker too fast to read) and the node's summary of the
@@ -146,6 +168,29 @@
   {/if}
 {/snippet}
 
+{#if mmdvm}
+  <form class="card space-y-3 p-4" aria-label="DMR receive level" onsubmit={saveLevel}>
+    <h2 class="text-base font-semibold">DMR receive level</h2>
+    <div class="max-w-xs">
+      <label class="label" for="au-vlevel">Level</label>
+      <select id="au-vlevel" class="input" bind:value={vl} disabled={!admin || vlBusy} data-testid="mm-vlevel">
+        {#each MMDVM_VOICE_LEVELS as db (db)}<option value={db}>{voiceLevelLabel(db)}</option>{/each}
+      </select>
+    </div>
+    <p class="text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
+    {#if admin}
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="btn btn-primary" type="submit" disabled={vlBusy || vl === vlSaved}>{vlBusy ? 'Saving…' : 'Save'}</button>
+        {#if vl !== vlSaved}<span class="badge" role="status">Unsaved changes</span>{/if}
+      </div>
+    {/if}
+    <p class="text-xs text-muted">Applies from the next call. No restart needed.</p>
+  </form>
+  <section class="card mt-4 space-y-2 p-4" aria-label="Analog audio" data-testid="mm-analog-note">
+    <h2 class="text-base font-semibold">Level meters, test tone and AGC</h2>
+    <p class="text-sm text-muted">The hat passes DMR calls as digital frames, so the level meters, test tone and AGC are for analog radios (SHARI or a USB interface) and are not used here. The DMR receive level above sets how loud network calls are on your radio.</p>
+  </section>
+{:else}
 <section class="card space-y-3 p-4" aria-label="Tuning">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-base font-semibold">Tuning</h2>
@@ -239,6 +284,7 @@
     <section class="card mt-4 space-y-3 p-4" aria-label="AGC">
       <h2 class="text-base font-semibold">AGC</h2>
       <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way.</p>
+      <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear. It is not used on the MMDVM hat, which passes DMR calls as digital frames: use the DMR receive level there.</p>
       <fieldset class="space-y-3" disabled={!admin}>
         {#each [{ key: 'radioAgc', label: 'Radio → network', f: AGC_TARGET_FIELDS[0]! }, { key: 'modeAgc', label: 'Network → radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.key)}
           {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
@@ -273,3 +319,4 @@
     </details>
   </form>
 {:else}<p class="mt-4 text-sm text-muted">Loading…</p>{/if}
+{/if}

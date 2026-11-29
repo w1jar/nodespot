@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, isShari, pinError, radioBody, resolveInterface } from '../../lib/radio';
-  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, MMDVM_VOICE_LEVELS, MMDVM_VOICE_LEVEL_HELP, voiceLevelLabel, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -103,13 +103,6 @@
       </select>
       <p class="mt-1 text-xs text-muted">The hat runs one mode, in simplex. YSF, NXDN and P25 are implemented but not tested on the air.</p>
     </div>
-    <div>
-      <label class="label" for="rt-mm-vlevel">DMR receive level</label>
-      <select id="rt-mm-vlevel" class="input" bind:value={mf.voiceLevelDb} data-testid="mm-vlevel">
-        {#each MMDVM_VOICE_LEVELS as db (db)}<option value={db}>{voiceLevelLabel(db)}</option>{/each}
-      </select>
-      <p class="mt-1 text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
-    </div>
     {#if mf.hatMode === 'p25'}
     <div>
       <label class="label" for="rt-mm-nac">P25 NAC</label>
@@ -123,6 +116,7 @@
     </div>
     {/if}
   </div>
+  <p class="text-xs text-muted">The DMR receive level is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. With Allow transmit off the node only receives: it sends the hat the frequency with the transmit power at 0, so it never transmits. With it on (DMR hat only; YSF, NXDN and P25 never transmit), the RF power below is what the hat transmits at; test into a dummy load at a low power first.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>

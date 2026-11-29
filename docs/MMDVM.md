@@ -349,15 +349,19 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | DMR ID and ESSID | DMR ID from Station; ESSID (two digits, 01 to 99) makes the repeater ID |
 | Network per slot | M5: which mode and target each slot links to |
 | Allow transmit | Off by default; see Regulatory |
-| DMR receive level | `voiceLevelDb`, -24 to 0 dB, default 0; see below |
+| DMR receive level | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
 
 #### DMR receive level
 
-Some handhelds are too loud on network DMR calls sent by the hat, even at their lowest volume. The DMR receive level (`voiceLevelDb`, in Settings > Station > Radio) lowers those calls: 0 dB (the default) sends them as received, and the steps go down to -24 dB.
+Some handhelds are too loud on network DMR calls sent by the hat, even at their lowest volume. The DMR receive level (`voiceLevelDb`, on Settings > Station > Audio, saved with its own Save button) lowers those calls: 0 dB (the default) sends them as received, and the steps go down to -24 dB.
 
 It does this without decoding any audio. Each AMBE+2 voice frame carries a 5-bit gain index, and the receiving decoder works out the loudness from it (the gain of a frame is its table value plus half the gain of the frame before). The node rewrites only that index in each frame, choosing the value that makes the radio's decoder land on the original level minus the setting, and tracks both decoders' state so the error does not build up. The other 44 bits of the frame stay as they were, and the frame is then protected and sent as usual. Erasure and tone frames are passed through untouched.
 
 Only DMR network calls that the hat transmits to your radio are changed. Calls the hat hears from your radio and sends to the network are not touched, and the other hat modes and your other channels are not affected. Very quiet talkers cannot be lowered below the codec's minimum gain, so a faint call may be a little louder than the setting says. The setting is applied live, from the next call; no restart is needed. Tested on air: -9 dB is a subtle drop; -12 to -24 dB lowers calls more clearly.
+
+On a node with the MMDVM hat, the Audio tab shows this setting in place of the analog level meters, test tone and AGC. AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR, YSF and the other digital modes decoded by the software AMBE vocoder. Radio to network evens out your transmissions; network to radio evens out the stations you hear. It is not used on the MMDVM hat, which passes DMR calls as digital frames: use the DMR receive level there.
+
+The software vocoder path matters only when a mode needs it: calls in the hat's own mode (DMR on the default hat) are passed as raw frames, and the AGC never touches them.
 
 ### Pages
 

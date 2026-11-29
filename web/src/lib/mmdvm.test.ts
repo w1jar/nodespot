@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
-import type { ModemInfo } from './types.ts';
+import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
 const modem = (o: Partial<ModemInfo>): ModemInfo => ({
@@ -44,6 +44,23 @@ test('DMR receive level', () => {
   assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /receive level/);
   assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /receive level/);
   assert.equal(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -24 }), '');
+});
+
+test('saving only the DMR receive level', () => {
+  const stored = { device: '/dev/ttyAMA0', rxFreqHz: 441456789, allowTx: true, txInvert: false, rxLevel: 40, txLevel: 60, voiceLevelDb: -6 };
+  assert.deepEqual(withVoiceLevel(stored, -12), { ...stored, voiceLevelDb: -12 });
+  const zero = withVoiceLevel(stored, 0);
+  assert.equal('voiceLevelDb' in zero, false);
+  assert.deepEqual(zero, { device: '/dev/ttyAMA0', rxFreqHz: 441456789, allowTx: true, txInvert: false, rxLevel: 40, txLevel: 60 });
+  assert.deepEqual(withVoiceLevel(undefined, -3), { voiceLevelDb: -3 });
+  assert.deepEqual(withVoiceLevel(undefined, 0), {});
+  assert.equal(stored.voiceLevelDb, -6); // the input is not changed
+  const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: stored }, advanced: { hangMs: 500 }, id: {} } as unknown as Station;
+  const b = voiceLevelBody(st, -18);
+  assert.deepEqual(b.radio.mmdvm, { ...stored, voiceLevelDb: -18 });
+  assert.equal(b.radio.preset, 'mmdvm');
+  assert.deepEqual(b.advanced, st.advanced);
+  assert.equal(b.callsign, 'N0CALL');
 });
 
 test('validation', () => {

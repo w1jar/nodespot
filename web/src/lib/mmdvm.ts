@@ -1,5 +1,5 @@
 // The MMDVM modem (the mmdvm radio preset): the settings form and the status card's texts. Pure functions, tested in mmdvm.test.ts.
-import type { MMDVMConfig, ModemFlags, ModemInfo, RFPrepareResult } from './types';
+import type { MMDVMConfig, ModemFlags, ModemInfo, RFPrepareResult, Station } from './types';
 
 export const MMDVM_PRESET = 'mmdvm';
 export const MMDVM_DEFAULT_DEVICE = '/dev/serial0';
@@ -147,6 +147,17 @@ export function modemRXText(m: ModemInfo | null | undefined): string {
     case 'detect': return 'Not receiving: no receive frequency is set';
     default: return '';
   }
+}
+
+/** The stored modem settings with only the DMR receive level changed: 0 leaves the field out, every other field stays as stored. */
+export function withVoiceLevel(c: MMDVMConfig | undefined, db: number): MMDVMConfig {
+  const { voiceLevelDb: _old, ...rest } = c ?? {};
+  return db ? { ...rest, voiceLevelDb: db } : rest;
+}
+
+/** The station to save for a new DMR receive level: the station as stored, with only radio.mmdvm.voiceLevelDb changed. */
+export function voiceLevelBody(st: Station, db: number): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withVoiceLevel(st.radio.mmdvm, db) } };
 }
 
 /** The status line of the modem card. */

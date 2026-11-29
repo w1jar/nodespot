@@ -212,6 +212,8 @@ Press Show advanced audio settings for the levels and fixed gains:
 - **AGC maximum gain (dB)**: the most it may raise a quiet voice, 0 to 30, default 18.
 - **Node audio gain (dB)** and **Network audio gain (dB)**: a fixed gain of -20 to 20 dB, default 0. It is applied before the AGC.
 
+The DV engine's AGC is separate from the node's: the node's AGC (Settings > Station > Audio) works on audio through an analog radio and is not used on the MMDVM hat, which passes DMR calls as digital frames.
+
 With the defaults the audio from your node is not changed, and the audio from the network is levelled by the AGC; switch Network audio AGC (to node) off to pass it through unchanged. Changes apply at once, without a restart.
 
 The Digital modes card shows two small level meters, "To network" and "From network", and a summary of the last transmission in each direction: the speech level, the peak, and a verdict. The verdict is Low when the speech is more than 10 dB under the target, High when it is more than 8 dB over it, and Clipping when any frame clipped; otherwise OK. The verdict uses the configured target even with the AGC off. With the AGC on, the summary also shows the level after it.
