@@ -113,6 +113,8 @@ export interface ModeField {
   stationDefault?: 'callsign' | 'dmrId' | 'nxdnId';
   /** Appended to the station value shown as the placeholder (EchoLink uses "-L" after the callsign). */
   stationSuffix?: string;
+  /** The key of a select field whose chosen option, ending in a suffix in parentheses ("Repeater (-R)"), replaces stationSuffix. */
+  stationSuffixFrom?: string;
   /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
   hostList?: 'bm' | 'dmr-other';
 }

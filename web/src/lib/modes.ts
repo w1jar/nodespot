@@ -75,15 +75,30 @@ export function savePayload(fields: ModeField[], draft: Record<string, string>):
 export type StationValues = Pick<Station, 'callsign' | 'dmrId' | 'nxdnId'>;
 
 /** The station value a field falls back to, as the form shows it ("" when the station has none). */
-export function stationValue(f: ModeField, st?: StationValues): string {
+export function stationValue(f: ModeField, st?: StationValues, draft?: Record<string, string>): string {
   if (!f.stationDefault || !st) return '';
   const v = f.stationDefault === 'callsign' ? (st.callsign ?? '').trim().toUpperCase() : st[f.stationDefault] ? String(st[f.stationDefault]) : '';
-  return v ? v + (f.stationSuffix ?? '') : '';
+  return v ? v + stationSuffix(f, draft) : '';
+}
+
+/** The suffix added to the station value: the one in parentheses at the end of the chosen option of the field's
+ * stationSuffixFrom select ("Repeater (-R)" gives "-R"), else the field's stationSuffix. */
+export function stationSuffix(f: ModeField, draft?: Record<string, string>): string {
+  const m = f.stationSuffixFrom ? /\((-[A-Za-z0-9]+)\)\s*$/.exec(draft?.[f.stationSuffixFrom] ?? '') : null;
+  return m ? m[1] : f.stationSuffix ?? '';
+}
+
+/** The warning under an explicit EchoLink callsign without -L or -R ("" for an empty one, or any other field). */
+export function callsignWarning(f: ModeField, value: string): string {
+  if (f.key !== 'callsign' || f.stationSuffix !== '-L') return '';
+  const v = value.trim().toUpperCase();
+  if (!v || /-[LR]$/.test(v)) return '';
+  return 'Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R.';
 }
 
 /** The hint under a field that falls back to the station: "from station: N0CALL", or what to set when the station has none. */
-export function stationHint(f: ModeField, st?: StationValues): string {
-  const v = stationValue(f, st);
+export function stationHint(f: ModeField, st?: StationValues, draft?: Record<string, string>): string {
+  const v = stationValue(f, st, draft);
   if (v) return `from station: ${v}`;
   const what = f.stationDefault === 'callsign' ? 'callsign' : f.stationDefault === 'nxdnId' ? 'NXDN ID' : 'DMR ID';
   return st ? `the station has no ${what} yet` : 'empty uses the station value';

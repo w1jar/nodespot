@@ -24,7 +24,15 @@ DEB_VERSION ?= $(if $(GIT_TAG),$(patsubst v%,%,$(GIT_TAG)),$(DEV_VERSION))
 DEB_LDFLAGS  = -s -w -X main.version=$(DEB_VERSION)
 ARCHES      := arm64 amd64 armhf
 
-.PHONY: print-version web build build-arm64 build-armhf test vet demo clean deb deb-pkg debs
+.PHONY: print-version web build build-arm64 build-armhf test vet demo clean deb deb-pkg debs manual manual-screenshots
+
+# docs/MANUAL.md: retake the screenshots from the web mock (docs/images/manual/*.png), then rebuild docs/nodespot-manual.pdf.
+# Needs Playwright with Chromium and web/node_modules. Rerun "make manual" whenever the UI changes.
+manual-screenshots:
+	node scripts/manual-screenshots.mjs
+
+manual: manual-screenshots
+	node scripts/manual-pdf.mjs
 
 web:
 	cd web && npm ci && npm run build

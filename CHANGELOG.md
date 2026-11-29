@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.7] - 2026-11-29
+## [1.0.8] - 2026-11-29
 
 ### Changed
 - The Pi's boot files (`cmdline.txt`, `config.txt`) are now edited by one shared code path for the MMDVM hat, the I2C display and the SA818 serial port setup: the same `/boot/firmware` or `/boot` detection and the same `.nodespot-orig` backup of each file's first original.
@@ -32,6 +32,18 @@ Release notes are taken from the section of the tag being released
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
 - MMDVM hat: a "DMR receive level" setting (`voiceLevelDb`, Settings > Station > Audio, 0, -3, -6, -9, -12, -18 or -24 dB, default 0 dB as received) lowers the network DMR calls the hat transmits to your radio, for handhelds that are too loud even at their lowest volume. Only the 5-bit gain field of each AMBE+2 voice frame is rewritten, with no audio decode, so the radio's decoder lands on the original level minus the setting; the rest of the frame, erasure and tone frames, calls from the radio to the network and the other hat modes are untouched. Very quiet talkers cannot go below the codec's minimum. It is part of the saved settings and backups, and applies from the next call without a restart. Tested on air: -9 dB gave a subtle but audible drop; use -12 to -24 dB for a bigger one. See docs/MMDVM.md.
+
+## [1.0.7] - 2026-11-29
+
+### Added
+- EchoLink node type setting: "Simplex link (-L)" (the default) or "Repeater (-R)". With an empty EchoLink callsign the login uses the station callsign plus that suffix, and the placeholder in the form follows the choice. Saved configs without the setting keep logging in as -L.
+- A warning (not a block) under an EchoLink callsign without -L or -R: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R."
+- Installation and configuration manual (docs/MANUAL.md) with screenshots, and a PDF of it (docs/nodespot-manual.pdf, rebuilt with make manual).
+- The project page (GitHub Pages) links to the manual and its PDF.
+
+### Changed
+- The EchoLink callsign and password help explain that CALLSIGN-L and CALLSIGN-R are separate EchoLink registrations with their own passwords, to be validated at echolink.org, not the phone app's callsign.
+- When the EchoLink directory refuses the login, the mode shows a clear message with the callsign used and what to check, instead of the raw directory reply. Network errors keep their own message and are still retried.
 
 ## [1.0.6] - 2026-11-29
 
