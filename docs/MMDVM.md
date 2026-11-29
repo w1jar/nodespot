@@ -357,7 +357,7 @@ Some handhelds are too loud on network DMR calls sent by the hat, even at their 
 
 It does this without decoding any audio. Each AMBE+2 voice frame carries a 5-bit gain index, and the receiving decoder works out the loudness from it (the gain of a frame is its table value plus half the gain of the frame before). The node rewrites only that index in each frame, choosing the value that makes the radio's decoder land on the original level minus the setting, and tracks both decoders' state so the error does not build up. The other 44 bits of the frame stay as they were, and the frame is then protected and sent as usual. Erasure and tone frames are passed through untouched.
 
-Only DMR network calls that the hat transmits to your radio are changed. Calls the hat hears from your radio and sends to the network are not touched, and the other hat modes and your other channels are not affected. Very quiet talkers cannot be lowered below the codec's minimum gain, so a faint call may be a little louder than the setting says. The setting is applied live, from the next call; no restart is needed. It has not been tested on the air yet.
+Only DMR network calls that the hat transmits to your radio are changed. Calls the hat hears from your radio and sends to the network are not touched, and the other hat modes and your other channels are not affected. Very quiet talkers cannot be lowered below the codec's minimum gain, so a faint call may be a little louder than the setting says. The setting is applied live, from the next call; no restart is needed. Tested on air: -9 dB is a subtle drop; -12 to -24 dB lowers calls more clearly.
 
 ### Pages
 
