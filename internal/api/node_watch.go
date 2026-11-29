@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -37,6 +38,8 @@ type Node interface {
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
 	ModemStatus(ctx context.Context) (node.ModemInfo, error)
 	ModemReset(ctx context.Context) (node.ModemInfo, error)
+	DisplayStatus(ctx context.Context) (display.Status, error)
+	DisplayTest(ctx context.Context) (display.Status, error)
 	TestTone(ctx context.Context, seconds float64, stop bool) (node.Status, error)
 	Reload(ctx context.Context) (node.Status, error)
 	SearchDirectory(ctx context.Context, name, q string, limit int) (mode.DirResult, error)

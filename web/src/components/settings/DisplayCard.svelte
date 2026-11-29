@@ -1,0 +1,178 @@
+<script lang="ts">
+  // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen. Early preview, not tested on hardware yet.
+  // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
+  // The card starts from the station as saved now and changes only `display`, so the other Radio settings are kept.
+  import { api } from '../../lib/api';
+  import { isAdmin, refreshNode } from '../../lib/store.svelte';
+  import { toast, toastError } from '../../lib/toast.svelte';
+  import {
+    DISPLAY_ADDRESSES, DISPLAY_BRIGHTNESS, DISPLAY_CONTROLLERS, DISPLAY_IDLE_ACTIONS, DISPLAY_TYPES, MAX_DISPLAY_BUS, MAX_IDLE_MINUTES,
+    NEXTION_BAUDS, NEXTION_LAYOUTS, NEXTION_MODEM_PORT, NEXTION_PORTS,
+    displayConfig, displayDirty, displayError, displayForm, displayStatusLine, i2cPrepareText, withDisplay,
+  } from '../../lib/display';
+  import type { DisplayForm } from '../../lib/display';
+  import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult } from '../../lib/types';
+
+  let { onsaved }: { onsaved?: () => void } = $props();
+  const admin = $derived(isAdmin());
+  const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
+  let saved = $state<DisplayConfig | undefined>(undefined), loaded = $state(false), mmdvm = $state(false);
+  let f = $state<DisplayForm>(displayForm(undefined));
+  let status = $state<DisplayStatus | null>(null), bus = $state<I2CDeviceCheck | null>(null), prep = $state<I2CPrepareResult | null>(null);
+  let err = $state(''), busy = $state('');
+
+  const dirty = $derived(loaded && displayDirty(saved, f));
+  const line = $derived(displayStatusLine(status, bus));
+  const reboot = $derived(!!prep?.rebootNeeded || !!bus?.rebootNeeded);
+  const chip = $derived(DISPLAY_CONTROLLERS.find((c) => c.value === f.controller));
+  const nextion = $derived(f.type === 'nextion');
+  const layout = $derived(NEXTION_LAYOUTS.find((c) => c.value === f.nextion.layout));
+  const ports = $derived(mmdvm ? [NEXTION_MODEM_PORT, ...NEXTION_PORTS] : NEXTION_PORTS);
+
+  async function load() {
+    try {
+      const st = await api.station();
+      saved = st.display; f = displayForm(saved); err = ''; loaded = true; mmdvm = st.radio?.preset === 'mmdvm';
+    } catch (e) { toastError(e); }
+    await poll(); await checkBus();
+  }
+  async function poll() { try { status = await api.display(); } catch { status = null; } }
+  async function checkBus() { try { bus = (await api.radioDeviceCheck()).i2c ?? null; } catch { bus = null; } }
+  $effect(() => {
+    load();
+    const t = setInterval(poll, 3000);
+    return () => clearInterval(t);
+  });
+
+  async function save(ev: Event) {
+    ev.preventDefault();
+    err = displayError(f);
+    if (err) return;
+    busy = 'save';
+    try {
+      const fresh = await api.station();
+      await api.saveStation(withDisplay(fresh, displayConfig(f)));
+      await refreshNode(); await load(); onsaved?.(); toast('Display settings saved');
+    } catch (e) { toastError(e); } finally { busy = ''; }
+  }
+  async function test() {
+    busy = 'test';
+    try { status = await api.displayTest(); toast(nextion ? 'Showing the test message for about 10 seconds' : 'Showing the test pattern for about 10 seconds'); }
+    catch (e) { toastError(e); } finally { busy = ''; }
+  }
+  async function prepare() {
+    busy = 'prepare';
+    try { prep = await api.displayPrepare(); toast(i2cPrepareText(prep), prep.rebootNeeded ? 'info' : 'ok', 7000); await checkBus(); }
+    catch (e) { toastError(e); } finally { busy = ''; }
+  }
+</script>
+
+<section class="card mt-4 space-y-4 p-4" aria-label="Display" data-testid="display-card">
+  <div class="flex flex-wrap items-center gap-2">
+    <h2 class="text-base font-semibold">Display</h2>
+    <span class="badge">Early preview</span>
+    {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
+  </div>
+  <p class="text-xs text-muted">A small I2C OLED (128x64) or a Nextion screen that shows the callsign, the time and the mode, and who is talking during a call. Not tested on hardware yet. Wiring, the Nextion layouts and the other kinds of displays are in docs/DISPLAY.md.</p>
+  <p class="text-sm" class:text-ok={line.tone === 'ok'} class:text-warn={line.tone === 'warn'} class:text-danger={line.tone === 'bad'} class:text-muted={line.tone === 'muted'} role="status" data-testid="display-status">{line.text}</p>
+  {#if reboot && !nextion}<p class="text-sm text-warn" role="status" data-testid="display-reboot">Reboot the Pi to turn on the I2C bus.</p>{/if}
+
+  {#if loaded}
+    <form class="space-y-4" onsubmit={save}>
+      <fieldset class="space-y-4" disabled={!admin}>
+        <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={f.enabled} data-testid="display-enabled" /><span>Use the display<span class="block text-xs text-muted">Off by default. Applies at once.</span></span></label>
+
+        <div>
+          <label class="label" for="dp-type">Kind of display</label>
+          <select id="dp-type" class="input" bind:value={f.type}>{#each DISPLAY_TYPES as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+          <p class="mt-1 text-xs text-muted">{DISPLAY_TYPES.find((c) => c.value === f.type)?.help}</p>
+        </div>
+
+        {#if nextion}
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div class="sm:col-span-2">
+            <label class="label" for="dp-port">Port</label>
+            <input id="dp-port" class="input font-mono" list="dp-ports" bind:value={f.nextion.port} placeholder={mmdvm ? 'modem' : '/dev/ttyUSB0'} autocomplete="off" spellcheck="false" />
+            <datalist id="dp-ports">{#each ports as p (p)}<option value={p}></option>{/each}</datalist>
+          </div>
+          <div>
+            <label class="label" for="dp-baud">Speed (baud)</label>
+            <select id="dp-baud" class="input tabular-nums" bind:value={f.nextion.baud} disabled={f.nextion.port === NEXTION_MODEM_PORT}>{#each NEXTION_BAUDS as b (b)}<option value={b}>{b}</option>{/each}</select>
+          </div>
+        </div>
+        <p class="-mt-2 text-xs text-muted">
+          {#if mmdvm}<span class="font-mono">modem</span> sends through the MMDVM hat's own serial port (the header the screen plugs into). {/if}A port of the Pi or a USB serial adapter is a device such as <span class="font-mono">/dev/ttyAMA0</span> or <span class="font-mono">/dev/ttyUSB0</span>; it must not be the modem's own port.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="dp-layout">Layout</label>
+            <select id="dp-layout" class="input" bind:value={f.nextion.layout}>{#each NEXTION_LAYOUTS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+          </div>
+          <div>
+            <label class="label" for="dp-nb">Brightness (0-100)</label>
+            <input id="dp-nb" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={f.nextion.brightness} placeholder="50" />
+          </div>
+          <div>
+            <label class="label" for="dp-nib">Idle brightness (0-100)</label>
+            <input id="dp-nib" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={f.nextion.idleBrightness} placeholder="20" />
+          </div>
+        </div>
+        <p class="-mt-2 text-xs text-muted">The layout must be the one you flashed on the screen. {layout?.help ?? ''} Brightness is used during a call, idle brightness while nothing is happening.</p>
+        <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.nextion.clock} />Show the date and time when idle</label>
+        {:else}
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="dp-chip">Chip</label>
+            <select id="dp-chip" class="input" bind:value={f.controller}>{#each DISPLAY_CONTROLLERS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+          </div>
+          <div>
+            <label class="label" for="dp-addr">Address</label>
+            <select id="dp-addr" class="input font-mono" bind:value={f.address}>{#each DISPLAY_ADDRESSES as a (a)}<option value={a}>{a}</option>{/each}</select>
+          </div>
+          <div>
+            <label class="label" for="dp-bus">I2C bus</label>
+            <input id="dp-bus" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={MAX_DISPLAY_BUS} step="1" bind:value={f.bus} placeholder="1" />
+          </div>
+        </div>
+        {#if chip?.help}<p class="-mt-2 text-xs text-muted">{chip.help} Find the address with <span class="font-mono">sudo i2cdetect -y 1</span>.</p>{/if}
+
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label class="label" for="dp-bright">Brightness</label>
+            <select id="dp-bright" class="input" bind:value={f.brightness}>{#each DISPLAY_BRIGHTNESS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+          </div>
+          <div>
+            <label class="label" for="dp-idle">Idle after (minutes)</label>
+            <input id="dp-idle" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={MAX_IDLE_MINUTES} step="1" bind:value={f.idleMinutes} placeholder="0" />
+          </div>
+          <div>
+            <label class="label" for="dp-action">Then</label>
+            <select id="dp-action" class="input" bind:value={f.idleAction} disabled={f.idleMinutes === '' || f.idleMinutes === 0}>{#each DISPLAY_IDLE_ACTIONS as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select>
+          </div>
+        </div>
+        <p class="-mt-2 text-xs text-muted">Dimming or turning the display off after a quiet time protects the screen from burn-in. A call wakes it. 0 keeps it as it is.</p>
+
+        <div class="flex flex-wrap gap-x-6 gap-y-2">
+          <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.rotate180} />Rotate 180 degrees</label>
+          <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={f.invert} />Invert (dark on light)</label>
+        </div>
+        {/if}
+      </fieldset>
+
+      {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
+      {#if admin}
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn btn-primary btn-sm" type="submit" disabled={!!busy || !dirty} data-testid="display-save">{busy === 'save' ? 'Saving…' : 'Save'}</button>
+          <button class="btn btn-sm btn-bad-outline" type="button" disabled={!!busy || !dirty} onclick={() => { f = displayForm(saved); err = ''; }}>Revert</button>
+          <button class="btn btn-sm btn-accent-outline" type="button" disabled={!!busy || !status?.enabled || dirty} onclick={test} data-testid="display-test">{busy === 'test' ? 'Showing…' : nextion ? 'Show test message' : 'Show test pattern'}</button>
+          {#if !nextion}<button class="btn btn-sm btn-accent-outline" type="button" disabled={!!busy || !bus} onclick={prepare} data-testid="display-prepare">{busy === 'prepare' ? 'Preparing…' : 'Prepare I2C'}</button>{/if}
+        </div>
+        {#if nextion}
+          <p class="text-xs text-muted">The test message needs the screen to be on and saved. If the screen shows nothing or the wrong things, check the speed and that the layout matches the one flashed.</p>
+        {:else}
+          <p class="text-xs text-muted">If the picture is shifted or garbled, switch the chip. The test pattern needs the display to be on and saved. Prepare I2C turns the Pi's I2C bus on and loads its driver at boot; it changes nothing when that is done, and a reboot is needed once.</p>
+        {/if}
+      {/if}
+    </form>
+  {:else}<p class="text-sm text-muted">Loading…</p>{/if}
+</section>

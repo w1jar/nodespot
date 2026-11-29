@@ -219,3 +219,13 @@ func (f *fakeSys) RFPrepare(context.Context) (helper.RFPrepareResult, error) {
 func (f *fakeSys) RFDeviceCheck(context.Context) (helper.RFDeviceCheck, error) {
 	return helper.RFDeviceCheck{Pi: true, Device: "/dev/serial0", LinkTarget: "ttyAMA0", Exists: true, NodeAccess: true}, nil
 }
+
+func (f *fakeSys) I2CPrepare(_ context.Context, bus int, addr uint8) (helper.I2CPrepareResult, error) {
+	f.rec(fmt.Sprintf("i2c-prepare %d 0x%02x", bus, addr))
+	return helper.I2CPrepareResult{Model: "Raspberry Pi 4 Model B Rev 1.5", Changes: []string{"Set dtparam=i2c_arm=on under [all] in config.txt"},
+		RebootNeeded: true, Reasons: []string{"The boot settings changed"}}, nil
+}
+func (f *fakeSys) I2CDeviceCheck(_ context.Context, bus int, addr uint8) (helper.I2CDeviceCheck, error) {
+	return helper.I2CDeviceCheck{Pi: true, Device: fmt.Sprintf("/dev/i2c-%d", bus), Exists: true, NodeAccess: true,
+		ConfigEnabled: true, Address: fmt.Sprintf("0x%02x", addr), Found: addr == 0x3d}, nil
+}

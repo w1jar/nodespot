@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -266,6 +267,20 @@ func (c *Client) ModemStatus(ctx context.Context) (ModemInfo, error) {
 func (c *Client) ModemReset(ctx context.Context) (ModemInfo, error) {
 	var out ModemInfo
 	err := c.Call(ctx, OpModemReset, nil, &out)
+	return out, err
+}
+
+// DisplayStatus reports the I2C display.
+func (c *Client) DisplayStatus(ctx context.Context) (display.Status, error) {
+	var out display.Status
+	err := c.Call(ctx, OpDisplayStatus, nil, &out)
+	return out, err
+}
+
+// DisplayTest shows the display's test pattern for a few seconds.
+func (c *Client) DisplayTest(ctx context.Context) (display.Status, error) {
+	var out display.Status
+	err := c.Call(ctx, OpDisplayTest, nil, &out)
 	return out, err
 }
 

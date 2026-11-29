@@ -45,6 +45,9 @@ type Ops struct {
 	// RF holds the boot files and devices of rf-prepare and
 	// rf-device-check (sys_rf.go); the zero value means the defaults.
 	RF RFPaths
+	// I2C holds the modules directory and probes of i2c-prepare and
+	// i2c-device-check (sys_i2c.go); the zero value means the defaults.
+	I2C I2CPaths
 	// Host info fallbacks of host-status (injectable for tests): the
 	// static hostname file, the kernel hostname and the PATH lookup.
 	HostnameFile string

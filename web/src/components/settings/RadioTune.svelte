@@ -12,6 +12,7 @@
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
   import RadioTimers from './RadioTimers.svelte';
+  import DisplayCard from './DisplayCard.svelte';
   import ModemCard from './ModemCard.svelte';
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
@@ -179,5 +180,6 @@
 {#if st && mmdvm}<ModemCard />{/if}
 
 <RadioTimers onsaved={load} />
+<DisplayCard onsaved={load} />
 
 <p class="mt-4 text-xs text-muted">Receive and transmit levels, the test tone and the AGC are on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>

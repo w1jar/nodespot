@@ -36,6 +36,7 @@ DeviceAllow=char-alsa rw
 DeviceAllow=char-hidraw rw
 DeviceAllow=char-ttyUSB rw
 DeviceAllow=char-ttyAMA rw
+DeviceAllow=char-i2c rw
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

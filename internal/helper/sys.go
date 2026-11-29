@@ -32,6 +32,8 @@ type SysRequest struct {
 	WebPortAction string `json:"webPortAction,omitempty"`
 	// wifi-* (sys_wifi.go).
 	Wifi *WifiRequest `json:"wifi,omitempty"`
+	// i2c-* (sys_i2c.go).
+	I2C *I2CRequest `json:"i2c,omitempty"`
 }
 
 type sysHandler func(o *Ops, ctx context.Context, req *SysRequest) (any, error)

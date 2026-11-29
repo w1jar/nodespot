@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -62,6 +63,8 @@ const (
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
 	OpModemStatus   = "modem_status"         // -> ModemInfo (never the modem's unique ID)
 	OpModemReset    = "modem_reset"          // -> ModemInfo (closes and reopens the MMDVM modem)
+	OpDisplayStatus = "display_status"       // -> display.Status
+	OpDisplayTest   = "display_test"         // -> display.Status (shows the test pattern for about 10 s)
 	OpTestTone      = "test_tone"            // {seconds?, stop?} -> Status (seconds 0: 5, at most 10)
 	OpAutosetRx     = "autoset_rx"           // {cancel?} -> AutosetStatus (starts, or cancels, the receive auto-set)
 	OpAutosetStat   = "autoset_status"       // -> AutosetStatus
@@ -74,9 +77,17 @@ const (
 
 // Server serves the control API on a Unix socket.
 type Server struct {
-	e     *Engine
-	log   *slog.Logger
-	allow func(uid int) bool
+	e       *Engine
+	log     *slog.Logger
+	allow   func(uid int) bool
+	display DisplayControl
+}
+
+// DisplayControl is the running display (a *display.Runner): its status and
+// the test pattern.
+type DisplayControl interface {
+	Status() display.Status
+	Test() error
 }
 
 // ServerOptions configures a Server.
@@ -85,6 +96,9 @@ type ServerOptions struct {
 	// own uid; the socket's mode and group do the rest).
 	Allow func(uid int) bool
 	Log   *slog.Logger
+	// Display is the node's display, if it runs one. Without it the status
+	// follows the saved settings and the test pattern is refused.
+	Display DisplayControl
 }
 
 // NewServer returns a control server for e.
@@ -96,7 +110,7 @@ func NewServer(e *Engine, o ServerOptions) *Server {
 		me := os.Getuid()
 		o.Allow = func(uid int) bool { return uid == 0 || uid == me }
 	}
-	return &Server{e: e, log: o.Log, allow: o.Allow}
+	return &Server{e: e, log: o.Log, allow: o.Allow, display: o.Display}
 }
 
 // Listen creates the Unix socket at path with mode 0660, replacing a stale
@@ -329,6 +343,16 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.RadioInfo(), nil
 	case OpModemStatus:
 		return e.ModemInfo(), nil
+	case OpDisplayStatus:
+		return s.displayStatus(), nil
+	case OpDisplayTest:
+		if s.display == nil {
+			return nil, errors.New("this node has no display support running")
+		}
+		if err := s.display.Test(); err != nil {
+			return nil, err
+		}
+		return s.displayStatus(), nil
 	case OpModemReset:
 		if err := e.ResetModem(); err != nil {
 			return nil, err
@@ -398,4 +422,22 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return nil, errors.New("no op")
 	}
 	return nil, fmt.Errorf("unknown op %q", req.Op)
+}
+
+// displayStatus is the display's state: the runner's, or, without one, what
+// the saved settings say.
+func (s *Server) displayStatus() display.Status {
+	if s.display != nil {
+		return s.display.Status()
+	}
+	c := s.e.Config().Station.Display.Resolved()
+	if c.Type == display.TypeNextion {
+		return display.Status{
+			Type: c.Type, Enabled: c.Enabled, Port: c.Nextion.Port, Baud: c.Nextion.Baud, Layout: c.Nextion.Layout,
+		}
+	}
+	return display.Status{
+		Type: display.TypeOLED, Enabled: c.Enabled, Controller: c.Controller, Bus: c.Bus,
+		Address: fmt.Sprintf("0x%02x", c.Address),
+	}
 }

@@ -242,6 +242,9 @@ type Driver struct {
 	hq         [][]byte
 	hatCall    uint64
 	hatDropped atomic.Uint64
+
+	// ser is the serial passthrough to the hat's own port (serial.go).
+	ser serialPass
 }
 
 type txSlot struct {
@@ -618,6 +621,7 @@ func (d *Driver) session(ctx context.Context) error {
 		d.hq, d.hatCall = nil, 0
 		d.st.Open, d.st.TX = false, false
 		d.mu.Unlock()
+		d.serialClear()
 		close(done)
 		_ = port.Close()
 		wg.Wait()
@@ -942,6 +946,8 @@ func (d *Driver) onFrame(f Frame) {
 		d.st.CarrierDetect = s.Flags&FlagCD != 0 && d.proto >= 2
 		d.st.Space = d.space
 		d.st.LastStatus = time.Now()
+	case CmdSerialData:
+		d.serialIn(f.Payload)
 	case CmdACK:
 	case CmdNAK:
 		_, err := ParseAck(f)
@@ -1027,6 +1033,9 @@ func (d *Driver) playout(w *writer) error {
 		// next burst arrives.
 		out = append(out, DMRStart(false), SetMode(ModeIdle))
 		d.started = false
+	}
+	if f := d.serialFrameLocked(now); f != nil {
+		out = append(out, f)
 	}
 	d.mu.Unlock()
 	return w.write(out...)

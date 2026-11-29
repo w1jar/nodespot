@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, InputLevel, ModemInfo, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -155,6 +155,12 @@ export const api = {
   /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
   radioPrepare: () => req<RFPrepareResult>('POST', '/radio/prepare'),
   radioDeviceCheck: () => req<RFDeviceCheck>('GET', '/radio/device-check'),
+  /** The small I2C display: found or not, and why. Admin. */
+  display: () => req<DisplayStatus>('GET', '/display'),
+  /** Shows the test pattern for about ten seconds; refused while the display is off in the settings. Admin. */
+  displayTest: () => req<DisplayStatus>('POST', '/display/test'),
+  /** Turns the Pi's I2C bus on; says whether a reboot is needed. Admin. */
+  displayPrepare: () => req<I2CPrepareResult>('POST', '/display/prepare'),
   /** Keys the transmitter with a 1 kHz tone for `seconds` (1 to 10; unset is 5). Admin. */
   testTone: (seconds?: number) => req<NodeJSON>('POST', '/radio/tone', seconds ? { seconds } : undefined),
   stopTestTone: () => req<NodeJSON>('DELETE', '/radio/tone'),

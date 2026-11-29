@@ -368,12 +368,14 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - **Settings > Station > Station:** callsign, DMR ID (already there), plus the ESSID.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; the Allow transmit switch; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
 - **Modes page:** the existing BrandMeister, TGIF and DMR settings. With a duplex hat, a slot choice per mode (M5). Cross-mode modes (ASL, EchoLink, YSF, Parrot) show whether the software AMBE vocoder is installed.
+- **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
 
 ### API
 
 - `GET /api/radio/modem`: board, firmware, protocol version, state, flags, buffer space.
 - `POST /api/radio/modem/reset` and `POST /api/radio/prepare`: through the helper.
+- `GET /api/display`, `POST /api/display/test` and `POST /api/display/prepare`: the status display, see [DISPLAY.md](DISPLAY.md).
 - `/api/station` and `/api/modes/{mode}` gain the RF fields (ESSID, slot per mode). Document them in `docs/API.md` when built.
 
 ### Backup and restore

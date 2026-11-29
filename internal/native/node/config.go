@@ -50,6 +50,8 @@ type Station struct {
 	// AudioTuned records that the receive audio was tuned (or the reminder
 	// dismissed) for one radio interface. The node sets it; see AudioTuned.
 	AudioTuned *AudioTuned `json:"audioTuned,omitempty"`
+	// Display is the optional I2C OLED; see DisplayConfig.
+	Display *DisplayConfig `json:"display,omitempty"`
 }
 
 // AudioTuned remembers that the node's receive audio has been tuned: by
@@ -498,6 +500,7 @@ func (c *Config) Normalize() {
 	if r.MMDVM != nil {
 		r.MMDVM.Device = strings.TrimSpace(r.MMDVM.Device)
 	}
+	c.Station.Display.normalize()
 	if a := c.Station.Active; a != nil {
 		a.Mode = strings.ToLower(strings.TrimSpace(a.Mode))
 		if a.Mode == "" {
@@ -545,6 +548,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	errs = append(errs, r.MMDVM.validate()...)
+	errs = append(errs, st.Display.validate(&st.Radio)...)
 	if r.PTTGPIO < 0 || r.PTTGPIO > 4 {
 		errs = append(errs, errors.New("radio: PTT GPIO must be 1 to 4"))
 	} else if _, err := r.Interface(true); err != nil {

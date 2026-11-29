@@ -81,7 +81,33 @@ func (s *Server) handleRFDeviceCheck(w http.ResponseWriter, r *http.Request, _ s
 		s.systemError(w, err)
 		return
 	}
-	writeJSON(w, 200, c)
+	out := rfDeviceCheckOut{RFDeviceCheck: c}
+	// The I2C bus of the display is part of the same check; a failure there
+	// leaves it out rather than failing the serial check.
+	if ih, ok := s.d.SysHost.(I2CHost); ok && ih != nil {
+		bus, addr := s.displayWiring(r)
+		if ic, err := ih.I2CDeviceCheck(r.Context(), bus, addr); err == nil {
+			out.I2C = &ic
+		}
+	}
+	// A Nextion screen's port is checked the same way.
+	if s.d.Node != nil {
+		ctx, cancel := nodeCtx(r)
+		if st, err := s.d.Node.DisplayStatus(ctx); err == nil {
+			out.Nextion = s.nextionCheck(ctx, st)
+		}
+		cancel()
+	}
+	writeJSON(w, 200, out)
+}
+
+// rfDeviceCheckOut is the device check: the serial port of the hat and, when
+// the helper can check it, the display's I2C bus.
+type rfDeviceCheckOut struct {
+	helper.RFDeviceCheck
+	I2C *helper.I2CDeviceCheck `json:"i2c,omitempty"`
+	// Nextion is the way to a Nextion screen, when one is set up.
+	Nextion *NextionCheck `json:"nextion,omitempty"`
 }
 
 // handleRFPrepare frees the Pi's UART for the hat (serial console off,

@@ -117,7 +117,7 @@ const resolved = () => {
   return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818 };
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
-let modemReopens = 0, piPrepared = false;
+let modemReopens = 0, piPrepared = false, i2cPrepared = false;
 const mockModem = () => {
   const on = (station.radio as Record<string, any>).preset === 'mmdvm';
   const base = { configured: on, running: on, connected: on, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
@@ -547,7 +547,22 @@ export function mockApi(): Plugin {
         }
         if (p === '/radio/device-check' && m === 'GET') {
           if (!isAdmin) return forbid();
-          return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'] });
+          return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'], i2c: { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/i2c-1', exists: i2cPrepared, owner: 'root', group: 'i2c', mode: 'Dcrw-rw----', nodeAccess: i2cPrepared, configEnabled: i2cPrepared, address: '0x3c', found: i2cPrepared, rebootNeeded: false, problems: i2cPrepared ? [] : ['I2C is not turned on yet (Prepare I2C)'] }, nextion: { port: 'modem', modem: true, exists: true, hatPresent: true } });
+        }
+        if (p === '/display' && m === 'GET') {
+          if (!isAdmin) return forbid();
+          const d: Record<string, any> = (station as Record<string, any>).display ?? {};
+          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
+        }
+        if (p === '/display/test' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          return json(res, 200, { ok: true, seconds: 10 });
+        }
+        if (p === '/display/prepare' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          const changes = i2cPrepared ? [] : ['Set dtparam=i2c_arm=on in config.txt', 'Added i2c-dev to /etc/modules'];
+          i2cPrepared = true;
+          return json(res, 200, { changes, rebootNeeded: changes.length > 0 });
         }
         if (p === '/radio/prepare' && m === 'POST') {
           if (!isAdmin) return forbid();

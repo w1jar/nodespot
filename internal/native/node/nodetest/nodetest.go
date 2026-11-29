@@ -47,6 +47,9 @@ type Options struct {
 	// Modem, when set, is the MMDVM modem the engine reports (see
 	// [DemoModem]).
 	Modem node.Modem
+	// Display, when set, is the display the control server reports (a
+	// *display.Runner on a fake bus, or a stub).
+	Display node.DisplayControl
 }
 
 // Start builds the engine from cfg (nil: an empty config), starts it and
@@ -111,7 +114,7 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 		return nil, fmt.Errorf("nodetest: %w", err)
 	}
 	r.Engine, r.cancel = e, cancel
-	srv := node.NewServer(e, node.ServerOptions{Log: o.Log})
+	srv := node.NewServer(e, node.ServerOptions{Log: o.Log, Display: o.Display})
 	go func() {
 		defer close(r.done)
 		_ = srv.Serve(ctx, ln)

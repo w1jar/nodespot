@@ -48,6 +48,14 @@ configure_node_user() {
 	if getent group audio >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx audio; then
 		adduser nodespot-node audio >/dev/null
 	fi
+	# The I2C display (/dev/i2c-N, group i2c on Raspberry Pi OS). Other
+	# systems have no such group; create it so the udev rule has one.
+	if ! getent group i2c >/dev/null 2>&1; then
+		addgroup --system i2c >/dev/null 2>&1 || groupadd --system i2c >/dev/null 2>&1 || true
+	fi
+	if getent group i2c >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx i2c; then
+		adduser nodespot-node i2c >/dev/null
+	fi
 	if ! id -nG nodespot | tr ' ' '\n' | grep -qx nodespot-node; then
 		adduser nodespot nodespot-node >/dev/null
 	fi
@@ -61,7 +69,7 @@ configure_node_user() {
 	done
 	if command -v udevadm >/dev/null 2>&1; then
 		udevadm control --reload >/dev/null 2>&1 || true
-		udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=tty >/dev/null 2>&1 || true
+		udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=tty --subsystem-match=i2c-dev >/dev/null 2>&1 || true
 	fi
 }
 

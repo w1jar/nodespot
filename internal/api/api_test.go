@@ -54,6 +54,8 @@ type env struct {
 	eng  *schedules.Engine // with opts.schedules
 	// modem is the node's MMDVM modem (opts.modem).
 	modem node.Modem
+	// display is the node's display (opts.display).
+	display node.DisplayControl
 }
 
 type fakeClock struct {
@@ -91,6 +93,8 @@ type opts struct {
 	radioid *radioid.Manager
 	// modem gives the node an MMDVM modem.
 	modem node.Modem
+	// display gives the node a display.
+	display node.DisplayControl
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -117,7 +121,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -192,7 +196,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)

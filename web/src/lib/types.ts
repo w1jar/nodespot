@@ -190,6 +190,8 @@ export interface Station {
   };
   id: StationId;
   advanced: StationAdvanced;
+  /** The I2C display, see DisplayConfig. */
+  display?: DisplayConfig;
   active?: { mode: string; target?: Target };
 }
 /** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, RF power 100, color code 1, TX invert on, levels 50, transmit off. Frequencies in Hz. txInvert, rxLevel and txLevel are set in node.json only; the form keeps them. */
@@ -233,7 +235,59 @@ export interface RFDeviceCheck {
   model: string; pi: boolean; device: string; linkTarget?: string; exists: boolean; owner?: string; group?: string; mode?: string;
   nodeAccess: boolean; uartEnabled: boolean; btDisabled: boolean; consoleOnUart: boolean; consoleRunning: boolean;
   rebootNeeded: boolean; problems?: string[];
+  /** The display's I2C bus; absent when the helper cannot check it. */
+  i2c?: I2CDeviceCheck;
+  /** The way to a Nextion screen, when one is set up. */
+  nextion?: NextionCheck;
 }
+/** The display's I2C bus (part of the device check). `found` is true when something answers at `address`. */
+export interface I2CDeviceCheck {
+  model: string; pi: boolean; device: string; exists: boolean; owner?: string; group?: string; mode?: string;
+  nodeAccess: boolean; configEnabled: boolean; address: string; found: boolean; rebootNeeded: boolean; problems?: string[];
+}
+/** POST /api/display/prepare (admin): what turning the I2C bus on changed. */
+export interface I2CPrepareResult { model: string; changes: string[]; rebootNeeded: boolean; reasons?: string[] }
+/** A Nextion serial screen (station.display.nextion). Unset values take the defaults: 9600 baud, standard layout, brightness 50, idle brightness 20, clock on. The port has no default. */
+export interface NextionConfig {
+  /** "modem" (the MMDVM hat's own port, through the modem driver) or a serial device such as /dev/ttyAMA0. */
+  port?: string;
+  baud?: number;
+  /** "standard", "l2" or "l3": the layout flashed on the screen. */
+  layout?: string;
+  /** 0 to 100: during a call, and while idle. */
+  brightness?: number; idleBrightness?: number;
+  clock?: boolean;
+}
+/** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
+export interface DisplayConfig {
+  enabled?: boolean;
+  /** "oled" (default) or "nextion". */
+  type?: string;
+  nextion?: NextionConfig;
+  /** "ssd1306" (0.96 inch) or "sh1106" (1.3 inch). */
+  controller?: string;
+  bus?: number;
+  /** "0x3c" or "0x3d". */
+  address?: string;
+  rotate180?: boolean;
+  /** "low", "medium" or "high". */
+  brightness?: string;
+  invert?: boolean;
+  /** Minutes without a call before the display dims or blanks; 0 or unset is never. */
+  idleMinutes?: number;
+  /** "dim" or "blank". */
+  idleAction?: string;
+}
+/** GET /api/display (admin). `found` is true while the display answers. */
+export interface DisplayStatus {
+  type?: string; enabled: boolean; found: boolean; error?: string; controller?: string; bus?: number; address?: string; testing: boolean;
+  /** Nextion: the port, its speed and the layout. */
+  port?: string; baud?: number; layout?: string;
+  /** Nextion: whether the way to the screen is there. */
+  nextion?: NextionCheck;
+}
+/** Whether the way to a Nextion screen is there: for a serial port that the device exists, for "modem" that the MMDVM hat is present. */
+export interface NextionCheck { port: string; modem: boolean; exists: boolean; hatPresent: boolean; problem?: string }
 /** The settings of a radio interface (a preset's defaults, or what runs). */
 export interface RadioInterface {
   preset: string; audio: boolean; pttPin: number; pttActiveLow: boolean; cos: string; cosActiveLow: boolean;

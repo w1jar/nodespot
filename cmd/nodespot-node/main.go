@@ -28,6 +28,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/display"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -124,6 +125,9 @@ func run(args []string, stderr io.Writer) (code int) {
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
 		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged,
 	}
+	// The display reaches the hat's own serial port through the modem driver
+	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
+	var hatSerial display.ModemSerial
 	if rinfo.Interface.Preset == radio.PresetMMDVM {
 		ms := cfg.Station.Radio.MMDVM.Resolved()
 		mctx, cancelModem := context.WithCancel(ctx)
@@ -133,6 +137,7 @@ func run(args []string, stderr io.Writer) (code int) {
 			mr.stop()
 		}()
 		opts.Modem, opts.ModemConfig = mr.d, ms
+		hatSerial = mr.d
 		opts.RF = mr.ep
 	}
 	e, err := node.New(cfg, opts)
@@ -154,7 +159,16 @@ func run(args []string, stderr io.Writer) (code int) {
 		log.Error("control", "err", err)
 		return 1
 	}
-	srv := node.NewServer(e, node.ServerOptions{Allow: allowed(), Log: log})
+	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
+	// default); a missing display is a status, never a failure.
+	disp := display.NewManager(e.DisplaySource(node.CachedIP(node.LocalIP, 15*time.Second)), func() display.ModemSerial { return hatSerial })
+	dctx, cancelDisplay := context.WithCancel(ctx)
+	displayDone := make(chan struct{})
+	go func() {
+		defer close(displayDone)
+		disp.Run(dctx)
+	}()
+	srv := node.NewServer(e, node.ServerOptions{Allow: allowed(), Log: log, Display: disp})
 	go func() {
 		if err := srv.Serve(ctx, ln); err != nil {
 			log.Error("control", "err", err)
@@ -169,6 +183,11 @@ func run(args []string, stderr io.Writer) (code int) {
 	defer clock.Stop()
 	e.Run(ctx, clock)
 	log.Info("stopping")
+	cancelDisplay() // switches the panel off
+	select {
+	case <-displayDone:
+	case <-time.After(2 * time.Second):
+	}
 	if restart.Load() {
 		return exitRestart
 	}
