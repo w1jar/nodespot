@@ -6,7 +6,7 @@ Section: net
 Maintainer: nodespot <noreply@users.noreply.github.com>
 Installed-Size: 29247
 Depends: systemd, adduser, git
-Filename: pool/beta/a/nodespot/nodespot_1.0.4_armhf.deb
+Filename: pool/main/a/nodespot/nodespot_1.0.4_armhf.deb
 Size: 9234914
 MD5sum: 11d8cb0a6113e9abae6fa08aafbc5e85
 SHA1: d6cff9e9f5dea08e0a777b19a92f71e9c475c986
