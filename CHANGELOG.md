@@ -3,14 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.3] - 2026-11-28
+## [1.0.4] - 2026-11-29
 
 ### Changed
 - MMDVM hat vocoder badges now depend on the hat mode (the correction to the entry below: with the default DMR hat, YSF and NXDN pass RF calls as raw AMBE frames too). With a DMR, YSF or NXDN hat, ASL, EchoLink, P25 and M17 would need the software AMBE vocoder; with a P25 hat, BrandMeister, TGIF, DMR, YSF and NXDN would. D-Star is out of scope.
 - MMDVM hat: the "Needs vocoder" badge and the "no voice until the AMBE vocoder is installed" toast no longer show for any mode with the mmdvm preset. BrandMeister, TGIF and DMR pass RF calls as raw AMBE frames, so they need no vocoder; every other mode shows a muted "RF calls not passed in this preview" badge instead. Without the mmdvm preset nothing changes.
 
 ### Fixed
-- DMR+ and TGIF callers now show their callsign from the radioid.net list instead of only the DMR ID. The Homebrew-style networks send the DMR ID as the source text, which was taken for a callsign and kept the list from filling in the real one; a source that is just the DMR ID is now treated as no callsign, as for calls heard on the radio. BrandMeister, which sends a real callsign, is unchanged.
 - MMDVM hat: an RF call heard while no mode is selected was dropped silently (the log said "no mode on the slot can carry it") and never showed as a talker. It now shows as "via RF" in Now calling and Last heard, with the note "No mode selected: this call is not passed on", and the log says "RF call not passed on: no mode is selected (select BrandMeister, TGIF or another DMR network)". Nothing is sent anywhere, and the call ends on its terminator or the timeouts. A selected mode that cannot carry RF calls keeps its own message and shows no talker. Tested on air with BrandMeister.
 - MMDVM hat: changing the TX timeout (`advanced.txTimeoutS`) or the hang time in Settings did not reach the hat until nodespot-node was restarted. Both are now applied to the RF endpoint and the modem driver as soon as they are saved. Tested on air with BrandMeister: lowering the timeout without a restart cut a long call at the new value.
 - MMDVM hat: an RF call heard before the DMR network had logged in was shown as talking but silently lost. The node now refuses it, and the log says "not logged in yet".
@@ -27,6 +26,13 @@ Release notes are taken from the section of the tag being released
 - API: `GET /api/radio/modem`, `POST /api/radio/modem/reset`, `GET /api/radio/device-check` and `POST /api/radio/prepare` (admin). The modem's unique ID is never shown or returned.
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
+## [1.0.3] - 2026-11-29
+
+### Changed
+- Modes: the DMR networks are listed BrandMeister, TGIF, DMR.
+
+### Fixed
+- DMR+ and TGIF callers now show their callsign from the radioid.net list instead of only the DMR ID. These networks send the DMR ID as the source text, which was taken for a callsign and kept the list from filling in the real one. BrandMeister, which sends a real callsign, is unchanged.
 
 ## [1.0.2] - 2026-11-27
 
