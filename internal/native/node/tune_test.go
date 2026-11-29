@@ -1,6 +1,7 @@
 package node
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -133,5 +134,83 @@ func TestMigrateDefaultReflector(t *testing.T) {
 	}
 	if _, ok := g.e.Config().Modes[mode.P25].Values["address"]; ok {
 		t.Error("the old key was kept")
+	}
+}
+
+// Connect A, connect B, Disconnect: Last is B, the tune is unlinked, and
+// activating the mode again does not connect. A restart keeps it all.
+func TestDisconnectKeepsLastTarget(t *testing.T) {
+	tp := filepath.Join(t.TempDir(), "tune.json")
+	g := newRigAt(t, quietConfig(), tp)
+	ctx := context.Background()
+	g.sel(mode.YSF, &mode.Target{ID: "A"})
+	if err := g.e.Connect(ctx, mode.Target{ID: "B"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	last := func(e *Engine) *mode.Target {
+		for _, mi := range e.Modes() {
+			if mi.Name == mode.YSF {
+				return mi.Last
+			}
+		}
+		return nil
+	}
+	if l := last(g.e); l == nil || l.ID != "B" {
+		t.Fatalf("last = %+v, want B", l)
+	}
+	if tn, _ := g.e.tuneOf(mode.YSF); !tn.Unlinked || tn.Target == nil || tn.Target.ID != "B" {
+		t.Fatalf("tune = %+v", tn)
+	}
+	n := len(g.fake(mode.YSF).Connects())
+	g.sel(mode.BM, nil)
+	g.sel(mode.YSF, nil)
+	if c := g.fake(mode.YSF).Connects(); len(c) != n {
+		t.Fatalf("connected after an explicit disconnect: %+v", c)
+	}
+	if err := g.e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// Restart: still Last B, no auto-connect.
+	g2 := newRigAt(t, g.e.Config(), tp)
+	if l := last(g2.e); l == nil || l.ID != "B" {
+		t.Fatalf("last after restart = %+v", l)
+	}
+	if c := g2.fake(mode.YSF).Connects(); len(c) != 0 {
+		t.Fatalf("auto-connected after restart: %+v", c)
+	}
+	// Reconnect to the same target, and a connect to another one, clear Unlinked.
+	for _, id := range []string{"B", "C"} {
+		if err := g2.e.Connect(ctx, mode.Target{ID: id}); err != nil {
+			t.Fatal(err)
+		}
+		if tn, _ := g2.e.tuneOf(mode.YSF); tn.Unlinked || tn.Target == nil || tn.Target.ID != id {
+			t.Fatalf("after connect %s: %+v", id, tn)
+		}
+		if err := g2.e.Disconnect(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestTuneFileShapes(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "tune.json")
+	in := map[string]Tune{"ysf": {Target: &mode.Target{ID: "B"}, Unlinked: true}}
+	if err := saveTunes(p, in); err != nil {
+		t.Fatal(err)
+	}
+	got, err := loadTunes(p)
+	if err != nil || got["ysf"].Target == nil || got["ysf"].Target.ID != "B" || !got["ysf"].Unlinked {
+		t.Fatalf("round trip: %+v %v", got, err)
+	}
+	old := `{"version":1,"modes":{"ysf":{"unlinked":true},"dmr":{"target":{"id":"91"}}}}`
+	if err := os.WriteFile(p, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = loadTunes(p)
+	if err != nil || !got["ysf"].Unlinked || got["ysf"].Target != nil || got["dmr"].Unlinked || got["dmr"].Target == nil {
+		t.Fatalf("old shapes: %+v %v", got, err)
 	}
 }

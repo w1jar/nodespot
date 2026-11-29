@@ -312,3 +312,25 @@ test('vocoderStartMs: jobStarted wins, else when the page first saw the job', ()
   assert.equal(vocoderStartMs({ ...v, jobStarted: 'garbage' }, 99), 99);
   assert.equal(vocoderStartMs(null, 99), 99);
 });
+
+import { needsModesRefresh } from './modes.ts';
+import type { NodeJSON } from './types';
+
+const nj = (active: string, state?: 'connected' | 'idle', id?: string): NodeJSON =>
+  ({ started: '', active, mode: active ? { mode: active, title: '', active: true, state: state ?? 'idle', target: id ? { id } : undefined } : undefined }) as unknown as NodeJSON;
+
+test('needsModesRefresh: first status or an empty list refreshes', () => {
+  assert.equal(needsModesRefresh(null, nj('ysf'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf'), nj('ysf'), false), true);
+});
+
+test('needsModesRefresh: a quiet poll does not refresh', () => {
+  assert.equal(needsModesRefresh(nj('ysf', 'connected', 'A'), nj('ysf', 'connected', 'A'), true), false);
+});
+
+test('needsModesRefresh: active mode, target and link changes refresh', () => {
+  assert.equal(needsModesRefresh(nj('ysf'), nj('bm'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf', 'connected', 'A'), nj('ysf', 'connected', 'B'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf', 'connected', 'B'), nj('ysf', 'idle'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf', 'idle'), nj('ysf', 'connected', 'A'), true), true);
+});

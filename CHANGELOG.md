@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.5] - 2026-11-29
+
+### Fixed
+- Modes page: after connecting to another target in the same mode and then disconnecting, "Last" showed the earlier target. The page now refreshes the modes when the link changes, and a disconnect keeps the last target for "Last" and Reconnect without reconnecting to it automatically.
+
 ## [1.0.4] - 2026-11-29
 
 ### Fixed

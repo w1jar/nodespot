@@ -239,7 +239,7 @@ func TestSelectSavesAndRestores(t *testing.T) {
 	if err := g2.e.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if tn, ok := g2.e.tuneOf(mode.BM); !ok || tn.Target != nil || !tn.Unlinked {
+	if tn, ok := g2.e.tuneOf(mode.BM); !ok || tn.Target == nil || tn.Target.ID != "3100" || !tn.Unlinked {
 		t.Fatalf("after disconnect tune = %+v", tn)
 	}
 	// An explicit disconnect survives a restart: the mode comes back
@@ -270,7 +270,7 @@ func TestReactivateReconnectsLastTarget(t *testing.T) {
 	if c := g.fake(mode.BM).Connects(); len(c) != 2 {
 		t.Fatalf("bm connects %+v after a repeated select", c)
 	}
-	// An explicit disconnect forgets the link; a later activation stays unlinked.
+	// An explicit disconnect keeps the target but a later activation stays unlinked.
 	if err := g.e.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}

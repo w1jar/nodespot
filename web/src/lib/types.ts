@@ -130,7 +130,7 @@ export interface ModeInfo {
   missing?: string[];
   /** The mode has saved settings of its own. */
   saved?: boolean;
-  /** The target the mode reconnects to when it becomes active (gone after an explicit disconnect). */
+  /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */
   last?: Target;
   active: boolean; status?: ModeStatus; error?: string;
 }
