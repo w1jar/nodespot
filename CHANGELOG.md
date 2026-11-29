@@ -5,6 +5,9 @@ Release notes are taken from the section of the tag being released
 
 ## [1.0.3] - 2026-11-29
 
+### Changed
+- Modes: the DMR networks are listed BrandMeister, TGIF, DMR.
+
 ### Fixed
 - DMR+ and TGIF callers now show their callsign from the radioid.net list instead of only the DMR ID. These networks send the DMR ID as the source text, which was taken for a callsign and kept the list from filling in the real one. BrandMeister, which sends a real callsign, is unchanged.
 
