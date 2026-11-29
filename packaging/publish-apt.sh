@@ -450,7 +450,8 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 </head><body>
 <header class="top"><div class="wrap">
 <a class="brand" href="#top" aria-label="nodespot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/></svg>nodespot</a>
-<a class="btn gh" href="https://github.com/w1jar/nodespot">GitHub</a>
+<a class="btn gh" href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">Manual</a>
+<a class="btn" href="https://github.com/w1jar/nodespot">GitHub</a>
 </div></header>
 <main class="wrap" id="top">
 <section class="hero">
@@ -460,7 +461,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <li class="badge">Latest release <b>@STABLE@</b></li>
 <li class="badge">Latest beta <b>@BETA@</b>@BETA_NOTE@</li>
 </ul>
-<p class="muted">Docs, screenshots and bug reports are on <a href="https://github.com/w1jar/nodespot">GitHub</a>.</p>
+<p class="muted">New to this? The <a href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">installation and configuration manual</a> (also as a <a href="https://github.com/w1jar/nodespot/blob/main/docs/nodespot-manual.pdf">PDF</a>) walks you through it, from writing the SD card to your first connection. Source and bug reports are on <a href="https://github.com/w1jar/nodespot">GitHub</a>.</p>
 </section>
 
 <section class="card" aria-labelledby="h-quick">
@@ -556,7 +557,7 @@ sudo apt update &amp;&amp; sudo apt install nodespot</code></pre><button type="b
 <p>Or install with <code>NODESPOT_CHANNEL=beta</code> (see the options above), or switch in Settings &rarr; Updates in the web UI. It is the same setting: it changes the suite in <code>/etc/apt/sources.list.d/nodespot.list</code>. Going back to <code>stable</code> does not downgrade: the node stays on the installed version until a release newer than it is promoted.</p>
 </section>
 </main>
-<footer><div class="wrap">nodespot &middot; <a href="https://github.com/w1jar/nodespot">GitHub</a> &middot; <a href="https://github.com/w1jar/nodespot/issues">Report a bug</a></div></footer>
+<footer><div class="wrap">nodespot &middot; <a href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">Manual</a> &middot; <a href="https://github.com/w1jar/nodespot">GitHub</a> &middot; <a href="https://github.com/w1jar/nodespot/issues">Report a bug</a></div></footer>
 <div class="sr" id="live" aria-live="polite" role="status"></div>
 <script>
 (function () {

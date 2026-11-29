@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+// Screenshots for docs/MANUAL.md, taken from the web UI's mock dev server (web/mock/plugin.ts).
+//
+//   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
+//
+// It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
+// N0CALL, node 1000 and *.example.net), signs in as admin/pass in the light theme and writes docs/images/manual/*.png
+// (device scale factor 2, cropped to the card or element). When the UI changes, rerun this script, then
+// "make manual" to rebuild the PDF. Needs Playwright with Chromium (found in node_modules or the global node root) and web/node_modules.
+//
+// The Raspberry Pi Imager pictures (imager-*.png) are supplied by the project owner; this script does not touch them.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { loadPlaywright } from './manual-playwright.mjs';
+const { chromium } = loadPlaywright();
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const out = join(root, 'docs/images/manual');
+mkdirSync(out, { recursive: true });
+
+const freePort = () => new Promise((ok, no) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); s.on('error', no); });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Start the Vite mock server with the given MOCK_* switches; returns { url, stop }. */
+async function mock(env = {}) {
+  const port = await freePort();
+  const child = spawn(join(root, 'web/node_modules/.bin/vite'), ['--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
+    cwd: join(root, 'web'), env: { ...process.env, VITE_MOCK: '1', ...env }, detached: true, stdio: 'ignore',
+  });
+  const url = `http://127.0.0.1:${port}/`;
+  for (let i = 0; i < 100; i++) { try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ } await sleep(300); }
+  return { url, stop: () => { try { process.kill(-child.pid, 'SIGTERM'); } catch { /* gone */ } } };
+}
+
+function optimize(file) {
+  const q = spawnSync('pngquant', ['--force', '--skip-if-larger', '--quality=70-95', '--ext', '.png', file], { stdio: 'ignore' });
+  if (!q.error) return;
+  // No pngquant: reduce to a 256 color palette with Pillow if there is one (UI screenshots have few colors).
+  spawnSync('python3', ['-c', 'import sys\nfrom PIL import Image\nf=sys.argv[1]\nim=Image.open(f).convert("RGB")\nim.quantize(256,method=Image.Quantize.MEDIANCUT,dither=Image.Dither.NONE).save(f,optimize=True)', file], { stdio: 'ignore' });
+}
+
+const made = [];
+async function save(target, name) {
+  const file = join(out, name + '.png');
+  await target.screenshot({ path: file });
+  optimize(file);
+  made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+}
+
+/** Screenshot of the box around the page heading and the card below it (login and setup pages are centered in a tall page). */
+async function saveCard(page, name) {
+  const b = await page.evaluate(() => {
+    const r = ['main h1', 'main .card'].map((q) => document.querySelector(q).getBoundingClientRect());
+    const x = Math.min(...r.map((a) => a.left)) - 16, y = Math.min(...r.map((a) => a.top)) - 16;
+    return { x: Math.max(0, x), y: Math.max(0, y), width: Math.max(...r.map((a) => a.right)) + 16 - Math.max(0, x), height: Math.max(...r.map((a) => a.bottom)) + 16 - Math.max(0, y) };
+  });
+  await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, name);
+}
+
+async function newPage(browser, base, width = 1280, height = 1500) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'light' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'light'); } catch { /* ignore */ } });
+  const page = await ctx.newPage();
+  await page.goto(base);
+  return page;
+}
+async function login(page) {
+  await page.locator('input').first().fill('admin');
+  await page.fill('input[type=password]', 'pass');
+  await page.click('button:has-text("Sign in")');
+  await page.waitForSelector('input[type=password]', { state: 'detached' });
+  await sleep(800);
+}
+async function go(page, base, hash, wait = 1800) { await page.goto(base + '#' + hash); await sleep(wait); }
+const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
+
+const browser = await chromium.launch();
+const servers = [];
+try {
+  // ---- Main mock: a node running ASL, untuned audio, a few favorites and a schedule.
+  const main = await mock(); servers.push(main);
+  let page = await newPage(browser, main.url);
+  await sleep(1200);
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await saveCard(page, 'login');
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await login(page);
+
+  // Dashboard
+  await go(page, main.url, '/');
+  await page.setViewportSize({ width: 1280, height: 940 });
+  await sleep(500);
+  await save(page, 'dashboard');
+  await page.setViewportSize({ width: 1280, height: 1500 });
+
+  // Settings, Station
+  await go(page, main.url, '/settings/station/station');
+  await save(section(page, 'Station'), 'settings-station');
+  await go(page, main.url, '/settings/station/radio');
+  await save(section(page, 'Interface'), 'radio-interface');
+  await save(section(page, 'Channel'), 'radio-channel');
+  await go(page, main.url, '/settings/station/audio');
+  await save(section(page, 'Tuning'), 'audio-tuning-receive');
+  await page.click('button[role=tab]:has-text("2. Transmit")');
+  await sleep(500);
+  await save(section(page, 'Tuning'), 'audio-tuning-transmit');
+  await go(page, main.url, '/settings/station/hostlists');
+  await save(page.locator('main'), 'host-lists');
+
+  // Modes
+  await go(page, main.url, '/modes?mode=allstar');
+  await save(section(page, 'Modes'), 'modes-row');
+  await save(page.locator('[data-testid=mode-panel]'), 'mode-asl');
+  await page.click('[data-testid=settings-section] button[aria-expanded]');
+  await sleep(500);
+  await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
+
+  for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
+    await go(page, main.url, `/modes?mode=${mode}`, 1500);
+    const box = page.locator('[data-testid=settings-section]');
+    if ((await box.locator('button[aria-expanded=false]').count()) > 0) { await box.locator('button[aria-expanded]').click(); await sleep(500); }
+    await save(page.locator('[data-testid=mode-panel]'), `mode-${name}`);
+  }
+  await go(page, main.url, '/modes?mode=echotest');
+  await save(page.locator('[data-testid=mode-panel]'), 'mode-parrot');
+
+  // Favorites dialog
+  await go(page, main.url, '/modes?mode=allstar');
+  await page.click('button:has-text("Add")');
+  await sleep(600);
+  await save(page.locator('dialog[open]').first(), 'favorite-dialog');
+  await page.keyboard.press('Escape');
+
+  // Schedules
+  await go(page, main.url, '/schedules');
+  await save(page.locator('main'), 'schedules');
+  await page.click('button:has-text("Add schedule")');
+  await sleep(600);
+  await save(page.locator('dialog[open]').first(), 'schedule-dialog');
+  await page.keyboard.press('Escape');
+
+  // Backup and restore, updates, diagnostics
+  await go(page, main.url, '/settings/maintenance/backup');
+  await save(section(page, 'Backup'), 'backup');
+  // The mock reports a 2.0.0 install; show the manual's version as installed and up to date instead (this page only).
+  await page.route('**/api/updates', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, installed: '1.0.7', candidate: '1.0.7', upgradable: false, notes: null, checked: new Date().toISOString() } });
+  });
+  await page.route('**/api/system', async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.0.7', updateAvailable: false, updateVersion: '' } });
+  });
+  await go(page, main.url, '/settings/system/updates');
+  await save(page.locator('main'), 'updates');
+  await page.unroute('**/api/updates'); await page.unroute('**/api/system');
+  await go(page, main.url, '/settings/maintenance/diagnostics');
+  await save(page.locator('main'), 'diagnostics');
+
+  // A phone-size view of the dashboard and the Modes page
+  const phone = await newPage(browser, main.url, 390, 900);
+  await sleep(1200); await login(phone);
+  await go(phone, main.url, '/');
+  await save(phone, 'dashboard-phone');
+  await go(phone, main.url, '/modes?mode=allstar');
+  await save(phone, 'modes-phone');
+  await phone.context().close();
+  await page.context().close();
+
+  // ---- First run: the setup page (admin account or restore) and "Set up your station".
+  const setup = await mock({ MOCK_SETUP: '1' }); servers.push(setup);
+  page = await newPage(browser, setup.url + '#/setup?code=123456', 1280, 560);
+  await sleep(1800);
+  await saveCard(page, 'setup-admin');
+  await page.setViewportSize({ width: 1280, height: 1100 });
+  await page.click('button[role=tab]:has-text("Restore from a backup")');
+  await sleep(500);
+  await saveCard(page, 'setup-restore');
+  await page.context().close();
+
+  const station = await mock({ MOCK_STATION_SETUP: '1' }); servers.push(station);
+  page = await newPage(browser, station.url, 1280, 1700);
+  await sleep(1200); await login(page).catch(() => {});
+  await sleep(1500);
+  await save(page.locator('main').last(), 'setup-station');
+  await page.context().close();
+
+  // ---- SHARI PiHat: the guided serial port setup.
+  const hat = await mock({ MOCK_PIHAT: '1' }); servers.push(hat);
+  page = await newPage(browser, hat.url);
+  await sleep(1200); await login(page);
+  await go(page, hat.url, '/settings/station/radio', 2500);
+  await save(section(page, 'Interface'), 'pihat-serial-setup');
+  await page.click('button:has-text("Prepare serial port")');
+  await sleep(1500);
+  await save(section(page, 'Interface'), 'pihat-serial-restart');
+  await page.context().close();
+} finally {
+  await browser.close();
+  for (const s of servers) s.stop();
+}
+
+// The Raspberry Pi Imager pictures (imager-*.png) are supplied by the project owner and are not made here.
+console.log('Wrote to docs/images/manual:\n  ' + made.join('\n  '));

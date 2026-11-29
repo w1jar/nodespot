@@ -10,6 +10,8 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 ![nodespot Dashboard, desktop](docs/images/dashboard-desktop.png)
 
+**New to this?** Read the illustrated [installation and configuration manual](docs/MANUAL.md) ([PDF](docs/nodespot-manual.pdf)). It goes from an empty SD card to a working node. Rebuild the screenshots and the PDF with `make manual` after the UI changes.
+
 ## Features
 
 - **Live dashboard** for every local node: links, keyed state (who is transmitting right now), connection time, mode, node information and the wider network, updated about once a second.
