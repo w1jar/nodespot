@@ -503,8 +503,10 @@ func (e *Engine) Disconnect(ctx context.Context) error {
 	if err := in.m.Disconnect(ctx); err != nil {
 		return fmt.Errorf("disconnecting %s: %w", in.name, err)
 	}
-	// An explicit disconnect: do not come back to the target.
-	return errors.Join(e.setTune(in.name, Tune{Unlinked: true}), e.persistActive(&Selection{Mode: in.name}))
+	// An explicit disconnect: keep the target for "Last" and Reconnect, but
+	// do not come back to it on activation.
+	kept, _ := e.tuneOf(in.name)
+	return errors.Join(e.setTune(in.name, Tune{Target: kept.Target, Unlinked: true}), e.persistActive(&Selection{Mode: in.name}))
 }
 
 // Connect connects the active mode to t.
