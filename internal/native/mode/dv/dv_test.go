@@ -506,8 +506,9 @@ func TestTalkerCallsignFromHeader(t *testing.T) {
 			}
 			<-fn.ran
 			fn.sink.Header(network.CallHeader{Call: 7, Src: tc.src, SrcID: 1234567, TG: 777})
-			waitFor(t, "talking", m.Talking)
-			if tk := m.Status().Talker; tk == nil || tk.Callsign != tc.want || tk.ID != 1234567 {
+			// rxOn (Talking) is set just before TalkStart: wait for the talker.
+			waitFor(t, "talker", func() bool { return m.Status().Talker != nil })
+			if tk := m.Status().Talker; tk.Callsign != tc.want || tk.ID != 1234567 {
 				t.Fatalf("talker %+v, want callsign %q and ID 1234567", tk, tc.want)
 			}
 		})

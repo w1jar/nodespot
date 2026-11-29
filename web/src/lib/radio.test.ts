@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -84,4 +84,15 @@ test('the mmdvm preset has no pins and keeps its modem settings', () => {
   const r: R = { preset: 'mmdvm', mmdvm: { baud: 460800 } };
   pickPreset(r, 'uri');
   assert.equal(r.preset, 'uri'); assert.deepEqual(r.mmdvm, { baud: 460800 });
+});
+
+test('audio warning only for audio presets on a 32-bit board', () => {
+  const on = { audioUnsupported: true, audioUnsupportedReason: 'Analog radio interfaces are not supported on 32-bit boards.' };
+  assert.match(audioWarning(on, presets[0].defaults), /not supported on 32-bit boards/);
+  assert.match(audioWarning(on, presets[1].defaults), /32-bit/);
+  assert.equal(audioWarning(on, presets[2].defaults), '');
+  assert.equal(audioWarning(on, undefined), '');
+  assert.equal(audioWarning({}, presets[0].defaults), '');
+  assert.equal(audioWarning({ audioUnsupported: false }, presets[0].defaults), '');
+  assert.match(audioWarning({ audioUnsupported: true }, presets[0].defaults), /32-bit/);
 });
