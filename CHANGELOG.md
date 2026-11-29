@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.7] - 2026-11-29
+
+### Added
+
+- Installation and configuration manual (docs/MANUAL.md) with screenshots, and a PDF of it (docs/nodespot-manual.pdf, rebuilt with make manual).
+
 ## [1.0.6] - 2026-11-29
 
 ### Added
