@@ -354,7 +354,9 @@ setup_admin() {
 
 	# The service creates the data directory and database on its first start.
 	n=0
-	while [ ! -f "$datadir/nodespot.db" ] && [ "$n" -lt "${NODESPOT_WAIT:-10}" ]; do
+	told=
+	while [ ! -f "$datadir/nodespot.db" ] && [ "$n" -lt "${NODESPOT_WAIT:-60}" ]; do
+		if [ "$n" -eq 3 ] && [ -z "$told" ]; then told=1; say "waiting for nodespot to start (up to a minute on slow boards)..."; fi
 		sleep 1
 		n=$((n + 1))
 	done
@@ -374,7 +376,8 @@ setup_admin() {
 
 	if no_users; then
 		n=0
-		while [ ! -s "$datadir/setup-code" ] && [ "$n" -lt "${NODESPOT_WAIT:-10}" ]; do
+		while [ ! -s "$datadir/setup-code" ] && [ "$n" -lt "${NODESPOT_WAIT:-60}" ]; do
+			if [ "$n" -eq 3 ] && [ -z "$told" ]; then told=1; say "waiting for nodespot to start (up to a minute on slow boards)..."; fi
 			sleep 1
 			n=$((n + 1))
 		done
