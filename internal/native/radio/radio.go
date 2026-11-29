@@ -99,10 +99,19 @@ type Config struct {
 	// InitialVolumes, when not nil, sets the sound chip mixer at Open.
 	InitialVolumes *Volumes
 
-	// SA818Port overrides the serial port search; SA818StatePath is the file
-	// the applied settings are saved to (default sa818.DefaultStatePath).
+	// SA818Port is the SA818's serial port: "usb", "uart", "auto", a /dev
+	// path, or empty for the USB bridge. Open takes the port from the
+	// resolved interface instead (Overrides.SA818Port picks it there);
+	// ProgramSA818 uses this field. SA818StatePath is the file the applied
+	// settings are saved to (default sa818.DefaultStatePath).
 	SA818Port      string
 	SA818StatePath string
+
+	// ProcRoot defaults to /proc (the kernel command line and the board
+	// model); tests point it at a fake tree.
+	ProcRoot string
+	// ProbeSA818 replaces the UART probe (default sa818.Probe), for tests.
+	ProbeSA818 func(path string) error
 }
 
 // Info says what Open found and how it set the interface up.
@@ -120,9 +129,55 @@ type Info struct {
 	USBID    string `json:"usbId,omitempty"`
 	Product  string `json:"product,omitempty"`
 	BusPath  string `json:"busPath,omitempty"`
-	// SHARI is true when the detected hardware looks like a SHARI: a CM108B
-	// chip, or any supported chip beside the SA818's serial bridge.
+	// SHARI is true when the detected hardware looks like an SA818 radio
+	// board: a CM108B chip, any supported chip beside the SA818's serial
+	// bridge, or one with an SA818 answering on the Pi's UART. The name is
+	// kept for API compatibility.
 	SHARI bool `json:"shari"`
+	// SerialBridge is true when the SA818's CH340 USB serial bridge is
+	// plugged in.
+	SerialBridge bool `json:"serialBridge,omitempty"`
+	// Guess is the preset detection suggests (shari-usb, shari-pihat or
+	// none); the automatic preset resolves to it. See AutoPreset.
+	Guess Preset `json:"guess,omitempty"`
+	// UART describes the Pi's serial port, when detection looked at it (a
+	// Raspberry Pi with no USB serial bridge).
+	UART *UARTInfo `json:"uart,omitempty"`
+	// SA818Device is the serial device the SA818 is reached on with the
+	// interface in use, and SA818DeviceError why none was found. Both are
+	// empty without an SA818.
+	SA818Device      string `json:"sa818Device,omitempty"`
+	SA818DeviceError string `json:"sa818DeviceError,omitempty"`
+}
+
+// UARTInfo is what detection found on the Pi's serial port.
+type UARTInfo struct {
+	// Device is the device looked at (/dev/serial0, else ttyAMA0 or ttyS0)
+	// and Target the UART serial0 points to ("ttyAMA0"), when known.
+	Device string `json:"device"`
+	Target string `json:"target,omitempty"`
+	// Exists is false when the UART is not enabled (no device node).
+	Exists bool `json:"exists"`
+	// Console is the console= argument of the kernel command line that puts
+	// a login console on the UART; empty when there is none.
+	Console string `json:"console,omitempty"`
+	// Probed is true when an AT+DMOCONNECT was sent, and Answered when an
+	// SA818 replied. Reason says why it was not probed, or what went wrong.
+	Probed   bool   `json:"probed"`
+	Answered bool   `json:"answered"`
+	Reason   string `json:"reason,omitempty"`
+}
+
+// AutoPreset is what the automatic preset stands for with this hardware: the
+// guess, else the SHARI USB when the hardware looks like a SHARI, else none.
+func (i Info) AutoPreset() Preset {
+	switch {
+	case i.Guess != "":
+		return i.Guess
+	case i.SHARI:
+		return PresetSHARIUSB
+	}
+	return PresetNone
 }
 
 // Volumes is a pair of mixer positions, 0 to 1.

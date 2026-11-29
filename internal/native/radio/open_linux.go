@@ -10,8 +10,14 @@ import (
 )
 
 // Detect looks for a supported interface chip and says whether it looks like
-// a SHARI. It never opens anything.
-func Detect(cfg Config) (Info, error) {
+// an SA818 radio board, and which. It never opens anything, so it does not
+// probe the Pi's UART.
+func Detect(cfg Config) (Info, error) { return detect(cfg, false) }
+
+// detect is Detect; with probeUART, on a Raspberry Pi with a sound chip and
+// no USB serial bridge, it sends one AT+DMOCONNECT to the Pi's UART (unless
+// the console is on it) to tell a SHARI PiHat from a plain interface.
+func detect(cfg Config, probeUART bool) (Info, error) {
 	var info Info
 	found, err := cm108.Discover(cfg.SysRoot, cfg.DevRoot, cfg.BusPath)
 	if err != nil {
@@ -23,8 +29,33 @@ func Detect(cfg Config) (Info, error) {
 	info.Detected = true
 	info.Chip, info.USBID, info.Product, info.BusPath = found.Chip, found.ID.String(), found.Product, found.BusPath
 	_, serialErr := sa818.FindPort(cfg.SysRoot, cfg.DevRoot)
-	info.SHARI = found.Chip == "CM108B" || serialErr == nil
+	info.SerialBridge = serialErr == nil
+	if !info.SerialBridge {
+		info.UART = cfg.inspectUART(probeUART)
+	}
+	info.Guess = guessPreset(info.Chip, info.SerialBridge, info.UART)
+	info.SHARI = info.Guess != PresetNone
 	return info, nil
+}
+
+func probeSA818(path string) error { return sa818.Probe(path, sa818.ProbeTimeout) }
+
+// SA818Port resolves a port choice (see Config.SA818Port) to a device. It
+// refuses a UART that carries the kernel console, so nothing is ever written
+// to a login console.
+func SA818Port(cfg Config, choice string) (sa818.ResolvedPort, error) {
+	env := sa818.PortEnv{DevRoot: cfg.devRoot(), Exists: fileExists,
+		FindUSB: func() (string, error) { return sa818.FindPort(cfg.SysRoot, cfg.DevRoot) }}
+	res, err := sa818.SelectPort(choice, env)
+	if err != nil {
+		return res, err
+	}
+	if res.Kind == sa818.KindUART {
+		if c := cfg.uartConsole(res.Path); c != "" {
+			return res, fmt.Errorf("sa818: the kernel console is on %s (%s); prepare the serial port and reboot first", res.Path, c)
+		}
+	}
+	return res, nil
 }
 
 // Open detects the interface (USB sound chip, hidraw node, ALSA card), picks
@@ -34,15 +65,22 @@ func Detect(cfg Config) (Info, error) {
 // is filled in either way. It does not program the SA818; see
 // [ProgramSA818].
 func Open(cfg Config) (Radio, Info, error) {
-	info, derr := Detect(cfg)
+	info, derr := detect(cfg, cfg.Preset == PresetAuto)
 	if derr != nil && !errors.Is(derr, ErrNoRadio) && cfg.Preset != PresetAuto && cfg.Preset != PresetNone {
 		return nil, info, derr
 	}
-	iface, err := Resolve(cfg.Preset, cfg.Overrides, info.SHARI)
+	iface, err := ResolveAuto(cfg.Preset, cfg.Overrides, info.AutoPreset())
 	if err != nil {
 		return nil, info, fmt.Errorf("radio: %w", err)
 	}
 	info.Interface = iface
+	if iface.SA818 {
+		if res, err := SA818Port(cfg, iface.SA818Port); err != nil {
+			info.SA818DeviceError = err.Error()
+		} else {
+			info.SA818Device = res.Path
+		}
+	}
 	if !iface.Audio {
 		return NewFake(), info, nil
 	}
@@ -106,18 +144,16 @@ func Open(cfg Config) (Radio, Info, error) {
 	return New(Parts{Capture: capt, Playback: play, PTT: keyer, Mixer: mix}), info, nil
 }
 
-// ProgramSA818 finds the module's serial port, programs it with s and saves
-// the applied settings to cfg.SA818StatePath (default /etc/nodespot/sa818.json).
+// ProgramSA818 finds the module's serial port (cfg.SA818Port: the USB bridge,
+// the Pi's UART or a path; see [SA818Port]), programs it with s and saves the
+// applied settings to cfg.SA818StatePath (default /etc/nodespot/sa818.json).
 // It opens and closes the port itself, so it can run while the radio is open.
 func ProgramSA818(cfg Config, s sa818.Settings) error {
-	path := cfg.SA818Port
-	if path == "" {
-		var err error
-		if path, err = sa818.FindPort(cfg.SysRoot, cfg.DevRoot); err != nil {
-			return err
-		}
+	res, err := SA818Port(cfg, cfg.SA818Port)
+	if err != nil {
+		return err
 	}
-	port, err := sa818.OpenSerial(path)
+	port, err := sa818.OpenSerial(res.Path)
 	if err != nil {
 		return err
 	}

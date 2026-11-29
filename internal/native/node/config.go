@@ -62,8 +62,9 @@ type AudioTuned struct {
 	// At is when it was recorded (RFC 3339).
 	At time.Time `json:"at"`
 	// Interface identifies the hardware it was recorded for: the interface
-	// preset in use and the sound chip's USB id, "shari:0d8c:0012" (see
-	// HardwareID).
+	// preset in use and the sound chip's USB id, "shari-usb:0d8c:0012" (see
+	// HardwareID). A record from before 1.0.6 says "shari:" and counts for
+	// the SHARI USB.
 	Interface string `json:"interface"`
 	// Dismissed is true when an admin dismissed the reminder instead of tuning.
 	Dismissed bool `json:"dismissed,omitempty"`
@@ -78,7 +79,17 @@ func HardwareID(i radio.Info) string {
 // Tuned reports whether the audio counts as tuned (or dismissed) for the
 // hardware hw.
 func (s Station) Tuned(hw string) bool {
-	return s.AudioTuned != nil && s.AudioTuned.Interface == hw
+	return s.AudioTuned != nil && canonicalHardwareID(s.AudioTuned.Interface) == canonicalHardwareID(hw)
+}
+
+// canonicalHardwareID reads the preset of a hardware id by its current name,
+// so a record made with the legacy "shari" preset matches the SHARI USB.
+func canonicalHardwareID(hw string) string {
+	p, id, ok := strings.Cut(hw, ":")
+	if !ok {
+		return hw
+	}
+	return string(radio.Canonical(radio.Preset(p))) + ":" + id
 }
 
 // legacyTuned reports whether a config without an AudioTuned record shows the
@@ -105,8 +116,10 @@ type Selection struct {
 // RadioConfig is the radio: which USB interface preset it is, the pins of
 // the sound chip and, when the interface has an SA818 module, its channel.
 type RadioConfig struct {
-	// Preset is "shari", "uri" or "none". Missing means the SHARI when one
-	// is detected, otherwise none (the behavior before presets existed).
+	// Preset is "shari-usb", "shari-pihat", "sa818", "uri" or "none"; the
+	// old "shari" is read as "shari-usb". Missing means the SA818 radio
+	// board detection guesses, otherwise none (the behavior before presets
+	// existed).
 	Preset string `json:"preset,omitempty"`
 	// FrequencyMHz is the simplex channel. 0 leaves the module as it is.
 	// The channel settings (frequency, tone, squelch, bandwidth) apply
@@ -136,7 +149,11 @@ type RadioConfig struct {
 	CTCSSSource    string `json:"ctcssSource,omitempty"`
 	CTCSSActiveLow *bool  `json:"ctcssActiveLow,omitempty"`
 	SA818Enabled   *bool  `json:"sa818,omitempty"`
-	SA818Port      string `json:"sa818Port,omitempty"`
+	// SA818Port is the SA818's serial port: empty or "auto" lets the preset
+	// decide, "usb" is the CH340 USB serial bridge, "uart" the Pi's serial
+	// port (/dev/serial0, then ttyAMA0, then ttyS0), and a /dev path is used
+	// as given.
+	SA818Port string `json:"sa818Port,omitempty"`
 	// RxBoost switches the sound chip's microphone boost on or off, when the
 	// chip has the control (unset leaves it as it is).
 	RxBoost *bool `json:"rxBoost,omitempty"`
@@ -179,7 +196,7 @@ func (r RadioConfig) Overrides() radio.Overrides {
 		PTTPin: r.PTTGPIO, PTTActiveLow: r.PTTActiveLow,
 		COS: radio.Source(r.COSSource), COSActiveLow: r.COSActiveLow,
 		CTCSS: radio.Source(r.CTCSSSource), CTCSSActiveLow: r.CTCSSActiveLow,
-		SA818: r.SA818Enabled,
+		SA818: r.SA818Enabled, SA818Port: r.SA818Port,
 	}
 }
 
@@ -190,9 +207,15 @@ func (r RadioConfig) Wiring() radio.Config {
 }
 
 // Interface resolves the preset and overrides. shari says whether a SHARI is
-// detected, for a config with no preset.
+// detected, for a config with no preset (the SHARI USB).
 func (r RadioConfig) Interface(shari bool) (radio.Interface, error) {
 	return radio.Resolve(radio.Preset(r.Preset), r.Overrides(), shari)
+}
+
+// InterfaceFor resolves the preset and overrides, with auto the preset a
+// config with no preset stands for (radio.Info.AutoPreset).
+func (r RadioConfig) InterfaceFor(auto radio.Preset) (radio.Interface, error) {
+	return radio.ResolveAuto(radio.Preset(r.Preset), r.Overrides(), auto)
 }
 
 // IDConfig is the station ID sent on the radio. It is never sent to a mode.
@@ -506,6 +529,9 @@ func (c *Config) Normalize() {
 	for _, s := range []*string{&r.Preset, &r.COSSource, &r.CTCSSSource} {
 		*s = strings.ToLower(strings.TrimSpace(*s))
 	}
+	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
+	// an older nodespot can still load the file.
+	r.SA818Port = sa818.NormalizePortChoice(r.SA818Port)
 	if a := c.Station.Active; a != nil {
 		a.Mode = strings.ToLower(strings.TrimSpace(a.Mode))
 		if a.Mode == "" {

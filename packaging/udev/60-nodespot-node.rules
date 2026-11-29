@@ -1,8 +1,10 @@
-# nodespot native node: give the node's user the SHARI's devices.
+# nodespot native node: give the node's user the SA818 radio board's devices.
 #
 # The CM108 family USB sound chip (C-Media, vendor 0d8c): its HID interface
 # keys PTT and reads COS.
 SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", GROUP="nodespot-node", MODE="0660"
 # The CH340 USB serial adapter (vendor 1a86, product 7523) that programs the
-# SA818 module.
+# SA818 module on the SHARI USB. On the SHARI PiHat and Pi Zero board the
+# SA818 is on the Pi's own serial port, which Raspberry Pi OS gives to group
+# dialout; the node's user is in that group.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", GROUP="nodespot-node", MODE="0660"

@@ -16,13 +16,15 @@ Services
   nodespot-helper.service  firewalld changes on request from the web server. It accepts
                         a fixed set of operations only, from root and user "nodespot".
 
-  nodespot-node.service    the native node: one radio (SHARI / SA818 interface), one
+  nodespot-node.service    the native node: one radio (an SA818 radio board), one
                         network mode at a time (AllStarLink, EchoLink or a digital
                         mode). No Asterisk. Runs as user "nodespot-node" with no
                         capabilities. Config: /etc/nodespot/node.json (mode 0600: it
                         holds network passwords) and /etc/nodespot/sa818.json. Control
                         socket: /run/nodespot-node/control.sock (user "nodespot" is a
-                        member of group "nodespot-node" to reach it).
+                        member of group "nodespot-node" to reach it). It is in the
+                        "audio" and "dialout" groups: dialout opens the SA818 on a
+                        SHARI PiHat's Raspberry Pi serial port (/dev/serial0).
                         Logs: journalctl -u nodespot-node
 
 Firewall

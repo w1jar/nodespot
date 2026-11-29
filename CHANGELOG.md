@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.6] - 2026-11-29
+
+### Added
+- SA818 radio board presets: SHARI USB (Pi3/Pi4), SHARI PiHat / Pi Zero and a generic SA818 board, grouped as "SA818 radio board" in the radio interface picker, which also shows the board the node recognized.
+- SHARI PiHat / Pi Zero support: the node programs the SA818 over the Raspberry Pi's serial port (`/dev/serial0`, 9600 8N1). With the preset on automatic, a sound chip without a USB serial bridge and an SA818 answering on the Pi's serial port is recognized as a PiHat; the check sends a single connect command, only on a Raspberry Pi and never to a serial port with a login console on it. A "Prepare serial port" button turns the serial port on and the login console off (raspi-config, or the boot files with a backup copy); a reboot is needed afterward. The node service gets access to the serial port (`dialout` group).
+- Generic SA818 board preset, with a choice of the SA818's serial port (automatic, USB serial bridge, the Pi's serial port or a device path) and of the carrier polarity in AllStar's wording (`carrierfrom=usb` or `usbinvert`).
+- Radio settings show the SA818 serial port in use.
+
+### Changed
+- The SHARI preset is now "SHARI USB (Pi3/Pi4)" (`shari-usb`) in the SA818 radio board family. Saved configs with the old `shari` preset keep working unchanged, and so does the remembered audio tune; the node status and radio info now report the preset as `shari-usb`.
+- Docs: the carrier polarity is explained at the sound chip's pin, as AllStarLink's simpleusb reads it (`carrierfrom=usb`: carrier when the pin is low). Behavior is unchanged.
+
 ## [1.0.5] - 2026-11-29
 
 ### Changed

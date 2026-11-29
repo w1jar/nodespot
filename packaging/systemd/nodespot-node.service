@@ -10,8 +10,10 @@ Type=simple
 User=nodespot-node
 Group=nodespot-node
 # The sound card (audio); the CM108 hidraw and the CH340 serial port get
-# group nodespot-node from 60-nodespot-node.rules.
-SupplementaryGroups=audio
+# group nodespot-node from 60-nodespot-node.rules. The Pi's own serial port
+# (/dev/serial0: ttyAMA0 or ttyS0), where the SHARI PiHat and Pi Zero board
+# have their SA818, is group dialout on Raspberry Pi OS.
+SupplementaryGroups=audio dialout
 ExecStart=/usr/libexec/nodespot/nodespot-node -config /etc/nodespot/node.json -socket /run/nodespot-node/control.sock
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=on-failure
@@ -34,6 +36,11 @@ DevicePolicy=closed
 DeviceAllow=char-alsa rw
 DeviceAllow=char-hidraw rw
 DeviceAllow=char-ttyUSB rw
+# The Pi's UARTs: the PL011 (ttyAMA, major 204) and the mini UART, ttyS0
+# (major 4, minor 64). ttyS0 is named alone because major 4 also holds the
+# virtual consoles. A missing ttyS0 is skipped with a warning.
+DeviceAllow=char-ttyAMA rw
+DeviceAllow=/dev/ttyS0 rw
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

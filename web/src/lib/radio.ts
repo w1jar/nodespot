@@ -1,5 +1,5 @@
 // The radio interface: presets, pin overrides and what the forms show. Pure functions, tested in radio.test.ts.
-import type { RadioInfo, RadioInterface, RadioPreset, Station } from './types';
+import type { RadioInfo, RadioInterface, RadioPreset, Sa818SerialCheck, Station } from './types';
 
 type RadioSettings = Station['radio'];
 
@@ -19,22 +19,86 @@ export const CTCSS_SOURCES: { value: string; label: string }[] = [
 export const PTT_PINS = [1, 2, 3, 4];
 
 /** The override fields of the station's radio settings, which an empty value leaves to the preset. */
-const OVERRIDE_KEYS = ['pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818'] as const;
+const OVERRIDE_KEYS = ['pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818', 'sa818Port'] as const;
 
-/** The preset a saved name stands for: "" is automatic, the SHARI when one was found, else none. */
-export function presetName(name: string | undefined, shari: boolean): string {
+/** The picker group of the SA818 radio board presets (the node sends it as the presets' group). */
+export const SA818_GROUP = 'SA818 radio board';
+const SA818_BOARDS = ['shari-usb', 'shari-pihat', 'sa818'];
+
+/** The current name of a preset: the old "shari" is the SHARI USB. Other names are trimmed and kept. */
+export function canonicalPreset(name: string | undefined): string {
   const n = (name ?? '').trim();
+  return n === 'shari' ? 'shari-usb' : n;
+}
+
+/** True for the SA818 radio board presets (SHARI USB, SHARI PiHat, generic SA818), the old "shari" included. */
+export const isSA818Board = (name: string | undefined): boolean => SA818_BOARDS.includes(canonicalPreset(name));
+
+/** What automatic means on this node: the node's guess, else the SHARI USB when a SHARI was found, else none. */
+export function autoPreset(info: Pick<RadioInfo, 'shari' | 'guess'> | null | undefined): string {
+  if (info?.guess) return canonicalPreset(info.guess);
+  return info?.shari ? 'shari-usb' : 'none';
+}
+
+/** The preset a saved name stands for: "" is automatic. auto is autoPreset(info), or true for an old node's SHARI flag. */
+export function presetName(name: string | undefined, auto: boolean | string): string {
+  const n = canonicalPreset(name);
   if (n) return n;
-  return shari ? 'shari' : 'none';
+  if (typeof auto === 'string') return canonicalPreset(auto) || 'none';
+  return auto ? 'shari-usb' : 'none';
 }
 
 export function findPreset(presets: RadioPreset[], name: string): RadioPreset | undefined {
-  return presets.find((p) => p.name === name);
+  const n = canonicalPreset(name);
+  return presets.find((p) => canonicalPreset(p.name) === n);
 }
 
+/** The presets in picker order, split into groups: ungrouped presets get group ''. Groups keep the order of their first preset. */
+export function groupPresets(presets: RadioPreset[]): { group: string; presets: RadioPreset[] }[] {
+  const out: { group: string; presets: RadioPreset[] }[] = [];
+  for (const p of presets) {
+    const g = p.group ?? '';
+    // A named group collects its presets wherever they are; ungrouped presets stay in runs between groups.
+    const hit = g ? out.find((o) => o.group === g) : out[out.length - 1]?.group === '' ? out[out.length - 1] : undefined;
+    if (hit) hit.presets.push(p); else out.push({ group: g, presets: [p] });
+  }
+  return out;
+}
+
+/** The SA818 serial port choices of the picker. A device path is also accepted (shown as its own choice). */
+export const SA818_PORTS: { value: string; label: string }[] = [
+  { value: 'auto', label: 'Automatic (USB serial bridge, else the Pi serial port)' },
+  { value: 'usb', label: 'USB serial bridge (CH340)' },
+  { value: 'uart', label: 'Raspberry Pi serial port (GPIO header)' },
+];
+
+/** A label for an SA818 port choice: the keyword's wording, the path as is, or the automatic wording for an empty one. */
+export function portLabel(choice: string | undefined): string {
+  const c = (choice ?? '').trim();
+  const k = c.toLowerCase();
+  const hit = SA818_PORTS.find((p) => p.value === k);
+  if (hit) return hit.label;
+  return c || 'USB serial bridge (CH340)';
+}
+
+/** True when the port choice can use the Pi's UART, so its readiness matters. */
+export function usesUART(choice: string | undefined): boolean {
+  const c = (choice ?? '').trim().toLowerCase();
+  return c === 'uart' || c === 'auto' || /^\/dev\/(serial|ttyama|ttys)\d+$/.test(c);
+}
+
+/** The carrier polarity choices in the AllStar carrierfrom wording, at the sound chip's pin: usb is carrier when the
+ * pin is low (the node's "Invert COS"), usbinvert is carrier when the pin is high. */
+export const CARRIER_FROM: { value: 'usb' | 'usbinvert'; label: string }[] = [
+  { value: 'usb', label: 'usb: carrier when the pin is low' },
+  { value: 'usbinvert', label: 'usbinvert: carrier when the pin is high' },
+];
+export const carrierFrom = (cosActiveLow: boolean): 'usb' | 'usbinvert' => (cosActiveLow ? 'usb' : 'usbinvert');
+export const cosActiveLowFrom = (v: string): boolean => v !== 'usbinvert';
+
 /** The settings the radio section shows: the preset's with the saved overrides on top. Undefined while the presets are unknown. */
-export function resolveInterface(r: RadioSettings, presets: RadioPreset[], shari: boolean): RadioInterface | undefined {
-  const p = findPreset(presets, presetName(r.preset, shari));
+export function resolveInterface(r: RadioSettings, presets: RadioPreset[], auto: boolean | string): RadioInterface | undefined {
+  const p = findPreset(presets, presetName(r.preset, auto));
   if (!p) return undefined;
   const d = p.defaults;
   if (!d.audio) return { ...d };
@@ -47,6 +111,7 @@ export function resolveInterface(r: RadioSettings, presets: RadioPreset[], shari
     ctcss: r.ctcssSource || d.ctcss,
     ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow,
     sa818: r.sa818 ?? d.sa818,
+    sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port,
   };
 }
 
@@ -60,15 +125,15 @@ export function pickPreset(r: RadioSettings, name: string): void {
 }
 
 /** The radio settings to save: overrides equal to the preset's are dropped, and none of them are kept for the none preset. */
-export function radioBody(r: RadioSettings, presets: RadioPreset[], shari: boolean): RadioSettings {
+export function radioBody(r: RadioSettings, presets: RadioPreset[], auto: boolean | string): RadioSettings {
   const out: RadioSettings = { ...r };
-  const p = findPreset(presets, presetName(r.preset, shari));
+  const p = findPreset(presets, presetName(r.preset, auto));
   const keep = !!p?.defaults.audio;
   const d = p?.defaults;
   if (!keep || !d) { for (const k of OVERRIDE_KEYS) delete out[k]; return out; }
   const same: Record<(typeof OVERRIDE_KEYS)[number], unknown> = {
     pttGpio: d.pttPin, pttActiveLow: d.pttActiveLow, cosSource: d.cos, cosActiveLow: d.cosActiveLow,
-    ctcssSource: d.ctcss, ctcssActiveLow: d.ctcssActiveLow, sa818: d.sa818,
+    ctcssSource: d.ctcss, ctcssActiveLow: d.ctcssActiveLow, sa818: d.sa818, sa818Port: d.sa818Port,
   };
   for (const k of OVERRIDE_KEYS) {
     if (out[k] === undefined || out[k] === null || (out[k] as unknown) === '' || out[k] === same[k]) delete out[k];
@@ -93,11 +158,20 @@ export function detectedLabel(i: { chip?: string; usbId?: string } | undefined):
   return [i.chip, i.usbId ? `(${i.usbId})` : ''].filter(Boolean).join(' ');
 }
 
-/** True when a SHARI is among what was found (decides what automatic means). */
+/** True when an SA818 radio board was found (an old node's flag; autoPreset says which board). */
 export const isShari = (info: Pick<RadioInfo, 'shari'> | null | undefined): boolean => !!info?.shari;
 
 /** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None (radioless)" is fine. */
 export function audioWarning(info: Pick<RadioInfo, 'audioUnsupported' | 'audioUnsupportedReason'>, iface: RadioInterface | undefined): string {
   if (!info.audioUnsupported || !iface?.audio) return '';
   return info.audioUnsupportedReason || 'Analog radio interfaces are not supported on 32-bit boards.';
+}
+
+/** What the serial port card shows for a check: 'ready', 'reboot' (prepared, a reboot is needed), 'prepare' (the
+ * Prepare serial port button applies) or 'na' (not a Pi: nothing to prepare). */
+export function serialState(c: Pick<Sa818SerialCheck, 'pi' | 'ready' | 'prepared' | 'rebootNeeded'> | null | undefined): 'ready' | 'reboot' | 'prepare' | 'na' {
+  if (!c || !c.pi) return 'na';
+  if (c.ready && c.prepared) return 'ready';
+  if (c.rebootNeeded) return 'reboot';
+  return 'prepare';
 }

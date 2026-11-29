@@ -6,7 +6,7 @@
   import { api } from '../../lib/api';
   import { app, isAdmin, refreshNode } from '../../lib/store.svelte';
   import { router } from '../../lib/router.svelte';
-  import { hasSA818, isShari, resolveInterface } from '../../lib/radio';
+  import { hasSA818, autoPreset, resolveInterface } from '../../lib/radio';
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
@@ -29,7 +29,7 @@
   const echoActive = $derived(app.node?.active === 'echotest');
 
   // Without the radio info (an old node) the SA818 port decides, as in the radio card.
-  const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, isShari(info))) : !!saved.radio.sa818Port) : false);
+  const sa818 = $derived(saved ? (info ? hasSA818(resolveInterface(saved.radio, info.presets, autoPreset(info))) : !!saved.radio.sa818Port) : false);
   const plOn = $derived(effectivePL(adv, sa818));
   // Unset is automatic: on for an SA818 whose own emphasis (as saved) is off, as the node decides it.
   const flatOn = $derived(effectiveFlat(adv, sa818, saved?.radio.sa818Filter?.emphasis === true));
@@ -272,7 +272,7 @@
     {#if present}
       <section class="card mt-4 space-y-3 p-4" aria-label="Filters">
         <h2 class="text-base font-semibold">Filters</h2>
-        <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit a SHARI or a radio's speaker and mic jacks.</p>
+        <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit an SA818 radio board or a radio's speaker and mic jacks.</p>
         <fieldset class="space-y-3" disabled={!admin}>
           <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={flatOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}</span></span></label>
           {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}

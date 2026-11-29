@@ -250,6 +250,9 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
+	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
+		return fmt.Errorf("radio: %w", err)
+	}
 	if err := e.commit(c, true); err != nil {
 		return err
 	}
@@ -274,7 +277,7 @@ func (e *Engine) SaveStation(st Station) error {
 // it is open now. The preset and overrides are resolved first, so naming the
 // preset that was already chosen automatically changes nothing.
 func (e *Engine) wiringChanged(r RadioConfig) bool {
-	iface, err := r.Interface(e.info.SHARI)
+	iface, err := r.InterfaceFor(e.info.AutoPreset())
 	return err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port
 }
 
@@ -551,8 +554,11 @@ func (e *Engine) program(r RadioConfig) error {
 		return fmt.Errorf("radio: %w", err)
 	}
 	rc := e.o.RadioConfig
-	if r.SA818Port != "" {
-		rc.SA818Port = r.SA818Port
+	// The port comes from the resolved interface: the preset's (usb or
+	// uart), or the one r picks.
+	rc.SA818Port = e.info.Interface.SA818Port
+	if iface, err := r.InterfaceFor(e.info.AutoPreset()); err == nil && iface.SA818 {
+		rc.SA818Port = iface.SA818Port
 	}
 	if err := e.o.Program(rc, s); err != nil {
 		return fmt.Errorf("programming the SA818: %w", err)
@@ -662,7 +668,7 @@ func (e *Engine) RadioInfo() RadioDetail {
 	if Is32Bit {
 		d.AudioUnsupported, d.AudioUnsupportedReason = true, AudioUnsupported32
 	}
-	if iface, err := r.Interface(e.info.SHARI); err == nil {
+	if iface, err := r.InterfaceFor(e.info.AutoPreset()); err == nil {
 		d.Resolved = &iface
 	}
 	if e.hasSA818() {

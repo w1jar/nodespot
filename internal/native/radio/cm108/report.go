@@ -143,7 +143,9 @@ func (q Squelch) Carrier(in byte) bool {
 // byte. The SHARI squelch line drives volume-down, and chan_simpleusb is run
 // with carrierfrom=usbinvert on it, so the default (activeLow false) means the
 // carrier is present when the bit is set. With activeLow true the carrier is
-// present when the bit is clear (carrierfrom=usb).
+// present when the bit is clear (carrierfrom=usb). This is the pin level, as
+// chan_simpleusb.c reads it: there, the volume-down bit set means no signal
+// for usb and a signal for usbinvert.
 func Carrier(in byte, activeLow bool) bool {
 	return Sense(in, SourceGPIO2, activeLow)
 }

@@ -32,6 +32,9 @@ type SysRequest struct {
 	WebPortAction string `json:"webPortAction,omitempty"`
 	// wifi-* (sys_wifi.go).
 	Wifi *WifiRequest `json:"wifi,omitempty"`
+	// sa818-serial-check (sys_sa818serial.go): send the SA818 one
+	// AT+DMOCONNECT.
+	SA818Probe bool `json:"sa818Probe,omitempty"`
 }
 
 type sysHandler func(o *Ops, ctx context.Context, req *SysRequest) (any, error)
