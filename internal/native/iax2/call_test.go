@@ -846,11 +846,15 @@ func TestPeerVNAKRetransmitRateLimited(t *testing.T) {
 		p.send(TypeIAX, CmdVNAK, nil)
 	}
 	st := waitStats(t, c, func(s Stats) bool { return s.VNAKRecv >= 20 })
-	// One retransmit for the burst. A slow runner can spread the burst past
-	// vnakInterval, or let the retransmit timer fire: allow one more per
-	// interval elapsed, which is still far below one per VNAK.
+	// One retransmit for the burst, plus one baseline. A VNAK resends every
+	// outstanding frame, and the call's own NEWKEY1 text can still be
+	// outstanding: the fake peer switches auto-ACK on just after ANSWER, so
+	// a NEWKEY1 that arrives first is never ACKed and is resent with "M".
+	// A slow runner can also spread the burst past vnakInterval, or let the
+	// retransmit timer fire: allow one more per interval elapsed, still far
+	// below one per VNAK.
 	el := time.Since(start)
-	max := 1 + uint64(el/vnakInterval) + uint64(el/minRTO)
+	max := 2 + uint64(el/vnakInterval) + uint64(el/minRTO)
 	if st.Retransmits < 1 || st.Retransmits > max || st.Retransmits >= 20 {
 		t.Fatalf("retransmits %d (at most %d in %v)", st.Retransmits, max, el)
 	}
