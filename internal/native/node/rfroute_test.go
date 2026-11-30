@@ -2,17 +2,16 @@ package node
 
 import (
 	"context"
-	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/radio"
-	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // slotRF records the mode linked to each slot.
@@ -42,7 +41,6 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes[mode.TGIF] = mode.Settings{Values: map[string]string{"dmr_id": "1234567"}}
-	cfg.Modes[mode.YSF] = mode.Settings{Reflectors: []mode.Target{{ID: "12345", Name: "Test", Host: "192.0.2.10", Port: 42000}}}
 	mc.RXFreqHz = 441000000
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
@@ -59,7 +57,7 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 			if envs != nil {
 				envs[n] = env
 			}
-			if n == mode.BM || n == mode.TGIF || n == mode.YSF {
+			if n == mode.BM || n == mode.TGIF {
 				return &frameFake{Fake: f, ch: make(chan mode.FrameEvent, 4)}, nil
 			}
 			return f, nil
@@ -74,73 +72,12 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 	return e, rfl, fakes
 }
 
-// Old configs have no slots: today's behavior, the active mode on slot 2.
-func TestSlotMigration(t *testing.T) {
-	var m MMDVMConfig
-	if err := json.Unmarshal([]byte(`{"duplex":true}`), &m); err != nil {
-		t.Fatal(err)
-	}
-	s := m.Resolved().Slots
-	if s[0].Dest != SlotNone || s[1].Dest != SlotSelected {
-		t.Errorf("slots %+v", s)
-	}
-	if s[1].ReflectorTG != rf.DefaultReflectorTG || s[1].DialPrefix != rf.DefaultDialPrefix ||
-		s[1].UnlinkTG != rf.DefaultUnlinkTG || s[1].StickS != 15 {
-		t.Errorf("defaults %+v", s[1])
-	}
-}
-
-func TestSlotValidate(t *testing.T) {
-	bad := []MMDVMSlot{
-		{Dest: "echolink"},
-		{Dest: mode.BM, ReflectorMode: "m17"},
-		{Dest: mode.BM, ReflectorMode: mode.YSF, Reflector: "123456"},
-		{Dest: mode.BM, DialPrefix: ip(167)},
-		{Dest: mode.BM, StickS: ip(0)},
-		{Dest: mode.BM, ReflectorTG: ip(4000)},
-		{Dest: mode.BM, UnlinkTG: ip(712345)},
-		{Dest: mode.NXDN, Reflector: "70000"},
-	}
-	for i, s := range bad {
-		if errs := s.validate(1); len(errs) == 0 {
-			t.Errorf("%d: %+v accepted", i, s)
-		}
-	}
-	good := MMDVMSlot{Dest: mode.TGIF, ReflectorMode: mode.YSF, Reflector: "12345", DialPrefix: ip(166), StickS: ip(300)}
-	if errs := good.validate(2); len(errs) != 0 {
-		t.Errorf("good: %v", errs)
-	}
-	on := true
-	both := &MMDVMConfig{Duplex: &on, Slot1: &MMDVMSlot{Dest: mode.YSF}, Slot2: &MMDVMSlot{Dest: mode.BM, ReflectorMode: mode.YSF}}
-	if errs := both.validate(); len(errs) == 0 {
-		t.Error("YSF on both slots accepted")
-	}
-	sel := &MMDVMConfig{Duplex: &on, Slot1: &MMDVMSlot{Dest: SlotSelected, ReflectorMode: mode.YSF}, Slot2: &MMDVMSlot{ReflectorMode: mode.YSF}}
-	if errs := sel.validate(); len(errs) == 0 {
-		t.Error("YSF on both selected slots accepted")
-	}
-}
-
-func TestSlotWarnings(t *testing.T) {
-	s := (&MMDVMSlot{ReflectorMode: mode.YSF, UnlinkTG: ip(9)}).resolved(2)
-	w := strings.Join(s.SlotWarnings(mode.BM), " ")
-	if !strings.Contains(w, "unlink talkgroup 9 is BrandMeister's local talkgroup") || !strings.Contains(w, "700001 to 799999") {
-		t.Errorf("BM warnings %q", w)
-	}
-	w = strings.Join(s.SlotWarnings(mode.TGIF), " ")
-	if !strings.Contains(w, "TG 7 and 700001 to 799999") {
-		t.Errorf("TGIF warnings %q", w)
-	}
-	if w := (&MMDVMSlot{}).resolved(2).SlotWarnings(mode.TGIF); len(w) != 0 {
-		t.Errorf("no reflector mode: %v", w)
-	}
-}
-
-// One DMR network on both slots of a duplex hat: one connection, with the
-// slots passed through (RFBothSlots), linked to both endpoint slots.
-func TestSlotsShareOneNetwork(t *testing.T) {
+// The selected DMR network owns the radio: on a duplex hat it is linked to
+// both slots (one connection, built for both slots), on a simplex hat to the
+// one slot.
+func TestSelectedModeGetsBothSlots(t *testing.T) {
 	envs := map[string]mode.Env{}
-	e, rfl, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Slot1: &MMDVMSlot{Dest: SlotSelected}}, envs)
+	e, rfl, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, envs)
 	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
@@ -150,12 +87,55 @@ func TestSlotsShareOneNetwork(t *testing.T) {
 	if rfl.at(1) == nil || rfl.at(2) == nil || rfl.at(1) == rfl.at(2) {
 		t.Fatalf("slots %v %v", rfl.at(1), rfl.at(2))
 	}
-	sl := e.ModemInfo().Slots
-	if len(sl) != 2 || !sl[0].Live || !sl[1].Live || sl[0].Dest != mode.TGIF {
-		t.Errorf("slots %+v", sl)
+	// Selecting a mode that cannot carry the frames unlinks both.
+	if err := e.Select(context.Background(), mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
 	}
-	if st := e.Status().RFSlots; len(st) != 2 {
-		t.Errorf("status slots %+v", st)
+	if rfl.at(1) != nil || rfl.at(2) != nil {
+		t.Errorf("slots %v %v with AllStar", rfl.at(1), rfl.at(2))
+	}
+	if !strings.Contains(strings.Join(e.ModemInfo().Notes, " "), "RF calls are not passed to allstar") {
+		t.Errorf("notes %v", e.ModemInfo().Notes)
+	}
+}
+
+func TestSimplexHatOneSlot(t *testing.T) {
+	envs := map[string]mode.Env{}
+	e, rfl, _ := slotEngine(t, []int{2}, &MMDVMConfig{}, envs)
+	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	if envs[mode.TGIF].RFBothSlots {
+		t.Error("built for both slots on a simplex hat")
+	}
+	if rfl.at(2) == nil || rfl.at(1) != nil {
+		t.Errorf("slots %v %v", rfl.at(1), rfl.at(2))
+	}
+}
+
+// Slot destinations were saved by a development build as slot1 and slot2 in
+// the MMDVM settings. A config that still has them loads, they have no
+// effect, and the next save drops them.
+func TestOldSlotKeysIgnored(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "node.json")
+	old := `{"version":1,"station":{"callsign":"N0CALL","radio":{"preset":"mmdvm","mmdvm":{"duplex":true,
+		"slot1":{"dest":"tgif","stickS":15},"slot2":{"dest":"nxdn","reflectorMode":"ysf","reflector":"12345","dialPrefix":999}}}}}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveConfig(path, c); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if strings.Contains(string(b), "slot1") || strings.Contains(string(b), "slot2") {
+		t.Errorf("saved config still has the old keys: %s", b)
+	}
+	if got := c.Station.Radio.MMDVM.Resolved(); !got.Duplex {
+		t.Errorf("settings lost: %+v", got)
 	}
 }
 
@@ -167,7 +147,7 @@ func TestBMBothSlotsNeedsHomebrew(t *testing.T) {
 		want bool
 	}{{"homebrew", true}, {"rewind", false}} {
 		envs := map[string]mode.Env{}
-		e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Slot1: &MMDVMSlot{Dest: SlotSelected}}, envs)
+		e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, envs)
 		upd := mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "x", "address": "bm.example.net", "connection": c.conn}}
 		if err := e.SaveMode(mode.BM, upd); err != nil {
 			t.Fatal(err)
@@ -178,77 +158,6 @@ func TestBMBothSlotsNeedsHomebrew(t *testing.T) {
 		if got := envs[mode.BM].RFBothSlots; got != c.want {
 			t.Errorf("%s: RFBothSlots %v, want %v", c.conn, got, c.want)
 		}
-	}
-}
-
-// Different networks per slot: the active one is live, the other is not,
-// with a note; neither is built for both slots.
-func TestSlotsDifferentNetworks(t *testing.T) {
-	envs := map[string]mode.Env{}
-	e, rfl, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Slot1: &MMDVMSlot{Dest: mode.TGIF}, Slot2: &MMDVMSlot{Dest: mode.BM}}, envs)
-	if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
-		t.Fatal(err)
-	}
-	if envs[mode.BM].RFBothSlots || envs[mode.TGIF].RFBothSlots {
-		t.Error("built for both slots")
-	}
-	if rfl.at(1) != nil || rfl.at(2) == nil {
-		t.Errorf("slots %v %v", rfl.at(1), rfl.at(2))
-	}
-	notes := strings.Join(e.ModemInfo().Notes, " ")
-	if !strings.Contains(notes, "Slot 1 goes to TGIF, which is not the active mode") {
-		t.Errorf("notes %q", notes)
-	}
-}
-
-// A DMR slot with a reflector mode starts it beside the network and links
-// the chosen reflector; a call to the reflector talkgroup goes there.
-func TestSlotReflectorCompanion(t *testing.T) {
-	e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{Slot2: &MMDVMSlot{Dest: mode.BM, ReflectorMode: mode.YSF, Reflector: "12345"}}, nil)
-	if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
-		t.Fatal(err)
-	}
-	y := fakes[mode.YSF]
-	if y == nil || !y.Running() {
-		t.Fatal("YSF not started")
-	}
-	if c := y.Connects(); len(c) != 1 || c[0].ID != "12345" || c[0].Host != "192.0.2.10" {
-		t.Errorf("YSF connects %+v", c)
-	}
-	r, ok := rfl.at(2).(*rf.Router)
-	if !ok {
-		t.Fatalf("slot 2 is %T", rfl.at(2))
-	}
-	if err := r.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7, Slot: 2}); err != nil {
-		t.Fatal(err)
-	}
-	sl := e.ModemInfo().Slots
-	if len(sl) != 1 || sl[0].Owner != mode.YSF || sl[0].Reflector != "12345" || sl[0].ReflectorMode != mode.YSF {
-		t.Errorf("slots %+v", sl)
-	}
-	// Selecting another mode releases the companion.
-	if err := e.Select(context.Background(), mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
-		t.Fatal(err)
-	}
-	if y.Running() {
-		t.Error("YSF still running")
-	}
-}
-
-// A reflector the mode does not list is found in the host lists.
-func TestSlotReflectorFromHostLists(t *testing.T) {
-	e, _, fakes := slotEngine(t, []int{2}, &MMDVMConfig{Slot2: &MMDVMSlot{Dest: mode.BM, ReflectorMode: mode.YSF, Reflector: "777"}}, nil)
-	e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
-		if m == mode.YSF && ref == "00777" {
-			return mode.Target{Name: "Lists", Host: "203.0.113.5", Port: 42000}, true
-		}
-		return mode.Target{}, false
-	}
-	if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
-		t.Fatal(err)
-	}
-	if c := fakes[mode.YSF].Connects(); len(c) != 1 || c[0].ID != "00777" || c[0].Host != "203.0.113.5" {
-		t.Errorf("YSF connects %+v", c)
 	}
 }
 
@@ -276,5 +185,65 @@ func TestHatDetailsForHomebrew(t *testing.T) {
 	want = mode.Hat{Set: true, RXHz: 438800000, TXHz: 438800000, ColorCode: DefaultMMDVMColorCode, PowerPct: -1}
 	if h := e.hatFor(cfg(m)); h != want {
 		t.Errorf("simplex %+v, want %+v", h, want)
+	}
+}
+
+func lastConnect(t *testing.T, f *modetest.Fake) mode.Target {
+	t.Helper()
+	c := f.Connects()
+	if len(c) == 0 {
+		t.Fatal("no connect")
+	}
+	return c[len(c)-1]
+}
+
+// On a mode that runs on both slots a target keeps the slot it names; with
+// none it gets the slot last used on that mode, else slot 2. ModeInfo says
+// both slots and the slot a target gets.
+func TestTargetSlot(t *testing.T) {
+	e, _, fakes := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
+	ctx := context.Background()
+	if err := e.Select(ctx, mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastConnect(t, fakes[mode.TGIF]); got.Slot != 2 {
+		t.Errorf("default slot %d, want 2", got.Slot)
+	}
+	if err := e.Connect(ctx, mode.Target{ID: "92", Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastConnect(t, fakes[mode.TGIF]); got.ID != "92" || got.Slot != 1 {
+		t.Errorf("connect %+v, want slot 1", got)
+	}
+	// no slot: the one last used
+	if err := e.Connect(ctx, mode.Target{ID: "93"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastConnect(t, fakes[mode.TGIF]); got.Slot != 1 {
+		t.Errorf("last-used slot %d, want 1", got.Slot)
+	}
+	for _, mi := range e.Modes() {
+		if mi.Name == mode.TGIF && (len(mi.Slots) != 2 || mi.Slot != 1) {
+			t.Errorf("ModeInfo slots %v slot %d", mi.Slots, mi.Slot)
+		}
+		if mi.Name == mode.AllStar && len(mi.Slots) != 0 {
+			t.Errorf("allstar slots %v", mi.Slots)
+		}
+	}
+}
+
+// A single-slot connection (a simplex hat) ignores the slot and shows none.
+func TestSingleSlotIgnoresSlot(t *testing.T) {
+	e, _, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
+	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91", Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got := lastConnect(t, fakes[mode.TGIF]); got.Slot != 0 {
+		t.Errorf("slot %d on a simplex hat, want none", got.Slot)
+	}
+	for _, mi := range e.Modes() {
+		if mi.Name == mode.TGIF && (len(mi.Slots) != 0 || mi.Slot != 0) {
+			t.Errorf("ModeInfo slots %v slot %d", mi.Slots, mi.Slot)
+		}
 	}
 }

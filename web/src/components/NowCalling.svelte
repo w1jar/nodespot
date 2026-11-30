@@ -1,11 +1,14 @@
 <script lang="ts">
   import { app, clock } from '../lib/store.svelte';
   import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeFull, qrzUrl, radioidUrl, sinceSec, sourceDetail, sourceLabel, sourceShort, stripState, who } from '../lib/nowcalling';
+  import { hasSlots } from '../lib/modes';
   import type { SheetRow } from '../lib/nowcalling';
   import type { NowCall } from '../lib/types';
   import NowCallingStrip from './NowCallingStrip.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
 
+  // Both slots of the hat in use: the source names the slot of a call (TG 91 · TS1).
+  const slots = (c: NowCall) => hasSlots(app.modes.find((m) => m.name === c.kind));
   const st = $derived(stripState(app.nowcalling));
   const now = $derived(clock.now);
   let open = $state(false);
@@ -19,7 +22,7 @@
   const lenOf = (c: NowCall) => durText(durationSec(c, now));
 
   function rowsOf(c: NowCall): SheetRow[] {
-    const r: SheetRow[] = [{ label: 'Source', value: sourceDetail(c) }, { label: 'Callsign', value: who(c), cls: 'font-semibold' }];
+    const r: SheetRow[] = [{ label: 'Source', value: sourceDetail(c, slots(c)) }, { label: 'Callsign', value: who(c), cls: 'font-semibold' }];
     if (c.kind === 'allstar') {
       if (c.desc) r.push({ label: 'Description', value: c.desc });
       if (c.location) r.push({ label: 'Place', value: c.location });
@@ -41,7 +44,7 @@
 </script>
 
 {#if st.mode === 'talking'}
-  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} source={sourceLabel(st.call)} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
+  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
 {:else if st.mode === 'idle'}
   <NowCallingStrip mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} onclick={() => (open = true)} />
 {/if}
@@ -58,7 +61,7 @@
           <li class="flex min-h-11 items-center gap-2 py-1">
             <span class="min-w-0 flex-1">
               <span class="block truncate font-medium">{who(r)}</span>
-              <span class="block truncate text-xs text-muted">{sourceShort(r)}</span>
+              <span class="block truncate text-xs text-muted">{sourceShort(r, slots(r))}</span>
             </span>
             <span class="shrink-0 text-right text-xs text-muted"><span class="block">{agoText(sinceSec(r, now))}</span>{#if lenOf(r)}<span class="block">{lenOf(r)}</span>{/if}</span>
           </li>

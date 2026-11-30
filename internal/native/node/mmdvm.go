@@ -1,6 +1,7 @@
 package node
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -99,12 +100,11 @@ type MMDVMConfig struct {
 	// 293). NXDNRAN is the NXDN radio access number, 0 to 63 (default 0).
 	P25NAC  *int `json:"p25Nac,omitempty"`
 	NXDNRAN *int `json:"nxdnRan,omitempty"`
-	// Slot1 and Slot2 say where the calls of each DMR slot go (see
-	// MMDVMSlot). Unset, slot 2 follows the active mode and slot 1 goes
-	// nowhere, as before slots had destinations. A simplex hat has only
-	// slot 2.
-	Slot1 *MMDVMSlot `json:"slot1,omitempty"`
-	Slot2 *MMDVMSlot `json:"slot2,omitempty"`
+	// LegacySlot1 and LegacySlot2 only let a config saved by a development
+	// build (which had per-slot destinations, since removed) load: the keys
+	// slot1 and slot2 are read, ignored and dropped by Normalize.
+	LegacySlot1 json.RawMessage `json:"slot1,omitempty"`
+	LegacySlot2 json.RawMessage `json:"slot2,omitempty"`
 }
 
 // MMDVMSettings is an MMDVMConfig with the defaults filled in.
@@ -131,10 +131,6 @@ type MMDVMSettings struct {
 	ExperimentalModes bool   `json:"experimentalModes"`
 	P25NAC            int    `json:"p25Nac"`
 	NXDNRAN           int    `json:"nxdnRan"`
-	// Slots are the destinations of slot 1 and slot 2, defaults filled in.
-	// They change the routing live; only whether one DMR network runs on
-	// both slots needs the network to log in again.
-	Slots [2]SlotSettings `json:"slots"`
 }
 
 // defaultMMDVMDevice is the serial port used when none is set: /dev/serial0,
@@ -151,7 +147,6 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
 		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC}
-	s.Slots = [2]SlotSettings{(*MMDVMSlot)(nil).resolved(1), (*MMDVMSlot)(nil).resolved(2)}
 	if m == nil {
 		return s
 	}
@@ -195,7 +190,6 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		v := *m.ResetGPIO
 		s.ResetGPIO = &v
 	}
-	s.Slots = [2]SlotSettings{m.Slot1.resolved(1), m.Slot2.resolved(2)}
 	return s
 }
 
@@ -346,11 +340,6 @@ func (m *MMDVMConfig) validate() []error {
 	if m.ResetGPIO != nil && (*m.ResetGPIO < 0 || *m.ResetGPIO > MaxGPIO) {
 		errs = append(errs, fmt.Errorf("MMDVM: reset GPIO must be 0 to %d", MaxGPIO))
 	}
-	errs = append(errs, m.Slot1.validate(1)...)
-	errs = append(errs, m.Slot2.validate(2)...)
-	if res := m.Resolved(); res.Duplex {
-		errs = append(errs, slotConflicts(res.Slots)...)
-	}
 	return errs
 }
 
@@ -390,9 +379,6 @@ type ModemInfo struct {
 	RXCall *ModemCall `json:"rxCall,omitempty"`
 	// Notes are plain-words remarks for the operator.
 	Notes []string `json:"notes,omitempty"`
-	// Slots are where each RF slot's calls go and who has it now (a DMR
-	// hat; the one slot of a simplex hat is slot 2).
-	Slots []ModemSlot `json:"slots,omitempty"`
 
 	Protocol      int      `json:"protocol,omitempty"`
 	Description   string   `json:"description,omitempty"`
@@ -481,12 +467,6 @@ func (e *Engine) ModemInfo() ModemInfo {
 		}
 		if n := e.rfNoteText(); n != "" {
 			mi.Notes = append(mi.Notes, n)
-		}
-		mi.Slots = e.rfSlots()
-		for _, sl := range mi.Slots {
-			if sl.Dropped > 0 {
-				mi.Notes = append(mi.Notes, fmt.Sprintf("%d network calls dropped on slot %d because the slot was busy with another call; the last was %s.", sl.Dropped, sl.Slot, sl.LastDrop))
-			}
 		}
 	}
 	mi.Connected = s.Open

@@ -100,7 +100,7 @@ func TestDisplaySourceSnapshot(t *testing.T) {
 	}
 	g.fake(mode.BM).KeyTalker(mode.Talker{Callsign: "N1CALL", Name: "Test", Target: "91", Since: g.clock()})
 	s = src.Snapshot()
-	if s.Call == nil || s.Call.Callsign != "N1CALL" || !s.Call.TX || s.Call.TG != 91 || s.Call.Slot != 2 {
+	if s.Call == nil || s.Call.Callsign != "N1CALL" || !s.Call.TX || s.Call.TG != 91 || s.Call.Slot != 0 { // no hat: one slot, none named
 		t.Errorf("network call %+v", s.Call)
 	}
 	// With no network the call still shows, and idle says so.

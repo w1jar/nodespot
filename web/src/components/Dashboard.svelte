@@ -5,7 +5,7 @@
   import { app, canOperate, clock, isAdmin, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { favoriteActive, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
+  import { favoriteActive, favoriteSub, favoriteTargetText, slotFor, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import type { Favorite, RadioLevels, Reading } from '../lib/types';
@@ -63,7 +63,7 @@
   async function tap(f: Favorite) {
     if (busy || !op) return;
     busy = String(f.id);
-    try { await api.select(f.mode, targetBody(f.target, f.label && f.label !== f.target ? { name: f.label } : {})); toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}`);
+    try { await api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(slotFor(app.modes.find((m) => m.name === f.mode), f.slot) ? { slot: slotFor(app.modes.find((m) => m.name === f.mode), f.slot) } : {}) })); toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}`);
       if (isAdmin() && needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const talker = $derived(node?.mode?.talker);
@@ -151,8 +151,8 @@
         <div class="flex flex-wrap gap-2" data-testid="pins">
           {#each pins as p (p.id)}
             {@const here = favoriteActive(p, node.active, node.mode?.target)}
-            <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!op || !!busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {p.target}" data-pin={p.id} onclick={() => tap(p)}>
-              <PinFace active={here} dotId="pin-active" tag={modeTitle(p.mode, app.modes)} label={p.label || p.target} sub={p.label && p.label !== p.target ? p.target : ''} />
+            <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!op || !!busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}{slotSuffix(p.slot)}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {favoriteTargetText(p)}" data-pin={p.id} onclick={() => tap(p)}>
+              <PinFace active={here} dotId="pin-active" tag={modeTitle(p.mode, app.modes)} label={p.label || p.target} sub={favoriteSub(p)} />
             </button>
           {/each}
         </div>

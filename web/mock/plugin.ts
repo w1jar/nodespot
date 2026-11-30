@@ -55,7 +55,9 @@ const stationVal = (f: Field) => (f.stationDefault && station[f.stationDefault] 
 const missingOf = (m: ModeDef) => m.fields.filter((f) => f.required && !(f.secret ? secrets[m.name]?.[f.key] : (values[m.name]?.[f.key] ?? f.default ?? '') !== '') && !stationVal(f));
 const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
-const tunes: Record<string, { target?: string; unlinked?: boolean }> = { bm: { target: '91' } };
+const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
+// With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
+const bothSlots = (name: string) => station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
 type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
@@ -255,7 +257,7 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
-    ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
     ...(on && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
@@ -265,7 +267,7 @@ const modeList = (role: string) => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}),
   ...(role === 'admin' ? { fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {} } : {}),
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
-  ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target } } : {}), active: d.name === active, status: modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: d.name === active, status: modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -354,10 +356,10 @@ export function mockApi(): Plugin {
   const event = (kind: string, extra: Record<string, unknown> = {}) => broadcast('nodeevent', () => ({ kind, mode: active, at: iso(now()), ...extra }));
 
   // The one active mode: select it, optionally connect a target (a connect takes a moment).
-  const selectMode = (mode: string, t?: string) => {
+  const selectMode = (mode: string, t?: string, slot?: number) => {
     active = mode; talker = null; cos = false;
     since = iso(now());
-    if (mode && t) tunes[mode] = { target: t };
+    if (mode && t) tunes[mode] = { target: t, ...(bothSlots(mode) ? { slot: slot === 1 ? 1 : slot === 2 ? 2 : tunes[mode]?.slot ?? 2 } : {}) };
     else if (mode && !tunes[mode]?.unlinked && tunes[mode]?.target) t = tunes[mode].target;
     if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = 'connected'; pushNode(); event('state', { state: 'connected' }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
     pushNode();
@@ -509,14 +511,14 @@ export function mockApi(): Plugin {
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
           sched.manual(`manual select ${mode || 'idle'} by ${user.username}`);
-          selectMode(mode, body.target ? String(body.target) : undefined); return json(res, 200, nodeJSON());
+          selectMode(mode, body.target ? String(body.target) : undefined, +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/connect' && m === 'POST') {
           if (!canOp) return forbid();
           if (!active) return err(res, 409, 'pick a mode first', 'no_mode');
           if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
           sched.manual(`manual connect ${body.target} by ${user.username}`);
-          selectMode(active, String(body.target)); return json(res, 200, nodeJSON());
+          selectMode(active, String(body.target), +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/disconnect' && m === 'POST') {
           if (!canOp) return forbid();
@@ -745,15 +747,16 @@ export function mockApi(): Plugin {
           if (m === 'POST') {
             if (!defOf(body.mode ?? '')) return err(res, 400, 'unknown mode', 'bad_request');
             if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
-            if (favs.some((f) => f.mode === body.mode && f.target === body.target)) return err(res, 409, 'already a favorite', 'conflict');
-            const f = { id: nextFav++, mode: body.mode, target: String(body.target).trim(), label: body.label || String(body.target), group: body.group || '', position: 99, pinned: false };
+            const slotOf = (v: unknown) => (+(v as number) === 1 ? 1 : 2);
+            if (favs.some((f) => f.mode === body.mode && f.target === body.target && slotOf((f as any).slot) === slotOf(body.slot))) return err(res, 409, 'already a favorite', 'conflict');
+            const f = { id: nextFav++, mode: body.mode, target: String(body.target).trim(), label: body.label || String(body.target), group: body.group || '', position: 99, pinned: false, ...(+body.slot === 1 || +body.slot === 2 ? { slot: +body.slot } : {}) } as any;
             favs.push(f); broadcast('favorites', sortedFavs); return json(res, 201, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null });
           }
         }
         if ((mm = /^\/favorites\/(\d+)$/.exec(p))) {
           if (!canOp) return forbid();
           const f = favs.find((x) => x.id === +mm![1]); if (!f) return err(res, 404, 'not found', 'not_found');
-          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
+          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; if (typeof body.slot === 'number') (f as any).slot = body.slot || undefined; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
           if (m === 'DELETE') { favs = favs.filter((x) => x !== f); broadcast('favorites', sortedFavs); return json(res, 204); }
         }
         if (p === '/lookup' && m === 'GET') {

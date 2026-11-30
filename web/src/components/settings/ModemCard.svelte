@@ -1,11 +1,11 @@
 <script lang="ts">
   // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the admin actions
   // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). Early preview: the
-  // node passes DMR calls heard from a handheld to where each slot goes, one slot at a time. It transmits on RF only when Allow transmit is on.
+  // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.
   import { api } from '../../lib/api';
   import { isAdmin } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { modemBoardText, modemFlagList, modemRXText, modemSlotText, modemStateText, prepareText } from '../../lib/mmdvm';
+  import { modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
   import type { ModemInfo, RFDeviceCheck, RFPrepareResult } from '../../lib/types';
 
   const admin = $derived(isAdmin());
@@ -42,7 +42,7 @@
     <h2 class="text-base font-semibold">MMDVM modem</h2>
     <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{modemStateText(m)}</span>
   </div>
-  <p class="text-xs text-muted">Early preview: the node passes DMR calls heard from a handheld to where each slot goes (a DMR network, or a YSF or NXDN reflector), one slot at a time. It transmits on RF only when Allow transmit is on.</p>
+  <p class="text-xs text-muted">Early preview: the node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.</p>
 
   {#if m?.running}
     <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -53,15 +53,6 @@
         <dt class="text-muted">Protocol</dt><dd>{m.protocol ?? 'Unknown'}</dd>
         {#if m.modes?.length}<dt class="text-muted">Modes</dt><dd>{m.modes.join(', ')}</dd>{/if}
         {#if rx}<dt class="text-muted">Receive</dt><dd data-testid="modem-rx" class:text-ok={m.rxState === 'receiving'}>{rx}</dd>{/if}
-        {#if m.slots?.length}
-          <dt class="text-muted">Slots</dt>
-          <dd data-testid="modem-slots">
-            {#each m.slots as sl (sl.slot)}
-              <div class:text-muted={!sl.live}>{modemSlotText(sl)}</div>
-              {#each sl.warnings ?? [] as w (w)}<div class="text-xs text-warn">{w}</div>{/each}
-            {/each}
-          </dd>
-        {/if}
         <dt class="text-muted">State</dt><dd>{m.state || 'Unknown'}</dd>
         <dt class="text-muted">Flags</dt><dd>{flags.length ? flags.join(', ') : 'None'}</dd>
         <dt class="text-muted">Overflows</dt><dd class="tabular-nums">RX {m.rxOverflows}, TX {m.txOverflows}</dd>

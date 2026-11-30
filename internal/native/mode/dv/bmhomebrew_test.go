@@ -259,3 +259,37 @@ func TestDMRMasterTimer(t *testing.T) {
 		}
 	}
 }
+
+// With both slots of the hat in use the status names the target's slot, and the
+// dynamic timer is the one of that slot.
+func TestBMHomebrewStatusNamesSlot(t *testing.T) {
+	n := newChanNet(network.CodecAMBE)
+	env := mode.Env{Callsign: "N0CALL", Hat: duplexHat, RFBothSlots: true, IsBMMaster: func(string) bool { return true }}
+	m, err := New(mode.BM, env, bmSettings(""), Options{
+		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
+		AMBE:       noAMBE{t}, TxTimeout: time.Hour, RxSilence: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Stop() })
+	sink := recvT(t, n.ran, "network run")
+	if err := m.Connect(context.Background(), mode.Target{ID: "91", Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	sink.Login(ctl.LoginOK, "")
+	if tn := recvT(t, n.tunes, "tune"); tn.Slot != 1 {
+		t.Errorf("tuned slot %d, want 1", tn.Slot)
+	}
+	var got string
+	for i := 0; i < 200; i++ {
+		if got = m.Status().Detail; strings.Contains(got, "TG 91 · TS1 (dynamic") {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("detail %q", got)
+}

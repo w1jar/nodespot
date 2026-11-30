@@ -149,8 +149,13 @@ func (s *Server) handleFavCreate(w http.ResponseWriter, r *http.Request, _ store
 		Target string `json:"target"`
 		Label  string `json:"label"`
 		Group  string `json:"group"`
+		Slot   int    `json:"slot"`
 	}
 	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.Slot < 0 || in.Slot > 2 {
+		writeErr(w, 400, "bad_request", "slot must be 1 or 2")
 		return
 	}
 	m, ok := s.favMode(w, in.Mode, false)
@@ -171,7 +176,7 @@ func (s *Server) handleFavCreate(w http.ResponseWriter, r *http.Request, _ store
 	if label == "" {
 		label = s.defaultLabel(m, target)
 	}
-	f, err := s.d.Store.AddFavorite(m, target, label, group)
+	f, err := s.d.Store.AddFavoriteSlot(m, target, label, group, in.Slot)
 	if err != nil {
 		s.favErr(w, err)
 		return
@@ -190,8 +195,13 @@ func (s *Server) handleFavUpdate(w http.ResponseWriter, r *http.Request, _ store
 		Label  *string `json:"label"`
 		Group  *string `json:"group"`
 		Pinned *bool   `json:"pinned"`
+		Slot   *int    `json:"slot"`
 	}
 	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.Slot != nil && (*in.Slot < 0 || *in.Slot > 2) {
+		writeErr(w, 400, "bad_request", "slot must be 1 or 2")
 		return
 	}
 	cur, err := s.d.Store.GetFavorite(id)
@@ -231,7 +241,7 @@ func (s *Server) handleFavUpdate(w http.ResponseWriter, r *http.Request, _ store
 		}
 		group = &g
 	}
-	f, err := s.d.Store.UpdateFavorite(id, target, label, group, in.Pinned)
+	f, err := s.d.Store.UpdateFavorite(id, target, label, group, in.Pinned, in.Slot)
 	if err != nil {
 		s.favErr(w, err)
 		return

@@ -32,9 +32,6 @@ type Status struct {
 	// whether or not the echo test is the active mode.
 	EchoTest *audio.Report `json:"echoTest,omitempty"`
 	ID       IDStatus      `json:"id"`
-	// RFSlots are the modem's RF slots: where their calls go, the linked
-	// reflector and who has each slot now. Empty with no MMDVM modem.
-	RFSlots []ModemSlot `json:"rfSlots,omitempty"`
 	// Configured is false until the station has a callsign.
 	Configured bool `json:"configured"`
 	// RestartRequired: the saved radio wiring (preset, pins, polarity,
@@ -162,7 +159,6 @@ func (e *Engine) Status() Status {
 	if et != nil {
 		st.EchoTest = et.m.Status().Levels
 	}
-	st.RFSlots = e.rfSlots()
 	return st
 }
 
@@ -196,6 +192,12 @@ type ModeInfo struct {
 	// Connection is the BrandMeister mode's connection, mode.ConnHomebrew or
 	// mode.ConnRewind (empty for every other mode).
 	Connection string `json:"connection,omitempty"`
+	// Slots is [1, 2] when the mode runs on both slots of an MMDVM hat (a
+	// DMR network on a duplex hat): every talkgroup target then carries a
+	// slot, and Slot is the one a target without one gets (the slot last
+	// used on the mode, else 2). Both are empty for every other mode.
+	Slots []int `json:"slots,omitempty"`
+	Slot  int   `json:"slot,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -242,6 +244,9 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.MissingText = sp.MissingText(env, s)
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
+		if e.bothSlots(cfg, sp.Name, env) {
+			mi.Slots, mi.Slot = []int{1, 2}, e.defaultSlot(sp.Name)
+		}
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)
 		}
@@ -313,11 +318,9 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 }
 
 // sameWiring is Equal without the DMR receive level, which is applied to the
-// running modem and needs no reopen, and without the slot destinations,
-// which change the routing live.
+// running modem and needs no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
-	a.Slots, b.Slots = [2]SlotSettings{}, [2]SlotSettings{}
 	return a.Equal(b)
 }
 

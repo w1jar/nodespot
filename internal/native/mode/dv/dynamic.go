@@ -2,6 +2,8 @@ package dv
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
@@ -193,6 +195,11 @@ func (m *Mode) statusDetail(st mode.Status) string {
 		m.mu.Unlock()
 		if text != "" {
 			d = text
+			if m.env.RFBothSlots && (nt.Slot == 1 || nt.Slot == 2) {
+				// Both slots are in use: name the slot of this target.
+				tg := fmt.Sprintf("TG %d", nt.TG)
+				d = strings.Replace(d, tg, tg+" · TS"+strconv.Itoa(nt.Slot), 1)
+			}
 		}
 	}
 	if c := m.connName(); c != "" && st.State != mode.StateIdle {

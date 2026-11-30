@@ -50,10 +50,10 @@ export function mainLine(c: NowCall): string {
 }
 
 /** The target of a call as the UI shows it: "TG 91", "Room", "2001". */
-function targetPart(c: NowCall): string {
+function targetPart(c: NowCall, slots = false): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
-  if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}`;
+  if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
   return t;
 }
 
@@ -65,19 +65,19 @@ export function noModeNote(c: Pick<NowCall, 'noMode' | 'active'> | null | undefi
   return c?.noMode && c.active ? 'No mode selected: this call is not passed on' : '';
 }
 
-/** "AllStar", "BrandMeister · TG 91", "YSF · Room". The target name is left to sourceDetail. A call heard on the hat adds "via RF". */
-export function sourceLabel(c: NowCall): string {
-  return [modeTitle(c.kind), targetPart(c), viaTag(c.via)].filter(Boolean).join(' · ');
+/** "AllStar", "BrandMeister · TG 91", "YSF · Room". `slots` (the mode runs on both slots) adds the slot: "BrandMeister · TG 91 · TS1". The target name is left to sourceDetail. A call heard on the hat adds "via RF". */
+export function sourceLabel(c: NowCall, slots = false): string {
+  return [modeTitle(c.kind), targetPart(c, slots), viaTag(c.via)].filter(Boolean).join(' · ');
 }
 
 /** The full source for the details sheet: "AllStar · 2001 Example hub", "BrandMeister · TG 91 Example". */
-export function sourceDetail(c: NowCall): string {
-  return [modeTitle(c.kind), [targetPart(c), (c.targetName ?? '').trim()].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' · ');
+export function sourceDetail(c: NowCall, slots = false): string {
+  return [modeTitle(c.kind), [targetPart(c, slots), (c.targetName ?? '').trim()].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' · ');
 }
 
 /** The short form for the idle line: "AllStar", "BrandMeister TG 91". */
-export function sourceShort(c: NowCall): string {
-  return [[modeTitle(c.kind), targetPart(c)].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' ');
+export function sourceShort(c: NowCall, slots = false): string {
+  return [[modeTitle(c.kind), targetPart(c, slots)].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' ');
 }
 
 export function qrzUrl(call: string | undefined): string {

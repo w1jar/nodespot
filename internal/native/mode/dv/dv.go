@@ -310,15 +310,15 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 }
 
 func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
-	m.SetState(mode.StateConnecting, "linking to "+describe(t), "")
+	m.SetState(mode.StateConnecting, "linking to "+m.describe(t), "")
 	if err := n.Tune(ctx, nt); err != nil {
-		msg := fmt.Sprintf("link to %s: %v", describe(t), err)
+		msg := fmt.Sprintf("link to %s: %v", m.describe(t), err)
 		m.SetState(mode.StateError, "", msg)
 		return fmt.Errorf("%s: %w", m.d.title, err)
 	}
 	if m.d.login {
 		// A master has no per-talkgroup answer: tuned is connected.
-		m.SetState(mode.StateConnected, describe(t), "")
+		m.SetState(mode.StateConnected, m.describe(t), "")
 		if m.cfg.Options["tune_kerchunk"] != "false" {
 			m.noteKeyUp(nt.TG, nt.Slot, nt.Private)
 		}
@@ -331,6 +331,17 @@ func describe(t mode.Target) string {
 		return "TG " + t.ID
 	}
 	return t.ID
+}
+
+// describe is the target in words for the status line: "TG 91", and with
+// both slots of the radio in use "TG 91 · TS1", since the same number can be
+// linked on either slot.
+func (m *Mode) describe(t mode.Target) string {
+	d := describe(t)
+	if m.env.RFBothSlots && (t.Slot == 1 || t.Slot == 2) {
+		d += " · TS" + strconv.Itoa(t.Slot)
+	}
+	return d
 }
 
 // Disconnect unlinks: a DMR network drops its talkgroup, a reflector
@@ -686,7 +697,7 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			return
 		}
 		if tgt != nil {
-			m.SetState(mode.StateConnected, describe(*tgt), "")
+			m.SetState(mode.StateConnected, m.describe(*tgt), "")
 		}
 	case ctl.LoginPending:
 		if m.d.login {
@@ -699,7 +710,7 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			m.mu.Unlock()
 			m.SetState(mode.StateStarting, "logging in", "")
 		} else if tgt != nil {
-			m.SetState(mode.StateConnecting, "linking to "+describe(*tgt), "")
+			m.SetState(mode.StateConnecting, "linking to "+m.describe(*tgt), "")
 		}
 	case ctl.LoginFailed:
 		msg := "login refused"
@@ -963,11 +974,17 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		}
 		return false, mode.ErrCallConsumed
 	}
-	if from != nil && cur.TG == h.TG && !cur.Private {
+	both := m.env.RFBothSlots && (h.Slot == 1 || h.Slot == 2)
+	// With both slots in use the same talkgroup on the other slot is
+	// another target.
+	if from != nil && cur.TG == h.TG && !cur.Private && (!both || cur.Slot == 0 || cur.Slot == h.Slot) {
 		return false, nil
 	}
 	t := mode.Target{ID: strconv.FormatUint(uint64(h.TG), 10)}
-	if from != nil {
+	switch {
+	case both:
+		t.Slot = h.Slot
+	case from != nil:
 		t.Slot = from.Slot
 	}
 	log.Info(m.d.name+": retuned from RF", "from", fromName(from), "to", describe(t))

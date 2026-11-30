@@ -29,6 +29,37 @@ export function targetText(t: Target | undefined): string {
   return t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id;
 }
 
+// ---- Timeslots: a DMR mode that runs on both slots of the hat (ModeInfo.slots) gives each target a slot, TS1 or TS2.
+
+/** The slot a target without one gets, and the one an unset favorite slot means. */
+export const DEFAULT_SLOT = 2;
+
+/** True when the mode runs on both slots, so its targets have a timeslot. */
+export const hasSlots = (m: Pick<ModeInfo, 'slots'> | undefined): boolean => (m?.slots?.length ?? 0) >= 2;
+
+/** A slot as 1 or 2: anything but 1 is the default, slot 2. */
+export const effectiveSlot = (slot: number | undefined): 1 | 2 => (slot === 1 ? 1 : DEFAULT_SLOT);
+
+/** The slot the tune box starts on: the one last used on the mode (the server's `slot`), else TS2. */
+export function defaultSlot(m: Pick<ModeInfo, 'slots' | 'slot'> | undefined): 1 | 2 {
+  return hasSlots(m) ? effectiveSlot(m?.slot) : DEFAULT_SLOT;
+}
+
+/** " · TS1" or " · TS2" for a slot that is set (1 or 2), else "". */
+export const slotSuffix = (slot: number | undefined): string => (slot === 1 || slot === 2 ? ` · TS${slot}` : '');
+
+/** "TS1" or "TS2" for a slot that is set (1 or 2), else "". */
+export const slotName = (slot: number | undefined): string => slotSuffix(slot).slice(3);
+
+/** The slot to send with a connect: the chosen one on a mode with both slots, else none (a single-slot connection ignores it). */
+export const slotFor = (m: Pick<ModeInfo, 'slots'> | undefined, slot: number | undefined): number | undefined => (hasSlots(m) ? effectiveSlot(slot) : undefined);
+
+/** A target as a line: its name or ID, and the slot when the mode runs on both. "91 World · TS1". */
+export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): string {
+  const base = targetText(t);
+  return base && hasSlots(m) ? base + slotSuffix(t?.slot) : base;
+}
+
 /** The body of POST /api/connect for a typed or picked target. */
 export function targetBody(id: string, extra: Partial<Target> = {}) {
   const b: { target: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean } = { target: id.trim() };
@@ -327,13 +358,35 @@ export function movedIds(list: Pick<Favorite, 'id'>[], id: number, delta: number
 }
 
 /** The favorite of a mode with this target, if any. */
-export const findFavorite = (all: Favorite[], mode: string, target: string): Favorite | undefined => all.find((f) => f.mode === mode && f.target === target.trim());
+/**
+ * The favorite of a mode with this target, if any. On a mode with both slots pass `slot`: the same target on TS1 and TS2 are two
+ * favorites (an unset slot is TS2). Without `slot` the slot is not compared.
+ */
+export const findFavorite = (all: Favorite[], mode: string, target: string, slot?: number): Favorite | undefined =>
+  all.find((f) => f.mode === mode && f.target === target.trim() && (slot === undefined || effectiveSlot(f.slot) === effectiveSlot(slot)));
+
+/** True when two favorites are the same one: the same mode and target and, when slots are in use, the same effective slot. */
+export const sameFavorite = (a: Pick<Favorite, 'mode' | 'target' | 'slot'>, b: Pick<Favorite, 'mode' | 'target' | 'slot'>): boolean =>
+  a.mode === b.mode && a.target === b.target && effectiveSlot(a.slot) === effectiveSlot(b.slot);
+
+/** The favorites without repeats: the first of each mode, target and slot stays. */
+export function dedupeFavorites<T extends Pick<Favorite, 'mode' | 'target' | 'slot'>>(all: T[]): T[] {
+  return all.filter((f, i) => all.findIndex((g) => sameFavorite(f, g)) === i);
+}
+
+/** The second line of a favorite's chip: its target and, when it has a slot, "· TS1" or "· TS2". */
+export const favoriteTargetText = (f: Pick<Favorite, 'target' | 'slot'>): string => f.target + slotSuffix(f.slot);
+
+/** The small line under a favorite's name on its chip: the target (when the name differs) and the slot (when set); "" for neither. */
+export function favoriteSub(f: Pick<Favorite, 'target' | 'label' | 'slot'>): string {
+  return f.label && f.label !== f.target ? favoriteTargetText(f) : slotName(f.slot);
+}
 
 /** Why the current target cannot be saved as a favorite ("" when it can). */
-export function favoriteBlock(all: Favorite[], mode: string, target: string): string {
+export function favoriteBlock(all: Favorite[], mode: string, target: string, slot?: number): string {
   const t = target.trim();
   if (!t) return 'Enter or connect a target first';
-  if (findFavorite(all, mode, t)) return 'Already a favorite';
+  if (findFavorite(all, mode, t, slot)) return 'Already a favorite';
   return '';
 }
 
@@ -354,8 +407,9 @@ export function validFavName(name: string): string | null {
 export const pinnedFavorites = (all: Favorite[]): Favorite[] => all.filter((f) => f.pinned);
 
 /** True when a favorite is what the node is connected to now (its mode is active and its target is the current one). */
-export function favoriteActive(f: Pick<Favorite, 'mode' | 'target'>, active: string | undefined, target: Target | undefined): boolean {
+export function favoriteActive(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, active: string | undefined, target: Target | undefined): boolean {
   if (!target || f.mode !== active) return false;
+  if (target.slot && effectiveSlot(f.slot) !== effectiveSlot(target.slot)) return false; // a slot only counts when the connection has one
   const a = target.id.trim().toUpperCase(), b = f.target.trim().toUpperCase();
   return a === b || (f.mode === 'm17' && b.startsWith(a + ' '));
 }

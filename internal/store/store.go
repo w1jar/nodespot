@@ -138,7 +138,28 @@ var migrations = []string{
 	// mode instead of a local node; the activity table of the AllStar
 	// monitor goes away.
 	migrationNative,
+	// 9: a favorite may name a timeslot (0 = the default, slot 2; 1 or 2). The same
+	// target on slot 1 and on slot 2 are two favorites, so the unique key counts the slot.
+	migrationFavSlot,
 }
+
+// migrationFavSlot is migration 9: the favorites table gets a slot column and its
+// uniqueness becomes mode, target and effective slot (0 counts as 2).
+const migrationFavSlot = `CREATE TABLE favorites9 (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		mode TEXT NOT NULL,
+		target TEXT NOT NULL,
+		label TEXT NOT NULL DEFAULT '',
+		grp TEXT NOT NULL DEFAULT '',
+		position INTEGER NOT NULL DEFAULT 0,
+		pinned INTEGER NOT NULL DEFAULT 0,
+		slot INTEGER NOT NULL DEFAULT 0
+	);
+	INSERT INTO favorites9(id,mode,target,label,grp,position,pinned)
+		SELECT id,mode,target,label,grp,position,pinned FROM favorites;
+	DROP TABLE favorites;
+	ALTER TABLE favorites9 RENAME TO favorites;
+	CREATE UNIQUE INDEX favorites_unique ON favorites(mode, target, (CASE WHEN slot=1 THEN 1 ELSE 2 END));`
 
 // migrationNative is migration 8. An AllStar favorite of a 7-digit number
 // starting with 3 is an EchoLink node reached through AllStar: it becomes

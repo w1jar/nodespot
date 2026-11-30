@@ -1,0 +1,42 @@
+package node
+
+import (
+	"strings"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// DefaultSlot is the DMR slot a target gets when it names none and the mode
+// has not been used yet.
+const DefaultSlot = 2
+
+// defaultSlot is the slot a target of mode n gets when it names none: the
+// slot last used on that mode (its remembered tune), else DefaultSlot.
+func (e *Engine) defaultSlot(n string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if t := e.tunes[strings.ToLower(n)].Target; t != nil && (t.Slot == 1 || t.Slot == 2) {
+		return t.Slot
+	}
+	return DefaultSlot
+}
+
+// withSlot gives target t of mode in its slot. A mode that runs on both
+// slots of the radio keeps a slot of 1 or 2 and otherwise takes the default
+// (see defaultSlot); every other mode (a simplex hat, BrandMeister over
+// Rewind, no hat, any other network) ignores the slot, so it is cleared and
+// the mode uses its own. Called before the target is connected and
+// remembered.
+func (e *Engine) withSlot(in *instance, t *mode.Target) *mode.Target {
+	if t == nil {
+		return nil
+	}
+	c := *t
+	switch {
+	case !in.env.RFBothSlots:
+		c.Slot = 0
+	case c.Slot != 1 && c.Slot != 2:
+		c.Slot = e.defaultSlot(in.name)
+	}
+	return &c
+}

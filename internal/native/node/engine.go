@@ -54,15 +54,6 @@ type Options struct {
 	// it (when the mode carries AMBE frames) so RF calls reach the network
 	// as they are. Nil: no RF path.
 	RF RFLink
-	// Callers names a DMR ID's callsign, and CallerID gives a callsign's
-	// DMR ID, for calls passed between a DMR radio and a reflector. Nil:
-	// unknown.
-	Callers  Lookup
-	CallerID func(call string) uint32
-	// Reflectors finds a YSF or NXDN reflector by number (YSF numbers are
-	// five digits) when it is not in the mode's own reflector list, for a
-	// reflector dialed from a DMR radio. Nil: the mode's list only.
-	Reflectors func(modeName, ref string) (mode.Target, bool)
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
 	// ConfigPath is the config file; "" keeps changes in memory only.
@@ -107,7 +98,7 @@ type Engine struct {
 	autoStat AutosetStatus   // the last receive auto-set outcome
 	active   *instance
 	rfNote   string // why RF calls are not passed to the active mode ("" when they are)
-	rf       rfState
+	rfKey    string // how the RF endpoint slots are linked now (see syncRF)
 	since    time.Time
 	info     radio.Info
 	capture  atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -294,7 +285,7 @@ func (e *Engine) applyModes(c *Config) {
 	sort.Strings(names)
 	e.mu.Unlock()
 	if len(stale) > 0 {
-		e.syncRFWith(e.activeInstance(), false)
+		e.syncRF(e.activeInstance())
 	}
 
 	for _, in := range stale {
@@ -316,8 +307,6 @@ func (e *Engine) applyModes(c *Config) {
 			e.logf(e.now(), "restarting %s: %v", restart, err)
 		}
 	}
-	// The slot destinations may have changed with the config.
-	e.syncRF(e.activeInstance())
 }
 
 func norm(s mode.Settings) mode.Settings {
@@ -413,7 +402,7 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 			return
 		case ev := <-evs:
 			e.mu.Lock()
-			active := e.active == in || (e.rf.companion == in && in != nil)
+			active := e.active == in
 			e.mu.Unlock()
 			if active {
 				switch ev.Kind {
@@ -517,6 +506,7 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	if !explicit && old != in {
 		t = e.lastTarget(n) // activated: pick up where it was
 	}
+	t = e.withSlot(in, t)
 	var connErr error
 	if t != nil {
 		connErr = in.m.Connect(ctx, *t)

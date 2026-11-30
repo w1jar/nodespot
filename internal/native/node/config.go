@@ -535,6 +535,7 @@ func (c *Config) Normalize() {
 	}
 	if r.MMDVM != nil {
 		r.MMDVM.Device = strings.TrimSpace(r.MMDVM.Device)
+		r.MMDVM.LegacySlot1, r.MMDVM.LegacySlot2 = nil, nil
 	}
 	c.Station.Display.normalize()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so

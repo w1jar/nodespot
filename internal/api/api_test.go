@@ -702,7 +702,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	if as.Running() {
 		t.Fatal("AllStar still runs next to BM")
 	}
-	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" || c[0].Slot != 1 {
+	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" || c[0].Slot != 0 { // a single-slot connection ignores the slot
 		t.Fatalf("bm connects: %+v", c)
 	}
 	// idle
@@ -1502,5 +1502,34 @@ func TestRadioTuningDismiss(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("not audited: %v", aud)
+	}
+}
+
+// A favorite keeps its timeslot; the same target on the two slots is two favorites, and slot 0 counts as slot 2.
+func TestFavoriteSlot(t *testing.T) {
+	e := newEnv(t, opts{})
+	var a, b api.FavoriteJSON
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &a); c != 201 || a.Slot != 1 {
+		t.Fatalf("%d %+v", c, a)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91"}, &b); c != 201 || b.Slot != 0 {
+		t.Fatalf("%d %+v", c, b)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 2}, nil); c != 409 {
+		t.Fatalf("slot 2 is the default slot: %d", c)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "92", "slot": 3}, nil); c != 400 {
+		t.Fatalf("slot 3: %d", c)
+	}
+	var up api.FavoriteJSON
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", b.ID), map[string]any{"slot": 1}, &up); c != 409 {
+		t.Fatalf("moving onto the slot of another favorite: %d", c)
+	}
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 409 {
+		t.Fatalf("slot 2 collides with the default slot: %d", c)
+	}
+	e.do("op", "DELETE", fmt.Sprintf("/api/favorites/%d", b.ID), nil, nil)
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 200 || up.Slot != 2 {
+		t.Fatalf("%d %+v", c, up)
 	}
 }

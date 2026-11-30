@@ -170,15 +170,15 @@ func TestFavorites(t *testing.T) {
 		}
 	}
 	lbl := "Renamed"
-	f, err := s.UpdateFavorite(a.ID, nil, &lbl, nil, nil)
+	f, err := s.UpdateFavorite(a.ID, nil, &lbl, nil, nil, nil)
 	if err != nil || f.Label != "Renamed" || f.Target != "1997" || f.Mode != "allstar" {
 		t.Fatal(f, err)
 	}
 	tgt := "1998"
-	if _, err := s.UpdateFavorite(a.ID, &tgt, nil, nil, nil); !errors.Is(err, ErrDuplicate) {
+	if _, err := s.UpdateFavorite(a.ID, &tgt, nil, nil, nil, nil); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("update to a saved target: %v", err)
 	}
-	if _, err := s.UpdateFavorite(999, nil, &lbl, nil, nil); !errors.Is(err, ErrNotFound) {
+	if _, err := s.UpdateFavorite(999, nil, &lbl, nil, nil, nil); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("update missing: %v", err)
 	}
 	if err := s.DeleteFavorite(a.ID); err != nil {
@@ -337,11 +337,11 @@ func TestFavoritePins(t *testing.T) {
 		t.Fatal("new favorites are not pinned")
 	}
 	yes := true
-	if f, err := st.UpdateFavorite(a.ID, nil, nil, nil, &yes); err != nil || !f.Pinned {
+	if f, err := st.UpdateFavorite(a.ID, nil, nil, nil, &yes, nil); err != nil || !f.Pinned {
 		t.Fatalf("%+v %v", f, err)
 	}
 	lbl := "B"
-	if f, _ := st.UpdateFavorite(a.ID, nil, &lbl, nil, nil); !f.Pinned {
+	if f, _ := st.UpdateFavorite(a.ID, nil, &lbl, nil, nil, nil); !f.Pinned {
 		t.Fatal("an edit without pinned keeps the pin")
 	}
 	if fl, _ := st.ListFavorites(""); !fl[0].Pinned {
@@ -477,5 +477,32 @@ func TestMigrateOldDVNames(t *testing.T) {
 	favs, err := s.ListFavorites("ysf")
 	if err != nil || len(favs) != 1 || favs[0].Label != "Test" || favs[0].Target != "00001" {
 		t.Errorf("favorites %+v %v", favs, err)
+	}
+}
+
+// The same target on slot 1 and slot 2 are two favorites; slot 0 counts as slot 2.
+func TestFavoriteSlot(t *testing.T) {
+	s := open(t)
+	a, err := s.AddFavoriteSlot("bm", "91", "One", "", 1)
+	if err != nil || a.Slot != 1 {
+		t.Fatalf("%+v %v", a, err)
+	}
+	b, err := s.AddFavoriteSlot("bm", "91", "Two", "", 0)
+	if err != nil || b.Slot != 0 {
+		t.Fatalf("%+v %v", b, err)
+	}
+	if _, err := s.AddFavoriteSlot("bm", "91", "Dup", "", 2); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("slot 2 after slot 0: %v", err)
+	}
+	if _, err := s.AddFavoriteSlot("bm", "91", "Dup", "", 1); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("slot 1 twice: %v", err)
+	}
+	one := 1
+	if _, err := s.UpdateFavorite(b.ID, nil, nil, nil, nil, &one); !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("update onto slot 1: %v", err)
+	}
+	two := 2
+	if f, err := s.UpdateFavorite(a.ID, nil, nil, nil, nil, &two); err == nil || !errors.Is(err, ErrDuplicate) {
+		t.Fatalf("slot 1 to 2 collides with the default: %+v %v", f, err)
 	}
 }

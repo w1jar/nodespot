@@ -7,7 +7,7 @@
   import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, defaultFavName, favoriteActive, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, m17Split, modeChip, modeTitle, movedIds,
+    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, slotFor, slotName, slotSuffix, targetLine, favoriteActive, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine,
   } from '../lib/modes';
@@ -96,7 +96,11 @@
 
   // ---- The connect box.
   let text = $state(''), module = $state('C'), pickedName = $state('');
-  $effect(() => { void sel; text = ''; pickedName = ''; });
+  $effect(() => { void sel; text = ''; pickedName = ''; tsel = null; });
+  // The timeslot of a mode that runs on both slots: the choice on the TS1/TS2 toggle, else the slot last used on the mode (TS2 at first).
+  let tsel = $state<1 | 2 | null>(null);
+  const slotted = $derived(hasSlots(info));
+  const slot = $derived(tsel ?? defaultSlot(info));
   const value = $derived(targetValue(sel, text, module));
   let hostLists = $state<Record<string, HostList>>({});
   const tried = new Set<string>();
@@ -116,15 +120,16 @@
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
   function noVoiceWarning() { if (admin && needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
-  const connect = (t = value, name = pickedName) => {
+  const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : 'Enter a target', 'error'); return; }
-    return run(async () => { await api.select(sel, targetBody(t, name ? { name } : {})); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}`, sel);
+    const s = slotFor(info, sl); // a single-slot connection sends none
+    return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel);
   };
   const activate = () => run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel);
   const startStop = () => (isActive ? run(() => api.select(''), 'Parrot stopped', '') : activate());
   const stop = () => run(() => api.select(''), 'No mode is active', '');
   const disconnect = () => run(() => api.disconnect(), 'Disconnected');
-  async function tap(f: Favorite) { await connect(f.target, f.label !== f.target ? f.label : ''); }
+  async function tap(f: Favorite) { await connect(f.target, f.label !== f.target ? f.label : '', effectiveSlot(f.slot)); }
 
   const recent = $derived(recentTargets(app.heard, app.nowcalling?.recent ?? [], sel).filter((t) => !app.favorites.some((f) => f.mode === sel && f.target === t)));
   const favs = $derived(favoritesInOrder(app.favorites, sel));
@@ -132,8 +137,10 @@
   // ---- Favorites: the star saves the typed target (else the one linked now); pin shows it on the dashboard.
   const current = $derived(value || (linked ? st?.target?.id ?? '' : ''));
   const currentName = $derived(value ? pickedName : st?.target?.name ?? '');
-  const starred = $derived(current ? findFavorite(app.favorites, sel, current) : undefined);
-  const block = $derived(favoriteBlock(app.favorites, sel, current));
+  // With both slots the same target on TS1 and TS2 are two favorites: the star is for the slot being tuned (or the linked one).
+  const curSlot = $derived(slotted ? (value ? slot : effectiveSlot(st?.target?.slot)) : undefined);
+  const starred = $derived(current ? findFavorite(app.favorites, sel, current, curSlot) : undefined);
+  const block = $derived(favoriteBlock(app.favorites, sel, current, curSlot));
   let starOpen = $state(false), starName = $state('');
   function openStar() { if (block) return; starName = currentName ? defaultFavName(current, currentName) : ''; starOpen = true; }
   const starOk = $derived(starName.trim() === '' || validFavName(starName) !== null);
@@ -141,7 +148,7 @@
     e.preventDefault();
     if (!starOk) return;
     busy = true;
-    try { await api.addFavorite({ mode: sel, target: current, label: starName.trim() || undefined }); await refreshFavorites(); toast('Favorite saved'); starOpen = false; } catch (x) { toastError(x); } finally { busy = false; }
+    try { await api.addFavorite({ mode: sel, target: current, label: starName.trim() || undefined, slot: curSlot }); await refreshFavorites(); toast('Favorite saved'); starOpen = false; } catch (x) { toastError(x); } finally { busy = false; }
   }
   let dlg = $state(false), editing = $state<Favorite | null>(null), delFav = $state<Favorite | null>(null), delOpen = $state(false);
   async function pin(f: Favorite) {
@@ -294,7 +301,7 @@
                 <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   {#if linked}
                     <span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>
-                    <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetText(st?.target)}</span>
+                    <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                   {:else if isActive && st?.error}
                     <span class="text-danger" role="alert">{st.error}</span>
@@ -303,8 +310,8 @@
                   {/if}
                   {#if info.last && !linked}
                     <span class="text-muted" aria-hidden="true">·</span>
-                    <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetText(info.last)}</span></span>
-                    {#if op && hasTarget(info)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '')}>Reconnect</button>{/if}
+                    <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetLine(info.last, info)}</span></span>
+                    {#if op && hasTarget(info)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '', info.last?.slot)}>Reconnect</button>{/if}
                   {/if}
                 </div>
               {/if}
@@ -312,7 +319,7 @@
                 <span class="sr-only">Now calling</span>
                 <Mic size={14} class="shrink-0 {localTx ? 'talk-mic text-accent' : talker ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
                 {#if localTx}<span class="min-w-0 truncate" data-testid="mode-local-tx"><b>Local station</b> · sending to {modeTitle(active, app.modes)}</span>
-                {:else if talker}<span class="min-w-0 truncate" data-testid="mode-talker"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}</span>
+                {:else if talker}<span class="min-w-0 truncate" data-testid="mode-talker"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}{#if slotted && slotName(talker.slot)}{' · '}<span class="text-muted" data-testid="talker-slot">{slotName(talker.slot)}</span>{/if}</span>
                 {:else}<span class="text-muted">{isActive ? 'Nobody is talking' : '—'}</span>{/if}
               </div>
             </div>
@@ -350,6 +357,13 @@
                       {#each M17_MODULES as x (x)}<option value={x}>Module {x}</option>{/each}
                     </select>
                   {/if}
+                  {#if slotted}
+                    <div class="inline-flex shrink-0 overflow-hidden rounded border border-line" role="group" aria-label="Timeslot" title="The DMR timeslot to connect on" data-testid="slot-toggle">
+                      {#each [1, 2] as n (n)}
+                        <button type="button" class="min-h-10 px-3 text-sm font-medium {slot === n ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-2'}" aria-pressed={slot === n} data-slot={n} disabled={busy} onclick={() => (tsel = n as 1 | 2)}>TS{n}</button>
+                      {/each}
+                    </div>
+                  {/if}
                   <button class="btn btn-primary !min-h-10 grow sm:grow-0" disabled={busy || !value}><Plug size={14} aria-hidden="true" />Connect</button>
                   <button type="button" class="btn btn-icon !min-h-10 !w-10 !px-0 {starred ? 'border-accent' : ''}" disabled={busy || !!block} aria-pressed={!!starred} data-testid="star"
                     aria-label={starred ? 'Already a favorite' : 'Save the target as a favorite'} title={block || 'Save the target as a favorite'} onclick={openStar}>
@@ -378,8 +392,8 @@
                     {@const here = favoriteActive(f, active, app.node.mode?.target)}
                     <span class="inline-flex max-w-full items-stretch" data-active={here}>
                       {#if op}
-                        <button type="button" class="btn btn-pin min-w-0 border-accent/50 {here ? 'bg-accent/10' : ''} rounded-r-none" disabled={busy} title="Connect {title} to {f.target}" aria-label="Connect {title} to {f.label || f.target}" onclick={() => tap(f)}>
-                          <PinFace active={here} label={f.label || f.target} sub={f.label && f.label !== f.target ? f.target : ''} dotId="fav-active" /></button>
+                        <button type="button" class="btn btn-pin min-w-0 border-accent/50 {here ? 'bg-accent/10' : ''} rounded-r-none" disabled={busy} title="Connect {title} to {f.target}{slotSuffix(f.slot)}" aria-label="Connect {title} to {f.label || f.target}{slotSuffix(f.slot)}" onclick={() => tap(f)}>
+                          <PinFace active={here} label={f.label || f.target} sub={favoriteSub(f)} dotId="fav-active" /></button>
                         <button type="button" class="btn btn-pin -ml-px rounded-none border-accent/50 !px-2" aria-pressed={f.pinned} aria-label="{f.pinned ? 'Unpin' : 'Pin'} {f.label || f.target} on the dashboard" title="Pin to the dashboard" onclick={() => pin(f)}>
                           <Pin size={14} class={f.pinned ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
                         <Menu label="Favorite {f.label || f.target}" btnClass="btn btn-pin -ml-px rounded-l-none border-accent/50 !px-2 text-muted" items={menu}>
@@ -392,7 +406,7 @@
                           <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
                         {/snippet}
                       {:else}
-                        <span class="btn btn-pin cursor-default border-accent/50 hover:bg-surface" title={f.target}><PinFace active={here} label={f.label || f.target} sub={f.label && f.label !== f.target ? f.target : ''} dotId="fav-active" />{#if f.pinned}<Pin size={12} class="fill-accent text-accent" aria-label="pinned" />{/if}</span>
+                        <span class="btn btn-pin cursor-default border-accent/50 hover:bg-surface" title={favoriteTargetText(f)}><PinFace active={here} label={f.label || f.target} sub={favoriteSub(f)} dotId="fav-active" />{#if f.pinned}<Pin size={12} class="fill-accent text-accent" aria-label="pinned" />{/if}</span>
                       {/if}
                     </span>
                   {/each}
@@ -449,7 +463,7 @@
       <label class="label" for="starname">Name <span class="font-normal">(optional, up to 40 characters)</span></label>
       <input id="starname" class="input" bind:value={starName} maxlength="40" autocomplete="off" placeholder={current} />
     </div>
-    <p class="text-xs text-muted">{title} · <span class="font-mono">{current}</span></p>
+    <p class="text-xs text-muted">{title} · <span class="font-mono">{current}</span>{#if curSlot} · {slotName(curSlot)}{/if}</p>
   </form>
   {#snippet footer()}
     <button class="btn" onclick={() => (starOpen = false)}>Cancel</button>

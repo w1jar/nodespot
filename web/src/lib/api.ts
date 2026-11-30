@@ -183,8 +183,8 @@ export const api = {
   restartNodeService: () => req<{ ok: boolean }>('POST', '/system/node-service/restart'),
 
   favorites: (mode = '') => req<Favorite[]>('GET', `/favorites${mode ? '?mode=' + q(mode) : ''}`),
-  addFavorite: (f: { mode: string; target: string; label?: string; group?: string }) => req<Favorite>('POST', '/favorites', f),
-  updateFavorite: (id: number, f: { target?: string; label?: string; group?: string; pinned?: boolean }) => req<Favorite>('PUT', `/favorites/${id}`, f),
+  addFavorite: (f: { mode: string; target: string; label?: string; group?: string; slot?: number }) => req<Favorite>('POST', '/favorites', f),
+  updateFavorite: (id: number, f: { target?: string; label?: string; group?: string; pinned?: boolean; slot?: number }) => req<Favorite>('PUT', `/favorites/${id}`, f),
   deleteFavorite: (id: number) => req<void>('DELETE', `/favorites/${id}`),
   reorder: (mode: string, ids: number[]) => req<void>('POST', '/favorites/reorder', { mode, ids }),
 

@@ -1,0 +1,176 @@
+package rf
+
+import (
+	"errors"
+	"sync"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// ErrSlotBusy is returned for an RF call on a slot while the network is
+// carrying an RF call from the other slot (one connection, one call at a time).
+var ErrSlotBusy = errors.New("rf: the network is carrying a call from the other slot")
+
+// shared is a DMR network that runs on both slots of the radio: one
+// connection whose calls are split by slot.
+type shared struct {
+	m     mode.FrameMode
+	mu    sync.Mutex
+	views []*slotView
+	refs  int
+	stop  chan struct{}
+	done  chan struct{}
+	calls map[uint64]*slotView
+	tx    *slotView
+}
+
+// slotView is one slot's side of a shared network.
+type slotView struct {
+	mode.FrameMode
+	s    *shared
+	slot int
+	on   bool
+	out  chan mode.FrameEvent
+}
+
+// Share splits m, a DMR network that runs on both slots (Env.RFBothSlots),
+// into one FrameMode per slot. Network calls go to the slot they arrive on
+// (a network that sends no slot, BrandMeister's, uses the last one); an RF
+// call goes out on its own slot. The network carries one RF call at a time:
+// while one slot's call is up, the other slot's is refused with ErrSlotBusy.
+func Share(m mode.FrameMode, slots []int) []mode.FrameMode {
+	s := &shared{m: m, calls: map[uint64]*slotView{}}
+	out := make([]mode.FrameMode, len(slots))
+	for i, n := range slots {
+		v := &slotView{FrameMode: m, s: s, slot: n, out: make(chan mode.FrameEvent, 512)}
+		s.views = append(s.views, v)
+		out[i] = v
+	}
+	return out
+}
+
+func (v *slotView) RecvFrames() <-chan mode.FrameEvent { return v.out }
+
+func (v *slotView) SetFrames(on bool) {
+	s := v.s
+	s.mu.Lock()
+	if v.on == on {
+		s.mu.Unlock()
+		return
+	}
+	v.on = on
+	if on {
+		s.refs++
+		if s.refs == 1 {
+			s.stop, s.done = make(chan struct{}), make(chan struct{})
+			stop, done := s.stop, s.done
+			s.mu.Unlock()
+			s.m.SetFrames(true)
+			drain(s.m.RecvFrames())
+			go s.demux(stop, done)
+			return
+		}
+		s.mu.Unlock()
+		return
+	}
+	s.refs--
+	if s.tx == v {
+		s.tx = nil
+	}
+	if s.refs > 0 {
+		s.mu.Unlock()
+		return
+	}
+	stop, done := s.stop, s.done
+	s.mu.Unlock()
+	close(stop)
+	<-done
+	s.m.SetFrames(false)
+}
+
+func (s *shared) view(slot int) *slotView {
+	for _, v := range s.views {
+		if v.slot == slot {
+			return v
+		}
+	}
+	return s.views[len(s.views)-1]
+}
+
+func (s *shared) demux(stop, done chan struct{}) {
+	defer close(done)
+	ch := s.m.RecvFrames()
+	for {
+		select {
+		case <-stop:
+			return
+		case ev := <-ch:
+			s.mu.Lock()
+			var v *slotView
+			switch ev.Kind {
+			case mode.FrameHeader:
+				v = s.view(ev.Header.Slot)
+				s.calls[ev.Call] = v
+			case mode.FrameVoice:
+				v = s.calls[ev.Call]
+			case mode.FrameEnd:
+				v = s.calls[ev.Call]
+				delete(s.calls, ev.Call)
+			}
+			if v != nil && v.on {
+				select {
+				case v.out <- ev:
+				default:
+				}
+			}
+			s.mu.Unlock()
+		}
+	}
+}
+
+func (v *slotView) SendHeader(h network.CallHeader) error {
+	s := v.s
+	s.mu.Lock()
+	if s.tx != nil && s.tx != v {
+		s.mu.Unlock()
+		return ErrSlotBusy
+	}
+	s.tx = v
+	s.mu.Unlock()
+	h.Slot = v.slot
+	err := s.m.SendHeader(h)
+	if err != nil {
+		s.mu.Lock()
+		if s.tx == v {
+			s.tx = nil
+		}
+		s.mu.Unlock()
+	}
+	return err
+}
+
+func (v *slotView) SendFrame(f network.VoiceFrame) error {
+	s := v.s
+	s.mu.Lock()
+	mine := s.tx == v
+	s.mu.Unlock()
+	if !mine {
+		return ErrSlotBusy
+	}
+	return s.m.SendFrame(f)
+}
+
+func (v *slotView) EndFrames() error {
+	s := v.s
+	s.mu.Lock()
+	mine := s.tx == v
+	if mine {
+		s.tx = nil
+	}
+	s.mu.Unlock()
+	if !mine {
+		return nil
+	}
+	return s.m.EndFrames()
+}
