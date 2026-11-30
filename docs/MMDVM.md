@@ -306,6 +306,12 @@ The selected mode owns the radio. There are no per-slot destinations: a slot is 
 - **A hat mode that does not carry the selected mode's frames** (for example a DMR hat with ASL or EchoLink selected) passes no RF calls. The modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
 - **Login slots byte.** As in MMDVMHost: `3` when the network has both slots of a duplex hat, `4` otherwise.
 
+### Keeping statics known, the wrong slot and Timeslots
+
+- **Background profile read.** While BrandMeister runs over Homebrew on a duplex hat, `internal/native/node/bmkeep.go` reads the device profile (no API key needed) at start or login, every 5 minutes, and right after a successful add-static, remove-static or drop. It uses the card's cache and its rate rules (60 s cache, 10 s after an error, never more than one request a minute), and each success calls `BMFacts`. A failed read is tried again after 1 minute. Static facts are trusted for 15 minutes (`dv.StaticFactsFresh`); dynamic and not-subscribed facts keep the 2 minute `BMFactsFresh`. Nothing runs with no hat, over Rewind or on a simplex hat.
+- **Wrong slot.** When a talkgroup is static on one slot and a call or tune targets it on the other, an RF key-up is consumed (`mode.ErrCallConsumed`): no retune, nothing sent, an Info log "TG 91 is static on TS1; not sent on TS2", and `Status.Note` reads "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1." until the next successful call or tune. The tune box, favorites, `/api/select` and `/api/connect` get `409 node_refused` with the same message (`mode.SlotBlockedError`). Unknown statics allow the call.
+- **Timeslots setting** (`timeslots`: `both`, `1`, `2`; hat only; BrandMeister, TGIF, DMR). It sets `mode.Env.RFSlot`. With one slot: `GET /api/modes` lists only that slot, targets use it, RF calls on the other slot are refused with the note "TS2 is off (Timeslots: TS1 only)", and network headers on the other slot are dropped. The login stays duplex: the RPTC slots byte remains `3` and only the network `slot` option follows the chosen slot. `slot` stays the network slot for no hat or a simplex hat.
+
 ### The timeslot of a target
 
 On a mode that runs on both slots, a target (a talkgroup) has a timeslot, TS1 or TS2.

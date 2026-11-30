@@ -154,8 +154,12 @@ type Status struct {
 	Since  time.Time `json:"since,omitempty"` // when State was entered
 	// Detail is a short line about the login or link ("TG 91", "logged in
 	// to the directory").
-	Detail string  `json:"detail,omitempty"`
-	Error  string  `json:"error,omitempty"` // why the last attempt failed
+	Detail string `json:"detail,omitempty"`
+	Error  string `json:"error,omitempty"` // why the last attempt failed
+	// Note is a remark that is not an error: a call the mode did not pass
+	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
+	// clears it on the next call or tune that goes through.
+	Note   string  `json:"note,omitempty"`
 	Talker *Talker `json:"talker,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`

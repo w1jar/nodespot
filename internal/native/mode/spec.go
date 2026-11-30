@@ -32,11 +32,14 @@ type Field struct {
 	Required bool      `json:"required,omitempty"`
 	// Secret fields are never returned by the control API. Saving an
 	// empty value keeps the stored one.
-	Secret   bool     `json:"secret,omitempty"`
-	Default  string   `json:"default,omitempty"`
-	Options  []string `json:"options,omitempty"` // FieldSelect choices
-	Help     string   `json:"help,omitempty"`
-	Advanced bool     `json:"advanced,omitempty"`
+	Secret  bool     `json:"secret,omitempty"`
+	Default string   `json:"default,omitempty"`
+	Options []string `json:"options,omitempty"` // FieldSelect choices
+	// OptionLabels gives the UI a text for an option whose stored value
+	// reads badly ("1" shows as "TS1 only"). An option without one shows as it is.
+	OptionLabels map[string]string `json:"optionLabels,omitempty"`
+	Help         string            `json:"help,omitempty"`
+	Advanced     bool              `json:"advanced,omitempty"`
 	// StationDefault names the station value this field falls back to when
 	// left empty: StationCallsign, StationDMRID or StationNXDNID. A Required
 	// field with a StationDefault is required only when the station has no
@@ -199,6 +202,11 @@ type Env struct {
 	// slots are delivered, and a call from RF goes out on the slot it came
 	// in on (CallHeader.Slot in SendHeader).
 	RFBothSlots bool
+	// RFSlot limits a mode that runs on both slots (RFBothSlots) to one of
+	// them, 1 or 2 (0: both). The login still says duplex; a call on the
+	// other slot is not passed on in either direction, and every target
+	// gets this slot.
+	RFSlot int
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat

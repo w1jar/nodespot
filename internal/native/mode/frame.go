@@ -71,3 +71,10 @@ type Retuner interface {
 	// the new target, or with nil after it unlinked. f must not block.
 	OnRetune(f func(t *Target))
 }
+
+// SlotBlockedError is a tune the mode refuses because of the slot (a
+// talkgroup that is static on the other slot, or a slot that is switched
+// off). Its text is the message for the operator, shown as it is.
+type SlotBlockedError struct{ Msg string }
+
+func (e *SlotBlockedError) Error() string { return e.Msg }

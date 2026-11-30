@@ -419,7 +419,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { visibleFields, detailLine, radioLine } from './modes.ts';
+import { visibleFields, detailLine, radioLine, noteLine, optionText } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -446,4 +446,20 @@ test('the radio line says a DMR radio reaches YSF and NXDN repacked', () => {
   assert.equal(radioLine({ radio: 'DMR, repacked' }), 'Radio: DMR, repacked');
   assert.equal(radioLine({}), '');
   assert.equal(radioLine(undefined), '');
+});
+
+test('the note line shows only on the active mode', () => {
+  const st = { note: 'TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1.' };
+  assert.equal(noteLine(st, true), st.note);
+  assert.equal(noteLine(st, false), '');
+  assert.equal(noteLine({}, true), '');
+  assert.equal(noteLine(undefined, true), '');
+});
+
+test('a select option shows its label when the field has one', () => {
+  const f = { optionLabels: { both: 'Both', '1': 'TS1 only' } };
+  assert.equal(optionText(f, 'both'), 'Both');
+  assert.equal(optionText(f, '1'), 'TS1 only');
+  assert.equal(optionText(f, '2'), '2');
+  assert.equal(optionText({}, 'x'), 'x');
 });

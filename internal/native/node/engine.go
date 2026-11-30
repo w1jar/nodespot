@@ -76,6 +76,9 @@ type Options struct {
 	Log *slog.Logger
 	// Now is the clock (default time.Now).
 	Now func() time.Time
+	// BMKeepTick is how often the BrandMeister background fetch looks at
+	// whether one is due (default 5 seconds).
+	BMKeepTick time.Duration
 	// StopTimeout bounds how long a mode switch waits for the old mode.
 	StopTimeout time.Duration
 }
@@ -255,7 +258,7 @@ func (e *Engine) env(c *Config) mode.Env {
 
 func sameEnv(a, b mode.Env) bool {
 	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
-		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.Hat == b.Hat
+		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.Hat == b.Hat
 }
 
 // applyModes makes the built modes match c: a mode whose settings or
@@ -364,6 +367,10 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	if b, ok := m.(mode.Background); ok {
 		bg.Add(1)
 		go func() { defer bg.Done(); b.RunBackground(ctx) }()
+	}
+	if n == mode.BM {
+		bg.Add(1)
+		go func() { defer bg.Done(); e.bmKeepLoop(ctx, in) }()
 	}
 	bg.Add(1)
 	go func() { defer bg.Done(); e.pump(ctx, in) }()
@@ -519,7 +526,10 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	var connErr error
 	if t != nil {
 		connErr = in.m.Connect(ctx, *t)
-		if connErr != nil {
+		var blocked *mode.SlotBlockedError
+		if errors.As(connErr, &blocked) {
+			connErr = blocked // the operator's message as it is
+		} else if connErr != nil {
 			connErr = fmt.Errorf("connecting %s: %w", n, connErr)
 			if !explicit {
 				// The remembered target no longer works: the mode is

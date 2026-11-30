@@ -12,6 +12,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
@@ -254,6 +255,9 @@ func (e *Engine) Modes() []ModeInfo {
 		}
 		if e.bothSlots(cfg, sp.Name, env) {
 			mi.Slots, mi.Slot = []int{1, 2}, e.defaultSlot(sp.Name)
+			if o := dv.OnlySlot(s); o != 0 {
+				mi.Slots, mi.Slot = []int{o}, o // Timeslots: one slot only
+			}
 		}
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)

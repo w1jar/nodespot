@@ -40,6 +40,8 @@ const (
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
 	// card uses it, to manage the device's static talkgroups; it never reaches the network client.
 	KeyBMAPIKey = "bm_api_key"
+	// KeyTimeslots limits a DMR network on both slots of a duplex hat to one.
+	KeyTimeslots = "timeslots"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -109,8 +111,38 @@ var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind
 var bmAPIKeyField = mode.Field{Key: KeyBMAPIKey, Label: "BrandMeister API key", Kind: mode.FieldPassword, Secret: true, Managed: true, HatOnly: true,
 	Help: "Created in BrandMeister SelfCare, Profile settings, API keys. Used only to manage this hotspot's static talkgroups."}
 
+// slotField is the slot of a network that uses one slot, which is every
+// connection except a duplex hat over Homebrew. With a duplex hat each
+// target carries its own slot and timeslotsField limits the mode to one.
 var slotField = mode.Field{Key: "slot", Label: "Timeslot", Kind: mode.FieldSelect, Options: []string{"1", "2"},
-	Default: "2", Advanced: true}
+	Default: "2", Advanced: true,
+	Help: "The slot of the network connection. A duplex hat over Homebrew uses both slots instead: see Timeslots."}
+
+// Values of KeyTimeslots.
+const (
+	slotsBoth = "both"
+	slotsOne  = "1"
+	slotsTwo  = "2"
+)
+
+// timeslotsField limits the mode to one slot of a duplex hat. The login
+// still says duplex; the mode only passes calls of that slot.
+var timeslotsField = mode.Field{Key: KeyTimeslots, Label: "Timeslots", Kind: mode.FieldSelect,
+	Options: []string{slotsBoth, slotsOne, slotsTwo}, Default: slotsBoth, HatOnly: true,
+	OptionLabels: map[string]string{slotsBoth: "Both", slotsOne: "TS1 only", slotsTwo: "TS2 only"},
+	Help:         "Only used with a duplex hat over Homebrew. Both: every talkgroup has a slot you choose. TS1 or TS2 only: for a radio with one channel, every talkgroup uses that slot and calls on the other slot are not passed on."}
+
+// OnlySlot is the slot a mode's Timeslots setting limits it to (1 or 2),
+// 0 for both.
+func OnlySlot(s mode.Settings) int {
+	switch s.Get(KeyTimeslots, slotsBoth) {
+	case slotsOne:
+		return 1
+	case slotsTwo:
+		return 2
+	}
+	return 0
+}
 
 var defs = []def{
 	{
@@ -121,6 +153,7 @@ var defs = []def{
 			bmESSIDField,
 			callsignField(false),
 			bmConnectionField,
+			timeslotsField,
 			bmAPIKeyField,
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your BrandMeister self-care page."},
@@ -143,6 +176,7 @@ var defs = []def{
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your TGIF profile."},
 			advanced(KeyAddress, "Master server", mode.FieldText, "", "Leave empty for the TGIF master (tgif.network, port 62031)."),
+			timeslotsField,
 			slotField,
 			optionsField,
 		},
@@ -157,6 +191,7 @@ var defs = []def{
 			{Key: KeyPassword, Label: "Master password", Kind: mode.FieldPassword, Secret: true},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListDMROther,
 				Help: "A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given)."},
+			timeslotsField,
 			slotField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options, such as the master's OPTIONS line."),
@@ -465,7 +500,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	}
 	for _, f := range d.fields {
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection, KeyBMAPIKey:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -482,6 +517,11 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		// The hat's two slots both go to this network: log in as a duplex
 		// hotspot (slots byte '3') and keep the slot of each call.
 		cfg.Options["rf_slots"] = "3"
+		if env.RFSlot == 1 || env.RFSlot == 2 {
+			// One slot only: the network's own slot is that one. The login
+			// stays duplex (rptc_slots below).
+			cfg.Options["slot"] = strconv.Itoa(env.RFSlot)
+		}
 	}
 	if (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.

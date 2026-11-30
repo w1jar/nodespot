@@ -280,9 +280,15 @@ func (m *Mode) Start(context.Context) error {
 // Connect tunes the network to t. A DMR network that has not logged in
 // yet tunes once it has.
 func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
+	if m.env.RFBothSlots && m.env.RFSlot != 0 {
+		t.Slot = m.env.RFSlot // one slot only: a target's own slot does not count
+	}
 	nt, err := m.d.netTarget(m.s, m.cfg, t)
 	if err != nil {
 		return fmt.Errorf("%s: %w", m.d.title, err)
+	}
+	if _, msg := m.slotBlock(nt.TG, nt.Private, nt.Slot); msg != "" && m.d.target == targetTG {
+		return &mode.SlotBlockedError{Msg: msg}
 	}
 	if t.Name == "" {
 		t.Name = nt.Name
@@ -302,6 +308,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.mu.Unlock()
 	m.cutRX()
 	m.SetTarget(&tt)
+	m.SetNote("")
 	if !in {
 		m.SetState(mode.StateConnecting, "waiting for login", "")
 		return nil
@@ -407,6 +414,7 @@ func (m *Mode) Stop() error {
 	m.TalkEnd()
 	m.Flush()
 	m.SetTarget(nil)
+	m.SetNote("")
 	m.SetState(mode.StateIdle, "", "")
 	return nil
 }
@@ -629,6 +637,9 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			return
 		}
 		h := ev.hdr
+		if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
+			return // one slot only: the other slot's traffic does not reach the radio
+		}
 		m.mu.Lock()
 		m.nextID++
 		m.rxOn, m.rxCall, m.rxID, m.rxLast = true, h.Call, m.nextID, now
@@ -863,6 +874,14 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // talkgroup other than the target's retunes the mode first, through
 // Connect as a tune from the UI does; see rfRetune.
 func (m *Mode) SendHeader(h network.CallHeader) error {
+	if m.d.login {
+		if short, msg := m.slotBlock(h.TG, h.Private, h.Slot); msg != "" {
+			// Not passed on at all: no retune, nothing to the network.
+			m.env.Logger().Info(m.d.name+": "+short, "src", h.SrcID)
+			m.SetNote(msg)
+			return mode.ErrCallConsumed
+		}
+	}
 	retuned, err := m.rfRetune(h)
 	if err != nil {
 		return err
@@ -916,6 +935,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	}
 	select {
 	case m.enc <- job{call: id, start: &hdr, only: true, wait: retuned}:
+		m.SetNote("")
 		return nil
 	default:
 		m.mu.Lock()

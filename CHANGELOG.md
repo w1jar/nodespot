@@ -5,6 +5,11 @@ Release notes are taken from the section of the tag being released
 
 ## [1.0.8] - 2026-11-29
 
+### Added
+- BrandMeister over Homebrew on a duplex hat: the node reads the hotspot profile in the background (no API key) at start or login, every 5 minutes and after each add, remove or drop, sharing the card's cache and once-a-minute limit. Static talkgroups from the last read count as known for 15 minutes.
+- A talkgroup that is static on one slot is no longer retuned or sent on the other: an RF key-up is consumed with the log line and mode note "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1." and the tune box, favorites, `/api/select` and `/api/connect` answer the same message as a 409 error. Unknown statics allow the call.
+- New *Timeslots* setting (Both, TS1 only, TS2 only) for BrandMeister, TGIF and DMR on a duplex hat. With one slot, only that slot is offered, targets use it, RF calls on the other slot are refused with "TS2 is off (Timeslots: TS1 only)" and network traffic on it is not passed to the radio. The login stays duplex.
+
 ### Changed
 - DMR: when the master is a BrandMeister master of the DMR host list (an entry named `BM_...`) and no password is set, the mode no longer falls back to the generic `passw0rd`. It is shown as not set up, with "Set the hotspot security password from BrandMeister SelfCare". Other masters keep the `passw0rd` fallback.
 - DMR and TGIF: the advanced Hotspot ID is replaced by an optional ESSID (two digits, 01 to 99) shown next to the DMR ID. The login ID is the DMR ID times 100 plus the ESSID, as Pi-Star and MMDVMHost do; empty uses the DMR ID. A saved Hotspot ID of DMR ID plus 01 to 99 becomes that ESSID and one equal to the DMR ID becomes empty, both at start; any other saved value keeps working and is logged once. BrandMeister is unchanged.

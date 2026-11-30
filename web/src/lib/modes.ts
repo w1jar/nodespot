@@ -108,6 +108,14 @@ export function detailLine(name: string, st: ModeStatus | undefined, active: boo
   return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
 
+/** The note under a mode's status (a call the mode did not pass on, and why), only while the mode is active. */
+export function noteLine(st: Pick<ModeStatus, 'note'> | undefined, active: boolean): string {
+  return active ? (st?.note ?? '') : '';
+}
+
+/** The text of a select option: its label when the field gives one, else the stored value. */
+export const optionText = (f: Pick<ModeField, 'optionLabels'>, o: string): string => f.optionLabels?.[o] ?? o;
+
 /** The line for a mode a DMR radio reaches repacked (YSF, NXDN on a DMR hat), or "". */
 export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
   return info?.radio ? `Radio: ${info.radio}` : '';

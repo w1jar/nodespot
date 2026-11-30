@@ -44,7 +44,7 @@ export interface LinkStats {
 }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
-  detail?: string; error?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
+  detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
   /** The echo test's last level report. */
   levels?: EchoReport;
 }
@@ -108,7 +108,7 @@ export interface NodeJSON {
 export type FieldKind = 'text' | 'number' | 'password' | 'bool' | 'select';
 export interface ModeField {
   key: string; label: string; kind: FieldKind; required?: boolean; secret?: boolean;
-  default?: string; options?: string[]; help?: string; advanced?: boolean;
+  default?: string; options?: string[]; /** Text to show for an option, by its stored value. */ optionLabels?: Record<string, string>; help?: string; advanced?: boolean;
   /** The station value this field falls back to when left empty: "callsign", "dmrId" or "nxdnId". A required field with one is optional when the station has that value. */
   stationDefault?: 'callsign' | 'dmrId' | 'nxdnId';
   /** Appended to the station value shown as the placeholder (EchoLink uses "-L" after the callsign). */

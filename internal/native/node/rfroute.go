@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
@@ -21,6 +22,9 @@ func (e *Engine) dmrHat() bool {
 func (e *Engine) envFor(c *Config, name string) mode.Env {
 	env := e.env(c)
 	env.RFBothSlots = e.bothSlots(c, name, env)
+	if env.RFBothSlots {
+		env.RFSlot = dv.OnlySlot(c.Modes[name])
+	}
 	return env
 }
 

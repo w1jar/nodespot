@@ -14,6 +14,12 @@ import (
 // key-up guess.
 const BMFactsFresh = 2 * time.Minute
 
+// StaticFactsFresh is how long the static talkgroups of the last successful
+// BrandMeister fetch count as known. A static talkgroup changes only when the
+// operator changes it in SelfCare or the card, so it is trusted much longer
+// than the dynamic and not-subscribed facts (BMFactsFresh).
+const StaticFactsFresh = 15 * time.Minute
+
 // DynamicHold is how long BrandMeister keeps a dynamic talkgroup of a
 // duplex hotspot after the last local key-up.
 const DynamicHold = 15 * time.Minute
@@ -102,6 +108,26 @@ func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
 	return DynamicText(tg, keyed, now)
 }
 
+// staticElsewhere says on which slot tg is static when it is static on the
+// other slot only (never on slot), by the last fetch when it is at most
+// StaticFactsFresh old. 0: not known, or not static on the other slot.
+func (t *dynamicTimer) staticElsewhere(tg uint32, slot int, now time.Time) int {
+	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= StaticFactsFresh || (slot != 1 && slot != 2) {
+		return 0
+	}
+	other := 0
+	for _, f := range t.facts {
+		if f.Kind != bmapi.KindStatic || f.Talkgroup != int(tg) || (f.Slot != 1 && f.Slot != 2) {
+			continue
+		}
+		if f.Slot == slot {
+			return 0
+		}
+		other = f.Slot
+	}
+	return other
+}
+
 // keyUp records a local key-up (an RF call or a tune) on tg.
 func (t *dynamicTimer) keyUp(tg uint32, slot int, now time.Time) {
 	if tg == 0 {
@@ -166,6 +192,32 @@ func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
 	m.dyn.facts = append([]bmapi.Subscription(nil), subs...)
 	m.dyn.factsAt = fetched
 	m.mu.Unlock()
+}
+
+// slotBlock is why a call or tune of tg on slot must not go out, "" when it
+// may: the slot is switched off (Timeslots), or tg is static on the other
+// slot by the BrandMeister facts. Both apply to a mode on both slots of a
+// duplex hat only. short is the text for the log, msg the one for the
+// operator.
+func (m *Mode) slotBlock(tg uint32, private bool, slot int) (short, msg string) {
+	if !m.env.RFBothSlots || (slot != 1 && slot != 2) {
+		return "", ""
+	}
+	if only := m.env.RFSlot; only != 0 && slot != only {
+		short = fmt.Sprintf("TS%d is off (Timeslots: TS%d only)", slot, only)
+		return short, short
+	}
+	if m.d.name != mode.BM || !m.dynamic || private || tg == 0 {
+		return "", ""
+	}
+	m.mu.Lock()
+	other := m.dyn.staticElsewhere(tg, slot, m.Now())
+	m.mu.Unlock()
+	if other == 0 {
+		return "", ""
+	}
+	short = fmt.Sprintf("TG %d is static on TS%d; not sent on TS%d", tg, other, slot)
+	return short, short + fmt.Sprintf(". Set the radio channel to TS%d.", other)
 }
 
 // BMDropped tells the mode that "Drop dynamics" succeeded on BrandMeister

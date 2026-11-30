@@ -746,6 +746,22 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	}
 }
 
+// A tune the mode refuses because of the slot (a talkgroup that is static on
+// the other slot) is 409 node_refused with the mode's own message.
+func TestSelectStaticOtherSlot(t *testing.T) {
+	e := newEnv(t, opts{})
+	e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
+	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
+	e.fake(mode.BM).ConnectFn = func(mode.Target) error { return &mode.SlotBlockedError{Msg: msg} }
+	for _, path := range []string{"/api/select", "/api/connect"} {
+		var er struct{ Error, Code string }
+		body := map[string]any{"mode": "bm", "target": "91", "slot": 2}
+		if c := e.do("op", "POST", path, body, &er); c != 409 || er.Code != "node_refused" || er.Error != msg {
+			t.Errorf("%s: %d %+v", path, c, er)
+		}
+	}
+}
+
 func TestNodeDown(t *testing.T) {
 	e := newEnv(t, opts{})
 	e.stopNode()

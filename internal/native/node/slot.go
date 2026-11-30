@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 )
 
 // DefaultSlot is the DMR slot a target gets when it names none and the mode
@@ -15,6 +16,9 @@ const DefaultSlot = 2
 func (e *Engine) defaultSlot(n string) int {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	if o := dv.OnlySlot(e.cfg.Modes[strings.ToLower(n)]); o != 0 {
+		return o
+	}
 	if t := e.tunes[strings.ToLower(n)].Target; t != nil && (t.Slot == 1 || t.Slot == 2) {
 		return t.Slot
 	}
@@ -35,6 +39,8 @@ func (e *Engine) withSlot(in *instance, t *mode.Target) *mode.Target {
 	switch {
 	case !in.env.RFBothSlots:
 		c.Slot = 0
+	case in.env.RFSlot == 1 || in.env.RFSlot == 2:
+		c.Slot = in.env.RFSlot // Timeslots: one slot only
 	case c.Slot != 1 && c.Slot != 2:
 		c.Slot = e.defaultSlot(in.name)
 	}

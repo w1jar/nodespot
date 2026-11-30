@@ -65,6 +65,9 @@ type bmCache struct {
 	info *bmapi.Info
 	subs []bmapi.Subscription
 	err  string
+	// profileOK is true when the last fetch got the profile (the facts the
+	// mode was told).
+	profileOK bool
 }
 
 func (c *bmCache) invalidate() {
@@ -126,7 +129,7 @@ func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
 		cl := e.bmClient()
 		info, ierr := cl.Info(ctx, t.id)
 		subs, perr := cl.Profile(ctx, t.id)
-		c.info, c.subs = nil, nil
+		c.info, c.subs, c.profileOK = nil, nil, perr == nil
 		if ierr == nil {
 			c.info = &info
 		}

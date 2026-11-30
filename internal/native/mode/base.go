@@ -130,6 +130,24 @@ func (b *Base) SetState(s State, detail, err string) {
 	}
 }
 
+// SetNote records the status note ("" clears it) and tells the subscribers
+// when it changed.
+func (b *Base) SetNote(note string) {
+	b.mu.Lock()
+	changed := b.st.Note != note
+	b.st.Note = note
+	s, detail := b.st.State, b.st.Detail
+	var tgt *Target
+	if b.st.Target != nil {
+		t := *b.st.Target
+		tgt = &t
+	}
+	b.mu.Unlock()
+	if changed {
+		b.Emit(Event{Kind: EventState, State: s, Target: tgt, Text: detail})
+	}
+}
+
 // SetTarget records the target (nil = none).
 func (b *Base) SetTarget(t *Target) {
 	b.mu.Lock()
