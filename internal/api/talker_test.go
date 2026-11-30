@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/api"
+	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/nowcalling"
 	"github.com/w1jar/nodespot/internal/radioid"
@@ -156,5 +157,49 @@ func TestNowCallingCallsignFromID(t *testing.T) {
 	n := e.waitNode("the talker", func(n api.NodeJSON) bool { return talkerOf(n) != nil && talkerOf(n).ID == 1234568 })
 	if tk := talkerOf(n); tk.Callsign != "N1CALL" {
 		t.Fatalf("talker %+v", tk)
+	}
+}
+
+// A talkgroup is named by the downloaded list when no favorite names it; a
+// favorite wins.
+func TestNowCallingTalkgroupName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "BM_Talkgroups.json"), []byte(`{"91":"World-wide","93":"North America","94":"Asia"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hl := hostlists.New(hostlists.Options{Dir: dir})
+	hl.Load()
+	e := newEnv(t, opts{hostlists: hl})
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "93", "label": "My NA"}, nil); c != 201 {
+		t.Fatalf("favorite: %d", c)
+	}
+	// A favorite saved without a label is named by the list too.
+	var fav api.FavoriteJSON
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "94"}, &fav); c != 201 || fav.Label != "Asia" {
+		t.Fatalf("default label: %d %+v", c, fav)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "7777"}, &fav); c != 201 || fav.Label != "7777" {
+		t.Fatalf("unknown label: %d %+v", c, fav)
+	}
+	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	f := e.fake(mode.BM)
+	for _, c := range []struct{ tg, want string }{{"91", "World-wide"}, {"93", "My NA"}, {"3100", ""}} {
+		f.KeyTalker(mode.Talker{ID: 7654321, Target: c.tg})
+		var nc nowcalling.Snapshot
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			e.do("viewer", "GET", "/api/nowcalling", nil, &nc)
+			if nc.Current != nil && nc.Current.Target == c.tg {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if nc.Current == nil || nc.Current.Target != c.tg || nc.Current.TargetName != c.want {
+			t.Fatalf("TG %s: %+v, want name %q", c.tg, nc.Current, c.want)
+		}
+		time.Sleep(nowcalling.MinDuration + 50*time.Millisecond)
+		f.Unkey()
 	}
 }

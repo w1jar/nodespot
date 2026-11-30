@@ -252,6 +252,11 @@ func (m *Mode) statusDetail(st mode.Status) string {
 				tg := fmt.Sprintf("TG %d", nt.TG)
 				d = strings.Replace(d, tg, tg+" · TS"+strconv.Itoa(nt.Slot), 1)
 			}
+			if n := m.tgName(strconv.FormatUint(uint64(nt.TG), 10)); n != "" {
+				// The name follows the number; the dynamic text goes on as before.
+				tg := fmt.Sprintf("TG %d", nt.TG)
+				d = strings.Replace(d, tg, tg+" "+n, 1)
+			}
 		}
 	}
 	if c := m.connName(); c != "" && st.State != mode.StateIdle {

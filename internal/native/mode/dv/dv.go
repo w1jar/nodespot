@@ -340,11 +340,26 @@ func describe(t mode.Target) string {
 	return t.ID
 }
 
-// describe is the target in words for the status line: "TG 91", and with
-// both slots of the radio in use "TG 91 · TS1", since the same number can be
+// tgName is the name the talkgroup lists give tg on this mode's network (the
+// BrandMeister and TGIF modes only); "" when unknown.
+func (m *Mode) tgName(tg string) string {
+	if m.env.TGName == nil || (m.d.name != mode.BM && m.d.name != mode.TGIF) {
+		return ""
+	}
+	if _, err := strconv.Atoi(tg); err != nil {
+		return ""
+	}
+	return m.env.TGName(string(m.d.name), tg)
+}
+
+// describe is the target in words for the status line: "TG 91 World-wide", and with
+// both slots of the radio in use "TG 91 World-wide · TS1", since the same number can be
 // linked on either slot.
 func (m *Mode) describe(t mode.Target) string {
 	d := describe(t)
+	if n := m.tgName(t.ID); n != "" {
+		d += " " + n
+	}
 	if m.env.RFBothSlots && (t.Slot == 1 || t.Slot == 2) {
 		d += " · TS" + strconv.Itoa(t.Slot)
 	}

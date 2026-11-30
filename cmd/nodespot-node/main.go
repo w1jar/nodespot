@@ -151,6 +151,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	if *hlDir != "" {
 		dir := *hlDir
 		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }
+		opts.TGName = hostlists.NewTGFiles(dir).Name
 		opts.Reflectors = func(m, ref string) (mode.Target, bool) {
 			it, ok := hostlists.LookupFile(dir, m, ref)
 			if !ok || it.Address == "" {

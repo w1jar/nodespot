@@ -214,6 +214,10 @@ type Env struct {
 	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
 	// master counts as BrandMeister.
 	IsBMMaster func(host string) bool
+	// TGName names a talkgroup of a DMR network (network is "bm" or "tgif")
+	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
+	// list does not know it. Nil: no lists.
+	TGName func(network, tg string) string
 }
 
 // Hat is what a Homebrew master is told about the node's MMDVM hat in the

@@ -47,6 +47,9 @@ type Options struct {
 	// IsBMMaster tells whether a master address is a BrandMeister master of
 	// the DMR host list (see mode.Env). Nil: unknown.
 	IsBMMaster func(host string) bool
+	// TGName names a BrandMeister or TGIF talkgroup from the downloaded
+	// talkgroup lists (see mode.Env). Nil: no names.
+	TGName func(network, tg string) string
 	// BMAPI is the BrandMeister API client of the BrandMeister card (default:
 	// the real API, with the User-Agent "nodespot/dev").
 	BMAPI *bmapi.Client
@@ -246,6 +249,7 @@ func (e *Engine) env(c *Config) mode.Env {
 	return mode.Env{
 		Hat:          e.hatFor(c),
 		IsBMMaster:   e.o.IsBMMaster,
+		TGName:       e.o.TGName,
 		Callsign:     c.Station.Callsign,
 		DMRID:        c.Station.DMRID,
 		NXDNID:       c.Station.NXDNID,

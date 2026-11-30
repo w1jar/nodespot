@@ -27,7 +27,8 @@
   import ModeSettings from './ModeSettings.svelte';
   import BrandMeisterCard from './BrandMeisterCard.svelte';
   import NodePicker from './NodePicker.svelte';
-  import { emptyListNote } from '../lib/hostlists';
+  import { emptyListNote, tgLabel, tgName, tgSearch } from '../lib/hostlists';
+  import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import PinFace from './PinFace.svelte';
   import Plug from '@lucide/svelte/icons/plug';
   import Unplug from '@lucide/svelte/icons/unplug';
@@ -111,11 +112,16 @@
     api.hostLists(m).then((h) => { hostLists[m] = h; }).catch(() => { hostLists[m] = { mode: m, items: [], etag: '' }; });
   });
   const hosts = $derived(hostLists[sel]?.items ?? []);
+  // BrandMeister and TGIF: the talkgroup list names the numbers; a bare number is accepted without it.
+  const tgs = $derived(kind === 'talkgroups' ? tgItems(sel) : []);
+  $effect(() => { if (kind === 'talkgroups') loadTGList(sel); });
+  $effect(() => { if (kind === 'talkgroups') pickedName = tgName(tgs, text); });
   function pickHost(o: HostItem) {
     pickedName = o.name;
     const s = sel === 'm17' ? m17Split(o.value) : null;
     if (s) { text = s.reflector; module = s.module; }
   }
+  function pickTG(o: HostItem) { pickedName = o.name; }
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
@@ -136,13 +142,13 @@
 
   // ---- Favorites: the star saves the typed target (else the one linked now); pin shows it on the dashboard.
   const current = $derived(value || (linked ? st?.target?.id ?? '' : ''));
-  const currentName = $derived(value ? pickedName : st?.target?.name ?? '');
+  const currentName = $derived(value ? pickedName : st?.target?.name || (kind === 'talkgroups' ? tgName(tgs, st?.target?.id ?? '') : ''));
   // With both slots the same target on TS1 and TS2 are two favorites: the star is for the slot being tuned (or the linked one).
   const curSlot = $derived(slotted ? (value ? slot : effectiveSlot(st?.target?.slot)) : undefined);
   const starred = $derived(current ? findFavorite(app.favorites, sel, current, curSlot) : undefined);
   const block = $derived(favoriteBlock(app.favorites, sel, current, curSlot));
   let starOpen = $state(false), starName = $state('');
-  function openStar() { if (block) return; starName = currentName ? defaultFavName(current, currentName) : ''; starOpen = true; }
+  function openStar() { if (block) return; starName = currentName ? defaultFavName(current, currentName, kind === 'talkgroups' ? tgName(tgs, current) : '') : ''; starOpen = true; }
   const starOk = $derived(starName.trim() === '' || validFavName(starName) !== null);
   async function saveStar(e: Event) {
     e.preventDefault();
@@ -350,6 +356,8 @@
                       <NodePicker id="mtarget" bind:value={text} source={sel === 'echolink' ? 'echolink' : 'allstar'} testid="target-search" placeholder={targetPlaceholder(info)} onenter={() => connect()} onpick={pickNode} onpickecho={pickEcho} inputmode="text" inputClass="!min-h-10 !pl-9" />
                     {:else if kind === 'hosts'}
                       <NodePicker id="mtarget" bind:value={text} options={hosts} placeholder={targetPlaceholder(info)} label={(o) => `${o.value} ${o.name}`.trim()} onpickoption={pickHost} onenter={() => connect()} inputmode="text" inputClass="!min-h-10 !pl-9" />
+                    {:else if kind === 'talkgroups'}
+                      <NodePicker id="mtarget" bind:value={text} options={tgs} search={(q) => tgSearch(tgs, q)} placeholder={targetPlaceholder(info)} label={tgLabel} onpickoption={pickTG} onenter={() => connect()} testid="tg-search" inputmode="text" inputClass="!min-h-10 !pl-9" />
                     {:else}
                       <input id="mtarget" class="input font-mono !min-h-10 !pl-9" bind:value={text} autocomplete="off" inputmode="text" placeholder={targetPlaceholder(info)} />
                     {/if}

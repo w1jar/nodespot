@@ -8,11 +8,17 @@
   import { asText } from '../lib/modes';
   import { expiryText, groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
+  import { tgName } from '../lib/hostlists';
+  import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import type { BMState } from '../lib/types';
 
   let st = $state<BMState | null>(null), err = $state(''), busy = $state(false);
   let adds = $state<Record<number, string>>({}), addErr = $state<Record<number, string>>({});
   const groups = $derived(st ? groupBySlot(st) : []);
+  // The talkgroup names of the downloaded BrandMeister list, shown next to the numbers (nothing while it is missing).
+  $effect(() => loadTGList('bm'));
+  const tgs = $derived(tgItems('bm'));
+  const nm = (tg: number) => tgName(tgs, tg);
   const msg = (e: unknown) => (e instanceof ApiError ? e.message : 'Cannot reach the server');
 
   async function load() {
@@ -62,7 +68,7 @@
           <h4 class="text-xs font-semibold uppercase tracking-wide text-muted">{g.label}</h4>
           <ul class="mt-1 space-y-1" aria-label="Static talkgroups, {g.label}">
             {#each g.statics as s (s.talkgroup)}
-              <li class="flex items-center gap-2 text-sm"><span class="font-mono">TG {s.talkgroup}</span>
+              <li class="flex items-center gap-2 text-sm"><span class="font-mono">TG {s.talkgroup}</span>{#if nm(s.talkgroup)}<span class="min-w-0 truncate text-xs text-muted" data-testid="bm-tg-name">{nm(s.talkgroup)}</span>{/if}
                 {#if st.keySet}<button type="button" class="btn btn-sm btn-bad-outline ml-auto" disabled={busy} aria-label="Remove TG {s.talkgroup} from {g.label}" onclick={() => run(() => api.bmRemoveStatic(g.slot, s.talkgroup), `TG ${s.talkgroup} removed`)}>Remove</button>{/if}
               </li>
             {:else}<li class="text-xs text-muted">No static talkgroups</li>{/each}
@@ -77,7 +83,7 @@
           {/if}
           {#if g.dynamics.length}
             <ul class="mt-2 space-y-0.5 text-sm" aria-label="Dynamic talkgroups, {g.label}">
-              {#each g.dynamics as s (s.talkgroup)}<li><span class="font-mono">TG {s.talkgroup}</span> <span class="text-xs text-muted">{expiryText(s)}</span></li>{/each}
+              {#each g.dynamics as s (s.talkgroup)}<li><span class="font-mono">TG {s.talkgroup}</span>{#if nm(s.talkgroup)} <span class="text-xs text-muted">{nm(s.talkgroup)}</span>{/if} <span class="text-xs text-muted">{expiryText(s)}</span></li>{/each}
             </ul>
           {/if}
           {#if st.keySet}
@@ -86,7 +92,7 @@
           {#if g.auto.length}
             <!-- The auto-static group is cleared through dropDynamicGroups on the simplex slot; sending TG 4000 from the radio clears it too. -->
             <p class="mt-2 flex items-center gap-2 text-sm" data-testid="bm-auto-{g.slot}">
-              <span>Auto-static: <span class="font-mono">{g.auto.map((s) => `TG ${s.talkgroup}`).join(', ')}</span></span>
+              <span>Auto-static: <span class="font-mono">{g.auto.map((s) => `TG ${s.talkgroup}${nm(s.talkgroup) ? ' ' + nm(s.talkgroup) : ''}`).join(', ')}</span></span>
               {#if st.keySet}<button type="button" class="btn btn-sm ml-auto" disabled={busy} onclick={() => run(() => api.bmDropDynamic(g.slot), 'Auto-static cleared')}>Clear</button>{/if}
             </p>
           {/if}

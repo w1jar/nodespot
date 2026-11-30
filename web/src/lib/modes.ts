@@ -305,10 +305,11 @@ export function pendingOutcome(p: Pending | null, active: string | undefined, no
 export const hasTarget = (m: ModeInfo | undefined): boolean => !!m && m.name !== 'echotest';
 
 /** The kind of target picker a mode gets: a search of the AllStar node list, a list of reflectors, or a plain input. */
-export type PickerKind = 'nodes' | 'hosts' | 'plain' | 'none';
+export type PickerKind = 'nodes' | 'hosts' | 'talkgroups' | 'plain' | 'none';
 export function pickerKind(m: ModeInfo | undefined): PickerKind {
   if (!m || !hasTarget(m)) return 'none';
   if (m.name === 'allstar' || m.name === 'echolink') return 'nodes';
+  if (m.name === 'bm' || m.name === 'tgif') return 'talkgroups';
   return m.needsHost ? 'hosts' : 'plain';
 }
 
@@ -403,9 +404,9 @@ export function favoriteBlock(all: Favorite[], mode: string, target: string, slo
   return '';
 }
 
-/** A name a new favorite gets: the target's name when known, else its ID, cut to FAV_NAME_MAX. */
-export function defaultFavName(target: string, name?: string): string {
-  const n = (name && name !== target ? name : target).trim();
+/** A name a new favorite gets: the target's own name when known, else the name the talkgroup list gives it (BrandMeister, TGIF), else its ID, cut to FAV_NAME_MAX. */
+export function defaultFavName(target: string, name?: string, listName?: string): string {
+  const n = (name && name !== target ? name : listName && listName !== target ? listName : target).trim();
   return [...n].slice(0, FAV_NAME_MAX).join('');
 }
 

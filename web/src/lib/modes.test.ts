@@ -230,7 +230,9 @@ test('each mode gets the right kind of target picker', () => {
   assert.equal(pickerKind(m('echolink')), 'nodes');
   assert.equal(pickerKind(m('ysf', true)), 'hosts');
   assert.equal(pickerKind(m('m17', true)), 'hosts');
-  assert.equal(pickerKind(m('bm')), 'plain');
+  assert.equal(pickerKind(m('bm')), 'talkgroups');
+  assert.equal(pickerKind(m('tgif')), 'talkgroups');
+  assert.equal(pickerKind(m('dmr')), 'plain');
   assert.equal(pickerKind(m('echotest')), 'none');
   assert.equal(pickerKind(undefined), 'none');
   assert.equal(hasTarget(m('echotest')), false);
@@ -283,6 +285,12 @@ test('favorite names: default and validation', () => {
   assert.equal(defaultFavName('91', '91'), '91');
   assert.equal(defaultFavName('91'), '91');
   assert.equal(defaultFavName('x', 'y'.repeat(60)).length, 40);
+  // The talkgroup list names a favorite when nothing else does; a picked name wins.
+  assert.equal(defaultFavName('91', '', 'World-wide'), 'World-wide');
+  assert.equal(defaultFavName('91', '91', 'World-wide'), 'World-wide');
+  assert.equal(defaultFavName('91', 'My TG', 'World-wide'), 'My TG');
+  assert.equal(defaultFavName('91', undefined, ''), '91');
+  assert.equal(defaultFavName('91', undefined, '91'), '91');
   assert.equal(validFavName('  Club  '), 'Club');
   assert.equal(validFavName('   '), null);
   assert.equal(validFavName('a'.repeat(41)), null);

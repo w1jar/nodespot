@@ -17,6 +17,10 @@ import (
 // DMR, 1,700 YSF, 500 P25, 450 NXDN and 170 M17 entries).
 const Max = 5000
 
+// MaxTG is the most items a talkgroup list carries (BrandMeister lists about
+// 1,900 and TGIF about 3,300).
+const MaxTG = 20000
+
 var (
 	reHost  = regexp.MustCompile(`^[A-Za-z0-9.-]{1,253}$`)
 	rePass  = regexp.MustCompile(`^[\x21-\x7e]{1,64}$`)
@@ -182,6 +186,8 @@ func parse(mode string, data []byte) []Item {
 		return ParseTG(data, "P25")
 	case "m17":
 		return ParseM17(data)
+	case ModeBMTG, ModeTGIFTG:
+		return ParseTalkgroups(data)
 	default:
 		return ParseTG(data, "NXDN")
 	}

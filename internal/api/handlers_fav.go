@@ -20,7 +20,8 @@ const (
 
 // defaultLabel is the label of a favorite saved without one: for an
 // AllStar node its callsign and description from the node list, for a
-// reflector the name the host lists know, else the target itself.
+// reflector the name the host lists know, for a BrandMeister or TGIF talkgroup
+// the name of the talkgroup list, else the target itself.
 func (s *Server) defaultLabel(m, target string) string {
 	if m == modeAllStar && s.d.Nodelist != nil {
 		if in, ok := s.d.Nodelist.Lookup(target); ok {
@@ -32,6 +33,11 @@ func (s *Server) defaultLabel(m, target string) string {
 	}
 	if t := s.resolveTarget(m, target); t.Name != "" && t.Name != target {
 		return truncate(t.Name, maxLabel)
+	}
+	if s.d.HostLists != nil {
+		if n := s.d.HostLists.TGName(m, target); n != "" {
+			return truncate(n, maxLabel) // a BrandMeister or TGIF talkgroup
+		}
 	}
 	return target
 }
