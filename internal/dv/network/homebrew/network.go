@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,12 +23,35 @@ const (
 	TGIFAddress = ctl.TGIFAddress
 	TGIFPort    = ctl.TGIFPort
 
-	softwareID = "nodespot"
+	// packageID is the RPTC package field. BrandMeister refuses the config
+	// (MSTNAK) unless it starts with "MMDVM" (the Homebrew/MMDVM protocol
+	// family); the rest names nodespot, so the client is not passed off as
+	// MMDVMHost or DMRGateway.
+	packageID = "MMDVM_nodespot"
+
+	// fallbackDate is the software date when the binary carries no VCS time.
+	fallbackDate = "20261129"
 )
 
-// packageVer is the RPTC package field: "nodespot-" and the build version
-// (a leading "v" dropped).
-func packageVer() string { return "nodespot-" + strings.TrimPrefix(ctl.Version, "v") }
+// softwareID is the RPTC software field: the build date as YYYYMMDD, "_",
+// "nodespot". BrandMeister refuses (MSTNAK) a software field that does not
+// start with an 8-digit date.
+func softwareID() string { return buildDate() + "_nodespot" }
+
+// buildDate is the commit date Go records in the binary (vcs.time), as
+// YYYYMMDD, or fallbackDate.
+func buildDate() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			if s.Key == "vcs.time" {
+				if t, err := time.Parse(time.RFC3339, s.Value); err == nil {
+					return t.UTC().Format("20060102")
+				}
+			}
+		}
+	}
+	return fallbackDate
+}
 
 func init() {
 	network.Register(ctl.ModeTGIF, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
@@ -181,7 +205,7 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		RxFreq: uint32(optInt(o, "rx_freq", 0)), TxFreq: uint32(optInt(o, "tx_freq", 0)),
 		Power: optInt(o, "power", 1), ColourCode: n.cc,
 		Lat: optFloat(o, "latitude"), Lon: optFloat(o, "longitude"), Height: optInt(o, "height", 0), Location: o["location"], Description: o["description"],
-		Slots: slots, URL: o["url"], Software: softwareID, Package: packageVer(),
+		Slots: slots, URL: o["url"], Software: softwareID(), Package: packageID,
 	}
 	return n, nil
 }

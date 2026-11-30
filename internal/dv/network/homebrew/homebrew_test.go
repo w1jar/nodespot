@@ -296,8 +296,8 @@ func TestLoginSuccessAndConfigPacket(t *testing.T) {
 	if string(c[38:55]) != "0.00000000.000000" || c[97] != '4' || string(c[16:25]) != "000000000" || string(c[34:36]) != "01" {
 		t.Fatalf("RPTC position/slots/power %q", c[16:98])
 	}
-	if got := string(c[len(c)-80 : len(c)-72]); got != "nodespot" {
-		t.Fatalf("software %q", got)
+	if got := string(c[len(c)-72 : len(c)-63]); got != "_nodespot" {
+		t.Fatalf("software %q", c[len(c)-80:len(c)-40])
 	}
 	if o := m.all("RPTO")[0]; string(o[8:]) != "TS2=1997;" {
 		t.Fatalf("RPTO %q", o)
@@ -1040,7 +1040,11 @@ func TestConfigPacketHatDetails(t *testing.T) {
 	if string(c[38:55]) != "12.50000-45.25000" || string(c[55:58]) != "020" {
 		t.Fatalf("RPTC position %q", c[38:58])
 	}
-	if got := strings.TrimSpace(string(c[len(c)-40:])); got != "nodespot-1.2.3" {
+	if got := strings.TrimSpace(string(c[len(c)-40:])); got != "MMDVM_nodespot" {
 		t.Fatalf("package %q", got)
+	}
+	sw := strings.TrimSpace(string(c[len(c)-80 : len(c)-40]))
+	if len(sw) != 17 || !strings.HasSuffix(sw, "_nodespot") || strings.Trim(sw[:8], "0123456789") != "" {
+		t.Fatalf("software %q, want YYYYMMDD_nodespot", sw)
 	}
 }
