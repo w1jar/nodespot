@@ -2,7 +2,7 @@
   // The settings form of one mode, drawn from the fields the server lists. A password field stays empty and shows "set"
   // when a value is saved; leave it empty to keep it.
   import { api } from '../lib/api';
-  import { callsignWarning, stationHint, stationValue, type StationValues } from '../lib/modes';
+  import { asText, callsignWarning, stationHint, stationValue, type StationValues } from '../lib/modes';
   import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
@@ -58,7 +58,7 @@
           placeholder="Search name, host or country, or type host:port" inputmode="text" testid="master-combo" describedby="{id(f.key)}-hint" />
         {#if hint}<p id="{id(f.key)}-hint" class="mt-1 text-xs text-muted" data-testid="master-hint">{hint}</p>{/if}
       {:else}
-        <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" bind:value={draft[f.key]} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
+        <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" value={asText(draft[f.key])} oninput={(e) => (draft[f.key] = e.currentTarget.value)} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
       {/if}
       {#if f.help}<p class="mt-1 text-xs text-muted">{f.help}</p>{/if}
       {#if f.hostList && lists[f.hostList] && !lists[f.hostList]?.length}<p class="mt-1 text-xs text-warn" data-testid="master-note">{masterListNote(f.hostList)}</p>{/if}

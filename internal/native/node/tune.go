@@ -213,6 +213,13 @@ func (e *Engine) migrate() {
 		if !ok {
 			continue
 		}
+		if sp.Migrate != nil {
+			if ns, ch := sp.Migrate(s, c.Station.DMRID); ch {
+				c.Modes[name] = ns
+				s = ns
+				cfgChanged = true
+			}
+		}
 		for _, k := range sp.Legacy {
 			v, has := s.Values[k]
 			if !has {

@@ -53,6 +53,9 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
   return out.slice(0, limit);
 }
 
+/** A draft value as text: drafts hold strings, but a number input may hand over a number, so never call string methods on a raw value. */
+export const asText = (v: unknown): string => (v == null ? '' : String(v));
+
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
 export function draftOf(m: ModeInfo): Record<string, string> {
   const d: Record<string, string> = {};
@@ -64,9 +67,9 @@ export function draftOf(m: ModeInfo): Record<string, string> {
 export function savePayload(fields: ModeField[], draft: Record<string, string>): Record<string, string> {
   const v: Record<string, string> = {};
   for (const f of fields) {
-    const x = (draft[f.key] ?? '').trim();
+    const x = asText(draft[f.key]).trim();
     if (f.secret && x === '') continue;
-    v[f.key] = f.kind === 'password' ? draft[f.key] : x;
+    v[f.key] = f.kind === 'password' ? asText(draft[f.key]) : x;
   }
   return v;
 }
@@ -84,14 +87,14 @@ export function stationValue(f: ModeField, st?: StationValues, draft?: Record<st
 /** The suffix added to the station value: the one in parentheses at the end of the chosen option of the field's
  * stationSuffixFrom select ("Repeater (-R)" gives "-R"), else the field's stationSuffix. */
 export function stationSuffix(f: ModeField, draft?: Record<string, string>): string {
-  const m = f.stationSuffixFrom ? /\((-[A-Za-z0-9]+)\)\s*$/.exec(draft?.[f.stationSuffixFrom] ?? '') : null;
+  const m = f.stationSuffixFrom ? /\((-[A-Za-z0-9]+)\)\s*$/.exec(asText(draft?.[f.stationSuffixFrom])) : null;
   return m ? m[1] : f.stationSuffix ?? '';
 }
 
 /** The warning under an explicit EchoLink callsign without -L or -R ("" for an empty one, or any other field). */
 export function callsignWarning(f: ModeField, value: string): string {
   if (f.key !== 'callsign' || f.stationSuffix !== '-L') return '';
-  const v = value.trim().toUpperCase();
+  const v = asText(value).trim().toUpperCase();
   if (!v || /-[LR]$/.test(v)) return '';
   return 'Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R.';
 }
@@ -110,7 +113,7 @@ export function missingField(m: ModeInfo, draft: Record<string, string>, st?: St
   for (const f of m.fields ?? []) {
     if (!f.required) continue;
     if (f.stationDefault && (!st || stationValue(f, st))) continue;
-    if ((draft[f.key] ?? '').trim() !== '') continue;
+    if (asText(draft[f.key]).trim() !== '') continue;
     if (f.secret && m.secretsSet?.[f.key]) continue;
     return f;
   }
@@ -143,7 +146,7 @@ export function notReadyShort(m: ModeInfo): string {
 /** True when the draft differs from the saved values (a typed secret counts). */
 export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
   const base = draftOf(m);
-  return (m.fields ?? []).some((f) => (draft[f.key] ?? '') !== (base[f.key] ?? ''));
+  return (m.fields ?? []).some((f) => asText(draft[f.key]) !== asText(base[f.key]));
 }
 
 /** True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered. */
@@ -263,7 +266,7 @@ export function m17Tune(text: string, module: string): string {
 }
 /** An M17 target split into reflector and module; null when it is not one. */
 export function m17Split(value: string): { reflector: string; module: string } | null {
-  const v = value.trim().toUpperCase();
+  const v = asText(value).trim().toUpperCase();
   return M17_TARGET.test(v) ? { reflector: v.slice(0, 7), module: v.slice(8) } : null;
 }
 

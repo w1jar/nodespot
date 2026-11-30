@@ -206,6 +206,13 @@ type Spec struct {
 	// Legacy lists setting keys that older configs may still hold. They are
 	// accepted and ignored, and dropped when the settings are next saved.
 	Legacy []string `json:"-"`
+	// Compat lists setting keys of older configs that are no longer fields
+	// but are still honored: Check accepts them and a save keeps them.
+	Compat []string `json:"-"`
+	// Migrate rewrites older settings into the current ones at start (for
+	// example a saved ID into the field that replaced it). stationDMRID is
+	// the station's DMR ID (0 = unset). It reports whether it changed anything.
+	Migrate func(s Settings, stationDMRID uint32) (Settings, bool) `json:"-"`
 	// Validate checks settings beyond Required fields (optional).
 	Validate func(Settings) error `json:"-"`
 	// New builds the mode from validated settings.
@@ -318,7 +325,7 @@ func (sp Spec) CheckEnv(env Env, s Settings) error {
 		}
 	}
 	for k := range s.Values {
-		if _, ok := sp.Field(k); !ok && !sp.IsLegacy(k) {
+		if _, ok := sp.Field(k); !ok && !sp.IsLegacy(k) && !slices.Contains(sp.Compat, k) {
 			errs = append(errs, fmt.Errorf("%s: unknown setting %q", sp.Title, k))
 		}
 	}
@@ -378,6 +385,11 @@ func (sp Spec) Merge(old, upd Settings) Settings {
 		}
 	}
 	out.Clear = nil
+	for _, k := range sp.Compat {
+		if _, set := upd.Values[k]; !set && old.Values[k] != "" {
+			out.Values[k] = old.Values[k]
+		}
+	}
 	if len(upd.Values) == 0 && len(upd.Clear) > 0 {
 		// A request that only clears passwords leaves every other value as it is.
 		for k, v := range old.Values {

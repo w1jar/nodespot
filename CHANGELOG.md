@@ -6,6 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.0.8] - 2026-11-29
 
 ### Changed
+- DMR and TGIF: the advanced Hotspot ID is replaced by an optional ESSID (two digits, 01 to 99) shown next to the DMR ID. The login ID is the DMR ID times 100 plus the ESSID, as Pi-Star and MMDVMHost do; empty uses the DMR ID. A saved Hotspot ID of DMR ID plus 01 to 99 becomes that ESSID and one equal to the DMR ID becomes empty, both at start; any other saved value keeps working and is logged once. BrandMeister is unchanged.
 - MMDVM hat: the modem card and the receive line no longer say every call is on slot 2. They show where each slot goes, and with Allow transmit on, network calls are sent over the hat on their own slot. When one DMR network has both slots of a duplex hat, its login now says slots `3` (both), as MMDVMHost and DMRGateway do; otherwise it stays `4`.
 - The Pi's boot files (`cmdline.txt`, `config.txt`) are now edited by one shared code path for the MMDVM hat, the I2C display and the SA818 serial port setup: the same `/boot/firmware` or `/boot` detection and the same `.nodespot-orig` backup of each file's first original.
 - Settings > Station > Audio now explains when the AGC is used: for every call through an analog radio (SHARI or a USB interface), in any mode including the digital modes decoded by the software AMBE vocoder, and never on the MMDVM hat, which passes DMR calls as digital frames. On an MMDVM node the tab shows the DMR receive level (moved from Settings > Station > Radio, with its own Save) in place of the analog level meters, test tone and AGC.
@@ -13,6 +14,7 @@ Release notes are taken from the section of the tag being released
 - MMDVM hat: the "Needs vocoder" badge and the "no voice until the AMBE vocoder is installed" toast no longer show for any mode with the mmdvm preset. BrandMeister, TGIF and DMR pass RF calls as raw AMBE frames, so they need no vocoder; every other mode shows a muted "RF calls not passed in this preview" badge instead. Without the mmdvm preset nothing changes.
 
 ### Fixed
+- Typing in a number field of a mode's settings (the DMR ID, for example) showed the error `(t[r.key] ?? "").trim is not a function`. The number input put a number in the form's draft where the code expects text; drafts are text again, and the helpers that read them accept numbers too.
 - The I2C OLED and the Nextion showed only the caller's DMR ID during a DMR call. nodespot-node now looks the ID up in the radioid.net list the web app keeps (read-only, in memory, never on the network) and shows the callsign, name and place, with the place on its own OLED line and in the Nextion `l3` place box; the ID is still shown when the list has no entry.
 - MMDVM hat on a Raspberry Pi 5: the serial port defaults to `/dev/ttyAMA0` (`serial0` is the debug UART there), and Prepare the Pi turns the port on with `dtparam=uart0=on` (no `disable-bt`, which a Pi 5 does not need), as the SA818 PiHat setup does.
 - With an MMDVM hat as the radio, the SA818 serial check no longer sends the SA818 test command to the Pi's serial port, where the hat is.

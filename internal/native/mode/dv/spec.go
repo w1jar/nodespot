@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -30,8 +31,10 @@ const (
 	KeyDMRID    = "dmr_id"
 	KeyNXDNID   = "nxdn_id"
 	KeyPassword = "password"
-	KeyAddress  = "address" // host or host:port of the master
-	KeyOptions  = "options" // extra network options, "key=value, key=value"
+	KeyESSID    = "essid"       // two digits added to the DMR ID: the login ID is DMR ID * 100 + ESSID
+	KeyRepeater = "repeater_id" // the saved login ID of older configs (see migrateRepeaterID)
+	KeyAddress  = "address"     // host or host:port of the master
+	KeyOptions  = "options"     // extra network options, "key=value, key=value"
 )
 
 // targetKind says how a Target ID maps to the network's ctl.Target.
@@ -59,6 +62,10 @@ type def struct {
 
 var dmrIDField = mode.Field{Key: KeyDMRID, Label: "DMR ID", Kind: mode.FieldNumber, Required: true,
 	StationDefault: mode.StationDMRID, Help: "Your 7-digit DMR radio ID."}
+
+// essidField is the optional two-digit suffix of the Homebrew login ID.
+var essidField = mode.Field{Key: KeyESSID, Label: "ESSID", Kind: mode.FieldNumber,
+	Help: "Two digits added to your DMR ID to give this hotspot its own ID (for example a second hotspot). Leave empty to use the DMR ID."}
 
 // callsignField is the callsign the network is told. Empty means the station
 // callsign. needed says the network cannot run without one.
@@ -100,12 +107,12 @@ var defs = []def{
 		label: "Talkgroup", help: "A TGIF talkgroup number.",
 		fields: []mode.Field{
 			dmrIDField,
+			essidField,
 			callsignField(false),
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your TGIF profile."},
 			advanced(KeyAddress, "Master server", mode.FieldText, "", "Leave empty for the TGIF master (tgif.network, port 62031)."),
 			slotField,
-			advanced("repeater_id", "Hotspot ID", mode.FieldNumber, "", "Default: the DMR ID."),
 			optionsField,
 		},
 	},
@@ -114,12 +121,12 @@ var defs = []def{
 		label: "Talkgroup", help: "A talkgroup number on the master.",
 		fields: []mode.Field{
 			dmrIDField,
+			essidField,
 			callsignField(false),
 			{Key: KeyPassword, Label: "Master password", Kind: mode.FieldPassword, Secret: true},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListDMROther,
 				Help: "A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given)."},
 			slotField,
-			advanced("repeater_id", "Hotspot ID", mode.FieldNumber, "", "Default: the DMR ID."),
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options, such as the master's OPTIONS line."),
 		},
@@ -181,11 +188,93 @@ func (d def) spec() mode.Spec {
 		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
 		Fields: d.fields, Legacy: d.legacy, NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
+		Compat:   d.compat(), Migrate: d.migrate(),
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(d.name, env, s, Options{})
 		},
 	}
 }
+
+// hasESSID is true for the Homebrew modes (TGIF, DMR), which log in as a repeater ID.
+func (d def) hasESSID() bool { _, ok := d.field(KeyESSID); return ok }
+
+func (d def) compat() []string {
+	if d.hasESSID() {
+		return []string{KeyRepeater}
+	}
+	return nil
+}
+
+func (d def) migrate() func(mode.Settings, uint32) (mode.Settings, bool) {
+	if !d.hasESSID() {
+		return nil
+	}
+	return func(s mode.Settings, station uint32) (mode.Settings, bool) { return migrateRepeaterID(s, station) }
+}
+
+// parseESSID parses an ESSID: one or two digits, 1 to 99. "" is no ESSID (0, nil).
+func parseESSID(v string) (uint32, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.ParseUint(v, 10, 32)
+	if err != nil || len(v) > 2 || v[0] == '+' || n < 1 || n > 99 {
+		return 0, fmt.Errorf("ESSID %q is not valid: use one or two digits, 01 to 99, or leave it empty", v)
+	}
+	return uint32(n), nil
+}
+
+// loginID is the repeater ID a Homebrew login uses: DMR ID * 100 + ESSID, as
+// Pi-Star and MMDVMHost do, or the plain DMR ID with no ESSID (0).
+func loginID(dmrID, essid uint32) uint32 {
+	if essid == 0 {
+		return dmrID
+	}
+	return dmrID*100 + essid
+}
+
+// migrateRepeaterID moves a saved repeater_id of older configs into the ESSID
+// field: DMR ID * 100 + NN (NN 1 to 99) becomes ESSID NN, and the plain DMR ID
+// becomes empty. Any other value stays (honored as a fallback, see netConfig).
+func migrateRepeaterID(s mode.Settings, station uint32) (mode.Settings, bool) {
+	raw, has := s.Values[KeyRepeater]
+	if !has {
+		return s, false
+	}
+	out := s.Clone()
+	rid, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 32)
+	if strings.TrimSpace(raw) == "" {
+		delete(out.Values, KeyRepeater)
+		return out, true
+	}
+	if err != nil {
+		return s, false
+	}
+	dmr := uint64(station)
+	if v := s.Get(KeyDMRID, ""); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 32); err == nil {
+			dmr = n
+		}
+	}
+	if dmr == 0 {
+		return s, false
+	}
+	switch {
+	case rid == dmr:
+		delete(out.Values, KeyRepeater)
+	case rid > dmr*100 && rid <= dmr*100+99:
+		if s.Get(KeyESSID, "") == "" {
+			out.Values[KeyESSID] = fmt.Sprintf("%02d", rid-dmr*100)
+		}
+		delete(out.Values, KeyRepeater)
+	default:
+		return s, false
+	}
+	return out, true
+}
+
+var warnedRepeater sync.Map // mode name -> struct{}: the old repeater_id was logged once
 
 func lookupDef(name string) (def, bool) {
 	for _, d := range defs {
@@ -210,6 +299,11 @@ func (d def) validate(s mode.Settings) error {
 	if v := s.Get(KeyDMRID, ""); v != "" {
 		if n, err := strconv.ParseUint(v, 10, 32); err != nil || n == 0 || n > 0xFFFFFF {
 			errs = append(errs, fmt.Errorf("DMR ID %q is not valid", v))
+		}
+	}
+	if d.hasESSID() {
+		if _, err := parseESSID(s.Get(KeyESSID, "")); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	if _, ok := d.field(KeyAddress); !ok {
@@ -281,7 +375,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	}
 	for _, f := range d.fields {
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -308,6 +402,25 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		id.DMRID = uint32(n)
 	} else {
 		id.DMRID = env.DMRID
+	}
+	if d.hasESSID() {
+		essid, err := parseESSID(s.Get(KeyESSID, ""))
+		if err != nil {
+			return ctl.NetConfig{}, ctl.Identity{}, err
+		}
+		if essid != 0 && id.DMRID != 0 {
+			id.RepeaterID = loginID(id.DMRID, essid)
+		} else if old := s.Get(KeyRepeater, ""); old != "" {
+			// A saved Hotspot ID that is not DMR ID + NN: still honored.
+			n, err := strconv.ParseUint(old, 10, 32)
+			if err != nil || n == 0 {
+				return ctl.NetConfig{}, ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set an ESSID instead", old)
+			}
+			id.RepeaterID = uint32(n)
+			if _, seen := warnedRepeater.LoadOrStore(d.name, struct{}{}); !seen {
+				env.Logger().Warn(d.title+": using the old saved Hotspot ID; set an ESSID (two digits) in its place", "repeater_id", n)
+			}
+		}
 	}
 	if d.ctlMode == ctl.ModeYSF || d.ctlMode == ctl.ModeM17 || d.ctlMode == ctl.ModeNXDN || d.ctlMode == ctl.ModeP25 {
 		if id.Callsign == "" {
