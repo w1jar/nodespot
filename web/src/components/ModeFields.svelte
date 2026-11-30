@@ -7,10 +7,13 @@
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
   import Confirm from './Confirm.svelte';
+  import BrandMeisterKey from './BrandMeisterKey.svelte';
   let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear, hat = false }: { hat?: boolean; mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
   const fields = $derived(visibleFields(mode.fields ?? [], hat));
   const basic = $derived(fields.filter((f) => !f.advanced));
   const adv = $derived(fields.filter((f) => f.advanced));
+  // The BrandMeister API key (Homebrew connection) lives in Advanced; it saves on its own.
+  const bmKeyBlock = $derived(mode.name === 'bm' && mode.connection === 'homebrew');
   const id = (k: string) => `${idPrefix}-${mode.name}-${k}`;
   // The station values the empty fields fall back to; shown as placeholders.
   let st = $state<StationValues | undefined>(undefined);
@@ -76,10 +79,10 @@
 <div class="grid gap-3 sm:grid-cols-2">
   {#each basic as f (f.key)}{@render field(f)}{/each}
 </div>
-{#if adv.length}
+{#if adv.length || bmKeyBlock}
   <details class="mt-3 rounded border border-line">
     <summary class="cursor-pointer px-2 py-1 text-sm font-medium">Advanced</summary>
-    <div class="grid gap-3 p-2 sm:grid-cols-2">{#each adv as f (f.key)}{@render field(f)}{/each}</div>
+    <div class="grid gap-3 p-2 sm:grid-cols-2">{#each adv as f (f.key)}{@render field(f)}{/each}{#if bmKeyBlock}<BrandMeisterKey />{/if}</div>
   </details>
 {/if}
 <Confirm bind:open={clearOpen} title="Clear {clearLabel}?" message="The saved {clearLabel.toLowerCase()} is removed from {mode.title || mode.name}. Other settings stay. {mode.title || mode.name} will not be ready until you enter a new one." confirmLabel="Clear" onconfirm={() => { if (clearKey) onclear?.(clearKey); }} />

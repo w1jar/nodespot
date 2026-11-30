@@ -12,6 +12,7 @@
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
+  import { bmKey } from '../lib/bmkey.svelte';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -24,6 +25,7 @@
   import Footer from './Footer.svelte';
   import Menu from './Menu.svelte';
   import ModeSettings from './ModeSettings.svelte';
+  import BrandMeisterCard from './BrandMeisterCard.svelte';
   import NodePicker from './NodePicker.svelte';
   import { emptyListNote } from '../lib/hostlists';
   import PinFace from './PinFace.svelte';
@@ -176,6 +178,8 @@
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
   const vocNeeded = $derived(admin && needsVocoder(info, voc, preset));
+  // The BrandMeister card's "Set API key" link opens the BrandMeister settings; the key block then opens Advanced and scrolls to itself.
+  $effect(() => { bmKey.reveal; if (bmKey.pending) openFor.bm = true; });
   const settingsOpen = $derived(openFor[sel] ?? (!!info && (!info.configured || vocNeeded)));
 
   // The software AMBE vocoder: an install is a helper job; the shared store polls until it ends.
@@ -395,6 +399,7 @@
                 </div>
               {/if}
             </div>
+            {#if admin && sel === 'bm' && info.connection === 'homebrew'}<BrandMeisterCard />{/if}
             {#if op && recent.length}
               <div>
                 <h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Recent</h3>

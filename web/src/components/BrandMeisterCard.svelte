@@ -1,16 +1,17 @@
 <script lang="ts">
-  // The BrandMeister card on the BrandMeister mode's settings page (Homebrew connection only): the hotspot's talkgroups per slot,
-  // managed through BrandMeister API v2. The node keeps the API key and the 60 second cache; this card never sees the key again
-  // after saving it. It refreshes once a minute while it is on screen and the tab is visible, and at once after a change.
+  // The BrandMeister card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's talkgroups per slot,
+  // managed through BrandMeister API v2. The node keeps the API key and the 60 second cache. The key is set in the BrandMeister settings under Advanced
+  // (BrandMeisterKey); without one this card is read only and links there. It refreshes once a minute while it is on screen and the tab is visible,
+  // at once after a change, and when the key is saved or removed.
   import { api, ApiError } from '../lib/api';
   import { toast } from '../lib/toast.svelte';
   import { asText } from '../lib/modes';
   import { expiryText, groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
+  import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import type { BMState } from '../lib/types';
 
   let st = $state<BMState | null>(null), err = $state(''), busy = $state(false);
   let adds = $state<Record<number, string>>({}), addErr = $state<Record<number, string>>({});
-  let keyText = $state('');
   const groups = $derived(st ? groupBySlot(st) : []);
   const msg = (e: unknown) => (e instanceof ApiError ? e.message : 'Cannot reach the server');
 
@@ -19,6 +20,7 @@
   }
   // Polling: only while mounted and the tab is visible. Coming back to the tab refreshes at once.
   $effect(() => {
+    bmKey.version; // the key was saved or removed in the settings
     load();
     const tick = () => { if (document.visibilityState === 'visible') load(); };
     const t = setInterval(tick, 60000);
@@ -38,13 +40,6 @@
     if (p.error) return;
     await run(() => api.bmAddStatic(slot, p.group), `TG ${p.group} added on ${slotLabel(slot)}`);
     if (!err) adds[slot] = '';
-  }
-  async function saveKey(ev: Event) {
-    ev.preventDefault();
-    const k = asText(keyText).trim();
-    if (!k) { err = 'Enter the API key.'; return; }
-    await run(() => api.bmSetKey(k), 'API key saved');
-    if (!err) keyText = '';
   }
 </script>
 
@@ -101,18 +96,10 @@
   {:else if !err}<p class="mt-2 text-sm text-muted">Loading…</p>{/if}
 
   {#if st}
-    <div class="mt-3 border-t border-line pt-3" data-testid="bm-key">
-      {#if st.keySet}
-        <p class="flex flex-wrap items-center gap-2 text-sm"><span data-testid="bm-key-set">API key set</span>
-          <button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} onclick={() => run(() => api.bmClearKey(), 'API key removed')}>Remove</button>
-        </p>
-      {:else}
-        <p class="text-sm text-muted" data-testid="bm-key-help">Add a BrandMeister API key to manage static talkgroups from here. Create one in BrandMeister SelfCare: Profile settings, API keys. The key gives full access to your BrandMeister account; nodespot stores it on this node and uses it only for this hotspot.</p>
-        <form class="mt-2 flex gap-2" onsubmit={saveKey}>
-          <input class="input min-w-0 flex-1" type="password" autocomplete="new-password" aria-label="BrandMeister API key" bind:value={keyText} />
-          <button class="btn btn-primary btn-sm" type="submit" disabled={busy}>Save</button>
-        </form>
-      {/if}
-    </div>
+    <p class="mt-3 border-t border-line pt-3 text-sm text-muted" data-testid="bm-key">
+      {#if st.keySet}<span data-testid="bm-key-set">API key set</span>
+      {:else}<span data-testid="bm-key-help">Read only. Set a BrandMeister API key to add or remove static talkgroups.</span>
+        <button type="button" class="underline hover:no-underline" onclick={revealBmKey}>Set API key</button>{/if}
+    </p>
   {/if}
 </section>

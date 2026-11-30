@@ -8,7 +8,6 @@
   import type { ModeInfo, Vocoder } from '../lib/types';
   import ModeFields from './ModeFields.svelte';
   import Confirm from './Confirm.svelte';
-  import BrandMeisterCard from './BrandMeisterCard.svelte';
 
   let { info, vocoder = null, preset, onvocoder }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void } = $props();
   const mode = $derived(info.name);
@@ -90,6 +89,5 @@
       </div>
     </form>
   {/if}
-  {#if info.name === 'bm' && info.connection === 'homebrew'}<BrandMeisterCard />{/if}
   <Confirm bind:open={clearAll} title="Clear {info.title || info.name} settings?" message={info.active ? `${info.title || info.name} is active. It disconnects first, then all of its saved settings, passwords and its remembered target are removed.` : `All saved settings, passwords and the remembered target of ${info.title || info.name} are removed.`} confirmLabel="Clear settings" onconfirm={clear} />
 </div>
