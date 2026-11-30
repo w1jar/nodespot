@@ -4,8 +4,13 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
+
+// BMFactsFresh is how long a BrandMeister profile fetch is trusted over the
+// key-up guess.
+const BMFactsFresh = 2 * time.Minute
 
 // DynamicHold is how long BrandMeister keeps a dynamic talkgroup of a
 // duplex hotspot after the last local key-up.
@@ -23,6 +28,76 @@ type dynKey struct {
 // SelfCare as the way out.
 type dynamicTimer struct {
 	last map[dynKey]time.Time
+	// dropped is when "Drop dynamics" succeeded on a slot (0: every slot).
+	dropped map[int]time.Time
+	// facts is the last BrandMeister profile and when it was fetched.
+	facts   []bmapi.Subscription
+	factsAt time.Time
+}
+
+// slotsMatch is true when two slots may be the same one (0 is the mode's own
+// slot or every slot, so it matches any).
+func slotsMatch(a, b int) bool { return a == 0 || b == 0 || a == b }
+
+// lastKey is the most recent key-up on tg on a slot matching slot.
+func (t *dynamicTimer) lastKey(tg uint32, slot int) time.Time {
+	var at time.Time
+	for k, v := range t.last {
+		if k.tg == tg && slotsMatch(k.slot, slot) && v.After(at) {
+			at = v
+		}
+	}
+	return at
+}
+
+// lastDrop is the most recent drop on a slot matching slot.
+func (t *dynamicTimer) lastDrop(slot int) time.Time {
+	var at time.Time
+	for s, v := range t.dropped {
+		if slotsMatch(s, slot) && v.After(at) {
+			at = v
+		}
+	}
+	return at
+}
+
+// text is the status line of tg on slot (0: the mode's own) at now. The key-up guess's input is the last key-up on tg on any slot.
+func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
+	base := fmt.Sprintf("TG %d", tg)
+	keyed, _ := t.since(tg)
+	drop := t.lastDrop(slot)
+	if !drop.IsZero() && t.lastKey(tg, slot).Before(drop) && (t.factsAt.IsZero() || t.factsAt.Before(drop)) {
+		return base + " (dropped; key up to bring it back)"
+	}
+	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= BMFactsFresh {
+		return DynamicText(tg, keyed, now)
+	}
+	var found *bmapi.Subscription
+	for i := range t.facts {
+		f := &t.facts[i]
+		if f.Talkgroup == int(tg) && slotsMatch(f.Slot, slot) {
+			found = f
+			break
+		}
+	}
+	if found == nil {
+		if keyed.After(t.factsAt) {
+			return DynamicText(tg, keyed, now) // a key-up resubscribes
+		}
+		return base + " (not subscribed; key up to bring it back)"
+	}
+	switch found.Kind {
+	case bmapi.KindStatic:
+		return base + " (static in SelfCare)"
+	case bmapi.KindAutoStatic:
+		return base + " (auto-static)"
+	}
+	if found.ExpiresAt != nil {
+		if left := found.ExpiresAt.Sub(now); left > 0 {
+			return fmt.Sprintf("%s (dynamic, BrandMeister drops it in %d min)", base, int((left+time.Minute-1)/time.Minute))
+		}
+	}
+	return DynamicText(tg, keyed, now)
 }
 
 // keyUp records a local key-up (an RF call or a tune) on tg.
@@ -81,6 +156,28 @@ func (m *Mode) noteKeyUp(tg uint32, slot int, private bool) {
 	m.mu.Unlock()
 }
 
+// BMFacts gives the mode what BrandMeister's profile said at fetched. While
+// it is fresh (BMFactsFresh) the status line uses it instead of the key-up
+// guess.
+func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
+	m.mu.Lock()
+	m.dyn.facts = append([]bmapi.Subscription(nil), subs...)
+	m.dyn.factsAt = fetched
+	m.mu.Unlock()
+}
+
+// BMDropped tells the mode that "Drop dynamics" succeeded on BrandMeister
+// slot slot (0: simplex, the mode's own slot, or all): the key-ups on it no
+// longer count until the next key-up.
+func (m *Mode) BMDropped(slot int) {
+	m.mu.Lock()
+	if m.dyn.dropped == nil {
+		m.dyn.dropped = map[int]time.Time{}
+	}
+	m.dyn.dropped[slot] = m.Now()
+	m.mu.Unlock()
+}
+
 // statusDetail is the mode's detail line: the connection of the BrandMeister
 // mode in front, and the dynamic timer in place of the plain "TG n" of a
 // Homebrew connection to a BrandMeister master.
@@ -89,10 +186,13 @@ func (m *Mode) statusDetail(st mode.Status) string {
 	if m.dynamic && st.State == mode.StateConnected && st.Target != nil {
 		m.mu.Lock()
 		nt := m.nt
-		keyed, _ := m.dyn.since(nt.TG)
-		m.mu.Unlock()
+		var text string
 		if !nt.Private && nt.TG != 0 {
-			d = DynamicText(nt.TG, keyed, m.Now())
+			text = m.dyn.text(nt.TG, nt.Slot, m.Now())
+		}
+		m.mu.Unlock()
+		if text != "" {
+			d = text
 		}
 	}
 	if c := m.connName(); c != "" && st.State != mode.StateIdle {

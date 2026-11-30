@@ -148,12 +148,36 @@ func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
 		if c.err != "" {
 			c.ttl = bmCacheErrTTL
 		}
+		if perr == nil {
+			e.bmTell(func(h bmHooks) { h.BMFacts(c.subs, c.at) })
+		}
 	}
 	st.Info, st.FetchedAt, st.Error = c.info, c.at, c.err
 	if c.subs != nil {
 		st.Subscriptions = append([]bmapi.Subscription{}, c.subs...)
 	}
 	return st
+}
+
+// bmHooks is what the BrandMeister mode (dv.Mode) accepts of the card: what
+// BrandMeister says of the subscriptions, and that a drop succeeded.
+type bmHooks interface {
+	BMFacts(subs []bmapi.Subscription, fetched time.Time)
+	BMDropped(slot int)
+}
+
+// bmTell calls f on the BrandMeister mode when it is built and takes the
+// hooks.
+func (e *Engine) bmTell(f func(bmHooks)) {
+	e.mu.Lock()
+	in := e.modes[mode.BM]
+	e.mu.Unlock()
+	if in == nil {
+		return
+	}
+	if h, ok := in.m.(bmHooks); ok {
+		f(h)
+	}
 }
 
 // mergeStatics replaces the static entries of the profile by the real-time list.
@@ -210,6 +234,9 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 	e.bm.invalidate()
 	if err != nil {
 		return BMState{}, err
+	}
+	if action == BMDropDynamic {
+		e.bmTell(func(h bmHooks) { h.BMDropped(slot) })
 	}
 	return e.bmState(ctx, true), nil
 }
