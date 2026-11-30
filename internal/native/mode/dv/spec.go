@@ -188,11 +188,30 @@ func (d def) spec() mode.Spec {
 		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
 		Fields: d.fields, Legacy: d.legacy, NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
-		Compat:   d.compat(), Migrate: d.migrate(),
+		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs,
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(d.name, env, s, Options{})
 		},
 	}
+}
+
+// BMPasswordNeed is the text shown when the DMR mode points at a BrandMeister
+// master and has no password.
+const BMPasswordNeed = "Set the hotspot security password from BrandMeister SelfCare"
+
+// needs makes the DMR mode require its password when the master is a
+// BrandMeister master: BrandMeister has no shared default password, so the
+// generic "passw0rd" would only be refused. Other masters keep the fallback.
+func (d def) needs(env mode.Env, s mode.Settings) []mode.Need {
+	if d.ctlMode != ctl.ModeDMR || env.IsBMMaster == nil || s.Get(KeyPassword, "") != "" {
+		return nil
+	}
+	host, _, err := splitAddr(s.Get(KeyAddress, ""))
+	if err != nil || !env.IsBMMaster(host) {
+		return nil
+	}
+	f, _ := d.field(KeyPassword)
+	return []mode.Need{{Field: f, Msg: BMPasswordNeed}}
 }
 
 // hasESSID is true for the Homebrew modes (TGIF, DMR), which log in as a repeater ID.
@@ -392,6 +411,16 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		// The hat's two slots both go to this network: log in as a duplex
 		// hotspot (slots byte '3') and keep the slot of each call.
 		cfg.Options["rf_slots"] = "3"
+	}
+	if (d.ctlMode == ctl.ModeTGIF || d.ctlMode == ctl.ModeDMR) && env.Hat.Set {
+		// The hotspot details of the login come from the MMDVM hat.
+		h := env.Hat
+		cfg.Options["rx_freq"] = strconv.FormatUint(uint64(h.RXHz), 10)
+		cfg.Options["tx_freq"] = strconv.FormatUint(uint64(h.TXHz), 10)
+		cfg.Options["colour_code"] = strconv.Itoa(h.ColorCode)
+		if h.PowerPct >= 0 {
+			cfg.Options["power"] = strconv.Itoa(min(h.PowerPct, 99))
+		}
 	}
 	id := ctl.Identity{Callsign: strings.ToUpper(s.Get(KeyCallsign, env.Callsign))}
 	if v := s.Get(KeyDMRID, ""); v != "" {

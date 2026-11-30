@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -69,6 +70,29 @@ func (e *Engine) envFor(c *Config, name string) mode.Env {
 	env := e.env(c)
 	env.RFBothSlots = e.bothSlots(c, name)
 	return env
+}
+
+// hatFor is the MMDVM hat's details for the Homebrew login: set when the
+// radio preset is mmdvm and a receive frequency is configured. The
+// frequencies are the configured ones, without the board offsets; a simplex
+// hat (or no transmit frequency) transmits on the receive frequency.
+func (e *Engine) hatFor(c *Config) mode.Hat {
+	r := c.Station.Radio
+	if radio.Canonical(radio.Preset(r.Preset)) != radio.PresetMMDVM {
+		return mode.Hat{}
+	}
+	s := r.MMDVM.Resolved()
+	if s.RXFreqHz == 0 {
+		return mode.Hat{}
+	}
+	h := mode.Hat{Set: true, RXHz: s.RXFreqHz, TXHz: s.TXFreqHz, ColorCode: s.ColorCode, PowerPct: -1}
+	if !s.Duplex || h.TXHz == 0 {
+		h.TXHz = h.RXHz
+	}
+	if r.MMDVM != nil && r.MMDVM.RFPower != nil {
+		h.PowerPct = min(max(s.RFPower, 0), 99)
+	}
+	return h
 }
 
 func (e *Engine) bothSlots(c *Config, name string) bool {

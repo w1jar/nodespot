@@ -186,6 +186,9 @@ type ModeInfo struct {
 	// Missing lists the keys of the required fields that have no value and
 	// no station fallback.
 	Missing []string `json:"missing,omitempty"`
+	// MissingText says why a setting is needed when the field list alone
+	// does not (for example the BrandMeister hotspot password).
+	MissingText []string `json:"missingText,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -229,6 +232,7 @@ func (e *Engine) Modes() []ModeInfo {
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)
 		}
+		mi.MissingText = sp.MissingText(env, s)
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
 			ms := in.m.Status()

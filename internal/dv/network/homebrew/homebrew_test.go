@@ -38,6 +38,7 @@ type fakeMaster struct {
 	authBad  bool
 	parrot   bool // play a call back after its terminator
 	echo     [][]byte
+	nakTag   string // answer this packet type with MSTNAK
 	rptlSeen int
 	done     chan struct{}
 }
@@ -82,7 +83,7 @@ func (m *fakeMaster) loop() {
 			m.rptlSeen++
 			m.times["RPTL"] = append(m.times["RPTL"], time.Now())
 		}
-		noPong, bad := m.noPong, m.authBad
+		noPong, bad, nakTag := m.noPong, m.authBad, m.nakTag
 		m.mu.Unlock()
 		if silent {
 			continue
@@ -90,6 +91,8 @@ func (m *fakeMaster) loop() {
 		id := make([]byte, 4)
 		binary.BigEndian.PutUint32(id, testRID)
 		switch {
+		case nakTag != "" && hasTag(p, nakTag):
+			m.reply(append([]byte("MSTNAK"), id...))
 		case hasTag(p, "RPTL"):
 			m.mu.Lock()
 			m.times["RPTL"] = append(m.times["RPTL"], time.Now())
@@ -133,6 +136,7 @@ func (m *fakeMaster) loop() {
 
 func (m *fakeMaster) setNoPong(v bool)  { m.mu.Lock(); m.noPong = v; m.mu.Unlock() }
 func (m *fakeMaster) setSilent(v bool)  { m.mu.Lock(); m.silent = v; m.mu.Unlock() }
+func (m *fakeMaster) setNak(tag string) { m.mu.Lock(); m.nakTag = tag; m.mu.Unlock() }
 func (m *fakeMaster) setAuthBad(v bool) { m.mu.Lock(); m.authBad = v; m.mu.Unlock() }
 
 func (m *fakeMaster) count(tag string) int {
@@ -179,6 +183,7 @@ func waitFor(t *testing.T, what string, f func() bool) {
 type recSink struct {
 	mu     sync.Mutex
 	logins []ctl.LoginState
+	lastD  string
 	hdrs   []network.CallHeader
 	voice  []network.VoiceFrame
 	ends   []uint64
@@ -195,8 +200,9 @@ func (s *recSink) Voice(f network.VoiceFrame) {
 	s.mu.Unlock()
 }
 func (s *recSink) End(c uint64) { s.mu.Lock(); s.ends = append(s.ends, c); s.mu.Unlock() }
-func (s *recSink) Login(l ctl.LoginState, _ string) {
+func (s *recSink) Login(l ctl.LoginState, d string) {
 	s.mu.Lock()
+	s.lastD = d
 	s.logins = append(s.logins, l)
 	s.mu.Unlock()
 }
@@ -220,6 +226,11 @@ func (s *recSink) nLogin(l ctl.LoginState) int {
 		}
 	}
 	return n
+}
+func (s *recSink) lastDetail() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastD
 }
 func (s *recSink) nVoice() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.voice) }
 func (s *recSink) nEnd() int   { s.mu.Lock(); defer s.mu.Unlock(); return len(s.ends) }
@@ -984,5 +995,52 @@ func TestDualSlotOption(t *testing.T) {
 	waitFor(t, "second", func() bool { return len(dmrdTo(m, 0)) > base+1 })
 	if d := dmrdTo(m, 0)[base]; d.Slot != 2 {
 		t.Fatalf("default slot %d, want 2", d.Slot)
+	}
+}
+
+// The master's MSTNAK during login names the step it refused, as the login
+// error and the status detail.
+func TestMSTNAKNamesTheStage(t *testing.T) {
+	for _, c := range []struct{ tag, want string }{
+		{"RPTL", "master refused the ID"},
+		{"RPTK", "master refused the password"},
+		{"RPTC", "master refused the hotspot details"},
+		{"RPTO", "master refused the options"},
+	} {
+		t.Run(c.tag, func(t *testing.T) {
+			m := newMaster(t)
+			m.setNak(c.tag)
+			n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{"options": "TS2=1997;"})
+			waitFor(t, "failed", func() bool { return s.hasLogin(ctl.LoginFailed) })
+			waitFor(t, "detail", func() bool { return n.Status().Detail == c.want })
+			if s.hasLogin(ctl.LoginOK) {
+				t.Fatal("logged in")
+			}
+			if got := s.lastDetail(); got != c.want {
+				t.Errorf("sink detail %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// The RPTC carries the hat's details when the options give them, and the real
+// nodespot version in the package field.
+func TestConfigPacketHatDetails(t *testing.T) {
+	old := ctl.Version
+	ctl.Version = "v1.2.3"
+	defer func() { ctl.Version = old }()
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rx_freq": "438800000", "tx_freq": "431200000",
+		"colour_code": "2", "power": "50", "location": "Testville", "latitude": "12.5", "longitude": "-45.25", "height": "20"})
+	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	c := m.all("RPTC")[0]
+	if string(c[16:25]) != "438800000" || string(c[25:34]) != "431200000" || string(c[34:36]) != "50" || string(c[36:38]) != "02" {
+		t.Fatalf("RPTC %q", c[16:38])
+	}
+	if string(c[38:55]) != "12.50000-45.25000" || string(c[55:58]) != "020" {
+		t.Fatalf("RPTC position %q", c[38:58])
+	}
+	if got := strings.TrimSpace(string(c[len(c)-40:])); got != "nodespot-1.2.3" {
+		t.Fatalf("package %q", got)
 	}
 }

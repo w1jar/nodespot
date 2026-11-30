@@ -42,6 +42,9 @@ type Options struct {
 	// ModemConfig the settings it was opened with. Nil for other presets.
 	Modem       Modem
 	ModemConfig MMDVMSettings
+	// IsBMMaster tells whether a master address is a BrandMeister master of
+	// the DMR host list (see mode.Env). Nil: unknown.
+	IsBMMaster func(host string) bool
 	// RF is the modem's RF endpoint. The engine links the active mode to
 	// it (when the mode carries AMBE frames) so RF calls reach the network
 	// as they are. Nil: no RF path.
@@ -232,6 +235,8 @@ func (e *Engine) env(c *Config) mode.Env {
 	a := c.Station.Advanced
 	md := a.MD380
 	return mode.Env{
+		Hat:          e.hatFor(c),
+		IsBMMaster:   e.o.IsBMMaster,
 		Callsign:     c.Station.Callsign,
 		DMRID:        c.Station.DMRID,
 		NXDNID:       c.Station.NXDNID,
@@ -244,7 +249,7 @@ func (e *Engine) env(c *Config) mode.Env {
 
 func sameEnv(a, b mode.Env) bool {
 	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
-		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots
+		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.Hat == b.Hat
 }
 
 // applyModes makes the built modes match c: a mode whose settings or

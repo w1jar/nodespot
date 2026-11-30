@@ -243,6 +243,36 @@ func OtherDMRMasters(items []Item) []Item {
 	return out
 }
 
+// IsBMHost reports whether host is the address of a BrandMeister entry (name
+// starting BM_) of a parsed DMR list. Host names compare case-insensitively.
+func IsBMHost(items []Item, host string) bool {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return false
+	}
+	for _, it := range items {
+		if strings.HasPrefix(it.Name, "BM_") && (strings.EqualFold(it.Address, host) || strings.EqualFold(it.Value, host)) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsBMHostFile is IsBMHost over the downloaded DMR list in dir; false when the
+// file is missing or unreadable.
+func IsBMHostFile(dir, host string) bool {
+	f, err := os.Open(filepath.Join(dir, files["dmr"]))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxFile))
+	if err != nil {
+		return false
+	}
+	return IsBMHost(ParseDMR(data), host)
+}
+
 // TGIFMaster is the first TGIF entry (name starting TGIF, any case) of a parsed
 // DMR list. Only its address and port are used: the password of a TGIF master is
 // the operator's own, never the list's.

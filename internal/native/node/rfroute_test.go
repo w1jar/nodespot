@@ -229,3 +229,30 @@ func TestSlotReflectorFromHostLists(t *testing.T) {
 		t.Errorf("YSF connects %+v", c)
 	}
 }
+
+// The hat's login details: configured frequencies without the board offsets,
+// simplex on one frequency, power only when the hat has the setting.
+func TestHatDetailsForHomebrew(t *testing.T) {
+	e := &Engine{}
+	cfg := func(m *MMDVMConfig) *Config {
+		c := quietConfig()
+		c.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: m}
+		return c
+	}
+	if h := e.hatFor(quietConfig()); h.Set {
+		t.Errorf("no hat: %+v", h)
+	}
+	if h := e.hatFor(cfg(&MMDVMConfig{})); h.Set {
+		t.Errorf("no receive frequency: %+v", h)
+	}
+	m := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000, RXOffsetHz: 100, TXOffsetHz: -50, ColorCode: ip(2), RFPower: ip(100)}
+	want := mode.Hat{Set: true, RXHz: 438800000, TXHz: 431200000, ColorCode: 2, PowerPct: 99}
+	if h := e.hatFor(cfg(m)); h != want {
+		t.Errorf("duplex %+v, want %+v", h, want)
+	}
+	m = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000, TXFreqHz: 431200000}
+	want = mode.Hat{Set: true, RXHz: 438800000, TXHz: 438800000, ColorCode: DefaultMMDVMColorCode, PowerPct: -1}
+	if h := e.hatFor(cfg(m)); h != want {
+		t.Errorf("simplex %+v, want %+v", h, want)
+	}
+}

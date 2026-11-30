@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/display"
@@ -70,6 +71,7 @@ func run(args []string, stderr io.Writer) (code int) {
 		fmt.Fprintln(stderr, "nodespot-node", version)
 		return 0
 	}
+	ctl.Version = version
 	level := slog.LevelInfo
 	if *debug {
 		level = slog.LevelDebug
@@ -146,6 +148,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	}
 	if *hlDir != "" {
 		dir := *hlDir
+		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }
 		opts.Reflectors = func(m, ref string) (mode.Target, bool) {
 			it, ok := hostlists.LookupFile(dir, m, ref)
 			if !ok || it.Address == "" {

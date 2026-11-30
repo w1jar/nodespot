@@ -414,6 +414,10 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | Allow transmit | Off by default; see Regulatory |
 | DMR receive level | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
 
+#### Hat details in the Homebrew login
+
+TGIF and DMR - Other tell the master about the hat in the login config packet: the configured RX and TX frequency (without the offsets; a simplex hat sends its one frequency twice), the color code and, when `rfPower` is set, the power as 0 to 99 percent. Without a hat nothing is sent and the fields stay 0. A master that validates these (BrandMeister refuses an empty packet with MSTNAK) then accepts the login; if it still refuses, the card names the step ("master refused the hotspot details"). See docs/DV.md.
+
 #### DMR receive level
 
 Some handhelds are too loud on network DMR calls sent by the hat, even at their lowest volume. The DMR receive level (`voiceLevelDb`, on Settings > Station > Audio, saved with its own Save button) lowers those calls: 0 dB (the default) sends them as received, and the steps go down to -24 dB.

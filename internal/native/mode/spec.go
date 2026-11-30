@@ -167,6 +167,29 @@ type Env struct {
 	// slots are delivered, and a call from RF goes out on the slot it came
 	// in on (CallHeader.Slot in SendHeader).
 	RFBothSlots bool
+	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
+	// value: no hat).
+	Hat Hat
+	// IsBMMaster tells whether a master address (host name or IP, as typed)
+	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
+	// master counts as BrandMeister.
+	IsBMMaster func(host string) bool
+}
+
+// Hat is what a Homebrew master is told about the node's MMDVM hat in the
+// login config packet: the frequencies as configured (without the board's
+// trim offsets, as MMDVMHost reports its RXFrequency and TXFrequency), the
+// color code and the power.
+type Hat struct {
+	// Set is true when the radio preset is mmdvm and a receive frequency is set.
+	Set bool
+	// RXHz and TXHz are the configured frequencies in Hz. A simplex hat has
+	// TXHz = RXHz.
+	RXHz, TXHz uint32
+	ColorCode  int
+	// PowerPct is the RF power as a percentage, 0 to 99; -1 when the hat has
+	// no power setting.
+	PowerPct int
 }
 
 // Logger returns e.Log, or a logger that discards.
@@ -213,10 +236,19 @@ type Spec struct {
 	// example a saved ID into the field that replaced it). stationDMRID is
 	// the station's DMR ID (0 = unset). It reports whether it changed anything.
 	Migrate func(s Settings, stationDMRID uint32) (Settings, bool) `json:"-"`
+	// Needs lists settings that are required under the environment and
+	// settings but not by the field list alone (optional).
+	Needs func(Env, Settings) []Need `json:"-"`
 	// Validate checks settings beyond Required fields (optional).
 	Validate func(Settings) error `json:"-"`
 	// New builds the mode from validated settings.
 	New func(Env, Settings) (Mode, error) `json:"-"`
+}
+
+// Need is a setting that must be set, with the text that says why.
+type Need struct {
+	Field Field
+	Msg   string
 }
 
 // AMBENeeded reports whether the mode needs the software AMBE vocoder with the
@@ -272,6 +304,22 @@ func (sp Spec) Missing(env Env, s Settings) []Field {
 			out = append(out, f)
 		}
 	}
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			out = append(out, n.Field)
+		}
+	}
+	return out
+}
+
+// MissingText says why each setting of Needs is required.
+func (sp Spec) MissingText(env Env, s Settings) []string {
+	var out []string
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			out = append(out, n.Msg)
+		}
+	}
 	return out
 }
 
@@ -322,6 +370,11 @@ func (sp Spec) CheckEnv(env Env, s Settings) error {
 			if !ok {
 				errs = append(errs, fmt.Errorf("%s: %s must be one of %s", sp.Title, f.Label, strings.Join(f.Options, ", ")))
 			}
+		}
+	}
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			errs = append(errs, fmt.Errorf("%s: %s", sp.Title, n.Msg))
 		}
 	}
 	for k := range s.Values {

@@ -23,8 +23,11 @@ const (
 	TGIFPort    = ctl.TGIFPort
 
 	softwareID = "nodespot"
-	packageVer = "nodespot-1.0.0"
 )
+
+// packageVer is the RPTC package field: "nodespot-" and the build version
+// (a leading "v" dropped).
+func packageVer() string { return "nodespot-" + strings.TrimPrefix(ctl.Version, "v") }
 
 func init() {
 	network.Register(ctl.ModeTGIF, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
@@ -176,8 +179,9 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.info = rptcInfo{
 		ID: n.rid, Callsign: id.Callsign,
 		RxFreq: uint32(optInt(o, "rx_freq", 0)), TxFreq: uint32(optInt(o, "tx_freq", 0)),
-		Power: 1, ColourCode: n.cc, Location: o["location"], Description: o["description"],
-		Slots: slots, URL: o["url"], Software: softwareID, Package: packageVer,
+		Power: optInt(o, "power", 1), ColourCode: n.cc,
+		Lat: optFloat(o, "latitude"), Lon: optFloat(o, "longitude"), Height: optInt(o, "height", 0), Location: o["location"], Description: o["description"],
+		Slots: slots, URL: o["url"], Software: softwareID, Package: packageVer(),
 	}
 	return n, nil
 }
@@ -187,6 +191,13 @@ func optInt(o map[string]string, k string, def int) int {
 		return v
 	}
 	return def
+}
+
+func optFloat(o map[string]string, k string) float64 {
+	if v, err := strconv.ParseFloat(strings.TrimSpace(o[k]), 64); err == nil {
+		return v
+	}
+	return 0
 }
 
 func optBool(o map[string]string, k string, def bool) bool {
@@ -375,7 +386,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 				if st == stReady {
 					return ok, errors.New("master requested relogin")
 				}
-				return ok, errors.New("login rejected")
+				return ok, errors.New(refusal(st))
 			case hasTag(p, "MSTCL"):
 				return ok, errClosed
 			case hasTag(p, "MSTPONG"):
@@ -403,6 +414,21 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 			}
 		}
 	}
+}
+
+// refusal names the login step a MSTNAK came back for.
+func refusal(st stage) string {
+	switch st {
+	case stLogin:
+		return "master refused the ID"
+	case stAuth:
+		return "master refused the password"
+	case stConf:
+		return "master refused the hotspot details"
+	case stOpts:
+		return "master refused the options"
+	}
+	return "login rejected"
 }
 
 func (n *Net) isReady() bool {
