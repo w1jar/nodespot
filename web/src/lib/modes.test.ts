@@ -419,7 +419,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { visibleFields, detailLine } from './modes.ts';
+import { visibleFields, detailLine, radioLine } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -440,4 +440,10 @@ test('the detail line shows for an active, connected BrandMeister or DMR mode, u
   assert.equal(detailLine('tgif', { ...st, mode: 'tgif' }, true), '');
   assert.equal(detailLine('dmr', { ...st, mode: 'dmr', detail: 'TG 91' }, true), '');
   assert.equal(detailLine('bm', undefined, true), '');
+});
+
+test('the radio line says a DMR radio reaches YSF and NXDN repacked', () => {
+  assert.equal(radioLine({ radio: 'DMR, repacked' }), 'Radio: DMR, repacked');
+  assert.equal(radioLine({}), '');
+  assert.equal(radioLine(undefined), '');
 });

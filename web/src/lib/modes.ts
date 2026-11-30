@@ -108,6 +108,11 @@ export function detailLine(name: string, st: ModeStatus | undefined, active: boo
   return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
 
+/** The line for a mode a DMR radio reaches repacked (YSF, NXDN on a DMR hat), or "". */
+export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
+  return info?.radio ? `Radio: ${info.radio}` : '';
+}
+
 /** The values to save: a blank secret is left out so the server keeps it. */
 export function savePayload(fields: ModeField[], draft: Record<string, string>): Record<string, string> {
   const v: Record<string, string> = {};

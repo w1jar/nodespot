@@ -140,6 +140,8 @@ export interface ModeInfo {
   warnings?: string[];
   /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
   hat?: boolean;
+  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector). Absent otherwise. */
+  radio?: string;
   /** The mode has saved settings of its own. */
   saved?: boolean;
   /** [1, 2] when the mode runs on both slots of the hat (BrandMeister over Homebrew, TGIF and other Homebrew DMR networks on a duplex hat): a target then has a timeslot. Absent for a single-slot connection. */

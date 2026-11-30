@@ -57,7 +57,7 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 			if envs != nil {
 				envs[n] = env
 			}
-			if n == mode.BM || n == mode.TGIF {
+			if n == mode.BM || n == mode.TGIF || n == mode.YSF || n == mode.NXDN {
 				return &frameFake{Fake: f, ch: make(chan mode.FrameEvent, 4)}, nil
 			}
 			return f, nil

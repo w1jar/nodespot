@@ -67,7 +67,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | Backup and restore | have; RF settings M6 |
 | Pi-Star backup import | later |
 | Cross-mode (DMR RF to ASL, EchoLink, Parrot) | M7 |
-| DMR RF to YSF or NXDN through AMBE repack | M8 |
+| DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | M9 |
 | NXDN, P25, M17 on RF | later |
 | D-Star | later, low priority |
@@ -295,7 +295,7 @@ Status: **tested on air with BrandMeister, TGIF and DMR (Homebrew/DMR+)** on the
 
 Status: **implemented and covered by unit tests; not tested on the air yet.**
 
-The selected mode owns the radio. There are no per-slot destinations: a slot is never sent to another network, to a YSF or NXDN reflector, or to nothing. (An earlier development build had Radio-tab settings for that, `station.radio.mmdvm.slot1` and `slot2`. They are gone. An old config that still has the keys loads without an error, the keys are ignored, and the next save drops them.) Nothing is bridged between two networks.
+The selected mode owns the radio. There are no per-slot destinations: a slot is never sent to another network or to nothing. (The one exception is the selected YSF or NXDN mode, which a DMR radio reaches through its reflector; see "DMR radio to a YSF or NXDN reflector".) (An earlier development build had Radio-tab settings for that, `station.radio.mmdvm.slot1` and `slot2`. They are gone. An old config that still has the keys loads without an error, the keys are ignored, and the next save drops them.) Nothing is bridged between two networks.
 
 ### What a duplex hat gives the selected mode
 
@@ -321,7 +321,19 @@ In the web app the tune box of such a mode has a TS1/TS2 toggle beside the targe
 
 ### Cross-mode: parked
 
-The air-format repacks that would let a DMR call reach a YSF or NXDN reflector without a vocoder are in `internal/dv/xmode`, with round-trip tests. Nothing in the node uses them now; they are parked for the day cross-mode calling is wanted again, as is `hostlists.LookupFile`. The `-hostlists` flag of `nodespot-node` and the slot options are gone.
+The air-format repacks (`internal/dv/xmode`, both directions, with round-trip tests) and `hostlists.LookupFile` are used by the YSF and NXDN modes on a DMR hat; see the next section. The `-hostlists` flag of `nodespot-node` is back for that. The per-slot options stay gone.
+
+### DMR radio to a YSF or NXDN reflector
+
+This applies only when the hat runs DMR and the selected mode is YSF or NXDN. With a YSF or NXDN hat the mode carries the radio's own frames and nothing changes. There is no setting for it.
+
+- **RF to the reflector.** A DMR group call on any talkgroup goes to the reflector the mode is linked to. The voice is not decoded: the 49-bit AMBE+2 frames of the DMR call go to the YSF or NXDN client as they are (the modem driver and the clients do the air-format repack, `xmode` maps the call header). The caller is named by callsign, looked up from the DMR ID.
+- **Reflector to the radio.** Reflector calls reach the radio as DMR group calls on the mode's slot: slot 2 by default (the one slot of a simplex hat), from the caller's DMR ID when the user list knows the callsign, else the station's, on the talkgroup the radio last keyed (TG 7 before that).
+- **Shortcuts.** 7 and a five-digit number links that reflector (found in the downloaded host lists), so TG 712345 links reflector 12345 and talks on it; TG 700010 is reflector 10. TG 4000 unlinks. Any other talkgroup talks on the current reflector. With none linked the call is not passed on, and the log says to link one in the web app or dial 7 and its number.
+- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped.
+- **Not repacked.** Frames that are not AMBE+2 cannot be repacked without a vocoder, and no per-frame vocoder path exists: a YSF Voice FR call carries IMBE, so it is skipped with a log line ("not AMBE+2"), and a reflector call with no AMBE+2 frame never reaches the radio. YSF DN (V/D mode 2) and NXDN calls are AMBE+2 and pass.
+- **Status.** The Modes card says "Radio: DMR, repacked" under YSF and NXDN (`ModeInfo.radio`). The "RF call not passed on: ... is selected but cannot carry it" refusal no longer applies to them.
+- **Limit.** On a duplex hat only slot 2 is linked, so a call keyed on slot 1 is not passed on.
 
 ## Pi setup
 
@@ -569,7 +581,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 ### Later
 
 - **M7 cross-mode:** DMR RF to ASL, EchoLink and Parrot through the software AMBE vocoder. Test: handheld to Parrot and to an ASL test node (placeholder node 1999).
-- **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Parked: the repacks are in `internal/dv/xmode`, unused (see "Both slots and the timeslot of a target").
+- **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), Pi-Star backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
 
 ## Test plan

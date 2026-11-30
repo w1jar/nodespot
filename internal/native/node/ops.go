@@ -198,6 +198,11 @@ type ModeInfo struct {
 	// used on the mode, else 2). Both are empty for every other mode.
 	Slots []int `json:"slots,omitempty"`
 	Slot  int   `json:"slot,omitempty"`
+	// Radio says how a DMR radio on the hat reaches the mode, when it is
+	// not as it is: "DMR, repacked" for YSF and NXDN on a DMR hat (a DMR
+	// call goes to the linked reflector and back, with no vocoder). Empty
+	// for every other mode.
+	Radio string `json:"radio,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -244,6 +249,9 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.MissingText = sp.MissingText(env, s)
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
+		if env.Hat.Set && e.reflectorRadio(sp.Name) {
+			mi.Radio = RadioDMRRepacked
+		}
 		if e.bothSlots(cfg, sp.Name, env) {
 			mi.Slots, mi.Slot = []int{1, 2}, e.defaultSlot(sp.Name)
 		}
