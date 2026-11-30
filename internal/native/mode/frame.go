@@ -47,7 +47,8 @@ type FrameMode interface {
 	// SendHeader starts a transmission of coded frames, ending one already
 	// under way. The mode fills in what the network needs from its own
 	// link (slot, room); h.Src, h.SrcID, h.TG and h.Private are used when
-	// set. h.Call and h.Slot are ignored.
+	// set. h.Call is ignored, and so is h.Slot unless the mode runs on both
+	// slots of the radio (Env.RFBothSlots).
 	SendHeader(h network.CallHeader) error
 	// SendFrame is one coded frame of the transmission. f.Codec must be
 	// FrameCodec; f.Call and f.Seq are ignored (the mode numbers frames

@@ -170,7 +170,7 @@ The DV mode then skips its encoder and decoder goroutines and hands frames to `n
 
 ### Modes and slots
 
-The node rule is one active mode. A simplex hat keeps it: one slot, one mode. A duplex hat bends it to **one active network per slot**: slot 1 can be linked to one network and slot 2 to another, each with its own target. Networks are still never bridged with each other; each slot bridges RF to its own network only. Until M5 the duplex hat uses one slot (slot 2 by default, matching the Homebrew client and TGIF).
+The node rule is one active mode. A simplex hat keeps it: one slot, one mode. A duplex hat bends it to **one destination per slot** (see "Slot destinations and reflectors"): each slot has a destination of its own, and networks are still never bridged with each other. Calls pass on the slot whose destination is the active mode; with one DMR network on both slots, both slots pass.
 
 Notes on the networks:
 
@@ -290,6 +290,68 @@ Status: **tested on air with BrandMeister, TGIF and DMR (Homebrew/DMR+)** on the
 - **TG 4000** unlinks, as the UI's unlink does (the log says "unlinked from RF"). The call itself is not passed on, and no talker is shown.
 - **Never a retune** for a private call (the BrandMeister Parrot, TG 9990, stays as it was, also when keyed as a group call), while a network call is playing or the slot is busy with network audio (the call then keeps the old behavior), or while the mode is not logged in yet.
 - **No return timer.** The mode stays on the last talkgroup keyed. A restart comes back to it, as for a UI tune.
+
+## Slot destinations and reflectors
+
+Status: **implemented and covered by unit tests; not tested on the air yet.**
+
+### Destinations
+
+Each DMR slot has a destination (`station.radio.mmdvm.slot1` and `slot2`, field `dest`):
+
+- `selected`: the active mode, whatever it is. The default of slot 2.
+- `none`: the slot's calls go nowhere. The default of slot 1.
+- `bm`, `tgif` or `dmr`: that DMR network.
+- `ysf` or `nxdn`: a reflector. Every call on the slot goes to that mode's reflector.
+
+A simplex hat has one slot, slot 2, and the UI shows one destination. Old configs have no slot settings, so they keep today's behavior: the active mode on slot 2.
+
+- **The same DMR network on both slots** (both `selected`, or one network and `selected`) is one connection. The login says slots `3` and the slot of each call is passed through: RF calls go out on their own slot and network calls come back on theirs (`rf.Share`).
+- **Different networks per slot**: each network sees a one-slot hotspot (login slots `4`) on its own slot.
+- **Login slots byte.** As in MMDVMHost and DMRGateway: `3` when one network has both slots of a duplex hat, `4` otherwise.
+
+### Reflector talkgroups
+
+A DMR network slot can also reach YSF or NXDN reflectors (`reflectorMode`). The reflector mode is started beside the active network (the "companion"), and these talkgroups are reserved on the slot:
+
+- **Reflector talkgroup** (`reflectorTg`, default 7): talk on the reflector chosen in the UI (`reflector`), linking it first. With no reflector chosen, it talks on the linked one. A slot with a reflector chosen links it when the mode starts, so reflector calls reach the radio before anyone keys up.
+- **Dial prefix** (`dialPrefix`, default 7): the prefix followed by a reflector number as five digits, zero-padded, links that reflector. For example, prefix 7 and YSF reflector 12345 is TG 712345, and NXDN reflector 10 is TG 700010. The prefix can be 1 to 166, so that the talkgroup fits 24 bits. YSF numbers are padded to five digits when looking a reflector up; NXDN numbers are talkgroups of 1 to 65535.
+- **Unlink talkgroup** (`unlinkTg`, default 4000): drops the reflector link. With nothing linked, the call goes to the network, which unlinks its own talkgroup as before.
+
+A value of 0 turns that talkgroup off. The link stays until it is dropped or changed, and reflector calls come down to the radio on the talkgroup last used for the reflector (the reflector talkgroup, or the dialed number). A reflector is looked up in the mode's own reflector list first, then in the YSF and NXDN host lists the web app downloads (read-only, `nodespot-node -hostlists`, default `/var/lib/nodespot/hostlists`).
+
+**Warnings, not errors.** Reserved numbers can hide real talkgroups. The UI and the modem card warn about these cases, and saving is still allowed:
+
+- On BrandMeister, TG 9 used as the reflector or unlink talkgroup, and the dial range (700001 to 799999 with prefix 7).
+- On TGIF, whose talkgroups have up to 7 digits, the reflector talkgroup and the dial range.
+
+These are refused:
+
+- the same talkgroup used for reflector and unlink;
+- a reflector or unlink talkgroup inside the dial range;
+- the same reflector mode on both slots, since each mode has one link.
+
+### Specials
+
+The echo test (TG 9990) and private calls (a network's status and control numbers, the Parrot) always go to the slot's network, never to a reflector.
+
+### Cross-mode
+
+All three modes use the AMBE+2 codec, so a DMR call reaches a YSF or NXDN reflector without a vocoder. Inside nodespot every network and the modem exchange the 49-bit AMBE+2 frame, so at run time only the call header is mapped. A DMR call to a reflector carries the caller's callsign, from the radioid.net list (else the station callsign). A reflector call to the radio carries the caller's DMR ID, from the same list (else the station's DMR ID). The air-format repacks (DMR's 72-bit frame, YSF V/D mode 2 VCH, NXDN half-frames) are in `internal/dv/xmode`, with round-trip tests. They reuse the `dmr`, `ysf` and `nxdn` coders.
+
+### First call wins
+
+Each slot stays with the source of the call it is carrying: the network, the reflector or the radio. It stays for the stick time after the last frame (`stickS`, default 15 s, 1 to 300 s per slot), and the timer restarts on every frame. Keying the radio sticks the slot to the source the call went to.
+
+A call from the other source meanwhile is dropped. It is counted, logged, and shown on the modem card ("N network calls dropped on slot X ..."), so nothing vanishes silently. The modem card and `GET /api/status` (`rfSlots`) show each slot's destination, whether it is live, who has it now, and the linked reflector.
+
+### Later: both slots live
+
+Today calls pass on one slot at a time, the one whose destination is the active mode. With one DMR network on both slots, both pass. Config, routing and UI already cover both slots. Running two different destinations at once would take:
+
+- **Two active modes.** The engine runs one active mode, and selecting, retuning and schedules act on it. It would need one active instance per slot.
+- **Two calls on one network.** A DMR mode has one TX stream and one target. The Homebrew client drops packets of the other slot during a call and filters by one target, so one network carrying calls on both slots at once (shared both-slot calls) needs per-slot TX and RX state there too. Today a shared view refuses a second transmit while one is running.
+- **The endpoint** already keeps per-slot state, so it needs no change.
 
 ## Pi setup
 
@@ -533,7 +595,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 ### Later
 
 - **M7 cross-mode:** DMR RF to ASL, EchoLink and Parrot through the software AMBE vocoder. Test: handheld to Parrot and to an ASL test node (placeholder node 1999).
-- **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder.
+- **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Implemented (see "Slot destinations and reflectors"), not tested on the air yet.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), Pi-Star backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
 
 ## Test plan

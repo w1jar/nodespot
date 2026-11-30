@@ -422,3 +422,27 @@ func TestRefreshIfMissing(t *testing.T) {
 		t.Fatal("started a download while busy")
 	}
 }
+
+func TestLookupFile(t *testing.T) {
+	dir := t.TempDir()
+	if _, ok := LookupFile(dir, "ysf", "12345"); ok {
+		t.Fatal("found in a missing file")
+	}
+	if err := os.WriteFile(filepath.Join(dir, files["ysf"]), []byte("12345;Test Room;A test;ysf.example.net;42000;0\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, files["nxdn"]), []byte("10\tnxdn.example.net\t41400\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if it, ok := LookupFile(dir, "ysf", "12345"); !ok || it.Address != "ysf.example.net" || it.Port != 42000 {
+		t.Fatalf("ysf %+v %v", it, ok)
+	}
+	if it, ok := LookupFile(dir, "nxdn", "00010"); !ok || it.Address != "nxdn.example.net" || it.Value != "10" {
+		t.Fatalf("nxdn %+v %v", it, ok)
+	}
+	for _, c := range [][2]string{{"ysf", "54321"}, {"nxdn", "0"}, {"p25", "10"}} {
+		if _, ok := LookupFile(dir, c[0], c[1]); ok {
+			t.Errorf("%v found", c)
+		}
+	}
+}

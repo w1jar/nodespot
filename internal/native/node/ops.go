@@ -32,6 +32,9 @@ type Status struct {
 	// whether or not the echo test is the active mode.
 	EchoTest *audio.Report `json:"echoTest,omitempty"`
 	ID       IDStatus      `json:"id"`
+	// RFSlots are the modem's RF slots: where their calls go, the linked
+	// reflector and who has each slot now. Empty with no MMDVM modem.
+	RFSlots []ModemSlot `json:"rfSlots,omitempty"`
 	// Configured is false until the station has a callsign.
 	Configured bool `json:"configured"`
 	// RestartRequired: the saved radio wiring (preset, pins, polarity,
@@ -159,6 +162,7 @@ func (e *Engine) Status() Status {
 	if et != nil {
 		st.EchoTest = et.m.Status().Levels
 	}
+	st.RFSlots = e.rfSlots()
 	return st
 }
 
@@ -293,9 +297,11 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 }
 
 // sameWiring is Equal without the DMR receive level, which is applied to the
-// running modem and needs no reopen.
+// running modem and needs no reopen, and without the slot destinations,
+// which change the routing live.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
+	a.Slots, b.Slots = [2]SlotSettings{}, [2]SlotSettings{}
 	return a.Equal(b)
 }
 

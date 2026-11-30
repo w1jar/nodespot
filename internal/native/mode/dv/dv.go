@@ -879,6 +879,9 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if h.TG != 0 && m.d.login {
 		hdr.TG, hdr.Private = h.TG, h.Private
 	}
+	if m.env.RFBothSlots && (h.Slot == 1 || h.Slot == 2) {
+		hdr.Slot = h.Slot
+	}
 	m.mu.Unlock()
 	m.cutRX()
 	m.rfTalkStart(h, hdr)

@@ -27,8 +27,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/display"
+	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -58,6 +60,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
+	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "YSF and NXDN host lists the web app downloads, read-only, to find a reflector dialed from a DMR radio (\"\": off)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -127,6 +130,30 @@ func run(args []string, stderr io.Writer) (code int) {
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
 		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged,
 	}
+	// Callers are named from the web app's radioid.net list when this process
+	// can read it; the list is indexed in the background, never on the render path.
+	var look node.Lookup
+	if *ridPath != "" {
+		rid := radioid.NewReader(*ridPath)
+		look = node.RadioIDLookup(rid)
+		opts.Callers = look
+		opts.CallerID = func(call string) uint32 {
+			if u, ok := rid.ByCallsign(call); ok {
+				return u.ID
+			}
+			return 0
+		}
+	}
+	if *hlDir != "" {
+		dir := *hlDir
+		opts.Reflectors = func(m, ref string) (mode.Target, bool) {
+			it, ok := hostlists.LookupFile(dir, m, ref)
+			if !ok || it.Address == "" {
+				return mode.Target{}, false
+			}
+			return mode.Target{ID: ref, Name: it.Name, Host: it.Address, Port: it.Port}, true
+		}
+	}
 	// The display reaches the hat's own serial port through the modem driver
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
 	var hatSerial display.ModemSerial
@@ -163,12 +190,6 @@ func run(args []string, stderr io.Writer) (code int) {
 	}
 	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
 	// default); a missing display is a status, never a failure.
-	// Callers are named from the web app's radioid.net list when this process
-	// can read it; the list is indexed in the background, never on the render path.
-	var look node.Lookup
-	if *ridPath != "" {
-		look = node.RadioIDLookup(radioid.NewReader(*ridPath))
-	}
 	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look), func() display.ModemSerial { return hatSerial })
 	dctx, cancelDisplay := context.WithCancel(ctx)
 	displayDone := make(chan struct{})

@@ -66,6 +66,11 @@ type Net struct {
 	missedMax  int
 	srcDefault uint32
 	rxAnySlot  bool // deliver calls of both slots (DMR - Other; TGIF filters on slot)
+	// dualSlot is the rf_slots=3 option: the node runs this network on both
+	// slots of a duplex hat. The login says so (slots byte '3'), calls of
+	// both slots are delivered, and a call goes out on the slot its header
+	// names.
+	dualSlot bool
 
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
 	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
@@ -102,6 +107,7 @@ type txState struct {
 	src     uint32
 	dst     uint32
 	private bool
+	slot    int // the slot the call goes out on
 	tx      *dmr.TX
 }
 
@@ -161,13 +167,17 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.bkMax = optMS(o, "backoff_max_ms", 60000)
 	n.rxTO = optMS(o, "rx_timeout_ms", 1500)
 	n.rxAnySlot = optBool(o, "rx_any_slot", n.mode == ctl.ModeDMR)
+	slots := byte('4')
+	if o["rf_slots"] == "3" {
+		n.dualSlot, n.rxAnySlot, slots = true, true, '3'
+	}
 	n.missedMax = optInt(o, "missed_pongs", 3)
 	n.stream = rand.Uint32()
 	n.info = rptcInfo{
 		ID: n.rid, Callsign: id.Callsign,
 		RxFreq: uint32(optInt(o, "rx_freq", 0)), TxFreq: uint32(optInt(o, "tx_freq", 0)),
 		Power: 1, ColourCode: n.cc, Location: o["location"], Description: o["description"],
-		Slots: '4', URL: o["url"], Software: softwareID, Package: packageVer,
+		Slots: slots, URL: o["url"], Software: softwareID, Package: packageVer,
 	}
 	return n, nil
 }
@@ -442,7 +452,9 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 	return st, nil
 }
 
-// slotsByte: '4' (simplex/hotspot, both slot values accepted by masters).
+// slotsByte is the RPTC slots byte, as MMDVMHost and DMRGateway send it:
+// '4' for a simplex hotspot (masters accept both slot values from it), or '3'
+// for a duplex hotspot that runs the network on both slots (rf_slots=3).
 func (n *Net) slotsByte() byte { return n.info.Slots }
 
 // ---- DMR packets ----

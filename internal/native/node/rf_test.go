@@ -104,7 +104,7 @@ func TestEngineLinksRF(t *testing.T) {
 		t.Errorf("linked %q with AllStar active", got)
 	}
 	notes := strings.Join(e.ModemInfo().Notes, " ")
-	if !strings.Contains(notes, "RF calls are not passed to allstar") {
+	if !strings.Contains(notes, "Slot 2 goes to ASL, which does not carry DMR AMBE frames") {
 		t.Errorf("notes %q", notes)
 	}
 	if err := e.Select(ctx, "none", nil); err != nil {

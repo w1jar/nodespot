@@ -294,6 +294,11 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options[f.Key] = v
 		}
 	}
+	if env.RFBothSlots && (d.ctlMode == ctl.ModeTGIF || d.ctlMode == ctl.ModeDMR) {
+		// The hat's two slots both go to this network: log in as a duplex
+		// hotspot (slots byte '3') and keep the slot of each call.
+		cfg.Options["rf_slots"] = "3"
+	}
 	id := ctl.Identity{Callsign: strings.ToUpper(s.Get(KeyCallsign, env.Callsign))}
 	if v := s.Get(KeyDMRID, ""); v != "" {
 		n, err := strconv.ParseUint(v, 10, 32)

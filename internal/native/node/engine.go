@@ -46,6 +46,15 @@ type Options struct {
 	// it (when the mode carries AMBE frames) so RF calls reach the network
 	// as they are. Nil: no RF path.
 	RF RFLink
+	// Callers names a DMR ID's callsign, and CallerID gives a callsign's
+	// DMR ID, for calls passed between a DMR radio and a reflector. Nil:
+	// unknown.
+	Callers  Lookup
+	CallerID func(call string) uint32
+	// Reflectors finds a YSF or NXDN reflector by number (YSF numbers are
+	// five digits) when it is not in the mode's own reflector list, for a
+	// reflector dialed from a DMR radio. Nil: the mode's list only.
+	Reflectors func(modeName, ref string) (mode.Target, bool)
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
 	// ConfigPath is the config file; "" keeps changes in memory only.
@@ -90,6 +99,7 @@ type Engine struct {
 	autoStat AutosetStatus   // the last receive auto-set outcome
 	active   *instance
 	rfNote   string // why RF calls are not passed to the active mode ("" when they are)
+	rf       rfState
 	since    time.Time
 	info     radio.Info
 	capture  atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -233,20 +243,21 @@ func (e *Engine) env(c *Config) mode.Env {
 }
 
 func sameEnv(a, b mode.Env) bool {
-	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 && a.MD380Timeout == b.MD380Timeout
+	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
+		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots
 }
 
 // applyModes makes the built modes match c: a mode whose settings or
 // environment changed is rebuilt (and, if it was active, restarted on the
 // same target); a mode no longer configured is closed. Called with opMu.
 func (e *Engine) applyModes(c *Config) {
-	env := e.env(c)
 	e.mu.Lock()
 	var stale []*instance
 	restart := ""
 	var restartTarget *mode.Target
 	for name, in := range e.modes {
 		s, ok := c.Modes[name]
+		env := e.envFor(c, name)
 		if ok && reflect.DeepEqual(norm(s), norm(in.settings)) && sameEnv(env, in.env) {
 			continue
 		}
@@ -272,7 +283,7 @@ func (e *Engine) applyModes(c *Config) {
 	sort.Strings(names)
 	e.mu.Unlock()
 	if len(stale) > 0 {
-		e.syncRF(e.activeInstance())
+		e.syncRFWith(e.activeInstance(), false)
 	}
 
 	for _, in := range stale {
@@ -284,7 +295,7 @@ func (e *Engine) applyModes(c *Config) {
 		_, have := e.modes[n]
 		e.mu.Unlock()
 		if !have {
-			if _, err := e.build(n, c, env); err != nil {
+			if _, err := e.build(n, c, e.envFor(c, n)); err != nil {
 				e.logf(e.now(), "%s: %v", n, err)
 			}
 		}
@@ -294,6 +305,8 @@ func (e *Engine) applyModes(c *Config) {
 			e.logf(e.now(), "restarting %s: %v", restart, err)
 		}
 	}
+	// The slot destinations may have changed with the config.
+	e.syncRF(e.activeInstance())
 }
 
 func norm(s mode.Settings) mode.Settings {
@@ -378,7 +391,7 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 			return
 		case ev := <-evs:
 			e.mu.Lock()
-			active := e.active == in
+			active := e.active == in || (e.rf.companion == in && in != nil)
 			e.mu.Unlock()
 			if active {
 				switch ev.Kind {
@@ -406,7 +419,7 @@ func (e *Engine) instanceFor(n string) (*instance, error) {
 	if in != nil {
 		return in, nil
 	}
-	in, err := e.build(n, c, e.env(c))
+	in, err := e.build(n, c, e.envFor(c, n))
 	if err != nil {
 		return nil, fmt.Errorf("%s is not set up: %w", n, err)
 	}
@@ -719,62 +732,4 @@ func (e *Engine) rfOnlyEvent(ev mode.Event) {
 		e.heard.end(ev.Mode, ev.At)
 	}
 	e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev})
-}
-
-// syncRF links the active mode to the RF endpoint, or unlinks it. RF calls
-// are carried to a mode that takes AMBE frames (the DMR networks:
-// BrandMeister, TGIF, other masters). Any other active mode (AllStar,
-// EchoLink, YSF, the parrot, M17) cannot take them: RF calls are dropped,
-// and rfNote says why. Passing RF calls across modes comes later.
-func (e *Engine) syncRF(in *instance) {
-	if e.o.RF == nil {
-		return
-	}
-	slots := e.o.RF.Slots()
-	if len(slots) == 0 {
-		return
-	}
-	slot := slots[len(slots)-1] // slot 2; the only slot of a simplex modem
-	note := ""
-	var fm mode.FrameMode
-	frames := e.o.ModemConfig.RFFrames()
-	pick := "select a mode that carries the same voice frames"
-	if e.o.ModemConfig.HatMode == "" || e.o.ModemConfig.HatMode == HatDMR {
-		pick = "select BrandMeister, TGIF or another DMR network"
-	}
-	hint := " " + strings.ToUpper(pick[:1]) + pick[1:] + "."
-	if in != nil {
-		var ok bool
-		if fm, ok = in.m.(mode.FrameMode); !ok {
-			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
-			fm = nil
-		}
-	}
-	if err := e.o.RF.Link(slot, fm); err != nil && in != nil && note == "" {
-		note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames (" + err.Error() + ")." + hint
-	}
-	// With no mode selected the endpoint still shows an RF call as a
-	// talker (nothing is sent); with a mode that cannot carry it, it only
-	// drops the call.
-	blocked := ""
-	if in != nil && fm == nil {
-		blocked = in.name
-	}
-	if u, ok := e.o.RF.(interface{ SetUnlinked(blocked, hint string) }); ok {
-		u.SetUnlinked(blocked, pick)
-	}
-	e.mu.Lock()
-	changed := e.rfNote != note
-	e.rfNote = note
-	e.mu.Unlock()
-	if note != "" && changed {
-		e.log.Info("rf: " + note)
-	}
-}
-
-// rfNoteText is why RF calls are dropped now, or "".
-func (e *Engine) rfNoteText() string {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.rfNote
 }

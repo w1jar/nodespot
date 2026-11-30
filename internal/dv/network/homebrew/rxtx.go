@@ -174,8 +174,12 @@ func (n *Net) StartTX(h network.CallHeader) error {
 		dst, private = n.target.TG, n.target.Private
 	}
 	tx := n.newTXLocked(h.Call, src, dst, private)
+	tx.slot = n.slot
+	if n.dualSlot && (h.Slot == 1 || h.Slot == 2) {
+		tx.slot = h.Slot
+	}
 	n.txCall = tx
-	slot := n.slot
+	slot := tx.slot
 	fs := tx.tx.Start()
 	n.mu.Unlock()
 	return n.sendFrames(*tx, slot, fs)
@@ -195,7 +199,7 @@ func (n *Net) WriteVoice(f network.VoiceFrame) error {
 	var a dmr.AMBE
 	copy(a[:], f.Data)
 	fs := tx.tx.Write(a)
-	slot := n.slot
+	slot := tx.slot
 	n.mu.Unlock()
 	return n.sendFrames(*tx, slot, fs)
 }
@@ -211,7 +215,7 @@ func (n *Net) EndTX(call uint64) error {
 	}
 	n.txCall = nil
 	fs := tx.tx.End()
-	slot := n.slot
+	slot := tx.slot
 	n.mu.Unlock()
 	return n.sendFrames(*tx, slot, fs)
 }

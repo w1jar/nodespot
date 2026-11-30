@@ -1,6 +1,7 @@
 package hostlists
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -271,4 +272,27 @@ func TGIFFromFile(dir, fallbackHost string, fallbackPort int) (string, int) {
 		return it.Address, it.Port
 	}
 	return fallbackHost, fallbackPort
+}
+
+// LookupFile reads the downloaded list of mode ("ysf" or "nxdn") in dir and
+// returns the reflector whose value is value: a YSF reflector ID or an NXDN
+// talkgroup. Numbers compare as numbers, so "00010" finds NXDN TG 10. ok is
+// false when the file is missing or unreadable, or has no such entry. The
+// node daemon uses it to resolve a reflector dialed from a DMR radio; it
+// only reads the files the web app keeps.
+func LookupFile(dir, mode, value string) (Item, bool) {
+	if mode != "ysf" && mode != "nxdn" {
+		return Item{}, false
+	}
+	data, err := readFile(filepath.Join(dir, files[mode]))
+	if err != nil {
+		return Item{}, false
+	}
+	want := strings.TrimLeft(strings.TrimSpace(value), "0")
+	for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+		if strings.TrimLeft(it.Value, "0") == want && want != "" {
+			return it, true
+		}
+	}
+	return Item{}, false
 }

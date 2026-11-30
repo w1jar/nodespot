@@ -35,7 +35,10 @@ func ip(v int) *int { return &v }
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
-		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC}
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC,
+		Slots: [2]SlotSettings{
+			{Dest: SlotNone, ReflectorTG: 7, DialPrefix: 7, UnlinkTG: 4000, StickS: 15},
+			{Dest: SlotSelected, ReflectorTG: 7, DialPrefix: 7, UnlinkTG: 4000, StickS: 15}}}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}

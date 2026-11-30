@@ -946,3 +946,43 @@ func TestDMRWaitTunedAfterRetune(t *testing.T) {
 		return strings.Contains(strings.Join(m.tags(), " "), "RPTCL RPTL DMRD:3100")
 	})
 }
+
+// rf_slots=3: a duplex hat runs the network on both slots. The login sends
+// slots byte '3', calls of both slots are delivered (TGIF too), and a call
+// goes out on the slot its header names.
+func TestDualSlotOption(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if c := m.all("RPTC")[0]; c[97] != '3' {
+		t.Fatalf("slots byte %q, want '3'", c[97])
+	}
+	sendCall(m, 1, 77, 759, 3, true)
+	waitFor(t, "slot 1 call", func() bool { return s.nEnd() == 1 })
+	base := len(dmrdTo(m, 0))
+	if err := n.StartTX(network.CallHeader{Call: 5, SrcID: 1234567, TG: 1997, Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	a := ambe(1)
+	for i := 0; i < 3; i++ {
+		_ = n.WriteVoice(network.VoiceFrame{Call: 5, Data: a[:]})
+	}
+	_ = n.EndTX(5)
+	waitFor(t, "terminator", func() bool {
+		ds := dmrdTo(m, 0)
+		return len(ds) > base && ds[len(ds)-1].DType == dtTerminator
+	})
+	for _, d := range dmrdTo(m, 0)[base:] {
+		if d.Slot != 1 {
+			t.Fatalf("frame on slot %d, want 1", d.Slot)
+		}
+	}
+	// With no slot in the header the network's own slot is used.
+	base = len(dmrdTo(m, 0))
+	_ = n.StartTX(network.CallHeader{Call: 6, TG: 1997})
+	_ = n.EndTX(6)
+	waitFor(t, "second", func() bool { return len(dmrdTo(m, 0)) > base+1 })
+	if d := dmrdTo(m, 0)[base]; d.Slot != 2 {
+		t.Fatalf("default slot %d, want 2", d.Slot)
+	}
+}

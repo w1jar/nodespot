@@ -162,6 +162,11 @@ type Env struct {
 	MD380 string
 	// MD380Timeout bounds one vocoder request (0 = the vocoder default).
 	MD380Timeout time.Duration
+	// RFBothSlots is set when the node's duplex MMDVM hat sends both of its
+	// slots to this mode (a DMR network): the login says so, calls of both
+	// slots are delivered, and a call from RF goes out on the slot it came
+	// in on (CallHeader.Slot in SendHeader).
+	RFBothSlots bool
 }
 
 // Logger returns e.Log, or a logger that discards.

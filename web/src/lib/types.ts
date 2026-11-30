@@ -97,6 +97,8 @@ export interface NodeJSON {
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
   /** The last echo test report, when one was recorded. */
   echoTest?: EchoReport;
+  /** The MMDVM modem's RF slots: where their calls go, the linked reflector and who has each slot now. */
+  rfSlots?: ModemSlot[];
   id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string };
   configured: boolean;
   /** False while the node daemon cannot be reached; `error` says why. */
@@ -211,6 +213,29 @@ export interface MMDVMConfig {
   p25Nac?: number; nxdnRan?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
   voiceLevelDb?: number;
+  /** Where the calls of each DMR slot go. Unset: slot 1 nowhere, slot 2 the selected mode (a simplex hat has only slot 2). */
+  slot1?: MMDVMSlot; slot2?: MMDVMSlot;
+}
+/**
+ * Where one DMR slot's calls go (station.radio.mmdvm.slot1/slot2). dest is "selected" (the active mode), "none", a DMR network
+ * ("bm", "tgif", "dmr") or a reflector mode ("ysf", "nxdn": every call goes to the reflector). A DMR network slot can also reach
+ * reflectors of reflectorMode: a call to reflectorTg (default 7) goes to the chosen reflector, dialPrefix (default 7) and a
+ * reflector number of five digits link that reflector (7 and 12345 is TG 712345), and unlinkTg (default 4000) drops the link.
+ * 0 turns a talkgroup off. stickS (default 15, 1 to 300) is how long the slot stays with the source of its last call.
+ */
+export interface MMDVMSlot {
+  dest?: string; reflectorMode?: string; reflector?: string;
+  reflectorTg?: number; dialPrefix?: number; unlinkTg?: number; stickS?: number;
+}
+/** One RF slot of the modem now: its destination ("" none), whether calls pass on it, who has it and the linked reflector. */
+export interface ModemSlot {
+  slot: number; dest?: string; live: boolean;
+  /** The mode the slot is with now, until ownerUntil; absent when it is free. */
+  owner?: string; ownerUntil?: string;
+  reflector?: string; reflectorMode?: string; linkTg?: number;
+  /** Network calls dropped because the slot was busy with the other source, and the last one. */
+  dropped?: number; lastDrop?: string; lastDropAt?: string;
+  warnings?: string[];
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */
@@ -220,15 +245,17 @@ export interface ModemInfo {
   duplexCapable: boolean; duplex: boolean; modes?: string[]; state?: string;
   flags: ModemFlags; rxOverflows: number; txOverflows: number; space: [number, number];
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
-  /** True when a receive frequency is set and the node listens (simplex, slot 2). */
+  /** True when a receive frequency is set and the node listens. */
   receive?: boolean;
-  /** True when Allow transmit is on and the node sends network calls on slot 2 over the hat. */
+  /** True when Allow transmit is on and the node sends network calls over the hat. */
   transmit?: boolean;
   /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
   rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
   rxCall?: ModemCall;
   /** Plain-words remarks for the operator. */
   notes?: string[];
+  /** Where each RF slot's calls go now. */
+  slots?: ModemSlot[];
 }
 /** The call being received from RF. */
 export interface ModemCall { slot: number; src: number; dst: number; private?: boolean; since: string }

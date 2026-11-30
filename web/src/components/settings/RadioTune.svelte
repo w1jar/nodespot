@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, SLOT_DEFAULT_DIAL_PREFIX, SLOT_DEFAULT_REFLECTOR_TG, SLOT_DEFAULT_STICK_S, SLOT_DEFAULT_UNLINK_TG, SLOT_DESTS, SLOT_REFLECTOR_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError, slotDialText, slotError, slotReachesReflectors, slotWarnings } from '../../lib/mmdvm';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -44,6 +44,8 @@
   // The frequency rules as a live message (the node checks the same rules); nothing else changes while it shows.
   const mmFreqMsg = $derived.by(() => { const hz = mmdvm ? mmdvmModemFreq(mf) : null; return hz ? mmdvmFreqError(hz.rx, hz.tx, mf.duplex) : ''; });
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
+  // A simplex hat has one slot (slot 2); a duplex hat has both.
+  const slotNums = $derived(mf.duplex ? ([1, 2] as const) : ([2] as const));
   const FLAG_LABELS = { emphasis: 'Pre/de-emphasis', highPass: 'High-pass (removes PL tone)', lowPass: 'Low-pass' } as const;
   const FLAG_HELP = { emphasis: 'Off by default.', highPass: 'On by default.', lowPass: 'On by default.' } as const;
   function setFilter(k: (typeof SA818_FILTER_KEYS)[number], on: boolean) { if (st) st.radio.sa818Filter = { ...st.radio.sa818Filter, [k]: on }; }
@@ -120,9 +122,74 @@
   <p class="text-xs text-muted">The DMR receive level is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. With Allow transmit off the node only receives: it sends the hat the frequency with the transmit power at 0, so it never transmits. With it on (DMR hat only; YSF, NXDN and P25 never transmit), the RF power below is what the hat transmits at; test into a dummy load at a low power first.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
-  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>
-  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. When on, calls from the network on slot 2 are sent over the hat (DMR hat only; YSF, NXDN and P25 stay receive only) (a transmitter on the air: use a dummy load and low power to test).</span></span></label>
-  <p class="text-xs text-muted">Saving a change here restarts the node to reopen the modem.</p>
+  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2 only; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>
+  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. When on, calls from the network are sent over the hat on their slot (DMR hat only; YSF, NXDN and P25 stay receive only) (a transmitter on the air: use a dummy load and low power to test).</span></span></label>
+  {#if mf.hatMode === 'dmr'}
+    <fieldset class="space-y-3" data-testid="mm-slots">
+      <legend class="text-sm font-semibold">Where calls from your radio go</legend>
+      <p class="text-xs text-muted">{mf.duplex ? 'Each time slot can go to its own place. With the same DMR network on both slots, the node keeps one connection and both slots work as on a duplex hotspot; with different networks, each sees a one-slot hotspot. Calls pass on one slot at a time: the slot of the selected mode.' : 'A simplex hat has one slot.'} When a call comes in, the slot stays with it while frames keep coming and for the stick time after; calls from elsewhere meanwhile are dropped and shown on the modem card.</p>
+      {#each slotNums as n (n)}
+        {@const sl = mf.slots[n - 1]}
+        {@const se = slotError(sl, n)}
+        {@const warn = slotWarnings(sl, sl.dest)}
+        {@const how = slotDialText(sl)}
+        <div class="space-y-2 rounded border border-line p-3" data-testid={`mm-slot-${n}`}>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label class="label" for={`rt-mm-s${n}-dest`}>{mf.duplex ? `Slot ${n} goes to` : 'Calls go to'}</label>
+              <select id={`rt-mm-s${n}-dest`} class="input" bind:value={sl.dest}>
+                {#each SLOT_DESTS as d (d.value)}<option value={d.value}>{d.label}</option>{/each}
+              </select>
+            </div>
+            {#if sl.dest === 'ysf' || sl.dest === 'nxdn'}
+              <div>
+                <label class="label" for={`rt-mm-s${n}-ref`}>Reflector number</label>
+                <input id={`rt-mm-s${n}-ref`} class="input tabular-nums" inputmode="numeric" bind:value={sl.reflector} placeholder="12345" autocomplete="off" />
+              </div>
+            {:else if sl.dest !== 'none'}
+              <div>
+                <label class="label" for={`rt-mm-s${n}-rm`}>Reach reflectors too</label>
+                <select id={`rt-mm-s${n}-rm`} class="input" bind:value={sl.reflectorMode}>
+                  {#each SLOT_REFLECTOR_MODES as r (r.value)}<option value={r.value}>{r.label}</option>{/each}
+                </select>
+              </div>
+            {/if}
+          </div>
+          {#if slotReachesReflectors(sl)}
+            <div class="grid gap-3 sm:grid-cols-4">
+              <div>
+                <label class="label" for={`rt-mm-s${n}-ref`}>Reflector</label>
+                <input id={`rt-mm-s${n}-ref`} class="input tabular-nums" inputmode="numeric" bind:value={sl.reflector} placeholder="None" autocomplete="off" />
+              </div>
+              <div>
+                <label class="label" for={`rt-mm-s${n}-rtg`}>Its talkgroup</label>
+                <input id={`rt-mm-s${n}-rtg`} class="input tabular-nums" type="number" inputmode="numeric" min="0" step="1" bind:value={sl.reflectorTg} placeholder={String(SLOT_DEFAULT_REFLECTOR_TG)} />
+              </div>
+              <div>
+                <label class="label" for={`rt-mm-s${n}-pre`}>Dial prefix</label>
+                <input id={`rt-mm-s${n}-pre`} class="input tabular-nums" type="number" inputmode="numeric" min="0" max="166" step="1" bind:value={sl.dialPrefix} placeholder={String(SLOT_DEFAULT_DIAL_PREFIX)} />
+              </div>
+              <div>
+                <label class="label" for={`rt-mm-s${n}-ul`}>Drop-link talkgroup</label>
+                <input id={`rt-mm-s${n}-ul`} class="input tabular-nums" type="number" inputmode="numeric" min="0" step="1" bind:value={sl.unlinkTg} placeholder={String(SLOT_DEFAULT_UNLINK_TG)} />
+              </div>
+            </div>
+            <p class="text-xs text-muted">0 turns a talkgroup off.</p>
+          {/if}
+          {#if sl.dest !== 'none'}
+            <div class="max-w-48">
+              <label class="label" for={`rt-mm-s${n}-stick`}>Stick time (seconds)</label>
+              <input id={`rt-mm-s${n}-stick`} class="input tabular-nums" type="number" inputmode="numeric" min="1" max="300" step="1" bind:value={sl.stickS} placeholder={String(SLOT_DEFAULT_STICK_S)} />
+            </div>
+          {/if}
+          {#if how}<p class="text-xs text-muted">{how}</p>{/if}
+          {#each warn as w (w)}<p class="text-xs text-warn" data-testid={`mm-slot-${n}-warning`}>{w}</p>{/each}
+          {#if se}<p class="text-sm text-danger" role="alert">{se}</p>{/if}
+        </div>
+      {/each}
+    </fieldset>
+  {/if}
+  <p class="text-xs text-muted">Saving a change here restarts the node to reopen the modem, except a change to where the slots go, which applies at once.</p>
 {/snippet}
 
 {#if st && info}
