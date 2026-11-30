@@ -35,6 +35,11 @@ const (
 	KeyRepeater = "repeater_id" // the saved login ID of older configs (see migrateRepeaterID)
 	KeyAddress  = "address"     // host or host:port of the master
 	KeyOptions  = "options"     // extra network options, "key=value, key=value"
+	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
+	KeyConnection = "connection"
+	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
+	bmRewindPort   = 54006
+	bmHomebrewPort = 62031
 )
 
 // targetKind says how a Target ID maps to the network's ctl.Target.
@@ -67,6 +72,14 @@ var dmrIDField = mode.Field{Key: KeyDMRID, Label: "DMR ID", Kind: mode.FieldNumb
 var essidField = mode.Field{Key: KeyESSID, Label: "ESSID", Kind: mode.FieldNumber,
 	Help: "Two digits added to your DMR ID to give this hotspot its own ID (for example a second hotspot). Leave empty to use the DMR ID."}
 
+// bmESSIDField is the ESSID of the BrandMeister mode: only a Homebrew login uses it.
+var bmESSIDField = func() mode.Field {
+	f := essidField
+	f.HatOnly = true
+	f.Help += " Used by the Homebrew connection only."
+	return f
+}()
+
 // callsignField is the callsign the network is told. Empty means the station
 // callsign. needed says the network cannot run without one.
 func callsignField(needed bool) mode.Field {
@@ -81,6 +94,14 @@ func advanced(key, label string, kind mode.FieldKind, def, help string) mode.Fie
 var optionsField = advanced(KeyOptions, "Extra network options", mode.FieldText, "",
 	"Comma-separated key=value options passed to the network client.")
 
+// BMConnectionHelp explains the choice of the BrandMeister connection.
+const BMConnectionHelp = "Homebrew (hotspot): logs in like an MMDVM hotspot. Both timeslots work, two talkgroups at once, and static talkgroups set in BrandMeister SelfCare stay. A talkgroup you key up is dynamic: BrandMeister drops it about 15 minutes after your last transmission; key up again to bring it back. Needs the hotspot security password from SelfCare.\n" +
+	"Rewind (terminal): nodespot subscribes to one talkgroup on one timeslot; it stays until you change it, with no SelfCare setup and no timeout.\n" +
+	"On a simplex hat the choice makes little difference. Left on Automatic, a duplex hat uses Homebrew and a simplex hat uses Rewind."
+
+var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind: mode.FieldSelect,
+	Options: []string{mode.ConnHomebrew, mode.ConnRewind}, HatOnly: true, Help: BMConnectionHelp}
+
 var slotField = mode.Field{Key: "slot", Label: "Timeslot", Kind: mode.FieldSelect, Options: []string{"1", "2"},
 	Default: "2", Advanced: true}
 
@@ -90,11 +111,13 @@ var defs = []def{
 		label: "Talkgroup", help: "A BrandMeister talkgroup number. 9990 is the Parrot.",
 		fields: []mode.Field{
 			dmrIDField,
+			bmESSIDField,
 			callsignField(false),
+			bmConnectionField,
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your BrandMeister self-care page."},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListBM,
-				Help: "The BrandMeister master closest to you. Port 54006 unless you type host:port."},
+				Help: "The BrandMeister master closest to you. Rewind uses port 54006 and Homebrew 62031, unless you type host:port."},
 			advanced("keepalive_ms", "Keepalive (ms)", mode.FieldNumber, "", ""),
 			advanced("timeout_ms", "Master timeout (ms)", mode.FieldNumber, "", ""),
 			advanced("login_timeout_ms", "Login timeout (ms)", mode.FieldNumber, "", ""),
@@ -188,7 +211,7 @@ func (d def) spec() mode.Spec {
 		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
 		Fields: d.fields, Legacy: d.legacy, NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
-		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs,
+		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs, Warn: d.warn,
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(d.name, env, s, Options{})
 		},
@@ -199,33 +222,60 @@ func (d def) spec() mode.Spec {
 // master and has no password.
 const BMPasswordNeed = "Set the hotspot security password from BrandMeister SelfCare"
 
-// needs makes the DMR mode require its password when the master is a
-// BrandMeister master: BrandMeister has no shared default password, so the
-// generic "passw0rd" would only be refused. Other masters keep the fallback.
-func (d def) needs(env mode.Env, s mode.Settings) []mode.Need {
-	if d.ctlMode != ctl.ModeDMR || env.IsBMMaster == nil || s.Get(KeyPassword, "") != "" {
-		return nil
+// BMHatWarning is shown when the DMR mode logs in to a BrandMeister master
+// and the node has no MMDVM hat.
+const BMHatWarning = "BrandMeister limits Homebrew logins from nodes without an MMDVM hat: audio can stop after the first transmission. Use the BrandMeister mode instead."
+
+// bmMaster reports whether the DMR mode's address is a BrandMeister master.
+func (d def) bmMaster(env mode.Env, s mode.Settings) bool {
+	if d.ctlMode != ctl.ModeDMR || env.IsBMMaster == nil {
+		return false
 	}
 	host, _, err := splitAddr(s.Get(KeyAddress, ""))
-	if err != nil || !env.IsBMMaster(host) {
+	return err == nil && env.IsBMMaster(host)
+}
+
+// homebrewBM is true for the BrandMeister mode on its Homebrew connection.
+func (d def) homebrewBM(env mode.Env, s mode.Settings) bool {
+	return d.name == mode.BM && mode.BMConnection(env, s) == mode.ConnHomebrew
+}
+
+// needs makes the DMR mode require its password when the master is a
+// BrandMeister master, and the BrandMeister mode on its Homebrew connection
+// too: BrandMeister has no shared default password, so the generic
+// "passw0rd" would only be refused. Other masters keep the fallback.
+func (d def) needs(env mode.Env, s mode.Settings) []mode.Need {
+	if s.Get(KeyPassword, "") != "" || !(d.bmMaster(env, s) || d.homebrewBM(env, s)) {
 		return nil
 	}
 	f, _ := d.field(KeyPassword)
 	return []mode.Need{{Field: f, Msg: BMPasswordNeed}}
 }
 
+// warn lists the non-blocking remarks: DMR - Other on a BrandMeister master
+// with no MMDVM hat.
+func (d def) warn(env mode.Env, s mode.Settings) []string {
+	if d.bmMaster(env, s) && !env.Hat.Set {
+		return []string{BMHatWarning}
+	}
+	return nil
+}
+
 // hasESSID is true for the Homebrew modes (TGIF, DMR), which log in as a repeater ID.
 func (d def) hasESSID() bool { _, ok := d.field(KeyESSID); return ok }
 
+// hasRepeater is true for the modes that migrate a saved repeater_id (TGIF, DMR).
+func (d def) hasRepeater() bool { return d.hasESSID() && d.name != mode.BM }
+
 func (d def) compat() []string {
-	if d.hasESSID() {
+	if d.hasRepeater() {
 		return []string{KeyRepeater}
 	}
 	return nil
 }
 
 func (d def) migrate() func(mode.Settings, uint32) (mode.Settings, bool) {
-	if !d.hasESSID() {
+	if !d.hasRepeater() {
 		return nil
 	}
 	return func(s mode.Settings, station uint32) (mode.Settings, bool) { return migrateRepeaterID(s, station) }
@@ -382,7 +432,14 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	if err != nil {
 		return ctl.NetConfig{}, ctl.Identity{}, err
 	}
-	cfg := ctl.NetConfig{Mode: d.ctlMode, Enabled: true, Password: s.Get(KeyPassword, ""), Options: opts}
+	// The BrandMeister mode on its Homebrew connection is a Homebrew client
+	// (ctl.ModeDMR) to the BrandMeister master.
+	hb := d.homebrewBM(env, s)
+	cm := d.ctlMode
+	if hb {
+		cm = ctl.ModeDMR
+	}
+	cfg := ctl.NetConfig{Mode: cm, Enabled: true, Password: s.Get(KeyPassword, ""), Options: opts}
 	if _, ok := d.field(KeyAddress); !ok {
 		// an old default reflector is ignored
 	} else if a := s.Get(KeyAddress, ""); a != "" {
@@ -391,10 +448,16 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			return ctl.NetConfig{}, ctl.Identity{}, err
 		}
 		cfg.Address, cfg.Port = h, p
+		if hb && (p == 0 || p == bmRewindPort) {
+			cfg.Port = bmHomebrewPort // the same master host, on its Homebrew port
+		}
+	}
+	if hb && cfg.Password == "" {
+		return ctl.NetConfig{}, ctl.Identity{}, errors.New(BMPasswordNeed)
 	}
 	for _, f := range d.fields {
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -407,12 +470,12 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options[f.Key] = v
 		}
 	}
-	if env.RFBothSlots && (d.ctlMode == ctl.ModeTGIF || d.ctlMode == ctl.ModeDMR) {
+	if env.RFBothSlots && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
 		// The hat's two slots both go to this network: log in as a duplex
 		// hotspot (slots byte '3') and keep the slot of each call.
 		cfg.Options["rf_slots"] = "3"
 	}
-	if (d.ctlMode == ctl.ModeTGIF || d.ctlMode == ctl.ModeDMR) && env.Hat.Set {
+	if (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.
 		h := env.Hat
 		cfg.Options["rx_freq"] = strconv.FormatUint(uint64(h.RXHz), 10)
@@ -438,7 +501,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	} else {
 		id.DMRID = env.DMRID
 	}
-	if d.hasESSID() {
+	if d.hasESSID() && (d.name != mode.BM || hb) {
 		essid, err := parseESSID(s.Get(KeyESSID, ""))
 		if err != nil {
 			return ctl.NetConfig{}, ctl.Identity{}, err

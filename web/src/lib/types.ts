@@ -119,6 +119,8 @@ export interface ModeField {
   stationSuffixFrom?: string;
   /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
   hostList?: 'bm' | 'dmr-other';
+  /** Matters only when an MMDVM hat is fitted (ModeInfo.hat): the form hides it otherwise. */
+  hatOnly?: boolean;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }
@@ -132,6 +134,10 @@ export interface ModeInfo {
   configured: boolean;
   /** Keys of the required fields that have no value and no station fallback (admins). */
   missing?: string[];
+  /** Non-blocking remarks on the saved settings (admins), such as DMR on a BrandMeister master with no MMDVM hat. */
+  warnings?: string[];
+  /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
+  hat?: boolean;
   /** The mode has saved settings of its own. */
   saved?: boolean;
   /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */

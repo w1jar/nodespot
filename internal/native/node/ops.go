@@ -189,6 +189,10 @@ type ModeInfo struct {
 	// MissingText says why a setting is needed when the field list alone
 	// does not (for example the BrandMeister hotspot password).
 	MissingText []string `json:"missingText,omitempty"`
+	// Warnings are non-blocking remarks on the settings (admins).
+	Warnings []string `json:"warnings,omitempty"`
+	// Hat is true when an MMDVM hat is fitted: the fields marked HatOnly apply.
+	Hat bool `json:"hat,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -233,6 +237,8 @@ func (e *Engine) Modes() []ModeInfo {
 			mi.Missing = append(mi.Missing, f.Key)
 		}
 		mi.MissingText = sp.MissingText(env, s)
+		mi.Warnings = sp.Warnings(env, s)
+		mi.Hat = env.Hat.Set
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
 			ms := in.m.Status()

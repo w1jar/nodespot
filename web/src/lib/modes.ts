@@ -1,6 +1,6 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
 import { isMMDVM } from './mmdvm.ts';
-import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NodeJSON, NowCall, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
@@ -61,6 +61,19 @@ export function draftOf(m: ModeInfo): Record<string, string> {
   const d: Record<string, string> = {};
   for (const f of m.fields ?? []) d[f.key] = f.secret ? '' : m.settings?.values?.[f.key] ?? f.default ?? '';
   return d;
+}
+
+/** The fields the form shows: those marked hatOnly (the BrandMeister connection, the ESSID) only when an MMDVM hat is fitted. */
+export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
+  return fields.filter((f) => !f.hatOnly || hat);
+}
+
+/** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister
+ * and DMR modes carry one, and only while the mode is active and connected. */
+export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
+  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && name !== 'dmr')) return '';
+  const d = st.detail ?? '';
+  return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
 
 /** The values to save: a blank secret is left out so the server keeps it. */

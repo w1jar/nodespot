@@ -68,7 +68,7 @@ func (e *Engine) dmrHat() bool {
 // when the mode is a DMR network that both slots of a duplex hat go to.
 func (e *Engine) envFor(c *Config, name string) mode.Env {
 	env := e.env(c)
-	env.RFBothSlots = e.bothSlots(c, name)
+	env.RFBothSlots = e.bothSlots(c, name, env)
 	return env
 }
 
@@ -95,7 +95,10 @@ func (e *Engine) hatFor(c *Config) mode.Hat {
 	return h
 }
 
-func (e *Engine) bothSlots(c *Config, name string) bool {
+func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
+	if name == mode.BM && mode.BMConnection(env, c.Modes[name]) != mode.ConnHomebrew {
+		return false // Rewind carries one talkgroup on one slot
+	}
 	if e.o.RF == nil || !IsDMRNet(name) || !e.dmrHat() || len(e.o.RF.Slots()) != 2 {
 		return false
 	}

@@ -2,13 +2,13 @@
   // The settings form of one mode, drawn from the fields the server lists. A password field stays empty and shows "set"
   // when a value is saved; leave it empty to keep it.
   import { api } from '../lib/api';
-  import { asText, callsignWarning, stationHint, stationValue, type StationValues } from '../lib/modes';
+  import { asText, callsignWarning, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
   import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
   import Confirm from './Confirm.svelte';
-  let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear }: { mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
-  const fields = $derived(mode.fields ?? []);
+  let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear, hat = false }: { hat?: boolean; mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
+  const fields = $derived(visibleFields(mode.fields ?? [], hat));
   const basic = $derived(fields.filter((f) => !f.advanced));
   const adv = $derived(fields.filter((f) => f.advanced));
   const id = (k: string) => `${idPrefix}-${mode.name}-${k}`;
@@ -46,7 +46,7 @@
     <div>
       <label class="label" for={id(f.key)}>{f.label}{#if f.required && !f.stationDefault}<span class="text-danger" aria-hidden="true"> *</span>{/if}</label>
       {#if f.kind === 'select'}
-        <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#each f.options ?? [] as o}<option value={o}>{o}</option>{/each}</select>
+        <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#if !f.default}<option value="">Automatic</option>{/if}{#each f.options ?? [] as o}<option value={o}>{o}</option>{/each}</select>
       {:else if (f.kind === 'password' || f.secret)}
         <input id={id(f.key)} class="input" type="password" autocomplete="new-password" bind:value={draft[f.key]} placeholder={mode.secretsSet?.[f.key] ? 'set' : ''} required={f.required && !mode.secretsSet?.[f.key]} />
       {:else if f.hostList && lists[f.hostList]?.length}
@@ -60,7 +60,7 @@
       {:else}
         <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" value={asText(draft[f.key])} oninput={(e) => (draft[f.key] = e.currentTarget.value)} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
       {/if}
-      {#if f.help}<p class="mt-1 text-xs text-muted">{f.help}</p>{/if}
+      {#if f.help}<p class="mt-1 whitespace-pre-line text-xs text-muted" data-testid="field-help-{f.key}">{f.help}</p>{/if}
       {#if f.hostList && lists[f.hostList] && !lists[f.hostList]?.length}<p class="mt-1 text-xs text-warn" data-testid="master-note">{masterListNote(f.hostList)}</p>{/if}
       {#if f.stationDefault}<p class="mt-1 text-xs text-muted">Leave empty to use the station value ({stationHint(f, st, draft)}).</p>{/if}
       {#if callsignWarning(f, draft[f.key] ?? '')}<p class="mt-1 text-xs text-warn" data-testid="callsign-warning">{callsignWarning(f, draft[f.key] ?? '')}</p>{/if}

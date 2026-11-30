@@ -132,7 +132,7 @@ func (s *Server) modesJSON(l []node.ModeInfo, admin bool) []node.ModeInfo {
 	for i, m := range l {
 		m.Status = s.enrichStatus(m.Status)
 		if !admin {
-			m.Fields, m.Settings, m.SecretsSet = nil, mode.Settings{}, nil
+			m.Fields, m.Settings, m.SecretsSet, m.Warnings = nil, mode.Settings{}, nil, nil
 		}
 		out[i] = m
 	}

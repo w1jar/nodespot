@@ -418,3 +418,26 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.equal(dirty(m, { dmr_id: 1234567, essid: '', callsign: '' } as unknown as Record<string, string>), false);
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
+
+import { visibleFields, detailLine } from './modes.ts';
+
+test('hat-only fields show only with an MMDVM hat', () => {
+  const f = [
+    { key: 'dmrId', label: 'DMR ID', kind: 'number' as const },
+    { key: 'connection', label: 'Connection', kind: 'select' as const, options: ['homebrew', 'rewind'], hatOnly: true },
+  ];
+  assert.deepEqual(visibleFields(f, true).map((x) => x.key), ['dmrId', 'connection']);
+  assert.deepEqual(visibleFields(f, false).map((x) => x.key), ['dmrId']);
+  assert.deepEqual(visibleFields(f).map((x) => x.key), ['dmrId']);
+});
+
+test('the detail line shows for an active, connected BrandMeister or DMR mode, unless it repeats the target', () => {
+  const dyn = 'Homebrew · TG 91 (dynamic, drops in 12 min unless you key up or it is static in SelfCare)';
+  const st = { mode: 'bm', title: 'BrandMeister', active: true, state: 'connected' as const, target: { id: '91' }, detail: dyn };
+  assert.equal(detailLine('bm', st, true), dyn);
+  assert.equal(detailLine('bm', st, false), '');
+  assert.equal(detailLine('bm', { ...st, state: 'ready' as const }, true), '');
+  assert.equal(detailLine('tgif', { ...st, mode: 'tgif' }, true), '');
+  assert.equal(detailLine('dmr', { ...st, mode: 'dmr', detail: 'TG 91' }, true), '');
+  assert.equal(detailLine('bm', undefined, true), '');
+});

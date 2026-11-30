@@ -141,21 +141,43 @@ func TestSlotWarnings(t *testing.T) {
 func TestSlotsShareOneNetwork(t *testing.T) {
 	envs := map[string]mode.Env{}
 	e, rfl, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Slot1: &MMDVMSlot{Dest: SlotSelected}}, envs)
-	if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
-	if !envs[mode.BM].RFBothSlots {
-		t.Error("BM not built for both slots")
+	if !envs[mode.TGIF].RFBothSlots {
+		t.Error("TGIF not built for both slots")
 	}
 	if rfl.at(1) == nil || rfl.at(2) == nil || rfl.at(1) == rfl.at(2) {
 		t.Fatalf("slots %v %v", rfl.at(1), rfl.at(2))
 	}
 	sl := e.ModemInfo().Slots
-	if len(sl) != 2 || !sl[0].Live || !sl[1].Live || sl[0].Dest != mode.BM {
+	if len(sl) != 2 || !sl[0].Live || !sl[1].Live || sl[0].Dest != mode.TGIF {
 		t.Errorf("slots %+v", sl)
 	}
 	if st := e.Status().RFSlots; len(st) != 2 {
 		t.Errorf("status slots %+v", st)
+	}
+}
+
+// BrandMeister shares both slots only on its Homebrew connection: Rewind has
+// one talkgroup on one slot.
+func TestBMBothSlotsNeedsHomebrew(t *testing.T) {
+	for _, c := range []struct {
+		conn string
+		want bool
+	}{{"homebrew", true}, {"rewind", false}} {
+		envs := map[string]mode.Env{}
+		e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Slot1: &MMDVMSlot{Dest: SlotSelected}}, envs)
+		upd := mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "x", "address": "bm.example.net", "connection": c.conn}}
+		if err := e.SaveMode(mode.BM, upd); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := envs[mode.BM].RFBothSlots; got != c.want {
+			t.Errorf("%s: RFBothSlots %v, want %v", c.conn, got, c.want)
+		}
 	}
 }
 

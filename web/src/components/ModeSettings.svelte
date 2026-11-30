@@ -68,6 +68,7 @@
 
 <div class="space-y-3" data-testid="mode-settings">
   {#if !info.configured}<p class="text-sm text-warn" role="status" data-testid="not-ready">{notReadyText(info)}</p>{/if}
+  {#each info.warnings ?? [] as w}<p class="text-sm text-warn" role="status" data-testid="mode-warning">{w}</p>{/each}
   {#if vocNeeded}
     <div class="flex flex-wrap items-center gap-2 rounded border border-warn/60 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-notice">
       <span class="min-w-0 flex-1">Needs the software AMBE vocoder{#if vocoder && !vocoder.supported && vocoder.reason}. {vocoder.reason}{/if}</span>
@@ -80,7 +81,7 @@
     <p class="text-sm text-muted">This mode has no settings.</p>
   {:else}
     <form class="space-y-3" onsubmit={save}>
-      <ModeFields mode={info} bind:draft idPrefix="mp" {busy} onclear={clearSecret} />
+      <ModeFields mode={info} hat={info.hat ?? false} bind:draft idPrefix="mp" {busy} onclear={clearSecret} />
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
       <div class="flex flex-wrap gap-2">
         <button class="btn btn-primary" type="submit" disabled={busy || !dirty(info, draft)}>{busy ? 'Saving…' : 'Save'}</button>

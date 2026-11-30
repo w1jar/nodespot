@@ -140,6 +140,11 @@ type Mode struct {
 	// and its talker is shown.
 	rfTalk bool
 
+	// dynamic: a Homebrew connection to a BrandMeister master, where a
+	// talkgroup that was keyed up is dynamic (dyn, guarded by mu).
+	dynamic bool
+	dyn     dynamicTimer
+
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
 	frames bool
@@ -200,6 +205,7 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 	m := &Mode{d: d, env: env, s: s.Clone(), cfg: cfg, id: id, opt: opt,
 		netEv: make(chan netEvent, 512), enc: make(chan job, 64), dec: make(chan job, 64),
 		frameC: make(chan mode.FrameEvent, 256)}
+	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
 	m.Init(d.name, d.title, env.Clock())
 	return m, nil
 }
@@ -313,6 +319,9 @@ func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ct
 	if m.d.login {
 		// A master has no per-talkgroup answer: tuned is connected.
 		m.SetState(mode.StateConnected, describe(t), "")
+		if m.cfg.Options["tune_kerchunk"] != "false" {
+			m.noteKeyUp(nt.TG, nt.Slot, nt.Private)
+		}
 	}
 	return nil
 }
@@ -790,6 +799,7 @@ func (m *Mode) Status() mode.Status {
 	if st.Detail == "" {
 		st.Detail = m.netDetail()
 	}
+	st.Detail = m.statusDetail(st)
 	return st
 }
 
@@ -883,6 +893,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		hdr.Slot = h.Slot
 	}
 	m.mu.Unlock()
+	m.noteKeyUp(hdr.TG, hdr.Slot, hdr.Private)
 	m.cutRX()
 	m.rfTalkStart(h, hdr)
 	if prev != 0 {

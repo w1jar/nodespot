@@ -170,12 +170,12 @@ The DV mode then skips its encoder and decoder goroutines and hands frames to `n
 
 ### Modes and slots
 
-The node rule is one active mode. A simplex hat keeps it: one slot, one mode. A duplex hat bends it to **one destination per slot** (see "Slot destinations and reflectors"): each slot has a destination of its own, and networks are still never bridged with each other. Calls pass on the slot whose destination is the active mode; with one DMR network on both slots, both slots pass.
+The node rule is one active mode. A simplex hat keeps it: one slot, one mode. A duplex hat bends it to **one destination per slot** (see "Slot destinations and reflectors"): each slot has a destination of its own, and networks are still never bridged with each other. Calls pass on the slot whose destination is the active mode; with one DMR network on both slots, both slots pass (BrandMeister only on its Homebrew connection).
 
 Notes on the networks:
 
 - The Homebrew client (`internal/dv/network/homebrew`) transmits on one slot (option `slot`, default 2, always 2 for TGIF). Per-slot networks need one client per slot, or a client change for both slots on one login. To decide in M5.
-- BrandMeister in nodespot uses Rewind as an Open DMR Terminal, which has no slot of its own (still to verify). Mapping it to an RF slot is the RF endpoint's job. A Homebrew login to a BrandMeister master with a hotspot password is the fallback if Rewind is a poor fit for RF use.
+- BrandMeister has two connections, chosen by the BrandMeister mode's *Connection* setting when a hat is fitted (verified on air). *Rewind* (Open DMR Terminal) is one talkgroup on one slot with an explicit subscription and no timeout. *Homebrew* is a login to the BrandMeister master on port 62031 with the SelfCare hotspot security password and the hat's details, like TGIF and DMR - Other: both slots, static talkgroups from SelfCare, and dynamic ones created by a local key-up that BrandMeister drops about 15 minutes after the last one on a duplex hotspot. The default is Homebrew on a duplex hat and Rewind on a simplex hat. Without a hat the mode always uses Rewind, because BrandMeister restricts Homebrew logins that have no RF (audio can stop after the first transmission); the DMR mode on a BrandMeister master with no hat shows a warning that says so. The status line counts the dynamic talkgroup down from the last local key-up. See docs/DV.md, "BrandMeister connection with an MMDVM hat".
 
 ## MMDVM serial protocol, first subset
 
@@ -306,7 +306,7 @@ Each DMR slot has a destination (`station.radio.mmdvm.slot1` and `slot2`, field 
 
 A simplex hat has one slot, slot 2, and the UI shows one destination. Old configs have no slot settings, so they keep today's behavior: the active mode on slot 2.
 
-- **The same DMR network on both slots** (both `selected`, or one network and `selected`) is one connection. The login says slots `3` and the slot of each call is passed through: RF calls go out on their own slot and network calls come back on theirs (`rf.Share`).
+- **The same DMR network on both slots** (both `selected`, or one network and `selected`) is one connection. For BrandMeister this needs its Homebrew connection; over Rewind BrandMeister has one talkgroup on one slot, so it is never shared. The login says slots `3` and the slot of each call is passed through: RF calls go out on their own slot and network calls come back on theirs (`rf.Share`).
 - **Different networks per slot**: each network sees a one-slot hotspot (login slots `4`) on its own slot.
 - **Login slots byte.** As in MMDVMHost and DMRGateway: `3` when one network has both slots of a duplex hat, `4` otherwise.
 

@@ -57,6 +57,35 @@ type Field struct {
 	// "Other..." choice to type a value. The saved value is always plain
 	// text, so the field works the same without the list.
 	HostList string `json:"hostList,omitempty"`
+	// HatOnly marks a field that matters only when an MMDVM hat is fitted
+	// (Env.Hat.Set): the UI hides it otherwise and the mode ignores it.
+	HatOnly bool `json:"hatOnly,omitempty"`
+}
+
+// BrandMeister connections (the BrandMeister mode's "connection" setting).
+const (
+	ConnRewind   = "rewind"   // Rewind / Open DMR Terminal: one talkgroup on one slot, no timeout
+	ConnHomebrew = "homebrew" // a Homebrew (MMDVM hotspot) login: both slots, dynamic talkgroups
+)
+
+// BMConnection is the connection the BrandMeister mode uses: always Rewind
+// with no hat; with a hat the "connection" setting, or when it is unset
+// Homebrew on a duplex hat (transmit and receive frequencies differ) and
+// Rewind on a simplex hat.
+func BMConnection(env Env, s Settings) string {
+	if !env.Hat.Set {
+		return ConnRewind
+	}
+	switch strings.ToLower(s.Get("connection", "")) {
+	case ConnRewind:
+		return ConnRewind
+	case ConnHomebrew:
+		return ConnHomebrew
+	}
+	if env.Hat.TXHz != env.Hat.RXHz {
+		return ConnHomebrew
+	}
+	return ConnRewind
 }
 
 // Host lists a Field can be picked from (Field.HostList).
@@ -239,6 +268,9 @@ type Spec struct {
 	// Needs lists settings that are required under the environment and
 	// settings but not by the field list alone (optional).
 	Needs func(Env, Settings) []Need `json:"-"`
+	// Warn lists non-blocking remarks on the settings under the environment,
+	// shown with the mode's settings (optional).
+	Warn func(Env, Settings) []string `json:"-"`
 	// Validate checks settings beyond Required fields (optional).
 	Validate func(Settings) error `json:"-"`
 	// New builds the mode from validated settings.
@@ -306,10 +338,20 @@ func (sp Spec) Missing(env Env, s Settings) []Field {
 	}
 	if sp.Needs != nil {
 		for _, n := range sp.Needs(env, s) {
-			out = append(out, n.Field)
+			if !slices.ContainsFunc(out, func(f Field) bool { return f.Key == n.Field.Key }) {
+				out = append(out, n.Field)
+			}
 		}
 	}
 	return out
+}
+
+// Warnings returns the spec's non-blocking remarks on s under env.
+func (sp Spec) Warnings(env Env, s Settings) []string {
+	if sp.Warn == nil {
+		return nil
+	}
+	return sp.Warn(env, s)
 }
 
 // MissingText says why each setting of Needs is required.
