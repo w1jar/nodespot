@@ -26,7 +26,7 @@ nodespot-dv <-- UDP 127.0.0.1:2470 --> software AMBE vocoder
 
 `nodespot dv enable` (as root) or the Enable button of the digital modes page runs one job, `nodespot-dv-enable`:
 
-1. apt installs the software AMBE vocoder. Nothing else is installed on purpose; qemu-user-static comes along only because the vocoder package depends on it (the vocoder is an ARM binary). On arm64 that package ships its own `/opt/md380-emu/qemu-arm-static` and its service runs that directly.
+1. apt installs the software AMBE vocoder. Nothing else is installed on purpose; qemu-user-static comes along only because the vocoder package depends on it (the vocoder is an ARM binary). On arm64 that package ships its own emulator binary and its service runs that directly.
 2. The previous stack that nodespot installed is removed (see "Upgrading from 1.x"); this step is also the retry if the removal after the upgrade failed.
 3. The engine config is rendered and `nodespot-dv` is enabled and started.
 
@@ -161,7 +161,7 @@ The engine reaches the radio through the bridge node, so a target left tuned aft
 On upgrade from a version before 2.0.0 the package starts the transient unit `nodespot-dv-purge` once the upgrade has finished (`journalctl -u nodespot-dv-purge`; `nodespot dv enable` repeats it). It acts only on what nodespot installed, which the root-only install marker in `/var/lib/nodespot-dvstate` records, and does nothing on a node where nodespot did not install the old stack:
 
 1. It deletes nodespot's own ini history copies of the old stack (`/var/lib/nodespot-dvstate-history` and the 1.x name of that directory).
-2. It waits until dpkg is idle, then stops and disables the old stack's units (`analog_bridge`, `mmdvm_bridge`, `netcheck`, `ysfgateway`, `p25gateway`, `nxdngateway`, `stfu`) that exist.
+2. It waits until dpkg is idle, then stops and disables the old bridge stack's programs and services that exist.
 3. It marks the software AMBE vocoder and qemu-user-static as manually installed, simulates `apt-get purge` of the old stack's packages recorded in the marker, and refuses (removing nothing) if the simulation would remove anything else.
 4. It purges those packages, checks that the software AMBE vocoder is still installed, and drops the purged names from the marker.
 5. The apt source and keyring stay, because the software AMBE vocoder is installed from that repository and keeps getting its updates. It stays installed and working.

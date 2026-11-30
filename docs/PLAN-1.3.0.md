@@ -95,7 +95,7 @@ Header changes:
 
 Read-only. The helper runs `journalctl -u <unit> -n <lines> --no-pager -o short-iso` for units in a fixed allowlist:
 
-`asterisk`, `nodespot`, `nodespot-helper`, `NetworkManager`, the previous digital voice stack's units (`mmdvm_bridge`, `analog_bridge`, `ysfgateway`, `p25gateway`, `nxdngateway`), and `nodespot-wifi-watchdog` once it exists.
+`asterisk`, `nodespot`, `nodespot-helper`, `NetworkManager`, the previous digital voice stack's units, and `nodespot-wifi-watchdog` once it exists.
 
 Rules:
 
