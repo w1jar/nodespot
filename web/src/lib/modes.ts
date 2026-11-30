@@ -1,5 +1,5 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
-import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NodeJSON, NowCall, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, NowCall, Refused, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
@@ -25,7 +25,22 @@ export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel |
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
   if (!t) return '';
+  if (t.incoming) return `Incoming from node ${t.id}${t.name && t.name !== t.id ? ` (${t.name})` : ''}`;
   return t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id;
+}
+
+/** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
+export function inboundText(i: Inbound | undefined): string {
+  if (!i) return '';
+  return i.listening ? `Accepting incoming connections on UDP ${i.port}` : `Not accepting: ${i.reason || 'not listening'}`;
+}
+
+/** The last refused incoming link: who, when (fmt formats the time) and the rule. */
+export function refusedText(r: Refused | undefined, fmt: (d: Date) => string = (d) => d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })): string {
+  if (!r) return '';
+  const d = new Date(r.at);
+  const when = Number.isNaN(d.getTime()) ? r.at : fmt(d);
+  return `${r.busy ? 'Last busy' : 'Last refused'}: node ${r.node}${r.name ? ` (${r.name})` : ''}, ${when}${r.reason ? ` (${r.reason})` : ''}`;
 }
 
 /** The body of POST /api/connect for a typed or picked target. */

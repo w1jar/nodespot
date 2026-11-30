@@ -16,6 +16,12 @@ const (
 	OpUpdateApply    = "update-apply"
 	OpFirewallStatus = "firewall-status"
 	OpFirewallOpen   = "firewall-open"
+	// OpIAXFirewallOpen and OpIAXFirewallClose enable and disable the
+	// packaged "nodespot-iax" firewalld service (UDP 4569) for incoming
+	// AllStar links. Without firewalld (or with it stopped) they do
+	// nothing.
+	OpIAXFirewallOpen  = "iax-firewall-open"
+	OpIAXFirewallClose = "iax-firewall-close"
 	// OpChannelStable and OpChannelBeta switch the apt suite of the nodespot
 	// source between "stable" and "beta" (the update channel).
 	OpChannelStable = "update-channel-stable"
@@ -98,6 +104,15 @@ type OSStatus struct {
 	// Warnings are non-fatal notes of os-check, e.g. that the software AMBE vocoder
 	// repository could not be refreshed.
 	Warnings []string `json:"warnings,omitempty"`
+}
+
+// IAXFirewall is the response of the iax-firewall-* operations.
+type IAXFirewall struct {
+	Present bool `json:"present"` // firewall-cmd is installed
+	Running bool `json:"running"` // firewalld is running
+	// Open: the nodespot-iax service is enabled in the runtime or
+	// permanent configuration.
+	Open bool `json:"open"`
 }
 
 // Firewall is the response of the firewall-* operations.

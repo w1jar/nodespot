@@ -123,13 +123,31 @@ type Stats struct {
 	LastRx      time.Time
 }
 
-// Call is one outgoing IAX2 link. Its methods are safe for concurrent use.
+// packetWriter is where a call sends its datagrams: its own socket for an
+// outgoing call, the Server's shared socket for an incoming one. Close
+// releases it (for an incoming call it only detaches the call from the
+// Server).
+type packetWriter interface {
+	WriteToUDPAddrPort(b []byte, addr netip.AddrPort) (int, error)
+	Close() error
+}
+
+// Call is one IAX2 link, placed by Dial or accepted by a Server. Its
+// methods are safe for concurrent use.
 type Call struct {
 	cfg       Config
 	clock     Clock
-	conn      *net.UDPConn
+	conn      *net.UDPConn // own socket (outgoing calls only)
+	out       packetWriter
+	local     netip.AddrPort
 	peer      netip.AddrPort
 	localCall uint16
+
+	// incoming calls: the caller's NEW, answered when the loop starts, and
+	// the caller's name from it (sanitized)
+	incoming   bool
+	newFrame   *FullFrame
+	remoteName string
 
 	inbound  chan inbound
 	cmds     chan command
@@ -208,6 +226,8 @@ func Dial(ctx context.Context, cfg Config) (*Call, error) {
 		cfg:       cfg,
 		clock:     cfg.Clock,
 		conn:      conn,
+		out:       conn,
+		local:     conn.LocalAddr().(*net.UDPAddr).AddrPort(),
 		peer:      peer,
 		localCall: uint16(1 + rand.IntN(callNoMask)),
 		inbound:   make(chan inbound, 256),
@@ -344,10 +364,23 @@ func (c *Call) Stats() Stats {
 	return c.stats
 }
 
-// LocalAddr returns the bound UDP address.
-func (c *Call) LocalAddr() netip.AddrPort {
-	return c.conn.LocalAddr().(*net.UDPAddr).AddrPort()
-}
+// LocalAddr returns the bound UDP address (the Server's, for an incoming
+// call).
+func (c *Call) LocalAddr() netip.AddrPort { return c.local }
+
+// RemoteAddr returns the far node's address.
+func (c *Call) RemoteAddr() netip.AddrPort { return c.peer }
+
+// Incoming reports whether the far node placed the call (Server).
+func (c *Call) Incoming() bool { return c.incoming }
+
+// RemoteNode is the far node's number: the one dialed, or for an incoming
+// call the verified calling number.
+func (c *Call) RemoteNode() string { return c.cfg.RemoteNode }
+
+// RemoteName is the calling name an incoming call carried (printable
+// ASCII, at most 32 characters), or "".
+func (c *Call) RemoteName() string { return c.remoteName }
 
 // Hangup ends the call, waiting briefly for the peer to acknowledge.
 func (c *Call) Hangup() error { return c.do(command{kind: cmdHangup}) }

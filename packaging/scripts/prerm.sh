@@ -19,6 +19,21 @@ remove_hotspot() {
 	fi
 }
 
+# remove_iax_firewalld_rule drops the incoming AllStar link rule nodespot
+# may have enabled (the service file goes with the package).
+remove_iax_firewalld_rule() {
+	if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
+		if firewall-cmd --permanent --query-service=nodespot-iax >/dev/null 2>&1; then
+			firewall-cmd --permanent --remove-service=nodespot-iax >/dev/null 2>&1 || true
+		fi
+		if firewall-cmd --query-service=nodespot-iax >/dev/null 2>&1; then
+			firewall-cmd --remove-service=nodespot-iax >/dev/null 2>&1 || true
+		fi
+	elif command -v firewall-offline-cmd >/dev/null 2>&1; then
+		firewall-offline-cmd --remove-service=nodespot-iax >/dev/null 2>&1 || true
+	fi
+}
+
 remove_firewalld_rule() {
 	[ -e "$FW_MARKER" ] || return 0
 	if command -v firewall-cmd >/dev/null 2>&1 && firewall-cmd --state >/dev/null 2>&1; then
@@ -44,6 +59,7 @@ remove | deconfigure)
 		systemctl disable nodespot.service nodespot-helper.socket >/dev/null 2>&1 || true
 	fi
 	remove_hotspot
+	remove_iax_firewalld_rule
 	remove_firewalld_rule
 	;;
 upgrade | failed-upgrade) ;;

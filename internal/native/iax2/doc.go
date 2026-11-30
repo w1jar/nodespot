@@ -1,14 +1,24 @@
-// Package iax2 is an outbound-only IAX2 client (RFC 5456) that links a native
-// node to an AllStarLink (app_rpt) node.
+// Package iax2 is a small IAX2 implementation (RFC 5456) that links a native
+// node to an AllStarLink (app_rpt) node: Dial places a link, and Server
+// optionally accepts one link at a time from other nodes.
 //
 // It implements only what an end-user node needs: the call token exchange,
 // MD5 (and, if the peer demands it, plaintext) authentication, G.711 ulaw
 // voice in 20 ms frames, ACK and retransmission of full frames, PING/PONG
 // and LAGRQ/LAGRP keepalives, HANGUP, and the app_rpt link text conventions
 // carried in TEXT frames (the !NEWKEY1! keying handshake and "L" link
-// lists). It never accepts calls: a NEW arriving on the client socket is
-// answered with REJECT, and the socket is bound to an ephemeral port unless
-// the caller asks for another.
+// lists). A NEW arriving on a Dial socket is answered with REJECT; that
+// socket is bound to an ephemeral port unless the caller asks for another.
+//
+// Server is the answering side, as app_rpt's [radio] user and Rpt() check a
+// caller: it demands a CALLTOKEN (stateless, HMAC-bound to the caller's
+// address and valid a few seconds) before it keeps any state, requires
+// USERNAME "radio" and our node as the called number, applies an allow or
+// block list, then looks up the calling number in DNS and requires the
+// call to come from that node's registered IP. It sends no AUTHREQ (a
+// stock radio-secure user has no secret), and answers with ACCEPT, ANSWER
+// and !NEWKEY1!. Malformed datagrams, NEW frames without a valid token and
+// NEW frames over the per-IP or global rate limit are never answered.
 //
 // How app_rpt places a link, which this client mirrors so a stock ASL3 node
 // accepts it:

@@ -26,7 +26,8 @@ export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: 
 
 /** The state of a mode's link. */
 export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connected' | 'error';
-export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean }
+/** incoming: the far node linked to us (ASL); never saved or redialed. */
+export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean }
 export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
@@ -42,9 +43,14 @@ export interface LinkStats {
   rxVoiceFull: number; rxVoiceMini: number; txVoice: number; vnakSent: number; vnakRecv: number;
   retransmits: number; parseErrors: number; dropped: number; gaps: number; late?: number; txErrors?: number;
 }
+/** An incoming ASL link the node turned down (reason: the rule; busy: answered busy). */
+export interface Refused { node: string; name?: string; addr?: string; at: string; reason: string; busy?: boolean }
+/** The listener for incoming ASL links (only when "Accept incoming connections" is on). */
+export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
   detail?: string; error?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
+  inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
 }
@@ -105,7 +111,8 @@ export interface NodeJSON {
   setupNeeded: boolean;
 }
 
-export type FieldKind = 'text' | 'number' | 'password' | 'bool' | 'select';
+/** list: several lines of free text (a list of node numbers). */
+export type FieldKind = 'text' | 'number' | 'password' | 'bool' | 'select' | 'list';
 export interface ModeField {
   key: string; label: string; kind: FieldKind; required?: boolean; secret?: boolean;
   default?: string; options?: string[]; help?: string; advanced?: boolean;

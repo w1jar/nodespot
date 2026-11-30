@@ -98,6 +98,11 @@ type harness struct {
 
 func newHarness(t *testing.T, vals map[string]string) *harness {
 	t.Helper()
+	return newHarnessWith(t, vals, nil)
+}
+
+func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *harness {
+	t.Helper()
 	h := &harness{reg: &fakeReg{changed: make(chan struct{}, 1)}}
 	s := mode.Settings{Values: map[string]string{KeyNode: "1999", KeyPassword: "secret1"}}
 	for k, v := range vals {
@@ -106,7 +111,7 @@ func newHarness(t *testing.T, vals map[string]string) *harness {
 	if err := Spec().Check(s); err != nil {
 		t.Fatal(err)
 	}
-	m, err := New(mode.Env{Callsign: "N0CALL"}, s, Options{
+	opt := Options{
 		Resolve: func(_ context.Context, node string) (netip.AddrPort, error) {
 			if node == "2002" {
 				return netip.AddrPort{}, iax2.ErrNodeNotFound
@@ -130,7 +135,11 @@ func newHarness(t *testing.T, vals map[string]string) *harness {
 		},
 		RetryMin: 10 * time.Millisecond, RetryMax: 20 * time.Millisecond,
 		ReadyPoll: 5 * time.Millisecond,
-	})
+	}
+	if mod != nil {
+		mod(&opt)
+	}
+	m, err := New(mode.Env{Callsign: "N0CALL"}, s, opt)
 	if err != nil {
 		t.Fatal(err)
 	}

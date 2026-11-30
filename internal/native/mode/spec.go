@@ -22,6 +22,9 @@ const (
 	FieldPassword FieldKind = "password"
 	FieldBool     FieldKind = "bool"
 	FieldSelect   FieldKind = "select"
+	// FieldList is free text of several lines, such as a list of node
+	// numbers; the mode's Validate checks it.
+	FieldList FieldKind = "list"
 )
 
 // Field is one setting of a mode.
