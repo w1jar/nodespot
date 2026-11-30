@@ -198,13 +198,22 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	if o["rf_slots"] == "3" {
 		n.dualSlot, n.rxAnySlot, slots = true, true, '3'
 	}
+	if o["rptc_slots"] == "3" {
+		// A duplex hat that sends only one slot to this network: the login
+		// says duplex, the slot handling stays as it is.
+		slots = '3'
+	}
+	desc := o["description"]
+	if desc == "" {
+		desc = "nodespot"
+	}
 	n.missedMax = optInt(o, "missed_pongs", 3)
 	n.stream = rand.Uint32()
 	n.info = rptcInfo{
 		ID: n.rid, Callsign: id.Callsign,
 		RxFreq: uint32(optInt(o, "rx_freq", 0)), TxFreq: uint32(optInt(o, "tx_freq", 0)),
 		Power: optInt(o, "power", 1), ColourCode: n.cc,
-		Lat: optFloat(o, "latitude"), Lon: optFloat(o, "longitude"), Height: optInt(o, "height", 0), Location: o["location"], Description: o["description"],
+		Lat: optFloat(o, "latitude"), Lon: optFloat(o, "longitude"), Height: optInt(o, "height", 0), Location: o["location"], Description: desc,
 		Slots: slots, URL: o["url"], Software: softwareID(), Package: packageID,
 	}
 	return n, nil

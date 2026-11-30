@@ -958,6 +958,17 @@ func TestDMRWaitTunedAfterRetune(t *testing.T) {
 	})
 }
 
+// rptc_slots=3: a duplex hat on one slot logs in with the duplex slots byte
+// but keeps its single-slot handling.
+func TestDuplexLoginSlotsByte(t *testing.T) {
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rptc_slots": "3", "tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if c := m.all("RPTC")[0]; c[97] != '3' {
+		t.Fatalf("slots byte %q, want '3'", c[97])
+	}
+}
+
 // rf_slots=3: a duplex hat runs the network on both slots. The login sends
 // slots byte '3', calls of both slots are delivered (TGIF too), and a call
 // goes out on the slot its header names.
@@ -1042,6 +1053,9 @@ func TestConfigPacketHatDetails(t *testing.T) {
 	}
 	if got := strings.TrimSpace(string(c[len(c)-40:])); got != "MMDVM_nodespot" {
 		t.Fatalf("package %q", got)
+	}
+	if got := strings.TrimSpace(string(c[78:97])); got != "nodespot" {
+		t.Fatalf("description %q, want the nodespot default", got)
 	}
 	sw := strings.TrimSpace(string(c[len(c)-80 : len(c)-40]))
 	if len(sw) != 17 || !strings.HasSuffix(sw, "_nodespot") || strings.Trim(sw[:8], "0123456789") != "" {

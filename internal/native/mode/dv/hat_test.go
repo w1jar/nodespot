@@ -18,7 +18,7 @@ func TestHatToNetworkOptions(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for k, want := range map[string]string{"rx_freq": "438800000", "tx_freq": "431200000", "colour_code": "3", "power": "50"} {
+		for k, want := range map[string]string{"rx_freq": "438800000", "tx_freq": "431200000", "colour_code": "3", "power": "50", "rptc_slots": "3"} {
 			if got := cfg.Options[k]; got != want {
 				t.Errorf("%s: option %s = %q, want %q", name, k, got, want)
 			}
@@ -39,6 +39,13 @@ func TestHatToNetworkOptions(t *testing.T) {
 			t.Errorf("%s: power %q without a setting", name, v)
 		}
 		hat.PowerPct = 50
+		// a simplex hat keeps the simplex slots byte
+		simplex := hat
+		simplex.TXHz = simplex.RXHz
+		cfg, _, _ = d.netConfig(mode.Env{Callsign: "N0CALL", Hat: simplex}, s)
+		if v, ok := cfg.Options["rptc_slots"]; ok {
+			t.Errorf("%s: simplex hat rptc_slots %q", name, v)
+		}
 	}
 }
 

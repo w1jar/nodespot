@@ -421,6 +421,12 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		if h.PowerPct >= 0 {
 			cfg.Options["power"] = strconv.Itoa(min(h.PowerPct, 99))
 		}
+		if h.TXHz != h.RXHz {
+			// A duplex hat logs in with the duplex slots byte, as MMDVMHost
+			// does; BrandMeister closes (MSTCL) a login whose split
+			// frequencies come with the simplex byte.
+			cfg.Options["rptc_slots"] = "3"
+		}
 	}
 	id := ctl.Identity{Callsign: strings.ToUpper(s.Get(KeyCallsign, env.Callsign))}
 	if v := s.Get(KeyDMRID, ""); v != "" {
