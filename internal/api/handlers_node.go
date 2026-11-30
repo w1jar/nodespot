@@ -46,6 +46,7 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("POST /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetStart))
 	m.HandleFunc("DELETE /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetCancel))
 	s.modemRoutes()
+	s.bmRoutes()
 	s.displayRoutes()
 	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(store.RoleAdmin, s.handleTuningDismiss))
 	m.HandleFunc("POST /api/radio/tone", s.authed(store.RoleAdmin, s.handleTestTone))

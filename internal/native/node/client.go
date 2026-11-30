@@ -270,6 +270,27 @@ func (c *Client) ModemReset(ctx context.Context) (ModemInfo, error) {
 	return out, err
 }
 
+// BMCard returns the BrandMeister card (cached for a minute on the node).
+func (c *Client) BMCard(ctx context.Context) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMCard, nil, &out)
+	return out, err
+}
+
+// BMAction changes the BrandMeister device (BMAddStatic and the other actions).
+func (c *Client) BMAction(ctx context.Context, action string, slot, group int) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMAction, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
+// BMKey saves the BrandMeister API key, or removes it with clear.
+func (c *Client) BMKey(ctx context.Context, key string, clear bool) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMKey, map[string]any{"key": key, "clear": clear}, &out)
+	return out, err
+}
+
 // DisplayStatus reports the I2C display.
 func (c *Client) DisplayStatus(ctx context.Context) (display.Status, error) {
 	var out display.Status

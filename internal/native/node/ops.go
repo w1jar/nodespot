@@ -193,6 +193,9 @@ type ModeInfo struct {
 	Warnings []string `json:"warnings,omitempty"`
 	// Hat is true when an MMDVM hat is fitted: the fields marked HatOnly apply.
 	Hat bool `json:"hat,omitempty"`
+	// Connection is the BrandMeister mode's connection, mode.ConnHomebrew or
+	// mode.ConnRewind (empty for every other mode).
+	Connection string `json:"connection,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -239,6 +242,9 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.MissingText = sp.MissingText(env, s)
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
+		if sp.Name == mode.BM {
+			mi.Connection = mode.BMConnection(env, s)
+		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
 			ms := in.m.Status()

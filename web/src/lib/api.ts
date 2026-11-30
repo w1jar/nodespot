@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -152,6 +152,14 @@ export const api = {
   /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */
   modem: () => req<ModemInfo>('GET', '/radio/modem'),
   modemReset: () => req<ModemInfo>('POST', '/radio/modem/reset'),
+  /** The BrandMeister card (Homebrew connection). Admin. The mutations answer with the fresh state. */
+  bm: () => req<BMState>('GET', '/bm'),
+  bmAddStatic: (slot: number, group: number) => req<BMState>('POST', '/bm/static', { slot, group }),
+  bmRemoveStatic: (slot: number, group: number) => req<BMState>('DELETE', `/bm/static/${slot}/${group}`),
+  bmDropDynamic: (slot: number) => req<BMState>('POST', '/bm/drop-dynamic', { slot }),
+  bmDropCallRoute: (slot: number) => req<BMState>('POST', '/bm/drop-call-route', { slot }),
+  bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
+  bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
   /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
   radioPrepare: () => req<RFPrepareResult>('POST', '/radio/prepare'),
   radioDeviceCheck: () => req<RFDeviceCheck>('GET', '/radio/device-check'),

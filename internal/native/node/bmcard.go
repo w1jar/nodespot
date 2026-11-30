@@ -1,0 +1,269 @@
+package node
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
+)
+
+// The BrandMeister card manages the talkgroups of the BrandMeister mode's own
+// hotspot through the BrandMeister API v2. It lives in the node because the
+// API key is a secret of the BrandMeister mode (dv.KeyBMAPIKey): the web app
+// never sees it, and neither does the browser. The device is never taken from
+// a request: it is the ID the Homebrew login sends (dv.BMDeviceID).
+
+// Cache lifetimes of the BrandMeister answers. BrandMeister asks for no more
+// than one profile request a minute.
+const (
+	bmCacheTTL    = 60 * time.Second
+	bmCacheErrTTL = 10 * time.Second // a failed fetch is not retried at once
+)
+
+// Actions of BMAction.
+const (
+	BMAddStatic     = "add_static"
+	BMRemoveStatic  = "remove_static"
+	BMDropDynamic   = "drop_dynamic"
+	BMDropCallRoute = "drop_call_route"
+)
+
+// BMState is the BrandMeister card: what BrandMeister says of the device,
+// and whether an API key is set (never the key).
+type BMState struct {
+	// DeviceID is the hotspot's BrandMeister ID (0 when it cannot be known).
+	DeviceID uint32 `json:"deviceId,omitempty"`
+	// Duplex is true for a duplex hat (slots 1 and 2); a simplex hat uses
+	// SimplexSlot.
+	Duplex      bool `json:"duplex"`
+	SimplexSlot int  `json:"simplexSlot"`
+	// Info is BrandMeister's device record (status, master, hardware, firmware).
+	Info *bmapi.Info `json:"info,omitempty"`
+	// Subscriptions are the static, dynamic, timed and auto-static talkgroups.
+	Subscriptions []bmapi.Subscription `json:"subscriptions"`
+	// KeySet tells whether an API key is saved. Without one the card is read-only.
+	KeySet bool `json:"keySet"`
+	// FetchedAt is when BrandMeister was last asked (the cache may serve it for a minute).
+	FetchedAt time.Time `json:"fetchedAt,omitempty"`
+	// Error says why BrandMeister or the setup cannot be read.
+	Error string `json:"error,omitempty"`
+}
+
+// bmCache holds the last BrandMeister answer for one device.
+type bmCache struct {
+	mu   sync.Mutex // also serializes the fetches
+	id   uint32
+	at   time.Time
+	ttl  time.Duration
+	info *bmapi.Info
+	subs []bmapi.Subscription
+	err  string
+}
+
+func (c *bmCache) invalidate() {
+	c.mu.Lock()
+	c.at = time.Time{}
+	c.mu.Unlock()
+}
+
+// bmTarget is the BrandMeister mode's device, with the API key.
+type bmTarget struct {
+	id     uint32
+	key    string
+	duplex bool
+}
+
+func (e *Engine) bmTarget() (bmTarget, error) {
+	e.mu.Lock()
+	c := e.cfg
+	env := e.env(c)
+	s, saved := c.Modes[mode.BM]
+	e.mu.Unlock()
+	if !saved || mode.BMConnection(env, s) != mode.ConnHomebrew {
+		return bmTarget{}, errors.New("BrandMeister is not using the Homebrew connection")
+	}
+	id, err := dv.BMDeviceID(env, s)
+	if err != nil {
+		return bmTarget{}, err
+	}
+	return bmTarget{id: id, key: s.Get(dv.KeyBMAPIKey, ""), duplex: env.Hat.TXHz != env.Hat.RXHz}, nil
+}
+
+func (e *Engine) bmClient() *bmapi.Client {
+	if e.o.BMAPI != nil {
+		return e.o.BMAPI
+	}
+	return bmapi.New("dev")
+}
+
+// BMCard returns the card. BrandMeister's answers are cached for a minute;
+// a change made through BMAction drops the cache. A failure is reported in
+// the state's Error, with what is known.
+func (e *Engine) BMCard(ctx context.Context) BMState {
+	return e.bmState(ctx, false)
+}
+
+func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
+	t, err := e.bmTarget()
+	st := BMState{Subscriptions: []bmapi.Subscription{}, SimplexSlot: bmapi.SimplexSlot, DeviceID: t.id, Duplex: t.duplex, KeySet: t.key != ""}
+	if err != nil {
+		st.Error = err.Error()
+		return st
+	}
+	c := &e.bm
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := e.o.Now()
+	if c.id != t.id || c.at.IsZero() || now.Sub(c.at) >= c.ttl {
+		c.id, c.at, c.ttl, c.err = t.id, now, bmCacheTTL, ""
+		cl := e.bmClient()
+		info, ierr := cl.Info(ctx, t.id)
+		subs, perr := cl.Profile(ctx, t.id)
+		c.info, c.subs = nil, nil
+		if ierr == nil {
+			c.info = &info
+		}
+		if perr == nil {
+			c.subs = subs
+			if fresh {
+				// The profile lags behind a change; the static list does not.
+				if statics, serr := cl.Statics(ctx, t.id); serr == nil {
+					c.subs = mergeStatics(subs, statics)
+				}
+			}
+		}
+		switch {
+		case perr != nil:
+			c.err = perr.Error()
+		case ierr != nil:
+			c.err = ierr.Error()
+		}
+		if c.err != "" {
+			c.ttl = bmCacheErrTTL
+		}
+	}
+	st.Info, st.FetchedAt, st.Error = c.info, c.at, c.err
+	if c.subs != nil {
+		st.Subscriptions = append([]bmapi.Subscription{}, c.subs...)
+	}
+	return st
+}
+
+// mergeStatics replaces the static entries of the profile by the real-time list.
+func mergeStatics(profile, statics []bmapi.Subscription) []bmapi.Subscription {
+	out := append([]bmapi.Subscription{}, statics...)
+	for _, s := range profile {
+		if s.Kind != bmapi.KindStatic {
+			out = append(out, s)
+		}
+	}
+	return bmapi.Sort(out)
+}
+
+// BMAction changes the device through BrandMeister and returns the new card.
+// group is used by the static actions only. It needs the API key.
+func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (BMState, error) {
+	t, err := e.bmTarget()
+	if err != nil {
+		return BMState{}, err
+	}
+	switch action {
+	case BMAddStatic, BMRemoveStatic:
+		if err := bmapi.CheckSlot(slot, t.duplex); err != nil {
+			return BMState{}, err
+		}
+		if action == BMAddStatic {
+			if err := bmapi.CheckGroup(group); err != nil {
+				return BMState{}, err
+			}
+		} else if group < 1 || group > bmapi.MaxGroup {
+			return BMState{}, fmt.Errorf("a talkgroup is a number from 1 to %d", bmapi.MaxGroup)
+		}
+	case BMDropDynamic, BMDropCallRoute:
+		if err := bmapi.CheckDropSlot(slot); err != nil {
+			return BMState{}, err
+		}
+	default:
+		return BMState{}, fmt.Errorf("unknown BrandMeister action %q", action)
+	}
+	if t.key == "" {
+		return BMState{}, errors.New("add a BrandMeister API key first")
+	}
+	cl := e.bmClient()
+	switch action {
+	case BMAddStatic:
+		err = cl.AddStatic(ctx, t.key, t.id, slot, group)
+	case BMRemoveStatic:
+		err = cl.RemoveStatic(ctx, t.key, t.id, slot, group)
+	case BMDropDynamic:
+		err = cl.DropDynamicGroups(ctx, t.key, t.id, slot)
+	case BMDropCallRoute:
+		err = cl.DropCallRoute(ctx, t.key, t.id, slot)
+	}
+	e.bm.invalidate()
+	if err != nil {
+		return BMState{}, err
+	}
+	return e.bmState(ctx, true), nil
+}
+
+// CheckBMKey checks the shape of an API key (a JWT: three dot-separated
+// parts of letters, digits, "-", "_" and "="). BrandMeister decides whether
+// it is accepted.
+func CheckBMKey(k string) error {
+	if k == "" || len(k) > 4096 {
+		return errors.New("the API key is empty or too long")
+	}
+	for _, r := range k {
+		if r > unicode.MaxASCII || unicode.IsSpace(r) || unicode.IsControl(r) {
+			return errors.New("the API key has a space or an unexpected character: paste it as it is")
+		}
+	}
+	if strings.Count(k, ".") != 2 {
+		return errors.New("that does not look like a BrandMeister API key (it has three parts separated by dots)")
+	}
+	return nil
+}
+
+// BMSetKey saves the BrandMeister API key as a secret of the BrandMeister
+// mode, or with clear removes it. Changing it does not restart the mode.
+// The key is never logged and never returned.
+func (e *Engine) BMSetKey(ctx context.Context, key string, clear bool) (BMState, error) {
+	key = strings.TrimSpace(key)
+	if !clear {
+		if err := CheckBMKey(key); err != nil {
+			return BMState{}, err
+		}
+	}
+	e.opMu.Lock()
+	e.mu.Lock()
+	c := e.cfg.Clone()
+	e.mu.Unlock()
+	s, saved := c.Modes[mode.BM]
+	if !saved {
+		e.opMu.Unlock()
+		return BMState{}, errors.New("save the BrandMeister settings first")
+	}
+	if s.Values == nil {
+		s.Values = map[string]string{}
+	}
+	if clear {
+		delete(s.Values, dv.KeyBMAPIKey)
+	} else {
+		s.Values[dv.KeyBMAPIKey] = key
+	}
+	c.Modes[mode.BM] = s
+	err := e.commit(c, true)
+	e.opMu.Unlock()
+	if err != nil {
+		return BMState{}, err
+	}
+	return e.bmState(ctx, false), nil
+}

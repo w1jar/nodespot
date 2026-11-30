@@ -37,6 +37,9 @@ const (
 	KeyOptions  = "options"     // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
 	KeyConnection = "connection"
+	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
+	// card uses it, to manage the device's static talkgroups; it never reaches the network client.
+	KeyBMAPIKey = "bm_api_key"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -102,6 +105,10 @@ const BMConnectionHelp = "Homebrew (hotspot): logs in like an MMDVM hotspot. Bot
 var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind: mode.FieldSelect,
 	Options: []string{mode.ConnHomebrew, mode.ConnRewind}, HatOnly: true, Help: BMConnectionHelp}
 
+// bmAPIKeyField is edited by the BrandMeister card, not by the settings form (Managed).
+var bmAPIKeyField = mode.Field{Key: KeyBMAPIKey, Label: "BrandMeister API key", Kind: mode.FieldPassword, Secret: true, Managed: true, HatOnly: true,
+	Help: "Created in BrandMeister SelfCare, Profile settings, API keys. Used only to manage this hotspot's static talkgroups."}
+
 var slotField = mode.Field{Key: "slot", Label: "Timeslot", Kind: mode.FieldSelect, Options: []string{"1", "2"},
 	Default: "2", Advanced: true}
 
@@ -114,6 +121,7 @@ var defs = []def{
 			bmESSIDField,
 			callsignField(false),
 			bmConnectionField,
+			bmAPIKeyField,
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your BrandMeister self-care page."},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListBM,
@@ -457,7 +465,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	}
 	for _, f := range d.fields {
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection, KeyBMAPIKey:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -491,11 +499,26 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options["rptc_slots"] = "3"
 		}
 	}
+	id, err := d.identity(env, s, hb)
+	if err != nil {
+		return ctl.NetConfig{}, ctl.Identity{}, err
+	}
+	if d.ctlMode == ctl.ModeYSF || d.ctlMode == ctl.ModeM17 || d.ctlMode == ctl.ModeNXDN || d.ctlMode == ctl.ModeP25 {
+		if id.Callsign == "" {
+			return ctl.NetConfig{}, ctl.Identity{}, errors.New("set the station callsign or this mode's callsign")
+		}
+	}
+	return cfg, id, nil
+}
+
+// identity is who the mode logs in as: the callsign, the DMR ID and, with an
+// ESSID, the login (repeater) ID. hb says the connection is a Homebrew login.
+func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, error) {
 	id := ctl.Identity{Callsign: strings.ToUpper(s.Get(KeyCallsign, env.Callsign))}
 	if v := s.Get(KeyDMRID, ""); v != "" {
 		n, err := strconv.ParseUint(v, 10, 32)
 		if err != nil {
-			return ctl.NetConfig{}, ctl.Identity{}, fmt.Errorf("DMR ID %q is not valid", v)
+			return ctl.Identity{}, fmt.Errorf("DMR ID %q is not valid", v)
 		}
 		id.DMRID = uint32(n)
 	} else {
@@ -504,7 +527,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	if d.hasESSID() && (d.name != mode.BM || hb) {
 		essid, err := parseESSID(s.Get(KeyESSID, ""))
 		if err != nil {
-			return ctl.NetConfig{}, ctl.Identity{}, err
+			return ctl.Identity{}, err
 		}
 		if essid != 0 && id.DMRID != 0 {
 			id.RepeaterID = loginID(id.DMRID, essid)
@@ -512,7 +535,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			// A saved Hotspot ID that is not DMR ID + NN: still honored.
 			n, err := strconv.ParseUint(old, 10, 32)
 			if err != nil || n == 0 {
-				return ctl.NetConfig{}, ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set an ESSID instead", old)
+				return ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set an ESSID instead", old)
 			}
 			id.RepeaterID = uint32(n)
 			if _, seen := warnedRepeater.LoadOrStore(d.name, struct{}{}); !seen {
@@ -520,12 +543,30 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			}
 		}
 	}
-	if d.ctlMode == ctl.ModeYSF || d.ctlMode == ctl.ModeM17 || d.ctlMode == ctl.ModeNXDN || d.ctlMode == ctl.ModeP25 {
-		if id.Callsign == "" {
-			return ctl.NetConfig{}, ctl.Identity{}, errors.New("set the station callsign or this mode's callsign")
-		}
+	return id, nil
+}
+
+// BMDeviceID is the ID BrandMeister knows the BrandMeister mode's hotspot by
+// on its Homebrew connection: exactly the ID the login sends, the DMR ID times
+// 100 plus the ESSID, or the DMR ID when no ESSID is set. It is 0 with an
+// error when the DMR ID is missing or not valid.
+func BMDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
+	d, ok := lookupDef(mode.BM)
+	if !ok {
+		return 0, errors.New("the BrandMeister mode is not available")
 	}
-	return cfg, id, nil
+	id, err := d.identity(env, s, true)
+	if err != nil {
+		return 0, err
+	}
+	dev := id.DMRID
+	if id.RepeaterID != 0 {
+		dev = id.RepeaterID
+	}
+	if dev == 0 {
+		return 0, errors.New("set the DMR ID first")
+	}
+	return dev, nil
 }
 
 // netTarget maps a mode target to the network's target.

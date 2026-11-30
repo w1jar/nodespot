@@ -12,8 +12,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
@@ -45,6 +47,9 @@ type Options struct {
 	// IsBMMaster tells whether a master address is a BrandMeister master of
 	// the DMR host list (see mode.Env). Nil: unknown.
 	IsBMMaster func(host string) bool
+	// BMAPI is the BrandMeister API client of the BrandMeister card (default:
+	// the real API, with the User-Agent "nodespot/dev").
+	BMAPI *bmapi.Client
 	// RF is the modem's RF endpoint. The engine links the active mode to
 	// it (when the mode carries AMBE frames) so RF calls reach the network
 	// as they are. Nil: no RF path.
@@ -109,6 +114,7 @@ type Engine struct {
 	sx       simplex
 	started  time.Time
 
+	bm    bmCache // the BrandMeister card's cache (bmcard.go)
 	heard heardLog
 	hub   hub
 	wg    sync.WaitGroup
@@ -315,6 +321,17 @@ func (e *Engine) applyModes(c *Config) {
 }
 
 func norm(s mode.Settings) mode.Settings {
+	if _, ok := s.Values[dv.KeyBMAPIKey]; ok {
+		// The BrandMeister card's API key does not touch the connection: a
+		// change must not restart the mode.
+		v := make(map[string]string, len(s.Values))
+		for k, x := range s.Values {
+			if k != dv.KeyBMAPIKey {
+				v[k] = x
+			}
+		}
+		s.Values = v
+	}
 	if len(s.Values) == 0 {
 		s.Values = nil
 	}

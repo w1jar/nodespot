@@ -72,6 +72,9 @@ const (
 	OpConfig        = "config"               // -> the station settings (no mode passwords)
 	OpReload        = "reload"               // read the config file again
 	OpDirSearch     = "directory_search"     // {mode, q, limit?} -> mode.DirResult (EchoLink's station list)
+	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
+	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
+	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
 
@@ -341,6 +344,27 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Levels(), nil
 	case OpRadioInfo:
 		return e.RadioInfo(), nil
+	case OpBMCard:
+		return e.BMCard(ctx), nil
+	case OpBMAction:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return bmResult(e.BMAction(ctx, a.Action, a.Slot, a.Group))
+	case OpBMKey:
+		var a struct {
+			Key   string `json:"key"`
+			Clear bool   `json:"clear"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return bmResult(e.BMSetKey(ctx, a.Key, a.Clear))
 	case OpModemStatus:
 		return e.ModemInfo(), nil
 	case OpDisplayStatus:
@@ -440,4 +464,12 @@ func (s *Server) displayStatus() display.Status {
 		Type: display.TypeOLED, Enabled: c.Enabled, Controller: c.Controller, Bus: c.Bus,
 		Address: fmt.Sprintf("0x%02x", c.Address),
 	}
+}
+
+// bmResult adapts a BrandMeister call to a control reply.
+func bmResult(st BMState, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return st, nil
 }

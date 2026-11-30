@@ -63,9 +63,10 @@ export function draftOf(m: ModeInfo): Record<string, string> {
   return d;
 }
 
-/** The fields the form shows: those marked hatOnly (the BrandMeister connection, the ESSID) only when an MMDVM hat is fitted. */
+/** The fields the form shows: those marked hatOnly (the BrandMeister connection, the ESSID) only when an MMDVM hat is fitted;
+ * those marked managed (the BrandMeister API key, kept by its own card) never. */
 export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
-  return fields.filter((f) => !f.hatOnly || hat);
+  return fields.filter((f) => !f.managed && (!f.hatOnly || hat));
 }
 
 /** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister

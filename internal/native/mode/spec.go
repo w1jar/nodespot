@@ -60,6 +60,9 @@ type Field struct {
 	// HatOnly marks a field that matters only when an MMDVM hat is fitted
 	// (Env.Hat.Set): the UI hides it otherwise and the mode ignores it.
 	HatOnly bool `json:"hatOnly,omitempty"`
+	// Managed marks a field the UI edits somewhere else (the BrandMeister
+	// card keeps its API key): the settings form leaves it out.
+	Managed bool `json:"managed,omitempty"`
 }
 
 // BrandMeister connections (the BrandMeister mode's "connection" setting).

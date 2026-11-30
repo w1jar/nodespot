@@ -104,6 +104,17 @@ The mode's status line names the connection ("Homebrew" or "Rewind") when a hat 
 
 The DMR mode pointed at a BrandMeister master with no MMDVM hat shows the warning "BrandMeister limits Homebrew logins from nodes without an MMDVM hat: audio can stop after the first transmission. Use the BrandMeister mode instead." It does not block the mode.
 
+### BrandMeister card: talkgroups and the API key
+
+On the BrandMeister mode's settings page, a *BrandMeister talkgroups* card appears when the mode uses the Homebrew connection (it is not shown for Rewind, and only to administrators). It manages the hotspot's talkgroups through BrandMeister API v2, so you do not need SelfCare for every change.
+
+- The header shows the hotspot's device ID, BrandMeister's status and master for it, and when the card was last refreshed. The device ID is the DMR ID times 100 plus the ESSID (the DMR ID alone when the ESSID is empty), the same ID the Homebrew login uses. It is always this mode's own hotspot; the browser never sends a device ID.
+- Each slot (TS1 and TS2 on a duplex hat; "simplex" on a simplex hat) lists its static talkgroups with a Remove button, an add box, the dynamic and timed groups with the time left (or "dynamic" when BrandMeister gives none) and a *Drop dynamics* button. An auto-static group has a *Clear* button. A talkgroup is 1 to 16777215; TG 4000 (which clears groups) and TG 9990 (the parrot) cannot be added as statics.
+- The simplex slot number is an assumption (`bmapi.SimplexSlot`, 0) to be verified against a live device.
+- The card reads BrandMeister once a minute while it is on screen, and again at once after any change. The node keeps the last answer for 60 seconds, so several browsers share one request; a change drops that answer. If BrandMeister cannot be reached, the card says so inline and tries again after about 10 seconds.
+
+**API key.** Without a key the card is read-only. Create a key in BrandMeister SelfCare: Profile settings, API keys, and paste it into the card. The key gives full access to your BrandMeister account, not only this hotspot. nodespot stores it on this node, in the same place as the mode's other secrets (the node configuration file, readable only by the node's account), and uses it only to call BrandMeister for this hotspot. It is never sent back to the browser (the card only learns that a key is set), never written to the log or the audit trail, and removed with the *Remove* button. Saving or removing the key does not restart the mode. If BrandMeister refuses the key, the card shows "API key refused": create a new one in SelfCare and save it again. Use a key you can revoke, and revoke it in SelfCare if you retire the node.
+
 ## Private bridge node and USRP
 
 The engine talks to Asterisk through a **bridge node**: a private node with a USRP channel in `rpt.conf` (chan_usrp loaded in `modules.conf`). The page sets it up (`PUT /api/dv/private-node`, admin) as a plan that can be previewed with `dryRun`, then applied in this order:

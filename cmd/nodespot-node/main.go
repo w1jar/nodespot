@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -146,6 +147,7 @@ func run(args []string, stderr io.Writer) (code int) {
 			return 0
 		}
 	}
+	opts.BMAPI = bmapi.New(version)
 	if *hlDir != "" {
 		dir := *hlDir
 		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }

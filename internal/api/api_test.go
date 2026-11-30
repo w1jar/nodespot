@@ -20,6 +20,7 @@ import (
 	"github.com/w1jar/nodespot/internal/api"
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/backupsvc"
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
 	"github.com/w1jar/nodespot/internal/favstats"
@@ -56,6 +57,8 @@ type env struct {
 	modem node.Modem
 	// display is the node's display (opts.display).
 	display node.DisplayControl
+	// bm is the node's BrandMeister API client (opts.bm).
+	bm *bmapi.Client
 }
 
 type fakeClock struct {
@@ -95,6 +98,8 @@ type opts struct {
 	modem node.Modem
 	// display gives the node a display.
 	display node.DisplayControl
+	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
+	bm *bmapi.Client
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -121,7 +126,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display, BMAPI: e.bm})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -196,7 +201,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display, bm: o.bm}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)

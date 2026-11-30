@@ -121,6 +121,8 @@ export interface ModeField {
   hostList?: 'bm' | 'dmr-other';
   /** Matters only when an MMDVM hat is fitted (ModeInfo.hat): the form hides it otherwise. */
   hatOnly?: boolean;
+  /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
+  managed?: boolean;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }
@@ -129,6 +131,8 @@ export interface ModeInfo {
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
   needsAmbe?: boolean;
+  /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
+  connection?: string;
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
@@ -514,4 +518,13 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 export interface NodeEvent {
   kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
+}
+
+/** One BrandMeister talkgroup subscription of the hotspot; slot 0 is a simplex device. */
+export interface BMSubscription { slot: number; talkgroup: number; kind: 'static' | 'dynamic' | 'timed' | 'autostatic'; expiresAt?: string }
+export interface BMInfo { id: number; callsign?: string; status?: string; master?: string; hardware?: string; firmware?: string }
+/** GET /api/bm: the BrandMeister card. The API key itself is never sent, only keySet. */
+export interface BMState {
+  deviceId?: number; duplex: boolean; simplexSlot: number; info?: BMInfo; subscriptions: BMSubscription[];
+  keySet: boolean; fetchedAt?: string; error?: string;
 }
