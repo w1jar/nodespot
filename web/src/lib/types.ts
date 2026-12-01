@@ -93,7 +93,10 @@ export interface NodeJSON {
      * network out; restarts when the active mode changes. */
     netDropped?: number;
     /** The preset in use and the interface found (chip name, USB id). */
-    preset?: string; hatMode?: string; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
+    preset?: string; hatMode?: string;
+    /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
+     * network call goes out over it and cos while it receives an RF call. */
+    kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
     /** The summary of the last local transmission, kept until the next. */
     lastRx?: RxSummary;

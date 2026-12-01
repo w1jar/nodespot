@@ -107,7 +107,7 @@
       <div class="card space-y-2 px-3 py-2" data-testid="station-card">
         <div class="flex items-baseline gap-2">
           <span class="inline-flex items-center gap-1 text-base font-semibold"><RadioTower size={14} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
-          <span class="text-xs text-muted">{node.radio.present ? 'Radio' : 'No radio'}</span>
+          <span class="text-xs text-muted" data-testid="radio-kind">{node.radio.kind === 'mmdvm' ? `MMDVM hat · ${node.radio.modem ?? 'not found'}` : node.radio.present ? 'Radio' : 'No radio'}</span>
         </div>
         <div class="flex flex-wrap items-center gap-1.5 text-xs">
           <span class="badge {node.radio.ptt ? 'border-danger text-danger' : ''}" data-testid="ptt">PTT {node.radio.ptt ? 'on' : 'off'}</span>

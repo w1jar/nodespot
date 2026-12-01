@@ -26,6 +26,7 @@ Release notes are taken from the section of the tag being released
 - MMDVM hat: the "Needs vocoder" badge and the "no voice until the AMBE vocoder is installed" toast no longer show for any mode with the mmdvm preset. BrandMeister, TGIF and DMR pass RF calls as raw AMBE frames, so they need no vocoder; every other mode shows a muted "RF calls not passed in this preview" badge instead. Without the mmdvm preset nothing changes.
 
 ### Fixed
+- The dashboard station card no longer says "No radio" with the MMDVM hat preset. It shows "MMDVM hat" and the modem's state (ready, not responding or not found); the PTT badge is on while a network call goes out over the hat and COS while the hat receives an RF call, and both go off when the call ends, instead of following the unused sound-chip radio.
 - The BrandMeister card refreshed only about every 2 minutes. It now shows new data about once a minute.
 - Missing spaces on the BrandMeister card ("TG 91World-wide"), after a schedule's target label before "(optional)", and before "dynamic" in the network addresses.
 - The favorites hint on the Modes page read "No favorites for YSF yet.Save a target..." with no space; the same missing space is fixed in the backup warning and the first-administrator text.

@@ -15,6 +15,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // Status is a snapshot of the node for the UI. It never carries a password.
@@ -60,8 +61,18 @@ type RadioStatus struct {
 	// HatMode is the mode the MMDVM modem runs ("dmr", "ysf", "nxdn" or
 	// "p25"); empty with any other preset.
 	HatMode string `json:"hatMode,omitempty"`
-	PTT     bool   `json:"ptt"`
-	COS     bool   `json:"cos"`
+	// Kind is "mmdvm" when the node runs an MMDVM hat (the sound-chip radio
+	// is not used; Present is false), empty otherwise. Modem is then the
+	// hat's state: "ready", "not responding" (it was open and stopped
+	// answering) or "not found".
+	Kind  string `json:"kind,omitempty"`
+	Modem string `json:"modem,omitempty"`
+	// PTT and COS: with a sound-chip radio, the transmitter key and the
+	// carrier input. With a hat, PTT is on while a network call goes out
+	// over the hat and COS while the hat receives an RF call (the RF
+	// endpoint ends both with its hang and TX timeouts).
+	PTT bool `json:"ptt"`
+	COS bool `json:"cos"`
 	// NeedsTuning is true when a radio is present, its sound chip has a
 	// receive level control and the audio has not been tuned (or the reminder
 	// dismissed) for this hardware: the page shows "tune your audio".
@@ -111,9 +122,41 @@ type IDStatus struct {
 	Why     string    `json:"why,omitempty"`
 }
 
+// rfStatuser is the RF endpoint's slot snapshot (*rf.Endpoint).
+type rfStatuser interface{ Status() []rf.SlotStatus }
+
+// hatState is the MMDVM hat's part of Status: kind "mmdvm" (empty without a
+// hat), the modem's state, whether a network call is on the air (PTT) and
+// whether an RF call is being received (COS). The sound-chip PTT and COS
+// are not used with the hat. Called without mu.
+func (e *Engine) hatState() (kind, state string, ptt, cos bool) {
+	if e.o.Modem == nil {
+		return
+	}
+	ms := e.o.Modem.Status()
+	switch {
+	case ms.Open:
+		state = "ready"
+	case ms.Reopens > 0:
+		state = "not responding"
+	default:
+		state = "not found"
+	}
+	ptt = ms.Open && ms.TX
+	cos = ms.Open && ms.RXCall != nil
+	if rs, ok := e.o.RF.(rfStatuser); ok {
+		for _, sl := range rs.Status() {
+			ptt = ptt || sl.State == rf.StateNet
+			cos = cos || sl.State == rf.StateRF
+		}
+	}
+	return "mmdvm", state, ptt, cos
+}
+
 // Status returns a snapshot of the node.
 func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
+	kind, modemState, hatPTT, hatCOS := e.hatState()
 	e.mu.Lock()
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
 	hat := ""
@@ -124,7 +167,7 @@ func (e *Engine) Status() Status {
 		Callsign: e.cfg.Station.Callsign,
 		Started:  e.started,
 		Radio: RadioStatus{
-			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos,
+			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos, Kind: kind, Modem: modemState,
 			Level: e.inputLevelLocked(), LastRx: e.sx.lastRx,
 			Preset: string(e.info.Interface.Preset), Chip: e.info.Chip, USBID: e.info.USBID,
 			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
@@ -138,6 +181,9 @@ func (e *Engine) Status() Status {
 		},
 		Configured:      e.cfg.Station.Callsign != "",
 		RestartRequired: e.wiringChanged(e.cfg.Station.Radio),
+	}
+	if kind != "" {
+		st.Radio.PTT, st.Radio.COS = hatPTT, hatCOS
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline

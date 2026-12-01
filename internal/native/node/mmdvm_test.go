@@ -10,6 +10,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 type testModem struct {
@@ -299,5 +300,63 @@ func TestMMDVMHatResolved(t *testing.T) {
 	}
 	if (&MMDVMConfig{}).Resolved().ExperimentalModes {
 		t.Error("experimental modes are on by default")
+	}
+}
+
+// statusRF is an RF endpoint stub with fixed slot states.
+type statusRF struct {
+	fakeRF
+	st []rf.SlotStatus
+}
+
+func (r *statusRF) Status() []rf.SlotStatus { return r.st }
+
+func TestStatusHat(t *testing.T) {
+	// No hat: no kind, the sound-chip PTT and COS are untouched.
+	g := mmdvmEngine(t, nil, nil)
+	g.o.Modem = nil
+	if r := g.Status().Radio; r.Kind != "" || r.Modem != "" {
+		t.Errorf("no modem: %+v", r)
+	}
+	m := &testModem{}
+	e := mmdvmEngine(t, m, nil)
+	rs := &statusRF{}
+	e.o.RF = rs
+	cases := []struct {
+		name     string
+		st       radio.ModemStatus
+		slot     rf.State
+		modem    string
+		ptt, cos bool
+	}{
+		{"not found", radio.ModemStatus{}, rf.StateIdle, "not found", false, false},
+		{"not responding", radio.ModemStatus{Reopens: 2}, rf.StateIdle, "not responding", false, false},
+		{"ready", radio.ModemStatus{Open: true}, rf.StateIdle, "ready", false, false},
+		{"net call", radio.ModemStatus{Open: true}, rf.StateNet, "ready", true, false},
+		{"hang", radio.ModemStatus{Open: true}, rf.StateHang, "ready", false, false},
+		{"rf call", radio.ModemStatus{Open: true}, rf.StateRF, "ready", false, true},
+		{"modem TX", radio.ModemStatus{Open: true, TX: true}, rf.StateIdle, "ready", true, false},
+		{"modem RX call", radio.ModemStatus{Open: true, RXCall: &radio.RXCall{}}, rf.StateIdle, "ready", false, true},
+	}
+	for _, c := range cases {
+		m.mu.Lock()
+		m.st = c.st
+		m.mu.Unlock()
+		rs.st = []rf.SlotStatus{{Slot: 2, State: c.slot}}
+		r := e.Status().Radio
+		if r.Kind != "mmdvm" || r.Modem != c.modem || r.PTT != c.ptt || r.COS != c.cos || r.Present {
+			t.Errorf("%s: %+v", c.name, r)
+		}
+	}
+	// The sound-chip PTT does not leak into the hat's badge.
+	e.mu.Lock()
+	e.sx.ptt, e.sx.cos = true, true
+	e.mu.Unlock()
+	m.mu.Lock()
+	m.st = radio.ModemStatus{Open: true}
+	m.mu.Unlock()
+	rs.st = nil
+	if r := e.Status().Radio; r.PTT || r.COS {
+		t.Errorf("sound-chip PTT or COS leaked: %+v", r)
 	}
 }
