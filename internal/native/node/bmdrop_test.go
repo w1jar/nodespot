@@ -98,7 +98,7 @@ func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl,
 		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(),
-		BMKeepTick: time.Hour, BMRefetchDelay: 20 * time.Millisecond,
+		BMKeepTick: time.Hour,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
 			if n == mode.BM {
@@ -260,31 +260,6 @@ func TestBMDisconnectFallsBack(t *testing.T) {
 	r.fake.mu2.Unlock()
 	if q != 0 || discs(r.fake) != 1 {
 		t.Fatalf("quiet %d plain %d", q, discs(r.fake))
-	}
-}
-
-// After a tune that dropped dynamics, the talkgroup is linked once more when
-// BrandMeister does not list it; when it lists it, nothing happens.
-func TestBMVerifyRelinks(t *testing.T) {
-	r := newDropRig(t, true, dropKey)
-	r.tune(t, "91", 2)
-	r.tune(t, "3100", 2) // profile is empty: 3100 is missing
-	waitUntil(t, func() bool { return len(r.fake.Fake.Connects()) == 3 })
-	time.Sleep(150 * time.Millisecond)
-	if n := len(r.fake.Fake.Connects()); n != 3 {
-		t.Fatalf("connects %d, want 3 (one re-link)", n)
-	}
-	if d := r.drops(); len(d) != 1 {
-		t.Fatalf("the re-link dropped again: %v", d)
-	}
-
-	r.mu.Lock()
-	r.subs = `{"staticSubscriptions":[],"dynamicSubscriptions":{"2":{"91":1795953600}},"timedSubscriptions":{},"autoStatic":null}`
-	r.mu.Unlock()
-	r.tune(t, "91", 2)
-	time.Sleep(250 * time.Millisecond)
-	if n := len(r.fake.Fake.Connects()); n != 4 {
-		t.Fatalf("connects %d, want 4 (no re-link)", n)
 	}
 }
 

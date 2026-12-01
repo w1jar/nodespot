@@ -82,11 +82,6 @@ type Options struct {
 	// BMKeepTick is how often the BrandMeister background fetch looks at
 	// whether one is due (default 5 seconds).
 	BMKeepTick time.Duration
-	// BMRefetchDelay is how long after a tune that dropped the old slot's
-	// BrandMeister dynamics the profile is read again to check that the new
-	// talkgroup is subscribed (default 5 seconds: the profile lags behind a
-	// change).
-	BMRefetchDelay time.Duration
 	// StopTimeout bounds how long a mode switch waits for the old mode.
 	StopTimeout time.Duration
 }
@@ -534,15 +529,11 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	}
 	t = e.withSlot(in, t)
 	var connErr error
-	var verify *bmVerify
 	if t != nil {
 		if explicit && old == in {
-			verify = e.bmBeforeTune(ctx, in, t)
+			e.bmBeforeTune(ctx, in, t)
 		}
 		connErr = in.m.Connect(ctx, *t)
-		if verify != nil && connErr == nil {
-			go e.bmVerifyTune(verify)
-		}
 		var blocked *mode.SlotBlockedError
 		if errors.As(connErr, &blocked) {
 			connErr = blocked // the operator's message as it is
@@ -573,6 +564,11 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 func (e *Engine) retuned(in *instance, t *mode.Target) {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
+	e.retunedLocked(in, t)
+}
+
+// retunedLocked is retuned with opMu held.
+func (e *Engine) retunedLocked(in *instance, t *mode.Target) {
 	e.mu.Lock()
 	cur := e.modes[in.name] == in
 	e.mu.Unlock()

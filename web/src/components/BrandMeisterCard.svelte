@@ -1,16 +1,16 @@
 <script lang="ts">
-  // The BrandMeister card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's talkgroups per slot,
+  // The BrandMeister card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's static talkgroups per slot,
   // managed through BrandMeister API v2. The node keeps the API key and the 60 second cache. The key is set in the BrandMeister settings under Advanced
   // (BrandMeisterKey); without one this card is read only and links there. It asks the node every 15 seconds while it is on screen and the tab is visible; the node answers from its cache,
   // so BrandMeister is still asked at most once a minute and the card shows new data within 60 to 75 seconds (no timer here uses the node's clock).
-  // It also loads at once on mount, after a change, when the key is saved or removed and when the tab becomes visible, and about 6 seconds after
-  // the operator switches talkgroups or disconnects (the node has dropped its cache and re-read the profile by then).
+  // It also loads at once on mount, after a change, when the key is saved or removed and when the tab becomes visible.
+  // It does not list the dynamic talkgroups: BrandMeister's profile lags behind changes by several seconds, so what it lists would often be wrong.
+  // "Drop dynamics" (with a key) clears them on a slot whether or not any is shown.
   import { api, ApiError } from '../lib/api';
   import { toast } from '../lib/toast.svelte';
   import { asText } from '../lib/modes';
-  import { bmTargetKey, expiryText, groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
+  import { groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
-  import { app } from '../lib/store.svelte';
   import { tgName } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import type { BMState } from '../lib/types';
@@ -37,16 +37,6 @@
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   });
-
-  // A talkgroup switch or a disconnect in the BrandMeister mode: load once, 6 s later (the node re-reads the profile 5 s after a switch).
-  // A new change restarts the wait; the value at mount does not count.
-  let seen: string | undefined, after: ReturnType<typeof setTimeout> | undefined;
-  $effect(() => {
-    const k = bmTargetKey(app.node?.active, app.node?.mode?.target);
-    if (seen !== undefined && k !== seen) { clearTimeout(after); after = setTimeout(load, 6000); }
-    seen = k;
-  });
-  $effect(() => () => clearTimeout(after));
 
   // Every change answers with the fresh state, so the card updates at once.
   async function run(fn: () => Promise<BMState>, ok?: string) {
@@ -95,13 +85,8 @@
             </form>
             {#if addErr[g.slot]}<p class="mt-1 text-xs text-danger" role="alert">{addErr[g.slot]}</p>{/if}
           {/if}
-          {#if g.dynamics.length}
-            <ul class="mt-2 space-y-0.5 text-sm" aria-label="Dynamic talkgroups, {g.label}">
-              {#each g.dynamics as s (s.talkgroup)}<li><span class="font-mono">TG {s.talkgroup}</span>{#if nm(s.talkgroup)}{' '}<span class="text-xs text-muted">{nm(s.talkgroup)}</span>{/if} <span class="text-xs text-muted">{expiryText(s)}</span></li>{/each}
-            </ul>
-          {/if}
           {#if st.keySet}
-            <button type="button" class="btn btn-sm mt-2" disabled={busy || !g.dynamics.length} onclick={() => run(() => api.bmDropDynamic(g.slot), 'Dynamic groups dropped')}>Drop dynamics</button>
+            <button type="button" class="btn btn-sm mt-2" disabled={busy} onclick={() => run(() => api.bmDropDynamic(g.slot), 'Dynamic groups dropped')}>Drop dynamics</button>
           {/if}
           {#if g.auto.length}
             <!-- The auto-static group is cleared through dropDynamicGroups on the simplex slot; sending TG 4000 from the radio clears it too. -->

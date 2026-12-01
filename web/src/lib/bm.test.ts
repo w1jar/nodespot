@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { bmTargetKey, expiryText, groupBySlot, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
+import { groupBySlot, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -25,9 +25,7 @@ describe('groupBySlot', () => {
     const g = groupBySlot({ duplex: true, simplexSlot: 0, subscriptions: subs });
     expect(g.map((x) => x.label)).toEqual(['TS1', 'TS2']);
     expect(g[0].statics.map((s) => s.talkgroup)).toEqual([9, 262]);
-    expect(g[0].dynamics.map((s) => s.talkgroup)).toEqual([235]);
     expect(g[1].statics.map((s) => s.talkgroup)).toEqual([91]);
-    expect(g[1].dynamics.map((s) => s.talkgroup)).toEqual([3100]);
     expect(g[1].auto.map((s) => s.talkgroup)).toEqual([5]);
   });
   it('shows one simplex slot, and always both slots of a duplex hat', () => {
@@ -36,18 +34,6 @@ describe('groupBySlot', () => {
   });
   it('keeps a slot only the subscriptions mention', () => {
     expect(slotsOf({ duplex: false, simplexSlot: 0, subscriptions: [sub(2, 1, 'static')] })).toEqual([0, 2]);
-  });
-});
-
-describe('expiryText', () => {
-  const now = Date.parse('2030-01-01T00:00:00Z');
-  it('says dynamic without an expiry', () => {
-    expect(expiryText(sub(1, 1, 'dynamic'), now)).toBe('dynamic');
-    expect(expiryText(sub(1, 1, 'dynamic', 'junk'), now)).toBe('dynamic');
-  });
-  it('counts the minutes left', () => {
-    expect(expiryText(sub(1, 1, 'timed', '2030-01-01T00:12:00Z'), now)).toBe('expires in 12 min');
-    expect(expiryText(sub(1, 1, 'timed', '2029-12-31T23:00:00Z'), now)).toBe('expiring');
   });
 });
 
@@ -69,17 +55,5 @@ describe('refreshedText', () => {
     expect(refreshedText(undefined)).toBe('not yet');
     expect(refreshedText('x')).toBe('not yet');
     expect(refreshedText('2030-01-01T00:00:00Z')).not.toBe('not yet');
-  });
-});
-
-describe('bmTargetKey', () => {
-  it('changes with the talkgroup or slot and is empty without a BrandMeister target', () => {
-    expect(bmTargetKey('bm', { id: '91', slot: 2 })).toBe('91/2');
-    expect(bmTargetKey('bm', { id: '91', slot: 1 })).not.toBe(bmTargetKey('bm', { id: '91', slot: 2 }));
-    expect(bmTargetKey('bm', { id: '9' })).toBe('9/');
-    expect(bmTargetKey('bm', undefined)).toBe('');
-    expect(bmTargetKey('bm', null)).toBe('');
-    expect(bmTargetKey('ysf', { id: 'x' })).toBe('');
-    expect(bmTargetKey(undefined, { id: '91' })).toBe('');
   });
 });

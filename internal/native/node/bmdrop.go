@@ -32,6 +32,15 @@ type quietDisconnecter interface {
 // the Homebrew connection with an API key. The slot is bmapi.SimplexSlot on a
 // simplex hat, else the target's slot (1 or 2).
 func (e *Engine) bmLinked(in *instance) (t bmTarget, cur mode.Target, slot int, ok bool) {
+	t, cur, slot, ok = e.bmGroup(in)
+	if !ok || t.key == "" {
+		return t, cur, 0, false
+	}
+	return t, cur, slot, true
+}
+
+// bmGroup is bmLinked without the API key: the profile is public.
+func (e *Engine) bmGroup(in *instance) (t bmTarget, cur mode.Target, slot int, ok bool) {
 	if in == nil || in.name != mode.BM || !in.running {
 		return
 	}
@@ -50,7 +59,7 @@ func (e *Engine) bmLinked(in *instance) (t bmTarget, cur mode.Target, slot int, 
 		return
 	}
 	t, err := e.bmTarget()
-	if err != nil || t.key == "" {
+	if err != nil {
 		return
 	}
 	slot, ok = bmSlotOf(t, cur)
@@ -93,81 +102,16 @@ func bmSlotName(slot int) string {
 
 // bmBeforeTune is called by a tune of the active mode in to t, before the
 // mode connects. When the BrandMeister mode is linked to a different
-// talkgroup or slot, it drops the old slot's dynamics and returns the
-// target to verify afterwards; otherwise (or when the drop failed) nil.
-func (e *Engine) bmBeforeTune(ctx context.Context, in *instance, t *mode.Target) *bmVerify {
+// talkgroup or slot, it drops the old slot's dynamics through the API.
+func (e *Engine) bmBeforeTune(ctx context.Context, in *instance, t *mode.Target) {
 	bt, cur, slot, ok := e.bmLinked(in)
 	if !ok || t == nil {
-		return nil
-	}
-	nslot, nok := bmSlotOf(bt, *t)
-	if !nok || (cur.ID == t.ID && cur.Slot == t.Slot && cur.Private == t.Private) {
-		return nil
-	}
-	if !e.bmDrop(ctx, bt, slot) {
-		return nil
-	}
-	tg, err := strconv.Atoi(t.ID)
-	if err != nil || t.Private {
-		return nil
-	}
-	return &bmVerify{in: in, t: *t, tg: tg, slot: nslot}
-}
-
-// bmVerify is a tune to check once BrandMeister has settled.
-type bmVerify struct {
-	in   *instance
-	t    mode.Target
-	tg   int
-	slot int
-}
-
-// bmVerifyTune runs after the tune. After BMRefetchDelay it reads a fresh
-// profile, and when the mode still targets the talkgroup and BrandMeister
-// does not list it on the slot (the drop may have raced the link), it links
-// once more. It never blocks a select and ends with the engine.
-func (e *Engine) bmVerifyTune(v *bmVerify) {
-	d := e.o.BMRefetchDelay
-	if d <= 0 {
-		d = 5 * time.Second
-	}
-	select {
-	case <-e.ctx.Done():
-		return
-	case <-time.After(d):
-	}
-	same := func() bool {
-		st := v.in.m.Status()
-		return v.in.running && st.State == mode.StateConnected && st.Target != nil &&
-			st.Target.ID == v.t.ID && st.Target.Slot == v.t.Slot && !st.Target.Private
-	}
-	if !same() {
 		return
 	}
-	e.bm.invalidate()
-	fctx, cancel := context.WithTimeout(e.ctx, 20*time.Second)
-	st := e.bmState(fctx, true)
-	cancel()
-	e.bm.mu.Lock()
-	ok := e.bm.profileOK && st.Error == ""
-	e.bm.mu.Unlock()
-	if !ok {
+	if _, nok := bmSlotOf(bt, *t); !nok || (cur.ID == t.ID && cur.Slot == t.Slot && cur.Private == t.Private) {
 		return
 	}
-	for _, s := range st.Subscriptions {
-		if s.Talkgroup == v.tg && s.Slot == v.slot {
-			return
-		}
-	}
-	e.opMu.Lock()
-	defer e.opMu.Unlock()
-	if e.ctx.Err() != nil || !same() {
-		return
-	}
-	e.log.Info("BrandMeister: TG " + v.t.ID + " is not subscribed after the tune; linking it again")
-	if err := v.in.m.Connect(e.ctx, v.t); err != nil {
-		e.log.Warn("BrandMeister: linking again failed", "err", err)
-	}
+	e.bmDrop(ctx, bt, slot)
 }
 
 // bmQuietDisconnect disconnects in without the TG 4000 kerchunk when the

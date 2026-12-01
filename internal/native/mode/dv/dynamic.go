@@ -194,6 +194,61 @@ func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
 	m.mu.Unlock()
 }
 
+// Expiry is when a dynamic talkgroup of a BrandMeister Homebrew connection
+// should drop, as the mode knows it.
+type Expiry struct {
+	TG   int
+	Slot int // the target's slot (0: not set, as on a simplex hat)
+	// At is BrandMeister's own expiry from the last profile when it is newer
+	// than the last key-up, else DynamicHold after the last key-up or tune.
+	At time.Time
+	// Keyed is the last local key-up or tune on TG.
+	Keyed time.Time
+}
+
+// BMExpiry is when the connected talkgroup is expected to drop. ok is false
+// when it is not a dynamic of a BrandMeister Homebrew connection (not
+// connected, a private call, a static or auto-static of the last profile, or
+// no key-up or tune is known to count from).
+func (m *Mode) BMExpiry() (x Expiry, ok bool) {
+	if m.d.name != mode.BM || !m.dynamic {
+		return x, false
+	}
+	if st := m.Status(); st.State != mode.StateConnected || st.Target == nil {
+		return x, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	nt := m.nt
+	if nt.Private || nt.TG == 0 {
+		return x, false
+	}
+	keyed, _ := m.dyn.since(nt.TG)
+	x = Expiry{TG: int(nt.TG), Slot: nt.Slot, Keyed: keyed}
+	if !m.dyn.factsAt.IsZero() && !keyed.After(m.dyn.factsAt) {
+		for _, f := range m.dyn.facts {
+			if f.Talkgroup != x.TG || !slotsMatch(f.Slot, nt.Slot) {
+				continue
+			}
+			switch {
+			case f.Kind == bmapi.KindStatic || f.Kind == bmapi.KindAutoStatic:
+				if m.Now().Sub(m.dyn.factsAt) < StaticFactsFresh {
+					return x, false
+				}
+			case f.ExpiresAt != nil:
+				x.At = *f.ExpiresAt
+				return x, true
+			}
+			break
+		}
+	}
+	if keyed.IsZero() {
+		return x, false
+	}
+	x.At = keyed.Add(DynamicHold)
+	return x, true
+}
+
 // slotBlock is why a call or tune of tg on slot must not go out, "" when it
 // may: the slot is switched off (Timeslots), or tg is static on the other
 // slot by the BrandMeister facts. Both apply to a mode on both slots of a

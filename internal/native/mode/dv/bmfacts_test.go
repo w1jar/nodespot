@@ -127,3 +127,46 @@ func TestBMFactsAfterDrop(t *testing.T) {
 		t.Errorf("fetched after the drop: %q", got)
 	}
 }
+
+// BMExpiry is BrandMeister's own expiry when the last profile is newer than
+// the last key-up, else DynamicHold after the key-up; never for a static.
+func TestBMExpiry(t *testing.T) {
+	m, advance, now := bmFactsMode(t)
+	if _, ok := m.BMExpiry(); ok {
+		t.Fatal("expiry while not connected")
+	}
+	m.SetTarget(&mode.Target{ID: "91"})
+	m.SetState(mode.StateConnected, "TG 91", "")
+	if _, ok := m.BMExpiry(); ok {
+		t.Fatal("expiry with no key-up or tune known")
+	}
+	keyed := now()
+	m.noteKeyUp(91, 0, false)
+	x, ok := m.BMExpiry()
+	if !ok || x.TG != 91 || !x.At.Equal(keyed.Add(DynamicHold)) || !x.Keyed.Equal(keyed) {
+		t.Fatalf("by the key-up: %+v %v", x, ok)
+	}
+	advance(time.Minute)
+	exp := now().Add(7 * time.Minute)
+	m.BMFacts([]bmapi.Subscription{{Slot: 0, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &exp}}, now())
+	if x, ok = m.BMExpiry(); !ok || !x.At.Equal(exp) {
+		t.Fatalf("by BrandMeister: %+v %v", x, ok)
+	}
+	// A profile that lacks it does not move the expiry: it may lag behind.
+	m.BMFacts(nil, now())
+	if x, ok = m.BMExpiry(); !ok || !x.At.Equal(keyed.Add(DynamicHold)) {
+		t.Fatalf("not listed: %+v %v", x, ok)
+	}
+	// A key-up after the profile wins over its expiry.
+	m.BMFacts([]bmapi.Subscription{{Slot: 0, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &exp}}, now())
+	advance(time.Second)
+	m.noteKeyUp(91, 0, false)
+	if x, ok = m.BMExpiry(); !ok || !x.At.Equal(now().Add(DynamicHold)) {
+		t.Fatalf("after a key-up: %+v %v", x, ok)
+	}
+	// A static has none.
+	m.BMFacts([]bmapi.Subscription{{Slot: 0, Talkgroup: 91, Kind: bmapi.KindStatic}}, now())
+	if _, ok = m.BMExpiry(); ok {
+		t.Fatal("expiry of a static")
+	}
+}
