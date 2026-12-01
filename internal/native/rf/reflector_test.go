@@ -2,6 +2,8 @@ package rf
 
 import (
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 
@@ -277,5 +279,44 @@ func TestDial(t *testing.T) {
 	}
 	if Dialed(7, 712345) != "12345" || Dialed(7, 700010) != "10" || Dialed(7, 700000) != "" || Dialed(7, 91) != "" || Dialed(7, 812345) != "" {
 		t.Error("Dialed")
+	}
+}
+
+// A non-default dial prefix and unlink talkgroup replace 7 and 4000: the old
+// numbers no longer link or unlink, and the hint names the configured prefix.
+func TestReflectorCustomNumbers(t *testing.T) {
+	var logs strings.Builder
+	m := &reflFake{fakeMode: newFakeMode("ysf")}
+	r := NewReflector(ReflectorConfig{Mode: m, Slot: 2, Link: m.set, Unlink: func() error { return m.set("") },
+		DialPrefix: 9, UnlinkTG: 5000, StationID: 7654321,
+		Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	r.SetFrames(true)
+	t.Cleanup(func() { r.SetFrames(false) })
+	// With nothing linked the hint says to dial 9.
+	if err := rfCall(t, r, 91, false); !errors.Is(err, ErrNoReflector) {
+		t.Fatalf("unlinked call: %v", err)
+	}
+	if s := logs.String(); !strings.Contains(s, "dial 9 and its number") {
+		t.Errorf("hint does not name the prefix: %s", s)
+	}
+	// 7 is no longer a dial prefix; 9 is.
+	if err := rfCall(t, r, 712345, false); !errors.Is(err, ErrNoReflector) || m.ref() != "" {
+		t.Fatalf("old prefix linked %q: %v", m.ref(), err)
+	}
+	if err := rfCall(t, r, 912345, false); err != nil {
+		t.Fatal(err)
+	}
+	if m.ref() != "12345" {
+		t.Fatalf("dial linked %q", m.ref())
+	}
+	// 4000 is an ordinary talkgroup now; 5000 unlinks.
+	if err := rfCall(t, r, 4000, false); err != nil || m.ref() != "12345" {
+		t.Fatalf("TG 4000: %v, linked %q", err, m.ref())
+	}
+	if err := r.SendHeader(network.CallHeader{SrcID: 1234567, TG: 5000}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("unlink: %v", err)
+	}
+	if m.ref() != "" {
+		t.Fatalf("still linked to %q", m.ref())
 	}
 }

@@ -399,7 +399,7 @@
                 {#if op}<button class="btn btn-sm ml-auto" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>{/if}
               </div>
               {#if favs.length === 0}
-                <p class="text-sm text-muted">No favorites for {title} yet.{#if op} Save a target with the star, or press Add.{/if}</p>
+                <p class="text-sm text-muted">No favorites for {title} yet.{#if op}{' '}Save a target with the star, or press Add.{/if}</p>
               {:else}
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Favorites for {title}" data-testid="favorites">
                   {#each favs as f, i (f.id)}

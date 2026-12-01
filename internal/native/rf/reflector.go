@@ -24,6 +24,9 @@ const (
 	// reflector number: prefix 7 and reflector 12345 dial TG 712345.
 	DialDigits = 5
 	dialBase   = 100000
+	// MaxDialPrefix is the largest dial prefix whose every reflector number
+	// (prefix*100000+99999) fits in 24 bits: 166 (167 would reach 16799999).
+	MaxDialPrefix = (0xFFFFFF - (dialBase - 1)) / dialBase
 )
 
 // ErrNoReflector is returned for an RF call while no reflector is linked and
@@ -55,8 +58,9 @@ type ReflectorConfig struct {
 // Reflector makes a YSF or NXDN mode usable from a DMR radio, with no
 // vocoder. The radio's calls are DMR group calls, whatever talkgroup they
 // are to: each goes to the reflector the mode is linked to, with the DMR
-// header mapped (xmode.ToReflector). A call to prefix 7 and a five-digit
-// number links that reflector first, and a call to TG 4000 unlinks it.
+// header mapped (xmode.ToReflector). A call to the dial prefix (7) and a
+// five-digit number links that reflector first, and a call to the unlink
+// talkgroup (4000) unlinks it. Both are settings of the mode.
 // Private calls and the echo test are not passed on.
 //
 // The other way, the calls of the reflector reach the radio as DMR group

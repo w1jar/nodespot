@@ -186,6 +186,7 @@ func (e *Engine) rfNoteText() string {
 func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.FrameMode {
 	c := rf.ReflectorConfig{Mode: fm, Slot: slot, Link: e.linker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, Logger: e.log}
+	c.DialPrefix, c.UnlinkTG = dv.ReflectorRadio(in.settings)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	e.mu.Unlock()
@@ -217,7 +218,7 @@ func (e *Engine) linker(in *instance) func(string) error {
 	}
 }
 
-// unlinker unlinks reflector mode in, as a TG 4000 call from the radio does.
+// unlinker unlinks reflector mode in, as a call to the unlink talkgroup from the radio does.
 func (e *Engine) unlinker(in *instance) func() error {
 	return func() error {
 		if err := in.m.Disconnect(e.ctx); err != nil {

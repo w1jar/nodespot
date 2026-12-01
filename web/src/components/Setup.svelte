@@ -39,7 +39,7 @@
   </div>
   {:else}
   <form class="card space-y-4 p-5" onsubmit={submit}>
-    <p class="text-sm text-muted">Create the first administrator.{#if showCode} Use the setup link the installer printed, or enter the code shown by <code class="font-mono">sudo nodespot admin setup-code</code>. You can also run <code class="font-mono">sudo nodespot admin create</code> on the server.{/if}</p>
+    <p class="text-sm text-muted">Create the first administrator.{#if showCode}{' '}Use the setup link the installer printed, or enter the code shown by <code class="font-mono">sudo nodespot admin setup-code</code>. You can also run <code class="font-mono">sudo nodespot admin create</code> on the server.{/if}</p>
     {#if showCode}
       <div><label class="label" for="c">Setup code</label><input id="c" class="input font-mono" bind:value={code} autocomplete="off" required /></div>
     {:else}

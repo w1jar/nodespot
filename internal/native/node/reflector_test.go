@@ -7,6 +7,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -92,6 +93,48 @@ func TestReflectorDialFromRadio(t *testing.T) {
 		t.Fatal("unknown reflector linked")
 	}
 	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("unlink: %v", err)
+	}
+	if _, _, d, _ := fakes[mode.YSF].Counts(); d == 0 {
+		t.Error("not disconnected")
+	}
+}
+
+// The reflector's dial prefix and unlink talkgroup are the mode's settings.
+func TestReflectorConfiguredNumbers(t *testing.T) {
+	if p, u := dv.ReflectorRadio(mode.Settings{}); p != rf.DefaultDialPrefix || rf.MaxDialPrefix != 166 || rf.EchoTG != 9990 || u != rf.DefaultUnlinkTG {
+		t.Errorf("dv defaults %d %d differ from rf", p, u)
+	}
+	for _, c := range []struct {
+		set          map[string]string
+		prefix, unlk uint32
+	}{
+		{nil, 7, 4000},
+		{map[string]string{"dmr_dial_prefix": "9", "dmr_unlink_tg": "5000"}, 9, 5000},
+		{map[string]string{"dmr_dial_prefix": "bad", "dmr_unlink_tg": "9990"}, 7, 4000},
+	} {
+		p, u := dv.ReflectorRadio(mode.Settings{Values: c.set})
+		if p != c.prefix || u != c.unlk {
+			t.Errorf("%v: %d %d", c.set, p, u)
+		}
+	}
+	e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
+	e.cfg.Modes[mode.YSF] = mode.Settings{Values: map[string]string{"dmr_dial_prefix": "9", "dmr_unlink_tg": "5000"}}
+	e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
+		return mode.Target{ID: ref, Name: "Example"}, true
+	}
+	if err := e.Select(context.Background(), mode.YSF, &mode.Target{ID: "12345"}); err != nil {
+		t.Fatal(err)
+	}
+	m := rfl.at(2)
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 954321}); err != nil {
+		t.Fatalf("dial: %v", err)
+	}
+	cs := fakes[mode.YSF].Connects()
+	if len(cs) == 0 || cs[len(cs)-1].ID != "54321" {
+		t.Fatalf("connects %+v", cs)
+	}
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 5000}); !errors.Is(err, mode.ErrCallConsumed) {
 		t.Fatalf("unlink: %v", err)
 	}
 	if _, _, d, _ := fakes[mode.YSF].Counts(); d == 0 {
