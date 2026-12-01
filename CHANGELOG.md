@@ -7,6 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - Publish dev build reuses the debs of the commit's passing CI run instead of building and testing again, so it takes a minute or two. Without a CI run (for example a docs-only commit) it builds and tests as before; a failed CI run stops it.
+- CI keeps its Go build cache current (a fresh cache per commit, restored from the newest), so builds and tests recompile only what changed instead of more on every run.
 
 ## [1.0.9] - 2026-12-01
 
