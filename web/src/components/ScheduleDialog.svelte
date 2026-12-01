@@ -72,7 +72,7 @@
         <select id="smode" class="input" bind:value={f.mode}>{#each modes as m (m.name)}<option value={m.name}>{m.title || modeTitle(m.name)}</option>{/each}</select></div>
       <div><label class="label" for="saction">Action</label>
         <select id="saction" class="input" bind:value={f.action}><option value="connect">Connect</option><option value="disconnect">Disconnect</option></select></div>
-      <div class="sm:col-span-2"><label class="label" for="starget">{targetLabel(info)}{#if !connect} <span class="font-normal">(optional)</span>{/if}</label><input id="starget" class="input font-mono" bind:value={f.target} autocomplete="off" /></div>
+      <div class="sm:col-span-2"><label class="label" for="starget">{targetLabel(info)}{#if !connect}{' '}<span class="font-normal">(optional)</span>{/if}</label><input id="starget" class="input font-mono" bind:value={f.target} autocomplete="off" /></div>
     </div>
     <fieldset class="space-y-2 rounded border border-line p-2">
       <legend class="px-1 text-xs font-medium text-muted">Repeat</legend>

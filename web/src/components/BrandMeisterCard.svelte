@@ -83,7 +83,7 @@
           {/if}
           {#if g.dynamics.length}
             <ul class="mt-2 space-y-0.5 text-sm" aria-label="Dynamic talkgroups, {g.label}">
-              {#each g.dynamics as s (s.talkgroup)}<li><span class="font-mono">TG {s.talkgroup}</span>{#if nm(s.talkgroup)} <span class="text-xs text-muted">{nm(s.talkgroup)}</span>{/if} <span class="text-xs text-muted">{expiryText(s)}</span></li>{/each}
+              {#each g.dynamics as s (s.talkgroup)}<li><span class="font-mono">TG {s.talkgroup}</span>{#if nm(s.talkgroup)}{' '}<span class="text-xs text-muted">{nm(s.talkgroup)}</span>{/if} <span class="text-xs text-muted">{expiryText(s)}</span></li>{/each}
             </ul>
           {/if}
           {#if st.keySet}
