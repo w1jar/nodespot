@@ -16,8 +16,8 @@ import (
 // every login.
 
 // KeyStatics holds the static talkgroups of the DMR+ mode as "slot:tg"
-// entries, "1:11,1:12,2:21". It is edited by the Static Talkgroups card and
-// the Static button, not by the settings form (Managed).
+// entries, "1:11,1:12,2:21". It is edited by the locks of the Talkgroups list
+// on the Modes page, not by the settings form (Managed).
 const KeyStatics = "statics"
 
 // MaxStaticTG is the highest talkgroup number.
@@ -30,7 +30,7 @@ type Static struct {
 }
 
 var staticsField = mode.Field{Key: KeyStatics, Label: "Static talkgroups", Kind: mode.FieldText, Managed: true,
-	Help: `Static talkgroups as "slot:talkgroup" entries, such as "1:11,2:21". Managed by the Static Talkgroups card.`}
+	Help: `Static talkgroups as "slot:talkgroup" entries, such as "1:11,2:21". Managed by the Talkgroups list on the Modes page.`}
 
 // tsKey matches a master OPTIONS key of a static talkgroup: TS1_1, TS2_3.
 var tsKey = regexp.MustCompile(`^TS([12])_[0-9]+$`)

@@ -263,7 +263,7 @@ For every mode the steps are the same:
 
 1. Open **Modes** and press the mode's button.
 2. Open its settings (the line **<mode> settings** at the bottom), fill in the fields and press **Save**.
-3. Type or search for a target in the **Connect to a ...** box and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
+3. Type or search for a target in the input row and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
 4. To leave, press **Disconnect** (next to the linked target). **Stop <mode>** makes no mode active and the radio goes idle.
 
 The node remembers the last target of each mode. After a restart it reconnects there, unless you disconnected on purpose. **Reconnect** connects to the last target again.
@@ -291,7 +291,7 @@ You need an AllStarLink account with a node number and a node password.
 1. Open **Modes, ASL, ASL settings**.
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
 3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not.
-4. In **Connect to a node**, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
+4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** to leave the node.
 
 ![ASL](images/manual/mode-asl.png)
@@ -308,7 +308,7 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; nodespot does not block the login.
 5. **EchoLink password:** the password of that node registration (the `-L` or `-R` one, not the phone app's).
 6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
-7. Search for a callsign or node number in **Connect to a node** and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
+7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
 If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
@@ -324,7 +324,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 2. **DMR ID:** your DMR ID (empty means the one from your station).
 3. **Hotspot security password:** the password from your BrandMeister account.
 4. **Master server:** start typing a country or a number; pick the master closest to you from the list.
-5. **Save**. In **Connect to a talkgroup**, type a talkgroup number, for example `91`, and press **Connect**.
+5. **Save**. In the input row, type a talkgroup number, for example `91`, and press **Connect**.
 
 ![BrandMeister](images/manual/mode-brandmeister.png)
 
@@ -335,7 +335,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 ### YSF
 
 1. Open **Modes, YSF, YSF settings**. Check **Callsign** (empty means the station callsign) and press **Save**. Install the software AMBE vocoder if asked.
-2. In **Connect to a reflector**, search by name or number and press **Connect**.
+2. In the input row, search by name or number and press **Connect**.
 
 ![YSF](images/manual/mode-ysf.png)
 
@@ -346,21 +346,21 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 ### P25
 
 1. Open **Modes, P25, P25 settings**. Check **Callsign** and **DMR ID** and press **Save**. P25 needs no vocoder.
-2. In **Connect to a talkgroup**, search for a talkgroup and press **Connect**.
+2. In the input row, search for a talkgroup and press **Connect**.
 
 ![P25](images/manual/mode-p25.png)
 
 ### NXDN
 
 1. Open **Modes, NXDN, NXDN settings**. Check **Callsign** and **NXDN ID** and press **Save**. Install the software AMBE vocoder if asked.
-2. In **Connect to a talkgroup**, search for a talkgroup and press **Connect**.
+2. In the input row, search for a talkgroup and press **Connect**.
 
 ![NXDN](images/manual/mode-nxdn.png)
 
 ### M17
 
 1. Open **Modes, M17, M17 settings**. Check **Callsign** and the **Module** (the default is C) and press **Save**. M17 needs no vocoder.
-2. In **Connect to a reflector and module**, search for a reflector, choose the module next to the box and press **Connect**.
+2. In the input row, search for a reflector, choose the module next to the box and press **Connect**.
 
 ![M17](images/manual/mode-m17.png)
 
@@ -368,9 +368,9 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 ### Favorites
 
-Every mode has its own favorites, shown under the connect box.
+Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
 
-1. To save the target you typed, press the **star** next to **Connect**, give it a name (optional) and press **Save**. Or press **Add** next to **Favorites** to type one in. You can also put it in a group.
+1. To save the target you typed, press the **star** on its row in the list (a target you typed appears there as a row). Or press **Add** in the list header to type one in. You can also put it in a group.
 2. Press a favorite to connect. This also switches to its mode.
 3. Press the **pin** next to a favorite to show it on the Dashboard under **Pinned**, where it connects with one tap.
 4. The **...** menu has **Edit**, **Move earlier**, **Move later** and **Remove**.

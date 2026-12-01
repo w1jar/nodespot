@@ -6,9 +6,11 @@
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
   import { favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
+  import { bmShared, trackBM } from '../lib/bmstate.svelte';
+  import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
-  import type { Favorite, RadioLevels, Reading, Talker, Target } from '../lib/types';
+  import type { ModeState, Favorite, RadioLevels, Reading, Talker, Target } from '../lib/types';
   import VocoderBanner from './VocoderBanner.svelte';
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import LastHeardTable from './LastHeardTable.svelte';
@@ -82,6 +84,14 @@
   // On a per-slot mode that is active, both slots always have a row: linked, or not connected with the remembered talkgroup.
   const modeInfo = $derived(app.modes.find((m) => m.name === node?.active));
   const views = $derived(node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
+  // BrandMeister's statics (administrators) and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
+  const bmWatch = $derived(isAdmin() && node?.active === 'bm' && modeInfo?.connection === 'homebrew');
+  $effect(() => { if (bmWatch) return trackBM(); });
+  const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
+  const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
+  const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
+  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
+  const single = $derived(known && !views.length ? lineFor(0, node?.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting') ? node.mode.target : undefined, modeInfo?.last, node?.mode?.state) : undefined);
   /** A local station is transmitting into the receiver and its audio goes to the active mode. */
   const localTx = $derived(!!node?.radio.rxActive && !!node?.active);
   const live = $derived(localTx && node?.active ? 'local' : slotRows.length ? slotsLive(slotRows) : talker || app.nowcalling?.current ? 'remote' : undefined);
@@ -148,28 +158,36 @@
         {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
         {#each views as v (v.slot)}
         {@const r = v.linked}
-        {#if r}
-          <div class="space-y-0.5" data-testid="slot-row" data-slot={r.slot}>
+        {@const ln = known ? lineFor(v.slot, r?.target, v.last, node.mode?.state) : undefined}
+        {@const sr = r ?? node.mode?.slots?.find((x) => x.slot === v.slot)}
+        {#if r || ln?.kind === 'statics'}
+          <div class="space-y-0.5" data-testid="slot-row" data-slot={v.slot}>
             <div class="flex items-center gap-2">
-              <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</div>
-              {#if op}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label="Disconnect TS{r.slot}" onclick={() => unlinkSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+              <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{ln ? ln.text : `${targetText(r?.target)} · TS${v.slot}`}{#if ln?.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
+              {#if op && r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label={ln?.disconnect ?? `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
+              {#if op && ln?.reconnect}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" onclick={() => reconnect(lt, v.slot)}>Reconnect</button>{/if}
             </div>
-            <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={r.talker ? (slotLocal(r) ? 'local' : 'remote') : undefined} aria-live="polite">
-              <Mic size={14} class="shrink-0 {r.talker ? (slotLocal(r) ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
-              {#if r.talker}<span class="min-w-0 truncate">{@render talkerName(r.talker)}</span>{:else}<span class="text-muted">Nobody is talking</span>{/if}
+            <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined} aria-live="polite">
+              <Mic size={14} class="shrink-0 {sr?.talker ? (slotLocal(sr) ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
+              {#if sr?.talker}<span class="min-w-0 truncate">{@render talkerName(sr.talker)}</span>{:else}<span class="text-muted">Nobody is talking</span>{/if}
             </div>
           </div>
         {:else}
           <div class="flex items-center gap-2 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
             <div class="min-w-0 flex-1 truncate text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}{#if v.last}{' · '}Last: <span class="font-mono">{targetTag(modeInfo) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span>{/if}</div>
-            {#if op && v.last}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
+            {#if op && v.last && (!ln || ln.reconnect)}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
           </div>
         {/if}
         {:else}
         <div class="flex items-center gap-2">
+          {#if single && single.kind !== 'idle'}
+            <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="mode-target">{single.text}{#if single.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
+            {#if op && single.disconnect}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" aria-label={single.disconnect} onclick={unlink}><Unplug size={12} aria-hidden="true" />{single.disconnect}</button>{/if}
+          {:else}
           <div class="min-w-0 flex-1 truncate text-sm {node.mode?.target ? 'font-mono' : 'text-muted'}" data-testid="mode-target">{node.mode?.target ? targetText(node.mode.target) : node.active ? 'No target' : 'Pick a mode on the Modes page.'}</div>
           {#if op && node.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting')}
             <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
+          {/if}
           {/if}
         </div>
         <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={live} aria-live="polite">

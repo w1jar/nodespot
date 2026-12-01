@@ -1,5 +1,5 @@
 // The BrandMeister and TGIF talkgroup name lists (GET /api/hostlists?mode=bmtg|tgiftg), fetched once per page load and shared by the
-// connect box and the BrandMeister card. A failed fetch (not downloaded yet) is tried again after a minute.
+// input row and the Talkgroups list. A failed fetch (not downloaded yet) is tried again after a minute.
 import { api } from './api';
 import { tgListMode } from './hostlists';
 import type { HostItem } from './types';

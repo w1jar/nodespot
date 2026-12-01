@@ -272,7 +272,7 @@ var defs = []def{
 			dmrSlotField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
-			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Static Talkgroups card when you save."),
+			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Talkgroups list on the Modes page when you save."),
 		},
 	},
 	{

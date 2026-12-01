@@ -143,7 +143,7 @@ export function tgLabel(it: HostItem): string {
 /**
  * The talkgroups matching typed text, best first. Digits match the start of the number (an exact number first);
  * words must all appear in the number or the name, so "usa" finds "3100 USA" and "world" finds "91 World-wide".
- * Empty text lists the first entries. A bare number that is not in the list is still accepted by the connect box.
+ * Empty text lists the first entries. A bare number that is not in the list is still accepted by the input row.
  */
 export function tgSearch(items: readonly HostItem[], text: string, limit = 50): HostItem[] {
   const t = text.trim().toLowerCase();

@@ -1,0 +1,158 @@
+// Pure helpers of the one target list on the Modes page and of the compact slot status lines (Modes and the Dashboard).
+// The list is the favorites of a mode, plus its static talkgroups on BrandMeister (Homebrew) and DMR+. A slot line says what a slot
+// listens to: the tuned talkgroup (Dynamic, or Static when it is one) and the statics, so a slot with statics is never "Not connected"
+// while the mode is logged in.
+import { rowGroup, keepText } from './bm.ts';
+import { dmrDuplex, dmrSlot } from './dmr.ts';
+import { effectiveSlot, hasSlots, targetText } from './modes.ts';
+import type { BMState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+
+/** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
+export interface StaticEntry { slot: number; tg: number; kind: 'static' | 'auto' }
+
+/** BrandMeister over Homebrew and DMR+ keep statics; no other mode does. */
+export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined): boolean =>
+  info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew');
+
+/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm (administrators), so not before that is loaded. */
+export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): boolean =>
+  info?.name === 'dmr' || (hasStatics(info) && !!bm);
+
+/** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (static and auto-static). */
+export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): StaticEntry[] {
+  if (info?.name === 'dmr') return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
+  if (hasStatics(info) && bm) {
+    return (bm.subscriptions ?? []).filter((s) => s.kind === 'static' || s.kind === 'autostatic').map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: s.kind === 'static' ? 'static' as const : 'auto' as const }));
+  }
+  return [];
+}
+
+/** The rows show a slot (TS1/TS2) when the mode runs on both slots, or DMR+ keeps each static on its own slot. */
+export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDuplex'> | undefined): boolean => hasSlots(info) || (info?.name === 'dmr' && dmrDuplex(info));
+
+export type RowKind = 'static' | 'auto' | 'dynamic';
+/** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */
+export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; draft?: boolean; name?: string }
+
+const groupOf = (target: string): number => (/^\d+$/.test(target.trim()) ? Number(target.trim()) : 0);
+
+export interface MergeOpts { slotted: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number }
+
+/** A target that is not a favorite or a static but belongs in the list: the one linked now, or the one typed in the input row (draft). */
+export interface Extra { target: string; slot: number; name?: string; draft?: boolean }
+
+/**
+ * The favorites plus the statics, one row per slot and target. Order: the statics first (by slot, then talkgroup), then the other favorites in the
+ * order given (pinned first, as the server keeps them), then the extras (linked, then typed) that are in neither.
+ */
+export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEntry[], opts: MergeOpts, extras: readonly Extra[] = []): ListRow[] {
+  const show = (apiSlot: number) => (opts.slotted ? apiSlot : 0);
+  const rows = new Map<string, ListRow>();
+  const sorted = [...statics].sort((a, b) => show(a.slot) - show(b.slot) || a.tg - b.tg || a.slot - b.slot);
+  for (const s of sorted) {
+    const slot = show(s.slot), key = `${slot}:${s.tg}`;
+    const had = rows.get(key);
+    if (had) { if (s.kind === 'static' && had.kind === 'auto') had.kind = 'static'; continue; }
+    rows.set(key, { key, slot, apiSlot: s.slot, target: String(s.tg), tg: s.tg, kind: s.kind });
+  }
+  const statRows = [...rows.values()];
+  for (const f of favs) {
+    const slot = opts.slotted ? effectiveSlot(f.slot) : 0, target = f.target.trim(), key = `${slot}:${target}`;
+    const had = rows.get(key);
+    if (had) { had.fav ??= f; continue; }
+    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f });
+  }
+  for (const x of extras) {
+    const target = x.target.trim();
+    if (!target) continue;
+    const slot = opts.slotted ? effectiveSlot(x.slot) : 0, key = `${slot}:${target}`;
+    const had = rows.get(key);
+    if (had) { if (x.name && !had.name) had.name = x.name; continue; }
+    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', ...(x.draft ? { draft: true } : {}), ...(x.name ? { name: x.name } : {}) });
+  }
+  const isStatRow = (r: ListRow) => statRows.includes(r);
+  return [...statRows, ...[...rows.values()].filter((r) => !isStatRow(r))];
+}
+
+/** The plural of a target label for the list heading: "Talkgroup" is "Talkgroups", "Node" is "Nodes". */
+export function pluralLabel(label: string | undefined): string {
+  const l = (label || 'Target').trim();
+  return /(s|x|ch|sh)$/i.test(l) ? `${l}es` : /[^aeiou]y$/i.test(l) ? `${l.slice(0, -1)}ies` : `${l}s`;
+}
+
+/** The line of an empty list. */
+export function emptyListText(label: string | undefined, canStar: boolean, withLock: boolean): string {
+  const noun = pluralLabel(label).toLowerCase();
+  return canStar ? `No ${noun} yet. Type one above, then star${withLock ? ' or lock' : ''} it.` : `No ${noun} yet.`;
+}
+
+/** The badge of a row. Modes with statics: Static, Auto-static, or Dynamic (with the countdown of the linked BrandMeister row). Others: only the linked row has one. */
+export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; detail?: string; state?: ModeState }): string {
+  if (kind === 'static') return 'Static';
+  if (kind === 'auto') return 'Auto-static';
+  if (o.statics) return o.linked && o.bm ? keepText(o.detail, false) : 'Dynamic';
+  return o.linked ? (o.state === 'connecting' ? 'Connecting' : 'Connected') : '';
+}
+
+/** The lock button's tooltip and label for a BrandMeister or DMR+ row. */
+export function lockLabel(slotted: boolean, slot: number, tg: number, isStatic: boolean): string {
+  const at = slotted ? ` ${isStatic ? 'from' : 'on'} TS${slot}` : '';
+  return isStatic ? `Remove static TG ${tg}${at}` : `Make TG ${tg} static${at}`;
+}
+export const AUTO_STATIC_TIP = 'Auto-static comes from your BrandMeister profile; change it in SelfCare';
+export const DMR_LOCK_TIP = 'DMR+ logs in again, so the link drops briefly';
+export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups.';
+
+// ---- The compact slot line.
+
+/** "Static TG 91", "Static TG 91, TG 93", truncated to `max` talkgroups with "+N" for the rest. */
+export function staticsText(tgs: readonly number[], max = 2): string {
+  if (!tgs.length) return '';
+  const shown = tgs.slice(0, max).map((t, i) => (i === 0 ? `Static TG ${t}` : `TG ${t}`)).join(', ');
+  return tgs.length > max ? `${shown} +${tgs.length - max}` : shown;
+}
+
+/** Is the mode logged in (it can carry statics)? */
+export const loggedIn = (state: ModeState | undefined): boolean => state === 'ready' || state === 'connected' || state === 'connecting';
+
+export interface SlotLineIn {
+  /** 1 or 2 on a per-slot mode, 0 on a single line. */
+  slot: number;
+  /** The statics of the slot (every static on a single line). */
+  statics: readonly number[];
+  /** What is tuned on the slot, if anything. */
+  tuned?: Target;
+  /** The last talkgroup of the slot. */
+  last?: Target;
+  state: ModeState | undefined;
+}
+export interface SlotLine {
+  text: string;
+  /** What the slot holds: a tuned talkgroup, only statics, or nothing. */
+  kind: 'tuned' | 'statics' | 'idle';
+  /** The tuned talkgroup is itself a static. */
+  tunedStatic: boolean;
+  /** "Listening": the slot has statics and nothing tuned. */
+  listening: boolean;
+  /** The Disconnect button's label: only a tuned dynamic talkgroup can be disconnected (a static is removed with its lock). */
+  disconnect?: string;
+  /** The last target to offer Reconnect for: it was dynamic (not a static) and nothing is tuned. */
+  reconnect?: Target;
+}
+
+/** The text and buttons of a slot (or of the single line of a mode with no slots) of a mode with statics. */
+export function slotLine(i: SlotLineIn): SlotLine {
+  const lead = i.slot ? `TS${i.slot} · ` : '';
+  const up = loggedIn(i.state);
+  const group = rowGroup(i.tuned), lastGroup = rowGroup(i.last);
+  const lastDynamic = i.last && !(lastGroup && i.statics.includes(lastGroup)) ? i.last : undefined;
+  if (i.tuned) {
+    const tunedStatic = !!group && i.statics.includes(group);
+    const name = group ? `TG ${group}` : targetText(i.tuned);
+    const others = staticsText(i.statics.filter((t) => t !== group));
+    const text = `${lead}${name} ${tunedStatic ? 'Static' : 'Dynamic'}${others ? ` · ${others}` : ''}`;
+    return { text, kind: 'tuned', tunedStatic, listening: false, ...(tunedStatic ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
+  }
+  if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
+  return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
+}

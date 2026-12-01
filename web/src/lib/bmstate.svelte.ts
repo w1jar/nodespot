@@ -1,4 +1,4 @@
-// The BrandMeister state (GET /api/bm) shared by the BrandMeister SelfCare card and the Static toggles on the mode card, so the page asks once.
+// The BrandMeister state (GET /api/bm) shared by the Talkgroups list and the slot rows of the Modes page and the Dashboard, so the page asks once.
 // trackBM() starts the polling for as long as the caller wants it (several callers share one timer): at once, every 15 s while the tab is
 // visible and when the tab becomes visible again. The node answers from its 60 second cache, so BrandMeister is asked at most once a minute.
 import { api, ApiError } from './api';
