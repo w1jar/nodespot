@@ -442,6 +442,26 @@ func TestTuneUnlink(t *testing.T) {
 	})
 }
 
+// DropDynamics sends a kerchunk to TG 4000 on the slot it is given and keeps
+// the tuned talkgroup.
+func TestDropDynamics(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	var dd network.DynamicDropper = n
+	if err := dd.DropDynamics(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "drop", func() bool {
+		ds := dmrdTo(m, 0)
+		return len(ds) > 1 && ds[len(ds)-1].Dst == 4000 && ds[len(ds)-1].DType == dtTerminator
+	})
+	ds := dmrdTo(m, 0)
+	if ds[0].Dst != 4000 || ds[0].Slot != 1 || ds[0].DType != dtVoiceHeader {
+		t.Fatalf("first %+v", ds[0])
+	}
+}
+
 func TestTuneBeforeLoginAndNoKerchunk(t *testing.T) {
 	m := newMaster(t)
 	m.setSilent(true)

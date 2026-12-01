@@ -6,7 +6,11 @@ import (
 	"strings"
 	"time"
 
+	"context"
+
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -41,7 +45,16 @@ type dynamicTimer struct {
 	// facts is the last BrandMeister profile and when it was fetched.
 	facts   []bmapi.Subscription
 	factsAt time.Time
+	// cleanAt is when this node emptied a slot's dynamics (a kerchunk to
+	// TG 4000 or Drop dynamics); the slot holds only the key-ups since. A
+	// login forgets it.
+	cleanAt map[int]time.Time
 }
+
+// profileLag is how long BrandMeister's profile may lag behind a change: a
+// fetch made less than this after a local change on a slot says nothing
+// sure of that slot.
+const profileLag = 30 * time.Second
 
 // slotsMatch is true when two slots may be the same one (0 is the mode's own
 // slot or every slot, so it matches any).
@@ -228,7 +241,13 @@ func (m *Mode) BMDropped(slot int) {
 	if m.dyn.dropped == nil {
 		m.dyn.dropped = map[int]time.Time{}
 	}
-	m.dyn.dropped[slot] = m.Now()
+	now := m.Now()
+	m.dyn.dropped[slot] = now
+	for _, s := range []int{1, 2} {
+		if slotsMatch(slot, s) {
+			m.dyn.markClean(s, now)
+		}
+	}
 	m.mu.Unlock()
 }
 
@@ -266,4 +285,164 @@ func (m *Mode) statusDetail(st mode.Status) string {
 		return c + " · " + d
 	}
 	return d
+}
+
+// markClean notes that slot holds no dynamic talkgroup at now: the key-ups
+// on it are forgotten, and so are its dynamic entries of the profile.
+func (t *dynamicTimer) markClean(slot int, now time.Time) {
+	if t.cleanAt == nil {
+		t.cleanAt = map[int]time.Time{}
+	}
+	t.cleanAt[slot] = now
+	for k := range t.last {
+		if k.slot == slot {
+			delete(t.last, k)
+		}
+	}
+	kept := make([]bmapi.Subscription, 0, len(t.facts))
+	for _, f := range t.facts {
+		if f.Kind != bmapi.KindDynamic || f.Slot != slot {
+			kept = append(kept, f)
+		}
+	}
+	t.facts = kept
+}
+
+// dynamicsOn is what the node knows of the dynamic talkgroups on slot: has is
+// true when tg is one of them, others when another one may be, and known
+// when the node can tell that there are no others (others false). It knows
+// from a fresh profile (BMFactsFresh) or from the slot having been emptied
+// by this node, plus the local key-ups since; with neither, it does not know.
+func (t *dynamicTimer) dynamicsOn(slot int, tg uint32, now time.Time) (has, others, known bool) {
+	clean := t.cleanAt[slot]
+	since := clean
+	if !t.factsAt.IsZero() && now.Sub(t.factsAt) < BMFactsFresh && t.factsAt.Sub(clean) >= profileLag {
+		known = true
+		since = t.factsAt.Add(-profileLag)
+		for _, f := range t.facts {
+			if f.Kind != bmapi.KindDynamic || !slotsMatch(f.Slot, slot) {
+				continue
+			}
+			if f.Talkgroup == int(tg) {
+				has = true
+			} else {
+				others = true
+			}
+		}
+	} else if !clean.IsZero() {
+		known = true
+	}
+	for k, v := range t.last {
+		if k.slot != slot || v.Before(since) || now.Sub(v) >= DynamicHold {
+			continue
+		}
+		if k.tg == tg {
+			has = true
+		} else {
+			others = true
+		}
+	}
+	return has, others, known
+}
+
+// staticOn is true when the last fetch (at most StaticFactsFresh old) says
+// tg is static on slot.
+func (t *dynamicTimer) staticOn(tg uint32, slot int, now time.Time) bool {
+	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= StaticFactsFresh {
+		return false
+	}
+	for _, f := range t.facts {
+		if f.Kind == bmapi.KindStatic && f.Talkgroup == int(tg) && f.Slot == slot {
+			return true
+		}
+	}
+	return false
+}
+
+// dropPlan is what a tune of tg on slot drops first: other is the slot where
+// tg is dynamic too (0: none), own is true when slot may hold dynamics
+// besides tg.
+type dropPlan struct {
+	other int
+	own   bool
+}
+
+func (t *dynamicTimer) plan(tg uint32, slot int, now time.Time) dropPlan {
+	if (slot != 1 && slot != 2) || t.staticOn(tg, slot, now) {
+		return dropPlan{}
+	}
+	var p dropPlan
+	if has, _, _ := t.dynamicsOn(3-slot, tg, now); has {
+		p.other = 3 - slot
+	}
+	_, others, known := t.dynamicsOn(slot, tg, now)
+	p.own = !known || others
+	return p
+}
+
+// dropBeforeTune keeps one dynamic talkgroup per slot of BrandMeister over
+// Homebrew on both slots of a duplex hat: before the kerchunk that tunes tg
+// on nt.Slot, a kerchunk to TG 4000 drops the other dynamics of that slot
+// (skipped when the node knows there are none), and another one on the
+// other slot when tg is dynamic there, so it moves rather than doubles.
+// Statics are not touched. It does nothing when the tune sends no kerchunk
+// (tune_kerchunk off, or tg already static on the slot), for any other mode
+// or connection, and returns whether it dropped anything.
+func (m *Mode) dropBeforeTune(ctx context.Context, n network.Network, nt ctl.Target) bool {
+	if !m.d.homebrewBM(m.env, m.s) || !m.env.RFBothSlots || nt.Private || nt.TG == 0 || nt.TG == unlinkTG ||
+		(nt.Slot != 1 && nt.Slot != 2) || m.cfg.Options["tune_kerchunk"] == "false" {
+		return false
+	}
+	dd, ok := n.(network.DynamicDropper)
+	if !ok {
+		return false
+	}
+	m.mu.Lock()
+	p := m.dyn.plan(nt.TG, nt.Slot, m.Now())
+	m.mu.Unlock()
+	log := m.env.Logger()
+	did := false
+	drop := func(slot int) bool {
+		if err := dd.DropDynamics(ctx, slot); err != nil {
+			log.Warn("BrandMeister: dropping dynamics on TS"+strconv.Itoa(slot)+" failed", "err", err)
+			return false
+		}
+		m.mu.Lock()
+		m.dyn.markClean(slot, m.Now())
+		m.mu.Unlock()
+		did = true
+		select { // a short pause so the next transmission is a separate call
+		case <-ctx.Done():
+		case <-time.After(m.opt.DropGap):
+		}
+		return ctx.Err() == nil
+	}
+	if p.other != 0 {
+		log.Info(fmt.Sprintf("BrandMeister: TG %d moved from TS%d to TS%d", nt.TG, p.other, nt.Slot))
+		if !drop(p.other) {
+			return did
+		}
+	}
+	if p.own {
+		log.Info(fmt.Sprintf("BrandMeister: dropping dynamics on TS%d before tuning TG %d", nt.Slot, nt.TG))
+		drop(nt.Slot)
+	}
+	return did
+}
+
+// OnBMChange sets the function called after a tune dropped dynamic
+// talkgroups on BrandMeister, so the node can fetch the profile again.
+func (m *Mode) OnBMChange(f func()) {
+	m.mu.Lock()
+	m.onBMChange = f
+	m.mu.Unlock()
+}
+
+func (m *Mode) bmChanged() {
+	m.mu.Lock()
+	f := m.onBMChange
+	m.mu.Unlock()
+	if f != nil {
+		f()
+	}
 }

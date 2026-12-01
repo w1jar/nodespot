@@ -24,6 +24,7 @@ const DefaultMD380 = "127.0.0.1:2470"
 const (
 	DefaultRxSilence = 1500 * time.Millisecond // a received call with no voice this long ends
 	DefaultTxTimeout = 300 * time.Millisecond  // a transmission with no audio this long ends
+	DefaultDropGap   = 250 * time.Millisecond  // pause after a kerchunk that drops dynamics
 	DefaultLoginWait = 12 * time.Second        // how long a connect shows "waiting for login" before an error
 	stopWait         = 3 * time.Second
 	// settleWait bounds how long a call after an RF retune waits for the
@@ -50,6 +51,10 @@ type Options struct {
 	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
+	// DropGap is the pause between the kerchunk that drops the dynamic
+	// talkgroups of a BrandMeister slot and the next transmission
+	// (DefaultDropGap).
+	DropGap time.Duration
 }
 
 // netEvent is what the network's Sink reports, queued for the mode's loop.
@@ -136,6 +141,8 @@ type Mode struct {
 	txLast time.Time
 	// onRetune is told of a retune or unlink that an RF call caused.
 	onRetune func(*mode.Target)
+	// onBMChange is told that a tune dropped dynamics on BrandMeister.
+	onBMChange func()
 	// rfTalk is true while the transmission is an RF call's (SendHeader)
 	// and its talker is shown.
 	rfTalk bool
@@ -198,6 +205,9 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 	}
 	if opt.LoginWait <= 0 {
 		opt.LoginWait = DefaultLoginWait
+	}
+	if opt.DropGap <= 0 {
+		opt.DropGap = DefaultDropGap
 	}
 	if opt.Tick <= 0 {
 		opt.Tick = audio.FrameDuration
@@ -280,6 +290,12 @@ func (m *Mode) Start(context.Context) error {
 // Connect tunes the network to t. A DMR network that has not logged in
 // yet tunes once it has.
 func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
+	return m.connect(ctx, t, true)
+}
+
+// connect is Connect; drop is false for an RF call's retune, which keeps
+// the dynamic talkgroups as the radio left them.
+func (m *Mode) connect(ctx context.Context, t mode.Target, drop bool) error {
 	if m.env.RFBothSlots && m.env.RFSlot != 0 {
 		t.Slot = m.env.RFSlot // one slot only: a target's own slot does not count
 	}
@@ -313,11 +329,18 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		m.SetState(mode.StateConnecting, "waiting for login", "")
 		return nil
 	}
-	return m.tune(ctx, n, tt, nt)
+	return m.tune(ctx, n, tt, nt, drop)
 }
 
-func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
+// tune links the network to nt. drop is true for a tune from the operator
+// (not for an RF call's retune): BrandMeister over Homebrew then keeps one
+// dynamic talkgroup per slot (see dropBeforeTune).
+func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target, drop bool) error {
 	m.SetState(mode.StateConnecting, "linking to "+m.describe(t), "")
+	dropped := false
+	if drop {
+		dropped = m.dropBeforeTune(ctx, n, nt)
+	}
 	if err := n.Tune(ctx, nt); err != nil {
 		msg := fmt.Sprintf("link to %s: %v", m.describe(t), err)
 		m.SetState(mode.StateError, "", msg)
@@ -329,6 +352,9 @@ func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ct
 		if m.cfg.Options["tune_kerchunk"] != "false" {
 			m.noteKeyUp(nt.TG, nt.Slot, nt.Private)
 		}
+	}
+	if dropped {
+		m.bmChanged()
 	}
 	return nil
 }
@@ -710,13 +736,16 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 		if m.d.login {
 			m.mu.Lock()
 			first := !m.loggedIn
+			if first {
+				m.dyn.cleanAt = nil // a new login: what the slots held is not known
+			}
 			m.loggedIn, m.pending = true, false
 			m.mu.Unlock()
 			if first {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
 			if tgt != nil && pending {
-				_ = m.tune(ctx, n, *tgt, nt)
+				_ = m.tune(ctx, n, *tgt, nt, true)
 			} else if tgt == nil {
 				m.SetState(mode.StateReady, detail, "")
 			}
@@ -1023,7 +1052,7 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 		t.Slot = from.Slot
 	}
 	log.Info(m.d.name+": retuned from RF", "from", fromName(from), "to", describe(t))
-	if err := m.Connect(context.Background(), t); err != nil {
+	if err := m.connect(context.Background(), t, false); err != nil {
 		return false, err
 	}
 	m.mu.Lock()

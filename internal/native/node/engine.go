@@ -82,6 +82,10 @@ type Options struct {
 	// BMKeepTick is how often the BrandMeister background fetch looks at
 	// whether one is due (default 5 seconds).
 	BMKeepTick time.Duration
+	// BMRefetchDelay is how long after a tune that dropped BrandMeister
+	// dynamics the card's profile is fetched again (default 5 seconds: the
+	// profile lags behind a change).
+	BMRefetchDelay time.Duration
 	// StopTimeout bounds how long a mode switch waits for the old mode.
 	StopTimeout time.Duration
 }
@@ -367,6 +371,9 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	e.modes[n] = in
 	if r, ok := m.(mode.Retuner); ok {
 		r.OnRetune(func(t *mode.Target) { go e.retuned(in, t) })
+	}
+	if r, ok := m.(interface{ OnBMChange(func()) }); ok && n == mode.BM {
+		r.OnBMChange(func() { go e.bmRefetch(ctx) })
 	}
 	var bg sync.WaitGroup
 	if b, ok := m.(mode.Background); ok {
