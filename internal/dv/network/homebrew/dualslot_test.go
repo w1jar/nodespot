@@ -3,6 +3,7 @@ package homebrew
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 )
@@ -31,12 +32,23 @@ func TestDualSlotTargets(t *testing.T) {
 	if err := n.UnlinkSlot(ctx, 1); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "unlink kerchunk", func() bool { return len(dmrdTo(m, 0)) > base+1 })
-	for _, d := range dmrdTo(m, 0)[base:] {
-		if d.Dst != 4000 || d.Slot != 1 {
-			t.Fatalf("unlink frame to %d on TS%d", d.Dst, d.Slot)
+	// The tune kerchunk to 3100 may still be going out: look at the
+	// unlink frames only.
+	unlinks := func() (n int) {
+		for _, d := range dmrdTo(m, 0)[base:] {
+			if d.Dst == 4000 {
+				if d.Slot != 1 {
+					t.Fatalf("unlink frame on TS%d", d.Slot)
+				}
+				n++
+			}
 		}
+		return n
 	}
+	waitFor(t, "unlink kerchunk", func() bool {
+		ds := dmrdTo(m, 0)
+		return unlinks() > 1 && ds[len(ds)-1].Dst == 4000 && ds[len(ds)-1].DType == dtTerminator
+	})
 	n.mu.Lock()
 	t1, t2, cur := n.slotT[1], n.slotT[2], n.target
 	n.mu.Unlock()
@@ -50,6 +62,7 @@ func TestDualSlotTargets(t *testing.T) {
 	n.mu.Lock()
 	cur = n.target
 	n.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
 	if cur != nil || len(dmrdTo(m, 0)) != base {
 		t.Fatalf("forget: target %+v, %d frames sent", cur, len(dmrdTo(m, 0))-base)
 	}
