@@ -369,6 +369,28 @@ func (m *Mode) describe(t mode.Target) string {
 // Disconnect unlinks: a DMR network drops its talkgroup, a reflector
 // network leaves the reflector.
 func (m *Mode) Disconnect(ctx context.Context) error {
+	return m.disconnect(ctx, false)
+}
+
+// DisconnectQuiet is Disconnect without telling the master: a Homebrew
+// network forgets its target and sends no kerchunk to the unlink talkgroup.
+// The caller has cleared the master's side already (BrandMeister API). It
+// returns ErrNoQuietDisconnect, changing nothing, when the network cannot.
+func (m *Mode) DisconnectQuiet(ctx context.Context) error {
+	m.mu.Lock()
+	_, ok := m.n.(network.Forgetter)
+	m.mu.Unlock()
+	if !ok {
+		return ErrNoQuietDisconnect
+	}
+	return m.disconnect(ctx, true)
+}
+
+// ErrNoQuietDisconnect is returned by DisconnectQuiet for a network that
+// cannot forget its target silently.
+var ErrNoQuietDisconnect = errors.New("dv: the network cannot unlink silently")
+
+func (m *Mode) disconnect(ctx context.Context, quiet bool) error {
 	m.mu.Lock()
 	n := m.n
 	m.target, m.pending = nil, false
@@ -379,7 +401,12 @@ func (m *Mode) Disconnect(ctx context.Context) error {
 	if n == nil {
 		return nil
 	}
-	err := n.Unlink(ctx)
+	var err error
+	if f, ok := n.(network.Forgetter); ok && quiet {
+		err = f.Forget(ctx)
+	} else {
+		err = n.Unlink(ctx)
+	}
 	if in {
 		m.SetState(mode.StateReady, "", "")
 	} else {

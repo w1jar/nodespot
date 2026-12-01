@@ -652,6 +652,17 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	return nil // not logged in yet: relink() does it after login
 }
 
+// Forget forgets the target without sending anything: no kerchunk to
+// unlink_tg, which BrandMeister answers with a spoken "not linked". The
+// caller has already cleared the master's side (the BrandMeister API's drop
+// of the dynamic talkgroups).
+func (n *Net) Forget(_ context.Context) error {
+	n.mu.Lock()
+	n.target = nil
+	n.mu.Unlock()
+	return nil
+}
+
 // Unlink forgets the target and sends a kerchunk to unlink_tg (default 4000).
 func (n *Net) Unlink(ctx context.Context) error {
 	n.mu.Lock()

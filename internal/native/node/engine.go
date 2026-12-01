@@ -82,6 +82,11 @@ type Options struct {
 	// BMKeepTick is how often the BrandMeister background fetch looks at
 	// whether one is due (default 5 seconds).
 	BMKeepTick time.Duration
+	// BMRefetchDelay is how long after a tune that dropped the old slot's
+	// BrandMeister dynamics the profile is read again to check that the new
+	// talkgroup is subscribed (default 5 seconds: the profile lags behind a
+	// change).
+	BMRefetchDelay time.Duration
 	// StopTimeout bounds how long a mode switch waits for the old mode.
 	StopTimeout time.Duration
 }
@@ -529,8 +534,15 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	}
 	t = e.withSlot(in, t)
 	var connErr error
+	var verify *bmVerify
 	if t != nil {
+		if explicit && old == in {
+			verify = e.bmBeforeTune(ctx, in, t)
+		}
 		connErr = in.m.Connect(ctx, *t)
+		if verify != nil && connErr == nil {
+			go e.bmVerifyTune(verify)
+		}
 		var blocked *mode.SlotBlockedError
 		if errors.As(connErr, &blocked) {
 			connErr = blocked // the operator's message as it is
@@ -603,8 +615,14 @@ func (e *Engine) Disconnect(ctx context.Context) error {
 	if in == nil {
 		return errors.New("no mode is active")
 	}
-	if err := in.m.Disconnect(ctx); err != nil {
-		return fmt.Errorf("disconnecting %s: %w", in.name, err)
+	quiet, qerr := e.bmQuietDisconnect(ctx, in)
+	if qerr != nil {
+		return fmt.Errorf("disconnecting %s: %w", in.name, qerr)
+	}
+	if !quiet {
+		if err := in.m.Disconnect(ctx); err != nil {
+			return fmt.Errorf("disconnecting %s: %w", in.name, err)
+		}
 	}
 	// An explicit disconnect: keep the target for "Last" and Reconnect, but
 	// do not come back to it on activation.

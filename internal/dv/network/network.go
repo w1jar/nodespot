@@ -86,6 +86,14 @@ type Settler interface {
 	WaitTuned(ctx context.Context) error
 }
 
+// Forgetter is implemented by a network that can drop its target without
+// telling the master (the Homebrew client sends no kerchunk to the unlink
+// talkgroup). It is for a caller that has already cleared the master's side
+// by other means, such as the BrandMeister API.
+type Forgetter interface {
+	Forget(ctx context.Context) error
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

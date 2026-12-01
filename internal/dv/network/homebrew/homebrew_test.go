@@ -442,6 +442,35 @@ func TestTuneUnlink(t *testing.T) {
 	})
 }
 
+// Forget drops the target and sends nothing: no kerchunk to TG 4000.
+func TestForgetSendsNoKerchunk(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if err := n.Tune(context.Background(), ctl.Target{TG: 1997}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "kerchunk", func() bool {
+		ds := dmrdTo(m, 0)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	before := len(dmrdTo(m, 0))
+	var f network.Forgetter = n
+	if err := f.Forget(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	ds := dmrdTo(m, 0)
+	if len(ds) != before {
+		t.Fatalf("Forget sent %d packets, last %+v", len(ds)-before, ds[len(ds)-1])
+	}
+	for _, d := range ds {
+		if d.Dst == 4000 {
+			t.Fatalf("TG 4000 sent: %+v", d)
+		}
+	}
+}
+
 func TestTuneBeforeLoginAndNoKerchunk(t *testing.T) {
 	m := newMaster(t)
 	m.setSilent(true)
