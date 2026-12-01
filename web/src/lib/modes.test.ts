@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import { reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
@@ -159,6 +159,14 @@ test('needsVocoder with the mmdvm preset: never, and RF calls are not passed to 
   assert.equal(rfNotPassedText(undefined, 'mmdvm'), '');
 });
 
+test('Parrot on a DMR hat: the node says the radio reaches it, so no RF badge and no vocoder', () => {
+  const off = { installed: false, active: false, needed: [], supported: true };
+  const parrot: ModeInfo = { name: 'echotest', title: 'Parrot', configured: true, active: false, needsAmbe: false, radio: 'DMR' };
+  assert.equal(rfNotPassedText(parrot, 'mmdvm', 'dmr'), '');
+  assert.equal(radioLine(parrot), 'Radio: DMR');
+  assert.equal(needsVocoder(parrot, off, 'mmdvm'), false);
+});
+
 test('needsVocoder with the mmdvm preset: only the modes a DMR radio reaches through the vocoder', () => {
   const off = { installed: false, active: false, needed: [], supported: true };
   const on = { installed: true, active: true, needed: [], supported: true };
@@ -245,7 +253,7 @@ test('linkStatsText shows EchoLink packet counters', () => {
 
 // ---- The Modes page helpers.
 import { visibleModes, hiddenModes, pickerModes, toggleHidden } from './modes.ts';
-import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, targetValue, modeChip, favoritesInOrder, movedIds, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
+import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, movedIds, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
 
 const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, info: null, ...over });
 
@@ -264,6 +272,7 @@ test('each mode gets the right kind of target picker', () => {
   assert.equal(pickerKind(m('echolink')), 'nodes');
   assert.equal(pickerKind(m('ysf', true)), 'hosts');
   assert.equal(pickerKind(m('m17', true)), 'hosts');
+  assert.equal(pickerKind(m('m17')), 'hosts');
   assert.equal(pickerKind(m('bm')), 'talkgroups');
   assert.equal(pickerKind(m('tgif')), 'talkgroups');
   assert.equal(pickerKind(m('dmr')), 'plain');
@@ -279,6 +288,10 @@ test('the M17 target joins the reflector and the module', () => {
   assert.equal(m17Tune('nonsense', 'C'), '');
   assert.deepEqual(m17Split('M17-XXX C'), { reflector: 'M17-XXX', module: 'C' });
   assert.equal(m17Split('M17-XXX'), null);
+  assert.deepEqual(m17Pick('m17-xxx', 'D'), { reflector: 'M17-XXX', module: 'D' });
+  assert.deepEqual(m17Pick('M17-XXX B', 'D'), { reflector: 'M17-XXX', module: 'B' });
+  assert.equal(m17Pick('junk', 'D'), null);
+  assert.equal(m17Pick('M17-XXXX', 'D'), null);
   assert.equal(targetValue('m17', 'M17-XXX', 'D'), 'M17-XXX D');
   assert.equal(targetValue('bm', ' 91 ', 'D'), '91');
 });
@@ -570,4 +583,12 @@ test('vocoderInstallText: says what waits with an MMDVM hat', () => {
     assert.doesNotMatch(t, /have no voice/);
   }
   for (const hat of ['ysf', 'nxdn', 'p25']) assert.equal(vocoderInstallText('mmdvm', hat), "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.");
+});
+
+test('reconnectLabel names the target', () => {
+  assert.equal(reconnectLabel({ targetLabel: 'Talkgroup' } as ModeInfo, { id: '92' }), 'Reconnect TG 92');
+  assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301', name: 'M17-123' }), 'Reconnect M17-123');
+  assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301' }), 'Reconnect 12301');
+  assert.equal(reconnectLabel({ targetLabel: 'Node' } as ModeInfo, { id: '1999', name: 'W1AW' }), 'Reconnect 1999');
+  assert.equal(reconnectLabel(undefined, undefined), 'Reconnect');
 });

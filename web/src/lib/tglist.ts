@@ -156,3 +156,23 @@ export function slotLine(i: SlotLineIn): SlotLine {
   if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
   return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
 }
+
+// ---- The action button of a list row.
+
+/** What a row's button does: Connect, Disconnect (a linked dynamic row), a disabled Linked (a linked static: it is removed with its lock), or no button. */
+export type RowAction = 'connect' | 'disconnect' | 'linked' | 'none';
+
+export function rowAction(o: { kind: RowKind; linked: boolean; canOperate: boolean }): RowAction {
+  if (!o.canOperate) return 'none';
+  if (!o.linked) return 'connect';
+  return o.kind === 'dynamic' ? 'disconnect' : 'linked';
+}
+
+/** Does a row stand for the target `id`? An M17 row may carry a module after the reflector ("M17-123 B"). */
+export const rowIsTarget = (rowTarget: string, id: string, m17 = false): boolean => {
+  const a = rowTarget.trim().toUpperCase(), b = id.trim().toUpperCase();
+  return !!b && (a === b || (m17 && a.startsWith(`${b} `)));
+};
+
+/** Is the linked target `id` in the list? When it is, its row holds the Disconnect and the status line needs none. */
+export const targetInRows = (rows: readonly Pick<ListRow, 'target'>[], id: string | undefined, m17 = false): boolean => !!id && rows.some((r) => rowIsTarget(r.target, id, m17));

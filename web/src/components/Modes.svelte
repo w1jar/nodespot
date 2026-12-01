@@ -8,16 +8,16 @@
   import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
+    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
+    vocoderBusy, reconnectLabel, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { parseGroup, refreshedText, slotsOf } from '../lib/bm';
-  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, hasStatics, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, rowsSlotted, slotLine, staticsKnown } from '../lib/tglist';
+  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, hasStatics, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, staticsKnown, targetInRows } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -121,7 +121,7 @@
   $effect(() => { if (kind === 'talkgroups') pickedName = tgName(tgs, text); });
   function pickHost(o: HostItem) {
     pickedName = o.name;
-    const s = sel === 'm17' ? m17Split(o.value) : null;
+    const s = sel === 'm17' ? m17Pick(o.value, module) : null;
     if (s) { text = s.reflector; module = s.module; }
   }
   function pickTG(o: HostItem) { pickedName = o.name; }
@@ -265,7 +265,7 @@
       toast(`Parrot codec: ${ECHO_CODECS.find((o) => o.value === v)?.label ?? v}. The next recording uses it.`);
     } catch (e) { el.value = codec; toastError(e); } finally { codecBusy = false; }
   }
-  // ---- The settings card: its own card below the mode card, opened by the gear button; a mode that is not ready opens it.
+  // ---- The settings card: its own card below the mode card, collapsible; a mode that is not ready opens it.
   let openFor = $state<Record<string, boolean>>({});
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
@@ -417,7 +417,7 @@
                       <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{ln.text}</span>
                       {#if ln.listening}<span class="text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}
                       {#if op && r && ln.disconnect}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label={ln.disconnect} onclick={() => disconnectSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln.disconnect}</button>{/if}
-                      {#if op && ln.reconnect && hasTarget(info)}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" title="Connect {title} to {lt.id} on TS{v.slot} again" onclick={() => connect(lt.id, lt.name && lt.name !== lt.id ? lt.name : '', v.slot)}>Reconnect</button>{/if}
+                      {#if op && ln.reconnect && hasTarget(info)}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, lt)} on TS{v.slot}" title="Connect {title} to {lt.id} on TS{v.slot} again" onclick={() => connect(lt.id, lt.name && lt.name !== lt.id ? lt.name : '', v.slot)}>{reconnectLabel(info, lt)}</button>{/if}
                     {:else if r}
                       <span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>
                       <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</span>
@@ -438,7 +438,7 @@
                 {#if v.last}
                   <span class="text-muted" aria-hidden="true">·</span>
                   <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetTag(info) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span></span>
-                  {#if op && hasTarget(info) && (!ln || ln.reconnect)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>Reconnect</button>{/if}
+                  {#if op && hasTarget(info) && (!ln || ln.reconnect)}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, v.last)} on TS{v.slot}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>{reconnectLabel(info, v.last)}</button>{/if}
                 {/if}
               </div>
               {/if}
@@ -453,7 +453,7 @@
                   {:else if linked}
                     {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
-                    {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    {#if op && !targetInRows(rows, st?.target?.id, sel === 'm17')}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                   {:else if isActive && st?.error}
                     <span class="text-danger" role="alert">{st.error}</span>
                   {:else}
@@ -462,7 +462,7 @@
                   {#if info.last && !linked && (!sline || sline.kind === 'idle' || sline.reconnect)}
                     <span class="text-muted" aria-hidden="true">·</span>
                     <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetLine(info.last, info)}</span></span>
-                    {#if op && hasTarget(info) && (!sline || sline.reconnect)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '', info.last?.slot)}>Reconnect</button>{/if}
+                    {#if op && hasTarget(info) && (!sline || sline.reconnect)}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '', info.last?.slot)}>{reconnectLabel(info, info.last)}</button>{/if}
                   {/if}
                 </div>
               {/if}
@@ -582,8 +582,10 @@
                             <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
                           {/snippet}
                         {/if}
-                        {#if lk}<button type="button" class="btn btn-sm" disabled data-testid="row-linked">Linked</button>
-                        {:else}<button type="button" class="btn btn-sm" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
+                        {@const act = rowAction({ kind: r.kind, linked: !!lk, canOperate: op })}
+                        {#if act === 'linked'}<button type="button" class="btn btn-sm" disabled data-testid="row-linked">Linked</button>
+                        {:else if act === 'disconnect'}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
+                        {:else}<button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
                       {/if}
                     </li>
                   {/each}

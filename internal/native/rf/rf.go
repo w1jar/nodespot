@@ -607,7 +607,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		s.st.Busy++
 		e.log.Info("rf: RF call busy: the slot is the network's", "slot", s.n, "state", s.state, "src", src)
 		return
-	case src != 0 && src == s.lastNetSrc && now.Sub(s.lastNetEnd) < e.cfg.LoopGuard:
+	case src != 0 && src == s.lastNetSrc && now.Sub(s.lastNetEnd) < e.cfg.LoopGuard && !loopExempt(s.m):
 		s.st.Loops++
 		e.log.Info("rf: dropped an RF call that is our own transmission", "slot", s.n, "src", src)
 		return
@@ -745,7 +745,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
 		return
-	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard:
+	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard && !loopExempt(s.m):
 		s.st.Loops++
 		e.log.Info("rf: dropped a network call from the RF talker", "slot", s.n, "src", src)
 		return
@@ -859,7 +859,9 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	if s.state == StateNet && !s.netCut {
 		e.stopTX(s, !hang)
 	}
-	s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
+	if !loopExempt(s.m) {
+		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
+	}
 	s.pre, s.txCall = nil, 0
 	e.toHang(s, now, false, hang)
 }
@@ -933,4 +935,15 @@ func (e *Endpoint) fill(s *slot, now time.Time) {
 		e.write(s, silence)
 		s.st.Filled++
 	}
+}
+
+// LoopGuardExempt is implemented by a frame mode whose network calls are
+// the radio's own calls played back (the Parrot): they carry the node's ID,
+// which an operator often sets to the radio's, so the loop guard must not
+// take them for a loop, and a key-up after the playback is not one either.
+type LoopGuardExempt interface{ LoopGuardExempt() bool }
+
+func loopExempt(m mode.FrameMode) bool {
+	x, ok := m.(LoopGuardExempt)
+	return ok && x.LoopGuardExempt()
 }

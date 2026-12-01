@@ -9,6 +9,7 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
+	"github.com/w1jar/nodespot/internal/native/mode/echotest"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
@@ -67,6 +68,18 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 // DMR radio's AMBE frames as they are).
 func IsDMRNet(d string) bool { return d == mode.BM || d == mode.TGIF || d == mode.DMR }
 
+// RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat: the radio's DMR
+// frames are recorded and played back as they came, with no vocoder
+// (rf.Parrot).
+const RadioDMRReplay = "DMR"
+
+// parrotRadio reports whether a DMR radio on the hat reaches mode name as
+// frames the Parrot records and replays (rf.Parrot): the hat speaks DMR and
+// the mode is Parrot.
+func (e *Engine) parrotRadio(name string) bool {
+	return e.o.RF != nil && e.dmrHat() && name == mode.EchoTest
+}
+
 // IsReflectorMode reports whether a mode is a YSF or NXDN reflector client,
 // which a DMR radio can use (see rf.Reflector).
 func IsReflectorMode(d string) bool { return d == mode.YSF || d == mode.NXDN }
@@ -111,6 +124,8 @@ func (e *Engine) bridgedRadio(name string) bool {
 // it, for a DMR radio on the hat.
 func (e *Engine) radioText(name string) (text, warning string) {
 	switch {
+	case e.parrotRadio(name):
+		return RadioDMRReplay, ""
 	case e.reflectorRadio(name):
 		return RadioDMRRepacked, ""
 	case e.bridgedRadio(name) && IsTranscodedMode(name):
@@ -174,8 +189,9 @@ func (e *Engine) closeAMBE() {
 // slot) and on the one slot of a simplex hat. YSF and NXDN on a DMR hat get
 // them through rf.Reflector, on the same one slot (slot 2 of a duplex hat).
 // ASL, EchoLink, P25 and M17 on a DMR hat get them through rf.Bridge (the
-// software AMBE vocoder), on that same slot. Any other mode (the parrot)
-// cannot take them: RF calls are dropped, and the note says why. Called with
+// software AMBE vocoder), on that same slot. The Parrot on a DMR hat gets
+// them through rf.Parrot, which replays the frames with no vocoder, on the
+// slot each call came in on. Any other mode cannot take them: RF calls are dropped, and the note says why. Called with
 // opMu (Close calls it with nil).
 func (e *Engine) syncRF(in *instance) {
 	if e.o.RF == nil {
@@ -194,8 +210,9 @@ func (e *Engine) syncRF(in *instance) {
 	}
 	hint := " " + strings.ToUpper(pick[:1]) + pick[1:] + "."
 	bridge := in != nil && e.bridgedRadio(in.name)
-	e.bridged.Store(bridge)
-	if in != nil && !bridge {
+	parrot := in != nil && e.parrotRadio(in.name)
+	e.bridged.Store(bridge || parrot) // their audio goes to the DMR radio, not the analog one
+	if in != nil && !bridge && !parrot {
 		var ok bool
 		if fm, ok = in.m.(mode.FrameMode); !ok {
 			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
@@ -205,12 +222,12 @@ func (e *Engine) syncRF(in *instance) {
 	// One mode on every slot of the endpoint. A mode that runs on both
 	// slots is split into one view per slot; any other gets the last slot
 	// (slot 2; the only slot of a simplex modem) and the rest stay unlinked.
-	have := fm != nil || bridge // a mode is linked to the radio
-	both := fm != nil && !bridge && len(slots) == 2 && in != nil && in.env.RFBothSlots
+	have := fm != nil || bridge || parrot // a mode is linked to the radio
+	both := (parrot || fm != nil && !bridge && in != nil && in.env.RFBothSlots) && len(slots) == 2
 	refl := fm != nil && in != nil && e.reflectorRadio(in.name)
 	key := ""
 	if have {
-		key = fmt.Sprintf("%p|%t|%t|%t", in, both, refl, bridge)
+		key = fmt.Sprintf("%p|%t|%t|%t|%t", in, both, refl, bridge, parrot)
 	}
 	if key == "" || key != e.rfKey {
 		for _, n := range slots {
@@ -221,6 +238,9 @@ func (e *Engine) syncRF(in *instance) {
 		}
 		if bridge {
 			fm = e.bridge(in, slots[len(slots)-1])
+		}
+		if parrot {
+			fm = e.parrot(in)
 		}
 		views := map[int]mode.FrameMode{slots[len(slots)-1]: fm}
 		if both {
@@ -319,6 +339,20 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	b := rf.NewBridge(c)
 	e.bridgeRF.Store(b)
 	return b
+}
+
+// parrot wraps the Parrot mode in, for a DMR radio (see rf.Parrot). Its
+// length cap and playback delay are the mode's own.
+func (e *Engine) parrot(in *instance) mode.FrameMode {
+	delay, err := in.settings.Int(echotest.KeyDelay, int(echotest.DefaultDelay/time.Millisecond))
+	if err != nil || delay < 0 {
+		delay = int(echotest.DefaultDelay / time.Millisecond)
+	}
+	e.mu.Lock()
+	id := e.cfg.Station.DMRID
+	e.mu.Unlock()
+	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames,
+		Delay: time.Duration(delay) * time.Millisecond, StationID: id, Callsign: echotest.Callsign, Logger: e.log})
 }
 
 // dialTarget maps a number dialed on the radio to a target of mode in: the

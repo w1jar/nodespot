@@ -87,15 +87,12 @@ func TestSelectedModeGetsBothSlots(t *testing.T) {
 	if rfl.at(1) == nil || rfl.at(2) == nil || rfl.at(1) == rfl.at(2) {
 		t.Fatalf("slots %v %v", rfl.at(1), rfl.at(2))
 	}
-	// Selecting a mode that cannot carry the frames unlinks both.
-	if err := e.Select(context.Background(), mode.EchoTest, nil); err != nil {
+	// Selecting no mode unlinks both.
+	if err := e.Select(context.Background(), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if rfl.at(1) != nil || rfl.at(2) != nil {
-		t.Errorf("slots %v %v with the echo test", rfl.at(1), rfl.at(2))
-	}
-	if !strings.Contains(strings.Join(e.ModemInfo().Notes, " "), "RF calls are not passed to echotest") {
-		t.Errorf("notes %v", e.ModemInfo().Notes)
+		t.Errorf("slots %v %v with no mode", rfl.at(1), rfl.at(2))
 	}
 }
 

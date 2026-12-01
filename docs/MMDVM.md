@@ -66,7 +66,8 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | Station ID | have for analog; DMR carries the ID in the LC (see Regulatory) |
 | Backup and restore | have; RF settings M6 |
 | Pi-Star backup import | later |
-| Cross-mode (DMR RF to ASL, EchoLink, Parrot) | M7 |
+| Cross-mode (DMR RF to ASL, EchoLink) | M7 |
+| DMR RF to Parrot | have: the radio's frames are recorded and replayed as they came, no vocoder (see "DMR radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | M9 |
 | NXDN, P25, M17 on RF | later |
@@ -308,7 +309,7 @@ The selected mode owns the radio. There are no per-slot destinations: a slot is 
 - **BrandMeister** only on its Homebrew connection. Over Rewind it has one talkgroup on one slot, so it keeps one slot.
 - **TGIF and DMR - Other** (Homebrew masters) both slots on a duplex hat.
 - **A simplex hat** has one slot, slot 2. The mode uses it, and nothing about a timeslot shows.
-- **A hat mode that does not carry the selected mode's frames** (for example a DMR hat with ASL or EchoLink selected) passes no RF calls. The modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
+- **A hat mode that does not carry the selected mode's frames** (for example a YSF hat with ASL or EchoLink selected) passes no RF calls. The modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
 - **Login slots byte.** As in MMDVMHost: `3` when the network has both slots of a duplex hat, `4` otherwise.
 
 ### Keeping statics known, the wrong slot and Timeslots
@@ -358,6 +359,15 @@ This applies only when the hat runs DMR and the selected mode is YSF or NXDN. Wi
 - **Not repacked.** Frames that are not AMBE+2 cannot be repacked without a vocoder, and no per-frame vocoder path exists: a YSF Voice FR call carries IMBE, so it is skipped with a log line ("not AMBE+2"), and a reflector call with no AMBE+2 frame never reaches the radio. YSF DN (V/D mode 2) and NXDN calls are AMBE+2 and pass.
 - **Status.** The Modes card says "Radio: DMR, repacked" under YSF and NXDN (`ModeInfo.radio`). The "RF call not passed on: ... is selected but cannot carry it" refusal no longer applies to them.
 - **Limit.** On a duplex hat only slot 2 is linked, so a call keyed on slot 1 is not passed on.
+
+### DMR radio to Parrot
+
+This applies only when the hat runs DMR and Parrot is the active mode. The Parrot needs no vocoder here: `rf.Parrot` records the radio's call as it arrives, the DMR AMBE frames in order, and after the call ends and the playback delay has passed it plays the same frames back as a DMR call at the frame rate (one frame per 20 ms).
+
+- **Where it plays.** On the talkgroup and slot the radio used (on a duplex hat the slot the call came in on). The playback comes from the node's own DMR ID, the ID it uses for network calls it transmits on the hat (the radio's ID when the station has none). The Parrot is exempt from the endpoint's loop guard, so the station ID may be the radio's own, and a key-up right after the playback is accepted.
+- **Limits.** The Parrot's own: a recording is at most 60 s (3000 frames; the rest of a longer call is not recorded), and the playback starts after its *Playback delay* setting (default 1000 ms). The *Codec* setting does not apply: the frames are not decoded or recoded.
+- **Key-up during playback.** A key-up while the playback runs is ignored: the call is not recorded and the playback goes on. A key-up while the recording waits for its delay replaces it, as with an analog radio.
+- **Modes card.** It says "Radio: DMR", shows no "RF calls not passed" badge, and never asks for the vocoder.
 
 ### DMR radio to ASL, EchoLink, P25 or M17
 
@@ -530,7 +540,7 @@ The hat cannot hear a handheld in duplex until it transmits (see "Receive: duple
   - **Driver.** `mmdvm.Settings.RXOnly` makes the driver configure and listen but never transmit: it forces `AllowTX` off, `Modem.Duplex` off and `Freq.Power` 0, sends SET_FREQ (TX offsets and all), SET_CONFIG with the simplex bit and then SET_MODE DMR, and starts the status poll. `DetectOnly` (the M2 mode) clears `RXOnly`. `Driver.StartTX` returns `ErrTXInhibited`, and the serial writer drops any DMR_DATA1, DMR_DATA2, DMR_START or DMR_SHORTLC frame with a warning and counts it (`BlockedTX()`); tests assert the counter stays 0 and that the fake modem saw no such frame. A NAK of SET_FREQ (a frequency the board refuses) is reported with the band hint and the driver reopens the port as before.
   - **RX path.** `ModemStatus` gains `Receive` and `RXCall` (slot, source, destination, private, since). The driver decodes the burst stream into a call as before: header, voice, terminator, or DMR_LOST (the call ends as lost), and the AMBE frames go to the sink unchanged.
   - **Endpoint.** `rf.Config.ReceiveOnly` ignores a call from the network: the call is dropped and counted (`NetSkipped`), nothing is queued for the modem. An RF call with no mode linked is counted (`NoMode`) and logged.
-  - **Engine.** `node.Options.RF` takes an `RFLink` (`Slots()` and `Link(slot, FrameMode)`), which `cmd/nodespot-node` fills with the endpoint. `Engine.syncRF` links the slots of the hat (both on a duplex hat, slot 2 on a simplex hat) to the active mode when it is a `mode.FrameMode` that carries AMBE (BrandMeister, TGIF and DMR+ networks, `*dv.Mode`), and unlinks it whenever the active mode changes. With any other active mode (ASL, EchoLink, Parrot, M17, or none; with a YSF or NXDN hat the YSF and NXDN modes also pass, with a P25 hat only P25 does) RF calls are not passed on: the modem card says "RF calls are not passed to <mode>: ..." and the endpoint logs the call. Cross-mode bridging is M7.
+  - **Engine.** `node.Options.RF` takes an `RFLink` (`Slots()` and `Link(slot, FrameMode)`), which `cmd/nodespot-node` fills with the endpoint. `Engine.syncRF` links the slots of the hat (both on a duplex hat, slot 2 on a simplex hat) to the active mode when it is a `mode.FrameMode` that carries AMBE (BrandMeister, TGIF and DMR+ networks, `*dv.Mode`), and unlinks it whenever the active mode changes. The Parrot on a DMR hat is wrapped in `rf.Parrot`, which records and replays the frames. With any other active mode (none, or with a YSF, NXDN or P25 hat, the modes that cannot carry that hat's frames; with a YSF or NXDN hat the YSF and NXDN modes also pass, with a P25 hat only P25 does) RF calls are not passed on: the modem card says "RF calls are not passed to <mode>: ..." and the endpoint logs the call. Cross-mode bridging is M7.
 
     - **RF before login.** `SendHeader` on a login network (BrandMeister, TGIF, DMR) with no target tuned refuses the RF call with `ErrNotLoggedIn` ("dv: not logged in yet") until the master has accepted the login, so the call is no longer shown as talking and then lost. The rf log line says "not logged in yet"; `ErrNotLinked` stays for the other cases.
     - **Vocoder badges.** With the mmdvm preset (`radio.preset` in the node status) the UI never shows "Needs vocoder" or the "no voice" toast: BrandMeister, TGIF and DMR+ pass frames as they are, YSF repacks DN and the Parrot can echo frames, and ASL, EchoLink, P25 and M17 on a DMR hat reach the radio through the software AMBE vocoder (`ModeInfo.hatVocoder`), so they show "Needs vocoder" until it runs, and every other mode shows a muted "RF calls not passed in this preview" badge. Without the mmdvm preset the badges are unchanged.

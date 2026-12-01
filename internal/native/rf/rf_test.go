@@ -749,3 +749,51 @@ func TestUnlinkWithoutAbortSlot(t *testing.T) {
 	recv(t, r.ends, "EndTX")
 	none(t, r.cuts, "AbortSlot")
 }
+
+// exemptMode is a fake mode that says its calls are not loops (the Parrot).
+type exemptMode struct{ *fakeMode }
+
+func (exemptMode) LoopGuardExempt() bool { return true }
+
+// A mode exempt from the loop guard gets the playback of the radio's own call
+// under the radio's own ID, and a key-up right after it.
+func TestLoopGuardExempt(t *testing.T) {
+	h := start(t, 1, Config{})
+	n := h.e.Slots()[0]
+	ex := exemptMode{h.m[0]}
+	if err := h.e.Link(n, nil); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, h.m[0].frames, "SetFrames")
+	if err := h.e.Link(n, ex); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, h.m[0].frames, "SetFrames")
+	m := h.m[0]
+	h.rfHeader(10, n, src)
+	recv(t, m.hdrs, "SendHeader")
+	h.sink.End(10)
+	recv(t, m.ends, "EndFrames")
+	h.sync()
+	h.clk.add(time.Second)
+	h.tick()
+	m.header(6, src) // the playback, under the radio's ID, inside the guard time
+	for i := range 3 {
+		m.frame(6, i)
+	}
+	h.sync()
+	recv(t, h.r.starts, "StartTX of the playback")
+	if s := h.status(n); s.Loops != 0 {
+		t.Errorf("status %+v", s)
+	}
+	m.end(6)
+	recv(t, h.r.ends, "EndTX")
+	h.sync()
+	h.clk.add(600 * time.Millisecond)
+	h.tick()
+	h.rfHeader(11, n, src) // keyed up right after the playback
+	recv(t, m.hdrs, "SendHeader after the playback")
+	if s := h.status(n); s.Loops != 0 {
+		t.Errorf("status %+v", s)
+	}
+}

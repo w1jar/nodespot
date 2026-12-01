@@ -131,6 +131,10 @@ func TestBridgeRadioTextOnlyWhereBridged(t *testing.T) {
 			if mi.Radio != RadioDMRRepacked || mi.RadioWarning != "" || mi.HatVocoder {
 				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
 			}
+		case mode.EchoTest:
+			if mi.Radio != RadioDMRReplay || mi.RadioWarning != "" || mi.HatVocoder || mi.NeedsAmbe {
+				t.Errorf("%s: %q %q %v %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder, mi.NeedsAmbe)
+			}
 		default:
 			if mi.Radio != "" || mi.RadioWarning != "" || mi.HatVocoder {
 				t.Errorf("%s: %q %q %v", mi.Name, mi.Radio, mi.RadioWarning, mi.HatVocoder)
@@ -266,7 +270,7 @@ func TestBridgeAudioPath(t *testing.T) {
 	}
 }
 
-// With no mode, or one a DMR radio cannot use, the bridge is gone.
+// With no mode, or one that is not bridged, the bridge is gone.
 func TestBridgeUnlinkedWhenModeChanges(t *testing.T) {
 	e, rfl, _ := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
 	ctx := context.Background()
@@ -285,11 +289,11 @@ func TestBridgeUnlinkedWhenModeChanges(t *testing.T) {
 	if e.bridged.Load() {
 		t.Error("bridged flag kept")
 	}
-	if err := e.Select(ctx, mode.EchoTest, nil); err != nil {
+	if err := e.Select(ctx, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if rfl.at(1) != nil || rfl.at(2) != nil {
-		t.Error("slots linked with the echo test")
+		t.Error("slots linked with no mode")
 	}
 }
 

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted } from './tglist.ts';
+import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -148,5 +148,33 @@ describe('slotLine', () => {
     assert.equal(slotLine({ slot: 0, statics: [91], state: up }).text, 'Static TG 91');
     assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('92'), state: up }).text, 'TG 92 Dynamic · Static TG 91');
     assert.equal(slotLine({ slot: 0, statics: [], state: 'ready' }).text, 'Not connected');
+  });
+});
+
+describe('rowAction', () => {
+  it('connects an unlinked row and disconnects a linked dynamic one', () => {
+    assert.equal(rowAction({ kind: 'dynamic', linked: false, canOperate: true }), 'connect');
+    assert.equal(rowAction({ kind: 'static', linked: false, canOperate: true }), 'connect');
+    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: true }), 'disconnect');
+  });
+  it('gives a linked static or auto-static row no Disconnect', () => {
+    assert.equal(rowAction({ kind: 'static', linked: true, canOperate: true }), 'linked');
+    assert.equal(rowAction({ kind: 'auto', linked: true, canOperate: true }), 'linked');
+  });
+  it('has no button without rights', () => {
+    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: false }), 'none');
+  });
+});
+
+describe('targetInRows', () => {
+  const rows = [{ target: '1997' }, { target: 'M17-123 B' }];
+  it('finds a linked target in the list', () => {
+    assert.equal(targetInRows(rows, ' 1997 '), true);
+    assert.equal(targetInRows(rows, '1998'), false);
+    assert.equal(targetInRows(rows, undefined), false);
+  });
+  it('matches an M17 row with a module only on M17', () => {
+    assert.equal(targetInRows(rows, 'm17-123', true), true);
+    assert.equal(targetInRows(rows, 'm17-123', false), false);
   });
 });

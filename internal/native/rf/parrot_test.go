@@ -1,0 +1,274 @@
+package rf
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/modetest"
+)
+
+const parrotStation = 7654321
+
+func newTestParrot(t *testing.T, max int, delay time.Duration) *Parrot {
+	t.Helper()
+	p := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), MaxFrames: max, Delay: delay,
+		StationID: parrotStation, Callsign: "PARROT", Tick: -1})
+	p.SetFrames(true)
+	t.Cleanup(func() { p.SetFrames(false) })
+	return p
+}
+
+func ambeFrame(n int) network.VoiceFrame {
+	d := make([]byte, dmr.AMBELen)
+	for i := range d {
+		d[i] = byte(n + i)
+	}
+	return network.VoiceFrame{Codec: network.CodecAMBE, Data: d}
+}
+
+func recordCall(t *testing.T, p *Parrot, h network.CallHeader, n int) {
+	t.Helper()
+	if err := p.SendHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < n; i++ {
+		if err := p.SendFrame(ambeFrame(i)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := p.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func drainEvents(p *Parrot) []mode.FrameEvent {
+	var evs []mode.FrameEvent
+	for {
+		select {
+		case ev := <-p.RecvFrames():
+			evs = append(evs, ev)
+		default:
+			return evs
+		}
+	}
+}
+
+// playAll steps the Parrot at frame rate from t0 until it is idle and returns
+// every event and the time of each voice frame.
+func playAll(p *Parrot, t0 time.Time, limit int) (evs []mode.FrameEvent, at []time.Time) {
+	for i := 0; i < limit; i++ {
+		now := t0.Add(time.Duration(i) * audio.FrameDuration)
+		p.Step(now)
+		for _, ev := range drainEvents(p) {
+			evs = append(evs, ev)
+			if ev.Kind == mode.FrameVoice {
+				at = append(at, now)
+			}
+		}
+	}
+	return
+}
+
+func TestParrotRecordsThenReplaysTheSameFrames(t *testing.T) {
+	p := newTestParrot(t, 3000, time.Second)
+	if c, ok := p.FrameCodec(); !ok || c != network.CodecAMBE {
+		t.Fatalf("codec %v %v", c, ok)
+	}
+	recordCall(t, p, network.CallHeader{Call: 9, Src: "N0CALL", SrcID: 1234567, TG: 91, Slot: 1}, 10)
+	start := p.endAt
+	// Nothing plays before the delay.
+	p.Step(start.Add(time.Second - time.Millisecond))
+	if evs := drainEvents(p); len(evs) != 0 {
+		t.Fatalf("played before the delay: %v", evs)
+	}
+	evs, at := playAll(p, start.Add(time.Second), 30)
+	if len(evs) != 12 {
+		t.Fatalf("%d events, want header + 10 frames + end", len(evs))
+	}
+	h := evs[0]
+	if h.Kind != mode.FrameHeader || h.Header.TG != 91 || h.Header.Slot != 1 || h.Header.SrcID != parrotStation || h.Header.Src != "PARROT" || h.Header.Call != h.Call {
+		t.Errorf("header %+v", h)
+	}
+	for i := 0; i < 10; i++ {
+		ev := evs[1+i]
+		want := ambeFrame(i)
+		if ev.Kind != mode.FrameVoice || ev.Call != h.Call || string(ev.Frame.Data) != string(want.Data) || ev.Frame.Codec != network.CodecAMBE {
+			t.Fatalf("frame %d: %+v", i, ev)
+		}
+		if i > 0 && at[i].Sub(at[i-1]) != audio.FrameDuration {
+			t.Errorf("frame %d at %v after the last, want %v", i, at[i].Sub(at[i-1]), audio.FrameDuration)
+		}
+	}
+	if e := evs[11]; e.Kind != mode.FrameEnd || e.Call != h.Call {
+		t.Errorf("end %+v", e)
+	}
+	// Idle again: a later step plays nothing.
+	p.Step(start.Add(time.Minute))
+	if evs := drainEvents(p); len(evs) != 0 {
+		t.Errorf("played again: %v", evs)
+	}
+}
+
+func TestParrotKeepsPrivateAndSlot(t *testing.T) {
+	p := newTestParrot(t, 3000, 0)
+	recordCall(t, p, network.CallHeader{SrcID: 1234567, TG: 2000, Slot: 2, Private: true}, 2)
+	evs, _ := playAll(p, p.endAt, 5)
+	if len(evs) != 4 || !evs[0].Header.Private || evs[0].Header.Slot != 2 || evs[0].Header.TG != 2000 {
+		t.Fatalf("%+v", evs)
+	}
+}
+
+func TestParrotLengthCap(t *testing.T) {
+	p := newTestParrot(t, 5, 0)
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 9)
+	evs, _ := playAll(p, p.endAt, 20)
+	if len(evs) != 7 {
+		t.Fatalf("%d events, want header + 5 frames + end", len(evs))
+	}
+	for i := 0; i < 5; i++ {
+		if string(evs[1+i].Frame.Data) != string(ambeFrame(i).Data) {
+			t.Errorf("frame %d is not the %dth recorded", i, i)
+		}
+	}
+}
+
+func TestParrotKeyUpDuringPlaybackIsIgnored(t *testing.T) {
+	p := newTestParrot(t, 3000, 0)
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 6)
+	t0 := p.endAt
+	p.Step(t0)
+	p.Step(t0.Add(audio.FrameDuration))
+	if p.ph != parrotPlaying {
+		t.Fatal("not playing")
+	}
+	if err := p.SendHeader(network.CallHeader{TG: 92, Slot: 2}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("SendHeader: %v", err)
+	}
+	_ = p.SendFrame(ambeFrame(99))
+	_ = p.EndFrames()
+	evs, _ := playAll(p, t0.Add(2*audio.FrameDuration), 20)
+	evs = append(drainEvents(p), evs...)
+	n := 0
+	for _, ev := range evs {
+		if ev.Kind == mode.FrameHeader && ev.Header.TG != 91 {
+			t.Errorf("the second call was played: %+v", ev)
+		}
+		if ev.Kind == mode.FrameVoice {
+			n++
+		}
+	}
+	if p.ph != parrotIdle {
+		t.Errorf("phase %v after the playback", p.ph)
+	}
+	// The queue drained above held some events already; the call finished.
+	if n > 6 {
+		t.Errorf("%d frames, want at most 6", n)
+	}
+}
+
+func TestParrotKeyUpDuringDelayReplacesTheRecording(t *testing.T) {
+	p := newTestParrot(t, 3000, time.Second)
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 4)
+	recordCall(t, p, network.CallHeader{TG: 93, Slot: 2}, 2)
+	evs, _ := playAll(p, p.endAt.Add(time.Second), 10)
+	if len(evs) != 4 || evs[0].Header.TG != 93 {
+		t.Fatalf("%+v", evs)
+	}
+}
+
+func TestParrotEmptyCallAndStop(t *testing.T) {
+	p := newTestParrot(t, 3000, 0)
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 0)
+	p.Step(p.c.Now().Add(time.Second))
+	if evs := drainEvents(p); len(evs) != 0 {
+		t.Fatalf("an empty call played: %v", evs)
+	}
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 3)
+	p.SetFrames(false)
+	p.Step(p.c.Now().Add(time.Second))
+	if evs := drainEvents(p); len(evs) != 0 {
+		t.Fatalf("played after SetFrames(false): %v", evs)
+	}
+	if err := p.SendHeader(network.CallHeader{}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Errorf("SendHeader while off: %v", err)
+	}
+}
+
+func TestParrotRunsOnItsOwnTicker(t *testing.T) {
+	p := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Delay: 0, StationID: parrotStation, Tick: 2 * time.Millisecond})
+	p.SetFrames(true)
+	defer p.SetFrames(false)
+	recordCall(t, p, network.CallHeader{TG: 91, Slot: 2}, 3)
+	var got []mode.FrameEvent
+	deadline := time.After(2 * time.Second)
+	for len(got) < 5 {
+		select {
+		case ev := <-p.RecvFrames():
+			got = append(got, ev)
+		case <-deadline:
+			t.Fatalf("got %d events", len(got))
+		}
+	}
+	if got[4].Kind != mode.FrameEnd {
+		t.Errorf("%+v", got)
+	}
+}
+
+// Linked through Share, a call on slot 1 comes back on slot 1.
+func TestParrotPlaysOnTheSlotOfTheCall(t *testing.T) {
+	p := newTestParrot(t, 3000, 0)
+	views := Share(p, []int{1, 2})
+	for _, v := range views {
+		v.SetFrames(true)
+	}
+	defer func() {
+		for _, v := range views {
+			v.SetFrames(false)
+		}
+	}()
+	if err := views[0].SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	_ = views[0].SendFrame(ambeFrame(1))
+	_ = views[0].EndFrames()
+	go func() {
+		for i := 0; i < 5; i++ {
+			p.Step(p.endAt.Add(time.Duration(i) * audio.FrameDuration))
+		}
+	}()
+	select {
+	case ev := <-views[0].RecvFrames():
+		if ev.Kind != mode.FrameHeader || ev.Header.Slot != 1 || ev.Header.TG != 91 {
+			t.Fatalf("%+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("nothing on slot 1")
+	}
+	select {
+	case ev := <-views[1].RecvFrames():
+		t.Fatalf("slot 2 got %+v", ev)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func TestParrotLoopGuardExemptAndIDFallback(t *testing.T) {
+	p := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Tick: -1})
+	p.SetFrames(true)
+	defer p.SetFrames(false)
+	if !loopExempt(p) || !loopExempt(Share(p, []int{1, 2})[0]) {
+		t.Error("the Parrot, alone or shared, is not exempt")
+	}
+	if loopExempt(&Bridge{}) || loopExempt(newFakeMode("x")) {
+		t.Error("another mode is exempt")
+	}
+	recordCall(t, p, network.CallHeader{SrcID: 1234567, TG: 91, Slot: 2}, 1)
+	evs, _ := playAll(p, p.endAt, 3)
+	if len(evs) == 0 || evs[0].Header.SrcID != 1234567 {
+		t.Fatalf("with no station ID the radio's stays: %+v", evs)
+	}
+}

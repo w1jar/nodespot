@@ -25,6 +25,14 @@ export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel |
 /** The short label in front of a linked target on the mode card: "TG" for a talkgroup, else the target label. */
 export const targetTag = (m: ModeInfo | undefined): string => (/^talkgroup$/i.test(targetLabel(m)) ? 'TG' : targetLabel(m));
 
+/** Visible text of a Reconnect button: "Reconnect TG 92" for a talkgroup, the reflector name for a reflector, else the ID. */
+export function reconnectLabel(info: ModeInfo | undefined, t: Pick<Target, 'id' | 'name'> | undefined): string {
+  if (!t?.id) return 'Reconnect';
+  if (targetTag(info) === 'TG') return `Reconnect TG ${t.id}`;
+  const short = /reflector/i.test(targetLabel(info)) && t.name ? t.name : t.id;
+  return `Reconnect ${short}`;
+}
+
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
   if (!t) return '';
@@ -392,7 +400,8 @@ export function pickerKind(m: ModeInfo | undefined): PickerKind {
   if (!m || !hasTarget(m)) return 'none';
   if (m.name === 'allstar' || m.name === 'echolink') return 'nodes';
   if (m.name === 'bm' || m.name === 'tgif') return 'talkgroups';
-  return m.needsHost ? 'hosts' : 'plain';
+  // M17's target is a reflector plus a module, so the Go spec leaves needsHost off; it still picks from the reflector list.
+  return m.needsHost || m.name === 'm17' ? 'hosts' : 'plain';
 }
 
 /** The modules of an M17 reflector: A to Z. */
@@ -409,6 +418,13 @@ export function m17Tune(text: string, module: string): string {
 export function m17Split(value: string): { reflector: string; module: string } | null {
   const v = asText(value).trim().toUpperCase();
   return M17_TARGET.test(v) ? { reflector: v.slice(0, 7), module: v.slice(8) } : null;
+}
+/** What picking a reflector list item sets: "M17-XXX B" gives reflector and module; a bare "M17-XXX" keeps the current module; null for anything else. */
+export function m17Pick(value: string, module: string): { reflector: string; module: string } | null {
+  const s = m17Split(value);
+  if (s) return s;
+  const v = asText(value).trim().toUpperCase();
+  return /^M17-[A-Z0-9]{3}$/.test(v) ? { reflector: v, module } : null;
 }
 
 /** The target to connect to from what is typed: M17 adds the module, the others use the text as it is. */

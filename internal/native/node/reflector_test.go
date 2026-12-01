@@ -33,7 +33,7 @@ func TestReflectorModesOnDMRHat(t *testing.T) {
 					t.Errorf("%s: Radio %q", name, mi.Radio)
 				}
 			}
-			if mi.Name != name && mi.Radio != "" && mi.Name != mode.YSF && mi.Name != mode.NXDN && !IsBridgeMode(mi.Name) {
+			if mi.Name != name && mi.Radio != "" && mi.Name != mode.YSF && mi.Name != mode.NXDN && mi.Name != mode.EchoTest && !IsBridgeMode(mi.Name) {
 				t.Errorf("%s: Radio %q", mi.Name, mi.Radio)
 			}
 		}

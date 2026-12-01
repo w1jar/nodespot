@@ -264,7 +264,7 @@ For every mode the steps are the same:
 1. Open **Modes** and press the mode's button.
 2. Open its settings (the collapsible **<mode> settings** card below the mode card), fill in the fields and press **Save**.
 3. Type or search for a target in the input row and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
-4. To leave, press **Disconnect** (next to the linked target). **Stop <mode>** makes no mode active and the radio goes idle.
+4. To leave, press **Disconnect**: on the linked row of the list (the row's **Connect** button turns into it), or next to the linked target at the top when that target is not in the list. **Stop <mode>** makes no mode active and the radio goes idle.
 
 The node remembers the last target of each mode. After a restart it reconnects there, unless you disconnected on purpose. **Reconnect** connects to the last target again.
 
@@ -292,7 +292,7 @@ You need an AllStarLink account with a node number and a node password.
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
 3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
-5. Press **Disconnect** to leave the node.
+5. Press **Disconnect** on the linked node's row to leave the node.
 
 ![ASL](images/manual/mode-asl.png)
 

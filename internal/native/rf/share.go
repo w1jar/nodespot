@@ -129,6 +129,9 @@ func (s *shared) demux(stop, done chan struct{}) {
 	}
 }
 
+// LoopGuardExempt is the shared mode's.
+func (v *slotView) LoopGuardExempt() bool { return loopExempt(v.FrameMode) }
+
 func (v *slotView) SendHeader(h network.CallHeader) error {
 	s := v.s
 	s.mu.Lock()

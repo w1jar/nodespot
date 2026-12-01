@@ -97,14 +97,14 @@ func TestEngineLinksRF(t *testing.T) {
 	if n := e.ModemInfo().Notes; len(strings.Join(n, " ")) > 0 && strings.Contains(strings.Join(n, " "), "RF calls are not passed") {
 		t.Errorf("notes %v", n)
 	}
+	// The Parrot carries the radio's frames itself (rf.Parrot): it is linked.
 	if err := e.Select(ctx, mode.EchoTest, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := rfl.last(); got != "" {
+	if got := rfl.last(); got != mode.EchoTest {
 		t.Errorf("linked %q with the echo test active", got)
 	}
-	notes := strings.Join(e.ModemInfo().Notes, " ")
-	if !strings.Contains(notes, "RF calls are not passed to echotest") {
+	if notes := strings.Join(e.ModemInfo().Notes, " "); strings.Contains(notes, "RF calls are not passed") {
 		t.Errorf("notes %q", notes)
 	}
 	if err := e.Select(ctx, "none", nil); err != nil {
