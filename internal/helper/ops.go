@@ -94,6 +94,13 @@ type Ops struct {
 	// redirects refused, 1 MiB cap). Now is the clock check's time source.
 	HTTPGet func(ctx context.Context, url string) ([]byte, error)
 	Now     func() time.Time
+
+	// Dev builds (dev.go); injectable for tests. DevGet fetches an HTTPS URL
+	// with a size cap (default: devHTTPGet).
+	DevKeyring  string // default DefaultDevKeyring
+	DevCacheDir string // default DefaultDevCacheDir
+	DevGet      func(ctx context.Context, url string, max int64) ([]byte, error)
+	devMu       sync.Mutex
 }
 
 // jobCache remembers the classification of a finished job.
@@ -126,7 +133,7 @@ func (o *Ops) HandleRequest(ctx context.Context, req Request) (any, error) {
 		return nil, errors.New("invalid request: unexpected terminal field")
 	}
 	if isSysOp(op) {
-		if req.Backup != nil || req.Restore != nil || req.Diag != nil {
+		if req.Backup != nil || req.Restore != nil || req.Diag != nil || req.Dev != nil {
 			return nil, errors.New("invalid request: unexpected field")
 		}
 		return o.handleSys(ctx, req)
@@ -136,6 +143,9 @@ func (o *Ops) HandleRequest(ctx context.Context, req Request) (any, error) {
 	}
 	if req.Diag != nil {
 		return nil, errors.New("invalid request: unexpected diag field")
+	}
+	if req.Dev != nil && op != OpUpdateDev {
+		return nil, errors.New("invalid request: unexpected dev field")
 	}
 	if req.Backup != nil && op != OpBackupCreate || req.Restore != nil && op != OpBackupRestore {
 		return nil, errors.New("invalid request: unexpected field")
@@ -149,6 +159,11 @@ func (o *Ops) HandleRequest(ctx context.Context, req Request) (any, error) {
 		return o.UpdateCheck(ctx)
 	case OpUpdateApply:
 		return o.UpdateApply(ctx)
+	case OpUpdateDev:
+		if req.Dev == nil {
+			return nil, errors.New("invalid request: missing dev field")
+		}
+		return o.UpdateDev(ctx, req.Dev.Commit)
 	case OpChannelStable:
 		return o.SetChannel(ctx, ChannelStable)
 	case OpChannelBeta:

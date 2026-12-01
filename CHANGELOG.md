@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-01
 
 ### Added
 - On a DMR mode with a talkgroup per slot (duplex hat, Timeslots Both), the Now calling bar is always two fixed halves of equal width, TS1 left and TS2 right (two stacked rows, TS1 on top, on a narrow screen), each with its slot's call or "Nobody is talking", so the bar no longer changes shape when a call starts or ends. The mode card on the Modes page and the dashboard always shows both TS1 and TS2 rows while the mode is active; a slot that is not linked reads "Not connected · Last: <talkgroup> · TSn" with a Reconnect that links only that slot.
@@ -76,6 +76,14 @@ Release notes are taken from the section of the tag being released
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
 - MMDVM hat: a "DMR receive level" setting (`voiceLevelDb`, Settings > Station > Audio, 0, -3, -6, -9, -12, -18 or -24 dB, default 0 dB as received) lowers the network DMR calls the hat transmits to your radio, for handhelds that are too loud even at their lowest volume. Only the 5-bit gain field of each AMBE+2 voice frame is rewritten, with no audio decode, so the radio's decoder lands on the original level minus the setting; the rest of the frame, erasure and tone frames, calls from the radio to the network and the other hat modes are untouched. Very quiet talkers cannot go below the codec's minimum. It is part of the saved settings and backups, and applies from the next call without a restart. Tested on air: -9 dB gave a subtle but audible drop; use -12 to -24 dB for a bigger one. See docs/MMDVM.md.
+
+## [1.0.9] - 2026-12-01
+
+### Added
+- Dev builds on demand: the "Publish dev build" workflow builds any branch and publishes it as a dev build. A tester installs one from Settings > Updates > "Install a dev build" by typing its commit hash (7 or more characters): the page shows the branch, commit, date and notes, and installs the build after a confirmation. Nodes never install dev builds by themselves and no channel follows them. The debs are kept on a rolling "Dev builds" pre-release (the 10 newest builds) and listed in a signed index; the node checks the index signature against the nodespot key and the package checksum before installing. A build that is not newer than the installed version is refused (no downgrades).
+
+### Changed
+- Development build versions are now numbered below the next release (`1.0.9~dev.N.g<commit>` after 1.0.8, was `1.0.8+dev.N.g<commit>`), so the next release or beta installs over a dev build as a normal update.
 
 ## [1.0.8] - 2026-11-30
 

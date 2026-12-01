@@ -6,6 +6,9 @@ export interface NodeInfo { node: string; callsign: string; description: string;
 export interface EchoStation { node: number; callsign: string; location?: string; status?: string; kind: 'user' | 'link' | 'repeater' | 'conference' }
 /** GET /api/echolink/search: loaded is false while EchoLink is not logged in (results is then empty). */
 export interface EchoSearch { loaded: boolean; updated?: string; error?: string; results: EchoStation[] }
+/** One dev build of GET /api/updates/dev (an on-demand build of any branch, found by commit hash). */
+export interface DevBuild { commit: string; branch: string; subject: string; notes: string; date: string; version: string; archs: string[] }
+export interface DevInfo { build: DevBuild; installed: string; newer: boolean }
 export interface UpdateInfo {
   available: boolean; reason: string | null; applyReason: string | null; channel: 'stable' | 'beta'; installed: string; candidate: string; upgradable: boolean;
   job: 'idle' | 'running' | 'succeeded' | 'failed' | 'noop'; jobLog: string; notes: string | null; checked: string | null;

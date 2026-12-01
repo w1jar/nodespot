@@ -11,9 +11,11 @@ package helper
 
 // Operation names.
 const (
-	OpUpdateStatus   = "update-status"
-	OpUpdateCheck    = "update-check"
-	OpUpdateApply    = "update-apply"
+	OpUpdateStatus = "update-status"
+	OpUpdateCheck  = "update-check"
+	OpUpdateApply  = "update-apply"
+	// OpUpdateDev installs the signed dev build of a commit (Request.Dev).
+	OpUpdateDev      = "update-dev"
 	OpFirewallStatus = "firewall-status"
 	OpFirewallOpen   = "firewall-open"
 	// OpIAXFirewallOpen and OpIAXFirewallClose enable and disable the
@@ -67,6 +69,8 @@ type Request struct {
 	Terminal *TerminalRequest `json:"terminal,omitempty"`
 	// Diag is accepted by diag-collect only (sys_diag.go).
 	Diag *DiagRequest `json:"diag,omitempty"`
+	// Dev is accepted by update-dev only (dev.go).
+	Dev *DevRequest `json:"dev,omitempty"`
 }
 
 // Status is the response of the update-* operations. Candidate and

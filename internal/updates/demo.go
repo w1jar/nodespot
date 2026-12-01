@@ -3,9 +3,12 @@ package updates
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/debver"
 	"github.com/w1jar/nodespot/internal/helper"
 )
 
@@ -184,3 +187,41 @@ func (d *DemoHelper) Reboot(context.Context) error {
 
 // RestartNodespot simulates the restart of the panel (nothing happens).
 func (d *DemoHelper) RestartNodespot(context.Context) error { return nil }
+
+// Demo dev build: placeholder data, any unique prefix of demoDevCommit finds it.
+const (
+	demoDevCommit  = "0123456789abcdef0123456789abcdef01234567"
+	demoDevVersion = "99.0.0~dev.3.g0123456"
+)
+
+// DemoDevFetch returns the lookup of the fake dev build.
+func (d *DemoHelper) DemoDevFetch() DevFetchFunc {
+	return func(_ context.Context, prefix string) (DevBuild, error) {
+		if !strings.HasPrefix(demoDevCommit, prefix) {
+			return DevBuild{}, fmt.Errorf("dev build %s %w", prefix, errNotPublished)
+		}
+		return DevBuild{
+			Commit: demoDevCommit, Branch: "try/example-branch", Subject: "Example change for testing",
+			Notes: "Demo build with placeholder data.", Date: "2026-11-20T12:00:00Z",
+			Version: demoDevVersion, Archs: []string{"amd64", "arm64", "armhf"},
+		}, nil
+	}
+}
+
+// UpdateDev implements Helper: like UpdateApply, for the fake dev build.
+func (d *DemoHelper) UpdateDev(_ context.Context, commit string) (helper.Status, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !strings.HasPrefix(demoDevCommit, commit) {
+		return helper.Status{}, fmt.Errorf("dev build %s %w", commit, errNotPublished)
+	}
+	if st := d.status(); st.Job == helper.JobRunning {
+		return helper.Status{}, helper.ErrBusy
+	}
+	if debver.Compare(demoDevVersion, d.installed) <= 0 {
+		return helper.Status{}, &devSentinel{fmt.Sprintf("dev build %s is not newer than the installed version %s", demoDevVersion, d.installed), helper.ErrDevNotNewer}
+	}
+	d.target = demoDevVersion
+	d.started, d.finished = time.Now(), false
+	return d.status(), nil
+}

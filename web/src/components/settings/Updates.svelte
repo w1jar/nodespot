@@ -3,7 +3,7 @@
   import { api, lostConnection } from '../../lib/api';
   import { app, awaitRestart } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import type { UpdateInfo } from '../../lib/types';
+  import type { DevInfo, UpdateInfo } from '../../lib/types';
   import { parseNotes, fmtAgoLong } from '../../lib/util';
   import Confirm from '../Confirm.svelte';
   import Dialog from '../Dialog.svelte';
@@ -37,6 +37,25 @@
       upd = await api.applyUpdate();
       app.updating = { from: app.version, target };
     } catch (e) { toastError(e); } finally { ubusy2 = false; }
+  }
+  // Install a dev build by commit hash (look it up, then confirm).
+  let devQuery = $state(''), devBusy = $state(false), devErr = $state(''), dev = $state<DevInfo | null>(null), devOpen = $state(false);
+  const devCommit = $derived(devQuery.trim().toLowerCase());
+  const devValid = $derived(/^[0-9a-f]{7,40}$/.test(devCommit));
+  async function lookupDev() {
+    if (!devValid) { dev = null; devErr = 'Enter 7 or more hex characters of the commit.'; return; }
+    devBusy = true; devErr = ''; dev = null;
+    try { dev = await api.devBuild(devCommit); } catch (e) { devErr = e instanceof Error ? e.message : String(e); } finally { devBusy = false; }
+  }
+  async function installDev() {
+    if (!dev) return;
+    devBusy = true; noopMsg = false;
+    try {
+      const target = dev.build.version;
+      upd = await api.installDevBuild(dev.build.commit);
+      app.updating = { from: app.version, target };
+      dev = null; devQuery = '';
+    } catch (e) { devErr = e instanceof Error ? e.message : String(e); } finally { devBusy = false; }
   }
   // While updating: poll the job. The server restarts during the upgrade, so
   // failures here are expected; the store reloads the page when the new
@@ -184,6 +203,27 @@
           <button class="btn btn-primary" disabled={ubusy2 || !!app.updating || upd.job === 'running' || !!upd.applyReason} onclick={() => (updOpen = true)}><Download size={14} />Update to {upd.candidate}</button>
         {/if}
       </div>
+      <form class="space-y-2 border-t border-line pt-3" aria-label="Install a dev build" onsubmit={(e) => { e.preventDefault(); lookupDev(); }}>
+        <label class="label" for="dev-commit">Install a dev build</label>
+        <div class="flex gap-2">
+          <input id="dev-commit" class="input min-w-0 flex-1 font-mono" placeholder="Commit, e.g. a6c6ce2" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40" bind:value={devQuery} oninput={() => { dev = null; devErr = ''; }} />
+          <button class="btn" type="submit" disabled={devBusy || !devQuery.trim() || !!app.updating || upd.job === 'running'}>Look up</button>
+        </div>
+        {#if devErr}<p class="text-sm text-danger" role="alert">{devErr}</p>{/if}
+        {#if dev}
+          <div class="space-y-1 rounded border border-line bg-surface-2/40 p-3 text-sm" aria-label="Dev build">
+            <p><span class="font-mono">{dev.build.commit.slice(0, 7)}</span> on <span class="font-mono">{dev.build.branch}</span></p>
+            <p>{dev.build.subject}</p>
+            {#if dev.build.notes}<p class="whitespace-pre-wrap text-muted">{dev.build.notes}</p>{/if}
+            <p class="text-xs text-muted">{dev.build.date ? new Date(dev.build.date).toLocaleString() : ''} · <span class="font-mono">{dev.build.version}</span></p>
+            {#if dev.newer}
+              <button class="btn btn-primary mt-1" type="button" disabled={devBusy || !!app.updating || upd.job === 'running' || !!upd.applyReason} onclick={() => (devOpen = true)}><Download size={14} />Install</button>
+            {:else}
+              <p role="status">This build is not newer than the installed version ({dev.installed}).</p>
+            {/if}
+          </div>
+        {/if}
+      </form>
     {/if}
   </section>
 
@@ -238,6 +278,8 @@
   </div>
 </div>
 <Confirm bind:open={updOpen} title="Update nodespot?" message="Update to {upd?.candidate}? nodespot will restart; the active link drops for a moment." confirmLabel="Update" onconfirm={applyUpd} />
+
+<Confirm bind:open={devOpen} title="Install dev build {dev?.build.commit.slice(0, 7) ?? ''}?" message="Dev builds are for testing. The node stays on this build until a newer release or beta is out; you can't go back to an older version from here." confirmLabel="Install" onconfirm={installDev} />
 
 <Dialog bind:open={osOpen} title="Install {os?.packages.length ?? 0} system update{os?.packages.length === 1 ? '' : 's'}?">
   <div class="space-y-3 text-sm">

@@ -298,6 +298,8 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/updates", s.authed(store.RoleAdmin, s.handleUpdatesGet))
 	m.HandleFunc("POST /api/updates/check", s.authed(store.RoleAdmin, s.handleUpdatesCheck))
 	m.HandleFunc("POST /api/updates/apply", s.authed(store.RoleAdmin, s.handleUpdatesApply))
+	m.HandleFunc("GET /api/updates/dev", s.authed(store.RoleAdmin, s.handleUpdatesDevGet))
+	m.HandleFunc("POST /api/updates/dev", s.authed(store.RoleAdmin, s.handleUpdatesDevInstall))
 	m.HandleFunc("PUT /api/updates/channel", s.authed(store.RoleAdmin, s.handleUpdatesChannel))
 	m.HandleFunc("POST /api/updates/os/check", s.authed(store.RoleAdmin, s.handleOSCheck))
 	m.HandleFunc("POST /api/updates/os/apply", s.authed(store.RoleAdmin, s.handleOSApply))
