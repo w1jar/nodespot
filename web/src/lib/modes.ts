@@ -289,6 +289,13 @@ export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?
 export type HatMode = 'dmr' | 'ysf' | 'nxdn' | 'p25';
 const hatOf = (hat?: string): HatMode => (hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');
 
+/** The text of the vocoder install banner. With an MMDVM hat the hat's own mode needs no vocoder, so the text says what still waits. */
+export function vocoderInstallText(preset?: string, hat?: string): string {
+  if (!isMMDVM(preset)) return 'Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR+, YSF and NXDN have no voice until it finishes.';
+  if (hatOf(hat) === 'dmr') return 'Installing the AMBE vocoder. This can take a few minutes. Your radio already works on BrandMeister, TGIF and DMR+ through the hat; calls between the radio and ASL, EchoLink, P25 or M17 wait until it finishes.';
+  return "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.";
+}
+
 /**
  * The modes whose frames match the hat's voice codec, so RF calls pass as they are with no vocoder. A DMR, YSF or NXDN hat
  * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it.

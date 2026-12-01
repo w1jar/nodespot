@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
+import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
@@ -559,4 +559,15 @@ test('a managed field (DMR+ static talkgroups) is neither saved nor dirty from t
   assert.deepEqual(savePayload(m.fields, d), { dmr_id: '' });
   assert.equal(dirty(m, { ...d, statics: '1:5' }), false);
   assert.equal(dirty(m, { ...d, dmr_id: '1234567' }), true);
+});
+
+test('vocoderInstallText: says what waits with an MMDVM hat', () => {
+  assert.match(vocoderInstallText('usb', undefined), /BrandMeister, TGIF, DMR\+, YSF and NXDN have no voice until it finishes/);
+  for (const hat of [undefined, 'dmr']) {
+    const t = vocoderInstallText('mmdvm', hat);
+    assert.match(t, /Your radio already works on BrandMeister, TGIF and DMR\+ through the hat/);
+    assert.match(t, /ASL, EchoLink, P25 or M17 wait until it finishes/);
+    assert.doesNotMatch(t, /have no voice/);
+  }
+  for (const hat of ['ysf', 'nxdn', 'p25']) assert.equal(vocoderInstallText('mmdvm', hat), "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.");
 });
