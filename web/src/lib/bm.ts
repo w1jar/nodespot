@@ -62,3 +62,9 @@ export function refreshedText(at?: string): string {
   const t = Date.parse(at);
   return Number.isNaN(t) ? 'not yet' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
+
+/** The BrandMeister mode's target as a comparable key (talkgroup and slot), or '' when BrandMeister is not the active mode or has no target. */
+export function bmTargetKey(active: string | undefined, target?: { id?: string; slot?: number } | null): string {
+  if (active !== 'bm' || !target || !target.id) return '';
+  return `${target.id}/${target.slot ?? ''}`;
+}

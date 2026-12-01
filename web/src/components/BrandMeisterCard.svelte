@@ -1,13 +1,16 @@
 <script lang="ts">
   // The BrandMeister card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's talkgroups per slot,
   // managed through BrandMeister API v2. The node keeps the API key and the 60 second cache. The key is set in the BrandMeister settings under Advanced
-  // (BrandMeisterKey); without one this card is read only and links there. It refreshes once a minute while it is on screen and the tab is visible,
-  // at once after a change, and when the key is saved or removed.
+  // (BrandMeisterKey); without one this card is read only and links there. It asks the node every 15 seconds while it is on screen and the tab is visible; the node answers from its cache,
+  // so BrandMeister is still asked at most once a minute and the card shows new data within 60 to 75 seconds (no timer here uses the node's clock).
+  // It also loads at once on mount, after a change, when the key is saved or removed and when the tab becomes visible, and about 6 seconds after
+  // the operator switches talkgroups or disconnects (the node has dropped its cache and re-read the profile by then).
   import { api, ApiError } from '../lib/api';
   import { toast } from '../lib/toast.svelte';
   import { asText } from '../lib/modes';
-  import { expiryText, groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
+  import { bmTargetKey, expiryText, groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
+  import { app } from '../lib/store.svelte';
   import { tgName } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
   import type { BMState } from '../lib/types';
@@ -24,15 +27,26 @@
   async function load() {
     try { st = await api.bm(); err = ''; } catch (e) { err = msg(e); }
   }
-  // Polling: only while mounted and the tab is visible. Coming back to the tab refreshes at once.
+  // Polling: only while mounted and the tab is visible. Coming back to the tab refreshes at once. Every 15 s the node answers from its cache
+  // (a copy under 60 s old), so the card moves on within 60 to 75 s without comparing the browser's clock with the node's.
   $effect(() => {
     bmKey.version; // the key was saved or removed in the settings
     load();
     const tick = () => { if (document.visibilityState === 'visible') load(); };
-    const t = setInterval(tick, 60000);
+    const t = setInterval(tick, 15000);
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
   });
+
+  // A talkgroup switch or a disconnect in the BrandMeister mode: load once, 6 s later (the node re-reads the profile 5 s after a switch).
+  // A new change restarts the wait; the value at mount does not count.
+  let seen: string | undefined, after: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => {
+    const k = bmTargetKey(app.node?.active, app.node?.mode?.target);
+    if (seen !== undefined && k !== seen) { clearTimeout(after); after = setTimeout(load, 6000); }
+    seen = k;
+  });
+  $effect(() => () => clearTimeout(after));
 
   // Every change answers with the fresh state, so the card updates at once.
   async function run(fn: () => Promise<BMState>, ok?: string) {

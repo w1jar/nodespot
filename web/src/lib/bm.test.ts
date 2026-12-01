@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { expiryText, groupBySlot, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
+import { bmTargetKey, expiryText, groupBySlot, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -69,5 +69,17 @@ describe('refreshedText', () => {
     expect(refreshedText(undefined)).toBe('not yet');
     expect(refreshedText('x')).toBe('not yet');
     expect(refreshedText('2030-01-01T00:00:00Z')).not.toBe('not yet');
+  });
+});
+
+describe('bmTargetKey', () => {
+  it('changes with the talkgroup or slot and is empty without a BrandMeister target', () => {
+    expect(bmTargetKey('bm', { id: '91', slot: 2 })).toBe('91/2');
+    expect(bmTargetKey('bm', { id: '91', slot: 1 })).not.toBe(bmTargetKey('bm', { id: '91', slot: 2 }));
+    expect(bmTargetKey('bm', { id: '9' })).toBe('9/');
+    expect(bmTargetKey('bm', undefined)).toBe('');
+    expect(bmTargetKey('bm', null)).toBe('');
+    expect(bmTargetKey('ysf', { id: 'x' })).toBe('');
+    expect(bmTargetKey(undefined, { id: '91' })).toBe('');
   });
 });
