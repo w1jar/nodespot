@@ -1,13 +1,13 @@
 Architectures: arm64 amd64 armhf
 Codename: stable
 Components: main
-Date: Sun, 29 Nov 2026 22:33:29 +0000
+Date: Tue, 01 Dec 2026 02:23:47 +0000
 Description: nodespot packages for Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (stable)
 Label: nodespot
 Origin: nodespot
 Suite: stable
 MD5Sum:
- e39006e268f0c3bb96d3c703b405b7d9             3383 Release
+ 07227d74e2febfa5edd80f78b30d9877             3383 Release
  4ef1fa0c2c9af65ed1055727022d6a71             4785 main/binary-amd64/Packages
  fd2eeb4c317d17668dee97e1b41f5346             1434 main/binary-amd64/Packages.gz
  29e05bfbc6b5883ba2b944dbb9c0ea77             4780 main/binary-arm64/Packages
@@ -15,7 +15,7 @@ MD5Sum:
  0364ac41de7bcac7dfbe23daf5294535             2868 main/binary-armhf/Packages
  23f9932061e36fe5b5d26b5543e64a4c             1049 main/binary-armhf/Packages.gz
 SHA1:
- c034c62b910893acb08e80a8e0f9f64d109bf008             3383 Release
+ 15a666668d4a347ea293367c7969ddf9bbe161ca             3383 Release
  83998e22bb56bd17c07422224550eb90d787bf96             4785 main/binary-amd64/Packages
  c4d4168ac6e7be4e460336394f551fd198935c5f             1434 main/binary-amd64/Packages.gz
  947a7e33fc7434bbaf4ed3488da631f301ca19b4             4780 main/binary-arm64/Packages
@@ -23,7 +23,7 @@ SHA1:
  c42f8778df69a517af662b450b92219e1d65da5f             2868 main/binary-armhf/Packages
  07e8bcf9a384215c187d60afeff636b2c1237bb5             1049 main/binary-armhf/Packages.gz
 SHA256:
- fca0642dbc8e60cacf4620f2d6d4494fd6e31aa52bf75240d70612e16f6f5a07             3383 Release
+ 8a02cb5005806dc663f48eba2de7c1b2dd337e5e797cccfdac13186c6b4119e6             3383 Release
  4ce60c591d0d9e3fc5bcddcd9e26cc7df86bf7d3d49bed6ded3ad27b63bbb9b1             4785 main/binary-amd64/Packages
  2bd3256f3a24bbc2804d9f7e18b14f65c8455c0648a8bc0ca773f4ac0e33b0dd             1434 main/binary-amd64/Packages.gz
  e90012a14d843e817303b330583899d73a9a5a208628b720129af140f5bf47d2             4780 main/binary-arm64/Packages
@@ -31,7 +31,7 @@ SHA256:
  64ba683fe92eee5d19733afeb6af005ad64120e3a6fd3dac407b8bb76a51714c             2868 main/binary-armhf/Packages
  7d3998924b129226adec539a6d89d5665cae5bc17483b4a34b0da85211d94181             1049 main/binary-armhf/Packages.gz
 SHA512:
- a8559d3c98e684e6e76b979716c6e3c2b68ca52e7205c2e6e0a9878f4c02945b483200cc655adaeed7b5303ecd49e126a84e6c03d7f606c854be5598af4e63f5             3383 Release
+ 375f30d0e02004178d09abefc47790f4c8015631c251c3b6f3e308e1c3f268534de011d82e677a92ad2b158320f7e02c608e0faeab639a925b24e65f520f3dcd             3383 Release
  31357875573fe568a19151923384211c0aca879fdcc7aa9e9c079edbf154cefed4cc5e4a6e6035340af1c7c4b3f39d7b4f64d45512cf579e56b02df0b0ba8d92             4785 main/binary-amd64/Packages
  cfabd2a2546d7ac734bfc129e8f5b0134bf420ff2d2f3d786311892e735605700da8e375557ff8cb18dc5c8c870eb9e5e501a92a9abea6348fbb45702665c93b             1434 main/binary-amd64/Packages.gz
  39158005e7950f041b63cfeeab8cf1b2509d075f6d0b4bdef9415c1ab48082e37a21bdc17e40f4db16481cecc17430eb0c3c28010b6707ee8024d1110eabf503             4780 main/binary-arm64/Packages
