@@ -15,7 +15,8 @@ import (
 
 // newInbound builds a harness with incoming links on, listening on
 // loopback. Caller node 2000 is registered at 127.0.0.1, node 2001 at
-// another address.
+// another address. Our own node 1999 is registered at a third address, so a
+// private source (loopback) from node 2001 is not the same network.
 func newInbound(t *testing.T, vals map[string]string) *harness {
 	t.Helper()
 	v := map[string]string{KeyInbound: "true"}
@@ -28,6 +29,9 @@ func newInbound(t *testing.T, vals map[string]string) *harness {
 		o.Resolve = func(ctx context.Context, node string) (netip.AddrPort, error) {
 			if node == "2000" {
 				return netip.MustParseAddrPort("127.0.0.1:4569"), nil
+			}
+			if node == "1999" {
+				return netip.MustParseAddrPort("203.0.113.9:4569"), nil
 			}
 			return outbound(ctx, node)
 		}

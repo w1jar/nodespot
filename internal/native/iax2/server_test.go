@@ -207,7 +207,10 @@ func TestServerCallerCheck(t *testing.T) {
 		resolve          func(context.Context, string) (netip.AddrPort, error)
 	}{
 		{name: "ip mismatch", node: "1999", want: "registered at 192.0.2.10",
-			resolve: func(context.Context, string) (netip.AddrPort, error) {
+			resolve: func(_ context.Context, node string) (netip.AddrPort, error) {
+				if node == "2000" { // our own node, registered elsewhere
+					return netip.MustParseAddrPort("192.0.2.20:4569"), nil
+				}
 				return netip.MustParseAddrPort("192.0.2.10:4569"), nil
 			}},
 		{name: "unknown node", node: "1998", want: "not found"},
@@ -590,3 +593,84 @@ func TestCleanName(t *testing.T) {
 type discard struct{}
 
 func (discard) WriteToUDPAddrPort(b []byte, _ netip.AddrPort) (int, error) { return len(b), nil }
+
+// TestServerSameNetwork covers the NAT-loopback exception: the call arrives
+// from loopback (a private source), so it passes only when the caller's node
+// and ours are registered at the same address.
+func TestServerSameNetwork(t *testing.T) {
+	regs := func(caller, local string) func(context.Context, string) (netip.AddrPort, error) {
+		return func(_ context.Context, node string) (netip.AddrPort, error) {
+			switch node {
+			case "1999":
+				return netip.MustParseAddrPort(caller + ":4569"), nil
+			case "2000":
+				if local == "" {
+					return netip.AddrPort{}, ErrNodeNotFound
+				}
+				return netip.MustParseAddrPort(local + ":4569"), nil
+			}
+			return netip.AddrPort{}, ErrNodeNotFound
+		}
+	}
+	t.Run("same public ip accepted", func(t *testing.T) {
+		s := startServer(t, func(c *ServerConfig) { c.Resolve = regs("203.0.113.5", "203.0.113.5") })
+		if _, err := dialServer(t, s, "1999"); err != nil {
+			t.Fatalf("dial: %v", err)
+		}
+		s.nextCall(t)
+	})
+	for _, tc := range []struct{ name, local, want string }{
+		{"different ip refused", "203.0.113.9", "call from private address 127.0.0.1, but node 1999 is registered at 203.0.113.5 and this node at 203.0.113.9"},
+		{"our node not found refused", "", "this node was not found in DNS"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := startServer(t, func(c *ServerConfig) { c.Resolve = regs("203.0.113.5", tc.local) })
+			if _, err := dialServer(t, s, "1999"); !errors.Is(err, ErrRejected) {
+				t.Fatalf("dial: %v, want reject", err)
+			}
+			if r := s.nextRefusal(t); !strings.Contains(r.Reason, tc.want) {
+				t.Fatalf("reason %q, want %q", r.Reason, tc.want)
+			}
+		})
+	}
+}
+
+// TestCheckCallerPublicSource: a public source is compared as before and
+// never triggers a lookup of our own node.
+func TestCheckCallerPublicSource(t *testing.T) {
+	var mu sync.Mutex
+	var asked []string
+	s := startServer(t, func(c *ServerConfig) {
+		c.Resolve = func(_ context.Context, node string) (netip.AddrPort, error) {
+			mu.Lock()
+			asked = append(asked, node)
+			mu.Unlock()
+			return netip.MustParseAddrPort("203.0.113.5:4569"), nil
+		}
+	})
+	for _, tc := range []struct {
+		src, want string
+	}{
+		{"203.0.113.5:4569", ""},
+		{"192.0.2.7:4569", "node 1999 is registered at 203.0.113.5, not 192.0.2.7"},
+		{"[2001:db8::1]:4569", "not 2001:db8::1"},
+	} {
+		mu.Lock()
+		asked = nil
+		mu.Unlock()
+		reason, sameNet, _ := s.checkCaller(context.Background(), Caller{Node: "1999", Addr: netip.MustParseAddrPort(tc.src)})
+		if sameNet || (tc.want == "") != (reason == "") || !strings.Contains(reason, tc.want) {
+			t.Fatalf("%s: reason %q sameNet %v, want %q", tc.src, reason, sameNet, tc.want)
+		}
+		if len(asked) != 1 || asked[0] != "1999" {
+			t.Fatalf("%s: resolver asked %v, want only the caller", tc.src, asked)
+		}
+	}
+	// Private sources of every kind use the exception.
+	for _, src := range []string{"10.0.0.7:4569", "192.168.0.7:4569", "[fd00::7]:4569", "[fe80::7]:4569", "127.0.0.1:4569"} {
+		reason, sameNet, _ := s.checkCaller(context.Background(), Caller{Node: "1999", Addr: netip.MustParseAddrPort(src)})
+		if reason != "" || !sameNet {
+			t.Fatalf("%s: reason %q sameNet %v, want accepted as same network", src, reason, sameNet)
+		}
+	}
+}

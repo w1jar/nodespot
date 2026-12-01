@@ -501,24 +501,65 @@ func (s *Server) admit(c Caller) error {
 	return s.cfg.Admit(c)
 }
 
-// verify is app_rpt's caller check: the caller's node, looked up in DNS,
+// privateSource reports whether a call's source address cannot have come
+// straight from the internet: private (including IPv6 ULA), loopback or
+// link-local.
+func privateSource(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsPrivate() || a.IsLoopback() || a.IsLinkLocalUnicast()
+}
+
+// checkCaller is app_rpt's caller check: the caller's node, looked up in DNS,
 // must be registered at the IP the call came from (the port may differ).
+// One exception: a call from a private, loopback or link-local address is
+// what a node on our own LAN looks like after the router's NAT loopback
+// rewrote its source. It passes when the caller's node and our own node are
+// registered at the same address (the same public IP, so the same router).
+// It returns the refusal reason, or "" to accept; sameNet is true when the
+// exception was used. A canceled server returns canceled = true.
+func (s *Server) checkCaller(ctx context.Context, caller Caller) (reason string, sameNet, canceled bool) {
+	addr, err := s.cfg.Resolve(ctx, caller.Node)
+	if s.ctx.Err() != nil {
+		return "", false, true
+	}
+	switch {
+	case errors.Is(err, ErrNodeNotFound):
+		return "caller check: node not found in DNS", false, false
+	case err != nil:
+		return "caller check: lookup failed: " + err.Error(), false, false
+	}
+	reg, src := addr.Addr().Unmap(), caller.Addr.Addr().Unmap()
+	if reg == src {
+		return "", false, false
+	}
+	if !privateSource(src) {
+		return fmt.Sprintf("caller check: node %s is registered at %s, not %s", caller.Node, reg, src), false, false
+	}
+	prefix := fmt.Sprintf("caller check: call from private address %s, but node %s is registered at %s and this node ", src, caller.Node, reg)
+	local, err := s.cfg.Resolve(ctx, s.cfg.LocalNode)
+	if s.ctx.Err() != nil {
+		return "", false, true
+	}
+	switch {
+	case errors.Is(err, ErrNodeNotFound):
+		return prefix + "was not found in DNS", false, false
+	case err != nil:
+		return prefix + "lookup failed: " + err.Error(), false, false
+	case local.Addr().Unmap() != reg:
+		return fmt.Sprintf("%sat %s", prefix, local.Addr().Unmap()), false, false
+	}
+	return "", true, false
+}
+
+// verify runs the caller check, then admits the call.
 func (s *Server) verify(f *FullFrame, caller Caller, k peerKey) {
 	defer s.wg.Done()
 	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.VerifyTimeout)
-	addr, err := s.cfg.Resolve(ctx, caller.Node)
+	reason, sameNet, canceled := s.checkCaller(ctx, caller)
 	cancel()
-	reason := ""
-	switch {
-	case s.ctx.Err() != nil:
+	if canceled {
 		s.unpend(k)
 		return
-	case errors.Is(err, ErrNodeNotFound):
-		reason = "caller check: node not found in DNS"
-	case err != nil:
-		reason = "caller check: lookup failed: " + err.Error()
-	case addr.Addr().Unmap() != caller.Addr.Addr():
-		reason = fmt.Sprintf("caller check: node %s is registered at %s, not %s", caller.Node, addr.Addr().Unmap(), caller.Addr.Addr())
 	}
 	if reason == "" {
 		if aerr := s.admit(caller); aerr != nil {
@@ -535,7 +576,11 @@ func (s *Server) verify(f *FullFrame, caller Caller, k peerKey) {
 	if c == nil {
 		return
 	}
-	s.log.Info("iax2: accepted incoming link", "node", caller.Node, "from", caller.Addr)
+	if sameNet {
+		s.log.Info("iax2: accepted incoming link from the same network", "node", caller.Node, "from", caller.Addr)
+	} else {
+		s.log.Info("iax2: accepted incoming link", "node", caller.Node, "from", caller.Addr)
+	}
 	if s.cfg.OnCall == nil {
 		go func() { _ = c.Hangup() }()
 		return
