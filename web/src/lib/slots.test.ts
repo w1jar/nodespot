@@ -198,10 +198,18 @@ test('slotHalves: calls by slot when two run, else the current call by its slot'
   assert.deepEqual(slotHalves({ current: { ...b, slot: undefined }, recent: [] }).map((h) => h.call?.call ?? null), [null, 'N0CALL2']);
   assert.deepEqual(slotHalves({ current: null, recent: [a] }).map((h) => h.call), [null, null]);
   assert.deepEqual(slotHalves(null).map((h) => h.slot), [1, 2]);
+  const done = (slot: number | undefined, name: string): NowCall => ({ ...call(1, name), slot, active: false });
+  const r = slotHalves({ current: null, recent: [done(2, 'N0CALL3'), done(1, 'N0CALL4'), done(undefined, 'N0CALL5')] });
+  assert.deepEqual(r.map((h) => h.last?.call), ['N0CALL4', 'N0CALL3']);
+  assert.equal(slotHalves({ current: null, recent: [done(1, 'N0CALL4')] })[1].last, null);
+  assert.equal(slotHalves(null)[0].last, null);
 });
 
 test('halvesLabel names both slots', () => {
   const label = halvesLabel(slotHalves({ current: call(1, 'N0CALL'), recent: [] }), Date.parse('2026-11-21T10:00:05Z'));
   assert.match(label, /TS1: N0CALL.*00:05/);
   assert.match(label, /TS2: nobody is talking/);
+  const idle = halvesLabel(slotHalves({ current: null, recent: [{ ...call(2, 'N0CALL'), active: false }] }), Date.parse('2026-11-21T10:05:00Z'));
+  assert.match(idle, /TS1: nobody is talking/);
+  assert.match(idle, /TS2: last N0CALL, /);
 });

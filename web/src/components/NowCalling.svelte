@@ -49,7 +49,7 @@
 </script>
 
 {#if split}
-  <NowCallingStrip mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, true), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0) } : null }))} onclick={() => (open = true)} />
+  <NowCallingStrip mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, true), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0) } : null, last: h.call || !h.last ? '' : idleLine(h.last, now) }))} onclick={() => (open = true)} />
 {:else if st.mode === 'talking'}
   <NowCallingStrip mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
 {:else if st.mode === 'idle'}
