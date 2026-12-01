@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.9] - 2026-12-01
+
+### Added
+- Dev builds on demand: the "Publish dev build" workflow builds any branch and publishes it as a dev build. A tester installs one from Settings > Updates > "Install a dev build" by typing its commit hash (7 or more characters): the page shows the branch, commit, date and notes, and installs the build after a confirmation. Nodes never install dev builds by themselves and no channel follows them. The debs are kept on a rolling "Dev builds" pre-release (the 10 newest builds) and listed in a signed index; the node checks the index signature against the nodespot key and the package checksum before installing. A build that is not newer than the installed version is refused (no downgrades).
+
+### Changed
+- Development build versions are now numbered below the next release (`1.0.9~dev.N.g<commit>` after 1.0.8, was `1.0.8+dev.N.g<commit>`), so the next release or beta installs over a dev build as a normal update.
+
 ## [1.0.8] - 2026-11-30
 
 ### Added

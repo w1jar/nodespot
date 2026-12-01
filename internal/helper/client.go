@@ -47,6 +47,10 @@ func (c *Client) do(ctx context.Context, req Request, out any, maxResp int64) er
 	if timeout == 0 {
 		timeout = 3 * time.Minute
 	}
+	return c.doTimeout(ctx, timeout, req, out, maxResp)
+}
+
+func (c *Client) doTimeout(ctx context.Context, timeout time.Duration, req Request, out any, maxResp int64) error {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	var d net.Dialer
@@ -117,6 +121,23 @@ func (c *Client) UpdateCheck(ctx context.Context) (Status, error) {
 func (c *Client) UpdateApply(ctx context.Context) (Status, error) {
 	var s Status
 	return s, c.Do(ctx, OpUpdateApply, &s)
+}
+
+// UpdateDev calls update-dev: install the signed dev build of commit (a unique
+// prefix of 7 to 40 lowercase hex characters). The helper downloads the build
+// first, so the call can take minutes. ErrDevNotFound, ErrDevAmbiguous and
+// ErrDevNotNewer are matched with errors.Is.
+func (c *Client) UpdateDev(ctx context.Context, commit string) (Status, error) {
+	var s Status
+	timeout := devCallTimeout + 30*time.Second
+	if c.Timeout > timeout {
+		timeout = c.Timeout
+	}
+	err := c.doTimeout(ctx, timeout, Request{Op: OpUpdateDev, Dev: &DevRequest{Commit: commit}}, &s, 1<<20)
+	if err != nil {
+		return s, classifyDevError(err)
+	}
+	return s, nil
 }
 
 // SetChannel switches the update channel ("stable" or "beta").

@@ -1,0 +1,135 @@
+name: Publish dev build
+
+# Manual only: Actions > "Publish dev build" > Run workflow, on the branch to build
+# (for example a try/* branch). Builds the arm64, amd64 and armhf debs of that
+# branch with the dev version X.Y.(Z+1)~dev.N.g<sha>, uploads them to the rolling
+# GitHub pre-release "dev-builds" (the 10 newest builds are kept) and adds the
+# build to dev/index.json on the gh-pages branch, signed with the apt signing key
+# (dev/index.json.sig). Testers then type the 7-character commit hash in the node's
+# Settings > Updates > "Install a dev build".
+#
+# Nodes never install dev builds by themselves: no apt suite or channel contains
+# them, and the stable and beta suites are not touched. A dev version sorts below
+# the next release, so that release installs over it.
+#
+# Like every workflow_dispatch workflow, it only appears in the Actions UI once
+# this file exists on the default branch; after that it can be run on any branch.
+# It refuses to run on a tag (releases have their own workflow, release.yml).
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: Optional note shown to testers with the build
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  # Public apt repository (gh-pages branch of this repository, served by GitHub
+  # Pages): keep in sync with APT_OWNER / APT_REPO / APT_URL in the Makefile.
+  APT_OWNER: w1jar
+  APT_REPO: nodespot
+  APT_URL: https://w1jar.github.io/nodespot
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run on a tag
+        if: github.ref_type == 'tag'
+        run: |
+          echo "::error::run this workflow on a branch; tags are released by release.yml"
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: go vet ./... && go test -race ./...
+      - name: Build web and debs
+        run: make debs
+      - name: Check that all three debs were built
+        run: |
+          for a in arm64 amd64 armhf; do
+            n=$(ls dist/nodespot_*_"$a".deb 2>/dev/null | wc -l)
+            [ "$n" -eq 1 ] || { echo "::error::expected exactly one $a deb in dist/, found $n"; exit 1; }
+            [ "$(dpkg-deb -f dist/nodespot_*_"$a".deb Architecture)" = "$a" ] || { echo "::error::the $a deb has the wrong Architecture"; exit 1; }
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debs
+          path: dist/*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the dev-builds pre-release, and the push to the gh-pages branch
+    concurrency:
+      group: publish-apt
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: code
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: debs
+          path: debs
+      - name: Check out the apt repository (gh-pages branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: code/packaging/apt-checkout.sh apt-repo
+      - name: Import signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          gpg --list-secret-keys --keyid-format long
+      - name: Publish the dev build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          COMMIT: ${{ github.sha }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          SUBJECT=$(git -C code log -1 --format=%s "$COMMIT")
+          export SUBJECT
+          code/packaging/publish-dev.sh debs apt-repo
+          version=$(dpkg-deb -f debs/nodespot_*_amd64.deb Version)
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+      - name: Commit and push
+        working-directory: apt-repo
+        run: |
+          short=${COMMIT:0:7}
+          git config user.name "nodespot-release"
+          git config user.email "noreply@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to publish"
+          else
+            git commit -m "dev build $short"
+            git push origin HEAD:gh-pages
+          fi
+        env:
+          COMMIT: ${{ github.sha }}
+      - name: Summary
+        env:
+          COMMIT: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          short=${COMMIT:0:7}
+          echo "Dev build $short ($BRANCH, $VERSION) is published. Testers: Settings > Updates > Install a dev build > $short" >>"$GITHUB_STEP_SUMMARY"

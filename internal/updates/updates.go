@@ -27,6 +27,8 @@ import (
 type Helper interface {
 	UpdateStatus(ctx context.Context) (helper.Status, error)
 	UpdateApply(ctx context.Context) (helper.Status, error)
+	// UpdateDev installs the dev build of a commit (unique hex prefix).
+	UpdateDev(ctx context.Context, commit string) (helper.Status, error)
 	// SetChannel switches the apt suite ("stable" or "beta").
 	SetChannel(ctx context.Context, channel string) (helper.Status, error)
 }
@@ -102,6 +104,8 @@ var gitDescribe = regexp.MustCompile(`-\d+-g[0-9a-f]+(-dirty)?$|-dirty$`)
 type Manager struct {
 	Helper Helper // nil: installing unavailable
 	Fetch  FetchFunc
+	// DevFetch looks up dev builds for display (nil: not offered).
+	DevFetch DevFetchFunc
 	// OS manages operating system (apt) updates (nil: not offered).
 	OS     *OSManager
 	Logger interface{ Printf(string, ...any) }

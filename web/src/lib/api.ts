@@ -1,7 +1,7 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, InputLevel, NowCalling, RadioInfo, Sa818SerialCheck, Sa818SerialPrepare, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Schedule, ScheduleInput, SchedulesSnapshot,
-  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, User,
+  Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { WebPortStatus } from './svcweb';
@@ -185,6 +185,8 @@ export const api = {
   updates: () => req<UpdateInfo>('GET', '/updates'),
   checkUpdates: () => req<UpdateInfo>('POST', '/updates/check'),
   applyUpdate: () => req<UpdateInfo>('POST', '/updates/apply'),
+  devBuild: (commit: string) => req<DevInfo>('GET', `/updates/dev?commit=${q(commit)}`),
+  installDevBuild: (commit: string) => req<UpdateInfo>('POST', '/updates/dev', { commit }),
   osCheck: () => req<UpdateInfo>('POST', '/updates/os/check'),
   osApply: () => req<UpdateInfo>('POST', '/updates/os/apply'),
   setUpdateChannel: (channel: 'stable' | 'beta') => req<UpdateInfo>('PUT', '/updates/channel', { channel }),

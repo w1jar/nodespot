@@ -209,6 +209,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		bkHelper = helper.LocalBackup{Ops: ops}
 		dh := updates.NewDemoHelper(version)
 		upd = updates.New(dh, version, dh.DemoFetch())
+		upd.DevFetch = dh.DemoDevFetch()
 		upd.FirstCheck = time.Second
 		upd.OS = updates.NewOS(dh, st)
 		upd.OS.FirstCheck, upd.OS.Tick = time.Second, time.Second
@@ -220,6 +221,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		restart = func() { restartReq.Store(true); stop() }
 		firewall = hc.FirewallStatus
 		upd = updates.New(hc, version, updates.HTTPLatest(cfg.UpdatesURL, nil))
+		upd.DevFetch = updates.HTTPDevFetch(cfg.UpdatesURL, nil)
 		upd.Logger = logger
 		upd.OS = updates.NewOS(hc, st)
 		upd.OS.Logger = logger

@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     # try/** : experiment branches. The debs of the run are a test build to install
-    # by hand on one node (download from the run page); nothing is published.
+    # by hand on one node (download from the run page); nothing is published here.
+    # The "Publish dev build" workflow (dev-build.yml) publishes a branch build
+    # that testers can install from the node by its commit hash.
     branches: [main, 'release/**', 'try/**']
     # Text-only changes need no build (release notes are read at tag time).
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']

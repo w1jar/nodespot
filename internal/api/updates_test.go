@@ -3,6 +3,7 @@ package api_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/helper"
@@ -14,6 +15,18 @@ type fakeHelper struct {
 	err     error
 	applies int
 	chans   []string
+	devs    []string
+	devErr  error
+}
+
+func (f *fakeHelper) UpdateDev(_ context.Context, commit string) (helper.Status, error) {
+	if f.devErr != nil {
+		return helper.Status{}, f.devErr
+	}
+	f.devs = append(f.devs, commit)
+	st := f.st
+	st.Job = helper.JobRunning
+	return st, nil
 }
 
 func (f *fakeHelper) SetChannel(_ context.Context, ch string) (helper.Status, error) {
@@ -152,4 +165,77 @@ func TestUpdatesChannel(t *testing.T) {
 	// no manager
 	e = newEnv(t, opts{})
 	expectErr(t, e, "admin", "PUT", "/api/updates/channel", map[string]string{"channel": "beta"}, 503, "updates_unavailable")
+}
+
+func TestUpdatesDevBuilds(t *testing.T) {
+	const full = "a6c6ce2f00112233445566778899aabbccddeeff"
+	fh := &fakeHelper{st: helper.Status{Installed: "1.0.8", Job: "idle"}}
+	m := updates.New(fh, "1.0.8", nil)
+	var fetched []string
+	m.DevFetch = func(_ context.Context, prefix string) (updates.DevBuild, error) {
+		fetched = append(fetched, prefix)
+		switch {
+		case prefix == "bad0000":
+			return updates.DevBuild{}, errors.New("offline")
+		case prefix == "dead000":
+			return updates.DevBuild{}, helper.ErrDevAmbiguous
+		case strings.HasPrefix(full, prefix):
+			v := "1.0.9~dev.37.ga6c6ce2"
+			if prefix == "a6c6ce3" {
+				v = "1.0.7~dev.1.ga6c6ce3"
+			}
+			return updates.DevBuild{Commit: full, Branch: "try/x", Subject: "Subject", Date: "2026-12-01T18:04:05Z", Version: v, Archs: []string{"arm64"}}, nil
+		}
+		return updates.DevBuild{}, helper.ErrDevNotFound
+	}
+	e := newEnv(t, opts{updates: m})
+	for _, role := range []string{"op", "viewer"} {
+		expectErr(t, e, role, "GET", "/api/updates/dev?commit=a6c6ce2", nil, 403, "forbidden")
+		expectErr(t, e, role, "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 403, "forbidden")
+	}
+	for _, c := range []string{"", "a6c6ce", "xyz1234", "a6c6ce2;ls", strings.Repeat("a", 41)} {
+		expectErr(t, e, "admin", "GET", "/api/updates/dev?commit="+c, nil, 400, "bad_request")
+		expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": c}, 400, "bad_request")
+	}
+	if len(fetched) != 0 || len(fh.devs) != 0 {
+		t.Fatal("invalid commit reached the lookup or the helper")
+	}
+
+	var got struct {
+		Build     updates.DevBuild `json:"build"`
+		Installed string           `json:"installed"`
+		Newer     bool             `json:"newer"`
+	}
+	// uppercase is accepted and lowercased
+	if c := e.do("admin", "GET", "/api/updates/dev?commit=A6C6CE2", nil, &got); c != 200 || got.Build.Commit != full || got.Build.Branch != "try/x" ||
+		got.Installed != "1.0.8" || !got.Newer || fetched[0] != "a6c6ce2" {
+		t.Fatalf("%d %+v %v", c, got, fetched)
+	}
+	if c := e.do("admin", "GET", "/api/updates/dev?commit=a6c6ce3", nil, &got); c != 404 {
+		// a6c6ce3 is not a prefix of full: not found
+		t.Fatalf("%d", c)
+	}
+	expectErr(t, e, "admin", "GET", "/api/updates/dev?commit=1234567", nil, 404, "dev_not_found")
+	expectErr(t, e, "admin", "GET", "/api/updates/dev?commit=dead000", nil, 409, "dev_ambiguous")
+	expectErr(t, e, "admin", "GET", "/api/updates/dev?commit=bad0000", nil, 502, "check_failed")
+
+	var in updInfo
+	if c := e.do("admin", "POST", "/api/updates/dev", map[string]string{"commit": "A6C6CE2"}, &in); c != 202 || in.Job != "running" || len(fh.devs) != 1 || fh.devs[0] != "a6c6ce2" {
+		t.Fatalf("%d %+v %v", c, in, fh.devs)
+	}
+	fh.devErr = helper.ErrBusy
+	expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 409, "update_running")
+	fh.devErr = helper.ErrDevNotNewer
+	expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 409, "dev_not_newer")
+	fh.devErr = helper.ErrDevNotFound
+	expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 404, "dev_not_found")
+	fh.devErr = helper.ErrDevAmbiguous
+	expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 409, "dev_ambiguous")
+	fh.devErr = errors.New("the dev build index signature is not valid")
+	expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 502, "helper_error")
+
+	// without a manager
+	e2 := newEnv(t, opts{})
+	expectErr(t, e2, "admin", "GET", "/api/updates/dev?commit=a6c6ce2", nil, 503, "updates_unavailable")
+	expectErr(t, e2, "admin", "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 503, "updates_unavailable")
 }
