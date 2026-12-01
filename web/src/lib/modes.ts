@@ -22,6 +22,8 @@ export function sortModes<T extends { name: string }>(l: T[]): T[] {
 
 /** "Target" label of a mode: the server's targetLabel, else a generic one. */
 export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel || 'Target';
+/** The short label in front of a linked target on the mode card: "TG" for a talkgroup, else the target label. */
+export const targetTag = (m: ModeInfo | undefined): string => (/^talkgroup$/i.test(targetLabel(m)) ? 'TG' : targetLabel(m));
 
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {

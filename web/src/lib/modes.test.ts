@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
+import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall } from './types';
 
 const bm: ModeInfo = {
@@ -500,4 +500,10 @@ test('fields shown only while another is on', () => {
   assert.equal(fieldShown(f, { inbound: 'false' }), false);
   assert.equal(fieldShown(f, {}), false);
   assert.equal(fieldShown({ key: 'node', label: 'Node', kind: 'text' as const }, {}), true);
+});
+
+test('targetTag shortens Talkgroup to TG and keeps other labels', () => {
+  assert.equal(targetTag({ targetLabel: 'Talkgroup' } as ModeInfo), 'TG');
+  assert.equal(targetTag({ targetLabel: 'Reflector' } as ModeInfo), 'Reflector');
+  assert.equal(targetTag(undefined), 'Target');
 });

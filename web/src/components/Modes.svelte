@@ -9,7 +9,7 @@
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
+    validFavName, vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
@@ -345,7 +345,7 @@
               <div class="space-y-0.5" data-testid="slot-row" data-slot={r.slot}>
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                    <span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>
+                    <span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="Disconnect TS{r.slot}" onclick={() => disconnectSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                     {#if keep && bmSt && rowGroup(r.target)}
@@ -372,7 +372,7 @@
               </div>
               {:else}
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
-                <span class="text-muted" data-testid="slot-unlinked">Not connected</span>
+                <span class="text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}</span>
                 {#if v.last}
                   <span class="text-muted" aria-hidden="true">·</span>
                   <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetText(v.last)} · TS{v.slot}</span></span>
@@ -385,7 +385,7 @@
               {#if sel !== 'echotest'}
                 <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   {#if linked}
-                    {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>{/if}
+                    {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                   {:else if isActive && st?.error}
