@@ -2,6 +2,7 @@
   // Modes: one row of buttons for every mode (AllStar, EchoLink, BM, DMR+, TGIF, YSF, P25, NXDN, M17, echo test). A button
   // shows that mode below; making it the node's active mode is a separate, explicit action. Below: its status, the connect
   // row (with lists or a node search), one list of its targets (favorites, plus the statics on BrandMeister and DMR+) and the mode's settings, inline.
+  import { tick } from 'svelte';
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
   import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
@@ -43,8 +44,8 @@
   import Search from '@lucide/svelte/icons/search';
   import Plus from '@lucide/svelte/icons/plus';
   import Mic from '@lucide/svelte/icons/mic';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import X from '@lucide/svelte/icons/x';
   import Power from '@lucide/svelte/icons/power';
 
   const op = $derived(canOperate());
@@ -264,13 +265,18 @@
       toast(`Parrot codec: ${ECHO_CODECS.find((o) => o.value === v)?.label ?? v}. The next recording uses it.`);
     } catch (e) { el.value = codec; toastError(e); } finally { codecBusy = false; }
   }
-  // ---- The settings section: collapsible; a mode that is not ready opens it.
+  // ---- The settings card: its own card below the mode card, opened by the gear button; a mode that is not ready opens it.
   let openFor = $state<Record<string, boolean>>({});
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
   const vocNeeded = $derived(admin && needsVocoder(info, voc, preset));
   // The BrandMeister card's "Set API key" link opens the BrandMeister settings; the key block then opens Advanced and scrolls to itself.
-  $effect(() => { bmKey.reveal; if (bmKey.pending) openFor.bm = true; });
+  $effect(() => {
+    bmKey.reveal;
+    if (!bmKey.pending) return;
+    openFor.bm = true;
+    if (sel === 'bm') tick().then(() => document.getElementById('mode-settings-card')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  });
   const settingsOpen = $derived(openFor[sel] ?? (!!info && (!info.configured || vocNeeded)));
 
   // The software AMBE vocoder: an install is a helper job; the shared store polls until it ends.
@@ -356,14 +362,19 @@
           <h2 class="text-base font-semibold">{title}</h2>
           {#if isActive}<span class="badge border-accent text-accent">Active</span>{/if}
           {#if isActive && st}<span class="badge {st.state === 'connected' ? 'text-ok' : st.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(st.state)}</span>{/if}
-          {#if op && info.configured}
+          {#if (op && info.configured) || (admin && sel !== 'echotest')}
             <span class="ml-auto flex flex-wrap gap-2">
+              {#if op && info.configured}
               {#if sel === 'echotest'}
                 <button class="btn btn-sm {isActive ? 'btn-bad-outline' : 'btn-primary'}" disabled={busy} onclick={startStop}><Power size={13} aria-hidden="true" />{isActive ? 'Stop parrot' : 'Start parrot'}</button>
               {:else if isActive}
                 <button class="btn btn-sm" disabled={busy} onclick={stop} title="Make no mode active: the radio goes idle"><Unplug size={13} aria-hidden="true" />Stop {title}</button>
               {:else}
                 <button class="btn btn-sm btn-accent-outline" disabled={busy} onclick={activate} title="Make {title} the node's active mode without connecting" data-testid="make-active">Make active</button>
+              {/if}
+              {/if}
+              {#if admin && sel !== 'echotest'}
+                <button type="button" class="btn btn-sm {settingsOpen ? 'btn-accent-outline' : ''}" aria-label="{title} settings" aria-expanded={settingsOpen} aria-controls="mode-settings-card" title="{title} settings" data-testid="settings-toggle" onclick={() => (openFor[sel] = !settingsOpen)}><SettingsIcon size={13} aria-hidden="true" />Settings</button>
               {/if}
             </span>
           {/if}
@@ -394,7 +405,7 @@
         {/if}
 
         {#if !info.configured}
-          <p class="text-sm text-muted" data-testid="not-ready-line">{#if admin}This mode is not ready. Open its settings below.{:else}This mode is not set up yet. Ask an administrator.{/if}</p>
+          <p class="text-sm text-muted" data-testid="not-ready-line">{#if admin}This mode is not ready. Open its settings with the gear button.{:else}This mode is not set up yet. Ask an administrator.{/if}</p>
         {:else}
           {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
@@ -595,25 +606,22 @@
             {/if}
           {/if}
         {/if}
-
-        <!-- The mode's settings, inline. Administrators only; a mode that is not ready opens them. -->
-        {#if admin && sel !== 'echotest'}
-          <div class="rounded-md border border-line" data-testid="settings-section">
-            <button type="button" class="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm font-medium" aria-expanded={settingsOpen} aria-controls="mode-settings" onclick={() => (openFor[sel] = !settingsOpen)}>
-              {#if settingsOpen}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight size={16} aria-hidden="true" />{/if}
-              <span>{title} settings</span>
-              {#if hidden.includes(sel)}<span class="badge text-muted" data-testid="hidden-badge">Hidden</span>{/if}
-              {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset, hat)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset, hat)}</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
-            </button>
-            {#if settingsOpen}
-              <div id="mode-settings" class="border-t border-line p-3">
-                {@render hideSwitch()}
-                {#key sel}<ModeSettings {info} vocoder={voc} {preset} onvocoder={setVocoder} />{/key}
-              </div>
-            {/if}
-          </div>
-        {/if}
       </section>
+      {#if admin && sel !== 'echotest' && settingsOpen}
+        <!-- The mode's settings: their own card below the mode card. Administrators only; a mode that is not ready opens them. -->
+        <section id="mode-settings-card" class="card space-y-3 p-3" aria-label="{title} settings" data-testid="settings-section" data-mode={sel}>
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-semibold">{title} settings</h2>
+            {#if hidden.includes(sel)}<span class="badge text-muted" data-testid="hidden-badge">Hidden</span>{/if}
+            {#if !info.configured}<span class="badge text-muted">Set up</span>{:else if rfNotPassedText(info, preset, hat)}<span class="badge text-muted" data-testid="rf-badge">{rfNotPassedText(info, preset, hat)}</span>{:else if vocNeeded}<span class="badge border-warn text-warn">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
+            <button type="button" class="btn btn-sm btn-icon ml-auto" aria-label="Close {title} settings" title="Close" data-testid="settings-close" onclick={() => (openFor[sel] = false)}><X size={14} aria-hidden="true" /></button>
+          </div>
+          <div id="mode-settings">
+            {@render hideSwitch()}
+            {#key sel}<ModeSettings {info} vocoder={voc} {preset} onvocoder={setVocoder} />{/key}
+          </div>
+        </section>
+      {/if}
     {/if}
   {/if}
   <Footer />
