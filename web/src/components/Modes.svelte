@@ -9,7 +9,7 @@
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    validFavName, vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
+    validFavName, vocoderBusy, targetLabel, targetTag, slotDetail, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
@@ -368,7 +368,7 @@
                     {#if also}<p class="break-words text-xs text-muted" data-testid="slot-also-static">{also}</p>{/if}
                   {/if}
                 {/if}
-                {#if r.detail && r.detail !== targetText(r.target) && r.detail !== `TG ${r.target?.id}`}<p class="break-words text-xs text-muted" data-testid="slot-detail">{r.detail}</p>{/if}
+                {#if slotDetail(r)}<p class="break-words text-xs text-muted" data-testid="slot-detail">{slotDetail(r)}</p>{/if}
               </div>
               {:else}
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">

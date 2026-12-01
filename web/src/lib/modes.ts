@@ -79,6 +79,15 @@ export function lastForSlot(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefin
 }
 
 /** One slot of a per-slot card: what is linked on it (with its talker), else the remembered talkgroup for Reconnect. */
+/** A linked slot's detail line, or '' when it only repeats the row ("TG 91 World-wide · TS2" next to "91 World-wide · TS2"). */
+export function slotDetail(r: SlotStatus): string {
+  const d = (r.detail ?? '').trim();
+  if (!d || !r.target) return d;
+  const bare = d.endsWith(` · TS${r.slot}`) ? d.slice(0, -` · TS${r.slot}`.length) : d;
+  const t = targetText(r.target);
+  return [t, `TG ${t}`, `TG ${r.target.id}`].includes(bare) ? '' : d;
+}
+
 export interface SlotView { slot: 1 | 2; linked?: SlotStatus; last?: Target }
 
 /** Both slots, TS1 then TS2, whether linked or not, for the mode card of a per-slot mode. */

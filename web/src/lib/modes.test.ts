@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
-import type { ModeInfo, Favorite, Heard, NowCall } from './types';
+import { slotDetail, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
+import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
   name: 'bm', title: 'BrandMeister', configured: true, active: false,
@@ -506,4 +506,13 @@ test('targetTag shortens Talkgroup to TG and keeps other labels', () => {
   assert.equal(targetTag({ targetLabel: 'Talkgroup' } as ModeInfo), 'TG');
   assert.equal(targetTag({ targetLabel: 'Reflector' } as ModeInfo), 'Reflector');
   assert.equal(targetTag(undefined), 'Target');
+});
+
+test('slotDetail hides a detail that only repeats the slot row', () => {
+  const r = (detail: string, name = '') => ({ slot: 2, state: 'connected', detail, target: { id: '91', name } }) as SlotStatus;
+  assert.equal(slotDetail(r('TG 91 · TS2')), '');
+  assert.equal(slotDetail(r('TG 91')), '');
+  assert.equal(slotDetail(r('TG 91 World-wide · TS2', 'World-wide')), '');
+  assert.equal(slotDetail(r('Dynamic, drops after 15 min idle')), 'Dynamic, drops after 15 min idle');
+  assert.equal(slotDetail(r('')), '');
 });
