@@ -1,9 +1,10 @@
 <script lang="ts">
-  // The BrandMeister card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's static talkgroups per slot,
-  // managed through BrandMeister API v2. The node keeps the API key and the 60 second cache. The key is set in the BrandMeister settings under Advanced
-  // (BrandMeisterKey); without one this card is read only and links there. It asks the node every 15 seconds while it is on screen and the tab is visible; the node answers from its cache,
-  // so BrandMeister is still asked at most once a minute and the card shows new data within 60 to 75 seconds (no timer here uses the node's clock).
-  // It also loads at once on mount, after a change, when the key is saved or removed and when the tab becomes visible.
+  // The BrandMeister SelfCare card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's static
+  // talkgroups per slot, managed through BrandMeister API v2. It is collapsed until opened (the choice is kept per browser); while collapsed it does not
+  // poll. The state is shared with the Keep pins on the mode card (bmstate), so the page asks the node once. The node keeps the API key and the 60 second
+  // cache. The key is set in the BrandMeister settings under Advanced (BrandMeisterKey); without one this card is read only and links there.
+  // While open it asks the node every 15 seconds while the tab is visible (the node answers from its cache, so BrandMeister is still asked at most once
+  // a minute), at once on opening, after a change, when the key is saved or removed and when the tab becomes visible.
   // It does not list the dynamic talkgroups: BrandMeister's profile lags behind changes by several seconds, so what it lists would often be wrong.
   // "Drop dynamics" (with a key) clears them on a slot whether or not any is shown.
   import { api, ApiError } from '../lib/api';
@@ -11,50 +12,63 @@
   import { asText } from '../lib/modes';
   import { groupBySlot, parseGroup, refreshedText, slotLabel } from '../lib/bm';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
+  import { bmShared, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgName } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import type { BMState } from '../lib/types';
 
-  let st = $state<BMState | null>(null), err = $state(''), busy = $state(false);
+  const OPEN_KEY = 'nodespot-bm-selfcare-open';
+  function readOpen(): boolean { try { return localStorage.getItem(OPEN_KEY) === '1'; } catch { return false; } }
+  let open = $state(readOpen());
+  function toggle() {
+    open = !open;
+    try { localStorage.setItem(OPEN_KEY, open ? '1' : '0'); } catch { /* ignore */ }
+  }
+
+  let localErr = $state(''), busy = $state(false);
   let adds = $state<Record<number, string>>({}), addErr = $state<Record<number, string>>({});
+  const st = $derived(bmShared.st);
+  const err = $derived(localErr || bmShared.err);
   const groups = $derived(st ? groupBySlot(st) : []);
   // The talkgroup names of the downloaded BrandMeister list, shown next to the numbers (nothing while it is missing).
-  $effect(() => loadTGList('bm'));
+  $effect(() => { if (open) loadTGList('bm'); });
   const tgs = $derived(tgItems('bm'));
   const nm = (tg: number) => tgName(tgs, tg);
   const msg = (e: unknown) => (e instanceof ApiError ? e.message : 'Cannot reach the server');
 
-  async function load() {
-    try { st = await api.bm(); err = ''; } catch (e) { err = msg(e); }
-  }
-  // Polling: only while mounted and the tab is visible. Coming back to the tab refreshes at once. Every 15 s the node answers from its cache
-  // (a copy under 60 s old), so the card moves on within 60 to 75 s without comparing the browser's clock with the node's.
+  // Polling: only while open (and mounted). The key saved or removed in the settings reads again.
   $effect(() => {
-    bmKey.version; // the key was saved or removed in the settings
-    load();
-    const tick = () => { if (document.visibilityState === 'visible') load(); };
-    const t = setInterval(tick, 15000);
-    document.addEventListener('visibilitychange', tick);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', tick); };
+    if (!open) return;
+    bmKey.version;
+    return trackBM();
   });
 
   // Every change answers with the fresh state, so the card updates at once.
   async function run(fn: () => Promise<BMState>, ok?: string) {
     if (busy) return;
     busy = true;
-    try { st = await fn(); err = ''; if (ok) toast(ok); } catch (e) { err = msg(e); } finally { busy = false; }
+    try { setBM(await fn()); localErr = ''; if (ok) toast(ok); } catch (e) { localErr = msg(e); } finally { busy = false; }
   }
   async function add(slot: number) {
     const p = parseGroup(asText(adds[slot]));
     addErr[slot] = p.error;
     if (p.error) return;
     await run(() => api.bmAddStatic(slot, p.group), `TG ${p.group} added on ${slotLabel(slot)}`);
-    if (!err) adds[slot] = '';
+    if (!localErr) adds[slot] = '';
   }
 </script>
 
-<section class="rounded-md border border-line p-3" aria-label="BrandMeister" data-testid="bm-card">
-  <h3 class="text-sm font-semibold">BrandMeister talkgroups</h3>
+<section class="rounded-md border border-line" aria-label="BrandMeister SelfCare" data-testid="bm-card" data-open={open}>
+  <h3 class="text-sm font-semibold">
+    <button type="button" class="flex min-h-10 w-full items-center gap-2 px-3 text-left" aria-expanded={open} aria-controls="bm-card-body" data-testid="bm-toggle" onclick={toggle}>
+      {#if open}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight size={16} aria-hidden="true" />{/if}
+      <span>BrandMeister SelfCare</span>
+    </button>
+  </h3>
+  {#if open}
+  <div id="bm-card-body" class="px-3 pb-3">
   {#if st}
     <dl class="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted" data-testid="bm-header">
       <div>Device <span class="font-mono text-fg" data-testid="bm-device">{st.deviceId ?? 'unknown'}</span></div>
@@ -106,5 +120,7 @@
       {:else}<span data-testid="bm-key-help">Read only. Set a BrandMeister API key to add or remove static talkgroups.</span>
         <button type="button" class="underline hover:no-underline" onclick={revealBmKey}>Set API key</button>{/if}
     </p>
+  {/if}
+  </div>
   {/if}
 </section>

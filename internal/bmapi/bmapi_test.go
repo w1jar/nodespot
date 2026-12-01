@@ -121,6 +121,9 @@ func TestErrors(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "The group is reserved.") || !strings.Contains(err.Error(), "422") {
 		t.Fatalf("422: %v", err)
 	}
+	if !asErr(err, &e) || e.Detail != "The group is reserved." {
+		t.Fatalf("detail %+v", e)
+	}
 	status, body = 500, `<html>oops</html>`
 	if err = c.AddStatic(context.Background(), fakeKey, 1, 1, 91); err == nil || err.Error() != "BrandMeister answered HTTP 500" {
 		t.Fatalf("500: %v", err)

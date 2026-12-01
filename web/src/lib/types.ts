@@ -96,6 +96,8 @@ export interface AutosetStatus {
 }
 export interface NodeJSON {
   callsign?: string; started: string;
+  /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
+  notice?: string;
   radio: {
     present: boolean; ptt: boolean; cos: boolean; rxActive?: boolean; rxLocked?: boolean; txLocked?: boolean;
     /** Network frames thrown away because a local station had the receiver or the transmit timeout had locked the

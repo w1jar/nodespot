@@ -6,7 +6,7 @@ import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
 
 const TITLES: Record<string, string> = {
-  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
+  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
 };
 
 /** The display name of a mode; the server's title wins when the list is loaded. */

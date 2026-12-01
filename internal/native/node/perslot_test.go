@@ -150,7 +150,9 @@ type slotRig struct {
 	now      time.Time
 	calls    []string
 	failDrop bool
-	profile  string
+	// failRemove makes a removal of a static fail with a BrandMeister message.
+	failRemove bool
+	profile    string
 }
 
 func (r *slotRig) clock() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now }
@@ -172,9 +174,12 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
 		r.calls = append(r.calls, req.URL.Path)
-		fail, prof := r.failDrop, r.profile
+		fail, prof, failRm := r.failDrop, r.profile, r.failRemove
 		r.mu.Unlock()
 		switch {
+		case failRm && req.Method == http.MethodDelete:
+			w.WriteHeader(403)
+			_, _ = w.Write([]byte(`{"message":"not allowed"}`))
 		case strings.Contains(req.URL.Path, "/action/"):
 			if fail {
 				w.WriteHeader(500)

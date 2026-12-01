@@ -41,6 +41,10 @@ type Status struct {
 	// The node opens the radio once, so it restarts itself to apply it
 	// (Options.RadioChanged); until then the old wiring is in use.
 	RestartRequired bool `json:"restartRequired,omitempty"`
+	// Notice is a one-time remark on the answer of a disconnect (for example
+	// that BrandMeister would not remove a static talkgroup). Status() never
+	// sets it; it is not part of the node's state.
+	Notice string `json:"notice,omitempty"`
 }
 
 // RadioStatus is the radio side.

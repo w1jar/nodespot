@@ -50,3 +50,36 @@ export function refreshedText(at?: string): string {
   const t = Date.parse(at);
   return Number.isNaN(t) ? 'not yet' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
+
+// ---- The "Keep" pin on a per-slot row of the mode card: BrandMeister's profile is the truth, the pin only mirrors it.
+
+/** The pin shows on the BrandMeister mode over Homebrew with a talkgroup per slot (the per-slot rows), for administrators. */
+export function keepAvailable(info: { name?: string; connection?: string; slots?: number[] } | undefined, admin: boolean): boolean {
+  return admin && info?.name === 'bm' && info.connection === 'homebrew' && (info.slots?.length ?? 0) >= 2;
+}
+
+/** The group talkgroup a row is linked to, or 0 when it is not one (a private call, an incoming link, a non-number). */
+export function rowGroup(t: { id?: string; private?: boolean; incoming?: boolean; app?: boolean } | undefined): number {
+  if (!t || t.private || t.incoming || t.app || !/^\d+$/.test(t.id ?? '')) return 0;
+  const n = Number(t.id);
+  return n >= 1 && n <= BM_MAX_GROUP ? n : 0;
+}
+
+/** Is the talkgroup a static of the slot in BrandMeister's profile (whoever set it)? */
+export function isPinned(st: Pick<BMState, 'subscriptions'> | null | undefined, slot: number, tg: number): boolean {
+  return !!st?.subscriptions?.some((s) => s.kind === 'static' && s.slot === slot && s.talkgroup === tg);
+}
+
+/** The other statics of the slot (not the row's talkgroup), sorted. */
+export function alsoStatic(st: Pick<BMState, 'subscriptions'> | null | undefined, slot: number, tg: number): number[] {
+  return (st?.subscriptions ?? []).filter((s) => s.kind === 'static' && s.slot === slot && s.talkgroup !== tg).map((s) => s.talkgroup).sort((a, b) => a - b);
+}
+
+/** "Also static: 3100 Name, 3101", or "" when there are none. */
+export function alsoStaticText(tgs: readonly number[], name: (tg: number) => string = () => ''): string {
+  return tgs.length ? `Also static: ${tgs.map((t) => `${t}${name(t) ? ' ' + name(t) : ''}`).join(', ')}` : '';
+}
+
+/** The accessible name of the pin toggle. */
+export const keepLabel = (slot: number, tg: number, pinned: boolean): string =>
+  pinned ? `Stop keeping TG ${tg} on TS${slot}` : `Keep TG ${tg} on TS${slot} as static`;

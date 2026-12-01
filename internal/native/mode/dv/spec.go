@@ -253,7 +253,7 @@ var defs = []def{
 		},
 	},
 	{
-		ambe: true, name: mode.DMR, title: "DMR", ctlMode: ctl.ModeDMR, login: true, target: targetTG,
+		ambe: true, name: mode.DMR, title: "DMR+", ctlMode: ctl.ModeDMR, login: true, target: targetTG,
 		label: "Talkgroup", help: "A talkgroup number on the master.",
 		fields: []mode.Field{
 			dmrIDField,

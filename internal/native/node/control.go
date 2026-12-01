@@ -317,10 +317,13 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		if err := e.DisconnectSlot(ctx, a.Slot); err != nil {
+		note, err := e.DisconnectSlotNote(ctx, a.Slot)
+		if err != nil {
 			return nil, err
 		}
-		return e.Status(), nil
+		st := e.Status()
+		st.Notice = note
+		return st, nil
 	case OpLastHeard:
 		var a struct {
 			Limit int `json:"limit"`

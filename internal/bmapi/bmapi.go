@@ -71,6 +71,9 @@ type Info struct {
 type Error struct {
 	HTTPStatus int
 	Message    string
+	// Detail is BrandMeister's own message, without the wrapping of Message
+	// (empty when it gave none, or for a refused key).
+	Detail string
 }
 
 func (e *Error) Error() string { return e.Message }
@@ -202,12 +205,14 @@ func apiError(status int, raw []byte) *Error {
 	if len(msg) > 200 {
 		msg = msg[:200] + "..."
 	}
+	detail := ""
 	if msg == "" {
 		msg = fmt.Sprintf("BrandMeister answered HTTP %d", status)
 	} else {
+		detail = msg
 		msg = fmt.Sprintf("BrandMeister: %s (HTTP %d)", msg, status)
 	}
-	return &Error{HTTPStatus: status, Message: msg}
+	return &Error{HTTPStatus: status, Message: msg, Detail: detail}
 }
 
 func devPath(id uint32, rest string) string {

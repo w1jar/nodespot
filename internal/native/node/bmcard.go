@@ -236,6 +236,9 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 	}
 	e.bm.invalidate()
 	if err != nil {
+		if action == BMAddStatic {
+			err = bmStaticRefusal(group, err)
+		}
 		return BMState{}, err
 	}
 	if action == BMDropDynamic {
@@ -243,6 +246,17 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 		e.bmUnlinkDropped(ctx, slot)
 	}
 	return e.bmState(ctx, true), nil
+}
+
+// bmStaticRefusal words a refused add-static with BrandMeister's own message
+// ("BrandMeister refused TG 8951 as static: <message>"). A refused key and
+// failures that are not BrandMeister's answer (no network) keep their text.
+func bmStaticRefusal(group int, err error) error {
+	var be *bmapi.Error
+	if !errors.As(err, &be) || be.Detail == "" {
+		return err
+	}
+	return fmt.Errorf("BrandMeister refused TG %d as static: %s", group, be.Detail)
 }
 
 // bmUnlinkDropped disconnects the BrandMeister mode quietly when the user's

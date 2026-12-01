@@ -18,6 +18,10 @@ Release notes are taken from the section of the tag being released
 - Web app, one talkgroup per slot: the mode card on the Modes page and the dashboard shows a line per linked slot (talkgroup, TS1/TS2, its own Disconnect, timer and Now talking), the Now calling bar shows both calls side by side while two run, and the schedule editor has an optional Timeslot (None, TS1, TS2) for such modes, listed as "· TS1". Modes with one target look as before.
 
 ### Changed
+- The BrandMeister card is now called *BrandMeister SelfCare* and is collapsed until you open it (remembered per browser). While collapsed it does not poll.
+- BrandMeister over Homebrew on a duplex hat with Timeslots Both: each linked slot row has a *Keep* toggle that makes its talkgroup a static in BrandMeister's profile, or removes it, with a *Static* badge and an "Also static: ..." line for the slot's other statics. BrandMeister's own profile is the truth; connecting, favorites and schedules stay dynamic. If BrandMeister refuses a static, its message shows on the row ("BrandMeister refused TG 8951 as static: ..."). Without an API key the toggle is disabled next to *Set API key*.
+- *Disconnect* on a BrandMeister slot (API key set) whose talkgroup is a static in BrandMeister's profile now removes that static too. If BrandMeister refuses, the disconnect still happens and the answer says so (`notice` of `POST /api/disconnect`).
+- The mode named DMR is now shown as DMR+ in the web app, the mode card and the docs. Mode ids, settings and the API are unchanged.
 - The package no longer depends on `git`, which was left over from the removed config history. A `git` that is already installed stays.
 - BrandMeister card: *Drop dynamics* on the slot the node is tuned to now also disconnects the mode quietly (shown as not connected, target kept for *Last* and Reconnect, no TG 4000 kerchunk), since BrandMeister no longer routes that talkgroup. The other slot, or a node not on a group talkgroup, is unchanged.
 - Dashboard: while someone is talking, the whole mode card lights up (red, or blue for the local station) instead of a framed line inside it; the talker line has no border of its own.

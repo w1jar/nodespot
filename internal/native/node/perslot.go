@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 )
@@ -189,8 +192,19 @@ func (e *Engine) Disconnect(ctx context.Context) error { return e.DisconnectSlot
 // without the TG 4000 kerchunk; otherwise TG 4000 goes out on that slot. On
 // a mode with one target, slot must be the target's (or 0).
 func (e *Engine) DisconnectSlot(ctx context.Context, slot int) error {
+	_, err := e.DisconnectSlotNote(ctx, slot)
+	return err
+}
+
+// DisconnectSlotNote is DisconnectSlot that also returns a notice for the
+// operator. On BrandMeister with an API key, a slot whose talkgroup is a
+// static in the BrandMeister profile loses that static too (the profile is
+// read from the cache when under a minute old); when BrandMeister refuses, or
+// the profile cannot be read, the notice says so. The notice never stops the
+// disconnect.
+func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, error) {
 	if slot < 0 || slot > 2 {
-		return fmt.Errorf("slot %d: the slot is 1 or 2 (0 or none: every slot)", slot)
+		return "", fmt.Errorf("slot %d: the slot is 1 or 2 (0 or none: every slot)", slot)
 	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
@@ -198,14 +212,14 @@ func (e *Engine) DisconnectSlot(ctx context.Context, slot int) error {
 	in := e.active
 	e.mu.Unlock()
 	if in == nil {
-		return errors.New("no mode is active")
+		return "", errors.New("no mode is active")
 	}
 	sm, ok := perSlot(in)
 	if !ok {
 		if st := in.m.Status(); slot != 0 && st.Target != nil && st.Target.Slot != 0 && st.Target.Slot != slot {
-			return fmt.Errorf("%s is linked on TS%d, not TS%d", in.name, st.Target.Slot, slot)
+			return "", fmt.Errorf("%s is linked on TS%d, not TS%d", in.name, st.Target.Slot, slot)
 		}
-		return e.disconnectAllLocked(ctx, in)
+		return "", e.disconnectAllLocked(ctx, in)
 	}
 	st := in.m.Status()
 	var slots []int
@@ -215,24 +229,80 @@ func (e *Engine) DisconnectSlot(ctx context.Context, slot int) error {
 		}
 	}
 	if slot == 0 && len(slots) == 0 {
-		return e.disconnectAllLocked(ctx, in)
+		return "", e.disconnectAllLocked(ctx, in)
 	}
+	var notes []string
 	for _, s := range slots {
+		if n := e.bmUnstaticOn(ctx, in, s); n != "" {
+			notes = append(notes, n)
+		}
 		quiet, err := e.bmQuietDisconnectSlot(ctx, in, sm, s)
 		if err == nil && !quiet {
 			err = sm.DisconnectSlot(ctx, s)
 		}
 		if err != nil {
-			return fmt.Errorf("disconnecting %s on TS%d: %w", in.name, s, err)
+			return strings.Join(notes, " "), fmt.Errorf("disconnecting %s on TS%d: %w", in.name, s, err)
 		}
 	}
+	note := strings.Join(notes, " ")
 	if slot == 0 {
 		kept, _ := e.tuneOf(in.name)
 		kept.Unlinked = true
-		return errors.Join(e.setTune(in.name, kept), e.persistActive(&Selection{Mode: in.name}))
+		return note, errors.Join(e.setTune(in.name, kept), e.persistActive(&Selection{Mode: in.name}))
 	}
 	e.rememberSlotsLocked(in)
-	return e.persistActive(&Selection{Mode: in.name})
+	return note, e.persistActive(&Selection{Mode: in.name})
+}
+
+// bmUnstaticOn removes the static that slot's linked talkgroup is in the
+// BrandMeister profile, before the slot is disconnected. It does nothing (and
+// returns "") without an API key, when the slot is not linked to a group
+// talkgroup, or when the talkgroup is not a static on that slot (a dynamic one
+// is dropped by the disconnect itself). It returns a notice when the profile
+// cannot be read or BrandMeister refuses the removal. Called with opMu.
+func (e *Engine) bmUnstaticOn(ctx context.Context, in *instance, slot int) string {
+	t, cur, bslot, ok := e.bmGroupOn(in, slot)
+	if !ok || t.key == "" {
+		return ""
+	}
+	tg, err := strconv.Atoi(cur.ID)
+	if err != nil {
+		return ""
+	}
+	name := "TG " + cur.ID + " on " + bmSlotName(bslot)
+	st := e.bmState(ctx, false)
+	c := &e.bm
+	c.mu.Lock()
+	known := c.profileOK && c.id == t.id
+	c.mu.Unlock()
+	if !known {
+		msg := "could not read the BrandMeister profile to check whether " + name + " is static"
+		if st.Error != "" {
+			msg += ": " + st.Error
+		}
+		e.log.Warn("BrandMeister: " + msg)
+		return "Disconnected, but " + msg + "."
+	}
+	static := false
+	for _, s := range st.Subscriptions {
+		if s.Kind == bmapi.KindStatic && s.Talkgroup == tg && s.Slot == bslot {
+			static = true
+		}
+	}
+	if !static {
+		return ""
+	}
+	dctx, cancel := context.WithTimeout(ctx, bmDropTimeout)
+	defer cancel()
+	err = e.bmClient().RemoveStatic(dctx, t.key, t.id, bslot, tg)
+	e.bm.invalidate()
+	if err != nil {
+		e.log.Warn("BrandMeister: could not remove a static on disconnect", "slot", bslot, "tg", tg, "err", err)
+		return "Disconnected, but " + name + " is still static: " + err.Error() + "."
+	}
+	e.log.Info("BrandMeister: removed static " + name + " on disconnect")
+	e.bmState(dctx, true) // tell the mode the static is gone
+	return ""
 }
 
 // disconnectAllLocked is the disconnect of a mode with one target. Called

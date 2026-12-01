@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { groupBySlot, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
+import { alsoStatic, alsoStaticText, groupBySlot, isPinned, keepAvailable, keepLabel, rowGroup, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -55,5 +55,49 @@ describe('refreshedText', () => {
     expect(refreshedText(undefined)).toBe('not yet');
     expect(refreshedText('x')).toBe('not yet');
     expect(refreshedText('2030-01-01T00:00:00Z')).not.toBe('not yet');
+  });
+});
+
+describe('the Keep pin', () => {
+  const subs = [sub(2, 91, 'static'), sub(2, 3100, 'static'), sub(2, 3101, 'static'), sub(1, 91, 'dynamic'), sub(1, 262, 'static'), sub(2, 5, 'autostatic')];
+  const st = { subscriptions: subs };
+  it('is pinned only by a static on that slot', () => {
+    expect(isPinned(st, 2, 91)).toBe(true);
+    expect(isPinned(st, 1, 91)).toBe(false); // dynamic on TS1
+    expect(isPinned(st, 1, 3100)).toBe(false);
+    expect(isPinned(st, 2, 5)).toBe(false); // auto-static is not a static
+    expect(isPinned(null, 2, 91)).toBe(false);
+  });
+  it('lists the other statics of the slot, sorted', () => {
+    expect(alsoStatic(st, 2, 91)).toEqual([3100, 3101]);
+    expect(alsoStatic(st, 1, 262)).toEqual([]);
+    expect(alsoStatic(st, 2, 7)).toEqual([91, 3100, 3101]);
+    expect(alsoStatic(undefined, 2, 91)).toEqual([]);
+  });
+  it('words the also-static line, with names when known', () => {
+    expect(alsoStaticText([3100, 3101])).toBe('Also static: 3100, 3101');
+    expect(alsoStaticText([3100, 3101], (t) => (t === 3100 ? 'USA' : ''))).toBe('Also static: 3100 USA, 3101');
+    expect(alsoStaticText([])).toBe('');
+  });
+  it('names the toggle by state', () => {
+    expect(keepLabel(2, 91, false)).toBe('Keep TG 91 on TS2 as static');
+    expect(keepLabel(2, 91, true)).toBe('Stop keeping TG 91 on TS2');
+  });
+  it('shows only for the BrandMeister Homebrew mode with both slots, for administrators', () => {
+    const bm = { name: 'bm', connection: 'homebrew', slots: [1, 2] };
+    expect(keepAvailable(bm, true)).toBe(true);
+    expect(keepAvailable(bm, false)).toBe(false);
+    expect(keepAvailable({ ...bm, slots: undefined }, true)).toBe(false); // simplex or one slot
+    expect(keepAvailable({ ...bm, connection: 'rewind' }, true)).toBe(false);
+    expect(keepAvailable({ name: 'tgif', slots: [1, 2] }, true)).toBe(false);
+    expect(keepAvailable({ name: 'dmr', connection: 'homebrew', slots: [1, 2] }, true)).toBe(false);
+    expect(keepAvailable(undefined, true)).toBe(false);
+  });
+  it('takes only a group talkgroup of a row', () => {
+    expect(rowGroup({ id: '91' })).toBe(91);
+    expect(rowGroup({ id: '91', private: true })).toBe(0);
+    expect(rowGroup({ id: 'N0CALL' })).toBe(0);
+    expect(rowGroup({ id: '0' })).toBe(0);
+    expect(rowGroup(undefined)).toBe(0);
   });
 });

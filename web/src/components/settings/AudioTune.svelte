@@ -292,7 +292,7 @@
     <section class="card mt-4 space-y-3 p-4" aria-label="AGC">
       <h2 class="text-base font-semibold">AGC</h2>
       <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way.</p>
-      <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear. It is not used on the MMDVM hat, which passes DMR calls as digital frames: use the DMR receive level there.</p>
+      <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear. It is not used on the MMDVM hat, which passes DMR calls as digital frames: use the DMR receive level there.</p>
       <fieldset class="space-y-3" disabled={!admin}>
         {#each [{ key: 'radioAgc', label: 'Radio → network', f: AGC_TARGET_FIELDS[0]! }, { key: 'modeAgc', label: 'Network → radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.key)}
           {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}

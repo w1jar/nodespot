@@ -25,7 +25,7 @@
 
 {#if isAdmin() && running}
   <div class="space-y-1 rounded border border-warn/60 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-banner">
-    <p>Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR, YSF and NXDN have no voice until it finishes.</p>
+    <p>Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR+, YSF and NXDN have no voice until it finishes.</p>
     <p class="text-xs text-muted" data-testid="vocoder-progress">{elapsedText(vocoderStartMs(v, vocoder.firstSeen), now)} · {vocoderStep(v?.jobLog)}</p>
   </div>
 {:else if isAdmin() && failed}

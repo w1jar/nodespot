@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Modes: one row of buttons for every mode (AllStar, EchoLink, BM, DMR, TGIF, YSF, P25, NXDN, M17, echo test). A button
+  // Modes: one row of buttons for every mode (AllStar, EchoLink, BM, DMR+, TGIF, YSF, P25, NXDN, M17, echo test). A button
   // shows that mode below; making it the node's active mode is a separate, explicit action. Below: its status, the connect
   // box (with lists or a node search), favorites with pins for the dashboard, and the mode's settings, inline.
   import { api } from '../lib/api';
@@ -12,7 +12,9 @@
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
-  import { bmKey } from '../lib/bmkey.svelte';
+  import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
+  import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
+  import { alsoStatic, alsoStaticText, isPinned, keepAvailable, keepLabel, rowGroup } from '../lib/bm';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -134,8 +136,14 @@
   const activate = () => run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel);
   const startStop = () => (isActive ? run(() => api.select(''), 'Parrot stopped', '') : activate());
   const stop = () => run(() => api.select(''), 'No mode is active', '');
-  const disconnect = () => run(() => api.disconnect(), 'Disconnected');
-  const disconnectSlot = (n: number) => run(() => api.disconnect(n), `Disconnected TS${n}`);
+  // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
+  async function disconnectCall(slot?: number) {
+    const r = await api.disconnect(slot);
+    if (r.notice) toast(r.notice, 'error', 9000);
+    if (keep) void loadBM();
+  }
+  const disconnect = () => run(() => disconnectCall(), 'Disconnected');
+  const disconnectSlot = (n: number) => run(() => disconnectCall(n), `Disconnected TS${n}`);
   async function tap(f: Favorite) { await connect(f.target, f.label !== f.target ? f.label : '', effectiveSlot(f.slot)); }
 
   const recent = $derived(recentTargets(app.heard, app.nowcalling?.recent ?? [], sel).filter((t) => !app.favorites.some((f) => f.mode === sel && f.target === t)));
@@ -207,6 +215,28 @@
   // A mode that holds a talkgroup per slot: one row per linked slot (TS1, TS2), each with its own Disconnect, detail and talker.
   // While the mode is active, both slots always have a row: linked, or not connected with the slot's remembered talkgroup.
   const views = $derived(isActive && sel !== 'echotest' && perSlotActive(info, st) ? slotViews(info, st) : []);
+
+  // ---- Keep: on BrandMeister over Homebrew with a talkgroup per slot, a linked row can pin its talkgroup as a static of BrandMeister's profile
+  // (the profile is the truth; connecting, favorites and schedules stay dynamic). The state is shared with the SelfCare card (bmstate).
+  const keep = $derived(keepAvailable(info, admin) && views.length > 0);
+  $effect(() => {
+    if (!keep) return;
+    bmKey.version; // the key was saved or removed in the settings
+    return trackBM();
+  });
+  const bmSt = $derived(bmShared.st);
+  const bmTgs = $derived(keep ? tgItems('bm') : []);
+  $effect(() => { if (keep) loadTGList('bm'); });
+  let keepBusy = $state<Record<number, boolean>>({}), keepErr = $state<Record<number, string>>({});
+  async function toggleKeep(slot: number, tg: number, pinned: boolean) {
+    if (keepBusy[slot]) return;
+    keepBusy[slot] = true;
+    keepErr[slot] = '';
+    try {
+      setBM(await (pinned ? api.bmRemoveStatic(slot, tg) : api.bmAddStatic(slot, tg)));
+      toast(pinned ? `TG ${tg} is no longer kept on TS${slot}` : `TG ${tg} is kept on TS${slot}`);
+    } catch (e) { keepErr[slot] = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { keepBusy[slot] = false; }
+  }
   const levels = $derived(st?.levels ?? (sel === 'echotest' ? app.node?.echoTest : undefined));
 </script>
 
@@ -296,7 +326,7 @@
             </div>
             {@render hideSwitch()}
             {#if ambeNote}
-              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">The AMBE codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/modes?mode=dmr">DMR settings</a>.</p>
+              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">The AMBE codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/modes?mode=dmr">DMR+ settings</a>.</p>
             {/if}
           </div>
         {/if}
@@ -316,6 +346,13 @@
                     <span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="Disconnect TS{r.slot}" onclick={() => disconnectSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    {#if keep && bmSt && rowGroup(r.target)}
+                      {@const tg = rowGroup(r.target)}
+                      {@const pinned = isPinned(bmSt, r.slot, tg)}
+                      {#if pinned}<span class="badge !px-1.5 !py-0 text-[11px] text-accent" data-testid="slot-static">Static</span>{/if}
+                      <button type="button" class="btn btn-sm shrink-0 {pinned ? 'border-accent text-accent' : ''}" disabled={!bmSt.keySet || keepBusy[r.slot]} data-testid="slot-keep" aria-label={keepLabel(r.slot, tg, pinned)} title={keepLabel(r.slot, tg, pinned)} onclick={() => toggleKeep(r.slot, tg, pinned)}><Pin size={12} class={pinned ? 'fill-accent' : ''} aria-hidden="true" />Keep</button>
+                      {#if !bmSt.keySet}<button type="button" class="text-xs underline hover:no-underline" data-testid="slot-keep-key" onclick={revealBmKey}>Set API key</button>{/if}
+                    {/if}
                   </div>
                   <div class="ml-auto flex min-w-0 max-w-full items-center gap-1.5 rounded border border-line bg-surface-2 px-3 py-1.5 text-sm {r.talker ? (slotLocal(r) ? 'talk-live talk-local' : 'talk-live') : ''}" aria-live="polite" data-testid="slot-now-calling" data-live={r.talker ? (slotLocal(r) ? 'local' : 'remote') : undefined}>
                     <span class="sr-only">Now calling on TS{r.slot}</span>
@@ -323,6 +360,13 @@
                     {#if r.talker}<span class="min-w-0 truncate" data-testid="slot-talker">{@render talkerName(r.talker)}</span>{:else}<span class="text-muted">Nobody is talking</span>{/if}
                   </div>
                 </div>
+                {#if keep && bmSt && rowGroup(r.target)}
+                  {#if keepErr[r.slot]}<p class="break-words text-xs text-danger" role="alert" data-testid="slot-keep-error">{keepErr[r.slot]}</p>{/if}
+                  {#if bmSt.keySet}
+                    {@const also = alsoStaticText(alsoStatic(bmSt, r.slot, rowGroup(r.target)), (t) => tgName(bmTgs, t))}
+                    {#if also}<p class="break-words text-xs text-muted" data-testid="slot-also-static">{also}</p>{/if}
+                  {/if}
+                {/if}
                 {#if r.detail && r.detail !== targetText(r.target) && r.detail !== `TG ${r.target?.id}`}<p class="break-words text-xs text-muted" data-testid="slot-detail">{r.detail}</p>{/if}
               </div>
               {:else}

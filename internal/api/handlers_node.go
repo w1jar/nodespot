@@ -424,10 +424,17 @@ func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request, u stor
 	if in.Slot != 0 {
 		detail["slot"] = in.Slot
 	}
+	notice := st.Notice
+	if notice != "" {
+		detail["notice"] = notice
+	}
+	st.Notice = "" // a one-time remark, not node state
 	s.audit(u, "node.disconnect", detail)
 	s.adopt(st)
 	s.manualSchedules(st.Active, "disconnect by "+u.Username)
-	writeJSON(w, 200, s.nodeJSON())
+	out := s.nodeJSON()
+	out.Notice = notice
+	writeJSON(w, 200, out)
 }
 
 // handleHeard serves the node's last heard list across modes, newest first

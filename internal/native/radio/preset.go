@@ -179,7 +179,7 @@ var presets = []PresetInfo{
 		Name:  PresetMMDVM,
 		Title: "MMDVM hat (early preview)",
 		Description: "An MMDVM_HS hotspot hat on the Pi's serial port, for DMR. " +
-			"It passes DMR calls between a handheld and the BrandMeister, TGIF or DMR network, and transmits only when Allow transmit is on.",
+			"It passes DMR calls between a handheld and the BrandMeister, TGIF or DMR+ network, and transmits only when Allow transmit is on.",
 		Defaults: Interface{Preset: PresetMMDVM, COS: cm108.SourceNone, CTCSS: cm108.SourceNone},
 	},
 	{
