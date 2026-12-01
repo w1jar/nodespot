@@ -215,6 +215,9 @@ func (s *Server) handle(ctx context.Context, conn net.Conn) {
 	if req.Op == OpOSCheck {
 		timeout = osCallTimeout
 	}
+	if req.Op == OpUpdateDev {
+		timeout = devCallTimeout
+	}
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
 	res, err := s.Ops.HandleRequest(cctx, req)
@@ -295,7 +298,7 @@ func knownOp(op string) bool {
 		return true
 	}
 	switch op {
-	case OpUpdateStatus, OpUpdateCheck, OpUpdateApply, OpOSCheck, OpOSStatus, OpOSApply, OpReboot, OpNodespotRestart, OpFirewallStatus, OpFirewallOpen, OpIAXFirewallOpen, OpIAXFirewallClose, OpChannelStable, OpChannelBeta, OpBackupInfo, OpBackupCreate, OpBackupRestore:
+	case OpUpdateStatus, OpUpdateCheck, OpUpdateApply, OpUpdateDev, OpOSCheck, OpOSStatus, OpOSApply, OpReboot, OpNodespotRestart, OpFirewallStatus, OpFirewallOpen, OpIAXFirewallOpen, OpIAXFirewallClose, OpChannelStable, OpChannelBeta, OpBackupInfo, OpBackupCreate, OpBackupRestore:
 		return true
 	}
 	return false

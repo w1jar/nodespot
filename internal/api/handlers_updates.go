@@ -62,6 +62,52 @@ func (s *Server) handleUpdatesApply(w http.ResponseWriter, r *http.Request, u st
 	writeJSON(w, http.StatusAccepted, info)
 }
 
+// handleUpdatesDevGet looks up a dev build by commit hash (admin only).
+func (s *Server) handleUpdatesDevGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	commit, ok := updates.NormalizeDevCommit(r.URL.Query().Get("commit"))
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "bad_request", "commit must be 7 to 40 hex characters")
+		return
+	}
+	if s.d.Updates == nil {
+		s.updatesError(w, updates.ErrUnavailable)
+		return
+	}
+	info, err := s.d.Updates.DevLookup(r.Context(), commit)
+	if err != nil {
+		s.updatesError(w, err)
+		return
+	}
+	writeJSON(w, 200, info)
+}
+
+// handleUpdatesDevInstall installs a dev build by commit hash (admin only).
+func (s *Server) handleUpdatesDevInstall(w http.ResponseWriter, r *http.Request, u store.User) {
+	var body struct {
+		Commit string `json:"commit"`
+	}
+	if !decode(w, r, &body, false) {
+		return
+	}
+	commit, ok := updates.NormalizeDevCommit(body.Commit)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "bad_request", "commit must be 7 to 40 hex characters")
+		return
+	}
+	if s.d.Updates == nil {
+		s.updatesError(w, updates.ErrUnavailable)
+		return
+	}
+	info, err := s.d.Updates.InstallDev(r.Context(), commit)
+	if err != nil {
+		s.updatesError(w, err)
+		return
+	}
+	s.d.Logger.Printf("dev build %s install started by %s", commit, u.Username)
+	s.audit(u, "updates.dev.install", map[string]any{"commit": commit})
+	writeJSON(w, http.StatusAccepted, info)
+}
+
 // handleUpdatesChannel switches the update channel (PUT, admin only).
 func (s *Server) handleUpdatesChannel(w http.ResponseWriter, r *http.Request, u store.User) {
 	var body struct {
@@ -204,6 +250,12 @@ func (s *Server) updatesError(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusServiceUnavailable, "updates_unavailable", "updates are not available: not installed from a package")
 	case errors.As(err, &ue):
 		writeErr(w, http.StatusServiceUnavailable, "updates_unavailable", "updates are not available: "+ue.Reason)
+	case errors.Is(err, helper.ErrDevNotFound):
+		writeErr(w, http.StatusNotFound, "dev_not_found", err.Error())
+	case errors.Is(err, helper.ErrDevAmbiguous):
+		writeErr(w, http.StatusConflict, "dev_ambiguous", err.Error())
+	case errors.Is(err, helper.ErrDevNotNewer):
+		writeErr(w, http.StatusConflict, "dev_not_newer", err.Error())
 	case errors.Is(err, helper.ErrBusy):
 		writeErr(w, http.StatusConflict, "update_running", "an update is already running")
 	case errors.Is(err, helper.ErrAptBusy):

@@ -19,6 +19,18 @@ type fh struct {
 	err     error
 	applies int
 	setErr  error
+	devs    []string
+	devErr  error
+}
+
+func (f *fh) UpdateDev(_ context.Context, commit string) (helper.Status, error) {
+	f.devs = append(f.devs, commit)
+	if f.devErr != nil {
+		return helper.Status{}, f.devErr
+	}
+	st := f.st
+	st.Job = helper.JobRunning
+	return st, nil
 }
 
 func (f *fh) SetChannel(_ context.Context, ch string) (helper.Status, error) {
@@ -424,5 +436,97 @@ func TestDemoChannels(t *testing.T) {
 	in, err = m.SetChannel(ctx, ChannelStable)
 	if err != nil || in.Channel != ChannelStable || in.Candidate != "99.0.0" || in.Upgradable {
 		t.Fatalf("%+v %v", in, err)
+	}
+}
+
+const devIndexJSON = `{"builds":[
+ {"commit":"a6c6ce2f00112233445566778899aabbccddeeff","branch":"try/x","subject":"First","notes":"n","date":"2026-12-01T18:04:05Z","version":"1.0.9~dev.37.ga6c6ce2","debs":{"arm64":{},"amd64":{}}},
+ {"commit":"a6c6ce2999999999999999999999999999999999","branch":"b","subject":"Second","version":"1.0.9~dev.38.ga6c6ce2","debs":{}},
+ {"commit":"b1b1b1b100112233445566778899aabbccddeeff","branch":"c","subject":"Third","version":"1.0.7~dev.2.gb1b1b1b","debs":{"arm64":{}}}
+]}`
+
+func TestDevLookup(t *testing.T) {
+	var hits atomic.Int32
+	var q queryLog
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q.add(r.URL.Path + "?" + r.URL.RawQuery)
+		hits.Add(1)
+		w.Write([]byte(devIndexJSON))
+	}))
+	defer ts.Close()
+	h := &fh{st: helper.Status{Installed: "1.0.8"}}
+	m := New(h, "1.0.8", nil)
+	m.DevFetch = HTTPDevFetch(ts.URL+"/", nil)
+	ctx := context.Background()
+
+	in, err := m.DevLookup(ctx, "A6C6CE2F")
+	if err != nil || in.Build.Branch != "try/x" || in.Build.Notes != "n" || !in.Newer || in.Installed != "1.0.8" ||
+		len(in.Build.Archs) != 2 || in.Build.Archs[0] != "amd64" {
+		t.Fatalf("%+v %v", in, err)
+	}
+	if got := q.get(); len(got) != 1 || !strings.HasPrefix(got[0], "/dev/index.json?t=") {
+		t.Fatalf("query: %v", got)
+	}
+	if in, err = m.DevLookup(ctx, "b1b1b1b"); err != nil || in.Newer {
+		t.Fatalf("older build must not be newer: %+v %v", in, err)
+	}
+	if _, err = m.DevLookup(ctx, "a6c6ce2"); !errors.Is(err, ErrDevAmbiguous) || err.Error() != "a6c6ce2 matches more than one dev build; type more characters" {
+		t.Fatalf("%v", err)
+	}
+	if _, err = m.DevLookup(ctx, "1234567"); !errors.Is(err, ErrDevNotFound) || err.Error() != "dev build 1234567 isn't published (it may have been removed)" {
+		t.Fatalf("%v", err)
+	}
+	if _, err = m.DevLookup(ctx, "xyz"); err == nil {
+		t.Fatal("bad commit accepted")
+	}
+	// fetch failure is a CheckError
+	ts.Close()
+	var ce *CheckError
+	if _, err = m.DevLookup(ctx, "a6c6ce2f"); !errors.As(err, &ce) {
+		t.Fatalf("%v", err)
+	}
+	m.DevFetch = nil
+	if _, err = m.DevLookup(ctx, "a6c6ce2f"); !errors.Is(err, ErrNoSource) {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestInstallDev(t *testing.T) {
+	h := &fh{st: helper.Status{Installed: "1.0.8"}}
+	m := New(h, "1.0.8", nil)
+	in, err := m.InstallDev(context.Background(), "A6C6CE2")
+	if err != nil || in.Job != helper.JobRunning || len(h.devs) != 1 || h.devs[0] != "a6c6ce2" {
+		t.Fatalf("%+v %v %v", in, err, h.devs)
+	}
+	if _, err := m.InstallDev(context.Background(), "zz"); err == nil || len(h.devs) != 1 {
+		t.Fatal("bad commit reached the helper")
+	}
+	h.devErr = helper.ErrBusy
+	if _, err := m.InstallDev(context.Background(), "a6c6ce2"); !errors.Is(err, helper.ErrBusy) {
+		t.Fatal(err)
+	}
+	if _, err := New(nil, "1.0.8", nil).InstallDev(context.Background(), "a6c6ce2"); !errors.Is(err, ErrUnavailable) {
+		t.Fatal(err)
+	}
+}
+
+func TestDemoDevBuild(t *testing.T) {
+	d := NewDemoHelper("dev")
+	d.RunTime = time.Hour
+	m := New(d, "dev", d.DemoFetch())
+	m.DevFetch = d.DemoDevFetch()
+	ctx := context.Background()
+	in, err := m.DevLookup(ctx, "0123456")
+	if err != nil || !in.Newer {
+		t.Fatalf("%+v %v", in, err)
+	}
+	if _, err := m.DevLookup(ctx, "fffffff"); !errors.Is(err, ErrDevNotFound) {
+		t.Fatal(err)
+	}
+	if st, err := m.InstallDev(ctx, "0123456"); err != nil || st.Job != helper.JobRunning {
+		t.Fatalf("%+v %v", st, err)
+	}
+	if _, err := m.InstallDev(ctx, "0123456"); !errors.Is(err, helper.ErrBusy) {
+		t.Fatal(err)
 	}
 }
