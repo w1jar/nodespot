@@ -5,7 +5,7 @@
   import { app, canOperate, clock, isAdmin, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { favoriteActive, favoriteSub, favoriteTargetText, linkedSlots, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
+  import { favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import type { Favorite, RadioLevels, Reading, Talker } from '../lib/types';
@@ -172,7 +172,7 @@
         <h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">Pinned</h2>
         <div class="flex flex-wrap gap-2" data-testid="pins">
           {#each pins as p (p.id)}
-            {@const here = favoriteActive(p, node.active, node.mode?.target)}
+            {@const here = favoriteActiveAny(p, node.active, linkedTargets(node.mode))}
             <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!op || !!busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}{slotSuffix(p.slot)}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {favoriteTargetText(p)}" data-pin={p.id} onclick={() => tap(p)}>
               <PinFace active={here} dotId="pin-active" tag={modeTitle(p.mode, app.modes)} label={p.label || p.target} sub={favoriteSub(p)} />
             </button>

@@ -47,6 +47,7 @@ Release notes are taken from the section of the tag being released
 - MMDVM hat: an RF call heard before the DMR network had logged in was shown as talking but silently lost. The node now refuses it, and the log says "not logged in yet".
 - A BrandMeister, TGIF or DMR login that stays pending now asks whether another device is logged in with the same DMR ID.
 - docs/DV.md no longer describes an ESSID in the identity; it explains the Hotspot ID of the DMR and TGIF modes and how to run a second device on BrandMeister.
+- The dashboard and Modes page showed the green active dot on a favorite only for the slot tuned last. On a DMR mode with a talkgroup per slot, a favorite linked on the other slot now shows the dot too.
 
 ### Added
 - MMDVM hat: with the hat in DMR mode and YSF or NXDN selected, a DMR radio now talks to the linked reflector. An RF group call on any talkgroup goes to the reflector, repacked with no vocoder; reflector calls come back as DMR on slot 2 (the one slot of a simplex hat). 7 and a five-digit number links that reflector, TG 4000 unlinks, and private calls and the echo test are logged and dropped. Frames that are not AMBE+2 (YSF Voice FR) are skipped with a log line. The Modes card says "Radio: DMR, repacked", and the "RF call not passed on" refusal no longer shows for these modes. The `-hostlists` flag of `nodespot-node` is back, and `opts.IsBMMaster` (dropped with it by mistake) is set again.

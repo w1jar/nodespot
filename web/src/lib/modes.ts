@@ -459,6 +459,18 @@ export function favoriteActive(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, ac
   return a === b || (f.mode === 'm17' && b.startsWith(a + ' '));
 }
 
+/** The targets a mode is connected to now: the linked slots of a mode with a talkgroup per slot, else its one target (none when unset). */
+export function linkedTargets(status: Pick<ModeStatus, 'slots' | 'target'> | undefined): Target[] {
+  const linked = linkedSlots(status).map((s) => s.target).filter((t): t is Target => !!t);
+  if (linked.length) return linked;
+  return status?.target ? [status.target] : [];
+}
+
+/** True when a favorite is active on any of the given targets (see favoriteActive). */
+export function favoriteActiveAny(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, active: string | undefined, targets: Target[]): boolean {
+  return targets.some((t) => favoriteActive(f, active, t));
+}
+
 
 /** The echo test's codec choices: the stored value and the label the picker shows. */
 export const ECHO_CODECS: { value: string; label: string }[] = [

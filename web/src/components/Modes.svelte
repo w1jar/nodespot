@@ -7,7 +7,7 @@
   import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, linkedSlots, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActive, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, m17Split, modeChip, modeTitle, movedIds,
+    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, linkedSlots, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
@@ -425,7 +425,7 @@
               {:else}
                 <div class="flex flex-wrap gap-2" role="group" aria-label="Favorites for {title}" data-testid="favorites">
                   {#each favs as f, i (f.id)}
-                    {@const here = favoriteActive(f, active, app.node.mode?.target)}
+                    {@const here = favoriteActiveAny(f, active, linkedTargets(app.node.mode))}
                     <span class="inline-flex max-w-full items-stretch" data-active={here}>
                       {#if op}
                         <button type="button" class="btn btn-pin min-w-0 border-accent/50 {here ? 'bg-accent/10' : ''} rounded-r-none" disabled={busy} title="Connect {title} to {f.target}{slotSuffix(f.slot)}" aria-label="Connect {title} to {f.label || f.target}{slotSuffix(f.slot)}" onclick={() => tap(f)}>

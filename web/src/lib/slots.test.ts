@@ -1,7 +1,7 @@
 // Timeslots of the DMR modes that run on both slots of the hat. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linkedSlots, slotLocal, slotsLive, dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
+import { favoriteActiveAny, linkedTargets, linkedSlots, slotLocal, slotsLive, dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
 import { sourceDetail, sourceLabel, sourceShort } from './nowcalling.ts';
 import { findConflicts, emptyInput, schedSlot } from './schedules.ts';
 import type { Favorite, ModeInfo, ModeStatus, NowCall, Schedule, SlotStatus } from './types';
@@ -101,6 +101,23 @@ test('now calling names the slot when both are in use', () => {
 
 const slotSt = (a: ModeStatus['slots']): ModeStatus => ({ state: 'connected', slots: a }) as ModeStatus;
 const tk = (o: object = {}) => ({ callsign: 'N0CALL', id: 1234567, since: '2026-11-21T10:00:00Z', ...o });
+
+test('a favorite is active on any linked slot of a two-slot mode', () => {
+  const st = slotSt([{ slot: 1, target: { id: '91', slot: 1 }, state: 'connected' }, { slot: 2, target: { id: '3100', slot: 2 }, state: 'connected' }]);
+  const targets = linkedTargets(st);
+  assert.deepEqual(targets.map((t) => t.id), ['91', '3100']);
+  assert.equal(favoriteActiveAny(fav(1, '91', 1), 'bm', targets), true);
+  assert.equal(favoriteActiveAny(fav(2, '3100'), 'bm', targets), true);
+  assert.equal(favoriteActiveAny(fav(3, '91'), 'bm', targets), false);
+  assert.equal(favoriteActiveAny(fav(4, '91', 1), 'bm', linkedTargets(slotSt([{ slot: 1, state: 'ready' }, { slot: 2, state: 'ready' }]))), false);
+  assert.equal(favoriteActiveAny(fav(5, '91', 1), 'ysf', targets), false);
+});
+
+test('linkedTargets: the one target of a single-target mode, none when unset', () => {
+  assert.deepEqual(linkedTargets({ state: 'connected', target: { id: '91' } } as ModeStatus), [{ id: '91' }]);
+  assert.deepEqual(linkedTargets({ state: 'connected' } as ModeStatus), []);
+  assert.deepEqual(linkedTargets(undefined), []);
+});
 
 test('linkedSlots: only linked slots, TS1 then TS2; none for a single-target mode', () => {
   const s = slotSt([{ slot: 2, target: { id: '91', slot: 2 }, state: 'connected' }, { slot: 1, target: { id: '3100', slot: 1 }, state: 'connected' }]);
