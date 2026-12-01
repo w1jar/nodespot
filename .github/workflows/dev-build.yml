@@ -1,8 +1,13 @@
 name: Publish dev build
 
 # Manual only: Actions > "Publish dev build" > Run workflow, on the branch to build
-# (for example a try/* branch). Builds the arm64, amd64 and armhf debs of that
-# branch with the dev version X.Y.(Z+1)~dev.N.g<sha>, uploads them to the rolling
+# (for example a try/* branch). Publishes the arm64, amd64 and armhf debs of that
+# branch with the dev version X.Y.(Z+1)~dev.N.g<sha>. The debs are never built
+# untested: the "find" job looks for the CI run (ci.yml) of this exact commit.
+# A passing run (waited for if still running) supplies its debs, so publishing
+# takes a minute or two; a failed run stops the workflow. Without a CI run (for
+# example a docs-only commit) or with expired debs, the "build" job runs go vet,
+# go test -race and make debs here. The debs are uploaded to the rolling
 # GitHub pre-release "dev-builds" (the 10 newest builds are kept) and adds the
 # build to dev/index.json on the gh-pages branch, signed with the apt signing key
 # (dev/index.json.sig). Testers then type the 7-character commit hash in the node's
@@ -35,7 +40,66 @@ env:
   APT_URL: https://w1jar.github.io/nodespot
 
 jobs:
+  find:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      need_build: ${{ steps.find.outputs.need_build }}
+      run_id: ${{ steps.find.outputs.run_id }}
+      run_number: ${{ steps.find.outputs.run_number }}
+      run_url: ${{ steps.find.outputs.run_url }}
+      artifact: ${{ steps.find.outputs.artifact }}
+    steps:
+      - name: Refuse to run on a tag
+        if: github.ref_type == 'tag'
+        run: |
+          echo "::error::run this workflow on a branch; tags are released by release.yml"
+          exit 1
+      - name: Find the CI run of this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          need_build() {
+            echo "$1"
+            echo "need_build=true" >>"$GITHUB_OUTPUT"
+            exit 0
+          }
+          for i in $(seq 1 76); do
+            runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=50" --jq '.workflow_runs')
+            pending=$(jq 'map(select(.status != "completed")) | length' <<<"$runs")
+            [ "$pending" -eq 0 ] && break
+            [ "$i" -eq 76 ] && { echo "::error::CI is still running for $SHA after 25 minutes; run this workflow again later"; exit 1; }
+            echo "CI is still running for $SHA; waiting 20 s ($i)"
+            sleep 20
+          done
+          # Latest run that was not cancelled or skipped.
+          run=$(jq -c 'map(select(.conclusion != "cancelled" and .conclusion != "skipped")) | sort_by(.created_at) | last // empty' <<<"$runs")
+          [ -n "$run" ] || need_build "No CI run for $SHA; building and testing here."
+          conclusion=$(jq -r '.conclusion' <<<"$run")
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI failed for $SHA; fix it before publishing"
+            exit 1
+          fi
+          run_id=$(jq -r '.id' <<<"$run")
+          artifact=$(gh api "repos/$REPO/actions/runs/$run_id/artifacts?per_page=100" \
+            --jq '[.artifacts[] | select((.name | startswith("debs-")) and (.expired | not))] | sort_by(.created_at) | last | .name // empty')
+          [ -n "$artifact" ] || need_build "The debs of CI run $run_id are gone (expired); building and testing here."
+          {
+            echo "need_build=false"
+            echo "run_id=$run_id"
+            echo "run_number=$(jq -r '.run_number' <<<"$run")"
+            echo "run_url=$(jq -r '.html_url' <<<"$run")"
+            echo "artifact=$artifact"
+          } >>"$GITHUB_OUTPUT"
+          echo "Using the debs of the passing CI run $run_id ($artifact)."
+
   build:
+    needs: find
+    if: needs.find.outputs.need_build == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Refuse to run on a tag
@@ -57,13 +121,6 @@ jobs:
       - run: go vet ./... && go test -race ./...
       - name: Build web and debs
         run: make debs
-      - name: Check that all three debs were built
-        run: |
-          for a in arm64 amd64 armhf; do
-            n=$(ls dist/nodespot_*_"$a".deb 2>/dev/null | wc -l)
-            [ "$n" -eq 1 ] || { echo "::error::expected exactly one $a deb in dist/, found $n"; exit 1; }
-            [ "$(dpkg-deb -f dist/nodespot_*_"$a".deb Architecture)" = "$a" ] || { echo "::error::the $a deb has the wrong Architecture"; exit 1; }
-          done
       - uses: actions/upload-artifact@v4
         with:
           name: debs
@@ -72,9 +129,11 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: build
+    needs: [find, build]
+    if: ${{ !failure() && !cancelled() && needs.find.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
+      actions: read # download the debs of the CI run
       contents: write # the dev-builds pre-release, and the push to the gh-pages branch
     concurrency:
       group: publish-apt
@@ -84,10 +143,27 @@ jobs:
         with:
           path: code
           fetch-depth: 0
-      - uses: actions/download-artifact@v4
+      - name: Download the debs of the CI run
+        if: needs.find.outputs.need_build != 'true'
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ needs.find.outputs.run_id }}
+          github-token: ${{ github.token }}
+          name: ${{ needs.find.outputs.artifact }}
+          path: debs
+      - name: Download the debs built here
+        if: needs.find.outputs.need_build == 'true'
+        uses: actions/download-artifact@v4
         with:
           name: debs
           path: debs
+      - name: Check that all three debs are there
+        run: |
+          for a in arm64 amd64 armhf; do
+            n=$(find debs -name "nodespot_*_$a.deb" | wc -l)
+            [ "$n" -eq 1 ] || { echo "::error::expected exactly one $a deb in debs/, found $n"; exit 1; }
+            [ "$(dpkg-deb -f debs/nodespot_*_"$a".deb Architecture)" = "$a" ] || { echo "::error::the $a deb has the wrong Architecture"; exit 1; }
+          done
       - name: Check out the apt repository (gh-pages branch)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -130,6 +206,14 @@ jobs:
         env:
           COMMIT: ${{ github.sha }}
           BRANCH: ${{ github.ref_name }}
+          NEED_BUILD: ${{ needs.find.outputs.need_build }}
+          RUN_NUMBER: ${{ needs.find.outputs.run_number }}
+          RUN_URL: ${{ needs.find.outputs.run_url }}
         run: |
           short=${COMMIT:0:7}
-          echo "Dev build $short ($BRANCH, $VERSION) is published. Testers: Settings > Updates > Install a dev build > $short" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$NEED_BUILD" = "true" ]; then
+            src="Debs built and tested in this run."
+          else
+            src="Debs from the passing CI run [#$RUN_NUMBER]($RUN_URL)."
+          fi
+          echo "Dev build $short ($BRANCH, $VERSION) is published. $src Testers: Settings > Updates > Install a dev build > $short" >>"$GITHUB_STEP_SUMMARY"

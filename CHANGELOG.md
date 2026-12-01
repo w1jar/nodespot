@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.10] - 2026-12-01
+
+### Changed
+- Publish dev build reuses the debs of the commit's passing CI run instead of building and testing again, so it takes a minute or two. Without a CI run (for example a docs-only commit) it builds and tests as before; a failed CI run stops it.
+
 ## [1.0.9] - 2026-12-01
 
 ### Added
