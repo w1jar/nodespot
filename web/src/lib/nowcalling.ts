@@ -154,7 +154,7 @@ export function slotHalves(n: NowCalling | null): SlotHalf[] {
 /** The spoken label of the split bar. */
 export function halvesLabel(h: SlotHalf[], now: number): string {
   const part = (x: SlotHalf) => (x.call ? `TS${x.slot}: ${mainLine(x.call)}, ${sourceLabel(x.call, true)}, ${mmss(durationSec(x.call, now) ?? 0)}` : x.last ? `TS${x.slot}: last ${who(x.last)}, ${agoText(sinceSec(x.last, now))}` : `TS${x.slot}: nobody is talking`);
-  return `Now calling: ${h.map(part).join('; ')}. Open details.`;
+  return `Now calling: ${h.map(part).join('; ')}.`;
 }
 
 /** "Last: N0CALL · AllStar · 5 min ago". */
@@ -162,13 +162,19 @@ export function idleLine(c: NowCall, now: number): string {
   return `Last: ${who(c)} · ${sourceShort(c)} · ${agoText(sinceSec(c, now))}`;
 }
 
-/** The spoken label of the strip button. */
+/** The spoken label of the strip. */
 export function ariaLabel(s: StripState, now: number): string {
-  if (s.mode === 'talking' && s.calls) return `Now calling: ${s.calls.map((c) => `${mainLine(c)}, ${sourceLabel(c, true)}, ${mmss(durationSec(c, now) ?? 0)}`).join('; ')}. Open details.`;
-  if (s.mode === 'talking') return `Now calling: ${mainLine(s.call)}, ${sourceLabel(s.call)}, ${mmss(durationSec(s.call, now) ?? 0)}. Open details.${noModeNote(s.call) ? ` ${noModeNote(s.call)}.` : ''}`;
-  if (s.mode === 'idle') return `${idleLine(s.call, now)}. Open recent calls.`;
+  if (s.mode === 'talking' && s.calls) return `Now calling: ${s.calls.map((c) => `${mainLine(c)}, ${sourceLabel(c, true)}, ${mmss(durationSec(c, now) ?? 0)}`).join('; ')}.`;
+  if (s.mode === 'talking') return `Now calling: ${mainLine(s.call)}, ${sourceLabel(s.call)}, ${mmss(durationSec(s.call, now) ?? 0)}.${noModeNote(s.call) ? ` ${noModeNote(s.call)}.` : ''}`;
+  if (s.mode === 'idle') return idleLine(s.call, now);
   return '';
 }
 
 /** One row of the details sheet. */
 export interface SheetRow { label: string; value: string; cls?: string; note?: string }
+
+/** The Modes page of a mode, and the slot when the call or half is on one ("#/modes?mode=bm&slot=2"); '' without a mode. */
+export function modeHref(mode: string | undefined, slot?: number): string {
+  if (!mode) return '';
+  return `#/modes?mode=${encodeURIComponent(mode)}${slot === 1 || slot === 2 ? `&slot=${slot}` : ''}`;
+}

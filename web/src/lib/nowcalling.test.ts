@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
+import { modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -111,7 +111,7 @@ test('an RF call heard with no mode selected says it is not passed on', () => {
   assert.equal(sourceLabel(rf), 'No mode · TG 91 · via RF');
   assert.equal(sourceShort(rf), 'No mode TG 91 via RF');
   const talk = stripState({ current: rf, recent: [] });
-  assert.match(ariaLabel(talk, Date.parse(rf.start) + 5000), /Open details\. No mode selected: this call is not passed on\.$/);
+  assert.match(ariaLabel(talk, Date.parse(rf.start) + 5000), /00:05\. No mode selected: this call is not passed on\.$/);
   assert.doesNotMatch(ariaLabel(stripState({ current: base, recent: [] }), Date.parse(base.start)), /No mode/);
 });
 
@@ -126,4 +126,12 @@ test('two calls at once (one per slot): strip state and label name both slots', 
   const one = stripState({ current: c2, recent: [], calls: [c2] });
   assert.equal(one.mode === 'talking' && one.calls, undefined);
   assert.equal(stripState({ current: c2, recent: [] }).mode === 'talking' && (stripState({ current: c2, recent: [] }) as { calls?: unknown }).calls, undefined);
+});
+
+test('modeHref links to the Modes page of the mode, with the slot when there is one', () => {
+  assert.equal(modeHref('bm', 2), '#/modes?mode=bm&slot=2');
+  assert.equal(modeHref('tgif', 1), '#/modes?mode=tgif&slot=1');
+  assert.equal(modeHref('ysf'), '#/modes?mode=ysf');
+  assert.equal(modeHref('ysf', 0), '#/modes?mode=ysf');
+  assert.equal(modeHref(undefined, 1), '');
 });
