@@ -14,7 +14,7 @@ An untagged build gets `X.Y.(Z+1)~dev.N.g<sha>` after the last release tag `vX.Y
 
 ## Publishing
 
-The owner runs the "Publish dev build" workflow (`.github/workflows/dev-build.yml`) on a branch, with an optional note. It builds and tests the three debs, then `packaging/publish-dev.sh` uploads them, updates and signs the index, and the workflow pushes `gh-pages`. The job summary names the short commit hash to give to testers.
+The owner runs the "Publish dev build" workflow (`.github/workflows/dev-build.yml`) on a branch, with an optional note. It takes the three debs from the passing CI run of that commit (waiting for a running one; a failed one stops the workflow), or builds and tests them itself when there is no CI run or its debs expired. Then `packaging/publish-dev.sh` uploads them, updates and signs the index, and the workflow pushes `gh-pages`. The job summary names the short commit hash to give to testers.
 
 ## Node
 

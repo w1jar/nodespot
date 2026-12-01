@@ -5,7 +5,8 @@ on:
     # try/** : experiment branches. The debs of the run are a test build to install
     # by hand on one node (download from the run page); nothing is published here.
     # The "Publish dev build" workflow (dev-build.yml) publishes a branch build
-    # that testers can install from the node by its commit hash.
+    # that testers can install from the node by its commit hash; it reuses the
+    # debs artifact of this run when the run passed for that commit.
     branches: [main, 'release/**', 'try/**']
     # Text-only changes need no build (release notes are read at tag time).
     paths-ignore: ['**.md', 'docs/**', '.github/ISSUE_TEMPLATE/**']
@@ -48,7 +49,7 @@ jobs:
           npm ci
           npm run check
           npm test
-      - name: Build debs (arm64, amd64; nothing is published)
+      - name: Build debs (arm64, amd64, armhf; nothing is published)
         run: make debs
       - name: go test -race
         run: go test -race ./...
