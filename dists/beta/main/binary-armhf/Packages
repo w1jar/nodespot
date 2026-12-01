@@ -21,27 +21,6 @@ Description: Native radio node with a web control panel.
 
 Package: nodespot
 Architecture: armhf
-Version: 1.0.9
-Priority: optional
-Section: net
-Maintainer: nodespot <noreply@users.noreply.github.com>
-Installed-Size: 29760
-Depends: systemd, adduser, git
-Filename: pool/beta/a/nodespot/nodespot_1.0.9_armhf.deb
-Size: 9463510
-MD5sum: b1c23c25dba0c9ffb10afd31b51a877a
-SHA1: 346f0811f9b1d3a6c855ee681b942422cb406d61
-SHA256: cc230511b42c0f3156b4d70f062b23ae2d06e636d556f08120e971958743f7d0
-SHA512: 2a7eccb4fd0b8d74ea3243125ba3ad8a5d51775a542c2e6fd72181cdf812705eec2d08ca89c385ab0970082b7080d23200a3006deff5f2396971bc6b720d3b06
-Homepage: https://w1jar.github.io/nodespot/
-Description: Native radio node with a web control panel.
- One radio, one network mode at a time (AllStarLink, EchoLink or a digital
- mode), chosen and watched from a browser. The node (nodespot-node) runs on its
- own, without Asterisk; the panel talks to it over a local socket. A small
- root helper performs package updates and backups on request.
-
-Package: nodespot
-Architecture: armhf
 Version: 1.0.4
 Priority: optional
 Section: net
@@ -117,6 +96,27 @@ MD5sum: f6f97089b6732ba5831628822682e7b8
 SHA1: 2cab2a99b3c6696b914befe2571e6e6cad782bd7
 SHA256: afb4eb7c49a03eef4b4b9185726a98c737feab321693fde7e8cdbca213c93feb
 SHA512: f8851013983df199e4c4d8a78bd0e27d2e0f8103480b79cf39cf54d657b5d25439c8da98ad170e6906476af0a47a6d1181fa9b75a133735d65f854c42410e0a3
+Homepage: https://w1jar.github.io/nodespot/
+Description: Native radio node with a web control panel.
+ One radio, one network mode at a time (AllStarLink, EchoLink or a digital
+ mode), chosen and watched from a browser. The node (nodespot-node) runs on its
+ own, without Asterisk; the panel talks to it over a local socket. A small
+ root helper performs package updates and backups on request.
+
+Package: nodespot
+Architecture: armhf
+Version: 1.0.9
+Priority: optional
+Section: net
+Maintainer: nodespot <noreply@users.noreply.github.com>
+Installed-Size: 29760
+Depends: systemd, adduser, git
+Filename: pool/main/a/nodespot/nodespot_1.0.9_armhf.deb
+Size: 9463510
+MD5sum: b1c23c25dba0c9ffb10afd31b51a877a
+SHA1: 346f0811f9b1d3a6c855ee681b942422cb406d61
+SHA256: cc230511b42c0f3156b4d70f062b23ae2d06e636d556f08120e971958743f7d0
+SHA512: 2a7eccb4fd0b8d74ea3243125ba3ad8a5d51775a542c2e6fd72181cdf812705eec2d08ca89c385ab0970082b7080d23200a3006deff5f2396971bc6b720d3b06
 Homepage: https://w1jar.github.io/nodespot/
 Description: Native radio node with a web control panel.
  One radio, one network mode at a time (AllStarLink, EchoLink or a digital
