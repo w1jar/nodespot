@@ -4,7 +4,7 @@ Status: **built in 1.0.9**. A tester installs a test build of any branch on a no
 
 ## Versions
 
-An untagged build gets `X.Y.(Z+1)~dev.N.g<sha>` after the last release tag `vX.Y.Z` (N commits later; `0.0.1~dev.N.g<sha>` without any tag). The tilde sorts it below the next release, so that release installs over it without a downgrade. Tag builds keep the tag version.
+An untagged build gets `X.Y.(Z+1)~dev.N.g<sha>` after the last release tag `vX.Y.Z` (N commits later; `0.0.1~dev.N.g<sha>` without any tag). The tilde sorts it below the next release, so that release installs over it without a downgrade. Tag builds keep the tag version. A dev build needs at least one commit after the tag: a build of the tagged commit itself is the release version, which the dev publish refuses.
 
 ## Hosting
 
