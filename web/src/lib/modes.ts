@@ -143,6 +143,13 @@ export function fieldShown(f: ModeField, draft: Record<string, string>): boolean
   return !f.showIf || draft[f.showIf] === 'true';
 }
 
+/** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots
+ * (the server then reports slots, [1, 2] or the one slot). The field is hidden then; its saved value stays in the draft and the
+ * payload. Every other field applies. */
+export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> | undefined): boolean {
+  return !(f.key === 'slot' && (m?.slots?.length ?? 0) > 0);
+}
+
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
 export function draftOf(m: ModeInfo): Record<string, string> {
   const d: Record<string, string> = {};

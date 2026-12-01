@@ -93,7 +93,7 @@ var bmESSIDField = func() mode.Field {
 // callsign. needed says the network cannot run without one.
 func callsignField(needed bool) mode.Field {
 	return mode.Field{Key: KeyCallsign, Label: "Callsign", Kind: mode.FieldText, Required: needed, Advanced: !needed,
-		StationDefault: mode.StationCallsign, Help: "Leave empty to use the station callsign."}
+		StationDefault: mode.StationCallsign}
 }
 
 func advanced(key, label string, kind mode.FieldKind, def, help string) mode.Field {
@@ -234,7 +234,6 @@ var defs = []def{
 			advanced("timeout_ms", "Master timeout (ms)", mode.FieldNumber, "", ""),
 			advanced("login_timeout_ms", "Login timeout (ms)", mode.FieldNumber, "", ""),
 			advanced("rx_timeout_ms", "Receive timeout (ms)", mode.FieldNumber, "", ""),
-			optionsField,
 		},
 	},
 	{
@@ -249,7 +248,6 @@ var defs = []def{
 			advanced(KeyAddress, "Master server", mode.FieldText, "", "Leave empty for the TGIF master (tgif.network, port 62031)."),
 			timeslotsField,
 			slotField,
-			optionsField,
 		},
 	},
 	{
@@ -513,8 +511,10 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, err)
 		}
 	}
-	if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
-		errs = append(errs, err)
+	if _, ok := d.field(KeyOptions); ok {
+		if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
+			errs = append(errs, err)
+		}
 	}
 	for _, r := range s.Reflectors {
 		if strings.TrimSpace(r.ID) == "" || strings.TrimSpace(r.Host) == "" {
@@ -559,9 +559,14 @@ func parseOptions(s string) (map[string]string, error) {
 
 // netConfig builds the network's config and identity from the settings.
 func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identity, error) {
-	opts, err := parseOptions(s.Get(KeyOptions, ""))
-	if err != nil {
-		return ctl.NetConfig{}, ctl.Identity{}, err
+	// A saved options string of a mode without the field (BrandMeister,
+	// TGIF) is ignored and not sent to the network.
+	opts := map[string]string{}
+	if _, ok := d.field(KeyOptions); ok {
+		var err error
+		if opts, err = parseOptions(s.Get(KeyOptions, "")); err != nil {
+			return ctl.NetConfig{}, ctl.Identity{}, err
+		}
 	}
 	// The BrandMeister mode on its Homebrew connection is a Homebrew client
 	// (ctl.ModeDMR) to the BrandMeister master.

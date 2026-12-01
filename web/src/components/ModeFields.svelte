@@ -2,7 +2,7 @@
   // The settings form of one mode, drawn from the fields the server lists. A password field stays empty and shows "set"
   // when a value is saved; leave it empty to keep it.
   import { api } from '../lib/api';
-  import { asText, callsignWarning, fieldShown, optionText, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
+  import { asText, callsignWarning, fieldApplies, fieldShown, optionText, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
   import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
@@ -10,8 +10,8 @@
   import BrandMeisterKey from './BrandMeisterKey.svelte';
   let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear, hat = false }: { hat?: boolean; mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
   const fields = $derived(visibleFields(mode.fields ?? [], hat));
-  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft)));
-  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft)));
+  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
+  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
   // The BrandMeister API key (Homebrew connection) lives in Advanced; it saves on its own.
   const bmKeyBlock = $derived(mode.name === 'bm' && mode.connection === 'homebrew');
   const id = (k: string) => `${idPrefix}-${mode.name}-${k}`;

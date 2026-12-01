@@ -431,7 +431,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { visibleFields, detailLine, radioLine, noteLine, optionText } from './modes.ts';
+import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -506,4 +506,14 @@ test('targetTag shortens Talkgroup to TG and keeps other labels', () => {
   assert.equal(targetTag({ targetLabel: 'Talkgroup' } as ModeInfo), 'TG');
   assert.equal(targetTag({ targetLabel: 'Reflector' } as ModeInfo), 'Reflector');
   assert.equal(targetTag(undefined), 'Target');
+});
+
+test('the Timeslot field is hidden while the mode keeps a talkgroup per slot', () => {
+  const slot = { key: 'slot', label: 'Timeslot', kind: 'select' as const, options: ['1', '2'] };
+  const other = { key: 'dmrId', label: 'DMR ID', kind: 'number' as const };
+  assert.equal(fieldApplies(slot, { slots: [1, 2] }), false);
+  assert.equal(fieldApplies(slot, { slots: [1] }), false);
+  assert.equal(fieldApplies(slot, { slots: [] }), true);
+  assert.equal(fieldApplies(slot, undefined), true);
+  assert.equal(fieldApplies(other, { slots: [1, 2] }), true);
 });

@@ -514,3 +514,31 @@ func TestTalkerCallsignFromHeader(t *testing.T) {
 		})
 	}
 }
+
+// A saved options string of BrandMeister or TGIF (which no longer have the
+// field) is ignored: it is neither sent nor an error, even a bad one.
+func TestOptionsIgnoredWithoutField(t *testing.T) {
+	for _, name := range []string{mode.BM, mode.TGIF} {
+		for _, d := range defs {
+			if d.name != name {
+				continue
+			}
+			if _, ok := d.field(KeyOptions); ok {
+				t.Errorf("%s still has the options field", name)
+			}
+			vals := map[string]string{}
+			for k, v := range base[name] {
+				vals[k] = v
+			}
+			vals[KeyOptions] = "novalue"
+			s := mode.Settings{Values: vals}
+			cfg, _, err := d.netConfig(mode.Env{Callsign: "N0CALL"}, s)
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if _, ok := cfg.Options[KeyOptions]; ok {
+				t.Errorf("%s sends options: %+v", name, cfg.Options)
+			}
+		}
+	}
+}

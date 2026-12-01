@@ -18,6 +18,7 @@ Release notes are taken from the section of the tag being released
 - Web app, one talkgroup per slot: the mode card on the Modes page and the dashboard shows a line per linked slot (talkgroup, TS1/TS2, its own Disconnect, timer and Now talking), the Now calling bar shows both calls side by side while two run, and the schedule editor has an optional Timeslot (None, TS1, TS2) for such modes, listed as "· TS1". Modes with one target look as before.
 
 ### Changed
+- TGIF and BrandMeister settings drop *Extra network options* (DMR+ keeps it; a saved value is ignored). The *Timeslot* setting is hidden on a duplex hat over Homebrew, where the hat's *Timeslots* setting picks the slot. A callsign field shows one hint, not two. The idle slot row reads "Not connected · TS2 · Last: TG 91" and no longer repeats the slot.
 - The Now calling bar opens the Modes page of the call's mode instead of a details sheet. On a mode with a talkgroup per slot each half links on its own, to its slot's mode.
 - Dev builds of a branch take their version from the top release heading of CHANGELOG.md when it is newer than the next patch release, so this branch builds `1.1.0~dev.N.g<sha>` instead of `1.0.10~dev.N.g<sha>`. A node running one is no longer offered a 1.0.x release over it, and the 1.1.0 release still installs over it.
 - The BrandMeister card is now called *BrandMeister SelfCare* and is collapsed until you open it (remembered per browser). While collapsed it does not poll.

@@ -185,9 +185,9 @@ REST paths, the SSE event name and the settings keys keep their 1.x names for no
 
 TGIF is a native Homebrew (MMDVM) client: the engine logs in to a TGIF master with your DMR ID and the hotspot security password of your TGIF profile.
 
-- *Master*: there is no address or port field. The master follows the DMR host list: the address and port of its first TGIF entry, else `tgif.network` port 62031 when the list is not downloaded or has no TGIF entry. The password is never taken from the list. A change of the list is picked up the next time the engine's config is written (a settings save, or the engine start); an address or port saved by an earlier version is dropped and has no effect.
+- *Master server* (advanced): empty uses the TGIF master, `tgif.network` port 62031. Type a host or host:port to use another master (port 62031 when none is given). The password is never taken from a list.
 - *Password*: write-only, like the BrandMeister password; the page shows only "Password set" and a Change button.
-- *Options*: under "advanced" the repeater ID, color code, link by short key-up, unlink talkgroup, frequencies, location, description, URL and the keep-alive, timeout and back-off timers. A blank option uses the engine default. TGIF has no master options or timeslot field: it always uses timeslot 2.
+- *Advanced*: the repeater ID, color code, link by short key-up, unlink talkgroup, frequencies, location, description, URL and the keep-alive, timeout and back-off timers. A blank value uses the engine default. There is no *Extra network options* field for TGIF (or BrandMeister): one saved by an earlier version is ignored. The *Timeslot* setting (default 2) is hidden on a duplex hat, where the hat's *Timeslots* setting picks the slot.
 - *Enable* needs the password and the identity (callsign and DMR ID). The card shows the login state.
 
 On the dashboard, choose TGIF, type a talkgroup and press Tune, or pick a favorite. With *link by short key-up* on (the default), a short key-up on a talkgroup is enough for the master to link it.

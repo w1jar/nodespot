@@ -170,7 +170,7 @@ export interface ModeInfo {
   radio?: string;
   /** The mode has saved settings of its own. */
   saved?: boolean;
-  /** [1, 2] when the mode runs on both slots of the hat (BrandMeister over Homebrew, TGIF and other Homebrew DMR networks on a duplex hat): a target then has a timeslot. Absent for a single-slot connection. */
+  /** [1, 2] when the mode runs on both slots of the hat (BrandMeister over Homebrew, TGIF and other Homebrew DMR networks on a duplex hat): a target then has a timeslot. [n] when Timeslots limits it to one slot. Absent for any other connection. */
   slots?: number[];
   /** The slot a target gets when it names none: the one last used on the mode, else 2. Only with `slots`. */
   slot?: number;

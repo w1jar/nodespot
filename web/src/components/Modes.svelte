@@ -375,7 +375,7 @@
                 <span class="text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}</span>
                 {#if v.last}
                   <span class="text-muted" aria-hidden="true">·</span>
-                  <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetText(v.last)} · TS{v.slot}</span></span>
+                  <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetTag(info) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span></span>
                   {#if op && hasTarget(info)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>Reconnect</button>{/if}
                 {/if}
               </div>
