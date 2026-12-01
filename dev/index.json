@@ -1,0 +1,29 @@
+{
+  "builds": [
+    {
+      "commit": "3689fe25f37b3d73c9b7258816093c55f9220213",
+      "branch": "try/dev-test",
+      "subject": "docs: a dev build needs a commit after the release tag",
+      "notes": "Test of the dev build install (docs-only change).",
+      "date": "2026-12-01T20:09:49Z",
+      "version": "1.0.10~dev.1.g3689fe2",
+      "debs": {
+        "arm64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_arm64.deb",
+          "size": 9237092,
+          "sha256": "f04c07a099e1f9c0566e2858ca3c2e7cc84bc6164d058ce55fb635033574ad49"
+        },
+        "amd64": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_amd64.deb",
+          "size": 10615954,
+          "sha256": "81eb93b7ea6c707bd75beb569f44654535be188e588d328f6abc030a0783ccab"
+        },
+        "armhf": {
+          "url": "https://github.com/w1jar/nodespot/releases/download/dev-builds/nodespot_1.0.10.dev.1.g3689fe2_armhf.deb",
+          "size": 9463506,
+          "sha256": "f006869b3cbb43365d9a17aa3e4855816cac3f5e9a69f923885eeabf991842b6"
+        }
+      }
+    }
+  ]
+}
