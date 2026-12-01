@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
+import { targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
@@ -157,6 +157,36 @@ test('needsVocoder with the mmdvm preset: never, and RF calls are not passed to 
   assert.equal(rfNotPassedText(mk('ysf'), 'shari'), '');
   assert.equal(rfNotPassedText(mk('p25'), undefined), '');
   assert.equal(rfNotPassedText(undefined, 'mmdvm'), '');
+});
+
+test('needsVocoder with the mmdvm preset: only the modes a DMR radio reaches through the vocoder', () => {
+  const off = { installed: false, active: false, needed: [], supported: true };
+  const on = { installed: true, active: true, needed: [], supported: true };
+  const hat: ModeInfo = { name: 'allstar', title: 'ASL', configured: true, active: false, needsAmbe: true, hatVocoder: true, radio: 'DMR, via vocoder' };
+  assert.equal(needsVocoder(hat, off, 'mmdvm'), true);
+  assert.equal(needsVocoder(hat, { ...off, installed: true }, 'mmdvm'), true);
+  assert.equal(needsVocoder(hat, on, 'mmdvm'), false);
+  assert.equal(needsVocoder(hat, null, 'mmdvm'), false);
+  assert.equal(needsVocoder({ ...hat, hatVocoder: false }, off, 'mmdvm'), false);
+});
+
+test('rfNotPassedText: a mode the node says the radio reaches is not marked', () => {
+  for (const [name, radio] of [['allstar', 'DMR, via vocoder'], ['echolink', 'DMR, via vocoder'], ['p25', 'DMR, transcoded'], ['m17', 'DMR, transcoded']]) {
+    const m: ModeInfo = { name, title: name, configured: true, active: false, needsAmbe: true, radio };
+    assert.equal(rfNotPassedText(m, 'mmdvm'), '', name);
+    assert.equal(rfNotPassedText({ ...m, radio: undefined }, 'mmdvm'), 'RF calls not passed in this preview', name);
+  }
+});
+
+test('radioLine and radioWarning: the radio path and the transcoding warning', () => {
+  const p25: ModeInfo = { name: 'p25', title: 'P25', configured: true, active: false, radio: 'DMR, transcoded', radioWarning: 'A DMR radio reaches P25 through two vocoders, which loses audio quality. Use a P25 radio for the best audio.' };
+  assert.equal(radioLine(p25), 'Radio: DMR, transcoded');
+  assert.match(radioWarning(p25), /two vocoders/);
+  const asl: ModeInfo = { name: 'allstar', title: 'ASL', configured: true, active: false, radio: 'DMR, via vocoder' };
+  assert.equal(radioLine(asl), 'Radio: DMR, via vocoder');
+  assert.equal(radioWarning(asl), '');
+  assert.equal(radioWarning(undefined), '');
+  assert.equal(radioLine(undefined), '');
 });
 
 const ALL = ['allstar', 'echolink', 'bm', 'dmr', 'tgif', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'];

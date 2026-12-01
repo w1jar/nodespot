@@ -169,8 +169,12 @@ export interface ModeInfo {
   warnings?: string[];
   /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
   hat?: boolean;
-  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector). Absent otherwise. */
+  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" for P25 and M17 (the software AMBE vocoder). Absent otherwise. */
   radio?: string;
+  /** The quality warning for a DMR radio on P25 or M17 (the call passes two vocoders). Absent otherwise. */
+  radioWarning?: string;
+  /** True when a DMR radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
+  hatVocoder?: boolean;
   /** The mode has saved settings of its own. */
   saved?: boolean;
   /** [1, 2] when the mode runs on both slots of the hat (BrandMeister over Homebrew, TGIF and other Homebrew DMR networks on a duplex hat): a target then has a timeslot. [n] when Timeslots limits it to one slot. Absent for any other connection. */

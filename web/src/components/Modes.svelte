@@ -9,7 +9,7 @@
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
+    vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
@@ -472,6 +472,7 @@
             {#if !views.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
             {#if noteLine(st, isActive)}<p class="break-words text-xs text-warn" role="status" data-testid="mode-note">{noteLine(st, isActive)}</p>{/if}
             {#if radioLine(info)}<p class="break-words text-xs text-muted" data-testid="mode-radio">{radioLine(info)}</p>{/if}
+            {#if radioWarning(info)}<p class="text-xs text-warn" data-testid="mode-radio-warning">{radioWarning(info)}</p>{/if}
             {#each info.warnings ?? [] as w}<p class="text-xs text-warn" data-testid="mode-warning">{w}</p>{/each}
             {#if isActive && st?.link}<p class="break-words font-mono text-[11px] text-muted" data-testid="link-stats" title={linkStatsTitle(st.link)}>{linkStatsText(st.link, app.node?.radio.netDropped)}</p>{/if}
           </div>

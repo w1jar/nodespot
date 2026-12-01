@@ -171,8 +171,8 @@ func (e *Engine) Step(now time.Time) {
 	s := &e.sx
 	p := e.params
 	var m mode.Mode
-	if e.active != nil {
-		m = e.active.m
+	if e.active != nil && !e.bridged.Load() {
+		m = e.active.m // a bridged mode's audio goes to the DMR radio, not the analog one
 	}
 	if s.pttStuck && !s.ptt {
 		e.retryUnkey(now)

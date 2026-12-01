@@ -179,9 +179,14 @@ export function noteLine(st: Pick<ModeStatus, 'note'> | undefined, active: boole
 /** The text of a select option: its label when the field gives one, else the stored value. */
 export const optionText = (f: Pick<ModeField, 'optionLabels'>, o: string): string => f.optionLabels?.[o] ?? o;
 
-/** The line for a mode a DMR radio reaches repacked (YSF, NXDN on a DMR hat), or "". */
+/** The line for a mode a DMR radio reaches other than as it is (repacked, via the vocoder, transcoded), or "". */
 export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
   return info?.radio ? `Radio: ${info.radio}` : '';
+}
+
+/** The quality warning of a mode a DMR radio reaches through two vocoders (P25, M17 on a DMR hat), or "". */
+export function radioWarning(info: Pick<ModeInfo, 'radioWarning'> | undefined): string {
+  return info?.radioWarning ?? '';
 }
 
 /** The values to save: a blank secret is left out so the server keeps it, and so is a managed field. */
@@ -271,9 +276,12 @@ export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
   return (m.fields ?? []).some((f) => !f.managed && asText(draft[f.key]) !== asText(base[f.key]));
 }
 
-/** True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered. */
+/**
+ * True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered.
+ * With the MMDVM hat, DMR frames pass as they are: only the modes a DMR radio reaches through the vocoder (hatVocoder) need it.
+ */
 export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string): boolean {
-  if (isMMDVM(preset)) return false; // with the hat, DMR frames pass as they are and the other modes get no RF calls yet
+  if (isMMDVM(preset) && !m?.hatVocoder) return false;
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
 }
 
@@ -290,20 +298,23 @@ export function mmdvmDirectModes(hat?: string): readonly string[] {
 }
 
 /**
- * The modes that would need the software AMBE vocoder to reach the hat's RF calls, by hat mode (RF calls are not passed to them in
- * this preview; this is the matrix for when they are). DMR or YSF hat: ASL, EchoLink, P25 and M17. NXDN hat: the same.
- * P25 hat: the DMR networks, YSF and NXDN. D-Star is not covered.
+ * The modes that need the software AMBE vocoder to reach the hat's RF calls, by hat mode. DMR hat: ASL, EchoLink, P25 and M17
+ * (RF calls reach them now, see ModeInfo.hatVocoder). YSF or NXDN hat: the same, not passed yet. P25 hat: the DMR networks, YSF
+ * and NXDN, not passed yet. D-Star is not covered.
  */
 export function mmdvmVocoderModes(hat?: string): readonly string[] {
   return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
 }
 
-/** True when RF calls of the hat would need the vocoder to reach this mode (for later; nothing passes yet). */
+/** True when RF calls of the hat need the vocoder to reach this mode. */
 export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(name ?? '');
 
-/** The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, or a mode that takes the hat's frames). */
+/**
+ * The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, a mode that takes the hat's frames,
+ * or one the node says the radio reaches: ModeInfo.radio is set).
+ */
 export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: string): string {
-  if (!m || !isMMDVM(preset) || mmdvmDirectModes(hat).includes(m.name)) return '';
+  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(m.name)) return '';
   return 'RF calls not passed in this preview';
 }
 

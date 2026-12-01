@@ -4,7 +4,7 @@
   import { api } from '../lib/api';
   import { app, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { draftOf, missingField, savePayload, dirty, modeTitle, notReadyText, needsVocoder, vocoderBusy, type StationValues } from '../lib/modes';
+  import { draftOf, missingField, savePayload, dirty, modeTitle, notReadyText, needsVocoder, radioWarning, vocoderBusy, type StationValues } from '../lib/modes';
   import type { ModeInfo, Vocoder } from '../lib/types';
   import ModeFields from './ModeFields.svelte';
   import Confirm from './Confirm.svelte';
@@ -69,6 +69,7 @@
 <div class="space-y-3" data-testid="mode-settings">
   {#if !info.configured}<p class="text-sm text-warn" role="status" data-testid="not-ready">{notReadyText(info)}</p>{/if}
   {#each info.warnings ?? [] as w}<p class="text-sm text-warn" role="status" data-testid="mode-warning">{w}</p>{/each}
+  {#if radioWarning(info)}<p class="text-sm text-warn" role="status" data-testid="radio-warning">{radioWarning(info)}</p>{/if}
   {#if vocNeeded}
     <div class="flex flex-wrap items-center gap-2 rounded border border-warn/60 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-notice">
       <span class="min-w-0 flex-1">Needs the software AMBE vocoder{#if vocoder && !vocoder.supported && vocoder.reason}. {vocoder.reason}{/if}</span>

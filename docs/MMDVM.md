@@ -164,7 +164,7 @@ type FrameMode interface {
 
 The DV mode then skips its encoder and decoder goroutines and hands frames to `network.Network` (`StartTX`, `WriteVoice`, `EndTX`) and back from its `Sink`.
 
-**Cross-mode (DMR RF and ASL, EchoLink, Parrot, YSF with IMBE, P25, M17).** The RF endpoint decodes RF AMBE to PCM with the software AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed, cross-mode is not offered and the UI shows the existing vocoder banner.
+**Cross-mode (DMR RF and ASL, EchoLink, P25, M17).** `rf.Bridge` decodes RF AMBE to PCM with the software AMBE vocoder and feeds the mode's normal PCM path (`Send`, `Recv`). The other way, mode PCM is encoded to AMBE and sent as DMR. Without the vocoder installed there is no voice, and the UI shows the existing vocoder banner. See "DMR radio to ASL, EchoLink, P25 or M17".
 
 **Repack (later).** YSF DN and NXDN also carry AMBE, so a DMR to YSF or NXDN call could repack the codewords without the vocoder. That is M8.
 
@@ -343,7 +343,7 @@ A DMR mode (BrandMeister over Homebrew, TGIF, DMR) on a duplex hat with Timeslot
 
 In the web app the input row of such a mode has a TS1/TS2 toggle beside the target field. Favorites carry an optional slot (see docs/API.md). The mode card on the Modes page and the dashboard always shows both rows, TS1 and TS2, while the mode is active. A linked slot shows its talkgroup, its own Disconnect, expiry line and Now talking box; an unlinked slot shows "Not connected · Last: <talkgroup> · TSn" with a Reconnect that links only that slot (just "Not connected" when it has no remembered talkgroup). The Now calling bar on such a mode is always two fixed halves of equal width, TS1 left and TS2 right (stacked, TS1 on top, on a narrow screen), each showing its slot's call or "Nobody is talking", so nothing moves when a call starts or ends; and a schedule can name the slot (Timeslot in the editor).
 
-### Cross-mode: parked
+### Cross-mode
 
 The air-format repacks (`internal/dv/xmode`, both directions, with round-trip tests) and `hostlists.LookupFile` are used by the YSF and NXDN modes on a DMR hat; see the next section. The `-hostlists` flag of `nodespot-node` is back for that. The per-slot options stay gone.
 
@@ -358,6 +358,26 @@ This applies only when the hat runs DMR and the selected mode is YSF or NXDN. Wi
 - **Not repacked.** Frames that are not AMBE+2 cannot be repacked without a vocoder, and no per-frame vocoder path exists: a YSF Voice FR call carries IMBE, so it is skipped with a log line ("not AMBE+2"), and a reflector call with no AMBE+2 frame never reaches the radio. YSF DN (V/D mode 2) and NXDN calls are AMBE+2 and pass.
 - **Status.** The Modes card says "Radio: DMR, repacked" under YSF and NXDN (`ModeInfo.radio`). The "RF call not passed on: ... is selected but cannot carry it" refusal no longer applies to them.
 - **Limit.** On a duplex hat only slot 2 is linked, so a call keyed on slot 1 is not passed on.
+
+### DMR radio to ASL, EchoLink, P25 or M17
+
+This applies only when the hat runs DMR and the selected mode is ASL (native IAX2), EchoLink (the native client, not through ASL), P25 or M17. These modes carry audio, not DMR frames, so the call goes through the software AMBE vocoder (`rf.Bridge`, one client shared by the bridges, at the Advanced vocoder address). Install the vocoder from the Modes page the same way as for YSF on an analog radio.
+
+- **RF to the mode.** A DMR group call on any talkgroup goes to what the mode is linked to. The radio's AMBE+2 frames are decoded to 8 kHz audio and sent to the mode paced at one frame per 20 ms; the end of the call ends the transmission.
+- **Mode to the radio.** The mode's audio is encoded to AMBE+2 and sent as a DMR group call on the mode's slot (slot 2 of a duplex hat, the one slot of a simplex hat; slot 1 stays unlinked, as for YSF and NXDN), from the caller's DMR ID when the user list knows the callsign, else the station's, on the talkgroup the radio last keyed (TG 7 before that). A call from the mode starts with its first audio frame and ends after a short gap.
+- **Quality.** ASL and EchoLink pass the audio through one vocoder pair (the Modes card says "Radio: DMR, via vocoder"). P25 and M17 code the audio again inside the mode (IMBE and Codec2), so the call goes AMBE, audio, IMBE or Codec2 and back: two vocoders, and the Modes card says "Radio: DMR, transcoded" with a warning, "A DMR radio reaches P25 through two vocoders, which loses audio quality. Use a P25 radio for the best audio." (M17 the same, with an M17 radio). The path is allowed but discouraged; use a P25 or M17 radio on a hat of that mode for the best audio.
+- **Shortcuts.** The same two advanced, hat-only settings as YSF and NXDN, *DMR dial prefix* (`dmr_dial_prefix`, default 7) and *DMR unlink talkgroup* (`dmr_unlink_tg`, default 4000), on each of these modes. The prefix and a number link a target; the number has a fixed width per mode, so the prefix and the number cannot be confused:
+
+  | Mode | Number | Example (prefix 7) | Links |
+  | --- | --- | --- | --- |
+  | ASL | node number, up to 6 digits (4 or more) | TG 7001999 | node 1999 |
+  | EchoLink | node number, up to 6 digits | TG 7123456 | node 123456 |
+  | P25 | talkgroup, up to 5 digits | TG 710100 | talkgroup 10100 |
+  | M17 | reflector (3 digits) and module (2 digits, 01 is A to 26 is Z) | TG 712302 | M17-123 module B |
+
+  The prefix is 1 to 166 for the five-digit modes (YSF, NXDN, P25, M17) and 1 to 15 for the six-digit ones (ASL, EchoLink), so every prefix and number fits in 24 bits; the unlink talkgroup is 1 to 16777215, not 9990 and not in the prefix's dial range. A P25 or M17 target takes its address from the mode's reflector list or the downloaded host lists. Any other talkgroup talks on what is linked now; with nothing linked the call is not passed on and the log says to link one in the web app or dial. A call to the unlink talkgroup unlinks.
+- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped.
+- **Limits.** An ASL node of seven digits and an M17 reflector with letters in its name cannot be dialed: link them in the web app or from a favorite. The vocoder frame goes through one request each way per 20 ms, so a slow or missing vocoder gives silence for the frame, logged once and then every hundredth failure. Only one slot is linked on a duplex hat, so a call keyed on slot 1 is not passed on. The hat-mode matrix for a YSF, NXDN or P25 hat is unchanged: nothing is bridged there yet.
 
 ## Pi setup
 
@@ -440,7 +460,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 - **Settings > Station > Station:** callsign, DMR ID (already there), plus the ESSID.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; the Allow transmit switch; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
-- **Modes page:** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Cross-mode modes (ASL, EchoLink, YSF, Parrot) show whether the software AMBE vocoder is installed.
+- **Modes page:** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
 - **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
 
@@ -513,7 +533,7 @@ The hat cannot hear a handheld in duplex until it transmits (see "Receive: duple
   - **Engine.** `node.Options.RF` takes an `RFLink` (`Slots()` and `Link(slot, FrameMode)`), which `cmd/nodespot-node` fills with the endpoint. `Engine.syncRF` links the slots of the hat (both on a duplex hat, slot 2 on a simplex hat) to the active mode when it is a `mode.FrameMode` that carries AMBE (BrandMeister, TGIF and DMR+ networks, `*dv.Mode`), and unlinks it whenever the active mode changes. With any other active mode (ASL, EchoLink, Parrot, M17, or none; with a YSF or NXDN hat the YSF and NXDN modes also pass, with a P25 hat only P25 does) RF calls are not passed on: the modem card says "RF calls are not passed to <mode>: ..." and the endpoint logs the call. Cross-mode bridging is M7.
 
     - **RF before login.** `SendHeader` on a login network (BrandMeister, TGIF, DMR) with no target tuned refuses the RF call with `ErrNotLoggedIn` ("dv: not logged in yet") until the master has accepted the login, so the call is no longer shown as talking and then lost. The rf log line says "not logged in yet"; `ErrNotLinked` stays for the other cases.
-    - **Vocoder badges.** With the mmdvm preset (`radio.preset` in the node status) the UI never shows "Needs vocoder" or the "no voice" toast: BrandMeister, TGIF and DMR+ pass frames as they are, YSF repacks DN and the Parrot can echo frames, and every other mode shows a muted "RF calls not passed in this preview" badge. P25, M17, ASL and EchoLink would need the software AMBE vocoder once RF calls pass between modes (M7). Without the mmdvm preset the badges are unchanged.
+    - **Vocoder badges.** With the mmdvm preset (`radio.preset` in the node status) the UI never shows "Needs vocoder" or the "no voice" toast: BrandMeister, TGIF and DMR+ pass frames as they are, YSF repacks DN and the Parrot can echo frames, and ASL, EchoLink, P25 and M17 on a DMR hat reach the radio through the software AMBE vocoder (`ModeInfo.hatVocoder`), so they show "Needs vocoder" until it runs, and every other mode shows a muted "RF calls not passed in this preview" badge. Without the mmdvm preset the badges are unchanged.
   - **Talker.** `dv.Mode` raises a talker for an RF call (`Via: "rf"`, `Slot`, the radio ID, the target talkgroup), so Now calling, Last heard and the API show it with a "via RF" tag. The callsign is left empty and filled in from the DMR ID by the existing radioid lookup.
   - **Frequencies.** `ModemFreq()` applies the offsets (TX defaults to RX), and `CheckFreq()` runs when settings are saved (see "SET_FREQ rules").
   - **UI.** The modem card shows the receive state (configured, listening on slot 2, or receiving a call on slot 2 with source and destination) and the duplex note ("Duplex receive needs transmit, which comes in a later release. For now the modem listens in simplex on slot 2."), and the notes the node adds (no frequency set, a UHF-only board, RF not passed to the active mode). The settings form shows the frequency rules as live messages.
@@ -604,7 +624,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 
 ### Later
 
-- **M7 cross-mode:** DMR RF to ASL, EchoLink and Parrot through the software AMBE vocoder. Test: handheld to Parrot and to an ASL test node (placeholder node 1999).
+- **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), Pi-Star backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
 

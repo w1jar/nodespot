@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -66,6 +67,9 @@ type Options struct {
 	// five digits) when it is not in the mode's own reflector list, for a
 	// reflector dialed from a DMR radio. Nil: the mode's list only.
 	Reflectors func(modeName, ref string) (mode.Target, bool)
+	// AMBE is the software AMBE vocoder a DMR radio on the hat uses to reach
+	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
+	AMBE vocoder.AMBE
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
 	// ConfigPath is the config file; "" keeps changes in memory only.
@@ -112,8 +116,11 @@ type Engine struct {
 	tunes    map[string]Tune // what each mode reconnects to (see Tune)
 	autoStat AutosetStatus   // the last receive auto-set outcome
 	active   *instance
-	rfNote   string // why RF calls are not passed to the active mode ("" when they are)
-	rfKey    string // how the RF endpoint slots are linked now (see syncRF)
+	rfNote   string      // why RF calls are not passed to the active mode ("" when they are)
+	rfKey    string      // how the RF endpoint slots are linked now (see syncRF)
+	bridged  atomic.Bool // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	ambeMu   sync.Mutex
+	ambeOwn  *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
 	since    time.Time
 	info     radio.Info
 	capture  atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -236,6 +243,7 @@ func (e *Engine) Close() error {
 	for _, in := range all {
 		e.closeInstance(in)
 	}
+	e.closeAMBE()
 	e.stop()
 	e.wg.Wait()
 	e.dropPTT()
@@ -754,7 +762,8 @@ func (e *Engine) Subscribe() (<-chan Event, func()) {
 }
 
 // RFLink is what the engine needs of the modem's RF endpoint: the slots it
-// has and a way to link a mode to one (nil unlinks). *rf.Endpoint is one.
+// has and a way to link a mode to one (nil unlinks). The mode linked is the
+// active mode itself, or rf.Reflector or rf.Bridge around it. *rf.Endpoint is one.
 type RFLink interface {
 	Slots() []int
 	Link(slot int, m mode.FrameMode) error

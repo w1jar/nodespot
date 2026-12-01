@@ -253,7 +253,16 @@ type ModeInfo struct {
 	// not as it is: "DMR, repacked" for YSF and NXDN on a DMR hat (a DMR
 	// call goes to the linked reflector and back, with no vocoder). Empty
 	// for every other mode.
+	// "DMR, via vocoder" for ASL and EchoLink, and "DMR, transcoded" for P25
+	// and M17: the radio's AMBE is decoded to audio with the software AMBE
+	// vocoder and the mode's audio is encoded back (see rf.Bridge).
 	Radio string `json:"radio,omitempty"`
+	// RadioWarning is the quality warning for a DMR radio on a mode that
+	// codes the audio again (P25, M17).
+	RadioWarning string `json:"radioWarning,omitempty"`
+	// HatVocoder says a DMR radio on the hat needs the software AMBE vocoder
+	// to use the mode (NeedsAmbe is then set too).
+	HatVocoder bool `json:"hatVocoder,omitempty"`
 	// Statics are the static talkgroups of the DMR+ mode, each on its slot
 	// (TS2 for all on a simplex hat); StaticsDuplex says the slots are real.
 	// Both are empty for every other mode.
@@ -309,8 +318,12 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.MissingText = sp.MissingText(env, s)
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
-		if env.Hat.Set && e.reflectorRadio(sp.Name) {
-			mi.Radio = RadioDMRRepacked
+		if env.Hat.Set {
+			mi.Radio, mi.RadioWarning = e.radioText(sp.Name)
+			mi.HatVocoder = e.bridgedRadio(sp.Name)
+			if mi.HatVocoder {
+				mi.NeedsAmbe = true
+			}
 		}
 		if e.bothSlots(cfg, sp.Name, env) {
 			mi.Slots, mi.Slot = []int{1, 2}, e.defaultSlot(sp.Name)
