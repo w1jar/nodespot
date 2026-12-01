@@ -156,6 +156,24 @@ func (b *Base) SetRegistration(r *Registration) {
 	b.mu.Unlock()
 }
 
+// SetInbound records the incoming link listener's state (nil: turned off).
+func (b *Base) SetInbound(in *Inbound) {
+	b.mu.Lock()
+	b.st.Inbound = in
+	b.mu.Unlock()
+}
+
+// UpdateInbound changes the listener's state in place, if there is one.
+func (b *Base) UpdateInbound(f func(*Inbound)) {
+	b.mu.Lock()
+	if b.st.Inbound != nil {
+		in := *b.st.Inbound
+		f(&in)
+		b.st.Inbound = &in
+	}
+	b.mu.Unlock()
+}
+
 // SetLinkStats records the counters of the current link (nil clears them).
 func (b *Base) SetLinkStats(l *LinkStats) {
 	b.mu.Lock()
@@ -287,6 +305,14 @@ func (b *Base) Status() Status {
 	if st.Link != nil {
 		l := *st.Link
 		st.Link = &l
+	}
+	if st.Inbound != nil {
+		in := *st.Inbound
+		if in.LastRefused != nil {
+			r := *in.LastRefused
+			in.LastRefused = &r
+		}
+		st.Inbound = &in
 	}
 	st.Links = append([]string(nil), st.Links...)
 	if st.Levels != nil {

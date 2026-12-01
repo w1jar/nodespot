@@ -137,6 +137,18 @@ func (c *Client) FirewallStatus(ctx context.Context) (Firewall, error) {
 	return f, c.Do(ctx, OpFirewallStatus, &f)
 }
 
+// IAXFirewallOpen calls iax-firewall-open.
+func (c *Client) IAXFirewallOpen(ctx context.Context) (IAXFirewall, error) {
+	var f IAXFirewall
+	return f, c.Do(ctx, OpIAXFirewallOpen, &f)
+}
+
+// IAXFirewallClose calls iax-firewall-close.
+func (c *Client) IAXFirewallClose(ctx context.Context) (IAXFirewall, error) {
+	var f IAXFirewall
+	return f, c.Do(ctx, OpIAXFirewallClose, &f)
+}
+
 // FirewallOpen calls firewall-open.
 func (c *Client) FirewallOpen(ctx context.Context) (Firewall, error) {
 	var f Firewall

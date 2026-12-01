@@ -22,13 +22,13 @@ Register on AllStarLink, get a node number, install nodespot, enter a few number
 - **Gone:** rpt.conf, iax.conf, extensions.conf, simpleusb.conf and the wizards that write them, plus Asterisk restarts after a change. Settings apply live.
 - **Upgrades from ASL3:** a one-time import reads the existing config and fills in the same screen. New installs never see it.
 
-**Outbound only.** The node makes connections; it does not take them. AllStar out needs no port forwarding: our node starts the IAX2 call, the router keeps the reply path open, and the far node's IP check matches because registration and the call leave from the same public IP. EchoLink out works behind most home routers the same way: before its first connect packet on the control port, the node sends its station info from the audio port, so the router already lets the station's audio in when the station starts sending (the echo test greets as soon as the connect packet arrives). The info is resent with each connect retry and once the station answers; with the "Station info" field empty it is the callsign, name and location. Incoming IAX2 calls are refused, so there is no public port to secure.
+**Outbound by default.** Out of the box the node makes connections; it does not take them. AllStar out needs no port forwarding: our node starts the IAX2 call, the router keeps the reply path open, and the far node's IP check matches because registration and the call leave from the same public IP. EchoLink out works behind most home routers the same way: before its first connect packet on the control port, the node sends its station info from the audio port, so the router already lets the station's audio in when the station starts sending (the echo test greets as soon as the connect packet arrives). The info is resent with each connect retry and once the station answers; with the "Station info" field empty it is the callsign, name and location. Incoming IAX2 calls are refused, so there is no public port to secure, unless the owner turns on "Accept incoming connections" for ASL (see Incoming ASL connections below).
 
 **Later, only if problems show up:** UPnP or NAT-PMP port opening, EchoLink proxy or relay fallback for strict NAT, and hints for -L/-R callsigns.
 
 ## Summary
 
-Replacing ASL3 entirely is a large project: about 12k–21k lines of Go plus 5k–8k lines of tests for the end-user scope (outbound only, one link, EchoLink, SHARI, DV, no DTMF or hub features). For one developer that is roughly 6–10 months, or 3–5 months for a first usable node (IAX2 linking, registration and the SHARI radio, simplex). These are estimates, not measured from a prototype.
+Replacing ASL3 entirely is a large project: about 12k–21k lines of Go plus 5k–8k lines of tests for the end-user scope (outbound, with optional incoming links, one link, EchoLink, SHARI, DV, no DTMF or hub features). For one developer that is roughly 6–10 months, or 3–5 months for a first usable node (IAX2 linking, registration and the SHARI radio, simplex). These are estimates, not measured from a prototype.
 
 - **Biggest code piece:** IAX2 linking that interoperates with every app\_rpt node, about 3k–5k lines (client only).
 - **Biggest non-code risks:** undocumented app\_rpt link frames and EchoLink details, and AllStarLink's position on non-app\_rpt nodes. Third-party clients already register in node mode, which suggests it is allowed.
@@ -89,7 +89,7 @@ nodespot needs a small part of what Asterisk and app\_rpt offer: AllStar linking
 
 **Must have**
 
-1. **IAX2 subset.** Call setup, call token, MD5 auth, ulaw audio, keepalives and hangup, outgoing only; incoming calls are refused. No SIP, dialplan or codec translation.
+1. **IAX2 subset.** Call setup, call token, MD5 auth, ulaw audio, keepalives and hangup. Outgoing calls, plus one optional incoming link at a time (off by default; see Incoming ASL connections). No SIP, dialplan or codec translation.
 2. **app\_rpt link text.** Link lists and keyup messages, so other nodes and dashboards see who is linked and talking. Links work without them, but we would look like an empty node.
 3. **Registration and lookup.** The HTTPS registration in Registration spec, plus the SRV/A lookup of the nodes we link to.
 4. **EchoLink (required).** Directory login, UDP 5198/5199 and GSM. It is a mode of its own next to AllStar and DV, not an optional extra.
@@ -291,7 +291,7 @@ Start with feasibility and the radio side; the native IAX2 node runs on a test n
 3. **Native registration.** The continuous HTTPS registration and DNS check from the section above, on a test node number.
 4. **IAX2 link, radioless node.** Framing, call token, MD5, ulaw, jitter buffer, keyup, link lists; the DV bridge attached through the existing USRP interface. Run beside Asterisk.
 5. **Simplex node logic.** COS/PTT, timeout, hang, ID and announcements. DTMF control later, if ever needed.
-6. **Parity and cutover.** Opt-in stats posting, config migration, backup and restore, rollback to Asterisk, a security review (no inbound ports), a soak of several weeks.
+6. **Parity and cutover.** Opt-in stats posting, config migration, backup and restore, rollback to Asterisk, a security review (no inbound ports unless incoming ASL connections are turned on; that listener's review is in Incoming ASL connections), a soak of several weeks.
 
 Keep the API and UI behind a `Node` interface backed today by `internal/rpt`, so each step ships without a UI rewrite.
 
@@ -323,6 +323,49 @@ Untested on real hardware or networks: registration against AllStarLink and the 
 - [x] Answered: one. This is an end-user node, not a hub.
 - [x] Answered: our SHARI's sound chip is a CM108B (USB ID 0d8c:0012, already on chan\_simpleusb's supported list). Pins are stock: COS from the chip's inverted input (carrierfrom = usbinvert), CTCSS input off, PTT not inverted.
 - [x] Answered: no. nodespot does not use them at run time; it only switches Allmon3 off, can back up its config, and can import favorites from an AllScan or Supermon install.
+
+## Incoming ASL connections
+
+An opt-in setting lets other ASL nodes link to ours for an ad-hoc QSO, and a second one lets phone apps and the Web Transceiver connect too. It is off by default; with it off nothing listens and nothing below applies.
+
+**Behavior.**
+
+- **Settings (ASL mode).** "Accept incoming connections" (`inbound`, default off). "Who can connect" (`inbound_who`): "Anyone" (default), "Anyone except the block list" or "Only the allow list". "Allow list" and "Block list" (`inbound_allow`, `inbound_block`): node numbers (4 to 7 digits) or callsigns (3 to 12 letters, digits or slashes, at least one letter; saved in upper case) separated by commas or new lines, at most 1000. Node numbers are for node links, callsigns for app and Web Transceiver logins (the help text says so). "Only the allow list" with an empty allow list is refused when saving.
+- **Apps (ASL mode).** "Allow phone apps and Web Transceiver" (`inbound_apps`, default off), shown only while "Accept incoming connections" is on. Each app connection is confirmed with AllStarLink's server (Call setup for apps, below), which also gives the caller's callsign. With it off, an app caller is refused with `phone apps are not allowed`.
+- **When.** The node listens on UDP 4569 (or the "Local IAX2 port" when set) only while the setting is on and ASL is the active mode. It accepts a call only while ASL is idle: no link up and no outgoing link being set up or retried. Otherwise the caller gets REJECT with cause "Busy" (cause code 17). One link at a time, no hub mixing.
+- **The link.** An incoming link is a normal link: audio, keying (!NEWKEY1!), the link list, the talker, the counters and the status. The ASL card shows "Incoming from node 1999 (N0CALL)" (the calling name, when the caller sent one) with the usual Disconnect; an app shows "Incoming from app: N0CALL" (the callsign AllStarLink confirmed). A connect from the UI replaces it, as it replaces any link. When the caller hangs up the mode is ready again; an incoming link is never redialed or remembered as the last target.
+- **Status.** The card shows "Accepting incoming connections on UDP 4569" or "Not accepting: <reason>" (ASL is not the active mode; the port is in use by another program), and the last refused or busy attempt (node, or "app" and its callsign once known; time; rule).
+- **Outgoing links with the setting on** leave from a free port, because the listener holds the local port. app\_rpt compares only the caller's IP, so this changes nothing for the far node.
+- **Registration.** With the setting on, the registration body names the listening port (4569 or the local IAX2 port), so other nodes' DNS records send calls there.
+- **Router and firewall.** Behind a home router, UDP 4569 must be forwarded to the device (README). Behind CGNAT incoming links cannot work. With firewalld, nodespot enables the packaged `nodespot-iax` service (UDP 4569) while the node listens on 4569 and disables it otherwise: the web process watches the node status and calls the helper's fixed `iax-firewall-open` and `iax-firewall-close` operations (no arguments). A different local IAX2 port is the user's to open. Without firewalld nothing is changed. Removing the package removes the rule.
+
+**Call setup (the answering side of app\_rpt).** A stock ASL3 node dials `radio@<our ip>:<port>/<our node>`:
+
+1. NEW (with an empty CALLTOKEN element) → we answer CALLTOKEN with a token, from source call 1, as Asterisk's apathetic replies do.
+2. NEW with the token → we check it, then the call's elements, the list, and the caller's IP (below).
+3. No AUTHREQ: the stock `[radio]` user sends calls to `radio-secure` without a secret, and Rpt() relies on the IP check. We do the same.
+4. ACCEPT (ulaw) → ANSWER → both sides send `!NEWKEY1!`; then voice, RADIO\_UNKEY, `L` link lists, `!!DISCONNECT!!` or HANGUP, exactly as on an outgoing link (the same session code, `internal/native/iax2/session.go`).
+
+**Call setup for apps.** Phone apps and the Web Transceiver dial a stock ASL3 node as `allstar-public@<ip>:<port>`. The stock `[allstar-public]` user has the public MD5 secret `allstar`, and the dialplan (`authwebphone.pl` in extensions.conf) asks AllStarLink's server whether the caller is a logged-in user before it connects the call to the node. We answer the same way:
+
+1. NEW with an empty CALLTOKEN, then NEW with the token, as for a node.
+2. USERNAME `allstar-public`: if "Allow phone apps and Web Transceiver" is off, REJECT (`phone apps are not allowed`). CALLING NUMBER must be our node (`app call for node X, not this node`), the caller must offer ulaw, and the CALLING NAME is the app's session token: it must be present, at most 128 bytes, printable ASCII without spaces. The token is never logged or shown. Then the global busy check.
+3. AUTHREQ (AUTHMETHODS = MD5, a CHALLENGE of 9 or 10 random digits, USERNAME echoed) from a new call number. The caller answers with AUTHREP (MD5\_RESULT = MD5 of the challenge and `allstar`), compared in constant time; a wrong or missing answer, or no answer within 10 s, is refused (`bad app password`, `no answer to the app password challenge`).
+4. HTTPS GET of `https://register.allstarlink.org/cgi-bin/authwebphone.pl?<token>` (5 s timeout, at most 1 KiB of answer read). Only `OHYES` followed by a callsign (3 to 12 letters, digits or slashes) confirms the caller; anything else is refused (`AllStarLink did not confirm the app caller`), and a network error or non-200 status is refused with `app check failed: ...` (the URL, which holds the token, is never part of the message).
+5. The callsign is checked against the lists (case-insensitive), the busy check runs again, then ACCEPT (ulaw) → ANSWER and the same link session as a node link.
+
+The password is the public default, so it proves nothing on its own; the real check is AllStarLink's confirmation. **Privacy:** each app connection sends the app's token to AllStarLink's server, exactly as a stock ASL3 node does; nothing else about our node goes with it.
+
+**Security review.** The listener is a public UDP port, so it is built to cost little and say nothing to anyone who has not proven its address:
+
+- **Call token first.** A NEW without a valid token gets no state at all. The token is `<unix seconds>?<HMAC-SHA256 (80 bits), hex>` over the caller's IP and port and the time, with a random key made at start: stateless, valid 10 s (Asterisk's limit), bound to the source address and port. A NEW without the CALLTOKEN element, or with a forged or foreign token, gets no answer. An expired but authentic token gets a fresh challenge. The challenge is never larger than the NEW it answers (a NEW too small for that is dropped), so the port cannot amplify a spoofed request.
+- **Caller check, as app\_rpt.** After the token: USERNAME must be `radio`, CALLED NUMBER our node, CALLING NUMBER a node number, and the caller must offer ulaw. Then the list. Then the calling node is looked up with the same resolver the outgoing links use (SRV `_iax._udp.<node>.nodes.allstarlink.org`, then the A record) and the call's source IP must equal the registered IP (the port is not compared, as in app\_rpt). **Same-network exception:** a node on our own LAN that dials our public IP reaches us through the router's NAT loopback, which rewrites the source to the router's LAN address. So when the source is private (RFC 1918, IPv6 ULA), loopback or link-local and does not equal the registered IP, we also look up our own node and accept when both are registered at the same address (the same public IP, so the same router). This is safe because a private source cannot arrive directly from the internet, and the caller must still be registered at our own public IP, which a stranger cannot arrange; a different or missing registration for either node is refused (`caller check: call from private address B, but node X is registered at A and this node at C`). The extra lookup runs only for private sources, within the same 5 s bound, and the log says `accepted incoming link from the same network`. A failed check is a plain REJECT with no reason; the log and the card name the rule (`node 2001 is on the block list`, `callsign N0CALL is not on the allow list`, `caller check: node N is registered at A, not B`, `node not found in DNS`).
+- **Rate limits.** NEW frames are limited per source IP (6, then 1 per second) and globally (40, then 10 per second) before anything else; over the limit they are dropped unanswered. The per-IP table holds at most 4096 entries and drops idle ones. At most 4 DNS lookups run at a time, each bounded to 5 s, and only one call can be set up or up at a time.
+- **No answer to junk.** Datagrams over 1500 bytes, undecodable frames, NEW frames with malformed elements and frames for unknown calls are dropped silently. Every length in the frame and element parser is bounded (`Decode`, `ParseIEs`), and the calling name kept for the UI is cut to 32 printable ASCII characters. `go test -fuzz` targets cover the parser (`FuzzDecode`) and the listener's datagram handling (`FuzzServerHandle`, which also checks that no datagram creates a call or is answered with more bytes than it carried).
+- **Apps.** The app path costs no more than a node call: it starts only after a valid call token, the AUTHREQ is never larger than the NEW it answers, a retransmitted NEW or AUTHREP repeats the stored reply instead of creating a second call, a call waiting for its AUTHREP is dropped after 10 s, and only one call is set up at a time. The HTTPS check shares the limit of 4 caller checks at a time with the DNS lookups (over it: busy, `too many caller checks at once`).
+- **Lists.** The allow list is the strongest setting: only those nodes get past the list, and each must still pass the IP check. The block list stops known nodes. Both are checked before the DNS lookup, so a refused node costs no lookup.
+- **Process boundary.** The listener runs in `nodespot-node` (user `nodespot-node`, no helper access). Only the web process (user `nodespot`) may call the helper, and the two firewall operations take no arguments.
+- **What remains.** A caller that controls the source IP a node is registered at (or spoofs it and sees our replies) can link in, as with app\_rpt. Turning the setting off closes the port.
 
 ## Mode settings
 

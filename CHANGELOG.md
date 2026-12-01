@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.0.8] - 2026-11-30
+
+### Added
+- Incoming ASL links: an "Accept incoming connections" setting for ASL (off by default). While ASL is active and idle, other nodes can link in; otherwise they get a busy answer. "Who can connect" is Anyone, Anyone except a block list, or Only an allow list. Every caller is checked as app_rpt does (user radio, its node number, its registered IP from DNS), behind a call token and rate limits. The ASL card shows whether the node is listening and the last refused caller. The registration announces the listening port, and with firewalld nodespot opens UDP 4569 (service `nodespot-iax`) only while listening. A router needs UDP 4569 forwarded to the device; behind CGNAT incoming links cannot work. A node on the same LAN that dials our public IP (its source is rewritten to a private address by the router) is accepted when it and this node are registered at the same public IP. A second setting, "Allow phone apps and Web Transceiver" (off by default), accepts phone apps and the Web Transceiver as a stock ASL3 node does (user allstar-public with the public password, then confirmation of the caller with AllStarLink's server, which gives the callsign); the lists also take callsigns, and the card shows "Incoming from app: N0CALL".
+
+### Fixed
+- A flaky test of the IAX2 retransmit limit (it did not count the first retransmit of the key-up text sent right after the call is answered).
+
 ## [1.0.7] - 2026-11-29
 
 ### Added

@@ -22,6 +22,9 @@ const (
 	FieldPassword FieldKind = "password"
 	FieldBool     FieldKind = "bool"
 	FieldSelect   FieldKind = "select"
+	// FieldList is free text of several lines, such as a list of node
+	// numbers; the mode's Validate checks it.
+	FieldList FieldKind = "list"
 )
 
 // Field is one setting of a mode.
@@ -57,6 +60,9 @@ type Field struct {
 	// "Other..." choice to type a value. The saved value is always plain
 	// text, so the field works the same without the list.
 	HostList string `json:"hostList,omitempty"`
+	// ShowIf names a FieldBool of the same mode: the UI shows this field
+	// only while that one is on. The value is kept and checked either way.
+	ShowIf string `json:"showIf,omitempty"`
 }
 
 // Host lists a Field can be picked from (Field.HostList).

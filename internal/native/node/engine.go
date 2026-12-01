@@ -240,7 +240,8 @@ func (e *Engine) applyModes(c *Config) {
 		}
 		if e.active == in {
 			restart = name
-			if t := in.m.Status().Target; t != nil {
+			// An incoming link is the far node's call, not ours to redial.
+			if t := in.m.Status().Target; t != nil && !t.Incoming {
 				c := *t
 				restartTarget = &c
 			}

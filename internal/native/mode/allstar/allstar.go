@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -47,6 +48,11 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
 	ReadyPoll time.Duration
+	// ListenAddr overrides the incoming link listener's address (tests).
+	ListenAddr netip.AddrPort
+	// Server is the incoming link listener's template (tests: clock,
+	// limits).
+	Server iax2.ServerConfig
 }
 
 // Mode is the AllStar mode.
@@ -63,10 +69,18 @@ type Mode struct {
 	linkWait time.Duration
 	retry    bool
 	iaxPort  int
+	inbound  bool        // accept incoming links
+	apps     bool        // and phone apps and the Web Transceiver
+	policy   iax2.Policy // who may link in
 	opt      Options
 
+	// opMu orders Start, Stop, Connect, Disconnect and accepting an
+	// incoming link.
+	opMu    sync.Mutex
 	mu      sync.Mutex
 	started bool
+	srv     *iax2.Server // the incoming link listener, while started
+	running bool         // a link (or an attempt at one) owns the mode
 	reg     Registrar
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
@@ -106,6 +120,16 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	if m.iaxPort, err = s.Int(KeyIAXPort, 0); err != nil {
 		return nil, err
 	}
+	if m.inbound, err = s.Bool(KeyInbound, false); err != nil {
+		return nil, err
+	}
+	if m.apps, err = s.Bool(KeyInboundApps, false); err != nil {
+		return nil, err
+	}
+	m.policy = policy(s)
+	if m.inbound {
+		m.SetInbound(&mode.Inbound{Port: m.listenPort(), Reason: reasonInactive})
+	}
 	if m.opt.Resolve == nil {
 		r := &iax2.Resolver{DNS: net.DefaultResolver, Domain: s.Get(KeyNodeDomain, "")}
 		m.opt.Resolve = r.Resolve
@@ -143,7 +167,7 @@ func (m *Mode) RunBackground(ctx context.Context) {
 		return
 	}
 	cfg := register.Config{
-		Node: m.node, Password: m.password, Port: m.iaxPort,
+		Node: m.node, Password: m.password, Port: m.regPort(),
 		URL: m.regURL, Interval: m.interval,
 		LookupHost: net.DefaultResolver.LookupHost,
 	}
@@ -197,14 +221,164 @@ func (m *Mode) updateReg(r Registrar) {
 	}
 }
 
+// reasonInactive is why a mode that is not active does not listen.
+const reasonInactive = "ASL is not the active mode"
+
+// listenPort is the UDP port incoming links arrive on.
+func (m *Mode) listenPort() int {
+	if m.iaxPort > 0 {
+		return m.iaxPort
+	}
+	return iax2.DefaultPort
+}
+
+// regPort is the port the registration announces: the listener's while
+// incoming links are on (other nodes call it), else the local IAX2 port
+// (0: the registration server's default).
+func (m *Mode) regPort() int {
+	if m.inbound {
+		return m.listenPort()
+	}
+	return m.iaxPort
+}
+
 // Start makes the mode ready. AllStar has no login of its own: the
-// registration runs in the background.
+// registration runs in the background. With incoming links on it starts
+// the listener; a listener that cannot bind is reported in the status,
+// and the mode is ready for outgoing links anyway.
 func (m *Mode) Start(context.Context) error {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	m.started = true
 	m.mu.Unlock()
 	m.SetState(mode.StateReady, "node "+m.node, "")
+	if m.inbound {
+		m.listen()
+	}
 	return nil
+}
+
+// listen starts the incoming link listener. Called with opMu.
+func (m *Mode) listen() {
+	cfg := m.opt.Server
+	cfg.LocalNode = m.node
+	cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.listenPort()))
+	if m.opt.ListenAddr.IsValid() {
+		cfg.ListenAddr = m.opt.ListenAddr
+	}
+	cfg.Resolve = m.opt.Resolve
+	cfg.Policy = m.policy
+	cfg.Apps = m.apps
+	cfg.Admit = m.admit
+	cfg.OnCall = m.acceptIncoming
+	cfg.OnRefuse = m.refused
+	cfg.Call.Callsign = m.callsign
+	if cfg.Logger == nil {
+		cfg.Logger = m.env.Logger()
+	}
+	cfg.Call.Logger = cfg.Logger
+	srv, err := iax2.Listen(cfg)
+	if err != nil {
+		m.env.Logger().Warn("allstar: not accepting incoming connections", "port", m.listenPort(), "err", err)
+		reason := fmt.Sprintf("cannot listen on UDP %d", m.listenPort())
+		if errors.Is(err, syscall.EADDRINUSE) {
+			reason += ": the port is in use by another program"
+		} else {
+			reason += ": " + err.Error()
+		}
+		m.UpdateInbound(func(in *mode.Inbound) { in.Listening, in.Reason = false, reason })
+		return
+	}
+	m.mu.Lock()
+	m.srv = srv
+	m.mu.Unlock()
+	port := int(srv.Addr().Port())
+	m.env.Logger().Info("allstar: accepting incoming connections", "node", m.node, "port", port)
+	m.UpdateInbound(func(in *mode.Inbound) { in.Listening, in.Port, in.Reason = true, port, "" })
+}
+
+// unlisten closes the listener. Called with opMu.
+func (m *Mode) unlisten() {
+	m.mu.Lock()
+	srv := m.srv
+	m.srv = nil
+	m.mu.Unlock()
+	if srv != nil {
+		_ = srv.Close()
+	}
+	m.UpdateInbound(func(in *mode.Inbound) { in.Listening, in.Port, in.Reason = false, m.listenPort(), reasonInactive })
+}
+
+// admit answers busy unless the mode is started and has no link and no
+// link attempt.
+func (m *Mode) admit(iax2.Caller) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	switch {
+	case !m.started:
+		return fmt.Errorf("%w: %s", iax2.ErrBusy, reasonInactive)
+	case m.running || m.link != nil:
+		return fmt.Errorf("%w: already linked", iax2.ErrBusy)
+	}
+	return nil
+}
+
+// refused records a refused incoming link for the status.
+func (m *Mode) refused(r iax2.Refusal) {
+	m.UpdateInbound(func(in *mode.Inbound) {
+		in.LastRefused = &mode.Refused{Node: r.Node, Name: r.Name, App: r.App, Callsign: r.Callsign,
+			Addr: r.Addr.Addr().String(), At: r.At, Reason: r.Reason, Busy: r.Busy}
+	})
+	m.Emit(mode.Event{Kind: mode.EventState, State: m.State(), Text: "incoming link from " + r.Caller.String() + " refused"})
+}
+
+// acceptIncoming takes an answered incoming call as the mode's link. It
+// behaves like an outgoing link until either side ends it, and is never
+// redialed.
+func (m *Mode) acceptIncoming(c *iax2.Call) {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
+	m.mu.Lock()
+	if !m.started || m.running || m.link != nil {
+		m.mu.Unlock()
+		m.env.Logger().Info("allstar: incoming link dropped: busy", "node", c.RemoteNode())
+		_ = c.Hangup()
+		return
+	}
+	m.running = true
+	ctx, cancel := context.WithCancel(context.Background())
+	m.cancel = cancel
+	m.mu.Unlock()
+	// An app caller's RemoteNode and RemoteName are its callsign.
+	t := mode.Target{ID: c.RemoteNode(), Name: c.RemoteName(), Incoming: true, App: c.Caller().App}
+	m.SetTarget(&t)
+	m.SetLinkStats(nil)
+	m.SetLinks(nil)
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		defer m.release()
+		err := m.pump(ctx, t, c)
+		if ctx.Err() != nil {
+			return
+		}
+		msg := "incoming link from " + t.ID + " ended"
+		if err != nil && !farEnded(err) {
+			msg = fmt.Sprintf("incoming link from %s: %v", t.ID, err)
+		}
+		m.env.Logger().Info("allstar: "+msg, "node", m.node)
+		m.SetTarget(nil)
+		m.SetLinks(nil)
+		m.SetState(mode.StateReady, "node "+m.node, "")
+	}()
+}
+
+// release marks the mode free for an incoming link.
+func (m *Mode) release() {
+	m.mu.Lock()
+	m.running = false
+	m.mu.Unlock()
 }
 
 // Connect links to node t.ID, dropping the current link.
@@ -215,6 +389,8 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if t.ID == m.node {
 		return errors.New("ASL: cannot link to our own node")
 	}
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
 	if !m.started {
 		m.mu.Unlock()
@@ -227,12 +403,16 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.cancel = cancel
 	m.mu.Unlock()
 	tt := t
+	tt.Incoming, tt.App = false, false
 	if tt.Name == "" {
 		tt.Name = "Node " + t.ID
 	}
 	m.SetTarget(&tt)
 	m.SetLinkStats(nil)
 	m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
+	m.mu.Lock()
+	m.running = true
+	m.mu.Unlock()
 	m.wg.Add(1)
 	go m.run(lctx, tt)
 	return nil
@@ -254,6 +434,8 @@ func (m *Mode) drop() {
 
 // Disconnect drops the link.
 func (m *Mode) Disconnect(context.Context) error {
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.drop()
 	m.SetTarget(nil)
 	m.mu.Lock()
@@ -267,11 +449,14 @@ func (m *Mode) Disconnect(context.Context) error {
 
 // Stop drops the link. The registration keeps running in RunBackground.
 func (m *Mode) Stop() error {
-	m.drop()
-	m.SetTarget(nil)
+	m.opMu.Lock()
+	defer m.opMu.Unlock()
 	m.mu.Lock()
-	m.started = false
+	m.started = false // refuse incoming links from here
 	m.mu.Unlock()
+	m.drop()
+	m.unlisten()
+	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
 	return nil
 }
@@ -373,6 +558,7 @@ func (m *Mode) waitReady(ctx context.Context) bool {
 
 func (m *Mode) run(ctx context.Context, t mode.Target) {
 	defer m.wg.Done()
+	defer m.release()
 	delay := m.opt.RetryMin
 	for {
 		if !m.waitReady(ctx) {
@@ -466,13 +652,21 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	}
 	cfg := iax2.Config{LocalNode: m.node, RemoteNode: t.ID, Addr: addr,
 		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger()}
-	if m.iaxPort > 0 {
+	// The listener owns the local port while incoming links are on, so
+	// outgoing calls then leave from a free port (app_rpt checks only the
+	// IP).
+	if m.iaxPort > 0 && !m.inbound {
 		cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.iaxPort))
 	}
 	l, err := m.opt.Dial(ctx, cfg)
 	if err != nil {
 		return err
 	}
+	return m.pump(ctx, t, l)
+}
+
+// pump runs one call, outgoing or incoming, until it ends or ctx ends.
+func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	keyc, stop := make(chan bool, 1), make(chan struct{})
 	var kwg sync.WaitGroup
 	kwg.Add(1)
@@ -482,8 +676,17 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	m.keyed = false
 	m.keyc = keyc
 	m.mu.Unlock()
-	m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
-	m.SetState(mode.StateConnected, "linked to "+t.ID, "")
+	detail := "linked to " + t.ID
+	if t.Incoming {
+		detail = "incoming link from " + t.ID
+		if t.App {
+			detail = "incoming from app " + t.ID
+		}
+		m.env.Logger().Info("allstar: incoming link", "node", m.node, "from", t.ID, "app", t.App)
+	} else {
+		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
+	}
+	m.SetState(mode.StateConnected, detail, "")
 	defer func() {
 		m.mu.Lock()
 		m.link = nil

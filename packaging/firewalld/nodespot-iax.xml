@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>nodespot-iax</short>
+  <description>Incoming AllStar (IAX2) links to the nodespot native node. nodespot enables this service while "Accept incoming connections" is on and ASL is active, and disables it otherwise. A different local IAX2 port must be opened by hand.</description>
+  <port protocol="udp" port="4569"/>
+</service>

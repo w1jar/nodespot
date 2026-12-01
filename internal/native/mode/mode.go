@@ -46,6 +46,12 @@ type Target struct {
 	Port    int    `json:"port,omitempty"`
 	Slot    int    `json:"slot,omitempty"`    // DMR timeslot 1 or 2; 0 = the mode's default
 	Private bool   `json:"private,omitempty"` // DMR private call
+	// Incoming: the far node linked to us (AllStar). Such a target is
+	// never saved or redialed.
+	Incoming bool `json:"incoming,omitempty"`
+	// App: an incoming connection from a phone app or the Web
+	// Transceiver; ID and Name are its callsign.
+	App bool `json:"app,omitempty"`
 }
 
 // State is where a mode is in its life.
@@ -110,6 +116,30 @@ type Registration struct {
 	HTTPStatus int       `json:"httpStatus,omitempty"`
 }
 
+// Inbound is the state of the listener for incoming AllStar links.
+type Inbound struct {
+	Listening bool `json:"listening"`
+	Port      int  `json:"port"`
+	// Reason says why the node is not listening ("ASL is not the active
+	// mode", a bind error).
+	Reason      string   `json:"reason,omitempty"`
+	LastRefused *Refused `json:"lastRefused,omitempty"`
+}
+
+// Refused is an incoming link the node turned down.
+type Refused struct {
+	Node string `json:"node"`           // empty for an app
+	Name string `json:"name,omitempty"` // the calling name, if any
+	// App: a phone app or the Web Transceiver; Callsign is its callsign
+	// once AllStarLink confirmed it.
+	App      bool      `json:"app,omitempty"`
+	Callsign string    `json:"callsign,omitempty"`
+	Addr     string    `json:"addr,omitempty"` // the source IP
+	At       time.Time `json:"at"`
+	Reason   string    `json:"reason"` // the rule that refused it
+	Busy     bool      `json:"busy,omitempty"`
+}
+
 // LinkStats are the counters of the current AllStar or EchoLink link, for
 // diagnosing audio problems. Proto says which: "" (AllStar, the IAX2
 // counters) or "echolink" (audio packets; RxVoiceFull is the packets
@@ -147,6 +177,8 @@ type Status struct {
 	Talker *Talker `json:"talker,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
+	// Inbound: the listener for incoming links (AllStar, when turned on).
+	Inbound *Inbound `json:"inbound,omitempty"`
 	// Link: counters of the current link (AllStar and EchoLink).
 	Link *LinkStats `json:"link,omitempty"`
 	// Links: the far side's link list (AllStar) or conference members, when known.

@@ -8,7 +8,7 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import {
     CONFIRM_MS, defaultFavName, favoriteActive, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, m17Split, modeChip, modeTitle, movedIds,
-    needsVocoder, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
+    needsVocoder, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue, inboundText, refusedText,
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
@@ -287,7 +287,7 @@
               {#if sel !== 'echotest'}
                 <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                   {#if linked}
-                    <span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>
+                    {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetLabel(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetText(st?.target)}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                   {:else if isActive && st?.error}
@@ -313,6 +313,10 @@
             {#if isActive && st?.link}<p class="break-words font-mono text-[11px] text-muted" data-testid="link-stats" title={linkStatsTitle(st.link)}>{linkStatsText(st.link, app.node?.radio.netDropped)}</p>{/if}
           </div>
           {#if isActive && st?.registration && !st.registration.registered}<p class="text-xs text-warn">Not registered yet{st.registration.lastError ? `: ${st.registration.lastError}` : ''}</p>{/if}
+          {#if st?.inbound}
+            <p class="text-xs {st.inbound.listening || !isActive ? 'text-muted' : 'text-warn'}" data-testid="inbound-status">{inboundText(st.inbound)}</p>
+            {#if st.inbound.lastRefused}<p class="text-xs text-muted" data-testid="inbound-refused">{refusedText(st.inbound.lastRefused)}</p>{/if}
+          {/if}
           {#if sel === 'echotest'}
             <p class="text-sm text-muted">{isActive ? 'Key the radio and talk, then unkey: the node plays your recording back.' : 'Start it, key the radio, talk and unkey: the node plays your recording back.'}</p>
             {#if levels}
