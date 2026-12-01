@@ -190,6 +190,9 @@ func TestNowCallingTalkgroupName(t *testing.T) {
 		var nc nowcalling.Snapshot
 		deadline := time.Now().Add(5 * time.Second)
 		for time.Now().Before(deadline) {
+			// A fresh snapshot each time: decoding into the last one would
+			// keep its omitted fields (the previous call's targetName).
+			nc = nowcalling.Snapshot{}
 			e.do("viewer", "GET", "/api/nowcalling", nil, &nc)
 			if nc.Current != nil && nc.Current.Target == c.tg {
 				break
