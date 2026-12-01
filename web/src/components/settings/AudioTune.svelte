@@ -24,8 +24,9 @@
   const dirty = $derived(!!saved && audioDirty(saved, adv, saved.id));
   const capture = $derived(!!lv && levelAvailable(lv.CaptureVolume));
   const playback = $derived(!!lv && levelAvailable(lv.PlaybackVolume));
+  const mmdvm = $derived(!!saved && isMMDVM((info ? resolveInterface(saved.radio, info.presets, autoPreset(info))?.preset : undefined) ?? saved.radio.preset));
   // The static gain fields not used as a tuning slider.
-  const gainFields = $derived(GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
+  const gainFields = $derived(mmdvm ? GAIN_FIELDS : GAIN_FIELDS.filter((f) => (f.key === 'rxGainDb' ? capture : playback)));
   const advFields = $derived([...gainFields, ...AGC_FIELDS.filter((f) => !AGC_TARGET_FIELDS.includes(f))]);
   const tone = $derived(!!app.node?.radio.testTone);
   const echoActive = $derived(app.node?.active === 'echotest');
@@ -38,10 +39,11 @@
   // Software emphasis on top of the SA818's own (as last programmed) would apply it twice.
   const doubleEmphasis = $derived(sa818 && flatOn && sa818EmphasisOn(info));
 
-  // The MMDVM hat passes DMR calls as digital frames: the analog level tools and the AGC do not apply, and the DMR receive level
-  // (saved on its own, over the station as saved now) is shown instead.
+  // The MMDVM hat passes DMR network calls as digital frames, so the analog level tools do not apply and the DMR receive level
+  // (saved on its own, over the station as saved now) is shown instead. In DMR hat mode the AGC and static gains are shown too:
+  // they apply to the calls the hat bridges through the software AMBE vocoder (ASL, EchoLink, P25, M17).
   let vl = $state(0), vlBusy = $state(false);
-  const mmdvm = $derived(!!saved && isMMDVM((info ? resolveInterface(saved.radio, info.presets, autoPreset(info))?.preset : undefined) ?? saved.radio.preset));
+  const dmrHat = $derived(!saved?.radio.mmdvm?.experimentalModes || !saved.radio.mmdvm.hatMode || saved.radio.mmdvm.hatMode === 'dmr');
   const vlSaved = $derived(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
   async function saveLevel(ev: Event) {
     ev.preventDefault();
@@ -195,10 +197,11 @@
     <p class="text-xs text-muted">Applies from the next call. No restart needed.</p>
   </form>
   <section class="card mt-4 space-y-2 p-4" aria-label="Analog audio" data-testid="mm-analog-note">
-    <h2 class="text-base font-semibold">Level meters, test tone and AGC</h2>
-    <p class="text-sm text-muted">The hat passes DMR calls as digital frames, so the level meters, test tone and AGC are for analog radios (SHARI or a USB interface) and are not used here. The DMR receive level above sets how loud network calls are on your radio.</p>
+    <h2 class="text-base font-semibold">{dmrHat ? 'Level meters and test tone' : 'Level meters, test tone and AGC'}</h2>
+    <p class="text-sm text-muted">{dmrHat ? 'The hat passes DMR network calls as digital frames, so the level meters, test tone and tuning wizard are for analog radios (SHARI or a USB interface) and are not used here. The DMR receive level above sets how loud DMR network calls are on your radio. The AGC and gains below apply to ASL, EchoLink, P25 and M17 calls.' : 'The hat passes its calls as digital frames, so the level meters, test tone and AGC are for analog radios (SHARI or a USB interface) and are not used here. The DMR receive level above sets how loud network calls are on your radio.'}</p>
   </section>
-{:else}
+{/if}
+{#if !mmdvm}
 <section class="card space-y-3 p-4" aria-label="Tuning">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <h2 class="text-base font-semibold">Tuning</h2>
@@ -286,13 +289,18 @@
     {#if app.node?.echoTest}<p class="text-xs text-muted tabular-nums" data-testid="echo-report">Last parrot: {reportSummary(app.node.echoTest)}</p>{/if}
   {/if}
 </section>
+{/if}
 
-{#if saved}
+{#if saved && (!mmdvm || dmrHat)}
   <form class="space-y-4" onsubmit={save}>
     <section class="card mt-4 space-y-3 p-4" aria-label="AGC">
       <h2 class="text-base font-semibold">AGC</h2>
       <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way.</p>
-      <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear. It is not used on the MMDVM hat, which passes DMR calls as digital frames: use the DMR receive level there.</p>
+      {#if mmdvm}
+        <p class="text-xs text-muted">On the MMDVM hat, AGC works on calls the hat bridges through the software AMBE vocoder (ASL, EchoLink, P25 and M17). Radio → network evens out your transmissions; Network → radio evens out the stations you hear. It is not used for DMR network calls, which pass as digital frames: use the DMR receive level above for those.</p>
+      {:else}
+        <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear.</p>
+      {/if}
       <fieldset class="space-y-3" disabled={!admin}>
         {#each [{ key: 'radioAgc', label: 'Radio → network', f: AGC_TARGET_FIELDS[0]! }, { key: 'modeAgc', label: 'Network → radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.key)}
           {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
@@ -310,7 +318,7 @@
       {@render saveRow()}
     </section>
 
-    {#if present}
+    {#if present && !mmdvm}
       <section class="card mt-4 space-y-3 p-4" aria-label="Filters">
         <h2 class="text-base font-semibold">Filters</h2>
         <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit an SA818 radio board or a radio's speaker and mic jacks.</p>
@@ -328,7 +336,7 @@
       <div class="space-y-4 border-t border-line p-4">
         <p class="text-xs text-muted">Fixed gain and AGC limits. The defaults suit most radios.</p>
         <fieldset class="grid gap-3 sm:grid-cols-2" disabled={!admin}>{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</fieldset>
-        {#if lv}
+        {#if lv && !mmdvm}
           <div class="space-y-1 text-xs text-muted tabular-nums" data-testid="chip-levels">
             <p>Sound chip mixer: receive {levelText(lv.CaptureVolume)}, transmit {levelText(lv.PlaybackVolume)}.</p>
             <p>Receive {dbText(lv.Rx.RMSDb)} RMS, peak {dbText(lv.Rx.PeakDb)}{#if lv.Rx.Clipped}, clipped {lv.Rx.Clipped}{/if}. Transmit {dbText(lv.Tx.RMSDb)} RMS, peak {dbText(lv.Tx.PeakDb)}{#if lv.Tx.Clipped}, clipped {lv.Tx.Clipped}{/if}.</p>
@@ -339,5 +347,4 @@
       </div>
     </details>
   </form>
-{:else}<p class="mt-4 text-sm text-muted">Loading…</p>{/if}
-{/if}
+{:else if !saved}<p class="mt-4 text-sm text-muted">Loading…</p>{/if}

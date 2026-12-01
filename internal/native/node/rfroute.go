@@ -297,7 +297,10 @@ func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.Frame
 
 // bridge wraps audio mode in for a DMR radio on slot (see rf.Bridge).
 func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
-	c := rf.BridgeConfig{Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
+	e.mu.Lock()
+	lv := bridgeLevels(e.params)
+	e.mu.Unlock()
+	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
 		DialDigits: mode.DialDigits(in.name),
 		Target:     e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, Logger: e.log}
@@ -313,7 +316,9 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 			return ""
 		}
 	}
-	return rf.NewBridge(c)
+	b := rf.NewBridge(c)
+	e.bridgeRF.Store(b)
+	return b
 }
 
 // dialTarget maps a number dialed on the radio to a target of mode in: the
@@ -402,4 +407,14 @@ func (e *Engine) reflectorTarget(in *instance, ref string) (mode.Target, bool) {
 		t.ID = id
 	}
 	return t, ok
+}
+
+// bridgeLevels are the analog audio settings (AGCs and static gains) as the
+// bridge uses them: the network to radio ones for the mode's audio to the
+// radio, the radio to network ones for the radio's audio to the mode.
+func bridgeLevels(p stepParams) rf.Levels {
+	return rf.Levels{
+		ToRadioAGC: p.modeAGC, ToRadioParams: p.txAGC, ToRadioGainDb: p.txGainDb,
+		FromRadioAGC: p.radioAGC, FromRadioParams: p.rxAGC, FromRadioGainDb: p.rxGainDb,
+	}
 }

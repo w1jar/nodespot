@@ -3,6 +3,7 @@ package rf
 import (
 	"context"
 	"errors"
+	"math"
 	"strconv"
 	"sync"
 	"testing"
@@ -306,3 +307,179 @@ func TestDialAgreesWithReflector(t *testing.T) {
 }
 
 func itoa(n uint32) string { return strconv.Itoa(int(n)) }
+
+// rms is the RMS level of f in dBFS.
+func rms(f audio.Frame) float64 {
+	var sum float64
+	for _, s := range f {
+		v := float64(s) / 32768
+		sum += v * v
+	}
+	return 20 * math.Log10(math.Sqrt(sum/float64(len(f)))+1e-12)
+}
+
+// loudFrame is a 440 Hz tone of the given amplitude.
+func loudFrame(amp float64) audio.Frame {
+	var f audio.Frame
+	for i := range f {
+		f[i] = int16(amp * math.Sin(2*math.Pi*440*float64(i)/audio.SampleRate))
+	}
+	return f
+}
+
+// recordAMBE keeps the audio the bridge encodes.
+type recordAMBE struct {
+	fakeAMBE
+	mu2 sync.Mutex
+	pcm []audio.Frame
+}
+
+func (r *recordAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	r.mu2.Lock()
+	r.pcm = append(r.pcm, audio.Frame(*pcm))
+	r.mu2.Unlock()
+	return r.fakeAMBE.Encode(ctx, pcm)
+}
+
+func (r *recordAMBE) frames() []audio.Frame {
+	r.mu2.Lock()
+	defer r.mu2.Unlock()
+	return append([]audio.Frame(nil), r.pcm...)
+}
+
+func levelRig(t *testing.T, c BridgeConfig) (*Bridge, *modetest.Fake, *recordAMBE) {
+	t.Helper()
+	m, voc := modetest.New(mode.AllStar), &recordAMBE{}
+	c.Mode, c.AMBE, c.Slot, c.Pace = m, voc, 2, time.Millisecond
+	b := NewBridge(c)
+	b.SetFrames(true)
+	t.Cleanup(func() { b.SetFrames(false) })
+	return b, m, voc
+}
+
+// A loud frame from the mode is brought down toward the AGC target before
+// it is encoded.
+func TestBridgeAGCToRadio(t *testing.T) {
+	for _, target := range []float64{0, -30} { // 0 is the default, -22
+		_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioAGC: true, ToRadioParams: audio.AGCParams{TargetDb: target}}})
+		want := target
+		if want == 0 {
+			want = -22
+		}
+		in := loudFrame(14000) // about -9 dBFS RMS
+		for i := 0; i < 40; i++ {
+			m.Deliver(in)
+		}
+		waitFor(t, "frames", func() bool { return len(voc.frames()) == 40 })
+		fr := voc.frames()
+		last := rms(fr[len(fr)-1])
+		if math.Abs(last-want) > 3 || last >= rms(in)-10 {
+			t.Errorf("target %v: level %.1f dBFS (in %.1f), want about %v", target, last, rms(in), want)
+		}
+	}
+}
+
+// The static gain applies before the AGC; the radio's audio takes its own.
+func TestBridgeGains(t *testing.T) {
+	base := func(gain float64) float64 {
+		_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioGainDb: gain}})
+		for i := 0; i < 40; i++ {
+			m.Deliver(loudFrame(30000))
+		}
+		waitFor(t, "frames", func() bool { return len(voc.frames()) == 40 })
+		fr := voc.frames()
+		return rms(fr[len(fr)-1])
+	}
+	if d := base(-10) - base(0); math.Abs(d+10) > 0.5 {
+		t.Errorf("to-radio gain -10 dB changed the level by %.2f dB", d)
+	}
+
+	for _, gain := range []float64{0, -6} {
+		r := &bridgeRig{m: modetest.New(mode.AllStar), voc: &fakeAMBE{}}
+		b := NewBridge(BridgeConfig{Mode: r.m, AMBE: r.voc, Slot: 2, Pace: time.Millisecond,
+			Target: func(n uint32) (mode.Target, error) { return mode.DialTarget(mode.AllStar, n) },
+			Link:   func(tg mode.Target) error { return r.m.Connect(context.Background(), tg) },
+			Unlink: func() error { return r.m.Disconnect(context.Background()) },
+			Levels: Levels{FromRadioGainDb: gain}})
+		b.SetFrames(true)
+		if err := b.SendHeader(network.CallHeader{TG: 91}); err == nil {
+			t.Fatal("expected no target")
+		}
+		if err := r.m.Connect(context.Background(), mode.Target{ID: "1999"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+			t.Fatal(err)
+		}
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{100, 0, 0, 0, 0, 0, 0}})
+		_ = b.EndFrames()
+		waitFor(t, "audio", func() bool { return len(r.m.Sent()) == 1 })
+		b.SetFrames(false)
+		want := 100.0 * math.Pow(10, gain/20)
+		if got := float64(r.m.Sent()[0][10]); math.Abs(got-want) > 2 {
+			t.Errorf("from-radio gain %v: sample %v, want about %v", gain, got, want)
+		}
+	}
+}
+
+// A large static gain clips safely instead of wrapping.
+func TestBridgeGainClips(t *testing.T) {
+	_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioGainDb: 20}})
+	for i := 0; i < 20; i++ {
+		m.Deliver(loudFrame(32000))
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 20 })
+	for _, f := range voc.frames() {
+		for i := 1; i < len(f); i++ {
+			if f[i] < -32768 || f[i] > 32767 {
+				t.Fatal("sample out of range")
+			}
+		}
+		if f[2] == 0 && f[0] == 0 && f[1] == 0 && f[3] == 0 {
+			t.Fatal("silent")
+		}
+	}
+}
+
+func TestBridgeSetLevels(t *testing.T) {
+	b, _, _ := levelRig(t, BridgeConfig{})
+	if lv := b.levels(); lv.ToRadioAGC || lv.ToRadioParams.TargetDb != -22 || lv.ToRadioParams.MaxGainDb != 18 || lv.FromRadioGainDb != 0 {
+		t.Fatalf("defaults %+v", lv)
+	}
+	b.SetLevels(Levels{FromRadioAGC: true, FromRadioParams: audio.AGCParams{TargetDb: -30, MaxGainDb: 6}, FromRadioGainDb: -3})
+	if lv := b.levels(); !lv.FromRadioAGC || lv.FromRadioParams.TargetDb != -30 || lv.FromRadioParams.MaxGainDb != 6 || lv.FromRadioGainDb != -3 {
+		t.Fatalf("set %+v", lv)
+	}
+}
+
+// The radio's audio goes through the radio-to-network AGC: a loud decoded
+// frame is brought down toward the target.
+func TestBridgeAGCFromRadio(t *testing.T) {
+	r := &bridgeRig{m: modetest.New(mode.AllStar), voc: &fakeAMBE{}}
+	b := NewBridge(BridgeConfig{Mode: r.m, AMBE: &loudDecode{}, Slot: 2, Pace: time.Millisecond,
+		Levels: Levels{FromRadioAGC: true, FromRadioParams: audio.AGCParams{TargetDb: -30}}})
+	b.SetFrames(true)
+	defer b.SetFrames(false)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "1999"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		_ = b.SendFrame(network.VoiceFrame{Data: make([]byte, 7)})
+	}
+	_ = b.EndFrames()
+	waitFor(t, "audio", func() bool { return len(r.m.Sent()) == 40 })
+	sent := r.m.Sent()
+	if got := rms(sent[len(sent)-1]); math.Abs(got+30) > 3 {
+		t.Errorf("level %.1f dBFS, want about -30", got)
+	}
+}
+
+// loudDecode decodes every frame to a loud tone.
+type loudDecode struct{ fakeAMBE }
+
+func (*loudDecode) Decode(context.Context, [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	return [vocoder.PCMSamples]int16(loudFrame(14000)), nil
+}

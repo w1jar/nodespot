@@ -19,6 +19,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 var sprintf = fmt.Sprintf
@@ -116,9 +117,10 @@ type Engine struct {
 	tunes    map[string]Tune // what each mode reconnects to (see Tune)
 	autoStat AutosetStatus   // the last receive auto-set outcome
 	active   *instance
-	rfNote   string      // why RF calls are not passed to the active mode ("" when they are)
-	rfKey    string      // how the RF endpoint slots are linked now (see syncRF)
-	bridged  atomic.Bool // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	rfNote   string                    // why RF calls are not passed to the active mode ("" when they are)
+	rfKey    string                    // how the RF endpoint slots are linked now (see syncRF)
+	bridged  atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	bridgeRF atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
 	ambeMu   sync.Mutex
 	ambeOwn  *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
 	since    time.Time
@@ -794,6 +796,12 @@ func (e *Engine) applyModemTimers(c *Config) {
 	}
 	if t, ok := e.o.Modem.(interface{ SetVoiceLevelDb(int) }); ok {
 		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
+	}
+	if b := e.bridgeRF.Load(); b != nil {
+		e.mu.Lock()
+		l := bridgeLevels(e.params)
+		e.mu.Unlock()
+		b.SetLevels(l)
 	}
 }
 

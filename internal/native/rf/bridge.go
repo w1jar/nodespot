@@ -59,7 +59,10 @@ type BridgeConfig struct {
 	StationID uint32
 	// Pace is the time between audio frames sent to the mode (default 20 ms,
 	// the frame length: the radio's frames come in bursts of three).
-	Pace   time.Duration
+	Pace time.Duration
+	// Levels are the audio levels of the Bridge (see Levels); SetLevels
+	// changes them while it runs.
+	Levels Levels
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -102,6 +105,36 @@ type Bridge struct {
 	lost     uint64
 	voc      uint64 // vocoder failures
 	txCall   bool   // an RF call is passing to the mode
+	lv       Levels
+}
+
+// Levels are the audio levels of a Bridge, the node's analog audio settings
+// (Settings > Station > Audio). ToRadio is the mode's audio sent to the radio
+// (the analog network to radio direction), FromRadio the radio's audio sent
+// to the mode. Each has an AGC (on or off, with its target and maximum gain)
+// and a static gain in dB applied before it, as on the analog path. A zero AGC target or maximum gain
+// takes the default (-22 dBFS, 18 dB).
+type Levels struct {
+	ToRadioAGC      bool
+	ToRadioParams   audio.AGCParams
+	ToRadioGainDb   float64
+	FromRadioAGC    bool
+	FromRadioParams audio.AGCParams
+	FromRadioGainDb float64
+}
+
+func (l Levels) normal() Levels {
+	fix := func(p audio.AGCParams) audio.AGCParams {
+		if p.TargetDb == 0 {
+			p.TargetDb = audio.DefaultTargetDb
+		}
+		if p.MaxGainDb == 0 {
+			p.MaxGainDb = audio.DefaultMaxGainDb
+		}
+		return p.Clamp()
+	}
+	l.ToRadioParams, l.FromRadioParams = fix(l.ToRadioParams), fix(l.FromRadioParams)
+	return l
 }
 
 type bridgeJob struct {
@@ -129,7 +162,23 @@ func NewBridge(c BridgeConfig) *Bridge {
 	if c.Logger == nil {
 		c.Logger = slog.New(slog.DiscardHandler)
 	}
-	return &Bridge{Mode: c.Mode, c: c, log: c.Logger, out: make(chan mode.FrameEvent, 512), jobs: make(chan bridgeJob, 512)}
+	b := &Bridge{Mode: c.Mode, c: c, log: c.Logger, out: make(chan mode.FrameEvent, 512), jobs: make(chan bridgeJob, 512)}
+	b.SetLevels(c.Levels)
+	return b
+}
+
+// SetLevels changes the audio levels while the Bridge runs.
+func (b *Bridge) SetLevels(l Levels) {
+	l = l.normal()
+	b.mu.Lock()
+	b.lv = l
+	b.mu.Unlock()
+}
+
+func (b *Bridge) levels() Levels {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.lv
 }
 
 // FrameCodec is AMBE+2: what the radio carries.
@@ -210,6 +259,7 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 // frame rate behind the vocoder.
 func (b *Bridge) txPump(ctx context.Context) {
 	var next time.Time
+	agc := audio.NewAGC() // levels the radio's audio; reset at the end of each call
 	for {
 		var j bridgeJob
 		select {
@@ -220,6 +270,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 		if j.data == nil {
 			b.c.Mode.EndTx()
 			next = time.Time{}
+			agc.Reset()
 			continue
 		}
 		var f [vocoder.AMBEBytes]byte
@@ -242,7 +293,13 @@ func (b *Bridge) txPump(ctx context.Context) {
 			next = now
 		}
 		next = next.Add(b.c.Pace)
-		b.c.Mode.Send(audio.Frame(pcm))
+		out := audio.Frame(pcm)
+		lv := b.levels()
+		audio.ApplyGain(&out, lv.FromRadioGainDb)
+		if lv.FromRadioAGC {
+			agc.Process(&out, lv.FromRadioParams)
+		}
+		b.c.Mode.Send(out)
 	}
 }
 
@@ -253,6 +310,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	defer tick.Stop()
 	var call uint64
 	var last time.Time
+	agc := audio.NewAGC() // levels the mode's audio; reset for each call
 	end := func() {
 		if call != 0 {
 			b.push(mode.FrameEvent{Kind: mode.FrameEnd, Call: call})
@@ -272,6 +330,12 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			last = now
 			if call == 0 {
 				call = b.startCall()
+				agc.Reset()
+			}
+			lv := b.levels()
+			audio.ApplyGain(&f, lv.ToRadioGainDb)
+			if lv.ToRadioAGC {
+				agc.Process(&f, lv.ToRadioParams)
 			}
 			pcm := [vocoder.PCMSamples]int16(f)
 			ambe, err := b.c.AMBE.Encode(ctx, &pcm)

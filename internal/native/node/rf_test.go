@@ -229,3 +229,15 @@ func TestAdvancedTimersReachModem(t *testing.T) {
 		t.Errorf("driver voice level %d dB", db)
 	}
 }
+
+// The bridge uses the analog audio settings: network to radio for the mode's
+// audio, radio to network for the radio's.
+func TestBridgeLevelsFromParams(t *testing.T) {
+	c := &Config{}
+	c.Station.Advanced = Advanced{RxAGCTarget: -30, TxAGCTarget: -25, AGCMax: 12, RxGainDB: 2, TxGainDB: -3, ModeAGC: bp(false)}
+	l := bridgeLevels(paramsFor(c, false))
+	if l.ToRadioAGC || !l.FromRadioAGC || l.ToRadioParams.TargetDb != -25 || l.FromRadioParams.TargetDb != -30 ||
+		l.ToRadioParams.MaxGainDb != 12 || l.ToRadioGainDb != -3 || l.FromRadioGainDb != 2 {
+		t.Errorf("levels %+v", l)
+	}
+}
