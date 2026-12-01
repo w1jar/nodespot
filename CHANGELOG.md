@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.9] - 2026-12-01
+## [Unreleased]
 
 ### Added
 - Talkgroup names for BrandMeister and TGIF. The host lists now include the two networks' public talkgroup lists (BrandMeister API v2 `/talkgroup`, TGIF `/dmr/talkgroups/json`), downloaded once a day with the others, kept on failure and shown as two more rows in Settings > Station > Host lists. The tune box suggests talkgroups as you type digits or words ("91 World-wide", "3100 USA"; a bare number still works), the mode status says "TG 91 World-wide" (slot and BrandMeister dynamic text unchanged), Now calling and Last heard name the talkgroup when no favorite does, the BrandMeister card shows the name next to each talkgroup, and a new favorite is named after it.
