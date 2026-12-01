@@ -240,7 +240,7 @@ Secrets are spread across `manager.conf`, `iax.conf`, `echolink.conf`, `voter.co
 Every apply follows the same sequence:
 
 1. **Validate**: parse, schema and cross-file checks.
-2. **Snapshot**: commit the current `/etc/asterisk` into a git repository at `/var/lib/nodespot-config-history`, with author and message. Secrets stay local; the repository is never pushed anywhere.
+2. **Snapshot**: keep a copy of the current `/etc/asterisk` with author and message. (Historical design: the config history was removed with the Asterisk config editor; nodespot no longer snapshots or runs git on the node.)
 3. **Atomic write** through the helper.
 4. **Targeted reload** using the per-key reload requirement; restart only when needed.
 5. **Health check** via AMI: Asterisk responds, node is registered and up.

@@ -218,7 +218,7 @@ sudo apt remove nodespot     # keeps users and favorites in /var/lib/nodespot
 sudo apt purge nodespot      # also deletes them
 ```
 
-`apt purge` also deletes the config history (`/var/lib/nodespot-config-history`) and nodespot's digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
+`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`) and nodespot's digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
 
 ## Reporting bugs
 

@@ -250,7 +250,7 @@ Strict, fixed command strings only; no pass-through of user text:
 
 ### 5.3 Save and the config history (helper involvement)
 
-`susb tune save` is executed by Asterisk as the `asterisk` user, which already owns `/etc/asterisk`. Nothing here needs root. But nodespot's config engine (docs/CONFIG.md) keeps a git history in a root-only directory and detects outside edits by sha256, so:
+`susb tune save` is executed by Asterisk as the `asterisk` user, which already owns `/etc/asterisk`. Nothing here needs root. But the removed nodespot config engine kept a git history in a root-only directory and detects outside edits by sha256, so:
 
 1. Before saving, the server reads `simpleusb.conf` through the existing config read path and remembers its sha256.
 2. After `menu-support j`, it reads the file again, parses it with `astconf`, and shows the diff to the user.

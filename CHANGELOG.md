@@ -17,6 +17,7 @@ Release notes are taken from the section of the tag being released
 - Web app, one talkgroup per slot: the mode card on the Modes page and the dashboard shows a line per linked slot (talkgroup, TS1/TS2, its own Disconnect, timer and Now talking), the Now calling bar shows both calls side by side while two run, and the schedule editor has an optional Timeslot (None, TS1, TS2) for such modes, listed as "· TS1". Modes with one target look as before.
 
 ### Changed
+- The package no longer depends on `git`, which was left over from the removed config history. A `git` that is already installed stays.
 - BrandMeister card: *Drop dynamics* on the slot the node is tuned to now also disconnects the mode quietly (shown as not connected, target kept for *Last* and Reconnect, no TG 4000 kerchunk), since BrandMeister no longer routes that talkgroup. The other slot, or a node not on a group talkgroup, is unchanged.
 - Dashboard: while someone is talking, the whole mode card lights up (red, or blue for the local station) instead of a framed line inside it; the talker line has no border of its own.
 - The BrandMeister card no longer lists the dynamic talkgroups, because BrandMeister's profile lags behind changes by several seconds. *Drop dynamics* is available for every slot whenever an API key is set.

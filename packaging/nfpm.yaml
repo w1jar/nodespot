@@ -23,7 +23,6 @@ description: |
 depends:
   - systemd
   - adduser
-  - git
 
 contents:
   - src: "@BUILD_DIR@/nodespot"
