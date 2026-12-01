@@ -151,6 +151,9 @@ export interface ModeField {
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }
 /** One mode of GET /api/modes. Operators and viewers get no fields, settings or secretsSet. */
+/** A DMR+ static talkgroup on a slot. */
+export interface DMRStatic { slot: number; group: number }
+
 export interface ModeInfo {
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
@@ -178,6 +181,10 @@ export interface ModeInfo {
   slots?: number[];
   /** The slot a target gets when it names none: the one last used on the mode, else 2. Only with `slots`. */
   slot?: number;
+  /** DMR+ only: the static talkgroups (sent in the login OPTIONS), each on its slot; all on TS2 unless `staticsDuplex`. */
+  statics?: DMRStatic[];
+  /** DMR+ only: a duplex hat gives each static its own slot (TS1 or TS2); false: one slot, no picker. */
+  staticsDuplex?: boolean;
   /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */
   last?: Target;
   /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */

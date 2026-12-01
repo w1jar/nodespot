@@ -263,6 +263,11 @@ type ModeInfo struct {
 	// HatVocoder says a DMR radio on the hat needs the software AMBE vocoder
 	// to use the mode (NeedsAmbe is then set too).
 	HatVocoder bool `json:"hatVocoder,omitempty"`
+	// Statics are the static talkgroups of the DMR+ mode, each on its slot
+	// (TS2 for all on a simplex hat); StaticsDuplex says the slots are real.
+	// Both are empty for every other mode.
+	Statics       []dv.Static `json:"statics,omitempty"`
+	StaticsDuplex bool        `json:"staticsDuplex,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -328,6 +333,10 @@ func (e *Engine) Modes() []ModeInfo {
 		}
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)
+		}
+		if sp.Name == mode.DMR {
+			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
+			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {

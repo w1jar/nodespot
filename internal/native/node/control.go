@@ -74,6 +74,7 @@ const (
 	OpDirSearch     = "directory_search"     // {mode, q, limit?} -> mode.DirResult (EchoLink's station list)
 	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
 	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
+	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
@@ -365,6 +366,16 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return bmResult(e.BMAction(ctx, a.Action, a.Slot, a.Group))
+	case OpDMRStatic:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.DMRStatic(ctx, a.Action, a.Slot, a.Group)
 	case OpBMKey:
 		var a struct {
 			Key   string `json:"key"`

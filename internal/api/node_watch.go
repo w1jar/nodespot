@@ -42,6 +42,7 @@ type Node interface {
 	BMCard(ctx context.Context) (node.BMState, error)
 	BMAction(ctx context.Context, action string, slot, group int) (node.BMState, error)
 	BMKey(ctx context.Context, key string, clear bool) (node.BMState, error)
+	DMRStatic(ctx context.Context, action string, slot, group int) (node.DMRStatics, error)
 	DisplayStatus(ctx context.Context) (display.Status, error)
 	DisplayTest(ctx context.Context) (display.Status, error)
 	TestTone(ctx context.Context, seconds float64, stop bool) (node.Status, error)
