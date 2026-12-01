@@ -97,14 +97,14 @@ func TestEngineLinksRF(t *testing.T) {
 	if n := e.ModemInfo().Notes; len(strings.Join(n, " ")) > 0 && strings.Contains(strings.Join(n, " "), "RF calls are not passed") {
 		t.Errorf("notes %v", n)
 	}
-	if err := e.Select(ctx, mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+	if err := e.Select(ctx, mode.EchoTest, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := rfl.last(); got != "" {
-		t.Errorf("linked %q with AllStar active", got)
+		t.Errorf("linked %q with the echo test active", got)
 	}
 	notes := strings.Join(e.ModemInfo().Notes, " ")
-	if !strings.Contains(notes, "RF calls are not passed to allstar") {
+	if !strings.Contains(notes, "RF calls are not passed to echotest") {
 		t.Errorf("notes %q", notes)
 	}
 	if err := e.Select(ctx, "none", nil); err != nil {

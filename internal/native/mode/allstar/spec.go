@@ -76,6 +76,8 @@ func Spec() mode.Spec {
 				Help: "Node numbers for node links, callsigns for app and Web Transceiver logins. Separate with commas. Used with \"" + WhoAllow + "\"."},
 			{Key: KeyInboundBlock, Label: "Block list", Kind: mode.FieldList,
 				Help: "Node numbers for node links, callsigns for app and Web Transceiver logins. Separate with commas. Used with \"" + WhoBlock + "\"."},
+			mode.DialPrefixField(mode.AllStar),
+			mode.UnlinkTGField(mode.AllStar),
 			{Key: KeyIAXPort, Label: "Local IAX2 port", Kind: mode.FieldNumber, Default: "0", Advanced: true,
 				Help: "The port incoming connections arrive on; 0 means 4569. Outgoing links use it too while incoming connections are off (0 picks a free port)."},
 			{Key: KeyNodeDomain, Label: "Node DNS zone", Kind: mode.FieldText, Advanced: true},
@@ -125,6 +127,7 @@ func validate(s mode.Settings) error {
 	if on && err == nil && strings.EqualFold(s.Get(KeyInboundWho, WhoAnyone), WhoAllow) && len(allow) == 0 {
 		errs = append(errs, errors.New("the allow list is empty: add the nodes or callsigns that may connect, or choose who can connect"))
 	}
+	errs = append(errs, mode.CheckDMRRadio(mode.AllStar, s)...)
 	return errors.Join(errs...)
 }
 

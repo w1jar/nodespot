@@ -44,8 +44,8 @@ const (
 	KeyTimeslots = "timeslots"
 	// KeyDMRDialPrefix and KeyDMRUnlinkTG are the talkgroups a DMR radio on
 	// an MMDVM hat uses to link and unlink a YSF or NXDN reflector.
-	KeyDMRDialPrefix = "dmr_dial_prefix"
-	KeyDMRUnlinkTG   = "dmr_unlink_tg"
+	KeyDMRDialPrefix = mode.KeyDMRDialPrefix
+	KeyDMRUnlinkTG   = mode.KeyDMRUnlinkTG
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -136,71 +136,36 @@ var timeslotsField = mode.Field{Key: KeyTimeslots, Label: "Timeslots", Kind: mod
 	OptionLabels: map[string]string{slotsBoth: "Both", slotsOne: "TS1 only", slotsTwo: "TS2 only"},
 	Help:         "Only used with a duplex hat over Homebrew. Both: every talkgroup has a slot you choose. TS1 or TS2 only: for a radio with one channel, every talkgroup uses that slot and calls on the other slot are not passed on."}
 
-// The defaults and limits of the DMR radio numbers; the same as rf's
-// DefaultDialPrefix, DefaultUnlinkTG, MaxDialPrefix and EchoTG (rf cannot be
-// imported here; the node tests check they agree).
+// The defaults and limits of the DMR radio numbers (see mode.DefaultDialPrefix
+// and mode.DialDigits; a YSF or NXDN reflector number has five digits). The
+// node tests check they agree with rf's.
 const (
-	refDialPrefix = 7
-	refUnlinkTG   = 4000
+	refDialPrefix = mode.DefaultDialPrefix
+	refUnlinkTG   = mode.DefaultUnlinkTG
 	maxDialPrefix = 166 // prefix*100000+99999 must fit in 24 bits
-	echoTG        = 9990
+	echoTG        = mode.EchoTG
 )
 
 // dmrDialPrefixField and dmrUnlinkTGField are the numbers of a DMR radio
 // talking to a YSF or NXDN reflector (see rf.Reflector).
-var dmrDialPrefixField = mode.Field{Key: KeyDMRDialPrefix, Label: "DMR dial prefix", Kind: mode.FieldNumber,
-	Default: strconv.Itoa(refDialPrefix), HatOnly: true, Advanced: true,
-	Help: "On a DMR radio, this prefix and a five-digit reflector number link that reflector (7 and 12345: TG 712345)."}
-
-var dmrUnlinkTGField = mode.Field{Key: KeyDMRUnlinkTG, Label: "DMR unlink talkgroup", Kind: mode.FieldNumber,
-	Default: strconv.Itoa(refUnlinkTG), HatOnly: true, Advanced: true,
-	Help: "On a DMR radio, a call to this talkgroup unlinks the reflector."}
+var (
+	dmrDialPrefixField = mode.DialPrefixField(mode.YSF)
+	dmrUnlinkTGField   = mode.UnlinkTGField(mode.YSF)
+)
 
 // ReflectorRadio is the dial prefix and the unlink talkgroup a mode's
-// settings give a DMR radio (the defaults when unset or not valid).
+// settings give a DMR radio (the defaults when unset or not valid), for a YSF
+// or NXDN reflector (five-digit numbers).
 func ReflectorRadio(s mode.Settings) (prefix, unlink uint32) {
-	prefix, unlink = refDialPrefix, refUnlinkTG
-	if p, err := parseDialPrefix(s.Get(KeyDMRDialPrefix, "")); err == nil && p != 0 {
-		prefix = p
-	}
-	if u, err := parseUnlinkTG(s.Get(KeyDMRUnlinkTG, ""), prefix); err == nil && u != 0 {
-		unlink = u
-	}
-	return prefix, unlink
+	return mode.DMRRadio(mode.YSF, s)
 }
 
-// parseDialPrefix parses a DMR dial prefix: 1 to 167, so that prefix and
-// five digits stay within 24 bits. "" is 0, nil (the default).
-func parseDialPrefix(v string) (uint32, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0, nil
-	}
-	n, err := strconv.ParseUint(v, 10, 32)
-	if err != nil || n < 1 || n > maxDialPrefix {
-		return 0, fmt.Errorf("DMR dial prefix %q is not valid: use a number from 1 to %d", v, maxDialPrefix)
-	}
-	return uint32(n), nil
-}
+// parseDialPrefix parses a DMR dial prefix of a five-digit mode.
+func parseDialPrefix(v string) (uint32, error) { return mode.ParseDialPrefix(v, 5) }
 
-// parseUnlinkTG parses a DMR unlink talkgroup: 1 to 16777215, not the echo
-// test and not a talkgroup that the dial prefix uses. "" is 0, nil.
+// parseUnlinkTG parses a DMR unlink talkgroup of a five-digit mode.
 func parseUnlinkTG(v string, prefix uint32) (uint32, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0, nil
-	}
-	n, err := strconv.ParseUint(v, 10, 32)
-	if err != nil || n < 1 || n > 0xFFFFFF {
-		return 0, fmt.Errorf("DMR unlink talkgroup %q is not valid: use a number from 1 to 16777215", v)
-	}
-	if n == echoTG {
-		return 0, fmt.Errorf("DMR unlink talkgroup %d is the echo test: use another number", n)
-	}
-	if lo := uint64(prefix) * 100000; prefix != 0 && n >= lo && n <= lo+99999 {
-		return 0, fmt.Errorf("DMR unlink talkgroup %d is in the dial range of prefix %d (%d to %d): use another number", n, prefix, lo, lo+99999)
-	}
-	return uint32(n), nil
+	return mode.ParseUnlinkTG(v, prefix, 5)
 }
 
 // OnlySlot is the slot a mode's Timeslots setting limits it to (1 or 2),
@@ -285,6 +250,8 @@ var defs = []def{
 			callsignField(true),
 			{Key: KeyDMRID, Label: "Radio ID", Kind: mode.FieldNumber, StationDefault: mode.StationDMRID,
 				Help: "Your DMR ID, used as the P25 source ID."},
+			mode.DialPrefixField(mode.P25),
+			mode.UnlinkTGField(mode.P25),
 			optionsField,
 		},
 		legacy: []string{KeyAddress}, // the old default reflector
@@ -310,6 +277,8 @@ var defs = []def{
 			callsignField(true),
 			advanced("suffix", "Callsign suffix", mode.FieldText, "", "Added to the callsign, such as H."),
 			advanced("can", "Channel access number", mode.FieldNumber, "", ""),
+			mode.DialPrefixField(mode.M17),
+			mode.UnlinkTGField(mode.M17),
 			optionsField,
 		},
 		legacy: []string{KeyAddress},
@@ -499,17 +468,7 @@ func (d def) validate(s mode.Settings) error {
 		}
 	}
 	if _, ok := d.field(KeyDMRDialPrefix); ok {
-		p, err := parseDialPrefix(s.Get(KeyDMRDialPrefix, ""))
-		if err != nil {
-			errs = append(errs, err)
-			p = 0
-		}
-		if p == 0 {
-			p = refDialPrefix
-		}
-		if _, err := parseUnlinkTG(s.Get(KeyDMRUnlinkTG, ""), p); err != nil {
-			errs = append(errs, err)
-		}
+		errs = append(errs, mode.CheckDMRRadio(d.name, s)...)
 	}
 	if _, ok := d.field(KeyOptions); ok {
 		if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
