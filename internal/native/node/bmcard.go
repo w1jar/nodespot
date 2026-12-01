@@ -240,8 +240,36 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 	}
 	if action == BMDropDynamic {
 		e.bmTell(func(h bmHooks) { h.BMDropped(slot) })
+		e.bmUnlinkDropped(ctx, slot)
 	}
 	return e.bmState(ctx, true), nil
+}
+
+// bmUnlinkDropped disconnects the BrandMeister mode quietly when the user's
+// drop of slot cleared the talkgroup it is linked to: BrandMeister no longer
+// routes it, so the mode would only show a link that is gone. The tune stays
+// for Last and Reconnect. Another slot, or no linked group talkgroup, changes
+// nothing. Called without opMu (it takes it).
+func (e *Engine) bmUnlinkDropped(ctx context.Context, slot int) {
+	e.opMu.Lock()
+	defer e.opMu.Unlock()
+	if e.ctx.Err() != nil {
+		return
+	}
+	e.mu.Lock()
+	in := e.modes[mode.BM]
+	e.mu.Unlock()
+	_, cur, linked, ok := e.bmGroup(in)
+	if !ok || linked != slot {
+		return
+	}
+	if err := e.bmUnlinkLocked(ctx, in); err != nil {
+		if err != errNoQuiet {
+			e.log.Warn("BrandMeister: could not disconnect after dropping dynamics", "err", err)
+		}
+		return
+	}
+	e.log.Info("BrandMeister: dynamics dropped on " + bmSlotName(slot) + "; disconnected from TG " + cur.ID)
 }
 
 // CheckBMKey checks the shape of an API key (a JWT: three dot-separated

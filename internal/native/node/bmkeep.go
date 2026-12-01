@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -189,14 +190,29 @@ func (e *Engine) bmExpiryStep(ctx context.Context, in *instance, k *bmKeeper) {
 	if !ok || y.TG != x.TG || yslot != slot || y.Keyed.After(x.At) || y.At.After(e.o.Now()) {
 		return
 	}
+	if err := e.bmUnlinkLocked(ctx, in); err != nil {
+		if err != errNoQuiet {
+			e.log.Warn("BrandMeister: could not disconnect an expired talkgroup", "err", err)
+		}
+		return
+	}
+	e.log.Info("BrandMeister: TG " + strconv.Itoa(x.TG) + " expired on " + bmSlotName(slot) + "; disconnected")
+}
+
+// errNoQuiet is returned by bmUnlinkLocked when the mode cannot disconnect
+// quietly.
+var errNoQuiet = errors.New("the mode cannot disconnect quietly")
+
+// bmUnlinkLocked disconnects in without the TG 4000 kerchunk and keeps the
+// tune for Last and Reconnect, as after an RF unlink. Called with opMu.
+func (e *Engine) bmUnlinkLocked(ctx context.Context, in *instance) error {
 	q, ok := in.m.(quietDisconnecter)
 	if !ok {
-		return
+		return errNoQuiet
 	}
 	if err := q.DisconnectQuiet(ctx); err != nil {
-		e.log.Warn("BrandMeister: could not disconnect an expired talkgroup", "err", err)
-		return
+		return err
 	}
 	e.retunedLocked(in, nil)
-	e.log.Info("BrandMeister: TG " + strconv.Itoa(x.TG) + " expired on " + bmSlotName(slot) + "; disconnected")
+	return nil
 }

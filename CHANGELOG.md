@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 - New advanced, hat-only settings for YSF and NXDN, *DMR dial prefix* (default 7) and *DMR unlink talkgroup* (default 4000), choose the numbers a DMR radio on an MMDVM hat dials to link a reflector (prefix and a five-digit number, 7 and 12345: TG 712345) and to unlink it. The prefix is 1 to 166; the unlink talkgroup is 1 to 16777215, not 9990 and not in the prefix's dial range. Empty keeps 7 and 4000, so existing configs behave the same.
 
 ### Changed
+- BrandMeister card: *Drop dynamics* on the slot the node is tuned to now also disconnects the mode quietly (shown as not connected, target kept for *Last* and Reconnect, no TG 4000 kerchunk), since BrandMeister no longer routes that talkgroup. The other slot, or a node not on a group talkgroup, is unchanged.
 - Dashboard: while someone is talking, the whole mode card lights up (red, or blue for the local station) instead of a framed line inside it; the talker line has no border of its own.
 - The BrandMeister card no longer lists the dynamic talkgroups, because BrandMeister's profile lags behind changes by several seconds. *Drop dynamics* is available for every slot whenever an API key is set.
 - DMR: when the master is a BrandMeister master of the DMR host list (an entry named `BM_...`) and no password is set, the mode no longer falls back to the generic `passw0rd`. It is shown as not set up, with "Set the hotspot security password from BrandMeister SelfCare". Other masters keep the `passw0rd` fallback.
