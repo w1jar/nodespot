@@ -262,7 +262,7 @@ The **Modes** page has a button for each mode. The active one has a check mark. 
 For every mode the steps are the same:
 
 1. Open **Modes** and press the mode's button.
-2. Open its settings (the gear button, **Settings**, in the mode card's header; they open in their own card below it), fill in the fields and press **Save**.
+2. Open its settings (the collapsible **<mode> settings** card below the mode card), fill in the fields and press **Save**.
 3. Type or search for a target in the input row and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
 4. To leave, press **Disconnect** (next to the linked target). **Stop <mode>** makes no mode active and the radio goes idle.
 

@@ -371,7 +371,7 @@ The password is the public default, so it proves nothing on its own; the real ch
 
 ## Mode settings
 
-Each mode's settings are on the Modes page: the gear button in the mode card's header opens them in their own card below it. Passwords are write-only: `GET /api/modes` never returns them, only `secretsSet` (`{"password": true}`).
+Each mode's settings are on the Modes page, in a collapsible "<Mode> settings" card below the mode card. Passwords are write-only: `GET /api/modes` never returns them, only `secretsSet` (`{"password": true}`).
 
 - **Ready.** A mode is ready when every Required field has a value of its own, a default or a station fallback. A stored password counts for a Required password field. BrandMeister and TGIF both require the hotspot password, so TGIF shows "Not set up" until one is saved.
 - **Saving.** `PUT /api/modes/{mode}` replaces the mode's values; a password left empty or absent keeps the stored one, so other fields can be saved without retyping it.
