@@ -30,6 +30,7 @@ const (
 	KeyInboundWho   = "inbound_who"
 	KeyInboundAllow = "inbound_allow"
 	KeyInboundBlock = "inbound_block"
+	KeyInboundApps  = "inbound_apps"
 	defaultLinkWait = 90
 )
 
@@ -40,8 +41,8 @@ const (
 	WhoAllow  = "Only the allow list"
 )
 
-// maxListNodes bounds the allow and block lists.
-const maxListNodes = 1000
+// maxListEntries bounds the allow and block lists.
+const maxListEntries = 1000
 
 func init() { mode.Register(Spec()) }
 
@@ -67,11 +68,14 @@ func Spec() mode.Spec {
 				Help: "Lets other ASL nodes link to this node while ASL is active and not linked. Needs UDP 4569 (or the local IAX2 port) open and forwarded to this device."},
 			{Key: KeyInboundWho, Label: "Who can connect", Kind: mode.FieldSelect, Default: WhoAnyone,
 				Options: []string{WhoAnyone, WhoBlock, WhoAllow},
-				Help:    "Every caller must also be registered with ASL at the address it calls from."},
+				Help:    "Every node must also be registered with ASL at the address it calls from."},
+			{Key: KeyInboundApps, Label: "Allow phone apps and Web Transceiver", Kind: mode.FieldBool, Default: "false",
+				ShowIf: KeyInbound,
+				Help:   "Lets phone apps and the Web Transceiver connect to this node. Each connection is confirmed with AllStarLink's server, which also gives the caller's callsign."},
 			{Key: KeyInboundAllow, Label: "Allow list", Kind: mode.FieldList,
-				Help: "Node numbers, separated by commas or new lines. Used with \"" + WhoAllow + "\"."},
+				Help: "Node numbers or callsigns, separated by commas or new lines. Used with \"" + WhoAllow + "\". Nodes match by node number, phone apps and the Web Transceiver by callsign."},
 			{Key: KeyInboundBlock, Label: "Block list", Kind: mode.FieldList,
-				Help: "Node numbers, separated by commas or new lines. Used with \"" + WhoBlock + "\"."},
+				Help: "Node numbers or callsigns, separated by commas or new lines. Used with \"" + WhoBlock + "\". Nodes match by node number, phone apps and the Web Transceiver by callsign."},
 			{Key: KeyIAXPort, Label: "Local IAX2 port", Kind: mode.FieldNumber, Default: "0", Advanced: true,
 				Help: "The port incoming connections arrive on; 0 means 4569. Outgoing links use it too while incoming connections are off (0 picks a free port)."},
 			{Key: KeyNodeDomain, Label: "Node DNS zone", Kind: mode.FieldText, Advanced: true},
@@ -110,30 +114,34 @@ func validate(s mode.Settings) error {
 	if p, err := s.Int(KeyIAXPort, 0); err == nil && (p < 0 || p > 65535) {
 		errs = append(errs, errors.New("local IAX2 port must be 0 to 65535"))
 	}
-	allow, err := ParseNodeList(s.Get(KeyInboundAllow, ""))
+	allow, err := ParseList(s.Get(KeyInboundAllow, ""))
 	if err != nil {
 		errs = append(errs, fmt.Errorf("allow list: %w", err))
 	}
-	if _, err := ParseNodeList(s.Get(KeyInboundBlock, "")); err != nil {
+	if _, err := ParseList(s.Get(KeyInboundBlock, "")); err != nil {
 		errs = append(errs, fmt.Errorf("block list: %w", err))
 	}
 	on, _ := s.Bool(KeyInbound, false)
 	if on && err == nil && strings.EqualFold(s.Get(KeyInboundWho, WhoAnyone), WhoAllow) && len(allow) == 0 {
-		errs = append(errs, errors.New("the allow list is empty: add the nodes that may connect, or choose who can connect"))
+		errs = append(errs, errors.New("the allow list is empty: add the nodes or callsigns that may connect, or choose who can connect"))
 	}
 	return errors.Join(errs...)
 }
 
-// ParseNodeList parses a list of node numbers separated by commas,
-// spaces or new lines, dropping duplicates.
-func ParseNodeList(s string) ([]string, error) {
+// ParseList parses an allow or block list: node numbers and callsigns
+// separated by commas, spaces or new lines. Callsigns are kept in upper
+// case; duplicates are dropped.
+func ParseList(s string) ([]string, error) {
 	var out []string
 	var bad []string
 	for _, f := range strings.FieldsFunc(s, func(r rune) bool {
 		return r == ',' || r == ';' || r == ' ' || r == '\t' || r == '\n' || r == '\r'
 	}) {
+		if !allDigits(f) {
+			f = strings.ToUpper(f)
+		}
 		switch {
-		case !ValidNode(f):
+		case !ValidNode(f) && !validListCallsign(f):
 			if len(bad) < 3 {
 				if len(f) > 12 {
 					f = f[:12] + "..."
@@ -145,18 +153,47 @@ func ParseNodeList(s string) ([]string, error) {
 		}
 	}
 	if len(bad) > 0 {
-		return nil, fmt.Errorf("%s is not a node number (4 to 7 digits)", strings.Join(bad, ", "))
+		return nil, fmt.Errorf("%s is not a node number (4 to 7 digits) or a callsign", strings.Join(bad, ", "))
 	}
-	if len(out) > maxListNodes {
-		return nil, fmt.Errorf("at most %d nodes", maxListNodes)
+	if len(out) > maxListEntries {
+		return nil, fmt.Errorf("at most %d entries", maxListEntries)
 	}
 	return out, nil
 }
 
+func allDigits(s string) bool {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return s != ""
+}
+
+// validListCallsign reports whether s (upper case) is a callsign for the
+// lists: 3 to 12 letters, digits and slashes, with at least one letter,
+// as the callsigns AllStarLink confirms for app callers.
+func validListCallsign(s string) bool {
+	if len(s) < 3 || len(s) > 12 {
+		return false
+	}
+	letter := false
+	for _, c := range s {
+		switch {
+		case c >= 'A' && c <= 'Z':
+			letter = true
+		case c >= '0' && c <= '9', c == '/':
+		default:
+			return false
+		}
+	}
+	return letter
+}
+
 // policy builds the incoming link policy from the settings.
 func policy(s mode.Settings) iax2.Policy {
-	allow, _ := ParseNodeList(s.Get(KeyInboundAllow, ""))
-	block, _ := ParseNodeList(s.Get(KeyInboundBlock, ""))
+	allow, _ := ParseList(s.Get(KeyInboundAllow, ""))
+	block, _ := ParseList(s.Get(KeyInboundBlock, ""))
 	p := iax2.Policy{Allow: allow, Block: block}
 	switch who := s.Get(KeyInboundWho, WhoAnyone); {
 	case strings.EqualFold(who, WhoBlock):

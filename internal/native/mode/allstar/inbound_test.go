@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"testing"
@@ -302,8 +304,12 @@ func TestInboundValidate(t *testing.T) {
 		{map[string]string{KeyInbound: "true", KeyInboundWho: WhoAllow, KeyInboundAllow: "2000,2001\n2002"}, ""},
 		{map[string]string{KeyInbound: "true", KeyInboundWho: WhoAllow}, "allow list is empty"},
 		{map[string]string{KeyInbound: "false", KeyInboundWho: WhoAllow}, ""},
-		{map[string]string{KeyInboundAllow: "2000, abc"}, `allow list: "abc" is not a node number`},
+		{map[string]string{KeyInboundAllow: "2000, ab"}, `allow list: "AB" is not a node number (4 to 7 digits) or a callsign`},
 		{map[string]string{KeyInboundBlock: "12"}, `block list: "12" is not a node number`},
+		{map[string]string{KeyInboundBlock: "n0call-1"}, `block list: "N0CALL-1" is not a node number`},
+		{map[string]string{KeyInbound: "true", KeyInboundWho: WhoAllow, KeyInboundAllow: "n0call, N1CALL/P"}, ""},
+		{map[string]string{KeyInbound: "true", KeyInboundApps: "true"}, ""},
+		{map[string]string{KeyInboundApps: "maybe"}, "must be true or false"},
 		{map[string]string{KeyInboundWho: "Everyone"}, "must be one of"},
 		{map[string]string{KeyInboundWho: "only the allow list", KeyInboundAllow: "2000"}, ""},
 	} {
@@ -318,16 +324,126 @@ func TestInboundValidate(t *testing.T) {
 	}
 }
 
-func TestParseNodeList(t *testing.T) {
-	got, err := ParseNodeList(" 2000,2001;\r\n2000\t1997 ")
-	if err != nil || strings.Join(got, " ") != "2000 2001 1997" {
+func TestParseList(t *testing.T) {
+	got, err := ParseList(" 2000,2001;\r\n2000\tn0call 1997 N0CALL n1call/p ")
+	if err != nil || strings.Join(got, " ") != "2000 2001 N0CALL 1997 N1CALL/P" {
 		t.Fatalf("got %v %v", got, err)
 	}
-	if got, err := ParseNodeList(""); err != nil || got != nil {
+	for _, bad := range []string{"12", "12345678", "ab", "N0CALL-1", "1234/5", "N0CALLN0CALLX", "N0 CALL\x00"} {
+		if _, err := ParseList(bad); err == nil {
+			t.Errorf("ParseList(%q) accepted", bad)
+		}
+	}
+	if got, err := ParseList(""); err != nil || got != nil {
 		t.Fatalf("empty: %v %v", got, err)
 	}
 	p := policy(mode.Settings{Values: map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "1998"}})
 	if p.Mode != iax2.PolicyBlockList || len(p.Block) != 1 {
 		t.Fatalf("policy %+v", p)
+	}
+}
+
+// newAppInbound builds a harness that accepts apps, confirmed by a fake
+// AllStarLink server answering answer.
+func newAppInbound(t *testing.T, vals map[string]string, answer string) *harness {
+	t.Helper()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(answer))
+	}))
+	t.Cleanup(ts.Close)
+	v := map[string]string{KeyInbound: "true", KeyInboundApps: "true"}
+	for k, x := range vals {
+		v[k] = x
+	}
+	h := newInbound(t, v)
+	h.m.opt.Server.AppCheckURL = ts.URL
+	h.m.opt.Server.HTTPClient = ts.Client()
+	return h
+}
+
+// appCallIn calls the mode's node 1999 as a phone app does.
+func appCallIn(t *testing.T, to netip.AddrPort) (*iax2.Call, error) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	c, err := iax2.Dial(ctx, iax2.Config{LocalNode: "1999", RemoteNode: "1999", Addr: to,
+		Username: iax2.AppUsername, Secret: iax2.AppSecret, Callsign: "tok3n", DialTimeout: 5 * time.Second})
+	if err == nil {
+		t.Cleanup(func() { c.Hangup() })
+	}
+	return c, err
+}
+
+func TestInboundApp(t *testing.T) {
+	h := newAppInbound(t, nil, "OHYES N0CALL")
+	m := h.m
+	_ = m.Start(context.Background())
+	c, err := appCallIn(t, h.listenAddr(t))
+	if err != nil {
+		t.Fatalf("app call: %v", err)
+	}
+	waitFor(t, "app link", func() bool { return m.State() == mode.StateConnected })
+	st := m.Status()
+	if st.Target == nil || !st.Target.Incoming || !st.Target.App || st.Target.ID != "N0CALL" || st.Target.Name != "N0CALL" {
+		t.Fatalf("target %+v", st.Target)
+	}
+	if st.Detail != "incoming from app N0CALL" {
+		t.Fatalf("detail %q", st.Detail)
+	}
+	if err := c.Key(true); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "talker", func() bool { t := m.Status().Talker; return t != nil && t.Callsign == "N0CALL" })
+	_ = c.Key(false)
+	_ = c.Hangup()
+	waitFor(t, "ready", func() bool { return m.State() == mode.StateReady && m.Status().Target == nil })
+	_ = m.Stop()
+}
+
+func TestInboundAppRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		vals     map[string]string
+		answer   string
+		want     string
+		callsign string
+	}{
+		{"apps off", map[string]string{KeyInboundApps: "false"}, "OHYES N0CALL", "phone apps are not allowed", ""},
+		{"not confirmed", nil, "?", "AllStarLink did not confirm the app caller", ""},
+		{"block list", map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "n0call"}, "OHYES N0CALL", "on the block list", "N0CALL"},
+		{"allow list", map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "N1CALL, 2000"}, "OHYES N0CALL", "not on the allow list", "N0CALL"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newAppInbound(t, tc.vals, tc.answer)
+			_ = h.m.Start(context.Background())
+			if _, err := appCallIn(t, h.listenAddr(t)); !errors.Is(err, iax2.ErrRejected) {
+				t.Fatalf("app call: %v, want reject", err)
+			}
+			waitFor(t, "refusal", func() bool { return h.m.Status().Inbound.LastRefused != nil })
+			r := h.m.Status().Inbound.LastRefused
+			if !r.App || r.Callsign != tc.callsign || r.Node != "" || r.Reason != tc.want || r.Busy {
+				t.Fatalf("refusal %+v, want %q", r, tc.want)
+			}
+			_ = h.m.Stop()
+		})
+	}
+	t.Run("allow list hit", func(t *testing.T) {
+		h := newAppInbound(t, map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "n0call"}, "OHYES N0CALL")
+		_ = h.m.Start(context.Background())
+		if _, err := appCallIn(t, h.listenAddr(t)); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "app link", func() bool { return h.m.State() == mode.StateConnected })
+		_ = h.m.Stop()
+	})
+}
+
+func TestInboundAppsField(t *testing.T) {
+	f, ok := Spec().Field(KeyInboundApps)
+	if !ok || f.Kind != mode.FieldBool || f.Default != "false" || f.ShowIf != KeyInbound || !strings.Contains(f.Help, "AllStarLink's server") {
+		t.Fatalf("field %+v", f)
+	}
+	if on, _ := Spec().Field(f.ShowIf); on.Kind != mode.FieldBool {
+		t.Fatalf("ShowIf names %+v, not a bool field", on)
 	}
 }

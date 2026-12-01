@@ -5,14 +5,20 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"math"
+	"math/big"
 	mrand "math/rand/v2"
 	"net"
+	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -43,6 +49,30 @@ const (
 	maxNameLen = 32
 )
 
+// Phone apps and the Web Transceiver call the stock ASL3 user
+// "allstar-public" (iax.conf), which asks for MD5 authentication with a
+// fixed password, then (extensions.conf) asks AllStarLink's server to
+// confirm the caller.
+const (
+	// AppUsername is the IAX2 user apps call.
+	AppUsername = "allstar-public"
+	// AppSecret is that user's password. It is the published default of
+	// every ASL3 node, so it is public and proves nothing by itself: the
+	// real check is AllStarLink's confirmation of the caller.
+	AppSecret = "allstar"
+	// DefaultAppCheckURL is where an app caller's token is confirmed
+	// (stock ASL3: CURL of this URL with the token as the query).
+	DefaultAppCheckURL = "https://register.allstarlink.org/cgi-bin/authwebphone.pl"
+	// DefaultAuthTimeout is how long an app caller has to answer the
+	// password challenge.
+	DefaultAuthTimeout = 10 * time.Second
+
+	// maxAppToken bounds the token an app sends as its calling name.
+	maxAppToken = 128
+	// maxAppAnswer bounds the AllStarLink answer that is read.
+	maxAppAnswer = 1024
+)
+
 // ErrBusy is what ServerConfig.Admit returns to refuse a caller as busy.
 var ErrBusy = errors.New("iax2: busy")
 
@@ -63,20 +93,28 @@ type Policy struct {
 	Block []string
 }
 
-// Check reports whether node may link in and, if not, which rule refused
-// it.
-func (p Policy) Check(node string) (ok bool, rule string) {
+// Check reports whether c may link in and, if not, which rule refused it.
+// The lists hold node numbers and callsigns: a node caller matches by its
+// node number, an app caller by its confirmed callsign (any letter case).
+func (p Policy) Check(c Caller) (ok bool, rule string) {
 	switch p.Mode {
 	case PolicyBlockList:
-		if slices.Contains(p.Block, node) {
+		if listed(p.Block, c) {
 			return false, "on the block list"
 		}
 	case PolicyAllowList:
-		if !slices.Contains(p.Allow, node) {
+		if !listed(p.Allow, c) {
 			return false, "not on the allow list"
 		}
 	}
 	return true, ""
+}
+
+func listed(list []string, c Caller) bool {
+	if !c.App {
+		return slices.Contains(list, c.Node)
+	}
+	return c.Callsign != "" && slices.ContainsFunc(list, func(e string) bool { return strings.EqualFold(e, c.Callsign) })
 }
 
 // Limits are the server's rate limits. Zero values use the defaults.
@@ -89,7 +127,7 @@ type Limits struct {
 	// GlobalEvery (40 and 100 ms).
 	GlobalBurst int
 	GlobalEvery time.Duration
-	// MaxVerify caller lookups at a time (4).
+	// MaxVerify caller checks (DNS lookups and app checks) at a time (4).
 	MaxVerify int
 }
 
@@ -113,9 +151,26 @@ func (l *Limits) setDefaults() {
 
 // Caller is who placed an incoming call.
 type Caller struct {
-	Node string         // the calling number (the caller's node)
-	Name string         // the calling name, sanitized; often empty
+	Node string         // the calling number (the caller's node); empty for an app
+	Name string         // the calling name, sanitized; often empty (never an app's token)
 	Addr netip.AddrPort // where the call came from
+	// App is a phone app or the Web Transceiver (user allstar-public).
+	App bool
+	// Callsign is the app caller's callsign, as AllStarLink confirmed it
+	// (empty until then).
+	Callsign string
+}
+
+// String names the caller for logs and messages: the node number, or
+// "app" and the callsign.
+func (c Caller) String() string {
+	switch {
+	case !c.App:
+		return c.Node
+	case c.Callsign != "":
+		return "app " + c.Callsign
+	}
+	return "app"
 }
 
 // Refusal is an incoming call the server turned down after the call
@@ -153,9 +208,21 @@ type ServerConfig struct {
 	// Callsign, Clock and Logger. Node numbers and addresses are set by
 	// the server.
 	Call Config
+	// Apps accepts phone apps and the Web Transceiver (user
+	// allstar-public), each confirmed with AllStarLink's server.
+	Apps bool
+	// AppCheckURL is where app callers are confirmed
+	// (DefaultAppCheckURL); the token is its query.
+	AppCheckURL string
+	// HTTPClient makes the app check (default: a plain client).
+	HTTPClient *http.Client
+	// AuthTimeout bounds an app caller's answer to the password
+	// challenge (DefaultAuthTimeout).
+	AuthTimeout time.Duration
 	// TokenTTL is the call token's validity (DefaultTokenTTL).
 	TokenTTL time.Duration
-	// VerifyTimeout bounds Resolve (DefaultVerifyTimeout).
+	// VerifyTimeout bounds Resolve and the app check
+	// (DefaultVerifyTimeout).
 	VerifyTimeout time.Duration
 	Limits        Limits
 	Clock         Clock // default the real clock
@@ -170,6 +237,7 @@ type ServerStats struct {
 	RateLimited uint64 // NEW frames over a rate limit (unanswered)
 	TokensSent  uint64 // CALLTOKEN challenges sent
 	BadTokens   uint64 // NEW frames without a call token element or with a forged one (unanswered)
+	AuthReqs    uint64 // app password challenges sent
 	Refused     uint64 // plain REJECTs (rules, caller check)
 	Busy        uint64 // busy REJECTs
 	Accepted    uint64 // calls answered
@@ -195,7 +263,8 @@ type Server struct {
 	closed    bool
 	calls     map[uint16]*Call
 	byPeer    map[peerKey]*Call
-	pending   map[peerKey]bool
+	pending   map[peerKey]*setup // calls past the token, not yet answered or refused
+	auths     map[uint16]*setup  // app calls by our call number, from the AUTHREQ on
 	buckets   map[netip.Addr]*bucket
 	global    bucket
 	stats     ServerStats
@@ -249,6 +318,15 @@ func newServer(cfg ServerConfig, w writer) *Server {
 	if cfg.VerifyTimeout <= 0 {
 		cfg.VerifyTimeout = DefaultVerifyTimeout
 	}
+	if cfg.AuthTimeout <= 0 {
+		cfg.AuthTimeout = DefaultAuthTimeout
+	}
+	if cfg.AppCheckURL == "" {
+		cfg.AppCheckURL = DefaultAppCheckURL
+	}
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = &http.Client{}
+	}
 	if cfg.Clock == nil {
 		cfg.Clock = realClock{}
 	}
@@ -267,7 +345,7 @@ func newServer(cfg ServerConfig, w writer) *Server {
 	s := &Server{
 		cfg: cfg, w: w, log: lg, dbg: lg.Enabled(context.Background(), slog.LevelDebug),
 		ctx: ctx, cancel: cancel,
-		calls: map[uint16]*Call{}, byPeer: map[peerKey]*Call{}, pending: map[peerKey]bool{},
+		calls: map[uint16]*Call{}, byPeer: map[peerKey]*Call{}, pending: map[peerKey]*setup{}, auths: map[uint16]*setup{},
 		buckets: map[netip.Addr]*bucket{},
 	}
 	if _, err := rand.Read(s.key[:]); err != nil {
@@ -381,12 +459,30 @@ func (s *Server) handle(b []byte, from netip.AddrPort) {
 	case full.DstCall != 0:
 		if cc := s.calls[full.DstCall]; cc != nil && cc.peer == from {
 			c = cc
+		} else if st := s.auths[full.DstCall]; st != nil && st.key == (peerKey{from, full.SrcCall}) {
+			s.mu.Unlock()
+			s.handleAuth(st, full)
+			return
 		}
 	case full.Type == TypeIAX && full.Subclass == CmdNew:
 		k := peerKey{from, full.SrcCall}
-		if s.byPeer[k] != nil || s.pending[k] {
-			// A retransmitted NEW: the call exists or is being checked.
+		if s.byPeer[k] != nil {
+			// A retransmitted NEW of an answered call.
 			s.mu.Unlock()
+			return
+		}
+		if st := s.pending[k]; st != nil {
+			// A retransmitted NEW of a call being set up. An app caller
+			// that lost our AUTHREQ gets it again, never larger than the
+			// NEW.
+			var again []byte
+			if st.authReq != nil && !st.checking && len(st.authReq) <= len(b) {
+				again = st.authReq
+			}
+			s.mu.Unlock()
+			if again != nil {
+				_, _ = s.w.WriteToUDPAddrPort(again, from)
+			}
 			return
 		}
 		s.mu.Unlock()
@@ -402,10 +498,29 @@ func (s *Server) handle(b []byte, from netip.AddrPort) {
 	c.deliver(inbound{full: full, mini: mini, at: now})
 }
 
+// setup is an incoming call past the call token, until it is answered or
+// refused.
+type setup struct {
+	key    peerKey
+	caller Caller
+	// last is the caller's latest setup frame (the NEW, then an app's
+	// AUTHREP), without its data: replies answer it.
+	last *FullFrame
+
+	// App calls only.
+	token     string      // the calling name AllStarLink confirms; never logged
+	local     uint16      // our call number, from the AUTHREQ on (0 before)
+	challenge string      // the MD5 challenge sent
+	authReq   []byte      // the AUTHREQ datagram, resent on a retransmitted NEW
+	checking  bool        // the AUTHREP arrived: AllStarLink is being asked
+	timer     *time.Timer // the password challenge's timeout
+}
+
 // handleNew runs the checks of a NEW that belongs to no call: rate limits,
 // call token, the call's elements and the policy, then starts the caller
-// check. Until the call token is valid nothing but a CALLTOKEN challenge is
-// ever sent, and that is smaller than the NEW.
+// check (or, for an app, the password challenge). Until the call token is
+// valid nothing but a CALLTOKEN challenge is ever sent, and that is smaller
+// than the NEW.
 func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 	if f.SrcCall == 0 {
 		s.count(func(st *ServerStats) { st.Malformed++ })
@@ -444,32 +559,39 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 	}
 
 	// From here the source address is proven: it received our token.
-	caller := Caller{Node: ies.String(IECallingNumber), Name: cleanName(ies.String(IECallingName)), Addr: from}
-	if !validNode(caller.Node) {
-		s.refuse(f, caller, "calling number is not a node number", false, false)
+	nf := *f
+	nf.Data = nil
+	st := &setup{key: peerKey{from, f.SrcCall}, last: &nf,
+		caller: Caller{Node: ies.String(IECallingNumber), Name: cleanName(ies.String(IECallingName)), Addr: from}}
+	user := ies.String(IEUsername)
+	if user == AppUsername {
+		s.newApp(f, ies, st)
 		return
 	}
-	if u := ies.String(IEUsername); u != DefaultUsername {
-		s.refuse(f, caller, fmt.Sprintf("user %q is not %q", cleanName(u), DefaultUsername), false, true)
+	if !validNode(st.caller.Node) {
+		s.refuse(st, "calling number is not a node number", false, false)
+		return
+	}
+	if user != DefaultUsername {
+		s.refuse(st, fmt.Sprintf("user %q is not %q", cleanName(user), DefaultUsername), false, true)
 		return
 	}
 	if called := ies.String(IECalledNumber); called != s.cfg.LocalNode {
-		s.refuse(f, caller, fmt.Sprintf("called number %q is not this node", cleanName(called)), false, true)
+		s.refuse(st, fmt.Sprintf("called number %q is not this node", cleanName(called)), false, true)
 		return
 	}
 	if !offersULaw(ies) {
-		s.refuse(f, caller, "caller does not offer ulaw", false, true)
+		s.refuse(st, "caller does not offer ulaw", false, true)
 		return
 	}
-	if ok, rule := s.cfg.Policy.Check(caller.Node); !ok {
-		s.refuse(f, caller, rule, false, true)
+	if ok, rule := s.cfg.Policy.Check(st.caller); !ok {
+		s.refuse(st, rule, false, true)
 		return
 	}
-	if err := s.admit(caller); err != nil {
-		s.refuse(f, caller, err.Error(), errors.Is(err, ErrBusy), true)
+	if err := s.admit(st.caller); err != nil {
+		s.refuse(st, err.Error(), errors.Is(err, ErrBusy), true)
 		return
 	}
-	k := peerKey{from, f.SrcCall}
 	s.mu.Lock()
 	switch {
 	case s.closed:
@@ -477,20 +599,213 @@ func (s *Server) handleNew(f *FullFrame, from netip.AddrPort, now time.Time) {
 		return
 	case len(s.calls) > 0 || len(s.pending) > 0:
 		s.mu.Unlock()
-		s.refuse(f, caller, "another incoming link is up or being set up", true, true)
+		s.refuse(st, "another incoming link is up or being set up", true, true)
 		return
 	case s.verifying >= s.cfg.Limits.MaxVerify:
 		s.stats.RateLimited++
 		s.mu.Unlock()
 		return
 	}
-	s.pending[k] = true
+	s.pending[st.key] = st
 	s.verifying++
-	nf := *f
-	nf.Data = nil
 	s.wg.Add(1)
 	s.mu.Unlock()
-	go s.verify(&nf, caller, k)
+	go s.verify(st)
+}
+
+// newApp checks the NEW of a phone app or the Web Transceiver and answers
+// it with the MD5 password challenge (AUTHREQ), as Asterisk does for the
+// stock allstar-public user. The calling number is the node the app joins
+// (ours) and the calling name its token.
+func (s *Server) newApp(f *FullFrame, ies IEs, st *setup) {
+	num := st.caller.Node
+	st.caller.App, st.caller.Node, st.caller.Name = true, "", ""
+	if !s.cfg.Apps {
+		s.refuse(st, "phone apps are not allowed", false, true)
+		return
+	}
+	if num != s.cfg.LocalNode {
+		s.refuse(st, fmt.Sprintf("app call for node %q, not this node", cleanName(num)), false, true)
+		return
+	}
+	if !offersULaw(ies) {
+		s.refuse(st, "caller does not offer ulaw", false, true)
+		return
+	}
+	st.token = ies.String(IECallingName)
+	if reason := checkAppToken(st.token); reason != "" {
+		s.refuse(st, reason, false, true)
+		return
+	}
+	if err := s.admit(st.caller); err != nil {
+		s.refuse(st, err.Error(), errors.Is(err, ErrBusy), true)
+		return
+	}
+	st.challenge = newChallenge()
+	var rq IEs
+	rq.AddU16(IEAuthMethods, AuthMD5)
+	rq.AddString(IEChallenge, st.challenge)
+	rq.AddString(IEUsername, AppUsername)
+	data, _ := rq.Encode()
+	if len(data) > len(f.Data) {
+		// Never send more than was received (a NEW with a token is far
+		// larger, so this does not happen with a real app).
+		s.count(func(st *ServerStats) { st.Malformed++ })
+		return
+	}
+	s.mu.Lock()
+	switch {
+	case s.closed:
+		s.mu.Unlock()
+		return
+	case len(s.calls) > 0 || len(s.pending) > 0:
+		s.mu.Unlock()
+		s.refuse(st, "another incoming link is up or being set up", true, true)
+		return
+	}
+	st.local = s.newCallNo()
+	r := FullFrame{SrcCall: st.local, DstCall: f.SrcCall, TS: f.TS, OSeq: 0, ISeq: f.OSeq + 1,
+		Type: TypeIAX, Subclass: CmdAuthReq, Data: data}
+	st.authReq, _ = r.Append(nil)
+	s.pending[st.key] = st
+	s.auths[st.local] = st
+	s.stats.AuthReqs++
+	st.timer = time.AfterFunc(s.cfg.AuthTimeout, func() { s.authExpired(st) })
+	s.mu.Unlock()
+	_, _ = s.w.WriteToUDPAddrPort(st.authReq, st.caller.Addr)
+}
+
+// handleAuth takes a frame an app caller sent to the call number of our
+// AUTHREQ: its AUTHREP (the password answer) or its HANGUP. The ACK of our
+// AUTHREQ and anything else is ignored.
+func (s *Server) handleAuth(st *setup, f *FullFrame) {
+	if f.Type != TypeIAX || (f.Subclass != CmdAuthRep && f.Subclass != CmdHangup) {
+		return
+	}
+	s.mu.Lock()
+	if s.closed || s.pending[st.key] != st {
+		s.mu.Unlock()
+		return
+	}
+	if f.Subclass == CmdHangup {
+		// The caller gave up; a running check finds the call gone.
+		s.forget(st)
+		s.mu.Unlock()
+		return
+	}
+	if st.checking {
+		// A retransmitted AUTHREP: our ACK was lost.
+		s.mu.Unlock()
+		s.reply(f, st.caller.Addr, st.local, 1, CmdAck, nil)
+		return
+	}
+	st.checking = true
+	st.timer.Stop()
+	nf := *f
+	nf.Data = nil
+	st.last = &nf
+	s.mu.Unlock()
+	// Acknowledge at once: the AllStarLink check takes a while.
+	s.reply(f, st.caller.Addr, st.local, 1, CmdAck, nil)
+
+	ies, err := ParseIEs(f.Data)
+	got := ""
+	if err == nil {
+		// Asterisk compares without regard to case.
+		got = strings.ToLower(ies.String(IEMD5Result))
+	}
+	want := MD5Response(st.challenge, AppSecret)
+	if subtle.ConstantTimeCompare([]byte(got), []byte(want)) != 1 {
+		s.mu.Lock()
+		s.forget(st)
+		s.mu.Unlock()
+		s.refuse(st, "bad app password", false, true)
+		return
+	}
+	s.mu.Lock()
+	switch {
+	case s.closed:
+		s.forget(st)
+		s.mu.Unlock()
+		return
+	case s.verifying >= s.cfg.Limits.MaxVerify:
+		s.forget(st)
+		s.stats.RateLimited++
+		s.mu.Unlock()
+		s.refuse(st, "too many caller checks at once", true, true)
+		return
+	}
+	s.verifying++
+	s.wg.Add(1)
+	s.mu.Unlock()
+	go s.verify(st)
+}
+
+// authExpired refuses an app caller that did not answer the password
+// challenge in time.
+func (s *Server) authExpired(st *setup) {
+	s.mu.Lock()
+	if s.closed || s.pending[st.key] != st || st.checking {
+		s.mu.Unlock()
+		return
+	}
+	s.forget(st)
+	s.mu.Unlock()
+	s.refuse(st, "no answer to the app password challenge", false, true)
+}
+
+// forget drops a call being set up from the tables and reports whether it
+// was still there (not given up or refused). Called with mu.
+func (s *Server) forget(st *setup) bool {
+	live := s.pending[st.key] == st
+	if live {
+		delete(s.pending, st.key)
+	}
+	if st.local != 0 && s.auths[st.local] == st {
+		delete(s.auths, st.local)
+	}
+	if st.timer != nil {
+		st.timer.Stop()
+	}
+	return live
+}
+
+// newCallNo picks a free call number of ours. Called with mu.
+func (s *Server) newCallNo() uint16 {
+	for {
+		n := uint16(1 + mrand.IntN(callNoMask))
+		if n != 1 && s.calls[n] == nil && s.auths[n] == nil {
+			return n
+		}
+	}
+}
+
+// newChallenge returns an MD5 challenge as Asterisk makes one: a random
+// decimal number (here always 9 or 10 digits).
+func newChallenge() string {
+	n, err := rand.Int(rand.Reader, big.NewInt(math.MaxInt32-1e8+1))
+	if err != nil {
+		panic(err) // crypto/rand never fails on supported systems
+	}
+	return strconv.FormatInt(n.Int64()+1e8, 10)
+}
+
+// checkAppToken checks the token an app sends as its calling name: present,
+// at most maxAppToken bytes, printable ASCII without spaces. It returns the
+// refusal reason, or "". The reason never contains the token.
+func checkAppToken(tok string) string {
+	switch {
+	case tok == "":
+		return "app sent no token"
+	case len(tok) > maxAppToken:
+		return "app token too long"
+	}
+	for i := 0; i < len(tok); i++ {
+		if c := tok[i]; c <= ' ' || c >= 0x7f {
+			return "app token has characters that are not allowed"
+		}
+	}
+	return ""
 }
 
 // admit asks ServerConfig.Admit.
@@ -551,35 +866,52 @@ func (s *Server) checkCaller(ctx context.Context, caller Caller) (reason string,
 	return "", true, false
 }
 
-// verify runs the caller check, then admits the call.
-func (s *Server) verify(f *FullFrame, caller Caller, k peerKey) {
+// verify runs the caller check (for an app, the AllStarLink confirmation
+// and then the policy, which needs the callsign), then admits the call.
+func (s *Server) verify(st *setup) {
 	defer s.wg.Done()
 	ctx, cancel := context.WithTimeout(s.ctx, s.cfg.VerifyTimeout)
-	reason, sameNet, canceled := s.checkCaller(ctx, caller)
+	var reason string
+	var sameNet, canceled bool
+	if st.caller.App {
+		reason, canceled = s.confirmApp(ctx, st)
+		if reason == "" && !canceled {
+			if ok, rule := s.cfg.Policy.Check(st.caller); !ok {
+				reason = rule
+			}
+		}
+	} else {
+		reason, sameNet, canceled = s.checkCaller(ctx, st.caller)
+	}
 	cancel()
 	if canceled {
-		s.unpend(k)
+		s.done(st)
 		return
 	}
 	if reason == "" {
-		if aerr := s.admit(caller); aerr != nil {
-			s.unpend(k)
-			s.refuse(f, caller, aerr.Error(), errors.Is(aerr, ErrBusy), true)
+		if aerr := s.admit(st.caller); aerr != nil {
+			if s.done(st) {
+				s.refuse(st, aerr.Error(), errors.Is(aerr, ErrBusy), true)
+			}
 			return
 		}
 	} else {
-		s.unpend(k)
-		s.refuse(f, caller, reason, false, true)
+		if s.done(st) {
+			s.refuse(st, reason, false, true)
+		}
 		return
 	}
-	c := s.accept(f, caller, k)
+	c := s.accept(st)
 	if c == nil {
 		return
 	}
-	if sameNet {
-		s.log.Info("iax2: accepted incoming link from the same network", "node", caller.Node, "from", caller.Addr)
-	} else {
-		s.log.Info("iax2: accepted incoming link", "node", caller.Node, "from", caller.Addr)
+	switch {
+	case st.caller.App:
+		s.log.Info("iax2: accepted incoming app connection", "callsign", st.caller.Callsign, "from", st.caller.Addr)
+	case sameNet:
+		s.log.Info("iax2: accepted incoming link from the same network", "node", st.caller.Node, "from", st.caller.Addr)
+	default:
+		s.log.Info("iax2: accepted incoming link", "node", st.caller.Node, "from", st.caller.Addr)
 	}
 	if s.cfg.OnCall == nil {
 		go func() { _ = c.Hangup() }()
@@ -588,47 +920,153 @@ func (s *Server) verify(f *FullFrame, caller Caller, k peerKey) {
 	go s.cfg.OnCall(c)
 }
 
-func (s *Server) unpend(k peerKey) {
+// done ends a caller check that does not accept the call and reports
+// whether the call was still being set up (the caller did not give up).
+func (s *Server) done(st *setup) bool {
 	s.mu.Lock()
-	delete(s.pending, k)
+	defer s.mu.Unlock()
 	s.verifying--
-	s.mu.Unlock()
+	return s.forget(st)
+}
+
+// errNotConfirmed is the refusal of an app caller AllStarLink did not
+// confirm.
+var errNotConfirmed = errors.New("AllStarLink did not confirm the app caller")
+
+// confirmApp asks AllStarLink's server to confirm an app caller's token,
+// as the stock allstar-public dialplan does, and sets the caller's
+// callsign. It returns the refusal reason, or "". A canceled server
+// returns canceled = true.
+func (s *Server) confirmApp(ctx context.Context, st *setup) (reason string, canceled bool) {
+	cs, err := s.checkApp(ctx, st.token)
+	if s.ctx.Err() != nil {
+		return "", true
+	}
+	if err != nil {
+		return err.Error(), false
+	}
+	st.caller.Callsign = cs
+	return "", false
+}
+
+// checkApp makes the HTTPS request of the app check and returns the
+// confirmed callsign. Its errors never contain the token (or the URL that
+// carries it).
+func (s *Server) checkApp(ctx context.Context, token string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.AppCheckURL+"?"+escapeQuery(token), nil)
+	if err != nil {
+		return "", errors.New("app check failed: bad check URL")
+	}
+	resp, err := s.cfg.HTTPClient.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("app check failed: %v", stripURL(err))
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("app check failed: HTTP status %d", resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxAppAnswer))
+	if err != nil {
+		return "", fmt.Errorf("app check failed: %v", stripURL(err))
+	}
+	return parseAppAnswer(string(body))
+}
+
+// stripURL drops the URL (with the token in it) from an HTTP client error.
+func stripURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
+}
+
+// parseAppAnswer reads AllStarLink's answer: "OHYES" followed by the
+// caller's callsign confirms it; anything else does not.
+func parseAppAnswer(body string) (string, error) {
+	rest, ok := strings.CutPrefix(strings.TrimSpace(body), "OHYES")
+	if !ok {
+		return "", errNotConfirmed
+	}
+	cs := strings.ToUpper(strings.TrimSpace(rest))
+	if !validCallsign(cs) {
+		return "", errNotConfirmed
+	}
+	return cs, nil
+}
+
+// validCallsign reports whether s (upper case) looks like a callsign:
+// 3 to 12 letters, digits and slashes.
+func validCallsign(s string) bool {
+	if len(s) < 3 || len(s) > 12 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; !(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '/') {
+			return false
+		}
+	}
+	return true
+}
+
+// escapeQuery percent-encodes the bytes that may not appear in a URL
+// query. Everything else is sent as is, as the stock dialplan sends the
+// token, so the server sees the same query.
+func escapeQuery(q string) string {
+	const hexDigits = "0123456789ABCDEF"
+	var b strings.Builder
+	for i := 0; i < len(q); i++ {
+		c := q[i]
+		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-._~!$&'()*+,;=:@/?", c) >= 0 {
+			b.WriteByte(c)
+			continue
+		}
+		b.WriteByte('%')
+		b.WriteByte(hexDigits[c>>4])
+		b.WriteByte(hexDigits[c&15])
+	}
+	return b.String()
 }
 
 // accept creates the call and starts it: its loop sends ACCEPT, ANSWER and
-// !NEWKEY1!.
-func (s *Server) accept(f *FullFrame, caller Caller, k peerKey) *Call {
+// !NEWKEY1!. An app call keeps the call number of our AUTHREQ, which took
+// our first sequence number.
+func (s *Server) accept(st *setup) *Call {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.pending, k)
+	live := s.forget(st)
 	s.verifying--
-	if s.closed {
+	if s.closed || !live {
 		return nil
 	}
-	var local uint16
-	for {
-		local = uint16(1 + mrand.IntN(callNoMask))
-		if s.calls[local] == nil && local != 1 {
-			break
-		}
+	local, oseq := st.local, uint8(1)
+	if local == 0 {
+		local, oseq = s.newCallNo(), 0
 	}
+	caller := st.caller
 	cfg := s.cfg.Call
 	cfg.LocalNode = s.cfg.LocalNode
 	cfg.RemoteNode = caller.Node
+	name := caller.Name
+	if caller.App {
+		cfg.RemoteNode, name = caller.Callsign, caller.Callsign
+	}
 	cfg.Addr = caller.Addr
 	cfg.setDefaults()
 	c := &Call{
-		log:        cfg.Logger.With("iax2", caller.Node),
+		log:        cfg.Logger.With("iax2", cfg.RemoteNode),
 		dbg:        cfg.Logger.Enabled(context.Background(), slog.LevelDebug),
 		cfg:        cfg,
 		clock:      cfg.Clock,
-		out:        &serverConn{s: s, local: local, peer: k},
+		out:        &serverConn{s: s, local: local, peer: st.key},
 		local:      s.addr,
 		peer:       caller.Addr,
 		localCall:  local,
 		incoming:   true,
-		newFrame:   f,
-		remoteName: caller.Name,
+		newFrame:   st.last,
+		firstOSeq:  oseq,
+		caller:     caller,
+		remoteName: name,
 		inbound:    make(chan inbound, 256),
 		cmds:       make(chan command, 16),
 		recv:       make(chan Frame, recvQueue),
@@ -638,15 +1076,17 @@ func (s *Server) accept(f *FullFrame, caller Caller, k peerKey) *Call {
 	}
 	c.s.init(c)
 	s.calls[local] = c
-	s.byPeer[k] = c
+	s.byPeer[st.key] = c
 	s.stats.Accepted++
 	go c.loop(c.clock.NewTicker(tickInterval))
 	return c
 }
 
-// refuse answers a NEW with REJECT: plain (no reason) for a refusal, with
-// a busy cause for busy. report passes it to OnRefuse.
-func (s *Server) refuse(f *FullFrame, caller Caller, reason string, busy, report bool) {
+// refuse answers a call being set up with REJECT: plain (no reason) for a
+// refusal, with a busy cause for busy. report passes it to OnRefuse. Before
+// an AUTHREQ the reply is apathetic; after it, it comes from the AUTHREQ's
+// call number.
+func (s *Server) refuse(st *setup, reason string, busy, report bool) {
 	var ies IEs
 	if busy {
 		ies.AddString(IECause, "Busy")
@@ -656,14 +1096,18 @@ func (s *Server) refuse(f *FullFrame, caller Caller, reason string, busy, report
 		s.count(func(st *ServerStats) { st.Refused++ })
 	}
 	data, _ := ies.Encode()
-	s.apathetic(f, caller.Addr, CmdReject, data)
+	if st.local == 0 {
+		s.apathetic(st.last, st.caller.Addr, CmdReject, data)
+	} else {
+		s.reply(st.last, st.caller.Addr, st.local, 1, CmdReject, data)
+	}
 	verb := "refused"
 	if busy {
 		verb = "answered busy to"
 	}
-	s.log.Info("iax2: "+verb+" incoming link", "node", caller.Node, "from", caller.Addr, "rule", reason)
+	s.log.Info("iax2: "+verb+" incoming link", "caller", st.caller.String(), "from", st.caller.Addr, "rule", reason)
 	if report && s.cfg.OnRefuse != nil {
-		s.cfg.OnRefuse(Refusal{Caller: caller, Reason: reason, Busy: busy, At: s.cfg.Clock.Now()})
+		s.cfg.OnRefuse(Refusal{Caller: st.caller, Reason: reason, Busy: busy, At: s.cfg.Clock.Now()})
 	}
 }
 
@@ -671,8 +1115,14 @@ func (s *Server) refuse(f *FullFrame, caller Caller, reason string, busy, report
 // send_apathetic_reply does: source call 1, the caller's call number and
 // timestamp.
 func (s *Server) apathetic(f *FullFrame, to netip.AddrPort, sc uint32, data []byte) {
+	s.reply(f, to, 1, 0, sc, data)
+}
+
+// reply answers the caller's frame f from our call number src with our
+// sequence number oseq, echoing f's timestamp.
+func (s *Server) reply(f *FullFrame, to netip.AddrPort, src uint16, oseq uint8, sc uint32, data []byte) {
 	r := FullFrame{
-		SrcCall: 1, DstCall: f.SrcCall, TS: f.TS, OSeq: 0, ISeq: f.OSeq + 1,
+		SrcCall: src, DstCall: f.SrcCall, TS: f.TS, OSeq: oseq, ISeq: f.OSeq + 1,
 		Type: TypeIAX, Subclass: sc, Data: data,
 	}
 	if b, err := r.Append(nil); err == nil {
@@ -840,6 +1290,7 @@ func (s *session) answerIncoming() {
 	f := c.newFrame
 	now := c.clock.Now()
 	s.peerCall = f.SrcCall
+	s.oseq = c.firstOSeq
 	s.iseq = f.OSeq + 1
 	s.lastRx = now
 	var ies IEs

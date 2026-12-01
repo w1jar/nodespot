@@ -25,6 +25,7 @@ export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel |
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
   if (!t) return '';
+  if (t.incoming && t.app) return `Incoming from app: ${t.name || t.id}`;
   if (t.incoming) return `Incoming from node ${t.id}${t.name && t.name !== t.id ? ` (${t.name})` : ''}`;
   return t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id;
 }
@@ -40,7 +41,8 @@ export function refusedText(r: Refused | undefined, fmt: (d: Date) => string = (
   if (!r) return '';
   const d = new Date(r.at);
   const when = Number.isNaN(d.getTime()) ? r.at : fmt(d);
-  return `${r.busy ? 'Last busy' : 'Last refused'}: node ${r.node}${r.name ? ` (${r.name})` : ''}, ${when}${r.reason ? ` (${r.reason})` : ''}`;
+  const who = r.app ? (r.callsign ? `app ${r.callsign}` : 'app') : `node ${r.node}${r.name ? ` (${r.name})` : ''}`;
+  return `${r.busy ? 'Last busy' : 'Last refused'}: ${who}, ${when}${r.reason ? ` (${r.reason})` : ''}`;
 }
 
 /** The body of POST /api/connect for a typed or picked target. */
@@ -65,6 +67,11 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
   for (const c of calls) if (c.kind === mode) add(c.target);
   for (const h of heard) if (h.mode === mode) add(h.target);
   return out.slice(0, limit);
+}
+
+/** Whether the form shows a field: one with showIf only while that bool field is on in the draft. */
+export function fieldShown(f: ModeField, draft: Record<string, string>): boolean {
+  return !f.showIf || draft[f.showIf] === 'true';
 }
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */

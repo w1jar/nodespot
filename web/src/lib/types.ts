@@ -27,7 +27,9 @@ export interface UpdatesBadge { nodespot: boolean; nodespotVersion: string; os: 
 /** The state of a mode's link. */
 export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connected' | 'error';
 /** incoming: the far node linked to us (ASL); never saved or redialed. */
-export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean }
+export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean;
+  /** An incoming phone app or Web Transceiver connection; id and name are its callsign. */
+  app?: boolean }
 export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
@@ -44,7 +46,8 @@ export interface LinkStats {
   retransmits: number; parseErrors: number; dropped: number; gaps: number; late?: number; txErrors?: number;
 }
 /** An incoming ASL link the node turned down (reason: the rule; busy: answered busy). */
-export interface Refused { node: string; name?: string; addr?: string; at: string; reason: string; busy?: boolean }
+/** A refused incoming link. app: a phone app or the Web Transceiver (node is empty); callsign once AllStarLink confirmed it. */
+export interface Refused { node: string; name?: string; app?: boolean; callsign?: string; addr?: string; at: string; reason: string; busy?: boolean }
 /** The listener for incoming ASL links (only when "Accept incoming connections" is on). */
 export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
 export interface ModeStatus {
@@ -124,6 +127,8 @@ export interface ModeField {
   stationSuffixFrom?: string;
   /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
   hostList?: 'bm' | 'dmr-other';
+  /** The key of a bool field: this field is shown only while that one is on. */
+  showIf?: string;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }

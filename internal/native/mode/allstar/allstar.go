@@ -70,6 +70,7 @@ type Mode struct {
 	retry    bool
 	iaxPort  int
 	inbound  bool        // accept incoming links
+	apps     bool        // and phone apps and the Web Transceiver
 	policy   iax2.Policy // who may link in
 	opt      Options
 
@@ -120,6 +121,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	if m.inbound, err = s.Bool(KeyInbound, false); err != nil {
+		return nil, err
+	}
+	if m.apps, err = s.Bool(KeyInboundApps, false); err != nil {
 		return nil, err
 	}
 	m.policy = policy(s)
@@ -265,6 +269,7 @@ func (m *Mode) listen() {
 	}
 	cfg.Resolve = m.opt.Resolve
 	cfg.Policy = m.policy
+	cfg.Apps = m.apps
 	cfg.Admit = m.admit
 	cfg.OnCall = m.acceptIncoming
 	cfg.OnRefuse = m.refused
@@ -322,10 +327,10 @@ func (m *Mode) admit(iax2.Caller) error {
 // refused records a refused incoming link for the status.
 func (m *Mode) refused(r iax2.Refusal) {
 	m.UpdateInbound(func(in *mode.Inbound) {
-		in.LastRefused = &mode.Refused{Node: r.Node, Name: r.Name, Addr: r.Addr.Addr().String(),
-			At: r.At, Reason: r.Reason, Busy: r.Busy}
+		in.LastRefused = &mode.Refused{Node: r.Node, Name: r.Name, App: r.App, Callsign: r.Callsign,
+			Addr: r.Addr.Addr().String(), At: r.At, Reason: r.Reason, Busy: r.Busy}
 	})
-	m.Emit(mode.Event{Kind: mode.EventState, State: m.State(), Text: "incoming link from " + r.Node + " refused"})
+	m.Emit(mode.Event{Kind: mode.EventState, State: m.State(), Text: "incoming link from " + r.Caller.String() + " refused"})
 }
 
 // acceptIncoming takes an answered incoming call as the mode's link. It
@@ -345,7 +350,8 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	m.mu.Unlock()
-	t := mode.Target{ID: c.RemoteNode(), Name: c.RemoteName(), Incoming: true}
+	// An app caller's RemoteNode and RemoteName are its callsign.
+	t := mode.Target{ID: c.RemoteNode(), Name: c.RemoteName(), Incoming: true, App: c.Caller().App}
 	m.SetTarget(&t)
 	m.SetLinkStats(nil)
 	m.SetLinks(nil)
@@ -397,7 +403,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.cancel = cancel
 	m.mu.Unlock()
 	tt := t
-	tt.Incoming = false
+	tt.Incoming, tt.App = false, false
 	if tt.Name == "" {
 		tt.Name = "Node " + t.ID
 	}
@@ -673,7 +679,10 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	detail := "linked to " + t.ID
 	if t.Incoming {
 		detail = "incoming link from " + t.ID
-		m.env.Logger().Info("allstar: incoming link", "node", m.node, "from", t.ID)
+		if t.App {
+			detail = "incoming from app " + t.ID
+		}
+		m.env.Logger().Info("allstar: incoming link", "node", m.node, "from", t.ID, "app", t.App)
 	} else {
 		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
 	}

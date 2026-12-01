@@ -17,7 +17,11 @@
 // block list, then looks up the calling number in DNS and requires the
 // call to come from that node's registered IP. It sends no AUTHREQ (a
 // stock radio-secure user has no secret), and answers with ACCEPT, ANSWER
-// and !NEWKEY1!. Malformed datagrams, NEW frames without a valid token and
+// and !NEWKEY1!. With ServerConfig.Apps it also takes phone apps and the
+// Web Transceiver as the stock [allstar-public] user does: an MD5
+// AUTHREQ with the public secret "allstar", then an HTTPS check of the
+// app's token (the calling name) with AllStarLink's authwebphone.pl, whose
+// "OHYES<callsign>" answer names the caller. Malformed datagrams, NEW frames without a valid token and
 // NEW frames over the per-IP or global rate limit are never answered.
 //
 // How app_rpt places a link, which this client mirrors so a stock ASL3 node

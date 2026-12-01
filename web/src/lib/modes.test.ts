@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText } from './modes.ts';
+import { draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall } from './types';
 
 const bm: ModeInfo = {
@@ -98,6 +98,8 @@ test('target text and body', () => {
   assert.equal(targetText({ id: '91', name: '91' }), '91');
   assert.equal(targetText({ id: '1999', name: 'N0CALL', incoming: true }), 'Incoming from node 1999 (N0CALL)');
   assert.equal(targetText({ id: '1999', incoming: true }), 'Incoming from node 1999');
+  assert.equal(targetText({ id: 'N0CALL', name: 'N0CALL', incoming: true, app: true }), 'Incoming from app: N0CALL');
+  assert.equal(targetText({ id: 'N0CALL', incoming: true, app: true }), 'Incoming from app: N0CALL');
   assert.deepEqual(targetBody(' 91 '), { target: '91' });
   assert.deepEqual(targetBody('YSF1', { host: '192.0.2.5', port: 42000, name: 'Test' }), { target: 'YSF1', name: 'Test', host: '192.0.2.5', port: 42000 });
 });
@@ -364,4 +366,16 @@ test('incoming ASL connections', () => {
   assert.equal(refusedText({ node: '1998', at: '2026-11-30T12:00:00Z', reason: 'already linked', busy: true }, fmt),
     'Last busy: node 1998, 2026-11-30T12:00:00.000Z (already linked)');
   assert.equal(refusedText({ node: '1998', at: 'bad', reason: '' }, fmt), 'Last refused: node 1998, bad');
+  assert.equal(refusedText({ node: '', app: true, callsign: 'N0CALL', at: '2026-11-30T12:00:00Z', reason: 'on the block list' }, fmt),
+    'Last refused: app N0CALL, 2026-11-30T12:00:00.000Z (on the block list)');
+  assert.equal(refusedText({ node: '', app: true, at: '2026-11-30T12:00:00Z', reason: 'bad app password' }, fmt),
+    'Last refused: app, 2026-11-30T12:00:00.000Z (bad app password)');
+});
+
+test('fields shown only while another is on', () => {
+  const f = { key: 'inbound_apps', label: 'Apps', kind: 'bool' as const, showIf: 'inbound' };
+  assert.equal(fieldShown(f, { inbound: 'true' }), true);
+  assert.equal(fieldShown(f, { inbound: 'false' }), false);
+  assert.equal(fieldShown(f, {}), false);
+  assert.equal(fieldShown({ key: 'node', label: 'Node', kind: 'text' as const }, {}), true);
 });

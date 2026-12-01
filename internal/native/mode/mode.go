@@ -49,6 +49,9 @@ type Target struct {
 	// Incoming: the far node linked to us (AllStar). Such a target is
 	// never saved or redialed.
 	Incoming bool `json:"incoming,omitempty"`
+	// App: an incoming connection from a phone app or the Web
+	// Transceiver; ID and Name are its callsign.
+	App bool `json:"app,omitempty"`
 }
 
 // State is where a mode is in its life.
@@ -125,12 +128,16 @@ type Inbound struct {
 
 // Refused is an incoming link the node turned down.
 type Refused struct {
-	Node   string    `json:"node"`
-	Name   string    `json:"name,omitempty"` // the calling name, if any
-	Addr   string    `json:"addr,omitempty"` // the source IP
-	At     time.Time `json:"at"`
-	Reason string    `json:"reason"` // the rule that refused it
-	Busy   bool      `json:"busy,omitempty"`
+	Node string `json:"node"`           // empty for an app
+	Name string `json:"name,omitempty"` // the calling name, if any
+	// App: a phone app or the Web Transceiver; Callsign is its callsign
+	// once AllStarLink confirmed it.
+	App      bool      `json:"app,omitempty"`
+	Callsign string    `json:"callsign,omitempty"`
+	Addr     string    `json:"addr,omitempty"` // the source IP
+	At       time.Time `json:"at"`
+	Reason   string    `json:"reason"` // the rule that refused it
+	Busy     bool      `json:"busy,omitempty"`
 }
 
 // LinkStats are the counters of the current AllStar or EchoLink link, for

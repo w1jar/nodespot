@@ -576,10 +576,10 @@ func TestServerRateLimit(t *testing.T) {
 
 func TestPolicyCheck(t *testing.T) {
 	p := Policy{Mode: PolicyBlockList, Block: []string{"1998"}}
-	if ok, _ := p.Check("1999"); !ok {
+	if ok, _ := p.Check(Caller{Node: "1999"}); !ok {
 		t.Fatal("block list refused an unlisted node")
 	}
-	if ok, rule := p.Check("1998"); ok || rule == "" {
+	if ok, rule := p.Check(Caller{Node: "1998"}); ok || rule == "" {
 		t.Fatal("block list let a listed node in")
 	}
 }

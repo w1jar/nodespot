@@ -143,10 +143,14 @@ type Call struct {
 	peer      netip.AddrPort
 	localCall uint16
 
-	// incoming calls: the caller's NEW, answered when the loop starts, and
-	// the caller's name from it (sanitized)
+	// incoming calls: the caller's last setup frame (the NEW, or an app's
+	// AUTHREP), answered when the loop starts; our first sequence number
+	// (1 after an AUTHREQ); who called; and the caller's name (sanitized,
+	// or an app's confirmed callsign)
 	incoming   bool
 	newFrame   *FullFrame
+	firstOSeq  uint8
+	caller     Caller
 	remoteName string
 
 	inbound  chan inbound
@@ -375,12 +379,17 @@ func (c *Call) RemoteAddr() netip.AddrPort { return c.peer }
 func (c *Call) Incoming() bool { return c.incoming }
 
 // RemoteNode is the far node's number: the one dialed, or for an incoming
-// call the verified calling number.
+// call the verified calling number. For an app caller it is the confirmed
+// callsign.
 func (c *Call) RemoteNode() string { return c.cfg.RemoteNode }
 
 // RemoteName is the calling name an incoming call carried (printable
-// ASCII, at most 32 characters), or "".
+// ASCII, at most 32 characters), an app caller's confirmed callsign, or "".
 func (c *Call) RemoteName() string { return c.remoteName }
+
+// Caller describes who placed an incoming call (the zero Caller for an
+// outgoing one).
+func (c *Call) Caller() Caller { return c.caller }
 
 // Hangup ends the call, waiting briefly for the peer to acknowledge.
 func (c *Call) Hangup() error { return c.do(command{kind: cmdHangup}) }

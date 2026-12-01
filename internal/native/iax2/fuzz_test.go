@@ -14,8 +14,20 @@ func fuzzSeeds(f *testing.F) {
 	ies.AddU32(IEFormat, FormatULaw)
 	ies.AddBytes(IECallToken, []byte("1700000000?0011223344"))
 	data, _ := ies.Encode()
+	var app IEs
+	app.AddString(IECallingNumber, "2000")
+	app.AddString(IECallingName, "tok3n")
+	app.AddString(IEUsername, AppUsername)
+	app.AddU32(IEFormat, FormatULaw)
+	app.AddBytes(IECallToken, []byte("1700000000?0011223344"))
+	appData, _ := app.Encode()
+	var rep IEs
+	rep.AddString(IEMD5Result, MD5Response("123456789", AppSecret))
+	repData, _ := rep.Encode()
 	for _, fr := range []FullFrame{
 		{SrcCall: 5, Type: TypeIAX, Subclass: CmdNew, Data: data},
+		{SrcCall: 5, Type: TypeIAX, Subclass: CmdNew, Data: appData},
+		{SrcCall: 5, DstCall: 9, OSeq: 1, ISeq: 1, Type: TypeIAX, Subclass: CmdAuthRep, Data: repData},
 		{SrcCall: 5, DstCall: 9, Type: TypeText, Data: []byte("L T2001,R2002\x00")},
 		{SrcCall: 5, DstCall: 9, Type: TypeControl, Subclass: CtlRadioKey},
 		{SrcCall: 5, DstCall: 9, Type: TypeVoice, Subclass: FormatULaw, Data: make([]byte, 160)},
@@ -67,6 +79,7 @@ func FuzzServerHandle(f *testing.F) {
 		w := &countingWriter{}
 		s := newServer(ServerConfig{
 			LocalNode: "2000",
+			Apps:      true,
 			Resolve: func(context.Context, string) (netip.AddrPort, error) {
 				return netip.AddrPort{}, ErrNodeNotFound
 			},
