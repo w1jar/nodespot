@@ -7,6 +7,9 @@
   import { draftOf, missingField, savePayload, dirty, modeTitle, notReadyText, needsVocoder, vocoderBusy, type StationValues } from '../lib/modes';
   import type { ModeInfo, Vocoder } from '../lib/types';
   import ModeFields from './ModeFields.svelte';
+  import DmrStaticsCard from './DmrStaticsCard.svelte';
+  import { dmrStaticAvailable } from '../lib/dmr';
+  import { isAdmin } from '../lib/store.svelte';
   import Confirm from './Confirm.svelte';
 
   let { info, vocoder = null, preset, onvocoder }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void } = $props();
@@ -88,6 +91,7 @@
         <button class="btn btn-bad-outline" type="button" onclick={() => (clearAll = true)} disabled={busy || !hasSaved} title={hasSaved ? '' : 'Nothing is saved for this mode'} data-testid="clear-settings">Clear settings</button>
       </div>
     </form>
+    {#if dmrStaticAvailable(info, isAdmin())}<DmrStaticsCard {info} />{/if}
   {/if}
   <Confirm bind:open={clearAll} title="Clear {info.title || info.name} settings?" message={info.active ? `${info.title || info.name} is active. It disconnects first, then all of its saved settings, passwords and its remembered target are removed.` : `All saved settings, passwords and the remembered target of ${info.title || info.name} are removed.`} confirmLabel="Clear settings" onconfirm={clear} />
 </div>

@@ -254,6 +254,11 @@ type ModeInfo struct {
 	// call goes to the linked reflector and back, with no vocoder). Empty
 	// for every other mode.
 	Radio string `json:"radio,omitempty"`
+	// Statics are the static talkgroups of the DMR+ mode, each on its slot
+	// (TS2 for all on a simplex hat); StaticsDuplex says the slots are real.
+	// Both are empty for every other mode.
+	Statics       []dv.Static `json:"statics,omitempty"`
+	StaticsDuplex bool        `json:"staticsDuplex,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -315,6 +320,10 @@ func (e *Engine) Modes() []ModeInfo {
 		}
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)
+		}
+		if sp.Name == mode.DMR {
+			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
+			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {

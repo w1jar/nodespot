@@ -122,6 +122,14 @@ var slotField = mode.Field{Key: "slot", Label: "Timeslot", Kind: mode.FieldSelec
 	Default: "2", Advanced: true,
 	Help: "The slot of the network connection. A duplex hat over Homebrew uses both slots instead: see Timeslots."}
 
+// dmrSlotField is the Timeslot setting of DMR+. On a duplex hat the slot of a
+// talkgroup matters on a DMR+ master, so the field stays visible there.
+var dmrSlotField = func() mode.Field {
+	f := slotField
+	f.Help = "The slot a talkgroup connects on when none is named. On a duplex hat each target and each static talkgroup carries its own slot, and DMR+ takes a talkgroup only on the right one."
+	return f
+}()
+
 // Values of KeyTimeslots.
 const (
 	slotsBoth = "both"
@@ -261,9 +269,10 @@ var defs = []def{
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListDMROther,
 				Help: "A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given)."},
 			timeslotsField,
-			slotField,
+			dmrSlotField,
+			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
-			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options, such as the master's OPTIONS line."),
+			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Static Talkgroups card when you save."),
 		},
 	},
 	{
@@ -327,7 +336,7 @@ func (d def) spec() mode.Spec {
 		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
 		Fields: d.fields, Legacy: d.legacy, NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
-		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs, Warn: d.warn,
+		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs, Warn: d.warn, Normalize: d.normalize(),
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(d.name, env, s, Options{})
 		},
@@ -388,6 +397,18 @@ func (d def) compat() []string {
 		return []string{KeyRepeater}
 	}
 	return nil
+}
+
+// hasStatics is true for DMR+, whose static talkgroups travel in the login OPTIONS.
+func (d def) hasStatics() bool { return d.name == mode.DMR }
+
+// normalize is the step of a settings save: DMR+ moves hand-typed TS1_n and
+// TS2_n options into its static talkgroup list.
+func (d def) normalize() func(mode.Settings) mode.Settings {
+	if !d.hasStatics() {
+		return nil
+	}
+	return FoldStatics
 }
 
 func (d def) migrate() func(mode.Settings, uint32) (mode.Settings, bool) {
@@ -511,7 +532,14 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, err)
 		}
 	}
-	if _, ok := d.field(KeyOptions); ok {
+	if d.hasStatics() {
+		if _, err := ParseStatics(s.Get(KeyStatics, "")); err != nil {
+			errs = append(errs, err)
+		}
+		if _, err := parseExtras(s.Get(KeyOptions, "")); err != nil {
+			errs = append(errs, err)
+		}
+	} else if _, ok := d.field(KeyOptions); ok {
 		if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
 			errs = append(errs, err)
 		}
@@ -562,7 +590,24 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	// A saved options string of a mode without the field (BrandMeister,
 	// TGIF) is ignored and not sent to the network.
 	opts := map[string]string{}
-	if _, ok := d.field(KeyOptions); ok {
+	if d.hasStatics() {
+		// DMR+: the extra options are client options and master OPTIONS
+		// entries; the static talkgroups are written into the OPTIONS string.
+		x, err := parseExtras(s.Get(KeyOptions, ""))
+		if err != nil {
+			return ctl.NetConfig{}, ctl.Identity{}, err
+		}
+		if opts, err = parseOptions(strings.Join(x.client, ",")); err != nil {
+			return ctl.NetConfig{}, ctl.Identity{}, err
+		}
+		master, err := MasterOptions(env.RFBothSlots, s)
+		if err != nil {
+			return ctl.NetConfig{}, ctl.Identity{}, err
+		}
+		if master != "" {
+			opts["options"] = master
+		}
+	} else if _, ok := d.field(KeyOptions); ok {
 		var err error
 		if opts, err = parseOptions(s.Get(KeyOptions, "")); err != nil {
 			return ctl.NetConfig{}, ctl.Identity{}, err
@@ -593,7 +638,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	}
 	for _, f := range d.fields {
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots, KeyDMRDialPrefix, KeyDMRUnlinkTG:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots, KeyDMRDialPrefix, KeyDMRUnlinkTG:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)

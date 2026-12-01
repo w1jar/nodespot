@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DMRStatic, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -161,6 +161,9 @@ export const api = {
   bmDropCallRoute: (slot: number) => req<BMState>('POST', '/bm/drop-call-route', { slot }),
   bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
   bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
+  /** DMR+ static talkgroups (admin). The node saves the list and logs in again, so the link drops for a moment. */
+  dmrAddStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', '/dmr/static', { slot, group }),
+  dmrRemoveStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('DELETE', `/dmr/static/${slot}/${group}`),
   /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
   radioPrepare: () => req<RFPrepareResult>('POST', '/radio/prepare'),
   radioDeviceCheck: () => req<RFDeviceCheck>('GET', '/radio/device-check'),

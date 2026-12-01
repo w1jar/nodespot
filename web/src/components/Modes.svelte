@@ -14,13 +14,14 @@
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
+  import { dmrDuplex, dmrKeepLabel, dmrKeepText, dmrRowGroup, dmrSlot, dmrStaticAvailable, isDmrStatic } from '../lib/dmr';
   import { alsoStatic, alsoStaticText, isPinned, keepAvailable, keepLabel, keepText, rowGroup } from '../lib/bm';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import type { Pending } from '../lib/modes';
-  import type { EchoStation, Favorite, HostItem, HostList, NodeInfo, Talker } from '../lib/types';
+  import type { EchoStation, Favorite, HostItem, HostList, NodeInfo, Talker, Target } from '../lib/types';
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
   import Dialog from './Dialog.svelte';
@@ -239,6 +240,20 @@
       toast(pinned ? `TG ${tg} is no longer static on TS${slot}` : `TG ${tg} is static on TS${slot}`);
     } catch (e) { keepErr[slot] = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { keepBusy[slot] = false; }
   }
+  // ---- DMR+ has no API: the Static button saves the talkgroup in the node's settings, and the node logs in again with it in the login OPTIONS (the link drops for a moment).
+  const dmrKeep = $derived(dmrStaticAvailable(info, admin));
+  let dmrBusy = $state(false), dmrErr = $state('');
+  async function toggleDmr(slot: number, tg: number, on: boolean) {
+    if (dmrBusy) return;
+    dmrBusy = true;
+    dmrErr = '';
+    const duplex = dmrDuplex(info);
+    try {
+      await (on ? api.dmrRemoveStatic(slot, tg) : api.dmrAddStatic(slot, tg));
+      await refreshModes();
+      toast(on ? `TG ${tg} is no longer static${duplex ? ` on TS${slot}` : ''}` : `TG ${tg} is static${duplex ? ` on TS${slot}` : ''}`);
+    } catch (e) { dmrErr = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { dmrBusy = false; }
+  }
   const levels = $derived(st?.levels ?? (sel === 'echotest' ? app.node?.echoTest : undefined));
 </script>
 
@@ -348,6 +363,7 @@
                     <span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="Disconnect TS{r.slot}" onclick={() => disconnectSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    {@render dmrKeepBtn(r.slot, r.target)}
                     {#if keep && bmSt && rowGroup(r.target)}
                       {@const tg = rowGroup(r.target)}
                       {@const pinned = isPinned(bmSt, r.slot, tg)}
@@ -388,6 +404,7 @@
                     {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
                     {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    {@render dmrKeepBtn(st?.target?.slot ?? defaultSlot(info), st?.target)}
                   {:else if isActive && st?.error}
                     <span class="text-danger" role="alert">{st.error}</span>
                   {:else}
@@ -409,6 +426,7 @@
               </div>
             </div>
             {/each}
+            {#if dmrErr && dmrKeep}<p class="break-words text-xs text-danger" role="alert" data-testid="dmr-keep-error">{dmrErr}</p>{/if}
             {#if !views.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
             {#if noteLine(st, isActive)}<p class="break-words text-xs text-warn" role="status" data-testid="mode-note">{noteLine(st, isActive)}</p>{/if}
             {#if radioLine(info)}<p class="break-words text-xs text-muted" data-testid="mode-radio">{radioLine(info)}</p>{/if}
@@ -541,6 +559,15 @@
   {/if}
   <Footer />
 </div>
+
+{#snippet dmrKeepBtn(slot: number, target: Target | undefined)}
+  {@const tg = dmrKeep ? dmrRowGroup(target) : 0}
+  {#if tg}
+    {@const sl = dmrSlot(dmrDuplex(info), slot)}
+    {@const on = isDmrStatic(info, sl, tg)}
+    <button type="button" class="btn btn-sm shrink-0 {on ? 'border-accent text-accent' : ''}" disabled={dmrBusy} data-testid="dmr-keep" aria-pressed={on} aria-label={dmrKeepLabel(dmrDuplex(info), sl, tg, on)} title={dmrKeepLabel(dmrDuplex(info), sl, tg, on)} onclick={() => toggleDmr(sl, tg, on)}>{#if on}<Lock size={12} aria-hidden="true" />{:else}<LockOpen size={12} aria-hidden="true" />{/if}{dmrKeepText(on)}</button>
+  {/if}
+{/snippet}
 
 {#snippet hideSwitch()}
   <div class="mb-3 flex items-center gap-2 text-sm" data-testid="hide-switch">

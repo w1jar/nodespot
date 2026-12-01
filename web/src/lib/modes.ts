@@ -145,9 +145,9 @@ export function fieldShown(f: ModeField, draft: Record<string, string>): boolean
 
 /** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots
  * (the server then reports slots, [1, 2] or the one slot). The field is hidden then; its saved value stays in the draft and the
- * payload. Every other field applies. */
-export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> | undefined): boolean {
-  return !(f.key === 'slot' && (m?.slots?.length ?? 0) > 0);
+ * payload. DMR+ is the exception: its master takes a talkgroup only on the right slot, so the field stays. Every other field applies. */
+export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined): boolean {
+  return !(f.key === 'slot' && m?.name !== 'dmr' && (m?.slots?.length ?? 0) > 0);
 }
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
@@ -184,10 +184,11 @@ export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
   return info?.radio ? `Radio: ${info.radio}` : '';
 }
 
-/** The values to save: a blank secret is left out so the server keeps it. */
+/** The values to save: a blank secret is left out so the server keeps it, and so is a managed field. */
 export function savePayload(fields: ModeField[], draft: Record<string, string>): Record<string, string> {
   const v: Record<string, string> = {};
   for (const f of fields) {
+    if (f.managed) continue; // kept by its own card (the API key, the DMR+ static talkgroups); the server keeps the saved value
     const x = asText(draft[f.key]).trim();
     if (f.secret && x === '') continue;
     v[f.key] = f.kind === 'password' ? asText(draft[f.key]) : x;
@@ -267,7 +268,7 @@ export function notReadyShort(m: ModeInfo): string {
 /** True when the draft differs from the saved values (a typed secret counts). */
 export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
   const base = draftOf(m);
-  return (m.fields ?? []).some((f) => asText(draft[f.key]) !== asText(base[f.key]));
+  return (m.fields ?? []).some((f) => !f.managed && asText(draft[f.key]) !== asText(base[f.key]));
 }
 
 /** True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered. */

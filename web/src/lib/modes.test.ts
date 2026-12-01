@@ -516,4 +516,17 @@ test('the Timeslot field is hidden while the mode keeps a talkgroup per slot', (
   assert.equal(fieldApplies(slot, { slots: [] }), true);
   assert.equal(fieldApplies(slot, undefined), true);
   assert.equal(fieldApplies(other, { slots: [1, 2] }), true);
+  // DMR+ keeps the Timeslot field on a duplex hat: its master needs a talkgroup on the right slot.
+  assert.equal(fieldApplies(slot, { name: 'dmr', slots: [1, 2] }), true);
+  assert.equal(fieldApplies(slot, { name: 'bm', slots: [1, 2] }), false);
+});
+
+test('a managed field (DMR+ static talkgroups) is neither saved nor dirty from the form', () => {
+  const m = { name: 'dmr', title: 'DMR+', configured: true, active: false, settings: { values: { statics: '2:91' } },
+    fields: [{ key: 'dmr_id', label: 'DMR ID', kind: 'number' as const }, { key: 'statics', label: 'Static talkgroups', kind: 'text' as const, managed: true }] };
+  const d = draftOf(m);
+  assert.equal(d.statics, '2:91');
+  assert.deepEqual(savePayload(m.fields, d), { dmr_id: '' });
+  assert.equal(dirty(m, { ...d, statics: '1:5' }), false);
+  assert.equal(dirty(m, { ...d, dmr_id: '1234567' }), true);
 });

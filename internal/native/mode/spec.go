@@ -286,6 +286,9 @@ type Spec struct {
 	// example a saved ID into the field that replaced it). stationDMRID is
 	// the station's DMR ID (0 = unset). It reports whether it changed anything.
 	Migrate func(s Settings, stationDMRID uint32) (Settings, bool) `json:"-"`
+	// Normalize rewrites settings at every save (Merge), after the values are
+	// merged: DMR+ moves hand-typed static talkgroups into its list (optional).
+	Normalize func(Settings) Settings `json:"-"`
 	// Needs lists settings that are required under the environment and
 	// settings but not by the field list alone (optional).
 	Needs func(Env, Settings) []Need `json:"-"`
@@ -519,11 +522,25 @@ func (sp Spec) Merge(old, upd Settings) Settings {
 			delete(out.Values, k)
 		}
 	}
+	// A managed value is edited by its own card, never by the form: a form
+	// that was loaded before the card changed it must not undo the change.
+	for _, f := range sp.Fields {
+		if f.Managed && !f.Secret {
+			if v := old.Values[f.Key]; v != "" {
+				out.Values[f.Key] = v
+			} else {
+				delete(out.Values, f.Key)
+			}
+		}
+	}
 	if upd.Favorites == nil {
 		out.Favorites = append([]Target(nil), old.Favorites...)
 	}
 	if upd.Reflectors == nil {
 		out.Reflectors = append([]Target(nil), old.Reflectors...)
+	}
+	if sp.Normalize != nil {
+		out = sp.Normalize(out)
 	}
 	return out
 }

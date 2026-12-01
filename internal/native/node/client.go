@@ -294,6 +294,13 @@ func (c *Client) BMAction(ctx context.Context, action string, slot, group int) (
 	return out, err
 }
 
+// DMRStatic makes a DMR+ talkgroup static on a slot (DMRAddStatic) or removes it.
+func (c *Client) DMRStatic(ctx context.Context, action string, slot, group int) (DMRStatics, error) {
+	var out DMRStatics
+	err := c.Call(ctx, OpDMRStatic, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
 // BMKey saves the BrandMeister API key, or removes it with clear.
 func (c *Client) BMKey(ctx context.Context, key string, clear bool) (BMState, error) {
 	var out BMState
