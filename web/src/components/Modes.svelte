@@ -29,6 +29,7 @@
   import Menu from './Menu.svelte';
   import ModeSettings from './ModeSettings.svelte';
   import BrandMeisterCard from './BrandMeisterCard.svelte';
+  import DmrStaticsCard from './DmrStaticsCard.svelte';
   import NodePicker from './NodePicker.svelte';
   import { emptyListNote, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
@@ -526,6 +527,7 @@
               {/if}
             </div>
             {#if admin && sel === 'bm' && info.connection === 'homebrew'}<BrandMeisterCard />{/if}
+            {#if dmrStaticAvailable(info, admin)}<DmrStaticsCard {info} />{/if}
             {#if op && recent.length}
               <div>
                 <h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Recent</h3>

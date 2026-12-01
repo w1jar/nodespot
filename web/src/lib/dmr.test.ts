@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { dmrKeepLabel, dmrKeepText, dmrRowGroup, dmrSlot, dmrStaticAvailable, dmrStaticText, isDmrStatic, parseDmrGroup, sortedStatics } from './dmr.ts';
+import { dmrKeepLabel, dmrKeepText, dmrRowGroup, dmrSides, dmrSlot, dmrStaticAvailable, dmrStaticText, isDmrStatic, parseDmrGroup, sortedStatics } from './dmr.ts';
 
 const duplex = { staticsDuplex: true, statics: [{ slot: 1, group: 11 }, { slot: 2, group: 21 }] };
 const simplex = { staticsDuplex: false, statics: [{ slot: 2, group: 11 }] };
@@ -56,5 +56,15 @@ describe('DMR+ static helpers', () => {
     assert.deepEqual(sortedStatics(undefined), []);
     assert.equal(dmrStaticText(true, { slot: 1, group: 91 }), 'TG 91 · TS1');
     assert.equal(dmrStaticText(false, { slot: 2, group: 91 }), 'TG 91');
+  });
+  it('splits the statics into the sides of the card', () => {
+    const d = dmrSides(duplex);
+    assert.deepEqual(d.map((x) => `${x.label}:${x.statics.map((s) => s.group)}`), ['TS1:11', 'TS2:21']);
+    const s = dmrSides({ staticsDuplex: false, statics: [{ slot: 1, group: 91 }, { slot: 2, group: 5 }] });
+    assert.equal(s.length, 1);
+    assert.equal(s[0].label, '');
+    assert.equal(s[0].slot, 2);
+    assert.deepEqual(s[0].statics.map((x) => x.group), [5, 91]);
+    assert.deepEqual(dmrSides(undefined).map((x) => x.statics.length), [0]);
   });
 });

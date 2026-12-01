@@ -51,3 +51,10 @@ export function parseDmrGroup(text: unknown): { group: number; error: '' } | { g
 
 /** The text of a static in the card: "TG 91 · TS2" on a duplex hat, "TG 91" otherwise. */
 export const dmrStaticText = (duplex: boolean, s: DMRStatic): string => `TG ${s.group}${duplex ? ` · TS${dmrSlot(true, s.slot)}` : ''}`;
+
+/** The sides of the Static Talkgroups card: TS1 and TS2 on a duplex hat, else one side with no label (every static is on TS2). */
+export function dmrSides(info: Pick<ModeInfo, 'statics' | 'staticsDuplex'> | undefined): { slot: 1 | 2; label: string; statics: DMRStatic[] }[] {
+  const duplex = dmrDuplex(info), l = sortedStatics(info?.statics);
+  if (!duplex) return [{ slot: 2, label: '', statics: [...l].sort((a, b) => a.group - b.group) }];
+  return ([1, 2] as const).map((slot) => ({ slot, label: `TS${slot}`, statics: l.filter((s) => dmrSlot(true, s.slot) === slot) }));
+}
