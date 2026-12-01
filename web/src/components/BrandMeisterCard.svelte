@@ -1,7 +1,7 @@
 <script lang="ts">
   // The BrandMeister SelfCare card, its own card after the Favorites on the Modes page (Homebrew connection, administrators only): the hotspot's static
   // talkgroups per slot, managed through BrandMeister API v2. It is collapsed until opened (the choice is kept per browser); while collapsed it does not
-  // poll. The state is shared with the Keep pins on the mode card (bmstate), so the page asks the node once. The node keeps the API key and the 60 second
+  // poll. The state is shared with the Static toggles on the mode card (bmstate), so the page asks the node once. The node keeps the API key and the 60 second
   // cache. The key is set in the BrandMeister settings under Advanced (BrandMeisterKey); without one this card is read only and links there.
   // While open it asks the node every 15 seconds while the tab is visible (the node answers from its cache, so BrandMeister is still asked at most once
   // a minute), at once on opening, after a change, when the key is saved or removed and when the tab becomes visible.

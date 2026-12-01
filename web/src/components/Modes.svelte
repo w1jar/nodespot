@@ -35,6 +35,8 @@
   import Plug from '@lucide/svelte/icons/plug';
   import Unplug from '@lucide/svelte/icons/unplug';
   import Pin from '@lucide/svelte/icons/pin';
+  import Lock from '@lucide/svelte/icons/lock';
+  import LockOpen from '@lucide/svelte/icons/lock-open';
   import Star from '@lucide/svelte/icons/star';
   import Check from '@lucide/svelte/icons/check';
   import Ellipsis from '@lucide/svelte/icons/ellipsis';
@@ -216,7 +218,7 @@
   // While the mode is active, both slots always have a row: linked, or not connected with the slot's remembered talkgroup.
   const views = $derived(isActive && sel !== 'echotest' && perSlotActive(info, st) ? slotViews(info, st) : []);
 
-  // ---- Keep: on BrandMeister over Homebrew with a talkgroup per slot, a linked row can pin its talkgroup as a static of BrandMeister's profile
+  // ---- Static toggles: on BrandMeister over Homebrew with a talkgroup per slot, a linked row can make its talkgroup a static of BrandMeister's profile
   // (the profile is the truth; connecting, favorites and schedules stay dynamic). The state is shared with the SelfCare card (bmstate).
   const keep = $derived(keepAvailable(info, admin) && views.length > 0);
   $effect(() => {
@@ -234,7 +236,7 @@
     keepErr[slot] = '';
     try {
       setBM(await (pinned ? api.bmRemoveStatic(slot, tg) : api.bmAddStatic(slot, tg)));
-      toast(pinned ? `TG ${tg} is no longer kept on TS${slot}` : `TG ${tg} is kept on TS${slot}`);
+      toast(pinned ? `TG ${tg} is no longer static on TS${slot}` : `TG ${tg} is static on TS${slot}`);
     } catch (e) { keepErr[slot] = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { keepBusy[slot] = false; }
   }
   const levels = $derived(st?.levels ?? (sel === 'echotest' ? app.node?.echoTest : undefined));
@@ -349,8 +351,7 @@
                     {#if keep && bmSt && rowGroup(r.target)}
                       {@const tg = rowGroup(r.target)}
                       {@const pinned = isPinned(bmSt, r.slot, tg)}
-                      {#if pinned}<span class="badge !px-1.5 !py-0 text-[11px] text-accent" data-testid="slot-static">Static</span>{/if}
-                      <button type="button" class="btn btn-sm shrink-0 {pinned ? 'border-accent text-accent' : ''}" disabled={!bmSt.keySet || keepBusy[r.slot]} data-testid="slot-keep" aria-label={keepLabel(r.slot, tg, pinned)} title={keepLabel(r.slot, tg, pinned)} onclick={() => toggleKeep(r.slot, tg, pinned)}><Pin size={12} class={pinned ? 'fill-accent' : ''} aria-hidden="true" />Keep</button>
+                      <button type="button" class="btn btn-sm shrink-0 {pinned ? 'border-accent text-accent' : ''}" disabled={!bmSt.keySet || keepBusy[r.slot]} data-testid="slot-keep" aria-pressed={pinned} aria-label={keepLabel(r.slot, tg, pinned)} title={keepLabel(r.slot, tg, pinned)} onclick={() => toggleKeep(r.slot, tg, pinned)}>{#if pinned}<Lock size={12} aria-hidden="true" />{:else}<LockOpen size={12} aria-hidden="true" />{/if}Static</button>
                       {#if !bmSt.keySet}<button type="button" class="text-xs underline hover:no-underline" data-testid="slot-keep-key" onclick={revealBmKey}>Set API key</button>{/if}
                     {/if}
                   </div>

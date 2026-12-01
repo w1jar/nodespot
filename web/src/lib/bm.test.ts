@@ -58,7 +58,7 @@ describe('refreshedText', () => {
   });
 });
 
-describe('the Keep pin', () => {
+describe('the Static toggle', () => {
   const subs = [sub(2, 91, 'static'), sub(2, 3100, 'static'), sub(2, 3101, 'static'), sub(1, 91, 'dynamic'), sub(1, 262, 'static'), sub(2, 5, 'autostatic')];
   const st = { subscriptions: subs };
   it('is pinned only by a static on that slot', () => {
@@ -80,8 +80,8 @@ describe('the Keep pin', () => {
     expect(alsoStaticText([])).toBe('');
   });
   it('names the toggle by state', () => {
-    expect(keepLabel(2, 91, false)).toBe('Keep TG 91 on TS2 as static');
-    expect(keepLabel(2, 91, true)).toBe('Stop keeping TG 91 on TS2');
+    expect(keepLabel(2, 91, false)).toBe('Make TG 91 static on TS2');
+    expect(keepLabel(2, 91, true)).toBe('Remove static TG 91 from TS2');
   });
   it('shows only for the BrandMeister Homebrew mode with both slots, for administrators', () => {
     const bm = { name: 'bm', connection: 'homebrew', slots: [1, 2] };

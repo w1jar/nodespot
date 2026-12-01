@@ -51,7 +51,7 @@ export function refreshedText(at?: string): string {
   return Number.isNaN(t) ? 'not yet' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
-// ---- The "Keep" pin on a per-slot row of the mode card: BrandMeister's profile is the truth, the pin only mirrors it.
+// ---- The "Static" toggle on a per-slot row of the mode card: BrandMeister's profile is the truth, the pin only mirrors it.
 
 /** The pin shows on the BrandMeister mode over Homebrew with a talkgroup per slot (the per-slot rows), for administrators. */
 export function keepAvailable(info: { name?: string; connection?: string; slots?: number[] } | undefined, admin: boolean): boolean {
@@ -82,4 +82,4 @@ export function alsoStaticText(tgs: readonly number[], name: (tg: number) => str
 
 /** The accessible name of the pin toggle. */
 export const keepLabel = (slot: number, tg: number, pinned: boolean): string =>
-  pinned ? `Stop keeping TG ${tg} on TS${slot}` : `Keep TG ${tg} on TS${slot} as static`;
+  pinned ? `Remove static TG ${tg} from TS${slot}` : `Make TG ${tg} static on TS${slot}`;
