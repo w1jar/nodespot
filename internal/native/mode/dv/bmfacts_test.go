@@ -55,6 +55,26 @@ func TestBMDroppedText(t *testing.T) {
 	}
 }
 
+// A tune on the dropped slot clears "dropped"; a tune on another slot does not.
+func TestBMDroppedClearedByTune(t *testing.T) {
+	m, advance, _ := bmFactsMode(t)
+	m.nt.Slot = 2
+	m.BMDropped(2)
+	advance(time.Second)
+	want := "Homebrew · TG 91 (dropped; key up to bring it back)"
+	if got := detail(m); got != want {
+		t.Fatalf("dropped: %q", got)
+	}
+	m.noteTune(1)
+	if got := detail(m); got != want {
+		t.Fatalf("tune on slot 1 cleared a drop on slot 2: %q", got)
+	}
+	m.noteTune(2)
+	if got := detail(m); got == want {
+		t.Fatalf("after the tune: %q", got)
+	}
+}
+
 func TestBMDroppedOtherSlot(t *testing.T) {
 	m, advance, _ := bmFactsMode(t)
 	m.nt.Slot = 1
@@ -85,8 +105,8 @@ func TestBMFactsText(t *testing.T) {
 		{"dynamic", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &exp}}, "TG 91 (dynamic, BrandMeister drops it in 8 min)"},
 		{"timed", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindTimed, ExpiresAt: &exp}}, "TG 91 (dynamic, BrandMeister drops it in 8 min)"},
 		{"no expiry", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
-		{"other slot", []bmapi.Subscription{{Slot: 1, Talkgroup: 91, Kind: bmapi.KindStatic}}, "TG 91 (not subscribed; key up to bring it back)"},
-		{"other tg", []bmapi.Subscription{{Slot: 2, Talkgroup: 92, Kind: bmapi.KindStatic}}, "TG 91 (not subscribed; key up to bring it back)"},
+		{"other slot", []bmapi.Subscription{{Slot: 1, Talkgroup: 91, Kind: bmapi.KindStatic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
+		{"other tg", []bmapi.Subscription{{Slot: 2, Talkgroup: 92, Kind: bmapi.KindStatic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
 	}
 	for _, c := range cases {
 		m.BMFacts(c.subs, now())
@@ -95,7 +115,7 @@ func TestBMFactsText(t *testing.T) {
 		}
 	}
 
-	// A key-up after the fetch wins over "not subscribed".
+	// A key-up after the fetch still shows the key-up guess.
 	m.BMFacts(nil, now())
 	advance(time.Second)
 	m.noteKeyUp(91, 2, false)
@@ -123,7 +143,7 @@ func TestBMFactsAfterDrop(t *testing.T) {
 	m.BMDropped(0)
 	advance(time.Second)
 	m.BMFacts(nil, now())
-	if got := detail(m); got != "Homebrew · TG 91 (not subscribed; key up to bring it back)" {
+	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)" {
 		t.Errorf("fetched after the drop: %q", got)
 	}
 }

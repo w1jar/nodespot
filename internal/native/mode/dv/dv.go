@@ -306,6 +306,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		m.loginAt = m.Now()
 	}
 	m.mu.Unlock()
+	m.noteTune(nt.Slot)
 	m.cutRX()
 	m.SetTarget(&tt)
 	m.SetNote("")

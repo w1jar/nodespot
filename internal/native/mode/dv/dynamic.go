@@ -17,7 +17,7 @@ const BMFactsFresh = 2 * time.Minute
 // StaticFactsFresh is how long the static talkgroups of the last successful
 // BrandMeister fetch count as known. A static talkgroup changes only when the
 // operator changes it in SelfCare or the card, so it is trusted much longer
-// than the dynamic and not-subscribed facts (BMFactsFresh).
+// than the dynamic facts (BMFactsFresh).
 const StaticFactsFresh = 15 * time.Minute
 
 // DynamicHold is how long BrandMeister keeps a dynamic talkgroup of a
@@ -89,10 +89,9 @@ func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
 		}
 	}
 	if found == nil {
-		if keyed.After(t.factsAt) {
-			return DynamicText(tg, keyed, now) // a key-up resubscribes
-		}
-		return base + " (not subscribed; key up to bring it back)"
+		// BrandMeister's profile lags a tune or key-up by several seconds, so
+		// a talkgroup missing from it is no proof it is not subscribed.
+		return DynamicText(tg, keyed, now)
 	}
 	switch found.Kind {
 	case bmapi.KindStatic:
@@ -284,6 +283,18 @@ func (m *Mode) BMDropped(slot int) {
 		m.dyn.dropped = map[int]time.Time{}
 	}
 	m.dyn.dropped[slot] = m.Now()
+	m.mu.Unlock()
+}
+
+// noteTune forgets the "dropped" mark of a slot the mode is tuned to again
+// (the slots that slotsMatch it), so the status line stops saying "dropped".
+func (m *Mode) noteTune(slot int) {
+	m.mu.Lock()
+	for s := range m.dyn.dropped {
+		if slotsMatch(s, slot) {
+			delete(m.dyn.dropped, s)
+		}
+	}
 	m.mu.Unlock()
 }
 
