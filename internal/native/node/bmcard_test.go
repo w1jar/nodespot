@@ -23,14 +23,6 @@ type bmHookFake struct {
 	dropped []int
 	facts   [][]bmapi.Subscription
 	fetched []time.Time
-	change  func()
-}
-
-// OnBMChange keeps the function the engine hands the mode.
-func (f *bmHookFake) OnBMChange(fn func()) {
-	f.mu.Lock()
-	f.change = fn
-	f.mu.Unlock()
 }
 
 func (f *bmHookFake) BMDropped(slot int) {

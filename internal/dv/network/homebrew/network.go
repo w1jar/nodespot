@@ -652,16 +652,6 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	return nil // not logged in yet: relink() does it after login
 }
 
-// DropDynamics sends a kerchunk to unlink_tg (default 4000) on slot, which
-// makes BrandMeister drop the dynamic talkgroups of that slot. The target
-// stays as it is.
-func (n *Net) DropDynamics(_ context.Context, slot int) error {
-	if n.unlinkTG == 0 || !n.isReady() {
-		return nil
-	}
-	return n.kerchunkTo(n.unlinkTG, slot, false)
-}
-
 // Unlink forgets the target and sends a kerchunk to unlink_tg (default 4000).
 func (n *Net) Unlink(ctx context.Context) error {
 	n.mu.Lock()

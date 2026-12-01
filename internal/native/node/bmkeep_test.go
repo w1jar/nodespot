@@ -95,7 +95,7 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	cfg.Modes[mode.AllStar] = mode.Settings{Values: map[string]string{"node": "1999"}}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), BMKeepTick: tick, BMRefetchDelay: time.Millisecond,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), BMKeepTick: tick,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
 			if n == mode.BM {
@@ -344,27 +344,5 @@ func TestTuneStaticOtherSlotRefused(t *testing.T) {
 	}
 	if err := r.e.Connect(context.Background(), mode.Target{ID: "91", Slot: 1}); err != nil {
 		t.Fatal(err)
-	}
-}
-
-// A tune that dropped dynamics on BrandMeister has the profile fetched again,
-// ignoring the minute of cache, so the card shows what BrandMeister holds.
-func TestBMRefetchAfterDrop(t *testing.T) {
-	r := newKeepRig(t, keepOpts{duplex: true})
-	r.e.bmState(context.Background(), false)
-	before := r.fetches()
-	r.fake.mu.Lock()
-	change := r.fake.change
-	r.fake.mu.Unlock()
-	if change == nil {
-		t.Fatal("the engine did not hook the mode")
-	}
-	change()
-	deadline := time.Now().Add(10 * time.Second)
-	for r.fetches() == before {
-		if time.Now().After(deadline) {
-			t.Fatal("no new profile fetch")
-		}
-		time.Sleep(2 * time.Millisecond)
 	}
 }

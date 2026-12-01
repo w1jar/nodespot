@@ -95,25 +95,3 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	}
 	c.mu.Unlock()
 }
-
-// bmRefetch fetches the profile again some seconds after a tune dropped
-// dynamic talkgroups, as after a card action (BMAction), so the card and the
-// mode's status line show what BrandMeister now holds. It ends with ctx.
-func (e *Engine) bmRefetch(ctx context.Context) {
-	d := e.o.BMRefetchDelay
-	if d <= 0 {
-		d = 5 * time.Second
-	}
-	select {
-	case <-ctx.Done():
-		return
-	case <-time.After(d):
-	}
-	if t, err := e.bmTarget(); err != nil || !t.duplex {
-		return
-	}
-	e.bm.invalidate()
-	fctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	e.bmState(fctx, true)
-}

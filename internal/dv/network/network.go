@@ -86,16 +86,6 @@ type Settler interface {
 	WaitTuned(ctx context.Context) error
 }
 
-// DynamicDropper is implemented by a network that can drop the dynamic
-// talkgroups of one timeslot: the Homebrew client sends a kerchunk to the
-// unlink talkgroup (TG 4000) on that slot, and BrandMeister then drops every
-// dynamic talkgroup of the slot and keeps its statics. It returns once the
-// kerchunk is sent; one kerchunk goes out at a time, so a Tune that follows
-// does not overlap it.
-type DynamicDropper interface {
-	DropDynamics(ctx context.Context, slot int) error
-}
-
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 
