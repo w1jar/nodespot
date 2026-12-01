@@ -22,6 +22,9 @@ const (
 	FieldPassword FieldKind = "password"
 	FieldBool     FieldKind = "bool"
 	FieldSelect   FieldKind = "select"
+	// FieldList is free text of several lines, such as a list of node
+	// numbers; the mode's Validate checks it.
+	FieldList FieldKind = "list"
 )
 
 // Field is one setting of a mode.
@@ -66,6 +69,9 @@ type Field struct {
 	// Managed marks a field the UI edits somewhere else (the BrandMeister
 	// card keeps its API key): the settings form leaves it out.
 	Managed bool `json:"managed,omitempty"`
+	// ShowIf names a FieldBool of the same mode: the UI shows this field
+	// only while that one is on. The value is kept and checked either way.
+	ShowIf string `json:"showIf,omitempty"`
 }
 
 // BrandMeister connections (the BrandMeister mode's "connection" setting).

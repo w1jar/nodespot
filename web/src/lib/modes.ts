@@ -1,6 +1,6 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
 import { isMMDVM } from './mmdvm.ts';
-import type { Favorite, Heard, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
@@ -26,6 +26,8 @@ export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel |
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
   if (!t) return '';
+  if (t.incoming && t.app) return `Incoming from app: ${t.name || t.id}`;
+  if (t.incoming) return `Incoming from node ${t.id}${t.name && t.name !== t.id ? ` (${t.name})` : ''}`;
   return t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id;
 }
 
@@ -60,6 +62,21 @@ export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): 
   return base && hasSlots(m) ? base + slotSuffix(t?.slot) : base;
 }
 
+/** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
+export function inboundText(i: Inbound | undefined): string {
+  if (!i) return '';
+  return i.listening ? `Accepting incoming connections on UDP ${i.port}` : `Not accepting: ${i.reason || 'not listening'}`;
+}
+
+/** The last refused incoming link: who, when (fmt formats the time) and the rule. */
+export function refusedText(r: Refused | undefined, fmt: (d: Date) => string = (d) => d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })): string {
+  if (!r) return '';
+  const d = new Date(r.at);
+  const when = Number.isNaN(d.getTime()) ? r.at : fmt(d);
+  const who = r.app ? (r.callsign ? `app ${r.callsign}` : 'app') : `node ${r.node}${r.name ? ` (${r.name})` : ''}`;
+  return `${r.busy ? 'Last busy' : 'Last refused'}: ${who}, ${when}${r.reason ? ` (${r.reason})` : ''}`;
+}
+
 /** The body of POST /api/connect for a typed or picked target. */
 export function targetBody(id: string, extra: Partial<Target> = {}) {
   const b: { target: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean } = { target: id.trim() };
@@ -86,6 +103,11 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
 
 /** A draft value as text: drafts hold strings, but a number input may hand over a number, so never call string methods on a raw value. */
 export const asText = (v: unknown): string => (v == null ? '' : String(v));
+
+/** Whether the form shows a field: one with showIf only while that bool field is on in the draft. */
+export function fieldShown(f: ModeField, draft: Record<string, string>): boolean {
+  return !f.showIf || draft[f.showIf] === 'true';
+}
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
 export function draftOf(m: ModeInfo): Record<string, string> {

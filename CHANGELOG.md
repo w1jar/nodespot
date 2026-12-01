@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.0.8] - 2026-11-29
+## [1.0.9] - 2026-12-01
 
 ### Added
 - Talkgroup names for BrandMeister and TGIF. The host lists now include the two networks' public talkgroup lists (BrandMeister API v2 `/talkgroup`, TGIF `/dmr/talkgroups/json`), downloaded once a day with the others, kept on failure and shown as two more rows in Settings > Station > Host lists. The tune box suggests talkgroups as you type digits or words ("91 World-wide", "3100 USA"; a bare number still works), the mode status says "TG 91 World-wide" (slot and BrandMeister dynamic text unchanged), Now calling and Last heard name the talkgroup when no favorite does, the BrandMeister card shows the name next to each talkgroup, and a new favorite is named after it.
@@ -59,6 +59,14 @@ Release notes are taken from the section of the tag being released
 - `sudo nodespot-node calibrate` (early preview): tunes the MMDVM receive offset against a handheld by showing the corrected bit errors of each received call, live in manual mode or as a table with `-sweep`, and saves the best `rxOffsetHz` on request. It receives only (power 0, simplex), stops the node service while it runs and starts it again, and keeps the config file's owner and mode.
 - MMDVM hat transmit (tested on the owner's hat: a private call to Parrot 9990 answered in simplex and in duplex, the duplex wake-up and receive, the TX timeout cut, and stopping the service mid-reply unkeyed the hat; a group call from the network to a TG in the RX group list is not tested yet): with Allow transmit on and a receive frequency set, network DMR calls on slot 2 are sent over the hat (header, voice and terminator), within the hat's buffer space. A duplex hat is set up in duplex, answers the handheld's wake-up with DMR_START 1 and receives while it transmits; simplex still works. A TX timeout (the endpoint's plus a driver backstop, `txTimeouts` in the status), abort on service stop and on a mode change during a call, and RF-versus-network contention as designed. With Allow transmit off nothing changes. New settings `txInvert`, `rxLevel` and `txLevel` (node.json); unset values default to duplex on, TX invert on, RF power 100, levels 50, 115200 baud and `/dev/serial0`, and saved values are never overridden. Saving a calibrated RX offset leaves the TX offset alone. Test into a dummy load at low power first; see docs/MMDVM.md.
 - MMDVM hat: a "DMR receive level" setting (`voiceLevelDb`, Settings > Station > Audio, 0, -3, -6, -9, -12, -18 or -24 dB, default 0 dB as received) lowers the network DMR calls the hat transmits to your radio, for handhelds that are too loud even at their lowest volume. Only the 5-bit gain field of each AMBE+2 voice frame is rewritten, with no audio decode, so the radio's decoder lands on the original level minus the setting; the rest of the frame, erasure and tone frames, calls from the radio to the network and the other hat modes are untouched. Very quiet talkers cannot go below the codec's minimum. It is part of the saved settings and backups, and applies from the next call without a restart. Tested on air: -9 dB gave a subtle but audible drop; use -12 to -24 dB for a bigger one. See docs/MMDVM.md.
+
+## [1.0.8] - 2026-11-30
+
+### Added
+- Incoming ASL links: an "Accept incoming connections" setting for ASL (off by default). While ASL is active and idle, other nodes can link in; otherwise they get a busy answer. "Who can connect" is Anyone, Anyone except a block list, or Only an allow list. Every caller is checked as app_rpt does (user radio, its node number, its registered IP from DNS), behind a call token and rate limits. The ASL card shows whether the node is listening and the last refused caller. The registration announces the listening port, and with firewalld nodespot opens UDP 4569 (service `nodespot-iax`) only while listening. A router needs UDP 4569 forwarded to the device; behind CGNAT incoming links cannot work. A node on the same LAN that dials our public IP (its source is rewritten to a private address by the router) is accepted when it and this node are registered at the same public IP. A second setting, "Allow phone apps and Web Transceiver" (off by default), accepts phone apps and the Web Transceiver as a stock ASL3 node does (user allstar-public with the public password, then confirmation of the caller with AllStarLink's server, which gives the callsign); the lists also take callsigns, and the card shows "Incoming from app: N0CALL".
+
+### Fixed
+- A flaky test of the IAX2 retransmit limit (it did not count the first retransmit of the key-up text sent right after the call is answered).
 
 ## [1.0.7] - 2026-11-29
 

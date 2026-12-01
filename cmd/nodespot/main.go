@@ -29,6 +29,7 @@ import (
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/hostlists"
+	"github.com/w1jar/nodespot/internal/iaxfw"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/nodelist"
@@ -224,6 +225,12 @@ func run(cfgPath string, dev, demoMode bool) error {
 		upd.OS.Logger = logger
 		power = hc
 		sysHost = hc
+		// Keep UDP 4569 open in firewalld exactly while the node accepts
+		// incoming AllStar links on it.
+		iaxSync := &iaxfw.Sync{Status: nodeClient.Status, Logger: logger,
+			Open:  func(ctx context.Context) error { _, err := hc.IAXFirewallOpen(ctx); return err },
+			Close: func(ctx context.Context) error { _, err := hc.IAXFirewallClose(ctx); return err }}
+		bg(func() { iaxSync.Run(ctx) })
 	}
 	bg(func() { upd.Run(ctx) })
 	bg(func() { upd.OS.Run(ctx) })

@@ -88,7 +88,11 @@ func (s *session) init(c *Call) {
 func (c *Call) loop(t Ticker) {
 	defer t.Stop()
 	s := &c.s
-	s.sendNew()
+	if c.incoming {
+		s.answerIncoming()
+	} else {
+		s.sendNew()
+	}
 	for {
 		select {
 		case in := <-c.inbound:
@@ -123,7 +127,7 @@ func (s *session) finish(err error) {
 		c.rxKey = false
 		c.mu.Unlock()
 		close(c.done)
-		_ = c.conn.Close()
+		_ = c.out.Close()
 		close(c.recv)
 		close(c.events)
 	})
@@ -149,7 +153,7 @@ func (s *session) callTS(now time.Time) uint32 {
 }
 
 func (s *session) write(b []byte) {
-	_, _ = s.c.conn.WriteToUDPAddrPort(b, s.c.peer)
+	_, _ = s.c.out.WriteToUDPAddrPort(b, s.c.peer)
 }
 
 // sendFull sends a full frame. Frames that advance the sequence are queued

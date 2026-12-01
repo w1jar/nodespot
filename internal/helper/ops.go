@@ -18,7 +18,10 @@ const (
 	pkgName     = "nodespot"
 	upgradeUnit = "nodespot-upgrade"
 	fwService   = "nodespot"
-	logLines    = 50
+	// fwIAXService is the packaged firewalld service for incoming AllStar
+	// links (UDP 4569).
+	fwIAXService = "nodespot-iax"
+	logLines     = 50
 
 	// DefaultSourceList is the apt source written by install.sh.
 	DefaultSourceList = "/etc/apt/sources.list.d/nodespot.list"
@@ -164,6 +167,10 @@ func (o *Ops) HandleRequest(ctx context.Context, req Request) (any, error) {
 		return o.FirewallStatus(ctx)
 	case OpFirewallOpen:
 		return o.FirewallOpen(ctx)
+	case OpIAXFirewallOpen:
+		return o.IAXFirewall(ctx, true)
+	case OpIAXFirewallClose:
+		return o.IAXFirewall(ctx, false)
 	}
 	return nil, fmt.Errorf("unknown op")
 }
@@ -504,6 +511,93 @@ func (o *Ops) FirewallOpen(ctx context.Context) (Firewall, error) {
 		}
 	}
 	return o.FirewallStatus(ctx)
+}
+
+// IAXFirewall enables (open) or disables the nodespot-iax firewalld
+// service in the permanent and runtime configuration. Without firewalld,
+// or with it stopped, it changes nothing and reports why in the result.
+func (o *Ops) IAXFirewall(ctx context.Context, open bool) (IAXFirewall, error) {
+	var fw IAXFirewall
+	out, code, err := o.Run.Run(ctx, "firewall-cmd", "--state")
+	if err != nil {
+		return fw, nil // firewall-cmd not installed
+	}
+	fw.Present = true
+	fw.Running = code == 0 && strings.TrimSpace(out) == "running"
+	if !fw.Running {
+		return fw, nil
+	}
+	if open {
+		err = o.fwIAXAdd(ctx)
+	} else {
+		err = o.fwIAXRemove(ctx)
+	}
+	fw.Open = o.fwIAXOpen(ctx)
+	return fw, err
+}
+
+// fwIAXOpen reports whether the service is enabled in the runtime or the
+// permanent configuration.
+func (o *Ops) fwIAXOpen(ctx context.Context) bool {
+	return o.fwQuery(ctx, "--query-service="+fwIAXService)
+}
+
+// fwIAXIn reports whether the service is enabled in one configuration.
+func (o *Ops) fwIAXIn(ctx context.Context, permanent bool) bool {
+	args := []string{"firewall-cmd", "--query-service=" + fwIAXService}
+	if permanent {
+		args = []string{"firewall-cmd", "--permanent", "--query-service=" + fwIAXService}
+	}
+	_, code, err := o.Run.Run(ctx, args...)
+	return err == nil && code == 0
+}
+
+func (o *Ops) fwIAXAdd(ctx context.Context) error {
+	run := func(args ...string) error {
+		out, code, err := o.Run.Run(ctx, args...)
+		if err != nil || code != 0 {
+			return fmt.Errorf("firewall-cmd %s failed: %s", strings.Join(args[1:], " "), LastLines(out, 3))
+		}
+		return nil
+	}
+	add := "--add-service=" + fwIAXService
+	if !o.fwIAXIn(ctx, true) {
+		if err := run("firewall-cmd", "--permanent", add); err != nil {
+			// firewalld may not know the service file the package just
+			// installed until it reloads.
+			if rerr := run("firewall-cmd", "--reload"); rerr != nil {
+				return rerr
+			}
+			if err := run("firewall-cmd", "--permanent", add); err != nil {
+				return err
+			}
+		}
+	}
+	if !o.fwIAXIn(ctx, false) {
+		if err := run("firewall-cmd", add); err != nil {
+			// A reload applies the permanent configuration.
+			return run("firewall-cmd", "--reload")
+		}
+	}
+	return nil
+}
+
+func (o *Ops) fwIAXRemove(ctx context.Context) error {
+	var errs []error
+	rm := "--remove-service=" + fwIAXService
+	for _, perm := range []bool{true, false} {
+		if !o.fwIAXIn(ctx, perm) {
+			continue
+		}
+		args := []string{"firewall-cmd", rm}
+		if perm {
+			args = []string{"firewall-cmd", "--permanent", rm}
+		}
+		if out, code, err := o.Run.Run(ctx, args...); err != nil || code != 0 {
+			errs = append(errs, fmt.Errorf("firewall-cmd %s failed: %s", strings.Join(args[1:], " "), LastLines(out, 3)))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // callTimeout bounds one request (apt-get update can be slow on a Pi).
