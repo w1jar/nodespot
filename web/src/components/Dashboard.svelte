@@ -123,7 +123,7 @@
       </div>
 
       <VocoderBanner />
-      <div class="card space-y-1 px-3 py-2" data-testid="mode-card">
+      <div class="card space-y-1 px-3 py-2 {localTx && node.active ? 'talk-live talk-local' : talker || app.nowcalling?.current ? 'talk-live' : ''}" data-testid="mode-card">
         <div class="flex items-baseline gap-2">
           <span class="text-xs font-semibold uppercase tracking-wide text-muted">Mode</span>
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
@@ -135,7 +135,7 @@
             <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
           {/if}
         </div>
-        <div class="-mx-2 flex items-center gap-1.5 rounded border border-transparent px-2 py-1 text-sm {localTx && node.active ? 'talk-live talk-local' : talker || app.nowcalling?.current ? 'talk-live' : ''}" data-testid="talker" data-live={localTx && node.active ? 'local' : talker || app.nowcalling?.current ? 'remote' : undefined} aria-live="polite">
+        <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={localTx && node.active ? 'local' : talker || app.nowcalling?.current ? 'remote' : undefined} aria-live="polite">
           <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
           {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
           {:else if talker}<span class="min-w-0 truncate"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}</span>
