@@ -249,10 +249,10 @@ func TestServerPolicy(t *testing.T) {
 	}{
 		{name: "anyone", policy: Policy{}, ok: true},
 		{name: "block list miss", policy: Policy{Mode: PolicyBlockList, Block: []string{"1997"}}, ok: true},
-		{name: "block list hit", policy: Policy{Mode: PolicyBlockList, Block: []string{"1997", "1999"}}, rule: "on the block list"},
+		{name: "block list hit", policy: Policy{Mode: PolicyBlockList, Block: []string{"1997", "1999"}}, rule: "node 1999 is on the block list"},
 		{name: "allow list hit", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1999"}}, ok: true},
-		{name: "allow list miss", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1997"}}, rule: "not on the allow list"},
-		{name: "allow list empty", policy: Policy{Mode: PolicyAllowList}, rule: "not on the allow list"},
+		{name: "allow list miss", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1997"}}, rule: "node 1999 is not on the allow list"},
+		{name: "allow list empty", policy: Policy{Mode: PolicyAllowList}, rule: "node 1999 is not on the allow list"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := startServer(t, func(c *ServerConfig) { c.Policy = tc.policy })

@@ -100,14 +100,23 @@ func (p Policy) Check(c Caller) (ok bool, rule string) {
 	switch p.Mode {
 	case PolicyBlockList:
 		if listed(p.Block, c) {
-			return false, "on the block list"
+			return false, c.who() + " is on the block list"
 		}
 	case PolicyAllowList:
 		if !listed(p.Allow, c) {
-			return false, "not on the allow list"
+			return false, c.who() + " is not on the allow list"
 		}
 	}
 	return true, ""
+}
+
+// who names what the lists were checked against: the node number of a node
+// caller, the confirmed callsign of an app caller.
+func (c Caller) who() string {
+	if c.App {
+		return "callsign " + c.Callsign
+	}
+	return "node " + c.Node
 }
 
 func listed(list []string, c Caller) bool {

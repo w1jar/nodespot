@@ -361,13 +361,13 @@ test('incoming ASL connections', () => {
   assert.equal(inboundText({ listening: false, port: 4569 }), 'Not accepting: not listening');
   const fmt = (d: Date) => d.toISOString();
   assert.equal(refusedText(undefined), '');
-  assert.equal(refusedText({ node: '1998', name: 'N1CALL', at: '2026-11-30T12:00:00Z', reason: 'on the block list' }, fmt),
-    'Last refused: node 1998 (N1CALL), 2026-11-30T12:00:00.000Z (on the block list)');
+  assert.equal(refusedText({ node: '1998', name: 'N1CALL', at: '2026-11-30T12:00:00Z', reason: 'node 1998 is on the block list' }, fmt),
+    'Last refused: node 1998 (N1CALL), 2026-11-30T12:00:00.000Z (node 1998 is on the block list)');
   assert.equal(refusedText({ node: '1998', at: '2026-11-30T12:00:00Z', reason: 'already linked', busy: true }, fmt),
     'Last busy: node 1998, 2026-11-30T12:00:00.000Z (already linked)');
   assert.equal(refusedText({ node: '1998', at: 'bad', reason: '' }, fmt), 'Last refused: node 1998, bad');
-  assert.equal(refusedText({ node: '', app: true, callsign: 'N0CALL', at: '2026-11-30T12:00:00Z', reason: 'on the block list' }, fmt),
-    'Last refused: app N0CALL, 2026-11-30T12:00:00.000Z (on the block list)');
+  assert.equal(refusedText({ node: '', app: true, callsign: 'N0CALL', at: '2026-11-30T12:00:00Z', reason: 'callsign N0CALL is on the block list' }, fmt),
+    'Last refused: app N0CALL, 2026-11-30T12:00:00.000Z (callsign N0CALL is on the block list)');
   assert.equal(refusedText({ node: '', app: true, at: '2026-11-30T12:00:00Z', reason: 'bad app password' }, fmt),
     'Last refused: app, 2026-11-30T12:00:00.000Z (bad app password)');
 });

@@ -214,9 +214,9 @@ func TestServerAppPolicy(t *testing.T) {
 	}{
 		{name: "anyone", policy: Policy{}},
 		{name: "block list miss", policy: Policy{Mode: PolicyBlockList, Block: []string{"N1CALL", "2000"}}},
-		{name: "block list hit", policy: Policy{Mode: PolicyBlockList, Block: []string{"n0call"}}, rule: "on the block list"},
+		{name: "block list hit", policy: Policy{Mode: PolicyBlockList, Block: []string{"n0call"}}, rule: "callsign N0CALL is on the block list"},
 		{name: "allow list hit", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1999", "N0call"}}},
-		{name: "allow list of nodes only", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1999", "2000"}}, rule: "not on the allow list"},
+		{name: "allow list of nodes only", policy: Policy{Mode: PolicyAllowList, Allow: []string{"1999", "2000"}}, rule: "callsign N0CALL is not on the allow list"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			a := newAppCheck(t, "OHYES N0CALL")

@@ -262,8 +262,8 @@ func TestInboundRefusals(t *testing.T) {
 		node string
 		want string
 	}{
-		{"block list", map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "1997, 2000"}, "2000", "on the block list"},
-		{"allow list", map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "1997\n1998"}, "2000", "not on the allow list"},
+		{"block list", map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "1997, 2000"}, "2000", "node 2000 is on the block list"},
+		{"allow list", map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "1997\n1998"}, "2000", "node 2000 is not on the allow list"},
 		{"wrong address", nil, "2001", "registered at 192.0.2.10"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -410,8 +410,8 @@ func TestInboundAppRefusals(t *testing.T) {
 	}{
 		{"apps off", map[string]string{KeyInboundApps: "false"}, "OHYES N0CALL", "phone apps are not allowed", ""},
 		{"not confirmed", nil, "?", "AllStarLink did not confirm the app caller", ""},
-		{"block list", map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "n0call"}, "OHYES N0CALL", "on the block list", "N0CALL"},
-		{"allow list", map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "N1CALL, 2000"}, "OHYES N0CALL", "not on the allow list", "N0CALL"},
+		{"block list", map[string]string{KeyInboundWho: WhoBlock, KeyInboundBlock: "n0call"}, "OHYES N0CALL", "callsign N0CALL is on the block list", "N0CALL"},
+		{"allow list", map[string]string{KeyInboundWho: WhoAllow, KeyInboundAllow: "N1CALL, 2000"}, "OHYES N0CALL", "callsign N0CALL is not on the allow list", "N0CALL"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newAppInbound(t, tc.vals, tc.answer)
