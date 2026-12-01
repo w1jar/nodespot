@@ -7,7 +7,7 @@
   import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, linkedSlots, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
+    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     validFavName, vocoderBusy, targetLabel, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
@@ -205,7 +205,8 @@
   /** A local station is transmitting into the receiver and the node sends its audio to this (active) mode. */
   const localTx = $derived(isActive && !!app.node?.radio.rxActive);
   // A mode that holds a talkgroup per slot: one row per linked slot (TS1, TS2), each with its own Disconnect, detail and talker.
-  const slotRows = $derived(isActive && sel !== 'echotest' ? linkedSlots(st) : []);
+  // While the mode is active, both slots always have a row: linked, or not connected with the slot's remembered talkgroup.
+  const views = $derived(isActive && sel !== 'echotest' && perSlotActive(info, st) ? slotViews(info, st) : []);
   const levels = $derived(st?.levels ?? (sel === 'echotest' ? app.node?.echoTest : undefined));
 </script>
 
@@ -306,7 +307,9 @@
           {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
           <div class="space-y-0.5 px-0.5" data-testid="mode-status">
-            {#each slotRows as r (r.slot)}
+            {#each views as v (v.slot)}
+              {@const r = v.linked}
+              {#if r}
               <div class="space-y-0.5" data-testid="slot-row" data-slot={r.slot}>
                 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                   <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -322,6 +325,16 @@
                 </div>
                 {#if r.detail && r.detail !== targetText(r.target) && r.detail !== `TG ${r.target?.id}`}<p class="break-words text-xs text-muted" data-testid="slot-detail">{r.detail}</p>{/if}
               </div>
+              {:else}
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
+                <span class="text-muted" data-testid="slot-unlinked">Not connected</span>
+                {#if v.last}
+                  <span class="text-muted" aria-hidden="true">·</span>
+                  <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetText(v.last)} · TS{v.slot}</span></span>
+                  {#if op && hasTarget(info)}<button type="button" class="btn btn-sm shrink-0" disabled={busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>Reconnect</button>{/if}
+                {/if}
+              </div>
+              {/if}
             {:else}
             <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
               {#if sel !== 'echotest'}
@@ -351,7 +364,7 @@
               </div>
             </div>
             {/each}
-            {#if !slotRows.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
+            {#if !views.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
             {#if noteLine(st, isActive)}<p class="break-words text-xs text-warn" role="status" data-testid="mode-note">{noteLine(st, isActive)}</p>{/if}
             {#if radioLine(info)}<p class="break-words text-xs text-muted" data-testid="mode-radio">{radioLine(info)}</p>{/if}
             {#each info.warnings ?? [] as w}<p class="text-xs text-warn" data-testid="mode-warning">{w}</p>{/each}

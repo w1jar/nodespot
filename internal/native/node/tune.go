@@ -28,9 +28,12 @@ const tuneVersion = 1
 // Target is then the one tuned last. A file from before has no Slots, and
 // the mode comes back to Target alone.
 type Tune struct {
-	Target   *mode.Target  `json:"target,omitempty"`
-	Slots    []mode.Target `json:"slots,omitempty"`
-	Unlinked bool          `json:"unlinked,omitempty"`
+	Target *mode.Target  `json:"target,omitempty"`
+	Slots  []mode.Target `json:"slots,omitempty"`
+	// Off lists the slots of Slots the operator unlinked while the other
+	// slot stayed linked: remembered, not come back to on activation.
+	Off      []int `json:"off,omitempty"`
+	Unlinked bool  `json:"unlinked,omitempty"`
 }
 
 // clone is a deep copy of t.
@@ -41,13 +44,23 @@ func (t Tune) clone() Tune {
 	} else {
 		t.Slots = nil
 	}
+	if len(t.Off) > 0 {
+		t.Off = append([]int(nil), t.Off...)
+	} else {
+		t.Off = nil
+	}
 	return t
 }
 
 // same reports whether t and o remember the same.
 func (t Tune) same(o Tune) bool {
-	if t.Unlinked != o.Unlinked || !sameTarget(t.Target, o.Target) || len(t.Slots) != len(o.Slots) {
+	if t.Unlinked != o.Unlinked || !sameTarget(t.Target, o.Target) || len(t.Slots) != len(o.Slots) || len(t.Off) != len(o.Off) {
 		return false
+	}
+	for i := range t.Off {
+		if t.Off[i] != o.Off[i] {
+			return false
+		}
 	}
 	for i := range t.Slots {
 		if t.Slots[i] != o.Slots[i] {
@@ -168,7 +181,11 @@ func (e *Engine) lastTarget(n string) *mode.Target {
 	if e.tunes[n].Unlinked {
 		return nil
 	}
-	return cloneTarget(e.tunes[n].Target)
+	tu := e.tunes[n]
+	if tu.Target != nil && tu.slotOff(tu.Target.Slot) {
+		return nil
+	}
+	return cloneTarget(tu.Target)
 }
 
 // lastSlots returns the other slots' targets mode n reconnects to when
@@ -183,7 +200,7 @@ func (e *Engine) lastSlots(n string) []mode.Target {
 	}
 	var out []mode.Target
 	for _, st := range tu.Slots {
-		if tu.Target != nil && st.Slot == tu.Target.Slot {
+		if (tu.Target != nil && st.Slot == tu.Target.Slot) || tu.slotOff(st.Slot) {
 			continue
 		}
 		out = append(out, st)

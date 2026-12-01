@@ -318,7 +318,7 @@ func TestPerSlotDisconnectQuiet(t *testing.T) {
 		t.Fatalf("slots %q %q", a, b)
 	}
 	tu, _ := r.e.tuneOf(mode.BM)
-	if tu.Unlinked || tuneSlots(tu) != "91@2" || tu.Target.ID != "91" {
+	if tu.Unlinked || tuneSlots(tu) != "3100@1,91@2" || tu.Target.ID != "91" {
 		t.Fatalf("tune %+v", tu)
 	}
 	// Nothing on TS1 any more: nothing happens.
@@ -396,7 +396,7 @@ func TestPerSlotDropButton(t *testing.T) {
 	if _, quiets := r.fake.counts(); len(quiets) != 1 || quiets[0] != 2 {
 		t.Fatalf("quiets %v", quiets)
 	}
-	if tu, _ := r.e.tuneOf(mode.BM); tu.Unlinked || tuneSlots(tu) != "3100@1" {
+	if tu, _ := r.e.tuneOf(mode.BM); tu.Unlinked || tuneSlots(tu) != "3100@1,91@2" {
 		t.Fatalf("tune %+v", tu)
 	}
 }
@@ -463,7 +463,7 @@ func TestPerSlotRFRetuneRemembered(t *testing.T) {
 	r.fake.rfRetune(1, &mode.Target{ID: "3101", Slot: 1})
 	waitUntil(t, func() bool { tu, _ := r.e.tuneOf(mode.BM); return tuneSlots(tu) == "3101@1,91@2" })
 	r.fake.rfRetune(2, nil)
-	waitUntil(t, func() bool { tu, _ := r.e.tuneOf(mode.BM); return tuneSlots(tu) == "3101@1" && !tu.Unlinked })
+	waitUntil(t, func() bool { tu, _ := r.e.tuneOf(mode.BM); return tuneSlots(tu) == "3101@1,91@2" && !tu.Unlinked })
 }
 
 // A mode with one target refuses a slot it is not linked on.
@@ -526,5 +526,97 @@ func TestHeardPerSlot(t *testing.T) {
 	h.end(mode.BM, t0.Add(3*time.Second))
 	if l = h.list(0); l[0].End.IsZero() {
 		t.Fatalf("heard %+v", l)
+	}
+}
+
+// lastSlotsOf is what GET /api/modes reports as lastSlots for the mode.
+func (r *slotRig) lastSlots() (last *mode.Target, slots []mode.Target) {
+	for _, mi := range r.e.Modes() {
+		if mi.Name == mode.BM {
+			return mi.Last, mi.LastSlots
+		}
+	}
+	return nil, nil
+}
+
+// Disconnecting the slots one at a time, then every slot, keeps both
+// talkgroups remembered and reported.
+func TestPerSlotLastBothAfterDisconnects(t *testing.T) {
+	for _, key := range []string{dropKey, ""} {
+		r := newSlotRig(t, key)
+		ctx := context.Background()
+		r.tune(t, "91", 2)
+		r.tune(t, "3100", 1)
+		if err := r.e.DisconnectSlot(ctx, 1); err != nil {
+			t.Fatal(err)
+		}
+		if _, sl := r.lastSlots(); len(sl) != 2 {
+			t.Fatalf("after TS1 disconnect: lastSlots %+v", sl)
+		}
+		if err := r.e.DisconnectSlot(ctx, 2); err != nil {
+			t.Fatal(err)
+		}
+		last, sl := r.lastSlots()
+		if last == nil || len(sl) != 2 || sl[0].ID != "3100" || sl[0].Slot != 1 || sl[1].ID != "91" || sl[1].Slot != 2 {
+			t.Fatalf("after both: last %+v lastSlots %+v", last, sl)
+		}
+		// Disconnect all after a tune of both.
+		r.tune(t, "3100", 1)
+		r.tune(t, "91", 2)
+		if err := r.e.Disconnect(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, sl := r.lastSlots(); len(sl) != 2 {
+			t.Fatalf("after disconnect all: lastSlots %+v", sl)
+		}
+		// Disconnect TS2 first, then all.
+		r.tune(t, "3100", 1)
+		r.tune(t, "91", 2)
+		if err := r.e.DisconnectSlot(ctx, 2); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.e.Disconnect(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, sl := r.lastSlots(); len(sl) != 2 {
+			t.Fatalf("after TS2 then all: lastSlots %+v", sl)
+		}
+	}
+}
+
+// Connecting one slot again keeps the other slot's remembered talkgroup,
+// and a restart or reactivation links only the slot that was linked.
+func TestPerSlotReconnectKeepsOther(t *testing.T) {
+	r := newSlotRig(t, "")
+	ctx := context.Background()
+	r.tune(t, "3100", 1)
+	r.tune(t, "91", 2)
+	if err := r.e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	r.tune(t, "3100", 2) // reconnect: TS2 only
+	tu, _ := r.e.tuneOf(mode.BM)
+	if tuneSlots(tu) != "3100@1,3100@2" {
+		t.Fatalf("slots %q", tuneSlots(tu))
+	}
+	r.tune(t, "91", 2)
+	tu, _ = r.e.tuneOf(mode.BM)
+	if tuneSlots(tu) != "3100@1,91@2" || tu.Unlinked {
+		t.Fatalf("tune %+v", tu)
+	}
+	if a, b := r.slotIDs(); a != "" || b != "91" {
+		t.Fatalf("slots %q %q: only TS2 was connected", a, b)
+	}
+	// Reactivation does not bring TS1 back.
+	if err := r.e.Select(ctx, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	n := len(r.fake.Connects())
+	if err := r.e.Select(ctx, mode.BM, nil); err != nil {
+		t.Fatal(err)
+	}
+	got := r.fake.Connects()[n:]
+	if len(got) != 1 || got[0].ID != "91" || got[0].Slot != 2 {
+		t.Fatalf("connects %+v", got)
 	}
 }

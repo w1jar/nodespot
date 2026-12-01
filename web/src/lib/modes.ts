@@ -65,6 +65,29 @@ export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): 
 /** The linked slots of a mode that holds a talkgroup per slot, ordered TS1 then TS2; empty for a single-target mode (no `slots`) or when no slot is linked. */
 export const linkedSlots = (st: Pick<ModeStatus, 'slots'> | undefined): SlotStatus[] => (st?.slots ?? []).filter((s) => !!s.target).sort((a, b) => a.slot - b.slot);
 
+/** The active mode keeps a talkgroup per slot: both slots in use (the mode runs on TS1 and TS2). Timeslots-single and simplex are not. */
+export const perSlotActive = (info: Pick<ModeInfo, 'slots'> | undefined, st: Pick<ModeStatus, 'slots'> | undefined): boolean => hasSlots(info) || (st?.slots?.length ?? 0) >= 2;
+
+/** The remembered talkgroup of one slot: from `lastSlots`, else `last` when it is that slot's (a tune with no slot counts as TS2); undefined when none. */
+export function lastForSlot(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined, slot: 1 | 2): Target | undefined {
+  const own = info?.lastSlots?.find((t) => !!t.id && t.slot === slot);
+  if (own) return own;
+  const l = info?.last;
+  return l && l.id && effectiveSlot(l.slot) === slot ? l : undefined;
+}
+
+/** One slot of a per-slot card: what is linked on it (with its talker), else the remembered talkgroup for Reconnect. */
+export interface SlotView { slot: 1 | 2; linked?: SlotStatus; last?: Target }
+
+/** Both slots, TS1 then TS2, whether linked or not, for the mode card of a per-slot mode. */
+export function slotViews(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined, st: Pick<ModeStatus, 'slots'> | undefined): SlotView[] {
+  const linked = linkedSlots(st);
+  return ([1, 2] as const).map((slot) => {
+    const l = linked.find((r) => r.slot === slot);
+    return l ? { slot, linked: l } : { slot, last: lastForSlot(info, slot) };
+  });
+}
+
 /** A slot's talker came in over the radio (the hat): shown in the local station's color. */
 export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
 

@@ -64,23 +64,94 @@ func slotTarget(st mode.Status, slot int) *mode.Target {
 	return nil
 }
 
-// rememberSlotsLocked saves what a mode with a target per slot is linked to
-// now. With nothing linked, the tune is kept for Last and Reconnect but not
-// come back to on activation, as after an explicit disconnect. Called with
-// opMu.
-func (e *Engine) rememberSlotsLocked(in *instance) {
-	st := in.m.Status()
-	tuned := tunedSlots(st)
-	var tu Tune
+// mergeSlots is prior with the slots of tuned replaced or added, ordered by
+// slot: a slot that is no longer linked keeps its last target.
+func mergeSlots(prior, tuned []mode.Target) []mode.Target {
+	var by [3]*mode.Target
+	for _, group := range [][]mode.Target{prior, tuned} {
+		for _, t := range group {
+			if t.Slot == 1 || t.Slot == 2 {
+				c := t
+				by[t.Slot] = &c
+			}
+		}
+	}
+	var out []mode.Target
+	for _, t := range by[1:] {
+		if t != nil {
+			out = append(out, *t)
+		}
+	}
+	return out
+}
+
+// offSlots is the slots of tu that stay remembered but are not linked on
+// purpose: the mode does not come back to them on activation.
+func (tu Tune) offSlots() []int {
+	var out []int
+	for _, t := range tu.Slots {
+		if tu.Unlinked || tu.slotOff(t.Slot) {
+			out = append(out, t.Slot)
+		}
+	}
+	return out
+}
+
+// slotOff reports whether slot is listed in Off.
+func (tu Tune) slotOff(slot int) bool {
+	for _, s := range tu.Off {
+		if s == slot {
+			return true
+		}
+	}
+	return false
+}
+
+// tuneWithSlots is the tune to remember after a change on a mode with a
+// target per slot: tuned (the slots linked now) over what prior remembered,
+// so a slot that is not linked keeps its last target and the other slot's
+// memory is never lost. A remembered slot that is not linked now is Off when
+// off says so.
+func tuneWithSlots(prior Tune, tuned []mode.Target, target *mode.Target, off func(slot int) bool) Tune {
+	tu := Tune{Target: cloneTarget(target), Slots: mergeSlots(prior.Slots, tuned)}
+	if tu.Target == nil {
+		tu.Target = cloneTarget(prior.Target)
+	}
 	if len(tuned) > 0 {
-		tu = Tune{Target: cloneTarget(st.Target), Slots: tuned}
-		if tu.Target == nil {
-			tu.Target = cloneTarget(&tuned[len(tuned)-1])
+		if lastTuned := tuned[len(tuned)-1]; tu.Target == nil || !isTuned(tuned, tu.Target.Slot) {
+			tu.Target = cloneTarget(&lastTuned)
 		}
 	} else {
-		tu, _ = e.tuneOf(in.name)
 		tu.Unlinked = true
 	}
+	for _, t := range tu.Slots {
+		if !isTuned(tuned, t.Slot) && off(t.Slot) {
+			tu.Off = append(tu.Off, t.Slot)
+		}
+	}
+	if tu.Unlinked {
+		tu.Off = nil
+	}
+	return tu
+}
+
+func isTuned(tuned []mode.Target, slot int) bool {
+	for _, t := range tuned {
+		if t.Slot == slot {
+			return true
+		}
+	}
+	return false
+}
+
+// rememberSlotsLocked saves what a mode with a target per slot is linked to
+// now. Both slots' last targets are kept, whichever is linked: an unlinked
+// slot stays remembered (for Last and Reconnect) but is not come back to on
+// activation, as after an explicit disconnect. Called with opMu.
+func (e *Engine) rememberSlotsLocked(in *instance) {
+	st := in.m.Status()
+	prior, _ := e.tuneOf(in.name)
+	tu := tuneWithSlots(prior, tunedSlots(st), st.Target, func(int) bool { return true })
 	if err := e.setTune(in.name, tu); err != nil {
 		e.logf(e.now(), "saving the tune of %s: %v", in.name, err)
 	}

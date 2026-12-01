@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app, clock } from '../lib/store.svelte';
-  import { agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeFull, qrzUrl, radioidUrl, sinceSec, sourceDetail, sourceLabel, sourceShort, stripState, who } from '../lib/nowcalling';
-  import { hasSlots } from '../lib/modes';
+  import { agoText, ariaLabel, halvesLabel, slotHalves, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeFull, qrzUrl, radioidUrl, sinceSec, sourceDetail, sourceLabel, sourceShort, stripState, who } from '../lib/nowcalling';
+  import { hasSlots, perSlotActive } from '../lib/modes';
   import type { SheetRow } from '../lib/nowcalling';
   import type { NowCall } from '../lib/types';
   import NowCallingStrip from './NowCallingStrip.svelte';
@@ -11,9 +11,12 @@
   const slots = (c: NowCall) => hasSlots(app.modes.find((m) => m.name === c.kind));
   const st = $derived(stripState(app.nowcalling));
   const now = $derived(clock.now);
+  // The active mode keeps a talkgroup per slot: the bar is two fixed halves, TS1 and TS2, whatever is talking.
+  const split = $derived(!!app.node?.active && perSlotActive(app.modes.find((m) => m.name === app.node?.active), app.node?.mode));
+  const halves = $derived(slotHalves(app.nowcalling));
   let open = $state(false);
   // The strip going away (no history) closes the sheet.
-  $effect(() => { if (st.mode === 'none') open = false; });
+  $effect(() => { if (st.mode === 'none' && !split) open = false; });
 
   const recent = $derived((app.nowcalling?.recent ?? []).slice(0, 5));
   // The details show the talker, or the last one heard while idle.
@@ -45,7 +48,9 @@
   }
 </script>
 
-{#if st.mode === 'talking'}
+{#if split}
+  <NowCallingStrip mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, true), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0) } : null }))} onclick={() => (open = true)} />
+{:else if st.mode === 'talking'}
   <NowCallingStrip mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
 {:else if st.mode === 'idle'}
   <NowCallingStrip mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} onclick={() => (open = true)} />

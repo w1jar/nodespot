@@ -292,7 +292,7 @@ func (e *Engine) Modes() []ModeInfo {
 			Name: sp.Name, Title: sp.Title, TargetLabel: sp.TargetLabel,
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
-			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: tunes[sp.Name].clone().Slots,
+			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
 		}
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)
@@ -815,4 +815,14 @@ func (e *Engine) inputLevelLocked() InputLevel {
 		l.PeakDb, l.RMSDb = e.sx.rx.Levels()
 	}
 	return l
+}
+
+// lastSlotsOf is every slot's remembered target in tu, ordered by slot: the
+// slots remembered, plus the target when a slot of its own is not among them
+// (a tune from before the slots were kept).
+func lastSlotsOf(tu Tune) []mode.Target {
+	if len(tu.Slots) == 0 {
+		return nil
+	}
+	return mergeSlots(tu.Slots, nil)
 }

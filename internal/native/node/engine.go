@@ -560,7 +560,14 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 		if explicit && connErr == nil {
 			tu := Tune{Target: cloneTarget(t)}
 			if _, ok := perSlot(in); ok {
-				tu.Slots = tunedSlots(in.m.Status())
+				// The other slot's remembered target stays, and stays
+				// unlinked if it was.
+				prior, _ := e.tuneOf(n)
+				was := map[int]bool{}
+				for _, s := range prior.offSlots() {
+					was[s] = true
+				}
+				tu = tuneWithSlots(prior, tunedSlots(in.m.Status()), t, func(s int) bool { return was[s] })
 			}
 			saveErr = e.setTune(n, tu)
 		}

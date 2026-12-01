@@ -149,3 +149,59 @@ test('schedule slot: label and conflicts on different slots of a slotted mode', 
   assert.equal(findConflicts({ ...b, slot: 1 }, [a], undefined, ['bm']).length, 1);
   assert.equal(findConflicts({ ...b, slot: undefined }, [a], undefined, ['bm']).length, 1);
 });
+
+// ---- A card with both slots always shown, and the remembered talkgroup of each slot.
+import { lastForSlot, perSlotActive, slotViews } from './modes.ts';
+import { halvesLabel, slotHalves } from './nowcalling.ts';
+import type { NowCalling, Target } from './types';
+
+const tg = (id: string, slot?: number): Target => ({ id, ...(slot ? { slot } : {}) });
+
+test('perSlotActive: both slots in use only', () => {
+  assert.equal(perSlotActive(both, undefined), true);
+  assert.equal(perSlotActive(single, undefined), false);
+  assert.equal(perSlotActive(single, { slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'ready' }] }), true);
+  assert.equal(perSlotActive(undefined, {}), false);
+});
+
+test('lastForSlot: lastSlots first, else last by its slot, no slot counts as TS2', () => {
+  const m = { last: tg('91', 2), lastSlots: [tg('3100', 1), tg('91', 2)] };
+  assert.equal(lastForSlot(m, 1)?.id, '3100');
+  assert.equal(lastForSlot(m, 2)?.id, '91');
+  assert.equal(lastForSlot({ last: tg('91', 1) }, 1)?.id, '91');
+  assert.equal(lastForSlot({ last: tg('91', 1) }, 2), undefined);
+  assert.equal(lastForSlot({ last: tg('91') }, 2)?.id, '91');
+  assert.equal(lastForSlot({ last: tg('91') }, 1), undefined);
+  assert.equal(lastForSlot({}, 1), undefined);
+  assert.equal(lastForSlot(undefined, 2), undefined);
+});
+
+test('slotViews: both rows, linked or with the remembered talkgroup', () => {
+  const st: Pick<ModeStatus, 'slots'> = { slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'connected', target: tg('91', 2) }] };
+  const v = slotViews({ last: tg('91', 2), lastSlots: [tg('3100', 1), tg('91', 2)] }, st);
+  assert.equal(v.length, 2);
+  assert.equal(v[0].linked, undefined);
+  assert.equal(v[0].last?.id, '3100');
+  assert.equal(v[1].linked?.target?.id, '91');
+  const none = slotViews({}, { slots: [] });
+  assert.deepEqual(none.map((x) => [x.slot, x.linked, x.last]), [[1, undefined, undefined], [2, undefined, undefined]]);
+});
+
+const call = (slot: number, call: string): NowCall => ({ id: call, kind: 'bm', call, target: '91', slot, start: '2026-11-21T10:00:00Z', active: true });
+
+test('slotHalves: calls by slot when two run, else the current call by its slot', () => {
+  const a = call(1, 'N0CALL'), b = call(2, 'N0CALL2');
+  const two: NowCalling = { current: b, calls: [a, b], recent: [] };
+  assert.deepEqual(slotHalves(two).map((h) => h.call?.call), ['N0CALL', 'N0CALL2']);
+  assert.deepEqual(slotHalves({ current: a, recent: [] }).map((h) => h.call?.call ?? null), ['N0CALL', null]);
+  assert.deepEqual(slotHalves({ current: b, recent: [] }).map((h) => h.call?.call ?? null), [null, 'N0CALL2']);
+  assert.deepEqual(slotHalves({ current: { ...b, slot: undefined }, recent: [] }).map((h) => h.call?.call ?? null), [null, 'N0CALL2']);
+  assert.deepEqual(slotHalves({ current: null, recent: [a] }).map((h) => h.call), [null, null]);
+  assert.deepEqual(slotHalves(null).map((h) => h.slot), [1, 2]);
+});
+
+test('halvesLabel names both slots', () => {
+  const label = halvesLabel(slotHalves({ current: call(1, 'N0CALL'), recent: [] }), Date.parse('2026-11-21T10:00:05Z'));
+  assert.match(label, /TS1: N0CALL.*00:05/);
+  assert.match(label, /TS2: nobody is talking/);
+});

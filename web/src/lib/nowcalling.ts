@@ -141,6 +141,22 @@ export function stripState(n: NowCalling | null): StripState {
   return last ? { mode: 'idle', call: last } : { mode: 'none' };
 }
 
+/** One half of the Now Calling bar on a per-slot mode: a slot and the call running on it (null when nobody talks). */
+export interface SlotHalf { slot: 1 | 2; call: NowCall | null }
+
+/** The two fixed halves of the bar, TS1 then TS2. A slot's call comes from `calls` (two at once) when present, else from `current` by its slot (none: TS2). */
+export function slotHalves(n: NowCalling | null): SlotHalf[] {
+  const all = n?.calls && n.calls.length > 1 ? n.calls : n?.current ? [n.current] : [];
+  const slotOf = (c: NowCall): 1 | 2 => (c.slot === 1 ? 1 : 2);
+  return ([1, 2] as const).map((slot) => ({ slot, call: all.find((c) => c.active !== false && slotOf(c) === slot) ?? null }));
+}
+
+/** The spoken label of the split bar. */
+export function halvesLabel(h: SlotHalf[], now: number): string {
+  const part = (x: SlotHalf) => (x.call ? `TS${x.slot}: ${mainLine(x.call)}, ${sourceLabel(x.call, true)}, ${mmss(durationSec(x.call, now) ?? 0)}` : `TS${x.slot}: nobody is talking`);
+  return `Now calling: ${h.map(part).join('; ')}. Open details.`;
+}
+
 /** "Last: N0CALL · AllStar · 5 min ago". */
 export function idleLine(c: NowCall, now: number): string {
   return `Last: ${who(c)} · ${sourceShort(c)} · ${agoText(sinceSec(c, now))}`;

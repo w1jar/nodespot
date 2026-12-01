@@ -171,7 +171,7 @@ export interface ModeInfo {
   slot?: number;
   /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */
   last?: Target;
-  /** The remembered talkgroups of the other slots of a mode that holds a talkgroup per slot (besides `last`); reconnected with it. */
+  /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
   lastSlots?: Target[];
   active: boolean; status?: ModeStatus; error?: string;
 }
