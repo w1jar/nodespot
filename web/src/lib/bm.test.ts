@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { alsoStatic, alsoStaticText, groupBySlot, isPinned, keepAvailable, keepLabel, rowGroup, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
+import { alsoStatic, alsoStaticText, groupBySlot, isPinned, keepAvailable, keepLabel, keepText, rowGroup, parseGroup, refreshedText, slotLabel, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -99,5 +99,29 @@ describe('the Static toggle', () => {
     expect(rowGroup({ id: 'N0CALL' })).toBe(0);
     expect(rowGroup({ id: '0' })).toBe(0);
     expect(rowGroup(undefined)).toBe(0);
+  });
+});
+
+describe('keepText', () => {
+  it('shows Static when pinned', () => {
+    expect(keepText('TG 91 · TS1 (static in SelfCare)', true)).toBe('Static');
+    expect(keepText(undefined, true)).toBe('Static');
+  });
+  it('parses the dynamic countdown forms', () => {
+    expect(keepText('TG 91 · TS1 (dynamic, BrandMeister drops it in 12 min)', false)).toBe('Dynamic, drops in 12 min');
+    expect(keepText('Homebrew · TG 91 · TS2 (dynamic, drops in 5 min unless you key up or it is static in SelfCare)', false)).toBe('Dynamic, drops in 5 min');
+  });
+  it('parses the may-have-dropped forms', () => {
+    expect(keepText('TG 91 · TS1 (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)', false)).toBe('Dynamic, may have dropped');
+    expect(keepText('TG 91 · TS1 (dropped; key up to bring it back)', false)).toBe('Dynamic, may have dropped');
+  });
+  it('parses auto-static', () => {
+    expect(keepText('TG 3100 · TS1 (auto-static)', false)).toBe('Auto-static');
+  });
+  it('falls back to Dynamic', () => {
+    expect(keepText(undefined, false)).toBe('Dynamic');
+    expect(keepText('', false)).toBe('Dynamic');
+    expect(keepText('TG 91 · TS1', false)).toBe('Dynamic');
+    expect(keepText('TG 91 · TS1 (static in SelfCare)', false)).toBe('Dynamic');
   });
 });

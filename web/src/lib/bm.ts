@@ -83,3 +83,14 @@ export function alsoStaticText(tgs: readonly number[], name: (tg: number) => str
 /** The accessible name of the pin toggle. */
 export const keepLabel = (slot: number, tg: number, pinned: boolean): string =>
   pinned ? `Remove static TG ${tg} from TS${slot}` : `Make TG ${tg} static on TS${slot}`;
+
+/** The text of the pin toggle: "Static" when pinned, else the state parsed from the node's slot detail ("Dynamic, drops in 12 min", "Dynamic, may have dropped", "Auto-static", or plain "Dynamic"). */
+export function keepText(detail: string | undefined, pinned: boolean): string {
+  if (pinned) return 'Static';
+  const d = (detail ?? '').toLowerCase();
+  if (d.includes('auto-static')) return 'Auto-static';
+  const m = /drops (?:it )?in (\d+) min/.exec(d);
+  if (m) return `Dynamic, drops in ${m[1]} min`;
+  if (d.includes('may have dropped') || d.includes('dropped;')) return 'Dynamic, may have dropped';
+  return 'Dynamic';
+}

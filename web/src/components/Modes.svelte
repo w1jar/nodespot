@@ -9,12 +9,12 @@
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, favoriteSub, favoriteTargetText, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoriteActiveAny, favoriteBlock, favoritesInOrder, findFavorite, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Split, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    validFavName, vocoderBusy, targetLabel, targetTag, slotDetail, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
+    validFavName, vocoderBusy, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
-  import { alsoStatic, alsoStaticText, isPinned, keepAvailable, keepLabel, rowGroup } from '../lib/bm';
+  import { alsoStatic, alsoStaticText, isPinned, keepAvailable, keepLabel, keepText, rowGroup } from '../lib/bm';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -351,7 +351,7 @@
                     {#if keep && bmSt && rowGroup(r.target)}
                       {@const tg = rowGroup(r.target)}
                       {@const pinned = isPinned(bmSt, r.slot, tg)}
-                      <button type="button" class="btn btn-sm shrink-0 {pinned ? 'border-accent text-accent' : ''}" disabled={!bmSt.keySet || keepBusy[r.slot]} data-testid="slot-keep" aria-pressed={pinned} aria-label={keepLabel(r.slot, tg, pinned)} title={keepLabel(r.slot, tg, pinned)} onclick={() => toggleKeep(r.slot, tg, pinned)}>{#if pinned}<Lock size={12} aria-hidden="true" />{:else}<LockOpen size={12} aria-hidden="true" />{/if}Static</button>
+                      <button type="button" class="btn btn-sm shrink-0 {pinned ? 'border-accent text-accent' : ''}" disabled={!bmSt.keySet || keepBusy[r.slot]} data-testid="slot-keep" aria-pressed={pinned} aria-label={keepLabel(r.slot, tg, pinned)} title={keepLabel(r.slot, tg, pinned)} onclick={() => toggleKeep(r.slot, tg, pinned)}>{#if pinned}<Lock size={12} aria-hidden="true" />{:else}<LockOpen size={12} aria-hidden="true" />{/if}{keepText(r.detail, pinned)}</button>
                       {#if !bmSt.keySet}<button type="button" class="text-xs underline hover:no-underline" data-testid="slot-keep-key" onclick={revealBmKey}>Set API key</button>{/if}
                     {/if}
                   </div>
@@ -368,7 +368,7 @@
                     {#if also}<p class="break-words text-xs text-muted" data-testid="slot-also-static">{also}</p>{/if}
                   {/if}
                 {/if}
-                {#if slotDetail(r)}<p class="break-words text-xs text-muted" data-testid="slot-detail">{slotDetail(r)}</p>{/if}
+                {#if r.state !== 'connected' && r.detail?.trim()}<p class="break-words text-xs {r.state === 'error' ? 'text-danger' : 'text-muted'}" data-testid="slot-detail">{r.detail}</p>{/if}
               </div>
               {:else}
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
