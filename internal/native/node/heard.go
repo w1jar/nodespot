@@ -18,10 +18,14 @@ type heardLog struct {
 }
 
 // start records that t started talking on m.
-func (h *heardLog) start(m string, t mode.Talker) {
+func (h *heardLog) start(m string, t mode.Talker) { h.startSlot(m, -1, t) }
+
+// startSlot is start for a mode with a call per slot: slot (1 or 2) ends
+// only the open call on that slot; -1 ends m's open call whatever its slot.
+func (h *heardLog) startSlot(m string, slot int, t mode.Talker) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if i := h.open(m); i >= 0 {
+	if i := h.open(m, slot); i >= 0 {
 		c := &h.calls[i]
 		if c.Callsign == t.Callsign && c.ID == t.ID {
 			// The same talker again (an update): refresh the details.
@@ -39,18 +43,28 @@ func (h *heardLog) start(m string, t mode.Talker) {
 	}
 }
 
-// end closes m's open call.
+// end closes m's open calls.
 func (h *heardLog) end(m string, at time.Time) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if i := h.open(m); i >= 0 {
+	for i := h.open(m, -1); i >= 0; i = h.open(m, -1) {
 		h.finish(i, at)
 	}
 }
 
-func (h *heardLog) open(m string) int {
+// endSlot closes m's open call on slot (any slot with -1).
+func (h *heardLog) endSlot(m string, slot int, at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if i := h.open(m, slot); i >= 0 {
+		h.finish(i, at)
+	}
+}
+
+// open is the index of m's newest open call on slot (any slot with -1).
+func (h *heardLog) open(m string, slot int) int {
 	for i := len(h.calls) - 1; i >= 0; i-- {
-		if h.calls[i].Mode == m && h.calls[i].End.IsZero() {
+		if h.calls[i].Mode == m && h.calls[i].End.IsZero() && (slot < 0 || h.calls[i].Slot == slot) {
 			return i
 		}
 	}

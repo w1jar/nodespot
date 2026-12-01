@@ -137,7 +137,8 @@ export const api = {
   /** Makes `mode` the active one (and connects `t` when given); an empty mode makes the node idle. */
   select: (mode: string, t?: TargetBody) => req<NodeJSON>('POST', '/select', { mode, ...(t ?? {}) }),
   connect: (t: TargetBody) => req<NodeJSON>('POST', '/connect', t),
-  disconnect: () => req<NodeJSON>('POST', '/disconnect'),
+  /** Drops every link, or only `slot` (1 or 2) of a mode that holds a talkgroup per slot. */
+  disconnect: (slot?: number) => req<NodeJSON>('POST', '/disconnect', slot === 1 || slot === 2 ? { slot } : undefined),
   heard: (limit = 50) => req<Heard[]>('GET', `/heard?limit=${limit}`),
   radio: () => req<RadioLevels>('GET', '/radio'),
   setRadio: (p: { rxVolume?: number; txVolume?: number; rxBoost?: boolean }) => req<RadioLevels>('PUT', '/radio', p),

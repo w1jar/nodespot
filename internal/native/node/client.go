@@ -189,8 +189,18 @@ func (c *Client) Connect(ctx context.Context, t mode.Target) (Status, error) {
 
 // Disconnect drops the active mode's link.
 func (c *Client) Disconnect(ctx context.Context) (Status, error) {
+	return c.DisconnectSlot(ctx, 0)
+}
+
+// DisconnectSlot drops the active mode's link on slot (1 or 2) only, or
+// every link with slot 0.
+func (c *Client) DisconnectSlot(ctx context.Context, slot int) (Status, error) {
 	var out Status
-	err := c.Call(ctx, OpDisconnect, nil, &out)
+	var args any
+	if slot != 0 {
+		args = map[string]int{"slot": slot}
+	}
+	err := c.Call(ctx, OpDisconnect, args, &out)
 	return out, err
 }
 

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -205,20 +206,58 @@ type Expiry struct {
 	Keyed time.Time
 }
 
-// BMExpiry is when the connected talkgroup is expected to drop. ok is false
-// when it is not a dynamic of a BrandMeister Homebrew connection (not
-// connected, a private call, a static or auto-static of the last profile, or
-// no key-up or tune is known to count from).
+// BMExpiry is when the connected talkgroup (the one tuned last, with a tune
+// per slot) is expected to drop. ok is false when it is not a dynamic of a
+// BrandMeister Homebrew connection (not connected, a private call, a static
+// or auto-static of the last profile, or no key-up or tune is known to count
+// from).
 func (m *Mode) BMExpiry() (x Expiry, ok bool) {
-	if m.d.name != mode.BM || !m.dynamic {
-		return x, false
-	}
-	if st := m.Status(); st.State != mode.StateConnected || st.Target == nil {
+	if !m.bmExpiring() {
 		return x, false
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	nt := m.nt
+	return m.expiryLocked(m.nt)
+}
+
+// BMExpiries is BMExpiry for every linked slot: one per slot with a tune
+// per slot, else at most the one of BMExpiry. Ordered by slot.
+func (m *Mode) BMExpiries() []Expiry {
+	if !m.bmExpiring() {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	nts := []ctl.Target{m.nt}
+	if m.perSlot {
+		nts = nts[:0]
+		for s := 1; s <= 2; s++ {
+			if st, ok := m.tunes[s]; ok {
+				nts = append(nts, st.nt)
+			}
+		}
+	}
+	var out []Expiry
+	for _, nt := range nts {
+		if x, ok := m.expiryLocked(nt); ok {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// bmExpiring reports whether the mode is a connected BrandMeister Homebrew
+// connection, the only kind with expiring dynamics.
+func (m *Mode) bmExpiring() bool {
+	if m.d.name != mode.BM || !m.dynamic {
+		return false
+	}
+	st := m.Base.Status()
+	return st.State == mode.StateConnected && st.Target != nil
+}
+
+// expiryLocked is the expiry of network target nt. Called with mu.
+func (m *Mode) expiryLocked(nt ctl.Target) (x Expiry, ok bool) {
 	if nt.Private || nt.TG == 0 {
 		return x, false
 	}
@@ -306,23 +345,9 @@ func (m *Mode) statusDetail(st mode.Status) string {
 	if m.dynamic && st.State == mode.StateConnected && st.Target != nil {
 		m.mu.Lock()
 		nt := m.nt
-		var text string
-		if !nt.Private && nt.TG != 0 {
-			text = m.dyn.text(nt.TG, nt.Slot, m.Now())
-		}
 		m.mu.Unlock()
-		if text != "" {
+		if text := m.dynDetail(nt); text != "" {
 			d = text
-			if m.env.RFBothSlots && (nt.Slot == 1 || nt.Slot == 2) {
-				// Both slots are in use: name the slot of this target.
-				tg := fmt.Sprintf("TG %d", nt.TG)
-				d = strings.Replace(d, tg, tg+" · TS"+strconv.Itoa(nt.Slot), 1)
-			}
-			if n := m.tgName(strconv.FormatUint(uint64(nt.TG), 10)); n != "" {
-				// The name follows the number; the dynamic text goes on as before.
-				tg := fmt.Sprintf("TG %d", nt.TG)
-				d = strings.Replace(d, tg, tg+" "+n, 1)
-			}
 		}
 	}
 	if c := m.connName(); c != "" && st.State != mode.StateIdle {
@@ -332,4 +357,72 @@ func (m *Mode) statusDetail(st mode.Status) string {
 		return c + " · " + d
 	}
 	return d
+}
+
+// dynDetail is the dynamic timer's line for network target nt, with the
+// slot (both slots in use) and the talkgroup name after the number; "" for
+// a private call or no talkgroup.
+func (m *Mode) dynDetail(nt ctl.Target) string {
+	if nt.Private || nt.TG == 0 {
+		return ""
+	}
+	m.mu.Lock()
+	d := m.dyn.text(nt.TG, nt.Slot, m.Now())
+	m.mu.Unlock()
+	tg := fmt.Sprintf("TG %d", nt.TG)
+	if m.env.RFBothSlots && (nt.Slot == 1 || nt.Slot == 2) {
+		// Both slots are in use: name the slot of this target.
+		d = strings.Replace(d, tg, tg+" · TS"+strconv.Itoa(nt.Slot), 1)
+	}
+	if n := m.tgName(strconv.FormatUint(uint64(nt.TG), 10)); n != "" {
+		// The name follows the number; the dynamic text goes on as before.
+		d = strings.Replace(d, tg, tg+" "+n, 1)
+	}
+	return d
+}
+
+// slotStatus is Status.Slots of a mode with a tune per slot: TS1 and TS2,
+// each with its own target, state, detail and talker. st is the mode's
+// status.
+func (m *Mode) slotStatus(st mode.Status) []mode.SlotStatus {
+	m.mu.Lock()
+	tunes := make(map[int]slotTune, len(m.tunes))
+	for k, v := range m.tunes {
+		tunes[k] = v
+	}
+	m.mu.Unlock()
+	out := make([]mode.SlotStatus, 0, 2)
+	for s := 1; s <= 2; s++ {
+		ss := mode.SlotStatus{Slot: s}
+		for i := range st.Talkers {
+			if st.Talkers[i].Slot == s {
+				tk := st.Talkers[i]
+				ss.Talker = &tk
+			}
+		}
+		tu, ok := tunes[s]
+		if !ok {
+			switch st.State {
+			case mode.StateConnected, mode.StateConnecting, mode.StateReady:
+				ss.State = mode.StateReady
+			default:
+				ss.State = st.State
+			}
+			out = append(out, ss)
+			continue
+		}
+		t := tu.t
+		ss.Target, ss.State = &t, st.State
+		switch {
+		case st.State != mode.StateConnected:
+			ss.Detail = st.Detail
+		case m.dynamic:
+			ss.Detail = m.dynDetail(tu.nt)
+		}
+		if ss.Detail == "" && st.State == mode.StateConnected {
+			ss.Detail = m.describe(t)
+		}
+		out = append(out, ss)
+	}
+	return out
 }

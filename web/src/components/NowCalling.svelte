@@ -18,6 +18,8 @@
   const recent = $derived((app.nowcalling?.recent ?? []).slice(0, 5));
   // The details show the talker, or the last one heard while idle.
   const shown = $derived(st.mode === 'none' ? null : st.call);
+  // Two calls at once (one per slot): the sheet lists both, in slot order.
+  const both = $derived(st.mode === 'talking' && st.calls ? st.calls : shown ? [shown] : []);
   const startedAt = (c: NowCall) => new Date(c.start).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const lenOf = (c: NowCall) => durText(durationSec(c, now));
 
@@ -44,12 +46,12 @@
 </script>
 
 {#if st.mode === 'talking'}
-  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
+  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} secs={mmss(durationSec(st.call, now) ?? 0)} onclick={() => (open = true)} />
 {:else if st.mode === 'idle'}
   <NowCallingStrip mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} onclick={() => (open = true)} />
 {/if}
 
-<NowCallingSheet bind:open title={st.mode === 'talking' ? 'Now calling' : 'Last heard'} rows={shown ? rowsOf(shown) : []} links={shown ? linksOf(shown) : []}>
+<NowCallingSheet bind:open title={st.mode === 'talking' ? 'Now calling' : 'Last heard'} rows={both.flatMap(rowsOf)} links={both.flatMap(linksOf)}>
   {#if shown && noModeNote(shown)}<p class="badge border-warn text-warn" data-testid="nc-sheet-note">{noModeNote(shown)}</p>{/if}
   <section aria-label="Recent">
     <h3 class="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Recent</h3>

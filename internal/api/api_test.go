@@ -694,6 +694,14 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	if _, _, d, _ := as.Counts(); d != 1 {
 		t.Fatalf("disconnects: %d", d)
 	}
+	// A slot goes to the node; a mode with one target and no slot drops it.
+	if c := e.do("op", "POST", "/api/disconnect", map[string]int{"slot": 1}, &n); c != 200 {
+		t.Fatal(c, n)
+	}
+	if _, _, d, _ := as.Counts(); d != 2 {
+		t.Fatalf("disconnects: %d", d)
+	}
+	expectErr(t, e, "op", "POST", "/api/disconnect", map[string]int{"slot": 3}, 400, "bad_request")
 
 	// one radio, one mode: selecting BM stops AllStar
 	if c := e.do("op", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &n); c != 200 || n.Active != mode.BM {

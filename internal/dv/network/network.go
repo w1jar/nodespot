@@ -94,6 +94,16 @@ type Forgetter interface {
 	Forget(ctx context.Context) error
 }
 
+// SlotUnlinker is implemented by a network that keeps one target per slot
+// (the Homebrew client on both slots of a duplex hat): a Tune with a slot
+// replaces only that slot's target, and these drop one slot's target and
+// leave the other. UnlinkSlot tells the master (a kerchunk to the unlink
+// talkgroup on that slot); ForgetSlot sends nothing, like Forget.
+type SlotUnlinker interface {
+	UnlinkSlot(ctx context.Context, slot int) error
+	ForgetSlot(ctx context.Context, slot int) error
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

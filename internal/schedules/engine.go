@@ -65,11 +65,13 @@ type Store interface {
 // the active one) and links it to target; Disconnect drops the link of mode
 // (target "" or the linked one). Linked reports whether mode is active and
 // linked (or linking) to target ("" matches any target); known is false
-// when the node cannot be reached.
+// when the node cannot be reached. slot is the schedule's Slot: 1 or 2 puts
+// the target on that DMR slot, and Disconnect and Linked look at that slot
+// only on a mode with a talkgroup per slot; 0 is the mode's own.
 type Linker interface {
-	Connect(ctx context.Context, mode, target string) error
-	Disconnect(ctx context.Context, mode, target string) error
-	Linked(mode, target string) (linked bool, known bool)
+	Connect(ctx context.Context, mode, target string, slot int) error
+	Disconnect(ctx context.Context, mode, target string, slot int) error
+	Linked(mode, target string, slot int) (linked bool, known bool)
 }
 
 // Engine executes schedules. Create it with a struct literal (Store and
@@ -764,7 +766,7 @@ func (e *Engine) cmdCtx(ctx context.Context) (context.Context, context.CancelFun
 func (e *Engine) exec(ctx context.Context, it item) (string, bool) {
 	s := it.s
 	if it.key.kind == 'c' {
-		linked, known := e.Linker.Linked(s.Mode, s.Target)
+		linked, known := e.Linker.Linked(s.Mode, s.Target, s.Slot)
 		if !known {
 			return "error: node not available", false
 		}
@@ -773,14 +775,14 @@ func (e *Engine) exec(ctx context.Context, it item) (string, bool) {
 		}
 		c, cancel := e.cmdCtx(ctx)
 		defer cancel()
-		if err := e.Linker.Connect(c, s.Mode, s.Target); err != nil {
+		if err := e.Linker.Connect(c, s.Mode, s.Target, s.Slot); err != nil {
 			e.logf("schedule %d: connect %s %s: %v", s.ID, s.Mode, s.Target, err)
 			return "error: " + err.Error(), false
 		}
 		e.logf("schedule %d: connected %s %s", s.ID, s.Mode, s.Target)
 		return "ok", true
 	}
-	linked, known := e.Linker.Linked(s.Mode, s.Target)
+	linked, known := e.Linker.Linked(s.Mode, s.Target, s.Slot)
 	if !known {
 		return "error: node not available", false
 	}
@@ -789,7 +791,7 @@ func (e *Engine) exec(ctx context.Context, it item) (string, bool) {
 	}
 	c, cancel := e.cmdCtx(ctx)
 	defer cancel()
-	if err := e.Linker.Disconnect(c, s.Mode, s.Target); err != nil {
+	if err := e.Linker.Disconnect(c, s.Mode, s.Target, s.Slot); err != nil {
 		e.logf("schedule %d: disconnect %s %s: %v", s.ID, s.Mode, s.Target, err)
 		return "error: " + err.Error(), false
 	}

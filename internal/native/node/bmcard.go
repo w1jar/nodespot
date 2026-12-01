@@ -249,7 +249,8 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 // drop of slot cleared the talkgroup it is linked to: BrandMeister no longer
 // routes it, so the mode would only show a link that is gone. The tune stays
 // for Last and Reconnect. Another slot, or no linked group talkgroup, changes
-// nothing. Called without opMu (it takes it).
+// nothing; with a talkgroup per slot only the dropped slot is unlinked.
+// Called without opMu (it takes it).
 func (e *Engine) bmUnlinkDropped(ctx context.Context, slot int) {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
@@ -259,11 +260,17 @@ func (e *Engine) bmUnlinkDropped(ctx context.Context, slot int) {
 	e.mu.Lock()
 	in := e.modes[mode.BM]
 	e.mu.Unlock()
-	_, cur, linked, ok := e.bmGroup(in)
+	_, cur, linked, ok := e.bmGroupOn(in, slot)
 	if !ok || linked != slot {
 		return
 	}
-	if err := e.bmUnlinkLocked(ctx, in); err != nil {
+	var err error
+	if _, per := perSlot(in); per {
+		err = e.bmUnlinkSlotLocked(ctx, in, slot)
+	} else {
+		err = e.bmUnlinkLocked(ctx, in)
+	}
+	if err != nil {
 		if err != errNoQuiet {
 			e.log.Warn("BrandMeister: could not disconnect after dropping dynamics", "err", err)
 		}

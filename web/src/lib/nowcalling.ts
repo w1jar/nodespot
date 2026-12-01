@@ -131,11 +131,12 @@ export function sinceSec(c: NowCall, now: number): number {
   return Number.isFinite(t) ? Math.max(0, (now - t) / 1000) : 0;
 }
 
-export type StripState = { mode: 'none' } | { mode: 'talking'; call: NowCall } | { mode: 'idle'; call: NowCall };
+/** `calls` is set only while two calls run at once (one per DMR slot), ordered by slot. */
+export type StripState = { mode: 'none' } | { mode: 'talking'; call: NowCall; calls?: NowCall[] } | { mode: 'idle'; call: NowCall };
 
 /** What the strip shows: the talker, else the last one heard, else nothing. */
 export function stripState(n: NowCalling | null): StripState {
-  if (n?.current) return { mode: 'talking', call: n.current };
+  if (n?.current) return n.calls && n.calls.length > 1 ? { mode: 'talking', call: n.current, calls: n.calls } : { mode: 'talking', call: n.current };
   const last = n?.recent?.[0];
   return last ? { mode: 'idle', call: last } : { mode: 'none' };
 }
@@ -147,6 +148,7 @@ export function idleLine(c: NowCall, now: number): string {
 
 /** The spoken label of the strip button. */
 export function ariaLabel(s: StripState, now: number): string {
+  if (s.mode === 'talking' && s.calls) return `Now calling: ${s.calls.map((c) => `${mainLine(c)}, ${sourceLabel(c, true)}, ${mmss(durationSec(c, now) ?? 0)}`).join('; ')}. Open details.`;
   if (s.mode === 'talking') return `Now calling: ${mainLine(s.call)}, ${sourceLabel(s.call)}, ${mmss(durationSec(s.call, now) ?? 0)}. Open details.${noModeNote(s.call) ? ` ${noModeNote(s.call)}.` : ''}`;
   if (s.mode === 'idle') return `${idleLine(s.call, now)}. Open recent calls.`;
   return '';

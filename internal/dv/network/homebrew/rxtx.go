@@ -10,6 +10,15 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
 
+// rxKey is the index of a call on slot in rx: the slot with dualSlot (the
+// two slots carry calls at once), else 0.
+func (n *Net) rxKey(slot int) int {
+	if n.dualSlot && (slot == 1 || slot == 2) {
+		return slot
+	}
+	return 0
+}
+
 // handleDMRD turns a received DMRD packet into Sink callbacks.
 func (n *Net) handleDMRD(p []byte) {
 	d, ok := parseDMRD(p)
@@ -29,36 +38,37 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
-	if n.rxCall != nil && n.rxCall.slot != d.Slot {
+	k := n.rxKey(d.Slot)
+	if cur := n.rx[k]; cur != nil && cur.slot != d.Slot {
 		// a call is in progress on the other slot: a stray packet must not
 		// end or replace it
 		n.mu.Unlock()
 		return
 	}
 	var hdr *network.CallHeader
-	if n.rxCall == nil || n.rxCall.stream != d.Stream {
-		old := n.rxCall
+	if n.rx[k] == nil || n.rx[k].stream != d.Stream {
+		old := n.rx[k]
 		n.nextCall++
-		n.rxCall = &rxState{stream: d.Stream, slot: d.Slot, id: n.nextCall, rx: dmr.NewRX()}
+		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, id: n.nextCall, rx: dmr.NewRX()}
 		if old != nil {
 			n.mu.Unlock()
 			sink.End(old.id)
 			n.mu.Lock()
-			if n.rxCall == nil || n.rxCall.stream != d.Stream {
+			if n.rx[k] == nil || n.rx[k].stream != d.Stream {
 				n.mu.Unlock()
 				return
 			}
 		}
 		if d.FrameTyp == ftDataSync && d.DType == dtTerminator {
 			// stray terminator of a call we never heard
-			n.rxCall = nil
+			n.rx[k] = nil
 			n.mu.Unlock()
 			return
 		}
-		hdr = &network.CallHeader{Call: n.rxCall.id, Src: strconv.FormatUint(uint64(d.Src), 10),
+		hdr = &network.CallHeader{Call: n.rx[k].id, Src: strconv.FormatUint(uint64(d.Src), 10),
 			SrcID: d.Src, TG: d.Dst, Slot: d.Slot, Private: d.Private}
 	}
-	rc := n.rxCall
+	rc := n.rx[k]
 	end := d.FrameTyp == ftDataSync && d.DType == dtTerminator
 	burst := dmr.Burst(d.Payload)
 	res := rc.rx.Push(dmr.FrameType(d.FrameTyp), uint8(d.DType), &burst)
@@ -69,12 +79,12 @@ func (n *Net) handleDMRD(p []byte) {
 	}
 	if end || res.End {
 		end = true
-		n.rxCall = nil
-		if n.rxTimer != nil {
-			n.rxTimer.Stop()
+		n.rx[k] = nil
+		if n.rxTimer[k] != nil {
+			n.rxTimer[k].Stop()
 		}
 	} else {
-		n.armRXLocked(rc)
+		n.armRXLocked(k, rc)
 	}
 	n.mu.Unlock()
 	if hdr != nil {
@@ -89,50 +99,59 @@ func (n *Net) handleDMRD(p []byte) {
 }
 
 // dropUntunedLocked reports whether d is a group call to drop: DMR - Other
-// tuned to a talkgroup hears only that talkgroup. Private calls and any
-// other mode or an untuned network pass.
+// tuned to a talkgroup hears only that talkgroup (with dualSlot, the one of
+// d's slot when that slot is tuned). Private calls and any other mode or an
+// untuned network pass.
 func (n *Net) dropUntunedLocked(d dmrd) bool {
 	t := n.target
+	if n.dualSlot && (d.Slot == 1 || d.Slot == 2) && n.slotT[d.Slot] != nil {
+		t = n.slotT[d.Slot]
+	}
 	if n.mode != ctl.ModeDMR || t == nil || t.Private || t.TG == 0 {
 		return false
 	}
 	return !d.Private && d.Dst != t.TG
 }
 
-// armRXLocked (re)starts the lost-end timer for rc.
-func (n *Net) armRXLocked(rc *rxState) {
-	if n.rxTimer != nil {
-		n.rxTimer.Stop()
+// armRXLocked (re)starts the lost-end timer for rc, the call at index k.
+func (n *Net) armRXLocked(k int, rc *rxState) {
+	if n.rxTimer[k] != nil {
+		n.rxTimer[k].Stop()
 	}
 	stream := rc.stream
-	n.rxTimer = time.AfterFunc(n.rxTO, func() {
+	n.rxTimer[k] = time.AfterFunc(n.rxTO, func() {
 		n.mu.Lock()
-		if n.rxCall == nil || n.rxCall.stream != stream {
+		if n.rx[k] == nil || n.rx[k].stream != stream {
 			n.mu.Unlock()
 			return
 		}
 		n.mu.Unlock()
-		n.endRX(stream)
+		n.endRX(k, stream)
 	})
 }
 
-// endRX ends the current received call (any if stream==0, else only that
-// stream) and tells the sink.
-func (n *Net) endRX(stream uint32) {
+// endRX ends the received call at index k (every one if k < 0; any stream
+// if stream==0, else only that stream) and tells the sink.
+func (n *Net) endRX(k int, stream uint32) {
+	var ended []uint64
 	n.mu.Lock()
-	rc := n.rxCall
 	sink := n.sink
-	if rc == nil || (stream != 0 && rc.stream != stream) {
-		n.mu.Unlock()
-		return
-	}
-	n.rxCall = nil
-	if n.rxTimer != nil {
-		n.rxTimer.Stop()
+	for i := range n.rx {
+		rc := n.rx[i]
+		if (k >= 0 && i != k) || rc == nil || (stream != 0 && rc.stream != stream) {
+			continue
+		}
+		n.rx[i] = nil
+		if n.rxTimer[i] != nil {
+			n.rxTimer[i].Stop()
+		}
+		ended = append(ended, rc.id)
 	}
 	n.mu.Unlock()
 	if sink != nil {
-		sink.End(rc.id)
+		for _, id := range ended {
+			sink.End(id)
+		}
 	}
 }
 
@@ -170,8 +189,12 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	}
 	dst := h.TG
 	private := h.Private
-	if dst == 0 && n.target != nil {
-		dst, private = n.target.TG, n.target.Private
+	t := n.target
+	if n.dualSlot && (h.Slot == 1 || h.Slot == 2) && n.slotT[h.Slot] != nil {
+		t = n.slotT[h.Slot]
+	}
+	if dst == 0 && t != nil {
+		dst, private = t.TG, t.Private
 	}
 	tx := n.newTXLocked(h.Call, src, dst, private)
 	tx.slot = n.slot

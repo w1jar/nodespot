@@ -397,18 +397,34 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request, u store.U
 }
 
 // handleDisconnect drops the active mode's link (the mode stays active).
+// An optional body {"slot": 1|2} drops one slot's talkgroup only, on a DMR
+// mode with a talkgroup per slot; no body, or slot 0, drops every link.
 func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.nodeReady(w) {
 		return
 	}
+	var in struct {
+		Slot int `json:"slot"`
+	}
+	if !decode(w, r, &in, true) {
+		return
+	}
+	if in.Slot < 0 || in.Slot > 2 {
+		writeErr(w, http.StatusBadRequest, "bad_request", "slot must be 1 or 2 (0 or none: every slot)")
+		return
+	}
 	ctx, cancel := nodeCtx(r)
 	defer cancel()
-	st, err := s.d.Node.Disconnect(ctx)
+	st, err := s.d.Node.DisconnectSlot(ctx, in.Slot)
 	if err != nil {
 		s.nodeErr(w, err)
 		return
 	}
-	s.audit(u, "node.disconnect", map[string]any{"mode": st.Active})
+	detail := map[string]any{"mode": st.Active}
+	if in.Slot != 0 {
+		detail["slot"] = in.Slot
+	}
+	s.audit(u, "node.disconnect", detail)
 	s.adopt(st)
 	s.manualSchedules(st.Active, "disconnect by "+u.Username)
 	writeJSON(w, 200, s.nodeJSON())

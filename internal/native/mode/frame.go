@@ -72,6 +72,15 @@ type Retuner interface {
 	OnRetune(f func(t *Target))
 }
 
+// SlotRetuner is a Retuner that keeps one target per slot (a DMR mode on
+// both slots of a duplex hat). The node prefers it to OnRetune.
+type SlotRetuner interface {
+	// OnSlotRetune sets f, called after the mode retuned slot (1 or 2; 0
+	// when the mode has one target) from RF with the slot's new target, or
+	// with nil after the slot unlinked. f must not block.
+	OnSlotRetune(f func(slot int, t *Target))
+}
+
 // SlotBlockedError is a tune the mode refuses because of the slot (a
 // talkgroup that is static on the other slot, or a slot that is switched
 // off). Its text is the message for the operator, shown as it is.

@@ -41,6 +41,20 @@ func (e *Engine) bmLinked(in *instance) (t bmTarget, cur mode.Target, slot int, 
 
 // bmGroup is bmLinked without the API key: the profile is public.
 func (e *Engine) bmGroup(in *instance) (t bmTarget, cur mode.Target, slot int, ok bool) {
+	return e.bmGroupFor(in, func(st mode.Status) *mode.Target { return st.Target })
+}
+
+// bmGroupOn is bmGroup for the target linked on one slot of a mode with a
+// talkgroup per slot (the mode's single target otherwise).
+func (e *Engine) bmGroupOn(in *instance, slot int) (t bmTarget, cur mode.Target, bslot int, ok bool) {
+	if _, per := perSlot(in); !per {
+		return e.bmGroup(in)
+	}
+	return e.bmGroupFor(in, func(st mode.Status) *mode.Target { return slotTarget(st, slot) })
+}
+
+// bmGroupFor is bmGroup for the target pick chooses from the status.
+func (e *Engine) bmGroupFor(in *instance, pick func(mode.Status) *mode.Target) (t bmTarget, cur mode.Target, slot int, ok bool) {
 	if in == nil || in.name != mode.BM || !in.running {
 		return
 	}
@@ -51,10 +65,11 @@ func (e *Engine) bmGroup(in *instance) (t bmTarget, cur mode.Target, slot int, o
 		return
 	}
 	st := in.m.Status()
-	if st.State != mode.StateConnected || st.Target == nil {
+	tg := pick(st)
+	if st.State != mode.StateConnected || tg == nil {
 		return
 	}
-	cur = *st.Target
+	cur = *tg
 	if tg, err := strconv.Atoi(cur.ID); err != nil || tg < 1 || cur.Private || cur.Incoming || cur.App {
 		return
 	}
@@ -102,8 +117,17 @@ func bmSlotName(slot int) string {
 
 // bmBeforeTune is called by a tune of the active mode in to t, before the
 // mode connects. When the BrandMeister mode is linked to a different
-// talkgroup or slot, it drops the old slot's dynamics through the API.
+// talkgroup or slot, it drops the old slot's dynamics through the API. A
+// mode with a talkgroup per slot drops only the slot being retuned, when
+// that slot is linked to a different talkgroup: the other slot stays.
 func (e *Engine) bmBeforeTune(ctx context.Context, in *instance, t *mode.Target) {
+	if _, per := perSlot(in); per && t != nil {
+		bt, cur, slot, ok := e.bmGroupOn(in, t.Slot)
+		if ok && bt.key != "" && (cur.ID != t.ID || cur.Private != t.Private) {
+			e.bmDrop(ctx, bt, slot)
+		}
+		return
+	}
 	bt, cur, slot, ok := e.bmLinked(in)
 	if !ok || t == nil {
 		return

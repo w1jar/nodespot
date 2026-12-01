@@ -365,7 +365,9 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
-	if r, ok := m.(mode.Retuner); ok {
+	if r, ok := m.(mode.SlotRetuner); ok {
+		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
+	} else if r, ok := m.(mode.Retuner); ok {
 		r.OnRetune(func(t *mode.Target) { go e.retuned(in, t) })
 	}
 	var bg sync.WaitGroup
@@ -426,13 +428,18 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 			active := e.active == in
 			e.mu.Unlock()
 			if active {
+				// A mode with a talkgroup per slot has a call per slot.
+				slot := -1
+				if _, per := perSlot(in); per && ev.Talker != nil && (ev.Talker.Slot == 1 || ev.Talker.Slot == 2) {
+					slot = ev.Talker.Slot
+				}
 				switch ev.Kind {
 				case mode.EventTalkStart:
 					if ev.Talker != nil {
-						e.heard.start(in.name, *ev.Talker)
+						e.heard.startSlot(in.name, slot, *ev.Talker)
 					}
 				case mode.EventTalkEnd:
-					e.heard.end(in.name, ev.At)
+					e.heard.endSlot(in.name, slot, ev.At)
 				}
 			}
 			e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev})
@@ -526,6 +533,7 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	explicit := t != nil
 	if !explicit && old != in {
 		t = e.lastTarget(n) // activated: pick up where it was
+		e.connectOtherSlots(ctx, in)
 	}
 	t = e.withSlot(in, t)
 	var connErr error
@@ -550,11 +558,31 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	var saveErr error
 	if persist {
 		if explicit && connErr == nil {
-			saveErr = e.setTune(n, Tune{Target: cloneTarget(t)})
+			tu := Tune{Target: cloneTarget(t)}
+			if _, ok := perSlot(in); ok {
+				tu.Slots = tunedSlots(in.m.Status())
+			}
+			saveErr = e.setTune(n, tu)
 		}
 		saveErr = errors.Join(saveErr, e.persistActive(&Selection{Mode: n}))
 	}
 	return errors.Join(connErr, saveErr)
+}
+
+// connectOtherSlots connects, on activation, the remembered targets of the
+// slots other than the one tuned last (a mode with a talkgroup per slot,
+// on both slots of a duplex hat). A failure is logged: the mode is active
+// anyway. Called with opMu.
+func (e *Engine) connectOtherSlots(ctx context.Context, in *instance) {
+	if _, ok := perSlot(in); !ok || !in.env.RFBothSlots || in.env.RFSlot != 0 {
+		return
+	}
+	for _, st := range e.lastSlots(in.name) {
+		t := e.withSlot(in, &st)
+		if err := in.m.Connect(ctx, *t); err != nil {
+			e.logf(e.now(), "connecting %s on TS%d: %v", in.name, t.Slot, err)
+		}
+	}
 }
 
 // retuned remembers a target change the mode made itself (an RF call to
@@ -581,7 +609,8 @@ func (e *Engine) retunedLocked(in *instance, t *mode.Target) {
 		// Like an explicit Disconnect: keep the target for "Last" and
 		// Reconnect, but do not come back to it on activation.
 		kept, _ := e.tuneOf(in.name)
-		if err := e.setTune(in.name, Tune{Target: kept.Target, Unlinked: true}); err != nil {
+		kept.Unlinked = true
+		if err := e.setTune(in.name, kept); err != nil {
 			e.logf(e.now(), "saving the tune of %s: %v", in.name, err)
 		}
 	case t != nil && now != nil && now.ID == t.ID:
@@ -599,31 +628,6 @@ func (e *Engine) resetRadioLocked() {
 	e.sx.netPlaying, e.sx.prebufAt = false, time.Time{}
 	e.sx.netDropped = 0
 	e.sx.modeAGC.Reset()
-}
-
-// Disconnect drops the active mode's link. The mode stays active.
-func (e *Engine) Disconnect(ctx context.Context) error {
-	e.opMu.Lock()
-	defer e.opMu.Unlock()
-	e.mu.Lock()
-	in := e.active
-	e.mu.Unlock()
-	if in == nil {
-		return errors.New("no mode is active")
-	}
-	quiet, qerr := e.bmQuietDisconnect(ctx, in)
-	if qerr != nil {
-		return fmt.Errorf("disconnecting %s: %w", in.name, qerr)
-	}
-	if !quiet {
-		if err := in.m.Disconnect(ctx); err != nil {
-			return fmt.Errorf("disconnecting %s: %w", in.name, err)
-		}
-	}
-	// An explicit disconnect: keep the target for "Last" and Reconnect, but
-	// do not come back to it on activation.
-	kept, _ := e.tuneOf(in.name)
-	return errors.Join(e.setTune(in.name, Tune{Target: kept.Target, Unlinked: true}), e.persistActive(&Selection{Mode: in.name}))
 }
 
 // Connect connects the active mode to t.
@@ -719,14 +723,21 @@ func (e *Engine) NowCalling() *Calling {
 	if st.Talker == nil {
 		return nil
 	}
-	return &Calling{Mode: in.name, Talker: *st.Talker, Target: st.Target}
+	c := &Calling{Mode: in.name, Talker: *st.Talker, Target: st.Target}
+	if len(st.Talkers) > 1 {
+		c.Talkers = st.Talkers
+	}
+	return c
 }
 
-// Calling is who is talking now.
+// Calling is who is talking now. Talker is the call that started last;
+// Talkers lists every call when a mode with a talkgroup per slot has one on
+// each slot at once (ordered by slot), and is empty otherwise.
 type Calling struct {
-	Mode   string       `json:"mode"`
-	Talker mode.Talker  `json:"talker"`
-	Target *mode.Target `json:"target,omitempty"`
+	Mode    string        `json:"mode"`
+	Talker  mode.Talker   `json:"talker"`
+	Talkers []mode.Talker `json:"talkers,omitempty"`
+	Target  *mode.Target  `json:"target,omitempty"`
 }
 
 // Subscribe returns a channel of node events and a function to stop.

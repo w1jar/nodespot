@@ -1,6 +1,6 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
 import { isMMDVM } from './mmdvm.ts';
-import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, SlotStatus, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
@@ -61,6 +61,15 @@ export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): 
   const base = targetText(t);
   return base && hasSlots(m) ? base + slotSuffix(t?.slot) : base;
 }
+
+/** The linked slots of a mode that holds a talkgroup per slot, ordered TS1 then TS2; empty for a single-target mode (no `slots`) or when no slot is linked. */
+export const linkedSlots = (st: Pick<ModeStatus, 'slots'> | undefined): SlotStatus[] => (st?.slots ?? []).filter((s) => !!s.target).sort((a, b) => a.slot - b.slot);
+
+/** A slot's talker came in over the radio (the hat): shown in the local station's color. */
+export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
+
+/** What lights a card of a mode with per-slot rows: local when a talker on a slot is on RF, remote when any slot has a talker, else none. */
+export const slotsLive = (rows: Pick<SlotStatus, 'talker'>[]): 'local' | 'remote' | undefined => (rows.some(slotLocal) ? 'local' : rows.some((r) => r.talker) ? 'remote' : undefined);
 
 /** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
 export function inboundText(i: Inbound | undefined): string {

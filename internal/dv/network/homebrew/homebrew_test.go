@@ -808,7 +808,7 @@ func TestDMRTunedTalkgroupFilter(t *testing.T) {
 		t.Fatalf("other talkgroup played: hdr %d end %d", s.nHdr(), s.nEnd())
 	}
 	n.mu.Lock()
-	active := n.rxCall != nil
+	active := n.rx != [3]*rxState{}
 	n.mu.Unlock()
 	if active {
 		t.Fatal("a dropped call holds the receive slot")

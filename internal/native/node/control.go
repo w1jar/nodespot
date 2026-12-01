@@ -53,7 +53,7 @@ const (
 	OpDeleteMode    = "delete_mode"  // {mode}
 	OpSelect        = "select"       // {mode, target?} -> Status ("" or "none": idle)
 	OpConnect       = "connect"      // {target} on the active mode -> Status
-	OpDisconnect    = "disconnect"   // -> Status
+	OpDisconnect    = "disconnect"   // {slot?} -> Status (slot 1 or 2: that slot only)
 	OpLastHeard     = "last_heard"   // {limit?} -> []mode.Heard
 	OpNowCalling    = "now_calling"  // -> *Calling (null when nobody is talking)
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
@@ -311,7 +311,13 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		}
 		return e.Status(), nil
 	case OpDisconnect:
-		if err := e.Disconnect(ctx); err != nil {
+		var a struct {
+			Slot int `json:"slot"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if err := e.DisconnectSlot(ctx, a.Slot); err != nil {
 			return nil, err
 		}
 		return e.Status(), nil

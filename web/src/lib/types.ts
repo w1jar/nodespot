@@ -56,7 +56,13 @@ export interface ModeStatus {
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
+  /** A DMR mode that holds a talkgroup per slot (duplex hat, Timeslots Both): both slots, ordered by slot. `target` is the one tuned last. */
+  slots?: SlotStatus[];
+  /** Every current talker, one per slot, when more than one talks at once (ordered by slot); `talker` is the one that started last. */
+  talkers?: Talker[];
 }
+/** One slot of a mode that holds a talkgroup per slot. No target: the slot is not linked. state is the mode's state for a linked slot, else ready (or starting). */
+export interface SlotStatus { slot: number; target?: Target; state: ModeState; detail?: string; talker?: Talker }
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
 export interface EchoReport {
   at: string; frames: number; durationMs: number; peakDb: number; rmsDb: number; voicedFrames: number; clipped: number; warnings?: string[];
@@ -165,6 +171,8 @@ export interface ModeInfo {
   slot?: number;
   /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */
   last?: Target;
+  /** The remembered talkgroups of the other slots of a mode that holds a talkgroup per slot (besides `last`); reconnected with it. */
+  lastSlots?: Target[];
   active: boolean; status?: ModeStatus; error?: string;
 }
 
@@ -439,6 +447,8 @@ export interface RestoreResult {
 // ---- Schedules (docs/SCHEDULES.md): a window selects a mode with a target, and disconnects at its end.
 export interface Schedule {
   id: number; name: string; enabled: boolean; mode: string; target: string;
+  /** DMR slot (1 or 2) for a mode that holds a talkgroup per slot: a connect tunes only that slot, a disconnect drops only it. Absent or 0: the node picks. */
+  slot?: number;
   action: 'connect' | 'disconnect';
   /** Weekly: days of week, 0 = Sunday .. 6 = Saturday. Empty for a one-off. */
   days: number[];
@@ -504,7 +514,9 @@ export interface NowCall {
   /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
   start: string; end?: string; active: boolean;
 }
-export interface NowCalling { current: NowCall | null; recent: NowCall[] }
+export interface NowCalling { current: NowCall | null; recent: NowCall[];
+  /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */
+  calls?: NowCall[] }
 /** The hamdb.org callsign lookup (admin, digital modes settings): off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list (admin, digital modes settings). */

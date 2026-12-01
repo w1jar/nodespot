@@ -5,10 +5,10 @@
   import { app, canOperate, clock, isAdmin, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { favoriteActive, favoriteSub, favoriteTargetText, slotFor, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
+  import { favoriteActive, favoriteSub, favoriteTargetText, linkedSlots, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetText } from '../lib/modes';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
-  import type { Favorite, RadioLevels, Reading } from '../lib/types';
+  import type { Favorite, RadioLevels, Reading, Talker } from '../lib/types';
   import VocoderBanner from './VocoderBanner.svelte';
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import LastHeardTable from './LastHeardTable.svelte';
@@ -60,6 +60,11 @@
     busy = 'unlink';
     try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { busy = ''; }
   }
+  async function unlinkSlot(n: number) {
+    if (busy || !op) return;
+    busy = `unlink${n}`;
+    try { await api.disconnect(n); toast(`Disconnected TS${n}`); } catch (e) { toastError(e); } finally { busy = ''; }
+  }
   async function tap(f: Favorite) {
     if (busy || !op) return;
     busy = String(f.id);
@@ -67,8 +72,11 @@
       if (isAdmin() && needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const talker = $derived(node?.mode?.talker);
+  // A mode that holds a talkgroup per slot: a line per linked slot; the card lights up when any slot has a talker.
+  const slotRows = $derived(linkedSlots(node?.mode));
   /** A local station is transmitting into the receiver and its audio goes to the active mode. */
   const localTx = $derived(!!node?.radio.rxActive && !!node?.active);
+  const live = $derived(localTx && node?.active ? 'local' : slotRows.length ? slotsLive(slotRows) : talker || app.nowcalling?.current ? 'remote' : undefined);
   const idText = $derived.by(() => {
     const i = node?.id;
     if (!i) return '';
@@ -123,25 +131,39 @@
       </div>
 
       <VocoderBanner />
-      <div class="card space-y-1 px-3 py-2 {localTx && node.active ? 'talk-live talk-local' : talker || app.nowcalling?.current ? 'talk-live' : ''}" data-testid="mode-card">
+      <div class="card space-y-1 px-3 py-2 {live === 'local' ? 'talk-live talk-local' : live ? 'talk-live' : ''}" data-testid="mode-card" data-live={live}>
         <div class="flex items-baseline gap-2">
           <span class="text-xs font-semibold uppercase tracking-wide text-muted">Mode</span>
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
           {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
         </div>
+        {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+        {#each slotRows as r (r.slot)}
+          <div class="space-y-0.5" data-testid="slot-row" data-slot={r.slot}>
+            <div class="flex items-center gap-2">
+              <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</div>
+              {#if op}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label="Disconnect TS{r.slot}" onclick={() => unlinkSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+            </div>
+            <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={r.talker ? (slotLocal(r) ? 'local' : 'remote') : undefined} aria-live="polite">
+              <Mic size={14} class="shrink-0 {r.talker ? (slotLocal(r) ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
+              {#if r.talker}<span class="min-w-0 truncate">{@render talkerName(r.talker)}</span>{:else}<span class="text-muted">Nobody is talking</span>{/if}
+            </div>
+          </div>
+        {:else}
         <div class="flex items-center gap-2">
           <div class="min-w-0 flex-1 truncate text-sm {node.mode?.target ? 'font-mono' : 'text-muted'}" data-testid="mode-target">{node.mode?.target ? targetText(node.mode.target) : node.active ? 'No target' : 'Pick a mode on the Modes page.'}</div>
           {#if op && node.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting')}
             <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
           {/if}
         </div>
-        <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={localTx && node.active ? 'local' : talker || app.nowcalling?.current ? 'remote' : undefined} aria-live="polite">
+        <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={live} aria-live="polite">
           <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
           {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
           {:else if talker}<span class="min-w-0 truncate"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}</span>
           {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><b class="font-mono">{who(app.nowcalling.current)}</b>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
           {:else}<span class="text-muted">Nobody is talking</span>{/if}
         </div>
+        {/each}
       </div>
     </section>
 

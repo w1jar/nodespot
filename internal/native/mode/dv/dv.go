@@ -130,15 +130,25 @@ type Mode struct {
 	pending  bool // target set, Tune not yet done (waiting for login)
 	nextID   uint64
 
+	// perSlot: a DMR mode on both slots of a duplex hat (Env.RFBothSlots,
+	// no Timeslots limit) keeps one tune per slot in tunes; target and nt
+	// are then the slot tuned last. Set by New.
+	perSlot bool
+	tunes   map[int]slotTune
+
 	// TX (local transmission), guarded by mu.
 	tx     uint64 // call id, 0 = none
+	txSlot int    // the slot it goes out on
 	txSeq  uint32
 	txLast time.Time
-	// onRetune is told of a retune or unlink that an RF call caused.
-	onRetune func(*mode.Target)
+	// onRetune is told of a retune or unlink that an RF call caused;
+	// onSlotRetune too, with the slot (preferred when set).
+	onRetune     func(*mode.Target)
+	onSlotRetune func(int, *mode.Target)
 	// rfTalk is true while the transmission is an RF call's (SendHeader)
-	// and its talker is shown.
+	// and its talker is shown; rfSlot is its slot.
 	rfTalk bool
+	rfSlot int
 
 	// dynamic: a Homebrew connection to a BrandMeister master, where a
 	// talkgroup that was keyed up is dynamic (dyn, guarded by mu).
@@ -149,18 +159,51 @@ type Mode struct {
 	// decoder (guarded by mu).
 	frames bool
 
-	// RX (network call), owned by the loop goroutine.
-	rxCall uint64 // the network's call id
-	rxID   uint64 // our call id
-	rxLast time.Time
-	rxOn   bool
+	// RX (network calls), guarded by mu: one per slot with perSlot (index
+	// 1 and 2, see rxKey), else at index 0.
+	rx [3]rxState
+}
+
+// rxState is one received network call.
+type rxState struct {
+	call uint64 // the network's call id
+	id   uint64 // our call id
+	last time.Time
+	on   bool
+}
+
+// slotTune is the tune of one slot of a mode on both slots (perSlot).
+type slotTune struct {
+	t  mode.Target
+	nt ctl.Target
 }
 
 var (
-	_ mode.Mode      = (*Mode)(nil)
-	_ mode.FrameMode = (*Mode)(nil)
-	_ mode.Retuner   = (*Mode)(nil)
+	_ mode.Mode        = (*Mode)(nil)
+	_ mode.FrameMode   = (*Mode)(nil)
+	_ mode.Retuner     = (*Mode)(nil)
+	_ mode.SlotRetuner = (*Mode)(nil)
 )
+
+// OnSlotRetune is OnRetune with the slot the RF call retuned or unlinked
+// (1 or 2 on a mode with a tune per slot, else 0).
+func (m *Mode) OnSlotRetune(f func(int, *mode.Target)) {
+	m.mu.Lock()
+	m.onSlotRetune = f
+	m.mu.Unlock()
+}
+
+// PerSlot reports whether the mode keeps one tune per slot: a DMR mode on
+// both slots of a duplex hat with no Timeslots limit.
+func (m *Mode) PerSlot() bool { return m.perSlot }
+
+// rxKey is the index in rx of a network call on slot.
+func (m *Mode) rxKey(slot int) int {
+	if m.perSlot && (slot == 1 || slot == 2) {
+		return slot
+	}
+	return 0
+}
 
 // OnRetune sets the function called after an RF call retuned the mode (the
 // new target) or unlinked it (nil), so the node can remember it like a tune
@@ -206,7 +249,9 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 		netEv: make(chan netEvent, 512), enc: make(chan job, 64), dec: make(chan job, 64),
 		frameC: make(chan mode.FrameEvent, 256)}
 	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
+	m.perSlot = env.RFBothSlots && env.RFSlot == 0 && d.login && d.target == targetTG
 	m.Init(d.name, d.title, env.Clock())
+	m.SetSlotTalkers(m.perSlot)
 	return m, nil
 }
 
@@ -283,6 +328,15 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if m.env.RFBothSlots && m.env.RFSlot != 0 {
 		t.Slot = m.env.RFSlot // one slot only: a target's own slot does not count
 	}
+	if m.perSlot && t.Slot != 1 && t.Slot != 2 {
+		// No slot named: the slot tuned last, else TS2.
+		m.mu.Lock()
+		t.Slot = 2
+		if m.target != nil && (m.nt.Slot == 1 || m.nt.Slot == 2) {
+			t.Slot = m.nt.Slot
+		}
+		m.mu.Unlock()
+	}
 	nt, err := m.d.netTarget(m.s, m.cfg, t)
 	if err != nil {
 		return fmt.Errorf("%s: %w", m.d.title, err)
@@ -301,13 +355,20 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	n, in := m.n, m.loggedIn
 	tt := t
 	m.target, m.nt = &tt, nt
+	if m.perSlot {
+		// Only this slot's tune changes; the other slot stays linked.
+		if m.tunes == nil {
+			m.tunes = map[int]slotTune{}
+		}
+		m.tunes[nt.Slot] = slotTune{t: tt, nt: nt}
+	}
 	m.pending = !in
 	if !in {
 		m.loginAt = m.Now()
 	}
 	m.mu.Unlock()
 	m.noteTune(nt.Slot)
-	m.cutRX()
+	m.cutRXFor(nt.Slot)
 	m.SetTarget(&tt)
 	m.SetNote("")
 	if !in {
@@ -395,6 +456,7 @@ func (m *Mode) disconnect(ctx context.Context, quiet bool) error {
 	m.mu.Lock()
 	n := m.n
 	m.target, m.pending = nil, false
+	m.tunes = nil
 	in := m.loggedIn
 	m.mu.Unlock()
 	m.cutRX()
@@ -419,6 +481,78 @@ func (m *Mode) disconnect(ctx context.Context, quiet bool) error {
 	return nil
 }
 
+// DisconnectSlot unlinks one slot of a mode with a tune per slot (PerSlot):
+// the network drops that slot's talkgroup (a kerchunk to the unlink
+// talkgroup on that slot) and the other slot stays linked. With nothing
+// linked on the slot it does nothing. On any other mode, or with slot 0, it
+// is Disconnect.
+func (m *Mode) DisconnectSlot(ctx context.Context, slot int) error {
+	return m.disconnectSlot(ctx, slot, false)
+}
+
+// DisconnectQuietSlot is DisconnectSlot without telling the master (see
+// DisconnectQuiet). It returns ErrNoQuietDisconnect, changing nothing, when
+// the network cannot.
+func (m *Mode) DisconnectQuietSlot(ctx context.Context, slot int) error {
+	m.mu.Lock()
+	_, ok := m.n.(network.Forgetter)
+	m.mu.Unlock()
+	if !ok {
+		return ErrNoQuietDisconnect
+	}
+	return m.disconnectSlot(ctx, slot, true)
+}
+
+func (m *Mode) disconnectSlot(ctx context.Context, slot int, quiet bool) error {
+	if !m.perSlot || (slot != 1 && slot != 2) {
+		return m.disconnect(ctx, quiet)
+	}
+	m.mu.Lock()
+	if _, ok := m.tunes[slot]; !ok {
+		m.mu.Unlock()
+		return nil
+	}
+	rest, left := m.tunes[3-slot]
+	if !left {
+		m.mu.Unlock()
+		return m.disconnect(ctx, quiet)
+	}
+	delete(m.tunes, slot)
+	rt := rest.t
+	m.target, m.nt = &rt, rest.nt
+	n, in, pending := m.n, m.loggedIn, m.pending
+	m.mu.Unlock()
+	m.cutRXFor(slot)
+	m.SetTarget(&rt)
+	if n == nil {
+		return nil
+	}
+	var err error
+	switch su, ok := n.(network.SlotUnlinker); {
+	case ok && quiet:
+		err = su.ForgetSlot(ctx, slot)
+	case ok:
+		err = su.UnlinkSlot(ctx, slot)
+	default:
+		// A network with one target: unlink it and tune the other slot again.
+		if f, fok := n.(network.Forgetter); fok && quiet {
+			err = f.Forget(ctx)
+		} else {
+			err = n.Unlink(ctx)
+		}
+		if in {
+			err = errors.Join(err, n.Tune(ctx, rest.nt))
+		}
+	}
+	if in && !pending {
+		m.SetState(mode.StateConnected, m.describe(rt), "")
+	}
+	if err != nil {
+		return fmt.Errorf("%s: unlink TS%d: %w", m.d.title, slot, err)
+	}
+	return nil
+}
+
 // Stop ends the network session. The next Start builds a new client.
 func (m *Mode) Stop() error {
 	m.mu.Lock()
@@ -426,6 +560,8 @@ func (m *Mode) Stop() error {
 	tx := m.tx
 	m.cancel, m.n, m.tx = nil, nil, 0
 	m.target, m.pending, m.loggedIn = nil, false, false
+	m.tunes = nil
+	m.rx = [3]rxState{}
 	m.gen++
 	var own *vocoder.MD380
 	if cancel != nil {
@@ -484,13 +620,15 @@ func (m *Mode) Send(f audio.Frame) {
 	m.txSeq++
 	m.txLast = now
 	j := job{call: id, seq: seq, codec: n.Codec(), pcm: f}
+	slot := m.nt.Slot
 	if start {
+		m.txSlot = slot
 		j.start = &network.CallHeader{Call: id, Src: m.id.Callsign, SrcID: m.id.DMRID,
 			TG: m.nt.TG, Room: m.nt.Room, Slot: m.nt.Slot, Private: m.nt.Private}
 	}
 	m.mu.Unlock()
 	if start {
-		m.cutRX() // the local transmission wins over a received call
+		m.cutRXFor(slot) // the local transmission wins over a received call (on its slot)
 	}
 	select {
 	case m.enc <- j:
@@ -513,11 +651,11 @@ func (m *Mode) EndTx() {
 	id := m.tx
 	m.tx = 0
 	n := m.n
-	rfTalk := m.rfTalk
+	rfTalk, rfSlot := m.rfTalk, m.rfSlot
 	m.rfTalk = false
 	m.mu.Unlock()
 	if rfTalk {
-		m.TalkEnd()
+		m.talkEndFor(rfSlot)
 	}
 	if id == 0 {
 		return
@@ -645,7 +783,23 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 func (m *Mode) rxCurrent(id uint64) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.rxOn && m.rxID == id
+	for _, r := range m.rx {
+		if r.on && r.id == id {
+			return true
+		}
+	}
+	return false
+}
+
+// rxOf is the index of the received call with the network's id call, or -1.
+// Called with mu.
+func (m *Mode) rxOf(call uint64) int {
+	for k, r := range m.rx {
+		if r.on && r.call == call {
+			return k
+		}
+	}
+	return -1
 }
 
 func (m *Mode) loop(ctx context.Context, gen uint64) {
@@ -673,20 +827,23 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	case ev.login:
 		m.onLogin(ctx, ev.state, ev.detail)
 	case ev.hdr != nil:
+		h := ev.hdr
+		k := m.rxKey(h.Slot)
 		m.mu.Lock()
-		busy := m.tx != 0 || m.rxOn
+		// A call on a slot that is receiving or transmitting already waits;
+		// with a tune per slot the other slot is free.
+		busy := m.rx[k].on || (m.tx != 0 && m.rxKey(m.txSlot) == k)
 		m.mu.Unlock()
 		if busy {
 			return
 		}
-		h := ev.hdr
 		if only := m.env.RFSlot; m.env.RFBothSlots && only != 0 && (h.Slot == 1 || h.Slot == 2) && h.Slot != only {
 			return // one slot only: the other slot's traffic does not reach the radio
 		}
 		m.mu.Lock()
 		m.nextID++
-		m.rxOn, m.rxCall, m.rxID, m.rxLast = true, h.Call, m.nextID, now
-		frames, id := m.frames, m.rxID
+		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now}
+		frames, id := m.frames, m.nextID
 		m.mu.Unlock()
 		if frames {
 			hh := *h
@@ -697,15 +854,22 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		if tgt == "" && h.TG != 0 {
 			tgt = strconv.FormatUint(uint64(h.TG), 10)
 		}
-		m.TalkStart(mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now})
+		tk := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Since: now}
+		if k != 0 {
+			tk.Slot = k
+		}
+		m.TalkStart(tk)
 	case ev.frame != nil:
 		f := ev.frame
 		m.mu.Lock()
-		ok := m.rxOn && m.rxCall == f.Call
+		k := m.rxOf(f.Call)
+		ok := k >= 0
+		var id uint64
 		if ok {
-			m.rxLast = now
+			m.rx[k].last = now
+			id = m.rx[k].id
 		}
-		id, frames := m.rxID, m.frames
+		frames := m.frames
 		m.mu.Unlock()
 		if !ok || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
 			return
@@ -721,10 +885,10 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		}
 	case ev.end:
 		m.mu.Lock()
-		ok := m.rxOn && m.rxCall == ev.call
+		k := m.rxOf(ev.call)
 		m.mu.Unlock()
-		if ok {
-			m.cutRX()
+		if k >= 0 {
+			m.cutRXKey(k)
 		}
 	}
 }
@@ -744,6 +908,9 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
 			if tgt != nil && pending {
+				for _, st := range m.otherTunes() {
+					_ = m.tune(ctx, n, st.t, st.nt)
+				}
 				_ = m.tune(ctx, n, *tgt, nt)
 			} else if tgt == nil {
 				m.SetState(mode.StateReady, detail, "")
@@ -788,33 +955,79 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 	}
 }
 
-// cutRX ends the received call now.
-func (m *Mode) cutRX() {
+// otherTunes is the tunes of the slots other than the one tuned last (a
+// mode with a tune per slot), to tune again after a login.
+func (m *Mode) otherTunes() []slotTune {
 	m.mu.Lock()
-	was := m.rxOn
-	m.rxOn = false
-	frames, id := m.frames, m.rxID
+	defer m.mu.Unlock()
+	var out []slotTune
+	for s := 1; s <= 2; s++ {
+		if st, ok := m.tunes[s]; ok && s != m.nt.Slot {
+			out = append(out, st)
+		}
+	}
+	return out
+}
+
+// cutRX ends every received call now.
+func (m *Mode) cutRX() {
+	for k := range m.rx {
+		m.cutRXKey(k)
+	}
+}
+
+// cutRXFor ends the received call a tune or transmission on slot cuts: the
+// one on that slot with a tune per slot, else every one.
+func (m *Mode) cutRXFor(slot int) {
+	if k := m.rxKey(slot); k != 0 {
+		m.cutRXKey(k)
+		return
+	}
+	m.cutRX()
+}
+
+// cutRXKey ends the received call at index k of rx.
+func (m *Mode) cutRXKey(k int) {
+	m.mu.Lock()
+	was := m.rx[k].on
+	m.rx[k].on = false
+	frames, id := m.frames, m.rx[k].id
 	m.mu.Unlock()
 	if was {
 		if frames {
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameEnd, Call: id})
 		}
-		m.TalkEnd()
+		m.talkEndFor(k)
 	}
+}
+
+// talkEndFor ends the talker of slot: only that slot's with a tune per
+// slot, else the mode's.
+func (m *Mode) talkEndFor(slot int) {
+	if k := m.rxKey(slot); k != 0 {
+		m.TalkEndSlot(k)
+		return
+	}
+	m.TalkEnd()
 }
 
 func (m *Mode) housekeeping() {
 	now := m.Now()
 	m.mu.Lock()
-	rxStale := m.rxOn && now.Sub(m.rxLast) > m.opt.RxSilence
+	var rxStale []int
+	for k, r := range m.rx {
+		if r.on && now.Sub(r.last) > m.opt.RxSilence {
+			rxStale = append(rxStale, k)
+		}
+	}
 	txStale := m.tx != 0 && now.Sub(m.txLast) > m.opt.TxTimeout
 	loginLate := m.pending && m.target != nil && !m.loginAt.IsZero() && now.Sub(m.loginAt) > m.opt.LoginWait
 	if loginLate {
 		m.loginAt = time.Time{}
 	}
 	m.mu.Unlock()
-	if rxStale {
-		m.cutRX()
+	for _, k := range rxStale {
+		m.cutRXKey(k)
 	}
 	if txStale {
 		m.EndTx()
@@ -855,7 +1068,12 @@ func (m *Mode) netDetail() string {
 func (m *Mode) Talking() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.rxOn
+	for _, r := range m.rx {
+		if r.on {
+			return true
+		}
+	}
+	return false
 }
 
 // Status adds the network's own detail when the mode has none.
@@ -865,6 +1083,9 @@ func (m *Mode) Status() mode.Status {
 		st.Detail = m.netDetail()
 	}
 	st.Detail = m.statusDetail(st)
+	if m.perSlot {
+		st.Slots = m.slotStatus(st)
+	}
 	return st
 }
 
@@ -951,8 +1172,12 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	m.nextID++
 	id := m.nextID
 	m.tx, m.txSeq, m.txLast = id, 0, m.Now()
+	base := m.nt
+	if st, ok := m.tunes[h.Slot]; ok && m.perSlot {
+		base = st.nt // the tune of the call's own slot
+	}
 	hdr := network.CallHeader{Call: id, Src: m.id.Callsign, SrcID: m.id.DMRID,
-		TG: m.nt.TG, Room: m.nt.Room, Slot: m.nt.Slot, Private: m.nt.Private}
+		TG: base.TG, Room: base.Room, Slot: base.Slot, Private: base.Private}
 	if h.Src != "" {
 		hdr.Src = h.Src
 	}
@@ -965,9 +1190,10 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 	if m.env.RFBothSlots && (h.Slot == 1 || h.Slot == 2) {
 		hdr.Slot = h.Slot
 	}
+	m.txSlot = hdr.Slot
 	m.mu.Unlock()
 	m.noteKeyUp(hdr.TG, hdr.Slot, hdr.Private)
-	m.cutRX()
+	m.cutRXFor(hdr.Slot)
 	m.rfTalkStart(h, hdr)
 	if prev != 0 {
 		select {
@@ -988,7 +1214,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		}
 		m.mu.Unlock()
 		if failed {
-			m.TalkEnd()
+			m.talkEndFor(h.Slot)
 		}
 		return ErrBusy
 	}
@@ -1013,27 +1239,37 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	if !m.d.login || h.TG == 0 || h.Private || h.TG == parrotTG {
 		return false, nil
 	}
+	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
 	m.mu.Lock()
-	if m.n == nil || m.pending || !m.loggedIn || m.rxOn {
+	if m.n == nil || m.pending || !m.loggedIn || m.rx[m.rxKey(h.Slot)].on {
 		m.mu.Unlock()
 		return false, nil
 	}
 	var from *mode.Target
-	if m.target != nil {
+	cur := m.nt
+	if slotted {
+		if st, ok := m.tunes[h.Slot]; ok {
+			c := st.t
+			from, cur = &c, st.nt
+		}
+	} else if m.target != nil {
 		c := *m.target
 		from = &c
 	}
-	cur := m.nt
 	m.mu.Unlock()
 	log := m.env.Logger()
+	rslot := 0
+	if slotted {
+		rslot = h.Slot
+	}
 
 	if h.TG == unlinkTG {
 		if from != nil {
 			log.Info(m.d.name+": unlinked from RF (TG 4000)", "from", fromName(from))
-			if err := m.Disconnect(context.Background()); err != nil {
+			if err := m.DisconnectSlot(context.Background(), rslot); err != nil {
 				return false, err
 			}
-			m.retuned(nil)
+			m.retuned(rslot, nil)
 		}
 		return false, mode.ErrCallConsumed
 	}
@@ -1056,12 +1292,15 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	}
 	m.mu.Lock()
 	var now *mode.Target
-	if m.target != nil {
+	if st, ok := m.tunes[h.Slot]; ok && slotted {
+		c := st.t
+		now = &c
+	} else if m.target != nil {
 		c := *m.target
 		now = &c
 	}
 	m.mu.Unlock()
-	m.retuned(now)
+	m.retuned(rslot, now)
 	return true, nil
 }
 
@@ -1072,11 +1311,14 @@ func fromName(t *mode.Target) string {
 	return describe(*t)
 }
 
-func (m *Mode) retuned(t *mode.Target) {
+func (m *Mode) retuned(slot int, t *mode.Target) {
 	m.mu.Lock()
-	f := m.onRetune
+	f, fs := m.onRetune, m.onSlotRetune
 	m.mu.Unlock()
-	if f != nil {
+	switch {
+	case fs != nil:
+		fs(slot, t)
+	case f != nil:
 		f(t)
 	}
 }
@@ -1087,11 +1329,11 @@ func (m *Mode) retuned(t *mode.Target) {
 // that follows another one ends it first, so each gets its own entry.
 func (m *Mode) rfTalkStart(h, hdr network.CallHeader) {
 	m.mu.Lock()
-	again := m.rfTalk
-	m.rfTalk = true
+	again, was := m.rfTalk, m.rfSlot
+	m.rfTalk, m.rfSlot = true, h.Slot
 	m.mu.Unlock()
 	if again {
-		m.TalkEnd()
+		m.talkEndFor(was)
 	}
 	tgt := hdr.Room
 	if tgt == "" && hdr.TG != 0 {

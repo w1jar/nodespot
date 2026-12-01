@@ -1,9 +1,10 @@
 // Timeslots of the DMR modes that run on both slots of the hat. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
+import { linkedSlots, slotLocal, slotsLive, dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
 import { sourceDetail, sourceLabel, sourceShort } from './nowcalling.ts';
-import type { Favorite, ModeInfo, NowCall } from './types';
+import { findConflicts, emptyInput, schedSlot } from './schedules.ts';
+import type { Favorite, ModeInfo, ModeStatus, NowCall, Schedule, SlotStatus } from './types';
 
 const fav = (id: number, target: string, slot?: number, label = target, mode = 'bm'): Favorite =>
   ({ id, mode, target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -96,4 +97,38 @@ test('now calling names the slot when both are in use', () => {
   assert.equal(sourceDetail(call, true), 'BrandMeister · TG 91 · TS1');
   assert.equal(sourceLabel({ ...call, slot: undefined }, true), 'BrandMeister · TG 91');
   assert.equal(sourceLabel({ ...call, kind: 'ysf', target: 'Room' }, true), 'YSF · Room');
+});
+
+const slotSt = (a: ModeStatus['slots']): ModeStatus => ({ state: 'connected', slots: a }) as ModeStatus;
+const tk = (o: object = {}) => ({ callsign: 'N0CALL', id: 1234567, since: '2026-11-21T10:00:00Z', ...o });
+
+test('linkedSlots: only linked slots, TS1 then TS2; none for a single-target mode', () => {
+  const s = slotSt([{ slot: 2, target: { id: '91', slot: 2 }, state: 'connected' }, { slot: 1, target: { id: '3100', slot: 1 }, state: 'connected' }]);
+  assert.deepEqual(linkedSlots(s).map((r) => r.slot), [1, 2]);
+  assert.deepEqual(linkedSlots(slotSt([{ slot: 1, state: 'ready' }, { slot: 2, target: { id: '91', slot: 2 }, state: 'connected' }])).map((r) => r.slot), [2]);
+  assert.deepEqual(linkedSlots(slotSt([{ slot: 1, state: 'ready' }, { slot: 2, state: 'ready' }])), []);
+  assert.deepEqual(linkedSlots({ state: 'connected' } as ModeStatus), []);
+  assert.deepEqual(linkedSlots(undefined), []);
+});
+
+test('slotsLive: remote, local (RF) or none', () => {
+  const idle = { slot: 1 } as SlotStatus, remote = { slot: 2, talker: tk() } as SlotStatus, rf = { slot: 1, talker: tk({ via: 'rf' }) } as SlotStatus;
+  assert.equal(slotsLive([idle, idle]), undefined);
+  assert.equal(slotsLive([idle, remote]), 'remote');
+  assert.equal(slotsLive([rf, remote]), 'local');
+  assert.equal(slotLocal(rf), true);
+  assert.equal(slotLocal(remote), false);
+});
+
+test('schedule slot: label and conflicts on different slots of a slotted mode', () => {
+  const sch = (id: number, o: Partial<Schedule>): Schedule => ({ ...emptyInput('bm'), target: '91', days: [2], start: '19:00', end: '20:30', ...o, id, lastRun: null, lastResult: '' });
+  assert.equal(schedSlot({ slot: 1 }), ' · TS1');
+  assert.equal(schedSlot({ slot: 2 }), ' · TS2');
+  assert.equal(schedSlot({}), '');
+  const a = sch(1, { slot: 1 }), b = emptyInput('bm');
+  Object.assign(b, { target: '3100', days: [2], start: '19:30', end: '20:00', slot: 2 });
+  assert.equal(findConflicts(b, [a], undefined, ['bm']).length, 0);
+  assert.equal(findConflicts(b, [a]).length, 1); // not a slotted mode
+  assert.equal(findConflicts({ ...b, slot: 1 }, [a], undefined, ['bm']).length, 1);
+  assert.equal(findConflicts({ ...b, slot: undefined }, [a], undefined, ['bm']).length, 1);
 });

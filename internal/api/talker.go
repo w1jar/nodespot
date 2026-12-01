@@ -113,15 +113,43 @@ func (s *Server) enrichTalker(m string, t *mode.Talker) *mode.Talker {
 // enrichStatus returns st with the talker of its mode filled in. The mode
 // status is copied, never changed in place: st shares it with the cache.
 func (s *Server) enrichStatus(st *mode.Status) *mode.Status {
-	if st == nil || st.Talker == nil {
-		return st
-	}
-	t := s.enrichTalker(st.Mode, st.Talker)
-	if t == st.Talker {
+	if st == nil || (st.Talker == nil && len(st.Talkers) == 0 && len(st.Slots) == 0) {
 		return st
 	}
 	c := *st
-	c.Talker = t
+	changed := false
+	if st.Talker != nil {
+		if t := s.enrichTalker(st.Mode, st.Talker); t != st.Talker {
+			c.Talker, changed = t, true
+		}
+	}
+	// The per-slot talkers of a mode on both slots: copies, so the node
+	// watch's own status is never written to.
+	if len(st.Talkers) > 0 {
+		l := make([]mode.Talker, len(st.Talkers))
+		for i := range st.Talkers {
+			l[i] = st.Talkers[i]
+			if t := s.enrichTalker(st.Mode, &st.Talkers[i]); t != &st.Talkers[i] {
+				l[i], changed = *t, true
+			}
+		}
+		c.Talkers = l
+	}
+	if len(st.Slots) > 0 {
+		l := make([]mode.SlotStatus, len(st.Slots))
+		for i, ss := range st.Slots {
+			l[i] = ss
+			if ss.Talker != nil {
+				if t := s.enrichTalker(st.Mode, ss.Talker); t != ss.Talker {
+					l[i].Talker, changed = t, true
+				}
+			}
+		}
+		c.Slots = l
+	}
+	if !changed {
+		return st
+	}
 	return &c
 }
 

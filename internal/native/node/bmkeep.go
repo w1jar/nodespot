@@ -32,6 +32,9 @@ import (
 // the slot any more, the mode is set to not connected without telling
 // BrandMeister anything, like an RF TG 4000 key-up. A talkgroup that is still
 // listed, a static, a failed fetch, or a key-up since leaves it connected.
+// With a talkgroup per slot (both slots of a duplex hat) each linked slot is
+// watched on its own, one fetch serves both, and an expired slot is unlinked
+// alone.
 const (
 	bmExpiryGrace = 30 * time.Second
 	bmKeepEvery   = 5 * time.Minute
@@ -43,16 +46,27 @@ const (
 type bmKeeper struct {
 	logged bool // the mode was logged in at the last step
 
-	// The expiry check: the talkgroup and slot being watched, and the
-	// earliest time of the next fetch.
-	expTG, expSlot int
-	expNext        time.Time
+	// The expiry check, per BrandMeister slot being watched.
+	exp map[int]*bmExpWatch
+}
+
+// bmExpWatch is the expiry check of one slot: the talkgroup being watched
+// and the earliest time of the next fetch.
+type bmExpWatch struct {
+	tg   int
+	next time.Time
 }
 
 // bmExpirer is the BrandMeister mode's expiry of its dynamic talkgroup
 // (dv.Mode.BMExpiry).
 type bmExpirer interface {
 	BMExpiry() (dv.Expiry, bool)
+}
+
+// bmSlotExpirer is the expiry of every linked slot of a mode with a
+// talkgroup per slot (dv.Mode.BMExpiries).
+type bmSlotExpirer interface {
+	BMExpiries() []dv.Expiry
 }
 
 // bmKeepLoop runs the background fetch of in (the BrandMeister mode) until
@@ -89,7 +103,7 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	if logged {
 		e.bmExpiryStep(ctx, in, k)
 	} else {
-		k.expTG, k.expNext = 0, time.Time{}
+		k.exp = nil
 	}
 	if !logged || !in.env.RFBothSlots {
 		return
@@ -125,46 +139,80 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	c.mu.Unlock()
 }
 
-// bmExpiryOf is the expiry of the group talkgroup in is connected to, and the
-// BrandMeister slot it is on.
-func (e *Engine) bmExpiryOf(in *instance) (x dv.Expiry, slot int, ok bool) {
-	ex, isEx := in.m.(bmExpirer)
-	if !isEx {
-		return
-	}
-	_, _, slot, ok = e.bmGroup(in)
-	if !ok {
-		return
-	}
-	if x, ok = ex.BMExpiry(); !ok {
-		return
-	}
-	return x, slot, true
+// bmSlotExpiry is the expiry of a linked group talkgroup and the
+// BrandMeister slot it is on (slot is the mode's slot too with a talkgroup
+// per slot, else 0).
+type bmSlotExpiry struct {
+	x           dv.Expiry
+	bslot, slot int
 }
 
-// bmExpiryStep looks at whether the connected dynamic talkgroup has expired
-// and is gone from BrandMeister's profile, and unlinks the mode quietly when
-// so.
-func (e *Engine) bmExpiryStep(ctx context.Context, in *instance, k *bmKeeper) {
-	x, slot, ok := e.bmExpiryOf(in)
+// bmExpiriesOf is the expiry of every group talkgroup in is connected to:
+// one per linked slot with a talkgroup per slot, else at most one.
+func (e *Engine) bmExpiriesOf(in *instance) []bmSlotExpiry {
+	if _, per := perSlot(in); per {
+		ex, ok := in.m.(bmSlotExpirer)
+		if !ok {
+			return nil
+		}
+		var out []bmSlotExpiry
+		for _, x := range ex.BMExpiries() {
+			if _, _, bslot, ok := e.bmGroupOn(in, x.Slot); ok {
+				out = append(out, bmSlotExpiry{x: x, bslot: bslot, slot: x.Slot})
+			}
+		}
+		return out
+	}
+	ex, isEx := in.m.(bmExpirer)
+	if !isEx {
+		return nil
+	}
+	_, _, slot, ok := e.bmGroup(in)
 	if !ok {
-		k.expTG, k.expNext = 0, time.Time{}
+		return nil
+	}
+	x, ok := ex.BMExpiry()
+	if !ok {
+		return nil
+	}
+	return []bmSlotExpiry{{x: x, bslot: slot}}
+}
+
+// bmExpiryStep looks at whether a connected dynamic talkgroup has expired
+// and is gone from BrandMeister's profile, and unlinks it quietly when so
+// (only its slot, with a talkgroup per slot).
+func (e *Engine) bmExpiryStep(ctx context.Context, in *instance, k *bmKeeper) {
+	xs := e.bmExpiriesOf(in)
+	if len(xs) == 0 {
+		k.exp = nil
 		return
 	}
-	if x.TG != k.expTG || slot != k.expSlot {
-		k.expTG, k.expSlot, k.expNext = x.TG, slot, time.Time{}
-	}
 	now := e.o.Now()
-	due := x.At.Add(bmExpiryGrace)
-	if k.expNext.After(due) {
-		due = k.expNext
+	watched := map[int]*bmExpWatch{}
+	var due []bmSlotExpiry
+	for _, se := range xs {
+		w := k.exp[se.bslot]
+		if w == nil || w.tg != se.x.TG {
+			w = &bmExpWatch{tg: se.x.TG}
+		}
+		watched[se.bslot] = w
+		at := se.x.At.Add(bmExpiryGrace)
+		if w.next.After(at) {
+			at = w.next
+		}
+		if !now.Before(at) {
+			due = append(due, se)
+		}
 	}
-	if now.Before(due) {
+	k.exp = watched
+	if len(due) == 0 {
 		return
 	}
 	// Whatever the answer, not again within a minute (BrandMeister is asked
 	// at most once a minute); a moved expiry waits for its own time.
-	k.expNext = now.Add(bmKeepRetry)
+	for _, w := range watched {
+		w.next = now.Add(bmKeepRetry)
+	}
 	e.bm.invalidate()
 	st := e.bmState(ctx, true)
 	c := &e.bm
@@ -174,29 +222,51 @@ func (e *Engine) bmExpiryStep(ctx context.Context, in *instance, k *bmKeeper) {
 	if !fetched {
 		return
 	}
-	for _, s := range st.Subscriptions {
-		if s.Talkgroup == x.TG && s.Slot == slot {
-			return
+	var gone []bmSlotExpiry
+next:
+	for _, se := range due {
+		for _, s := range st.Subscriptions {
+			if s.Talkgroup == se.x.TG && s.Slot == se.bslot {
+				continue next
+			}
 		}
+		gone = append(gone, se)
+	}
+	if len(gone) == 0 {
+		return
 	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	if e.ctx.Err() != nil {
 		return
 	}
-	// Still the same talkgroup and slot, expired, and no key-up or tune
-	// since the planned expiry.
-	y, yslot, ok := e.bmExpiryOf(in)
-	if !ok || y.TG != x.TG || yslot != slot || y.Keyed.After(x.At) || y.At.After(e.o.Now()) {
-		return
-	}
-	if err := e.bmUnlinkLocked(ctx, in); err != nil {
-		if err != errNoQuiet {
-			e.log.Warn("BrandMeister: could not disconnect an expired talkgroup", "err", err)
+	now = e.o.Now()
+	for _, se := range gone {
+		// Still the same talkgroup and slot, expired, and no key-up or tune
+		// since the planned expiry.
+		still := false
+		for _, y := range e.bmExpiriesOf(in) {
+			if y.bslot == se.bslot && y.x.TG == se.x.TG && !y.x.Keyed.After(se.x.At) && !y.x.At.After(now) {
+				still = true
+			}
 		}
-		return
+		if !still {
+			continue
+		}
+		var err error
+		if se.slot != 0 {
+			err = e.bmUnlinkSlotLocked(ctx, in, se.slot)
+		} else {
+			err = e.bmUnlinkLocked(ctx, in)
+		}
+		if err != nil {
+			if err != errNoQuiet {
+				e.log.Warn("BrandMeister: could not disconnect an expired talkgroup", "err", err)
+			}
+			continue
+		}
+		e.log.Info("BrandMeister: TG " + strconv.Itoa(se.x.TG) + " expired on " + bmSlotName(se.bslot) + "; disconnected")
 	}
-	e.log.Info("BrandMeister: TG " + strconv.Itoa(x.TG) + " expired on " + bmSlotName(slot) + "; disconnected")
 }
 
 // errNoQuiet is returned by bmUnlinkLocked when the mode cannot disconnect

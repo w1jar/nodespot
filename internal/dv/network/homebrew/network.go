@@ -102,17 +102,22 @@ type Net struct {
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
 	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
 
-	kcMu     sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
-	mu       sync.Mutex
-	conn     net.Conn
-	sink     network.Sink
-	login    ctl.LoginState
-	detail   string
-	ready    bool
-	slot     int
-	target   *ctl.Target
-	rxCall   *rxState
-	rxTimer  *time.Timer
+	kcMu   sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
+	mu     sync.Mutex
+	conn   net.Conn
+	sink   network.Sink
+	login  ctl.LoginState
+	detail string
+	ready  bool
+	slot   int
+	target *ctl.Target
+	// slotT is the target of each slot with dualSlot (index 1 and 2);
+	// target is then the one tuned last.
+	slotT [3]*ctl.Target
+	// rx is the received call, per slot with dualSlot (index 1 and 2, so
+	// calls on the two slots run at once), else at index 0.
+	rx       [3]*rxState
+	rxTimer  [3]*time.Timer
 	txCall   *txState
 	nextCall uint64
 	stream   uint32
@@ -377,7 +382,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 		n.conn, n.ready = nil, false
 		n.txCall = nil
 		n.mu.Unlock()
-		n.endRX(0)
+		n.endRX(-1, 0)
 		stop()
 		c.Close()
 		wg.Wait()
@@ -577,12 +582,28 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 // dynamic TGs when the session ends.
 func (n *Net) relink() {
 	defer n.settled()
+	type link struct {
+		t    ctl.Target
+		slot int
+	}
+	var links []link
 	n.mu.Lock()
-	t := n.target
-	slot := n.slot
+	if n.dualSlot {
+		for s := 1; s <= 2; s++ {
+			if t := n.slotT[s]; t != nil {
+				links = append(links, link{*t, s})
+			}
+		}
+	}
+	if len(links) == 0 && n.target != nil {
+		links = append(links, link{*n.target, n.slot})
+	}
 	n.mu.Unlock()
-	if t != nil && n.kerchunk {
-		_ = n.kerchunkTo(t.TG, slot, t.Private)
+	if !n.kerchunk {
+		return
+	}
+	for _, l := range links {
+		_ = n.kerchunkTo(l.t.TG, l.slot, l.t.Private)
 	}
 }
 
@@ -617,15 +638,20 @@ func (n *Net) WaitTuned(ctx context.Context) error {
 }
 
 // Tune remembers the target and, if tune_kerchunk, links the dynamic TG by
-// sending a short header+terminator to it.
+// sending a short header+terminator to it. With dualSlot a target with a
+// slot replaces only that slot's target: the other slot stays tuned.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.mu.Lock()
 	old := n.target
 	tt := t
-	n.target = &tt
 	if t.Slot == 1 || t.Slot == 2 {
+		if n.dualSlot {
+			old = n.slotT[t.Slot]
+			n.slotT[t.Slot] = &tt
+		}
 		n.slot = t.Slot
 	}
+	n.target = &tt
 	slot := n.slot
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
@@ -659,18 +685,76 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 func (n *Net) Forget(_ context.Context) error {
 	n.mu.Lock()
 	n.target = nil
+	n.slotT = [3]*ctl.Target{}
 	n.mu.Unlock()
 	return nil
 }
 
-// Unlink forgets the target and sends a kerchunk to unlink_tg (default 4000).
+// Unlink forgets the target and sends a kerchunk to unlink_tg (default
+// 4000), with dualSlot on each slot that was tuned.
 func (n *Net) Unlink(ctx context.Context) error {
 	n.mu.Lock()
+	slots := []int{n.slot}
+	if n.dualSlot && (n.slotT[1] != nil || n.slotT[2] != nil) {
+		slots = slots[:0]
+		for s := 1; s <= 2; s++ {
+			if n.slotT[s] != nil {
+				slots = append(slots, s)
+			}
+		}
+	}
 	n.target = nil
-	slot := n.slot
+	n.slotT = [3]*ctl.Target{}
 	n.mu.Unlock()
+	if n.unlinkTG == 0 || !n.isReady() {
+		return nil
+	}
+	var err error
+	for _, s := range slots {
+		err = errors.Join(err, n.kerchunkTo(n.unlinkTG, s, false))
+	}
+	return err
+}
+
+// dropSlot forgets the target of slot (dualSlot); the other slot's target,
+// if any, becomes the current one. Without dualSlot it forgets the target.
+// It reports whether slot had a target.
+func (n *Net) dropSlot(slot int) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.dualSlot || (slot != 1 && slot != 2) {
+		had := n.target != nil
+		n.target = nil
+		n.slotT = [3]*ctl.Target{}
+		return had
+	}
+	had := n.slotT[slot] != nil
+	n.slotT[slot] = nil
+	n.target = n.slotT[3-slot]
+	if n.target != nil {
+		n.slot = 3 - slot
+	}
+	return had
+}
+
+// ForgetSlot forgets the target of one slot without sending anything (see
+// Forget); the other slot stays tuned.
+func (n *Net) ForgetSlot(_ context.Context, slot int) error {
+	n.dropSlot(slot)
+	return nil
+}
+
+// UnlinkSlot forgets the target of one slot and sends a kerchunk to
+// unlink_tg on that slot; the other slot stays tuned.
+func (n *Net) UnlinkSlot(_ context.Context, slot int) error {
+	if !n.dualSlot || (slot != 1 && slot != 2) {
+		return n.Unlink(context.Background())
+	}
+	n.dropSlot(slot)
 	if n.unlinkTG == 0 || !n.isReady() {
 		return nil
 	}
 	return n.kerchunkTo(n.unlinkTG, slot, false)
 }
+
+var _ network.SlotUnlinker = (*Net)(nil)

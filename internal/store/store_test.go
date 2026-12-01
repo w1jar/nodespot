@@ -506,3 +506,30 @@ func TestFavoriteSlot(t *testing.T) {
 		t.Fatalf("slot 1 to 2 collides with the default: %+v %v", f, err)
 	}
 }
+
+// A schedule keeps its slot; one saved before the slot column loads with
+// slot 0.
+func TestScheduleSlot(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "old.db")
+	s := openAt(t, path, 9)
+	if _, err := s.db.Exec(`INSERT INTO schedules(name,enabled,mode,target,action,days,date,start,end_time,created,updated)
+		VALUES ('Net',1,'bm','91','connect','2','','19:00','20:00',1,1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrate(); err != nil {
+		t.Fatal(err)
+	}
+	l, err := s.ListSchedules()
+	if err != nil || len(l) != 1 || l[0].Slot != 0 || l[0].Target != "91" {
+		t.Fatalf("%+v %v", l, err)
+	}
+	a, err := s.AddSchedule(schedules.Schedule{Enabled: true, Mode: "bm", Target: "3100", Slot: 1, Action: "connect", Days: []int{2}, Start: "19:00", End: "20:00"})
+	if err != nil || a.Slot != 1 {
+		t.Fatalf("%+v %v", a, err)
+	}
+	a.Slot = 2
+	if u, err := s.UpdateSchedule(a); err != nil || u.Slot != 2 {
+		t.Fatalf("%+v %v", u, err)
+	}
+	s.Close()
+}

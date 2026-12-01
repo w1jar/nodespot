@@ -38,6 +38,8 @@ func TestNormalize(t *testing.T) {
 		"days must":               func(s *Schedule) { s.Days = []int{7} },
 		"name is longer":          func(s *Schedule) { s.Name = strings.Repeat("x", 61) },
 		"name has control":        func(s *Schedule) { s.Name = "a\nb" },
+		"slot must":               func(s *Schedule) { s.Slot = 3 },
+		"slot must be":            func(s *Schedule) { s.Slot = -1 },
 		"date must be YYYY-MM-DD": func(s *Schedule) { s.Days, s.Date = nil, "12/01/2026" },
 	}
 	for want, mut := range cases {

@@ -256,9 +256,13 @@ type ModeInfo struct {
 	// Last is the last target, shown with Reconnect; the mode reconnects to
 	// it when activated unless the operator disconnected (nil when it never
 	// connected).
-	Last   *mode.Target `json:"last,omitempty"`
-	Status *mode.Status `json:"status,omitempty"`
-	Error  string       `json:"error,omitempty"` // why it could not be built
+	Last *mode.Target `json:"last,omitempty"`
+	// LastSlots is every slot's last target, ordered by slot, on a mode
+	// that keeps a talkgroup per slot (empty otherwise); Last is then the
+	// one tuned last.
+	LastSlots []mode.Target `json:"lastSlots,omitempty"`
+	Status    *mode.Status  `json:"status,omitempty"`
+	Error     string        `json:"error,omitempty"` // why it could not be built
 }
 
 // Modes lists every mode with its settings. Passwords are never returned.
@@ -288,7 +292,7 @@ func (e *Engine) Modes() []ModeInfo {
 			Name: sp.Name, Title: sp.Title, TargetLabel: sp.TargetLabel,
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
-			Last: cloneTarget(tunes[sp.Name].Target),
+			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: tunes[sp.Name].clone().Slots,
 		}
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)

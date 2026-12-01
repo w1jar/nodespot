@@ -141,6 +141,9 @@ var migrations = []string{
 	// 9: a favorite may name a timeslot (0 = the default, slot 2; 1 or 2). The same
 	// target on slot 1 and on slot 2 are two favorites, so the unique key counts the slot.
 	migrationFavSlot,
+	// 10: a schedule may name a DMR slot (0 = the node's choice; 1 or 2),
+	// for a DMR mode with a talkgroup per slot.
+	`ALTER TABLE schedules ADD COLUMN slot INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // migrationFavSlot is migration 9: the favorites table gets a slot column and its
@@ -486,7 +489,7 @@ func (s *Store) DeleteExpiredSessions(now time.Time) (int64, error) {
 
 // Schedules -------------------------------------------------------------
 
-const scheduleCols = `id,name,enabled,mode,target,action,days,date,start,end_time,last_run,last_result`
+const scheduleCols = `id,name,enabled,mode,target,action,days,date,start,end_time,last_run,last_result,slot`
 
 func daysString(d []int) string {
 	parts := make([]string, len(d))
@@ -514,7 +517,7 @@ func scanSchedule(r rowScanner) (schedules.Schedule, error) {
 	var days string
 	var last int64
 	err := r.Scan(&x.ID, &x.Name, &en, &x.Mode, &x.Target, &x.Action,
-		&days, &x.Date, &x.Start, &x.End, &last, &x.LastResult)
+		&days, &x.Date, &x.Start, &x.End, &last, &x.LastResult, &x.Slot)
 	if err != nil {
 		return x, err
 	}
@@ -564,9 +567,9 @@ func (s *Store) GetSchedule(id int64) (schedules.Schedule, error) {
 // AddSchedule inserts a schedule (ID, LastRun and LastResult are ignored).
 func (s *Store) AddSchedule(x schedules.Schedule) (schedules.Schedule, error) {
 	now := ts(time.Now())
-	res, err := s.db.Exec(`INSERT INTO schedules(name,enabled,mode,target,action,days,date,start,end_time,created,updated)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?)`, x.Name, b2i(x.Enabled), x.Mode, x.Target, x.Action,
-		daysString(x.Days), x.Date, x.Start, x.End, now, now)
+	res, err := s.db.Exec(`INSERT INTO schedules(name,enabled,mode,target,action,days,date,start,end_time,slot,created,updated)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`, x.Name, b2i(x.Enabled), x.Mode, x.Target, x.Action,
+		daysString(x.Days), x.Date, x.Start, x.End, x.Slot, now, now)
 	if err != nil {
 		return schedules.Schedule{}, err
 	}
@@ -577,8 +580,8 @@ func (s *Store) AddSchedule(x schedules.Schedule) (schedules.Schedule, error) {
 // UpdateSchedule replaces the editable fields of schedule x.ID.
 func (s *Store) UpdateSchedule(x schedules.Schedule) (schedules.Schedule, error) {
 	res, err := s.db.Exec(`UPDATE schedules SET name=?,enabled=?,mode=?,target=?,action=?,
-		days=?,date=?,start=?,end_time=?,updated=? WHERE id=?`, x.Name, b2i(x.Enabled), x.Mode, x.Target, x.Action,
-		daysString(x.Days), x.Date, x.Start, x.End, ts(time.Now()), x.ID)
+		days=?,date=?,start=?,end_time=?,slot=?,updated=? WHERE id=?`, x.Name, b2i(x.Enabled), x.Mode, x.Target, x.Action,
+		daysString(x.Days), x.Date, x.Start, x.End, x.Slot, ts(time.Now()), x.ID)
 	if err != nil {
 		return schedules.Schedule{}, err
 	}

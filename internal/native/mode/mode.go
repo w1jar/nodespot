@@ -80,7 +80,8 @@ type Talker struct {
 	Target   string `json:"target,omitempty"` // talkgroup or room the call is on
 	// Via is "rf" when the talker is on this node's own radio (a handheld
 	// on the MMDVM modem) and empty when the network sent the call. Slot is
-	// the DMR slot of an RF call.
+	// the DMR slot of an RF call, and of a network call on a mode that runs
+	// on both slots of a duplex hat (Status.Slots).
 	Via  string `json:"via,omitempty"`
 	Slot int    `json:"slot,omitempty"`
 	// NoMode is true for an RF call heard while no mode is selected: it is
@@ -189,8 +190,18 @@ type Status struct {
 	// Note is a remark that is not an error: a call the mode did not pass
 	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
 	// clears it on the next call or tune that goes through.
-	Note   string  `json:"note,omitempty"`
+	Note string `json:"note,omitempty"`
+	// Talker is who is talking now; with two calls at once (one per slot,
+	// Talkers) the one that started last.
 	Talker *Talker `json:"talker,omitempty"`
+	// Talkers: every current talker, one per slot, on a mode that runs on
+	// both slots of a duplex hat (set only then, and only while someone
+	// talks). Ordered by slot.
+	Talkers []Talker `json:"talkers,omitempty"`
+	// Slots: the two slots of a DMR mode that runs on both slots of a
+	// duplex hat, each with its own tune (set only for such a mode).
+	// Target is then the slot tuned last.
+	Slots []SlotStatus `json:"slots,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
 	// Inbound: the listener for incoming links (AllStar, when turned on).
@@ -201,6 +212,20 @@ type Status struct {
 	Links []string `json:"links,omitempty"`
 	// Levels: the level report of the last recording (echo test only).
 	Levels *audio.Report `json:"levels,omitempty"`
+}
+
+// SlotStatus is one slot of a DMR mode that runs on both slots of a duplex
+// hat: its own target (nil: not linked on this slot), state, detail line and
+// talker.
+type SlotStatus struct {
+	Slot   int     `json:"slot"`
+	Target *Target `json:"target,omitempty"`
+	// State is the mode's state for a linked slot (connecting, connected,
+	// error), and ready (or starting, before the login) for a slot that is
+	// not linked.
+	State  State   `json:"state"`
+	Detail string  `json:"detail,omitempty"`
+	Talker *Talker `json:"talker,omitempty"`
 }
 
 // Heard is one finished (or, with a zero End, ongoing) call, in the one

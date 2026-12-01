@@ -114,3 +114,16 @@ test('an RF call heard with no mode selected says it is not passed on', () => {
   assert.match(ariaLabel(talk, Date.parse(rf.start) + 5000), /Open details\. No mode selected: this call is not passed on\.$/);
   assert.doesNotMatch(ariaLabel(stripState({ current: base, recent: [] }), Date.parse(base.start)), /No mode/);
 });
+
+test('two calls at once (one per slot): strip state and label name both slots', () => {
+  const now = Date.parse('2026-11-21T10:00:30Z');
+  const c1: NowCall = { ...base, id: 'c1', slot: 1, target: '3100' }, c2: NowCall = { ...base, id: 'c2', call: 'N0CALL', slot: 2, start: '2026-11-21T10:00:10Z' };
+  const s = stripState({ current: c2, recent: [], calls: [c1, c2] });
+  assert.equal(s.mode === 'talking' && s.calls?.length, 2);
+  const label = ariaLabel(s, now);
+  assert.match(label, /TG 3100 · TS1/);
+  assert.match(label, /TG 91 · TS2/);
+  const one = stripState({ current: c2, recent: [], calls: [c2] });
+  assert.equal(one.mode === 'talking' && one.calls, undefined);
+  assert.equal(stripState({ current: c2, recent: [] }).mode === 'talking' && (stripState({ current: c2, recent: [] }) as { calls?: unknown }).calls, undefined);
+});
