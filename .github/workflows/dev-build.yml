@@ -113,6 +113,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+          cache: false
+      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale).
+      - name: Go build and module cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
