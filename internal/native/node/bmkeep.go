@@ -40,6 +40,9 @@ const (
 	bmKeepEvery   = 5 * time.Minute
 	bmKeepRetry   = time.Minute
 	bmKeepTick    = 5 * time.Second
+	// bmKeyReread is how long after an RF key-up the profile is read again,
+	// so BrandMeister's own expiry has caught up.
+	bmKeyReread = 20 * time.Second
 )
 
 // bmKeeper is the state of one BrandMeister instance's background fetch.
@@ -48,6 +51,11 @@ type bmKeeper struct {
 
 	// The expiry check, per BrandMeister slot being watched.
 	exp map[int]*bmExpWatch
+
+	// The re-read after a key-up: the last key-up seen per BrandMeister slot,
+	// and when the one pending re-read is due (zero: none).
+	keyed  map[int]time.Time
+	reread time.Time
 }
 
 // bmExpWatch is the expiry check of one slot: the talkgroup being watched
@@ -102,8 +110,9 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	k.logged = logged
 	if logged {
 		e.bmExpiryStep(ctx, in, k)
+		e.bmKeyStep(ctx, in, k)
 	} else {
-		k.exp = nil
+		k.exp, k.keyed, k.reread = nil, nil, time.Time{}
 	}
 	if !logged || !in.env.RFBothSlots {
 		return
@@ -285,4 +294,48 @@ func (e *Engine) bmUnlinkLocked(ctx context.Context, in *instance) error {
 	}
 	e.retunedLocked(in, nil)
 	return nil
+}
+
+// bmKeyStep schedules one background profile re-read bmKeyReread after a new
+// RF key-up on the connected talkgroup (the key-ups of one burst share the
+// pending one), and does it when due. The read goes through the card's cache,
+// so it never comes within the cache lifetime of the last fetch: when the
+// cache is too fresh the re-read waits until it has run out.
+func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper) {
+	now := e.o.Now()
+	for _, se := range e.bmExpiriesOf(in) {
+		prev, seen := k.keyed[se.bslot]
+		if !se.x.Keyed.After(prev) {
+			continue
+		}
+		if k.keyed == nil {
+			k.keyed = map[int]time.Time{}
+		}
+		k.keyed[se.bslot] = se.x.Keyed
+		// The first one seen on a slot is the tune or login's own, the
+		// baseline; later ones are key-ups.
+		if seen && k.reread.IsZero() {
+			k.reread = now.Add(bmKeyReread)
+		}
+	}
+	if k.reread.IsZero() || now.Before(k.reread) {
+		return
+	}
+	t, err := e.bmTarget()
+	if err != nil {
+		k.reread = time.Time{}
+		return
+	}
+	c := &e.bm
+	c.mu.Lock()
+	if c.id == t.id && !c.at.IsZero() {
+		if next := c.at.Add(c.ttl); now.Before(next) {
+			c.mu.Unlock()
+			k.reread = next // rate limited: defer, do not drop
+			return
+		}
+	}
+	c.mu.Unlock()
+	k.reread = time.Time{}
+	e.bmState(ctx, false)
 }

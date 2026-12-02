@@ -2,6 +2,7 @@ package node
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -203,8 +204,14 @@ func (e *Engine) closeAMBE() {
 // ASL, EchoLink, P25 and M17 on a DMR hat get them through rf.Bridge (the
 // software AMBE vocoder), on that same slot. The Parrot on a DMR hat gets
 // them through rf.Parrot, which replays the frames with no vocoder, on the
-// slot each call came in on. Any other mode cannot take them: RF calls are dropped, and the note says why. Called with
-// opMu (Close calls it with nil).
+// slot each call came in on. Any other mode cannot take them: RF calls are
+// dropped, and the note says why.
+//
+// The slot of a mode on one slot is its Timeslot setting (default 2; see
+// radioSlot): a duplex hat links the mode to that slot, and a simplex hat
+// marks the calls it sends with it (direct mode TS1 or TS2, pushed to the
+// modem here on every mode change and settings save). Called with opMu
+// (Close calls it with nil).
 func (e *Engine) syncRF(in *instance) {
 	if e.o.RF == nil {
 		return
@@ -212,6 +219,16 @@ func (e *Engine) syncRF(in *instance) {
 	slots := e.o.RF.Slots()
 	if len(slots) == 0 {
 		return
+	}
+	want := e.radioSlot(in)
+	if m, ok := e.o.Modem.(interface{ SetMarkSlot(int) }); ok {
+		m.SetMarkSlot(want)
+	}
+	// The slot the mode is linked to: its Timeslot when the endpoint has
+	// it, else the last slot (the only one of a simplex modem).
+	slot := slots[len(slots)-1]
+	if slices.Contains(slots, want) {
+		slot = want
 	}
 	note := ""
 	var fm mode.FrameMode
@@ -232,14 +249,14 @@ func (e *Engine) syncRF(in *instance) {
 		}
 	}
 	// One mode on every slot of the endpoint. A mode that runs on both
-	// slots is split into one view per slot; any other gets the last slot
-	// (slot 2; the only slot of a simplex modem) and the rest stay unlinked.
+	// slots is split into one view per slot; any other gets its Timeslot
+	// (default 2; the only slot of a simplex modem) and the rest stay unlinked.
 	have := fm != nil || bridge || parrot // a mode is linked to the radio
 	both := (parrot || fm != nil && !bridge && in != nil && in.env.RFBothSlots) && len(slots) == 2
 	refl := fm != nil && in != nil && e.reflectorRadio(in.name)
 	key := ""
 	if have {
-		key = fmt.Sprintf("%p|%t|%t|%t|%t", in, both, refl, bridge, parrot)
+		key = fmt.Sprintf("%p|%t|%t|%t|%t|%d", in, both, refl, bridge, parrot, slot)
 		if parrot {
 			key += "|" + echotest.CodecOf(in.settings) // a codec change builds a new Parrot
 		}
@@ -250,15 +267,15 @@ func (e *Engine) syncRF(in *instance) {
 		}
 		e.bridgeRF.Store(nil) // the old bridge is gone; bridge() sets the new one
 		if refl {
-			fm = e.reflector(in, fm, slots[len(slots)-1])
+			fm = e.reflector(in, fm, slot)
 		}
 		if bridge {
-			fm = e.bridge(in, slots[len(slots)-1])
+			fm = e.bridge(in, slot)
 		}
 		if parrot {
 			fm = e.parrot(in)
 		}
-		views := map[int]mode.FrameMode{slots[len(slots)-1]: fm}
+		views := map[int]mode.FrameMode{slot: fm}
 		if both {
 			views = map[int]mode.FrameMode{}
 			for i, v := range rf.Share(fm, slots) {
@@ -292,6 +309,16 @@ func (e *Engine) syncRF(in *instance) {
 		u.SetUnlinked(blocked, pick)
 	}
 	e.setRFNote(note)
+}
+
+// radioSlot is the Timeslot of mode in for a DMR radio on the hat: the mode's
+// "slot" setting, 1 or 2, default 2 (the hotspot convention). BrandMeister has
+// no such setting and uses 2; no mode at all too.
+func (e *Engine) radioSlot(in *instance) int {
+	if in == nil {
+		return mode.DefaultRadioSlot
+	}
+	return mode.RadioSlot(in.settings)
 }
 
 func (e *Engine) setRFNote(note string) {

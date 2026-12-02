@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 	"github.com/w1jar/nodespot/internal/native/rf"
@@ -39,6 +40,7 @@ func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 		Freq:         mmdvm.Freq{RX: rx, TX: tx, Power: 0},
 		Hat:          m.HatByte(),
 		VoiceLevelDb: m.VoiceLevelDb,
+		MarkSlot:     mode.DefaultRadioSlot, // simplex: direct mode TS2 until a mode sets its slot
 		P25NAC:       uint16(m.P25NAC),
 		NXDNRAN:      m.NXDNRAN,
 		AllowTX:      transmit,

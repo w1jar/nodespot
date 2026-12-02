@@ -81,6 +81,7 @@ func Spec() mode.Spec {
 			{Key: KeyIAXPort, Label: "Local IAX2 port", Kind: mode.FieldNumber, Default: "0", Advanced: true,
 				Help: "The port incoming connections arrive on; 0 means 4569. Outgoing links use it too while incoming connections are off (0 picks a free port)."},
 			{Key: KeyNodeDomain, Label: "Node DNS zone", Kind: mode.FieldText, Advanced: true},
+			mode.RadioSlotField(),
 		},
 		Validate: validate,
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {

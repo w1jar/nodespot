@@ -106,7 +106,7 @@ var optionsField = advanced(KeyOptions, "Extra network options", mode.FieldText,
 // BMConnectionHelp explains the choice of the BrandMeister connection.
 const BMConnectionHelp = "Homebrew (hotspot): logs in like an MMDVM hotspot. Both timeslots work, two talkgroups at once, and static talkgroups set in BrandMeister SelfCare stay. A talkgroup you key up is dynamic: BrandMeister drops it about 15 minutes after your last transmission; key up again to bring it back. Needs the hotspot security password from SelfCare.\n" +
 	"Rewind (terminal): nodespot subscribes to one talkgroup on one timeslot; it stays until you change it, with no SelfCare setup and no timeout.\n" +
-	"On a simplex hat the choice makes little difference. Left on Automatic, a duplex hat uses Homebrew and a simplex hat uses Rewind."
+	"On a simplex hat the choice makes little difference, except that only Homebrew has static talkgroups. Left on Automatic, a hat uses Homebrew."
 
 var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind: mode.FieldSelect,
 	Options: []string{mode.ConnHomebrew, mode.ConnRewind}, HatOnly: true, Help: BMConnectionHelp}
@@ -250,6 +250,7 @@ var defs = []def{
 			dmrDialPrefixField,
 			dmrUnlinkTGField,
 			optionsField,
+			mode.RadioSlotField(),
 		},
 	},
 	{
@@ -262,6 +263,7 @@ var defs = []def{
 			mode.DialPrefixField(mode.P25),
 			mode.UnlinkTGField(mode.P25),
 			optionsField,
+			mode.RadioSlotField(),
 		},
 		legacy: []string{KeyAddress}, // the old default reflector
 	},
@@ -276,6 +278,7 @@ var defs = []def{
 			dmrDialPrefixField,
 			dmrUnlinkTGField,
 			optionsField,
+			mode.RadioSlotField(),
 		},
 		legacy: []string{KeyAddress},
 	},
@@ -289,6 +292,7 @@ var defs = []def{
 			mode.DialPrefixField(mode.M17),
 			mode.UnlinkTGField(mode.M17),
 			optionsField,
+			mode.RadioSlotField(),
 		},
 		legacy: []string{KeyAddress},
 	},
@@ -596,6 +600,9 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		return ctl.NetConfig{}, ctl.Identity{}, errors.New(BMPasswordNeed)
 	}
 	for _, f := range d.fields {
+		if f.Key == mode.KeySlot && cm != ctl.ModeTGIF && cm != ctl.ModeDMR {
+			continue // the radio's slot, not a network option
+		}
 		switch f.Key {
 		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots, KeyDMRDialPrefix, KeyDMRUnlinkTG:
 			continue

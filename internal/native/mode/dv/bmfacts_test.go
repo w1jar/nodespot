@@ -190,3 +190,46 @@ func TestBMExpiry(t *testing.T) {
 		t.Fatal("expiry of a static")
 	}
 }
+
+// A profile fetched before a key-up lags it: the later of BrandMeister's
+// expiry and the key-up's hold counts, for the text and for BMExpiry.
+func TestBMFactsKeyUpAfterFetch(t *testing.T) {
+	m, advance, now := bmFactsMode(t)
+	m.SetTarget(&mode.Target{ID: "91"})
+	m.SetState(mode.StateConnected, "TG 91", "")
+	m.nt.Slot = 2
+	oldExp := now().Add(3 * time.Minute)
+	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &oldExp}}, now())
+	advance(5 * time.Second)
+	m.noteKeyUp(91, 2, false)
+	want := "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"
+	if got := detail(m); got != want {
+		t.Errorf("stale fetch, newer key-up: %q", got)
+	}
+	if x, ok := m.BMExpiry(); !ok || !x.At.Equal(now().Add(DynamicHold)) {
+		t.Errorf("expiry: %+v %v", x, ok)
+	}
+	// BrandMeister's expiry wins when it is later.
+	late := now().Add(40 * time.Minute)
+	m.BMFacts(nil, now().Add(-time.Second))
+	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindTimed, ExpiresAt: &late}}, now().Add(-2*time.Second))
+	if got := detail(m); got != "Homebrew · TG 91 (dynamic, BrandMeister drops it in 40 min)" {
+		t.Errorf("later BM expiry: %q", got)
+	}
+	if x, ok := m.BMExpiry(); !ok || !x.At.Equal(late) {
+		t.Errorf("later BM expiry: %+v %v", x, ok)
+	}
+	// A key-up before the fetch keeps BrandMeister's value.
+	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &oldExp}}, now())
+	if got := detail(m); got != "Homebrew · TG 91 (dynamic, BrandMeister drops it in 3 min)" {
+		t.Errorf("key-up before the fetch: %q", got)
+	}
+	// A key-up after a drop clears "dropped" even with older facts.
+	advance(time.Second)
+	m.BMDropped(2)
+	advance(time.Second)
+	m.noteKeyUp(91, 2, false)
+	if got := detail(m); got == "Homebrew · TG 91 (dropped; key up to bring it back)" {
+		t.Errorf("still dropped after a key-up: %q", got)
+	}
+}

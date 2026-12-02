@@ -350,3 +350,50 @@ func TestBMExpiryOnlyForActiveBM(t *testing.T) {
 		t.Fatalf("fetches %d quiets %d", r.fetches(), r.quiets())
 	}
 }
+
+// A key-up schedules one profile re-read 20 s later; many key-ups share it,
+// and the once-a-minute limit defers it instead of dropping it.
+func TestBMKeyUpReread(t *testing.T) {
+	r := newExpRig(t, true, 2, "")
+	var k bmKeeper
+	r.step(&k) // login fetch; the cache is fresh now; the tune's key-up is the baseline
+	r.advance(2 * time.Minute)
+	r.fake.set(dv.Expiry{TG: 91, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	base := r.fetches()
+	r.step(&k) // sees the key-up, schedules
+	r.advance(5 * time.Second)
+	r.fake.set(dv.Expiry{TG: 91, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	r.step(&k) // a second key-up: still one pending
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if r.fetches() != base {
+		t.Fatalf("fetched early: %d, want %d", r.fetches(), base)
+	}
+	r.advance(10 * time.Second) // 25 s after the first, 20 s after the second
+	r.step(&k)
+	if r.fetches() != base+1 {
+		t.Fatalf("fetches %d, want %d", r.fetches(), base+1)
+	}
+	r.advance(time.Minute)
+	r.step(&k)
+	if r.fetches() != base+1 {
+		t.Fatalf("re-read again without a key-up: %d", r.fetches())
+	}
+
+	// Rate limited: the cache is fresh at the due time, so it waits.
+	r.fake.set(dv.Expiry{TG: 91, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	r.step(&k)
+	r.e.bm.invalidate()
+	r.e.bmState(context.Background(), false) // someone else fetched just now
+	fetched := r.fetches()
+	r.advance(bmKeyReread)
+	r.step(&k)
+	if r.fetches() != fetched {
+		t.Fatalf("fetched within a minute of the last: %d, want %d", r.fetches(), fetched)
+	}
+	r.advance(bmCacheTTL)
+	r.step(&k)
+	if r.fetches() != fetched+1 {
+		t.Fatalf("deferred re-read lost: %d, want %d", r.fetches(), fetched+1)
+	}
+}

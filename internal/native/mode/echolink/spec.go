@@ -63,6 +63,7 @@ func Spec() mode.Spec {
 			mode.UnlinkTGField(mode.EchoLink),
 			{Key: KeyServers, Label: "Directory servers", Kind: mode.FieldText, Advanced: true,
 				Help: "Comma-separated host or host:port list. Default: the public EchoLink servers."},
+			mode.RadioSlotField(),
 		},
 		Validate: func(s mode.Settings) error {
 			if c := s.Get(KeyCallsign, ""); c != "" && strings.ContainsAny(c, " \t,") {

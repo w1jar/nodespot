@@ -82,8 +82,7 @@ const (
 
 // BMConnection is the connection the BrandMeister mode uses: always Rewind
 // with no hat; with a hat the "connection" setting, or when it is unset
-// Homebrew on a duplex hat (transmit and receive frequencies differ) and
-// Rewind on a simplex hat.
+// Homebrew, on a simplex hat as well as a duplex one.
 func BMConnection(env Env, s Settings) string {
 	if !env.Hat.Set {
 		return ConnRewind
@@ -94,10 +93,7 @@ func BMConnection(env Env, s Settings) string {
 	case ConnHomebrew:
 		return ConnHomebrew
 	}
-	if env.Hat.TXHz != env.Hat.RXHz {
-		return ConnHomebrew
-	}
-	return ConnRewind
+	return ConnHomebrew
 }
 
 // Host lists a Field can be picked from (Field.HostList).

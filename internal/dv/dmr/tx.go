@@ -25,6 +25,12 @@ func NewTX(cfg TXConfig) *TX {
 	if cfg.MSSync {
 		t.voice, t.data = SyncMSVoice, SyncMSData
 	}
+	switch cfg.DirectSlot {
+	case 1:
+		t.voice, t.data = SyncTDMA1Voice, SyncTDMA1Data
+	case 2:
+		t.voice, t.data = SyncTDMA2Voice, SyncTDMA2Data
+	}
 	return t
 }
 

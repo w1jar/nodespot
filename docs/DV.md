@@ -92,7 +92,7 @@ Turn on *Stay logged in when not in BrandMeister mode* to keep the old behavior 
 
 ### BrandMeister connection with an MMDVM hat
 
-With an MMDVM hat fitted, the BrandMeister mode has a *Connection* setting, *Homebrew* or *Rewind* (stored as `connection`). Left on Automatic, a duplex hat (transmit and receive frequencies differ) uses Homebrew and a simplex hat uses Rewind. Without a hat the setting and the ESSID are hidden and ignored, and the mode always uses Rewind: BrandMeister restricts Homebrew logins from nodes without an MMDVM hat, and audio can stop after the first transmission.
+With an MMDVM hat fitted, the BrandMeister mode has a *Connection* setting, *Homebrew* or *Rewind* (stored as `connection`). Left on Automatic, a hat, simplex or duplex, uses Homebrew, so static talkgroups and the Talkgroups list work on a simplex hat too. Without a hat the setting and the ESSID are hidden and ignored, and the mode always uses Rewind: BrandMeister restricts Homebrew logins from nodes without an MMDVM hat, and audio can stop after the first transmission.
 
 - *Homebrew (hotspot)*: logs in like an MMDVM hotspot. Both timeslots work, two talkgroups at once, and static talkgroups set in BrandMeister SelfCare stay. A talkgroup you key up is dynamic: BrandMeister drops it about 15 minutes after your last transmission; key up again to bring it back. Needs the hotspot security password from SelfCare.
 - *Rewind (terminal)*: nodespot subscribes to one talkgroup on one timeslot; it stays until you change it, with no SelfCare setup and no timeout.

@@ -135,7 +135,7 @@ type DigitalRadio interface {
 
 ### Packages
 
-- `internal/native/radio/mmdvm`: the serial protocol (framing, commands, ACK and NAK, status polling, buffer flow control) and `DigitalRadio` for DMR. It uses `internal/dv/dmr` for bursts (`dmr.NewTX` with `MSSync: false` for a duplex downlink, `dmr.NewRX` for the handheld's uplink; BS-sourced sync for a duplex hat's downlink and MS-sourced sync for a simplex hat; the uplink is always MS-sourced). The serial port reuses the sa818 approach (termios, no CGO).
+- `internal/native/radio/mmdvm`: the serial protocol (framing, commands, ACK and NAK, status polling, buffer flow control) and `DigitalRadio` for DMR. It uses `internal/dv/dmr` for bursts (`dmr.NewTX` with `MSSync: false` for a duplex downlink, `dmr.NewRX` for the handheld's uplink; BS-sourced sync for a duplex hat's downlink and MS-sourced sync for a simplex hat, or the direct mode TS1 or TS2 sync of the mode's Timeslot with `DirectSlot` 1 or 2; the uplink is always MS-sourced). The serial port reuses the sa818 approach (termios, no CGO).
 - `internal/native/radio/mmdvm/fake`: the fake modem.
 - `internal/native/rf`: the node's RF endpoint. It owns the slots, routes calls between the `DigitalRadio` and the modes, and runs contention, hang, timeouts and the loop guard.
 - A new radio preset, `mmdvm`, next to `shari`, `uri` and `none`. With it the node builds the RF endpoint instead of the PCM radio path.
@@ -176,7 +176,7 @@ The node rule is one active mode, and it owns the radio. A simplex hat has one s
 Notes on the networks:
 
 - The Homebrew client (`internal/dv/network/homebrew`) logs in once for both slots on a duplex hat and transmits on the slot of each call. The timeslot of a target is chosen in the input row.
-- BrandMeister has two connections, chosen by the BrandMeister mode's *Connection* setting when a hat is fitted (verified on air). *Rewind* (Open DMR Terminal) is one talkgroup on one slot with an explicit subscription and no timeout. *Homebrew* is a login to the BrandMeister master on port 62031 with the SelfCare hotspot security password and the hat's details, like TGIF and DMR - Other: both slots, static talkgroups from SelfCare, and dynamic ones created by a local key-up that BrandMeister drops about 15 minutes after the last one on a duplex hotspot. The default is Homebrew on a duplex hat and Rewind on a simplex hat. Without a hat the mode always uses Rewind, because BrandMeister restricts Homebrew logins that have no RF (audio can stop after the first transmission); the DMR+ mode on a BrandMeister master with no hat shows a warning that says so. The status line counts the dynamic talkgroup down from the last local key-up. See docs/DV.md, "BrandMeister connection with an MMDVM hat".
+- BrandMeister has two connections, chosen by the BrandMeister mode's *Connection* setting when a hat is fitted (verified on air). *Rewind* (Open DMR Terminal) is one talkgroup on one slot with an explicit subscription and no timeout. *Homebrew* is a login to the BrandMeister master on port 62031 with the SelfCare hotspot security password and the hat's details, like TGIF and DMR - Other: both slots, static talkgroups from SelfCare, and dynamic ones created by a local key-up that BrandMeister drops about 15 minutes after the last one on a duplex hotspot. Left on Automatic, a hat (simplex or duplex) uses Homebrew. Without a hat the mode always uses Rewind, because BrandMeister restricts Homebrew logins that have no RF (audio can stop after the first transmission); the DMR+ mode on a BrandMeister master with no hat shows a warning that says so. The status line counts the dynamic talkgroup down from the last local key-up. See docs/DV.md, "BrandMeister connection with an MMDVM hat".
 
 ## MMDVM serial protocol, first subset
 
@@ -446,6 +446,7 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | RF power | `rfPower`, default 100 (a Pi-Star-style default): set a low value before the first test |
 | Duplex | From the board, overridable |
 | Color code | 0 to 15, default 1 |
+| Timeslot of a mode | The mode's own `slot` setting (default 2); see "Timeslot of a mode on the hat" below |
 | Slots | Default slot for simplex use and mode selection |
 | DMR ID and ESSID | DMR ID from Station; ESSID (two digits, 01 to 99) makes the repeater ID |
 | Network per slot | M5: which mode and target each slot links to |
@@ -455,6 +456,14 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 #### Hat details in the Homebrew login
 
 TGIF and DMR - Other tell the master about the hat in the login config packet: the configured RX and TX frequency (without the offsets; a simplex hat sends its one frequency twice), the color code and, when `rfPower` is set, the power as 0 to 99 percent. Without a hat nothing is sent and the fields stay 0. A master that validates these (BrandMeister refuses an empty packet with MSTNAK) then accepts the login; if it still refuses, the card names the step ("master refused the hotspot details"). See docs/DV.md.
+
+#### Timeslot of a mode on the hat
+
+The Timeslot setting (`slot`, 1 or 2, default 2: the hotspot convention) says which slot a DMR radio uses for a mode. TGIF and DMR+ already had it. It is now also an advanced, hat-only setting of YSF, NXDN, ASL, EchoLink, P25, M17 and Parrot, which a DMR radio reaches through the hat (it matters only while the hat runs DMR). BrandMeister has no such setting and uses TS2.
+
+- **Duplex hat.** The reflector (YSF, NXDN) and the bridged modes (ASL, EchoLink, P25, M17) are linked to the mode's Timeslot: set the radio channel to that slot. The DMR networks keep their own slot logic (both slots, or the one the Timeslots setting names), and Parrot answers on the slot each call came in on.
+- **Simplex hat.** The hat has one slot and its sync pattern is the only thing that says which timeslot a call is on. Calls were sent with the MS-sourced sync, which has none, so most radios showed TS1. They are now sent with the direct mode (TDMA) sync of the active mode's Timeslot (ETSI TS 102 361-1, sync patterns table): TS2 by default, TS1 when the mode's Timeslot is 1. The TS voice sync goes on the first burst of each superframe and the TS data sync on the voice headers and terminator; this holds for every mode, BrandMeister, TGIF and DMR+ included. The slot is pushed to the modem each time a mode is selected or its settings are saved, and applies from the next call; no restart is needed. A duplex hat is not affected (it keeps the BS sync).
+- **Receive.** The receiver accepts the BS, MS and direct mode syncs alike, so what the hat hears does not depend on the setting. On a simplex hat the status, Now calling and Last heard keep showing the hat's one slot (2); the Timeslot only changes what is on the air.
 
 #### DMR receive level
 

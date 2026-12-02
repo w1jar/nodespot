@@ -37,10 +37,13 @@ func (r *slotRF) at(slot int) mode.FrameMode {
 	return r.on[slot]
 }
 
-func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode.Env) (*Engine, *slotRF, map[string]*modetest.Fake) {
+func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode.Env, set ...func(*Config)) (*Engine, *slotRF, map[string]*modetest.Fake) {
 	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes[mode.TGIF] = mode.Settings{Values: map[string]string{"dmr_id": "1234567"}}
+	for _, f := range set {
+		f(cfg)
+	}
 	mc.RXFreqHz = 441000000
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)

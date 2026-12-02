@@ -651,6 +651,100 @@ func TestSimplex(t *testing.T) {
 	}
 }
 
+// callSyncs sends one call from a modem with the given duplex flag and mark
+// slot (set at start, or with SetMarkSlot after it when late) and returns the
+// sync of the first header, the first voice sync burst and the terminator.
+func callSyncs(t *testing.T, duplex bool, mark int, late bool) (hdr, voice, end dmr.Sync) {
+	t.Helper()
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.Modem.Duplex = duplex
+		if !late {
+			s.MarkSlot = mark
+		}
+	})
+	h.waitOpen()
+	if late {
+		h.d.SetMarkSlot(mark)
+	}
+	ambe := testAMBE(3)
+	slot := 2
+	if duplex {
+		slot = 1
+	}
+	if err := h.d.StartTX(network.CallHeader{Call: 1, SrcID: testSrc, TG: testTG, Slot: slot}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range ambe {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(slot); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(slot)) >= 3+1+1 })
+	sent := h.m.Sent(slot)
+	hdr, _ = dmr.MatchSync(&sent[0], 0)
+	voice, _ = dmr.MatchSync(&sent[3], 0) // after the three headers
+	end, _ = dmr.MatchSync(&sent[len(sent)-1], 0)
+	return hdr, voice, end
+}
+
+// A simplex hat marks its calls with the mark slot: direct mode TS2 or TS1,
+// the MS sync when it is 0. A duplex hat keeps the BS sync whatever it is.
+func TestSimplexMarkSlot(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		duplex, late bool
+		mark         int
+		hdr, voice   dmr.Sync
+	}{
+		{"simplex TS2", false, false, 2, dmr.SyncTDMA2Data, dmr.SyncTDMA2Voice},
+		{"simplex TS1", false, false, 1, dmr.SyncTDMA1Data, dmr.SyncTDMA1Voice},
+		{"simplex pushed TS1", false, true, 1, dmr.SyncTDMA1Data, dmr.SyncTDMA1Voice},
+		{"simplex off", false, false, 0, dmr.SyncMSData, dmr.SyncMSVoice},
+		{"duplex ignores TS2", true, false, 2, dmr.SyncBSData, dmr.SyncBSVoice},
+		{"duplex ignores TS1", true, true, 1, dmr.SyncBSData, dmr.SyncBSVoice},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, v, e := callSyncs(t, c.duplex, c.mark, c.late)
+			if h != c.hdr || v != c.voice || e != c.hdr {
+				t.Errorf("header %X voice %X terminator %X, want %X, %X, %X", h, v, e, c.hdr, c.voice, c.hdr)
+			}
+		})
+	}
+}
+
+// Receive does not depend on the mark slot or on the sync the radio sends:
+// calls with the MS, TS1 and TS2 direct mode syncs all reach the sink.
+func TestSimplexReceiveAnySync(t *testing.T) {
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.Modem.Duplex = false
+		s.MarkSlot = 2
+	})
+	h.waitOpen()
+	for i, cfg := range []dmr.TXConfig{{MSSync: true}, {DirectSlot: 1}, {DirectSlot: 2}} {
+		cfg.Src, cfg.Dst, cfg.CC = testSrc, testTG, 1
+		tx := dmr.NewTX(cfg)
+		fs := tx.Start()
+		for _, a := range testAMBE(3) {
+			fs = append(fs, tx.Write(a)...)
+		}
+		fs = append(fs, tx.End()...)
+		if err := h.m.InjectFrames(2, fs); err != nil {
+			t.Fatal(err)
+		}
+		if hd := h.s.expect(t, h.ctx, "header").h; hd.Slot != 2 || hd.TG != testTG {
+			t.Errorf("sync %d: header %+v", i, hd)
+		}
+		for ev := h.s.next(t, h.ctx); ev.kind != "end"; ev = h.s.next(t, h.ctx) {
+			if ev.kind != "voice" {
+				t.Fatalf("sync %d: event %q", i, ev.kind)
+			}
+		}
+	}
+}
+
 func TestLoopback(t *testing.T) {
 	h := start(t, fake.Options{AutoDrain: true, Loopback: true}, nil)
 	h.waitOpen()

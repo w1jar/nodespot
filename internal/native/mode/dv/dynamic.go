@@ -101,7 +101,18 @@ func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
 		return base + " (auto-static)"
 	}
 	if found.ExpiresAt != nil {
-		if left := found.ExpiresAt.Sub(now); left > 0 {
+		exp, bm := *found.ExpiresAt, true
+		if keyed.After(t.factsAt) {
+			// The profile may predate the key-up (BrandMeister lags by several
+			// seconds): the later of its expiry and the key-up's hold.
+			if hold := keyed.Add(DynamicHold); !exp.After(hold) {
+				exp, bm = hold, false
+			}
+		}
+		if left := exp.Sub(now); left > 0 {
+			if !bm {
+				return DynamicText(tg, keyed, now)
+			}
 			return fmt.Sprintf("%s (dynamic, BrandMeister drops it in %d min)", base, int((left+time.Minute-1)/time.Minute))
 		}
 	}
@@ -279,6 +290,19 @@ func (m *Mode) expiryLocked(nt ctl.Target) (x Expiry, ok bool) {
 			}
 			break
 		}
+	} else if !m.dyn.factsAt.IsZero() && !keyed.IsZero() {
+		// The profile may predate the key-up: the later of BrandMeister's
+		// expiry and the key-up's hold.
+		x.At = keyed.Add(DynamicHold)
+		for _, f := range m.dyn.facts {
+			if f.Talkgroup == x.TG && slotsMatch(f.Slot, nt.Slot) && f.Kind != bmapi.KindStatic && f.Kind != bmapi.KindAutoStatic {
+				if f.ExpiresAt != nil && f.ExpiresAt.After(x.At) {
+					x.At = *f.ExpiresAt
+				}
+				break
+			}
+		}
+		return x, true
 	}
 	if keyed.IsZero() {
 		return x, false

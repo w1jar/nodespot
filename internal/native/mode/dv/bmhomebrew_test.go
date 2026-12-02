@@ -25,8 +25,8 @@ func bmSettings(conn string) mode.Settings {
 	return mode.Settings{Values: v}
 }
 
-// The connection is chosen by the setting; unset it follows the hat, and with
-// no hat it is always Rewind, whatever is saved.
+// The connection is chosen by the setting; unset, any hat (simplex or duplex)
+// uses Homebrew, and with no hat it is always Rewind, whatever is saved.
 func TestBMConnectionDefaults(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -35,7 +35,7 @@ func TestBMConnectionDefaults(t *testing.T) {
 		want string
 	}{
 		{"duplex default", duplexHat, "", mode.ConnHomebrew},
-		{"simplex default", simplexHat, "", mode.ConnRewind},
+		{"simplex default", simplexHat, "", mode.ConnHomebrew},
 		{"duplex rewind", duplexHat, "rewind", mode.ConnRewind},
 		{"simplex homebrew", simplexHat, "homebrew", mode.ConnHomebrew},
 		{"case ignored", simplexHat, "Homebrew", mode.ConnHomebrew},
@@ -51,7 +51,7 @@ func TestBMConnectionDefaults(t *testing.T) {
 	if !ok || !f.HatOnly {
 		t.Fatalf("connection field %+v", f)
 	}
-	for _, want := range []string{"Homebrew (hotspot):", "Rewind (terminal):", "On a simplex hat the choice makes little difference."} {
+	for _, want := range []string{"Homebrew (hotspot):", "Rewind (terminal):", "Left on Automatic, a hat uses Homebrew."} {
 		if !strings.Contains(f.Help, want) {
 			t.Errorf("help lacks %q", want)
 		}

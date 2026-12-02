@@ -77,6 +77,11 @@ type Settings struct {
 	// SimplexSlot is the slot number a simplex modem's one slot has
 	// (default 2).
 	SimplexSlot int
+	// MarkSlot marks the calls a simplex modem transmits as direct mode
+	// TS1 or TS2 (1 or 2: the TDMA sync patterns of that slot) instead of
+	// the MS-sourced sync, which has no timeslot (0). SetMarkSlot changes
+	// it. A duplex modem ignores it. Receive is not affected.
+	MarkSlot int
 	// DetectOnly only identifies and watches the modem: GET_VERSION, then
 	// status polls. SET_FREQ and SET_CONFIG are not sent, nothing is sent
 	// at shutdown, and AllowTX is forced off, so the modem never keys up.
@@ -194,7 +199,7 @@ func (s *Settings) defaults() {
 // ends (terminator, DMR_LOST, or RXTimeout of silence).
 //
 // Transmit: StartTX, WriteVoice and EndTX build bursts with [dmr.TX]
-// (BS-sourced sync on a duplex modem, MS-sourced on a simplex one) into a
+// (BS-sourced sync on a duplex modem, MS-sourced on a simplex one, or direct mode TS1 or TS2 with MarkSlot) into a
 // queue per slot. The session writes at most one burst per slot every
 // Playout tick, and only while the free space the modem last reported is
 // above 1, counting it down per burst. A status reply resets the count to
@@ -204,6 +209,7 @@ type Driver struct {
 	s      Settings
 	log    *slog.Logger
 	duplex bool
+	mark   atomic.Int32 // simplex mark slot (Settings.MarkSlot)
 
 	closeOnce sync.Once
 	closed    chan struct{}
@@ -277,6 +283,7 @@ func New(s Settings) *Driver {
 		closed: make(chan struct{}), kick: make(chan struct{}, 1), reopen: make(chan struct{}, 1),
 		retuneCh: make(chan retuneReq, 4)}
 	d.st.Duplex = d.duplex
+	d.SetMarkSlot(s.MarkSlot)
 	d.st.Receive = s.RXOnly
 	d.st.TXAllowed = s.AllowTX
 	for i := range d.rx {
@@ -284,6 +291,25 @@ func New(s Settings) *Driver {
 	}
 	d.hat = newHat(&d.s, d.log, &d.hatDropped)
 	return d
+}
+
+// directSlot is the TXConfig.DirectSlot of the calls sent: the mark slot on
+// a simplex modem, else 0.
+func (d *Driver) directSlot() int {
+	if d.duplex {
+		return 0
+	}
+	return int(d.mark.Load())
+}
+
+// SetMarkSlot changes the slot a simplex modem marks its calls with (see
+// Settings.MarkSlot: 1, 2, or 0 for the MS sync). It applies from the next
+// call and does nothing on a duplex modem.
+func (d *Driver) SetMarkSlot(slot int) {
+	if slot < 0 || slot > 2 {
+		slot = 0
+	}
+	d.mark.Store(int32(slot))
 }
 
 // Slots is 2 for a duplex modem and 1 for a simplex one.
@@ -389,7 +415,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	}
 	t.call, t.cut, t.start = h.Call, false, time.Now()
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
-		CC: d.s.Modem.ColorCode, MSSync: !d.duplex})
+		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	t.gain = nil
 	if d.s.VoiceLevelDb < 0 {
 		t.gain = dmr.NewGainAdjuster(d.s.VoiceLevelDb)
