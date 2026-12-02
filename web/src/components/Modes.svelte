@@ -48,6 +48,12 @@
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Power from '@lucide/svelte/icons/power';
 
+  // Row click: forward to the row's own Connect button (absent on static and linked rows; disabled while busy). Clicks on any inner button or menu are left alone.
+  function rowClick(e: MouseEvent & { currentTarget: HTMLElement }) {
+    if ((e.target as Element).closest('button, a, [role="menu"]')) return;
+    e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="row-connect"]')?.click();
+  }
+
   const op = $derived(canOperate());
   const admin = $derived(isAdmin());
   const list = $derived(sortModes(app.modes));
@@ -561,7 +567,10 @@
                     {@const badge = rowBadgeText(r)}
                     {@const nm = rowName(r)}
                     {@const fi = r.fav ? favs.findIndex((x) => x.id === r.fav?.id) : -1}
-                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2" data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                    {@const act = rowAction({ kind: r.kind, linked: !!lk, canOperate: op })}
+                    <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
                       <span class="font-mono text-sm">{rowTag(r)}</span>
                       {#if rowsSlot}<span class="font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
                       <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
@@ -585,8 +594,7 @@
                             <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
                           {/snippet}
                         {/if}
-                        {@const act = rowAction({ kind: r.kind, linked: !!lk, canOperate: op })}
-                        {#if act === 'linked'}<button type="button" class="btn btn-sm" disabled data-testid="row-linked">Linked</button>
+                        {#if act === 'none'}<span class="btn btn-sm invisible" aria-hidden="true">Connect</span>
                         {:else if act === 'disconnect'}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
                         {:else}<button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
                       {/if}

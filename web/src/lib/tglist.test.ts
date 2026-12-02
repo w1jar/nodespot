@@ -154,12 +154,13 @@ describe('slotLine', () => {
 describe('rowAction', () => {
   it('connects an unlinked row and disconnects a linked dynamic one', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false, canOperate: true }), 'connect');
-    assert.equal(rowAction({ kind: 'static', linked: false, canOperate: true }), 'connect');
     assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: true }), 'disconnect');
   });
-  it('gives a linked static or auto-static row no Disconnect', () => {
-    assert.equal(rowAction({ kind: 'static', linked: true, canOperate: true }), 'linked');
-    assert.equal(rowAction({ kind: 'auto', linked: true, canOperate: true }), 'linked');
+  it('gives a static or auto-static row no button, linked or not', () => {
+    assert.equal(rowAction({ kind: 'static', linked: false, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: false, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'static', linked: true, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: true, canOperate: true }), 'none');
   });
   it('has no button without rights', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: false }), 'none');

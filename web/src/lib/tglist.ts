@@ -170,13 +170,13 @@ export function slotLine(i: SlotLineIn): SlotLine {
 
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), a disabled Linked (a linked static: it is removed with its lock), or no button. */
-export type RowAction = 'connect' | 'disconnect' | 'linked' | 'none';
+/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row, or no rights). */
+export type RowAction = 'connect' | 'disconnect' | 'none';
 
 export function rowAction(o: { kind: RowKind; linked: boolean; canOperate: boolean }): RowAction {
   if (!o.canOperate) return 'none';
-  if (!o.linked) return 'connect';
-  return o.kind === 'dynamic' ? 'disconnect' : 'linked';
+  if (o.kind !== 'dynamic') return 'none';
+  return o.linked ? 'disconnect' : 'connect';
 }
 
 /** Does a row stand for the target `id`? An M17 row may carry a module after the reflector ("M17-123 B"). */
