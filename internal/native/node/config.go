@@ -259,6 +259,12 @@ type Advanced struct {
 	RxAGCTarget float64 `json:"rxAgcTargetDb,omitempty"` // radio to network, dBFS (default -22)
 	TxAGCTarget float64 `json:"txAgcTargetDb,omitempty"` // network to radio, dBFS (default -22)
 	AGCMax      float64 `json:"agcMaxDb,omitempty"`      // dB (default 18)
+	// RxLevelDB (your radio on the network) and TxLevelDB (the network on
+	// your radio) move the AGC target the node picks by mode (see
+	// LevelPath), -6 to 6 dB. A set rxAgcTargetDb or txAgcTargetDb
+	// overrides the pick and its offset.
+	RxLevelDB float64 `json:"rxLevelDb,omitempty"`
+	TxLevelDB float64 `json:"txLevelDb,omitempty"`
 	// RxGainDB (radio to network) and TxGainDB (network to radio) are static
 	// gains, -20 to 20 dB, applied before the AGC.
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
@@ -300,7 +306,7 @@ const (
 	DefaultIDWPM       = 25
 	DefaultIDPitchHz   = 800
 	DefaultIDLevelDb   = -24
-	DefaultAGCTargetDb = -22
+	DefaultAGCTargetDb = -22 // the AGC's own default; the node picks by mode (see LevelPath)
 	DefaultAGCMaxDb    = 18
 	DefaultSquelch     = 4
 
@@ -420,21 +426,16 @@ func (a *Advanced) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(nb, (*plain)(a))
 }
 
-// AGC returns the AGC parameters of each direction and which AGCs are on:
-// rx is radio to network (RadioAGC), tx network to radio (ModeAGC).
-func (a Advanced) AGC() (rx, tx audio.AGCParams, modeOn, radioOn bool) {
+// AGC returns the AGC parameters of each direction on path and which AGCs
+// are on: rx is radio to network (RadioAGC), tx network to radio (ModeAGC).
+func (a Advanced) AGC(path LevelPath) (rx, tx audio.AGCParams, modeOn, radioOn bool) {
 	max := a.AGCMax
 	if max == 0 {
 		max = DefaultAGCMaxDb
 	}
-	target := func(v float64) float64 {
-		if v == 0 {
-			return DefaultAGCTargetDb
-		}
-		return v
-	}
-	rx = audio.AGCParams{TargetDb: target(a.RxAGCTarget), MaxGainDb: max}.Clamp()
-	tx = audio.AGCParams{TargetDb: target(a.TxAGCTarget), MaxGainDb: max}.Clamp()
+	l := a.Levels(path)
+	rx = audio.AGCParams{TargetDb: l.RxTargetDb, MaxGainDb: max}.Clamp()
+	tx = audio.AGCParams{TargetDb: l.TxTargetDb, MaxGainDb: max}.Clamp()
 	return rx, tx, on(a.ModeAGC, true), on(a.RadioAGC, true)
 }
 
@@ -635,6 +636,11 @@ func (c *Config) Validate() error {
 	for name, v := range map[string]float64{"radio to network": a.RxAGCTarget, "network to radio": a.TxAGCTarget} {
 		if v != 0 && (math.IsNaN(v) || v < audio.MinTargetDb || v > audio.MaxTargetDb) {
 			errs = append(errs, fmt.Errorf("AGC: %s target must be %d to %d dBFS", name, audio.MinTargetDb, audio.MaxTargetDb))
+		}
+	}
+	for name, v := range map[string]float64{"your radio on the network": a.RxLevelDB, "the network on your radio": a.TxLevelDB} {
+		if math.IsNaN(v) || v < -MaxLevelOffsetDb || v > MaxLevelOffsetDb {
+			errs = append(errs, fmt.Errorf("audio: level of %s must be -%d to %d dB", name, MaxLevelOffsetDb, MaxLevelOffsetDb))
 		}
 	}
 	if a.AGCMax < 0 || a.AGCMax > audio.MaxGainLimitDb {

@@ -68,9 +68,20 @@ export interface SlotStatus { slot: number; target?: Target; state: ModeState; d
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
 export interface EchoReport {
   at: string; frames: number; durationMs: number; peakDb: number; rmsDb: number; voicedFrames: number; clipped: number; warnings?: string[];
+  /** ITU-T P.56 active speech level, dBov (-90 for none), and the share of the recording that was speech (0 to 1). */
+  p56Db?: number; p56Activity?: number;
+}
+/** The AGC targets in effect for the active mode's audio path (levels of GET /api/radio/input). */
+export interface AudioLevels {
+  /** "vocoder" (DMR networks, YSF, NXDN, P25, M17), "analog" (AllStar, no mode) or "echolink". */
+  path: 'vocoder' | 'analog' | 'echolink';
+  /** Radio to network and network to radio, dBFS. */
+  rxTargetDb: number; txTargetDb: number;
+  /** The target is the old one set on the Audio tab, used in every mode; the level offset is not applied. */
+  rxOverride: boolean; txOverride: boolean;
 }
 /** The live radio RX input level (GET /api/radio/input; also radio.level of the node status). */
-export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary }
+export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary; levels?: AudioLevels }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
@@ -86,6 +97,8 @@ export interface RxSummary {
   agcAtMax: boolean;
   /** Input samples at full scale. */
   clipped: number;
+  /** ITU-T P.56 active speech level of the input, dBov (-90 for none), and the share of the transmission that was speech (0 to 1). */
+  p56Db?: number; p56Activity?: number;
 }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
 export interface AutosetStatus {
@@ -210,10 +223,12 @@ export interface StationId {
 /** station.advanced: timers and AGC. Unset or 0 is the node's default. Unknown keys (such as `md380`, and others) survive a save. */
 export interface StationAdvanced {
   hangMs?: number; txTimeoutS?: number;
-  /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS (unset -22). */
+  /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;
   /** Static gain, -20 to 20 dB: radio to network and network to radio. 0 or unset is none. */
   rxGainDb?: number; txGainDb?: number;
+  /** Level offsets, -6 to 6 dB: your radio on the network and the network on your radio. 0 or unset is none. */
+  rxLevelDb?: number; txLevelDb?: number;
   /** flatAudio: software pre- and de-emphasis, the two-way radio curve (6 dB per octave); use it when the radio's own
    * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
    * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */

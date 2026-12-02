@@ -41,6 +41,11 @@ type RxSummary struct {
 	AGCAtMax bool `json:"agcAtMax"`
 	// Clipped counts input samples at or above RxClipSample.
 	Clipped int `json:"clipped"`
+	// P56Db is the ITU-T P.56 active speech level of the whole input, dBov
+	// (FloorDb when it had no speech), and P56Activity the share of the
+	// transmission that was active speech, 0 to 1 (see P56).
+	P56Db       float64 `json:"p56Db"`
+	P56Activity float64 `json:"p56Activity"`
 }
 
 // RxAccum accumulates an RxSummary frame by frame. It runs its own speech
@@ -51,13 +56,14 @@ type RxAccum struct {
 	frames, speech, atMax, clipped int
 	peak                           int32
 	sumIn, sumOut, sumGain         float64
+	p56                            P56
 }
 
 // NewRxAccum returns an empty accumulator.
 func NewRxAccum() *RxAccum { a := &RxAccum{}; a.Reset(); return a }
 
 // Reset starts a new transmission.
-func (a *RxAccum) Reset() { *a = RxAccum{}; a.g.reset() }
+func (a *RxAccum) Reset() { *a = RxAccum{}; a.g.reset(); a.p56.Reset() }
 
 // Add counts one frame: in is the frame the AGC was given, out what it
 // produced (the same frame when the AGC is off), gainDb the AGC's gain for
@@ -79,6 +85,7 @@ func (a *RxAccum) Add(in, out *Frame, gainDb, maxGainDb float64, agcOn bool) {
 		o := float64(out[i])
 		sqOut += o * o
 	}
+	a.p56.Add(in)
 	a.frames++
 	level := linToDb(math.Sqrt(sqIn/FrameSamples) / 32768)
 	if a.g.update(level) != gateOpen {
@@ -110,6 +117,10 @@ func (a *RxAccum) Summary(at time.Time) (s RxSummary, ok bool) {
 		OutDb:     linToDb(math.Sqrt(a.sumOut/n) / 32768),
 		AGCAtMax:  a.atMax*2 > a.speech,
 		Clipped:   a.clipped,
+		P56Db:     FloorDb,
+	}
+	if lvl, act, ok := a.p56.Level(); ok {
+		s.P56Db, s.P56Activity = lvl, act
 	}
 	return s, true
 }

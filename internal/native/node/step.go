@@ -15,14 +15,17 @@ import (
 type stepParams struct {
 	hang      time.Duration
 	txTimeout time.Duration
-	rxAGC     audio.AGCParams // radio to network
-	txAGC     audio.AGCParams // network to radio
-	modeAGC   bool
-	radioAGC  bool
-	id        idParams
-	callsign  string
-	cw        audio.CWOptions
-	voice     string
+	// rxAGC and txAGC are the AGC settings with no mode active; the step
+	// takes them from agcFor with the active mode's path.
+	rxAGC    audio.AGCParams // radio to network
+	txAGC    audio.AGCParams // network to radio
+	advanced Advanced
+	modeAGC  bool
+	radioAGC bool
+	id       idParams
+	callsign string
+	cw       audio.CWOptions
+	voice    string
 
 	rxGainDb, txGainDb float64
 	flatAudio          bool // software pre- and de-emphasis
@@ -55,8 +58,15 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 			endQuiet: st.ID.EndQuiet(),
 		},
 	}
-	p.rxAGC, p.txAGC, p.modeAGC, p.radioAGC = st.Advanced.AGC()
+	p.advanced = st.Advanced
+	p.rxAGC, p.txAGC, p.modeAGC, p.radioAGC = st.Advanced.AGC(PathFor("", ""))
 	return p
+}
+
+// agcFor is the AGC settings of both directions on path.
+func (p stepParams) agcFor(path LevelPath) (rx, tx audio.AGCParams) {
+	rx, tx, _, _ = p.advanced.AGC(path)
+	return rx, tx
 }
 
 // simplex is the radio-side state the step keeps. Guarded by Engine.mu.
@@ -193,7 +203,7 @@ func (e *Engine) Step(now time.Time) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	s := &e.sx
-	p := e.params
+	p := e.stepParamsLocked()
 	var m mode.Mode
 	if e.active != nil && !e.bridged.Load() {
 		m = e.active.m // a bridged mode's audio goes to the DMR radio, not the analog one
@@ -397,7 +407,7 @@ func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 // station transmits, and ends the transmission when it unkeys.
 func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	s := &e.sx
-	p := e.params
+	p := e.stepParamsLocked()
 	capt := e.o.Radio.Capture()
 	if !rfActive || s.rfLocked {
 		e.drainRX(capt, now)

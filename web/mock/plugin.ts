@@ -213,12 +213,25 @@ const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, cal
 const now = () => Date.now();
 const iso = (t: number) => new Date(t).toISOString();
 
+// The AGC targets by the active mode's path, as the node picks them: -25 for vocoder modes and to the radio, -22 for ASL and EchoLink;
+// an old target set on the Audio tab applies as it is in every mode, and the level offsets (-6 to 6) move the pick.
+const levelsNow = () => {
+  const path = ['bm', 'dmr', 'tgif', 'ysf', 'nxdn', 'p25', 'm17'].includes(active) ? 'vocoder' : active === 'echolink' ? 'echolink' : 'analog';
+  const clamp = (v: number) => Math.min(-6, Math.max(-40, v));
+  const oldRx = Number(station.advanced.rxAgcTargetDb ?? 0), oldTx = Number(station.advanced.txAgcTargetDb ?? 0);
+  return {
+    path,
+    rxTargetDb: oldRx !== 0 ? clamp(oldRx) : clamp((path === 'vocoder' ? -25 : -22) + Number(station.advanced.rxLevelDb ?? 0)),
+    txTargetDb: oldTx !== 0 ? clamp(oldTx) : clamp(-25 + Number(station.advanced.txLevelDb ?? 0)),
+    rxOverride: oldRx !== 0, txOverride: oldTx !== 0,
+  };
+};
 const inputLevel = () => {
   const t = Date.now() / 1000, on = cos || Math.sin(t / 3) > 0.2;
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos, ...(radioPresent ? { lastRx: lastRx() } : {}) };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos, ...(radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -233,7 +246,7 @@ const lastRx = () => {
   const speechDb = -52 + capStep() + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = Math.min(0, speechDb + 16);
   const gain = agcOn ? Math.max(-20, Math.min(max, -22 - speechDb)) : 0;
-  return { at: iso(now() - 12e3), durationMs: 4200, peakDb, speechDb, agcGainDb: gain, outDb: Math.min(speechDb + gain, -3), agcAtMax: agcOn && gain >= max - 0.5, clipped: peakDb >= -1 ? 37 : 0 };
+  return { at: iso(now() - 12e3), durationMs: 4200, peakDb, speechDb, agcGainDb: gain, outDb: Math.min(speechDb + gain, -3), agcAtMax: agcOn && gain >= max - 0.5, clipped: peakDb >= -1 ? 37 : 0, p56Db: Math.round((speechDb - 1) * 10) / 10, p56Activity: 0.62 };
 };
 // Receive auto-set: waits 3 s for a transmission, measures 3 s, then picks the lowest step whose speech reaches the AGC's floor.
 let auto: { t0: number; applied?: boolean; result?: Record<string, unknown> } | null = null;
@@ -252,8 +265,8 @@ const autoStatus = () => {
 };
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
-  echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0 },
-  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
+  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   id: { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
@@ -508,7 +521,7 @@ export function mockApi(): Plugin {
               if (before !== after && resolved().sa818 && station.radio.frequencyMHz) programSA818();
             }
             // Like the node: the sent id and advanced replace the saved ones, and the limits are the node's.
-            const lim: Record<string, [number, number]> = { hangMs: [1, 10000], txTimeoutS: [1, 1800], rxAgcTargetDb: [-40, -6], txAgcTargetDb: [-40, -6], agcMaxDb: [1, 30], rxGainDb: [-20, 20], txGainDb: [-20, 20], rxOnDelayMs: [0, 1000], txOnDelayMs: [0, 1000], txOffDelayMs: [0, 2000], intervalS: [1, 600], tailWindowS: [1, 600], endQuietS: [1, 600], wpm: [5, 60], pitchHz: [200, 2000], levelDb: [-60, -1] };
+            const lim: Record<string, [number, number]> = { hangMs: [1, 10000], txTimeoutS: [1, 1800], rxAgcTargetDb: [-40, -6], txAgcTargetDb: [-40, -6], agcMaxDb: [1, 30], rxGainDb: [-20, 20], txGainDb: [-20, 20], rxLevelDb: [-6, 6], txLevelDb: [-6, 6], rxOnDelayMs: [0, 1000], txOnDelayMs: [0, 1000], txOffDelayMs: [0, 2000], intervalS: [1, 600], tailWindowS: [1, 600], endQuietS: [1, 600], wpm: [5, 60], pitchHz: [200, 2000], levelDb: [-60, -1] };
             for (const o of [body.advanced, body.id]) for (const [k, [lo, hi]] of Object.entries(lim)) {
               const v = o?.[k];
               if (v !== undefined && (typeof v !== 'number' || v < lo || v > hi)) return err(res, 400, `${k} must be ${lo} to ${hi}`, 'bad_request');

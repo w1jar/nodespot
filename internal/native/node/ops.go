@@ -115,6 +115,9 @@ type InputLevel struct {
 	// status's radio.lastRx; only the live level endpoint carries it here,
 	// so the tuning page needs one poll.
 	LastRx *audio.RxSummary `json:"lastRx,omitempty"`
+	// Levels are the AGC targets in effect for the active mode's path (see
+	// Levels); only the live level endpoint carries them, as with LastRx.
+	Levels *Levels `json:"levels,omitempty"`
 }
 
 // IDStatus is the station ID.
@@ -873,6 +876,8 @@ func (e *Engine) InputLevel() InputLevel {
 	defer e.mu.Unlock()
 	l := e.inputLevelLocked()
 	l.LastRx = e.sx.lastRx
+	lv := e.cfg.Station.Advanced.Levels(e.levelPathLocked())
+	l.Levels = &lv
 	return l
 }
 

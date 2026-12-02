@@ -217,10 +217,14 @@ func TestDefaults(t *testing.T) {
 	if p.id.on {
 		t.Fatal("ID on with no callsign")
 	}
+	// With no mode: the analog radio to network target, -25 to the radio.
 	for _, a := range []audio.AGCParams{p.rxAGC, p.txAGC} {
-		if a.TargetDb != DefaultAGCTargetDb || a.MaxGainDb != DefaultAGCMaxDb {
+		if a.MaxGainDb != DefaultAGCMaxDb {
 			t.Fatalf("AGC = %+v", a)
 		}
+	}
+	if p.rxAGC.TargetDb != TargetAnalogDb || p.txAGC.TargetDb != TargetToRadioDb {
+		t.Fatalf("targets rx %+v tx %+v", p.rxAGC, p.txAGC)
 	}
 	// Each direction has its own target; the maximum gain is shared.
 	c.Station.Advanced = Advanced{RxAGCTarget: -30, TxAGCTarget: -12, AGCMax: 10, RadioAGC: bp(false)}
@@ -483,8 +487,8 @@ func TestFlatDefault(t *testing.T) {
 
 // Both AGCs are on by default.
 func TestAGCDefaultsBothOn(t *testing.T) {
-	rx, tx, modeOn, radioOn := Advanced{}.AGC()
-	if !modeOn || !radioOn || rx.TargetDb != -22 || tx.TargetDb != -22 {
+	rx, tx, modeOn, radioOn := Advanced{}.AGC(PathAnalog)
+	if !modeOn || !radioOn || rx.TargetDb != -22 || tx.TargetDb != -25 {
 		t.Fatalf("rx %+v tx %+v mode %v radio %v", rx, tx, modeOn, radioOn)
 	}
 }

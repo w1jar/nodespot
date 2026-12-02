@@ -1315,12 +1315,20 @@ func TestRadioInputLevel(t *testing.T) {
 	var l struct {
 		PeakDb, RMSDb *float64
 		COS           *bool
+		Levels        *struct {
+			Path                   string
+			RxTargetDb, TxTargetDb float64
+			RxOverride, TxOverride bool
+		}
 	}
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 {
 		t.Fatal(c)
 	}
 	if l.PeakDb == nil || l.RMSDb == nil || l.COS == nil || *l.PeakDb != -90 {
 		t.Fatalf("%+v", l)
+	}
+	if lv := l.Levels; lv == nil || lv.Path != "analog" || lv.RxTargetDb != -22 || lv.TxTargetDb != -25 || lv.RxOverride || lv.TxOverride {
+		t.Fatalf("levels %+v", lv)
 	}
 	// The level is in the node status too.
 	var n struct {
