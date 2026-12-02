@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
+import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -242,5 +242,25 @@ describe('splitBySlot', () => {
     const { ts1, ts2 } = splitBySlot(mergeRows([fav(1, '92', 2)], [], { slotted: true, singleSlot: 2 }));
     assert.equal(ts1.length, 0);
     assert.equal(ts2.length, 1);
+  });
+});
+
+describe('staticsAnalogWarning', () => {
+  const dmrInfo = (n: number) => ({ name: 'dmr', connection: undefined, statics: Array.from({ length: n }, (_, i) => ({ slot: 2, group: 91 + i })), staticsDuplex: false });
+  it('warns on an analog radio with two or more DMR+ statics', () => {
+    assert.equal(staticsAnalogWarning(dmrInfo(2), null, true), ANALOG_STATICS_WARNING);
+    assert.equal(staticsAnalogWarning(dmrInfo(3), null, true), ANALOG_STATICS_WARNING);
+  });
+  it('is silent with one static, none, or on a hat', () => {
+    assert.equal(staticsAnalogWarning(dmrInfo(1), null, true), '');
+    assert.equal(staticsAnalogWarning(dmrInfo(0), null, true), '');
+    assert.equal(staticsAnalogWarning(dmrInfo(2), null, false), '');
+  });
+  it('counts the BrandMeister profile statics, and ignores modes with none', () => {
+    const bm = { name: 'bm', connection: 'homebrew' };
+    const subs = { subscriptions: [{ slot: 2, talkgroup: 91, kind: 'static' }, { slot: 2, talkgroup: 92, kind: 'autostatic' }, { slot: 2, talkgroup: 93, kind: 'dynamic' }] } as never;
+    assert.equal(staticsAnalogWarning(bm, subs, true), ANALOG_STATICS_WARNING);
+    assert.equal(staticsAnalogWarning(bm, null, true), '');
+    assert.equal(staticsAnalogWarning({ name: 'tgif' }, subs, true), '');
   });
 });

@@ -4,7 +4,7 @@
   // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show.
   import { api, ApiError } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, fieldErrors, DEFAULT_PREFIX, DEFAULT_UNLINK } from '../../lib/dialplan';
+  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_PREFIX, DEFAULT_UNLINK } from '../../lib/dialplan';
   import type { FieldErrors } from '../../lib/dialplan';
   import type { DialPlanInfo } from '../../lib/types';
 
@@ -19,6 +19,7 @@
 
   const show = $derived(dialPlanVisible(info));
   const dmr = $derived(dialPlanDmrFields(info));
+  const analogHelp = $derived(analogDialHelp(info));
   const hintFor = (mode: string, digits: number) => dialHint(mode, f.prefixes[mode]?.trim() || DEFAULT_PREFIX, digits);
 
   async function save(ev: Event) {
@@ -40,7 +41,8 @@
 {#if show && info}
   <section class="card mt-4 space-y-4 p-4" aria-label={dialPlanTitle(info)} data-testid="dialplan-card">
     <h2 class="text-base font-semibold">{dialPlanTitle(info)}</h2>
-    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a dial prefix plus a number links a reflector or node, and the unlink talkgroup drops the link. A scheduled change always wins.</p>{/if}
+    {#if analogHelp}<p class="text-xs text-muted" data-testid="dialplan-analog-help">{analogHelp}</p>{/if}
+    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a dial prefix plus a number links a reflector or node, and the unlink talkgroup drops the link. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset class="space-y-4">
         <label class="flex cursor-pointer items-start gap-2 text-sm">
@@ -50,7 +52,7 @@
 
         <label class="flex cursor-pointer items-start gap-2 text-sm">
           <input type="checkbox" class="mt-0.5 size-4 accent-[var(--accent)]" bind:checked={f.announce} data-testid="dialplan-announce" />
-          <span>Announce mode changes<span class="block text-xs text-muted">The node says the new mode's name on the air after a switch from a radio ({dmr ? 'a private call' : 'DTMF'}) or by a schedule, not after Make active.</span></span>
+          <span>Announce mode changes<span class="block text-xs text-muted">The node says the new mode's name on the air after a switch from a radio ({dmr ? 'a private call' : 'DTMF'}) or by a schedule, not after Make active. A dial or unlink by DTMF says the mode's name too.</span></span>
         </label>
 
         {#if dmr}

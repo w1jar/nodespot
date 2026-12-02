@@ -333,12 +333,17 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Status(), nil
 	case OpDisconnect:
 		var a struct {
-			Slot int `json:"slot"`
+			Slot     int  `json:"slot"`
+			Announce bool `json:"announce"` // say "unlinked" (a schedule's unlink); missing: no
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		note, err := e.DisconnectSlotNote(ctx, a.Slot)
+		disc := e.DisconnectSlotNote
+		if a.Announce {
+			disc = e.DisconnectAnnounced
+		}
+		note, err := disc(ctx, a.Slot)
 		if err != nil {
 			return nil, err
 		}

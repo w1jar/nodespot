@@ -18,8 +18,10 @@ export function dialHint(mode: string, prefix: number | string, digits: number):
   const example = mode === 'm17' ? '12302'.slice(0, digits) : '123456789'.slice(0, digits);
   const tg = `${p}${example}`;
   if (Number(`${p}${'9'.repeat(digits)}`) > MAX_DMR_ID) return `A prefix of ${p} is too long for ${digits} digits`;
-  if (mode === 'm17') return `TG ${tg} links M17-123 B; letters dial as on a phone keypad (M17-XOR B is 96702)`;
-  return `TG ${tg} links ${NOUN[mode] ?? 'number'} ${example}`;
+  // The same number on an analog radio is keyed as DTMF after a *.
+  const dtmf = ` An analog radio keys *${tg}#.`;
+  if (mode === 'm17') return `TG ${tg} links M17-123 B; letters dial as on a phone keypad (M17-XOR B is 96702).${dtmf}`;
+  return `TG ${tg} links ${NOUN[mode] ?? 'number'} ${example}.${dtmf}`;
 }
 
 export interface DialPlanForm {
@@ -120,8 +122,15 @@ export function dialPlanTitle(info: Pick<DialPlanInfo, 'dmr'> | null | undefined
   return dialPlanDmrFields(info) ? 'DMR dial plan' : 'Switch modes from the radio';
 }
 
+/** What an analog radio keys, for the card's help: mode code, dial prefix and number, the unlink code. Null off an analog radio. */
+export function analogDialHelp(info: Pick<DialPlanInfo, 'analog' | 'unlinkTg' | 'modes'> | null | undefined): string | null {
+  if (!info?.analog) return null;
+  const pre = (m: string) => info.modes.find((r) => r.mode === m)?.prefix || DEFAULT_PREFIX;
+  return `Key up, press *, the digits and #. A mode's code switches to that mode. ${DEFAULT_PREFIX} and a number tunes the active mode (the same numbers as a DMR radio's group call: *${pre('ysf')}12345# links YSF reflector 12345, *${pre('allstar')}001997# ASL node 1997), and on BrandMeister, TGIF and DMR+ ${DEFAULT_PREFIX} and a talkgroup tunes it (*${DEFAULT_PREFIX}91# is TG 91). *${info.unlinkTg}# unlinks. Anything else does nothing.`;
+}
+
 /** The hint under the "Switch modes from the radio" toggle. */
 export function switchHint(info: Pick<DialPlanInfo, 'dmr' | 'stationId'> | null | undefined): string {
-  if (!dialPlanDmrFields(info)) return 'Key up and press * then the code.';
+  if (!dialPlanDmrFields(info)) return 'Key up and press * then the code, a dial prefix and number, or the unlink code, then #. With this off none of them work.';
   return `A private call to a mode's code, from this station's DMR ID${info?.stationId ? '' : ' (not set yet)'} or an ID below, makes that mode the active one.`;
 }

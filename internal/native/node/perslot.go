@@ -185,6 +185,19 @@ func (e *Engine) retunedSlot(in *instance, slot int, t *mode.Target) {
 // active.
 func (e *Engine) Disconnect(ctx context.Context) error { return e.DisconnectSlot(ctx, 0) }
 
+// DisconnectAnnounced is DisconnectSlotNote for an unlink the node announces
+// by voice ("unlinked", a schedule's): said once the mode has no link left.
+// DisconnectSlotNote, which the web app and the API use, never does.
+func (e *Engine) DisconnectAnnounced(ctx context.Context, slot int) (string, error) {
+	in := e.activeInstance()
+	linked := in != nil && in.m.Status().Target != nil
+	note, err := e.DisconnectSlotNote(ctx, slot)
+	if err == nil && linked && in.m.Status().Target == nil {
+		e.announceUnlinked(in, false, nil) // never blocks
+	}
+	return note, err
+}
+
 // DisconnectSlot drops the active mode's link on slot (1 or 2), or every
 // link with slot 0. On a mode with a talkgroup per slot the other slot stays
 // linked; dropping the last one is a disconnect. On BrandMeister with an API

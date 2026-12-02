@@ -31,3 +31,9 @@ logged) and the built-in clip is used. The audio is padded with silence or
 trimmed to whole 20 ms frames. The node reads the file each time it plays, so
 no restart is needed. To change the built-in clips, replace the files in this
 directory and rebuild.
+
+## Link announcements
+
+The words that say where the node is linked ("linked to talkgroup 9 1",
+"unlinked") are in `words/`; see `words/README.md`. They are replaced the same
+way, in `/etc/nodespot/prompts/words/`.

@@ -133,7 +133,8 @@ type Engine struct {
 	dial     atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
-	annSkipOnce sync.Once // the "no way to speak on this hat" log line
+	annTokens   func(tokens []string) // tests: sees the words of every announcement
+	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
 	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
 	since       time.Time
@@ -516,9 +517,19 @@ func (e *Engine) selectWith(ctx context.Context, n string, t *mode.Target, annou
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	before := e.activeInstance()
+	var was *mode.Target
+	if before != nil {
+		was = before.m.Status().Target
+	}
 	err := e.selectLocked(ctx, n, t, true)
-	if after := e.activeInstance(); announce && after != nil && after != before {
-		e.announceSwitch(after.name, nil) // never blocks: the clip plays elsewhere
+	if after := e.activeInstance(); announce && after != nil {
+		// Never blocks: the clip plays elsewhere.
+		switch {
+		case after != before:
+			e.announceLinked(after, true, nil)
+		case t != nil && err == nil && (was == nil || was.ID != t.ID):
+			e.announceLinked(after, false, nil) // the same mode, tuned to another target
+		}
 	}
 	return err
 }

@@ -66,6 +66,26 @@ export const slotName = (slot: number | undefined): string => slotSuffix(slot).s
 /** The slot to send with a connect: the chosen one on a mode with both slots, else none (a single-slot connection ignores it). */
 export const slotFor = (m: Pick<ModeInfo, 'slots'> | undefined, slot: number | undefined): number | undefined => (hasSlots(m) ? effectiveSlot(slot) : undefined);
 
+/** A sound-chip (analog) radio: one is present and it is not an MMDVM hat. */
+export const isAnalogRadio = (r: { present?: boolean; kind?: string; preset?: string } | undefined | null): boolean => !!r && !!r.present && r.kind !== 'mmdvm' && !isMMDVM(r.preset);
+
+export interface TxLine { text: string; warn: boolean }
+
+/**
+ * Where a key-up on an analog radio goes: the active mode's tuned target. Null when the line does not apply: an MMDVM hat or no radio,
+ * a mode that is not the active one, the Parrot (it has no target), a mode that is not ready, an incoming link, or a mode that keeps a talkgroup per slot.
+ * With nothing tuned the line is a warning: the radio's audio is not sent anywhere.
+ */
+export function txLine(info: ModeInfo | undefined, st: Pick<ModeStatus, 'target' | 'slots'> | undefined, active: boolean, analog: boolean): TxLine | null {
+  if (!analog || !active || !info || !info.configured || !hasTarget(info) || perSlotActive(info, st)) return null;
+  const t = st?.target;
+  if (t?.incoming) return null;
+  if (!t?.id) return { text: 'Nothing tuned: your transmissions are not sent', warn: true };
+  const tag = targetTag(info);
+  const what = tag === 'TG' ? `TG ${t.id}` : `${tag.toLowerCase()} ${targetText(t)}`;
+  return { text: `Your transmissions go to ${what}`, warn: false };
+}
+
 /** A target as a line: its name or ID, and the slot when the mode runs on both. "91 World · TS1". */
 export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): string {
   const base = targetText(t);

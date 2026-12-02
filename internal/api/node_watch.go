@@ -31,6 +31,7 @@ type Node interface {
 	Connect(ctx context.Context, t mode.Target) (node.Status, error)
 	Disconnect(ctx context.Context) (node.Status, error)
 	DisconnectSlot(ctx context.Context, slot int) (node.Status, error)
+	DisconnectSlotAnnounced(ctx context.Context, slot int) (node.Status, error)
 	LastHeard(ctx context.Context, limit int) ([]mode.Heard, error)
 	RadioLevels(ctx context.Context) (radio.Levels, error)
 	InputLevel(ctx context.Context) (node.InputLevel, error)
