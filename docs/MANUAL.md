@@ -367,8 +367,9 @@ You can change a code in the card. A mode that is already active is left alone.
 | A YSF or NXDN reflector, number 12345 | `712345` |
 | A P25 talkgroup, number 10100 | `710100` |
 | M17 reflector M17-123, module B | `712302` (123, then the module as two digits: 01 is A, 02 is B) |
+| M17 reflector M17-XOR, module B | `796702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
 
-A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node with seven digits, or an M17 reflector with letters in its name, cannot be dialed; link it in the web app.
+A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node with seven digits cannot be dialed; link it in the web app. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so and links neither.
 
 **Unlink.** A group call to the **Unlink talkgroup** (default **4000**) drops the current link. One number serves every mode.
 

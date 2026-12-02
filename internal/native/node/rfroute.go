@@ -412,7 +412,13 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 // bare target, which the mode resolves itself.
 func (e *Engine) dialTarget(in *instance) func(uint32) (mode.Target, error) {
 	return func(n uint32) (mode.Target, error) {
-		t, err := mode.DialTarget(in.name, n)
+		var t mode.Target
+		var err error
+		if in.name == mode.M17 {
+			t, err = mode.DialM17(n, e.m17Designators(in))
+		} else {
+			t, err = mode.DialTarget(in.name, n)
+		}
 		if err != nil {
 			return t, err
 		}
@@ -429,6 +435,19 @@ func (e *Engine) dialTarget(in *instance) func(uint32) (mode.Target, error) {
 		}
 		return t, nil
 	}
+}
+
+// m17Designators lists the M17 reflectors the node knows: the mode's own
+// list and the downloaded host list.
+func (e *Engine) m17Designators(in *instance) []string {
+	var out []string
+	for _, r := range in.settings.Reflectors {
+		out = append(out, r.ID)
+	}
+	if e.o.ReflectorNames != nil {
+		out = append(out, e.o.ReflectorNames(mode.M17)...)
+	}
+	return out
 }
 
 // targetLinker links mode in to t as a call from the radio does, and

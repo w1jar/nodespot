@@ -69,6 +69,9 @@ type Options struct {
 	// five digits) when it is not in the mode's own reflector list, for a
 	// reflector dialed from a DMR radio. Nil: the mode's list only.
 	Reflectors func(modeName, ref string) (mode.Target, bool)
+	// ReflectorNames lists the downloaded host list's reflector names of a
+	// mode (M17 designators, for a code dialed with letters). Nil: none.
+	ReflectorNames func(modeName string) []string
 	// AMBE is the software AMBE vocoder a DMR radio on the hat uses to reach
 	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE

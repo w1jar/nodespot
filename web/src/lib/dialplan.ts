@@ -11,14 +11,14 @@ export const DEFAULT_UNLINK = 4000;
 /** What a dialed number is called, by mode. */
 const NOUN: Record<string, string> = { ysf: 'reflector', nxdn: 'reflector', p25: 'talkgroup', allstar: 'node', echolink: 'node' };
 
-/** The hint under a dial prefix, e.g. "TG 712345 links reflector 12345" (M17: "TG 712302 links M17-123 B", the last two digits are the module). digits is the real number width of the mode (5 or 6); '' for a mode that is not dialed or a prefix that is not a number. */
+/** The hint under a dial prefix, e.g. "TG 712345 links reflector 12345" (M17: "TG 712302 links M17-123 B", letters dial as phone-keypad digits, the last two digits are the module). digits is the real number width of the mode (5 or 6); '' for a mode that is not dialed or a prefix that is not a number. */
 export function dialHint(mode: string, prefix: number | string, digits: number): string {
   const p = typeof prefix === 'number' ? prefix : /^\d+$/.test(prefix.trim()) ? Number(prefix) : NaN;
   if (!digits || !Number.isInteger(p) || p < 1) return '';
   const example = mode === 'm17' ? '12302'.slice(0, digits) : '123456789'.slice(0, digits);
   const tg = `${p}${example}`;
   if (Number(`${p}${'9'.repeat(digits)}`) > MAX_DMR_ID) return `A prefix of ${p} is too long for ${digits} digits`;
-  if (mode === 'm17') return `TG ${tg} links M17-123 B`;
+  if (mode === 'm17') return `TG ${tg} links M17-123 B; letters dial as on a phone keypad (M17-XOR B is 96702)`;
   return `TG ${tg} links ${NOUN[mode] ?? 'number'} ${example}`;
 }
 

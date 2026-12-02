@@ -141,3 +141,46 @@ func TestDialTargetPerMode(t *testing.T) {
 		}
 	}
 }
+
+func TestKeypadCode(t *testing.T) {
+	for in, want := range map[string]string{
+		"123": "123", "XOR": "967", "xor": "967", "ABC": "222", "BAC": "222",
+		"PQRS": "7777", "TUV": "888", "WXYZ": "9999", "JKL": "555", "GHI": "444", "DEF": "333", "MNO": "666",
+		"A-B": "", "": "",
+	} {
+		if got := KeypadCode(in); got != want {
+			t.Errorf("KeypadCode(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDialM17(t *testing.T) {
+	known := []string{"M17-XOR", "m17-abc", "M17-BAC B", "M17-123", "M17-ABC"}
+	ok := []struct {
+		n    uint32
+		list []string
+		id   string
+	}{
+		{96702, known, "M17-XOR B"}, // letters, one match
+		{96726, known, "M17-XOR Z"}, // module Z
+		{12302, known, "M17-123 B"}, // all digits
+		{45601, nil, "M17-456 A"},   // numeric, no list
+		{12302, []string{"M17-123"}, "M17-123 B"},
+	}
+	for _, c := range ok {
+		tg, err := DialM17(c.n, c.list)
+		if err != nil || tg.ID != c.id {
+			t.Errorf("%d: %q %v, want %q", c.n, tg.ID, err, c.id)
+		}
+	}
+	_, err := DialM17(22201, known)
+	if err == nil || err.Error() != "M17 code 222 matches M17-ABC and M17-BAC: dial plan cannot pick one" {
+		t.Errorf("collision: %v", err)
+	}
+	if tg, err := DialM17(77701, known); err != nil || tg.ID != "M17-777 A" {
+		t.Errorf("no match: %q %v", tg.ID, err)
+	}
+	if _, err := DialM17(96700, known); err == nil {
+		t.Error("module 00 accepted")
+	}
+}

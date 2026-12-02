@@ -2,6 +2,7 @@ package mode
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -128,7 +129,8 @@ func ParseUnlinkTG(v string, prefix uint32, digits int) (uint32, error) {
 //
 //	ASL, EchoLink  the node number, as dialed (ASL nodes have 4 or more digits)
 //	P25            the talkgroup
-//	M17            "M17-123 B" for 12302: reflector 123, module 02 = B
+//	M17            "M17-123 B" for 12302: reflector 123, module 02 = B (a
+//	               reflector with letters in its name: see DialM17)
 func DialTarget(name string, n uint32) (Target, error) {
 	switch name {
 	case AllStar:
@@ -152,4 +154,70 @@ func DialTarget(name string, n uint32) (Target, error) {
 		return Target{ID: fmt.Sprintf("M17-%03d %c", ref, 'A'+rune(mod-1))}, nil
 	}
 	return Target{}, fmt.Errorf("a DMR radio cannot dial %s this way", name)
+}
+
+// KeypadCode is the digits that dial a reflector designator on a phone
+// keypad: digits stay, ABC is 2, DEF 3, GHI 4, JKL 5, MNO 6, PQRS 7, TUV 8
+// and WXYZ 9 (case does not matter). "XOR" is "967". "" when the designator
+// has any other character.
+func KeypadCode(designator string) string {
+	const keys = "22233344455566677778889999" // A..Z
+	var b strings.Builder
+	for _, r := range strings.ToUpper(designator) {
+		switch {
+		case r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r >= 'A' && r <= 'Z':
+			b.WriteByte(keys[r-'A'])
+		default:
+			return ""
+		}
+	}
+	return b.String()
+}
+
+// DialM17 is the M17 target a DMR radio links by dialing n (5 digits: a
+// 3-digit reflector code and a 2-digit module, see DialTarget). The code is
+// matched against the known reflector designators ("M17-XOR", with or
+// without a module) by their keypad digits (see KeypadCode): one match links
+// it, several are an error that names them, and with none the code is the
+// reflector M17-ddd as dialed (a dialed code is only digits, so a numeric
+// reflector works with no list; one that is not known fails when linked).
+func DialM17(n uint32, known []string) (Target, error) {
+	t, err := DialTarget(M17, n)
+	if err != nil {
+		return t, err
+	}
+	code := fmt.Sprintf("%03d", n/100)
+	modLetter := t.ID[len(t.ID)-1:]
+	var found []string
+	seen := map[string]bool{}
+	for _, k := range known {
+		f := strings.Fields(k)
+		if len(f) == 0 {
+			continue
+		}
+		name := strings.ToUpper(f[0])
+		rest := strings.TrimPrefix(name, "M17-")
+		if len(rest) != 3 || seen[name] || KeypadCode(rest) != code {
+			continue
+		}
+		seen[name] = true
+		found = append(found, name)
+	}
+	switch len(found) {
+	case 1:
+		return Target{ID: found[0] + " " + modLetter}, nil
+	case 0:
+		return t, nil // M17-ddd as dialed: a numeric reflector needs no list
+	}
+	sort.Strings(found)
+	return Target{}, fmt.Errorf("M17 code %s matches %s: dial plan cannot pick one", code, joinAnd(found))
+}
+
+func joinAnd(s []string) string {
+	if len(s) == 1 {
+		return s[0]
+	}
+	return strings.Join(s[:len(s)-1], ", ") + " and " + s[len(s)-1]
 }

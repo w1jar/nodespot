@@ -159,6 +159,7 @@ func run(args []string, stderr io.Writer) (code int) {
 			}
 			return mode.Target{ID: ref, Name: it.Name, Host: it.Address, Port: it.Port}, true
 		}
+		opts.ReflectorNames = func(m string) []string { return hostlists.NamesFile(dir, m) }
 	}
 	// The display reaches the hat's own serial port through the modem driver
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.

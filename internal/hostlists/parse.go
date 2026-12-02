@@ -348,3 +348,20 @@ func LookupFile(dir, mode, value string) (Item, bool) {
 	}
 	return Item{}, false
 }
+
+// NamesFile lists the values (M17 designators like "M17-123") of the host
+// list file of mode in dir, or nil when it is missing or unreadable.
+func NamesFile(dir, mode string) []string {
+	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
+		return nil
+	}
+	data, err := readFile(filepath.Join(dir, files[mode]))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+		out = append(out, it.Value)
+	}
+	return out
+}
