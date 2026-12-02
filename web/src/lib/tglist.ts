@@ -208,3 +208,8 @@ export function canReconnect(last: Target | undefined, statics: readonly StaticE
   const g = rowGroup(last);
   return !(g && statics.some((s) => s.tg === g && (!slot || s.slot === slot)));
 }
+
+/** The rows of a mode that shows slots, split into the TS1 table and the TS2 table (row order kept; a row with no slot 1 goes to TS2, the default slot). */
+export function splitBySlot(rows: readonly ListRow[]): { ts1: ListRow[]; ts2: ListRow[] } {
+  return { ts1: rows.filter((r) => r.slot === 1), ts2: rows.filter((r) => r.slot !== 1) };
+}

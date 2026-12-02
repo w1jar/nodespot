@@ -271,18 +271,20 @@ const modeList = () => MODES.map((d) => ({
 }));
 
 // ---- Favorites.
-let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean }[] = [
+let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; slot?: number }[] = [
   { id: 1, mode: 'allstar', target: '1000', label: 'Main hub', group: 'Hubs', position: 0, pinned: true },
   { id: 2, mode: 'allstar', target: '1037', label: 'Club repeater', group: 'Hubs', position: 1, pinned: false },
   { id: 3, mode: 'bm', target: '91', label: 'World-wide', group: 'DMR', position: 0, pinned: true },
   { id: 4, mode: 'bm', target: '3100', label: 'USA', group: 'DMR', position: 1, pinned: false },
+  { id: 10, mode: 'bm', target: '92', label: 'Test TS1', group: 'DMR', position: 2, pinned: false, slot: 1 },
+  { id: 11, mode: 'bm', target: '93', label: 'Test TS2', group: 'DMR', position: 3, pinned: false, slot: 2 },
   { id: 5, mode: 'ysf', target: 'YSF-TEST', label: 'Test reflector', group: '', position: 0, pinned: false },
   { id: 6, mode: 'm17', target: 'M17-XXX C', label: 'M17 test', group: '', position: 0, pinned: true },
   { id: 7, mode: 'echolink', target: 'N1CALL-L', label: 'N1CALL-L', group: '', position: 0, pinned: false },
   { id: 8, mode: 'tgif', target: '31665', label: 'TGIF test', group: '', position: 0, pinned: false },
   { id: 9, mode: 'p25', target: '10100', label: 'P25 test', group: '', position: 0, pinned: false },
 ];
-let nextFav = 10;
+let nextFav = 12;
 const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) || a.group.localeCompare(b.group) || a.position - b.position).map((f) => ({ ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }));
 
 // ---- Now calling (the lookup strip).
