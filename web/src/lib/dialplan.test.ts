@@ -14,7 +14,8 @@ const info = (plan = {}): DialPlanInfo => ({ plan, modeSwitch: true, announce: t
 describe('dial hint', () => {
   it('uses the real number width of the mode', () => {
     assert.equal(dialHint('ysf', 7, 5), 'TG 712345 links reflector 12345');
-    assert.equal(dialHint('p25', '8', 5), 'TG 812345 links reflector 12345');
+    assert.equal(dialHint('p25', '8', 5), 'TG 812345 links talkgroup 12345');
+    assert.equal(dialHint('m17', 7, 5), 'TG 712302 links M17-123 B');
     assert.equal(dialHint('allstar', 7, 6), 'TG 7123456 links node 123456');
     assert.equal(dialHint('echolink', 12, 6), 'TG 12123456 links node 123456');
   });
