@@ -127,7 +127,7 @@ func TestShortAndWeak(t *testing.T) {
 	}
 }
 
-// Twist: a tone pair within 8 dB either way is decoded, one beyond is not.
+// Twist: a tone pair within 12 dB either way is decoded, one beyond is not.
 func TestTwist(t *testing.T) {
 	pair := func(rowAmp, colAmp float64) []float64 {
 		out := make([]float64, ms(100))
@@ -218,5 +218,83 @@ func BenchmarkFeed(b *testing.B) {
 	}
 	for i := 0; i < b.N; i++ {
 		d.Feed(&f)
+	}
+}
+
+// pairTone is a key's tones with the high (column) tone scaled down by dropDb.
+func pairTone(key byte, n int, amp, dropDb float64) []float64 {
+	t := tone(key, n, amp)
+	base := tone(key, n, 0) // same length, silent
+	_ = base
+	var r float64
+	for i := range keys {
+		for j := range keys[i] {
+			if keys[i][j] == key {
+				r = rows[i]
+				c := cols[j]
+				k := math.Pow(10, -dropDb/20)
+				for s := range t {
+					x := float64(s) / fs
+					t[s] = amp*math.Sin(2*math.Pi*r*x) + amp*k*math.Sin(2*math.Pi*c*x)
+				}
+			}
+		}
+	}
+	return t
+}
+
+// The owner's dial: *73125# keyed on a radio, with tones of 60 to 100 ms,
+// gaps of 0 to 60 ms, the high tone 6 to 8 dB down and some noise, at every
+// alignment of the tones in the frames.
+func TestDialSequences(t *testing.T) {
+	rng := rand.New(rand.NewSource(3))
+	const want = "*73125#"
+	for _, toneMs := range []int{60, 80, 100} {
+		for _, gapMs := range []int{0, 20, 40, 60} {
+			for _, drop := range []float64{0, 6, 8} {
+				for off := 0; off < audio.FrameSamples; off += 17 {
+					s := silence(off)
+					for _, k := range []byte(want) {
+						s = append(s, pairTone(k, ms(toneMs), 2500, drop)...)
+						s = append(s, silence(ms(gapMs))...)
+					}
+					s = append(s, silence(ms(100))...)
+					for i := range s {
+						s[i] += rng.NormFloat64() * 100
+					}
+					if got := run(New(), s); got != want {
+						t.Errorf("tone %d ms gap %d ms drop %v dB offset %d: got %q", toneMs, gapMs, drop, off, got)
+					}
+				}
+			}
+		}
+	}
+}
+
+// The same key twice with a short gap is two digits; held it is one.
+func TestRepeatedDigitShortGap(t *testing.T) {
+	for _, gapMs := range []int{40, 60} {
+		for off := 0; off < audio.FrameSamples; off += 17 {
+			s := silence(off)
+			for i := 0; i < 3; i++ {
+				s = append(append(s, tone('1', ms(70), 2500)...), silence(ms(gapMs))...)
+			}
+			if got := run(New(), s); got != "111" {
+				t.Errorf("gap %d offset %d: got %q", gapMs, off, got)
+			}
+		}
+	}
+}
+
+// A one-frame blip of another key inside a held key (a radio glitch) is not a
+// digit, and the held key is still reported once.
+func TestBlipInHeldKey(t *testing.T) {
+	var s []float64
+	s = append(s, tone('5', ms(200), 3000)...)
+	s = append(s, tone('8', ms(20), 3000)...)
+	s = append(s, tone('5', ms(200), 3000)...)
+	s = append(s, silence(ms(100))...)
+	if got := run(New(), s); got != "5" {
+		t.Errorf("blip: got %q", got)
 	}
 }

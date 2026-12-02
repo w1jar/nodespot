@@ -14,6 +14,9 @@ Release notes are taken from the section of the tag being released
 ### Changed
 - Replies to DMR+ static talkgroups on an analog node are now documented behavior, not a known issue: a key-up goes only to the tuned talkgroup, statics are listen-only, and the node never routes a reply to the last call heard (no "reply hang"). The entry is removed from docs/KNOWN_ISSUES.md, and docs/MANUAL.md and docs/DV.md describe it.
 
+### Fixed
+- DTMF digits right after another digit could be missed (`*73125` tuned TG 125). The detector needed a pause of two silent frames before it took the next key, so a digit that followed another with a gap under 40 ms was dropped, and a high tone 8 dB or more below the low one was refused. A different digit is now taken at once, and a tone pair up to 12 dB off is accepted. The node's log now shows the digits heard ("BM tuned to 3125 by DTMF *73125"), also for a mode switch and an unlink.
+
 ## [1.1.1] - 2026-12-02
 
 ### Added

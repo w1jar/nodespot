@@ -410,3 +410,24 @@ func TestDTMFParse(t *testing.T) {
 		}
 	}
 }
+
+// A fast hand: tones of 3 frames (60 ms) with a gap of 0 or 1 frame, so a
+// digit follows another with no full frame of silence between. *73125 must
+// tune TG 3125, not lose the 3 after the 7.
+func TestDTMFDialFastKeys(t *testing.T) {
+	for _, gap := range []int{0, 1} {
+		g := quietRig(t, mode.DialPlan{})
+		g.dialOn("*9001#")
+		if !g.waitActive(mode.BM) {
+			t.Fatal("no switch")
+		}
+		g.key()
+		for _, k := range []byte("*73125#") {
+			g.keyFrames(k, 3, gap)
+		}
+		g.unkey()
+		if !g.connectedTo(mode.BM, "3125") {
+			t.Fatalf("gap %d: connects %+v", gap, g.fake(mode.BM).Connects())
+		}
+	}
+}

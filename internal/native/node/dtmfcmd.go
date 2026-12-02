@@ -169,9 +169,9 @@ func (e *Engine) dtmfRun() {
 		defer e.wg.Done()
 		switch c.kind {
 		case dtmfSwitch:
-			e.switchFromDTMF(c.mode)
+			e.switchFromDTMF(c.mode, digits)
 		case dtmfUnlink:
-			e.unlinkFromDTMF()
+			e.unlinkFromDTMF(digits)
 		case dtmfLink:
 			e.dialFromDTMF(c.n, digits)
 		}
@@ -217,30 +217,30 @@ func (e *Engine) dialFromDTMF(n uint32, digits string) {
 		e.log.Warn(fmt.Sprintf("audio: dial *%s on %s by DTMF failed: %v", digits, name, err))
 		return
 	}
-	e.log.Info(fmt.Sprintf("audio: %s tuned to %s by DTMF", name, t.ID))
+	e.log.Info(fmt.Sprintf("audio: %s tuned to %s by DTMF *%s", name, t.ID, digits))
 	e.announceLinked(in, false, nil) // "linked to ...", once the link is up
 }
 
 // unlinkFromDTMF unlinks the active mode, as a call to the unlink talkgroup
 // does from a DMR radio.
-func (e *Engine) unlinkFromDTMF() {
+func (e *Engine) unlinkFromDTMF(digits string) {
 	in := e.activeInstance()
 	if in == nil || in.m.Status().Target == nil {
-		e.log.Info("audio: unlink by DTMF: nothing is linked")
+		e.log.Info("audio: unlink by DTMF *" + digits + ": nothing is linked")
 		return
 	}
 	if err := e.Disconnect(e.ctx); err != nil {
-		e.log.Warn(fmt.Sprintf("audio: unlink of %s by DTMF failed: %v", in.name, err))
+		e.log.Warn(fmt.Sprintf("audio: unlink of %s by DTMF *%s failed: %v", in.name, digits, err))
 		return
 	}
-	e.log.Info(fmt.Sprintf("audio: %s unlinked by DTMF", in.name))
+	e.log.Info(fmt.Sprintf("audio: %s unlinked by DTMF *%s", in.name, digits))
 	e.announceUnlinked(in, false, nil)
 }
 
 // switchFromDTMF makes mode name the active mode, as a switch from a DMR radio
 // does, and says its name on the air. A mode that is already active is left
 // as it is.
-func (e *Engine) switchFromDTMF(name string) {
+func (e *Engine) switchFromDTMF(name, digits string) {
 	e.opMu.Lock()
 	cur := ""
 	if a := e.activeInstance(); a != nil {
@@ -252,10 +252,10 @@ func (e *Engine) switchFromDTMF(name string) {
 	}
 	e.opMu.Unlock()
 	if err != nil {
-		e.log.Warn(fmt.Sprintf("audio: mode switch to %s by DTMF failed: %v", name, err))
+		e.log.Warn(fmt.Sprintf("audio: mode switch to %s by DTMF *%s failed: %v", name, digits, err))
 		return
 	}
-	e.log.Info(fmt.Sprintf("audio: mode switch to %s by DTMF", name))
+	e.log.Info(fmt.Sprintf("audio: mode switch to %s by DTMF *%s", name, digits))
 	if in := e.activeInstance(); cur != name && in != nil && in.name == name {
 		e.announceLinked(in, true, nil) // the mode's name, and where it linked
 	}

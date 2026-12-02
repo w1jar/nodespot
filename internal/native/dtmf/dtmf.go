@@ -15,8 +15,9 @@
 //     which voice, with its harmonic series, fails.
 //
 // A digit is reported once per key press: after it has been present in
-// MinFrames frames in a row (40 ms), and not again until the tones have been
-// gone for GapFrames frames (40 ms).
+// MinFrames frames in a row (40 ms). The same digit is not reported again
+// until the tones have been gone for GapFrames frames (40 ms); a different
+// digit is a new press at once, with no gap needed.
 package dtmf
 
 import (
@@ -36,7 +37,7 @@ const (
 
 	minAmp        = 150.0 // each tone's amplitude, of 32768 (about -47 dBFS)
 	rowColDom     = 4.0   // the winner's power over the next of its group (6 dB)
-	maxTwistDb    = 8.0   // either way, so a radio with or without emphasis passes
+	maxTwistDb    = 12.0  // either way: radio emphasis and filtering can cut the high tone 6-10 dB
 	minPairFrac   = 0.6   // the two tones' share of the frame's energy
 	maxHarmFrac   = 0.1   // second harmonic power over the tone's (-10 dB)
 	silenceEnergy = 1e-9
@@ -77,10 +78,10 @@ type Detector struct {
 	row2, col2 [4]goertzel // second harmonics
 
 	cand  byte // the digit seen in the last frame (0: none)
+	last  byte // the last digit reported, kept across a short gap (0: none)
 	count int  // frames in a row it has been seen
 	gap   int  // frames in a row with no digit since the last one
 	armed bool // a press may be reported
-	sent  bool // this press has been reported
 }
 
 // New returns a detector.
@@ -98,7 +99,7 @@ func New() *Detector {
 
 // Reset forgets what it has seen, as at the start of a transmission.
 func (d *Detector) Reset() {
-	d.cand, d.count, d.gap, d.armed, d.sent = 0, 0, GapFrames, true, false
+	d.cand, d.last, d.count, d.gap, d.armed = 0, 0, 0, GapFrames, true
 }
 
 // Feed analyzes one frame. It returns the digit ('0'-'9', '*', '#', 'A'-'D')
@@ -109,7 +110,7 @@ func (d *Detector) Feed(f *audio.Frame) byte {
 		d.cand, d.count = 0, 0
 		d.gap++
 		if d.gap >= GapFrames {
-			d.armed, d.sent = true, false
+			d.armed, d.last = true, 0
 		}
 		return 0
 	}
@@ -118,8 +119,13 @@ func (d *Detector) Feed(f *audio.Frame) byte {
 		d.cand, d.count = g, 0
 	}
 	d.count++
-	if d.armed && !d.sent && d.count >= MinFrames {
-		d.sent = true
+	// A press is reported once it has lasted MinFrames: after a silent gap,
+	// or at once when it is a different key from the last one reported (a fast
+	// hand, or a radio that smears the gap). A one-frame blip of another tone
+	// inside a held key never reaches MinFrames, so the held key is not
+	// reported twice.
+	if d.count == MinFrames && (d.armed || g != d.last) {
+		d.armed, d.last = false, g
 		return g
 	}
 	return 0
