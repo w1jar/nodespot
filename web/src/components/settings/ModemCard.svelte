@@ -1,6 +1,6 @@
 <script lang="ts">
   // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the admin actions
-  // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). Early preview: the
+  // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). DMR mode only: the
   // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.
   import { api } from '../../lib/api';
   import { isAdmin } from '../../lib/store.svelte';
@@ -42,7 +42,7 @@
     <h2 class="text-base font-semibold">MMDVM modem</h2>
     <span class="badge" class:text-ok={ok} class:text-danger={!!m?.running && !ok} data-testid="modem-state">{modemStateText(m)}</span>
   </div>
-  <p class="text-xs text-muted">Early preview: the node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.</p>
+  <p class="text-xs text-muted">DMR mode only: the node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.</p>
 
   {#if m?.running}
     <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">

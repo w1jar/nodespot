@@ -195,7 +195,7 @@ Pick your board from the list if it is wrong. The two subsections below cover th
 | SHARI PiHat, PiHat Neo, Unistorm or 52Pi case version | **SHARI PiHat / Pi Zero** |
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
-| An MMDVM hat on the Pi's GPIO header | **MMDVM hat (early preview)** |
+| An MMDVM hat on the Pi's GPIO header | **MMDVM hat (DMR mode only)** |
 | No radio at all | **None (radioless)** |
 
 ### Analog radio (SA818 / SHARI)
@@ -291,7 +291,7 @@ An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DM
 #### Hardware and connection
 
 1. Fit the hat on the Pi's GPIO header with the Pi powered off, and attach its antenna (or a dummy load for the first tests).
-2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat (early preview)** and press **Save**.
+2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat (DMR mode only)** and press **Save**.
 3. A card named **MMDVM modem** appears. It shows the board, its firmware and whether it answers. The Pi normally uses its serial port for a text login screen and for Bluetooth, so the card has a **Prepare the Pi** button. Press it once. It frees the serial port for the hat. Restart the Pi if the card says a restart is needed.
 4. **Reset modem** closes the serial port and opens it again. Use it if the hat stops answering.
 

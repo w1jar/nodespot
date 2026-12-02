@@ -216,7 +216,7 @@ try {
       modes: rows.map(([mode, title, code, digits]) => ({ mode, title, code, defaultCode: code, digits, prefix: 7 })) } });
   });
   await go(page, mm.url, '/settings/station/radio', 1500);
-  await page.selectOption('select >> nth=0', { label: 'MMDVM hat (early preview)' }).catch(() => {});
+  await page.selectOption('select >> nth=0', { label: 'MMDVM hat (DMR mode only)' }).catch(() => {});
   await sleep(300);
   await page.click('section[aria-label="Interface"] button:has-text("Save")').catch(() => {});
   await sleep(1500);

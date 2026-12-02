@@ -1,6 +1,6 @@
 # Displays
 
-nodespot-node can drive a small status display. Early preview: **not tested on hardware yet** (neither the OLED nor the Nextion). Both show the same information.
+nodespot-node can drive a small status display. The OLED is tested on an MMDVM hat; the Nextion screen is not tested yet. Both show the same information.
 
 - **Idle:** the callsign, the time, the mode and the node's IP address.
 - **During a call:** the callsign of the talker, the name and place, the talkgroup and slot, and RX (heard from the radio) or TX (heard from the network). A DMR call often arrives with only a DMR ID: nodespot-node looks it up in the radioid.net list that the web app downloads (the same list "Now calling" uses) and shows the callsign, name and place. It only reads that file, `/var/lib/nodespot/user.csv` (option `-radioid`, `-radioid ""` turns it off), and never uses the network for it. The package makes that one file readable for it (the list is public data; the directory can not be listed by other users and the database stays private). With no entry, or no readable list, the DMR ID is shown as the callsign.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen. Early preview, not tested on hardware yet.
+  // The display: the small I2C OLED many MMDVM hats carry (128x64, SSD1306 or SH1106), or a Nextion serial screen.
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
   // The card starts from the station as saved now and changes only `display`, so the other Radio settings are kept.
   import { api } from '../../lib/api';
@@ -70,10 +70,10 @@
 <section class="card mt-4 space-y-4 p-4" aria-label="Display" data-testid="display-card">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="text-base font-semibold">Display</h2>
-    <span class="badge">Early preview</span>
     {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
   </div>
-  <p class="text-xs text-muted">A small I2C OLED (128x64) or a Nextion screen that shows the callsign, the time and the mode, and who is talking during a call. Not tested on hardware yet. Wiring, the Nextion layouts and the other kinds of displays are in docs/DISPLAY.md.</p>
+  <p class="text-xs text-muted">A small I2C OLED (128x64) or a Nextion screen that shows the callsign, the time and the mode, and who is talking during a call. Wiring, the Nextion layouts and the other kinds of displays are in docs/DISPLAY.md.</p>
+  {#if nextion}<p class="text-xs text-muted" data-testid="display-nextion-note">The Nextion screen has not been tested yet.</p>{/if}
   <p class="text-sm" class:text-ok={line.tone === 'ok'} class:text-warn={line.tone === 'warn'} class:text-danger={line.tone === 'bad'} class:text-muted={line.tone === 'muted'} role="status" data-testid="display-status">{line.text}</p>
   {#if reboot && !nextion}<p class="text-sm text-warn" role="status" data-testid="display-reboot">Reboot the Pi to turn on the I2C bus.</p>{/if}
 
