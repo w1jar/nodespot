@@ -30,11 +30,15 @@ const (
 	DefaultReplyTimeout    = 300 * time.Millisecond // 30 reads of 10 ms
 	DefaultPlayout         = 10 * time.Millisecond
 	DefaultTXHang          = 4 * time.Second
-	DefaultTXTimeout       = 180 * time.Second // the same as advanced.txTimeoutS
-	DefaultReopenDelay     = 2 * time.Second
-	DefaultRXTimeout       = 500 * time.Millisecond
-	DefaultQueueLen        = 100 // bursts per slot, 6 s of voice
-	DefaultSimplexSlot     = 2
+	// StallTimeout is how long a slot may hold queued bursts without the
+	// modem taking one before its transmission is dropped; with TXHang it
+	// also bounds a transmission left open with nothing to send.
+	StallTimeout       = 2 * time.Second
+	DefaultTXTimeout   = 180 * time.Second // the same as advanced.txTimeoutS
+	DefaultReopenDelay = 2 * time.Second
+	DefaultRXTimeout   = 500 * time.Millisecond
+	DefaultQueueLen    = 100 // bursts per slot, 6 s of voice
+	DefaultSimplexSlot = 2
 )
 
 // Errors from the transmit methods.
@@ -119,6 +123,7 @@ type Settings struct {
 	ReplyTimeout    time.Duration // wait for a reply or an ACK
 	Playout         time.Duration // transmit tick: at most one burst per slot
 	TXHang          time.Duration // duplex downlink kept on after the last activity
+	StallTimeout    time.Duration // queued bursts the modem takes none of this long: drop (default StallTimeout)
 	// TXTimeout is the longest one transmission may last. A transmission
 	// that runs longer is ended with a terminator and the rest of its audio
 	// is dropped, so a stuck network call cannot hold the hat keyed. It is a
@@ -144,6 +149,7 @@ func (s *Settings) defaults() {
 	def(&s.ReplyTimeout, DefaultReplyTimeout)
 	def(&s.Playout, DefaultPlayout)
 	def(&s.TXHang, DefaultTXHang)
+	def(&s.StallTimeout, StallTimeout)
 	def(&s.TXTimeout, DefaultTXTimeout)
 	def(&s.ReopenDelay, DefaultReopenDelay)
 	def(&s.RXTimeout, DefaultRXTimeout)
@@ -217,20 +223,21 @@ type Driver struct {
 	reopen    chan struct{}
 	retuneCh  chan retuneReq
 
-	mu      sync.Mutex
-	st      radio.ModemStatus
-	open    bool
-	proto   int
-	space   [2]int
-	written [2]uint64   // bursts written per slot, this session
-	polls   [][2]uint64 // written at each GET_STATUS still unanswered
-	tx      [2]txSlot
-	slotAb  [2]bool // DMR_ABORT for this slot is due
-	started bool    // duplex downlink on
-	lastAct time.Time
-	abort   bool // Abort called: send the abort sequence
-	wake    bool // RX on a stopped duplex downlink: start it
-	running bool
+	mu       sync.Mutex
+	st       radio.ModemStatus
+	open     bool
+	proto    int
+	space    [2]int
+	written  [2]uint64   // bursts written per slot, this session
+	polls    [][2]uint64 // written at each GET_STATUS still unanswered
+	tx       [2]txSlot
+	slotAb   [2]bool // DMR_ABORT for this slot is due
+	started  bool    // duplex downlink on
+	stallOff bool    // a cutoff ended a transmission: the next downlink off is a stall
+	lastAct  time.Time
+	abort    bool // Abort called: send the abort sequence
+	wake     bool // RX on a stopped duplex downlink: start it
+	running  bool
 
 	rxMu sync.Mutex // RX state and every Sink call
 	rx   [2]rxSlot
@@ -263,6 +270,30 @@ type txSlot struct {
 	cut bool
 	// gain lowers the level of the call's voice frames (nil: unchanged).
 	gain *dmr.GainAdjuster
+	// stat counts the transmission being built; own is the stat of each
+	// queued burst (parallel to queue; nil for a burst no one counts), and
+	// since is when the queue last became non-empty or took a burst.
+	stat  *txStat
+	own   []*txStat
+	since time.Time
+}
+
+// txStat counts one transmission for its "tx done" log line. A burst belongs
+// to the transmission that queued it, so a replaced or cut call is still
+// counted after the next one starts.
+type txStat struct {
+	slot     int
+	src, dst uint32
+	private  bool
+	start    time.Time
+	last     time.Time // the last burst written
+	bursts   int       // queued, headers and terminator included
+	written  int       // sent to the modem
+	minSpace int
+	seen     bool // minSpace is set
+	closed   bool // no more bursts will be queued
+	logged   bool
+	reason   string
 }
 
 type rxSlot struct {
@@ -411,16 +442,18 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	}
 	t := &d.tx[i]
 	if t.tx != nil && !t.cut {
-		d.queueLocked(i, t.tx.End())
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "replaced", false)
 	}
 	t.call, t.cut, t.start = h.Call, false, time.Now()
+	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	t.gain = nil
 	if d.s.VoiceLevelDb < 0 {
 		t.gain = dmr.NewGainAdjuster(d.s.VoiceLevelDb)
 	}
-	d.queueLocked(i, t.tx.Start())
+	d.queueLocked(i, t.stat, t.tx.Start())
 	return nil
 }
 
@@ -451,7 +484,7 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 				if t.gain != nil {
 					a = t.gain.Adjust(a)
 				}
-				d.queueLocked(i, t.tx.Write(a))
+				d.queueLocked(i, t.stat, t.tx.Write(a))
 			}
 			return nil
 		}
@@ -481,9 +514,10 @@ func (d *Driver) EndTX(slot int) error {
 		return ErrNoCall
 	}
 	if !t.cut {
-		d.queueLocked(i, t.tx.End())
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "ended", false)
 	}
-	t.tx, t.call, t.cut = nil, 0, false
+	t.tx, t.call, t.cut, t.stat = nil, 0, false, nil
 	return nil
 }
 
@@ -499,19 +533,63 @@ func (d *Driver) AbortSlot(slot int) error {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	d.abortSlotLocked(i, "aborted")
+	d.poke()
+	return nil
+}
+
+// abortSlotLocked is AbortSlot with d.mu held; reason is the one logged in
+// the slot's "tx done" lines.
+func (d *Driver) abortSlotLocked(i int, reason string) {
 	t := &d.tx[i]
 	var end []dmr.TXFrame
 	if t.tx != nil && !t.cut {
 		end = t.tx.End()
 	}
 	had := len(t.queue) > 0 || t.tx != nil
+	d.dropSlotLocked(i, reason)
 	*t = txSlot{}
 	if had && d.open && !d.s.DetectOnly {
 		d.slotAb[i] = d.duplex
-		d.queueLocked(i, end)
+		d.queueLocked(i, nil, end)
 	}
-	d.poke()
-	return nil
+}
+
+// dropSlotLocked logs the transmissions of slot i that have not finished
+// (the caller then clears the slot).
+func (d *Driver) dropSlotLocked(i int, reason string) {
+	t := &d.tx[i]
+	d.finishStatLocked(t.stat, reason, true)
+	for _, st := range t.own {
+		d.finishStatLocked(st, reason, true)
+	}
+}
+
+// finishStatLocked closes st with reason (the first reason stays unless
+// force) and logs it once everything it queued has been written, or at once
+// with force.
+func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
+	if st == nil || st.logged {
+		return
+	}
+	if !st.closed || force {
+		st.closed, st.reason = true, reason
+	}
+	if !force && st.written < st.bursts {
+		return
+	}
+	st.logged = true
+	var dur int64
+	if !st.last.IsZero() {
+		dur = st.last.Sub(st.start).Milliseconds()
+	}
+	space := -1
+	if st.seen {
+		space = st.minSpace
+	}
+	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
+		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
+		"min_space", space, "reason", st.reason)
 }
 
 // Abort drops every queued burst and stops the transmitter: DMR_ABORT for
@@ -519,6 +597,7 @@ func (d *Driver) AbortSlot(slot int) error {
 func (d *Driver) Abort() {
 	d.mu.Lock()
 	for i := range d.tx {
+		d.dropSlotLocked(i, "aborted")
 		d.tx[i] = txSlot{}
 	}
 	d.slotAb = [2]bool{}
@@ -542,13 +621,21 @@ func (d *Driver) queueHatLocked(fs [][]byte) {
 	}
 }
 
-func (d *Driver) queueLocked(i int, fs []dmr.TXFrame) {
+func (d *Driver) queueLocked(i int, st *txStat, fs []dmr.TXFrame) {
+	t := &d.tx[i]
 	for _, f := range fs {
-		if len(d.tx[i].queue) >= d.s.QueueLen {
+		if len(t.queue) >= d.s.QueueLen {
 			d.st.Dropped++
 			continue
 		}
-		d.tx[i].queue = append(d.tx[i].queue, f.Burst)
+		if len(t.queue) == 0 {
+			t.since = time.Now()
+		}
+		t.queue = append(t.queue, f.Burst)
+		t.own = append(t.own, st)
+		if st != nil {
+			st.bursts++
+		}
 	}
 	if len(fs) > 0 {
 		d.poke()
@@ -642,6 +729,7 @@ func (d *Driver) session(ctx context.Context) error {
 		d.written = [2]uint64{}
 		d.polls = nil
 		for i := range d.tx {
+			d.dropSlotLocked(i, "aborted")
 			d.tx[i] = txSlot{}
 		}
 		d.hq, d.hatCall = nil, 0
@@ -999,17 +1087,24 @@ func (d *Driver) playout(w *writer) error {
 		d.abort = false
 		d.slotAb = [2]bool{}
 		for i := range d.tx {
+			d.dropSlotLocked(i, "aborted")
 			d.tx[i] = txSlot{}
 		}
 		if d.duplex {
 			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
+			if d.started {
+				d.log.Info("mmdvm: duplex tx off", "reason", "abort")
+			}
 		}
 		out = append(out, SetMode(ModeIdle))
 		if d.hat != nil {
 			out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
 			d.hq, d.hatCall = nil, 0
 		}
-		d.started, d.wake = false, false
+		d.started, d.wake, d.stallOff = false, false, false
+	}
+	if d.hat == nil && d.s.AllowTX {
+		d.cutStuckLocked(now)
 	}
 	if d.hat != nil && d.s.AllowTX {
 		for len(d.hq) > 0 && d.space[1] > 1 {
@@ -1028,8 +1123,9 @@ func (d *Driver) playout(w *writer) error {
 	}
 	if d.duplex && d.s.AllowTX && !d.started && (queued || d.wake) {
 		out = append(out, SetMode(ModeDMR), DMRStart(true))
-		d.started = true
+		d.started, d.stallOff = true, false
 		d.lastAct = now
+		d.log.Info("mmdvm: duplex tx on")
 	}
 	d.wake = false
 	for i := range d.tx {
@@ -1043,15 +1139,29 @@ func (d *Driver) playout(w *writer) error {
 	}
 	for i := range d.tx {
 		t := &d.tx[i]
-		if len(t.queue) == 0 || d.space[i] <= 1 {
+		if len(t.queue) == 0 {
 			continue
 		}
-		b := t.queue[0]
-		t.queue = t.queue[1:]
+		if st := t.own[0]; st != nil && (!st.seen || d.space[i] < st.minSpace) {
+			st.minSpace, st.seen = d.space[i], true
+		}
+		if d.space[i] <= 1 {
+			continue
+		}
+		b, st := t.queue[0], t.own[0]
+		t.queue, t.own = t.queue[1:], t.own[1:]
+		t.since = now
 		d.space[i]--
 		d.written[i]++
 		out = append(out, DMRData(i+1, 0, &b))
 		d.lastAct = now
+		if st != nil {
+			st.written++
+			st.last = now
+			if st.closed {
+				d.finishStatLocked(st, st.reason, false)
+			}
+		}
 	}
 	if d.duplex && d.started && !queued && d.txDoneLocked(0) && d.txDoneLocked(1) && now.Sub(d.lastAct) > d.s.TXHang {
 		// Back to idle as well: the modem only reports the radio's wake-up
@@ -1059,6 +1169,12 @@ func (d *Driver) playout(w *writer) error {
 		// next burst arrives.
 		out = append(out, DMRStart(false), SetMode(ModeIdle))
 		d.started = false
+		reason := "idle"
+		if d.stallOff {
+			reason = "stall"
+		}
+		d.stallOff = false
+		d.log.Info("mmdvm: duplex tx off", "reason", reason)
 	}
 	if f := d.serialFrameLocked(now); f != nil {
 		out = append(out, f)
@@ -1103,7 +1219,48 @@ func (d *Driver) cutTimedOutLocked(now time.Time) {
 		t.cut = true
 		d.st.TXTimeouts++
 		d.log.Warn("mmdvm: transmission cut by the TX timeout", "slot", d.slotNumber(i), "timeout", d.s.TXTimeout)
-		d.queueLocked(i, t.tx.End())
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "cut", false)
+	}
+}
+
+// cutStuckLocked is the safety cutoff of the DMR transmit path, with d.mu
+// held and the modem open. A slot whose queued bursts the modem has taken
+// none of for StallTimeout is dropped like AbortSlot does. On a duplex modem,
+// a transmission that was started and never ended, with nothing written on
+// either slot for TXHang plus StallTimeout, is ended the same way, so the
+// idle check can turn the transmitter off. A call that keeps writing bursts
+// moves lastAct and the slot's since, so it is never touched; a received
+// call only keeps the downlink up and has no transmission to end.
+func (d *Driver) cutStuckLocked(now time.Time) {
+	for i := range d.tx {
+		t := &d.tx[i]
+		if len(t.queue) == 0 || now.Sub(t.since) <= d.s.StallTimeout {
+			continue
+		}
+		counted := false
+		for _, st := range t.own {
+			counted = counted || st != nil
+		}
+		if !counted { // only the terminator of an earlier cutoff is left
+			t.queue, t.own = nil, nil
+			continue
+		}
+		d.log.Warn("mmdvm: modem accepted no bursts for 2s, dropping the slot's transmission",
+			"slot", d.slotNumber(i), "space", d.space[i])
+		d.abortSlotLocked(i, "stall")
+		d.stallOff = true
+	}
+	if !d.duplex || !d.started || now.Sub(d.lastAct) <= d.s.TXHang+d.s.StallTimeout {
+		return
+	}
+	for i := range d.tx {
+		if d.txDoneLocked(i) {
+			continue
+		}
+		d.log.Warn("mmdvm: transmission left open with nothing to send, ending it", "slot", d.slotNumber(i))
+		d.abortSlotLocked(i, "timeout")
+		d.stallOff = true
 	}
 }
 
@@ -1118,6 +1275,7 @@ func (d *Driver) shutdown(w *writer, frames <-chan Frame, rdErr <-chan error) {
 	var out [][]byte
 	if d.duplex {
 		out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
+		d.log.Info("mmdvm: duplex tx off", "reason", "abort")
 	}
 	if len(out) > 0 {
 		_ = w.write(out...)

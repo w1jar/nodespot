@@ -2,6 +2,10 @@ package mmdvm_test
 
 import (
 	"errors"
+	"io"
+	"log/slog"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -387,3 +391,120 @@ func TestVoiceLevel(t *testing.T) {
 		t.Error("no frame was adjusted")
 	}
 }
+
+// startLogged runs a duplex driver whose log is captured.
+func startLogged(t *testing.T, o fake.Options, set func(*mmdvm.Settings)) (*harness, *logBuf) {
+	t.Helper()
+	lb := &logBuf{}
+	h := start(t, o, func(s *mmdvm.Settings) {
+		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), nil))
+		if set != nil {
+			set(s)
+		}
+	})
+	h.waitOpen()
+	return h, lb
+}
+
+// waitLog waits until the log holds want.
+func waitLog(t *testing.T, lb *logBuf, want string) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if strings.Contains(lb.String(), want) {
+			return
+		}
+	}
+	t.Fatalf("log has no %q:\n%s", want, lb.String())
+}
+
+func writeCall(t *testing.T, d *mmdvm.Driver, call uint64, n int, gap time.Duration) {
+	t.Helper()
+	if err := d.StartTX(network.CallHeader{Call: call, SrcID: testSrc, TG: testTG, Slot: 2, Private: true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range testAMBE(n) {
+		if err := d.WriteVoice(network.VoiceFrame{Call: call, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(gap)
+	}
+}
+
+// A modem that takes no bursts (its space stays at 1) gets the slot's
+// transmission dropped after the stall timeout, with DMR_ABORT, a warning
+// and a "tx done" line with reason stall.
+func TestStallDropsTransmission(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{Space: 1}, func(s *mmdvm.Settings) { s.StallTimeout = 100 * time.Millisecond })
+	writeCall(t, h.d, 1, 6, 0)
+	waitLog(t, lb, "mmdvm: modem accepted no bursts for 2s, dropping the slot's transmission")
+	waitLog(t, lb, "mmdvm: tx done")
+	h.waitModem(func(s fake.State) bool { return s.Aborts[1] >= 1 })
+	log := lb.String()
+	for _, want := range []string{"reason=stall", "written=0", "private=true", "slot=2", "min_space=1"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log has no %q:\n%s", want, log)
+		}
+	}
+	if n := strings.Count(log, "mmdvm: tx done"); n != 1 {
+		t.Errorf("%d tx done lines", n)
+	}
+	// The slot is released: the dropped call takes no more audio.
+	if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: make([]byte, 7)}); !errors.Is(err, mmdvm.ErrNoCall) {
+		t.Errorf("write after the stall: %v", err)
+	}
+}
+
+// A transmission started and never ended, with nothing written for the hang
+// plus the stall timeout, is ended: the terminator goes out and the
+// transmitter is turned off.
+func TestStuckOpenTransmissionEnded(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.TXHang = 50 * time.Millisecond
+		s.StallTimeout = 100 * time.Millisecond
+	})
+	writeCall(t, h.d, 1, 6, 0)
+	waitLog(t, lb, "mmdvm: transmission left open with nothing to send, ending it")
+	h.waitModem(func(fake.State) bool { _, _, ended := decodeBursts(h.m.Sent(2)); return ended })
+	h.waitModem(func(s fake.State) bool { return !s.TX && s.Mode == mmdvm.ModeIdle })
+	waitLog(t, lb, "mmdvm: duplex tx off")
+	log := lb.String()
+	for _, want := range []string{"mmdvm: duplex tx on", "reason=timeout", "reason=stall"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log has no %q:\n%s", want, log)
+		}
+	}
+}
+
+// A normal call, even one longer than the hang plus the stall timeout, is
+// not cut, and logs one "tx done" with every burst written.
+func TestNormalCallLogsOnce(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.TXHang = 30 * time.Millisecond
+		s.StallTimeout = 60 * time.Millisecond
+	})
+	writeCall(t, h.d, 1, 60, 5*time.Millisecond)
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	waitLog(t, lb, "mmdvm: tx done")
+	waitLog(t, lb, "reason=idle")
+	log := lb.String()
+	if strings.Contains(log, "accepted no bursts") || strings.Contains(log, "left open") {
+		t.Errorf("a normal call was cut:\n%s", log)
+	}
+	if n := strings.Count(log, "mmdvm: tx done"); n != 1 {
+		t.Errorf("%d tx done lines:\n%s", n, log)
+	}
+	want := len(voiceCall(testAMBE(60), false))
+	sent := len(h.m.Sent(2))
+	if sent != want {
+		t.Errorf("modem got %d bursts, want %d", sent, want)
+	}
+	for _, w := range []string{"reason=ended", "private=true", "bursts=" + itoa(want), "written=" + itoa(want)} {
+		if !strings.Contains(log, w) {
+			t.Errorf("log has no %q:\n%s", w, log)
+		}
+	}
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }
