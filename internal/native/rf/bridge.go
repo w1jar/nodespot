@@ -66,6 +66,12 @@ type BridgeConfig struct {
 	// Pace is the time between audio frames sent to the mode (default 20 ms,
 	// the frame length: the radio's frames come in bursts of three).
 	Pace time.Duration
+	// OnTalk, when set, receives a talk start and a talk end event (Mode the
+	// mode's name, Talker Via "rf") for each RF call passed to the mode, so
+	// the radio's own call shows in Now calling and Last heard under the
+	// mode. The mode reports no talker for audio it is sent. It is called
+	// with the RF endpoint's lock held: it must not call the endpoint.
+	OnTalk func(mode.Event)
 	// Levels are the audio levels of the Bridge (see Levels); SetLevels
 	// changes them while it runs.
 	Levels Levels
@@ -108,8 +114,9 @@ type Bridge struct {
 	listenTG uint32
 	ids      uint64
 	lost     uint64
-	voc      uint64 // vocoder failures
-	txCall   bool   // an RF call is passing to the mode
+	voc      uint64       // vocoder failures
+	txCall   bool         // an RF call is passing to the mode
+	talker   *mode.Talker // the RF call shown as a talker, nil when none
 	lv       Levels
 }
 
@@ -219,6 +226,7 @@ func (b *Bridge) SetFrames(on bool) {
 		if tx {
 			b.c.Mode.EndTx()
 		}
+		b.talkEnd()
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -498,7 +506,40 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 	b.listenTG = h.TG
 	b.txCall = true
 	b.mu.Unlock()
+	b.talkStart(h)
 	return nil
+}
+
+// talkStart reports the RF call h as a talker of the mode (OnTalk): the
+// radio's callsign and DMR ID, the talkgroup, Via "rf" and the slot. A call
+// still shown (one that never ended) ends first.
+func (b *Bridge) talkStart(h network.CallHeader) {
+	if b.c.OnTalk == nil {
+		return
+	}
+	b.talkEnd()
+	tgt := h.Room
+	if tgt == "" && h.TG != 0 {
+		tgt = strconv.FormatUint(uint64(h.TG), 10)
+	}
+	now := b.c.Now()
+	t := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Via: "rf", Slot: h.Slot, Since: now}
+	b.mu.Lock()
+	b.talker = &t
+	b.mu.Unlock()
+	b.c.OnTalk(mode.Event{Kind: mode.EventTalkStart, Mode: b.c.Mode.Name(), At: now, Talker: &t})
+}
+
+// talkEnd ends the talker talkStart reported, if any.
+func (b *Bridge) talkEnd() {
+	b.mu.Lock()
+	t := b.talker
+	b.talker = nil
+	b.mu.Unlock()
+	if t == nil || b.c.OnTalk == nil {
+		return
+	}
+	b.c.OnTalk(mode.Event{Kind: mode.EventTalkEnd, Mode: b.c.Mode.Name(), At: b.c.Now(), Talker: t})
 }
 
 // SendFrame passes an RF frame to the vocoder queue. It never blocks: a
@@ -522,6 +563,7 @@ func (b *Bridge) EndFrames() error {
 	b.mu.Lock()
 	b.txCall = false
 	b.mu.Unlock()
+	b.talkEnd()
 	// The end goes behind the frames already queued, so none arrives after
 	// it. A full queue (the vocoder is far behind) gives up its oldest
 	// frame for the end rather than blocking the RF goroutine.

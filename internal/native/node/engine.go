@@ -109,6 +109,11 @@ type Engine struct {
 
 	opMu sync.Mutex // serializes selects, saves and reloads
 
+	// hat is the MMDVM hat's PTT, COS and RF-call-passed-on state as last
+	// published (see stepHat).
+	hatMu sync.Mutex
+	hat   struct{ ptt, cos, rx bool }
+
 	mu       sync.Mutex
 	cfg      *Config
 	params   stepParams
@@ -805,8 +810,9 @@ func (e *Engine) applyModemTimers(c *Config) {
 	}
 }
 
-// rfOnlyEvent folds a talk event of an RF call heard with no mode selected
-// into the last-heard list and the event stream, as a mode's own would be.
+// rfOnlyEvent folds a talk event of an RF call into the last-heard list and
+// the event stream, as a mode's own would be: one heard with no mode selected
+// (mode.RFOnly), or one an rf.Bridge passes to its mode (named after the mode).
 func (e *Engine) rfOnlyEvent(ev mode.Event) {
 	switch ev.Kind {
 	case mode.EventTalkStart:

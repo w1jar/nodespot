@@ -131,9 +131,11 @@ type rfStatuser interface{ Status() []rf.SlotStatus }
 
 // hatState is the MMDVM hat's part of Status: kind "mmdvm" (empty without a
 // hat), the modem's state, whether a network call is on the air (PTT) and
-// whether an RF call is being received (COS). The sound-chip PTT and COS
-// are not used with the hat. Called without mu.
-func (e *Engine) hatState() (kind, state string, ptt, cos bool) {
+// whether an RF call is being received (COS), and whether an RF call is being
+// passed on to the active mode (rx, the Dashboard's "Local station"). The
+// sound-chip PTT and COS are not used with the hat. stepHat publishes the
+// same values as events when they change. Called without mu.
+func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 	if e.o.Modem == nil {
 		return
 	}
@@ -152,15 +154,44 @@ func (e *Engine) hatState() (kind, state string, ptt, cos bool) {
 		for _, sl := range rs.Status() {
 			ptt = ptt || sl.State == rf.StateNet
 			cos = cos || sl.State == rf.StateRF
+			rx = rx || sl.State == rf.StateRF && sl.Mode != ""
 		}
 	}
-	return "mmdvm", state, ptt, cos
+	return "mmdvm", state, ptt, cos, rx
+}
+
+// stepHat publishes EventPTT, EventCOS and EventRx for the MMDVM hat when its
+// combined PTT, COS or "RF call passed on" changes (any slot's RF or network
+// call starting, ending or hanging, or the modem's TX and RX flags), so the
+// station card follows the hat live. It is what hatState reports in Status,
+// checked after every step: the RF endpoint holds its lock while it changes
+// state, so nothing is called back from there. The sound chip's own events
+// are unchanged. Called without mu.
+func (e *Engine) stepHat(now time.Time) {
+	e.hatMu.Lock()
+	defer e.hatMu.Unlock()
+	kind, _, ptt, cos, rx := e.hatState()
+	if kind == "" {
+		return
+	}
+	if ptt != e.hat.ptt {
+		e.hat.ptt = ptt
+		e.publishOn(EventPTT, ptt, now)
+	}
+	if cos != e.hat.cos {
+		e.hat.cos = cos
+		e.publishOn(EventCOS, cos, now)
+	}
+	if rx != e.hat.rx {
+		e.hat.rx = rx
+		e.publishOn(EventRx, rx, now)
+	}
 }
 
 // Status returns a snapshot of the node.
 func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
-	kind, modemState, hatPTT, hatCOS := e.hatState()
+	kind, modemState, hatPTT, hatCOS, hatRx := e.hatState()
 	e.mu.Lock()
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
 	hat := ""
@@ -187,7 +218,7 @@ func (e *Engine) Status() Status {
 		RestartRequired: e.wiringChanged(e.cfg.Station.Radio),
 	}
 	if kind != "" {
-		st.Radio.PTT, st.Radio.COS = hatPTT, hatCOS
+		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline

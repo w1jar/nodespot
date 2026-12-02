@@ -366,7 +366,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
 		DialDigits: mode.DialDigits(in.name),
 		Target:     e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
-		IDOf: e.o.CallerID, Logger: e.log}
+		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, Logger: e.log}
 	c.DialPrefix, c.UnlinkTG = mode.DMRRadio(in.name, in.settings)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID

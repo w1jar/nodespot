@@ -609,3 +609,59 @@ type loudDecode struct{ fakeAMBE }
 func (*loudDecode) Decode(context.Context, [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
 	return [vocoder.PCMSamples]int16(loudFrame(14000)), nil
 }
+
+// An RF call passed to the mode is reported as a talker of the mode (Via "rf",
+// the radio's ID, the talkgroup and slot) at its start, and ended with the call.
+func TestBridgeReportsRFTalker(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	var mu sync.Mutex
+	var got []mode.Event
+	r.b.c.OnTalk = func(ev mode.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() }
+	r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	h := network.CallHeader{Call: 1, Src: "N0CALL", SrcID: 1234567, TG: 91, Slot: 2}
+	if err := r.b.SendHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	if len(got) != 1 || got[0].Kind != mode.EventTalkStart || got[0].Mode != mode.AllStar {
+		t.Fatalf("start: %+v", got)
+	}
+	tk := got[0].Talker
+	if tk == nil || tk.Callsign != "N0CALL" || tk.ID != 1234567 || tk.Target != "91" || tk.Via != "rf" || tk.Slot != 2 || tk.Since.IsZero() {
+		t.Fatalf("talker %+v", tk)
+	}
+	mu.Unlock()
+	r.b.EndFrames()
+	r.b.EndFrames() // a second end reports nothing more
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[1].Kind != mode.EventTalkEnd || got[1].Mode != mode.AllStar || got[1].Talker == nil || got[1].Talker.Slot != 2 {
+		t.Fatalf("end: %+v", got)
+	}
+}
+
+// A call refused or consumed (the unlink talkgroup, private, nothing linked)
+// reports no talker, and unlinking the Bridge mid-call ends the one shown.
+func TestBridgeNoTalkerWhenNotPassedOn(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	var mu sync.Mutex
+	var got []mode.Event
+	r.b.c.OnTalk = func(ev mode.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() }
+	_ = r.b.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: 91, Slot: 2}) // nothing linked
+	_ = r.b.SendHeader(network.CallHeader{Call: 2, SrcID: 1234567, TG: 91, Slot: 2, Private: true})
+	mu.Lock()
+	if len(got) != 0 {
+		t.Fatalf("events %+v", got)
+	}
+	mu.Unlock()
+	r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	if err := r.b.SendHeader(network.CallHeader{Call: 3, SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	r.b.SetFrames(false)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[1].Kind != mode.EventTalkEnd {
+		t.Fatalf("events %+v", got)
+	}
+}

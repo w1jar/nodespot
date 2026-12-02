@@ -143,6 +143,7 @@ func (e *Engine) Run(ctx context.Context, clock audio.Clock) {
 			return
 		case t := <-clock.C():
 			e.Step(t)
+			e.stepHat(t)
 		}
 	}
 }
