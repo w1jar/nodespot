@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.1.1] - 2026-12-02
 
 ### Added
-- The talkgroups list of a DMR mode can be split into TS1 and TS2 tables (a "Split by timeslot" checkbox by the list, on by default and remembered per mode in the browser). Each talkgroup is in the table of its slot, every action works in both, and a new talkgroup goes to the table of the slot chosen in the connect box. Modes with no per-target slot are unchanged.
+- The talkgroups list of a DMR mode can be split into TS1 and TS2 tables, side by side (stacked on a phone) (a "Split by timeslot" checkbox by the list, on by default and remembered per mode in the browser). Each talkgroup is in the table of its slot, every action works in both, and a new talkgroup goes to the table of the slot chosen in the connect box. Modes with no per-target slot are unchanged.
 - Local transmissions on an analog node show in Now calling and Last heard under the station callsign (or "Local radio" with none set), marked "local radio", with the mode and the tuned target. An analog radio sends no ID, so anyone keying the receiver is listed under the station callsign. A node with an MMDVM hat is unchanged (its RF calls show "via RF").
 - docs/KNOWN_ISSUES.md lists known issues. The first: on an analog node a reply goes to the tuned talkgroup, so a call heard on a static DMR+ talkgroup cannot be answered, and with only statics and nothing tuned a key-up is sent nowhere.
 

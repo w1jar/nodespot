@@ -526,7 +526,7 @@ The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `ysf.pcm`, `nx
 
 Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
 
-On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, each talkgroup in the table of its slot. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
+On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, side by side (stacked on a phone), each talkgroup in the table of its slot. The slot tag is left off the rows, since the table heading says it. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
 
 > **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup, never to a static one you only heard. Tune the talkgroup you want to talk on and treat statics as listen-only. See [Known issues](KNOWN_ISSUES.md).
 

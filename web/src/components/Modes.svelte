@@ -553,9 +553,9 @@
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                               <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
-                                <span class="font-mono text-sm">{rowTag(r)}</span>
-                                {#if rowsSlot}<span class="font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
+                              <li class="flex flex-nowrap items-center gap-x-2 px-3 py-2 [&>button]:shrink-0 [&>span.btn]:shrink-0 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                                <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
+                                {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
                                 <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
                                 {#if badge}<span class="badge {r.kind !== 'dynamic' ? BADGE[r.kind] : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
                                 {#if lockShown && r.tg}
@@ -602,9 +602,11 @@
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
               {#if splitOn}
+                <div class="@container">
+                <div class="grid grid-cols-1 gap-2 @min-[720px]:grid-cols-2 @min-[720px]:gap-3">
                 {#each [1, 2] as n (n)}
                   {@const part = n === 1 ? split.ts1 : split.ts2}
-                  <div class={n === 2 ? 'mt-2' : ''} data-testid="ts-table" data-slot={n}>
+                  <div class="min-w-0" data-testid="ts-table" data-slot={n}>
                     <h4 class="mb-1 text-xs font-semibold text-muted" data-testid="ts-title">TS{n}</h4>
                     {#if part.length === 0}
                       <p class="text-sm text-muted" data-testid="ts-empty">No {pluralLabel(targetLabel(info)).toLowerCase()} on TS{n}.</p>
@@ -613,6 +615,8 @@
                     {/if}
                   </div>
                 {/each}
+                </div>
+                </div>
               {:else if rows.length === 0}
                 <p class="text-sm text-muted" data-testid="list-empty">{emptyListText(targetLabel(info), lockShown)}</p>
               {:else}
