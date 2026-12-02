@@ -1,5 +1,5 @@
 {
-  "version": "1.1.3",
-  "notes": "### Changed\n- On an analog radio a DTMF command no longer reaches the network. Nothing is sent before the first sound of a transmission, and the radio's audio is held 40 ms before it goes out, so a `*` is caught before any of it is sent. A transmission that is only a command, or a key-up with no sound (a kerchunk), sends nothing: no key-up and no Last heard entry on the network.\n- The browser tab shows the callsign and the node's hostname (\"N0CALL \u00b7 node1\") on every page once signed in, so several nodes are told apart.",
+  "version": "1.1.4",
+  "notes": "### Changed\n- On the Modes page the link line of every mode (ASL, EchoLink, YSF, NXDN, P25, M17, and DMR networks without timeslot lines) has a Disconnect button, as on the Dashboard and the timeslot lines of BrandMeister. The linked row of the list keeps its Disconnect too.\n- README shows BrandMeister on a duplex hat with both timeslots, in dark mode; the manual's screenshots and PDF are refreshed.\n\n### Fixed\n- A test of incoming IAX2 calls no longer fails on occasion by redialing before the line was free. The line is now freed before a call reports it has ended.",
   "date": "2026-12-02"
 }

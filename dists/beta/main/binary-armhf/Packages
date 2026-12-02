@@ -42,6 +42,27 @@ Description: Native radio node with a web control panel.
 
 Package: nodespot
 Architecture: armhf
+Version: 1.1.4
+Priority: optional
+Section: net
+Maintainer: nodespot <noreply@users.noreply.github.com>
+Installed-Size: 32769
+Depends: systemd, adduser
+Filename: pool/beta/a/nodespot/nodespot_1.1.4_armhf.deb
+Size: 11764858
+MD5sum: f05fd422855b537da2429ea9bb6fddbb
+SHA1: e1da390af2a1e4b6ada3a5454a83f09343575888
+SHA256: c0a574b7eae94883104dc17792bb06ecc68560154442b639c2dd2994f606a798
+SHA512: 8252e262972f4dcfb74bca7c51b65282f37a2a8056120416924353fff4088290040648f8330b096a6185b0988653dc36c4641c3264c5187c74b11148e8597c5d
+Homepage: https://w1jar.github.io/nodespot/
+Description: Native radio node with a web control panel.
+ One radio, one network mode at a time (AllStarLink, EchoLink or a digital
+ mode), chosen and watched from a browser. The node (nodespot-node) runs on its
+ own, without Asterisk; the panel talks to it over a local socket. A small
+ root helper performs package updates and backups on request.
+
+Package: nodespot
+Architecture: armhf
 Version: 1.0.8
 Priority: optional
 Section: net

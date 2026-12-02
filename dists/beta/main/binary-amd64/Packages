@@ -42,6 +42,27 @@ Description: Native radio node with a web control panel.
 
 Package: nodespot
 Architecture: amd64
+Version: 1.1.4
+Priority: optional
+Section: net
+Maintainer: nodespot <noreply@users.noreply.github.com>
+Installed-Size: 34233
+Depends: systemd, adduser
+Filename: pool/beta/a/nodespot/nodespot_1.1.4_amd64.deb
+Size: 13156910
+MD5sum: 493abe49af4382e9f58476f7a82b1633
+SHA1: 64c22fda25b387cf0181f16440fb4842e78403a3
+SHA256: ce75028164cfeebb9c5deb53663b82d68efde6efa1650b06c666a47d95076310
+SHA512: c2860a535186b66d26ea863fb4ce2fe12e3e7305e407dd8ff37f2da2b1885cc35df5b93c9290bcc194540fa3ec2dbad130e3486d39349545460b77de6cc3d5ce
+Homepage: https://w1jar.github.io/nodespot/
+Description: Native radio node with a web control panel.
+ One radio, one network mode at a time (AllStarLink, EchoLink or a digital
+ mode), chosen and watched from a browser. The node (nodespot-node) runs on its
+ own, without Asterisk; the panel talks to it over a local socket. A small
+ root helper performs package updates and backups on request.
+
+Package: nodespot
+Architecture: amd64
 Version: 1.0.8
 Priority: optional
 Section: net
