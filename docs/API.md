@@ -104,7 +104,7 @@ NodeInfo = {"node": "50241", "callsign": "N0CALL", "description": "Hub name", "l
 
 ## Favorites (read: all roles; write: operator)
 
-Favorites are per mode (`mode`, default `allstar`) and may be pinned to the dashboard. For AllStar the target is a node number; for EchoLink it is a node number or a callsign (`N1CALL`, `N1CALL-L`, `N1CALL-R`, stored uppercase). The Modes page sends the mode and the `ids` of that mode to `POST /api/favorites/reorder`. Writes need the operator role, not admin.
+Favorites are per mode (`mode`, default `allstar`) and may be pinned to the dashboard. For AllStar the target is a node number; for EchoLink it is a node number, a callsign (`N1CALL`, `N1CALL-L`, `N1CALL-R`) or a conference (`*NAME*`: 1 to 14 letters, digits or hyphens between stars), stored uppercase. The Modes page sends the mode and the `ids` of that mode to `POST /api/favorites/reorder`. Writes need the operator role, not admin.
 
 `Favorite = {"id": int, "node": "2000", "label": "My hub", "group": "Hubs" | "", "position": int, "pinned": bool, "slot"?: 1|2, "info": NodeInfo|null}` (`slot` is the DMR timeslot, only for a mode that runs on both slots; absent means TS2, and 2 is stored as 2. The same talkgroup on TS1 and TS2 is two favorites; the same target on the same effective slot is `409`; a `slot` other than 0, 1 or 2 is `400`; `PUT` with `slot` 0 clears it. `pinned` favorites show as one-tap buttons on the dashboard overview; it is stored with the favorite on the server, so every browser sees the same pins, and it goes away with the favorite. New favorites are not pinned)
 

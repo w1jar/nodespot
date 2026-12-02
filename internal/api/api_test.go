@@ -980,6 +980,13 @@ func TestFavoriteEchoLinkTargets(t *testing.T) {
 	}
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "N0CALL-X"}, 400, "bad_target")
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "no spaces"}, 400, "bad_target")
+	// a conference (saved in upper case)
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "*echotest*"}, &f); c != 201 || f.Target != "*ECHOTEST*" {
+		t.Fatal(c, f)
+	}
+	for _, bad := range []string{"*", "**", "*A B*", "*ECHO"} {
+		expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": bad}, 400, "bad_target")
+	}
 	// AllStar still takes only node numbers
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "N0CALL"}, 400, "bad_target")
 	// writes need an operator

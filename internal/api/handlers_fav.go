@@ -63,8 +63,9 @@ func cleanText(s string, max int) (string, bool) {
 }
 
 // cleanTarget checks a favorite's target: not empty, short, no control
-// characters, for AllStar a node number, and for EchoLink a node number or
-// a callsign (N0CALL, N0CALL-L or N0CALL-R; saved in upper case).
+// characters, for AllStar a node number, and for EchoLink a node number, a
+// callsign (N0CALL, N0CALL-L or N0CALL-R) or a conference (*NAME*: letters,
+// digits and hyphens between stars); saved in upper case.
 func cleanTarget(m, t string) (string, string) {
 	t, ok := cleanText(t, maxTarget)
 	if !ok || t == "" {
@@ -78,8 +79,8 @@ func cleanTarget(m, t string) (string, string) {
 	case modeEchoLink:
 		if !isDigits(t) {
 			t = strings.ToUpper(t)
-			if !reELCall.MatchString(t) {
-				return "", "target must be an EchoLink node number or a callsign such as N0CALL-L"
+			if !reELCall.MatchString(t) && !reELConf.MatchString(t) {
+				return "", "target must be an EchoLink node number, a callsign such as N0CALL-L, or a conference such as *NAME*"
 			}
 		}
 	}
@@ -89,6 +90,10 @@ func cleanTarget(m, t string) (string, string) {
 // reELCall is an EchoLink callsign: letters and digits, with an optional -L
 // or -R.
 var reELCall = regexp.MustCompile(`^[A-Z0-9]{3,10}(-[LR])?$`)
+
+// reELConf is an EchoLink conference: 1 to 14 letters, digits or hyphens
+// between stars.
+var reELConf = regexp.MustCompile(`^\*[A-Z0-9-]{1,14}\*$`)
 
 func isDigits(s string) bool {
 	if s == "" || len(s) > 7 {

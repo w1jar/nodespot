@@ -46,6 +46,7 @@ Release notes are taken from the section of the tag being released
 - Modes page: a mode's settings moved out of its card into their own collapsible card below it, so they no longer run into the target list.
 
 ### Fixed
+- EchoLink favorites: a conference such as *ECHOTEST* could not be saved ("target must be an EchoLink node number or a callsign"). Favorites now accept conferences written with stars around the name.
 - The station card's PTT and COS now follow the MMDVM hat live: the node publishes both (and the Dashboard's Local station) whenever a slot's RF or network call starts, ends or hangs, or the modem's TX flag changes, instead of showing stale values until the next status read.
 - Your own RF call now shows in Now calling and Last heard when the hat's calls go to ASL, EchoLink, P25, M17 or the Parrot, under that mode with "via RF", the slot and the talkgroup.
 - A reply that starts right after you unkey (an ASL parrot, EchoLink ECHOTEST) was dropped as busy because it began during the half-second hang after your call; it now waits for the hang to end and goes on the air.
