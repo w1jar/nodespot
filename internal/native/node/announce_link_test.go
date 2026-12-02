@@ -126,9 +126,7 @@ func TestDTMFDialAnnouncesLink(t *testing.T) {
 		t.Errorf("announced %d times", n)
 	}
 	// And the unlink, once the clip is over.
-	for i := 0; i < 100 && g.r.PTT(); i++ {
-		g.run(200 * time.Millisecond)
-	}
+	g.waitClipDone(0)
 	g.dialOn("*4000#")
 	l.waitFor(t, "unlinked")
 }
@@ -157,12 +155,14 @@ func TestDTMFModeSwitchSaysLink(t *testing.T) {
 	if err := g.e.Select(context.Background(), mode.YSF, &mode.Target{ID: "12345"}); err != nil {
 		t.Fatal(err)
 	}
+	before := len(g.r.Played())
 	g.dialOn("*9001#") // BM, no remembered target
 	if !g.waitActive(mode.BM) {
 		t.Fatal("no switch")
 	}
 	l.waitFor(t, "mode:bm")
-	g.dialOn("*9004#") // back to YSF: it reconnects to 12345
+	g.waitClipDone(before) // the radio is keyed while it speaks; dial after
+	g.dialOn("*9004#")     // back to YSF: it reconnects to 12345
 	if !g.waitActive(mode.YSF) {
 		t.Fatal("no switch")
 	}
@@ -314,5 +314,17 @@ func TestHatAnnouncesModeNameOnly(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	if n := len(l.all()); n != 2 {
 		t.Errorf("announced %d times: %v", n, l.all())
+	}
+}
+
+// waitClipDone waits for the node to play more than before frames, then for
+// the clip to end and PTT to drop, so the next dial is not sent over the
+// node's own audio.
+func (g *rig) waitClipDone(before int) {
+	for i := 0; i < 100 && len(g.r.Played()) <= before; i++ {
+		g.run(50 * time.Millisecond)
+	}
+	for i := 0; i < 100 && g.r.PTT(); i++ {
+		g.run(200 * time.Millisecond)
 	}
 }
