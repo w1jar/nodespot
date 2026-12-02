@@ -12,7 +12,7 @@ Today it is two confusing layers. First the user tunes the sound card (capture l
 
 The goal:
 
-- A guided **Audio Tune** page, run once per radio, a few minutes.
+- A guided **Audio Tuning** page, run once per radio, a few minutes. While testing it lives on its own page, separate from the Audio tab (section 5).
 - One level control per direction: "Your radio on the network" and "Network on your radio". Each is centered on "Normal".
 - Defaults that sound right out of the box.
 - No per-mode settings in the user's view.
@@ -27,7 +27,7 @@ From the owner's own node, with the default AGC target of -22 dBFS both ways:
 The owner then set -25 for both directions:
 
 - Network to radio and radio to network on the digital networks were fine.
-- Radio to network on analog (ASL, EchoLink) was reported a little low. Not critical.
+- Radio to network on analog (ASL, EchoLink) was reported a little low by the owner's ASL parrot. Not critical.
 
 So one target does not fit every path. See section 4.
 
@@ -71,9 +71,10 @@ Whether the AGC runs before or after each codec in the real mode code is **to ve
 
 The right radio to network level depends on where the audio goes, not only on the radio.
 
-- **Vocoder paths** (AMBE, IMBE, Codec2) distort on hot input. Target about -25.
-- **Analog paths** (ASL, EchoLink, plain, ulaw; GSM for EchoLink **to verify**) do not. Target about -22 or -23.
-- **Network to radio**: about -25 in every mode.
+- **Vocoder paths** (AMBE, IMBE, Codec2) distort on hot input. Target -26 dBov (P.56 active speech level), about -25 as our voiced RMS.
+- **Analog paths** (ASL, EchoLink, plain, ulaw) do not. Target -23.
+- **EchoLink (GSM)** counts as analog (-23). Internally it is its own path, so it can get its own value later with no change the user can see. Whether the AGC runs before or after GSM is **to verify**.
+- **Network to radio**: -26 dBov (P.56) in every mode.
 
 The node picks the target internally from the active mode's path, the way it already picks a codec. The user never sees the path.
 
@@ -88,16 +89,30 @@ New defaults, proposed:
 
 | Setting | Today | Proposed |
 |---|---|---|
-| Radio to network, vocoder paths | -22 | -25 |
-| Radio to network, analog paths | -22 | -22 or -23 (open question 1) |
-| Network to radio, all paths | -22 | -25 |
-| AGC max gain | 18 dB | **to measure**, about 12 dB |
+| Radio to network, vocoder paths | -22 | -26 P.56 (about -25 voiced RMS) |
+| Radio to network, analog paths (ASL, EchoLink) | -22 | -23 |
+| Network to radio, all paths | -22 | -26 P.56 |
+| AGC max gain | 18 dB | measured per radio; 18 until measured (open question 1) |
 
-Why a lower max gain: 18 dB of gain lifts word tails and pauses. Audio sounds denser and hotter, and the room noise comes up between words. A lower cap keeps the AGC working near its middle.
+Why a lower max gain can help: 18 dB of gain lifts word tails and pauses. Audio sounds denser and hotter, and the room noise comes up between words. We know of no basis for 18 dB. The guided page measures the noise floor between words and sets the max gain from it. 18 stays the default until a radio is measured.
 
-## 5. The Audio Tune page
+### Where the numbers come from
+
+- -22 dBFS, today's default in `internal/native/audio/agc.go`, is not a standard. It is a common rule of thumb for speech (about 16 dB from average to peaks). It was never measured on air.
+- ITU-T P.56 active speech level, -26 dBov, is the standard level for testing speech codecs, vocoders included. It is measured over speech only, like our voiced RMS. The owner's AMBE parrot result (fine at -25, "a bit too loud" at -22) matches it.
+- EBU R128 -23 LUFS is broadcast program loudness (K-weighted, whole program). It is a different measure, cited only for context. -18 and -20 dBFS are studio alignment levels for tones, not speech.
+- Our voiced RMS is not computed exactly like P.56, which uses a specific threshold method. They can differ by a dB or two.
+- The analog target of -23 is our choice, a few dB hotter than the vocoder target. It rests on the owner's report and analog practice, not on a standard. The owner's ASL parrot said "a little low" at -25. We do not know how that parrot measures. Some average the whole transmission including pauses, some use peaks, some use speech-only RMS like ours. An average that includes pauses reads a few dB lower than voiced RMS for the same audio, so its verdict is not a direct comparison. A report from a real ASL listener counts more than the parrot.
+- Proposal: measure the P.56 active speech level in the node (in `audio.Report` and `RxSummary`, section 3) so the vocoder target is a real standard number. Vocoder paths and network to radio use -26 dBov. Analog uses -23.
+- **To verify:** how `audio.Report` and `RxSummary` compute voiced RMS today, and the P.56 method (threshold and hangover) to implement.
+
+## 5. The Audio Tuning page
 
 A guided page, run once per radio, a few minutes. Admin only.
+
+**Separate page while testing.** The new work lives on its own page, Settings > Audio Tuning (its own route, for example `#/settings/station/audio-tuning`, a new tab entry in `web/src/components/settings/sections.ts`; route **to verify** against the router). The existing Audio tab stays unchanged, with the old advanced fields visible, until the new page is proven. Folding it into the Audio tab is a later step.
+
+The two controls are named "Your radio on the network" and "Network on your radio". Each is a slider from Quieter to Louder with Normal in the middle. Wording to be adjusted after the owner sees it.
 
 **0. Set up your handheld.** "Set your handheld's volume to about half." This is a fixed listening reference with room both ways. If a level only sounds right at full volume, it is too low, and the page says so.
 
@@ -109,15 +124,15 @@ A guided page, run once per radio, a few minutes. Admin only.
 - the software AMBE vocoder;
 - Codec 2 and IMBE, as applicable.
 
-It measures loudness, clipping and vocoder distortion on hot input (what the parrot caught) and picks the best target per path. Measurements decide the radio to network settings, not the ear. What the user hears on the handheld also passed through the node's transmitter. The owner accepts that: the transmitter matters, and it is what we have.
+It measures loudness, clipping and vocoder distortion on hot input (what the parrot caught) and picks the best target per path. It also measures the noise floor between words and sets the max gain from it, per radio. Measurements decide the radio to network settings, not the ear. What the user hears on the handheld also passed through the node's transmitter. The owner accepts that: the transmitter matters, and it is what we have.
 
 **3. Listen to how you sound.** The node transmits the user's own recording to the handheld, as analog listeners hear it and then through the vocoder. The user can nudge louder or quieter.
 
 **4. Network on your radio.** The node transmits a reference clip at three levels. The user picks the one that is not harsh. It repeats once or twice around the pick, a short bisection. This is the only part the node cannot measure.
 
-**5. Check every mode with a reference message.** A short pre-generated clip at a known fixed level, for example a generated voice saying "This is a nodespot level check". No real person and no callsign. It is played as it would arrive in each path (analog, AMBE vocoder, Codec 2, and so on). At 50% handheld volume the user answers per clip: comfortable, too quiet or too loud. Known level in and verdict out is a real measurement. If a path comes out louder or quieter (vocoders shift level), the node corrects that path internally so all modes sound alike.
+**5. Check every mode with a reference message.** A short clip at a known fixed level, for example a generated voice saying "This is a nodespot level check". No recorded person, no callsign. It is generated with known parameters, reproducibly, with the same generated voice as the node's spoken mode clips (`internal/native/prompts/`, 8 kHz s16le mono, produced as its `README.md` describes). It is stored the way those clips are: raw PCM beside them, built into the node. Whether that fits the no-`*.pcm` rule in section 10, which is about test fixtures, is **to verify**; the other way is to generate it at test time. It is played as it would arrive in each path (analog, AMBE vocoder, Codec 2, and so on). At 50% handheld volume the user answers per clip: comfortable, too quiet or too loud. Known level in and verdict out is a real measurement. If a path comes out louder or quieter (vocoders shift level), the node corrects that path internally so all modes sound alike.
 
-**6. Summary.** A card: "Your radio: good. Network on your radio: -25." Saved, with **Redo**.
+**6. Summary.** A card: "Your radio: good. Network on your radio: -26." Saved, with **Redo**.
 
 ## 6. Hardware notes
 
@@ -130,7 +145,7 @@ It measures loudness, clipping and vocoder distortion on hot input (what the par
 Not part of the first release.
 
 - Learn the receive static gain from normal transmissions, in small steps, so the AGC works near its middle.
-- Cap the AGC max gain from the measured noise floor, so hiss and hum are not lifted.
+- Keep the AGC max gain tracking the measured noise floor, so hiss and hum are not lifted. The guided page sets it once; this keeps it current.
 - Shown on the Audio tab, with **Undo** and an off switch.
 
 ## 8. Config and API (proposal)
@@ -140,7 +155,7 @@ Config:
 - Per-path internal targets, not user settings.
 - One user offset per direction, for example `advanced.rxLevelOffsetDb` and `advanced.txLevelOffsetDb` (names **to verify**).
 - Migration from `rxAgcTargetDb`, `txAgcTargetDb` and `agcMaxDb`. Derive the offset from an existing user-set target, so an owner who set -25 keeps the sound. A target left at the old default maps to offset 0. A user-set max gain is kept.
-- The old fields stay in the file; whether they stay visible is open question 4.
+- The old fields stay in the file and stay visible on the existing Audio tab for now (section 11).
 
 API, admin only, reusing the echo test recording and codec round trips (`echotest/codec.go`):
 
@@ -156,16 +171,19 @@ If a call comes in mid-test, the session aborts cleanly: playback stops, PTT is 
 
 Target 1.1.5. If it is too large, split:
 
-1. Defaults, per-path internal targets and the single level control per direction, with migration.
-2. The guided Audio Tune page.
+1. Defaults, per-path internal targets (EchoLink GSM as its own analog path), P.56 active speech level in `audio.Report` and `RxSummary`, and the single level control per direction, with migration. Built on the separate Audio Tuning page.
+2. The guided steps, also on the separate Audio Tuning page.
 3. Passive learning.
+
+Folding the Audio Tuning page into the Audio tab is a later step, after it is proven.
 
 Each step is tested on a node before the next.
 
 ## 10. Testing
 
 - Unit tests with synthetic and recorded-style PCM generated inside the tests. Never commit `*.pcm` files.
-- AGC and path target selection: table tests per mode.
+- AGC and path target selection: table tests per mode, including EchoLink GSM as an analog path.
+- P.56 active speech level: table tests against known signals (a tone or noise at a known level, speech-like bursts with pauses). Check the result against the voiced RMS and note the difference.
 - Migration from old settings: table tests.
 - Tune session state machine: abort on an incoming call, repeat on disagreement.
 - Codec round trips, with the AMBE case skipped when the vocoder is absent, as the echo test does.
@@ -180,12 +198,14 @@ Each step is tested on a node before the next.
 - Radio to network settings come from measurements, not the ear.
 - Auto-set folds into the page.
 - Passive learning is a later, separate step.
+- Analog (ASL, EchoLink) radio to network target: -23. Vocoder paths and network to radio: -26 dBov (P.56). Section 4 has the reasons.
+- Control wording: "Your radio on the network" and "Network on your radio", each a slider from Quieter to Louder with Normal in the middle. To be adjusted after the owner sees it.
+- Reference clip: generated with known parameters, with the same generated voice as the node's other spoken clips. No recorded person.
+- The new work lives on a separate page, Settings > Audio Tuning. The Audio tab and the old advanced fields (`rxAgcTargetDb`, `txAgcTargetDb`, `agcMaxDb`, `rxGainDb`, `txGainDb`, `radioAgc`, `modeAgc`) stay as they are until the new page is proven.
+- Max gain: the guided page measures the noise floor between words and sets it per radio. 18 dB stays the default until measured.
+- EchoLink (GSM) counts as analog (-23), and is its own path internally.
 
 ## 12. Open questions for the owner
 
-1. Analog radio to network target: -22 or -23? Which network reported "a little low"?
-2. Exact wording of the two controls and of the step texts.
-3. The reference clip: generate it at build time or ship it as a file? How do we make it without a third-party voice, and keep the repo free of `*.pcm`?
-4. Keep the old advanced fields visible under Advanced, or hide them?
-5. New default max gain: 12 dB, or another value after measuring?
-6. Should EchoLink's GSM path count as analog or as a vocoder path?
+1. Default max gain before a radio is measured: keep 18 dB, or pick another value once we have measurements from real radios?
+2. Is a raw PCM reference clip stored beside the mode clips acceptable, or should it be generated at test time only? (Section 5, step 5.)
