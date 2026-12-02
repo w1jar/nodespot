@@ -17,7 +17,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/audio"
 )
 
-//go:embed *.pcm
+//go:embed *.pcm words/*.pcm
 var embedded embed.FS
 
 // Dir is where an operator's own clips are looked for: <Dir>/<name>.pcm
@@ -58,22 +58,29 @@ func Frames(mode string) []audio.Frame {
 	if !ok {
 		return nil
 	}
+	return toFrames(read(base + ".pcm"))
+}
+
+// read returns the raw clip at rel ("ysf.pcm", "words/node.pcm"): the
+// override in Dir when it is usable, else the embedded one, nil when neither
+// exists. An unreadable or empty override is logged (once).
+func read(rel string) []byte {
 	if Dir != "" {
-		p := filepath.Join(Dir, base+".pcm")
+		p := filepath.Join(Dir, filepath.FromSlash(rel))
 		if b, err := os.ReadFile(p); err == nil {
-			if fr := toFrames(b); len(fr) > 0 {
-				return fr
+			if len(b) >= 2 {
+				return b
 			}
 			warn(p, "the file is empty or shorter than a sample", nil)
 		} else if !os.IsNotExist(err) {
 			warn(p, "the file cannot be read", err)
 		}
 	}
-	b, err := embedded.ReadFile(base + ".pcm")
+	b, err := embedded.ReadFile(rel)
 	if err != nil {
 		return nil
 	}
-	return toFrames(b)
+	return b
 }
 
 func warn(path, why string, err error) {

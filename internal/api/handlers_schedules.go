@@ -89,9 +89,9 @@ func (l schedLinker) Disconnect(ctx context.Context, m, target string, slot int)
 		slot = slotOf(st, m, target) // the slot the target is on: the other stays
 	}
 	if slot != 0 && running && st.Mode != nil && len(st.Mode.Slots) > 0 {
-		_, err = l.s.d.Node.DisconnectSlot(ctx, slot)
+		_, err = l.s.d.Node.DisconnectSlotAnnounced(ctx, slot)
 	} else {
-		_, err = l.s.d.Node.Disconnect(ctx)
+		_, err = l.s.d.Node.DisconnectSlotAnnounced(ctx, 0)
 	}
 	l.s.nodeChanged()
 	return err

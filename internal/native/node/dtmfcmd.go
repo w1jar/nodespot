@@ -3,9 +3,11 @@ package node
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/dtmf"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 // Switching modes by DTMF from a sound-chip radio. While the radio's carrier
@@ -16,12 +18,19 @@ import (
 // tones and whatever is said meanwhile do not reach the mode or the linked
 // node. The first 20 to 40 ms of the `*` tone have already gone out by then.
 //
-// The setting is the dial plan's: ModeSwitch turns it on and off, and the
+// The digits are read in this order (dtmfParse): a mode's code switches to it;
+// the unlink code unlinks the active mode; the dial prefix and a number tune
+// the active mode, with the numbers of the DMR radio's dial plan (ASL and
+// EchoLink nodes 6 digits, YSF, NXDN and P25 5, M17 3 and a 2-digit module),
+// and on a DMR network the prefix and a talkgroup (`*791#` is TG 91). Anything
+// else is logged and does nothing.
+//
+// The setting is the dial plan's: ModeSwitch turns it all on and off, and the
 // codes are its codes. The analog link carries no ID, so anyone who can key
 // the receiver can switch modes.
 
-// dtmfMaxDigits bounds a command (a code is at most 8 digits).
-const dtmfMaxDigits = 8
+// dtmfMaxDigits bounds a command (a 2-digit prefix and a 8-digit talkgroup).
+const dtmfMaxDigits = 10
 
 // dtmfState is what the step keeps of a command in progress. Guarded by
 // Engine.mu, used from the audio step.
@@ -73,30 +82,159 @@ func (e *Engine) dtmfEnd() {
 	}
 }
 
-// dtmfRun switches modes if the digits entered are the code of a mode. It
-// does not block: the switch is made on another goroutine.
+// dtmfCmd is what the digits of a command ask for.
+type dtmfCmd struct {
+	kind dtmfKind
+	mode string // dtmfSwitch: the mode to switch to
+	n    uint32 // dtmfLink: the number dialed (a talkgroup on a DMR network)
+}
+
+type dtmfKind int
+
+const (
+	dtmfNone   dtmfKind = iota // not a command
+	dtmfSwitch                 // a mode's code: make that mode active
+	dtmfUnlink                 // the unlink code: unlink the active mode
+	dtmfLink                   // the dial prefix and a number: tune the active mode
+)
+
+// dtmfParse reads the digits after the `*` against the dial plan p, with
+// active the active mode ("" for none). The order is: a mode's code, the
+// unlink code, then the dial prefix and a number. The numbers are the DMR
+// radio's (see mode.DialDigits and mode.DialedNumber): a fixed width after the
+// prefix for a mode with a numbering (ASL 6 digits, YSF 5, ...), and on a DMR
+// network the talkgroup itself, as long as it is. Pure.
+func dtmfParse(p mode.DialPlan, active, digits string) dtmfCmd {
+	v, err := strconv.ParseUint(digits, 10, 32)
+	if err != nil || digits == "" {
+		return dtmfCmd{}
+	}
+	if name, ok := p.ModeOfCode(uint32(v)); ok {
+		return dtmfCmd{kind: dtmfSwitch, mode: name}
+	}
+	if uint32(v) == p.Unlink() {
+		return dtmfCmd{kind: dtmfUnlink}
+	}
+	if active == "" {
+		return dtmfCmd{}
+	}
+	prefix, _ := p.Radio(active)
+	rest, ok := strings.CutPrefix(digits, strconv.FormatUint(uint64(prefix), 10))
+	if !ok || rest == "" {
+		return dtmfCmd{}
+	}
+	if d := mode.DialDigits(active); d > 0 {
+		if len(rest) != d {
+			return dtmfCmd{}
+		}
+		n, err := strconv.ParseUint(rest, 10, 32)
+		if err != nil || n == 0 {
+			return dtmfCmd{}
+		}
+		return dtmfCmd{kind: dtmfLink, n: uint32(n)}
+	}
+	if IsDMRNet(active) {
+		tg, err := strconv.ParseUint(rest, 10, 32)
+		if err != nil || tg == 0 || tg > mode.DialTGMax {
+			return dtmfCmd{}
+		}
+		return dtmfCmd{kind: dtmfLink, n: uint32(tg)}
+	}
+	return dtmfCmd{}
+}
+
+// dtmfRun runs the command entered, if it is one. It does not block: the work
+// is done on another goroutine. Called with mu held.
 func (e *Engine) dtmfRun() {
 	s := &e.sx.dtmf
 	if len(s.buf) == 0 {
 		return
 	}
-	code, err := strconv.ParseUint(string(s.buf), 10, 32)
-	if err != nil {
-		return
-	}
+	digits := string(s.buf)
 	p := e.cfg.DialPlan
 	if !p.SwitchOn() {
 		return
 	}
-	name, ok := p.ModeOfCode(uint32(code))
-	if !ok {
+	active := ""
+	if e.active != nil {
+		active = e.active.name
+	}
+	c := dtmfParse(p, active, digits)
+	if c.kind == dtmfNone {
+		e.log.Info("audio: DTMF command *" + digits + " ignored: not a mode code, the unlink code or a dialable number")
 		return
 	}
 	e.wg.Add(1)
 	go func() {
 		defer e.wg.Done()
-		e.switchFromDTMF(name)
+		switch c.kind {
+		case dtmfSwitch:
+			e.switchFromDTMF(c.mode)
+		case dtmfUnlink:
+			e.unlinkFromDTMF()
+		case dtmfLink:
+			e.dialFromDTMF(c.n, digits)
+		}
 	}()
+}
+
+// dialResolve maps a number dialed on the radio (the digits after the
+// prefix) to a target of mode in: the reflector list for YSF and NXDN, else
+// dialTarget. A DMR radio on the hat and a DTMF dial on an analog one use it
+// alike.
+func (e *Engine) dialResolve(in *instance, n uint32) (mode.Target, error) {
+	if IsReflectorMode(in.name) {
+		return e.reflectorFor(in, strconv.FormatUint(uint64(n), 10))
+	}
+	return e.dialTarget(in)(n)
+}
+
+// dialFromDTMF tunes the active mode to the number n dialed (digits are what
+// was keyed), as a tune from the web app does. On a DMR network n is the
+// talkgroup. The audio of the command is held back from the network by the
+// step, and the confirmation ("linked to ...") is queued behind the radio's
+// own transmission like any announcement.
+func (e *Engine) dialFromDTMF(n uint32, digits string) {
+	e.opMu.Lock()
+	in := e.activeInstance()
+	if in == nil {
+		e.opMu.Unlock()
+		return
+	}
+	name := in.name
+	var t mode.Target
+	var err error
+	if IsDMRNet(name) {
+		t = mode.Target{ID: strconv.FormatUint(uint64(n), 10)}
+	} else {
+		t, err = e.dialResolve(in, n)
+	}
+	if err == nil {
+		err = e.selectLocked(e.ctx, name, &t, true)
+	}
+	e.opMu.Unlock()
+	if err != nil {
+		e.log.Warn(fmt.Sprintf("audio: dial *%s on %s by DTMF failed: %v", digits, name, err))
+		return
+	}
+	e.log.Info(fmt.Sprintf("audio: %s tuned to %s by DTMF", name, t.ID))
+	e.announceLinked(in, false, nil) // "linked to ...", once the link is up
+}
+
+// unlinkFromDTMF unlinks the active mode, as a call to the unlink talkgroup
+// does from a DMR radio.
+func (e *Engine) unlinkFromDTMF() {
+	in := e.activeInstance()
+	if in == nil || in.m.Status().Target == nil {
+		e.log.Info("audio: unlink by DTMF: nothing is linked")
+		return
+	}
+	if err := e.Disconnect(e.ctx); err != nil {
+		e.log.Warn(fmt.Sprintf("audio: unlink of %s by DTMF failed: %v", in.name, err))
+		return
+	}
+	e.log.Info(fmt.Sprintf("audio: %s unlinked by DTMF", in.name))
+	e.announceUnlinked(in, false, nil)
 }
 
 // switchFromDTMF makes mode name the active mode, as a switch from a DMR radio
@@ -118,7 +256,7 @@ func (e *Engine) switchFromDTMF(name string) {
 		return
 	}
 	e.log.Info(fmt.Sprintf("audio: mode switch to %s by DTMF", name))
-	if cur != name && e.activeModeName() == name {
-		e.announceSwitch(name, nil)
+	if in := e.activeInstance(); cur != name && in != nil && in.name == name {
+		e.announceLinked(in, true, nil) // the mode's name, and where it linked
 	}
 }

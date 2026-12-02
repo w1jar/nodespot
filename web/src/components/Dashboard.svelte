@@ -5,7 +5,7 @@
   import { app, clock, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { hasSlots, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
+  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
@@ -86,6 +86,8 @@
   const slotRows = $derived(linkedSlots(node?.mode));
   // On a per-slot mode that is active, both slots always have a row: linked, or not connected with the remembered talkgroup.
   const modeInfo = $derived(app.modes.find((m) => m.name === node?.active));
+  /** On a sound-chip radio: where a key-up goes (the active mode's tuned target). */
+  const tx = $derived(txLine(modeInfo, node?.mode, !!node?.active, isAnalogRadio(node?.radio)));
   const slotsOn = $derived(perSlotActive(modeInfo, node?.mode));
   const views = $derived(node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
   // BrandMeister's statics and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
@@ -202,6 +204,7 @@
           {:else}<span class="text-muted">Nobody is talking</span>{/if}
         </div>
         {/each}
+        {#if tx}<p class="break-words text-xs {tx.warn ? 'text-warn' : 'text-muted'}" data-testid="tx-target" data-warn={tx.warn}>{tx.text}</p>{/if}
       </div>
     </section>
 

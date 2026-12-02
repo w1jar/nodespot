@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
@@ -614,4 +614,34 @@ test('needsVocoder on a DMR hat: the Parrot needs it only with a codec other tha
   const gsm = { name: 'echotest', needsAmbe: true, hatVocoder: true } as ModeInfo;
   assert.equal(needsVocoder(plain, off, 'mmdvm'), false);
   assert.equal(needsVocoder(gsm, off, 'mmdvm'), true);
+});
+
+test('isAnalogRadio: a present sound-chip radio, not a hat', () => {
+  assert.equal(isAnalogRadio({ present: true, preset: 'shari-usb' }), true);
+  assert.equal(isAnalogRadio({ present: false, kind: 'mmdvm', preset: 'mmdvm' }), false);
+  assert.equal(isAnalogRadio({ present: true, preset: 'mmdvm' }), false);
+  assert.equal(isAnalogRadio({ present: false }), false);
+  assert.equal(isAnalogRadio(undefined), false);
+});
+
+test('txLine: where a key-up goes on an analog radio', () => {
+  const bm = { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', configured: true, active: true } as ModeInfo;
+  const ysf = { name: 'ysf', title: 'YSF', targetLabel: 'Reflector', configured: true, active: true } as ModeInfo;
+  const asl = { name: 'allstar', title: 'ASL', targetLabel: 'Node', configured: true, active: true } as ModeInfo;
+  assert.deepEqual(txLine(bm, { target: { id: '91' } }, true, true), { text: 'Your transmissions go to TG 91', warn: false });
+  assert.deepEqual(txLine(asl, { target: { id: '1997' } }, true, true), { text: 'Your transmissions go to node 1997', warn: false });
+  assert.deepEqual(txLine(ysf, { target: { id: '12345', name: 'Example' } }, true, true), { text: 'Your transmissions go to reflector 12345 Example', warn: false });
+  assert.deepEqual(txLine(bm, {}, true, true), { text: 'Nothing tuned: your transmissions are not sent', warn: true });
+  assert.deepEqual(txLine(bm, undefined, true, true), { text: 'Nothing tuned: your transmissions are not sent', warn: true });
+});
+
+test('txLine: not shown on a hat, an inactive mode, the Parrot, an unready mode or an incoming link', () => {
+  const bm = { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', configured: true, active: true } as ModeInfo;
+  const t = { target: { id: '91' } };
+  assert.equal(txLine(bm, t, true, false), null);
+  assert.equal(txLine(bm, t, false, true), null);
+  assert.equal(txLine({ ...bm, name: 'echotest', title: 'Parrot' }, {}, true, true), null);
+  assert.equal(txLine({ ...bm, configured: false }, {}, true, true), null);
+  assert.equal(txLine(bm, { target: { id: '1999', incoming: true } }, true, true), null);
+  assert.equal(txLine(undefined, t, true, true), null);
 });

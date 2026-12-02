@@ -273,16 +273,39 @@ Parrot plays your voice back to you. It needs no network and no account, so it p
 
 If you hear yourself clearly, the radio side is finished. Now choose a network.
 
-#### Switching modes by DTMF
+#### Switching modes and dialing by DTMF
 
-You can change the active mode from the radio's own keypad. Key up, press `*`, then the mode's code, then press `#` or just unkey. For example, `*9004` switches to YSF. The node switches to that mode, connects to the target that mode remembers (as **Make active** does) and says the mode's name on the air. A wrong code or an unfinished command does nothing.
+You can change the active mode, and tune or unlink its target, from the radio's own keypad. Key up, press `*`, then the digits, then press `#` or just unkey. For example, `*9004#` switches to YSF. A mode switch connects to the target that mode remembers (as **Make active** does) and says the mode's name on the air. Anything the node does not recognize does nothing (the log says so).
 
-The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat (see [The DMR dial plan](#the-dmr-dial-plan)): 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there.
+The node reads the digits in this order:
+
+1. **A mode's code** switches to that mode.
+2. **The unlink code** (4000 by default) unlinks the active mode's link or target.
+3. **The dial prefix** (7 by default) followed by a number tunes that target in the **active** mode. The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node padded to 6 digits, a YSF or NXDN reflector or a P25 talkgroup with 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ the prefix and a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
+
+| You key | What happens |
+|---|---|
+| `*9004#` | Switches to YSF |
+| `*7001997#` | Links ASL node 1997 (in ASL) |
+| `*791#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
+| `*712345#` | Links YSF reflector 12345 (in YSF) |
+| `*796702#` | Links M17-XOR module B (in M17) |
+| `*4000#` | Unlinks the active mode |
+
+A wrong code, a number the active mode does not dial (an ASL node with too few digits, for instance), a number in the Parrot or with no mode active, or an unfinished command does nothing. A new `*` starts over, and the digits are cleared when you unkey.
+
+The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The dial prefix and the unlink code are the dial plan's too (the default 7 and 4000 apply to an analog radio, since their fields show with a hat only). A mode code wins over a dial prefix that begins the same way.
+
+After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the mode card.
 
 - **Wait before the first digit.** On a radio that uses a CTCSS tone, the node only hears you after the tone has opened its squelch. Pause about 300 ms (a third of a second) after you key up before you press `*`. Otherwise the first digit is lost.
 - **Hold each key a moment.** A very short key press can be missed. Press each key for about a tenth of a second.
-- **Your voice is muted while you key a command.** Once the node hears the `*`, nothing you send is passed to the network until you press `#` or unkey. A `*` with no code mutes the rest of that transmission.
-- **There is no PIN.** An analog radio sends no caller ID, so anyone who can key your receiver can switch the node. If your frequency is not private, turn it off: clear the **Switch modes from the radio** checkbox in that card and press **Save**.
+- **Your voice is muted while you key a command.** Once the node hears the `*`, nothing you send is passed to the network until you press `#` or unkey. A `*` with no digits mutes the rest of that transmission. A command is at most 10 digits.
+- **There is no PIN.** An analog radio sends no caller ID, so anyone who can key your receiver can switch the node and tune its targets. If your frequency is not private, turn it all off: clear the **Switch modes from the radio** checkbox in that card and press **Save**. With it cleared, no DTMF command works.
+
+#### Where your transmissions go
+
+On an analog radio the node cannot tell which talkgroup, reflector or node you mean, so a key-up always goes to the active mode's tuned target. The mode card (on Modes and on the Dashboard) says where: "Your transmissions go to TG 91" (or the reflector, node or station). When the mode is active but nothing is tuned the card shows "Nothing tuned: your transmissions are not sent" in a warning color, because a key-up then goes nowhere. The line is not shown with an MMDVM hat (a DMR radio sends its own talkgroup) or for the Parrot. The node never replies to the last call you heard: tune the target you want to talk on, from the web page or by DTMF.
 
 ### MMDVM hat
 
@@ -508,6 +531,19 @@ Both radio kinds can speak the new mode's name on the air when the mode changes.
 
 **When it plays.** After a mode switch **from the radio** (a private call on an MMDVM hat, or a DTMF command on an analog radio), or after a **schedule** changes the mode. It does not play after **Make active** in the web page, when the mode did not change, when the switch failed, or at start-up.
 
+**Link announcements.** The same setting also makes the node say where it linked or that it unlinked, one short sentence after the link is made:
+
+| Mode | You hear |
+| --- | --- |
+| BrandMeister, TGIF, DMR+ | "linked to talkgroup 9 1" |
+| P25 | "linked to talkgroup 1 0 1 0 0" |
+| YSF, NXDN | "linked to reflector 1 2 3 4 5" |
+| ASL, EchoLink | "linked to node 1 9 9 7" |
+| M17 | "linked to reflector M17 X X X module B" |
+| any mode, after an unlink | "unlinked" |
+
+Link announcements are for **analog (sound-chip) radios only**. On an MMDVM hat they never play (the radio's display shows the talkgroup), and a mode switch or a schedule says the mode name only, as before. On an analog radio it plays after a **DTMF** dial or unlink and after a **schedule** links or unlinks. It does not play after **Connect** or **Disconnect** in the web page. When a DTMF mode switch or a schedule also connects to the target the mode remembers, you hear the mode name, a short pause and then the link, as one clip ("YSF", "linked to reflector 1 2 3 4 5"). The node says the link only once it is up, and waits up to 10 seconds for it; if it fails, you hear the mode name only. A target that cannot be said, such as a reflector with a name instead of a number, is skipped. The same rules as the mode name apply: it waits for a free channel, never cuts into a call and is skipped if the channel stays busy.
+
 **Turn it on or off.** Go to **Settings, Station, Radio**. The checkbox **Announce mode changes** is in the **DMR dial plan** card (MMDVM hat) or the **Switch modes from the radio** card (analog radio). It is on by default. Press **Save** after you change it.
 
 **It waits for a free channel.** On a hat the announcement starts about 1.5 seconds after you unkey, so the radio is ready to decode it. The node waits up to 5 seconds for the channel to be quiet. If it is still busy, the announcement is skipped. It never cuts into a call. On an analog radio the node keys the transmitter to play it; on a hat it is sent as the answer to your private call (or on the mode's slot for a schedule). On a hat set to YSF, NXDN or P25 there is no announcement.
@@ -520,6 +556,8 @@ ffmpeg -i say-tgif.wav -f s16le -ar 8000 -ac 1 /etc/nodespot/prompts/tgif.pcm
 
 The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node.
 
+The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm`, `talkgroup.pcm`, `reflector.pcm`, `node.pcm`, `module.pcm`, the digits `0.pcm` to `9.pcm` and the letters `a.pcm` to `z.pcm`. Put your own in `/etc/nodespot/prompts/words/` (for example `/etc/nodespot/prompts/words/node.pcm`), in the same format. "M17" is the M17 mode clip, `m17.pcm`.
+
 ## Favorites and schedules
 
 ### Favorites
@@ -528,7 +566,7 @@ Every mode has its own list under the input row, headed with its target label (T
 
 On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, side by side (stacked on a phone), each talkgroup in the table of its slot. The slot tag is left off the rows, since the table heading says it. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
 
-> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup, never to a static one you only heard. Tune the talkgroup you want to talk on and treat statics as listen-only. See [Known issues](KNOWN_ISSUES.md).
+> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup only, never to a static one you only heard: statics are receive-only. The mode card says where your transmissions go ("Your transmissions go to TG 91", or "Nothing tuned: your transmissions are not sent"). With two or more statics the list shows a warning: "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it." Prefer at most one static, and tune a talkgroup in the web page or by DTMF (`*791#` tunes TG 91, see [Switching modes and dialing by DTMF](#switching-modes-and-dialing-by-dtmf)). A node with an MMDVM hat is not affected.
 
 1. To save the target you typed, press the **star** on its row in the list (a target you typed appears there as a row). Or press **Add** in the list header to type one in. You can also put it in a group.
 2. Press a favorite to connect. This also switches to its mode.

@@ -226,6 +226,14 @@ func (c *Client) DisconnectSlot(ctx context.Context, slot int) (Status, error) {
 	return out, err
 }
 
+// DisconnectSlotAnnounced is DisconnectSlot for an unlink the node announces
+// by voice (a schedule's).
+func (c *Client) DisconnectSlotAnnounced(ctx context.Context, slot int) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpDisconnect, map[string]any{"slot": slot, "announce": true}, &out)
+	return out, err
+}
+
 // LastHeard returns up to limit calls, newest first (0: all the node keeps).
 func (c *Client) LastHeard(ctx context.Context, limit int) ([]mode.Heard, error) {
 	var out []mode.Heard

@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.2] - 2026-12-02
+
+### Added
+- Dialing by DTMF on an analog (sound-chip) radio. After `*`, the digits are a mode's code (as before), the unlink code (`*4000#` unlinks the active mode), or the dial prefix and a number, which tunes that target in the active mode with the numbers of a DMR radio on an MMDVM hat: ASL and EchoLink nodes padded to 6 digits (`*7001997#` is ASL node 1997), YSF, NXDN and P25 numbers (`*712345#` is YSF reflector 12345), and M17 reflectors with a 2-digit module (letters keyed as on a phone keypad). On BrandMeister, TGIF and DMR+ the prefix and a talkgroup tunes it (`*791#` is TG 91). Anything else does nothing and is logged. The "Switch modes from the radio" checkbox turns all of it off. On an analog radio a dial or unlink is confirmed by voice when "Announce mode changes" is on (see the link announcements below). The hat and DTMF share the number resolution, and the Settings card and the dial hints show both ways. See the manual, "Switching modes and dialing by DTMF".
+- Link announcements. With "Announce mode changes" on, the node says where it linked, in the same voice as the mode names: "linked to talkgroup 91" (DMR networks and P25), "linked to reflector 12345" (YSF and NXDN), "linked to node 1997" (ASL and EchoLink), "linked to reflector M17 X X X module B" (M17) and "unlinked". Link announcements are for analog (sound-chip) radios only: on an MMDVM hat they never play, because the radio's display shows the talkgroup, and a hat announces the mode name only, exactly as in 1.1.1. On an analog radio it plays after a DTMF dial or unlink and after a schedule links or unlinks, not after Connect in the web page. After a DTMF mode switch or a schedule that connects to the remembered target, the mode name and the link are one clip ("YSF", then "linked to reflector 12345"), played once the link is up (the node waits up to 10 seconds; if it fails, only the mode name is said). A target with nothing to say (a reflector with a name instead of a number) is skipped. The words are 42 built-in clips (`internal/native/prompts/words/`), and any can be replaced with a file in `/etc/nodespot/prompts/words/` (for example `node.pcm`). A schedule's unlink uses a new `announce` argument on the node's disconnect.
+- On an analog radio, the mode card (Modes and Dashboard) says where your transmissions go: "Your transmissions go to TG 91" (or the reflector, node or station), or "Nothing tuned: your transmissions are not sent" in a warning color when the active mode has no target. It is not shown with an MMDVM hat or for the Parrot.
+- On an analog radio, the talkgroups list of a DMR mode warns when it has two or more static talkgroups: static talkgroups are receive-only, so you hear calls you can't answer; tune a talkgroup to talk on it. With one static, or with an MMDVM hat, there is no warning.
+
+### Changed
+- Replies to DMR+ static talkgroups on an analog node are now documented behavior, not a known issue: a key-up goes only to the tuned talkgroup, statics are listen-only, and the node never routes a reply to the last call heard (no "reply hang"). The entry is removed from docs/KNOWN_ISSUES.md, and docs/MANUAL.md and docs/DV.md describe it.
+
 ## [1.1.1] - 2026-12-02
 
 ### Added

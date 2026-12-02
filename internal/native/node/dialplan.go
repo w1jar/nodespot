@@ -121,7 +121,7 @@ func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 	e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d", name, id), "slot", slot, "code", code)
 	// A switch that changed the mode is answered by the spoken name of the
 	// mode; one that did not, or when it cannot be spoken, by the silent notice.
-	if cur != name && e.activeModeName() == name && e.announceSwitch(name, &radioReply{slot: slot, code: code, id: id}) {
+	if in := e.activeInstance(); cur != name && in != nil && in.name == name && e.announceLinked(in, true, &radioReply{slot: slot, code: code, id: id}) {
 		return
 	}
 	e.confirmSwitch(slot, code, id)

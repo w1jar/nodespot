@@ -467,9 +467,9 @@ func (e *Engine) targetLinker(in *instance) func(mode.Target) error {
 func (e *Engine) linker(in *instance) func(string) error {
 	link := e.targetLinker(in)
 	return func(ref string) error {
-		t, ok := e.reflectorTarget(in, ref)
-		if !ok {
-			return fmt.Errorf("%s reflector %s is not in the reflector list", strings.ToUpper(in.name), ref)
+		t, err := e.reflectorFor(in, ref)
+		if err != nil {
+			return err
 		}
 		return link(t)
 	}
@@ -484,6 +484,15 @@ func (e *Engine) unlinker(in *instance) func() error {
 		go e.retuned(in, nil)
 		return nil
 	}
+}
+
+// reflectorFor is reflectorTarget with the error a radio's dial gets.
+func (e *Engine) reflectorFor(in *instance, ref string) (mode.Target, error) {
+	t, ok := e.reflectorTarget(in, ref)
+	if !ok {
+		return t, fmt.Errorf("%s reflector %s is not in the reflector list", strings.ToUpper(in.name), ref)
+	}
+	return t, nil
 }
 
 // reflectorTarget finds reflector ref of mode in: in the mode's own

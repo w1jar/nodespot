@@ -213,3 +213,13 @@ export function canReconnect(last: Target | undefined, statics: readonly StaticE
 export function splitBySlot(rows: readonly ListRow[]): { ts1: ListRow[]; ts2: ListRow[] } {
   return { ts1: rows.filter((r) => r.slot === 1), ts2: rows.filter((r) => r.slot !== 1) };
 }
+
+/** The statics a DMR mode needs before the analog warning shows. */
+export const STATICS_WARN_MIN = 2;
+export const ANALOG_STATICS_WARNING = "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it.";
+
+/** The warning under the talkgroup list of a DMR mode on an analog radio with two or more statics (configured or reported); '' otherwise. A hat's radio picks the talkgroup itself, so it gets none. */
+export function staticsAnalogWarning(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, analog: boolean): string {
+  if (!analog || !hasStatics(info)) return '';
+  return modeStatics(info, bm).length >= STATICS_WARN_MIN ? ANALOG_STATICS_WARNING : '';
+}

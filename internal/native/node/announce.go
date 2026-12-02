@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
@@ -56,6 +57,10 @@ func silentFrame(f *audio.Frame) bool {
 	return true
 }
 
+// hatRadio is true when the radio is the MMDVM hat (an RF link), false for a
+// sound-chip radio.
+func (e *Engine) hatRadio() bool { return e.o.RF != nil }
+
 // announceOn reports whether the setting is on.
 func (e *Engine) announceOn() bool {
 	e.mu.Lock()
@@ -69,17 +74,42 @@ func (e *Engine) announceOn() bool {
 // confirmation is needed; it falls back to one itself when it cannot play).
 // It never blocks: the clip plays on another goroutine, or in the audio step.
 func (e *Engine) announceSwitch(name string, r *radioReply) bool {
+	return e.speak(name, []string{prompts.ModePrefix + name}, r)
+}
+
+// speak plays the clip composed of tokens (see prompts.Compose) as
+// announcement name, with the same rules and result as announceSwitch.
+func (e *Engine) speak(name string, tokens []string, r *radioReply) bool {
 	if !e.announceOn() {
 		return false
 	}
-	frames := prompts.Frames(name)
+	if e.hatRadio() {
+		// No link phrase on a hat: the mode's name is all that is said.
+		var kept []string
+		for _, t := range tokens {
+			if strings.HasPrefix(t, prompts.ModePrefix) {
+				kept = append(kept, t)
+			}
+		}
+		tokens = kept
+	}
+	frames := prompts.Compose(tokens...)
 	if len(frames) == 0 {
 		return false
+	}
+	if h := e.annTokens; h != nil {
+		h(tokens)
 	}
 	if h := e.annHook; h != nil {
 		h(name, r)
 		return r != nil
 	}
+	return e.play(name, frames, r)
+}
+
+// play sends the clip on the air: through the hat's vocoder, or the sound
+// chip's audio step.
+func (e *Engine) play(name string, frames []audio.Frame, r *radioReply) bool {
 	switch {
 	case e.o.RF == nil:
 		e.queueSoundChip(name, frames)
