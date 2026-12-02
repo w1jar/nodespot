@@ -68,7 +68,7 @@ func (l schedLinker) Connect(ctx context.Context, m, target string, slot int) er
 	}
 	t := l.s.resolveTarget(m, target)
 	t.Slot = slot
-	_, err := l.s.d.Node.Select(ctx, m, &t)
+	_, err := l.s.d.Node.SelectAnnounced(ctx, m, &t)
 	l.s.nodeChanged()
 	return err
 }

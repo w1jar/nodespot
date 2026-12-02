@@ -196,7 +196,7 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
 | internal/dv/imbe/* [T2] | IMBE port (separate agent); must satisfy `vocoder.IMBE`. |
 | packaging/systemd/nodespot-dv.service [T1] | The unit in A.6. |
 | internal/hostlists/hostlists.go, hostlists_test.go [T3] | Downloader and index (C.4), modelled on internal/radioid. |
-| internal/hostlists/parse.go, parse_test.go [T3] | Parsers moved from helper/dv_lists.go (ParseDMRHosts, ParseYSFHosts, ParseTGHosts) plus the Pi-Star formats. |
+| internal/hostlists/parse.go, parse_test.go [T3] | Parsers moved from helper/dv_lists.go (ParseDMRHosts, ParseYSFHosts, ParseTGHosts) plus the hotspot list formats. |
 | internal/hostlists/testdata/*.txt [T3] | Synthetic fixtures only (names like "Test Room", hosts 192.0.2.x / node2001.example.net). |
 | internal/dvpanel/tune.go, tune_test.go [T3] | Validators moved out of helper: `ValidTune`, `UnlinkTune`, `NormMode`, `ParrotID`, `PrivateTune`, `DMRFamily`, `PanelModes`. |
 | internal/dvpanel/info.go [T3] | Local `Info` struct (Found, Started, Updated, Mode, Tune, TG, Slot, Private) and `Caller` (replaces the old helper info type/DVCaller for the resume tracker and snapshot). |
@@ -382,7 +382,7 @@ GET /job is kept as the job log for the enable unit, so the UI's job poller logi
 - **User-Agent:** `nodespot/<version>`, generic, with no callsign, node or ID.
 - **API:** `Get(mode) (DVList, error)` (same JSON shape as today, so dvlist.ts is unchanged), `Resolve(mode, value) (Target, bool)` and `Status()`.
 - **DMRIds.dat is not downloaded.** internal/radioid's user.csv already supplies ID→callsign plus name and location (a superset), checked daily, with ETag. A second list would duplicate data and bandwidth. If the engine ever needs IDs offline, add DMRIds.dat as one more entry in the same manager. Flag this to the owner as a decision.
-- **Format check.** The Pi-Star file names differ from the previous stack's (YSF_Hosts vs YSFHosts). Before writing the parsers, verify the column layouts against a downloaded copy. Commit only synthetic fixtures.
+- **Format check.** The host list file names differ from the previous stack's (YSF_Hosts vs YSFHosts). Before writing the parsers, verify the column layouts against a downloaded copy. Commit only synthetic fixtures.
 
 ### C.5 UI
 
@@ -766,7 +766,7 @@ func MetaTLV(s string) []byte // tag 0x08, len, ASCII (<= 64)
 6. **Socket permissions after upgrade.** The nodespot process gains group nodespot-dv only after restart; postinst restarts nodespot.service after `adduser`. SO_PEERCRED is the real gate anyway.
 7. **Hard cut-over loses features** (BM/TGIF/DMR/YSF/P25/NXDN until later milestones). This is clearly stated in the CHANGELOG and the UI; settings (networks.json, favorites, resume) are kept so later milestones pick them up.
 8. **Breakage breadth in T3** (helper symbols used by kept files). Do the B.2 relocation list before deleting files; `go build ./...` after each file group.
-9. **Pi-Star list formats/names** differ from what the old parsers expected. Verify them against a live download before finalising the parsers; there are fixture tests per format.
+9. **Host list formats/names** differ from what the old parsers expected. Verify them against a live download before finalising the parsers; there are fixture tests per format.
 10. **Backups from 1.x restore the previous stack ini files that are no longer used.** They stage into pending (unchanged) for M6; the UI notice explains this.
 11. **The private-node flow loses its "bridge_restart" semantics.** Rollback state still lives in memory (Server.dvUndo); the new step names must be mirrored in web/lib/dvbridge.ts step labels.
 

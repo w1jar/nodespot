@@ -120,6 +120,9 @@ type simplex struct {
 	rxDeemph *audio.Emphasis
 	txPre    *audio.Emphasis
 
+	// dtmf is the DTMF command being entered (see dtmfcmd.go).
+	dtmf dtmfState
+
 	cosSince time.Time // the carrier has been present since (zero: absent)
 
 	// rx is the receive level over the last 100 ms, taken from every frame
@@ -395,6 +398,9 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
 		s.rxDeemph.Reset()
+		if s.dtmf.det != nil {
+			s.dtmf.det.Reset()
+		}
 	}
 	if now.Sub(s.rfStart) >= p.txTimeout {
 		s.rfLocked = true
@@ -418,6 +424,9 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		s.rx.Add(&f)
 		s.rxAt = now
 		e.autosetFrame(&f)
+		// Keypad tones are read from the audio as it comes in, before the
+		// filters; a command in progress is not sent on.
+		muted := e.dtmfFrame(&f)
 		// The audio is conditioned the same way with no mode to send it
 		// to, so the tuning page can measure it.
 		if p.plFilter {
@@ -432,7 +441,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			s.radioAGC.Process(&f, p.rxAGC)
 		}
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
-		if m == nil {
+		if m == nil || muted {
 			continue
 		}
 		m.Send(f)
@@ -457,6 +466,7 @@ func (e *Engine) drainRX(c <-chan audio.Frame, now time.Time) {
 // the end. The radio is not keyed for it.
 func (e *Engine) endRF(now time.Time, m mode.Mode) {
 	s := &e.sx
+	e.dtmfEnd()
 	e.autosetRFEnd()
 	if sum, ok := s.rxAcc.Summary(now); ok {
 		s.lastRx = &sum

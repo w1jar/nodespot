@@ -1,0 +1,45 @@
+package rf
+
+import (
+	"strings"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// Well-known parrot targets, by mode: YSF reflector 22022, and talkgroup 10
+// on NXDN and P25. Any target whose name contains "parrot" counts too.
+const (
+	ysfParrotRef = "22022"
+	parrotTG     = "10"
+)
+
+// IsParrotTarget reports whether target t of the mode called modeName is a
+// parrot: a target named like one, or a well-known parrot number. A parrot
+// plays your own call back by design.
+func IsParrotTarget(modeName string, t *mode.Target) bool {
+	if t == nil {
+		return false
+	}
+	if strings.Contains(strings.ToLower(t.Name), "parrot") {
+		return true
+	}
+	id := strings.TrimLeft(strings.TrimSpace(t.ID), "0")
+	switch strings.ToLower(modeName) {
+	case mode.YSF:
+		return id == ysfParrotRef
+	case mode.NXDN, mode.P25:
+		return id == parrotTG
+	}
+	return false
+}
+
+// LoopGuardExempt is true while the linked reflector is a parrot: its reply
+// carries the radio's own callsign, which is no loop.
+func (r *Reflector) LoopGuardExempt() bool {
+	return r.c.Mode != nil && IsParrotTarget(r.c.Mode.Name(), r.c.Mode.Status().Target)
+}
+
+// LoopGuardExempt is true while the linked target is a parrot.
+func (b *Bridge) LoopGuardExempt() bool {
+	return b.c.Mode != nil && IsParrotTarget(b.c.Mode.Name(), b.c.Mode.Status().Target)
+}

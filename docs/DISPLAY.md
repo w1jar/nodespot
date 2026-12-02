@@ -84,7 +84,7 @@ Two ways:
 
 ### Flash a layout
 
-The screen shows nothing useful until a layout is flashed with a `.tft` file. nodespot ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Pi-Star users know the last two as the L2 and L3 layouts.
+The screen shows nothing useful until a layout is flashed with a `.tft` file. nodespot ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Hotspot users know the last two as the L2 and L3 layouts.
 
 Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file), power the screen with the card in it and wait for "update successful", then remove the card and power it again. Pick the **same layout** in the card.
 

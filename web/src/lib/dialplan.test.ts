@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { announceBody, dialHint, dialPlanBody, dialPlanErrors, dialPlanForm, dialPlanVisible, fieldErrors, parseIds } from './dialplan.ts';
+import { dialHint, dialPlanDmrFields, dialPlanTitle, switchHint, dialPlanBody, dialPlanErrors, dialPlanForm, dialPlanVisible, fieldErrors, parseIds } from './dialplan.ts';
 import type { DialPlanInfo, DialPlanRow } from './types.ts';
 
 const rows: DialPlanRow[] = [
@@ -74,11 +74,33 @@ describe('server field errors and visibility', () => {
     assert.deepEqual(fieldErrors(undefined), {});
     assert.deepEqual(fieldErrors({ fields: 'no' }), {});
   });
-  it('shows for an administrator on a DMR hat only', () => {
+  it('shows for an administrator on a DMR hat or a sound-chip radio', () => {
     assert.equal(dialPlanVisible({ dmr: true }, true), true);
+    assert.equal(dialPlanVisible({ dmr: false, analog: true }, true), true);
     assert.equal(dialPlanVisible({ dmr: false }, true), false);
+    assert.equal(dialPlanVisible({ dmr: false, analog: false }, true), false);
     assert.equal(dialPlanVisible({ dmr: true }, false), false);
+    assert.equal(dialPlanVisible({ dmr: false, analog: true }, false), false);
     assert.equal(dialPlanVisible(null, true), false);
+  });
+  it('shows the DMR-only fields on a DMR hat only', () => {
+    assert.equal(dialPlanDmrFields({ dmr: true }), true);
+    assert.equal(dialPlanDmrFields({ dmr: false }), false);
+    assert.equal(dialPlanDmrFields(null), false);
+  });
+  it('words the card for the radio', () => {
+    assert.equal(dialPlanTitle({ dmr: true }), 'DMR dial plan');
+    assert.equal(dialPlanTitle({ dmr: false }), 'Switch modes from the radio');
+    assert.equal(switchHint({ dmr: false, stationId: 0 }), 'Key up and press * then the code.');
+    assert.match(switchHint({ dmr: true, stationId: 0 }), /not set yet/);
+    assert.doesNotMatch(switchHint({ dmr: true, stationId: 1234567 }), /not set yet/);
+  });
+  it('keeps the hidden DMR fields as saved on a sound-chip radio', () => {
+    const i: DialPlanInfo = { ...info({ unlinkTg: 4100, switchIds: [7654321], prefixes: { ysf: 8 } }), dmr: false, analog: true };
+    const f = dialPlanForm(i);
+    f.modeSwitch = false;
+    assert.deepEqual(dialPlanBody(f, rows), { modeSwitch: false, unlinkTg: 4100, switchIds: [7654321], prefixes: { ysf: 8 } });
+    assert.deepEqual(dialPlanErrors(f, rows), {});
   });
 });
 
@@ -93,11 +115,5 @@ describe('announce mode changes', () => {
     assert.equal(f.announce, false);
     assert.equal(dialPlanBody(f, rows).announce, false);
     assert.equal(dialPlanBody({ ...f, announce: true }, rows).announce, undefined);
-  });
-  it('changes nothing else when the toggle alone is saved', () => {
-    const plan = { unlinkTg: 4100, switchIds: [7654321] };
-    assert.deepEqual(announceBody(plan, false), { ...plan, announce: false });
-    assert.deepEqual(announceBody({ ...plan, announce: false }, true), plan);
-    assert.equal('announce' in announceBody({ announce: false }, true), false);
   });
 });

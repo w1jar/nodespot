@@ -72,3 +72,53 @@ func TestAnnounceBlocksRFAndStops(t *testing.T) {
 	}
 	recv(t, h.r.cuts, "AbortSlot")
 }
+
+// During the RF hang after the radio's own call, and for NoticeGuard after it,
+// an announcement or a notice waits (busy); then it starts. On an idle slot it
+// starts at once.
+func TestOwnCallsWaitOutTheRFHang(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.rfCallThenEnd(10)
+	h.sync()
+	if s := h.status(2); s.State != StateHang {
+		t.Fatalf("status %+v", s)
+	}
+	ann := Announcement{Slot: 2, Src: 1, Dst: 2, Frames: annFrames(2), Interval: time.Millisecond}
+	try := func(when string) {
+		t.Helper()
+		if err := h.e.Announce(h.ctx, ann); !errors.Is(err, ErrNoticeBusy) {
+			t.Errorf("announce %s: %v", when, err)
+		}
+		if err := h.e.PrivateNotice(h.ctx, 2, 9004, src); !errors.Is(err, ErrNoticeBusy) {
+			t.Errorf("notice %s: %v", when, err)
+		}
+		none(t, h.r.starts, "StartTX "+when)
+	}
+	try("in the hang")
+	h.clk.add(DefaultHang)
+	h.tick()
+	try("in the guard")
+	h.clk.add(NoticeGuard)
+	h.tick()
+	if err := h.e.PrivateNotice(h.ctx, 2, 9004, src); err != nil {
+		t.Fatalf("notice after the guard: %v", err)
+	}
+	recv(t, h.r.starts, "StartTX of the notice")
+	h.clk.add(time.Minute)
+	h.tick()
+	if err := h.e.Announce(h.ctx, ann); err != nil {
+		t.Fatalf("announce after the guard: %v", err)
+	}
+	recv(t, h.r.starts, "StartTX of the announcement")
+}
+
+func TestAnnounceStats(t *testing.T) {
+	h := start(t, 2, Config{})
+	var st AnnounceStats
+	if err := h.e.Announce(h.ctx, Announcement{Slot: 2, Src: 1, Dst: 2, Frames: annFrames(3), Interval: time.Millisecond, Stats: &st}); err != nil {
+		t.Fatal(err)
+	}
+	if st.WriteErrors != 0 {
+		t.Errorf("stats %+v", st)
+	}
+}

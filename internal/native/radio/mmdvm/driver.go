@@ -20,7 +20,7 @@ import (
 // default to 460800.
 const DefaultBaud = 115200
 
-// Timing defaults, the same as MMDVMHost's.
+// Timing defaults, the same as other hotspot software's.
 const (
 	DefaultStatusInterval  = 250 * time.Millisecond
 	DefaultInactivity      = 2 * time.Second

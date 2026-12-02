@@ -194,6 +194,14 @@ func (c *Client) Select(ctx context.Context, name string, t *mode.Target) (Statu
 	return out, err
 }
 
+// SelectAnnounced is Select for a switch the node announces by voice (a
+// schedule's).
+func (c *Client) SelectAnnounced(ctx context.Context, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "announce": true}, &out)
+	return out, err
+}
+
 // Connect links the active mode to t.
 func (c *Client) Connect(ctx context.Context, t mode.Target) (Status, error) {
 	var out Status

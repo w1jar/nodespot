@@ -51,7 +51,7 @@ const (
 	OpSaveStation   = "save_station" // {station} -> Status
 	OpSaveMode      = "save_mode"    // {mode, settings} -> ModeInfo list
 	OpDeleteMode    = "delete_mode"  // {mode}
-	OpSelect        = "select"       // {mode, target?} -> Status ("" or "none": idle)
+	OpSelect        = "select"       // {mode, target?, announce?} -> Status ("" or "none": idle)
 	OpConnect       = "connect"      // {target} on the active mode -> Status
 	OpDisconnect    = "disconnect"   // {slot?} -> Status (slot 1 or 2: that slot only)
 	OpLastHeard     = "last_heard"   // {limit?} -> []mode.Heard
@@ -305,13 +305,18 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return nil, e.DeleteMode(ctx, a.Mode)
 	case OpSelect:
 		var a struct {
-			Mode   string       `json:"mode"`
-			Target *mode.Target `json:"target"`
+			Mode     string       `json:"mode"`
+			Target   *mode.Target `json:"target"`
+			Announce bool         `json:"announce"` // say the new mode's name (a schedule's switch); missing: no
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		if err := e.Select(ctx, a.Mode, a.Target); err != nil {
+		sel := e.Select
+		if a.Announce {
+			sel = e.SelectAnnounced
+		}
+		if err := sel(ctx, a.Mode, a.Target); err != nil {
 			return nil, err
 		}
 		return e.Status(), nil

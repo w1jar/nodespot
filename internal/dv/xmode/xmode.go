@@ -10,7 +10,7 @@
 // repeated, whitened VCH, and NXDN's two frames per 14-byte half. They reuse
 // the dmr, ysf and nxdn packages' own coders, so the bit order is the one
 // those packages are tested against; a frame DMR's FEC cannot correct
-// becomes AMBE+2 silence, as MMDVMHost does.
+// becomes AMBE+2 silence, as the usual hotspot software does.
 package xmode
 
 import (

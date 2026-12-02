@@ -363,7 +363,7 @@ func TestTransmitFlowControl(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// Free space 5: four bursts, keeping one free as MMDVMHost does.
+	// Free space 5: four bursts, keeping one free as other hotspot software does.
 	h.waitModem(func(s fake.State) bool { return len(h.m.Sent(2)) >= 4 })
 	n := h.m.Count(mmdvm.CmdGetStatus)
 	h.waitModem(func(fake.State) bool { return h.m.Count(mmdvm.CmdGetStatus) >= n+5 })

@@ -724,7 +724,7 @@ func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store
 	writeJSON(w, 200, l)
 }
 
-// hostListsStatus is the state of every downloaded list: the Pi-Star host
+// hostListsStatus is the state of every downloaded list: the hotspot host
 // lists (lists, busy, nextManual) and the AllStar node list (nodelist).
 type hostListsStatus struct {
 	hostlists.Status

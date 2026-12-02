@@ -23,6 +23,16 @@ import (
 // before it is skipped. A variable for tests.
 var announceWait = 5 * time.Second
 
+// holdWait is how long a notice or announcement waits for the slot: base plus
+// the RF hang and the rf package's guard after the radio's own call, which
+// these calls wait out before they key.
+func (e *Engine) holdWait(base time.Duration) time.Duration {
+	e.mu.Lock()
+	h := e.cfg.Station.Advanced.Hang()
+	e.mu.Unlock()
+	return base + h + rf.NoticeGuard
+}
+
 // radioReply is where a mode switch from a DMR radio is answered: the slot of
 // the call, the mode's code (the call's source) and the caller's ID.
 type radioReply struct {
@@ -33,6 +43,17 @@ type radioReply struct {
 // announcer is an RF link that can transmit a call of its own (rf.Endpoint).
 type announcer interface {
 	Announce(ctx context.Context, a rf.Announcement) error
+}
+
+// silentFrame reports whether a PCM frame is silent (every sample is zero or
+// nearly so).
+func silentFrame(f *audio.Frame) bool {
+	for _, v := range f {
+		if v > 8 || v < -8 {
+			return false
+		}
+	}
+	return true
 }
 
 // announceOn reports whether the setting is on.
@@ -155,6 +176,7 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 	ann := e.o.RF.(announcer)
 	voc := e.ambeVocoder()
 	a.Frames = make([][]byte, 0, len(frames))
+	silent, voiced := 0, 0 // SilenceAMBE replies, and clip frames that were not silent
 	for i := range frames {
 		pcm := [vocoder.PCMSamples]int16(frames[i])
 		b, err := voc.Encode(e.ctx, &pcm)
@@ -165,15 +187,35 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 			fallback()
 			return
 		}
+		if !silentFrame(&frames[i]) {
+			voiced++
+			if b == vocoder.SilenceAMBE {
+				silent++
+			}
+		}
 		a.Frames = append(a.Frames, b[:])
 	}
-	deadline := time.Now().Add(announceWait)
+	// The MD380 client answers a timeout with SilenceAMBE and no error.
+	if silent*2 > len(a.Frames) && voiced > 0 {
+		if e.ctx.Err() == nil {
+			e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
+		}
+		fallback()
+		return
+	}
+	var stats rf.AnnounceStats
+	a.Stats = &stats
+	deadline := time.Now().Add(e.holdWait(announceWait))
 	for {
 		err := ann.Announce(e.ctx, a)
 		if !errors.Is(err, rf.ErrNoticeBusy) {
 			if err != nil && e.ctx.Err() == nil {
 				e.log.Info("announce: not played: " + err.Error())
 				fallback()
+			}
+			if err == nil {
+				e.log.Info("announce: sent "+name, "slot", a.Slot, "src", a.Src, "dst", a.Dst, "private", a.Private,
+					"frames", len(a.Frames), "silent_frames", silent, "write_errors", stats.WriteErrors)
 			}
 			return
 		}

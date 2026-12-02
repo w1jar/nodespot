@@ -20,7 +20,7 @@ func TestDialPlanAPI(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {
 		t.Fatalf("get: %d", c)
 	}
-	if !info.ModeSwitch || info.Unlink != 4000 || info.StationID != 1234567 || len(info.Modes) != 10 {
+	if !info.DMR || info.Analog || !info.ModeSwitch || info.Unlink != 4000 || info.StationID != 1234567 || len(info.Modes) != 10 {
 		t.Fatalf("defaults %+v", info)
 	}
 	if r := info.Modes[3]; r.Mode != mode.YSF || r.Code != 9004 || r.Digits != 5 || r.Prefix != 7 {
@@ -53,4 +53,26 @@ func TestDialPlanAPI(t *testing.T) {
 	}
 	expectErr(t, e, "viewer", "GET", "/api/dialplan", nil, 403, "forbidden")
 	expectErr(t, e, "viewer", "PUT", "/api/dialplan", good, 403, "forbidden")
+}
+
+// A sound-chip node (no MMDVM hat) has a dial plan too: it reads and saves
+// without any DMR data, and a plan that is fine for DTMF validates.
+func TestDialPlanAPISoundChip(t *testing.T) {
+	e := newEnv(t, opts{nodeCfg: testNodeConfig()})
+	var info node.DialPlanInfo
+	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {
+		t.Fatalf("get: %d", c)
+	}
+	if info.DMR || !info.Analog || !info.ModeSwitch || !info.Announce || len(info.Modes) != 10 || info.Modes[3].Code != 9004 {
+		t.Fatalf("sound-chip defaults %+v", info)
+	}
+	off := false
+	plan := mode.DialPlan{ModeSwitch: &off, Announce: &off, Codes: map[string]uint32{mode.YSF: 9100}}
+	if c := e.do("admin", "PUT", "/api/dialplan", plan, &info); c != 200 {
+		t.Fatalf("put: %d", c)
+	}
+	if info.DMR || !info.Analog || info.ModeSwitch || info.Announce || info.Modes[3].Code != 9100 {
+		t.Errorf("saved %+v", info)
+	}
+	expectErr(t, e, "viewer", "GET", "/api/dialplan", nil, 403, "forbidden")
 }

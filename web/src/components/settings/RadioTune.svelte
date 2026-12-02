@@ -15,7 +15,6 @@
   import DisplayCard from './DisplayCard.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
-  import AnnounceCard from './AnnounceCard.svelte';
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), prog = $state(false);
@@ -179,7 +178,7 @@
   </section>
 {/if}
 
-{#if st && mmdvm}<ModemCard /><DialPlanCard />{:else if st && info}<AnnounceCard />{/if}
+{#if st && mmdvm}<ModemCard /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
 
 <RadioTimers onsaved={load} />
 <DisplayCard onsaved={load} />

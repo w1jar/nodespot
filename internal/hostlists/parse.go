@@ -193,7 +193,7 @@ func parse(mode string, data []byte) []Item {
 	}
 }
 
-// BMMasters picks the BrandMeister masters out of a parsed DMR list (Pi-Star
+// BMMasters picks the BrandMeister masters out of a parsed DMR list (the host file
 // names them BM_<id>_<Country_or_Region>, for example BM_3104_United_States)
 // and returns them sorted by master id. Value is the host name, Name the label
 // "3104 – United States". The Homebrew port the file carries is not used by

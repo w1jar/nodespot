@@ -292,7 +292,7 @@ func TestLoginSuccessAndConfigPacket(t *testing.T) {
 	if string(c[8:16]) != "N0CALL  " || string(c[36:38]) != "03" || string(c[8+8+9+9+2+2+8+9+3:][:9]) != "Testville" {
 		t.Fatalf("RPTC fields %q", c)
 	}
-	// unset position as MMDVMHost sends it, simplex slots byte, fixed widths
+	// unset position as other hotspot software sends it, simplex slots byte, fixed widths
 	if string(c[38:55]) != "0.00000000.000000" || c[97] != '4' || string(c[16:25]) != "000000000" || string(c[34:36]) != "01" {
 		t.Fatalf("RPTC position/slots/power %q", c[16:98])
 	}

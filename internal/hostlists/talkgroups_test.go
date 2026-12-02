@@ -91,7 +91,7 @@ func TestTGRefreshKeepsLastGoodCopy(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// Only the talkgroup lists have a URL here (the Pi-Star base is the real
+	// Only the talkgroup lists have a URL here (the host list base is the real
 	// default, which these tests must not reach): fetch them directly.
 	for _, mode := range TGModes {
 		if err := m.fetch(context.Background(), mode, true); err != nil {
@@ -131,11 +131,11 @@ func TestTGRefreshFailureDoesNotFailRefresh(t *testing.T) {
 	bm.Store("FAIL")
 	tgif.Store(tgifJSON)
 	ts := tgServer(t, &bm, &tgif, &hits)
-	pistar := httptest.NewServer(http.NotFoundHandler())
-	defer pistar.Close()
-	m := New(Options{Dir: t.TempDir(), Settings: setting(pistar.URL),
+	listBase := httptest.NewServer(http.NotFoundHandler())
+	defer listBase.Close()
+	m := New(Options{Dir: t.TempDir(), Settings: setting(listBase.URL),
 		TGURLs: map[string]string{ModeBMTG: ts.URL + "/bm", ModeTGIFTG: ts.URL + "/tgif"}})
-	_ = m.refresh(context.Background(), true) // the Pi-Star files 404
+	_ = m.refresh(context.Background(), true) // the host list files 404
 	st := m.Status()
 	if st.Lists[ModeBMTG].Error == "" || st.Lists[ModeTGIFTG].Error != "" || st.Lists[ModeTGIFTG].Entries != 3 {
 		t.Fatalf("status %+v", st.Lists)

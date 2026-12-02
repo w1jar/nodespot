@@ -564,7 +564,9 @@ export interface DialPlanInfo {
   plan: DialPlan; modeSwitch: boolean; /** The effective "Announce mode changes" setting. */ announce: boolean; unlinkTg: number;
   /** The station's own DMR ID, always allowed to switch (0: not set). */
   stationId: number;
-  /** True when the hat runs DMR: the plan has an effect only then. */
+  /** True when an MMDVM hat runs DMR: the allowed IDs, unlink talkgroup and dial prefixes have an effect only then. */
   dmr: boolean;
+  /** True for a sound-chip (analog) radio: the codes are keyed as DTMF, and only the switch, the codes and the announcement apply. */
+  analog?: boolean;
   modes: DialPlanRow[];
 }

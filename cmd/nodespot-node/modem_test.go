@@ -30,7 +30,7 @@ func TestModemSettingsReceive(t *testing.T) {
 	}
 }
 
-// With Allow transmit on, the settings and the Pi-Star style defaults reach
+// With Allow transmit on, the settings and the usual hotspot defaults reach
 // the driver: duplex, TX invert, levels 50, RF power 100, TX delay 100 ms.
 func TestModemSettingsTransmit(t *testing.T) {
 	m := (&node.MMDVMConfig{AllowTX: true, RXFreqHz: 441000000}).Resolved()

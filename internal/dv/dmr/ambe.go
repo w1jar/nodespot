@@ -75,7 +75,7 @@ func EncodeAMBE(f AMBE) AMBE72 {
 // DecodeAMBE converts a 72-bit DMR frame to the AMBE 49-bit form and returns
 // the number of bit errors corrected in C0 and C1.
 //
-// As in MMDVMHost, a frame whose C0 is uncorrectable, or that has too many
+// As in the usual hotspot software, a frame whose C0 is uncorrectable, or that has too many
 // errors to trust (C0 >= 4, or C0+C1 >= 6 with C0 >= 2), is replaced by
 // SilenceAMBE; an uncorrectable C0 counts as 10 errors.
 func DecodeAMBE(d AMBE72) (f AMBE, errs int) {

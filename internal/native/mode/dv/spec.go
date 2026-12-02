@@ -361,7 +361,7 @@ func parseESSID(v string) (uint32, error) {
 }
 
 // loginID is the repeater ID a Homebrew login uses: DMR ID * 100 + ESSID, as
-// Pi-Star and MMDVMHost do, or the plain DMR ID with no ESSID (0).
+// other hotspot software does, or the plain DMR ID with no ESSID (0).
 func loginID(dmrID, essid uint32) uint32 {
 	if essid == 0 {
 		return dmrID
@@ -590,7 +590,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options["power"] = strconv.Itoa(min(h.PowerPct, 99))
 		}
 		if h.TXHz != h.RXHz {
-			// A duplex hat logs in with the duplex slots byte, as MMDVMHost
+			// A duplex hat logs in with the duplex slots byte, as other hotspot software
 			// does; BrandMeister closes (MSTCL) a login whose split
 			// frequencies come with the simplex byte.
 			cfg.Options["rptc_slots"] = "3"

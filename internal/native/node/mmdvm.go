@@ -23,7 +23,7 @@ const (
 	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
 	MinVoiceLevelDb = -24
 	// DefaultMMDVMRFPower, DefaultMMDVMLevel and the TX invert default are
-	// what a typical Pi-Star setup uses (RFLevel 100, RX and TX levels 50,
+	// what a typical hotspot setup uses (RFLevel 100, RX and TX levels 50,
 	// TXInvert on). They apply only where the setting is unset.
 	DefaultMMDVMRFPower = 100
 	DefaultMMDVMLevel   = 50
@@ -70,7 +70,7 @@ type MMDVMConfig struct {
 	RXOffsetHz int    `json:"rxOffsetHz,omitempty"`
 	TXOffsetHz int    `json:"txOffsetHz,omitempty"`
 	// RFPower is the transmit level in percent, 0 to 100 (unset: 100, as a
-	// typical Pi-Star setup). It is sent to the hat only while Allow
+	// typical hotspot setup). It is sent to the hat only while Allow
 	// transmit is on; a receive-only modem always gets 0.
 	RFPower *int `json:"rfPower,omitempty"`
 	// TXInvert inverts the modem's transmit signal (unset: on). RXLevel and

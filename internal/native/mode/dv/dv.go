@@ -1221,7 +1221,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 }
 
 // rfRetune is the first step of SendHeader on a DMR network, a radio keying
-// up the way a hotspot's radio does with Pi-Star: a group call to a
+// up the way a hotspot's radio does with other hotspot software: a group call to a
 // talkgroup the mode is not tuned to tunes the mode to it first, through
 // Connect (the target, state and network subscription change exactly as for
 // a tune from the UI), and a call to TG 4000 unlinks, through Disconnect,

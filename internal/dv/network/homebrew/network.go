@@ -26,7 +26,7 @@ const (
 	// packageID is the RPTC package field. BrandMeister refuses the config
 	// (MSTNAK) unless it starts with "MMDVM" (the Homebrew/MMDVM protocol
 	// family); the rest names nodespot, so the client is not passed off as
-	// MMDVMHost or DMRGateway.
+	// other hotspot software or DMRGateway.
 	packageID = "MMDVM_nodespot"
 
 	// fallbackDate is the software date when the binary carries no VCS time.
@@ -516,14 +516,14 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 	return st, nil
 }
 
-// slotsByte is the RPTC slots byte, as MMDVMHost and DMRGateway send it:
+// slotsByte is the RPTC slots byte, as other hotspot software sends it:
 // '4' for a simplex hotspot (masters accept both slot values from it), or '3'
 // for a duplex hotspot that runs the network on both slots (rf_slots=3).
 func (n *Net) slotsByte() byte { return n.info.Slots }
 
 // ---- DMR packets ----
 
-// nextSeq numbers the packets of a stream from 0, as MMDVMHost does.
+// nextSeq numbers the packets of a stream from 0, as other hotspot software does.
 func (n *Net) nextSeq() byte {
 	n.mu.Lock()
 	defer n.mu.Unlock()

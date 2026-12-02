@@ -499,11 +499,22 @@ func (e *Engine) instanceFor(n string) (*instance, error) {
 // (the last one connected), unless the operator disconnected it on
 // purpose; an explicit t is remembered once the mode accepts it.
 func (e *Engine) Select(ctx context.Context, n string, t *mode.Target) error {
+	return e.selectWith(ctx, n, t, false)
+}
+
+// SelectAnnounced is Select for a switch the node announces by voice (a
+// schedule's): when the mode changes, it says the new mode's name on the air
+// (see announceSwitch). Select, which the web app and the API use, never does.
+func (e *Engine) SelectAnnounced(ctx context.Context, n string, t *mode.Target) error {
+	return e.selectWith(ctx, n, t, true)
+}
+
+func (e *Engine) selectWith(ctx context.Context, n string, t *mode.Target, announce bool) error {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	before := e.activeInstance()
 	err := e.selectLocked(ctx, n, t, true)
-	if after := e.activeInstance(); after != nil && after != before {
+	if after := e.activeInstance(); announce && after != nil && after != before {
 		e.announceSwitch(after.name, nil) // never blocks: the clip plays elsewhere
 	}
 	return err

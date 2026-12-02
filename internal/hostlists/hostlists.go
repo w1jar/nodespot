@@ -57,12 +57,12 @@ const (
 	metaName = "meta.json"
 )
 
-// Modes are the host lists (Pi-Star files), in display order.
+// Modes are the host lists (the host list files), in display order.
 var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17"}
 
 // Talkgroup lists: the descriptive names of the BrandMeister and TGIF
 // talkgroups ("91 World-wide"). They come from the networks' own JSON APIs,
-// not the Pi-Star base URL, are optional (a failure never fails a refresh and
+// not the base URL, are optional (a failure never fails a refresh and
 // never makes the retry quicker) and keep their last good copy like the rest.
 const (
 	ModeBMTG   = "bmtg"
@@ -137,7 +137,7 @@ type Options struct {
 	OnChange func()
 	// TGURLs overrides where the talkgroup lists are downloaded from (keys
 	// ModeBMTG, ModeTGIFTG). Without an entry the real URL is used, except
-	// when the Pi-Star base URL is overridden (a mirror, a test server): then
+	// when the base URL is overridden (a mirror, a test server): then
 	// the talkgroup list is not downloaded.
 	TGURLs map[string]string
 }
@@ -242,7 +242,7 @@ func (m *Manager) baseURL() string {
 }
 
 // tgURL is where the talkgroup list of mode is downloaded from; "" when it is
-// not (the Pi-Star base URL is overridden and the list has no URL of its own).
+// not (the base URL is overridden and the list has no URL of its own).
 func (m *Manager) tgURL(mode string) string {
 	if u := m.o.TGURLs[mode]; u != "" {
 		return u

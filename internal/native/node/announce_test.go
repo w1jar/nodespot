@@ -3,11 +3,15 @@ package node
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -15,6 +19,20 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
+
+// annTestAMBE and annTestLog replace the vocoder and the logger announceEngine
+// uses; a test sets them before it and clears them after.
+var (
+	annTestAMBE vocoder.AMBE
+	annTestLog  *slog.Logger
+)
+
+// timeoutAMBE answers like the MD380 client on a timeout.
+type timeoutAMBE struct{ numberAMBE }
+
+func (timeoutAMBE) Encode(context.Context, *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	return vocoder.SilenceAMBE, nil
+}
 
 // annRF is a switchRF that can also announce, as rf.Endpoint does.
 type annRF struct {
@@ -49,6 +67,13 @@ func (r *annRF) played() []rf.Announcement {
 // says otherwise) and a vocoder whose frames carry the first sample.
 func announceEngine(t *testing.T, set func(*Config)) (*Engine, *annRF) {
 	t.Helper()
+	annAMBE, annLog := vocoder.AMBE(numberAMBE{}), (*slog.Logger)(nil)
+	if annTestAMBE != nil {
+		annAMBE = annTestAMBE
+	}
+	if annTestLog != nil {
+		annLog = annTestLog
+	}
 	cfg := quietConfig()
 	cfg.DialPlan = mode.DialPlan{}
 	cfg.Station.DMRID = 1234567
@@ -63,7 +88,7 @@ func announceEngine(t *testing.T, set func(*Config)) (*Engine, *annRF) {
 	rfl.slots = []int{1, 2}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
 		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: rfl, Now: time.Now,
-		AMBE: numberAMBE{},
+		AMBE: annAMBE, Log: annLog,
 		Build: func(n string, env mode.Env, _ mode.Settings) (mode.Mode, error) {
 			if n == "nosuchmode" {
 				return nil, errors.New("no such mode")
@@ -118,36 +143,46 @@ func sameNames(a, b []string) bool {
 	return true
 }
 
-// A switch from the web UI (Select with no target), from a schedule (Select
-// with a target) and from the radio each asks for exactly one announcement.
+// A schedule switch (SelectAnnounced) announces once, a web app or API switch
+// (Select) never does, and a switch from the radio is unchanged.
 func TestAnnounceOncePerSwitch(t *testing.T) {
 	e, rfl := announceEngine(t, nil)
 	var c counter
 	c.hook(e)
 	ctx := context.Background()
 
+	// A web app or API switch: no announcement.
 	if err := e.Select(ctx, mode.BM, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Select(ctx, mode.EchoTest, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := c.names(); len(got) != 0 {
+		t.Fatalf("web switch announced: %v", got)
+	}
+	// A schedule switch announces once.
+	if err := e.SelectAnnounced(ctx, mode.BM, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := c.names(); !sameNames(got, []string{mode.BM}) {
-		t.Fatalf("UI switch: %v", got)
+		t.Fatalf("schedule switch: %v", got)
 	}
-	// The mode did not change: a retune, a reconnect or the same Make active.
-	if err := e.Select(ctx, mode.BM, &mode.Target{ID: "91"}); err != nil {
+	// The mode did not change: a retune, a reconnect or the same schedule again.
+	if err := e.SelectAnnounced(ctx, mode.BM, &mode.Target{ID: "92"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.Select(ctx, mode.BM, nil); err != nil {
+	if err := e.SelectAnnounced(ctx, mode.BM, nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := c.names(); len(got) != 1 {
 		t.Fatalf("unchanged mode announced: %v", got)
 	}
-	// A schedule selects with a target.
-	if err := e.Select(ctx, mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+	if err := e.SelectAnnounced(ctx, mode.TGIF, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := c.names(); !sameNames(got, []string{mode.BM, mode.TGIF}) {
-		t.Fatalf("schedule switch: %v", got)
+		t.Fatalf("second schedule switch: %v", got)
 	}
 	// From the radio: the announcement is the answer, no silent notice.
 	if !rfl.call(network.CallHeader{Private: true, SrcID: 1234567, TG: 9004, Slot: 2}) {
@@ -178,7 +213,7 @@ func TestAnnounceOffAndFailedSwitch(t *testing.T) {
 	e, rfl := announceEngine(t, func(c *Config) { c.DialPlan = mode.DialPlan{Announce: off()} })
 	var c counter
 	c.hook(e)
-	if err := e.Select(context.Background(), mode.BM, nil); err != nil {
+	if err := e.SelectAnnounced(context.Background(), mode.BM, nil); err != nil {
 		t.Fatal(err)
 	}
 	if !rfl.call(network.CallHeader{Private: true, SrcID: 1234567, TG: 9004, Slot: 2}) {
@@ -193,17 +228,17 @@ func TestAnnounceOffAndFailedSwitch(t *testing.T) {
 	e2, _ := announceEngine(t, nil)
 	var c2 counter
 	c2.hook(e2)
-	if err := e2.Select(context.Background(), "nosuchmode", nil); err == nil {
+	if err := e2.SelectAnnounced(context.Background(), "nosuchmode", nil); err == nil {
 		t.Fatal("select of an unknown mode succeeded")
 	}
 	if got := c2.names(); len(got) != 0 {
 		t.Errorf("failed switch announced: %v", got)
 	}
 	// Switching to idle says nothing either.
-	if err := e2.Select(context.Background(), mode.BM, nil); err != nil {
+	if err := e2.SelectAnnounced(context.Background(), mode.BM, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := e2.Select(context.Background(), "", nil); err != nil {
+	if err := e2.SelectAnnounced(context.Background(), "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if got := c2.names(); !sameNames(got, []string{mode.BM}) {
@@ -217,7 +252,7 @@ func TestAnnounceOffAndFailedSwitch(t *testing.T) {
 func TestAnnounceOnTheHat(t *testing.T) {
 	e, rfl := announceEngine(t, nil)
 	n := len(prompts.Frames(mode.BM))
-	if err := e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+	if err := e.SelectAnnounced(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return len(rfl.played()) == 1 })
@@ -248,10 +283,10 @@ func TestAnnounceBusyGivesUp(t *testing.T) {
 	old := announceWait
 	announceWait = 250 * time.Millisecond
 	t.Cleanup(func() { announceWait = old })
-	e, rfl := announceEngine(t, nil)
+	e, rfl := announceEngine(t, func(c *Config) { c.Station.Advanced.HangMS = 1 })
 	rfl.busy = -1
 	start := time.Now()
-	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+	if err := e.SelectAnnounced(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
 	if d := time.Since(start); d > 200*time.Millisecond {
@@ -262,7 +297,7 @@ func TestAnnounceBusyGivesUp(t *testing.T) {
 		defer rfl.amu.Unlock()
 		return rfl.hits >= 3
 	})
-	time.Sleep(announceWait + 150*time.Millisecond)
+	time.Sleep(announceWait + rf.NoticeGuard + 150*time.Millisecond)
 	rfl.amu.Lock()
 	hits := rfl.hits
 	rfl.amu.Unlock()
@@ -278,7 +313,7 @@ func TestAnnounceBusyGivesUp(t *testing.T) {
 func TestAnnounceWaitsForTheSlot(t *testing.T) {
 	e, rfl := announceEngine(t, nil)
 	rfl.busy = 3
-	if err := e.Select(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
+	if err := e.SelectAnnounced(context.Background(), mode.TGIF, &mode.Target{ID: "91"}); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool { return len(rfl.played()) == 1 })
@@ -301,7 +336,14 @@ func TestAnnounceSoundChip(t *testing.T) {
 	if len(g.r.Played()) != 0 {
 		t.Fatal("an unchanged mode was announced")
 	}
-	g.sel(mode.BM, nil)
+	g.sel(mode.TGIF, nil) // a web app switch says nothing
+	g.run(time.Second)
+	if len(g.r.Played()) != 0 {
+		t.Fatal("a web app switch was announced")
+	}
+	if err := g.e.SelectAnnounced(context.Background(), mode.BM, nil); err != nil {
+		t.Fatal(err)
+	}
 	want := prompts.Frames(mode.BM)
 	g.run(time.Duration(len(want)+10) * audio.FrameDuration)
 	played := g.r.Played()
@@ -362,5 +404,68 @@ func TestAnnounceSoundChipBusyAndOff(t *testing.T) {
 	g2.run(2 * time.Second)
 	if keyings(g2.r.PTTLog()) != 0 {
 		t.Errorf("setting off: PTT %v", g2.r.PTTLog())
+	}
+}
+
+// The announcement is logged once it is sent, with the numbers that help find
+// out why a radio did not decode it.
+func TestAnnounceSentLog(t *testing.T) {
+	var buf logBuf
+	annTestLog = slog.New(slog.NewTextHandler(&buf, nil))
+	t.Cleanup(func() { annTestLog = nil })
+	e, rfl := announceEngine(t, nil)
+	if err := e.SelectAnnounced(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return len(rfl.played()) == 1 })
+	waitFor(t, func() bool { return strings.Contains(buf.String(), "announce: sent") })
+	out := buf.String()
+	for _, w := range []string{"announce: sent " + mode.BM, "slot=2", "src=1234567", "dst=91", "private=false",
+		"frames=" + strconv.Itoa(len(prompts.Frames(mode.BM))), "silent_frames=0", "write_errors=0"} {
+		if !strings.Contains(out, w) {
+			t.Errorf("log lacks %q:\n%s", w, out)
+		}
+	}
+}
+
+// A vocoder that times out (SilenceAMBE, no error) is a failure: nothing is
+// sent, and a switch from a radio falls back to the silent notice.
+func TestAnnounceVocoderTimeoutFallsBack(t *testing.T) {
+	var buf logBuf
+	annTestLog = slog.New(slog.NewTextHandler(&buf, nil))
+	annTestAMBE = timeoutAMBE{}
+	t.Cleanup(func() { annTestLog, annTestAMBE = nil, nil })
+	e, rfl := announceEngine(t, nil)
+	if !rfl.call(network.CallHeader{Private: true, SrcID: 1234567, TG: 9004, Slot: 1}) {
+		t.Fatal("call not swallowed")
+	}
+	waitFor(t, func() bool { return len(rfl.got()) == 1 })
+	if len(rfl.played()) != 0 {
+		t.Errorf("sent %v", rfl.played())
+	}
+	if !strings.Contains(buf.String(), "the software AMBE vocoder did not answer in time") {
+		t.Errorf("log:\n%s", buf.String())
+	}
+	_ = e
+}
+
+// The control op: "announce" true (a schedule's switch) announces, a missing
+// field (the web app, an older client) does not.
+func TestAnnounceControlOp(t *testing.T) {
+	e, _ := announceEngine(t, nil)
+	var c counter
+	c.hook(e)
+	s := NewServer(e, ServerOptions{})
+	if r := do(t, s, OpSelect, map[string]any{"mode": mode.BM}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	if got := c.names(); len(got) != 0 {
+		t.Fatalf("select without announce: %v", got)
+	}
+	if r := do(t, s, OpSelect, map[string]any{"mode": mode.TGIF, "announce": true}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	if got := c.names(); !sameNames(got, []string{mode.TGIF}) {
+		t.Fatalf("select with announce: %v", got)
 	}
 }

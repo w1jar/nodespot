@@ -1,10 +1,10 @@
-# Replacing Pi-Star with nodespot on an MMDVM hat
+# Running nodespot on an MMDVM hat
 
-Design notes, 2026-11-27. Nothing here is built yet. The MMDVM serial protocol section was checked against the MMDVMHost, MMDVM and MMDVM_HS sources. Remaining open items are listed in the Research list.
+Design notes, 2026-11-27. Nothing here is built yet. The MMDVM serial protocol section was checked against the MMDVM and MMDVM_HS firmware sources and the usual hotspot host software. Remaining open items are listed in the Research list.
 
 ## Origin
 
-This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the Pi-Star gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because nodespot is no longer an Asterisk add-on. The differences:
+This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the hotspot software gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because nodespot is no longer an Asterisk add-on. The differences:
 
 - **No Asterisk, USRP or bridge node.** The old plan put the hat behind an Asterisk node and a DV bridge. nodespot has a native node (`nodespot-node`), so the hat becomes the node's radio.
 - **No split between an ASL mode and a hotspot mode.** nodespot already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
@@ -15,7 +15,7 @@ This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN
 
 ## Goal
 
-Run nodespot on a Raspberry Pi with an MMDVM hat and use it the way people use Pi-Star: a DMR handheld talks to the hat, the hat talks to the active network. Setup stays the nodespot way: one Station page, modes that apply live, a backup that restores the whole node.
+Run nodespot on a Raspberry Pi with an MMDVM hat and use it the way people use other hotspot software: a DMR handheld talks to the hat, the hat talks to the active network. Setup stays the nodespot way: one Station page, modes that apply live, a backup that restores the whole node.
 
 ### Scope
 
@@ -27,15 +27,15 @@ Run nodespot on a Raspberry Pi with an MMDVM hat and use it the way people use P
 
 ### Non-goals
 
-- No MMDVMHost, DMRGateway, YSFGateway or any other Pi-Star component (see Decision).
+- No DMRGateway, YSFGateway or any other hotspot software component (see Decision).
 - No firmware builds in nodespot. Flashing, if it ever comes, uses a vendor image the owner supplies.
 - No bridging of two networks. The rule stays one active mode per slot, and RF is always the local end.
 - No analog FM on the hat. An analog node keeps the SHARI or URI.
-- No Pi-Star web UI clone. The features map onto nodespot pages.
+- No clone of another hotspot's web UI. The features map onto nodespot pages.
 
 ## Decision: our own Go driver
 
-**Decided by the owner:** the MMDVM modem driver is written natively in Go inside nodespot. The hotspot has no external project dependencies at runtime or build time: no MMDVMHost, DMRGateway, YSFGateway or other Pi-Star parts. The only external piece is the existing software AMBE vocoder, and only cross-mode calls need it.
+**Decided by the owner:** the MMDVM modem driver is written natively in Go inside nodespot. The hotspot has no external project dependencies at runtime or build time: no DMRGateway, YSFGateway or other hotspot software parts. The only external piece is the existing software AMBE vocoder, and only cross-mode calls need it.
 
 The reasons:
 
@@ -43,13 +43,13 @@ The reasons:
 - **Nothing extra to install or update.** No C++ toolchain, no second GPL program, no rendered `MMDVM.ini`, and no second sandboxed service.
 - **Our own routing.** One state machine in the node owns slots, hang time, timeouts and TX inhibit. The DMR framing already exists in `internal/dv/dmr`, and `internal/native/radio/sa818` shows how to drive a serial port in pure Go (termios via `golang.org/x/sys/unix`).
 
-The MMDVM firmware source and MMDVMHost are protocol references only: we read them to check frame layouts, and we may run them on a bench to compare captures. Neither is ever shipped or called.
+The MMDVM firmware source and the usual hotspot host software are protocol references only: we read them to check frame layouts, and we may run them on a bench to compare captures. Neither is ever shipped or called.
 
-## Feature parity with Pi-Star
+## Feature parity with other hotspot software
 
 Status: **have** means nodespot already has it, **M*n*** is the milestone below, **later** is planned with no milestone yet, and **never** is out of scope.
 
-| Pi-Star feature | nodespot status |
+| Hotspot feature | nodespot status |
 | --- | --- |
 | DMR to BrandMeister | have (bm mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
 | DMR to TGIF | have (tgif mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
@@ -65,7 +65,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | Caller lookup | have |
 | Station ID | have for analog; DMR carries the ID in the LC (see Regulatory) |
 | Backup and restore | have; RF settings M6 |
-| Pi-Star backup import | later |
+| Hotspot backup import | later |
 | Cross-mode (DMR RF to ASL, EchoLink) | M7 |
 | DMR RF to Parrot | have: the radio's frames are recorded and replayed as they came, no vocoder unless a codec is chosen (see "DMR radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
@@ -87,7 +87,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 
 - **Pi:** Raspberry Pi 3B+.
 - **Hat:** one dual-slot (duplex) MMDVM hat. M2 read it: GET_VERSION describes it as an `MMDVM_HS` board with dual ADF7021 RF chips and a 14.7456 MHz TCXO, so it can run duplex. The description string carries no other hardware info; the board is named from that string alone.
-- **Modem firmware:** 1.6.1, protocol version 1 (the 14-byte GET_STATUS layout), from a Pi-Star-fork build dated 2023-11-15. It answered at 115200 baud on `/dev/serial0`. Upstream MMDVM_HS tops out at 1.6.0, so 1.6.1 is that fork's build. The driver supports protocols 1 and 2.
+- **Modem firmware:** 1.6.1, protocol version 1 (the 14-byte GET_STATUS layout), from a fork build dated 2023-11-15. It answered at 115200 baud on `/dev/serial0`. Upstream MMDVM_HS tops out at 1.6.0, so 1.6.1 is that fork's build. The driver supports protocols 1 and 2.
 - **Radio:** Anytone AT-D868UV (DMR and analog handheld).
 
 All of the first milestones (M1 to M6) can be tested with that set and a dummy load. The AT-D868UV needs a codeplug with a hotspot channel: the hat's frequency, a color code matching the hat, the slot (slot 2 for simplex use, either for duplex), and a receive group list with the test talkgroups and Parrot (9990). This document never records the owner's frequencies, callsign or IDs; tests use placeholders such as N0CALL and DMR ID 1234567.
@@ -103,8 +103,8 @@ All of the first milestones (M1 to M6) can be tested with that set and a dummy l
 
 - **Fake modem:** a Go implementation of the modem side of the serial protocol on a pty or pipe. It ACKs commands, reports version and status, and loops TX frames back as RX when asked. All of M1 runs on it, in CI.
 - **Recorded frames:** captures of the serial stream from the real hat (RX from the AT-D868UV, TX of a Parrot reply) saved as test fixtures and replayed through the fake modem.
-- **Unit vectors:** the existing `internal/dv/dmr` vectors (checked against MMDVMHost) cover bursts, LC, EMB, slot type and the FEC. New vectors cover the serial framing.
-- **Bench reference:** an SD card with Pi-Star on the same Pi and hat, to compare what the hat does under a known-good host. Bench only.
+- **Unit vectors:** the existing `internal/dv/dmr` vectors (checked against the usual hotspot host software) cover bursts, LC, EMB, slot type and the FEC. New vectors cover the serial framing.
+- **Bench reference:** an SD card with other hotspot software on the same Pi and hat, to compare what the hat does under a known-good host. Bench only.
 
 ## Where the modem fits in nodespot
 
@@ -180,7 +180,7 @@ Notes on the networks:
 
 ## MMDVM serial protocol, first subset
 
-Checked against the MMDVM and MMDVM_HS `SerialPort.cpp` and MMDVMHost `Modem.cpp`. Byte layouts and source citations are in the implementer's notes kept with the design work.
+Checked against the MMDVM and MMDVM_HS `SerialPort.cpp` and the host's `Modem.cpp`. Byte layouts and source citations are in the implementer's notes kept with the design work.
 
 ### Link
 
@@ -231,7 +231,7 @@ The 33-byte DMR burst inside DMR_DATA is the same burst `internal/dv/dmr` builds
 
 ### Duplex slot handling
 
-- On a duplex hat the host sends DMR_START 1 before the first TX and DMR_START 0 after the last slot goes idle plus the hang time. While started, the modem sends the TDMA downlink continuously and fills an idle slot itself with an idle data burst carrying the color code. The host never sends idle bursts. The host also stops the stream by itself after its DMR TX hang timer (4 seconds in MMDVMHost).
+- On a duplex hat the host sends DMR_START 1 before the first TX and DMR_START 0 after the last slot goes idle plus the hang time. While started, the modem sends the TDMA downlink continuously and fills an idle slot itself with an idle data burst carrying the color code. The host never sends idle bursts. The host also stops the stream by itself after its DMR TX hang timer (4 seconds in the usual hotspot software).
 - The host sends DMR_SHORTLC whenever a slot changes between idle, group and private, so radios see which slot is busy. (M1 has the command builder only; the driver sends it from M5.)
 - Each slot has its own TX queue (DMR_DATA1, DMR_DATA2) and its own free-space count in GET_STATUS.
 - A simplex hat (simplex flag in SET_CONFIG) uses DMR_DATA2 only, whatever the call's slot, and no DMR_START or DMR_SHORTLC. RX is also reported on DMR_DATA2, GET_STATUS shows slot 1 space as a fixed 10, and the host must send MS-sourced sync (a duplex hat takes BS-sourced).
@@ -257,9 +257,9 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 ### Timing
 
 - A DMR burst covers 30 ms of air time per slot, one burst every 60 ms per slot; a voice superframe is 6 bursts (360 ms) carrying 18 AMBE frames of 20 ms.
-- The modem buffers TX. The host polls GET_STATUS every 250 ms (as MMDVMHost does), writes at most one frame per mode every 10 ms, and only while the reported free space is above 1, counting it down per frame written until the next status reply. A full FIFO gives NAK 5. nodespot also subtracts the frames written after a GET_STATUS was sent from the space its reply reports, so a reply in flight cannot overstate the space.
+- The modem buffers TX. The host polls GET_STATUS every 250 ms (as the usual hotspot software does), writes at most one frame per mode every 10 ms, and only while the reported free space is above 1, counting it down per frame written until the next status reply. A full FIFO gives NAK 5. nodespot also subtracts the frames written after a GET_STATUS was sent from the space its reply reports, so a reply in flight cannot overstate the space.
 - Network jitter is absorbed in the RF endpoint, not the modem: it waits for a short prebuffer before the header goes out and fills gaps with `dmr.SilenceAMBE`.
-- The host reads continuously. MMDVMHost waits for an ACK or NAK for up to 30 reads of 10 ms. If no status reply arrives for 2 seconds, the modem is treated as gone: close and reopen.
+- The host reads continuously. The usual hotspot software waits for an ACK or NAK for up to 30 reads of 10 ms. If no status reply arrives for 2 seconds, the modem is treated as gone: close and reopen.
 
 ### Start-up sequence
 
@@ -272,19 +272,19 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 
 - **One network per slot.** Each slot has at most one linked network (one mode until M5). An RF call on a slot goes only to that slot's network; a network call goes only to its slot.
 - **First come, first served, RF wins ties.** If a slot is idle, the first call (RF or network) takes it. While a local station transmits on a slot, network audio for that slot is dropped, matching today's receiver priority. A network call already being transmitted is not cut by an RF key-up on the same slot (the handheld cannot hear it then anyway); the RF call is dropped and logged as busy.
-- **Hang time.** After a call ends the slot stays reserved for the same source for `advanced.hangMs` (default 500 ms). A network call that starts during the RF hang (a parrot or echo reply) is not dropped: it waits for the hang to end, then goes on the air with the frames it buffered; an RF key-up in that wait takes the slot. A DMR-only hang option may be needed later; Pi-Star users expect several seconds.
+- **Hang time.** After a call ends the slot stays reserved for the same source for `advanced.hangMs` (default 500 ms). A network call that starts during the RF hang (a parrot or echo reply) is not dropped: it waits for the hang to end, then goes on the air with the frames it buffered; an RF key-up in that wait takes the slot. The node's own calls (the spoken mode announcement and the switch notice) wait for the hang plus a 300 ms guard (`rf.NoticeGuard`) after the radio's call, so the radio is back in receive and the hat has left receive for the slot. A longer, DMR-only hang option may be added later.
 - **Timeouts.** An RF call longer than `advanced.txTimeoutS` (default 180 s) is cut on the network side. A network call longer than the TX timeout is cut on RF and the slot is held off until the network call ends. Missing frames for 300 ms (the DV `DefaultTxTimeout`) end a call; DMR_LOST ends an RF call at once.
-- **Loop prevention.** Calls carry a source tag (rf or net) and the source ID. Frames the node just sent to RF are never taken back from RF; a network call whose source ID matches an RF call that ended within 2 s on the same slot is dropped. Two slots are never linked to the same network target.
+- **Loop prevention.** Calls carry a source tag (rf or net) and the source ID. Frames the node just sent to RF are never taken back from RF; a network call whose source ID matches an RF call that ended within 2 s on the same slot is dropped. Two slots are never linked to the same network target. The guard is off while the active mode is linked to a parrot (a target named like one, YSF reflector 22022, or talkgroup 10 on NXDN and P25), because a parrot's reply to a DMR radio carries the radio's own ID by design, and the radio's next call after it is accepted too.
 - **TX and RX priority.** On a duplex hat RX and TX run at once on different slots, and network calls on both slots go to the radio at once. On a simplex hat, RX always beats TX.
 - **Two network calls at once.** On a duplex hat a network call on each slot is transmitted at the same time; each slot keeps the rules above (first come, RF wins ties, hang, timeouts) on its own, and ending one call ends only that slot. DMR_START 0 is sent only once both slots are idle and the hang time has passed.
 - **No short LC.** The driver never sends DMR_SHORTLC, so the CACH does not tell radios which slots are busy. The modem fills an idle slot with its own idle burst. Radios still receive both slots.
-- **Mode switching.** Selecting a mode gives it the radio (both slots on a duplex hat) and waits for the current call to end, up to the hang time, then switches. A switch from the radio (group call to a talkgroup) tunes the slot's network to that talkgroup, as Pi-Star users expect (see "Talkgroup changes from the radio").
+- **Mode switching.** Selecting a mode gives it the radio (both slots on a duplex hat) and waits for the current call to end, up to the hang time, then switches. A switch from the radio (group call to a talkgroup) tunes the slot's network to that talkgroup, as hotspot users expect (see "Talkgroup changes from the radio").
 - **Schedules.** Schedules work through the Linker (Connect, Disconnect, Linked), which selects a mode. A schedule has an optional `slot` (1 or 2). With a slot, it tunes and later drops only that slot; with none, the target gets the slot last used on the mode (else TS2). Two windows of the same mode on different slots do not conflict when the mode runs on both slots. Ending a window on BrandMeister (Homebrew, API key set) drops that slot quietly, with TG 4000 as the fallback. A manual change pauses or cancels the schedule as today.
 - **Now calling and Last heard.** RF talkers show with a "via RF" tag and the slot (`ctl.Talk` has a `Slot` field). Network talkers keep their source. With a mode that takes the radio through the software AMBE vocoder (ASL, EchoLink, P25, M17; `rf.Bridge`), the Bridge reports the RF call as a talker of that mode (callsign, DMR ID, talkgroup, slot, "via RF") when the call starts and ends it with the call; DMR networks, YSF and NXDN (`dv.Mode`) and the Parrot (`rf.Parrot`) report it themselves, and with no mode selected the endpoint reports it as "rf".
 
 ### Talkgroup changes from the radio
 
-A group call keyed on the hat to a talkgroup the DMR+ mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as Pi-Star does. It applies to BrandMeister, TGIF and DMR+. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
+A group call keyed on the hat to a talkgroup the DMR+ mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as other hotspot software does. It applies to BrandMeister, TGIF and DMR+. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
 
 Status: **tested on air with BrandMeister, TGIF and DMR+ (Homebrew/DMR+)** on the owner's hat. Keying TG 3100 retuned the mode, the dashboard target switched, BrandMeister did not answer "Talkgroup Blocked", and replies on that talkgroup were heard. Keying up again on the same talkgroup did not retune. A private call to Parrot 9990 was answered and did not retune. TG 4000 unlinked the mode, and the call was not passed on. A key-up while a network call was playing did not retune, and the network call kept playing. On TGIF and DMR+ masters the owner tested retuning to a talkgroup keyed on the radio and linking talkgroups on air, and both work; the TG 4000 unlink and the no-retune-during-a-network-call cases were checked on BrandMeister only and are covered by fake-network tests for the others.
 
@@ -310,7 +310,7 @@ The selected mode owns the radio. There are no per-slot destinations: a slot is 
 - **TGIF and DMR - Other** (Homebrew masters) both slots on a duplex hat.
 - **A simplex hat** has one slot, slot 2. The mode uses it, and nothing about a timeslot shows.
 - **A hat mode that does not carry the selected mode's frames** (for example a YSF hat with ASL or EchoLink selected) passes no RF calls. The modem card says "RF calls are not passed to X: it does not carry ... frames". With no mode selected, an RF call is shown as heard but not passed on.
-- **Login slots byte.** As in MMDVMHost: `3` when the network has both slots of a duplex hat, `4` otherwise.
+- **Login slots byte.** As in the usual hotspot format: `3` when the network has both slots of a duplex hat, `4` otherwise.
 
 ### Keeping statics known, the wrong slot and Timeslots
 
@@ -362,6 +362,8 @@ This applies only when the hat runs DMR and the selected mode is YSF or NXDN. Wi
 
 ### DMR dial plan
 
+A sound-chip radio uses the same codes as DTMF (`*` then the code): see "Switching modes by DTMF" in docs/NATIVE_NODE.md.
+
 One plan for the whole node, in Settings > Station > Radio, in the "DMR dial plan" card. The card shows for an administrator when the hat runs DMR. It replaces the per-mode dial prefix and unlink talkgroup settings. Saving applies at once: the active mode uses the new numbers without a restart.
 
 - **Unlink talkgroup.** One for every mode (default 4000). A group call to it unlinks the active mode's target.
@@ -385,7 +387,7 @@ One plan for the whole node, in Settings > Station > Radio, in the "DMR dial pla
 - **Switching modes by private call.** With "Switch modes from the radio" on (the default) and a DMR hat, a DMR private call to a mode's code makes that mode the active one, the same as Make active in the web app (the mode connects to the target it remembers, unless it was disconnected on purpose). The call is read at its header and goes no further: it is not passed to the active mode or to any network, and the rest of the call is swallowed. The log says `rf: mode switch to <mode> by <id>`. A mode that is already active is left alone and only confirmed.
 - **Who may switch.** The station's own DMR ID and the IDs in "Also allowed to switch". A code call from any other ID is dropped and logged as `rf: mode switch refused for ID <id>: not allowed`. With the switch off, a private call to a code is handled like any other private call.
 - **Confirmation.** The node answers with a short silent private call from the code to the caller's ID, on the slot the caller used, so the radio shows the code. If that slot is busy for a few seconds the confirmation is skipped.
-- **Spoken mode name.** With "Announce mode changes" on (the default), the node says the new mode's name on the air after a switch, from the radio, from Make active in the web app or from a schedule. A switch from the radio is answered by a private call from the code to the caller, on the caller's slot, with the spoken name in place of the silence, so the radio hears the mode. A web app or schedule switch goes out on the mode's Timeslot as a group call to the talkgroup the mode is linked to (from the station's DMR ID), or, for a mode with no talkgroup, as a private call from the code to the station's DMR ID. The clip goes through the software AMBE vocoder; if that fails, a switch from the radio gets the silent confirmation instead. It waits up to 5 seconds for the slot to be free and is skipped, with a log line, if it is not: it never cuts into a call. Nothing is said when the mode did not change, when the switch failed, or at startup. On a YSF, NXDN or P25 hat there is no path for it and it is skipped. The clips are built in; to use your own, put raw s16le, 8000 Hz, mono files named like the built-in ones in `/etc/nodespot/prompts/` (see `internal/native/prompts/README.md`).
+- **Spoken mode name.** With "Announce mode changes" on (the default), the node says the new mode's name on the air after a switch from a radio (a private call here, DTMF on a sound-chip radio) or by a schedule. Make active in the web app and other API switches say nothing. A switch from the radio is answered by a private call from the code to the caller, on the caller's slot, with the spoken name in place of the silence, so the radio hears the mode. A schedule switch goes out on the mode's Timeslot as a group call to the talkgroup the mode is linked to (from the station's DMR ID), or, for a mode with no talkgroup, as a private call from the code to the station's DMR ID. The clip goes through the software AMBE vocoder; if that fails, a switch from the radio gets the silent confirmation instead. It waits up to 5 seconds for the slot to be free and is skipped, with a log line, if it is not: it never cuts into a call. Nothing is said when the mode did not change, when the switch failed, or at startup. On a YSF, NXDN or P25 hat there is no path for it and it is skipped. The clips are built in; to use your own, put raw s16le, 8000 Hz, mono files named like the built-in ones in `/etc/nodespot/prompts/` (see `internal/native/prompts/README.md`).
 - **Untouched.** Group calls (a group call to a code number is an ordinary talkgroup call), the echo test (a private call to 9990) and every other private call go on exactly as before. A schedule window that changes the mode still wins: at its next start it makes its own mode active.
 - **Migration.** A node.json from an earlier build kept `dmr_dial_prefix` and `dmr_unlink_tg` in the settings of each mode. When the config loads, they move into the plan once and the old keys are dropped from the file at the next save. The prefix of each mode becomes that mode's prefix. The unlink talkgroup is the first value that differs from 4000, going through the modes in alphabetical order of their names, and that the plan accepts. The numbers on air do not change, except that a node that had different unlink talkgroups for different modes now has one for all.
 - **node.json.** `dialPlan` at the top level: `modeSwitch` (bool, default true), `announce` (bool, default true: the spoken mode name), `switchIds` (list of DMR IDs), `unlinkTg`, `codes` and `prefixes` (by mode name: `bm`, `tgif`, `dmr`, `ysf`, `nxdn`, `p25`, `m17`, `allstar`, `echolink`, `echotest`). Values that equal the defaults are not saved. See [API.md](API.md) for `GET`/`PUT /api/dialplan`.
@@ -473,7 +475,7 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | RX and TX frequency | Validated against the band table (see Regulatory) |
 | Offsets | RX and TX offset in Hz, for hats that need trimming |
 | RX and TX level, TX invert | `rxLevel`, `txLevel` (default 50), `txInvert` (default on); in `node.json`, kept by the settings page. TX delay is fixed at 100 ms |
-| RF power | `rfPower`, default 100 (a Pi-Star-style default): set a low value before the first test |
+| RF power | `rfPower`, default 100 (a common hotspot default): set a low value before the first test |
 | Duplex | From the board, overridable |
 | Color code | 0 to 15, default 1 |
 | Timeslot of a mode | The mode's own `slot` setting (default 2); see "Timeslot of a mode on the hat" below |
@@ -528,17 +530,17 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - After a restore, Allow transmit is forced off until the user turns it on again on that Pi.
 - `rf-prepare` state is not in the backup; restoring to a new Pi asks to prepare it.
 
-### Pi-Star backup import (later)
+### Hotspot backup import (later)
 
-Read a Pi-Star backup zip: the MMDVMHost config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. Allow transmit stays off after import.
+Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. Allow transmit stays off after import.
 
 ## Regulatory and safety
 
-- **TX inhibit until configured.** The modem is configured with TX off until the callsign, DMR ID, frequencies and the Allow transmit switch are all set. Allow transmit is a separate switch, off on a new install and forced off after restore, Pi-Star import and any upgrade that changes the RF settings format.
+- **TX inhibit until configured.** The modem is configured with TX off until the callsign, DMR ID, frequencies and the Allow transmit switch are all set. Allow transmit is a separate switch, off on a new install and forced off after restore, backup import and any upgrade that changes the RF settings format.
 - **Frequency plan checks.** A built-in band table (the amateur bands the hat can cover, typically 2 m and 70 cm) rejects frequencies outside them. A warning, not a block, for frequencies inside satellite subbands and other segments where hotspots are discouraged. Region differences are an open item; the table is a sanity check, not legal advice.
 - **Timeouts.** The TX timeout is hard: network audio stops going to RF after `advanced.txTimeoutS`. A watchdog in the RF endpoint aborts TX if no frame has arrived from the network for 300 ms.
 - **Abort on failure.** On SIGTERM, a panic, a lost network or a serial error, the driver sends DMR_ABORT for both slots and DMR_START 0, and drops to idle mode.
-- **Low power.** The default RF power is 100 (as in Pi-Star), so set `rfPower` low before the first transmit test, into a dummy load.
+- **Low power.** The default RF power is 100 (a common hotspot default), so set `rfPower` low before the first transmit test, into a dummy load.
 - **ID.** DMR transmissions carry the source DMR ID in the LC for every call. Whether a CW ID is also needed on RF, as on analog, depends on the region and is a decision for the owner; the analog station ID stays as it is for analog radios.
 - **No unattended TX on setup.** Test tones and calibration never key up without a dummy load warning.
 
@@ -677,7 +679,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 
 - **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
-- **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), Pi-Star backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
+- **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), hotspot backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
 
 ## Test plan
 
@@ -685,7 +687,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 - **Fake modem:** RX, TX, busy, hang, timeouts, loop guard, flow control against reported free space, a modem that stops answering, NAK handling.
 - **Fixtures:** serial captures recorded in M2 to M4 replayed in CI. Fixtures are cleaned of IDs and callsigns (replaced with 1234567 and N0CALL) before commit.
 - **On air (owner's gear):** the M2 to M6 tests above, always into a dummy load at low power, with the AT-D868UV codeplug set to the hotspot channel.
-- **Bench comparison:** the same hat under Pi-Star, for captures when our results differ. Bench only.
+- **Bench comparison:** the same hat under other hotspot software, for captures when our results differ. Bench only.
 - **Regression:** analog presets (`shari`, `uri`, `none`) unchanged; DV modes still work with PCM radios.
 
 ## Research list (still open)

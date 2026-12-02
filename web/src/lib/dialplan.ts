@@ -104,13 +104,23 @@ export function fieldErrors(body: Record<string, unknown> | undefined): FieldErr
   return out;
 }
 
-/** The card shows for an administrator when the hat runs DMR. */
-export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr'> | null | undefined, admin: boolean): boolean {
-  return admin && !!info?.dmr;
+/** The card shows for an administrator on a DMR hat or a sound-chip radio. */
+export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog'> | null | undefined, admin: boolean): boolean {
+  return admin && !!info && (!!info.dmr || !!info.analog);
 }
 
-/** The plan to save when only "Announce mode changes" changes (the sound-chip radio's setting): everything else stays as saved, and on is the default so it is left out. */
-export function announceBody(plan: DialPlan, on: boolean): DialPlan {
-  const { announce: _, ...rest } = plan;
-  return on ? rest : { ...rest, announce: false };
+/** The DMR-only fields (allowed IDs, unlink talkgroup, dial prefixes) show on a DMR hat only; a sound-chip radio shows the switch, the codes and the announcement. */
+export function dialPlanDmrFields(info: Pick<DialPlanInfo, 'dmr'> | null | undefined): boolean {
+  return !!info?.dmr;
+}
+
+/** The card's title. */
+export function dialPlanTitle(info: Pick<DialPlanInfo, 'dmr'> | null | undefined): string {
+  return dialPlanDmrFields(info) ? 'DMR dial plan' : 'Switch modes from the radio';
+}
+
+/** The hint under the "Switch modes from the radio" toggle. */
+export function switchHint(info: Pick<DialPlanInfo, 'dmr' | 'stationId'> | null | undefined): string {
+  if (!dialPlanDmrFields(info)) return 'Key up and press * then the code.';
+  return `A private call to a mode's code, from this station's DMR ID${info?.stationId ? '' : ' (not set yet)'} or an ID below, makes that mode the active one.`;
 }

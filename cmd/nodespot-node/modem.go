@@ -13,7 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
-// modemTXDelay is the transmit delay of a typical Pi-Star setup.
+// modemTXDelay is the transmit delay of a typical hotspot setup.
 const modemTXDelay = 100 * time.Millisecond
 
 // modemSettings are the driver settings for the mmdvm preset.

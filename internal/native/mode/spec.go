@@ -224,7 +224,7 @@ type Env struct {
 
 // Hat is what a Homebrew master is told about the node's MMDVM hat in the
 // login config packet: the frequencies as configured (without the board's
-// trim offsets, as MMDVMHost reports its RXFrequency and TXFrequency), the
+// trim offsets, as other hotspot software reports its frequencies), the
 // color code and the power.
 type Hat struct {
 	// Set is true when the radio preset is mmdvm and a receive frequency is set.

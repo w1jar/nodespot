@@ -27,6 +27,7 @@ type Node interface {
 	SaveMode(ctx context.Context, name string, s mode.Settings) ([]node.ModeInfo, error)
 	DeleteMode(ctx context.Context, name string) error
 	Select(ctx context.Context, name string, t *mode.Target) (node.Status, error)
+	SelectAnnounced(ctx context.Context, name string, t *mode.Target) (node.Status, error)
 	Connect(ctx context.Context, t mode.Target) (node.Status, error)
 	Disconnect(ctx context.Context) (node.Status, error)
 	DisconnectSlot(ctx context.Context, slot int) (node.Status, error)

@@ -39,7 +39,7 @@ type rptcInfo struct {
 // "%-8.8s%09u%09u%02u%02u%8.8s%9.9s%03d%-20.20s%-19.19s%c%-124.124s%-40.40s%-40.40s")
 // and hblink3 (fixed offsets, 302 bytes). Latitude and longitude are "%08f" and
 // "%09f" cut to 8 and 9 bytes, so an unset position is "0.000000" and
-// "00.000000" as MMDVMHost/DMRGateway send it. 0 Hz frequencies are sent as
+// "00.000000" as other hotspot software sends it. 0 Hz frequencies are sent as
 // "000000000"; hblink3 and FreeDMR only store them, masters that validate are
 // expected to be given rx_freq/tx_freq options.
 func marshalRPTC(c rptcInfo) []byte {
