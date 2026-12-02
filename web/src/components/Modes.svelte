@@ -17,7 +17,7 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { parseGroup, slotsOf } from '../lib/bm';
-  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown, targetInRows } from '../lib/tglist';
+  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
@@ -466,7 +466,7 @@
                   {:else if linked}
                     {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
-                    {#if !targetInRows(rows, st?.target?.id, sel === 'm17')}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    <button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>
                   {:else if isActive && st?.error}
                     <span class="text-danger" role="alert">{st.error}</span>
                   {:else}
