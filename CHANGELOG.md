@@ -7,6 +7,10 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - On the Modes page the link line of every mode (ASL, EchoLink, YSF, NXDN, P25, M17, and DMR networks without timeslot lines) has a Disconnect button, as on the Dashboard and the timeslot lines of BrandMeister. The linked row of the list keeps its Disconnect too.
+- README shows BrandMeister on a duplex hat with both timeslots, in dark mode; the manual's screenshots and PDF are refreshed.
+
+### Fixed
+- A test of incoming IAX2 calls no longer fails on occasion by redialing before the line was free. The line is now freed before a call reports it has ended.
 
 ## [1.1.3] - 2026-12-02
 

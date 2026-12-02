@@ -126,8 +126,10 @@ func (s *session) finish(err error) {
 		c.txq = nil
 		c.rxKey = false
 		c.mu.Unlock()
-		close(c.done)
+		// Release the line before announcing the end, so a caller that sees
+		// Done can rely on the server being free for the next call.
 		_ = c.out.Close()
+		close(c.done)
 		close(c.recv)
 		close(c.events)
 	})

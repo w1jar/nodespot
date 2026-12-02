@@ -56,6 +56,13 @@ const missingOf = (m: ModeDef) => m.fields.filter((f) => f.required && !(f.secre
 const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
 const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
+// MOCK_HAT=1: a duplex MMDVM hat on BrandMeister (Homebrew), the scenario for the README shot of both timeslots. BrandMeister is the
+// active mode, TG 91 is static on TS1 and TG 93 dynamic on TS2, favorites are TGs 91-98, and N1CALL is talking on TS2 all the time.
+const hat = process.env.MOCK_HAT === '1';
+const hatSlots = [{ slot: 1, tg: '91', kind: 'static' as const }, { slot: 2, tg: '93', kind: 'dynamic' as const }];
+if (hat) tunes.bm = { target: '93', slot: 2 };
+// How the hat's DMR radio reaches the other modes (ModeInfo.radio); with it the mode buttons carry no "RF calls not passed" chip.
+const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolink: 'DMR, via vocoder', p25: 'DMR, transcoded', m17: 'DMR, transcoded', ysf: 'DMR, repacked', nxdn: 'DMR, repacked', echotest: 'DMR, repacked' };
 // With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
 const bothSlots = (name: string) => station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
@@ -83,7 +90,7 @@ const hostListsStatus = () => {
 };
 
 // ---- Station and node state.
-const station: Record<string, any> & { callsign: string; radio: Record<string, any>; id: Record<string, any>; advanced: Record<string, any> } = { callsign: 'N0CALL', dmrId: 1234567, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, narrow: false, rxVolume: 0.6, txVolume: 0.55, preset: '', sa818Port: '/dev/ttyUSB0' }, id: { enabled: true, intervalS: 600, wpm: 20, pitchHz: 800, levelDb: -12 }, advanced: { hangMs: 600, modeAgc: true } };
+const station: Record<string, any> & { callsign: string; radio: Record<string, any>; id: Record<string, any>; advanced: Record<string, any> } = { callsign: 'N0CALL', dmrId: 1234567, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, narrow: false, rxVolume: 0.6, txVolume: 0.55, preset: process.env.MOCK_HAT === '1' ? 'mmdvm' : '', sa818Port: '/dev/ttyUSB0' }, id: { enabled: true, intervalS: 600, wpm: 20, pitchHz: 800, levelDb: -12 }, advanced: { hangMs: 600, modeAgc: true } };
 // What the SA818 was last programmed with; unknown until the Program button is used or a module value is saved.
 type ProgFilters = { emphasis: boolean; highPass: boolean; lowPass: boolean; at: string };
 let programmedFilters = null as ProgFilters | null;
@@ -152,7 +159,7 @@ const mockModem = () => {
     buildDate: '2023-11-15', duplexCapable: true, modes: ['dstar', 'dmr', 'ysf', 'p25', 'nxdn', 'pocsag', 'm17'], state: 'idle', space: [10, 25], lastStatus: new Date().toISOString() };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
-let active = 'allstar', target = '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 let nodeRunning = true, ptt = false, cos = false;
 // The test tone (POST /api/radio/tone): keyed until the timer ends it or DELETE stops it.
 let testTone: ReturnType<typeof setTimeout> | null = null;
@@ -163,7 +170,7 @@ const CALLERS: Call[] = [
   { callsign: 'TEST01', name: 'Pat Example', place: 'Exampleton, ST', mode: 'allstar', target: '1000', node: '1000', desc: 'Hub (fake)' },
   { callsign: 'TEST02', name: 'Sam Example', place: 'Sampleburg, ST', mode: 'allstar', target: '1037', node: '1037', desc: 'Repeater (fake)' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', id: 1234567, mode: 'bm', target: '91' },
-  { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: 1234568, mode: 'bm', target: '3100' },
+  { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: 1234568, mode: 'bm', target: process.env.MOCK_HAT === '1' ? '94' : '3100' },
   { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: 'YSF-TEST' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', mode: 'm17', target: 'M17-XXX C' },
   { callsign: 'N1CALL-L', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'echolink', target: 'N1CALL-L' },
@@ -258,6 +265,7 @@ function modeStatus(name: string) {
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
     ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && hat && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, target: { id: h.tg, slot: h.slot }, state: state === 'idle' ? 'ready' : state, ...(talker && h.slot === 2 ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}) })) } : {}),
     ...(on && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
@@ -267,6 +275,8 @@ const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}),
   fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
+  ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
+  ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: d.name === active, status: modeStatus(d.name),
 }));
 
@@ -284,7 +294,12 @@ let favs: { id: number; mode: string; target: string; label: string; group: stri
   { id: 8, mode: 'tgif', target: '31665', label: 'TGIF test', group: '', position: 0, pinned: false },
   { id: 9, mode: 'p25', target: '10100', label: 'P25 test', group: '', position: 0, pinned: false },
 ];
-let nextFav = 12;
+if (hat) {
+  // TGs 91-98 on BrandMeister, with placeholder names; 91 and 92 on TS1, the rest on TS2.
+  const names = ['Worldwide', 'Region 1', 'Region 2', 'Local net A', 'Local net B', 'Tech talk', 'Rag chew', 'Test'];
+  favs = [...favs.filter((f) => f.mode !== 'bm'), ...names.map((label, i) => ({ id: 20 + i, mode: 'bm', target: String(91 + i), label, group: '', position: i, pinned: i === 0, slot: i < 2 ? 1 : 2 }))];
+}
+let nextFav = 30;
 const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) || a.group.localeCompare(b.group) || a.position - b.position).map((f) => ({ ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }));
 
 // ---- Now calling (the lookup strip).
@@ -292,7 +307,7 @@ const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id
 const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.name, place: h.place, id: h.id, mode: h.mode, target: h.target }, h.mode);
 const nowCalling = () => ({
   // With no mode selected an RF call (the MMDVM hat) shows as "via RF" and is not passed on.
-  current: talker ? (active ? callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since))
+  current: talker ? (active ? { ...callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since)), ...(hat && active === 'bm' ? { slot: 2 } : {}) }
     : { ...callOf({ callsign: '', name: '', place: '', id: talker.id, mode: 'rf', target: '91' }, true, Date.parse(talker.since)), via: 'rf', slot: 2, noMode: true }) : null,
   recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => callOf(callFor(h), false, h.start, h.end)),
 });
@@ -330,7 +345,7 @@ const osAll = [
   { name: 'tzdata', from: '2024a-0+deb12u1', to: '2024b-0+deb12u1', security: false },
 ];
 let osChecked: string | null = new Date().toISOString(), osChecking = false, osJob: 'idle' | 'running' | 'succeeded' = 'idle', osApplied = false, osReboot = false;
-const osPkgs = () => (osApplied ? [] : osAll);
+const osPkgs = () => (osApplied || process.env.MOCK_HAT === '1' ? [] : osAll);
 const osInfo = () => ({
   available: true, reason: null, checkedAt: osChecked, checking: osChecking, error: null, packages: osPkgs(), keptBack: osApplied ? [] : ['raspi-firmware'],
   rebootRequired: osReboot, rebootPkgs: osReboot ? ['linux-image-rpi-v8'] : [], job: osJob,
@@ -381,13 +396,13 @@ export function mockApi(): Plugin {
         tick++;
         // A talker on the active mode for 8 s of every 30 s, once it is connected.
         const rfOnly = !active && nodeRunning && (station.radio as Record<string, any>).preset === 'mmdvm' && tick % 30 < 8;
-        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || tick % 30 < 8));
+        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || (hat && active === 'bm') || tick % 30 < 8));
         if (rfOnly && !talker) {
           talker = { callsign: '', name: '', place: '', id: 1234567, since: iso(now()) };
           heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now() });
           event('talk_start', { talker });
         } else if (want && !talker) {
-          const pool = CALLERS.filter((c) => c.mode === active); const c = (mockTalker === 'remote' ? pool[pool.length - 1] : pool[tick % Math.max(1, pool.length)]) ?? CALLERS[0];
+          const pool = CALLERS.filter((c) => c.mode === active); const c = hat && active === 'bm' ? CALLERS.find((x) => x.mode === 'bm' && x.callsign === 'N1CALL')! : (mockTalker === 'remote' ? pool[pool.length - 1] : pool[tick % Math.max(1, pool.length)]) ?? CALLERS[0];
           talker = { callsign: c.callsign, name: c.name, place: c.place, id: c.id, since: iso(now()) }; cos = true;
           heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now() });
           event('talk_start', { talker });
@@ -451,6 +466,8 @@ export function mockApi(): Plugin {
         // ---- The node: status, modes, station, the one active mode.
         if (p === '/node' && m === 'GET') return json(res, 200, nodeJSON());
         if (p === '/node/reload' && m === 'POST') { return json(res, 200, nodeJSON()); }
+        if (p === '/bm' && m === 'GET' && hat) return json(res, 200, { deviceId: 123456701, duplex: true, simplexSlot: 0, keySet: true, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
+          subscriptions: hatSlots.map((h) => ({ slot: h.slot, talkgroup: +h.tg, kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })) });
         if (p === '/modes' && m === 'GET') return json(res, 200, modeList());
         if ((mm = /^\/modes\/([a-z0-9]+)$/.exec(p)) && (m === 'PUT' || m === 'DELETE')) {
           const d = defOf(mm[1]); if (!d) return err(res, 404, 'unknown mode', 'not_found');
