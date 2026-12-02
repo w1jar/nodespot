@@ -15,11 +15,11 @@
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
-  // The one place that sets the tab title. Follows the callsign live.
+  // The one place that sets the tab title: callsign and short host name, live. Signed out, no host name is shown.
   const pageName = $derived(router.path === '/schedules' ? 'Schedules' : settingsOpen ? 'Settings' : router.path === '/modes' ? 'Modes' : '');
   $effect(() => {
     if (!app.ready) return;
-    document.title = app.user ? pageTitle(app.node?.callsign, pageName) : pageTitle('');
+    document.title = app.user ? pageTitle(app.node?.callsign, app.system?.hostname, pageName) : pageTitle('');
   });
 
   $effect(() => {

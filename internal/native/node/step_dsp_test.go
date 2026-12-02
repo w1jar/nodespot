@@ -49,7 +49,8 @@ func TestStaticGainBothWays(t *testing.T) {
 	cfg.Station.Advanced.RxGainDB = 6.0206
 	cfg.Station.Advanced.TxGainDB = -6.0206
 	got := rxSent(t, cfg, func(int) audio.Frame { return frame(1000) }, 5)
-	if len(got) != 5 || got[2][10] < 1998 || got[2][10] > 2002 {
+	// The last 2 of the 5 frames are still held (40 ms) when the test looks.
+	if len(got) != 3 || got[2][10] < 1998 || got[2][10] > 2002 {
 		t.Fatalf("receive gain: %d frames, sample %v", len(got), got[len(got)-1][10])
 	}
 	g := newRig(t, cfg)
@@ -170,8 +171,8 @@ func TestRxOnDelay(t *testing.T) {
 
 func TestRxOnDelayDefaultIsImmediate(t *testing.T) {
 	got := rxSent(t, quietConfig(), func(int) audio.Frame { return frame(500) }, 3)
-	if len(got) != 3 {
-		t.Fatalf("mode got %d frames, want 3", len(got))
+	if len(got) != 1 { // 3 received, the last 2 still held for 40 ms
+		t.Fatalf("mode got %d frames, want 1", len(got))
 	}
 }
 

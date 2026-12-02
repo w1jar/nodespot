@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.3] - 2026-12-02
+
+### Changed
+- On an analog radio a DTMF command no longer reaches the network. Nothing is sent before the first sound of a transmission, and the radio's audio is held 40 ms before it goes out, so a `*` is caught before any of it is sent. A transmission that is only a command, or a key-up with no sound (a kerchunk), sends nothing: no key-up and no Last heard entry on the network.
+- The browser tab shows the callsign and the node's hostname ("N0CALL · node1") on every page once signed in, so several nodes are told apart.
+
 ## [1.1.2] - 2026-12-02
 
 ### Added

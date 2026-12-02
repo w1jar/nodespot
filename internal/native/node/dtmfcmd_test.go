@@ -431,3 +431,121 @@ func TestDTMFDialFastKeys(t *testing.T) {
 		}
 	}
 }
+
+// silence injects n silent frames with the carrier on.
+func (g *rig) silence(n int) {
+	for i := 0; i < n; i++ {
+		g.r.Inject(audio.Frame{})
+		g.step(1)
+	}
+}
+
+// nothingSent fails if the mode got a frame or the end of a transmission.
+func nothingSent(t *testing.T, f interface {
+	Sent() []audio.Frame
+	Counts() (int, int, int, int)
+}) {
+	t.Helper()
+	if n := len(f.Sent()); n != 0 {
+		t.Errorf("%d frames reached the mode, want none", n)
+	}
+	if _, _, _, ends := f.Counts(); ends != 0 {
+		t.Errorf("EndTx %d, want none", ends)
+	}
+}
+
+// A transmission of only a command sends nothing: not the silence before
+// the star, not the tones.
+func TestDTMFOnlyCommandSendsNothing(t *testing.T) {
+	g := quietRig(t, mode.DialPlan{})
+	f := g.fake(mode.AllStar)
+	g.key()
+	g.silence(15) // the pause after keying
+	g.dial("*9004#")
+	g.silence(5)
+	if !g.waitActive(mode.YSF) {
+		t.Fatalf("active %q, want ysf", g.e.activeModeName())
+	}
+	g.unkey()
+	nothingSent(t, f)
+	nothingSent(t, g.fake(mode.YSF))
+}
+
+// A command ended by the unkey, with no #, sends nothing either.
+func TestDTMFDialOnlyCommandSendsNothing(t *testing.T) {
+	g := quietRig(t, mode.DialPlan{})
+	f := g.fake(mode.AllStar)
+	g.key()
+	g.silence(15)
+	g.dial("*791")
+	g.unkey()
+	nothingSent(t, f)
+	if !g.waitActive(mode.AllStar) {
+		t.Fatal("active mode changed")
+	}
+}
+
+// Silence, then voice: sending starts at the first voice frame, and every
+// voice frame arrives in order, the last ones before the end.
+func TestRFLeadingSilenceSkipped(t *testing.T) {
+	g := quietRig(t, mode.DialPlan{})
+	f := g.fake(mode.AllStar)
+	g.key()
+	g.silence(15)
+	for i := 0; i < 10; i++ {
+		g.r.Inject(sineFrame(500, 3000+float64(i)*100, 0))
+		g.step(1)
+	}
+	if n := len(f.Sent()); n != 8 {
+		t.Errorf("%d frames sent while keyed, want 8 (2 held)", n)
+	}
+	g.silence(3) // a pause in the middle goes through
+	g.unkey()
+	sent := f.Sent()
+	if len(sent) != 13 {
+		t.Fatalf("%d frames sent, want 10 voice and 3 silent", len(sent))
+	}
+	for i := 0; i < 10; i++ {
+		want := sineFrame(500, 3000+float64(i)*100, 0)
+		if sent[i][5] < want[5]-2 || sent[i][5] > want[5]+2 {
+			t.Errorf("frame %d out of order or altered: %d, want about %d", i, sent[i][5], want[5])
+		}
+	}
+	if _, _, _, ends := f.Counts(); ends != 1 {
+		t.Errorf("EndTx %d, want 1", ends)
+	}
+}
+
+// Voice, then a command in the middle: the voice before arrives, nothing of
+// the star and after.
+func TestDTMFMidTransmissionDropsStar(t *testing.T) {
+	g := quietRig(t, mode.DialPlan{})
+	f := g.fake(mode.AllStar)
+	g.key()
+	g.voice(10)
+	g.keyFrames('*', 5, 3)
+	g.dial("90")
+	g.voice(10)
+	g.unkey()
+	// The star's first frame pushes out the voice before it; the 2 frames
+	// held when the star is recognized (the star's and the last voice
+	// frame) are dropped.
+	if n := len(f.Sent()); n != 9 {
+		t.Errorf("%d frames sent, want the 9 of voice before the star", n)
+	}
+	for i, fr := range f.Sent() {
+		if fr[5] == 0 {
+			t.Errorf("frame %d is not voice", i)
+		}
+	}
+}
+
+// A kerchunk (key, silence, unkey) sends nothing.
+func TestRFKerchunkSendsNothing(t *testing.T) {
+	g := quietRig(t, mode.DialPlan{})
+	f := g.fake(mode.AllStar)
+	g.key()
+	g.silence(30)
+	g.unkey()
+	nothingSent(t, f)
+}
