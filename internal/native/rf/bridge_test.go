@@ -149,6 +149,29 @@ func TestBridgeDialOnce(t *testing.T) {
 	}
 }
 
+// A target linked elsewhere (the web app) since the last dial does not keep
+// the radio's next dial of the same number from linking it again.
+func TestBridgeRedialAfterWebLink(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	dial := func() {
+		t.Helper()
+		if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 1999)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dial()
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
+	}
+	dial()
+	if got := r.m.Connects(); len(got) != 3 || got[2].ID != "1999" {
+		t.Fatalf("connects %v", got)
+	}
+	if r.b.Linked() != "1999" {
+		t.Errorf("linked %q", r.b.Linked())
+	}
+}
+
 // With a target already linked, a call to any other talkgroup goes to it.
 func TestBridgeAnyTalkgroupGoesToLinked(t *testing.T) {
 	r := newBridgeRig(t, mode.EchoLink)
@@ -282,6 +305,109 @@ func TestBridgeVocoderFailure(t *testing.T) {
 	waitFor(t, "silence", func() bool { _, _, _, ends := r.m.Counts(); return len(r.m.Sent()) == 1 && ends == 1 })
 	if f := r.m.Sent()[0]; f[0] != 0 {
 		t.Errorf("sample %d", f[0])
+	}
+}
+
+// A call from the mode with no ID of its own carries the node's and is marked
+// exempt from the loop guard; one with a real ID is not.
+func TestBridgeLoopExemptOnlyForStationFallback(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		t      mode.Talker
+		exempt bool
+		id     uint32
+	}{{mode.Talker{Callsign: "N0CALL"}, true, 1234567}, {mode.Talker{Callsign: "N0CALL", ID: 7654321}, false, 7654321}} {
+		r.m.KeyTalker(c.t)
+		r.m.Deliver(audio.Frame{})
+		select {
+		case ev := <-r.b.RecvFrames():
+			if ev.Kind != mode.FrameHeader || ev.Header.LoopExempt != c.exempt || ev.Header.SrcID != c.id {
+				t.Fatalf("%+v: header %+v", c.t, ev.Header)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("no call")
+		}
+		r.m.Unkey()
+		waitFor(t, "end", func() bool {
+			for {
+				select {
+				case ev := <-r.b.RecvFrames():
+					if ev.Kind == mode.FrameEnd {
+						return true
+					}
+				default:
+					return false
+				}
+			}
+		})
+	}
+}
+
+// With the vocoder down from the start of a call from the mode, no DMR call
+// is keyed. A failure in the middle of a call is filled with silence.
+func TestBridgeNoCallWithoutVocoder(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	r.voc.err = errors.New("vocoder down")
+	var fr audio.Frame
+	r.m.KeyTalker(mode.Talker{Callsign: "N0CALL", ID: 7654321})
+	for range 2 * StartFailLimit {
+		r.m.Deliver(fr)
+		time.Sleep(2 * time.Millisecond)
+	}
+	waitFor(t, "the start attempts", func() bool { r.voc.mu.Lock(); defer r.voc.mu.Unlock(); return r.voc.enc >= StartFailLimit })
+	r.m.Unkey()
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case ev := <-r.b.RecvFrames():
+		t.Fatalf("an event with the vocoder down: %+v", ev)
+	default:
+	}
+	// A vocoder that answers keys the call.
+	waitFor(t, "quiet", func() bool { return r.m.Status().Talker == nil })
+	time.Sleep(MaxGap + 50*time.Millisecond)
+	r.voc.mu.Lock()
+	r.voc.err = nil
+	r.voc.mu.Unlock()
+	r.m.KeyTalker(mode.Talker{Callsign: "N0CALL", ID: 7654321})
+	r.m.Deliver(fr)
+	select {
+	case ev := <-r.b.RecvFrames():
+		if ev.Kind != mode.FrameHeader {
+			t.Fatalf("event %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no call with a working vocoder")
+	}
+}
+
+// The end of a call goes behind the queued frames, even when the queue is
+// full: nothing follows it.
+func TestBridgeEndFramesAfterQueue(t *testing.T) {
+	m := modetest.New(mode.AllStar)
+	b := NewBridge(BridgeConfig{Mode: m, AMBE: &fakeAMBE{}, Slot: 2, StationID: 1234567})
+	for range cap(b.jobs) {
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{1, 0, 0, 0, 0, 0, 0}})
+	}
+	if err := b.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, ends := m.Counts(); ends != 0 {
+		t.Fatalf("the end went ahead of the queued frames (%d)", ends)
+	}
+	var last bridgeJob
+	n := 0
+	for len(b.jobs) > 0 {
+		last = <-b.jobs
+		n++
+	}
+	if n != cap(b.jobs) || last.data != nil {
+		t.Errorf("%d jobs, last %+v: want the end marker last", n, last)
 	}
 }
 

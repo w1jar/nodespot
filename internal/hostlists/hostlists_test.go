@@ -440,7 +440,21 @@ func TestLookupFile(t *testing.T) {
 	if it, ok := LookupFile(dir, "nxdn", "00010"); !ok || it.Address != "nxdn.example.net" || it.Value != "10" {
 		t.Fatalf("nxdn %+v %v", it, ok)
 	}
-	for _, c := range [][2]string{{"ysf", "54321"}, {"nxdn", "0"}, {"p25", "10"}} {
+	if err := os.WriteFile(filepath.Join(dir, files["p25"]), []byte("10100\tp25.example.net\t42010\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, files["m17"]), []byte("M17-123\tm17.example.net\t17000\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if it, ok := LookupFile(dir, "p25", "10100"); !ok || it.Address != "p25.example.net" || it.Port != 42010 {
+		t.Fatalf("p25 %+v %v", it, ok)
+	}
+	for _, v := range []string{"M17-123", "M17-123 B"} {
+		if it, ok := LookupFile(dir, "m17", v); !ok || it.Address != "m17.example.net" || it.Port != 17000 || it.Value != "M17-123" {
+			t.Fatalf("m17 %q %+v %v", v, it, ok)
+		}
+	}
+	for _, c := range [][2]string{{"ysf", "54321"}, {"nxdn", "0"}, {"p25", "10"}, {"m17", "M17-124 A"}, {"m17", ""}} {
 		if _, ok := LookupFile(dir, c[0], c[1]); ok {
 			t.Errorf("%v found", c)
 		}

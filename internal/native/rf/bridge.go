@@ -16,6 +16,12 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
+// StartFailLimit is how many encodes in a row must fail at the start of a call
+// from the mode before the Bridge gives up on the call (the software AMBE
+// vocoder is not answering): no DMR call is keyed, rather than keying the
+// radio on silence. A failure later in a call is filled with silence.
+const StartFailLimit = 5
+
 // ErrNoTarget is returned for an RF call while the mode is not linked and
 // the call does not link it.
 var ErrNoTarget = errors.New("rf: nothing is linked")
@@ -100,7 +106,6 @@ type Bridge struct {
 	done     chan struct{}
 	jobs     chan bridgeJob
 	listenTG uint32
-	lastDial uint32
 	ids      uint64
 	lost     uint64
 	voc      uint64 // vocoder failures
@@ -308,14 +313,23 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	ch := b.c.Mode.Recv()
 	tick := time.NewTicker(audio.FrameDuration)
 	defer tick.Stop()
-	var call uint64
+	var call uint64 // the DMR call, 0 until the first frame is encoded
 	var last time.Time
+	var active bool       // audio is coming from the mode
+	var failed int        // consecutive encode failures before the DMR call started
+	var firstErr error    // the first of them
+	var pending [][]byte  // the frames of those, to send as silence if the vocoder recovers
+	var abandoned bool    // the vocoder never answered at the start: no DMR call
 	agc := audio.NewAGC() // levels the mode's audio; reset for each call
 	end := func() {
 		if call != 0 {
 			b.push(mode.FrameEvent{Kind: mode.FrameEnd, Call: call})
-			call = 0
 		}
+		call, active, failed, firstErr, pending, abandoned = 0, false, 0, nil, nil, false
+	}
+	voice := func(call uint64, data []byte) {
+		b.push(mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
+			Frame: network.VoiceFrame{Call: call, Codec: network.CodecAMBE, Data: data}})
 	}
 	for {
 		select {
@@ -324,13 +338,16 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			return
 		case f := <-ch:
 			now := b.c.Now()
-			if call != 0 && now.Sub(last) >= MaxGap {
+			if active && now.Sub(last) >= MaxGap {
 				end()
 			}
 			last = now
-			if call == 0 {
-				call = b.startCall()
+			if !active {
+				active = true
 				agc.Reset()
+			}
+			if abandoned {
+				continue
 			}
 			lv := b.levels()
 			audio.ApplyGain(&f, lv.ToRadioGainDb)
@@ -344,13 +361,40 @@ func (b *Bridge) rxPump(ctx context.Context) {
 					end()
 					return
 				}
+				if call == 0 {
+					// Not keyed yet: wait to see whether the vocoder answers
+					// at all before keying the radio on silence.
+					if failed == 0 {
+						firstErr = err
+					}
+					failed++
+					if failed >= StartFailLimit {
+						b.vocoderFailed("encode", firstErr)
+						b.log.Warn("rf: the software AMBE vocoder is not answering; the call from "+b.c.Mode.Name()+
+							" is not passed to the radio (is the vocoder installed and running?)",
+							"mode", b.c.Mode.Name(), "err", firstErr)
+						abandoned, pending = true, nil
+						continue
+					}
+					pending = append(pending, vocoder.SilenceAMBE[:])
+					continue
+				}
 				b.vocoderFailed("encode", err)
 				ambe = vocoder.SilenceAMBE
 			}
-			b.push(mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
-				Frame: network.VoiceFrame{Call: call, Codec: network.CodecAMBE, Data: ambe[:]}})
-		case <-tick.C:
 			if call == 0 {
+				call = b.startCall()
+				if failed > 0 {
+					b.vocoderFailed("encode", firstErr)
+				}
+				for _, p := range pending {
+					voice(call, p)
+				}
+				pending = nil
+			}
+			voice(call, ambe[:])
+		case <-tick.C:
+			if !active {
 				continue
 			}
 			if gap := b.c.Now().Sub(last); gap >= MaxGap || (gap >= QuietGap && !b.c.Mode.Talking() && len(ch) == 0) {
@@ -378,11 +422,15 @@ func (b *Bridge) startCall() uint64 {
 	if src == 0 && b.c.IDOf != nil && t.Callsign != "" {
 		src = b.c.IDOf(t.Callsign)
 	}
-	if src == 0 {
+	// A call with no ID of its own carries the node's. That is often the
+	// radio's ID too, so the loop guard must not take it for the radio's
+	// echo; a call with a real ID stays guarded.
+	fallback := src == 0
+	if fallback {
 		src = b.c.StationID
 	}
 	b.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: network.CallHeader{
-		Call: id, Src: t.Callsign, SrcID: src, TG: tg, Slot: b.c.Slot}})
+		Call: id, Src: t.Callsign, SrcID: src, TG: tg, Slot: b.c.Slot, LoopExempt: fallback}})
 	return id
 }
 
@@ -422,30 +470,24 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 			}
 		}
 		b.mu.Lock()
-		b.listenTG, b.lastDial = 0, 0
+		b.listenTG = 0
 		b.mu.Unlock()
 		return mode.ErrCallConsumed
 	}
 	if n := mode.DialedNumber(b.c.DialPrefix, b.c.DialDigits, h.TG); n != 0 {
-		b.mu.Lock()
-		again := n == b.lastDial && linked != ""
-		b.mu.Unlock()
-		if !again {
-			t, err := b.c.Target(n)
-			if err != nil {
-				b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
+		// What is linked now decides, not what was dialed last: the target
+		// may have been changed in the web app since.
+		t, err := b.c.Target(n)
+		if err != nil {
+			b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
+			return err
+		}
+		if !strings.EqualFold(strings.TrimSpace(t.ID), linked) {
+			b.log.Info("rf: "+name+" linked from RF", "target", t.ID, "tg", h.TG)
+			if err := b.c.Link(t); err != nil {
+				b.log.Warn("rf: RF call not passed on: could not link "+name, "target", t.ID, "err", err)
 				return err
 			}
-			if !strings.EqualFold(strings.TrimSpace(t.ID), linked) {
-				b.log.Info("rf: "+name+" linked from RF", "target", t.ID, "tg", h.TG)
-				if err := b.c.Link(t); err != nil {
-					b.log.Warn("rf: RF call not passed on: could not link "+name, "target", t.ID, "err", err)
-					return err
-				}
-			}
-			b.mu.Lock()
-			b.lastDial = n
-			b.mu.Unlock()
 		}
 	} else if linked == "" {
 		b.log.Info("rf: RF call not passed on: nothing is linked in "+name+" (link a target in the web app, or dial "+
@@ -480,10 +522,23 @@ func (b *Bridge) EndFrames() error {
 	b.mu.Lock()
 	b.txCall = false
 	b.mu.Unlock()
-	select {
-	case b.jobs <- bridgeJob{}:
-	default:
-		b.c.Mode.EndTx()
+	// The end goes behind the frames already queued, so none arrives after
+	// it. A full queue (the vocoder is far behind) gives up its oldest
+	// frame for the end rather than blocking the RF goroutine.
+	for range cap(b.jobs) + 1 {
+		select {
+		case b.jobs <- bridgeJob{}:
+			return nil
+		default:
+		}
+		select {
+		case <-b.jobs:
+			b.mu.Lock()
+			b.lost++
+			b.mu.Unlock()
+		default:
+		}
 	}
+	b.c.Mode.EndTx()
 	return nil
 }

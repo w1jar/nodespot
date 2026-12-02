@@ -36,12 +36,12 @@ func TestMasterOptions(t *testing.T) {
 		{"hand-typed on simplex", false, "", "TS1_1=11, TS2_1=21", "TS2_1=11;TS2_2=21"},
 	}
 	for _, c := range cases {
-		got, err := MasterOptions(c.duplex, dmrSettings(c.statics, c.extra))
+		got, err := MasterOptions(c.duplex, 0, dmrSettings(c.statics, c.extra))
 		if err != nil || got != c.want {
 			t.Errorf("%s: got %q, %v; want %q", c.name, got, err, c.want)
 		}
 	}
-	if _, err := MasterOptions(true, dmrSettings("", "TS1_1=abc")); err == nil {
+	if _, err := MasterOptions(true, 0, dmrSettings("", "TS1_1=abc")); err == nil {
 		t.Error("a bad talkgroup in the extra options was accepted")
 	}
 }
@@ -136,5 +136,35 @@ func TestNetConfigSendsStatics(t *testing.T) {
 	}
 	if _, has := cfg.Options["options"]; has {
 		t.Errorf("options %q", cfg.Options["options"])
+	}
+}
+
+func TestMasterOptionsOneSlot(t *testing.T) {
+	s := dmrSettings("1:11,2:21", "")
+	for _, c := range []struct {
+		only int
+		want string
+	}{{0, "TS1_1=11;TS2_1=21"}, {1, "TS1_1=11;TS1_2=21"}, {2, "TS2_1=11;TS2_2=21"}} {
+		if got, err := MasterOptions(true, c.only, s); err != nil || got != c.want {
+			t.Errorf("only %d: got %q, %v; want %q", c.only, got, err, c.want)
+		}
+	}
+	// A simplex hat ignores the setting.
+	if got, _ := MasterOptions(false, 1, s); got != "TS2_1=11;TS2_2=21" {
+		t.Errorf("simplex: %q", got)
+	}
+}
+
+func TestToggleStaticSimplexAnySlot(t *testing.T) {
+	l := []Static{{1, 11}, {2, 21}}
+	if got := FormatStatics(ToggleStatic(l, false, 2, 11, true)); got != "1:11,2:21" {
+		t.Errorf("add of a TS1 talkgroup: %q", got)
+	}
+	if got := FormatStatics(ToggleStatic(l, false, 2, 31, true)); got != "1:11,2:21,2:31" {
+		t.Errorf("add: %q", got)
+	}
+	l = []Static{{1, 11}, {2, 11}, {2, 21}}
+	if got := FormatStatics(ToggleStatic(l, false, 2, 11, false)); got != "2:21" {
+		t.Errorf("remove: %q", got)
 	}
 }

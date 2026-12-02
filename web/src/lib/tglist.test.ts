@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows } from './tglist.ts';
+import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -176,5 +176,60 @@ describe('targetInRows', () => {
   it('matches an M17 row with a module only on M17', () => {
     assert.equal(targetInRows(rows, 'm17-123', true), true);
     assert.equal(targetInRows(rows, 'm17-123', false), false);
+  });
+});
+
+describe('slotless targets on a slotted list', () => {
+  const stat = [{ slot: 1, tg: 91, kind: 'static' as const }];
+  it('attaches a slotless favorite to the static row of the talkgroup on any slot', () => {
+    const rows = mergeRows([fav(1, '91')], stat, { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91']);
+    assert.equal(rows[0].fav?.id, 1);
+  });
+  it('puts a slotless favorite without a static on the default slot', () => {
+    assert.deepEqual(keys(mergeRows([fav(1, '92')], stat, { slotted: true, singleSlot: 2 })), ['1:91', '2:92']);
+  });
+  it('merges a slotless linked target into the static row', () => {
+    assert.deepEqual(keys(mergeRows([], stat, { slotted: true, singleSlot: 2 }, [{ target: '91' }])), ['1:91']);
+  });
+  it('treats an M17 module row as the linked reflector', () => {
+    const rows = mergeRows([fav(1, 'M17-123 B')], [], { slotted: false, singleSlot: 0, m17: true }, [{ target: 'M17-123' }]);
+    assert.deepEqual(keys(rows), ['0:M17-123 B']);
+  });
+  it('without m17 an id with no module stays a separate row', () => {
+    assert.equal(mergeRows([fav(1, 'M17-123 B')], [], { slotted: false, singleSlot: 0 }, [{ target: 'M17-123' }]).length, 2);
+  });
+});
+
+describe('linkedRows', () => {
+  it('marks one row for a slotless link: the static row first, else the default slot', () => {
+    const rows = mergeRows([fav(1, '91', 2)], [{ slot: 1, tg: 91, kind: 'static' }], { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91', '2:91']);
+    assert.deepEqual([...linkedRows(rows, [{ id: '91' }], { slotted: true }).keys()].map((r) => r.key), ['1:91']);
+    const dyn = mergeRows([fav(1, '92', 1), fav(2, '92', 2)], [], { slotted: true, singleSlot: 2 });
+    assert.deepEqual([...linkedRows(dyn, [{ id: '92' }], { slotted: true }).keys()].map((r) => r.key), ['2:92']);
+  });
+  it('uses the slot of a link that has one', () => {
+    const rows = mergeRows([fav(1, '92', 1), fav(2, '92', 2)], [], { slotted: true, singleSlot: 2 });
+    assert.deepEqual([...linkedRows(rows, [{ id: '92', slot: 1 }], { slotted: true }).keys()].map((r) => r.key), ['1:92']);
+  });
+  it('marks one row for an M17 reflector with modules', () => {
+    const rows = mergeRows([fav(1, 'M17-123 B'), fav(2, 'M17-123 C')], [], { slotted: false, singleSlot: 0 });
+    assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false, m17: true }).size, 1);
+    assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false }).size, 0);
+  });
+});
+
+describe('canReconnect', () => {
+  const st = [{ slot: 1, tg: 91, kind: 'static' as const }];
+  it('refuses a talkgroup that is static, active or not', () => {
+    assert.equal(canReconnect(tg('91'), st), false);
+    assert.equal(canReconnect(tg('91'), st, 1), false);
+  });
+  it('offers other talkgroups, a static of another slot, and anything when statics are unknown', () => {
+    assert.equal(canReconnect(tg('92'), st), true);
+    assert.equal(canReconnect(tg('91'), st, 2), true);
+    assert.equal(canReconnect(tg('91'), []), true);
+    assert.equal(canReconnect(undefined, st), false);
   });
 });

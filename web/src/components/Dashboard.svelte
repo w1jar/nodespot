@@ -7,7 +7,7 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import { favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
+  import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import type { ModeState, Favorite, RadioLevels, Reading, Talker, Target } from '../lib/types';
@@ -164,7 +164,7 @@
           <div class="space-y-0.5" data-testid="slot-row" data-slot={v.slot}>
             <div class="flex items-center gap-2">
               <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{ln ? ln.text : `${targetText(r?.target)} · TS${v.slot}`}{#if ln?.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-              {#if op && r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label={ln?.disconnect ?? `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
+              {#if op && r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label={ln?.disconnect ? `${ln.disconnect} on TS${v.slot}` : `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
               {#if op && ln?.reconnect}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" onclick={() => reconnect(lt, v.slot)}>Reconnect</button>{/if}
             </div>
             <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined} aria-live="polite">
@@ -175,7 +175,7 @@
         {:else}
           <div class="flex items-center gap-2 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
             <div class="min-w-0 flex-1 truncate text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}{#if v.last}{' · '}Last: <span class="font-mono">{targetTag(modeInfo) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span>{/if}</div>
-            {#if op && v.last && (!ln || ln.reconnect)}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
+            {#if op && v.last && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
           </div>
         {/if}
         {:else}

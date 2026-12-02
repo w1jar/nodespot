@@ -36,10 +36,10 @@ export interface ListRow { key: string; slot: number; apiSlot: number; target: s
 
 const groupOf = (target: string): number => (/^\d+$/.test(target.trim()) ? Number(target.trim()) : 0);
 
-export interface MergeOpts { slotted: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number }
+export interface MergeOpts { slotted: boolean; /** M17: a row target may carry a module ("M17-123 B"), so an extra "M17-123" is that row. */ m17?: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number }
 
 /** A target that is not a favorite or a static but belongs in the list: the one linked now, or the one typed in the input row (draft). */
-export interface Extra { target: string; slot: number; name?: string; draft?: boolean }
+export interface Extra { target: string; /** The slot, when the target has one (a linked target on a mode with no slot has none). */ slot?: number; name?: string; draft?: boolean }
 
 /**
  * The favorites plus the statics, one row per slot and target. Order: the statics first (by slot, then talkgroup), then the other favorites in the
@@ -56,17 +56,28 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     rows.set(key, { key, slot, apiSlot: s.slot, target: String(s.tg), tg: s.tg, kind: s.kind });
   }
   const statRows = [...rows.values()];
+  // The row a favorite or extra belongs to: with no slot, the static row of the talkgroup on any slot, else the default-slot row. Extras also match
+  // an M17 row that carries a module.
+  const lookup = (target: string, rawSlot: number | undefined, extra: boolean): ListRow | undefined => {
+    const slot = opts.slotted ? effectiveSlot(rawSlot) : 0;
+    if (opts.slotted && !rawSlot) { const st = statRows.find((r) => r.target === target); if (st) return st; }
+    const exact = rows.get(`${slot}:${target}`);
+    if (exact) return exact;
+    if (extra && opts.m17) return [...rows.values()].find((r) => (!opts.slotted || r.slot === slot) && rowIsTarget(r.target, target, true));
+    return undefined;
+  };
   for (const f of favs) {
-    const slot = opts.slotted ? effectiveSlot(f.slot) : 0, target = f.target.trim(), key = `${slot}:${target}`;
-    const had = rows.get(key);
+    const slot = opts.slotted ? effectiveSlot(f.slot) : 0, target = f.target.trim();
+    const had = lookup(target, f.slot, false);
     if (had) { had.fav ??= f; continue; }
+    const key = `${slot}:${target}`;
     rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f });
   }
   for (const x of extras) {
     const target = x.target.trim();
     if (!target) continue;
     const slot = opts.slotted ? effectiveSlot(x.slot) : 0, key = `${slot}:${target}`;
-    const had = rows.get(key);
+    const had = lookup(target, x.slot, true);
     if (had) { if (x.name && !had.name) had.name = x.name; continue; }
     rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', ...(x.draft ? { draft: true } : {}), ...(x.name ? { name: x.name } : {}) });
   }
@@ -176,3 +187,25 @@ export const rowIsTarget = (rowTarget: string, id: string, m17 = false): boolean
 
 /** Is the linked target `id` in the list? When it is, its row holds the Disconnect and the status line needs none. */
 export const targetInRows = (rows: readonly Pick<ListRow, 'target'>[], id: string | undefined, m17 = false): boolean => !!id && rows.some((r) => rowIsTarget(r.target, id, m17));
+
+/**
+ * The row each linked target is, one row per target (so a link never shows two Disconnect buttons). The slot counts on a mode with both slots; a target with
+ * no slot there is the static row of its talkgroup if there is one, else the default-slot row. An M17 target matches a row with a module.
+ */
+export function linkedRows<T extends { id: string; slot?: number }>(rows: readonly ListRow[], linked: readonly T[], o: { slotted: boolean; m17?: boolean }): Map<ListRow, T> {
+  const out = new Map<ListRow, T>();
+  for (const t of linked) {
+    let c = rows.filter((r) => rowIsTarget(r.target, t.id, o.m17));
+    if (o.slotted && t.slot) c = c.filter((r) => r.slot === effectiveSlot(t.slot));
+    const pick = o.slotted && !t.slot ? (c.find((r) => r.kind !== 'dynamic') ?? c.find((r) => r.slot === effectiveSlot(undefined)) ?? c[0]) : (c.find((r) => !out.has(r)) ?? c[0]);
+    if (pick && !out.has(pick)) out.set(pick, t);
+  }
+  return out;
+}
+
+/** May Reconnect be offered for `last`? Never for a talkgroup known to be static (on `slot` when the statics are per slot, 0 for any). Unknown statics: pass none. */
+export function canReconnect(last: Target | undefined, statics: readonly StaticEntry[], slot = 0): boolean {
+  if (!last) return false;
+  const g = rowGroup(last);
+  return !(g && statics.some((s) => s.tg === g && (!slot || s.slot === slot)));
+}

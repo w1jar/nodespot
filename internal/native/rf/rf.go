@@ -745,7 +745,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
 		return
-	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard && !loopExempt(s.m):
+	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard && !loopExempt(s.m) && !h.LoopExempt:
 		s.st.Loops++
 		e.log.Info("rf: dropped a network call from the RF talker", "slot", s.n, "src", src)
 		return
@@ -859,7 +859,7 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	if s.state == StateNet && !s.netCut {
 		e.stopTX(s, !hang)
 	}
-	if !loopExempt(s.m) {
+	if !loopExempt(s.m) && !s.netHdr.LoopExempt {
 		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	}
 	s.pre, s.txCall = nil, 0

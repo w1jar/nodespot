@@ -119,23 +119,57 @@ func OnSlot(duplex bool, slot int) int {
 	return 2
 }
 
+// SendSlot is the slot a static of slot is sent on. only is the Timeslots
+// setting of a duplex hat (1 or 2: one slot only, 0: both): every static then
+// goes on that slot.
+func SendSlot(duplex bool, only, slot int) int {
+	if duplex && (only == 1 || only == 2) {
+		return only
+	}
+	return OnSlot(duplex, slot)
+}
+
 // OnSlots puts every static of l on the slot it is sent on (all on TS2 for a
 // simplex hat), without duplicates.
 func OnSlots(l []Static, duplex bool) []Static {
+	return OnSlotsOnly(l, duplex, 0)
+}
+
+// OnSlotsOnly is OnSlots for a hat limited to one slot (see SendSlot).
+func OnSlotsOnly(l []Static, duplex bool, only int) []Static {
 	out := make([]Static, 0, len(l))
 	for _, s := range l {
-		out = append(out, Static{Slot: OnSlot(duplex, s.Slot), TG: s.TG})
+		out = append(out, Static{Slot: SendSlot(duplex, only, s.Slot), TG: s.TG})
 	}
 	return SortStatics(out)
 }
 
-// ToggleStatic adds or removes tg on slot in l. On a simplex hat the slot is
-// always 2, so TS1 and TS2 entries are the same talkgroup.
+// ToggleStatic adds or removes tg on slot in l. On a simplex hat (duplex
+// false) the slots do not matter: a talkgroup saved on any slot counts as
+// present, an add is a no-op then (else it is saved on TS2), and a removal
+// takes it off every slot.
 func ToggleStatic(l []Static, duplex bool, slot, tg int, on bool) []Static {
-	slot = OnSlot(duplex, slot)
+	if !duplex {
+		var out []Static
+		had := false
+		for _, s := range l {
+			if s.TG == tg {
+				had = true
+				if on {
+					out = append(out, s)
+				}
+				continue
+			}
+			out = append(out, s)
+		}
+		if on && !had {
+			out = append(out, Static{Slot: 2, TG: tg})
+		}
+		return SortStatics(out)
+	}
 	var out []Static
 	for _, s := range l {
-		if s.TG == tg && OnSlot(duplex, s.Slot) == slot {
+		if s.TG == tg && s.Slot == slot {
 			continue
 		}
 		out = append(out, s)
@@ -250,7 +284,10 @@ func FoldStatics(s mode.Settings) mode.Settings {
 // is numbered from 1 (TS1_1, TS1_2, TS2_1); on a simplex hat or without one
 // every static is TS2_n. Talkgroups typed by hand in the extra options are
 // merged in without duplicates. It is "" when there is nothing to send.
-func MasterOptions(duplex bool, s mode.Settings) (string, error) {
+//
+// only is the Timeslots setting (Env.RFSlot): 1 or 2 on a duplex hat sends
+// every static on that slot; 0 keeps each on its own.
+func MasterOptions(duplex bool, only int, s mode.Settings) (string, error) {
 	x, err := parseExtras(s.Get(KeyOptions, ""))
 	if err != nil {
 		return "", err
@@ -260,7 +297,7 @@ func MasterOptions(duplex bool, s mode.Settings) (string, error) {
 	var count = map[int]int{}
 	var parts []string
 	for _, st := range SortStatics(all) {
-		st.Slot = OnSlot(duplex, st.Slot)
+		st.Slot = SendSlot(duplex, only, st.Slot)
 		if seen[st] {
 			continue
 		}

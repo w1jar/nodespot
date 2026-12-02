@@ -750,6 +750,38 @@ func TestUnlinkWithoutAbortSlot(t *testing.T) {
 	none(t, r.cuts, "AbortSlot")
 }
 
+// A network call marked LoopExempt (a bridged call with the node's ID as a
+// fallback) is not taken for the RF talker's echo, but a call with the same
+// ID and no mark still is.
+func TestLoopGuardPerCallExempt(t *testing.T) {
+	h := start(t, 2, Config{})
+	m := h.m[1]
+	h.rfHeader(10, 2, src)
+	recv(t, m.hdrs, "SendHeader")
+	h.sink.End(10)
+	recv(t, m.ends, "EndFrames")
+	h.sync()
+	h.clk.add(time.Second)
+	h.tick()
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: 6,
+		Header: network.CallHeader{Call: 6, SrcID: src, TG: 91, LoopExempt: true}}
+	for i := range 3 {
+		m.frame(6, i)
+	}
+	h.sync()
+	recv(t, h.r.starts, "StartTX of an exempt call")
+	if s := h.status(2); s.Loops != 0 {
+		t.Errorf("status %+v", s)
+	}
+	m.end(6)
+	recv(t, h.r.ends, "EndTX")
+	h.sync()
+	h.clk.add(600 * time.Millisecond)
+	h.tick()
+	h.rfHeader(11, 2, src) // keyed up right after the exempt call: not a loop either
+	recv(t, m.hdrs, "SendHeader after the exempt call")
+}
+
 // exemptMode is a fake mode that says its calls are not loops (the Parrot).
 type exemptMode struct{ *fakeMode }
 

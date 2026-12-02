@@ -209,6 +209,9 @@ func DialTarget(name string, n uint32) (Target, error) {
 		if n == 0 {
 			return Target{}, fmt.Errorf("%d is not a number to link", n)
 		}
+		if name == P25 && n > 65535 {
+			return Target{}, fmt.Errorf("%d is not a P25 talkgroup (1 to 65535)", n)
+		}
 		return Target{ID: strconv.FormatUint(uint64(n), 10)}, nil
 	case M17:
 		ref, mod := n/100, n%100

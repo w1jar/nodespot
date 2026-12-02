@@ -248,6 +248,7 @@ func (e *Engine) syncRF(in *instance) {
 		for _, n := range slots {
 			_ = e.o.RF.Link(n, nil)
 		}
+		e.bridgeRF.Store(nil) // the old bridge is gone; bridge() sets the new one
 		if refl {
 			fm = e.reflector(in, fm, slots[len(slots)-1])
 		}

@@ -559,7 +559,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		if opts, err = parseOptions(strings.Join(x.client, ",")); err != nil {
 			return ctl.NetConfig{}, ctl.Identity{}, err
 		}
-		master, err := MasterOptions(env.RFBothSlots, s)
+		master, err := MasterOptions(env.RFBothSlots, env.RFSlot, s)
 		if err != nil {
 			return ctl.NetConfig{}, ctl.Identity{}, err
 		}

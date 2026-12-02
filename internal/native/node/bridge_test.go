@@ -289,11 +289,26 @@ func TestBridgeUnlinkedWhenModeChanges(t *testing.T) {
 	if e.bridged.Load() {
 		t.Error("bridged flag kept")
 	}
+	if e.bridgeRF.Load() != nil {
+		t.Error("stale bridge pointer kept with TGIF")
+	}
 	if err := e.Select(ctx, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	if rfl.at(1) != nil || rfl.at(2) != nil {
 		t.Error("slots linked with no mode")
+	}
+	if err := e.Select(ctx, mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
+	}
+	if e.bridgeRF.Load() == nil {
+		t.Error("no bridge pointer with ASL")
+	}
+	if err := e.Select(ctx, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if e.bridgeRF.Load() != nil {
+		t.Error("stale bridge pointer kept with no mode")
 	}
 }
 

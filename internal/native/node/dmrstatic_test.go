@@ -46,21 +46,31 @@ func TestDMRStatic(t *testing.T) {
 		t.Errorf("after add: %+v", st)
 	}
 	saved := e.Config().Modes[mode.DMR]
-	if saved.Get(dv.KeyStatics, "") != "2:11,2:91" || saved.Get(dv.KeyOptions, "") != "" {
+	if saved.Get(dv.KeyStatics, "") != "1:11,2:91" || saved.Get(dv.KeyOptions, "") != "" {
 		t.Errorf("saved %+v: the hand-typed entry must move into the list", saved.Values)
 	}
 	mu.Lock()
 	n := len(built)
 	last := built[len(built)-1]
 	mu.Unlock()
-	if n < 2 || last.Get(dv.KeyStatics, "") != "2:11,2:91" {
+	if n < 2 || last.Get(dv.KeyStatics, "") != "1:11,2:91" {
 		t.Errorf("the mode was not built again with the new list (%d builds, last %v)", n, last.Values)
 	}
 	if mi := dmrInfo(e); len(mi.Statics) != 2 || mi.StaticsDuplex {
 		t.Errorf("ModeInfo statics %+v duplex %v", mi.Statics, mi.StaticsDuplex)
 	}
 
+	// Adding a talkgroup already saved on TS1 changes nothing.
+	if _, err = e.DMRStatic(ctx, DMRAddStatic, 2, 11); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.Config().Modes[mode.DMR].Get(dv.KeyStatics, ""); got != "1:11,2:91" {
+		t.Errorf("re-adding a TS1 talkgroup on simplex saved %q", got)
+	}
 	st, err = e.DMRStatic(ctx, DMRRemoveStatic, 2, 11)
+	if got := e.Config().Modes[mode.DMR].Get(dv.KeyStatics, ""); got != "2:91" {
+		t.Errorf("remove saved %q", got)
+	}
 	if err != nil || len(st.Statics) != 1 || st.Statics[0].TG != 91 {
 		t.Errorf("after remove: %+v, %v", st, err)
 	}
@@ -94,4 +104,15 @@ func dmrInfo(e *Engine) ModeInfo {
 		}
 	}
 	return ModeInfo{}
+}
+
+func TestDMRStaticsOneSlot(t *testing.T) {
+	s := mode.Settings{Values: map[string]string{dv.KeyStatics: "1:11,2:21", dv.KeyTimeslots: "1"}}
+	if got := dmrStatics(true, s); got.Duplex || len(got.Statics) != 2 || got.Statics[0].Slot != 1 || got.Statics[1].Slot != 1 {
+		t.Errorf("one slot: %+v", got)
+	}
+	delete(s.Values, dv.KeyTimeslots)
+	if got := dmrStatics(true, s); !got.Duplex || got.Statics[1].Slot != 2 {
+		t.Errorf("both slots: %+v", got)
+	}
 }

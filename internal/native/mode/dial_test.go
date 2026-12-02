@@ -145,6 +145,7 @@ func TestDialTargetPerMode(t *testing.T) {
 		{EchoLink, 123456, "123456"},
 		{EchoLink, 1, "1"},
 		{P25, 10100, "10100"},
+		{P25, 65535, "65535"},
 		{M17, 12302, "M17-123 B"},
 		{M17, 1, "M17-000 A"},
 		{M17, 12326, "M17-123 Z"},
@@ -159,7 +160,7 @@ func TestDialTargetPerMode(t *testing.T) {
 		name string
 		n    uint32
 	}{
-		{AllStar, 12}, {AllStar, 999}, {EchoLink, 0}, {P25, 0},
+		{AllStar, 12}, {AllStar, 999}, {EchoLink, 0}, {P25, 0}, {P25, 65536}, {P25, 99999},
 		{M17, 12300}, {M17, 12327}, {BM, 91}, {EchoTest, 1},
 	}
 	for _, c := range bad {

@@ -64,7 +64,7 @@ type Options struct {
 	// reflector. Nil: unknown.
 	Callers  Lookup
 	CallerID func(call string) uint32
-	// Reflectors finds a YSF or NXDN reflector by number (YSF numbers are
+	// Reflectors finds a YSF, NXDN, P25 or M17 reflector by number or name (YSF numbers are
 	// five digits) when it is not in the mode's own reflector list, for a
 	// reflector dialed from a DMR radio. Nil: the mode's list only.
 	Reflectors func(modeName, ref string) (mode.Target, bool)

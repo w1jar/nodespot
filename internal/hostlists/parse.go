@@ -310,18 +310,34 @@ func TGIFFromFile(dir, fallbackHost string, fallbackPort int) (string, int) {
 	return fallbackHost, fallbackPort
 }
 
-// LookupFile reads the downloaded list of mode ("ysf" or "nxdn") in dir and
-// returns the reflector whose value is value: a YSF reflector ID or an NXDN
-// talkgroup. Numbers compare as numbers, so "00010" finds NXDN TG 10. ok is
+// LookupFile reads the downloaded list of mode ("ysf", "nxdn", "p25" or
+// "m17") in dir and returns the reflector whose value is value: a YSF
+// reflector ID, an NXDN or P25 talkgroup, or an M17 reflector name. Numbers
+// compare as numbers, so "00010" finds NXDN TG 10. An M17 value may carry a
+// module ("M17-123 B"): the lookup uses the name without it, and the Item
+// returned is the list's entry (Value "M17-123"). ok is
 // false when the file is missing or unreadable, or has no such entry. The
 // node daemon uses it to resolve a reflector dialed from a DMR radio; it
 // only reads the files the web app keeps.
 func LookupFile(dir, mode, value string) (Item, bool) {
-	if mode != "ysf" && mode != "nxdn" {
+	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
 		return Item{}, false
 	}
 	data, err := readFile(filepath.Join(dir, files[mode]))
 	if err != nil {
+		return Item{}, false
+	}
+	if mode == "m17" {
+		f := strings.Fields(value)
+		if len(f) == 0 {
+			return Item{}, false
+		}
+		name := strings.ToUpper(f[0])
+		for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+			if it.Value == name {
+				return it, true
+			}
+		}
 		return Item{}, false
 	}
 	want := strings.TrimLeft(strings.TrimSpace(value), "0")

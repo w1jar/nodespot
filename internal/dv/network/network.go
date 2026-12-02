@@ -41,6 +41,10 @@ type CallHeader struct {
 	Room    string
 	Slot    int
 	Private bool
+	// LoopExempt marks a call the RF loop guard must not take for the RF
+	// talker's own echo, though its SrcID equals the talker's (a bridged
+	// call that carries the node's ID because the talker had none).
+	LoopExempt bool
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

@@ -24,13 +24,16 @@ const (
 type DMRStatics struct {
 	// Duplex is true when the hat's two slots go to DMR+: a static then has
 	// its own slot. Otherwise every static is on TS2.
+	// Duplex is false too when Timeslots limits the mode to one slot: there
+	// is a single list then.
 	Duplex  bool        `json:"duplex"`
 	Statics []dv.Static `json:"statics"`
 }
 
 // dmrStatics reads the list of settings s, as the login sends it.
 func dmrStatics(duplex bool, s mode.Settings) DMRStatics {
-	return DMRStatics{Duplex: duplex, Statics: dv.OnSlots(dv.StaticsOf(s), duplex)}
+	only := dv.OnlySlot(s)
+	return DMRStatics{Duplex: duplex && only == 0, Statics: dv.OnSlotsOnly(dv.StaticsOf(s), duplex, only)}
 }
 
 // DMRStatic makes talkgroup group static on slot of the DMR+ mode
@@ -59,7 +62,10 @@ func (e *Engine) DMRStatic(ctx context.Context, action string, slot, group int) 
 	env := e.envFor(c, mode.DMR)
 	// A talkgroup typed in the extra options counts as saved already.
 	s = dv.FoldStatics(s)
-	list := dv.ToggleStatic(dv.OnSlots(dv.StaticsOf(s), env.RFBothSlots), env.RFBothSlots, slot, group, action == DMRAddStatic)
+	// Toggle the saved list as it is; slots collapse only when it is shown or
+	// sent. Without two independent slots (simplex, or Timeslots limits the
+	// mode to one) a talkgroup counts on whichever slot it is saved.
+	list := dv.ToggleStatic(dv.StaticsOf(s), env.RFBothSlots && env.RFSlot == 0, slot, group, action == DMRAddStatic)
 	s = dv.SetStatics(s, list)
 	if err := mustSpec(mode.DMR).CheckEnv(env, s); err != nil {
 		return DMRStatics{}, err

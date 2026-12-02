@@ -589,7 +589,7 @@ test('reconnectLabel names the target', () => {
   assert.equal(reconnectLabel({ targetLabel: 'Talkgroup' } as ModeInfo, { id: '92' }), 'Reconnect TG 92');
   assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301', name: 'M17-123' }), 'Reconnect M17-123');
   assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301' }), 'Reconnect 12301');
-  assert.equal(reconnectLabel({ targetLabel: 'Node' } as ModeInfo, { id: '1999', name: 'W1AW' }), 'Reconnect 1999');
+  assert.equal(reconnectLabel({ targetLabel: 'Node' } as ModeInfo, { id: '1999', name: 'N0CALL' }), 'Reconnect 1999');
   assert.equal(reconnectLabel(undefined, undefined), 'Reconnect');
 });
 
