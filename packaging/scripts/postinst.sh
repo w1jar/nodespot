@@ -205,7 +205,7 @@ first_install_message() {
 	fi
 	printf '\n%snodespot: installed.%s\n' "$G" "$R"
 	if [ -n "$code" ]; then
-		printf 'nodespot: open the one-time setup link to create the administrator or restore a backup:\n'
+		printf 'nodespot: open the one-time setup link to create the account or restore a backup:\n'
 		printf '    %shttp://%s:%s/#/setup?code=%s%s\n' "$Y" "$ip" "$port" "$code" "$R"
 		echo "nodespot: show the code again:   sudo nodespot admin setup-code"
 	else

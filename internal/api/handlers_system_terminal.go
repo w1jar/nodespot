@@ -40,15 +40,15 @@ type TerminalOpener interface {
 
 func (s *Server) systemTerminalRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/terminal", s.authed(store.RoleAdmin, s.handleTerminalGet))
-	m.HandleFunc("PUT /api/system/terminal", s.authed(store.RoleAdmin, s.handleTerminalPut))
-	m.HandleFunc("POST /api/system/terminal/ticket", s.authed(store.RoleAdmin, s.handleTerminalTicket))
-	m.HandleFunc("GET /api/system/terminal/ws", s.authed(store.RoleAdmin, s.handleTerminalWS))
-	m.HandleFunc("GET /api/system/terminal/sessions", s.authed(store.RoleAdmin, s.handleTerminalSessions))
-	m.HandleFunc("POST /api/system/terminal/sessions/{id}/end", s.authed(store.RoleAdmin, s.handleTerminalSessionEnd))
+	m.HandleFunc("GET /api/system/terminal", s.authed(s.handleTerminalGet))
+	m.HandleFunc("PUT /api/system/terminal", s.authed(s.handleTerminalPut))
+	m.HandleFunc("POST /api/system/terminal/ticket", s.authed(s.handleTerminalTicket))
+	m.HandleFunc("GET /api/system/terminal/ws", s.authed(s.handleTerminalWS))
+	m.HandleFunc("GET /api/system/terminal/sessions", s.authed(s.handleTerminalSessions))
+	m.HandleFunc("POST /api/system/terminal/sessions/{id}/end", s.authed(s.handleTerminalSessionEnd))
 }
 
-// terminalEnabled is the admin switch (default off).
+// terminalEnabled is the switch (default off).
 func (s *Server) terminalEnabled() bool {
 	if s.d.Store == nil {
 		return false
@@ -260,7 +260,7 @@ func validTermID(id string) bool {
 	return true
 }
 
-// handleTerminalSessionEnd lets an administrator end any session, detached or
+// handleTerminalSessionEnd lets the signed-in user end any session, detached or
 // not.
 func (s *Server) handleTerminalSessionEnd(w http.ResponseWriter, r *http.Request, u store.User) {
 	op := s.terminalOpener(w)
@@ -525,7 +525,7 @@ func cleanLinuxUser(b []byte) string {
 // Browser to helper: binary messages are keyboard input (they reset the idle
 // timer); text messages are JSON control: {"type":"resize","rows","cols"} and
 // {"type":"end"}. Only an explicit end (this message, the idle and length
-// limits, a logout, the switch, an administrator) ends the session. A
+// limits, a logout, the switch, the user ending it) ends the session. A
 // WebSocket that just closes, a stream that fails and a web server that is
 // shutting down detach it: the session keeps running in its own unit.
 // Helper to browser: data frames become binary messages; a user frame names
@@ -626,7 +626,7 @@ func (s *Server) relayTerminal(ctx context.Context, ws *websocket.Conn, stream i
 			}
 			if time.Since(lastAuth) >= 5*time.Second {
 				lastAuth = time.Now()
-				if u, ok := s.d.Auth.Authenticate(req); !ok || auth.RoleRank(u.Role) < auth.RoleRank(store.RoleAdmin) {
+				if _, ok := s.d.Auth.Authenticate(req); !ok {
 					sess.end("logout")
 					return
 				}

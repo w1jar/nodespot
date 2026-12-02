@@ -25,7 +25,7 @@ func newSvc(t *testing.T) (*Service, *store.Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	if _, err := st.CreateUser("alice", "hash", store.RoleAdmin); err != nil {
+	if _, err := st.CreateUser("alice", "hash"); err != nil {
 		t.Fatal(err)
 	}
 	s := New(Options{Helper: helper.LocalBackup{Ops: ops}, Store: st, DataDir: data, Version: "1.0.0",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // First-run setup of the station, shown to an admin until the node has a callsign: the callsign, the radio channel,
+  // First-run setup of the station, shown until the node has a callsign: the callsign, the radio channel,
   // whether to ID and two optional digital IDs. The modes are set up later on the Modes page; everything else is in Settings.
   import { api } from '../lib/api';
   import { app, refreshNode } from '../lib/store.svelte';

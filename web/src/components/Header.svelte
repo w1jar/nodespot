@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, logout, isAdmin } from '../lib/store.svelte';
+  import { app, logout } from '../lib/store.svelte';
   import { router, navigate } from '../lib/router.svelte';
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, cycleTheme } from '../lib/theme.svelte';
@@ -16,8 +16,8 @@
   import { fade, fly } from 'svelte/transition';
   import NowCalling from './NowCalling.svelte';
 
-  const nav = $derived([['/', 'Dashboard'], ['/modes', 'Modes'], ['/schedules', 'Schedules'], ...(isAdmin() ? [['/settings', 'Settings']] : [])] as [string, string][]);
-  // Admin only: counts only (SSE "updates"); security updates or a reboot use the warn color.
+  const nav = $derived([['/', 'Dashboard'], ['/modes', 'Modes'], ['/schedules', 'Schedules'], ['/settings', 'Settings']] as [string, string][]);
+  // Counts only (SSE "updates"); security updates or a reboot use the warn color.
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
   const updTitle = $derived([app.updates.nodespot || app.system?.updateAvailable ? 'nodespot update' : '', app.updates.os ? `${app.updates.os} system package${app.updates.os === 1 ? '' : 's'}${app.updates.security ? ` (${app.updates.security} security)` : ''}` : '', app.updates.reboot ? 'reboot required' : ''].filter(Boolean).join(', '));
@@ -25,7 +25,7 @@
   // Phone menu: the tab row only fits from the xl breakpoint (80rem) up, so below it the tabs live in a panel.
   let open = $state(false);
   let menuBtn: HTMLButtonElement | undefined = $state();
-  const showDot = $derived(isAdmin() && (updCount > 0 || app.updates.reboot));
+  const showDot = $derived(updCount > 0 || app.updates.reboot);
   const pageName = $derived(isSettingsPath(router.path) ? 'Settings' : (nav.find(([p]) => p === router.path)?.[1] ?? ''));
   const dur = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150);
   const inSettings = $derived(isSettingsPath(router.path));
@@ -73,7 +73,7 @@
       {/each}
     </nav>
     <div class="flex items-center gap-1.5 xl:ml-auto">
-      {#if isAdmin() && (updCount > 0 || app.updates.reboot) && !app.updating}
+      {#if (updCount > 0 || app.updates.reboot) && !app.updating}
         <a href="#/settings/system/updates" class="badge hidden xl:inline-flex {updWarn ? 'text-warn' : 'text-accent'}" title={updTitle}>{app.updates.reboot && updCount === 0 ? 'Reboot needed' : `${updCount} update${updCount === 1 ? '' : 's'}`}</a>
       {/if}
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
@@ -88,7 +88,7 @@
         </button>
         {#if menu}
           <div role="menu" class="absolute right-0 mt-1 w-48 rounded border border-line bg-surface p-1 shadow-md">
-            <div class="px-3 py-1.5 text-xs text-muted">{app.user?.username} · {app.user?.role}</div>
+            <div class="px-3 py-1.5 text-xs text-muted">{app.user?.username}</div>
             <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/account'); }}>Account</button>
             <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={() => { menu = false; navigate('/settings/about'); }}>About</button>
             <button role="menuitem" class="btn w-full justify-start border-transparent" onclick={logout}><LogOut size={15} />Sign out</button>
@@ -107,7 +107,7 @@
     <div id="mobile-menu" class="absolute inset-x-0 top-full z-10 max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain border-b border-line bg-surface shadow-md xl:hidden" transition:fly={{ y: -8, duration: dur() }}>
       <div class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
         <nav class="sm:ml-auto sm:max-w-xs" aria-label="Main">
-          {#if isAdmin() && (updCount > 0 || app.updates.reboot) && !app.updating}
+          {#if (updCount > 0 || app.updates.reboot) && !app.updating}
             <a href="#/settings/system/updates" onclick={() => (open = false)} class="badge mb-1 min-h-11 w-full justify-center rounded-md text-sm {updWarn ? 'text-warn' : 'text-accent'}" title={updTitle}>{app.updates.reboot && updCount === 0 ? 'Reboot needed' : `${updCount} update${updCount === 1 ? '' : 's'}`}</a>
           {/if}
           {#each nav as [path, label]}
@@ -123,7 +123,7 @@
             <span class="flex items-center gap-2">{#if theme.value === 'dark'}<Moon size={16} />{:else if theme.value === 'light'}<Sun size={16} />{:else}<Monitor size={16} />{/if}Theme</span>
             <span class="text-xs capitalize">{theme.value}</span>
           </button>
-          <p class="flex min-h-11 items-center gap-2 px-3 text-xs text-muted"><User size={15} />{app.user?.username} · {app.user?.role}</p>
+          <p class="flex min-h-11 items-center gap-2 px-3 text-xs text-muted"><User size={15} />{app.user?.username}</p>
           <button class={item(false)} onclick={logout}><span class="flex items-center gap-2"><LogOut size={16} />Sign out</span></button>
         </div>
       </div>

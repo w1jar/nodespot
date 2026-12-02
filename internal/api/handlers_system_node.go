@@ -25,8 +25,8 @@ type nodeServiceState struct {
 
 func (s *Server) systemNodeRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/node-service", s.authed(store.RoleAdmin, s.handleNodeServiceGet))
-	m.HandleFunc("POST /api/system/node-service/restart", s.authed(store.RoleAdmin, s.handleNodeServiceRestart))
+	m.HandleFunc("GET /api/system/node-service", s.authed(s.handleNodeServiceGet))
+	m.HandleFunc("POST /api/system/node-service/restart", s.authed(s.handleNodeServiceRestart))
 }
 
 // handleNodeServiceGet reports the systemd state of nodespot-node.service.

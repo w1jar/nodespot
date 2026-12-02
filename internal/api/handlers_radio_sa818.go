@@ -20,8 +20,8 @@ type SA818SerialHost interface {
 
 func (s *Server) radioSA818Routes() {
 	m := s.mux
-	m.HandleFunc("GET /api/radio/sa818/serial", s.authed(store.RoleAdmin, s.handleSA818SerialCheck))
-	m.HandleFunc("POST /api/radio/sa818/serial/prepare", s.authed(store.RoleAdmin, s.handleSA818SerialPrepare))
+	m.HandleFunc("GET /api/radio/sa818/serial", s.authed(s.handleSA818SerialCheck))
+	m.HandleFunc("POST /api/radio/sa818/serial/prepare", s.authed(s.handleSA818SerialPrepare))
 }
 
 func (s *Server) sa818SerialHost(w http.ResponseWriter) SA818SerialHost {

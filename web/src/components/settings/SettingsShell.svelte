@@ -1,21 +1,19 @@
 <script lang="ts">
   import { router } from '../../lib/router.svelte';
-  import { app, isAdmin } from '../../lib/store.svelte';
+  import { app } from '../../lib/store.svelte';
   import { settingsRoute } from '../../lib/sysnav';
-  import { groups, defaultFor, visibleGroups, visibleTabs } from './sections';
+  import { groups, defaultGroup, visibleTabs } from './sections';
 
-  const admin = $derived(isAdmin());
-  const openable = $derived(visibleGroups(groups, admin));
   const route = $derived(
-    settingsRoute(router.path, openable.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultFor(admin), admin)
-      ?? { group: defaultFor(admin), tab: null },
+    settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup)
+      ?? { group: defaultGroup, tab: null },
   );
-  const grp = $derived(openable.find((g) => g.id === route.group) ?? openable[0]);
+  const grp = $derived(groups.find((g) => g.id === route.group) ?? groups[0]);
   const tabs = $derived(visibleTabs(grp));
   const tab = $derived(grp.tabs?.find((t) => t.id === route.tab));
   // Updates carries the same badge as the header, on the System group and on its Updates tab.
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
-  const hasBadge = $derived(admin && (updCount > 0 || app.updates.reboot));
+  const hasBadge = $derived(updCount > 0 || app.updates.reboot);
   // Keep the active button and tab visible in the one-line rows on phones.
   $effect(() => {
     void route.group; void route.tab;
@@ -29,7 +27,7 @@
   <!-- Two bars: groups as buttons, then (tabbed groups only) a tinted strip of underlined tabs. Each row is one line and scrolls sideways on phones. -->
   <div class="border-b border-line pb-4">
     <nav class="no-scrollbar flex gap-1.5 overflow-x-auto" aria-label="Settings groups">
-      {#each openable as g (g.id)}
+      {#each groups as g (g.id)}
         <a href={'#/settings/' + g.id} aria-current={g.id === grp.id ? 'page' : undefined}
           class="btn shrink-0 whitespace-nowrap {g.id === grp.id ? 'btn-accent-outline' : ''}">
           {g.label}{#if g.id === 'system' && hasBadge}<span class="size-2 rounded-full {badgeClass}" aria-label="updates available"></span>{/if}

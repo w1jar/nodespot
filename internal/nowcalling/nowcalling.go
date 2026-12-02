@@ -53,7 +53,7 @@ type Call struct {
 	Target     string `json:"target,omitempty"`
 	TargetName string `json:"targetName,omitempty"`
 	// Via is "rf" for a talker on the node's own radio (a handheld on the
-	// MMDVM modem), empty for a network talker. Slot is the DMR slot of
+	// MMDVM modem), "local" for a station on an analog radio, empty for a network talker. Slot is the DMR slot of
 	// an RF call.
 	Via  string `json:"via,omitempty"`
 	Slot int    `json:"slot,omitempty"`

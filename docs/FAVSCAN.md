@@ -4,7 +4,7 @@ Status: implemented in 1.1.10 (package `internal/favstats`, API in `docs/API.md`
 
 ## As built (1.1.10)
 
-- The on/off switch is a "Scan" checkbox (a toggle button since beta.11) in the Favorites header on the dashboard (operators and admins, like the other favorites controls; viewers see "Scan on" and the values). Setting `favstats.enabled`, default off, `PUT /api/favorites/scan`. Its tooltip says "Show activity for favorite nodes from stats.allstarlink.org". The header also shows "updated Ns ago", or "rate limited, retrying" during a backoff.
+- The on/off switch is a "Scan" checkbox (a toggle button since beta.11) in the Favorites header on the dashboard (like the other favorites controls). Setting `favstats.enabled`, default off, `PUT /api/favorites/scan`. Its tooltip says "Show activity for favorite nodes from stats.allstarlink.org". The header also shows "updated Ns ago", or "rate limited, retrying" during a backoff.
 - The rate is not a UI setting: `[favstats] rate` in `nodespot.conf` (default 20 requests per minute, 1..25; 10 in beta.11 and beta.12, 20 again since beta.13), and `[favstats] url` overrides the base URL.
 - Activity is a separate snapshot (`GET /api/favorites/stats`) plus the SSE event `favstats`; the favorites objects are unchanged.
 - Token bucket: capacity 4, refill at the configured rate, requests at least 2 s apart. Backoff doubles from 15 s to 5 min, honors Retry-After, and ends on the next success. A 404 for one node drops that node's values without backing off.
@@ -28,7 +28,7 @@ On real hardware the stats service answered 429 after about 10 requests at 20 pe
 - A 429 is not a sample: existing values and the "updated" time are kept.
 - Polling order: nodes never queried first, then the one queried longest ago, so a backoff cannot starve the end of the list.
 - `[favstats] log = true` (default false) writes one journal line per request: `favstats: GET node=<n> status=<code or error> took=<ms> rate=<n>/min gap=<s> retry-after=<s or ->`, plus `favstats: rate lowered to N/min after 429` and `favstats: rate raised to N/min`. Never the response body, other headers or linkedNodes data. To find the real limit, turn it on and watch for the request count before the first 429.
-- UI: the header checkbox is replaced by a "Start scan" / "Scanning" toggle button (viewers see a "Scan on" / "Scan off" badge), and during a backoff the status reads "rate limited, retrying in Ns".
+- UI: the header checkbox is replaced by a "Start scan" / "Scanning" toggle button, and during a backoff the status reads "rate limited, retrying in Ns".
 
 ## Original design (2026-11-15)
 

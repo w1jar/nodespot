@@ -93,6 +93,12 @@ test('strip state and idle line', () => {
   assert.match(ariaLabel(talk, Date.parse(base.start) + 65000), /Now calling: N0CALL · Alex · Springfield, IL, BrandMeister · TG 91, 01:05/);
 });
 
+test('a station on an analog radio says local radio', () => {
+  const l = { ...base, via: 'local' };
+  assert.equal(sourceLabel(l), 'BrandMeister · TG 91 · local radio');
+  assert.equal(sourceShort(l), 'BrandMeister TG 91 local radio');
+});
+
 test('a call heard on the radio says via RF', () => {
   const rf = { ...base, via: 'rf', slot: 2 };
   assert.equal(sourceLabel(rf), 'BrandMeister · TG 91 · via RF');

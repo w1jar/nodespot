@@ -3,7 +3,7 @@
   // Saved in station.display with its own Save: the node applies a save at once, with no restart (only turning I2C on needs a reboot).
   // The card starts from the station as saved now and changes only `display`, so the other Radio settings are kept.
   import { api } from '../../lib/api';
-  import { isAdmin, refreshNode } from '../../lib/store.svelte';
+  import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import {
     DISPLAY_ADDRESSES, DISPLAY_BRIGHTNESS, DISPLAY_CONTROLLERS, DISPLAY_IDLE_ACTIONS, DISPLAY_TYPES, MAX_DISPLAY_BUS, MAX_IDLE_MINUTES,
@@ -14,7 +14,6 @@
   import type { DisplayConfig, DisplayStatus, I2CDeviceCheck, I2CPrepareResult } from '../../lib/types';
 
   let { onsaved }: { onsaved?: () => void } = $props();
-  const admin = $derived(isAdmin());
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   let saved = $state<DisplayConfig | undefined>(undefined), loaded = $state(false), mmdvm = $state(false);
   let f = $state<DisplayForm>(displayForm(undefined));
@@ -79,7 +78,7 @@
 
   {#if loaded}
     <form class="space-y-4" onsubmit={save}>
-      <fieldset class="space-y-4" disabled={!admin}>
+      <fieldset class="space-y-4">
         <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={f.enabled} data-testid="display-enabled" /><span>Use the display<span class="block text-xs text-muted">Off by default. Applies at once.</span></span></label>
 
         <div>
@@ -160,7 +159,7 @@
       </fieldset>
 
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
-      {#if admin}
+      
         <div class="flex flex-wrap items-center gap-2">
           <button class="btn btn-primary btn-sm" type="submit" disabled={!!busy || !dirty} data-testid="display-save">{busy === 'save' ? 'Saving…' : 'Save'}</button>
           <button class="btn btn-sm btn-bad-outline" type="button" disabled={!!busy || !dirty} onclick={() => { f = displayForm(saved); err = ''; }}>Revert</button>
@@ -172,7 +171,7 @@
         {:else}
           <p class="text-xs text-muted">If the picture is shifted or garbled, switch the chip. The test pattern needs the display to be on and saved. Prepare I2C turns the Pi's I2C bus on and loads its driver at boot; it changes nothing when that is done, and a reboot is needed once.</p>
         {/if}
-      {/if}
+      
     </form>
   {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 </section>

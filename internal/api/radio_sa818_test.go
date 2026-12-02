@@ -34,14 +34,6 @@ func TestSA818SerialRoutes(t *testing.T) {
 	if len(aud) == 0 || aud[0].Action != "radio.sa818.serial.prepare" {
 		t.Fatalf("audit %+v", aud)
 	}
-	for _, role := range []string{"op", "viewer"} {
-		if code := e.do(role, "POST", "/api/radio/sa818/serial/prepare", nil, nil); code != 403 {
-			t.Errorf("%s prepare: %d", role, code)
-		}
-		if code := e.do(role, "GET", "/api/radio/sa818/serial", nil, nil); code != 403 {
-			t.Errorf("%s check: %d", role, code)
-		}
-	}
 }
 
 func TestSA818SerialUnavailable(t *testing.T) {

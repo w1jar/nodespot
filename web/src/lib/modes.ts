@@ -572,7 +572,7 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
   return { ...(m?.settings?.values ?? {}), codec };
 }
 
-// ---- Hidden modes (Settings.hiddenModes): an admin hides modes nobody here uses. Hiding never touches a mode's settings,
+// ---- Hidden modes (Settings.hiddenModes): you hide modes nobody here uses. Hiding never touches a mode's settings,
 // favorites or schedules.
 
 /** The modes the Modes row shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */

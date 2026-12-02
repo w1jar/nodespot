@@ -150,7 +150,7 @@ type ListStatus struct {
 	Error   string `json:"error,omitempty"`
 }
 
-// Status is what the admin sees.
+// Status is what the page shows.
 type Status struct {
 	Busy  bool                  `json:"busy,omitempty"`
 	Lists map[string]ListStatus `json:"lists"`
@@ -513,7 +513,7 @@ func (m *Manager) RefreshIfMissing(mode string) bool {
 	return missing
 }
 
-// Refresh downloads the lists now (the admin's button). It waits, is
+// Refresh downloads the lists now (the button on the page). It waits, is
 // refused while another refresh runs (ErrBusy) or when the last manual one
 // was less than ManualEvery ago (ErrTooSoon), and while digital modes are off.
 func (m *Manager) Refresh(ctx context.Context) error {
@@ -533,7 +533,7 @@ func (m *Manager) Refresh(ctx context.Context) error {
 	m.mu.Unlock()
 	err := m.refresh(ctx, true)
 	if err != nil && !errors.Is(err, ErrBusy) {
-		// A refresh that got nothing does not count: the admin may try again
+		// A refresh that got nothing does not count: the user may try again
 		// at once (the network was down, say).
 		m.mu.Lock()
 		n := 0

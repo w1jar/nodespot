@@ -34,7 +34,7 @@
   $effect(() => { if (st?.enabled && st.available) loadSessions(); else sessions = []; });
 
   // Keep the list current while nothing is open here: sessions detach and end
-  // on the server (a restart of the helper, another tab, another administrator).
+  // on the server (a restart of the helper, or another tab).
   // A tick is skipped while a fetch is running.
   const POLL_MS = 5000;
   const live = $derived(!!(st?.enabled && st.available) && phase !== 'open' && phase !== 'connecting');
@@ -181,7 +181,7 @@
   <div class="flex items-center justify-between gap-3">
     <div>
       <h3 class="text-base font-semibold">Browser terminal</h3>
-      <p class="text-sm text-muted">A login prompt on this node, in the browser. It asks for a Linux account name and password; no root shell is handed out. Administrators only. Keystrokes are never recorded; each session's start and end are in the audit log.</p>
+      <p class="text-sm text-muted">A login prompt on this node, in the browser. It asks for a Linux account name and password; no root shell is handed out. Keystrokes are never recorded; each session's start and end are in the audit log.</p>
     </div>
     {#if st}<Toggle checked={st.enabled} disabled={busy || !st.available} label="Allow the browser terminal" onchange={toggle} />{/if}
   </div>
@@ -213,7 +213,7 @@
       <ul class="space-y-1 text-sm" aria-label="Open terminal sessions">
         {#each sessions as s (s.id)}
           <li class="flex flex-wrap items-center gap-2">
-            <span class="mr-auto">{s.owner || 'unknown'}{s.linuxUser ? ` as ${s.linuxUser}` : ''}, started {when(s.started)}, {s.attached ? 'open in a window' : 'detached'}{s.mine ? '' : ' (another administrator)'}</span>
+            <span class="mr-auto">{s.owner || 'unknown'}{s.linuxUser ? ` as ${s.linuxUser}` : ''}, started {when(s.started)}, {s.attached ? 'open in a window' : 'detached'}{s.mine ? '' : ' (started by another account)'}</span>
             {#if s.mine && !s.attached && phase !== 'open' && phase !== 'connecting'}<button class="btn btn-sm" onclick={() => start(s.id)}>Reattach</button>{/if}
             <button class="btn btn-sm" onclick={() => endSession(s.id)}>End</button>
           </li>

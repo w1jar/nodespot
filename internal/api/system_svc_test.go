@@ -56,19 +56,13 @@ func (f *fakeSvcSys) WebPortSet(ctx context.Context, action string) (helper.WebP
 	return f.WebPortStatus(ctx)
 }
 
-func TestSvcRoles(t *testing.T) {
+func TestSvcRequireLogin(t *testing.T) {
 	e := newEnv(t, opts{sysHost: newFakeSvcSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/asl-services"}, {"PUT", "/api/system/asl-services/cockpit"},
 		{"GET", "/api/system/web-port"}, {"PUT", "/api/system/web-port"},
 	} {
-		for _, role := range []string{"op", "viewer"} {
-			var body any
-			if ep[0] == "PUT" {
-				body = map[string]any{"action": "disable"}
-			}
-			expectErr(t, e, role, ep[0], ep[1], body, 403, "forbidden")
-		}
+		expectErr(t, e, "", ep[0], ep[1], map[string]any{}, 401, "unauthorized")
 	}
 }
 

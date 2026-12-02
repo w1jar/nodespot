@@ -61,46 +61,6 @@ type updInfo struct {
 	Checked    *string `json:"checked"`
 }
 
-func TestUpdatesAdminOnly(t *testing.T) {
-	fh := &fakeHelper{st: helper.Status{Installed: "0.2.0", Candidate: "0.3.0", Upgradable: true, Job: "idle"}}
-	e := newEnv(t, opts{updates: updates.New(fh, "0.2.0", func(context.Context, string, bool) (updates.Notes, error) {
-		return updates.Notes{Version: "0.3.0", Notes: "- better things"}, nil
-	})})
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/updates", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/updates/check", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/updates/apply", nil, 403, "forbidden")
-		expectErr(t, e, role, "PUT", "/api/updates/channel", map[string]string{"channel": "beta"}, 403, "forbidden")
-	}
-	if fh.applies != 0 {
-		t.Fatal("apply reached helper for non-admin")
-	}
-	var in updInfo
-	if c := e.do("admin", "GET", "/api/updates", nil, &in); c != 200 {
-		t.Fatalf("get: %d", c)
-	}
-	// nothing checked yet: GET is cached state only
-	if !in.Available || in.Installed != "0.2.0" || in.Candidate != "" || in.Upgradable || in.Notes != nil || in.Checked != nil {
-		t.Fatalf("%+v", in)
-	}
-	in = updInfo{}
-	if c := e.do("admin", "POST", "/api/updates/check", nil, &in); c != 200 || in.Checked == nil || in.Candidate != "0.3.0" || !in.Upgradable || in.Notes == nil || *in.Notes != "- better things" {
-		t.Fatalf("check: %d %+v", c, in)
-	}
-	in = updInfo{}
-	if c := e.do("admin", "POST", "/api/updates/apply", nil, &in); c != 202 || in.Job != "running" {
-		t.Fatalf("apply: %d %+v", c, in)
-	}
-	// the cached flag shows up in /api/system
-	var sys struct {
-		UpdateAvailable bool   `json:"updateAvailable"`
-		UpdateVersion   string `json:"updateVersion"`
-	}
-	if c := e.do("viewer", "GET", "/api/system", nil, &sys); c != 200 || !sys.UpdateAvailable || sys.UpdateVersion != "0.3.0" {
-		t.Fatalf("system: %d %+v", c, sys)
-	}
-}
-
 func TestUpdatesUnavailable(t *testing.T) {
 	// no manager at all
 	e := newEnv(t, opts{})
@@ -189,10 +149,6 @@ func TestUpdatesDevBuilds(t *testing.T) {
 		return updates.DevBuild{}, helper.ErrDevNotFound
 	}
 	e := newEnv(t, opts{updates: m})
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/updates/dev?commit=a6c6ce2", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/updates/dev", map[string]string{"commit": "a6c6ce2"}, 403, "forbidden")
-	}
 	for _, c := range []string{"", "a6c6ce", "xyz1234", "a6c6ce2;ls", strings.Repeat("a", 41)} {
 		expectErr(t, e, "admin", "GET", "/api/updates/dev?commit="+c, nil, 400, "bad_request")
 		expectErr(t, e, "admin", "POST", "/api/updates/dev", map[string]string{"commit": c}, 400, "bad_request")

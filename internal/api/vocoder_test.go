@@ -136,17 +136,6 @@ func TestVocoderInstallErrors(t *testing.T) {
 	}
 }
 
-func TestVocoderAdminOnly(t *testing.T) {
-	e, vs := newVocoderEnv(t, helper.VocoderStatus{Supported: true})
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/vocoder", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/vocoder/install", nil, 403, "forbidden")
-	}
-	if vs.installs != 0 {
-		t.Fatal("a non-admin started the install")
-	}
-}
-
 func TestVocoderUnavailable(t *testing.T) {
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/vocoder", nil, 503, "system_unavailable")

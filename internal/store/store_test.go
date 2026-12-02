@@ -33,7 +33,7 @@ func TestMigrationsIdempotent(t *testing.T) {
 	if v != len(migrations) {
 		t.Fatalf("version %d", v)
 	}
-	s.CreateUser("a", "h", RoleAdmin)
+	s.CreateUser("a", "h")
 	s.Close()
 	s, err = Open(p)
 	if err != nil {
@@ -50,27 +50,30 @@ func TestMigrationsIdempotent(t *testing.T) {
 
 func TestUsers(t *testing.T) {
 	s := open(t)
-	u, err := s.CreateUser("Alice", "hash", RoleAdmin)
+	u, err := s.CreateUser("Alice", "hash")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.CreateUser("alice", "x", RoleViewer); !errors.Is(err, ErrExists) {
+	// The node has one account: a second one is refused, whatever its name.
+	if _, err := s.CreateUser("alice", "x"); !errors.Is(err, ErrExists) {
 		t.Fatalf("want ErrExists got %v", err)
+	}
+	if _, err := s.CreateUser("bob", "x"); !errors.Is(err, ErrExists) {
+		t.Fatalf("second account: want ErrExists got %v", err)
+	}
+	if n, _ := s.CountUsers(); n != 1 {
+		t.Fatal("users", n)
 	}
 	got, err := s.UserByName("ALICE")
 	if err != nil || got.ID != u.ID || got.PWHash != "hash" {
 		t.Fatal(got, err)
 	}
-	r, h := RoleOperator, "h2"
-	if err := s.UpdateUser(u.ID, &r, &h); err != nil {
+	if err := s.UpdateUserPassword(u.ID, "h2"); err != nil {
 		t.Fatal(err)
 	}
 	got, _ = s.UserByID(u.ID)
-	if got.Role != RoleOperator || got.PWHash != "h2" {
+	if got.PWHash != "h2" {
 		t.Fatal(got)
-	}
-	if n, _ := s.CountAdmins(); n != 0 {
-		t.Fatal("admins", n)
 	}
 	l, _ := s.ListUsers()
 	if len(l) != 1 || l[0].PWHash != "" {
@@ -79,20 +82,109 @@ func TestUsers(t *testing.T) {
 	if _, err := s.UserByName("nobody"); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
-	if err := s.UpdateUser(999, &r, nil); !errors.Is(err, ErrNotFound) {
+	if err := s.UpdateUserPassword(999, "h"); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
 	}
-	if err := s.DeleteUser(u.ID); err != nil {
+}
+
+// rawUser inserts an account the way a database of an earlier version holds
+// it (several accounts, with roles).
+func rawUser(t *testing.T, s *Store, id int64, name, role string) {
+	t.Helper()
+	if _, err := s.db.Exec(`INSERT INTO users(id,username,pw_hash,role,created) VALUES (?,?,?,?,?)`, id, name, "h", role, 1000+id); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.DeleteUser(u.ID); !errors.Is(err, ErrNotFound) {
+}
+
+func TestEnforceSingleAccount(t *testing.T) {
+	s := open(t)
+	rawUser(t, s, 1, "viewer1", "viewer")
+	rawUser(t, s, 2, "boss", "admin")
+	rawUser(t, s, 3, "op", "operator")
+	rawUser(t, s, 4, "boss2", "admin")
+	now := time.Now()
+	for i, id := range []int64{1, 2, 3, 4} {
+		if err := s.CreateSession("tok"+string(rune('a'+i)), id, now.Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	n, err := s.EnforceSingleAccount()
+	if err != nil || n != 3 {
+		t.Fatalf("removed %d, %v", n, err)
+	}
+	l, _ := s.ListUsers()
+	if len(l) != 1 || l[0].Username != "boss" || l[0].ID != 2 {
+		t.Fatalf("the oldest administrator stays: %v", l)
+	}
+	for i, want := range []bool{false, true, false, false} {
+		_, _, err := s.SessionByHash("tok"+string(rune('a'+i)), now)
+		if (err == nil) != want {
+			t.Fatalf("session %d: valid=%v want %v", i, err == nil, want)
+		}
+	}
+	// A former viewer-style session is gone for good.
+	if _, _, err := s.SessionByHash("toka", now); !errors.Is(err, ErrNotFound) {
+		t.Fatal("viewer session survived")
+	}
+	if n, err := s.EnforceSingleAccount(); err != nil || n != 0 {
+		t.Fatalf("second run removed %d, %v", n, err)
+	}
+	if _, err := s.CreateUser("again", "h"); !errors.Is(err, ErrExists) {
 		t.Fatal(err)
+	}
+}
+
+func TestEnforceSingleAccountNoAdmin(t *testing.T) {
+	s := open(t)
+	if n, err := s.EnforceSingleAccount(); err != nil || n != 0 {
+		t.Fatalf("empty: %d, %v", n, err)
+	}
+	rawUser(t, s, 5, "late", "viewer")
+	rawUser(t, s, 3, "first", "operator")
+	if n, err := s.EnforceSingleAccount(); err != nil || n != 1 {
+		t.Fatalf("removed %d, %v", n, err)
+	}
+	l, _ := s.ListUsers()
+	if len(l) != 1 || l[0].Username != "first" {
+		t.Fatal(l)
+	}
+	var role string
+	if err := s.db.QueryRow(`SELECT role FROM users WHERE id=3`).Scan(&role); err != nil || role != "admin" {
+		t.Fatalf("role %q, %v", role, err)
+	}
+}
+
+// Opening a database file that holds several accounts (an install of an
+// earlier version, or a restored backup) applies the rule.
+func TestOpenEnforcesSingleAccount(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "n.db")
+	s, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawUser(t, s, 1, "viewer1", "viewer")
+	rawUser(t, s, 2, "boss", "admin")
+	if err := s.CreateSession("t1", 1, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	l, _ := s.ListUsers()
+	if len(l) != 1 || l[0].Username != "boss" {
+		t.Fatal(l)
+	}
+	if _, _, err := s.SessionByHash("t1", time.Now()); !errors.Is(err, ErrNotFound) {
+		t.Fatal("session of a deleted account survived")
 	}
 }
 
 func TestSessions(t *testing.T) {
 	s := open(t)
-	u, _ := s.CreateUser("bob", "h", RoleViewer)
+	u, _ := s.CreateUser("bob", "h")
 	now := time.Now()
 	if err := s.CreateSession("th", u.ID, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -123,7 +215,7 @@ func TestSessions(t *testing.T) {
 		t.Fatal("kept session removed")
 	}
 	// cascade
-	s.DeleteUser(u.ID)
+	s.db.Exec(`DELETE FROM users WHERE id=?`, u.ID)
 	if _, _, err := s.SessionByHash("th", now); !errors.Is(err, ErrNotFound) {
 		t.Fatal("cascade failed")
 	}

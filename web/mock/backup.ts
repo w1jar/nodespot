@@ -1,7 +1,7 @@
 // In-memory backup and restore for `npm run dev:mock` (docs/BACKUP.md, /api/backup/*, /api/restore/*). Dev only.
 import type { ServerResponse } from 'node:http';
 
-type User = { username: string; role: string } | undefined;
+type User = { username: string } | undefined;
 type Ctx = {
   m: string; p: string; body: any; raw: string; res: ServerResponse; user: User; setupNeeded: boolean; setupDone: () => void;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void; restart: () => void;
@@ -15,7 +15,7 @@ const preview = () => ({
   backup: { hostname: 'node-demo', created: new Date(Date.now() - 3 * 86400e3).toISOString(), createdBy: 'admin', nodespotVersion: '1.0.0', arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL', channel: 'stable' },
   node: { arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL' },
   warnings: [{ code: 'secrets_missing', message: 'The backup has no mode passwords. Set them up again after the restore.' }],
-  users: [{ username: 'admin', role: 'admin' }, { username: 'op', role: 'operator' }, { username: 'guest', role: 'viewer' }],
+  users: [{ username: 'admin' }],
   favorites: 5,
   schedules: 2,
   checklist: [
@@ -32,13 +32,11 @@ const preview = () => ({
 export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, body, json, err, restart }: Ctx): boolean {
   if (p === '/backup/info' && m === 'GET') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
-    if (user.role !== 'admin') return err(403, 'forbidden', 'forbidden'), true;
     json(200, { node: true, secrets: true, sa818: true });
     return true;
   }
   if (p === '/backup' && m === 'POST') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
-    if (user.role !== 'admin') return err(403, 'forbidden', 'forbidden'), true;
     const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
     res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip');
     res.setHeader('Content-Disposition', `attachment; filename="nodespot-backup-node-demo-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.tar.gz"`);
@@ -49,7 +47,7 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
     const field = (n: string) => new RegExp(`name="${n}"\\r\\n\\r\\n([^\\r]*)\\r\\n`).exec(raw)?.[1];
     const code = field('code'), pw = field('password');
     if (code !== undefined) { if (!setupNeeded || code !== MOCK_CODE) return err(403, 'wrong setup code (mock: 123456)', 'bad_setup_code'), true; }
-    else if (!user || user.role !== 'admin') return err(user ? 403 : 401, 'forbidden', 'forbidden'), true;
+    else if (!user) return err(401, 'unauthorized', 'unauthorized'), true;
     else if (pw !== MOCK_PASSWORD) return err(403, 'wrong password (mock: pass)', 'bad_password'), true;
     const name = /filename="([^"]*)"/.exec(raw)?.[1] ?? '';
     if (/bad/i.test(name)) return err(400, 'not a valid backup', 'bad_backup'), true;

@@ -38,8 +38,8 @@ type VocoderJSON struct {
 
 func (s *Server) vocoderRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/vocoder", s.authed(store.RoleAdmin, s.handleVocoderGet))
-	m.HandleFunc("POST /api/vocoder/install", s.authed(store.RoleAdmin, s.handleVocoderInstall))
+	m.HandleFunc("GET /api/vocoder", s.authed(s.handleVocoderGet))
+	m.HandleFunc("POST /api/vocoder/install", s.authed(s.handleVocoderInstall))
 }
 
 // vocoderHost returns the helper as a VocoderHost or answers 503.

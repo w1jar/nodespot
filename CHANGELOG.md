@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.1] - 2026-12-02
+
+### Added
+- Local transmissions on an analog node show in Now calling and Last heard under the station callsign (or "Local radio" with none set), marked "local radio", with the mode and the tuned target. An analog radio sends no ID, so anyone keying the receiver is listed under the station callsign. A node with an MMDVM hat is unchanged (its RF calls show "via RF").
+- docs/KNOWN_ISSUES.md lists known issues. The first: on an analog node a reply goes to the tuned talkgroup, so a call heard on a static DMR+ talkgroup cannot be answered, and with only statics and nothing tuned a key-up is sent nowhere.
+
+### Changed
+- The node has one account with full access. Roles (admin, operator, viewer) and the Users page are gone: whoever is signed in can do everything, and Setup refuses to create a second account.
+- On upgrade, and when a backup is restored, the oldest administrator is kept and every other account is deleted and signed out.
+- The `role` field is gone from the API, and the user endpoints (`GET`/`POST /api/users`, `PUT`/`DELETE /api/users/{id}`) are removed. Login, logout, setup, `/api/me` and changing your own password stay. See docs/API.md.
+
 ## [1.1.0] - 2026-12-02
 
 ### Added

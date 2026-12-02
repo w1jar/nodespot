@@ -55,7 +55,7 @@ func (s *Server) handleFavStats(w http.ResponseWriter, r *http.Request, _ store.
 	writeJSON(w, 200, s.d.FavStats.Snapshot())
 }
 
-// handleFavScan switches the scan on or off (operators and admins, like the
+// handleFavScan switches the scan on or off (like the
 // other favorites controls).
 func (s *Server) handleFavScan(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {

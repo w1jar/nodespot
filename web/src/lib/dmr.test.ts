@@ -3,11 +3,10 @@ import assert from 'node:assert/strict';
 import { dmrDuplex, dmrSlot, dmrStaticAvailable } from './dmr.ts';
 
 describe('DMR+ static helpers', () => {
-  it('shows for administrators on DMR+ only', () => {
-    assert.equal(dmrStaticAvailable({ name: 'dmr' }, true), true);
-    assert.equal(dmrStaticAvailable({ name: 'dmr' }, false), false);
-    assert.equal(dmrStaticAvailable({ name: 'bm' }, true), false);
-    assert.equal(dmrStaticAvailable(undefined, true), false);
+  it('shows on DMR+ only', () => {
+    assert.equal(dmrStaticAvailable({ name: 'dmr' }), true);
+    assert.equal(dmrStaticAvailable({ name: 'bm' }), false);
+    assert.equal(dmrStaticAvailable(undefined), false);
   });
   it('keeps the slot on a duplex hat and uses TS2 otherwise', () => {
     assert.equal(dmrSlot(true, 1), 1);

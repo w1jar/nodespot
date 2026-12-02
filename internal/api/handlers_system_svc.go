@@ -21,10 +21,10 @@ type SvcHost interface {
 
 func (s *Server) systemSvcRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/asl-services", s.authed(store.RoleAdmin, s.handleSvcGet))
-	m.HandleFunc("PUT /api/system/asl-services/{scope}", s.authed(store.RoleAdmin, s.handleSvcPut))
-	m.HandleFunc("GET /api/system/web-port", s.authed(store.RoleAdmin, s.handleWebPortGet))
-	m.HandleFunc("PUT /api/system/web-port", s.authed(store.RoleAdmin, s.handleWebPortPut))
+	m.HandleFunc("GET /api/system/asl-services", s.authed(s.handleSvcGet))
+	m.HandleFunc("PUT /api/system/asl-services/{scope}", s.authed(s.handleSvcPut))
+	m.HandleFunc("GET /api/system/web-port", s.authed(s.handleWebPortGet))
+	m.HandleFunc("PUT /api/system/web-port", s.authed(s.handleWebPortPut))
 }
 
 // svcHost returns the helper as an SvcHost or answers 503.

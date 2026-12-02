@@ -37,10 +37,6 @@ func TestModemStatusAndReset(t *testing.T) {
 	if len(aud) == 0 || aud[0].Action != "radio.modem.reset" {
 		t.Fatalf("audit %+v", aud)
 	}
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/radio/modem", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/radio/modem/reset", nil, 403, "forbidden")
-	}
 }
 
 // Without the mmdvm preset there is no modem to reset.
@@ -72,10 +68,6 @@ func TestRFPrepareRoutes(t *testing.T) {
 	var chk helper.RFDeviceCheck
 	if c := e.do("admin", "GET", "/api/radio/device-check", nil, &chk); c != 200 || chk.LinkTarget != "ttyAMA0" {
 		t.Fatalf("%d %+v", c, chk)
-	}
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "POST", "/api/radio/prepare", nil, 403, "forbidden")
-		expectErr(t, e, role, "GET", "/api/radio/device-check", nil, 403, "forbidden")
 	}
 	if fs.got() != "rf-prepare" {
 		t.Fatalf("a refused call reached the helper: %q", fs.got())

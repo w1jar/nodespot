@@ -66,19 +66,13 @@ func (f *fakeWifiSys) WifiHotspotSet(_ context.Context, on bool, delay int) (hel
 	return f.status, nil
 }
 
-func TestWifiRoles(t *testing.T) {
+func TestWifiRequireLogin(t *testing.T) {
 	e := newEnv(t, opts{sysHost: newFakeWifiSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/wifi"}, {"POST", "/api/system/wifi/scan"}, {"POST", "/api/system/wifi/networks"},
 		{"DELETE", "/api/system/wifi/networks/" + wifiIDA}, {"PUT", "/api/system/wifi/order"}, {"PUT", "/api/system/wifi/hotspot"},
 	} {
-		for _, role := range []string{"op", "viewer"} {
-			var body any
-			if ep[0] == "POST" || ep[0] == "PUT" {
-				body = map[string]any{}
-			}
-			expectErr(t, e, role, ep[0], ep[1], body, 403, "forbidden")
-		}
+		expectErr(t, e, "", ep[0], ep[1], map[string]any{}, 401, "unauthorized")
 	}
 }
 

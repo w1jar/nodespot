@@ -153,12 +153,12 @@ func parseID(s string) uint32 {
 
 func (s *Server) nowCallingRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/nowcalling", s.authed(store.RoleViewer, s.handleNowCalling))
-	m.HandleFunc("GET /api/dv/userlist", s.authed(store.RoleAdmin, s.handleUserListGet))
-	m.HandleFunc("PUT /api/dv/userlist", s.authed(store.RoleAdmin, s.handleUserListSet))
-	m.HandleFunc("GET /api/dv/hamdb", s.authed(store.RoleAdmin, s.handleHamDBGet))
-	m.HandleFunc("PUT /api/dv/hamdb", s.authed(store.RoleAdmin, s.handleHamDBSet))
-	m.HandleFunc("POST /api/dv/userlist/download", s.authed(store.RoleAdmin, s.handleUserListDownload))
+	m.HandleFunc("GET /api/nowcalling", s.authed(s.handleNowCalling))
+	m.HandleFunc("GET /api/dv/userlist", s.authed(s.handleUserListGet))
+	m.HandleFunc("PUT /api/dv/userlist", s.authed(s.handleUserListSet))
+	m.HandleFunc("GET /api/dv/hamdb", s.authed(s.handleHamDBGet))
+	m.HandleFunc("PUT /api/dv/hamdb", s.authed(s.handleHamDBSet))
+	m.HandleFunc("POST /api/dv/userlist/download", s.authed(s.handleUserListDownload))
 }
 
 func (s *Server) handleNowCalling(w http.ResponseWriter, _ *http.Request, _ store.User) {

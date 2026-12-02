@@ -1,5 +1,4 @@
-export type Role = 'admin' | 'operator' | 'viewer';
-export interface User { id: number; username: string; role: Role }
+export interface User { id: number; username: string }
 /** An AllStar node list entry (favorites and calls of the AllStar mode). */
 export interface NodeInfo { node: string; callsign: string; description: string; location: string }
 /** One EchoLink station from GET /api/echolink/search. */
@@ -150,7 +149,7 @@ export interface ModeField {
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }
-/** One mode of GET /api/modes. Operators and viewers get no fields, settings or secretsSet. */
+/** One mode of GET /api/modes. */
 /** A DMR+ static talkgroup on a slot. */
 export interface DMRStatic { slot: number; group: number }
 
@@ -163,9 +162,9 @@ export interface ModeInfo {
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
-  /** Keys of the required fields that have no value and no station fallback (admins). */
+  /** Keys of the required fields that have no value and no station fallback. */
   missing?: string[];
-  /** Non-blocking remarks on the saved settings (admins), such as DMR on a BrandMeister master with no MMDVM hat. */
+  /** Non-blocking remarks on the saved settings, such as DMR on a BrandMeister master with no MMDVM hat. */
   warnings?: string[];
   /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
   hat?: boolean;
@@ -192,7 +191,7 @@ export interface ModeInfo {
   active: boolean; status?: ModeStatus; error?: string;
 }
 
-/** GET /api/vocoder and POST /api/vocoder/install (admin). */
+/** GET /api/vocoder and POST /api/vocoder/install. */
 export interface Vocoder {
   installed: boolean; active: boolean; needed: string[]; supported: boolean; reason?: string;
   /** The install job: absent when none ran, else running, done or failed. */
@@ -201,7 +200,7 @@ export interface Vocoder {
   jobStarted?: string;
 }
 
-/** GET and PUT /api/station (admin). */
+/** GET and PUT /api/station. */
 /** station.id: the station ID sent on the radio. Unset or 0 is the node's default. Unknown keys survive a save. */
 export interface StationId {
   enabled?: boolean; intervalS?: number; tailWindowS?: number; endQuietS?: number;
@@ -268,7 +267,7 @@ export interface MMDVMConfig {
   voiceLevelDb?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
-/** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */
+/** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */
 export interface ModemInfo {
   configured: boolean; running: boolean; connected: boolean; device: string; baud: number; detectOnly: boolean;
   protocol?: number; description?: string; board?: string; firmware?: string; buildDate?: string;
@@ -288,9 +287,9 @@ export interface ModemInfo {
 /** The call being received from RF. */
 export interface ModemCall { slot: number; src: number; dst: number; private?: boolean; since: string }
 export interface RFUnit { name: string; present: boolean; active: boolean; enabled: boolean; disabled: boolean; error?: string }
-/** POST /api/radio/prepare (admin). */
+/** POST /api/radio/prepare. */
 export interface RFPrepareResult { model: string; changes: string[]; units: RFUnit[]; rebootNeeded: boolean; reasons?: string[] }
-/** GET /api/radio/device-check (admin): the hat's serial port. */
+/** GET /api/radio/device-check: the hat's serial port. */
 export interface RFDeviceCheck {
   model: string; pi: boolean; device: string; linkTarget?: string; exists: boolean; owner?: string; group?: string; mode?: string;
   nodeAccess: boolean; uartEnabled: boolean; btDisabled: boolean; consoleOnUart: boolean; consoleRunning: boolean;
@@ -305,7 +304,7 @@ export interface I2CDeviceCheck {
   model: string; pi: boolean; device: string; exists: boolean; owner?: string; group?: string; mode?: string;
   nodeAccess: boolean; configEnabled: boolean; address: string; found: boolean; rebootNeeded: boolean; problems?: string[];
 }
-/** POST /api/display/prepare (admin): what turning the I2C bus on changed. */
+/** POST /api/display/prepare: what turning the I2C bus on changed. */
 export interface I2CPrepareResult { model: string; changes: string[]; rebootNeeded: boolean; reasons?: string[] }
 /** A Nextion serial screen (station.display.nextion). Unset values take the defaults: 9600 baud, standard layout, brightness 50, idle brightness 20, clock on. The port has no default. */
 export interface NextionConfig {
@@ -338,7 +337,7 @@ export interface DisplayConfig {
   /** "dim" or "blank". */
   idleAction?: string;
 }
-/** GET /api/display (admin). `found` is true while the display answers. */
+/** GET /api/display. `found` is true while the display answers. */
 export interface DisplayStatus {
   type?: string; enabled: boolean; found: boolean; error?: string; controller?: string; bus?: number; address?: string; testing: boolean;
   /** Nextion: the port, its speed and the layout. */
@@ -366,15 +365,15 @@ export interface Sa818Last { squelch: number; volume: number; tail?: boolean; fi
 export interface RadioPreset { name: string; title: string; description: string; group?: string; defaults: RadioInterface }
 /** The Pi's serial port as the node saw it at startup (only without a USB serial bridge). */
 export interface RadioUART { device: string; target?: string; exists: boolean; console?: string; probed: boolean; answered: boolean; reason?: string }
-/** GET /api/radio/sa818/serial (admin): whether the Pi's serial port is ready for an SA818. */
+/** GET /api/radio/sa818/serial: whether the Pi's serial port is ready for an SA818. */
 export interface Sa818SerialCheck {
   model: string; pi: boolean; device: string; target?: string; exists: boolean; group?: string; mode?: string; nodeAccess: boolean;
   uartEnabled: boolean; consoleConfigured: boolean; consoleRunning: boolean; console?: string;
   probed: boolean; answered: boolean; probeError?: string; ready: boolean; prepared: boolean; rebootNeeded: boolean; problems?: string[];
 }
-/** POST /api/radio/sa818/serial/prepare (admin). */
+/** POST /api/radio/sa818/serial/prepare. */
 export interface Sa818SerialPrepare { model: string; method: string; changes: string[]; notes?: string[]; rebootNeeded: boolean; reasons?: string[] }
-/** GET /api/radio/info (admin). */
+/** GET /api/radio/info. */
 export interface RadioInfo {
   present: boolean; detected: boolean; chip?: string; usbId?: string; product?: string; busPath?: string; shari: boolean;
   interface: RadioInterface; preset: string; presets: RadioPreset[]; resolved?: RadioInterface; restartRequired?: boolean;
@@ -398,7 +397,7 @@ export interface RadioLevels {
 /** One row of GET /api/heard: who was heard on which mode. */
 export interface Heard {
   mode: string; callsign?: string; name?: string; place?: string; id?: number; target?: string;
-  /** "rf" when the call came in over the radio (the MMDVM hat), absent when it came from the network. */ via?: string; slot?: number;
+  /** "rf" when the call came in over the radio (the MMDVM hat), "local" for a station on an analog radio, absent when it came from the network. */ via?: string; slot?: number;
   start: string; end?: string; durationNs?: number;
 }
 
@@ -429,7 +428,7 @@ export interface About {
   version: string; nodeRunning: boolean; nodeStarted: string;
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
-/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes an admin hid from the Modes row and the pickers. */
+/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes that were hidden from the Modes row and the pickers. */
 export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
@@ -441,7 +440,7 @@ export interface RestorePreview {
   backup: { hostname: string; created: string; createdBy: string; nodespotVersion: string; arch: string; osId?: string; osCodename?: string; osName?: string; callsign: string; channel: string };
   node: { arch: string; osId?: string; osCodename?: string; osName?: string; callsign: string };
   warnings: RestoreWarning[];
-  users: { username: string; role: string }[];
+  users: { username: string }[];
   favorites: number; schedules: number;
   checklist: { item: string; value: string }[];
   radio: RestoreRadio | null;
@@ -485,7 +484,7 @@ export interface SchedulesSnapshot {
   schedules: Schedule[]; active: { id: number; start: string; end: string }[]; upcoming: ScheduleEvent[];
 }
 
-// System tab (docs/API.md "System"); all admin-only.
+// System tab (docs/API.md "System").
 export interface HostStatus { hostname: string; prettyHostname: string; os: string; hostnameAvailable: boolean; hostnamectlAvailable: boolean; hostnamectlMissing: boolean; timezone: string; ntp: boolean; ntpSynchronized: boolean; canNtp: boolean; localRtc: boolean; timeAvailable: boolean; now: string; clock: string }
 export interface HostPatch { hostname?: string; timezone?: string; ntp?: boolean }
 export interface SysLogs { unit: string; lines: number; since: string; text: string; truncated: boolean; available: boolean }
@@ -511,7 +510,7 @@ export interface WifiState {
 }
 export interface WifiScan { networks: WifiAP[]; note?: string }
 
-// System > Terminal (docs/API.md "Browser terminal"); admin only, off by default.
+// System > Terminal (docs/API.md "Browser terminal"); off by default.
 export interface TerminalStatus { enabled: boolean; available: boolean; sessions: number; maxSessions: number; idleMinutes: number; maxHours: number }
 export interface TerminalTicket { ticket: string; expiresIn: number }
 // One live terminal session (attached or detached); GET /system/terminal/sessions.
@@ -533,9 +532,9 @@ export interface NowCall {
 export interface NowCalling { current: NowCall | null; recent: NowCall[];
   /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */
   calls?: NowCall[] }
-/** The hamdb.org callsign lookup (admin, digital modes settings): off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
+/** The hamdb.org callsign lookup: off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
-/** The radioid.net user list (admin, digital modes settings). */
+/** The radioid.net user list. */
 export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */

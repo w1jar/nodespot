@@ -50,7 +50,7 @@ type env struct {
 	srv  *api.Server
 	ts   *httptest.Server
 	nl   *nodelist.DB
-	ck   map[string]string // role -> cookie header
+	ck   map[string]string // session name -> cookie header
 	clk  *fakeClock        // with opts.schedules
 	eng  *schedules.Engine // with opts.schedules
 	// modem is the node's MMDVM modem (opts.modem).
@@ -269,14 +269,10 @@ func newEnv(t *testing.T, o opts) *env {
 	e.srv, e.ts = srv, ts
 
 	if !o.noUsers {
-		for _, u := range []struct{ name, role string }{{"admin", "admin"}, {"op", "operator"}, {"viewer", "viewer"}} {
-			if _, err := st.CreateUser(u.name, testHash(u.name), u.role); err != nil {
-				t.Fatal(err)
-			}
+		if _, err := st.CreateUser("admin", testHash("admin")); err != nil {
+			t.Fatal(err)
 		}
 		e.session("admin")
-		e.session("op")
-		e.session("viewer")
 		if !o.noNode {
 			e.waitNode("running", func(n api.NodeJSON) bool { return n.Running })
 		}
@@ -350,7 +346,7 @@ func (e *env) raw(method, path string, body any, cookie string, extra map[string
 	return resp.StatusCode, b, resp.Header
 }
 
-// do performs a request as role ("" = anonymous) and decodes JSON into out.
+// do performs a request as the named session ("" = anonymous) and decodes JSON into out.
 func (e *env) do(role, method, path string, body any, out any) int {
 	e.t.Helper()
 	code, b, _ := e.raw(method, path, body, e.ck[role], nil)
@@ -407,13 +403,17 @@ func TestSetupAndSession(t *testing.T) {
 	}
 	e.ck["boss"] = cookie.Value
 	var u api.UserJSON
-	if e.do("boss", "GET", "/api/session", nil, &u) != 200 || u.Username != "boss" || u.Role != "admin" {
+	if e.do("boss", "GET", "/api/session", nil, &u) != 200 || u.Username != "boss" {
 		t.Fatalf("session: %+v", u)
 	}
 	if e.do("", "GET", "/api/setup", nil, &need) != 200 || need.Needed {
 		t.Fatal("setup still needed")
 	}
 	expectErr(t, e, "", "POST", "/api/setup", map[string]string{"code": code, "username": "x2", "password": "longpassword"}, 409, "setup_done")
+	// the user object carries no role
+	if _, raw, _ := e.raw("GET", "/api/session", nil, e.ck["boss"], nil); bytes.Contains(raw, []byte("role")) {
+		t.Fatalf("session JSON has a role: %s", raw)
+	}
 	// logout invalidates the session server-side
 	if c := e.do("boss", "POST", "/api/logout", nil, nil); c != 204 {
 		t.Fatal(c)
@@ -429,18 +429,17 @@ func TestLoginRateLimit(t *testing.T) {
 	e := newEnv(t, opts{})
 	e.as.Limiter.Max = 3
 	for i := 0; i < 3; i++ {
-		expectErr(t, e, "", "POST", "/api/login", map[string]string{"username": "op", "password": "bad"}, 401, "bad_credentials")
+		expectErr(t, e, "", "POST", "/api/login", map[string]string{"username": "admin", "password": "bad"}, 401, "bad_credentials")
 	}
-	code, _, hdr := e.raw("POST", "/api/login", map[string]string{"username": "op", "password": "password-op"}, "", nil)
+	code, _, hdr := e.raw("POST", "/api/login", map[string]string{"username": "admin", "password": "password-admin"}, "", nil)
 	if code != 429 || hdr.Get("Retry-After") == "" {
 		t.Fatalf("got %d retry-after=%q", code, hdr.Get("Retry-After"))
 	}
-	expectErr(t, e, "", "POST", "/api/login", map[string]string{"username": "viewer", "password": "bad"}, 401, "bad_credentials") // other user unaffected
 }
 
 func TestCSRFAndOrigin(t *testing.T) {
 	e := newEnv(t, opts{})
-	body := map[string]string{"username": "op", "password": "password-op"}
+	body := map[string]string{"username": "admin", "password": "password-admin"}
 	code, b, _ := e.raw("POST", "/api/login", body, "", map[string]string{"X-nodespot": ""})
 	if code != 403 || !strings.Contains(string(b), `"csrf"`) {
 		t.Fatalf("missing header: %d %s", code, b)
@@ -458,7 +457,7 @@ func TestCSRFAndOrigin(t *testing.T) {
 		t.Fatalf("vite origin without --dev: %d", code)
 	}
 	// authenticated state-changing request without the header is rejected too
-	code, _, _ = e.raw("POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, e.ck["op"], map[string]string{"X-nodespot": ""})
+	code, _, _ = e.raw("POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, e.ck["admin"], map[string]string{"X-nodespot": ""})
 	if code != 403 {
 		t.Fatalf("authed no header: %d", code)
 	}
@@ -467,55 +466,43 @@ func TestCSRFAndOrigin(t *testing.T) {
 	}
 
 	d := newEnv(t, opts{dev: true})
-	code, _, _ = d.raw("POST", "/api/login", map[string]string{"username": "op", "password": "password-op"}, "", map[string]string{"Origin": "http://localhost:5173"})
+	code, _, _ = d.raw("POST", "/api/login", map[string]string{"username": "admin", "password": "password-admin"}, "", map[string]string{"Origin": "http://localhost:5173"})
 	if code != 200 {
 		t.Fatalf("vite origin with --dev: %d", code)
 	}
 }
 
-func TestRoles(t *testing.T) {
+// Every endpoint needs a signed-in session and nothing more: the node has one
+// account with full access.
+func TestSignedInIsEnough(t *testing.T) {
 	e := newEnv(t, opts{})
 	sel := map[string]string{"mode": "allstar", "target": "2000"}
-	forbidden := []struct{ role, method, path string }{
-		{"viewer", "POST", "/api/select"},
-		{"viewer", "POST", "/api/connect"},
-		{"viewer", "POST", "/api/disconnect"},
-		{"viewer", "POST", "/api/favorites"},
-		{"viewer", "GET", "/api/hostlists?mode=ysf"},
-		{"viewer", "GET", "/api/users"},
-		{"op", "GET", "/api/users"},
-		{"op", "POST", "/api/nodelist/refresh"},
-		{"op", "PUT", "/api/modes/allstar"},
-		{"op", "DELETE", "/api/modes/allstar"},
-		{"op", "GET", "/api/station"},
-		{"op", "PUT", "/api/station"},
-		{"op", "GET", "/api/radio"},
-		{"op", "PUT", "/api/radio"},
-		{"op", "GET", "/api/radio/info"},
-		{"op", "POST", "/api/radio/program"},
-		{"op", "POST", "/api/radio/tuning/dismiss"},
-		{"viewer", "POST", "/api/radio/tuning/dismiss"},
-		{"op", "POST", "/api/radio/tone"},
-		{"op", "DELETE", "/api/radio/tone"},
-		{"op", "POST", "/api/node/reload"},
-	}
-	for _, f := range forbidden {
-		expectErr(t, e, f.role, f.method, f.path, sel, 403, "forbidden")
+	// Anonymous requests are refused, whatever the endpoint.
+	for _, r := range []struct{ m, p string }{
+		{"POST", "/api/select"}, {"GET", "/api/station"}, {"PUT", "/api/station"}, {"GET", "/api/radio"},
+		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
+		{"GET", "/api/system/terminal"}, {"POST", "/api/backup"}, {"GET", "/api/audit"},
+	} {
+		expectErr(t, e, "", r.m, r.p, sel, 401, "unauthorized")
 	}
 	if len(e.fake(mode.AllStar).Connects()) != 0 {
-		t.Fatal("a forbidden request reached the node")
+		t.Fatal("an anonymous request reached the node")
 	}
-	if c := e.do("op", "POST", "/api/select", sel, nil); c != 200 {
-		t.Fatalf("operator select: %d", c)
+	if c := e.do("admin", "POST", "/api/select", sel, nil); c != 200 {
+		t.Fatalf("select: %d", c)
 	}
 	if c := e.do("admin", "POST", "/api/nodelist/refresh", nil, nil); c != 202 {
-		t.Fatalf("admin refresh: %d", c)
+		t.Fatalf("refresh: %d", c)
 	}
-	for _, r := range []string{"viewer", "op", "admin"} {
-		for _, p := range []string{"/api/node", "/api/modes", "/api/heard", "/api/favorites", "/api/system", "/api/nodelist", "/api/lookup/2000", "/api/lookup?q=n0", "/api/nowcalling"} {
-			if c := e.do(r, "GET", p, nil, nil); c != 200 {
-				t.Errorf("%s GET %s: %d", r, p, c)
-			}
+	for _, p := range []string{"/api/node", "/api/modes", "/api/heard", "/api/favorites", "/api/system", "/api/nodelist", "/api/lookup/2000", "/api/lookup?q=n0", "/api/nowcalling", "/api/station", "/api/radio"} {
+		if c := e.do("admin", "GET", p, nil, nil); c != 200 {
+			t.Errorf("GET %s: %d", p, c)
+		}
+	}
+	// The user endpoints are gone: one account, no management of others.
+	for _, r := range []struct{ m, p string }{{"GET", "/api/users"}, {"POST", "/api/users"}, {"PUT", "/api/users/1"}, {"DELETE", "/api/users/1"}} {
+		if c := e.do("admin", r.m, r.p, map[string]string{"username": "x", "password": "longpassword"}, nil); c != 404 && c != 405 {
+			t.Errorf("%s %s: %d, want 404 or 405", r.m, r.p, c)
 		}
 	}
 	expectErr(t, e, "admin", "GET", "/api/nope", nil, 404, "not_found")
@@ -527,7 +514,7 @@ func TestNodeStatus(t *testing.T) {
 	if !n.Running || n.Error != "" || n.SetupNeeded || !n.Configured || n.Callsign != "N0CALL" || n.Active != "" || n.Started.IsZero() {
 		t.Fatalf("%+v", n)
 	}
-	_, raw, _ := e.raw("GET", "/api/node", nil, e.ck["viewer"], nil)
+	_, raw, _ := e.raw("GET", "/api/node", nil, e.ck["admin"], nil)
 	for _, k := range []string{`"running"`, `"setupNeeded"`, `"callsign"`, `"radio"`, `"configured"`, `"id"`} {
 		if !bytes.Contains(raw, []byte(k)) {
 			t.Errorf("missing %s in %s", k, raw)
@@ -622,13 +609,6 @@ func TestModesSettingsAndSecrets(t *testing.T) {
 	if bytes.Contains(raw, []byte("test-node-secret")) {
 		t.Fatal("GET /api/modes leaks a password")
 	}
-	// viewers see the modes but not their settings
-	var vl []node.ModeInfo
-	e.do("viewer", "GET", "/api/modes", nil, &vl)
-	if v := modeByName(vl, mode.AllStar); v == nil || !v.Configured || len(v.Settings.Values) != 0 || v.SecretsSet != nil || v.Fields != nil {
-		t.Fatalf("viewer: %+v", v)
-	}
-
 	// passwords are write-only: an empty one keeps the saved one
 	put := mode.Settings{Values: map[string]string{"callsign": "N0CALL-L", "password": "echo-pass"}}
 	if c := e.do("admin", "PUT", "/api/modes/echolink", put, &l); c != 200 {
@@ -672,7 +652,7 @@ func TestModesSettingsAndSecrets(t *testing.T) {
 func TestSelectConnectDisconnect(t *testing.T) {
 	e := newEnv(t, opts{})
 	var n api.NodeJSON
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "AllStar", "target": "2000"}, &n); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "AllStar", "target": "2000"}, &n); c != 200 {
 		t.Fatal(c)
 	}
 	if n.Active != mode.AllStar || n.Mode == nil {
@@ -682,29 +662,29 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	if c := as.Connects(); len(c) != 1 || c[0].ID != "2000" {
 		t.Fatalf("connects: %+v", c)
 	}
-	if c := e.do("op", "POST", "/api/connect", map[string]string{"target": "1999"}, &n); c != 200 || n.Active != mode.AllStar {
+	if c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "1999"}, &n); c != 200 || n.Active != mode.AllStar {
 		t.Fatal(c, n)
 	}
 	if c := as.Connects(); len(c) != 2 || c[1].ID != "1999" {
 		t.Fatalf("connects: %+v", c)
 	}
-	if c := e.do("op", "POST", "/api/disconnect", nil, &n); c != 200 || n.Active != mode.AllStar {
+	if c := e.do("admin", "POST", "/api/disconnect", nil, &n); c != 200 || n.Active != mode.AllStar {
 		t.Fatal(c, n)
 	}
 	if _, _, d, _ := as.Counts(); d != 1 {
 		t.Fatalf("disconnects: %d", d)
 	}
 	// A slot goes to the node; a mode with one target and no slot drops it.
-	if c := e.do("op", "POST", "/api/disconnect", map[string]int{"slot": 1}, &n); c != 200 {
+	if c := e.do("admin", "POST", "/api/disconnect", map[string]int{"slot": 1}, &n); c != 200 {
 		t.Fatal(c, n)
 	}
 	if _, _, d, _ := as.Counts(); d != 2 {
 		t.Fatalf("disconnects: %d", d)
 	}
-	expectErr(t, e, "op", "POST", "/api/disconnect", map[string]int{"slot": 3}, 400, "bad_request")
+	expectErr(t, e, "admin", "POST", "/api/disconnect", map[string]int{"slot": 3}, 400, "bad_request")
 
 	// one radio, one mode: selecting BM stops AllStar
-	if c := e.do("op", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &n); c != 200 || n.Active != mode.BM {
+	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &n); c != 200 || n.Active != mode.BM {
 		t.Fatal(c, n)
 	}
 	if as.Running() {
@@ -715,7 +695,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	}
 	// idle
 	n = api.NodeJSON{}
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": ""}, &n); c != 200 || n.Active != "" {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": ""}, &n); c != 200 || n.Active != "" {
 		t.Fatal(c, n)
 	}
 
@@ -737,13 +717,13 @@ func TestSelectConnectDisconnect(t *testing.T) {
 		{"/api/disconnect", nil, 409, "node_refused"},
 	}
 	for _, b := range bad {
-		expectErr(t, e, "op", "POST", b.path, b.body, b.code, b.err)
+		expectErr(t, e, "admin", "POST", b.path, b.body, b.code, b.err)
 	}
 	if c := as.Connects(); len(c) != 2 {
 		t.Fatalf("a bad request reached the node: %+v", c)
 	}
 	// the node keeps the selection across restarts
-	e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "1998"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "1998"}, nil)
 	cfg, _ := os.ReadFile(e.node.ConfigPath)
 	if !bytes.Contains(cfg, []byte(`"allstar"`)) {
 		t.Fatalf("selection not saved: %s", cfg)
@@ -758,13 +738,13 @@ func TestSelectConnectDisconnect(t *testing.T) {
 // the other slot) is 409 node_refused with the mode's own message.
 func TestSelectStaticOtherSlot(t *testing.T) {
 	e := newEnv(t, opts{})
-	e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
 	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
 	e.fake(mode.BM).ConnectFn = func(mode.Target) error { return &mode.SlotBlockedError{Msg: msg} }
 	for _, path := range []string{"/api/select", "/api/connect"} {
 		var er struct{ Error, Code string }
 		body := map[string]any{"mode": "bm", "target": "91", "slot": 2}
-		if c := e.do("op", "POST", path, body, &er); c != 409 || er.Code != "node_refused" || er.Error != msg {
+		if c := e.do("admin", "POST", path, body, &er); c != 409 || er.Code != "node_refused" || er.Error != msg {
 			t.Errorf("%s: %d %+v", path, c, er)
 		}
 	}
@@ -777,19 +757,19 @@ func TestNodeDown(t *testing.T) {
 	if n.Error == "" || n.Callsign != "N0CALL" {
 		t.Fatalf("down keeps the last status and says why: %+v", n)
 	}
-	expectErr(t, e, "op", "POST", "/api/select", map[string]string{"mode": "allstar"}, 503, "node_unavailable")
-	expectErr(t, e, "op", "POST", "/api/disconnect", nil, 503, "node_unavailable")
-	expectErr(t, e, "viewer", "GET", "/api/modes", nil, 503, "node_unavailable")
-	expectErr(t, e, "viewer", "GET", "/api/heard", nil, 503, "node_unavailable")
+	expectErr(t, e, "admin", "POST", "/api/select", map[string]string{"mode": "allstar"}, 503, "node_unavailable")
+	expectErr(t, e, "admin", "POST", "/api/disconnect", nil, 503, "node_unavailable")
+	expectErr(t, e, "admin", "GET", "/api/modes", nil, 503, "node_unavailable")
+	expectErr(t, e, "admin", "GET", "/api/heard", nil, 503, "node_unavailable")
 	var sys system.System
-	e.do("viewer", "GET", "/api/system", nil, &sys)
+	e.do("admin", "GET", "/api/system", nil, &sys)
 	if sys.Node.Running || sys.Node.Error == nil {
 		t.Fatalf("%+v", sys.Node)
 	}
 	// it comes back by itself
 	e.startNode(nil)
 	e.waitNode("back", func(n api.NodeJSON) bool { return n.Running && n.Error == "" })
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar"}, nil); c != 200 {
 		t.Fatal(c)
 	}
 }
@@ -799,13 +779,13 @@ func TestNoNode(t *testing.T) {
 	if n := e.nodeJSON(); n.Running {
 		t.Fatalf("%+v", n)
 	}
-	expectErr(t, e, "op", "POST", "/api/select", map[string]string{"mode": "allstar"}, 503, "node_unavailable")
+	expectErr(t, e, "admin", "POST", "/api/select", map[string]string{"mode": "allstar"}, 503, "node_unavailable")
 	expectErr(t, e, "admin", "GET", "/api/radio", nil, 503, "node_unavailable")
 }
 
 func TestHeard(t *testing.T) {
 	e := newEnv(t, opts{})
-	e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
 	f := e.fake(mode.AllStar)
 	f.Key("N1CALL")
 	time.Sleep(nowcalling.MinDuration + 100*time.Millisecond) // shorter is a glitch
@@ -813,7 +793,7 @@ func TestHeard(t *testing.T) {
 	var l []mode.Heard
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if e.do("viewer", "GET", "/api/heard?limit=5", nil, &l); len(l) == 1 && !l[0].End.IsZero() {
+		if e.do("admin", "GET", "/api/heard?limit=5", nil, &l); len(l) == 1 && !l[0].End.IsZero() {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -821,14 +801,14 @@ func TestHeard(t *testing.T) {
 	if len(l) != 1 || l[0].Callsign != "N1CALL" || l[0].Mode != mode.AllStar {
 		t.Fatalf("%+v", l)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/heard?limit=0", nil, 400, "bad_request")
-	expectErr(t, e, "viewer", "GET", "/api/heard?limit=501", nil, 400, "bad_request")
+	expectErr(t, e, "admin", "GET", "/api/heard?limit=0", nil, 400, "bad_request")
+	expectErr(t, e, "admin", "GET", "/api/heard?limit=501", nil, 400, "bad_request")
 	var nc struct {
 		Recent []struct{ Kind, Call string }
 	}
 	deadline = time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if e.do("viewer", "GET", "/api/nowcalling", nil, &nc); len(nc.Recent) == 1 {
+		if e.do("admin", "GET", "/api/nowcalling", nil, &nc); len(nc.Recent) == 1 {
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -892,31 +872,31 @@ func TestRadioInfoAndPreset(t *testing.T) {
 func TestFavorites(t *testing.T) {
 	e := newEnv(t, opts{})
 	var f1, f2, f3, f4 api.FavoriteJSON
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1998"}, &f1); c != 201 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1998"}, &f1); c != 201 {
 		t.Fatal(c)
 	}
 	if f1.Label != "N1CALL Metro Hub" || f1.Info == nil || f1.Info.Callsign != "N1CALL" || f1.Group != "" || f1.Mode != mode.AllStar {
 		t.Fatalf("default label: %+v", f1)
 	}
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000", "label": " My hub ", "group": "Hubs"}, &f2)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000", "label": " My hub ", "group": "Hubs"}, &f2)
 	if f2.Label != "My hub" || f2.Group != "Hubs" || f2.Position <= f1.Position {
 		t.Fatalf("%+v", f2)
 	}
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "424242"}, &f3)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "424242"}, &f3)
 	if f3.Label != "424242" || f3.Info != nil {
 		t.Fatalf("unknown node label: %+v", f3)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91", "label": "Worldwide"}, &f4); c != 201 || f4.Mode != mode.BM || f4.Info != nil {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91", "label": "Worldwide"}, &f4); c != 201 || f4.Mode != mode.BM || f4.Info != nil {
 		t.Fatal(c, f4)
 	}
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "abc"}, 400, "bad_target")
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "nosuchmode", "target": "1"}, 400, "bad_mode")
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"target": "1"}, 400, "bad_mode")
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000"}, 409, "duplicate")
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1999", "label": strings.Repeat("x", 500)}, 400, "bad_request")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "abc"}, 400, "bad_target")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "nosuchmode", "target": "1"}, 400, "bad_mode")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"target": "1"}, 400, "bad_mode")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000"}, 409, "duplicate")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1999", "label": strings.Repeat("x", 500)}, 400, "bad_request")
 
 	var list []api.FavoriteJSON
-	e.do("viewer", "GET", "/api/favorites?mode=allstar", nil, &list)
+	e.do("admin", "GET", "/api/favorites?mode=allstar", nil, &list)
 	if len(list) != 3 || list[0].ID != f1.ID {
 		t.Fatalf("%+v", list)
 	}
@@ -924,30 +904,30 @@ func TestFavorites(t *testing.T) {
 	if list[1].Group != "Hubs" || list[0].Position != 0 || list[2].Position != 2 {
 		t.Fatalf("order: %+v", list)
 	}
-	e.do("viewer", "GET", "/api/favorites", nil, &list)
+	e.do("admin", "GET", "/api/favorites", nil, &list)
 	if len(list) != 4 {
 		t.Fatalf("all modes: %+v", list)
 	}
-	e.do("viewer", "GET", "/api/favorites?mode=bm", nil, &list)
+	e.do("admin", "GET", "/api/favorites?mode=bm", nil, &list)
 	if len(list) != 1 || list[0].Target != "91" {
 		t.Fatalf("bm: %+v", list)
 	}
 
 	var up api.FavoriteJSON
-	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"label": "Renamed", "group": ""}, &up); c != 200 || up.Label != "Renamed" || up.Group != "" || up.Target != "2000" {
+	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"label": "Renamed", "group": ""}, &up); c != 200 || up.Label != "Renamed" || up.Group != "" || up.Target != "2000" {
 		t.Fatal(c, up)
 	}
-	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"target": "1999"}, &up); c != 200 || up.Target != "1999" || up.Info == nil || up.Info.Callsign != "N3CALL" {
+	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"target": "1999"}, &up); c != 200 || up.Target != "1999" || up.Info == nil || up.Info.Callsign != "N3CALL" {
 		t.Fatal(c, up)
 	}
-	expectErr(t, e, "op", "PUT", "/api/favorites/9999", map[string]string{"label": "x"}, 404, "not_found")
-	expectErr(t, e, "op", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"target": "bad"}, 400, "bad_target")
+	expectErr(t, e, "admin", "PUT", "/api/favorites/9999", map[string]string{"label": "x"}, 404, "not_found")
+	expectErr(t, e, "admin", "PUT", fmt.Sprintf("/api/favorites/%d", f2.ID), map[string]string{"target": "bad"}, 400, "bad_target")
 
 	// reorder within a mode: all in one group now, positions follow the order
-	if c := e.do("op", "POST", "/api/favorites/reorder", map[string]any{"mode": "allstar", "ids": []int64{f3.ID, f2.ID, f1.ID}}, nil); c != 204 {
+	if c := e.do("admin", "POST", "/api/favorites/reorder", map[string]any{"mode": "allstar", "ids": []int64{f3.ID, f2.ID, f1.ID}}, nil); c != 204 {
 		t.Fatal(c)
 	}
-	e.do("op", "GET", "/api/favorites?mode=allstar", nil, &list)
+	e.do("admin", "GET", "/api/favorites?mode=allstar", nil, &list)
 	if len(list) != 3 || list[0].ID != f3.ID || list[1].ID != f2.ID || list[2].ID != f1.ID {
 		t.Fatalf("after reorder: %+v", list)
 	}
@@ -956,13 +936,13 @@ func TestFavorites(t *testing.T) {
 			t.Fatalf("positions: %+v", list)
 		}
 	}
-	expectErr(t, e, "op", "POST", "/api/favorites/reorder", map[string]any{"mode": "allstar", "ids": []int64{f3.ID, f4.ID}}, 400, "bad_request")
+	expectErr(t, e, "admin", "POST", "/api/favorites/reorder", map[string]any{"mode": "allstar", "ids": []int64{f3.ID, f4.ID}}, 400, "bad_request")
 
-	if c := e.do("op", "DELETE", fmt.Sprintf("/api/favorites/%d", f1.ID), nil, nil); c != 204 {
+	if c := e.do("admin", "DELETE", fmt.Sprintf("/api/favorites/%d", f1.ID), nil, nil); c != 204 {
 		t.Fatal(c)
 	}
-	expectErr(t, e, "op", "DELETE", fmt.Sprintf("/api/favorites/%d", f1.ID), nil, 404, "not_found")
-	e.do("op", "GET", "/api/favorites?mode=allstar", nil, &list)
+	expectErr(t, e, "admin", "DELETE", fmt.Sprintf("/api/favorites/%d", f1.ID), nil, 404, "not_found")
+	e.do("admin", "GET", "/api/favorites?mode=allstar", nil, &list)
 	if len(list) != 2 {
 		t.Fatalf("%+v", list)
 	}
@@ -972,54 +952,52 @@ func TestFavoriteEchoLinkTargets(t *testing.T) {
 	e := newEnv(t, opts{})
 	var f api.FavoriteJSON
 	// a node number or a callsign (saved in upper case); anything else is refused
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "n0call-l"}, &f); c != 201 || f.Target != "N0CALL-L" || f.Label != "N0CALL-L" {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "n0call-l"}, &f); c != 201 || f.Target != "N0CALL-L" || f.Label != "N0CALL-L" {
 		t.Fatal(c, f)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "123456"}, &f); c != 201 || f.Target != "123456" {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "123456"}, &f); c != 201 || f.Target != "123456" {
 		t.Fatal(c, f)
 	}
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "N0CALL-X"}, 400, "bad_target")
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "no spaces"}, 400, "bad_target")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "N0CALL-X"}, 400, "bad_target")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "no spaces"}, 400, "bad_target")
 	// a conference (saved in upper case)
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "*echotest*"}, &f); c != 201 || f.Target != "*ECHOTEST*" {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "*echotest*"}, &f); c != 201 || f.Target != "*ECHOTEST*" {
 		t.Fatal(c, f)
 	}
 	for _, bad := range []string{"*", "**", "*A B*", "*ECHO"} {
-		expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": bad}, 400, "bad_target")
+		expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": bad}, 400, "bad_target")
 	}
 	// AllStar still takes only node numbers
-	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "N0CALL"}, 400, "bad_target")
+	expectErr(t, e, "admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "N0CALL"}, 400, "bad_target")
 	// writes need an operator
-	expectErr(t, e, "viewer", "POST", "/api/favorites/reorder", map[string]any{"mode": "echolink", "ids": []int64{}}, 403, "forbidden")
 }
 
 func TestFavoritePins(t *testing.T) {
 	e := newEnv(t, opts{})
 	var f api.FavoriteJSON
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000"}, &f)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000"}, &f)
 	if f.Pinned {
 		t.Fatalf("new favorites are not pinned: %+v", f)
 	}
 	path := fmt.Sprintf("/api/favorites/%d", f.ID)
-	expectErr(t, e, "viewer", "PUT", path, map[string]bool{"pinned": true}, 403, "forbidden")
 	var up api.FavoriteJSON
-	if c := e.do("op", "PUT", path, map[string]bool{"pinned": true}, &up); c != 200 || !up.Pinned || up.Label != f.Label {
+	if c := e.do("admin", "PUT", path, map[string]bool{"pinned": true}, &up); c != 200 || !up.Pinned || up.Label != f.Label {
 		t.Fatal(c, up)
 	}
 	// an edit that does not mention pinned keeps the pin
-	if c := e.do("op", "PUT", path, map[string]string{"label": "Renamed"}, &up); c != 200 || !up.Pinned || up.Label != "Renamed" {
+	if c := e.do("admin", "PUT", path, map[string]string{"label": "Renamed"}, &up); c != 200 || !up.Pinned || up.Label != "Renamed" {
 		t.Fatal(c, up)
 	}
 	var list []api.FavoriteJSON
-	e.do("viewer", "GET", "/api/favorites", nil, &list)
+	e.do("admin", "GET", "/api/favorites", nil, &list)
 	if len(list) != 1 || !list[0].Pinned {
 		t.Fatalf("viewer sees the pin: %+v", list)
 	}
-	if c := e.do("op", "PUT", path, map[string]bool{"pinned": false}, &up); c != 200 || up.Pinned {
+	if c := e.do("admin", "PUT", path, map[string]bool{"pinned": false}, &up); c != 200 || up.Pinned {
 		t.Fatal(c, up)
 	}
-	e.do("op", "DELETE", path, nil, nil)
-	e.do("op", "GET", "/api/favorites", nil, &list)
+	e.do("admin", "DELETE", path, nil, nil)
+	e.do("admin", "GET", "/api/favorites", nil, &list)
 	if len(list) != 0 {
 		t.Fatalf("deleted with its pin: %+v", list)
 	}
@@ -1028,29 +1006,29 @@ func TestFavoritePins(t *testing.T) {
 func TestLookup(t *testing.T) {
 	e := newEnv(t, opts{})
 	var in nodelist.Info
-	if c := e.do("viewer", "GET", "/api/lookup/1998", nil, &in); c != 200 || in.Callsign != "N1CALL" || in.Location != "Springfield, ST" {
+	if c := e.do("admin", "GET", "/api/lookup/1998", nil, &in); c != 200 || in.Callsign != "N1CALL" || in.Location != "Springfield, ST" {
 		t.Fatal(c, in)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/lookup/777", nil, 404, "not_found")
+	expectErr(t, e, "admin", "GET", "/api/lookup/777", nil, 404, "not_found")
 	var res []nodelist.Info
-	if c := e.do("viewer", "GET", "/api/lookup?q=n&limit=2", nil, &res); c != 200 || len(res) != 2 {
+	if c := e.do("admin", "GET", "/api/lookup?q=n&limit=2", nil, &res); c != 200 || len(res) != 2 {
 		t.Fatal(c, res)
 	}
-	e.do("viewer", "GET", "/api/lookup?q=metropolis", nil, &res)
+	e.do("admin", "GET", "/api/lookup?q=metropolis", nil, &res)
 	if len(res) != 1 || res[0].Node != "1999" {
 		t.Fatalf("%+v", res)
 	}
-	e.do("viewer", "GET", "/api/lookup?q=20", nil, &res)
+	e.do("admin", "GET", "/api/lookup?q=20", nil, &res)
 	if len(res) != 1 || res[0].Node != "2000" {
 		t.Fatalf("prefix: %+v", res)
 	}
-	e.do("viewer", "GET", "/api/lookup", nil, &res)
+	e.do("admin", "GET", "/api/lookup", nil, &res)
 	if res == nil || len(res) != 0 {
 		t.Fatalf("empty q: %+v", res)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/lookup?q=x&limit=-1", nil, 400, "bad_request")
+	expectErr(t, e, "admin", "GET", "/api/lookup?q=x&limit=-1", nil, 400, "bad_request")
 	var st nodelist.Status
-	if c := e.do("viewer", "GET", "/api/nodelist", nil, &st); c != 200 || st.Count != 4 || st.Source != "test" || st.Updated == nil || st.Error != nil {
+	if c := e.do("admin", "GET", "/api/nodelist", nil, &st); c != 200 || st.Count != 4 || st.Source != "test" || st.Updated == nil || st.Error != nil {
 		t.Fatal(c, st)
 	}
 }
@@ -1058,13 +1036,13 @@ func TestLookup(t *testing.T) {
 func TestSystem(t *testing.T) {
 	e := newEnv(t, opts{})
 	var sys system.System
-	if c := e.do("viewer", "GET", "/api/system", nil, &sys); c != 200 {
+	if c := e.do("admin", "GET", "/api/system", nil, &sys); c != 200 {
 		t.Fatal(c)
 	}
 	if !sys.Node.Running || sys.Node.Uptime == nil || sys.Node.Error != nil || sys.Version != "test" {
 		t.Fatalf("%+v", sys)
 	}
-	_, raw, _ := e.raw("GET", "/api/system", nil, e.ck["viewer"], nil)
+	_, raw, _ := e.raw("GET", "/api/system", nil, e.ck["admin"], nil)
 	for _, k := range []string{`"hostname"`, `"cpuTemp"`, `"load"`, `"memTotal"`, `"memAvailable"`, `"uptime"`, `"node"`, `"version"`, `"running"`, `"error"`} {
 		if !bytes.Contains(raw, []byte(k)) {
 			t.Errorf("missing %s in %s", k, raw)
@@ -1072,58 +1050,12 @@ func TestSystem(t *testing.T) {
 	}
 }
 
-func TestUsersAdmin(t *testing.T) {
-	e := newEnv(t, opts{})
-	var u api.UserJSON
-	if c := e.do("admin", "POST", "/api/users", map[string]string{"username": "newbie", "password": "longpassword", "role": "viewer"}, &u); c != 201 || u.Role != "viewer" || u.ID == 0 {
-		t.Fatal(c, u)
-	}
-	expectErr(t, e, "admin", "POST", "/api/users", map[string]string{"username": "NEWBIE", "password": "longpassword", "role": "viewer"}, 409, "exists")
-	expectErr(t, e, "admin", "POST", "/api/users", map[string]string{"username": "x", "password": "short", "role": "viewer"}, 400, "bad_request")
-	expectErr(t, e, "admin", "POST", "/api/users", map[string]string{"username": "x", "password": "longpassword", "role": "root"}, 400, "bad_request")
-	var list []api.UserJSON
-	e.do("admin", "GET", "/api/users", nil, &list)
-	if len(list) != 4 {
-		t.Fatalf("%+v", list)
-	}
-	_, raw, _ := e.raw("GET", "/api/users", nil, e.ck["admin"], nil)
-	if bytes.Contains(raw, []byte("argon2")) || bytes.Contains(raw, []byte("pw_hash")) {
-		t.Fatal("password hash leaked")
-	}
-	path := fmt.Sprintf("/api/users/%d", u.ID)
-	// promote + reset password; new password works, old sessions die
-	if c := e.do("admin", "PUT", path, map[string]string{"role": "operator", "password": "another-long-pw"}, &u); c != 200 || u.Role != "operator" {
-		t.Fatal(c, u)
-	}
-	if c := e.do("", "POST", "/api/login", map[string]string{"username": "newbie", "password": "another-long-pw"}, nil); c != 200 {
-		t.Fatalf("login with new password: %d", c)
-	}
-	expectErr(t, e, "admin", "PUT", "/api/users/9999", map[string]string{"role": "viewer"}, 404, "not_found")
-	expectErr(t, e, "admin", "PUT", path, map[string]string{"role": "king"}, 400, "bad_request")
-
-	var me api.UserJSON
-	e.do("admin", "GET", "/api/session", nil, &me)
-	selfPath := fmt.Sprintf("/api/users/%d", me.ID)
-	expectErr(t, e, "admin", "DELETE", selfPath, nil, 409, "self_delete")
-	expectErr(t, e, "admin", "PUT", selfPath, map[string]string{"role": "viewer"}, 409, "last_admin")
-	if c := e.do("admin", "DELETE", path, nil, nil); c != 204 {
-		t.Fatal(c)
-	}
-	expectErr(t, e, "admin", "DELETE", path, nil, 404, "not_found")
-	// second admin allows demoting the first; last admin cannot be deleted by the other
-	var a2 api.UserJSON
-	e.do("admin", "POST", "/api/users", map[string]string{"username": "boss2", "password": "longpassword", "role": "admin"}, &a2)
-	if c := e.do("admin", "PUT", selfPath, map[string]string{"role": "operator"}, nil); c != 200 {
-		t.Fatalf("demote with 2 admins: %d", c)
-	}
-}
-
 func TestPasswordChange(t *testing.T) {
 	e := newEnv(t, opts{})
-	expectErr(t, e, "op", "POST", "/api/password", map[string]string{"current": "wrong", "new": "brand-new-password"}, 403, "bad_credentials")
-	expectErr(t, e, "op", "POST", "/api/password", map[string]string{"current": "password-op", "new": "short"}, 400, "bad_request")
+	expectErr(t, e, "admin", "POST", "/api/password", map[string]string{"current": "wrong", "new": "brand-new-password"}, 403, "bad_credentials")
+	expectErr(t, e, "admin", "POST", "/api/password", map[string]string{"current": "password-admin", "new": "short"}, 400, "bad_request")
 	// a second device
-	code, _, hdr := e.raw("POST", "/api/login", map[string]string{"username": "op", "password": "password-op"}, "", nil)
+	code, _, hdr := e.raw("POST", "/api/login", map[string]string{"username": "admin", "password": "password-admin"}, "", nil)
 	if code != 200 {
 		t.Fatal(code)
 	}
@@ -1131,16 +1063,16 @@ func TestPasswordChange(t *testing.T) {
 	for _, c := range hdr.Values("Set-Cookie") {
 		other = strings.SplitN(strings.SplitN(c, ";", 2)[0], "=", 2)[1]
 	}
-	if c := e.do("op", "POST", "/api/password", map[string]string{"current": "password-op", "new": "brand-new-password"}, nil); c != 204 {
+	if c := e.do("admin", "POST", "/api/password", map[string]string{"current": "password-admin", "new": "brand-new-password"}, nil); c != 204 {
 		t.Fatal(c)
 	}
-	if c := e.do("op", "GET", "/api/session", nil, nil); c != 200 {
+	if c := e.do("admin", "GET", "/api/session", nil, nil); c != 200 {
 		t.Fatalf("current session should survive: %d", c)
 	}
 	if c, _, _ := e.raw("GET", "/api/session", nil, other, nil); c != 401 {
 		t.Fatalf("other session should be revoked: %d", c)
 	}
-	if c := e.do("", "POST", "/api/login", map[string]string{"username": "op", "password": "brand-new-password"}, nil); c != 200 {
+	if c := e.do("", "POST", "/api/login", map[string]string{"username": "admin", "password": "brand-new-password"}, nil); c != 200 {
 		t.Fatalf("login with new password: %d", c)
 	}
 }
@@ -1289,7 +1221,7 @@ func TestSSEHelloNodeAndCalls(t *testing.T) {
 	}
 
 	// a select shows up as a node frame
-	e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
 	s.wait(func(ev sseEvent) bool {
 		var n api.NodeJSON
 		return ev.name == "node" && json.Unmarshal([]byte(ev.data), &n) == nil && n.Active == mode.AllStar
@@ -1331,7 +1263,7 @@ func TestSSEHelloNodeAndCalls(t *testing.T) {
 
 func TestSSEFavoritesEvent(t *testing.T) {
 	e := newEnv(t, opts{})
-	v := e.stream("viewer")
+	v := e.stream("admin")
 	if v.first().name != "hello" {
 		t.Fatal("hello")
 	}
@@ -1339,7 +1271,7 @@ func TestSSEFavoritesEvent(t *testing.T) {
 		t.Fatalf("second event %q", ev.name)
 	}
 	// favorites event reaches every client
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91", "label": "Via SSE"}, nil)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91", "label": "Via SSE"}, nil)
 	ev := v.wait(func(ev sseEvent) bool { return ev.name == "favorites" })
 	var favs []api.FavoriteJSON
 	if err := json.Unmarshal([]byte(ev.data), &favs); err != nil || len(favs) != 1 || favs[0].Label != "Via SSE" || favs[0].Mode != mode.BM {
@@ -1351,9 +1283,9 @@ func TestSSERequiresSessionAndEndsOnLogout(t *testing.T) {
 	if c, _, _ := e.raw("GET", "/api/events", nil, "", nil); c != 401 {
 		t.Fatalf("anonymous events: %d", c)
 	}
-	s := e.stream("op")
+	s := e.stream("admin")
 	s.first()
-	e.do("op", "POST", "/api/logout", nil, nil)
+	e.do("admin", "POST", "/api/logout", nil, nil)
 	select {
 	case <-s.closed:
 	case <-time.After(10 * time.Second):
@@ -1394,10 +1326,9 @@ func TestRadioInputLevel(t *testing.T) {
 	var n struct {
 		Radio struct{ Level map[string]any }
 	}
-	if c := e.do("viewer", "GET", "/api/node", nil, &n); c != 200 || n.Radio.Level["peakDb"] == nil {
+	if c := e.do("admin", "GET", "/api/node", nil, &n); c != 200 || n.Radio.Level["peakDb"] == nil {
 		t.Fatalf("%d %+v", c, n)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/radio/input", nil, 403, "forbidden")
 }
 
 // TestSSELocalStation: the Dashboard's "Local station" follows the node's
@@ -1405,7 +1336,7 @@ func TestRadioInputLevel(t *testing.T) {
 // status.
 func TestSSELocalStation(t *testing.T) {
 	e := newEnv(t, opts{})
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil); c != 200 {
 		t.Fatalf("select: %d", c)
 	}
 	e.waitNode("connected", func(n api.NodeJSON) bool {
@@ -1490,9 +1421,6 @@ func TestRadioTuningNeeded(t *testing.T) {
 	e.waitNode("needs tuning", func(n api.NodeJSON) bool { return n.Radio.NeedsTuning })
 
 	// Roles: only an admin may dismiss.
-	for _, r := range []string{"viewer", "op"} {
-		expectErr(t, e, r, "POST", "/api/radio/tuning/dismiss", nil, 403, "forbidden")
-	}
 	expectErr(t, e, "", "POST", "/api/radio/tuning/dismiss", nil, 401, "unauthorized")
 	if !e.nodeJSON().Radio.NeedsTuning {
 		t.Fatal("a refused dismiss changed the node")
@@ -1505,7 +1433,7 @@ func TestRadioTuningNeeded(t *testing.T) {
 	e.waitNode("tuned by hand", func(n api.NodeJSON) bool { return !n.Radio.NeedsTuning })
 	// A viewer sees the field too (the page shows the banner to admins only).
 	var n api.NodeJSON
-	if c := e.do("viewer", "GET", "/api/node", nil, &n); c != 200 || n.Radio.NeedsTuning {
+	if c := e.do("admin", "GET", "/api/node", nil, &n); c != 200 || n.Radio.NeedsTuning {
 		t.Fatalf("viewer node: %d %+v", c, n.Radio)
 	}
 }
@@ -1540,27 +1468,27 @@ func TestRadioTuningDismiss(t *testing.T) {
 func TestFavoriteSlot(t *testing.T) {
 	e := newEnv(t, opts{})
 	var a, b api.FavoriteJSON
-	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &a); c != 201 || a.Slot != 1 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &a); c != 201 || a.Slot != 1 {
 		t.Fatalf("%d %+v", c, a)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91"}, &b); c != 201 || b.Slot != 0 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91"}, &b); c != 201 || b.Slot != 0 {
 		t.Fatalf("%d %+v", c, b)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 2}, nil); c != 409 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 2}, nil); c != 409 {
 		t.Fatalf("slot 2 is the default slot: %d", c)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "92", "slot": 3}, nil); c != 400 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "92", "slot": 3}, nil); c != 400 {
 		t.Fatalf("slot 3: %d", c)
 	}
 	var up api.FavoriteJSON
-	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", b.ID), map[string]any{"slot": 1}, &up); c != 409 {
+	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", b.ID), map[string]any{"slot": 1}, &up); c != 409 {
 		t.Fatalf("moving onto the slot of another favorite: %d", c)
 	}
-	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 409 {
+	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 409 {
 		t.Fatalf("slot 2 collides with the default slot: %d", c)
 	}
-	e.do("op", "DELETE", fmt.Sprintf("/api/favorites/%d", b.ID), nil, nil)
-	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 200 || up.Slot != 2 {
+	e.do("admin", "DELETE", fmt.Sprintf("/api/favorites/%d", b.ID), nil, nil)
+	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 200 || up.Slot != 2 {
 		t.Fatalf("%d %+v", c, up)
 	}
 }

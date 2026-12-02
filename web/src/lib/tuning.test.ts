@@ -7,21 +7,17 @@ const node = (o: { running?: boolean; present?: boolean; needsTuning?: boolean |
   radio: { present: o.present ?? true, needsTuning: 'needsTuning' in o ? o.needsTuning : true },
 });
 
-test('the reminder shows to an admin when the node needs tuning', () => {
-  assert.equal(showTuneBanner('admin', node()), true);
-});
-
-test('it never shows to operators, viewers or signed-out visitors', () => {
-  for (const r of ['operator', 'viewer', undefined]) assert.equal(showTuneBanner(r, node()), false);
+test('the reminder shows when the node needs tuning', () => {
+  assert.equal(showTuneBanner(node()), true);
 });
 
 test('it is hidden once tuned, without a flag, without a radio, or while the node is down', () => {
-  assert.equal(showTuneBanner('admin', node({ needsTuning: false })), false);
-  assert.equal(showTuneBanner('admin', node({ needsTuning: undefined })), false);
-  assert.equal(showTuneBanner('admin', node({ present: false })), false);
-  assert.equal(showTuneBanner('admin', node({ running: false })), false);
-  assert.equal(showTuneBanner('admin', null), false);
-  assert.equal(showTuneBanner('admin', undefined), false);
+  assert.equal(showTuneBanner(node({ needsTuning: false })), false);
+  assert.equal(showTuneBanner(node({ needsTuning: undefined })), false);
+  assert.equal(showTuneBanner(node({ present: false })), false);
+  assert.equal(showTuneBanner(node({ running: false })), false);
+  assert.equal(showTuneBanner(null), false);
+  assert.equal(showTuneBanner(undefined), false);
 });
 
 test('Tune now opens the Audio tab with the focus flag, which the tab reads', () => {

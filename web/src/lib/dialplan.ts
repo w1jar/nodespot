@@ -105,9 +105,9 @@ export function fieldErrors(body: Record<string, unknown> | undefined): FieldErr
   return out;
 }
 
-/** The card shows for an administrator on a DMR hat or a sound-chip radio. */
-export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog'> | null | undefined, admin: boolean): boolean {
-  return admin && !!info && (!!info.dmr || !!info.analog);
+/** The card shows on a DMR hat or a sound-chip radio. */
+export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog'> | null | undefined): boolean {
+  return !!info && (!!info.dmr || !!info.analog);
 }
 
 /** The DMR-only fields (allowed IDs, unlink talkgroup, dial prefixes) show on a DMR hat only; a sound-chip radio shows the switch, the codes and the announcement. */

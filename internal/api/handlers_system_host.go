@@ -9,10 +9,10 @@ import (
 
 func (s *Server) systemHostRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/host", s.authed(store.RoleAdmin, s.handleHostGet))
-	m.HandleFunc("PUT /api/system/host", s.authed(store.RoleAdmin, s.handleHostPut))
-	m.HandleFunc("GET /api/system/timezones", s.authed(store.RoleAdmin, s.handleTimezones))
-	m.HandleFunc("POST /api/system/poweroff", s.authed(store.RoleAdmin, s.handlePoweroff))
+	m.HandleFunc("GET /api/system/host", s.authed(s.handleHostGet))
+	m.HandleFunc("PUT /api/system/host", s.authed(s.handleHostPut))
+	m.HandleFunc("GET /api/system/timezones", s.authed(s.handleTimezones))
+	m.HandleFunc("POST /api/system/poweroff", s.authed(s.handlePoweroff))
 }
 
 func (s *Server) handleHostGet(w http.ResponseWriter, r *http.Request, _ store.User) {

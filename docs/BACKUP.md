@@ -1,6 +1,6 @@
 # Backup and restore (format 2)
 
-Goal: download one file from a working node, re-image the SD card, install nodespot, upload the file, and end up with the same node: the same station and mode settings, the same SA818 channel, the same nodespot users, favorites, schedules and settings.
+Goal: download one file from a working node, re-image the SD card, install nodespot, upload the file, and end up with the same node: the same station and mode settings, the same SA818 channel, the same nodespot account, favorites, schedules and settings.
 
 nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md)), so a backup no longer holds any Asterisk files.
 
@@ -8,7 +8,7 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 
 | Part | Source | Archive path | Notes |
 |---|---|---|---|
-| nodespot database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. Users (password hashes), roles, favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
+| nodespot database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. The account (password hash), favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
 | nodespot config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
 | Node config | `/etc/nodespot/node.json` | `node/node.json` | When present. Station (callsign, radio, IDs, active mode) and the settings of every mode. The remembered targets (`tune.json`) are not part of the backup. Mode passwords are left out unless the person creating the backup asks for them (`parts.secrets`). The MMDVM modem settings (`station.radio.mmdvm`) are included; a restore always turns their Allow transmit (`allowTx`) off. |
 | SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present. The SA818 keeps its channel in its own memory, which cannot be read back; this file is the only copy. |
@@ -29,7 +29,7 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 
 ## Creating a backup
 
-Settings, Maintenance, Backup and restore (admin only). The request body is `{"secrets": true|false}`; audited as `backup.create` with `secrets` and `size`.
+Settings, Maintenance, Backup and restore. The request body is `{"secrets": true|false}`; audited as `backup.create` with `secrets` and `size`.
 
 1. The server asks the helper (`backup-create`). The helper reads `node.json` (removing the mode passwords unless `secrets` is set) and `sa818.json` and streams a JSON header plus a tar of those parts over its socket.
 2. The server adds `nodespot.db` (`VACUUM INTO` a temp file in its private data directory) and `nodespot.conf`, writes `manifest.json` first, gzips and streams it to the HTTP response. Size limit 256 MiB.
@@ -39,12 +39,12 @@ Settings, Maintenance, Backup and restore (admin only). The request body is `{"s
 ### Where
 
 - **Fresh install (the main case):** the first-run page offers "Restore from a backup". It needs the one-time setup code (`sudo nodespot admin setup-code`), so nobody on the network can push a configuration onto a new node.
-- **Running node:** Settings, Maintenance, Backup and restore, Restore (admin, password re-entry).
+- **Running node:** Settings, Maintenance, Backup and restore, Restore (password re-entry).
 
 ### Steps
 
 1. **Upload and check.** The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
-2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, nodespot version, callsign), this node, the users after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
+2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, nodespot version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
    - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes that will be left out, see below), `no_node` (the backup has no node config).
 3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
    1. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password is left out and named in `missingSecrets`; if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).

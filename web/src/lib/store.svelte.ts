@@ -33,9 +33,6 @@ export const app = $state<{
 export const clock = $state<{ now: number }>({ now: Date.now() });
 setInterval(() => { clock.now = Date.now(); }, 1000);
 
-export const canOperate = () => app.user?.role === 'admin' || app.user?.role === 'operator';
-export const isAdmin = () => app.user?.role === 'admin';
-
 let es: EventSource | null = null;
 let retry = 0;
 let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,7 +48,7 @@ export function refreshHeard(now = false) {
   const go = () => { api.heard(50).then((h) => { app.heard = h ?? []; }).catch(() => {}); };
   if (now) go(); else heardTimer = setTimeout(go, 800);
 }
-/** The mode list with settings (admins) or status only (others). */
+/** The mode list with its settings. */
 export async function refreshModes() { app.modes = (await api.modes()) ?? []; }
 export async function refreshNode() { setNode(await api.node()); }
 
@@ -155,9 +152,9 @@ export function stopEvents() {
 }
 
 export async function refreshSchedules() { app.schedules = await api.schedules(); }
-/** The global switch (operators). The response is the new snapshot. */
+/** The global switch. The response is the new snapshot. */
 export async function setSchedulesEnabled(on: boolean) { app.schedules = await api.setSchedulesEnabled(on); }
-/** What a manual connect/disconnect does to the schedules (operators). */
+/** What a manual connect/disconnect does to the schedules. */
 export async function setManualAction(m: ManualAction) { app.schedules = await api.setScheduleSettings(m); }
 
 export async function refreshFavorites() { app.favorites = (await api.favorites()) ?? []; app.haveFavorites = true; }
@@ -196,5 +193,5 @@ export async function boot() {
   } catch { /* ignore */ }
 }
 
-/** The first-run station setup is open: an administrator is signed in and the node has no callsign yet. */
-export const stationSetupOpen = () => isAdmin() && !!app.node?.setupNeeded;
+/** The first-run station setup is open: someone is signed in and the node has no callsign yet. */
+export const stationSetupOpen = () => !!app.user && !!app.node?.setupNeeded;

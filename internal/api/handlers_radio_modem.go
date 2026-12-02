@@ -24,10 +24,10 @@ var (
 // unique ID is never part of an answer: the node does not pass it on.
 func (s *Server) modemRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/radio/modem", s.authed(store.RoleAdmin, s.handleModemGet))
-	m.HandleFunc("POST /api/radio/modem/reset", s.authed(store.RoleAdmin, s.handleModemReset))
-	m.HandleFunc("GET /api/radio/device-check", s.authed(store.RoleAdmin, s.handleRFDeviceCheck))
-	m.HandleFunc("POST /api/radio/prepare", s.authed(store.RoleAdmin, s.handleRFPrepare))
+	m.HandleFunc("GET /api/radio/modem", s.authed(s.handleModemGet))
+	m.HandleFunc("POST /api/radio/modem/reset", s.authed(s.handleModemReset))
+	m.HandleFunc("GET /api/radio/device-check", s.authed(s.handleRFDeviceCheck))
+	m.HandleFunc("POST /api/radio/prepare", s.authed(s.handleRFPrepare))
 }
 
 // handleModemGet reports the modem: board, firmware, state and flags.

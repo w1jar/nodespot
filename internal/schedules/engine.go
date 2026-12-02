@@ -252,7 +252,7 @@ func (e *Engine) Enabled() bool {
 	return e.enabled
 }
 
-// SetEnabled flips the global switch (an operator action). Switching on
+// SetEnabled flips the global switch (a user action). Switching on
 // clears the pause reason; a window running now is caught up on the next
 // tick, but cancelled occurrences and single events are not replayed.
 func (e *Engine) SetEnabled(on bool) {

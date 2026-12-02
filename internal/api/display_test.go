@@ -50,11 +50,6 @@ func TestDisplayRoutes(t *testing.T) {
 	}
 	sd.err = display.ErrDisabled
 	expectErr(t, e, "admin", "POST", "/api/display/test", nil, 409, "node_refused")
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/display", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/display/test", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/display/prepare", nil, 403, "forbidden")
-	}
 	if sd.tests != 1 {
 		t.Errorf("a refused call reached the display: %d tests", sd.tests)
 	}

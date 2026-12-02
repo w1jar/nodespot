@@ -5,7 +5,7 @@
 // The service is a free public one that many nodes may use, so the lookup is
 // opt-in and deliberately gentle:
 //
-//   - it is off until an admin turns it on;
+//   - it is off until it is turned on;
 //   - it only asks for a callsign that was actually heard, that looks like an
 //     amateur callsign, and that is neither cached nor already queued;
 //   - answers are kept on disk (found 30 days, not found 7 days, at most 5000
@@ -113,7 +113,7 @@ func (i Info) Place() string {
 	return strings.Join(p, ", ")
 }
 
-// Status is what the admin UI shows.
+// Status is what the UI shows.
 type Status struct {
 	Enabled bool `json:"enabled"`
 	// Cached is the number of answers kept, Today the requests of the last 24 hours.

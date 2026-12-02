@@ -124,10 +124,6 @@ func TestBMCardReadOnlyWithoutKey(t *testing.T) {
 		t.Errorf("%d changes reached BrandMeister without a key", n)
 	}
 	// Admins only.
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/bm", nil, 403, "forbidden")
-		expectErr(t, e, role, "PUT", "/api/bm/key", map[string]string{"key": bmFakeKey}, 403, "forbidden")
-	}
 }
 
 func TestBMCardCache(t *testing.T) {

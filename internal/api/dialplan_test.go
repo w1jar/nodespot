@@ -51,8 +51,6 @@ func TestDialPlanAPI(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 || info.Unlink != 4100 {
 		t.Errorf("a refused plan changed the saved one: %d %+v", c, info)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/dialplan", nil, 403, "forbidden")
-	expectErr(t, e, "viewer", "PUT", "/api/dialplan", good, 403, "forbidden")
 }
 
 // A sound-chip node (no MMDVM hat) has a dial plan too: it reads and saves
@@ -74,5 +72,4 @@ func TestDialPlanAPISoundChip(t *testing.T) {
 	if info.DMR || !info.Analog || info.ModeSwitch || info.Announce || info.Modes[3].Code != 9100 {
 		t.Errorf("saved %+v", info)
 	}
-	expectErr(t, e, "viewer", "GET", "/api/dialplan", nil, 403, "forbidden")
 }

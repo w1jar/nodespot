@@ -26,10 +26,9 @@ type Warning struct {
 	Message string `json:"message"`
 }
 
-// User is an account the restored database holds.
+// User is the account the restored database will hold.
 type User struct {
 	Username string `json:"username"`
-	Role     string `json:"role"`
 }
 
 // ChecklistItem is one thing the backup does not cover.
@@ -313,8 +312,13 @@ func (s *Service) preview(m *backup.Manifest, plan helper.RestoreResult, insp st
 		Modes:          nonNil(plan.Modes),
 		MissingSecrets: nonNil(plan.MissingSecrets),
 	}
-	for _, u := range insp.Users {
-		p.Users = append(p.Users, User{Username: u.Username, Role: u.Role})
+	// A restore keeps one account: the oldest administrator, listed first.
+	if len(insp.Users) > 0 {
+		p.Users = append(p.Users, User{Username: insp.Users[0].Username})
+	}
+	if n := len(insp.Users); n > 1 {
+		p.Warnings = append(p.Warnings, Warning{"accounts",
+			fmt.Sprintf("The backup holds %d accounts. A node has one account, so only the oldest administrator is kept; the others are deleted.", n)})
 	}
 
 	// warnings

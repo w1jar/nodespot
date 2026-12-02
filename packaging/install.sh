@@ -334,10 +334,10 @@ setup_banner() {
 	printf '\n%s%s%s\n' "$B" "$bar" "$R"
 	printf '%s  nodespot is installed. One more step: open this link%s\n' "$G" "$R"
 	printf '\n    %s%s%s\n\n' "$Y" "$1" "$R"
-	printf '  The one-time link lets you create the administrator, or\n'
+	printf '  The one-time link lets you create the account, or\n'
 	printf '  restore a backup from an existing node.\n\n'
 	printf '  Show the code again:  sudo nodespot admin setup-code\n'
-	printf '  Create the admin in the terminal instead:  sudo nodespot admin create\n'
+	printf '  Create the account in the terminal instead:  sudo nodespot admin create\n'
 	printf '%s%s%s\n' "$B" "$bar" "$R"
 }
 
@@ -385,7 +385,7 @@ setup_admin() {
 		if [ -n "$code" ]; then
 			setup_banner "$url/#/setup?code=$code"
 		else
-			printf '\nNo administrator account yet. Run:  sudo nodespot admin setup-code\n'
+			printf '\nNo account yet. Run:  sudo nodespot admin setup-code\n'
 		fi
 	fi
 

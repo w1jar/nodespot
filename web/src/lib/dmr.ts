@@ -4,8 +4,8 @@ import type { ModeInfo } from './types.ts';
 /** The highest talkgroup number. */
 export const DMR_MAX_GROUP = 16777215;
 
-/** The lock of a row shows on the DMR+ mode, for administrators. */
-export const dmrStaticAvailable = (info: Pick<ModeInfo, 'name'> | undefined, admin: boolean): boolean => admin && info?.name === 'dmr';
+/** The lock of a row shows on the DMR+ mode. */
+export const dmrStaticAvailable = (info: Pick<ModeInfo, 'name'> | undefined): boolean => info?.name === 'dmr';
 
 /** A duplex hat gives each static its own slot; otherwise every static is on TS2 and the UI shows no slot. */
 export const dmrDuplex = (info: Pick<ModeInfo, 'staticsDuplex'> | undefined): boolean => !!info?.staticsDuplex;

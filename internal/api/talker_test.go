@@ -42,7 +42,7 @@ func talkerOf(n api.NodeJSON) *mode.Talker {
 
 func TestTalkerLookup(t *testing.T) {
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
 	}
 	f := e.fake(mode.BM)
@@ -73,7 +73,7 @@ func TestTalkerLookup(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	var row *mode.Heard
 	for row == nil && time.Now().Before(deadline) {
-		e.do("viewer", "GET", "/api/heard?limit=10", nil, &l)
+		e.do("admin", "GET", "/api/heard?limit=10", nil, &l)
 		for i := range l {
 			if l[i].ID == 1234568 {
 				row = &l[i]
@@ -91,7 +91,7 @@ func TestTalkerLookup(t *testing.T) {
 	}
 
 	// AllStar is never looked up, even for a callsign the list knows.
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil); c != 200 {
 		t.Fatalf("select allstar: %d", c)
 	}
 	e.fake(mode.AllStar).Key("N1CALL")
@@ -103,7 +103,7 @@ func TestTalkerLookup(t *testing.T) {
 	e.fake(mode.AllStar).Unkey()
 	deadline = time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		e.do("viewer", "GET", "/api/heard?limit=10", nil, &l)
+		e.do("admin", "GET", "/api/heard?limit=10", nil, &l)
 		if len(l) > 0 && l[0].Mode == mode.AllStar && !l[0].End.IsZero() {
 			break
 		}
@@ -119,7 +119,7 @@ func TestTalkerLookup(t *testing.T) {
 // and in the last-heard list.
 func TestTalkerViaRF(t *testing.T) {
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
 	}
 	f := e.fake(mode.BM)
@@ -133,7 +133,7 @@ func TestTalkerViaRF(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		var l []mode.Heard
-		e.do("viewer", "GET", "/api/heard?limit=10", nil, &l)
+		e.do("admin", "GET", "/api/heard?limit=10", nil, &l)
 		if len(l) > 0 && l[0].ID == 1234568 && l[0].Callsign == "N1CALL" {
 			if l[0].Via != "rf" || l[0].Slot != 2 {
 				t.Fatalf("heard row: %+v", l[0])
@@ -150,7 +150,7 @@ func TestTalkerViaRF(t *testing.T) {
 // the radioid.net list instead of showing the digits.
 func TestNowCallingCallsignFromID(t *testing.T) {
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
 	}
 	e.fake(mode.BM).KeyTalker(mode.Talker{ID: 1234568, Target: "91"})
@@ -170,18 +170,18 @@ func TestNowCallingTalkgroupName(t *testing.T) {
 	hl := hostlists.New(hostlists.Options{Dir: dir})
 	hl.Load()
 	e := newEnv(t, opts{hostlists: hl})
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "93", "label": "My NA"}, nil); c != 201 {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "93", "label": "My NA"}, nil); c != 201 {
 		t.Fatalf("favorite: %d", c)
 	}
 	// A favorite saved without a label is named by the list too.
 	var fav api.FavoriteJSON
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "94"}, &fav); c != 201 || fav.Label != "Asia" {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "94"}, &fav); c != 201 || fav.Label != "Asia" {
 		t.Fatalf("default label: %d %+v", c, fav)
 	}
-	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "7777"}, &fav); c != 201 || fav.Label != "7777" {
+	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "7777"}, &fav); c != 201 || fav.Label != "7777" {
 		t.Fatalf("unknown label: %d %+v", c, fav)
 	}
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
 	}
 	f := e.fake(mode.BM)
@@ -193,7 +193,7 @@ func TestNowCallingTalkgroupName(t *testing.T) {
 			// A fresh snapshot each time: decoding into the last one would
 			// keep its omitted fields (the previous call's targetName).
 			nc = nowcalling.Snapshot{}
-			e.do("viewer", "GET", "/api/nowcalling", nil, &nc)
+			e.do("admin", "GET", "/api/nowcalling", nil, &nc)
 			if nc.Current != nil && nc.Current.Target == c.tg {
 				break
 			}

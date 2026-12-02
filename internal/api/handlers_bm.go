@@ -23,13 +23,13 @@ import (
 
 func (s *Server) bmRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/bm", s.authed(store.RoleAdmin, s.handleBMGet))
-	m.HandleFunc("POST /api/bm/static", s.authed(store.RoleAdmin, s.handleBMAddStatic))
-	m.HandleFunc("DELETE /api/bm/static/{slot}/{group}", s.authed(store.RoleAdmin, s.handleBMRemoveStatic))
-	m.HandleFunc("POST /api/bm/drop-dynamic", s.authed(store.RoleAdmin, s.handleBMDropDynamic))
-	m.HandleFunc("POST /api/bm/drop-call-route", s.authed(store.RoleAdmin, s.handleBMDropCallRoute))
-	m.HandleFunc("PUT /api/bm/key", s.authed(store.RoleAdmin, s.handleBMKeyPut))
-	m.HandleFunc("DELETE /api/bm/key", s.authed(store.RoleAdmin, s.handleBMKeyDelete))
+	m.HandleFunc("GET /api/bm", s.authed(s.handleBMGet))
+	m.HandleFunc("POST /api/bm/static", s.authed(s.handleBMAddStatic))
+	m.HandleFunc("DELETE /api/bm/static/{slot}/{group}", s.authed(s.handleBMRemoveStatic))
+	m.HandleFunc("POST /api/bm/drop-dynamic", s.authed(s.handleBMDropDynamic))
+	m.HandleFunc("POST /api/bm/drop-call-route", s.authed(s.handleBMDropCallRoute))
+	m.HandleFunc("PUT /api/bm/key", s.authed(s.handleBMKeyPut))
+	m.HandleFunc("DELETE /api/bm/key", s.authed(s.handleBMKeyDelete))
 }
 
 func (s *Server) handleBMGet(w http.ResponseWriter, r *http.Request, _ store.User) {

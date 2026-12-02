@@ -243,7 +243,7 @@ func (s *Service) SetupNeeded() (bool, error) {
 	return n == 0, err
 }
 
-// CompleteSetup validates the code and creates the first admin, logging in.
+// CompleteSetup validates the code and creates the node's one account, logging in.
 func (s *Service) CompleteSetup(ip, code, username, password string) (string, store.User, error) {
 	key := Key(ip, "setup")
 	if ok, retry := s.Limiter.Allow(key); !ok {
@@ -272,7 +272,10 @@ func (s *Service) CompleteSetup(ip, code, username, password string) (string, st
 	if err != nil {
 		return "", store.User{}, err
 	}
-	u, err := s.Store.CreateUser(username, hash, store.RoleAdmin)
+	u, err := s.Store.CreateUser(username, hash)
+	if errors.Is(err, store.ErrExists) {
+		return "", store.User{}, ErrSetupDone
+	}
 	if err != nil {
 		return "", store.User{}, err
 	}
@@ -285,7 +288,7 @@ func (s *Service) CompleteSetup(ip, code, username, password string) (string, st
 
 // CheckSetupCode verifies the setup code without consuming it, with the same
 // rate limiting as CompleteSetup. It is for operations a fresh node allows
-// before the first admin exists (restoring a backup); ErrSetupDone is
+// before the account exists (restoring a backup); ErrSetupDone is
 // returned once users exist.
 func (s *Service) CheckSetupCode(ip, code string) error {
 	key := Key(ip, "setup")
@@ -372,19 +375,6 @@ func (s *Service) ClearCookie(w http.ResponseWriter, r *http.Request) {
 		Name: CookieName, Value: "", Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode,
 		Secure: !s.DevMode && isHTTPS(r), MaxAge: -1, Expires: time.Unix(0, 0),
 	})
-}
-
-// RoleRank orders roles.
-func RoleRank(role string) int {
-	switch role {
-	case store.RoleAdmin:
-		return 3
-	case store.RoleOperator:
-		return 2
-	case store.RoleViewer:
-		return 1
-	}
-	return 0
 }
 
 // ClientIP returns the peer IP (RemoteAddr only; proxies are not trusted).

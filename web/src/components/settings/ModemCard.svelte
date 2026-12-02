@@ -1,14 +1,12 @@
 <script lang="ts">
-  // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the admin actions
+  // The MMDVM modem (the mmdvm preset): what the node found on the serial port, the Pi's serial setup, and the actions
   // "Prepare the Pi" (frees the UART for the hat) and "Reset modem" (closes the port and opens it again). DMR mode only: the
   // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF only when Allow transmit is on.
   import { api } from '../../lib/api';
-  import { isAdmin } from '../../lib/store.svelte';
-  import { toast, toastError } from '../../lib/toast.svelte';
+    import { toast, toastError } from '../../lib/toast.svelte';
   import { modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
   import type { ModemInfo, RFDeviceCheck, RFPrepareResult } from '../../lib/types';
 
-  const admin = $derived(isAdmin());
   let m = $state<ModemInfo | null>(null), chk = $state<RFDeviceCheck | null>(null), prep = $state<RFPrepareResult | null>(null);
   let noHelper = $state(false), busy = $state('');
 
@@ -83,11 +81,11 @@
   {/if}
   {#if reboot}<p class="text-sm text-warn" role="status" data-testid="modem-reboot">Reboot the Pi to apply the serial settings.</p>{/if}
 
-  {#if admin}
+  
     <div class="flex flex-wrap gap-2">
       <button type="button" class="btn btn-sm btn-accent-outline" disabled={!!busy || noHelper} onclick={prepare} data-testid="modem-prepare">{busy === 'prepare' ? 'Preparing…' : 'Prepare the Pi'}</button>
       <button type="button" class="btn btn-sm" disabled={!!busy || !m?.running} onclick={reset} data-testid="modem-reset">{busy === 'reset' ? 'Resetting…' : 'Reset modem'}</button>
     </div>
     <p class="text-xs text-muted">Prepare the Pi turns the serial console off on the UART, moves Bluetooth off it and stops the services that hold it; it changes nothing when the Pi is already prepared. Reset modem closes the serial port and opens it again.</p>
-  {/if}
+  
 </section>

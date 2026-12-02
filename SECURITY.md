@@ -21,7 +21,7 @@ Please include the nodespot version, what you did, what happened and, if you can
 ## Out of scope
 
 - problems in AllStarLink, Asterisk or the operating system themselves (report those upstream)
-- issues that need an already logged-in administrator to attack their own node
+- issues that need an already signed-in user to attack their own node
 - exposing the web port (8080 by default) to the internet without TLS (not a supported setup)
 
 ## Supported versions

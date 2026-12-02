@@ -8,7 +8,7 @@
   import Warn from '@lucide/svelte/icons/triangle-alert';
   import Upload from '@lucide/svelte/icons/upload';
 
-  /** `admin`: a logged-in admin re-enters the password. `setup`: first-run page, authorised by `code`. */
+  /** `admin`: the signed-in account re-enters its password. `setup`: first-run page, authorised by `code`. */
   let { mode, code = '', oncancel }: { mode: 'admin' | 'setup'; code?: string; oncancel?: () => void } = $props();
 
   type Stage = 'pick' | 'uploading' | 'preview' | 'applying' | 'waiting' | 'done';
@@ -161,7 +161,7 @@
     <section aria-label="nodespot data">
       <h3 class="font-semibold">nodespot</h3>
       <p class="mt-1">These users will exist afterwards. Log in with your old password.</p>
-      <ul class="mt-1 flex flex-wrap gap-1.5">{#each preview.users as u}<li class="badge">{u.username} · {u.role}</li>{/each}</ul>
+      <ul class="mt-1 flex flex-wrap gap-1.5">{#each preview.users as u}<li class="badge">{u.username}</li>{/each}</ul>
       <p class="mt-1 text-muted">{preview.favorites} favorite{preview.favorites === 1 ? '' : 's'}, {preview.schedules} schedule{preview.schedules === 1 ? '' : 's'}, settings and audit log.
         {#if preview.parts.secrets}Mode passwords included.{:else} Mode passwords not included.{/if}</p>
     </section>

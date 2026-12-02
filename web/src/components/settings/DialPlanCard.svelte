@@ -3,13 +3,11 @@
   // to that mode, and a group call to a prefix plus a number links a reflector or node. On a sound-chip radio the same codes
   // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show.
   import { api, ApiError } from '../../lib/api';
-  import { isAdmin } from '../../lib/store.svelte';
-  import { toast, toastError } from '../../lib/toast.svelte';
+    import { toast, toastError } from '../../lib/toast.svelte';
   import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, fieldErrors, DEFAULT_PREFIX, DEFAULT_UNLINK } from '../../lib/dialplan';
   import type { FieldErrors } from '../../lib/dialplan';
   import type { DialPlanInfo } from '../../lib/types';
 
-  const admin = $derived(isAdmin());
   let info = $state<DialPlanInfo | null>(null);
   let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, stationId: 0, dmr: false, analog: false, modes: [] }));
   let errs = $state<FieldErrors>({}), busy = $state(false);
@@ -17,9 +15,9 @@
   async function load() {
     try { const i = await api.dialPlan(); info = i; f = dialPlanForm(i); errs = {}; } catch (e) { toastError(e); }
   }
-  $effect(() => { if (admin) load(); });
+  $effect(() => { load(); });
 
-  const show = $derived(dialPlanVisible(info, admin));
+  const show = $derived(dialPlanVisible(info));
   const dmr = $derived(dialPlanDmrFields(info));
   const hintFor = (mode: string, digits: number) => dialHint(mode, f.prefixes[mode]?.trim() || DEFAULT_PREFIX, digits);
 
@@ -44,7 +42,7 @@
     <h2 class="text-base font-semibold">{dialPlanTitle(info)}</h2>
     {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a dial prefix plus a number links a reflector or node, and the unlink talkgroup drops the link. A scheduled change always wins.</p>{/if}
     <form class="space-y-4" onsubmit={save} novalidate>
-      <fieldset class="space-y-4" disabled={!admin}>
+      <fieldset class="space-y-4">
         <label class="flex cursor-pointer items-start gap-2 text-sm">
           <input type="checkbox" class="mt-0.5 size-4 accent-[var(--accent)]" bind:checked={f.modeSwitch} data-testid="dialplan-switch" />
           <span>Switch modes from the radio<span class="block text-xs text-muted">{switchHint(info)}</span></span>
@@ -101,7 +99,7 @@
           {/each}
         </div>
       </fieldset>
-      {#if admin}<button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>{/if}
+      <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
   </section>
 {/if}

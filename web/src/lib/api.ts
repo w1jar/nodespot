@@ -119,11 +119,6 @@ export const api = {
   session: () => req<User>('GET', '/session', undefined, { noAuthRedirect: true }),
   password: (current: string, next: string) => req<void>('POST', '/password', { current, new: next }),
 
-  users: () => req<User[]>('GET', '/users'),
-  addUser: (username: string, password: string, role: string) => req<User>('POST', '/users', { username, password, role }),
-  updateUser: (id: number, patch: { role?: string; password?: string }) => req<User>('PUT', `/users/${id}`, patch),
-  deleteUser: (id: number) => req<void>('DELETE', `/users/${id}`),
-
   // The node: status, modes, station, the one active mode.
   node: () => req<NodeJSON>('GET', '/node'),
   nodeReload: () => req<NodeJSON>('POST', '/node/reload'),
@@ -147,7 +142,7 @@ export const api = {
   radioAutoset: () => req<AutosetStatus>('GET', '/radio/autoset'),
   startAutoset: () => req<AutosetStatus>('POST', '/radio/autoset'),
   cancelAutoset: () => req<AutosetStatus>('DELETE', '/radio/autoset'),
-  /** Dismisses the "tune your audio" reminder for the radio in use (admin). */
+  /** Dismisses the "tune your audio" reminder for the radio in use. */
   dismissTuning: () => req<NodeJSON>('POST', '/radio/tuning/dismiss'),
   radioInput: () => req<InputLevel>('GET', '/radio/input'),
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
@@ -163,7 +158,7 @@ export const api = {
   bmDropCallRoute: (slot: number) => req<BMState>('POST', '/bm/drop-call-route', { slot }),
   bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
   bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
-  /** DMR+ static talkgroups (admin). The node saves the list and logs in again, so the link drops for a moment. */
+  /** DMR+ static talkgroups. The node saves the list and logs in again, so the link drops for a moment. */
   dmrAddStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', '/dmr/static', { slot, group }),
   dmrRemoveStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('DELETE', `/dmr/static/${slot}/${group}`),
   /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
@@ -175,9 +170,9 @@ export const api = {
   displayTest: () => req<DisplayStatus>('POST', '/display/test'),
   /** Turns the Pi's I2C bus on; says whether a reboot is needed. Admin. */
   displayPrepare: () => req<I2CPrepareResult>('POST', '/display/prepare'),
-  /** Whether the Pi's serial port is ready for an SA818 (admin); probe also asks the module (only when the port is ready). */
+  /** Whether the Pi's serial port is ready for an SA818; probe also asks the module (only when the port is ready). */
   sa818SerialCheck: (probe = false) => req<Sa818SerialCheck>('GET', `/radio/sa818/serial${probe ? '?probe=1' : ''}`),
-  /** Turns the Pi's serial port on and its console off (admin); a reboot is needed afterward. */
+  /** Turns the Pi's serial port on and its console off; a reboot is needed afterward. */
   sa818SerialPrepare: () => req<Sa818SerialPrepare>('POST', '/radio/sa818/serial/prepare'),
   /** Keys the transmitter with a 1 kHz tone for `seconds` (1 to 10; unset is 5). Admin. */
   testTone: (seconds?: number) => req<NodeJSON>('POST', '/radio/tone', seconds ? { seconds } : undefined),

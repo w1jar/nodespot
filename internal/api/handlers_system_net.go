@@ -7,7 +7,7 @@ import (
 )
 
 func (s *Server) systemNetRoutes() {
-	s.mux.HandleFunc("GET /api/system/network", s.authed(store.RoleAdmin, s.handleNetwork))
+	s.mux.HandleFunc("GET /api/system/network", s.authed(s.handleNetwork))
 }
 
 func (s *Server) handleNetwork(w http.ResponseWriter, r *http.Request, _ store.User) {
