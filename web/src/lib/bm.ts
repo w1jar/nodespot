@@ -24,13 +24,6 @@ export function parseGroup(text: unknown): { group: number; error: '' } | { grou
   return { group: n, error: '' };
 }
 
-/** "Last refreshed" text of the header. */
-export function refreshedText(at?: string): string {
-  if (!at) return 'not yet';
-  const t = Date.parse(at);
-  return Number.isNaN(t) ? 'not yet' : new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-}
-
 // ---- The state of a row: BrandMeister's profile is the truth, the lock only mirrors it.
 
 /** The group talkgroup a row is linked to, or 0 when it is not one (a private call, an incoming link, a non-number). */

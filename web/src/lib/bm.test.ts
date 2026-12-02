@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { keepText, rowGroup, parseGroup, refreshedText, slotsOf } from './bm.ts';
+import { keepText, rowGroup, parseGroup, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -31,14 +31,6 @@ describe('parseGroup', () => {
   it('refuses what BrandMeister would', () => {
     for (const bad of ['', 'abc', '1.5', '-3', '0', '16777216', '4000', '9990']) expect(parseGroup(bad).error, bad).not.toBe('');
     expect(parseGroup('16777215').group).toBe(16777215);
-  });
-});
-
-describe('refreshedText', () => {
-  it('tolerates a missing time', () => {
-    expect(refreshedText(undefined)).toBe('not yet');
-    expect(refreshedText('x')).toBe('not yet');
-    expect(refreshedText('2030-01-01T00:00:00Z')).not.toBe('not yet');
   });
 });
 

@@ -16,7 +16,7 @@
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
-  import { parseGroup, refreshedText, slotsOf } from '../lib/bm';
+  import { parseGroup, slotsOf } from '../lib/bm';
   import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, staticsKnown, targetInRows } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
@@ -387,15 +387,6 @@
             </span>
           {/if}
         </div>
-
-        {#if bmTrack && bmSt}
-          <dl class="-mt-1.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted" data-testid="bm-header">
-            <div>Device <span class="font-mono text-fg" data-testid="bm-device">{bmSt.deviceId ?? 'unknown'}</span></div>
-            <div>Status <span class="text-fg" data-testid="bm-status">{bmSt.info?.status || 'unknown'}</span></div>
-            <div>Master <span class="text-fg" data-testid="bm-master">{bmSt.info?.master || 'unknown'}</span></div>
-            <div>Refreshed <span class="text-fg" data-testid="bm-refreshed">{refreshedText(bmSt.fetchedAt)}</span></div>
-          </dl>
-        {/if}
 
         {#if sel === 'echotest' && admin}
           <div class="space-y-1.5" data-testid="echo-codec">
