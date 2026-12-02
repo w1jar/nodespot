@@ -17,7 +17,8 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { parseGroup, slotsOf } from '../lib/bm';
-  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, staticsKnown, targetInRows } from '../lib/tglist';
+  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsKnown, targetInRows } from '../lib/tglist';
+  import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
@@ -181,6 +182,12 @@
     ...(draftOk ? [{ target: value, slot, name: pickedName, draft: true }] : []),
   ]));
     /** The linked target each row is: one row per link, so a link never has two Disconnect buttons. */
+  // The "Split by timeslot" view option (per mode, kept in this browser, on by default); only where the rows have a slot.
+  let splitPrefs = $state(loadSplitPrefs());
+  const splitPref = $derived(splitPrefs[sel] ?? true);
+  const splitOn = $derived(rowsSlot && splitPref);
+  const split = $derived(splitBySlot(rows));
+  function setSplit(on: boolean) { splitPrefs = { ...splitPrefs, [sel]: on }; saveSplitPrefs(splitPrefs); }
   const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: sel === 'm17' }));
   const rowLinked = (r: ListRow): Target | undefined => linkMap.get(r);
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
@@ -536,12 +543,55 @@
             </div>
           {/if}
 
+          {#snippet rowTable(list: ListRow[], tid: string, lbl: string)}
+                          <ul class="divide-y divide-line rounded-md border border-line" data-testid={tid} aria-label={lbl}>
+                            {#each list as r (r.key)}
+                              {@const lk = rowLinked(r)}
+                              {@const badge = rowBadgeText(r)}
+                              {@const nm = rowName(r)}
+                              {@const fi = r.fav ? favs.findIndex((x) => x.id === r.fav?.id) : -1}
+                              {@const act = rowAction({ kind: r.kind, linked: !!lk })}
+                              <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
+                              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                                <span class="font-mono text-sm">{rowTag(r)}</span>
+                                {#if rowsSlot}<span class="font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
+                                <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
+                                {#if badge}<span class="badge {r.kind !== 'dynamic' ? BADGE[r.kind] : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
+                                {#if lockShown && r.tg}
+                                  <button type="button" class="btn btn-sm btn-icon {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
+                                {/if}
+                                
+                                  <button type="button" class="btn btn-sm btn-icon" disabled={busy} aria-pressed={!!r.fav} data-testid="row-star" aria-label="Favorite {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={r.fav ? 'Remove from the favorites' : 'Save as a favorite'} onclick={() => toggleStar(r)}>
+                                    <Star size={14} class={r.fav ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
+                                  {#if r.fav}
+                                    {@const f = r.fav}
+                                    <Menu label="Favorite {f.label || f.target}" btnClass="btn btn-sm btn-icon text-muted" items={menu}>
+                                      {#snippet trigger()}<Ellipsis size={14} aria-hidden="true" />{/snippet}
+                                    </Menu>
+                                    {#snippet menu(close: () => void)}
+                                      <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2" onclick={() => { close(); editing = f; dlg = true; }}>Edit</button>
+                                      <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2" onclick={() => { close(); void pin(f); }}>{f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'}</button>
+                                      <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === 0} onclick={() => { close(); void move(f, -1); }}>Move earlier</button>
+                                      <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === favs.length - 1} onclick={() => { close(); void move(f, 1); }}>Move later</button>
+                                      <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
+                                    {/snippet}
+                                  {/if}
+                                  {#if act === 'none'}<span class="btn btn-sm invisible" aria-hidden="true">Connect</span>
+                                  {:else if act === 'disconnect'}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
+                                  {:else}<button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
+                                
+                              </li>
+                            {/each}
+                          </ul>
+          {/snippet}
           <!-- The one list of this mode: its favorites and, on BrandMeister (Homebrew) and DMR+, its static talkgroups. -->
           {#if hasTarget(info)}
             <section data-testid="target-list" aria-label={listTitle}>
               <div class="mb-1 flex flex-wrap items-center gap-2">
                 <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{listTitle}</h3>
-                <span class="ml-auto flex flex-wrap gap-2">
+                <span class="ml-auto flex flex-wrap items-center gap-2">
+                  {#if rowsSlot}<label class="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={splitPref} onchange={(e) => setSplit(e.currentTarget.checked)} data-testid="split-ts" />Split by timeslot</label>{/if}
                   {#if bmTrack && bmSt}<button type="button" class="btn btn-sm" disabled={lockBusy || !bmSt.keySet} data-testid="bm-drop" title={bmSt.keySet ? 'Drop the dynamic talkgroups' : BM_NO_KEY} onclick={dropDynamics}>Drop dynamics</button>{/if}
                   <button class="btn btn-sm" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>
                 </span>
@@ -551,49 +601,22 @@
               {/if}
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
-              {#if rows.length === 0}
+              {#if splitOn}
+                {#each [1, 2] as n (n)}
+                  {@const part = n === 1 ? split.ts1 : split.ts2}
+                  <div class={n === 2 ? 'mt-2' : ''} data-testid="ts-table" data-slot={n}>
+                    <h4 class="mb-1 text-xs font-semibold text-muted" data-testid="ts-title">TS{n}</h4>
+                    {#if part.length === 0}
+                      <p class="text-sm text-muted" data-testid="ts-empty">No {pluralLabel(targetLabel(info)).toLowerCase()} on TS{n}.</p>
+                    {:else}
+                      {@render rowTable(part, `favorites-ts${n}`, `${listTitle} on TS${n} for ${title}`)}
+                    {/if}
+                  </div>
+                {/each}
+              {:else if rows.length === 0}
                 <p class="text-sm text-muted" data-testid="list-empty">{emptyListText(targetLabel(info), lockShown)}</p>
               {:else}
-                <ul class="divide-y divide-line rounded-md border border-line" data-testid="favorites" aria-label="{listTitle} for {title}">
-                  {#each rows as r (r.key)}
-                    {@const lk = rowLinked(r)}
-                    {@const badge = rowBadgeText(r)}
-                    {@const nm = rowName(r)}
-                    {@const fi = r.fav ? favs.findIndex((x) => x.id === r.fav?.id) : -1}
-                    {@const act = rowAction({ kind: r.kind, linked: !!lk })}
-                    <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
-                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                    <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
-                      <span class="font-mono text-sm">{rowTag(r)}</span>
-                      {#if rowsSlot}<span class="font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
-                      <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
-                      {#if badge}<span class="badge {r.kind !== 'dynamic' ? BADGE[r.kind] : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
-                      {#if lockShown && r.tg}
-                        <button type="button" class="btn btn-sm btn-icon {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
-                      {/if}
-                      
-                        <button type="button" class="btn btn-sm btn-icon" disabled={busy} aria-pressed={!!r.fav} data-testid="row-star" aria-label="Favorite {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={r.fav ? 'Remove from the favorites' : 'Save as a favorite'} onclick={() => toggleStar(r)}>
-                          <Star size={14} class={r.fav ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
-                        {#if r.fav}
-                          {@const f = r.fav}
-                          <Menu label="Favorite {f.label || f.target}" btnClass="btn btn-sm btn-icon text-muted" items={menu}>
-                            {#snippet trigger()}<Ellipsis size={14} aria-hidden="true" />{/snippet}
-                          </Menu>
-                          {#snippet menu(close: () => void)}
-                            <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2" onclick={() => { close(); editing = f; dlg = true; }}>Edit</button>
-                            <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2" onclick={() => { close(); void pin(f); }}>{f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'}</button>
-                            <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === 0} onclick={() => { close(); void move(f, -1); }}>Move earlier</button>
-                            <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === favs.length - 1} onclick={() => { close(); void move(f, 1); }}>Move later</button>
-                            <button type="button" role="menuitem" class="block w-full rounded px-2 py-1 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
-                          {/snippet}
-                        {/if}
-                        {#if act === 'none'}<span class="btn btn-sm invisible" aria-hidden="true">Connect</span>
-                        {:else if act === 'disconnect'}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
-                        {:else}<button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
-                      
-                    </li>
-                  {/each}
-                </ul>
+                {@render rowTable(rows, 'favorites', `${listTitle} for ${title}`)}
                 {#if sel === 'dmr' && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
               {/if}
             </section>

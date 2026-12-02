@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect } from './tglist.ts';
+import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -228,5 +228,19 @@ describe('canReconnect', () => {
     assert.equal(canReconnect(tg('91'), st, 2), true);
     assert.equal(canReconnect(tg('91'), []), true);
     assert.equal(canReconnect(undefined, st), false);
+  });
+});
+
+describe('splitBySlot', () => {
+  it('puts each row in the table of its slot and keeps the order', () => {
+    const rows = mergeRows([fav(1, '94', 1), fav(2, '92', 2), fav(3, '95', 1)], [{ slot: 2, tg: 93, kind: 'static' }], { slotted: true, singleSlot: 2 });
+    const { ts1, ts2 } = splitBySlot(rows);
+    assert.deepEqual(keys(ts1), ['1:94', '1:95']);
+    assert.deepEqual(keys(ts2), ['2:93', '2:92']);
+  });
+  it('gives an empty table when a slot has no rows', () => {
+    const { ts1, ts2 } = splitBySlot(mergeRows([fav(1, '92', 2)], [], { slotted: true, singleSlot: 2 }));
+    assert.equal(ts1.length, 0);
+    assert.equal(ts2.length, 1);
   });
 });
