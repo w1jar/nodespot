@@ -57,7 +57,8 @@ type BridgeConfig struct {
 	// Link links Mode to a target, Unlink drops the link. Both are needed.
 	Link   func(t mode.Target) error
 	Unlink func() error
-	// CallOf names a DMR ID's callsign ("" unknown), for a call to the mode;
+	// CallOf names a DMR ID's callsign ("" unknown), to report an RF call's
+	// talker when the radio sent only its ID (a DMR radio does);
 	// IDOf is the reverse, for a call from the mode sent to the radio (0
 	// unknown: the talker's own ID, else StationID).
 	CallOf    func(id uint32) string
@@ -523,7 +524,11 @@ func (b *Bridge) talkStart(h network.CallHeader) {
 		tgt = strconv.FormatUint(uint64(h.TG), 10)
 	}
 	now := b.c.Now()
-	t := mode.Talker{Callsign: h.Callsign(), ID: h.SrcID, Target: tgt, Via: "rf", Slot: h.Slot, Since: now}
+	call := h.Callsign()
+	if call == "" && b.c.CallOf != nil && h.SrcID != 0 {
+		call = b.c.CallOf(h.SrcID)
+	}
+	t := mode.Talker{Callsign: call, ID: h.SrcID, Target: tgt, Via: "rf", Slot: h.Slot, Since: now}
 	b.mu.Lock()
 	b.talker = &t
 	b.mu.Unlock()

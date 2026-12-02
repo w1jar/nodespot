@@ -640,6 +640,39 @@ func TestBridgeReportsRFTalker(t *testing.T) {
 	}
 }
 
+// A DMR radio sends only its ID: the talker's callsign is looked up with
+// CallOf, and stays empty (the ID kept) when unknown or no lookup is set.
+func TestBridgeTalkerCallsignFromID(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		callOf func(uint32) string
+		want   string
+	}{
+		{"mapped", func(id uint32) string {
+			if id == 1234567 {
+				return "N0CALL"
+			}
+			return ""
+		}, "N0CALL"},
+		{"unknown", func(uint32) string { return "" }, ""},
+		{"nil", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newBridgeRig(t, mode.AllStar)
+			var got []mode.Event
+			r.b.c.OnTalk = func(ev mode.Event) { got = append(got, ev) }
+			r.b.c.CallOf = tc.callOf
+			r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+			if err := r.b.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || got[0].Talker == nil || got[0].Talker.Callsign != tc.want || got[0].Talker.ID != 1234567 {
+				t.Fatalf("talker %+v", got)
+			}
+		})
+	}
+}
+
 // A call refused or consumed (the unlink talkgroup, private, nothing linked)
 // reports no talker, and unlinking the Bridge mid-call ends the one shown.
 func TestBridgeNoTalkerWhenNotPassedOn(t *testing.T) {
