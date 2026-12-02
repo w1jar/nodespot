@@ -10,6 +10,10 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 ![nodespot Dashboard, desktop](docs/images/dashboard-desktop.png)
 
+![nodespot Modes page in dark mode: BrandMeister on a duplex MMDVM hat with TG 91 static on timeslot 1, TG 93 dynamic on timeslot 2, talkgroup favorites, and a call in progress](docs/images/brandmeister-timeslots-dark.png)
+
+*BrandMeister on a duplex MMDVM hat, in dark mode: one talkgroup per timeslot, favorites, and a live call.*
+
 **New to this?** Read the illustrated [installation and configuration manual](docs/MANUAL.md) ([PDF](docs/nodespot-manual.pdf)). It goes from an empty SD card to a working node. Rebuild the screenshots and the PDF with `make manual` after the UI changes.
 
 ## Features

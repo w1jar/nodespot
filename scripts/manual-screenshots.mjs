@@ -226,6 +226,18 @@ try {
   await save(section(page, 'MMDVM modem'), 'mmdvm-modem');
   await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
   await page.context().close();
+
+  // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
+  // TG 91-98, N1CALL talking), the Modes page at the README's desktop size. Written to docs/images, not the manual's folder.
+  const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
+  page = await newPage(browser, duplex.url, 1280, 900);
+  await sleep(1200); await login(page);
+  await go(page, duplex.url, '/modes?mode=bm', 3500);
+  const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
+  await page.screenshot({ path: readme });
+  optimize(readme);
+  made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+  await page.context().close();
 } finally {
   await browser.close();
   for (const s of servers) s.stop();
