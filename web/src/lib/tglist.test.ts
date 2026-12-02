@@ -1,0 +1,236 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect } from './tglist.ts';
+import type { Favorite, Target } from './types.ts';
+
+const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+const tg = (id: string): Target => ({ id });
+const keys = (rows: { slot: number; target: string }[]) => rows.map((r) => `${r.slot}:${r.target}`);
+
+describe('mergeRows', () => {
+  const statics = [{ slot: 2, tg: 93, kind: 'static' as const }, { slot: 1, tg: 91, kind: 'static' as const }, { slot: 2, tg: 5, kind: 'auto' as const }];
+  it('puts statics first by slot then talkgroup, then the other favorites in order', () => {
+    const favs = [fav(1, '94', 1), fav(2, '92', 2), fav(3, '91', 1)];
+    const rows = mergeRows(favs, statics, { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91', '2:5', '2:93', '1:94', '2:92']);
+    assert.equal(rows[0].fav?.id, 3); // the favorite 91 on TS1 is the static row, no duplicate
+    assert.deepEqual(rows.map((r) => r.kind), ['static', 'auto', 'static', 'dynamic', 'dynamic']);
+  });
+  it('keeps the same talkgroup on two slots apart', () => {
+    const rows = mergeRows([fav(1, '91', 1), fav(2, '91', 2)], [], { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91', '2:91']);
+  });
+  it('shows no slot on a mode without slots and merges by talkgroup', () => {
+    const rows = mergeRows([fav(1, '93'), fav(2, '94')], [{ slot: 2, tg: 93, kind: 'static' }], { slotted: false, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['0:93', '0:94']);
+    assert.equal(rows[0].apiSlot, 2);
+    assert.equal(rows[1].apiSlot, 2);
+    assert.equal(rows[0].fav?.id, 1);
+  });
+  it('adds the linked and typed targets last, once', () => {
+    const rows = mergeRows([fav(1, '92', 2)], [{ slot: 2, tg: 93, kind: 'static' }], { slotted: true, singleSlot: 2 }, [{ target: '92', slot: 2 }, { target: '95', slot: 2, name: 'Test' }, { target: '96', slot: 1, draft: true }]);
+    assert.deepEqual(keys(rows), ['2:93', '2:92', '2:95', '1:96']);
+    assert.equal(rows[3].draft, true);
+    assert.equal(rows[2].name, 'Test');
+  });
+  it('keeps a node favorite with a name and no number', () => {
+    const rows = mergeRows([fav(1, 'N0CALL-1', undefined, 'Home')], [], { slotted: false, singleSlot: 2 });
+    assert.equal(rows[0].tg, 0);
+    assert.equal(rows[0].fav?.label, 'Home');
+  });
+});
+
+describe('list words', () => {
+  it('pluralizes the target label', () => {
+    assert.equal(pluralLabel('Talkgroup'), 'Talkgroups');
+    assert.equal(pluralLabel('Reflector'), 'Reflectors');
+    assert.equal(pluralLabel('Node'), 'Nodes');
+    assert.equal(pluralLabel('Entry'), 'Entries');
+    assert.equal(pluralLabel(undefined), 'Targets');
+  });
+  it('words the empty list', () => {
+    assert.equal(emptyListText('Talkgroup', true, true), 'No talkgroups yet. Type one above, then star or lock it.');
+    assert.equal(emptyListText('Reflector', true, false), 'No reflectors yet. Type one above, then star it.');
+    assert.equal(emptyListText('Node', false, false), 'No nodes yet.');
+  });
+  it('labels the lock', () => {
+    assert.equal(lockLabel(true, 1, 91, false), 'Make TG 91 static on TS1');
+    assert.equal(lockLabel(true, 2, 91, true), 'Remove static TG 91 from TS2');
+    assert.equal(lockLabel(false, 2, 91, false), 'Make TG 91 static');
+    assert.equal(lockLabel(false, 2, 91, true), 'Remove static TG 91');
+  });
+});
+
+describe('rowBadge', () => {
+  it('words the BrandMeister and DMR+ states', () => {
+    const o = { statics: true, linked: false, bm: true };
+    assert.equal(rowBadge('static', o), 'Static');
+    assert.equal(rowBadge('auto', o), 'Auto-static');
+    assert.equal(rowBadge('dynamic', o), 'Dynamic');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 · TS2 (dynamic, BrandMeister drops it in 12 min)' }), 'Dynamic, drops in 12 min');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 (dynamic, may have dropped; key up)' }), 'Dynamic, may have dropped');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, bm: false, detail: 'x (dynamic, drops in 5 min)' }), 'Dynamic');
+  });
+  it('gives a mode without statics a badge only on the linked row', () => {
+    const o = { statics: false, linked: false, bm: false };
+    assert.equal(rowBadge('dynamic', o), '');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, state: 'connected' }), 'Connected');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, state: 'connecting' }), 'Connecting');
+  });
+});
+
+describe('statics of a mode', () => {
+  it('knows which modes have them', () => {
+    assert.equal(hasStatics({ name: 'dmr' }), true);
+    assert.equal(hasStatics({ name: 'bm', connection: 'homebrew' }), true);
+    assert.equal(hasStatics({ name: 'bm', connection: 'rewind' }), false);
+    assert.equal(hasStatics({ name: 'tgif' }), false);
+    assert.equal(staticsKnown({ name: 'bm', connection: 'homebrew' }, null), false);
+    assert.equal(staticsKnown({ name: 'bm', connection: 'homebrew' }, { subscriptions: [] }), true);
+    assert.equal(staticsKnown({ name: 'dmr' }, null), true);
+    assert.equal(rowsSlotted({ name: 'dmr', staticsDuplex: true }), true);
+    assert.equal(rowsSlotted({ name: 'dmr' }), false);
+    assert.equal(rowsSlotted({ name: 'tgif', slots: [1, 2] }), true);
+  });
+  it('reads DMR+ from the mode list and BrandMeister from its profile', () => {
+    assert.deepEqual(modeStatics({ name: 'dmr', staticsDuplex: false, statics: [{ slot: 1, group: 91 }] }, null), [{ slot: 2, tg: 91, kind: 'static' }]);
+    const bm = { subscriptions: [{ slot: 1, talkgroup: 91, kind: 'static' as const }, { slot: 2, talkgroup: 92, kind: 'dynamic' as const }, { slot: 2, talkgroup: 5, kind: 'autostatic' as const }] };
+    assert.deepEqual(modeStatics({ name: 'bm', connection: 'homebrew' }, bm), [{ slot: 1, tg: 91, kind: 'static' }, { slot: 2, tg: 5, kind: 'auto' }]);
+    assert.deepEqual(modeStatics({ name: 'bm', connection: 'rewind' }, bm), []);
+    assert.deepEqual(modeStatics({ name: 'bm', connection: 'homebrew' }, null), []);
+  });
+});
+
+describe('slotLine', () => {
+  const up = 'connected' as const;
+  it('words the statics, truncated', () => {
+    assert.equal(staticsText([91]), 'Static TG 91');
+    assert.equal(staticsText([91, 93]), 'Static TG 91, TG 93');
+    assert.equal(staticsText([91, 93, 94, 95]), 'Static TG 91, TG 93 +2');
+    assert.equal(staticsText([]), '');
+  });
+  it('a slot with statics and nothing tuned listens, with no Reconnect', () => {
+    const l = slotLine({ slot: 1, statics: [91], state: 'ready', last: tg('91') });
+    assert.equal(l.text, 'TS1 · Static TG 91');
+    assert.equal(l.kind, 'statics');
+    assert.equal(l.listening, true);
+    assert.equal(l.reconnect, undefined);
+    assert.equal(l.disconnect, undefined);
+    assert.equal(slotLine({ slot: 1, statics: [91, 93, 94], state: up }).text, 'TS1 · Static TG 91, TG 93 +1');
+  });
+  it('offers Reconnect for a dynamic last talkgroup beside statics', () => {
+    const l = slotLine({ slot: 2, statics: [93], state: up, last: tg('92') });
+    assert.equal(l.text, 'TS2 · Static TG 93');
+    assert.deepEqual(l.reconnect, tg('92'));
+  });
+  it('a tuned dynamic talkgroup reads Dynamic, beside the statics, and Disconnect names it', () => {
+    const l = slotLine({ slot: 2, statics: [93], tuned: tg('92'), state: up });
+    assert.equal(l.text, 'TS2 · TG 92 Dynamic · Static TG 93');
+    assert.equal(l.disconnect, 'Disconnect TG 92');
+    assert.equal(l.listening, false);
+    assert.equal(l.tunedStatic, false);
+    assert.equal(slotLine({ slot: 2, statics: [], tuned: tg('92'), state: up }).text, 'TS2 · TG 92 Dynamic');
+  });
+  it('a tuned static reads Static, with no Disconnect', () => {
+    const l = slotLine({ slot: 2, statics: [93, 94], tuned: tg('93'), state: up });
+    assert.equal(l.text, 'TS2 · TG 93 Static · Static TG 94');
+    assert.equal(l.tunedStatic, true);
+    assert.equal(l.disconnect, undefined);
+  });
+  it('is Not connected only without statics or when the mode is not logged in', () => {
+    assert.equal(slotLine({ slot: 1, statics: [], state: 'ready' }).text, 'Not connected · TS1');
+    assert.equal(slotLine({ slot: 1, statics: [91], state: 'starting' }).text, 'Not connected · TS1');
+    assert.equal(slotLine({ slot: 1, statics: [91], state: 'starting' }).kind, 'idle');
+    assert.deepEqual(slotLine({ slot: 1, statics: [], state: 'ready', last: tg('92') }).reconnect, tg('92'));
+    assert.equal(slotLine({ slot: 1, statics: [92], state: 'starting', last: tg('92') }).reconnect, undefined);
+  });
+  it('words the single line of a mode with no slots', () => {
+    assert.equal(slotLine({ slot: 0, statics: [91], state: up }).text, 'Static TG 91');
+    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('92'), state: up }).text, 'TG 92 Dynamic · Static TG 91');
+    assert.equal(slotLine({ slot: 0, statics: [], state: 'ready' }).text, 'Not connected');
+  });
+});
+
+describe('rowAction', () => {
+  it('connects an unlinked row and disconnects a linked dynamic one', () => {
+    assert.equal(rowAction({ kind: 'dynamic', linked: false, canOperate: true }), 'connect');
+    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: true }), 'disconnect');
+  });
+  it('gives a static or auto-static row no button, linked or not', () => {
+    assert.equal(rowAction({ kind: 'static', linked: false, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: false, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'static', linked: true, canOperate: true }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: true, canOperate: true }), 'none');
+  });
+  it('has no button without rights', () => {
+    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: false }), 'none');
+  });
+});
+
+describe('targetInRows', () => {
+  const rows = [{ target: '1997' }, { target: 'M17-123 B' }];
+  it('finds a linked target in the list', () => {
+    assert.equal(targetInRows(rows, ' 1997 '), true);
+    assert.equal(targetInRows(rows, '1998'), false);
+    assert.equal(targetInRows(rows, undefined), false);
+  });
+  it('matches an M17 row with a module only on M17', () => {
+    assert.equal(targetInRows(rows, 'm17-123', true), true);
+    assert.equal(targetInRows(rows, 'm17-123', false), false);
+  });
+});
+
+describe('slotless targets on a slotted list', () => {
+  const stat = [{ slot: 1, tg: 91, kind: 'static' as const }];
+  it('attaches a slotless favorite to the static row of the talkgroup on any slot', () => {
+    const rows = mergeRows([fav(1, '91')], stat, { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91']);
+    assert.equal(rows[0].fav?.id, 1);
+  });
+  it('puts a slotless favorite without a static on the default slot', () => {
+    assert.deepEqual(keys(mergeRows([fav(1, '92')], stat, { slotted: true, singleSlot: 2 })), ['1:91', '2:92']);
+  });
+  it('merges a slotless linked target into the static row', () => {
+    assert.deepEqual(keys(mergeRows([], stat, { slotted: true, singleSlot: 2 }, [{ target: '91' }])), ['1:91']);
+  });
+  it('treats an M17 module row as the linked reflector', () => {
+    const rows = mergeRows([fav(1, 'M17-123 B')], [], { slotted: false, singleSlot: 0, m17: true }, [{ target: 'M17-123' }]);
+    assert.deepEqual(keys(rows), ['0:M17-123 B']);
+  });
+  it('without m17 an id with no module stays a separate row', () => {
+    assert.equal(mergeRows([fav(1, 'M17-123 B')], [], { slotted: false, singleSlot: 0 }, [{ target: 'M17-123' }]).length, 2);
+  });
+});
+
+describe('linkedRows', () => {
+  it('marks one row for a slotless link: the static row first, else the default slot', () => {
+    const rows = mergeRows([fav(1, '91', 2)], [{ slot: 1, tg: 91, kind: 'static' }], { slotted: true, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['1:91', '2:91']);
+    assert.deepEqual([...linkedRows(rows, [{ id: '91' }], { slotted: true }).keys()].map((r) => r.key), ['1:91']);
+    const dyn = mergeRows([fav(1, '92', 1), fav(2, '92', 2)], [], { slotted: true, singleSlot: 2 });
+    assert.deepEqual([...linkedRows(dyn, [{ id: '92' }], { slotted: true }).keys()].map((r) => r.key), ['2:92']);
+  });
+  it('uses the slot of a link that has one', () => {
+    const rows = mergeRows([fav(1, '92', 1), fav(2, '92', 2)], [], { slotted: true, singleSlot: 2 });
+    assert.deepEqual([...linkedRows(rows, [{ id: '92', slot: 1 }], { slotted: true }).keys()].map((r) => r.key), ['1:92']);
+  });
+  it('marks one row for an M17 reflector with modules', () => {
+    const rows = mergeRows([fav(1, 'M17-123 B'), fav(2, 'M17-123 C')], [], { slotted: false, singleSlot: 0 });
+    assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false, m17: true }).size, 1);
+    assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false }).size, 0);
+  });
+});
+
+describe('canReconnect', () => {
+  const st = [{ slot: 1, tg: 91, kind: 'static' as const }];
+  it('refuses a talkgroup that is static, active or not', () => {
+    assert.equal(canReconnect(tg('91'), st), false);
+    assert.equal(canReconnect(tg('91'), st, 1), false);
+  });
+  it('offers other talkgroups, a static of another slot, and anything when statics are unknown', () => {
+    assert.equal(canReconnect(tg('92'), st), true);
+    assert.equal(canReconnect(tg('91'), st, 2), true);
+    assert.equal(canReconnect(tg('91'), []), true);
+    assert.equal(canReconnect(undefined, st), false);
+  });
+});

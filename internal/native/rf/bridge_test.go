@@ -1,0 +1,700 @@
+package rf
+
+import (
+	"context"
+	"errors"
+	"math"
+	"strconv"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/modetest"
+)
+
+// fakeAMBE is a vocoder whose frames carry one number: Decode fills the audio
+// with f[0], Encode returns a frame of the first sample.
+type fakeAMBE struct {
+	mu  sync.Mutex
+	err error
+	enc int
+	dec int
+}
+
+func (f *fakeAMBE) Encode(_ context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.enc++
+	if f.err != nil {
+		return [vocoder.AMBEBytes]byte{}, f.err
+	}
+	return [vocoder.AMBEBytes]byte{byte(pcm[0])}, nil
+}
+
+func (f *fakeAMBE) Decode(_ context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dec++
+	var pcm [vocoder.PCMSamples]int16
+	if f.err != nil {
+		return pcm, f.err
+	}
+	for i := range pcm {
+		pcm[i] = int16(b[0])
+	}
+	return pcm, nil
+}
+
+type bridgeRig struct {
+	b       *Bridge
+	m       *modetest.Fake
+	voc     *fakeAMBE
+	unlinks int
+}
+
+func newBridgeRig(t *testing.T, name string) *bridgeRig {
+	t.Helper()
+	r := &bridgeRig{m: modetest.New(name), voc: &fakeAMBE{}}
+	digits := mode.DialDigits(name)
+	r.b = NewBridge(BridgeConfig{
+		Mode: r.m, AMBE: r.voc, Slot: 2, DialDigits: digits, Pace: time.Millisecond,
+		Target:    func(n uint32) (mode.Target, error) { return mode.DialTarget(name, n) },
+		Link:      func(tg mode.Target) error { return r.m.Connect(context.Background(), tg) },
+		Unlink:    func() error { r.unlinks++; return r.m.Disconnect(context.Background()) },
+		StationID: 1234567,
+	})
+	r.b.SetFrames(true)
+	t.Cleanup(func() { r.b.SetFrames(false) })
+	return r
+}
+
+func waitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	for i := 0; i < 400; i++ {
+		if ok() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
+}
+
+func (r *bridgeRig) dialTG(t *testing.T, n uint64) uint32 {
+	t.Helper()
+	tg, ok := mode.DialTG(DefaultDialPrefix, r.b.c.DialDigits, n)
+	if !ok {
+		t.Fatalf("%d cannot be dialed", n)
+	}
+	return tg
+}
+
+func TestBridgeIsAMBEFrameMode(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	c, ok := r.b.FrameCodec()
+	if !ok || c != network.CodecAMBE {
+		t.Fatalf("codec %v %v", c, ok)
+	}
+	var _ mode.FrameMode = r.b
+}
+
+// A call to the dial prefix links the target, then its frames reach the mode
+// as audio, paced, and the end of the call ends the transmission.
+func TestBridgeDialAndAudioToMode(t *testing.T) {
+	for _, name := range []string{mode.AllStar, mode.EchoLink} {
+		r := newBridgeRig(t, name)
+		h := network.CallHeader{Call: 1, SrcID: 1234567, TG: r.dialTG(t, 1999), Slot: 2}
+		if err := r.b.SendHeader(h); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := r.m.Connects(); len(got) != 1 || got[0].ID != "1999" {
+			t.Fatalf("%s: connects %v", name, got)
+		}
+		for i := 0; i < 3; i++ {
+			if err := r.b.SendFrame(network.VoiceFrame{Call: 1, Codec: network.CodecAMBE, Data: []byte{5, 0, 0, 0, 0, 0, 0}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.b.EndFrames(); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, name+" audio", func() bool { _, _, _, ends := r.m.Counts(); return len(r.m.Sent()) == 3 && ends == 1 })
+		for _, f := range r.m.Sent() {
+			if f[0] != 5 || f[159] != 5 {
+				t.Fatalf("%s: audio %d..%d", name, f[0], f[159])
+			}
+		}
+	}
+}
+
+// A second call to the same number does not link again; another number does.
+func TestBridgeDialOnce(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	for i := 0; i < 2; i++ {
+		if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 1999)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := r.m.Connects(); len(got) != 1 {
+		t.Fatalf("connects %v", got)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 2000)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.m.Connects(); len(got) != 2 || got[1].ID != "2000" {
+		t.Fatalf("connects %v", got)
+	}
+}
+
+// A target linked elsewhere (the web app) since the last dial does not keep
+// the radio's next dial of the same number from linking it again.
+func TestBridgeRedialAfterWebLink(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	dial := func() {
+		t.Helper()
+		if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 1999)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dial()
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
+	}
+	dial()
+	if got := r.m.Connects(); len(got) != 3 || got[2].ID != "1999" {
+		t.Fatalf("connects %v", got)
+	}
+	if r.b.Linked() != "1999" {
+		t.Errorf("linked %q", r.b.Linked())
+	}
+}
+
+// With a target already linked, a call to any other talkgroup goes to it.
+func TestBridgeAnyTalkgroupGoesToLinked(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); !errors.Is(err, ErrNoTarget) {
+		t.Fatalf("nothing linked: %v", err)
+	}
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatalf("linked: %v", err)
+	}
+}
+
+func TestBridgeUnlinkEchoPrivate(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 1999)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: DefaultUnlinkTG}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("unlink: %v", err)
+	}
+	if r.unlinks != 1 || r.b.Linked() != "" {
+		t.Fatalf("unlinks %d linked %q", r.unlinks, r.b.Linked())
+	}
+	// Unlinking again is harmless.
+	if err := r.b.SendHeader(network.CallHeader{TG: DefaultUnlinkTG}); !errors.Is(err, mode.ErrCallConsumed) || r.unlinks != 1 {
+		t.Fatalf("second unlink: %v %d", err, r.unlinks)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: EchoTG}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("echo: %v", err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 1999, Private: true}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("private: %v", err)
+	}
+	if got := r.m.Connects(); len(got) != 1 {
+		t.Fatalf("connects %v", got)
+	}
+}
+
+func TestBridgeBadDial(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	// 12 is not an ASL node number (4 or more digits).
+	if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 12)}); err == nil || errors.Is(err, mode.ErrCallConsumed) {
+		t.Fatalf("err %v", err)
+	}
+	if len(r.m.Connects()) != 0 {
+		t.Fatal("linked")
+	}
+}
+
+// The mode's audio becomes a DMR call: a header with the talker, AMBE voice
+// frames from the vocoder, and an end when the mode goes quiet.
+func TestBridgeAudioToRadio(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	var fr audio.Frame
+	for i := range fr {
+		fr[i] = 9
+	}
+	r.m.KeyTalker(mode.Talker{Callsign: "N0CALL", ID: 7654321})
+	r.m.Deliver(fr)
+	r.m.Deliver(fr)
+	var got []mode.FrameEvent
+	waitFor(t, "voice", func() bool {
+		for len(got) < 3 {
+			select {
+			case ev := <-r.b.RecvFrames():
+				got = append(got, ev)
+			default:
+				return false
+			}
+		}
+		return true
+	})
+	r.m.Unkey()
+	waitFor(t, "end", func() bool {
+		for {
+			select {
+			case ev := <-r.b.RecvFrames():
+				got = append(got, ev)
+			default:
+				return len(got) > 0 && got[len(got)-1].Kind == mode.FrameEnd
+			}
+		}
+	})
+	if len(got) != 4 || got[0].Kind != mode.FrameHeader || got[1].Kind != mode.FrameVoice || got[2].Kind != mode.FrameVoice {
+		t.Fatalf("events %+v", got)
+	}
+	h := got[0].Header
+	if h.Src != "N0CALL" || h.SrcID != 7654321 || h.Slot != 2 || h.TG != DefaultListenTG {
+		t.Errorf("header %+v", h)
+	}
+	if v := got[1].Frame; v.Codec != network.CodecAMBE || len(v.Data) != vocoder.AMBEBytes || v.Data[0] != 9 {
+		t.Errorf("voice %+v", v)
+	}
+	if got[1].Call != got[0].Call || got[3].Call != got[0].Call {
+		t.Errorf("call ids %d %d %d", got[0].Call, got[1].Call, got[3].Call)
+	}
+}
+
+// The reply goes to the talkgroup the radio keyed.
+func TestBridgeReplyTalkgroup(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	r.m.Key("N0CALL", audio.Frame{})
+	r.m.Unkey()
+	select {
+	case ev := <-r.b.RecvFrames():
+		if ev.Kind != mode.FrameHeader || ev.Header.TG != 91 || ev.Header.SrcID != 1234567 {
+			t.Fatalf("header %+v", ev.Header)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no call")
+	}
+}
+
+// A failing vocoder gives silence, not a stuck call.
+func TestBridgeVocoderFailure(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	r.voc.err = errors.New("vocoder down")
+	if err := r.b.SendHeader(network.CallHeader{TG: r.dialTG(t, 1999)}); err != nil {
+		t.Fatal(err)
+	}
+	_ = r.b.SendFrame(network.VoiceFrame{Data: []byte{5, 0, 0, 0, 0, 0, 0}})
+	_ = r.b.EndFrames()
+	waitFor(t, "silence", func() bool { _, _, _, ends := r.m.Counts(); return len(r.m.Sent()) == 1 && ends == 1 })
+	if f := r.m.Sent()[0]; f[0] != 0 {
+		t.Errorf("sample %d", f[0])
+	}
+}
+
+// A call from the mode with no ID of its own carries the node's and is marked
+// exempt from the loop guard; one with a real ID is not.
+func TestBridgeLoopExemptOnlyForStationFallback(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		t      mode.Talker
+		exempt bool
+		id     uint32
+	}{{mode.Talker{Callsign: "N0CALL"}, true, 1234567}, {mode.Talker{Callsign: "N0CALL", ID: 7654321}, false, 7654321}} {
+		r.m.KeyTalker(c.t)
+		r.m.Deliver(audio.Frame{})
+		select {
+		case ev := <-r.b.RecvFrames():
+			if ev.Kind != mode.FrameHeader || ev.Header.LoopExempt != c.exempt || ev.Header.SrcID != c.id {
+				t.Fatalf("%+v: header %+v", c.t, ev.Header)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("no call")
+		}
+		r.m.Unkey()
+		waitFor(t, "end", func() bool {
+			for {
+				select {
+				case ev := <-r.b.RecvFrames():
+					if ev.Kind == mode.FrameEnd {
+						return true
+					}
+				default:
+					return false
+				}
+			}
+		})
+	}
+}
+
+// With the vocoder down from the start of a call from the mode, no DMR call
+// is keyed. A failure in the middle of a call is filled with silence.
+func TestBridgeNoCallWithoutVocoder(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	r.voc.err = errors.New("vocoder down")
+	var fr audio.Frame
+	r.m.KeyTalker(mode.Talker{Callsign: "N0CALL", ID: 7654321})
+	for range 2 * StartFailLimit {
+		r.m.Deliver(fr)
+		time.Sleep(2 * time.Millisecond)
+	}
+	waitFor(t, "the start attempts", func() bool { r.voc.mu.Lock(); defer r.voc.mu.Unlock(); return r.voc.enc >= StartFailLimit })
+	r.m.Unkey()
+	time.Sleep(50 * time.Millisecond)
+	select {
+	case ev := <-r.b.RecvFrames():
+		t.Fatalf("an event with the vocoder down: %+v", ev)
+	default:
+	}
+	// A vocoder that answers keys the call.
+	waitFor(t, "quiet", func() bool { return r.m.Status().Talker == nil })
+	time.Sleep(MaxGap + 50*time.Millisecond)
+	r.voc.mu.Lock()
+	r.voc.err = nil
+	r.voc.mu.Unlock()
+	r.m.KeyTalker(mode.Talker{Callsign: "N0CALL", ID: 7654321})
+	r.m.Deliver(fr)
+	select {
+	case ev := <-r.b.RecvFrames():
+		if ev.Kind != mode.FrameHeader {
+			t.Fatalf("event %+v", ev)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("no call with a working vocoder")
+	}
+}
+
+// The end of a call goes behind the queued frames, even when the queue is
+// full: nothing follows it.
+func TestBridgeEndFramesAfterQueue(t *testing.T) {
+	m := modetest.New(mode.AllStar)
+	b := NewBridge(BridgeConfig{Mode: m, AMBE: &fakeAMBE{}, Slot: 2, StationID: 1234567})
+	for range cap(b.jobs) {
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{1, 0, 0, 0, 0, 0, 0}})
+	}
+	if err := b.EndFrames(); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, _, ends := m.Counts(); ends != 0 {
+		t.Fatalf("the end went ahead of the queued frames (%d)", ends)
+	}
+	var last bridgeJob
+	n := 0
+	for len(b.jobs) > 0 {
+		last = <-b.jobs
+		n++
+	}
+	if n != cap(b.jobs) || last.data != nil {
+		t.Errorf("%d jobs, last %+v: want the end marker last", n, last)
+	}
+}
+
+// The shared dial helpers agree with the reflector's own for five digits.
+func TestDialAgreesWithReflector(t *testing.T) {
+	for _, ref := range []string{"1", "10", "12345", "99999"} {
+		want, wok := Dial(DefaultDialPrefix, ref)
+		var n uint64
+		for _, c := range ref {
+			n = n*10 + uint64(c-'0')
+		}
+		got, ok := mode.DialTG(DefaultDialPrefix, 5, n)
+		if got != want || ok != wok {
+			t.Errorf("%s: %d,%v vs %d,%v", ref, got, ok, want, wok)
+		}
+		if d := mode.DialedNumber(DefaultDialPrefix, 5, got); Dialed(DefaultDialPrefix, got) != itoa(d) {
+			t.Errorf("%s: dialed %d", ref, d)
+		}
+	}
+	if DefaultDialPrefix != mode.DefaultDialPrefix || DefaultUnlinkTG != mode.DefaultUnlinkTG || EchoTG != mode.EchoTG {
+		t.Error("constants differ")
+	}
+}
+
+func itoa(n uint32) string { return strconv.Itoa(int(n)) }
+
+// rms is the RMS level of f in dBFS.
+func rms(f audio.Frame) float64 {
+	var sum float64
+	for _, s := range f {
+		v := float64(s) / 32768
+		sum += v * v
+	}
+	return 20 * math.Log10(math.Sqrt(sum/float64(len(f)))+1e-12)
+}
+
+// loudFrame is a 440 Hz tone of the given amplitude.
+func loudFrame(amp float64) audio.Frame {
+	var f audio.Frame
+	for i := range f {
+		f[i] = int16(amp * math.Sin(2*math.Pi*440*float64(i)/audio.SampleRate))
+	}
+	return f
+}
+
+// recordAMBE keeps the audio the bridge encodes.
+type recordAMBE struct {
+	fakeAMBE
+	mu2 sync.Mutex
+	pcm []audio.Frame
+}
+
+func (r *recordAMBE) Encode(ctx context.Context, pcm *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	r.mu2.Lock()
+	r.pcm = append(r.pcm, audio.Frame(*pcm))
+	r.mu2.Unlock()
+	return r.fakeAMBE.Encode(ctx, pcm)
+}
+
+func (r *recordAMBE) frames() []audio.Frame {
+	r.mu2.Lock()
+	defer r.mu2.Unlock()
+	return append([]audio.Frame(nil), r.pcm...)
+}
+
+func levelRig(t *testing.T, c BridgeConfig) (*Bridge, *modetest.Fake, *recordAMBE) {
+	t.Helper()
+	m, voc := modetest.New(mode.AllStar), &recordAMBE{}
+	c.Mode, c.AMBE, c.Slot, c.Pace = m, voc, 2, time.Millisecond
+	b := NewBridge(c)
+	b.SetFrames(true)
+	t.Cleanup(func() { b.SetFrames(false) })
+	return b, m, voc
+}
+
+// A loud frame from the mode is brought down toward the AGC target before
+// it is encoded.
+func TestBridgeAGCToRadio(t *testing.T) {
+	for _, target := range []float64{0, -30} { // 0 is the default, -22
+		_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioAGC: true, ToRadioParams: audio.AGCParams{TargetDb: target}}})
+		want := target
+		if want == 0 {
+			want = -22
+		}
+		in := loudFrame(14000) // about -9 dBFS RMS
+		for i := 0; i < 40; i++ {
+			m.Deliver(in)
+		}
+		waitFor(t, "frames", func() bool { return len(voc.frames()) == 40 })
+		fr := voc.frames()
+		last := rms(fr[len(fr)-1])
+		if math.Abs(last-want) > 3 || last >= rms(in)-10 {
+			t.Errorf("target %v: level %.1f dBFS (in %.1f), want about %v", target, last, rms(in), want)
+		}
+	}
+}
+
+// The static gain applies before the AGC; the radio's audio takes its own.
+func TestBridgeGains(t *testing.T) {
+	base := func(gain float64) float64 {
+		_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioGainDb: gain}})
+		for i := 0; i < 40; i++ {
+			m.Deliver(loudFrame(30000))
+		}
+		waitFor(t, "frames", func() bool { return len(voc.frames()) == 40 })
+		fr := voc.frames()
+		return rms(fr[len(fr)-1])
+	}
+	if d := base(-10) - base(0); math.Abs(d+10) > 0.5 {
+		t.Errorf("to-radio gain -10 dB changed the level by %.2f dB", d)
+	}
+
+	for _, gain := range []float64{0, -6} {
+		r := &bridgeRig{m: modetest.New(mode.AllStar), voc: &fakeAMBE{}}
+		b := NewBridge(BridgeConfig{Mode: r.m, AMBE: r.voc, Slot: 2, Pace: time.Millisecond,
+			Target: func(n uint32) (mode.Target, error) { return mode.DialTarget(mode.AllStar, n) },
+			Link:   func(tg mode.Target) error { return r.m.Connect(context.Background(), tg) },
+			Unlink: func() error { return r.m.Disconnect(context.Background()) },
+			Levels: Levels{FromRadioGainDb: gain}})
+		b.SetFrames(true)
+		if err := b.SendHeader(network.CallHeader{TG: 91}); err == nil {
+			t.Fatal("expected no target")
+		}
+		if err := r.m.Connect(context.Background(), mode.Target{ID: "1999"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+			t.Fatal(err)
+		}
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{100, 0, 0, 0, 0, 0, 0}})
+		_ = b.EndFrames()
+		waitFor(t, "audio", func() bool { return len(r.m.Sent()) == 1 })
+		b.SetFrames(false)
+		want := 100.0 * math.Pow(10, gain/20)
+		if got := float64(r.m.Sent()[0][10]); math.Abs(got-want) > 2 {
+			t.Errorf("from-radio gain %v: sample %v, want about %v", gain, got, want)
+		}
+	}
+}
+
+// A large static gain clips safely instead of wrapping.
+func TestBridgeGainClips(t *testing.T) {
+	_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioGainDb: 20}})
+	for i := 0; i < 20; i++ {
+		m.Deliver(loudFrame(32000))
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 20 })
+	for _, f := range voc.frames() {
+		for i := 1; i < len(f); i++ {
+			if f[i] < -32768 || f[i] > 32767 {
+				t.Fatal("sample out of range")
+			}
+		}
+		if f[2] == 0 && f[0] == 0 && f[1] == 0 && f[3] == 0 {
+			t.Fatal("silent")
+		}
+	}
+}
+
+func TestBridgeSetLevels(t *testing.T) {
+	b, _, _ := levelRig(t, BridgeConfig{})
+	if lv := b.levels(); lv.ToRadioAGC || lv.ToRadioParams.TargetDb != -22 || lv.ToRadioParams.MaxGainDb != 18 || lv.FromRadioGainDb != 0 {
+		t.Fatalf("defaults %+v", lv)
+	}
+	b.SetLevels(Levels{FromRadioAGC: true, FromRadioParams: audio.AGCParams{TargetDb: -30, MaxGainDb: 6}, FromRadioGainDb: -3})
+	if lv := b.levels(); !lv.FromRadioAGC || lv.FromRadioParams.TargetDb != -30 || lv.FromRadioParams.MaxGainDb != 6 || lv.FromRadioGainDb != -3 {
+		t.Fatalf("set %+v", lv)
+	}
+}
+
+// The radio's audio goes through the radio-to-network AGC: a loud decoded
+// frame is brought down toward the target.
+func TestBridgeAGCFromRadio(t *testing.T) {
+	r := &bridgeRig{m: modetest.New(mode.AllStar), voc: &fakeAMBE{}}
+	b := NewBridge(BridgeConfig{Mode: r.m, AMBE: &loudDecode{}, Slot: 2, Pace: time.Millisecond,
+		Levels: Levels{FromRadioAGC: true, FromRadioParams: audio.AGCParams{TargetDb: -30}}})
+	b.SetFrames(true)
+	defer b.SetFrames(false)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "1999"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 40; i++ {
+		_ = b.SendFrame(network.VoiceFrame{Data: make([]byte, 7)})
+	}
+	_ = b.EndFrames()
+	waitFor(t, "audio", func() bool { return len(r.m.Sent()) == 40 })
+	sent := r.m.Sent()
+	if got := rms(sent[len(sent)-1]); math.Abs(got+30) > 3 {
+		t.Errorf("level %.1f dBFS, want about -30", got)
+	}
+}
+
+// loudDecode decodes every frame to a loud tone.
+type loudDecode struct{ fakeAMBE }
+
+func (*loudDecode) Decode(context.Context, [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	return [vocoder.PCMSamples]int16(loudFrame(14000)), nil
+}
+
+// An RF call passed to the mode is reported as a talker of the mode (Via "rf",
+// the radio's ID, the talkgroup and slot) at its start, and ended with the call.
+func TestBridgeReportsRFTalker(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	var mu sync.Mutex
+	var got []mode.Event
+	r.b.c.OnTalk = func(ev mode.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() }
+	r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	h := network.CallHeader{Call: 1, Src: "N0CALL", SrcID: 1234567, TG: 91, Slot: 2}
+	if err := r.b.SendHeader(h); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	if len(got) != 1 || got[0].Kind != mode.EventTalkStart || got[0].Mode != mode.AllStar {
+		t.Fatalf("start: %+v", got)
+	}
+	tk := got[0].Talker
+	if tk == nil || tk.Callsign != "N0CALL" || tk.ID != 1234567 || tk.Target != "91" || tk.Via != "rf" || tk.Slot != 2 || tk.Since.IsZero() {
+		t.Fatalf("talker %+v", tk)
+	}
+	mu.Unlock()
+	r.b.EndFrames()
+	r.b.EndFrames() // a second end reports nothing more
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[1].Kind != mode.EventTalkEnd || got[1].Mode != mode.AllStar || got[1].Talker == nil || got[1].Talker.Slot != 2 {
+		t.Fatalf("end: %+v", got)
+	}
+}
+
+// A DMR radio sends only its ID: the talker's callsign is looked up with
+// CallOf, and stays empty (the ID kept) when unknown or no lookup is set.
+func TestBridgeTalkerCallsignFromID(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		callOf func(uint32) string
+		want   string
+	}{
+		{"mapped", func(id uint32) string {
+			if id == 1234567 {
+				return "N0CALL"
+			}
+			return ""
+		}, "N0CALL"},
+		{"unknown", func(uint32) string { return "" }, ""},
+		{"nil", nil, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newBridgeRig(t, mode.AllStar)
+			var got []mode.Event
+			r.b.c.OnTalk = func(ev mode.Event) { got = append(got, ev) }
+			r.b.c.CallOf = tc.callOf
+			r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+			if err := r.b.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if len(got) != 1 || got[0].Talker == nil || got[0].Talker.Callsign != tc.want || got[0].Talker.ID != 1234567 {
+				t.Fatalf("talker %+v", got)
+			}
+		})
+	}
+}
+
+// A call refused or consumed (the unlink talkgroup, private, nothing linked)
+// reports no talker, and unlinking the Bridge mid-call ends the one shown.
+func TestBridgeNoTalkerWhenNotPassedOn(t *testing.T) {
+	r := newBridgeRig(t, mode.AllStar)
+	var mu sync.Mutex
+	var got []mode.Event
+	r.b.c.OnTalk = func(ev mode.Event) { mu.Lock(); got = append(got, ev); mu.Unlock() }
+	_ = r.b.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: 91, Slot: 2}) // nothing linked
+	_ = r.b.SendHeader(network.CallHeader{Call: 2, SrcID: 1234567, TG: 91, Slot: 2, Private: true})
+	mu.Lock()
+	if len(got) != 0 {
+		t.Fatalf("events %+v", got)
+	}
+	mu.Unlock()
+	r.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	if err := r.b.SendHeader(network.CallHeader{Call: 3, SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	r.b.SetFrames(false)
+	mu.Lock()
+	defer mu.Unlock()
+	if len(got) != 2 || got[1].Kind != mode.EventTalkEnd {
+		t.Fatalf("events %+v", got)
+	}
+}

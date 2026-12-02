@@ -77,6 +77,11 @@ const (
 // TGIF have no such default.
 const DefaultHomebrewPassword = "passw0rd"
 
+// Version is the nodespot version sent to Homebrew masters in the RPTC
+// package field ("nodespot-<Version>"). The program sets it at start from its
+// build version; "dev" for an unversioned build.
+var Version = "dev"
+
 // EchoTestCall is the source callsign of the echo test's playback call (mode
 // LOOP, shown as "Parrot" in the panel). It is not a valid callsign (no digit),
 // so it never collides with a station.

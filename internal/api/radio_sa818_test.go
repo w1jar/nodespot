@@ -49,3 +49,23 @@ func TestSA818SerialUnavailable(t *testing.T) {
 	expectErr(t, e, "admin", "GET", "/api/radio/sa818/serial", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/radio/sa818/serial/prepare", nil, 503, "system_unavailable")
 }
+
+// With an MMDVM hat configured, the SA818 probe never reaches the helper: the
+// hat is on the same serial port.
+func TestSA818ProbeSkippedForMMDVM(t *testing.T) {
+	fs := newFakeSys()
+	e := newEnv(t, opts{sysHost: fs})
+	var st map[string]any
+	e.do("admin", "GET", "/api/station", nil, &st)
+	st["radio"].(map[string]any)["preset"] = "mmdvm"
+	if c := e.do("admin", "PUT", "/api/station", st, nil); c != 200 {
+		t.Fatal(c)
+	}
+	var c helper.SA818SerialCheck
+	if code := e.do("admin", "GET", "/api/radio/sa818/serial?probe=1", nil, &c); code != 200 || c.Probed {
+		t.Fatalf("probe: %d %+v", code, c)
+	}
+	if fs.got() != "sa818-check=false" {
+		t.Fatalf("calls %q", fs.got())
+	}
+}

@@ -149,6 +149,11 @@ type TXConfig struct {
 	PadSuperframe bool
 	// MSSync uses the MS-sourced sync patterns instead of the BS-sourced ones.
 	MSSync bool
+	// DirectSlot marks the call as direct mode (TDMA) on that slot: 0 is
+	// off, 1 or 2 uses the direct mode TS1 or TS2 sync patterns (voice sync
+	// on burst A, data sync on headers and terminators) in place of the BS
+	// or MS ones. It takes precedence over MSSync. Other values are ignored.
+	DirectSlot int
 }
 
 // TXFrame is one burst produced by the superframe builder, with the

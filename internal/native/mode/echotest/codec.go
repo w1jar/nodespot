@@ -10,6 +10,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/gsm"
 	"github.com/w1jar/nodespot/internal/native/iax2"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 // Codec names: the values of the "codec" setting.
@@ -155,4 +156,32 @@ func newCoder(codec string, ambe func() ambeCoder) coder {
 		return ulawCoder{}
 	}
 	return plainCoder{}
+}
+
+// CodecOf is the codec saved in s: plain when it is unset or not a codec.
+func CodecOf(s mode.Settings) string {
+	c, err := parseCodec(s.Get(KeyCodec, CodecPlain))
+	if err != nil {
+		return CodecPlain
+	}
+	return c
+}
+
+// CodeFrames runs audio through codec, one frame in and one frame out, with
+// the coder the echo test uses. v is the software AMBE vocoder for CodecAMBE.
+// failed counts the frames the codec could not code (they come back as they
+// were).
+func CodeFrames(ctx context.Context, codec string, v vocoder.AMBE, in []audio.Frame) (out []audio.Frame, failed int) {
+	c := newCoder(codec, func() ambeCoder { return ambeCoder{v: v} })
+	out = make([]audio.Frame, len(in))
+	for i, f := range in {
+		if ctx.Err() != nil {
+			return out[:i], failed
+		}
+		var ok bool
+		if out[i], ok = c.Code(ctx, f); !ok {
+			failed++
+		}
+	}
+	return out, failed
 }

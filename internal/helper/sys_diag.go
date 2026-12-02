@@ -150,7 +150,7 @@ func DiagPlanInfo() DiagPlan {
 			"terminal data",
 		},
 		Redacted: []string{
-			"the node's mode passwords (AllStar, EchoLink, DMR and the others), wherever they show up",
+			"the node's mode passwords (AllStar, EchoLink, DMR+ and the others), wherever they show up",
 			"nodespot's own secrets and session data",
 			"WiFi pre-shared keys",
 			"tokens, cookies, bearer headers and passwords in URLs",

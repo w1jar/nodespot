@@ -66,7 +66,7 @@ func SA818Port(cfg Config, choice string) (sa818.ResolvedPort, error) {
 // [ProgramSA818].
 func Open(cfg Config) (Radio, Info, error) {
 	info, derr := detect(cfg, cfg.Preset == PresetAuto)
-	if derr != nil && !errors.Is(derr, ErrNoRadio) && cfg.Preset != PresetAuto && cfg.Preset != PresetNone {
+	if derr != nil && !errors.Is(derr, ErrNoRadio) && cfg.Preset != PresetAuto && cfg.Preset != PresetNone && cfg.Preset != PresetMMDVM {
 		return nil, info, derr
 	}
 	iface, err := ResolveAuto(cfg.Preset, cfg.Overrides, info.AutoPreset())

@@ -360,7 +360,9 @@ func (g *Manager) run(ctx context.Context, force bool) (err error) {
 	if err := tmp.Sync(); err != nil {
 		return err
 	}
-	if err := tmp.Chmod(0o640); err != nil {
+	// World-readable (public data): nodespot-node, another user, reads it
+	// for the status display (radioid.Reader).
+	if err := tmp.Chmod(0o644); err != nil {
 		return err
 	}
 	// BuildIndex validates the header and the rows before anything is replaced.
@@ -396,7 +398,7 @@ func (g *Manager) saveMetaLocked() {
 	}
 	p := filepath.Join(g.o.Dir, metaName)
 	tmp := p + ".tmp"
-	if os.WriteFile(tmp, b, 0o640) == nil {
+	if os.WriteFile(tmp, b, 0o644) == nil {
 		_ = os.Rename(tmp, p)
 	}
 }

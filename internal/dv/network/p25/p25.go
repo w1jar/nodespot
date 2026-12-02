@@ -29,7 +29,7 @@
 //
 //	terminator  0x80 + 16 zero bytes
 //
-// Records of 17 bytes end in 0x02, as MMDVMHost's templates do. The
+// Records of 17 bytes end in 0x02, as the usual hotspot software's templates do. The
 // reflector echoes polls; the link (login ok) is up once any packet comes
 // back from its address.
 //

@@ -35,11 +35,14 @@ type Field struct {
 	Required bool      `json:"required,omitempty"`
 	// Secret fields are never returned by the control API. Saving an
 	// empty value keeps the stored one.
-	Secret   bool     `json:"secret,omitempty"`
-	Default  string   `json:"default,omitempty"`
-	Options  []string `json:"options,omitempty"` // FieldSelect choices
-	Help     string   `json:"help,omitempty"`
-	Advanced bool     `json:"advanced,omitempty"`
+	Secret  bool     `json:"secret,omitempty"`
+	Default string   `json:"default,omitempty"`
+	Options []string `json:"options,omitempty"` // FieldSelect choices
+	// OptionLabels gives the UI a text for an option whose stored value
+	// reads badly ("1" shows as "TS1 only"). An option without one shows as it is.
+	OptionLabels map[string]string `json:"optionLabels,omitempty"`
+	Help         string            `json:"help,omitempty"`
+	Advanced     bool              `json:"advanced,omitempty"`
 	// StationDefault names the station value this field falls back to when
 	// left empty: StationCallsign, StationDMRID or StationNXDNID. A Required
 	// field with a StationDefault is required only when the station has no
@@ -60,9 +63,37 @@ type Field struct {
 	// "Other..." choice to type a value. The saved value is always plain
 	// text, so the field works the same without the list.
 	HostList string `json:"hostList,omitempty"`
+	// HatOnly marks a field that matters only when an MMDVM hat is fitted
+	// (Env.Hat.Set): the UI hides it otherwise and the mode ignores it.
+	HatOnly bool `json:"hatOnly,omitempty"`
+	// Managed marks a field the UI edits somewhere else (the BrandMeister
+	// card keeps its API key): the settings form leaves it out.
+	Managed bool `json:"managed,omitempty"`
 	// ShowIf names a FieldBool of the same mode: the UI shows this field
 	// only while that one is on. The value is kept and checked either way.
 	ShowIf string `json:"showIf,omitempty"`
+}
+
+// BrandMeister connections (the BrandMeister mode's "connection" setting).
+const (
+	ConnRewind   = "rewind"   // Rewind / Open DMR Terminal: one talkgroup on one slot, no timeout
+	ConnHomebrew = "homebrew" // a Homebrew (MMDVM hotspot) login: both slots, dynamic talkgroups
+)
+
+// BMConnection is the connection the BrandMeister mode uses: always Rewind
+// with no hat; with a hat the "connection" setting, or when it is unset
+// Homebrew, on a simplex hat as well as a duplex one.
+func BMConnection(env Env, s Settings) string {
+	if !env.Hat.Set {
+		return ConnRewind
+	}
+	switch strings.ToLower(s.Get("connection", "")) {
+	case ConnRewind:
+		return ConnRewind
+	case ConnHomebrew:
+		return ConnHomebrew
+	}
+	return ConnHomebrew
 }
 
 // Host lists a Field can be picked from (Field.HostList).
@@ -168,6 +199,43 @@ type Env struct {
 	MD380 string
 	// MD380Timeout bounds one vocoder request (0 = the vocoder default).
 	MD380Timeout time.Duration
+	// RFBothSlots is set when the node's duplex MMDVM hat sends both of its
+	// slots to this mode (a DMR network): the login says so, calls of both
+	// slots are delivered, and a call from RF goes out on the slot it came
+	// in on (CallHeader.Slot in SendHeader).
+	RFBothSlots bool
+	// RFSlot limits a mode that runs on both slots (RFBothSlots) to one of
+	// them, 1 or 2 (0: both). The login still says duplex; a call on the
+	// other slot is not passed on in either direction, and every target
+	// gets this slot.
+	RFSlot int
+	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
+	// value: no hat).
+	Hat Hat
+	// IsBMMaster tells whether a master address (host name or IP, as typed)
+	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
+	// master counts as BrandMeister.
+	IsBMMaster func(host string) bool
+	// TGName names a talkgroup of a DMR network (network is "bm" or "tgif")
+	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
+	// list does not know it. Nil: no lists.
+	TGName func(network, tg string) string
+}
+
+// Hat is what a Homebrew master is told about the node's MMDVM hat in the
+// login config packet: the frequencies as configured (without the board's
+// trim offsets, as other hotspot software reports its frequencies), the
+// color code and the power.
+type Hat struct {
+	// Set is true when the radio preset is mmdvm and a receive frequency is set.
+	Set bool
+	// RXHz and TXHz are the configured frequencies in Hz. A simplex hat has
+	// TXHz = RXHz.
+	RXHz, TXHz uint32
+	ColorCode  int
+	// PowerPct is the RF power as a percentage, 0 to 99; -1 when the hat has
+	// no power setting.
+	PowerPct int
 }
 
 // Logger returns e.Log, or a logger that discards.
@@ -207,10 +275,32 @@ type Spec struct {
 	// Legacy lists setting keys that older configs may still hold. They are
 	// accepted and ignored, and dropped when the settings are next saved.
 	Legacy []string `json:"-"`
+	// Compat lists setting keys of older configs that are no longer fields
+	// but are still honored: Check accepts them and a save keeps them.
+	Compat []string `json:"-"`
+	// Migrate rewrites older settings into the current ones at start (for
+	// example a saved ID into the field that replaced it). stationDMRID is
+	// the station's DMR ID (0 = unset). It reports whether it changed anything.
+	Migrate func(s Settings, stationDMRID uint32) (Settings, bool) `json:"-"`
+	// Normalize rewrites settings at every save (Merge), after the values are
+	// merged: DMR+ moves hand-typed static talkgroups into its list (optional).
+	Normalize func(Settings) Settings `json:"-"`
+	// Needs lists settings that are required under the environment and
+	// settings but not by the field list alone (optional).
+	Needs func(Env, Settings) []Need `json:"-"`
+	// Warn lists non-blocking remarks on the settings under the environment,
+	// shown with the mode's settings (optional).
+	Warn func(Env, Settings) []string `json:"-"`
 	// Validate checks settings beyond Required fields (optional).
 	Validate func(Settings) error `json:"-"`
 	// New builds the mode from validated settings.
 	New func(Env, Settings) (Mode, error) `json:"-"`
+}
+
+// Need is a setting that must be set, with the text that says why.
+type Need struct {
+	Field Field
+	Msg   string
 }
 
 // AMBENeeded reports whether the mode needs the software AMBE vocoder with the
@@ -266,6 +356,32 @@ func (sp Spec) Missing(env Env, s Settings) []Field {
 			out = append(out, f)
 		}
 	}
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			if !slices.ContainsFunc(out, func(f Field) bool { return f.Key == n.Field.Key }) {
+				out = append(out, n.Field)
+			}
+		}
+	}
+	return out
+}
+
+// Warnings returns the spec's non-blocking remarks on s under env.
+func (sp Spec) Warnings(env Env, s Settings) []string {
+	if sp.Warn == nil {
+		return nil
+	}
+	return sp.Warn(env, s)
+}
+
+// MissingText says why each setting of Needs is required.
+func (sp Spec) MissingText(env Env, s Settings) []string {
+	var out []string
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			out = append(out, n.Msg)
+		}
+	}
 	return out
 }
 
@@ -318,8 +434,13 @@ func (sp Spec) CheckEnv(env Env, s Settings) error {
 			}
 		}
 	}
+	if sp.Needs != nil {
+		for _, n := range sp.Needs(env, s) {
+			errs = append(errs, fmt.Errorf("%s: %s", sp.Title, n.Msg))
+		}
+	}
 	for k := range s.Values {
-		if _, ok := sp.Field(k); !ok && !sp.IsLegacy(k) {
+		if _, ok := sp.Field(k); !ok && !sp.IsLegacy(k) && !slices.Contains(sp.Compat, k) {
 			errs = append(errs, fmt.Errorf("%s: unknown setting %q", sp.Title, k))
 		}
 	}
@@ -379,6 +500,11 @@ func (sp Spec) Merge(old, upd Settings) Settings {
 		}
 	}
 	out.Clear = nil
+	for _, k := range sp.Compat {
+		if _, set := upd.Values[k]; !set && old.Values[k] != "" {
+			out.Values[k] = old.Values[k]
+		}
+	}
 	if len(upd.Values) == 0 && len(upd.Clear) > 0 {
 		// A request that only clears passwords leaves every other value as it is.
 		for k, v := range old.Values {
@@ -392,11 +518,25 @@ func (sp Spec) Merge(old, upd Settings) Settings {
 			delete(out.Values, k)
 		}
 	}
+	// A managed value is edited by its own card, never by the form: a form
+	// that was loaded before the card changed it must not undo the change.
+	for _, f := range sp.Fields {
+		if f.Managed && !f.Secret {
+			if v := old.Values[f.Key]; v != "" {
+				out.Values[f.Key] = v
+			} else {
+				delete(out.Values, f.Key)
+			}
+		}
+	}
 	if upd.Favorites == nil {
 		out.Favorites = append([]Target(nil), old.Favorites...)
 	}
 	if upd.Reflectors == nil {
 		out.Reflectors = append([]Target(nil), old.Reflectors...)
+	}
+	if sp.Normalize != nil {
+		out = sp.Normalize(out)
 	}
 	return out
 }

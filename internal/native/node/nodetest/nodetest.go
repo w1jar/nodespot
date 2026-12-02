@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all" // the mode specs (fields, titles)
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -44,6 +45,15 @@ type Options struct {
 	// OnBuild is called for every fake mode the engine builds.
 	OnBuild func(*modetest.Fake)
 	Log     *slog.Logger
+	// Modem, when set, is the MMDVM modem the engine reports (see
+	// [DemoModem]).
+	Modem node.Modem
+	// Display, when set, is the display the control server reports (a
+	// *display.Runner on a fake bus, or a stub).
+	Display node.DisplayControl
+	// BMAPI is the BrandMeister API client of the node (default: one aimed at
+	// a closed local port, so nothing reaches the real BrandMeister).
+	BMAPI *bmapi.Client
 }
 
 // Start builds the engine from cfg (nil: an empty config), starts it and
@@ -66,8 +76,13 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	}
 	r.Socket = filepath.Join(dir, "control.sock")
 	r.ConfigPath = filepath.Join(dir, "node.json")
+	if o.BMAPI == nil {
+		o.BMAPI = &bmapi.Client{BaseURL: "http://127.0.0.1:1/", Timeout: time.Second}
+	}
 	e, err := node.New(cfg, node.Options{
+		BMAPI: o.BMAPI,
 		Radio: r.Radio, ConfigPath: r.ConfigPath, Log: o.Log, StopTimeout: time.Second,
+		Modem: o.Modem, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(),
 		// Like the real builder: an unknown mode or settings that fail
 		// the spec's check are refused.
 		Build: func(n string, env mode.Env, s mode.Settings) (mode.Mode, error) {
@@ -107,7 +122,7 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 		return nil, fmt.Errorf("nodetest: %w", err)
 	}
 	r.Engine, r.cancel = e, cancel
-	srv := node.NewServer(e, node.ServerOptions{Log: o.Log})
+	srv := node.NewServer(e, node.ServerOptions{Log: o.Log, Display: o.Display})
 	go func() {
 		defer close(r.done)
 		_ = srv.Serve(ctx, ln)

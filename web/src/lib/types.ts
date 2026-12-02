@@ -33,7 +33,7 @@ export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connecte
 export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean;
   /** An incoming phone app or Web Transceiver connection; id and name are its callsign. */
   app?: boolean }
-export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string }
+export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
   lastAttempt?: string; lastSuccess?: string; since?: string; lastError?: string; httpStatus?: number;
@@ -55,11 +55,17 @@ export interface Refused { node: string; name?: string; app?: boolean; callsign?
 export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
-  detail?: string; error?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
+  detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
+  /** A DMR mode that holds a talkgroup per slot (duplex hat, Timeslots Both): both slots, ordered by slot. `target` is the one tuned last. */
+  slots?: SlotStatus[];
+  /** Every current talker, one per slot, when more than one talks at once (ordered by slot); `talker` is the one that started last. */
+  talkers?: Talker[];
 }
+/** One slot of a mode that holds a talkgroup per slot. No target: the slot is not linked. state is the mode's state for a linked slot, else ready (or starting). */
+export interface SlotStatus { slot: number; target?: Target; state: ModeState; detail?: string; talker?: Talker }
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
 export interface EchoReport {
   at: string; frames: number; durationMs: number; peakDb: number; rmsDb: number; voicedFrames: number; clipped: number; warnings?: string[];
@@ -90,13 +96,18 @@ export interface AutosetStatus {
 }
 export interface NodeJSON {
   callsign?: string; started: string;
+  /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
+  notice?: string;
   radio: {
     present: boolean; ptt: boolean; cos: boolean; rxActive?: boolean; rxLocked?: boolean; txLocked?: boolean;
     /** Network frames thrown away because a local station had the receiver or the transmit timeout had locked the
      * network out; restarts when the active mode changes. */
     netDropped?: number;
     /** The preset in use and the interface found (chip name, USB id). */
-    preset?: string; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
+    preset?: string; hatMode?: string;
+    /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
+     * network call goes out over it and cos while it receives an RF call. */
+    kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
     /** The summary of the last local transmission, kept until the next. */
     lastRx?: RxSummary;
@@ -121,7 +132,7 @@ export interface NodeJSON {
 export type FieldKind = 'text' | 'number' | 'password' | 'bool' | 'select' | 'list';
 export interface ModeField {
   key: string; label: string; kind: FieldKind; required?: boolean; secret?: boolean;
-  default?: string; options?: string[]; help?: string; advanced?: boolean;
+  default?: string; options?: string[]; /** Text to show for an option, by its stored value. */ optionLabels?: Record<string, string>; help?: string; advanced?: boolean;
   /** The station value this field falls back to when left empty: "callsign", "dmrId" or "nxdnId". A required field with one is optional when the station has that value. */
   stationDefault?: 'callsign' | 'dmrId' | 'nxdnId';
   /** Appended to the station value shown as the placeholder (EchoLink uses "-L" after the callsign). */
@@ -130,25 +141,54 @@ export interface ModeField {
   stationSuffixFrom?: string;
   /** A text field the UI offers a host list picker for: "bm" (BrandMeister masters) or "dmr-other" (other Homebrew masters). The saved value stays plain text. */
   hostList?: 'bm' | 'dmr-other';
+  /** Matters only when an MMDVM hat is fitted (ModeInfo.hat): the form hides it otherwise. */
+  hatOnly?: boolean;
+  /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
+  managed?: boolean;
   /** The key of a bool field: this field is shown only while that one is on. */
   showIf?: string;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
 export interface ModeSettings { values?: Record<string, string>; favorites?: Target[]; reflectors?: Target[]; clear?: string[] }
 /** One mode of GET /api/modes. Operators and viewers get no fields, settings or secretsSet. */
+/** A DMR+ static talkgroup on a slot. */
+export interface DMRStatic { slot: number; group: number }
+
 export interface ModeInfo {
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
   needsAmbe?: boolean;
+  /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
+  connection?: string;
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
   /** Keys of the required fields that have no value and no station fallback (admins). */
   missing?: string[];
+  /** Non-blocking remarks on the saved settings (admins), such as DMR on a BrandMeister master with no MMDVM hat. */
+  warnings?: string[];
+  /** An MMDVM hat is fitted: the fields marked hatOnly apply. */
+  hat?: boolean;
+  /** How a DMR radio on the hat reaches this mode: "DMR, repacked" for YSF and NXDN (RF calls go to the linked reflector), "DMR, via vocoder" for ASL and EchoLink, "DMR, transcoded" for P25 and M17 (the software AMBE vocoder). Absent otherwise. */
+  radio?: string;
+  /** The quality warning for a DMR radio on P25 or M17 (the call passes two vocoders). Absent otherwise. */
+  radioWarning?: string;
+  /** True when a DMR radio on the hat needs the software AMBE vocoder to use this mode (needsAmbe is set too). */
+  hatVocoder?: boolean;
   /** The mode has saved settings of its own. */
   saved?: boolean;
+  /** [1, 2] when the mode runs on both slots of the hat (BrandMeister over Homebrew, TGIF and other Homebrew DMR networks on a duplex hat): a target then has a timeslot. [n] when Timeslots limits it to one slot. Absent for any other connection. */
+  slots?: number[];
+  /** The slot a target gets when it names none: the one last used on the mode, else 2. Only with `slots`. */
+  slot?: number;
+  /** DMR+ only: the static talkgroups (sent in the login OPTIONS), each on its slot; all on TS2 unless `staticsDuplex`. */
+  statics?: DMRStatic[];
+  /** DMR+ only: a duplex hat gives each static its own slot (TS1 or TS2); false: one slot, no picker. */
+  staticsDuplex?: boolean;
   /** The target the mode reconnects to when it becomes active (kept after an explicit disconnect, which only stops the automatic reconnect). */
   last?: Target;
+  /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
+  lastSlots?: Target[];
   active: boolean; status?: ModeStatus; error?: string;
 }
 
@@ -191,8 +231,10 @@ export interface Station {
   dmrId?: number; nxdnId?: number;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
-    /** "", "shari-usb", "shari-pihat", "sa818", "uri" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
+    /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
     preset?: string;
+    /** The MMDVM modem, used with the mmdvm preset. */
+    mmdvm?: MMDVMConfig;
     pttGpio?: number; pttActiveLow?: boolean; cosSource?: string; cosActiveLow?: boolean;
     ctcssSource?: string; ctcssActiveLow?: boolean; sa818?: boolean;
     /** The SA818's serial port: "auto" (or empty), "usb", "uart" (the Pi's serial port) or a /dev path. */
@@ -208,8 +250,104 @@ export interface Station {
   };
   id: StationId;
   advanced: StationAdvanced;
+  /** The I2C display, see DisplayConfig. */
+  display?: DisplayConfig;
   active?: { mode: string; target?: Target };
 }
+/** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, RF power 100, color code 1, TX invert on, levels 50, transmit off. Frequencies in Hz. txInvert, rxLevel and txLevel are set in node.json only; the form keeps them. */
+export interface MMDVMConfig {
+  device?: string; baud?: number; duplex?: boolean;
+  rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
+  rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
+  txInvert?: boolean; rxLevel?: number; txLevel?: number;
+  /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last three are not tested yet and are refused unless experimentalModes is on (set in node.json only). */
+  hatMode?: string; experimentalModes?: boolean;
+  /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
+  p25Nac?: number; nxdnRan?: number;
+  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
+  voiceLevelDb?: number;
+}
+export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
+/** GET /api/radio/modem (admin): the MMDVM modem. It never carries the modem's unique ID. */
+export interface ModemInfo {
+  configured: boolean; running: boolean; connected: boolean; device: string; baud: number; detectOnly: boolean;
+  protocol?: number; description?: string; board?: string; firmware?: string; buildDate?: string;
+  duplexCapable: boolean; duplex: boolean; modes?: string[]; state?: string;
+  flags: ModemFlags; rxOverflows: number; txOverflows: number; space: [number, number];
+  lastStatus?: string; reopens: number; naks: number; lastError?: string;
+  /** True when a receive frequency is set and the node listens (simplex, slot 2). */
+  receive?: boolean;
+  /** True when Allow transmit is on and the node sends network calls on slot 2 over the hat. */
+  transmit?: boolean;
+  /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
+  rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
+  rxCall?: ModemCall;
+  /** Plain-words remarks for the operator. */
+  notes?: string[];
+}
+/** The call being received from RF. */
+export interface ModemCall { slot: number; src: number; dst: number; private?: boolean; since: string }
+export interface RFUnit { name: string; present: boolean; active: boolean; enabled: boolean; disabled: boolean; error?: string }
+/** POST /api/radio/prepare (admin). */
+export interface RFPrepareResult { model: string; changes: string[]; units: RFUnit[]; rebootNeeded: boolean; reasons?: string[] }
+/** GET /api/radio/device-check (admin): the hat's serial port. */
+export interface RFDeviceCheck {
+  model: string; pi: boolean; device: string; linkTarget?: string; exists: boolean; owner?: string; group?: string; mode?: string;
+  nodeAccess: boolean; uartEnabled: boolean; btDisabled: boolean; consoleOnUart: boolean; consoleRunning: boolean;
+  rebootNeeded: boolean; problems?: string[];
+  /** The display's I2C bus; absent when the helper cannot check it. */
+  i2c?: I2CDeviceCheck;
+  /** The way to a Nextion screen, when one is set up. */
+  nextion?: NextionCheck;
+}
+/** The display's I2C bus (part of the device check). `found` is true when something answers at `address`. */
+export interface I2CDeviceCheck {
+  model: string; pi: boolean; device: string; exists: boolean; owner?: string; group?: string; mode?: string;
+  nodeAccess: boolean; configEnabled: boolean; address: string; found: boolean; rebootNeeded: boolean; problems?: string[];
+}
+/** POST /api/display/prepare (admin): what turning the I2C bus on changed. */
+export interface I2CPrepareResult { model: string; changes: string[]; rebootNeeded: boolean; reasons?: string[] }
+/** A Nextion serial screen (station.display.nextion). Unset values take the defaults: 9600 baud, standard layout, brightness 50, idle brightness 20, clock on. The port has no default. */
+export interface NextionConfig {
+  /** "modem" (the MMDVM hat's own port, through the modem driver) or a serial device such as /dev/ttyAMA0. */
+  port?: string;
+  baud?: number;
+  /** "standard", "l2" or "l3": the layout flashed on the screen. */
+  layout?: string;
+  /** 0 to 100: during a call, and while idle. */
+  brightness?: number; idleBrightness?: number;
+  clock?: boolean;
+}
+/** The display (station.display): the small I2C OLED or a Nextion screen. Unset values take the defaults: off, an OLED, ssd1306, bus 1, address 0x3c, medium brightness, no idle dimming. */
+export interface DisplayConfig {
+  enabled?: boolean;
+  /** "oled" (default) or "nextion". */
+  type?: string;
+  nextion?: NextionConfig;
+  /** "ssd1306" (0.96 inch) or "sh1106" (1.3 inch). */
+  controller?: string;
+  bus?: number;
+  /** "0x3c" or "0x3d". */
+  address?: string;
+  rotate180?: boolean;
+  /** "low", "medium" or "high". */
+  brightness?: string;
+  invert?: boolean;
+  /** Minutes without a call before the display dims or blanks; 0 or unset is never. */
+  idleMinutes?: number;
+  /** "dim" or "blank". */
+  idleAction?: string;
+}
+/** GET /api/display (admin). `found` is true while the display answers. */
+export interface DisplayStatus {
+  type?: string; enabled: boolean; found: boolean; error?: string; controller?: string; bus?: number; address?: string; testing: boolean;
+  /** Nextion: the port, its speed and the layout. */
+  port?: string; baud?: number; layout?: string;
+  /** Nextion: whether the way to the screen is there. */
+  nextion?: NextionCheck;
+}
+/** Whether the way to a Nextion screen is there: for a serial port that the device exists, for "modem" that the MMDVM hat is present. */
+export interface NextionCheck { port: string; modem: boolean; exists: boolean; hatPresent: boolean; problem?: string }
 /** The settings of a radio interface (a preset's defaults, or what runs). */
 export interface RadioInterface {
   preset: string; audio: boolean; pttPin: number; pttActiveLow: boolean; cos: string; cosActiveLow: boolean;
@@ -260,6 +398,7 @@ export interface RadioLevels {
 /** One row of GET /api/heard: who was heard on which mode. */
 export interface Heard {
   mode: string; callsign?: string; name?: string; place?: string; id?: number; target?: string;
+  /** "rf" when the call came in over the radio (the MMDVM hat), absent when it came from the network. */ via?: string; slot?: number;
   start: string; end?: string; durationNs?: number;
 }
 
@@ -274,7 +413,9 @@ export interface NodelistState { count: number; updated: string | null; source: 
 export interface HostListsStatus { busy?: boolean; lists: Record<string, HostListState>; nextManual?: string; nodelist?: NodelistState }
 
 /** A favorite: a saved target of one mode (GET /api/favorites). */
-export interface Favorite { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; info: NodeInfo | null }
+export interface Favorite { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; info: NodeInfo | null;
+  /** The timeslot (1 or 2) of a favorite of a DMR mode that runs on both slots; absent means the default, slot 2. */
+  slot?: number }
 
 /** The state of the nodespot-node systemd unit. */
 export interface NodeService { available: boolean; service?: { unit: string; description: string; active: string; sub: string; enabled: string; since: string } }
@@ -322,6 +463,8 @@ export interface RestoreResult {
 // ---- Schedules (docs/SCHEDULES.md): a window selects a mode with a target, and disconnects at its end.
 export interface Schedule {
   id: number; name: string; enabled: boolean; mode: string; target: string;
+  /** DMR slot (1 or 2) for a mode that holds a talkgroup per slot: a connect tunes only that slot, a disconnect drops only it. Absent or 0: the node picks. */
+  slot?: number;
   action: 'connect' | 'disconnect';
   /** Weekly: days of week, 0 = Sunday .. 6 = Saturday. Empty for a one-off. */
   days: number[];
@@ -383,9 +526,13 @@ export interface NowCall {
   /** The talkgroup, room or reflector, and its name when known. */
   target?: string; targetName?: string;
   /** Where the name and place came from when not the radioid.net list ("hamdb.org"). */ source?: string;
+  /** "rf" when the call came in over the radio (the MMDVM hat); slot is the DMR time slot. */ via?: string; slot?: number;
+  /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
   start: string; end?: string; active: boolean;
 }
-export interface NowCalling { current: NowCall | null; recent: NowCall[] }
+export interface NowCalling { current: NowCall | null; recent: NowCall[];
+  /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */
+  calls?: NowCall[] }
 /** The hamdb.org callsign lookup (admin, digital modes settings): off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list (admin, digital modes settings). */
@@ -395,4 +542,31 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 export interface NodeEvent {
   kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
+}
+
+/** One BrandMeister talkgroup subscription of the hotspot; slot 0 is a simplex device. */
+export interface BMSubscription { slot: number; talkgroup: number; kind: 'static' | 'dynamic' | 'timed' | 'autostatic'; expiresAt?: string }
+export interface BMInfo { id: number; callsign?: string; status?: string; master?: string; hardware?: string; firmware?: string }
+/** GET /api/bm: the BrandMeister card. The API key itself is never sent, only keySet. */
+export interface BMState {
+  deviceId?: number; duplex: boolean; simplexSlot: number; info?: BMInfo; subscriptions: BMSubscription[];
+  keySet: boolean; fetchedAt?: string; error?: string;
+}
+
+/** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes and prefixes are mode names. */
+export interface DialPlan {
+  modeSwitch?: boolean; /** Say the new mode's name on the air after a switch; omitted is on. */ announce?: boolean; switchIds?: number[]; unlinkTg?: number;
+  codes?: Record<string, number>; prefixes?: Record<string, number>;
+}
+/** One row of the dial plan with the effective numbers. digits is the width of the number dialed after the prefix, 0 for a mode that is not dialed. */
+export interface DialPlanRow { mode: string; title: string; code: number; defaultCode: number; digits: number; prefix: number }
+export interface DialPlanInfo {
+  plan: DialPlan; modeSwitch: boolean; /** The effective "Announce mode changes" setting. */ announce: boolean; unlinkTg: number;
+  /** The station's own DMR ID, always allowed to switch (0: not set). */
+  stationId: number;
+  /** True when an MMDVM hat runs DMR: the allowed IDs, unlink talkgroup and dial prefixes have an effect only then. */
+  dmr: boolean;
+  /** True for a sound-chip (analog) radio: the codes are keyed as DTMF, and only the switch, the codes and the announcement apply. */
+  analog?: boolean;
+  modes: DialPlanRow[];
 }

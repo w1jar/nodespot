@@ -110,20 +110,25 @@ func (s *Server) hamdbChanged() {
 	}
 }
 
-// ncTargetName is the label of the favorite of mode m whose target is t
-// ("" when there is none).
+// ncTargetName is the label of the favorite of mode m whose target is t, else
+// (BrandMeister and TGIF) the talkgroup's name from the downloaded list; ""
+// when there is none.
 func (s *Server) ncTargetName(m, t string) string {
-	if t == "" || s.d.Store == nil {
+	if t == "" {
 		return ""
 	}
-	favs, err := s.d.Store.ListFavorites(m)
-	if err != nil {
-		return ""
-	}
-	for _, f := range favs {
-		if strings.EqualFold(f.Target, t) {
-			return f.Label
+	if s.d.Store != nil {
+		if favs, err := s.d.Store.ListFavorites(m); err == nil {
+			for _, f := range favs {
+				if strings.EqualFold(f.Target, t) {
+					return f.Label
+				}
+			}
 		}
+	}
+	// No favorite names it: the talkgroup list of BrandMeister or TGIF does.
+	if s.d.HostLists != nil {
+		return s.d.HostLists.TGName(m, t)
 	}
 	return ""
 }

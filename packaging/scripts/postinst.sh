@@ -27,7 +27,14 @@ configure_user() {
 				--gecos "nodespot web control panel" --shell /usr/sbin/nologin nodespot
 		fi
 	fi
-	install -d -m 0750 -o nodespot -g nodespot "$DATADIR"
+	# 0751: other users may open a file here by name but not list the
+	# directory. Only the public radioid.net list (user.csv, 0644) is meant
+	# for that: nodespot-node reads it to show callers on the status display.
+	# The database and every other file stay 0600/0640.
+	install -d -m 0751 -o nodespot -g nodespot "$DATADIR"
+	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta"; do
+		[ -f "$f" ] && chmod 0644 "$f"
+	done
 }
 
 # The native node runs as its own user, so it never gets access to
@@ -48,6 +55,14 @@ configure_node_user() {
 	if getent group audio >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx audio; then
 		adduser nodespot-node audio >/dev/null
 	fi
+	# The I2C display (/dev/i2c-N, group i2c on Raspberry Pi OS). Other
+	# systems have no such group; create it so the udev rule has one.
+	if ! getent group i2c >/dev/null 2>&1; then
+		addgroup --system i2c >/dev/null 2>&1 || groupadd --system i2c >/dev/null 2>&1 || true
+	fi
+	if getent group i2c >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx i2c; then
+		adduser nodespot-node i2c >/dev/null
+	fi
 	# The Pi's serial port (an SA818 on the UART: SHARI PiHat, Pi Zero board).
 	if getent group dialout >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx dialout; then
 		adduser nodespot-node dialout >/dev/null
@@ -65,7 +80,7 @@ configure_node_user() {
 	done
 	if command -v udevadm >/dev/null 2>&1; then
 		udevadm control --reload >/dev/null 2>&1 || true
-		udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=tty >/dev/null 2>&1 || true
+		udevadm trigger --action=change --subsystem-match=hidraw --subsystem-match=tty --subsystem-match=i2c-dev >/dev/null 2>&1 || true
 	fi
 }
 

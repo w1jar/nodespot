@@ -47,7 +47,7 @@ func (s *Server) schedConflict(w http.ResponseWriter, x schedules.Schedule) bool
 		s.internal(w, err)
 		return true
 	}
-	if clash := schedules.Conflicts(x, list); len(clash) > 0 {
+	if clash := schedules.ConflictsSlots(x, list, s.nw.slotMode); len(clash) > 0 {
 		writeErr(w, 409, "schedule_conflict", schedules.ConflictMessage(clash))
 		return true
 	}
@@ -56,20 +56,24 @@ func (s *Server) schedConflict(w http.ResponseWriter, x schedules.Schedule) bool
 
 // schedLinker adapts the server to schedules.Linker: a connect selects the
 // mode with the target (the node has one radio, so it replaces whatever was
-// active), a disconnect drops the link when that mode is active.
+// active), a disconnect drops the link when that mode is active. A slot puts
+// the target on that DMR slot; on a mode with a talkgroup per slot the
+// disconnect then drops that slot's talkgroup only (quietly through the
+// BrandMeister API when it can, as the node's own disconnect).
 type schedLinker struct{ s *Server }
 
-func (l schedLinker) Connect(ctx context.Context, m, target string) error {
+func (l schedLinker) Connect(ctx context.Context, m, target string, slot int) error {
 	if l.s.d.Node == nil {
 		return errNoNode
 	}
 	t := l.s.resolveTarget(m, target)
-	_, err := l.s.d.Node.Select(ctx, m, &t)
+	t.Slot = slot
+	_, err := l.s.d.Node.SelectAnnounced(ctx, m, &t)
 	l.s.nodeChanged()
 	return err
 }
 
-func (l schedLinker) Disconnect(ctx context.Context, m, target string) error {
+func (l schedLinker) Disconnect(ctx context.Context, m, target string, slot int) error {
 	if l.s.d.Node == nil {
 		return errNoNode
 	}
@@ -77,20 +81,28 @@ func (l schedLinker) Disconnect(ctx context.Context, m, target string) error {
 	if running && st.Active != m {
 		return nil // another mode is active: nothing of this mode to drop
 	}
-	if target != "" && running && !linkedTo(st, m, target) {
+	if target != "" && running && !linkedOn(st, m, target, slot) {
 		return nil
 	}
-	_, err := l.s.d.Node.Disconnect(ctx)
+	var err error
+	if running && st.Mode != nil && len(st.Mode.Slots) > 0 && slot == 0 && target != "" {
+		slot = slotOf(st, m, target) // the slot the target is on: the other stays
+	}
+	if slot != 0 && running && st.Mode != nil && len(st.Mode.Slots) > 0 {
+		_, err = l.s.d.Node.DisconnectSlot(ctx, slot)
+	} else {
+		_, err = l.s.d.Node.Disconnect(ctx)
+	}
 	l.s.nodeChanged()
 	return err
 }
 
-func (l schedLinker) Linked(m, target string) (bool, bool) {
+func (l schedLinker) Linked(m, target string, slot int) (bool, bool) {
 	st, running := l.s.nw.status()
 	if !running {
 		return false, false
 	}
-	return linkedTo(st, m, target), true
+	return linkedOn(st, m, target, slot), true
 }
 
 // schedulesReady answers 503 when the feature is not wired.
@@ -115,6 +127,7 @@ type schedInput struct {
 	Enabled *bool  `json:"enabled"` // absent means true
 	Mode    string `json:"mode"`
 	Target  string `json:"target"`
+	Slot    int    `json:"slot"` // 1 or 2: the DMR slot; 0 or absent: the node's choice
 	Action  string `json:"action"`
 	Days    []int  `json:"days"`
 	Date    string `json:"date"`
@@ -130,7 +143,7 @@ func (s *Server) parseSchedule(w http.ResponseWriter, r *http.Request) (schedule
 		return schedules.Schedule{}, false
 	}
 	x := schedules.Schedule{Name: in.Name, Enabled: in.Enabled == nil || *in.Enabled, Mode: in.Mode, Target: in.Target,
-		Action: in.Action, Days: in.Days, Date: in.Date, Start: in.Start, End: in.End}
+		Slot: in.Slot, Action: in.Action, Days: in.Days, Date: in.Date, Start: in.Start, End: in.End}
 	if err := x.Normalize(); err != nil {
 		writeErr(w, 400, "bad_request", strings.TrimPrefix(err.Error(), schedules.ErrInvalid.Error()+": "))
 		return x, false

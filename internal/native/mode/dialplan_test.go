@@ -1,0 +1,163 @@
+package mode
+
+import (
+	"strings"
+	"testing"
+)
+
+func boolp(b bool) *bool { return &b }
+
+func fieldErrs(p DialPlan) map[string]string {
+	m := map[string]string{}
+	for _, e := range p.Validate() {
+		m[e.Field] = e.Msg
+	}
+	return m
+}
+
+func TestDialPlanDefaults(t *testing.T) {
+	var p DialPlan
+	if !p.IsZero() || !p.SwitchOn() || p.Unlink() != 4000 {
+		t.Fatalf("zero plan: %+v", p)
+	}
+	want := map[string]uint32{BM: 9001, TGIF: 9002, DMR: 9003, YSF: 9004, NXDN: 9005, P25: 9006, M17: 9007, AllStar: 9008, EchoLink: 9009, EchoTest: 9010}
+	for n, c := range want {
+		if got := p.Code(n); got != c {
+			t.Errorf("%s code %d, want %d", n, got, c)
+		}
+		if name, ok := p.ModeOfCode(c); !ok || name != n {
+			t.Errorf("code %d -> %q %v", c, name, ok)
+		}
+	}
+	for _, n := range []string{YSF, NXDN, P25, M17, AllStar, EchoLink} {
+		if p.Prefix(n) != 7 {
+			t.Errorf("%s prefix %d", n, p.Prefix(n))
+		}
+	}
+	if errs := p.Validate(); len(errs) != 0 {
+		t.Errorf("defaults invalid: %v", errs)
+	}
+	if !p.MaySwitch(1234567, 1234567) || p.MaySwitch(7654321, 1234567) {
+		t.Error("only the station ID may switch by default")
+	}
+	p.SwitchIDs = []uint32{7654321}
+	if !p.MaySwitch(7654321, 1234567) {
+		t.Error("listed ID refused")
+	}
+	p.ModeSwitch = boolp(false)
+	if p.SwitchOn() {
+		t.Error("switch should be off")
+	}
+}
+
+func TestDialPlanCompact(t *testing.T) {
+	p := DialPlan{ModeSwitch: boolp(true), SwitchIDs: []uint32{5, 3, 5}, UnlinkTG: 4000,
+		Codes: map[string]uint32{"ysf": 9004, BM: 9100}, Prefixes: map[string]uint32{YSF: 7, P25: 8}}
+	c := p.Compact()
+	if c.ModeSwitch != nil || len(c.SwitchIDs) != 2 || c.SwitchIDs[0] != 3 || c.UnlinkTG != 0 {
+		t.Errorf("compact: %+v", c)
+	}
+	if len(c.Codes) != 1 || c.Codes[BM] != 9100 || len(c.Prefixes) != 1 || c.Prefixes[P25] != 8 {
+		t.Errorf("compact maps: %+v", c)
+	}
+	if !(DialPlan{}).Compact().IsZero() {
+		t.Error("empty plan not zero")
+	}
+}
+
+func TestDialPlanValidate(t *testing.T) {
+	cases := []struct {
+		name  string
+		p     DialPlan
+		field string
+	}{
+		{"code 0 is default", DialPlan{Codes: map[string]uint32{BM: 0}}, ""},
+		{"code too big", DialPlan{Codes: map[string]uint32{BM: 16777216}}, "codes." + BM},
+		{"duplicate", DialPlan{Codes: map[string]uint32{BM: 9002}}, "codes." + BM},
+		{"echo", DialPlan{Codes: map[string]uint32{BM: 9990}}, "codes." + BM},
+		{"equals unlink", DialPlan{Codes: map[string]uint32{BM: 4000}}, "codes." + BM},
+		{"in dial range", DialPlan{Codes: map[string]uint32{BM: 712345}}, "codes." + BM},
+		{"unknown mode", DialPlan{Codes: map[string]uint32{"nope": 5}}, "codes.nope"},
+		{"prefix too big", DialPlan{Prefixes: map[string]uint32{AllStar: 100}}, "prefixes." + AllStar},
+		{"prefix on non-dialing", DialPlan{Prefixes: map[string]uint32{BM: 7}}, "prefixes." + BM},
+		{"unlink echo", DialPlan{UnlinkTG: 9990}, "unlinkTg"},
+		{"unlink in range", DialPlan{UnlinkTG: 712345}, "unlinkTg"},
+		{"unlink too big", DialPlan{UnlinkTG: 16777216}, "unlinkTg"},
+		{"unlink is a code", DialPlan{UnlinkTG: 9004}, "unlinkTg"},
+		{"switch id 0", DialPlan{SwitchIDs: []uint32{0}}, "switchIds"},
+		{"switch id big", DialPlan{SwitchIDs: []uint32{16777216}}, "switchIds"},
+		{"ok", DialPlan{SwitchIDs: []uint32{7654321}, UnlinkTG: 4100, Prefixes: map[string]uint32{YSF: 9}}, ""},
+	}
+	for _, c := range cases {
+		m := fieldErrs(c.p)
+		if c.field == "" {
+			if len(m) != 0 {
+				t.Errorf("%s: unexpected %v", c.name, m)
+			}
+			continue
+		}
+		if m[c.field] == "" {
+			t.Errorf("%s: no error on %s, got %v", c.name, c.field, m)
+		}
+	}
+	// Both rows of a duplicate are flagged.
+	m := fieldErrs(DialPlan{Codes: map[string]uint32{BM: 9002}})
+	if m["codes."+BM] == "" || m["codes."+TGIF] == "" {
+		t.Errorf("duplicate rows: %v", m)
+	}
+	// A prefix change moves the dial range a code may not enter.
+	if m := fieldErrs(DialPlan{Prefixes: map[string]uint32{YSF: 9}, Codes: map[string]uint32{BM: 912345}}); m["codes."+BM] == "" {
+		t.Errorf("code in the YSF range of prefix 9: %v", m)
+	}
+}
+
+func TestMigrateLegacy(t *testing.T) {
+	set := func(kv ...string) Settings {
+		s := Settings{Values: map[string]string{"callsign": "N0CALL"}}
+		for i := 0; i < len(kv); i += 2 {
+			s.Values[kv[i]] = kv[i+1]
+		}
+		return s
+	}
+	modes := map[string]Settings{
+		YSF:     set(LegacyKeyDMRDialPrefix, "9", LegacyKeyDMRUnlinkTG, "5000"),
+		NXDN:    set(LegacyKeyDMRDialPrefix, "7", LegacyKeyDMRUnlinkTG, "4100"),
+		AllStar: set(LegacyKeyDMRUnlinkTG, "bad"),
+		BM:      set("address", "bm.example.net"),
+	}
+	var p DialPlan
+	if !p.MigrateLegacy(modes) {
+		t.Fatal("nothing migrated")
+	}
+	if p.Prefixes[YSF] != 9 || p.Prefix(NXDN) != 7 {
+		t.Errorf("prefixes %v", p.Prefixes)
+	}
+	// Mode names go in sorted order: "nxdn" < "ysf", so NXDN's 4100 wins.
+	if p.Unlink() != 4100 {
+		t.Errorf("unlink %d", p.Unlink())
+	}
+	for n, s := range modes {
+		for _, k := range []string{LegacyKeyDMRDialPrefix, LegacyKeyDMRUnlinkTG} {
+			if _, ok := s.Values[k]; ok {
+				t.Errorf("%s still has %s", n, k)
+			}
+		}
+	}
+	if modes[YSF].Values["callsign"] != "N0CALL" {
+		t.Error("other settings lost")
+	}
+	if errs := p.Validate(); len(errs) != 0 {
+		t.Errorf("migrated plan invalid: %v", errs)
+	}
+	// Second run: nothing to do.
+	if p.MigrateLegacy(modes) {
+		t.Error("second migration changed something")
+	}
+	// An existing plan value wins over a legacy one.
+	q := DialPlan{UnlinkTG: 4200}
+	q.MigrateLegacy(map[string]Settings{YSF: set(LegacyKeyDMRUnlinkTG, "5000")})
+	if q.UnlinkTG != 4200 {
+		t.Errorf("existing unlink overwritten: %d", q.UnlinkTG)
+	}
+	_ = strings.ToLower
+}

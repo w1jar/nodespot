@@ -8,3 +8,11 @@ SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", GROUP="nodespot-node", MODE="0660"
 # SA818 is on the Pi's own serial port, which Raspberry Pi OS gives to group
 # dialout; the node's user is in that group.
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1a86", ATTRS{idProduct}=="7523", GROUP="nodespot-node", MODE="0660"
+# The Raspberry Pi's PL011 UART (/dev/serial0 once the Pi is prepared), where
+# an MMDVM hat sits. ":=" because Raspberry Pi OS's 99-com.rules gives the
+# serial ports to group dialout later.
+SUBSYSTEM=="tty", KERNEL=="ttyAMA0", GROUP:="nodespot-node", MODE:="0660"
+# The I2C buses (/dev/i2c-N), where the small OLED display sits. Group i2c, as
+# on Raspberry Pi OS (whose own rule says the same), so the pi user keeps its
+# access; the postinst adds the node's user to that group.
+SUBSYSTEM=="i2c-dev", KERNEL=="i2c-[0-9]*", GROUP="i2c", MODE="0660"

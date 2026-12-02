@@ -28,9 +28,13 @@ type Base struct {
 	// overflow counts frames Deliver dropped because the queue was full.
 	overflow atomic.Uint64
 
-	mu     sync.Mutex
-	st     Status
-	talker *Talker
+	mu sync.Mutex
+	st Status
+	// talkers is the current talker per slot (key 0 unless SetSlotTalkers),
+	// lastKey the key of the one that started last.
+	talkers  map[int]*Talker
+	lastKey  int
+	slotTalk bool
 }
 
 // Init prepares b for the named mode.
@@ -130,6 +134,24 @@ func (b *Base) SetState(s State, detail, err string) {
 	}
 }
 
+// SetNote records the status note ("" clears it) and tells the subscribers
+// when it changed.
+func (b *Base) SetNote(note string) {
+	b.mu.Lock()
+	changed := b.st.Note != note
+	b.st.Note = note
+	s, detail := b.st.State, b.st.Detail
+	var tgt *Target
+	if b.st.Target != nil {
+		t := *b.st.Target
+		tgt = &t
+	}
+	b.mu.Unlock()
+	if changed {
+		b.Emit(Event{Kind: EventState, State: s, Target: tgt, Text: detail})
+	}
+}
+
 // SetTarget records the target (nil = none).
 func (b *Base) SetTarget(t *Target) {
 	b.mu.Lock()
@@ -194,14 +216,50 @@ func (b *Base) SetLevels(r *audio.Report) {
 	b.mu.Unlock()
 }
 
-// TalkStart records that t started talking. A talker already marked is
-// ended first when it is someone else; the same talker only updates.
+// SetSlotTalkers makes the talkers per slot (on) or one for the mode (off,
+// the default). With it on, a talker is kept per Talker.Slot, so two calls
+// on the two slots of a duplex hat show at once (Status.Talkers): a
+// TalkStart replaces only the talker of its own slot, and TalkEndSlot ends
+// one slot's talker.
+func (b *Base) SetSlotTalkers(on bool) {
+	b.mu.Lock()
+	b.slotTalk = on
+	b.mu.Unlock()
+}
+
+// talkKey is the key of t in talkers: its slot with slot talkers on, else 0.
+func (b *Base) talkKey(slot int) int {
+	if b.slotTalk && (slot == 1 || slot == 2) {
+		return slot
+	}
+	return 0
+}
+
+// current is the talker shown as Status.Talker: the one that started last.
+// Called with mu.
+func (b *Base) current() *Talker {
+	if t := b.talkers[b.lastKey]; t != nil {
+		return t
+	}
+	var out *Talker
+	for _, t := range b.talkers {
+		if out == nil || t.Since.After(out.Since) {
+			out = t
+		}
+	}
+	return out
+}
+
+// TalkStart records that t started talking. A talker already marked (on
+// t's slot, with slot talkers on) is ended first when it is someone else;
+// the same talker only updates.
 func (b *Base) TalkStart(t Talker) {
 	if t.Since.IsZero() {
 		t.Since = b.now()
 	}
 	b.mu.Lock()
-	prev := b.talker
+	k := b.talkKey(t.Slot)
+	prev := b.talkers[k]
 	if prev != nil && prev.Callsign == t.Callsign && prev.ID == t.ID && prev.Target == t.Target {
 		// Same talker: fill in details that arrived late.
 		if t.Name != "" {
@@ -214,7 +272,11 @@ func (b *Base) TalkStart(t Talker) {
 		return
 	}
 	c := t
-	b.talker = &c
+	if b.talkers == nil {
+		b.talkers = map[int]*Talker{}
+	}
+	b.talkers[k] = &c
+	b.lastKey = k
 	b.mu.Unlock()
 	if prev != nil {
 		p := *prev
@@ -229,7 +291,7 @@ func (b *Base) TalkStart(t Talker) {
 // and last-heard list pick them up.
 func (b *Base) UpdateTalker(callsign, name, place string) {
 	b.mu.Lock()
-	t := b.talker
+	t := b.current()
 	if t == nil || (callsign != "" && t.Callsign != callsign) {
 		b.mu.Unlock()
 		return
@@ -249,11 +311,27 @@ func (b *Base) UpdateTalker(callsign, name, place string) {
 	b.Emit(Event{Kind: EventTalkStart, Talker: &c})
 }
 
-// TalkEnd records that the current talker stopped.
+// TalkEnd records that the current talkers stopped (every slot's, with
+// slot talkers on).
 func (b *Base) TalkEnd() {
 	b.mu.Lock()
-	prev := b.talker
-	b.talker = nil
+	prev := b.talkers
+	b.talkers = nil
+	b.mu.Unlock()
+	for _, k := range []int{0, 1, 2} {
+		if t := prev[k]; t != nil {
+			b.Emit(Event{Kind: EventTalkEnd, Talker: t})
+		}
+	}
+}
+
+// TalkEndSlot records that the talker of slot stopped. With slot talkers
+// off it is TalkEnd.
+func (b *Base) TalkEndSlot(slot int) {
+	b.mu.Lock()
+	k := b.talkKey(slot)
+	prev := b.talkers[k]
+	delete(b.talkers, k)
 	b.mu.Unlock()
 	if prev != nil {
 		b.Emit(Event{Kind: EventTalkEnd, Talker: prev})
@@ -264,10 +342,23 @@ func (b *Base) TalkEnd() {
 func (b *Base) Talker() *Talker {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if b.talker == nil {
+	t := b.current()
+	if t == nil {
 		return nil
 	}
-	c := *b.talker
+	c := *t
+	return &c
+}
+
+// SlotTalker returns the current talker of slot (slot talkers on), or nil.
+func (b *Base) SlotTalker(slot int) *Talker {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	t := b.talkers[b.talkKey(slot)]
+	if t == nil {
+		return nil
+	}
+	c := *t
 	return &c
 }
 
@@ -275,7 +366,7 @@ func (b *Base) Talker() *Talker {
 func (b *Base) Talking() bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.talker != nil
+	return len(b.talkers) > 0
 }
 
 // State returns the current state.
@@ -294,9 +385,16 @@ func (b *Base) Status() Status {
 		t := *st.Target
 		st.Target = &t
 	}
-	if b.talker != nil {
-		t := *b.talker
-		st.Talker = &t
+	if t := b.current(); t != nil {
+		c := *t
+		st.Talker = &c
+	}
+	if b.slotTalk && len(b.talkers) > 0 {
+		for _, k := range []int{0, 1, 2} {
+			if t := b.talkers[k]; t != nil {
+				st.Talkers = append(st.Talkers, *t)
+			}
+		}
 	}
 	if st.Registration != nil {
 		r := *st.Registration

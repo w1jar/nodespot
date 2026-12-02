@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.0.7
+For nodespot 1.1.0
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->
@@ -16,12 +16,15 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 3. [Installing nodespot](#installing-nodespot)
 4. [First-run setup](#first-run-setup)
 5. [Radio setup](#radio-setup)
+   - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
+   - [MMDVM hat](#mmdvm-hat)
 6. [The modes](#the-modes)
-7. [Favorites and schedules](#favorites-and-schedules)
-8. [Backup and restore](#backup-and-restore)
-9. [Updates](#updates)
-10. [Troubleshooting FAQ](#troubleshooting-faq)
-11. [Getting help](#getting-help)
+7. [Mode announcements](#mode-announcements)
+8. [Favorites and schedules](#favorites-and-schedules)
+9. [Backup and restore](#backup-and-restore)
+10. [Updates](#updates)
+11. [Troubleshooting FAQ](#troubleshooting-faq)
+12. [Getting help](#getting-help)
 
 ## What you need
 
@@ -30,10 +33,22 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 - **A radio interface**, one of these:
   - a **SHARI USB** board (this includes the SHARI PiXX boards: Pi3U, Pi3V, Pi4U and Pi4V),
   - a **SHARI PiHat** (this includes the PiHat Neo and the Unistorm and 52Pi case versions),
-  - a **URI-type CM108 USB interface** wired to your own radio.
+  - a **URI-type CM108 USB interface** wired to your own radio,
+  - or an **MMDVM hat** on the Pi's GPIO header, used with a digital radio (see below).
 - **A power supply** for the Pi, and either an Ethernet cable or your Wi-Fi name and password.
 - **A computer** on the same network, to prepare the card and to use the nodespot web page. No monitor or keyboard is needed for the Pi.
 - **Accounts for the networks you want**, for example an AllStarLink node number and password, or an EchoLink registration. You can add these later, one mode at a time.
+
+### Pick your radio
+
+nodespot works with two kinds of radio. Pick the row that matches yours; the last column says which parts of this manual you need.
+
+| You have | Your radio is | Read |
+| --- | --- | --- |
+| A SHARI board, or a URI-type interface on your own radio | An **analog** FM radio (SA818 module or a sound-chip interface) | [Radio setup, Analog radio](#analog-radio-sa818--shari), [The modes](#the-modes), [Mode announcements](#mode-announcements) |
+| An **MMDVM hat** | A **digital** radio: a DMR handheld or mobile, or for the other hat modes a radio of that kind | [Radio setup, MMDVM hat](#mmdvm-hat), [The modes](#the-modes) (the "On an MMDVM hat" notes), [Mode announcements](#mode-announcements) |
+
+Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, but then you need a YSF, NXDN or P25 radio. These three hat modes are not tested on the air yet, so the hat settings offer DMR for normal use.
 
 > **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. nodespot installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
@@ -172,7 +187,7 @@ Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interfa
 
 ![Settings, Radio, Interface](images/manual/radio-interface.png)
 
-Pick your board from the list if it is wrong:
+Pick your board from the list if it is wrong. The two subsections below cover the analog boards and the MMDVM hat.
 
 | Your hardware | Pick |
 | --- | --- |
@@ -180,15 +195,20 @@ Pick your board from the list if it is wrong:
 | SHARI PiHat, PiHat Neo, Unistorm or 52Pi case version | **SHARI PiHat / Pi Zero** |
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
+| An MMDVM hat on the Pi's GPIO header | **MMDVM hat (DMR mode only)** |
 | No radio at all | **None (radioless)** |
 
-### SHARI USB
+### Analog radio (SA818 / SHARI)
+
+This part is for the SHARI boards and URI-type interfaces. If you use an MMDVM hat, go to [MMDVM hat](#mmdvm-hat).
+
+#### SHARI USB
 
 1. Plug the board into a USB port on the Pi.
 2. Choose **SHARI USB (Pi3/Pi4)** (or leave **Automatic** on).
 3. Set the channel in the **Channel** card (see below) and press **Save**. The node programs the radio module for you.
 
-### SHARI PiHat
+#### SHARI PiHat
 
 The PiHat's radio module talks to the Pi's own serial port. The Pi normally uses that port for a text login screen, so nodespot has to switch it over once. A card with three steps guides you.
 
@@ -203,13 +223,13 @@ The PiHat's radio module talks to the Pi's own serial port. The Pi normally uses
 
 If something goes wrong, open **Details** in the card. It lists the port and what is using it. **Check again** tests the port once more.
 
-### URI-type interfaces
+#### URI-type interfaces
 
 1. Plug the interface into a USB port and choose **USB interface (URI-style)**.
 2. Set the frequency, tones and squelch on the radio itself. nodespot only keys the radio (PTT) and listens for the carrier.
 3. If the node hears a carrier only when the channel is quiet, open **Advanced: pins and polarity** and tick **Invert COS (low is carrier)**.
 
-### The channel (SHARI and other SA818 boards)
+#### The channel (SHARI and other SA818 boards)
 
 The **Channel** card sets the radio module:
 
@@ -219,7 +239,7 @@ The **Channel** card sets the radio module:
 - **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the **Filters**. The defaults are fine to start with.
 - Press **Save**. nodespot programs the module when a value has changed. **Program the SA818** programs it again by hand.
 
-### Tuning the audio and levels
+#### Tuning the audio and levels
 
 Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
@@ -238,7 +258,7 @@ Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your r
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
-### Checking with Parrot
+#### Checking with Parrot
 
 Parrot plays your voice back to you. It needs no network and no account, so it proves that the radio and the audio work.
 
@@ -249,22 +269,126 @@ Parrot plays your voice back to you. It needs no network and no account, so it p
 
 ![Parrot](images/manual/mode-parrot.png)
 
+> **On an MMDVM hat.** Parrot works with a DMR radio and needs no vocoder. It records your call and plays the same voice back on the talkgroup and slot you used, after the **Playback delay (ms)** in Parrot's advanced settings (1 second by default). A recording is at most 60 seconds. Do not key up while the reply plays: it is ignored.
+
 If you hear yourself clearly, the radio side is finished. Now choose a network.
+
+#### Switching modes by DTMF
+
+You can change the active mode from the radio's own keypad. Key up, press `*`, then the mode's code, then press `#` or just unkey. For example, `*9004` switches to YSF. The node switches to that mode, connects to the target that mode remembers (as **Make active** does) and says the mode's name on the air. A wrong code or an unfinished command does nothing.
+
+The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat (see [The DMR dial plan](#the-dmr-dial-plan)): 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there.
+
+- **Wait before the first digit.** On a radio that uses a CTCSS tone, the node only hears you after the tone has opened its squelch. Pause about 300 ms (a third of a second) after you key up before you press `*`. Otherwise the first digit is lost.
+- **Hold each key a moment.** A very short key press can be missed. Press each key for about a tenth of a second.
+- **Your voice is muted while you key a command.** Once the node hears the `*`, nothing you send is passed to the network until you press `#` or unkey. A `*` with no code mutes the rest of that transmission.
+- **There is no PIN.** An analog radio sends no caller ID, so anyone who can key your receiver can switch the node. If your frequency is not private, turn it off: clear the **Switch modes from the radio** checkbox in that card and press **Save**.
+
+### MMDVM hat
+
+An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DMR handheld talks to the hat, and the hat talks to the network you chose. Setup is on **Settings, Station, Radio**.
+
+#### Hardware and connection
+
+1. Fit the hat on the Pi's GPIO header with the Pi powered off, and attach its antenna (or a dummy load for the first tests).
+2. Start the node and open **Settings, Station, Radio**. In the **Radio interface** list choose **MMDVM hat (DMR mode only)** and press **Save**.
+3. A card named **MMDVM modem** appears. It shows the board, its firmware and whether it answers. The Pi normally uses its serial port for a text login screen and for Bluetooth, so the card has a **Prepare the Pi** button. Press it once. It frees the serial port for the hat. Restart the Pi if the card says a restart is needed.
+4. **Reset modem** closes the serial port and opens it again. Use it if the hat stops answering.
+
+![The MMDVM modem card](images/manual/mmdvm-modem.png)
+
+The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly every hat; leave them alone.
+
+#### Hat mode, duplex and simplex
+
+![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
+
+- **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
+- **Duplex (both DMR time slots):** on by default. Keep it for a dual hat, which has two radio chips and two time slots. Clear it for a simplex hat, which has one frequency and one slot. A duplex hat takes UHF only. A duplex hat hears a handheld only while it is transmitting, so with **Allow transmit** off the node listens in simplex on slot 2; turn **Allow transmit** on for real duplex.
+- **Allow transmit:** off by default, so a new hat only listens. When it is on, calls from the network are sent over the hat. Test into a dummy load at low power first, and only transmit where your license allows.
+
+#### Timeslot, color code and frequencies
+
+- **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. nodespot refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
+- **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
+- **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat the mode's **Timeslot** picks the slot it is linked to; set the radio channel to that slot. The Timeslot setting is in each mode's settings under **Advanced**.
+- **RF power (%):** default 100. For the first test, set a low value such as 5.
+- **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Normally leave them at their defaults.
+
+In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9010): it plays you back on any talkgroup.
+
+#### Calibration
+
+Hat crystals drift. If your handheld breaks up on the hat, or the hat often misses the start of a call, tune the **Receive offset**. Run this on the Pi with your handheld at hand, on a quiet frequency:
+
+```sh
+sudo nodespot-node calibrate -sweep
+```
+
+It asks to stop the node while it runs, tries a range of offsets, asks you to key up for about three seconds at each one and shows how many bit errors the hat had to correct. At the end it suggests the best offset and asks whether to save it as the **Receive offset (Hz)**. It only listens; it never transmits. When it finishes it starts the node again, and the node uses the saved offset.
+
+#### The software AMBE vocoder on a hat
+
+DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder). Until you do, those modes show **Needs vocoder** on the **Modes** page and no voice passes.
+
+#### The DMR dial plan
+
+A DMR radio changes the node's mode and target by dialing. The numbers are in the **DMR dial plan** card on **Settings, Station, Radio** (it appears when the hat is on DMR).
+
+![The DMR dial plan card](images/manual/dialplan-card.png)
+
+**Switch mode with a private call.** Make a DMR **private call** (not a group call) from your radio to a mode's code. The node makes that mode the active one, the same as **Make active**, and connects to the target the mode remembers. The default codes are:
+
+| Mode | Code |
+| --- | --- |
+| BrandMeister | 9001 |
+| TGIF | 9002 |
+| DMR+ | 9003 |
+| YSF | 9004 |
+| NXDN | 9005 |
+| P25 | 9006 |
+| M17 | 9007 |
+| ASL | 9008 |
+| EchoLink | 9009 |
+| Parrot | 9010 |
+
+You can change a code in the card. A mode that is already active is left alone.
+
+**Confirmation.** The node answers every switch with a short private call from the code back to your radio, on the slot you used, so your radio shows the code. It is silent unless **Announce mode changes** is on; then you hear the mode's name (see [Mode announcements](#mode-announcements)).
+
+**Who may switch.** The station's own DMR ID may always switch. To allow other radios, type their DMR IDs in **Also allowed to switch**, separated by commas or spaces. A private call from any other ID is ignored. To stop switching from the radio altogether, clear **Switch modes from the radio** and press **Save**.
+
+**Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the **dial prefix** (default **7**) followed by the number. The hint under each prefix shows an example. For instance:
+
+| You want | Call talkgroup |
+| --- | --- |
+| ASL node 1997 | `7001997` (7, then the node number padded to 6 digits) |
+| EchoLink node 123456 | `7123456` |
+| A YSF or NXDN reflector, number 12345 | `712345` |
+| A P25 talkgroup, number 10100 | `710100` |
+| M17 reflector M17-123, module B | `712302` (123, then the module as two digits: 01 is A, 02 is B) |
+| M17 reflector M17-XOR, module B | `796702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
+
+A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node with seven digits cannot be dialed; link it in the web app. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so and links neither.
+
+**Unlink.** A group call to the **Unlink talkgroup** (default **4000**) drops the current link. One number serves every mode.
+
+Saving the card takes effect at once; you do not restart the node.
 
 ## The modes
 
 nodespot has one radio and works in **one mode at a time**: ASL, EchoLink, BrandMeister, TGIF, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
 
-The **Modes** page has a button for each mode. The active one has a check mark. A mode marked **Set up** still needs its settings. A mode marked **Needs vocoder** needs the software AMBE vocoder (see below).
+The **Modes** page has a button for each mode. The active one has a check mark. A mode marked **Set up** still needs its settings. A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk.
 
 ![The Modes row](images/manual/modes-row.png)
 
 For every mode the steps are the same:
 
 1. Open **Modes** and press the mode's button.
-2. Open its settings (the line **<mode> settings** at the bottom), fill in the fields and press **Save**.
-3. Type or search for a target in the **Connect to a ...** box and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
-4. To leave, press **Disconnect** (next to the linked target). **Stop <mode>** makes no mode active and the radio goes idle.
+2. Open its settings (the collapsible **<mode> settings** card below the mode card), fill in the fields and press **Save**.
+3. Type or search for a target in the input row and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting.
+4. To leave, press **Disconnect**: on the linked row of the list (the row's **Connect** button turns into it), or next to the linked target at the top when that target is not in the list. **Stop <mode>** makes no mode active and the radio goes idle.
 
 The node remembers the last target of each mode. After a restart it reconnects there, unless you disconnected on purpose. **Reconnect** connects to the last target again.
 
@@ -282,7 +406,7 @@ BrandMeister, TGIF, DMR (other master), YSF and NXDN carry voice in a format tha
 2. Press **Install**. A banner shows the progress. It can take a few minutes.
 3. When it finishes, all of those modes lose their **Needs vocoder** tag.
 
-You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) P25 and M17 do not need it.
+You only do this once. (You can also install it during the install by running the installer with `NODESPOT_VOCODER=1`: `curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh`.) On an analog radio, P25 and M17 do not need it. On an MMDVM hat, a DMR radio needs it for ASL, EchoLink, P25 and M17; see [MMDVM hat](#mmdvm-hat).
 
 ### ASL (AllStarLink)
 
@@ -291,8 +415,10 @@ You need an AllStarLink account with a node number and a node password.
 1. Open **Modes, ASL, ASL settings**.
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
 3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not.
-4. In **Connect to a node**, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
-5. Press **Disconnect** to leave the node.
+4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
+5. Press **Disconnect** on the linked node's row to leave the node.
+
+> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by dialing the prefix and the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 
 ![ASL](images/manual/mode-asl.png)
 
@@ -308,7 +434,9 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; nodespot does not block the login.
 5. **EchoLink password:** the password of that node registration (the `-L` or `-R` one, not the phone app's).
 6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
-7. Search for a callsign or node number in **Connect to a node** and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
+7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
+
+> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, dial the prefix and a node number to link it.
 
 If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
@@ -324,9 +452,11 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 2. **DMR ID:** your DMR ID (empty means the one from your station).
 3. **Hotspot security password:** the password from your BrandMeister account.
 4. **Master server:** start typing a country or a number; pick the master closest to you from the list.
-5. **Save**. In **Connect to a talkgroup**, type a talkgroup number, for example `91`, and press **Connect**.
+5. **Save**. In the input row, type a talkgroup number, for example `91`, and press **Connect**.
 
 ![BrandMeister](images/manual/mode-brandmeister.png)
+
+> **On an MMDVM hat.** BrandMeister has a **Connection** setting. **Homebrew** logs in like a hotspot, with your SelfCare hotspot security password: both time slots, static talkgroups from SelfCare, and dynamic talkgroups made by keying up. **Rewind** carries one talkgroup on one slot and needs no SelfCare setup. Left on **Automatic**, a hat uses Homebrew. Without a hat the mode always uses Rewind. On a duplex hat, TS1 and TS2 each hold their own talkgroup, and **Timeslots** can limit the mode to one slot. Now calling and Last heard show the callsign of the radio that keyed up (looked up from its DMR ID), marked "via RF".
 
 **TGIF:** enter your **DMR ID** and the **Hotspot password**, press **Save**, then connect to a talkgroup the same way.
 
@@ -335,9 +465,11 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 ### YSF
 
 1. Open **Modes, YSF, YSF settings**. Check **Callsign** (empty means the station callsign) and press **Save**. Install the software AMBE vocoder if asked.
-2. In **Connect to a reflector**, search by name or number and press **Connect**.
+2. In the input row, search by name or number and press **Connect**.
 
 ![YSF](images/manual/mode-ysf.png)
+
+> **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with the prefix and its number.
 
 If the list of reflectors is empty, it has not downloaded yet. Open **Settings, Station, Host lists** and press **Refresh**.
 
@@ -346,31 +478,55 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 ### P25
 
 1. Open **Modes, P25, P25 settings**. Check **Callsign** and **DMR ID** and press **Save**. P25 needs no vocoder.
-2. In **Connect to a talkgroup**, search for a talkgroup and press **Connect**.
+2. In the input row, search for a talkgroup and press **Connect**.
+
+> **On an MMDVM hat.** A DMR radio reaches P25 through two vocoders (DMR voice to audio, then audio to P25 voice, and back). It works, but the audio quality drops, and the mode card says "Radio: DMR, transcoded" with a warning. For the best audio, use a P25 radio on a hat set to P25.
 
 ![P25](images/manual/mode-p25.png)
 
 ### NXDN
 
 1. Open **Modes, NXDN, NXDN settings**. Check **Callsign** and **NXDN ID** and press **Save**. Install the software AMBE vocoder if asked.
-2. In **Connect to a talkgroup**, search for a talkgroup and press **Connect**.
+2. In the input row, search for a talkgroup and press **Connect**.
+
+> **On an MMDVM hat.** NXDN works from a DMR radio in the same way as YSF. For the best result use an NXDN radio on a hat set to NXDN (not tested on the air yet).
 
 ![NXDN](images/manual/mode-nxdn.png)
 
 ### M17
 
 1. Open **Modes, M17, M17 settings**. Check **Callsign** and the **Module** (the default is C) and press **Save**. M17 needs no vocoder.
-2. In **Connect to a reflector and module**, search for a reflector, choose the module next to the box and press **Connect**.
+2. In the input row, search for a reflector, choose the module next to the box and press **Connect**.
+
+> **On an MMDVM hat.** Like P25, M17 from a DMR radio is transcoded through two vocoders and loses audio quality. The mode card warns about it.
 
 ![M17](images/manual/mode-m17.png)
+
+## Mode announcements
+
+Both radio kinds can speak the new mode's name on the air when the mode changes. This is useful when you switch by radio and cannot see the web page.
+
+**When it plays.** After a mode switch **from the radio** (a private call on an MMDVM hat, or a DTMF command on an analog radio), or after a **schedule** changes the mode. It does not play after **Make active** in the web page, when the mode did not change, when the switch failed, or at start-up.
+
+**Turn it on or off.** Go to **Settings, Station, Radio**. The checkbox **Announce mode changes** is in the **DMR dial plan** card (MMDVM hat) or the **Switch modes from the radio** card (analog radio). It is on by default. Press **Save** after you change it.
+
+**It waits for a free channel.** On a hat the announcement starts about 1.5 seconds after you unkey, so the radio is ready to decode it. The node waits up to 5 seconds for the channel to be quiet. If it is still busy, the announcement is skipped. It never cuts into a call. On an analog radio the node keys the transmitter to play it; on a hat it is sent as the answer to your private call (or on the mode's slot for a schedule). On a hat set to YSF, NXDN or P25 there is no announcement.
+
+**Use your own words.** The node has a built-in clip for each mode. To replace one, put a file with the same name in `/etc/nodespot/prompts/` on the Pi. It must be raw audio, signed 16-bit little-endian, 8 kHz, mono, with no header. Convert any recording with:
+
+```sh
+ffmpeg -i say-tgif.wav -f s16le -ar 8000 -ac 1 /etc/nodespot/prompts/tgif.pcm
+```
+
+The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node.
 
 ## Favorites and schedules
 
 ### Favorites
 
-Every mode has its own favorites, shown under the connect box.
+Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
 
-1. To save the target you typed, press the **star** next to **Connect**, give it a name (optional) and press **Save**. Or press **Add** next to **Favorites** to type one in. You can also put it in a group.
+1. To save the target you typed, press the **star** on its row in the list (a target you typed appears there as a row). Or press **Add** in the list header to type one in. You can also put it in a group.
 2. Press a favorite to connect. This also switches to its mode.
 3. Press the **pin** next to a favorite to show it on the Dashboard under **Pinned**, where it connects with one tap.
 4. The **...** menu has **Edit**, **Move earlier**, **Move later** and **Remove**.
@@ -478,6 +634,30 @@ The message names the callsign nodespot used ("EchoLink refused the login for N0
 
 **The reflector or talkgroup list is empty.**
 The lists download once a day. Open **Settings, Station, Host lists** and press **Refresh**. The node needs internet access.
+
+**My hat's radio shows signal but nothing is decoded.**
+Check, in order: the radio's channel uses the same **color code** as the hat (default 1); the radio's channel frequency equals the hat's **Receive frequency**; the radio uses the right slot (TS2 for a simplex hat); and the radio sends a **group call** to a talkgroup in its list. If the audio breaks up, tune the **Receive offset** (see [Calibration](#calibration)). The **MMDVM modem** card must say the hat answers; if not, press **Prepare the Pi** and then **Reset modem**.
+
+**I hear nothing from the network on my radio (MMDVM hat).**
+**Allow transmit** must be on in **Settings, Station, Radio**, or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software AMBE vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
+
+**A mode says "Needs vocoder" on my hat.**
+ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. Install it from the mode's settings. See [The software AMBE vocoder on a hat](#the-software-ambe-vocoder-on-a-hat).
+
+**My Parrot reply does not come back (MMDVM hat).**
+Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. **Allow transmit** must be on.
+
+**Switching modes from my radio does nothing.**
+Check that **Switch modes from the radio** is ticked in the dial plan card. On a hat, make a **private** call (not a group call) to the code, from your station's DMR ID or an ID listed in **Also allowed to switch**. On an analog radio, key up, wait a moment, press `*`, the code, then `#`, and hold each key a moment.
+
+**How do I read the node's log?**
+On the Pi run:
+
+```sh
+journalctl -u nodespot-node --since "10 min ago"
+```
+
+Lines such as "mode switch refused for ID" or "software AMBE vocoder is not answering" usually name the problem. Include them when you ask for help.
 
 **There is no radio audio on my old Pi Zero W.**
 Radio audio is not supported on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit system.

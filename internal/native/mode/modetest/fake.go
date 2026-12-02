@@ -27,9 +27,33 @@ type Fake struct {
 	ConnectFn func(mode.Target) error // optional: Connect's result
 	dir       []mode.DirEntry         // the station directory (SetDirectory)
 	dirLoaded bool
+	onRetune  func(*mode.Target)
 }
 
-var _ mode.Searcher = (*Fake)(nil)
+var (
+	_ mode.Searcher = (*Fake)(nil)
+	_ mode.Retuner  = (*Fake)(nil)
+)
+
+// OnRetune implements mode.Retuner.
+func (f *Fake) OnRetune(fn func(*mode.Target)) {
+	f.mu.Lock()
+	f.onRetune = fn
+	f.mu.Unlock()
+}
+
+// Retune plays a retune from RF: the target becomes t (nil: unlinked) and
+// the node is told.
+func (f *Fake) Retune(t *mode.Target) {
+	f.mu.Lock()
+	fn := f.onRetune
+	f.target = t
+	f.mu.Unlock()
+	f.SetTarget(t)
+	if fn != nil {
+		fn(t)
+	}
+}
 
 // SetDirectory gives the fake a station directory to search; nil makes it
 // not loaded again.

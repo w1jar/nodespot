@@ -38,6 +38,7 @@ type fakeMaster struct {
 	authBad  bool
 	parrot   bool // play a call back after its terminator
 	echo     [][]byte
+	nakTag   string // answer this packet type with MSTNAK
 	rptlSeen int
 	done     chan struct{}
 }
@@ -82,7 +83,7 @@ func (m *fakeMaster) loop() {
 			m.rptlSeen++
 			m.times["RPTL"] = append(m.times["RPTL"], time.Now())
 		}
-		noPong, bad := m.noPong, m.authBad
+		noPong, bad, nakTag := m.noPong, m.authBad, m.nakTag
 		m.mu.Unlock()
 		if silent {
 			continue
@@ -90,6 +91,8 @@ func (m *fakeMaster) loop() {
 		id := make([]byte, 4)
 		binary.BigEndian.PutUint32(id, testRID)
 		switch {
+		case nakTag != "" && hasTag(p, nakTag):
+			m.reply(append([]byte("MSTNAK"), id...))
 		case hasTag(p, "RPTL"):
 			m.mu.Lock()
 			m.times["RPTL"] = append(m.times["RPTL"], time.Now())
@@ -133,6 +136,7 @@ func (m *fakeMaster) loop() {
 
 func (m *fakeMaster) setNoPong(v bool)  { m.mu.Lock(); m.noPong = v; m.mu.Unlock() }
 func (m *fakeMaster) setSilent(v bool)  { m.mu.Lock(); m.silent = v; m.mu.Unlock() }
+func (m *fakeMaster) setNak(tag string) { m.mu.Lock(); m.nakTag = tag; m.mu.Unlock() }
 func (m *fakeMaster) setAuthBad(v bool) { m.mu.Lock(); m.authBad = v; m.mu.Unlock() }
 
 func (m *fakeMaster) count(tag string) int {
@@ -179,6 +183,7 @@ func waitFor(t *testing.T, what string, f func() bool) {
 type recSink struct {
 	mu     sync.Mutex
 	logins []ctl.LoginState
+	lastD  string
 	hdrs   []network.CallHeader
 	voice  []network.VoiceFrame
 	ends   []uint64
@@ -195,8 +200,9 @@ func (s *recSink) Voice(f network.VoiceFrame) {
 	s.mu.Unlock()
 }
 func (s *recSink) End(c uint64) { s.mu.Lock(); s.ends = append(s.ends, c); s.mu.Unlock() }
-func (s *recSink) Login(l ctl.LoginState, _ string) {
+func (s *recSink) Login(l ctl.LoginState, d string) {
 	s.mu.Lock()
+	s.lastD = d
 	s.logins = append(s.logins, l)
 	s.mu.Unlock()
 }
@@ -220,6 +226,11 @@ func (s *recSink) nLogin(l ctl.LoginState) int {
 		}
 	}
 	return n
+}
+func (s *recSink) lastDetail() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastD
 }
 func (s *recSink) nVoice() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.voice) }
 func (s *recSink) nEnd() int   { s.mu.Lock(); defer s.mu.Unlock(); return len(s.ends) }
@@ -281,12 +292,12 @@ func TestLoginSuccessAndConfigPacket(t *testing.T) {
 	if string(c[8:16]) != "N0CALL  " || string(c[36:38]) != "03" || string(c[8+8+9+9+2+2+8+9+3:][:9]) != "Testville" {
 		t.Fatalf("RPTC fields %q", c)
 	}
-	// unset position as MMDVMHost sends it, simplex slots byte, fixed widths
+	// unset position as other hotspot software sends it, simplex slots byte, fixed widths
 	if string(c[38:55]) != "0.00000000.000000" || c[97] != '4' || string(c[16:25]) != "000000000" || string(c[34:36]) != "01" {
 		t.Fatalf("RPTC position/slots/power %q", c[16:98])
 	}
-	if got := string(c[len(c)-80 : len(c)-72]); got != "nodespot" {
-		t.Fatalf("software %q", got)
+	if got := string(c[len(c)-72 : len(c)-63]); got != "_nodespot" {
+		t.Fatalf("software %q", c[len(c)-80:len(c)-40])
 	}
 	if o := m.all("RPTO")[0]; string(o[8:]) != "TS2=1997;" {
 		t.Fatalf("RPTO %q", o)
@@ -429,6 +440,35 @@ func TestTuneUnlink(t *testing.T) {
 		ds := dmrdTo(m, 0)
 		return len(ds) > before+2 && ds[len(ds)-1].Dst == 1998
 	})
+}
+
+// Forget drops the target and sends nothing: no kerchunk to TG 4000.
+func TestForgetSendsNoKerchunk(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if err := n.Tune(context.Background(), ctl.Target{TG: 1997}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "kerchunk", func() bool {
+		ds := dmrdTo(m, 0)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	before := len(dmrdTo(m, 0))
+	var f network.Forgetter = n
+	if err := f.Forget(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	ds := dmrdTo(m, 0)
+	if len(ds) != before {
+		t.Fatalf("Forget sent %d packets, last %+v", len(ds)-before, ds[len(ds)-1])
+	}
+	for _, d := range ds {
+		if d.Dst == 4000 {
+			t.Fatalf("TG 4000 sent: %+v", d)
+		}
+	}
 }
 
 func TestTuneBeforeLoginAndNoKerchunk(t *testing.T) {
@@ -768,7 +808,7 @@ func TestDMRTunedTalkgroupFilter(t *testing.T) {
 		t.Fatalf("other talkgroup played: hdr %d end %d", s.nHdr(), s.nEnd())
 	}
 	n.mu.Lock()
-	active := n.rxCall != nil
+	active := n.rx != [3]*rxState{}
 	n.mu.Unlock()
 	if active {
 		t.Fatal("a dropped call holds the receive slot")
@@ -912,5 +952,142 @@ func TestRXLateEntryNoHeader(t *testing.T) {
 	}
 	if s.ends[0] != s.hdrs[0].Call {
 		t.Fatal("end id")
+	}
+}
+
+// WaitTuned holds a call back while a retune logs in again, so the call goes
+// out on the new session after the link, and returns at once otherwise.
+func TestDMRWaitTunedAfterRetune(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	ctx := context.Background()
+	w := network.Network(n).(network.Settler)
+	if err := n.Tune(ctx, ctl.Target{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.WaitTuned(ctx); err != nil {
+		t.Fatalf("no reconnect pending: %v", err)
+	}
+	if err := n.Tune(ctx, ctl.Target{TG: 3100}); err != nil {
+		t.Fatal(err)
+	}
+	wctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := w.WaitTuned(wctx); err != nil {
+		t.Fatalf("WaitTuned: %v", err)
+	}
+	// Settled: the client is logged in again and has sent the link to TG 3100
+	// (the master's record of it may lag the client by a moment).
+	if !s.hasLogin(ctl.LoginOK) || s.nLogin(ctl.LoginOK) < 2 {
+		t.Fatal("WaitTuned returned before the new login")
+	}
+	waitFor(t, "link on the new session", func() bool {
+		return strings.Contains(strings.Join(m.tags(), " "), "RPTCL RPTL DMRD:3100")
+	})
+}
+
+// rptc_slots=3: a duplex hat on one slot logs in with the duplex slots byte
+// but keeps its single-slot handling.
+func TestDuplexLoginSlotsByte(t *testing.T) {
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rptc_slots": "3", "tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if c := m.all("RPTC")[0]; c[97] != '3' {
+		t.Fatalf("slots byte %q, want '3'", c[97])
+	}
+}
+
+// rf_slots=3: a duplex hat runs the network on both slots. The login sends
+// slots byte '3', calls of both slots are delivered (TGIF too), and a call
+// goes out on the slot its header names.
+func TestDualSlotOption(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if c := m.all("RPTC")[0]; c[97] != '3' {
+		t.Fatalf("slots byte %q, want '3'", c[97])
+	}
+	sendCall(m, 1, 77, 759, 3, true)
+	waitFor(t, "slot 1 call", func() bool { return s.nEnd() == 1 })
+	base := len(dmrdTo(m, 0))
+	if err := n.StartTX(network.CallHeader{Call: 5, SrcID: 1234567, TG: 1997, Slot: 1}); err != nil {
+		t.Fatal(err)
+	}
+	a := ambe(1)
+	for i := 0; i < 3; i++ {
+		_ = n.WriteVoice(network.VoiceFrame{Call: 5, Data: a[:]})
+	}
+	_ = n.EndTX(5)
+	waitFor(t, "terminator", func() bool {
+		ds := dmrdTo(m, 0)
+		return len(ds) > base && ds[len(ds)-1].DType == dtTerminator
+	})
+	for _, d := range dmrdTo(m, 0)[base:] {
+		if d.Slot != 1 {
+			t.Fatalf("frame on slot %d, want 1", d.Slot)
+		}
+	}
+	// With no slot in the header the network's own slot is used.
+	base = len(dmrdTo(m, 0))
+	_ = n.StartTX(network.CallHeader{Call: 6, TG: 1997})
+	_ = n.EndTX(6)
+	waitFor(t, "second", func() bool { return len(dmrdTo(m, 0)) > base+1 })
+	if d := dmrdTo(m, 0)[base]; d.Slot != 2 {
+		t.Fatalf("default slot %d, want 2", d.Slot)
+	}
+}
+
+// The master's MSTNAK during login names the step it refused, as the login
+// error and the status detail.
+func TestMSTNAKNamesTheStage(t *testing.T) {
+	for _, c := range []struct{ tag, want string }{
+		{"RPTL", "master refused the ID"},
+		{"RPTK", "master refused the password"},
+		{"RPTC", "master refused the hotspot details"},
+		{"RPTO", "master refused the options"},
+	} {
+		t.Run(c.tag, func(t *testing.T) {
+			m := newMaster(t)
+			m.setNak(c.tag)
+			n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{"options": "TS2=1997;"})
+			waitFor(t, "failed", func() bool { return s.hasLogin(ctl.LoginFailed) })
+			waitFor(t, "detail", func() bool { return n.Status().Detail == c.want })
+			if s.hasLogin(ctl.LoginOK) {
+				t.Fatal("logged in")
+			}
+			if got := s.lastDetail(); got != c.want {
+				t.Errorf("sink detail %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+// The RPTC carries the hat's details when the options give them, and the real
+// nodespot version in the package field.
+func TestConfigPacketHatDetails(t *testing.T) {
+	old := ctl.Version
+	ctl.Version = "v1.2.3"
+	defer func() { ctl.Version = old }()
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rx_freq": "438800000", "tx_freq": "431200000",
+		"colour_code": "2", "power": "50", "location": "Testville", "latitude": "12.5", "longitude": "-45.25", "height": "20"})
+	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	c := m.all("RPTC")[0]
+	if string(c[16:25]) != "438800000" || string(c[25:34]) != "431200000" || string(c[34:36]) != "50" || string(c[36:38]) != "02" {
+		t.Fatalf("RPTC %q", c[16:38])
+	}
+	if string(c[38:55]) != "12.50000-45.25000" || string(c[55:58]) != "020" {
+		t.Fatalf("RPTC position %q", c[38:58])
+	}
+	if got := strings.TrimSpace(string(c[len(c)-40:])); got != "MMDVM_nodespot" {
+		t.Fatalf("package %q", got)
+	}
+	if got := strings.TrimSpace(string(c[78:97])); got != "nodespot" {
+		t.Fatalf("description %q, want the nodespot default", got)
+	}
+	sw := strings.TrimSpace(string(c[len(c)-80 : len(c)-40]))
+	if len(sw) != 17 || !strings.HasSuffix(sw, "_nodespot") || strings.Trim(sw[:8], "0123456789") != "" {
+		t.Fatalf("software %q, want YYYYMMDD_nodespot", sw)
 	}
 }

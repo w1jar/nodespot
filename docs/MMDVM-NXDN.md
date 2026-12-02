@@ -1,0 +1,117 @@
+# MMDVM hat: NXDN
+
+Status: implemented in software, **not tested on the air**, disabled by default.
+Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
+[MMDVM-P25.md](MMDVM-P25.md).
+
+## How to turn it on
+
+NXDN is refused unless `experimentalModes` is on in `station.radio.mmdvm` of
+`node.json` (default off, no switch in the web UI, which shows "NXDN (Not tested
+yet)" as a disabled choice):
+
+```json
+"mmdvm": { "hatMode": "nxdn", "experimentalModes": true, "nxdnRan": 1, "rxFreqHz": 441000000 }
+```
+
+The backend refuses `hatMode: "nxdn"` without the experimental setting, and a
+node that loads such a file anyway runs DMR.
+
+## What was built
+
+| Piece | Where |
+|---|---|
+| `NXDN_DATA` 0x20, `NXDN_LOST` 0x21, SET_CONFIG bit 0x10, SET_MODE 5, NXDN space field and TX level | `mmdvm/command.go`, `hatframes.go` |
+| 48-byte air frame to and from the 33-byte network payload | `mmdvm/hat_nxdn.go`, using `internal/dv/nxdn` |
+| Call logic | `hat_nxdn.go` (mirrors the NXDN network client) |
+| Frames to the NXDN client | `hatrx.go`, `internal/native/rf`, `Engine.syncRF` |
+
+## Implementation choices and the reason for each
+
+1. **The host builds the 48-byte air frame** (frame sync word, LICH, SACCH and
+   two 144-bit halves), scrambled, and the modem only modulates. Reason: the
+   modem does no NXDN framing; the repo already encodes and decodes these
+   fields for the network side.
+2. **Conversion to the network's 33-byte payload and back**
+   (`rfToPayload`, `payloadToRF`), then the same `ParsePayload` the NXDN client
+   uses. Reason: one call-state machine (voice call header, voice, TX release)
+   for the network and the radio.
+3. **Voice halves reuse the DMR AMBE+2 FEC and interleave** (`dmr.EncodeAMBE`
+   and `dmr.DecodeAMBE`): 2 voice codewords of 72 bits per half. Reason: both
+   systems use the same vocoder frame with the same protection in the sources
+   available, and it avoids a second implementation. **This is the largest
+   unverified assumption** on this page.
+4. **The scrambler is applied on transmit and removed on receive.** Reason: NXDN
+   whitens the frame after the sync word.
+5. **A half that does not carry voice is read as FACCH1** (CRC-12 checked); a
+   failed CRC is passed on as a corrupted message so the call logic ignores it.
+6. **Late entry starts a call with unit 0.** The source ID sits in the SACCH
+   superframe, which is not assembled. Reason: assembling four SACCH segments
+   adds state for a case that needs the air to prove it matters.
+7. **RAN.** Transmitted in the SACCH, 0 to 63 (`nxdnRan`, default 0). On receive
+   the RAN is not filtered. Reason: first tests should hear everything; filtering
+   is a one-line change once the air shows what radios send.
+8. **Codec is AMBE+2, 7 bytes.** Reason: the NXDN network client carries AMBE
+   (`CodecAMBE`), so DMR and YSF DN frames pass without a vocoder.
+9. **Simplex, one mode in SET_CONFIG, transmit inhibited by the node**, for the
+   same reasons as in the YSF page. TX levels are driver settings
+   (`NXDNLevel`) and are not exposed yet.
+
+## Verified in software only
+
+- Command frames, lengths and mode bits.
+- `payloadToRF` and `rfToPayload` round-trip header, voice and release payloads,
+  and a broken sync word is refused.
+- RX of a generated header, voice and release gives one call with the right
+  source, destination and exact AMBE bytes.
+- TX of eight AMBE frames gives header, two voice frames and a release frame
+  that decode back to the same AMBE bytes and call IDs.
+
+All frames are made with the repo's own encoders, so this only proves they agree
+with each other.
+
+## Not verified
+
+- Command bytes 0x20 and 0x21, mode bit 0x10, SET_MODE 5 and the status space
+  position (from memory of the protocol).
+- The AMBE+2 FEC and interleave inside NXDN (choice 3).
+- The LICH values, FACCH1 and SACCH layouts as real radios send them.
+- RAN and the call-start behavior of real radios (does a radio repeat the voice
+  call header? does it send a TX release?).
+- RX offset and deviation.
+
+## On-air test plan
+
+Equipment: the hat into a dummy load at the lowest power, one NXDN radio
+nearby on a UHF channel in the hat's band, and a spectrum display if available.
+Use placeholder IDs (unit 1997, group 2002) in shared logs.
+
+1. **Start-up.** Set `hatMode: "nxdn"`, `experimentalModes: true`, a receive
+   frequency and `nxdnRan: 1`. Start the node. Expected: no NAK on SET_CONFIG or
+   SET_MODE, modem state NXDN.
+2. **RX offset.** Key the radio (RAN 1, a known unit ID) repeatedly and sweep the
+   offset as in the YSF plan, noting where the voice call header decodes with a
+   correct source. Choose the centre of the range. Record the range width.
+3. **Deviation.** Receive with the radio at 12.5 kHz and at 6.25 kHz (the
+   radio's channel setting, if it has both) and record which decodes cleanly. A
+   hat set for one NXDN bandwidth will not decode the other.
+4. **RAN.** Set the radio RAN to 1 (matching), then 2, then 0. Record whether
+   each is heard. The node does not filter, so all should pass; a radio that
+   needs a RAN match to open its own squelch will show it on transmit.
+5. **Voice quality, RX.** Talk 10 seconds with a counted phrase to an NXDN
+   reflector (placeholder `nxdn.example.net`) with a second listener. If the audio
+   is garbled and the header decodes correctly, the AMBE FEC assumption is wrong:
+   save the raw frames from the debug log and compare the voice bits against
+   what the radio should send.
+6. **Late entry.** Start the node mid-call (key the radio, then restart the
+   listener). Expected: a call with unit 0 and audio; no crash.
+7. **TX (after a release enables `AllowTX` for hat modes).** Lowest `NXDNLevel`
+   into a dummy load, send a reflector call. The radio must show the call and play
+   clear audio. Raise the level in steps with a service monitor and record the
+   level for nominal deviation (2.8 kHz peak for 12.5 kHz is the usual target;
+   confirm against the radio's documentation). Record the TX offset by measuring
+   the carrier on a frequency counter.
+8. **Abort.** Stop the service mid-call; the transmitter must stop within a
+   second and the next call must work.
+9. Record results here and remove the "Not tested yet" UI label only when steps
+   1 to 8 pass.

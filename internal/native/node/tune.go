@@ -22,9 +22,52 @@ const tuneVersion = 1
 // node reconnects to it when the mode is activated, unless the operator
 // unlinked on purpose (Unlinked); the target is then kept for "Last" and
 // Reconnect. A link that dropped or failed does not change it.
+//
+// A DMR mode that keeps a talkgroup per slot (both slots of a duplex hat)
+// also remembers every linked slot's target in Slots, ordered by slot;
+// Target is then the one tuned last. A file from before has no Slots, and
+// the mode comes back to Target alone.
 type Tune struct {
-	Target   *mode.Target `json:"target,omitempty"`
-	Unlinked bool         `json:"unlinked,omitempty"`
+	Target *mode.Target  `json:"target,omitempty"`
+	Slots  []mode.Target `json:"slots,omitempty"`
+	// Off lists the slots of Slots the operator unlinked while the other
+	// slot stayed linked: remembered, not come back to on activation.
+	Off      []int `json:"off,omitempty"`
+	Unlinked bool  `json:"unlinked,omitempty"`
+}
+
+// clone is a deep copy of t.
+func (t Tune) clone() Tune {
+	t.Target = cloneTarget(t.Target)
+	if len(t.Slots) > 0 {
+		t.Slots = append([]mode.Target(nil), t.Slots...)
+	} else {
+		t.Slots = nil
+	}
+	if len(t.Off) > 0 {
+		t.Off = append([]int(nil), t.Off...)
+	} else {
+		t.Off = nil
+	}
+	return t
+}
+
+// same reports whether t and o remember the same.
+func (t Tune) same(o Tune) bool {
+	if t.Unlinked != o.Unlinked || !sameTarget(t.Target, o.Target) || len(t.Slots) != len(o.Slots) || len(t.Off) != len(o.Off) {
+		return false
+	}
+	for i := range t.Off {
+		if t.Off[i] != o.Off[i] {
+			return false
+		}
+	}
+	for i := range t.Slots {
+		if t.Slots[i] != o.Slots[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // tuneFile is the file format: a Tune per mode name.
@@ -52,6 +95,13 @@ func loadTunes(path string) (map[string]Tune, error) {
 		if t.Target != nil && strings.TrimSpace(t.Target.ID) == "" {
 			t.Target = nil
 		}
+		var slots []mode.Target
+		for _, st := range t.Slots {
+			if strings.TrimSpace(st.ID) != "" && (st.Slot == 1 || st.Slot == 2) {
+				slots = append(slots, st)
+			}
+		}
+		t.Slots = slots
 		out[strings.ToLower(n)] = t
 	}
 	return out, nil
@@ -131,7 +181,31 @@ func (e *Engine) lastTarget(n string) *mode.Target {
 	if e.tunes[n].Unlinked {
 		return nil
 	}
-	return cloneTarget(e.tunes[n].Target)
+	tu := e.tunes[n]
+	if tu.Target != nil && tu.slotOff(tu.Target.Slot) {
+		return nil
+	}
+	return cloneTarget(tu.Target)
+}
+
+// lastSlots returns the other slots' targets mode n reconnects to when
+// activated along with lastTarget (a mode with a talkgroup per slot), or
+// nil.
+func (e *Engine) lastSlots(n string) []mode.Target {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	tu := e.tunes[n]
+	if tu.Unlinked {
+		return nil
+	}
+	var out []mode.Target
+	for _, st := range tu.Slots {
+		if (tu.Target != nil && st.Slot == tu.Target.Slot) || tu.slotOff(st.Slot) {
+			continue
+		}
+		out = append(out, st)
+	}
+	return out
 }
 
 // tuneOf returns what mode n remembers. ok is false when it remembers
@@ -140,18 +214,17 @@ func (e *Engine) tuneOf(n string) (t Tune, ok bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	t, ok = e.tunes[strings.ToLower(n)]
-	t.Target = cloneTarget(t.Target)
-	return t, ok
+	return t.clone(), ok
 }
 
 // setTune records mode n's tune and saves the tune file. Called with opMu.
 func (e *Engine) setTune(n string, t Tune) error {
 	e.mu.Lock()
-	if cur, ok := e.tunes[n]; ok && cur.Unlinked == t.Unlinked && sameTarget(cur.Target, t.Target) {
+	if cur, ok := e.tunes[n]; ok && cur.same(t) {
 		e.mu.Unlock()
 		return nil
 	}
-	e.tunes[n] = t
+	e.tunes[n] = t.clone()
 	e.mu.Unlock()
 	return e.saveTunes()
 }
@@ -176,8 +249,7 @@ func (e *Engine) saveTunes() error {
 	e.mu.Lock()
 	m := make(map[string]Tune, len(e.tunes))
 	for k, v := range e.tunes {
-		v.Target = cloneTarget(v.Target)
-		m[k] = v
+		m[k] = v.clone()
 	}
 	e.mu.Unlock()
 	return saveTunes(path, m)
@@ -212,6 +284,13 @@ func (e *Engine) migrate() {
 		sp, ok := mode.Lookup(name)
 		if !ok {
 			continue
+		}
+		if sp.Migrate != nil {
+			if ns, ch := sp.Migrate(s, c.Station.DMRID); ch {
+				c.Modes[name] = ns
+				s = ns
+				cfgChanged = true
+			}
 		}
 		for _, k := range sp.Legacy {
 			v, has := s.Values[k]

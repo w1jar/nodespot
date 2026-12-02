@@ -93,8 +93,8 @@ Router data flow:
 [Unit]
 Description=nodespot digital voice engine
 Documentation=file:///usr/share/doc/nodespot/README
-Wants=md380-emu.service
-After=network.target md380-emu.service asterisk.service
+Wants=<vocoder unit>.service
+After=network.target <vocoder unit>.service asterisk.service
 
 [Service]
 Type=simple
@@ -140,7 +140,7 @@ WantedBy=multi-user.target
 ```
 
 - A Nice of -5 needs no capability, because systemd applies it before dropping privileges.
-- On enable, the helper also writes a drop-in `/etc/systemd/system/md380-emu.service.d/nodespot.conf` with `IPAddressDeny=any` and `IPAddressAllow=localhost`, because the vocoder binds 0.0.0.0:2470.
+- On enable, the helper also writes a drop-in `/etc/systemd/system/<vocoder unit>.service.d/nodespot.conf` with `IPAddressDeny=any` and `IPAddressAllow=localhost`, because the vocoder binds 0.0.0.0:2470.
 - The drop-in is removed by disable only if the helper's marker says nodespot installed the vocoder. Otherwise it stays; it is harmless.
 
 ### A.7 Binary `cmd/nodespot-dv`
@@ -196,7 +196,7 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
 | internal/dv/imbe/* [T2] | IMBE port (separate agent); must satisfy `vocoder.IMBE`. |
 | packaging/systemd/nodespot-dv.service [T1] | The unit in A.6. |
 | internal/hostlists/hostlists.go, hostlists_test.go [T3] | Downloader and index (C.4), modelled on internal/radioid. |
-| internal/hostlists/parse.go, parse_test.go [T3] | Parsers moved from helper/dv_lists.go (ParseDMRHosts, ParseYSFHosts, ParseTGHosts) plus the Pi-Star formats. |
+| internal/hostlists/parse.go, parse_test.go [T3] | Parsers moved from helper/dv_lists.go (ParseDMRHosts, ParseYSFHosts, ParseTGHosts) plus the hotspot list formats. |
 | internal/hostlists/testdata/*.txt [T3] | Synthetic fixtures only (names like "Test Room", hosts 192.0.2.x / node2001.example.net). |
 | internal/dvpanel/tune.go, tune_test.go [T3] | Validators moved out of helper: `ValidTune`, `UnlinkTune`, `NormMode`, `ParrotID`, `PrivateTune`, `DMRFamily`, `PanelModes`. |
 | internal/dvpanel/info.go [T3] | Local `Info` struct (Found, Started, Updated, Mode, Tune, TG, Slot, Private) and `Caller` (replaces the old helper info type/DVCaller for the resume tracker and snapshot). |
@@ -210,7 +210,7 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
 ### B.2 DELETE (and what each caller becomes)
 
 **internal/helper (all [T3]):**
-- **Delete outright:** dv_bootmode.go, dv_cfg.go, dv_dmr.go, dv_idlookup.go, dv_tune.go, dv_stfu.go, dv_callers.go, dv_talks.go, dv_run.go, dv_networks.go (after moving the parse/encode functions into dv_common.go), dv_lists.go (parsers move to internal/hostlists), dv_step.go (replaced by a smaller `RunDVStep` in dv.go), dv_demo.go / NewDemothe previous stack (replaced by a demo `ctltest` fake in cmd/nodespot), and every `*_test.go` for those, plus stfu_test.go.
+- **Delete outright:** dv_bootmode.go, dv_cfg.go, dv_dmr.go, dv_idlookup.go, dv_tune.go, dv_<old-log-reader>.go, dv_callers.go, dv_talks.go, dv_run.go, dv_networks.go (after moving the parse/encode functions into dv_common.go), dv_lists.go (parsers move to internal/hostlists), dv_step.go (replaced by a smaller `RunDVStep` in dv.go), dv_demo.go / NewDemothe previous stack (replaced by a demo `ctltest` fake in cmd/nodespot), and every `*_test.go` for those, plus the old-log-reader test file.
 - **dv.go:** delete the file after moving the keyring, source, marker and platform code into dv.go and dv_common.go. dvInstallScript and dvUninstallScript are replaced by dvEnableScript.
 - **dv_private.go:** delete DVUSRP, DVPrivate and the revert step. Keep the record type, `ReadDVPrivate`/`parseDVPrivate` (in dv_common.go) and `PlanPrivateRevert`, renamed `PlanPrivateRemove`, in dv.go. The private-node set/clear moves to a new op, `dv-private` (C.1).
 - **Callers that break:**
@@ -218,7 +218,7 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
   - **proto.go:** remove the OpOldStack* constants and `the previous stack *DVRequest`. Add `DV *DVRequest \`json:"dv,omitempty"\`` (C.1).
   - **server.go:** update `knownOp` to the new list.
   - **client.go:** remove the OldStack* methods, `dvCall` and the dvErrors entries. Add `DVStatus`, `DVEnable`, `DVDisable`, `DVJob`, `DVConfig` and `DVPrivate`, with error codes not_supported, busy, not_enabled and bad_request.
-  - **sys_logs.go:** the `dvUnits` list becomes `[]string{"nodespot-dv","md380-emu"}`, plus the enable job unit.
+  - **sys_logs.go:** the `dvUnits` list becomes `[]string{"nodespot-dv","<vocoder unit>"}`, plus the enable job unit.
   - **sys_diag.go:** the config/dv/ collection collects /var/lib/nodespot-dv/config.json with secrets masked (passwords blanked through the same mask helper), and the /opt ini files only if present (read-only, for M6 diagnosis).
   - **osupdate.go `aptJobRunning` and parse.go `dvJobUnit`:** the unit names become `nodespot-dv-enable`.
   - **backup_local.go:** remove `writeDemoDVLists` and the DVOptDir/DVHostDir/DVLogDir/DVHistoryDir seeding. Keep the demo privatenode.json/networks.json seeding.
@@ -226,14 +226,14 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
   - **cmd/nodespot-helper/main.go:** the old step argv becomes `dv-step`; no alias is kept.
 
 **internal/api [T3]:**
-- **handlers_dv.go:** rewrite (MODIFY below). Delete the handlers for job, install, uninstall, dmr-status, setup, identity, credentials, modes, brandmeister, brandmeister/enabled, networks/{id}, networks/{id}/enabled, stfu/install, restart and rollback, and their tests.
+- **handlers_dv.go:** rewrite (MODIFY below). Delete the handlers for job, install, uninstall, dmr-status, setup, identity, credentials, modes, brandmeister, brandmeister/enabled, networks/{id}, networks/{id}/enabled, the old bridge log install route, restart and rollback, and their tests.
 - **dv_snapshot.go:** rewrite as dv_engine.go. The old file and its test are deleted.
 
 **cmd/nodespot [T3]:** the old command files become cmd/nodespot/dv.go and dv_test.go: `nodespot dv enable|disable|status`; the old install command is not kept as an alias.
 
 **web [T3]:**
 - **Delete:** DvBM.svelte, lib/dvbm(.test).ts, lib/dmrlogin(.test).ts, lib/dvjob(.test).ts and the Identity, Credentials, TGIF, DMR-Other, Services-restart and Rollback sections of DvSetup.svelte.
-- **api.ts:** remove dvJob, Install, Uninstall, Setup, Identity, Credentials, Modes, BM*, Network*, STFUInstall, Restart and Rollback; add dvEnable and dvDisable.
+- **api.ts:** remove dvJob, Install, Uninstall, Setup, Identity, Credentials, Modes, BM*, Network*, the old bridge log install handler, Restart and Rollback; add dvEnable and dvDisable.
 - **mock/dv.ts:** trim to the kept shapes.
 - **package.json "test":** drop the deleted test files.
 
@@ -252,11 +252,11 @@ Paths are relative to /home/user/wt-200. Tags: [T1]/[T2]/[T3] = track owner.
 |---|---|
 | internal/dvpanel/resume.go, resume_test.go [T3] | `Source` becomes `Info(ctx) (dv.Info, error)` and `Tune(ctx, mode, tune string) (bool, error)`. Validators come from tune.go. The `BootMode` hook is dropped and `ModeEnabled` kept. Test values: TG 91 is replaced by placeholder TGs such as 1997/1998. |
 | internal/api/handlers_dv.go, tests [T3] | The previous interface becomes `DVEngine` (C.2 shows the routes kept). |
-| internal/api/handlers_dv_ctl.go, tests [T3] | mode, unlink and tune go through ctl. The `dvCmdReply` drops BMLoginPending, STFUStopFailed, NetRestarted and NetLoginPending. Favorites are unchanged. |
+| internal/api/handlers_dv_ctl.go, tests [T3] | mode, unlink and tune go through ctl. The `dvCmdReply` drops BMLoginPending, the old bridge log stop-failed flag, NetRestarted and NetLoginPending. Favorites are unchanged. |
 | internal/api/handlers_dv_private.go, tests [T3] | Steps: "ini" becomes "engine_config" (helper dv-config) and "bridge_restart" becomes "engine_reload" (ctl reload; falls back to helper `dv-restart` when ctl is unreachable). The record set/clear goes through helper op dv-private. |
 | internal/api/nowcalling.go [T3] | `ncDV(info the old helper info type, ...)` becomes `ncDV(talks []nowcalling.Talk, sn DVSnapshot)`, fed from TalkEvents. Via becomes "nodespot-dv". `ncTGName` uses `dv.DMRFamily`. `ncKick` becomes a no-op, because events arrive in real time; remove it and its call. |
 | internal/api/server.go [T3] | The previous dependency becomes `DVEngine DVEngine` (the helper part), plus `DVCtl *ctl.Client` and `HostLists *hostlists.Manager`. `DVInstalled` becomes `DVEnabled func() bool`. Keep DVResume, DVBridgeNode, RadioID and DVLink. `initthe previous stack` becomes `initDVEngine`. |
-| cmd/nodespot/main.go [T3] | Wire ctl.Client (/run/nodespot-dv/ctl.sock), hostlists.New(dataDir+"/hostlists", ...), and the resume tracker with an adapter over the ctl client. `dvInstalled` (stat of /opt/Analog_Bridge) becomes a helper `dv-status` cached `enabled`. Demo mode runs `ctltest.Fake` in-process. |
+| cmd/nodespot/main.go [T3] | Wire ctl.Client (/run/nodespot-dv/ctl.sock), hostlists.New(dataDir+"/hostlists", ...), and the resume tracker with an adapter over the ctl client. `dvInstalled` (stat of the old bridge stack's install directory) becomes a helper `dv-status` cached `enabled`. Demo mode runs `ctltest.Fake` in-process. |
 | internal/nowcalling/nowcalling.go [T3] | Add the `ViaEngine = "nodespot-dv"` constant; keep the old Via values for snapshot compatibility. |
 | internal/helper/backup_dv*.go [T3] | Use the relocated symbols. Remove restore-apply from any job. The pending set stays for M6. |
 | packaging/nfpm.yaml [T1] | Add `/usr/libexec/nodespot/nodespot-dv` (mode 0755) and `/usr/lib/systemd/system/nodespot-dv.service`; add `qemu-user-static` nowhere (it is installed at enable time). |
@@ -313,12 +313,12 @@ type DVStatus struct {
 The enable job is a transient unit. The script `dvEnableScript`, as root, runs these steps:
 1. Write the pinned keyring and the apt source, using the existing code and fingerprint.
 2. `apt-get update -o Dir::Etc::sourcelist=<dv list>`.
-3. Simulate `apt-get install md380-emu [qemu-user-static if arch != armhf]`, then `nodespot-helper dv-step install-plan`. The plan step keeps the existing unexpected_deps guard and the marker.
+3. Simulate `apt-get install <vocoder unit> [qemu-user-static if arch != armhf]`, then `nodespot-helper dv-step install-plan`. The plan step keeps the existing unexpected_deps guard and the marker.
 4. Install.
-5. For each legacy unit of analog_bridge, mmdvm_bridge, netcheck, ysfgateway, p25gateway, nxdngateway and stfu that is loaded: `systemctl disable --now`. This frees port 34001; nothing is purged.
+5. For each legacy unit of the old bridge stack that is loaded: `systemctl disable --now`. This frees port 34001; nothing is purged.
 6. Write the vocoder drop-in.
 7. `nodespot-helper dv-step config`.
-8. `systemctl daemon-reload` and `systemctl enable --now md380-emu nodespot-dv`.
+8. `systemctl daemon-reload` and `systemctl enable --now <vocoder unit> nodespot-dv`.
 9. `nodespot-helper dv-step check`. It waits up to 10 s for /run/nodespot-dv/ctl.sock and a `status` with `vocoder.ok`, and prints a warning otherwise.
 
 Steps of `RunDVStep`: install-plan, config, check. ARMv6 (detected through /proc/cpuinfo or `dpkg --print-architecture` = armhf plus no `v7l`/`v8`) returns `Supported:false, Reason:"armv6_unsupported"`.
@@ -348,7 +348,7 @@ Steps of `RunDVStep`: install-plan, config, check. ARMv6 (detected through /proc
 
 GET /job is kept as the job log for the enable unit, so the UI's job poller logic survives with a new unit name.
 
-**Removed** (404 after M1): install, uninstall, setup, identity, credentials, modes, brandmeister(+/enabled), networks/{id}(+/enabled), stfu/install, dmr-status, restart and rollback. Document them in API.md under "Removed in 2.0".
+**Removed** (404 after M1): install, uninstall, setup, identity, credentials, modes, brandmeister(+/enabled), networks/{id}(+/enabled), old bridge log install, dmr-status, restart and rollback. Document them in API.md under "Removed in 2.0".
 
 **POST /tune flow:**
 1. Validate with `dv.ValidTune`.
@@ -360,7 +360,7 @@ GET /job is kept as the job log for the enable unit, so the UI's job poller logi
 
 - `Installed` means the vocoder is installed. `Running` means ctl is connected. `Configured` means config.json exists.
 - `Modes[i]` gains `Available bool`: M1 marks only `LOOP` true; BM, TGIF, DMR, YSF, P25 and NXDN are false.
-- `Services` becomes `[{nodespot-dv},{md380-emu}]`.
+- `Services` becomes `[{nodespot-dv},{<vocoder unit>}]`.
 - `Bridge.Source` becomes "nodespot-dv".
 - `Caller` and `Heard` come from TalkEvents (a ring of 10) and use the local `dv.Caller`. Its JSON is identical to helper.DVCaller, so the web is unaffected.
 - New fields: `Vocoder {ok bool, timeouts uint64}` and `Engine {version string, uptime int}`.
@@ -382,7 +382,7 @@ GET /job is kept as the job log for the enable unit, so the UI's job poller logi
 - **User-Agent:** `nodespot/<version>`, generic, with no callsign, node or ID.
 - **API:** `Get(mode) (DVList, error)` (same JSON shape as today, so dvlist.ts is unchanged), `Resolve(mode, value) (Target, bool)` and `Status()`.
 - **DMRIds.dat is not downloaded.** internal/radioid's user.csv already supplies ID→callsign plus name and location (a superset), checked daily, with ETag. A second list would duplicate data and bandwidth. If the engine ever needs IDs offline, add DMRIds.dat as one more entry in the same manager. Flag this to the owner as a decision.
-- **Format check.** The Pi-Star file names differ from the previous stack's (YSF_Hosts vs YSFHosts). Before writing the parsers, verify the column layouts against a downloaded copy. Commit only synthetic fixtures.
+- **Format check.** The host list file names differ from the previous stack's (YSF_Hosts vs YSFHosts). Before writing the parsers, verify the column layouts against a downloaded copy. Commit only synthetic fixtures.
 
 ### C.5 UI
 
@@ -758,7 +758,7 @@ func MetaTLV(s string) []byte // tag 0x08, len, ASCII (<= 64)
 
 ### E.1 Risks and mitigations
 
-1. **Port 34001 is held by Analog_Bridge** on upgraded nodes. The enable job stops the legacy units. nodespot-dv retries the bind every 2 s and reports `usrp.listen` errors in status. The UI shows the legacy-units notice.
+1. **Port 34001 is held by the old bridge stack** on upgraded nodes. The enable job stops the legacy units. nodespot-dv retries the bind every 2 s and reports `usrp.listen` errors in status. The UI shows the legacy-units notice.
 2. **The headerless vocoder protocol mismatches replies after a timeout.** Mitigated by the per-direction socket and re-dial on timeout (A.3); covered by a test with fake delay > timeout.
 3. **qemu-user-static speed on arm64/amd64.** The bench gate (2x real-time, p99 at most 15 ms) is run on real hardware before release; results go in DV.md. The fallback (out of M1) is native IMBE only for P25.
 4. **The vocoder binds 0.0.0.0.** The drop-in IP restriction is written by enable.
@@ -766,7 +766,7 @@ func MetaTLV(s string) []byte // tag 0x08, len, ASCII (<= 64)
 6. **Socket permissions after upgrade.** The nodespot process gains group nodespot-dv only after restart; postinst restarts nodespot.service after `adduser`. SO_PEERCRED is the real gate anyway.
 7. **Hard cut-over loses features** (BM/TGIF/DMR/YSF/P25/NXDN until later milestones). This is clearly stated in the CHANGELOG and the UI; settings (networks.json, favorites, resume) are kept so later milestones pick them up.
 8. **Breakage breadth in T3** (helper symbols used by kept files). Do the B.2 relocation list before deleting files; `go build ./...` after each file group.
-9. **Pi-Star list formats/names** differ from what the old parsers expected. Verify them against a live download before finalising the parsers; there are fixture tests per format.
+9. **Host list formats/names** differ from what the old parsers expected. Verify them against a live download before finalising the parsers; there are fixture tests per format.
 10. **Backups from 1.x restore the previous stack ini files that are no longer used.** They stage into pending (unchanged) for M6; the UI notice explains this.
 11. **The private-node flow loses its "bridge_restart" semantics.** Rollback state still lives in memory (Server.dvUndo); the new step names must be mirrored in web/lib/dvbridge.ts step labels.
 
@@ -796,7 +796,7 @@ func MetaTLV(s string) []byte // tag 0x08, len, ASCII (<= 64)
 - [ ] `make debs`; `dpkg -c` shows /usr/libexec/nodespot/nodespot-dv and nodespot-dv.service for all three architectures
 - [ ] `go run ./cmd/nodespot-dv bench -fake -frames 200` exits 0
 - [ ] `cd web && npm ci && npm run check && npm test && npm run build`
-- [ ] `grep -rn "Analog_Bridge\|STFU\|dv-" internal cmd web/src` shows only ini/, backup, migration stubs and comments
+- [ ] a grep of `internal cmd web/src` for the old bridge stack's names and `dv-` shows only ini/, backup, migration stubs and comments
 - [ ] Placeholder scan: no real callsigns, IDs or IPs in new tests (only N0CALL, 1234567, 1997/1998/1999, 192.0.2.x, node2001)
 - [ ] On a Pi (bookworm, armhf), manual:
   - enable from the UI; the vocoder and nodespot-dv are active and the legacy units are stopped;
@@ -814,7 +814,7 @@ func MetaTLV(s string) []byte // tag 0x08, len, ASCII (<= 64)
 - BrandMeister, TGIF, DMR, YSF, P25 and NXDN show "Not yet available in this build". Your settings and favorites are kept.
 - New Parrot test mode echoes your transmission back through the bridge node.
 - nodespot downloads the YSF, P25, NXDN and DMR host lists itself, once a day, while digital modes are enabled.
-- Removed: the the previous stack uninstall, BrandMeister/STFU and network credential pages, and the the previous stack service restart and rollback buttons.
+- Removed: the the previous stack uninstall, BrandMeister/old bridge log and network credential pages, and the the previous stack service restart and rollback buttons.
 
 ### Decisions for the owner
 

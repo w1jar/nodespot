@@ -2,7 +2,7 @@ name: Publish dev build
 
 # Manual only: Actions > "Publish dev build" > Run workflow, on the branch to build
 # (for example a try/* branch). Publishes the arm64, amd64 and armhf debs of that
-# branch with the dev version X.Y.(Z+1)~dev.N.g<sha>. The debs are never built
+# branch with the dev version NEXT~dev.N.g<sha> (see the Makefile). The debs are never built
 # untested: the "find" job looks for the CI run (ci.yml) of this exact commit.
 # A passing run (waited for if still running) supplies its debs, so publishing
 # takes a minute or two; a failed run stops the workflow. Without a CI run (for

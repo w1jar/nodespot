@@ -102,6 +102,8 @@ func TestSchedulesCRUDAndValidation(t *testing.T) {
 		{"end": "19:60"},
 		{"mode": ""},
 		{"name": strings.Repeat("x", 61)},
+		{"slot": 3},
+		{"slot": -1},
 	}
 	for _, b := range bad {
 		expectErr(t, e, "op", "POST", "/api/schedules", schedBody(b), 400, "bad_request")
@@ -115,6 +117,14 @@ func TestSchedulesCRUDAndValidation(t *testing.T) {
 
 	// midnight-crossing end is valid
 	if c := e.do("op", "POST", "/api/schedules", schedBody(map[string]any{"start": "23:00", "end": "01:00"}), nil); c != 201 {
+		t.Fatal(c)
+	}
+	// a slot is kept
+	var slotted schedules.Schedule
+	if c := e.do("op", "POST", "/api/schedules", schedBody(map[string]any{"mode": "bm", "target": "3100", "slot": 1, "days": []int{3}}), &slotted); c != 201 || slotted.Slot != 1 {
+		t.Fatal(c, slotted)
+	}
+	if c := e.do("op", "DELETE", "/api/schedules/"+strconv.FormatInt(slotted.ID, 10), nil, nil); c != 204 {
 		t.Fatal(c)
 	}
 

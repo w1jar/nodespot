@@ -3,19 +3,14 @@ package helper
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"os/exec"
 	"os/user"
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
-	"syscall"
 
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
@@ -30,37 +25,6 @@ const (
 	OpSA818SerialPrepare = "sa818-serial-prepare"
 	OpSA818SerialCheck   = "sa818-serial-check"
 )
-
-// SA818SerialPaths are the files the two ops read and edit; the zero value
-// means the defaults. Injectable for tests.
-type SA818SerialPaths struct {
-	// BootDir holds cmdline.txt and config.txt (default /boot/firmware, else
-	// /boot on older Raspberry Pi OS releases).
-	BootDir     string
-	ProcCmdline string // default /proc/cmdline: the running kernel's command line
-	DevDir      string // default /dev
-	Model       string // default /proc/device-tree/model
-	// Probe sends AT+DMOCONNECT to a device (default sa818.Probe).
-	Probe func(path string) error
-}
-
-func (p SA818SerialPaths) boot() string {
-	if p.BootDir != "" {
-		return p.BootDir
-	}
-	if _, err := os.Stat("/boot/firmware/config.txt"); err != nil {
-		if _, err := os.Stat("/boot/config.txt"); err == nil {
-			return "/boot"
-		}
-	}
-	return "/boot/firmware"
-}
-func (p SA818SerialPaths) cmdline() string { return orDefault(p.ProcCmdline, "/proc/cmdline") }
-func (p SA818SerialPaths) dev() string     { return orDefault(p.DevDir, "/dev") }
-func (p SA818SerialPaths) model() string   { return orDefault(p.Model, "/proc/device-tree/model") }
-
-// sa818MaxBootFile bounds cmdline.txt and config.txt.
-const sa818MaxBootFile = 64 << 10
 
 func init() {
 	registerSysOp(OpSA818SerialPrepare, func(o *Ops, ctx context.Context, _ *SysRequest) (any, error) {
@@ -130,19 +94,9 @@ type SA818SerialCheck struct {
 
 var errSA818NotPi = errors.New("The PiHat needs a Raspberry Pi. This computer is not one.")
 
-func (o *Ops) sa818PiModel() (string, bool) {
-	b, _, err := readRegular(o.SA818Serial.model(), 4096)
-	if err != nil {
-		return "", false
-	}
-	m := strings.TrimSpace(strings.TrimRight(string(b), "\x00"))
-	return m, strings.HasPrefix(m, "Raspberry Pi")
-}
+func (o *Ops) sa818PiModel() (string, bool) { return o.SA818Serial.piModel() }
 
-func (o *Ops) sa818BootFiles() (cmdline, config string) {
-	b := o.SA818Serial.boot()
-	return filepath.Join(b, "cmdline.txt"), filepath.Join(b, "config.txt")
-}
+func (o *Ops) sa818BootFiles() (cmdline, config string) { return o.SA818Serial.files() }
 
 // SA818SerialPrepare enables the UART and removes the serial console:
 // "raspi-config nonint do_serial_hw 0" and "do_serial_cons 1" when
@@ -159,8 +113,8 @@ func (o *Ops) SA818SerialPrepare(ctx context.Context) (SA818SerialPrepareResult,
 	}
 	pi5 := sa818.IsPi5Model(model)
 	cmdPath, cfgPath := o.sa818BootFiles()
-	beforeCmd, _, _ := readRegular(cmdPath, sa818MaxBootFile)
-	beforeCfg, _, _ := readRegular(cfgPath, sa818MaxBootFile)
+	beforeCmd, _, _ := readRegular(cmdPath, maxBootFile)
+	beforeCfg, _, _ := readRegular(cfgPath, maxBootFile)
 
 	lp := o.LookPath
 	if lp == nil {
@@ -180,8 +134,8 @@ func (o *Ops) SA818SerialPrepare(ctx context.Context) (SA818SerialPrepareResult,
 	if err := o.sa818EditBootFiles(pi5); err != nil {
 		return res, err
 	}
-	afterCmd, _, _ := readRegular(cmdPath, sa818MaxBootFile)
-	afterCfg, _, _ := readRegular(cfgPath, sa818MaxBootFile)
+	afterCmd, _, _ := readRegular(cmdPath, maxBootFile)
+	afterCfg, _, _ := readRegular(cfgPath, maxBootFile)
 	if !bytes.Equal(beforeCmd, afterCmd) {
 		res.Changes = append(res.Changes, "Switched off the login screen on the serial port.")
 	}
@@ -212,24 +166,21 @@ func (o *Ops) sa818RaspiConfig(ctx context.Context) error {
 // dtparam=uart0=on).
 func (o *Ops) sa818EditBootFiles(pi5 bool) error {
 	cmdPath, cfgPath := o.sa818BootFiles()
-	cmd, mode, err := sa818ReadBootFile(cmdPath)
+	cmd, mode, err := readBootFile(cmdPath)
 	if err != nil {
 		return err
 	}
 	if out, removed := sa818RemoveConsole(cmd); len(removed) > 0 {
-		if err := sa818WriteBootFile(cmdPath, out, mode); err != nil {
+		if err := writeBootFile(cmdPath, out, mode); err != nil {
 			return fmt.Errorf("write cmdline.txt: %w", err)
 		}
 	}
-	cfg, mode, err := sa818ReadBootFile(cfgPath)
-	if errors.Is(err, fs.ErrNotExist) {
-		cfg, mode, err = nil, 0o644, nil
-	}
+	cfg, mode, err := readConfigFile(cfgPath)
 	if err != nil {
 		return err
 	}
 	if out, changed := sa818EnableUART(cfg, pi5); changed {
-		if err := sa818WriteBootFile(cfgPath, out, mode); err != nil {
+		if err := writeBootFile(cfgPath, out, mode); err != nil {
 			return fmt.Errorf("write config.txt: %w", err)
 		}
 	}
@@ -243,7 +194,7 @@ func (o *Ops) sa818RebootReasons(edited, pi5 bool) []string {
 	if edited {
 		why = append(why, "The Pi needs a restart to use the new settings.")
 	}
-	if b, _, err := readRegular(o.SA818Serial.cmdline(), sa818MaxBootFile); err == nil {
+	if b, _, err := readRegular(o.SA818Serial.cmdline(), maxBootFile); err == nil {
 		if _, on := sa818.ConsoleOnUART(string(b), ""); on {
 			why = append(why, "The Pi still shows a login screen on the serial port until it restarts.")
 		}
@@ -285,13 +236,13 @@ func (o *Ops) SA818SerialCheck(_ context.Context, probe bool) (SA818SerialCheck,
 		}
 	}
 	cmdPath, cfgPath := o.sa818BootFiles()
-	if b, _, err := sa818ReadBootFile(cfgPath); err == nil {
-		c.UARTEnabled = sa818UARTEnabled(b, c.Pi5)
+	if b, _, err := readBootFile(cfgPath); err == nil {
+		c.UARTEnabled = uartEnabled(b, c.Pi5)
 	}
-	if b, _, err := sa818ReadBootFile(cmdPath); err == nil {
+	if b, _, err := readBootFile(cmdPath); err == nil {
 		_, c.ConsoleConfigured = sa818.ConsoleOnUART(string(b), "")
 	}
-	if b, _, err := readRegular(o.SA818Serial.cmdline(), sa818MaxBootFile); err == nil {
+	if b, _, err := readRegular(o.SA818Serial.cmdline(), maxBootFile); err == nil {
 		target := c.Target
 		if c.Pi5 {
 			target = "" // the debug UART's console can reach the header pins too
@@ -353,197 +304,19 @@ func (o *Ops) sa818NodeInGroup(gid int, name string) bool {
 }
 
 // sa818RemoveConsole drops console= arguments on the Pi's UART (serial0,
-// ttyAMA0, ttyS0, and the Pi 5's debug UART ttyAMA10) from a kernel command line, keeping everything else in
-// order. out is b unchanged when nothing was removed.
+// ttyAMA0, ttyS0, and the Pi 5's debug UART ttyAMA10) from a kernel command
+// line, keeping everything else in order. out is b unchanged when nothing
+// was removed.
 func sa818RemoveConsole(b []byte) (out []byte, removed []string) {
-	line, rest, _ := bytes.Cut(b, []byte("\n"))
-	var kept []string
-	for _, f := range strings.Fields(string(line)) {
-		if _, on := sa818.ConsoleOnUART(f, ""); on {
-			removed = append(removed, f)
-			continue
-		}
-		kept = append(kept, f)
-	}
-	if len(removed) == 0 {
-		return b, nil
-	}
-	out = []byte(strings.Join(kept, " ") + "\n")
-	if len(bytes.TrimSpace(rest)) > 0 { // cmdline.txt is one line; keep anything after it
-		out = append(out, rest...)
-	}
-	return out, removed
+	return removeConsoleArgs(b, func(arg string) bool {
+		_, on := sa818.ConsoleOnUART(arg, "")
+		return on
+	})
 }
 
-// sa818ConfigLine is an active config.txt setting, without comment or space.
-func sa818ConfigLine(l string) string {
-	if i := strings.IndexByte(l, '#'); i >= 0 {
-		l = l[:i]
-	}
-	return strings.TrimSpace(l)
-}
-
-func sa818IsSection(l string) bool { return strings.HasPrefix(l, "[") && strings.HasSuffix(l, "]") }
-
-// sa818UARTSetting returns the config.txt setting that turns the UART on, the
-// values that mean on and off, and the line nodespot adds. A Pi 5 has no
-// enable_uart effect on the header's UART0 (/dev/ttyAMA0): it needs
-// dtparam=uart0, which raspi-config sets (do_serial_hw 0) as dtparam=uart0=on.
-func sa818UARTSetting(pi5 bool) (key string, on, off []string, add string) {
-	if pi5 {
-		return "dtparam=uart0", []string{"", "on", "1", "true", "yes"}, []string{"off", "0", "false", "no"}, "dtparam=uart0=on"
-	}
-	return "enable_uart", []string{"1"}, []string{"0"}, "enable_uart=1"
-}
-
-// sa818UARTValue splits an active config.txt line into the setting's value
-// when the line is the UART setting: ok is false for any other line. The
-// dtparam form with no value (dtparam=uart0) is the empty value.
-func sa818UARTValue(l, key string) (val string, ok bool) {
-	if k, v, found := strings.Cut(l, "="); found && strings.TrimSpace(k) == key {
-		return strings.TrimSpace(v), true
-	}
-	if key == "dtparam=uart0" {
-		if l == key {
-			return "", true
-		}
-		if v, found := strings.CutPrefix(l, key+"="); found {
-			return strings.TrimSpace(v), true
-		}
-	}
-	return "", false
-}
-
-// sa818UARTEnabled reports whether the UART is turned on in config.txt where
-// it applies to every Pi: before any section or under [all]. The last setting
-// wins.
-func sa818UARTEnabled(b []byte, pi5 bool) bool {
-	key, onV, offV, _ := sa818UARTSetting(pi5)
-	all, on := true, false
-	for _, raw := range strings.Split(string(b), "\n") {
-		l := sa818ConfigLine(raw)
-		if sa818IsSection(l) {
-			all = l == "[all]"
-			continue
-		}
-		if !all {
-			continue
-		}
-		if v, ok := sa818UARTValue(l, key); ok {
-			switch {
-			case slices.Contains(onV, v):
-				on = true
-			case slices.Contains(offV, v):
-				on = false
-			}
-		}
-	}
-	return on
-}
-
-// sa818EnableUART turns the UART on for every Pi: an "off" setting that
-// applies to all is changed in place, else the line is added at the end, after
-// an [all] line unless the file already ends in the [all] section.
+// sa818EnableUART turns the Pi's serial port on for the SA818 (see enableUART).
 func sa818EnableUART(b []byte, pi5 bool) ([]byte, bool) {
-	if sa818UARTEnabled(b, pi5) {
-		return b, false
-	}
-	key, _, offV, add := sa818UARTSetting(pi5)
-	lines := strings.Split(string(b), "\n")
-	all, last := true, "[all]"
-	for i, raw := range lines {
-		l := sa818ConfigLine(raw)
-		if sa818IsSection(l) {
-			all, last = l == "[all]", l
-		} else if v, ok := sa818UARTValue(l, key); all && ok && slices.Contains(offV, v) {
-			lines[i] = add
-		}
-	}
-	text := strings.Join(lines, "\n")
-	if out := []byte(text); sa818UARTEnabled(out, pi5) {
-		return out, true
-	}
-	if text != "" && !strings.HasSuffix(text, "\n") {
-		text += "\n"
-	}
-	if last != "[all]" {
-		text += "\n[all]\n"
-	}
-	text += "# nodespot: the Pi's serial port for the SA818\n" + add + "\n"
-	return []byte(text), true
-}
-
-// sa818ReadBootFile reads a boot file (a regular file, not a symlink, bounded).
-func sa818ReadBootFile(path string) ([]byte, fs.FileMode, error) {
-	fi, err := os.Lstat(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, 0, fmt.Errorf("%s is not a regular file", path)
-	}
-	b, _, err := readRegular(path, sa818MaxBootFile)
-	if err != nil {
-		return nil, 0, err
-	}
-	return b, fi.Mode().Perm(), nil
-}
-
-// sa818WriteBootFile replaces path atomically (a temp file in the same
-// directory, fsync, rename). The first edit keeps a copy of the original as
-// <name>.nodespot-orig. The boot partition is FAT, so a failed chmod is not
-// an error.
-func sa818WriteBootFile(path string, data []byte, mode fs.FileMode) error {
-	dir := filepath.Dir(path)
-	orig := path + ".nodespot-orig"
-	if _, err := os.Lstat(orig); errors.Is(err, fs.ErrNotExist) {
-		if old, _, err := readRegular(path, sa818MaxBootFile); err == nil {
-			if err := sa818WriteTemp(dir, orig, old, mode); err != nil {
-				return err
-			}
-		}
-	}
-	return sa818WriteTemp(dir, path, data, mode)
-}
-
-func sa818WriteTemp(dir, path string, data []byte, mode fs.FileMode) error {
-	var rnd [8]byte
-	if _, err := rand.Read(rnd[:]); err != nil {
-		return err
-	}
-	tmp := filepath.Join(dir, ".nodespot-tmp-"+hex.EncodeToString(rnd[:]))
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o644)
-	if err != nil {
-		return err
-	}
-	ok := false
-	defer func() {
-		if !ok {
-			f.Close()
-			os.Remove(tmp)
-		}
-	}()
-	if mode != 0 {
-		_ = f.Chmod(mode)
-	}
-	if _, err := f.Write(data); err != nil {
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		return err
-	}
-	ok = true
-	if d, err := os.Open(dir); err == nil {
-		_ = d.Sync()
-		d.Close()
-	}
-	return nil
+	return enableUART(b, pi5, "the Pi's serial port for the SA818")
 }
 
 // SA818SerialPrepare calls sa818-serial-prepare.

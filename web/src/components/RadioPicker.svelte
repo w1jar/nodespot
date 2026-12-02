@@ -48,7 +48,7 @@
     </select>
     {#if preset}<p class="mt-1 text-xs text-muted">{preset.description}</p>{/if}
     {#if warn32 && !onUART}<p class="mt-2 text-sm text-warn" role="alert" data-testid="audio-unsupported">{warn32}</p>{/if}
-    <p class="mt-1 text-xs text-muted" data-testid="detected">{found ? `Detected: ${found}${info.product ? ', ' + info.product : ''}` : 'No USB radio interface detected.'}{#if guess}{found ? '. ' : ' '}Looks like: {guess.title}.{/if}</p>
+    {#if name !== 'mmdvm'}<p class="mt-1 text-xs text-muted" data-testid="detected">{found ? `Detected: ${found}${info.product ? ', ' + info.product : ''}` : 'No USB radio interface detected.'}{#if guess}{found ? '. ' : ' '}Looks like: {guess.title}.{/if}</p>{/if}
   </div>
   {#if name === 'sa818' && iface?.audio}
     <div class="grid max-w-2xl gap-3 sm:grid-cols-2">

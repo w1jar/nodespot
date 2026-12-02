@@ -107,6 +107,10 @@ func TestTXRX(t *testing.T) {
 		{"private partial", TXConfig{Src: 1234567, Dst: 9990, Private: true, CC: 3, Headers: 2}, 20},
 		{"pad superframe", TXConfig{Src: 1234567, Dst: 1999, CC: 15, PadSuperframe: true, MSSync: true}, 7},
 		{"empty", TXConfig{Src: 1234567, Dst: 1997, CC: 1}, 0},
+		{"direct mode TS2", TXConfig{Src: 1234567, Dst: 1997, CC: 1, DirectSlot: 2}, 20},
+		{"direct mode TS2 beats MS", TXConfig{Src: 1234567, Dst: 1997, CC: 1, DirectSlot: 2, MSSync: true}, 7},
+		{"direct mode TS1", TXConfig{Src: 1234567, Dst: 1997, CC: 1, DirectSlot: 1}, 20},
+		{"direct slot 3 ignored", TXConfig{Src: 1234567, Dst: 1997, CC: 1, DirectSlot: 3, MSSync: true}, 7},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tx := NewTX(tc.cfg)
@@ -135,6 +139,12 @@ func TestTXRX(t *testing.T) {
 			voiceSync, dataSync := SyncBSVoice, SyncBSData
 			if tc.cfg.MSSync {
 				voiceSync, dataSync = SyncMSVoice, SyncMSData
+			}
+			switch tc.cfg.DirectSlot {
+			case 1:
+				voiceSync, dataSync = SyncTDMA1Voice, SyncTDMA1Data
+			case 2:
+				voiceSync, dataSync = SyncTDMA2Voice, SyncTDMA2Data
 			}
 			want := tx.LC()
 			rx := NewRX()

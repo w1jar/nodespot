@@ -1,0 +1,452 @@
+package dv
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// BMFactsFresh is how long a BrandMeister profile fetch is trusted over the
+// key-up guess.
+const BMFactsFresh = 2 * time.Minute
+
+// StaticFactsFresh is how long the static talkgroups of the last successful
+// BrandMeister fetch count as known. A static talkgroup changes only when the
+// operator changes it in SelfCare or the card, so it is trusted much longer
+// than the dynamic facts (BMFactsFresh).
+const StaticFactsFresh = 15 * time.Minute
+
+// DynamicHold is how long BrandMeister keeps a dynamic talkgroup of a
+// duplex hotspot after the last local key-up.
+const DynamicHold = 15 * time.Minute
+
+// dynKey is a talkgroup on a slot (0: the mode's own slot).
+type dynKey struct {
+	tg   uint32
+	slot int
+}
+
+// dynamicTimer remembers the last local key-up per talkgroup and slot, for
+// a Homebrew connection to a BrandMeister master. nodespot cannot see the
+// static talkgroups of SelfCare, so its text only says "dynamic" and names
+// SelfCare as the way out.
+type dynamicTimer struct {
+	last map[dynKey]time.Time
+	// dropped is when "Drop dynamics" succeeded on a slot (0: every slot).
+	dropped map[int]time.Time
+	// facts is the last BrandMeister profile and when it was fetched.
+	facts   []bmapi.Subscription
+	factsAt time.Time
+}
+
+// slotsMatch is true when two slots may be the same one (0 is the mode's own
+// slot or every slot, so it matches any).
+func slotsMatch(a, b int) bool { return a == 0 || b == 0 || a == b }
+
+// lastKey is the most recent key-up on tg on a slot matching slot.
+func (t *dynamicTimer) lastKey(tg uint32, slot int) time.Time {
+	var at time.Time
+	for k, v := range t.last {
+		if k.tg == tg && slotsMatch(k.slot, slot) && v.After(at) {
+			at = v
+		}
+	}
+	return at
+}
+
+// lastDrop is the most recent drop on a slot matching slot.
+func (t *dynamicTimer) lastDrop(slot int) time.Time {
+	var at time.Time
+	for s, v := range t.dropped {
+		if slotsMatch(s, slot) && v.After(at) {
+			at = v
+		}
+	}
+	return at
+}
+
+// text is the status line of tg on slot (0: the mode's own) at now. The key-up guess's input is the last key-up on tg on any slot.
+func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
+	base := fmt.Sprintf("TG %d", tg)
+	keyed, _ := t.since(tg)
+	drop := t.lastDrop(slot)
+	if !drop.IsZero() && t.lastKey(tg, slot).Before(drop) && (t.factsAt.IsZero() || t.factsAt.Before(drop)) {
+		return base + " (dropped; key up to bring it back)"
+	}
+	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= BMFactsFresh {
+		return DynamicText(tg, keyed, now)
+	}
+	var found *bmapi.Subscription
+	for i := range t.facts {
+		f := &t.facts[i]
+		if f.Talkgroup == int(tg) && slotsMatch(f.Slot, slot) {
+			found = f
+			break
+		}
+	}
+	if found == nil {
+		// BrandMeister's profile lags a tune or key-up by several seconds, so
+		// a talkgroup missing from it is no proof it is not subscribed.
+		return DynamicText(tg, keyed, now)
+	}
+	switch found.Kind {
+	case bmapi.KindStatic:
+		return base + " (static in SelfCare)"
+	case bmapi.KindAutoStatic:
+		return base + " (auto-static)"
+	}
+	if found.ExpiresAt != nil {
+		exp, bm := *found.ExpiresAt, true
+		if keyed.After(t.factsAt) {
+			// The profile may predate the key-up (BrandMeister lags by several
+			// seconds): the later of its expiry and the key-up's hold.
+			if hold := keyed.Add(DynamicHold); !exp.After(hold) {
+				exp, bm = hold, false
+			}
+		}
+		if left := exp.Sub(now); left > 0 {
+			if !bm {
+				return DynamicText(tg, keyed, now)
+			}
+			return fmt.Sprintf("%s (dynamic, BrandMeister drops it in %d min)", base, int((left+time.Minute-1)/time.Minute))
+		}
+	}
+	return DynamicText(tg, keyed, now)
+}
+
+// staticElsewhere says on which slot tg is static when it is static on the
+// other slot only (never on slot), by the last fetch when it is at most
+// StaticFactsFresh old. 0: not known, or not static on the other slot.
+func (t *dynamicTimer) staticElsewhere(tg uint32, slot int, now time.Time) int {
+	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= StaticFactsFresh || (slot != 1 && slot != 2) {
+		return 0
+	}
+	other := 0
+	for _, f := range t.facts {
+		if f.Kind != bmapi.KindStatic || f.Talkgroup != int(tg) || (f.Slot != 1 && f.Slot != 2) {
+			continue
+		}
+		if f.Slot == slot {
+			return 0
+		}
+		other = f.Slot
+	}
+	return other
+}
+
+// keyUp records a local key-up (an RF call or a tune) on tg.
+func (t *dynamicTimer) keyUp(tg uint32, slot int, now time.Time) {
+	if tg == 0 {
+		return
+	}
+	if t.last == nil {
+		t.last = map[dynKey]time.Time{}
+	}
+	t.last[dynKey{tg, slot}] = now
+}
+
+// since is the most recent key-up on tg on any slot.
+func (t *dynamicTimer) since(tg uint32) (time.Time, bool) {
+	var at time.Time
+	for k, v := range t.last {
+		if k.tg == tg && v.After(at) {
+			at = v
+		}
+	}
+	return at, !at.IsZero()
+}
+
+// DynamicText is the status line for talkgroup tg when the last local
+// key-up was at keyed (zero: never keyed since the mode started) and it is
+// now.
+func DynamicText(tg uint32, keyed, now time.Time) string {
+	base := fmt.Sprintf("TG %d", tg)
+	left := DynamicHold - now.Sub(keyed)
+	if keyed.IsZero() || left <= 0 {
+		return base + " (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)"
+	}
+	min := int((left + time.Minute - 1) / time.Minute)
+	return fmt.Sprintf("%s (dynamic, drops in %d min unless you key up or it is static in SelfCare)", base, min)
+}
+
+// connName is how the BrandMeister mode's connection shows in its status.
+func (m *Mode) connName() string {
+	if m.d.name != mode.BM || !m.env.Hat.Set {
+		return ""
+	}
+	if m.d.homebrewBM(m.env, m.s) {
+		return "Homebrew"
+	}
+	return "Rewind"
+}
+
+// noteKeyUp records a local key-up for the dynamic timer.
+func (m *Mode) noteKeyUp(tg uint32, slot int, private bool) {
+	if !m.dynamic || private || tg == 0 {
+		return
+	}
+	m.mu.Lock()
+	m.dyn.keyUp(tg, slot, m.Now())
+	m.mu.Unlock()
+}
+
+// BMFacts gives the mode what BrandMeister's profile said at fetched. While
+// it is fresh (BMFactsFresh) the status line uses it instead of the key-up
+// guess.
+func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
+	m.mu.Lock()
+	m.dyn.facts = append([]bmapi.Subscription(nil), subs...)
+	m.dyn.factsAt = fetched
+	m.mu.Unlock()
+}
+
+// Expiry is when a dynamic talkgroup of a BrandMeister Homebrew connection
+// should drop, as the mode knows it.
+type Expiry struct {
+	TG   int
+	Slot int // the target's slot (0: not set, as on a simplex hat)
+	// At is BrandMeister's own expiry from the last profile when it is newer
+	// than the last key-up, else DynamicHold after the last key-up or tune.
+	At time.Time
+	// Keyed is the last local key-up or tune on TG.
+	Keyed time.Time
+}
+
+// BMExpiry is when the connected talkgroup (the one tuned last, with a tune
+// per slot) is expected to drop. ok is false when it is not a dynamic of a
+// BrandMeister Homebrew connection (not connected, a private call, a static
+// or auto-static of the last profile, or no key-up or tune is known to count
+// from).
+func (m *Mode) BMExpiry() (x Expiry, ok bool) {
+	if !m.bmExpiring() {
+		return x, false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.expiryLocked(m.nt)
+}
+
+// BMExpiries is BMExpiry for every linked slot: one per slot with a tune
+// per slot, else at most the one of BMExpiry. Ordered by slot.
+func (m *Mode) BMExpiries() []Expiry {
+	if !m.bmExpiring() {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	nts := []ctl.Target{m.nt}
+	if m.perSlot {
+		nts = nts[:0]
+		for s := 1; s <= 2; s++ {
+			if st, ok := m.tunes[s]; ok {
+				nts = append(nts, st.nt)
+			}
+		}
+	}
+	var out []Expiry
+	for _, nt := range nts {
+		if x, ok := m.expiryLocked(nt); ok {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// bmExpiring reports whether the mode is a connected BrandMeister Homebrew
+// connection, the only kind with expiring dynamics.
+func (m *Mode) bmExpiring() bool {
+	if m.d.name != mode.BM || !m.dynamic {
+		return false
+	}
+	st := m.Base.Status()
+	return st.State == mode.StateConnected && st.Target != nil
+}
+
+// expiryLocked is the expiry of network target nt. Called with mu.
+func (m *Mode) expiryLocked(nt ctl.Target) (x Expiry, ok bool) {
+	if nt.Private || nt.TG == 0 {
+		return x, false
+	}
+	keyed, _ := m.dyn.since(nt.TG)
+	x = Expiry{TG: int(nt.TG), Slot: nt.Slot, Keyed: keyed}
+	if !m.dyn.factsAt.IsZero() && !keyed.After(m.dyn.factsAt) {
+		for _, f := range m.dyn.facts {
+			if f.Talkgroup != x.TG || !slotsMatch(f.Slot, nt.Slot) {
+				continue
+			}
+			switch {
+			case f.Kind == bmapi.KindStatic || f.Kind == bmapi.KindAutoStatic:
+				if m.Now().Sub(m.dyn.factsAt) < StaticFactsFresh {
+					return x, false
+				}
+			case f.ExpiresAt != nil:
+				x.At = *f.ExpiresAt
+				return x, true
+			}
+			break
+		}
+	} else if !m.dyn.factsAt.IsZero() && !keyed.IsZero() {
+		// The profile may predate the key-up: the later of BrandMeister's
+		// expiry and the key-up's hold.
+		x.At = keyed.Add(DynamicHold)
+		for _, f := range m.dyn.facts {
+			if f.Talkgroup == x.TG && slotsMatch(f.Slot, nt.Slot) && f.Kind != bmapi.KindStatic && f.Kind != bmapi.KindAutoStatic {
+				if f.ExpiresAt != nil && f.ExpiresAt.After(x.At) {
+					x.At = *f.ExpiresAt
+				}
+				break
+			}
+		}
+		return x, true
+	}
+	if keyed.IsZero() {
+		return x, false
+	}
+	x.At = keyed.Add(DynamicHold)
+	return x, true
+}
+
+// slotBlock is why a call or tune of tg on slot must not go out, "" when it
+// may: the slot is switched off (Timeslots), or tg is static on the other
+// slot by the BrandMeister facts. Both apply to a mode on both slots of a
+// duplex hat only. short is the text for the log, msg the one for the
+// operator.
+func (m *Mode) slotBlock(tg uint32, private bool, slot int) (short, msg string) {
+	if !m.env.RFBothSlots || (slot != 1 && slot != 2) {
+		return "", ""
+	}
+	if only := m.env.RFSlot; only != 0 && slot != only {
+		short = fmt.Sprintf("TS%d is off (Timeslots: TS%d only)", slot, only)
+		return short, short
+	}
+	if m.d.name != mode.BM || !m.dynamic || private || tg == 0 {
+		return "", ""
+	}
+	m.mu.Lock()
+	other := m.dyn.staticElsewhere(tg, slot, m.Now())
+	m.mu.Unlock()
+	if other == 0 {
+		return "", ""
+	}
+	short = fmt.Sprintf("TG %d is static on TS%d; not sent on TS%d", tg, other, slot)
+	return short, short + fmt.Sprintf(". Set the radio channel to TS%d.", other)
+}
+
+// BMDropped tells the mode that "Drop dynamics" succeeded on BrandMeister
+// slot slot (0: simplex, the mode's own slot, or all): the key-ups on it no
+// longer count until the next key-up.
+func (m *Mode) BMDropped(slot int) {
+	m.mu.Lock()
+	if m.dyn.dropped == nil {
+		m.dyn.dropped = map[int]time.Time{}
+	}
+	m.dyn.dropped[slot] = m.Now()
+	m.mu.Unlock()
+}
+
+// noteTune forgets the "dropped" mark of a slot the mode is tuned to again
+// (the slots that slotsMatch it), so the status line stops saying "dropped".
+func (m *Mode) noteTune(slot int) {
+	m.mu.Lock()
+	for s := range m.dyn.dropped {
+		if slotsMatch(s, slot) {
+			delete(m.dyn.dropped, s)
+		}
+	}
+	m.mu.Unlock()
+}
+
+// statusDetail is the mode's detail line: the connection of the BrandMeister
+// mode in front, and the dynamic timer in place of the plain "TG n" of a
+// Homebrew connection to a BrandMeister master.
+func (m *Mode) statusDetail(st mode.Status) string {
+	d := st.Detail
+	if m.dynamic && st.State == mode.StateConnected && st.Target != nil {
+		m.mu.Lock()
+		nt := m.nt
+		m.mu.Unlock()
+		if text := m.dynDetail(nt); text != "" {
+			d = text
+		}
+	}
+	if c := m.connName(); c != "" && st.State != mode.StateIdle {
+		if d == "" {
+			return c
+		}
+		return c + " · " + d
+	}
+	return d
+}
+
+// dynDetail is the dynamic timer's line for network target nt, with the
+// slot (both slots in use) and the talkgroup name after the number; "" for
+// a private call or no talkgroup.
+func (m *Mode) dynDetail(nt ctl.Target) string {
+	if nt.Private || nt.TG == 0 {
+		return ""
+	}
+	m.mu.Lock()
+	d := m.dyn.text(nt.TG, nt.Slot, m.Now())
+	m.mu.Unlock()
+	tg := fmt.Sprintf("TG %d", nt.TG)
+	if m.env.RFBothSlots && (nt.Slot == 1 || nt.Slot == 2) {
+		// Both slots are in use: name the slot of this target.
+		d = strings.Replace(d, tg, tg+" · TS"+strconv.Itoa(nt.Slot), 1)
+	}
+	if n := m.tgName(strconv.FormatUint(uint64(nt.TG), 10)); n != "" {
+		// The name follows the number; the dynamic text goes on as before.
+		d = strings.Replace(d, tg, tg+" "+n, 1)
+	}
+	return d
+}
+
+// slotStatus is Status.Slots of a mode with a tune per slot: TS1 and TS2,
+// each with its own target, state, detail and talker. st is the mode's
+// status.
+func (m *Mode) slotStatus(st mode.Status) []mode.SlotStatus {
+	m.mu.Lock()
+	tunes := make(map[int]slotTune, len(m.tunes))
+	for k, v := range m.tunes {
+		tunes[k] = v
+	}
+	m.mu.Unlock()
+	out := make([]mode.SlotStatus, 0, 2)
+	for s := 1; s <= 2; s++ {
+		ss := mode.SlotStatus{Slot: s}
+		for i := range st.Talkers {
+			if st.Talkers[i].Slot == s {
+				tk := st.Talkers[i]
+				ss.Talker = &tk
+			}
+		}
+		tu, ok := tunes[s]
+		if !ok {
+			switch st.State {
+			case mode.StateConnected, mode.StateConnecting, mode.StateReady:
+				ss.State = mode.StateReady
+			default:
+				ss.State = st.State
+			}
+			out = append(out, ss)
+			continue
+		}
+		t := tu.t
+		ss.Target, ss.State = &t, st.State
+		switch {
+		case st.State != mode.StateConnected:
+			ss.Detail = st.Detail
+		case m.dynamic:
+			ss.Detail = m.dynDetail(tu.nt)
+		}
+		if ss.Detail == "" && st.State == mode.StateConnected {
+			ss.Detail = m.describe(t)
+		}
+		out = append(out, ss)
+	}
+	return out
+}

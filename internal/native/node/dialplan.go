@@ -1,0 +1,221 @@
+package node
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// dialSnap is the part of the config the RF path reads without the engine's
+// locks (it runs inside the RF endpoint's loop): the dial plan, the station's
+// DMR ID, and whether the hat speaks DMR.
+type dialSnap struct {
+	plan    mode.DialPlan
+	station uint32
+	dmr     bool
+}
+
+// publishDial makes c's dial plan the one the RF path sees.
+func (e *Engine) publishDial(c *Config) {
+	e.dial.Store(&dialSnap{plan: c.DialPlan, station: c.Station.DMRID, dmr: e.dmrHat()})
+}
+
+// DialPlan returns the saved dial plan.
+func (e *Engine) DialPlan() mode.DialPlan {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.Clone().DialPlan
+}
+
+// SaveDialPlan checks p, saves it and applies it: the active mode's dial
+// prefix and unlink talkgroup change at once.
+func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
+	e.opMu.Lock()
+	defer e.opMu.Unlock()
+	e.mu.Lock()
+	c := e.cfg.Clone()
+	in := e.active
+	e.mu.Unlock()
+	c.DialPlan = p.Compact()
+	if errs := c.DialPlan.Validate(); len(errs) > 0 {
+		out := make([]error, len(errs))
+		for i, er := range errs {
+			out[i] = er
+		}
+		return errors.Join(out...)
+	}
+	if err := e.commit(c, false); err != nil {
+		return err
+	}
+	e.syncRF(in) // the radio's dial prefix and unlink talkgroup are read when the mode is linked
+	return nil
+}
+
+// dialFor is the dial prefix and unlink talkgroup a DMR radio uses on mode name.
+func (e *Engine) dialFor(name string) (prefix, unlink uint32) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.DialPlan.Radio(name)
+}
+
+// noticeWait is how long a notice waits for the slot to be free, on top of the RF hang (holdWait).
+const noticeWait = 3 * time.Second
+
+// modeSwitchRequest is the RF endpoint's hook (see rf.Endpoint.SetModeSwitch):
+// it sees the header of every RF call before the active mode does. A private
+// call to a mode code from an ID that may switch is the radio asking for that
+// mode: it is swallowed and the switch is made on another goroutine. From any
+// other ID it is swallowed and refused. Anything else (a group call, a private
+// call to another number, the echo test included) is not its business.
+func (e *Engine) modeSwitchRequest(h network.CallHeader) bool {
+	d := e.dial.Load()
+	if d == nil || !d.dmr || !h.Private || !d.plan.SwitchOn() {
+		return false
+	}
+	name, ok := d.plan.ModeOfCode(h.TG)
+	if !ok {
+		return false
+	}
+	if !d.plan.MaySwitch(h.SrcID, d.station) {
+		e.log.Info(fmt.Sprintf("rf: mode switch refused for ID %d: not allowed", h.SrcID), "code", h.TG)
+		return true
+	}
+	slot, code, id := h.Slot, h.TG, h.SrcID
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		e.switchFromRadio(name, slot, code, id)
+	}()
+	return true
+}
+
+// switchFromRadio makes mode name the active mode as "Make active" does
+// (Select with no target: the mode reconnects to the target it remembers,
+// unless it was disconnected on purpose), then tells the radio by a short
+// private call from the code to the caller. A mode that is already active is
+// left as it is and only confirmed.
+func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
+	e.opMu.Lock()
+	cur := ""
+	if a := e.activeInstance(); a != nil {
+		cur = a.name
+	}
+	var err error
+	if cur != name {
+		err = e.selectLocked(e.ctx, name, nil, true)
+	}
+	e.opMu.Unlock()
+	if err != nil {
+		e.log.Warn(fmt.Sprintf("rf: mode switch to %s by %d failed: %v", name, id, err))
+		if cur != name && e.activeInstance() == nil {
+			return
+		}
+	}
+	e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d", name, id), "slot", slot, "code", code)
+	// A switch that changed the mode is answered by the spoken name of the
+	// mode; one that did not, or when it cannot be spoken, by the silent notice.
+	if cur != name && e.activeModeName() == name && e.announceSwitch(name, &radioReply{slot: slot, code: code, id: id}) {
+		return
+	}
+	e.confirmSwitch(slot, code, id)
+}
+
+// activeModeName is the name of the active mode, "" when none.
+func (e *Engine) activeModeName() string {
+	if a := e.activeInstance(); a != nil {
+		return a.name
+	}
+	return ""
+}
+
+// confirmSwitch sends the notice that shows the code on the caller's radio.
+// It waits a few seconds for the slot to be free and gives up if it is not.
+func (e *Engine) confirmSwitch(slot int, code, id uint32) {
+	n, ok := e.o.RF.(interface {
+		PrivateNotice(ctx context.Context, slot int, src, dst uint32) error
+	})
+	if !ok {
+		return
+	}
+	deadline := time.Now().Add(e.holdWait(noticeWait))
+	for {
+		err := n.PrivateNotice(e.ctx, slot, code, id)
+		if !errors.Is(err, rf.ErrNoticeBusy) {
+			if err != nil && e.ctx.Err() == nil {
+				e.log.Info("rf: mode switch notice not sent: " + err.Error())
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			e.log.Info("rf: mode switch notice skipped: the slot is busy", "slot", slot, "code", strconv.Itoa(int(code)))
+			return
+		}
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// DialPlanRow is one mode of the dial plan as the web shows it, with the
+// effective numbers (the defaults filled in).
+type DialPlanRow struct {
+	Mode        string `json:"mode"`
+	Title       string `json:"title"`
+	Code        uint32 `json:"code"`
+	DefaultCode uint32 `json:"defaultCode"`
+	// Digits is the width of the number dialed after the prefix, 0 for a mode
+	// that is not dialed (a network, the echo test).
+	Digits int    `json:"digits"`
+	Prefix uint32 `json:"prefix"`
+}
+
+// DialPlanInfo is the dial plan, saved and effective, for the Settings card.
+type DialPlanInfo struct {
+	// Plan is what is saved (defaults omitted).
+	Plan mode.DialPlan `json:"plan"`
+	// ModeSwitch and Unlink are the effective values.
+	ModeSwitch bool `json:"modeSwitch"`
+	// Announce is whether the node says the new mode's name after a switch.
+	Announce bool   `json:"announce"`
+	Unlink   uint32 `json:"unlinkTg"`
+	// StationID is the station's own DMR ID, always allowed to switch (0: unset).
+	StationID uint32 `json:"stationId"`
+	// DMR is true when an MMDVM hat runs DMR: the unlink talkgroup, the dial
+	// prefixes and the allowed IDs have an effect only then.
+	DMR bool `json:"dmr"`
+	// Analog is true when the radio is a sound-chip one: the codes are keyed
+	// as DTMF (see dtmfcmd.go), and nothing else of the plan applies to it.
+	Analog bool          `json:"analog"`
+	Modes  []DialPlanRow `json:"modes"`
+}
+
+// DialPlanInfo returns the dial plan for display.
+func (e *Engine) DialPlanInfo() DialPlanInfo {
+	e.mu.Lock()
+	p := e.cfg.DialPlan
+	id := e.cfg.Station.DMRID
+	hat := radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM
+	e.mu.Unlock()
+	return dialPlanInfo(p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
+}
+
+func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
+	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), StationID: id, DMR: dmr, Analog: analog}
+	for _, m := range mode.PlanModes {
+		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
+		if r.Digits > 0 {
+			r.Prefix = p.Prefix(m.Name)
+		}
+		out.Modes = append(out.Modes, r)
+	}
+	return out
+}

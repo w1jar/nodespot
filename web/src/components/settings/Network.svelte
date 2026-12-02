@@ -30,7 +30,7 @@
           <tr>
             <td class="font-medium">{i.name}</td>
             <td><span class="badge {i.state === 'UP' ? 'text-ok' : ''}">{i.state}</span></td>
-            <td class="font-mono text-xs">{#each i.addrs as a}<div>{a.addr}/{a.prefix}{#if a.dynamic} <span class="text-muted">dynamic</span>{/if}</div>{:else}<span class="text-muted">none</span>{/each}</td>
+            <td class="font-mono text-xs">{#each i.addrs as a}<div>{a.addr}/{a.prefix}{#if a.dynamic}{' '}<span class="text-muted">dynamic</span>{/if}</div>{:else}<span class="text-muted">none</span>{/each}</td>
             <td class="font-mono text-xs">{i.mac || ''}</td>
             <td>{i.mtu || ''}</td>
           </tr>

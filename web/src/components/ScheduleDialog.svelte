@@ -3,7 +3,7 @@
   import { app, refreshSchedules } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import { DAY_NAMES, DAY_ORDER, conflictMessage, emptyInput, findConflicts, validateSchedule } from '../lib/schedules';
-  import { modeTitle, pickerModes, targetLabel } from '../lib/modes';
+  import { hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import type { Schedule, ScheduleInput } from '../lib/types';
   import Dialog from './Dialog.svelte';
@@ -16,6 +16,9 @@
   const modes = $derived(pickerModes(app.modes, settings.hiddenModes, [schedule?.mode ?? '', ...[app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean)));
   const info = $derived(app.modes.find((m) => m.name === f.mode));
   const connect = $derived(f.action === 'connect');
+  // A mode that holds a talkgroup per slot: the schedule may name the slot (none: the mode's last used slot).
+  const slotted = $derived(hasSlots(info));
+  const slotModes = $derived(app.modes.filter((m) => hasSlots(m)).map((m) => m.name));
   let wasOpen = false;
   $effect(() => {
     if (open && !wasOpen) {
@@ -38,12 +41,13 @@
       name: f.name.trim(), enabled: f.enabled, mode: f.mode, target: f.target.trim(), action: f.action,
       days: repeat === 'weekly' ? [...f.days].sort((a, b) => a - b) : [], date: repeat === 'once' ? f.date : '',
       start: f.start, end: c ? f.end : '',
+      ...(slotted && (f.slot === 1 || f.slot === 2) ? { slot: f.slot } : {}),
     };
   }
   /** Overlap check against the saved schedules (the server checks again and answers 409). */
   const clash = $derived.by(() => {
     if (!open) return '';
-    const c = findConflicts(body(), app.schedules?.schedules ?? [], schedule?.id);
+    const c = findConflicts(body(), app.schedules?.schedules ?? [], schedule?.id, slotModes);
     return c.length ? conflictMessage(c) : '';
   });
   async function save(e: Event) {
@@ -72,7 +76,11 @@
         <select id="smode" class="input" bind:value={f.mode}>{#each modes as m (m.name)}<option value={m.name}>{m.title || modeTitle(m.name)}</option>{/each}</select></div>
       <div><label class="label" for="saction">Action</label>
         <select id="saction" class="input" bind:value={f.action}><option value="connect">Connect</option><option value="disconnect">Disconnect</option></select></div>
-      <div class="sm:col-span-2"><label class="label" for="starget">{targetLabel(info)}{#if !connect} <span class="font-normal">(optional)</span>{/if}</label><input id="starget" class="input font-mono" bind:value={f.target} autocomplete="off" /></div>
+      {#if slotted}
+        <div><label class="label" for="sslot">Timeslot <span class="font-normal">(optional)</span></label>
+          <select id="sslot" class="input" value={f.slot === 1 || f.slot === 2 ? String(f.slot) : ''} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : e.currentTarget.value === '2' ? 2 : undefined)}><option value="">None (last used)</option><option value="1">TS1</option><option value="2">TS2</option></select></div>
+      {/if}
+      <div class="sm:col-span-2"><label class="label" for="starget">{targetLabel(info)}{#if !connect}{' '}<span class="font-normal">(optional)</span>{/if}</label><input id="starget" class="input font-mono" bind:value={f.target} autocomplete="off" /></div>
     </div>
     <fieldset class="space-y-2 rounded border border-line p-2">
       <legend class="px-1 text-xs font-medium text-muted">Repeat</legend>

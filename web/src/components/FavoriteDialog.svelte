@@ -2,22 +2,25 @@
   import { api } from '../lib/api';
   import { app, refreshFavorites } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { modeTitle, pickerModes, targetLabel } from '../lib/modes';
+  import { effectiveSlot, hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import type { Favorite } from '../lib/types';
   import Dialog from './Dialog.svelte';
 
   let { open = $bindable(false), fav = null, initialMode = '', initialTarget = '' }: { open: boolean; fav?: Favorite | null; initialMode?: string; initialTarget?: string } = $props();
-  let mode = $state(''), target = $state(''), label = $state(''), group = $state(''), busy = $state(false);
+  let mode = $state(''), target = $state(''), label = $state(''), group = $state(''), slot = $state<1 | 2>(2), busy = $state(false);
   // Hidden modes are not offered, except the one an edited favorite (or the page that opened the dialog) already uses.
   const usable = $derived(pickerModes(app.modes, settings.hiddenModes, [fav?.mode ?? '', ...[initialMode, app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean)));
   const info = $derived(app.modes.find((m) => m.name === mode));
+  // A mode that runs on both slots of the hat gives a favorite a timeslot; others have none.
+  const slotted = $derived(hasSlots(info) || (!!fav?.slot && (fav.mode === mode)));
   const groups = $derived([...new Set(app.favorites.filter((f) => f.mode === mode).map((f) => f.group).filter(Boolean))]);
   let wasOpen = false;
   $effect(() => {
     if (open && !wasOpen) {
       mode = fav?.mode ?? (initialMode || app.node?.active || usable[0]?.name || '');
       target = fav?.target ?? initialTarget; label = fav?.label ?? ''; group = fav?.group ?? '';
+      slot = effectiveSlot(fav?.slot);
     }
     wasOpen = open;
   });
@@ -26,8 +29,9 @@
     if (!target.trim()) { toast('Enter a target', 'error'); return; }
     busy = true;
     try {
-      if (fav) await api.updateFavorite(fav.id, { target: target.trim(), label: label.trim(), group: group.trim() });
-      else await api.addFavorite({ mode, target: target.trim(), label: label.trim() || undefined, group: group.trim() });
+      const sl = slotted ? slot : undefined;
+      if (fav) await api.updateFavorite(fav.id, { target: target.trim(), label: label.trim(), group: group.trim(), ...(sl ? { slot: sl } : {}) });
+      else await api.addFavorite({ mode, target: target.trim(), label: label.trim() || undefined, group: group.trim(), slot: sl });
       await refreshFavorites();
       toast(fav ? 'Favorite updated' : 'Favorite added');
       open = false;
@@ -48,6 +52,17 @@
       <input id="ftarget" class="input font-mono" bind:value={target} autocomplete="off" />
       {#if info?.targetHelp}<p class="mt-1 text-xs text-muted">{info.targetHelp}</p>{/if}
     </div>
+    {#if slotted}
+      <div data-testid="fav-slot">
+        <span class="label" id="fslot-l">Timeslot</span>
+        <div class="inline-flex overflow-hidden rounded border border-line" role="group" aria-labelledby="fslot-l">
+          {#each [1, 2] as n (n)}
+            <button type="button" class="min-h-10 px-4 text-sm font-medium {slot === n ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-2'}" aria-pressed={slot === n} data-slot={n} onclick={() => (slot = n as 1 | 2)}>TS{n}</button>
+          {/each}
+        </div>
+        <p class="mt-1 text-xs text-muted">The DMR timeslot this favorite connects on.</p>
+      </div>
+    {/if}
     <div><label class="label" for="flabel">Label <span class="font-normal">(optional)</span></label><input id="flabel" class="input" bind:value={label} /></div>
     <div>
       <label class="label" for="fgroup">Group</label>

@@ -74,6 +74,9 @@ export const countdown = (at: string, nowMs: number) => fmtIn((Date.parse(at) - 
 export const evLabel = (e: Pick<ScheduleEvent, 'action' | 'mode' | 'target'>) =>
   [e.action === 'connect' ? 'Connect' : 'Disconnect', modeTitle(e.mode), e.target].filter(Boolean).join(' ');
 
+/** " · TS1" for a schedule with a slot (1 or 2), else "". */
+export const schedSlot = (s: Pick<Schedule, 'slot'>): string => (s.slot === 1 || s.slot === 2 ? ` · TS${s.slot}` : '');
+
 /** Color class for the last result. */
 export function resultClass(r: string): string {
   return r === 'ok' ? 'text-ok' : r.startsWith('error') ? 'text-danger' : 'text-muted';
@@ -139,12 +142,12 @@ function pairOverlap(a: Sched, b: Sched): boolean {
   return onDates(a, n).some((y) => overlaps(x, y));
 }
 
-/** The schedules in `others` that `s` conflicts with: both connects, both enabled, overlapping spans. The node has one radio and one active mode, so the mode does not matter. `selfId` is skipped. */
-export function findConflicts(s: ScheduleInput, others: Schedule[], selfId?: number): Schedule[] {
+/** The schedules in `others` that `s` conflicts with: both connects, both enabled, overlapping spans. The node has one radio and one active mode, so the mode does not matter. `selfId` is skipped. Two schedules of one mode in `slotModes` (modes that hold a talkgroup per slot) on different slots (1 and 2) do not conflict. */
+export function findConflicts(s: ScheduleInput, others: Schedule[], selfId?: number, slotModes: string[] = []): Schedule[] {
   if (s.action !== 'connect' || !s.enabled) return [];
   if (s.date ? !/^\d{4}-\d\d-\d\d$/.test(s.date) || Number.isNaN(Date.parse(s.date)) : s.days.length === 0) return [];
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start) || (s.end && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.end)) || s.end === s.start) return [];
-  return others.filter((o) => o.id !== selfId && o.action === 'connect' && o.enabled && pairOverlap(s, o));
+  return others.filter((o) => o.id !== selfId && o.action === 'connect' && o.enabled && !(o.mode === s.mode && slotModes.includes(s.mode) && !!s.slot && !!o.slot && s.slot !== o.slot) && pairOverlap(s, o));
 }
 
 /** `overlaps "Tuesday net" (Tue 19:00–20:30)` (same text as the server's). */

@@ -2,15 +2,18 @@
   // The settings form of one mode, drawn from the fields the server lists. A password field stays empty and shows "set"
   // when a value is saved; leave it empty to keep it.
   import { api } from '../lib/api';
-  import { callsignWarning, fieldShown, stationHint, stationValue, type StationValues } from '../lib/modes';
+  import { asText, callsignWarning, fieldApplies, fieldShown, optionText, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
   import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
   import Confirm from './Confirm.svelte';
-  let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear }: { mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
-  const fields = $derived(mode.fields ?? []);
-  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft)));
-  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft)));
+  import BrandMeisterKey from './BrandMeisterKey.svelte';
+  let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear, hat = false }: { hat?: boolean; mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
+  const fields = $derived(visibleFields(mode.fields ?? [], hat));
+  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
+  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
+  // The BrandMeister API key (Homebrew connection) lives in Advanced; it saves on its own.
+  const bmKeyBlock = $derived(mode.name === 'bm' && mode.connection === 'homebrew');
   const id = (k: string) => `${idPrefix}-${mode.name}-${k}`;
   // The station values the empty fields fall back to; shown as placeholders.
   let st = $state<StationValues | undefined>(undefined);
@@ -46,7 +49,7 @@
     <div>
       <label class="label" for={id(f.key)}>{f.label}{#if f.required && !f.stationDefault}<span class="text-danger" aria-hidden="true"> *</span>{/if}</label>
       {#if f.kind === 'select'}
-        <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#each f.options ?? [] as o}<option value={o}>{o}</option>{/each}</select>
+        <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#if !f.default}<option value="">Automatic</option>{/if}{#each f.options ?? [] as o}<option value={o}>{optionText(f, o)}</option>{/each}</select>
       {:else if f.kind === 'list'}
         <textarea id={id(f.key)} class="input min-h-16 font-mono" rows="3" autocomplete="off" spellcheck="false" bind:value={draft[f.key]} placeholder="2000, N0CALL"></textarea>
       {:else if (f.kind === 'password' || f.secret)}
@@ -60,9 +63,9 @@
           placeholder="Search name, host or country, or type host:port" inputmode="text" testid="master-combo" describedby="{id(f.key)}-hint" />
         {#if hint}<p id="{id(f.key)}-hint" class="mt-1 text-xs text-muted" data-testid="master-hint">{hint}</p>{/if}
       {:else}
-        <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" bind:value={draft[f.key]} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
+        <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" value={asText(draft[f.key])} oninput={(e) => (draft[f.key] = e.currentTarget.value)} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
       {/if}
-      {#if f.help}<p class="mt-1 text-xs text-muted">{f.help}</p>{/if}
+      {#if f.help}<p class="mt-1 whitespace-pre-line text-xs text-muted" data-testid="field-help-{f.key}">{f.help}</p>{/if}
       {#if f.hostList && lists[f.hostList] && !lists[f.hostList]?.length}<p class="mt-1 text-xs text-warn" data-testid="master-note">{masterListNote(f.hostList)}</p>{/if}
       {#if f.stationDefault}<p class="mt-1 text-xs text-muted">Leave empty to use the station value ({stationHint(f, st, draft)}).</p>{/if}
       {#if callsignWarning(f, draft[f.key] ?? '')}<p class="mt-1 text-xs text-warn" data-testid="callsign-warning">{callsignWarning(f, draft[f.key] ?? '')}</p>{/if}
@@ -78,10 +81,10 @@
 <div class="grid gap-3 sm:grid-cols-2">
   {#each basic as f (f.key)}{@render field(f)}{/each}
 </div>
-{#if adv.length}
+{#if adv.length || bmKeyBlock}
   <details class="mt-3 rounded border border-line">
     <summary class="cursor-pointer px-2 py-1 text-sm font-medium">Advanced</summary>
-    <div class="grid gap-3 p-2 sm:grid-cols-2">{#each adv as f (f.key)}{@render field(f)}{/each}</div>
+    <div class="grid gap-3 p-2 sm:grid-cols-2">{#each adv as f (f.key)}{@render field(f)}{/each}{#if bmKeyBlock}<BrandMeisterKey />{/if}</div>
   </details>
 {/if}
 <Confirm bind:open={clearOpen} title="Clear {clearLabel}?" message="The saved {clearLabel.toLowerCase()} is removed from {mode.title || mode.name}. Other settings stay. {mode.title || mode.name} will not be ready until you enter a new one." confirmLabel="Clear" onconfirm={() => { if (clearKey) onclear?.(clearKey); }} />

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
@@ -22,9 +23,35 @@ const (
 	TGIFAddress = ctl.TGIFAddress
 	TGIFPort    = ctl.TGIFPort
 
-	softwareID = "nodespot"
-	packageVer = "nodespot-1.0.0"
+	// packageID is the RPTC package field. BrandMeister refuses the config
+	// (MSTNAK) unless it starts with "MMDVM" (the Homebrew/MMDVM protocol
+	// family); the rest names nodespot, so the client is not passed off as
+	// other hotspot software or DMRGateway.
+	packageID = "MMDVM_nodespot"
+
+	// fallbackDate is the software date when the binary carries no VCS time.
+	fallbackDate = "20261129"
 )
+
+// softwareID is the RPTC software field: the build date as YYYYMMDD, "_",
+// "nodespot". BrandMeister refuses (MSTNAK) a software field that does not
+// start with an 8-digit date.
+func softwareID() string { return buildDate() + "_nodespot" }
+
+// buildDate is the commit date Go records in the binary (vcs.time), as
+// YYYYMMDD, or fallbackDate.
+func buildDate() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			if s.Key == "vcs.time" {
+				if t, err := time.Parse(time.RFC3339, s.Value); err == nil {
+					return t.UTC().Format("20060102")
+				}
+			}
+		}
+	}
+	return fallbackDate
+}
 
 func init() {
 	network.Register(ctl.ModeTGIF, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
@@ -66,20 +93,31 @@ type Net struct {
 	missedMax  int
 	srcDefault uint32
 	rxAnySlot  bool // deliver calls of both slots (DMR - Other; TGIF filters on slot)
+	// dualSlot is the rf_slots=3 option: the node runs this network on both
+	// slots of a duplex hat. The login says so (slots byte '3'), calls of
+	// both slots are delivered, and a call goes out on the slot its header
+	// names.
+	dualSlot bool
 
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
+	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
 
-	kcMu     sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
-	mu       sync.Mutex
-	conn     net.Conn
-	sink     network.Sink
-	login    ctl.LoginState
-	detail   string
-	ready    bool
-	slot     int
-	target   *ctl.Target
-	rxCall   *rxState
-	rxTimer  *time.Timer
+	kcMu   sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
+	mu     sync.Mutex
+	conn   net.Conn
+	sink   network.Sink
+	login  ctl.LoginState
+	detail string
+	ready  bool
+	slot   int
+	target *ctl.Target
+	// slotT is the target of each slot with dualSlot (index 1 and 2);
+	// target is then the one tuned last.
+	slotT [3]*ctl.Target
+	// rx is the received call, per slot with dualSlot (index 1 and 2, so
+	// calls on the two slots run at once), else at index 0.
+	rx       [3]*rxState
+	rxTimer  [3]*time.Timer
 	txCall   *txState
 	nextCall uint64
 	stream   uint32
@@ -101,6 +139,7 @@ type txState struct {
 	src     uint32
 	dst     uint32
 	private bool
+	slot    int // the slot the call goes out on
 	tx      *dmr.TX
 }
 
@@ -160,13 +199,27 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.bkMax = optMS(o, "backoff_max_ms", 60000)
 	n.rxTO = optMS(o, "rx_timeout_ms", 1500)
 	n.rxAnySlot = optBool(o, "rx_any_slot", n.mode == ctl.ModeDMR)
+	slots := byte('4')
+	if o["rf_slots"] == "3" {
+		n.dualSlot, n.rxAnySlot, slots = true, true, '3'
+	}
+	if o["rptc_slots"] == "3" {
+		// A duplex hat that sends only one slot to this network: the login
+		// says duplex, the slot handling stays as it is.
+		slots = '3'
+	}
+	desc := o["description"]
+	if desc == "" {
+		desc = "nodespot"
+	}
 	n.missedMax = optInt(o, "missed_pongs", 3)
 	n.stream = rand.Uint32()
 	n.info = rptcInfo{
 		ID: n.rid, Callsign: id.Callsign,
 		RxFreq: uint32(optInt(o, "rx_freq", 0)), TxFreq: uint32(optInt(o, "tx_freq", 0)),
-		Power: 1, ColourCode: n.cc, Location: o["location"], Description: o["description"],
-		Slots: '4', URL: o["url"], Software: softwareID, Package: packageVer,
+		Power: optInt(o, "power", 1), ColourCode: n.cc,
+		Lat: optFloat(o, "latitude"), Lon: optFloat(o, "longitude"), Height: optInt(o, "height", 0), Location: o["location"], Description: desc,
+		Slots: slots, URL: o["url"], Software: softwareID(), Package: packageID,
 	}
 	return n, nil
 }
@@ -176,6 +229,13 @@ func optInt(o map[string]string, k string, def int) int {
 		return v
 	}
 	return def
+}
+
+func optFloat(o map[string]string, k string) float64 {
+	if v, err := strconv.ParseFloat(strings.TrimSpace(o[k]), 64); err == nil {
+		return v
+	}
+	return 0
 }
 
 func optBool(o map[string]string, k string, def bool) bool {
@@ -247,6 +307,7 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 			bk = n.bkMax
 		}
 	}
+	n.settled()
 	n.setLogin(ctl.LoginOff, "")
 	n.mu.Lock()
 	n.sink = nil
@@ -321,7 +382,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 		n.conn, n.ready = nil, false
 		n.txCall = nil
 		n.mu.Unlock()
-		n.endRX(0)
+		n.endRX(-1, 0)
 		stop()
 		c.Close()
 		wg.Wait()
@@ -363,7 +424,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 				if st == stReady {
 					return ok, errors.New("master requested relogin")
 				}
-				return ok, errors.New("login rejected")
+				return ok, errors.New(refusal(st))
 			case hasTag(p, "MSTCL"):
 				return ok, errClosed
 			case hasTag(p, "MSTPONG"):
@@ -391,6 +452,21 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 			}
 		}
 	}
+}
+
+// refusal names the login step a MSTNAK came back for.
+func refusal(st stage) string {
+	switch st {
+	case stLogin:
+		return "master refused the ID"
+	case stAuth:
+		return "master refused the password"
+	case stConf:
+		return "master refused the hotspot details"
+	case stOpts:
+		return "master refused the options"
+	}
+	return "login rejected"
 }
 
 func (n *Net) isReady() bool {
@@ -440,12 +516,14 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 	return st, nil
 }
 
-// slotsByte: '4' (simplex/hotspot, both slot values accepted by masters).
+// slotsByte is the RPTC slots byte, as other hotspot software sends it:
+// '4' for a simplex hotspot (masters accept both slot values from it), or '3'
+// for a duplex hotspot that runs the network on both slots (rf_slots=3).
 func (n *Net) slotsByte() byte { return n.info.Slots }
 
 // ---- DMR packets ----
 
-// nextSeq numbers the packets of a stream from 0, as MMDVMHost does.
+// nextSeq numbers the packets of a stream from 0, as other hotspot software does.
 func (n *Net) nextSeq() byte {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -503,31 +581,86 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 // relink re-applies the tuned TG after a (re)login: the master forgets
 // dynamic TGs when the session ends.
 func (n *Net) relink() {
+	defer n.settled()
+	type link struct {
+		t    ctl.Target
+		slot int
+	}
+	var links []link
 	n.mu.Lock()
-	t := n.target
-	slot := n.slot
+	if n.dualSlot {
+		for s := 1; s <= 2; s++ {
+			if t := n.slotT[s]; t != nil {
+				links = append(links, link{*t, s})
+			}
+		}
+	}
+	if len(links) == 0 && n.target != nil {
+		links = append(links, link{*n.target, n.slot})
+	}
 	n.mu.Unlock()
-	if t != nil && n.kerchunk {
-		_ = n.kerchunkTo(t.TG, slot, t.Private)
+	if !n.kerchunk {
+		return
+	}
+	for _, l := range links {
+		_ = n.kerchunkTo(l.t.TG, l.slot, l.t.Private)
+	}
+}
+
+// settled ends the wait of WaitTuned: the master is logged in again and
+// the target is linked.
+func (n *Net) settled() {
+	n.mu.Lock()
+	ch := n.settle
+	n.settle = nil
+	n.mu.Unlock()
+	if ch != nil {
+		close(ch)
+	}
+}
+
+// WaitTuned blocks while a retune is still re-logging in to the master
+// (DMR - Other drops a talkgroup only with a fresh login), so that a call
+// sent next goes out on the new session, after the link.
+func (n *Net) WaitTuned(ctx context.Context) error {
+	n.mu.Lock()
+	ch := n.settle
+	n.mu.Unlock()
+	if ch == nil {
+		return nil
+	}
+	select {
+	case <-ch:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
 // Tune remembers the target and, if tune_kerchunk, links the dynamic TG by
-// sending a short header+terminator to it.
+// sending a short header+terminator to it. With dualSlot a target with a
+// slot replaces only that slot's target: the other slot stays tuned.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.mu.Lock()
 	old := n.target
 	tt := t
-	n.target = &tt
 	if t.Slot == 1 || t.Slot == 2 {
+		if n.dualSlot {
+			old = n.slotT[t.Slot]
+			n.slotT[t.Slot] = &tt
+		}
 		n.slot = t.Slot
 	}
+	n.target = &tt
 	slot := n.slot
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
 	// talkgroup to another logs in again, and relink() tunes the new one.
 	reconnect := n.mode == ctl.ModeDMR && n.ready && old != nil && !old.Private && old.TG != 0 &&
 		!t.Private && t.TG != old.TG
+	if reconnect && n.settle == nil {
+		n.settle = make(chan struct{})
+	}
 	n.mu.Unlock()
 	if reconnect {
 		select {
@@ -545,14 +678,83 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	return nil // not logged in yet: relink() does it after login
 }
 
-// Unlink forgets the target and sends a kerchunk to unlink_tg (default 4000).
-func (n *Net) Unlink(ctx context.Context) error {
+// Forget forgets the target without sending anything: no kerchunk to
+// unlink_tg, which BrandMeister answers with a spoken "not linked". The
+// caller has already cleared the master's side (the BrandMeister API's drop
+// of the dynamic talkgroups).
+func (n *Net) Forget(_ context.Context) error {
 	n.mu.Lock()
 	n.target = nil
-	slot := n.slot
+	n.slotT = [3]*ctl.Target{}
 	n.mu.Unlock()
+	return nil
+}
+
+// Unlink forgets the target and sends a kerchunk to unlink_tg (default
+// 4000), with dualSlot on each slot that was tuned.
+func (n *Net) Unlink(ctx context.Context) error {
+	n.mu.Lock()
+	slots := []int{n.slot}
+	if n.dualSlot && (n.slotT[1] != nil || n.slotT[2] != nil) {
+		slots = slots[:0]
+		for s := 1; s <= 2; s++ {
+			if n.slotT[s] != nil {
+				slots = append(slots, s)
+			}
+		}
+	}
+	n.target = nil
+	n.slotT = [3]*ctl.Target{}
+	n.mu.Unlock()
+	if n.unlinkTG == 0 || !n.isReady() {
+		return nil
+	}
+	var err error
+	for _, s := range slots {
+		err = errors.Join(err, n.kerchunkTo(n.unlinkTG, s, false))
+	}
+	return err
+}
+
+// dropSlot forgets the target of slot (dualSlot); the other slot's target,
+// if any, becomes the current one. Without dualSlot it forgets the target.
+// It reports whether slot had a target.
+func (n *Net) dropSlot(slot int) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.dualSlot || (slot != 1 && slot != 2) {
+		had := n.target != nil
+		n.target = nil
+		n.slotT = [3]*ctl.Target{}
+		return had
+	}
+	had := n.slotT[slot] != nil
+	n.slotT[slot] = nil
+	n.target = n.slotT[3-slot]
+	if n.target != nil {
+		n.slot = 3 - slot
+	}
+	return had
+}
+
+// ForgetSlot forgets the target of one slot without sending anything (see
+// Forget); the other slot stays tuned.
+func (n *Net) ForgetSlot(_ context.Context, slot int) error {
+	n.dropSlot(slot)
+	return nil
+}
+
+// UnlinkSlot forgets the target of one slot and sends a kerchunk to
+// unlink_tg on that slot; the other slot stays tuned.
+func (n *Net) UnlinkSlot(_ context.Context, slot int) error {
+	if !n.dualSlot || (slot != 1 && slot != 2) {
+		return n.Unlink(context.Background())
+	}
+	n.dropSlot(slot)
 	if n.unlinkTG == 0 || !n.isReady() {
 		return nil
 	}
 	return n.kerchunkTo(n.unlinkTG, slot, false)
 }
+
+var _ network.SlotUnlinker = (*Net)(nil)

@@ -41,7 +41,7 @@ func (l LICH) parity() bool {
 	return false
 }
 
-// WithParity returns l with its parity bit set as MMDVMHost does.
+// WithParity returns l with its parity bit set as the usual hotspot software does.
 func (l LICH) WithParity() LICH {
 	if l.parity() {
 		return l | 1

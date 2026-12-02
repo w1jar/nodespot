@@ -4,7 +4,7 @@
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
-// N0CALL, node 1000 and *.example.net), signs in as admin/pass in the light theme and writes docs/images/manual/*.png
+// N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
 // (device scale factor 2, cropped to the card or element). When the UI changes, rerun this script, then
 // "make manual" to rebuild the PDF. Needs Playwright with Chromium (found in node_modules or the global node root) and web/node_modules.
 //
@@ -62,8 +62,8 @@ async function saveCard(page, name) {
 }
 
 async function newPage(browser, base, width = 1280, height = 1500) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'light' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'light'); } catch { /* ignore */ } });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'dark' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'dark'); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   await page.goto(base);
   return page;
@@ -151,13 +151,13 @@ try {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.0.7', candidate: '1.0.7', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.1.0', candidate: '1.1.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.0.7', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.1.0', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -202,6 +202,29 @@ try {
   await page.click('button:has-text("Prepare serial port")');
   await sleep(1500);
   await save(section(page, 'Interface'), 'pihat-serial-restart');
+  await page.context().close();
+
+  // ---- MMDVM hat: the modem card and the DMR dial plan card. The mock has no dial plan endpoint, so the page is given
+  // a placeholder answer for it (the card is the real UI; only the data is made up).
+  const mm = await mock(); servers.push(mm);
+  page = await newPage(browser, mm.url);
+  await sleep(1200); await login(page);
+  await page.route('**/api/dialplan', async (route) => {
+    if (route.request().method() !== 'GET') return route.fulfill({ status: 200, json: {} });
+    const rows = [['bm', 'BrandMeister', 9001, 0], ['tgif', 'TGIF', 9002, 0], ['dmr', 'DMR+', 9003, 0], ['ysf', 'YSF', 9004, 5], ['nxdn', 'NXDN', 9005, 5], ['p25', 'P25', 9006, 5], ['m17', 'M17', 9007, 5], ['allstar', 'ASL', 9008, 6], ['echolink', 'EchoLink', 9009, 6], ['echotest', 'Parrot', 9010, 0]];
+    return route.fulfill({ json: { plan: { switchIds: [1234568] }, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: true, analog: false,
+      modes: rows.map(([mode, title, code, digits]) => ({ mode, title, code, defaultCode: code, digits, prefix: 7 })) } });
+  });
+  await go(page, mm.url, '/settings/station/radio', 1500);
+  await page.selectOption('select >> nth=0', { label: 'MMDVM hat (DMR mode only)' }).catch(() => {});
+  await sleep(300);
+  await page.click('section[aria-label="Interface"] button:has-text("Save")').catch(() => {});
+  await sleep(1500);
+  await go(page, mm.url, '/settings/station/radio', 2500);
+  await page.fill('#rt-mm-rx', '438.8000'); await page.fill('#rt-mm-tx', '438.8000'); await page.evaluate(() => document.activeElement?.blur());
+  await save(section(page, 'Channel'), 'mmdvm-hat');
+  await save(section(page, 'MMDVM modem'), 'mmdvm-modem');
+  await save(page.locator('[data-testid=dialplan-card]'), 'dialplan-card');
   await page.context().close();
 } finally {
   await browser.close();

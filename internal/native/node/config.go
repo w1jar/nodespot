@@ -30,6 +30,11 @@ type Config struct {
 	Version int                      `json:"version"`
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
+	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
+	// that switch modes, dial prefixes and the unlink talkgroup. Empty is the
+	// default plan. Saved dial prefixes and unlink talkgroups of the older
+	// per-mode settings are moved here when the config is loaded.
+	DialPlan mode.DialPlan `json:"dialPlan,omitzero"`
 }
 
 // Station is everything about the station that is not a mode.
@@ -50,6 +55,8 @@ type Station struct {
 	// AudioTuned records that the receive audio was tuned (or the reminder
 	// dismissed) for one radio interface. The node sets it; see AudioTuned.
 	AudioTuned *AudioTuned `json:"audioTuned,omitempty"`
+	// Display is the optional I2C OLED; see DisplayConfig.
+	Display *DisplayConfig `json:"display,omitempty"`
 }
 
 // AudioTuned remembers that the node's receive audio has been tuned: by
@@ -116,7 +123,7 @@ type Selection struct {
 // RadioConfig is the radio: which USB interface preset it is, the pins of
 // the sound chip and, when the interface has an SA818 module, its channel.
 type RadioConfig struct {
-	// Preset is "shari-usb", "shari-pihat", "sa818", "uri" or "none"; the
+	// Preset is "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none"; the
 	// old "shari" is read as "shari-usb". Missing means the SA818 radio
 	// board detection guesses, otherwise none (the behavior before presets
 	// existed).
@@ -168,6 +175,8 @@ type RadioConfig struct {
 	// SA818Tail is the SA818's tail tone: true opens it, false closes it.
 	// Unset sends nothing and leaves the module's own setting.
 	SA818Tail *bool `json:"sa818Tail,omitempty"`
+	// MMDVM is the MMDVM modem, used with the mmdvm preset.
+	MMDVM *MMDVMConfig `json:"mmdvm,omitempty"`
 }
 
 // SA818Filter is the SA818's three audio filters (AT+SETFILTER=emphasis,
@@ -529,6 +538,11 @@ func (c *Config) Normalize() {
 	for _, s := range []*string{&r.Preset, &r.COSSource, &r.CTCSSSource} {
 		*s = strings.ToLower(strings.TrimSpace(*s))
 	}
+	if r.MMDVM != nil {
+		r.MMDVM.Device = strings.TrimSpace(r.MMDVM.Device)
+		r.MMDVM.LegacySlot1, r.MMDVM.LegacySlot2 = nil, nil
+	}
+	c.Station.Display.normalize()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
 	// an older nodespot can still load the file.
 	r.SA818Port = sa818.NormalizePortChoice(r.SA818Port)
@@ -544,6 +558,10 @@ func (c *Config) Normalize() {
 			c.Modes[nk] = s
 		}
 	}
+	// The per-mode DMR dial prefix and unlink talkgroup of earlier builds are
+	// node-wide now: carried over once, so nothing changes on the air.
+	c.DialPlan.MigrateLegacy(c.Modes)
+	c.DialPlan = c.DialPlan.Compact()
 }
 
 // Validate checks the config and reports every problem in plain words.
@@ -578,6 +596,8 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("radio: %s must be 0 to 1", name))
 		}
 	}
+	errs = append(errs, r.MMDVM.validate()...)
+	errs = append(errs, st.Display.validate(&st.Radio)...)
 	if r.PTTGPIO < 0 || r.PTTGPIO > 4 {
 		errs = append(errs, errors.New("radio: PTT GPIO must be 1 to 4"))
 	} else if _, err := r.Interface(true); err != nil {
@@ -638,6 +658,9 @@ func (c *Config) Validate() error {
 		if _, ok := mode.Lookup(st.Active.Mode); !ok {
 			errs = append(errs, fmt.Errorf("active mode %q is not a known mode", st.Active.Mode))
 		}
+	}
+	for _, e := range c.DialPlan.Validate() {
+		errs = append(errs, fmt.Errorf("dial plan: %w", e))
 	}
 	names := make([]string, 0, len(c.Modes))
 	for n := range c.Modes {

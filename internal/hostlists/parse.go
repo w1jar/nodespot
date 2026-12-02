@@ -1,6 +1,7 @@
 package hostlists
 
 import (
+	"bytes"
 	"io"
 	"os"
 	"path/filepath"
@@ -15,6 +16,10 @@ import (
 // Max is the most items one list carries (the real lists hold roughly 1,300
 // DMR, 1,700 YSF, 500 P25, 450 NXDN and 170 M17 entries).
 const Max = 5000
+
+// MaxTG is the most items a talkgroup list carries (BrandMeister lists about
+// 1,900 and TGIF about 3,300).
+const MaxTG = 20000
 
 var (
 	reHost  = regexp.MustCompile(`^[A-Za-z0-9.-]{1,253}$`)
@@ -181,12 +186,14 @@ func parse(mode string, data []byte) []Item {
 		return ParseTG(data, "P25")
 	case "m17":
 		return ParseM17(data)
+	case ModeBMTG, ModeTGIFTG:
+		return ParseTalkgroups(data)
 	default:
 		return ParseTG(data, "NXDN")
 	}
 }
 
-// BMMasters picks the BrandMeister masters out of a parsed DMR list (Pi-Star
+// BMMasters picks the BrandMeister masters out of a parsed DMR list (the host file
 // names them BM_<id>_<Country_or_Region>, for example BM_3104_United_States)
 // and returns them sorted by master id. Value is the host name, Name the label
 // "3104 – United States". The Homebrew port the file carries is not used by
@@ -242,6 +249,36 @@ func OtherDMRMasters(items []Item) []Item {
 	return out
 }
 
+// IsBMHost reports whether host is the address of a BrandMeister entry (name
+// starting BM_) of a parsed DMR list. Host names compare case-insensitively.
+func IsBMHost(items []Item, host string) bool {
+	host = strings.TrimSpace(host)
+	if host == "" {
+		return false
+	}
+	for _, it := range items {
+		if strings.HasPrefix(it.Name, "BM_") && (strings.EqualFold(it.Address, host) || strings.EqualFold(it.Value, host)) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsBMHostFile is IsBMHost over the downloaded DMR list in dir; false when the
+// file is missing or unreadable.
+func IsBMHostFile(dir, host string) bool {
+	f, err := os.Open(filepath.Join(dir, files["dmr"]))
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, MaxFile))
+	if err != nil {
+		return false
+	}
+	return IsBMHost(ParseDMR(data), host)
+}
+
 // TGIFMaster is the first TGIF entry (name starting TGIF, any case) of a parsed
 // DMR list. Only its address and port are used: the password of a TGIF master is
 // the operator's own, never the list's.
@@ -271,4 +308,60 @@ func TGIFFromFile(dir, fallbackHost string, fallbackPort int) (string, int) {
 		return it.Address, it.Port
 	}
 	return fallbackHost, fallbackPort
+}
+
+// LookupFile reads the downloaded list of mode ("ysf", "nxdn", "p25" or
+// "m17") in dir and returns the reflector whose value is value: a YSF
+// reflector ID, an NXDN or P25 talkgroup, or an M17 reflector name. Numbers
+// compare as numbers, so "00010" finds NXDN TG 10. An M17 value may carry a
+// module ("M17-123 B"): the lookup uses the name without it, and the Item
+// returned is the list's entry (Value "M17-123"). ok is
+// false when the file is missing or unreadable, or has no such entry. The
+// node daemon uses it to resolve a reflector dialed from a DMR radio; it
+// only reads the files the web app keeps.
+func LookupFile(dir, mode, value string) (Item, bool) {
+	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
+		return Item{}, false
+	}
+	data, err := readFile(filepath.Join(dir, files[mode]))
+	if err != nil {
+		return Item{}, false
+	}
+	if mode == "m17" {
+		f := strings.Fields(value)
+		if len(f) == 0 {
+			return Item{}, false
+		}
+		name := strings.ToUpper(f[0])
+		for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+			if it.Value == name {
+				return it, true
+			}
+		}
+		return Item{}, false
+	}
+	want := strings.TrimLeft(strings.TrimSpace(value), "0")
+	for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+		if strings.TrimLeft(it.Value, "0") == want && want != "" {
+			return it, true
+		}
+	}
+	return Item{}, false
+}
+
+// NamesFile lists the values (M17 designators like "M17-123") of the host
+// list file of mode in dir, or nil when it is missing or unreadable.
+func NamesFile(dir, mode string) []string {
+	if mode != "ysf" && mode != "nxdn" && mode != "p25" && mode != "m17" {
+		return nil
+	}
+	data, err := readFile(filepath.Join(dir, files[mode]))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, it := range parse(mode, bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))) {
+		out = append(out, it.Value)
+	}
+	return out
 }

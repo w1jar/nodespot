@@ -31,6 +31,10 @@ const (
 	NXDN     = "nxdn"
 	M17      = "m17"
 	EchoTest = "echotest" // local echo test, no network
+	// RFOnly is the pseudo mode name of an RF call heard while no mode is
+	// selected: it is shown (Via "rf", Talker.NoMode) and nothing is passed
+	// on. It is not a mode the operator can select.
+	RFOnly = "rf"
 )
 
 // Target is where a mode connects: a node number (AllStar), a callsign,
@@ -69,12 +73,21 @@ const (
 
 // Talker is who is talking on the network now (or was, in Heard).
 type Talker struct {
-	Callsign string    `json:"callsign,omitempty"`
-	Name     string    `json:"name,omitempty"`
-	Place    string    `json:"place,omitempty"`
-	ID       uint32    `json:"id,omitempty"`     // DMR or NXDN radio id, when the network sends one
-	Target   string    `json:"target,omitempty"` // talkgroup or room the call is on
-	Since    time.Time `json:"since"`
+	Callsign string `json:"callsign,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Place    string `json:"place,omitempty"`
+	ID       uint32 `json:"id,omitempty"`     // DMR or NXDN radio id, when the network sends one
+	Target   string `json:"target,omitempty"` // talkgroup or room the call is on
+	// Via is "rf" when the talker is on this node's own radio (a handheld
+	// on the MMDVM modem) and empty when the network sent the call. Slot is
+	// the DMR slot of an RF call, and of a network call on a mode that runs
+	// on both slots of a duplex hat (Status.Slots).
+	Via  string `json:"via,omitempty"`
+	Slot int    `json:"slot,omitempty"`
+	// NoMode is true for an RF call heard while no mode is selected: it is
+	// shown, but not passed on.
+	NoMode bool      `json:"noMode,omitempty"`
+	Since  time.Time `json:"since"`
 }
 
 // EventKind says what an Event reports.
@@ -172,9 +185,23 @@ type Status struct {
 	Since  time.Time `json:"since,omitempty"` // when State was entered
 	// Detail is a short line about the login or link ("TG 91", "logged in
 	// to the directory").
-	Detail string  `json:"detail,omitempty"`
-	Error  string  `json:"error,omitempty"` // why the last attempt failed
+	Detail string `json:"detail,omitempty"`
+	Error  string `json:"error,omitempty"` // why the last attempt failed
+	// Note is a remark that is not an error: a call the mode did not pass
+	// on and why ("TG 91 is static on TS1; not sent on TS2"). The mode
+	// clears it on the next call or tune that goes through.
+	Note string `json:"note,omitempty"`
+	// Talker is who is talking now; with two calls at once (one per slot,
+	// Talkers) the one that started last.
 	Talker *Talker `json:"talker,omitempty"`
+	// Talkers: every current talker, one per slot, on a mode that runs on
+	// both slots of a duplex hat (set only then, and only while someone
+	// talks). Ordered by slot.
+	Talkers []Talker `json:"talkers,omitempty"`
+	// Slots: the two slots of a DMR mode that runs on both slots of a
+	// duplex hat, each with its own tune (set only for such a mode).
+	// Target is then the slot tuned last.
+	Slots []SlotStatus `json:"slots,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
 	// Inbound: the listener for incoming links (AllStar, when turned on).
@@ -187,6 +214,20 @@ type Status struct {
 	Levels *audio.Report `json:"levels,omitempty"`
 }
 
+// SlotStatus is one slot of a DMR mode that runs on both slots of a duplex
+// hat: its own target (nil: not linked on this slot), state, detail line and
+// talker.
+type SlotStatus struct {
+	Slot   int     `json:"slot"`
+	Target *Target `json:"target,omitempty"`
+	// State is the mode's state for a linked slot (connecting, connected,
+	// error), and ready (or starting, before the login) for a slot that is
+	// not linked.
+	State  State   `json:"state"`
+	Detail string  `json:"detail,omitempty"`
+	Talker *Talker `json:"talker,omitempty"`
+}
+
 // Heard is one finished (or, with a zero End, ongoing) call, in the one
 // format the node keeps for every mode.
 type Heard struct {
@@ -196,6 +237,8 @@ type Heard struct {
 	Place    string        `json:"place,omitempty"`
 	ID       uint32        `json:"id,omitempty"`
 	Target   string        `json:"target,omitempty"`
+	Via      string        `json:"via,omitempty"` // "rf": heard on the node's own radio
+	Slot     int           `json:"slot,omitempty"`
 	Start    time.Time     `json:"start"`
 	End      time.Time     `json:"end,omitempty"`
 	Duration time.Duration `json:"durationNs,omitempty"`

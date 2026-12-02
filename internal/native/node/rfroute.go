@@ -1,0 +1,525 @@
+package node
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
+	"github.com/w1jar/nodespot/internal/native/mode/echotest"
+	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// dmrHat is true when the modem runs DMR.
+func (e *Engine) dmrHat() bool {
+	return e.o.ModemConfig.HatMode == "" || e.o.ModemConfig.HatMode == HatDMR
+}
+
+// envFor is the environment of mode name under c: env, plus RFBothSlots
+// when the mode is a DMR network on a duplex hat: the selected mode owns the
+// radio and gets both of its slots.
+func (e *Engine) envFor(c *Config, name string) mode.Env {
+	env := e.env(c)
+	env.RFBothSlots = e.bothSlots(c, name, env)
+	if env.RFBothSlots {
+		env.RFSlot = dv.OnlySlot(c.Modes[name])
+	}
+	return env
+}
+
+// hatFor is the MMDVM hat's details for the Homebrew login: set when the
+// radio preset is mmdvm and a receive frequency is configured. The
+// frequencies are the configured ones, without the board offsets; a simplex
+// hat (or no transmit frequency) transmits on the receive frequency.
+func (e *Engine) hatFor(c *Config) mode.Hat {
+	r := c.Station.Radio
+	if radio.Canonical(radio.Preset(r.Preset)) != radio.PresetMMDVM {
+		return mode.Hat{}
+	}
+	s := r.MMDVM.Resolved()
+	if s.RXFreqHz == 0 {
+		return mode.Hat{}
+	}
+	h := mode.Hat{Set: true, RXHz: s.RXFreqHz, TXHz: s.TXFreqHz, ColorCode: s.ColorCode, PowerPct: -1}
+	if !s.Duplex || h.TXHz == 0 {
+		h.TXHz = h.RXHz
+	}
+	if r.MMDVM != nil && r.MMDVM.RFPower != nil {
+		h.PowerPct = min(max(s.RFPower, 0), 99)
+	}
+	return h
+}
+
+func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
+	if name == mode.BM && mode.BMConnection(env, c.Modes[name]) != mode.ConnHomebrew {
+		return false // Rewind carries one talkgroup on one slot
+	}
+	if e.o.RF == nil || !IsDMRNet(name) || !e.dmrHat() || len(e.o.RF.Slots()) != 2 {
+		return false
+	}
+	return true
+}
+
+// IsDMRNet reports whether a mode is a DMR network (one that carries a
+// DMR radio's AMBE frames as they are).
+func IsDMRNet(d string) bool { return d == mode.BM || d == mode.TGIF || d == mode.DMR }
+
+// RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat with the plain
+// codec: the radio's DMR frames are recorded and played back as they came,
+// with no vocoder (rf.Parrot). Any other codec is a transcoding test through
+// the software AMBE vocoder (RadioDMRVocoder).
+const RadioDMRReplay = "DMR"
+
+// parrotCodec is the codec setting of the Parrot in c (plain by default).
+func parrotCodec(c *Config) string { return echotest.CodecOf(c.Modes[mode.EchoTest]) }
+
+// parrotVocoder reports whether the Parrot of c, on a DMR hat, runs the
+// radio's frames through the software AMBE vocoder: any codec but plain.
+func (e *Engine) parrotVocoder(c *Config) bool {
+	return e.parrotRadio(mode.EchoTest) && parrotCodec(c) != echotest.CodecPlain
+}
+
+// parrotRadio reports whether a DMR radio on the hat reaches mode name as
+// frames the Parrot records and replays (rf.Parrot): the hat speaks DMR and
+// the mode is Parrot.
+func (e *Engine) parrotRadio(name string) bool {
+	return e.o.RF != nil && e.dmrHat() && name == mode.EchoTest
+}
+
+// IsReflectorMode reports whether a mode is a YSF or NXDN reflector client,
+// which a DMR radio can use (see rf.Reflector).
+func IsReflectorMode(d string) bool { return d == mode.YSF || d == mode.NXDN }
+
+// reflectorRadio reports whether a DMR radio on the hat reaches mode name
+// through DMR calls repacked for its reflectors (rf.Reflector): the hat
+// speaks DMR and the mode is YSF or NXDN. With a YSF or NXDN hat the mode
+// carries the radio's own frames and nothing is repacked.
+func (e *Engine) reflectorRadio(name string) bool {
+	return e.o.RF != nil && e.dmrHat() && IsReflectorMode(name)
+}
+
+// RadioDMRRepacked is ModeInfo.Radio of YSF and NXDN on a DMR hat.
+const RadioDMRRepacked = "DMR, repacked"
+
+// ModeInfo.Radio of ASL, EchoLink, P25 and M17 on a DMR hat: the radio's
+// AMBE frames are decoded to audio and the mode's audio is encoded back with
+// the software AMBE vocoder (rf.Bridge). P25 and M17 code the audio a second
+// time (IMBE, Codec2), so the call goes through two vocoders.
+const (
+	RadioDMRVocoder    = "DMR, via vocoder"
+	RadioDMRTranscoded = "DMR, transcoded"
+)
+
+// IsBridgeMode reports whether a DMR radio can use mode name through the
+// software AMBE vocoder (see rf.Bridge): ASL, EchoLink, P25 and M17.
+func IsBridgeMode(d string) bool {
+	return d == mode.AllStar || d == mode.EchoLink || d == mode.P25 || d == mode.M17
+}
+
+// IsTranscodedMode reports whether a bridged mode codes the audio again
+// (P25 IMBE, M17 Codec2), so a DMR radio's call passes two vocoders.
+func IsTranscodedMode(d string) bool { return d == mode.P25 || d == mode.M17 }
+
+// bridgedRadio reports whether a DMR radio on the hat reaches mode name as
+// audio through the software AMBE vocoder (rf.Bridge).
+func (e *Engine) bridgedRadio(name string) bool {
+	return e.o.RF != nil && e.dmrHat() && IsBridgeMode(name)
+}
+
+// radioText is ModeInfo.Radio of mode name, and the warning that goes with
+// it, for a DMR radio on the hat.
+func (e *Engine) radioText(name string, c *Config) (text, warning string) {
+	switch {
+	case e.parrotRadio(name) && e.parrotVocoder(c):
+		return RadioDMRVocoder, ""
+	case e.parrotRadio(name):
+		return RadioDMRReplay, ""
+	case e.reflectorRadio(name):
+		return RadioDMRRepacked, ""
+	case e.bridgedRadio(name) && IsTranscodedMode(name):
+		return RadioDMRTranscoded, TranscodeWarning(name)
+	case e.bridgedRadio(name):
+		return RadioDMRVocoder, ""
+	}
+	return "", ""
+}
+
+// TranscodeWarning is the quality warning for a DMR radio on P25 or M17.
+func TranscodeWarning(name string) string {
+	switch name {
+	case mode.P25:
+		return "A DMR radio reaches P25 through two vocoders, which loses audio quality. Use a P25 radio for the best audio."
+	case mode.M17:
+		return "A DMR radio reaches M17 through two vocoders, which loses audio quality. Use an M17 radio for the best audio."
+	}
+	return ""
+}
+
+// ambeVocoder is the software AMBE vocoder the bridge uses: Options.AMBE, or
+// one client shared by every bridge, at the configured address.
+func (e *Engine) ambeVocoder() vocoder.AMBE {
+	if e.o.AMBE != nil {
+		return e.o.AMBE
+	}
+	e.mu.Lock()
+	a := e.cfg.Station.Advanced
+	e.mu.Unlock()
+	addr := a.MD380
+	if addr == "" {
+		addr = dv.DefaultMD380
+	}
+	timeout := time.Duration(a.MD380TimeoutMS) * time.Millisecond
+	e.ambeMu.Lock()
+	defer e.ambeMu.Unlock()
+	if e.ambeOwn == nil {
+		e.ambeOwn = vocoder.NewMD380(addr, timeout)
+	} else {
+		e.ambeOwn.Reconfigure(addr, timeout)
+	}
+	return e.ambeOwn
+}
+
+// closeAMBE closes the vocoder client the engine made.
+func (e *Engine) closeAMBE() {
+	e.ambeMu.Lock()
+	own := e.ambeOwn
+	e.ambeOwn = nil
+	e.ambeMu.Unlock()
+	if own != nil {
+		_ = own.Close()
+	}
+}
+
+// syncRF links the RF endpoint's slots to the active mode in (nil: none).
+// The selected mode owns the radio: a mode that carries the modem's frames
+// (the DMR networks on a DMR hat) gets RF calls, on both slots of a duplex
+// hat when it runs on both (Env.RFBothSlots; one connection, calls split by
+// slot) and on the one slot of a simplex hat. YSF and NXDN on a DMR hat get
+// them through rf.Reflector, on the same one slot (slot 2 of a duplex hat).
+// ASL, EchoLink, P25 and M17 on a DMR hat get them through rf.Bridge (the
+// software AMBE vocoder), on that same slot. The Parrot on a DMR hat gets
+// them through rf.Parrot, which replays the frames with no vocoder, on the
+// slot each call came in on. Any other mode cannot take them: RF calls are
+// dropped, and the note says why.
+//
+// The slot of a mode on one slot is its Timeslot setting (default 2; see
+// radioSlot): a duplex hat links the mode to that slot, and a simplex hat
+// marks the calls it sends with it (direct mode TS1 or TS2, pushed to the
+// modem here on every mode change and settings save). Called with opMu
+// (Close calls it with nil).
+func (e *Engine) syncRF(in *instance) {
+	if e.o.RF == nil {
+		return
+	}
+	slots := e.o.RF.Slots()
+	if len(slots) == 0 {
+		return
+	}
+	want := e.radioSlot(in)
+	if m, ok := e.o.Modem.(interface{ SetMarkSlot(int) }); ok {
+		m.SetMarkSlot(want)
+	}
+	// The slot the mode is linked to: its Timeslot when the endpoint has
+	// it, else the last slot (the only one of a simplex modem).
+	slot := slots[len(slots)-1]
+	if slices.Contains(slots, want) {
+		slot = want
+	}
+	note := ""
+	var fm mode.FrameMode
+	frames := e.o.ModemConfig.RFFrames()
+	pick := "select a mode that carries the same voice frames"
+	if e.dmrHat() {
+		pick = "select BrandMeister, TGIF or another DMR network"
+	}
+	hint := " " + strings.ToUpper(pick[:1]) + pick[1:] + "."
+	bridge := in != nil && e.bridgedRadio(in.name)
+	parrot := in != nil && e.parrotRadio(in.name)
+	e.bridged.Store(bridge || parrot) // their audio goes to the DMR radio, not the analog one
+	if in != nil && !bridge && !parrot {
+		var ok bool
+		if fm, ok = in.m.(mode.FrameMode); !ok {
+			note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames." + hint
+			fm = nil
+		}
+	}
+	// One mode on every slot of the endpoint. A mode that runs on both
+	// slots is split into one view per slot; any other gets its Timeslot
+	// (default 2; the only slot of a simplex modem) and the rest stay unlinked.
+	have := fm != nil || bridge || parrot // a mode is linked to the radio
+	both := (parrot || fm != nil && !bridge && in != nil && in.env.RFBothSlots) && len(slots) == 2
+	refl := fm != nil && in != nil && e.reflectorRadio(in.name)
+	key := ""
+	if have {
+		key = fmt.Sprintf("%p|%t|%t|%t|%t|%d", in, both, refl, bridge, parrot, slot)
+		if parrot {
+			key += "|" + echotest.CodecOf(in.settings) // a codec change builds a new Parrot
+		}
+		if refl || bridge {
+			p, u := e.dialFor(in.name) // a changed dial plan builds a new one
+			key += fmt.Sprintf("|%d|%d", p, u)
+		}
+	}
+	if key == "" || key != e.rfKey {
+		for _, n := range slots {
+			_ = e.o.RF.Link(n, nil)
+		}
+		e.bridgeRF.Store(nil) // the old bridge is gone; bridge() sets the new one
+		if refl {
+			fm = e.reflector(in, fm, slot)
+		}
+		if bridge {
+			fm = e.bridge(in, slot)
+		}
+		if parrot {
+			fm = e.parrot(in)
+		}
+		views := map[int]mode.FrameMode{slot: fm}
+		if both {
+			views = map[int]mode.FrameMode{}
+			for i, v := range rf.Share(fm, slots) {
+				views[slots[i]] = v
+			}
+		}
+		linkErr := error(nil)
+		for _, n := range slots {
+			if v, ok := views[n]; ok && v != nil {
+				if err := e.o.RF.Link(n, v); err != nil && linkErr == nil {
+					linkErr = err
+				}
+			}
+		}
+		e.rfKey = key
+		if linkErr != nil {
+			e.rfKey = ""
+			if in != nil && note == "" {
+				note = "RF calls are not passed to " + in.name + ": it does not carry " + frames + " frames (" + linkErr.Error() + ")." + hint
+			}
+		}
+	}
+	// With no mode selected the endpoint still shows an RF call as a
+	// talker (nothing is sent); with a mode that cannot carry it, it only
+	// drops the call.
+	blocked := ""
+	if in != nil && !have {
+		blocked = in.name
+	}
+	if u, ok := e.o.RF.(interface{ SetUnlinked(blocked, hint string) }); ok {
+		u.SetUnlinked(blocked, pick)
+	}
+	e.setRFNote(note)
+}
+
+// radioSlot is the Timeslot of mode in for a DMR radio on the hat: the mode's
+// "slot" setting, 1 or 2, default 2 (the hotspot convention). BrandMeister has
+// no such setting and uses 2; no mode at all too.
+func (e *Engine) radioSlot(in *instance) int {
+	if in == nil {
+		return mode.DefaultRadioSlot
+	}
+	return mode.RadioSlot(in.settings)
+}
+
+func (e *Engine) setRFNote(note string) {
+	e.mu.Lock()
+	changed := e.rfNote != note
+	e.rfNote = note
+	e.mu.Unlock()
+	if note != "" && changed {
+		e.log.Info("rf: " + note)
+	}
+}
+
+// rfNoteText is why RF calls are dropped now, or "".
+func (e *Engine) rfNoteText() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.rfNote
+}
+
+// reflector wraps YSF or NXDN mode in, which carries the radio's frames as
+// fm, for a DMR radio on slot (see rf.Reflector).
+func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.FrameMode {
+	c := rf.ReflectorConfig{Mode: fm, Slot: slot, Link: e.linker(in), Unlink: e.unlinker(in),
+		IDOf: e.o.CallerID, Logger: e.log}
+	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
+	e.mu.Lock()
+	c.StationID = e.cfg.Station.DMRID
+	e.mu.Unlock()
+	if look := e.o.Callers; look != nil {
+		c.CallOf = func(id uint32) string {
+			if p, ok := look(id, ""); ok {
+				return p.Callsign
+			}
+			return ""
+		}
+	}
+	return rf.NewReflector(c)
+}
+
+// bridge wraps audio mode in for a DMR radio on slot (see rf.Bridge).
+func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
+	e.mu.Lock()
+	lv := bridgeLevels(e.params)
+	e.mu.Unlock()
+	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
+		DialDigits: mode.DialDigits(in.name),
+		Target:     e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
+		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, Logger: e.log}
+	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
+	e.mu.Lock()
+	c.StationID = e.cfg.Station.DMRID
+	e.mu.Unlock()
+	if look := e.o.Callers; look != nil {
+		c.CallOf = func(id uint32) string {
+			if p, ok := look(id, ""); ok {
+				return p.Callsign
+			}
+			return ""
+		}
+	}
+	b := rf.NewBridge(c)
+	e.bridgeRF.Store(b)
+	return b
+}
+
+// parrot wraps the Parrot mode in, for a DMR radio (see rf.Parrot). Its
+// length cap, playback delay and codec are the mode's own.
+func (e *Engine) parrot(in *instance) mode.FrameMode {
+	delay, err := in.settings.Int(echotest.KeyDelay, int(echotest.DefaultDelay/time.Millisecond))
+	if err != nil || delay < 0 {
+		delay = int(echotest.DefaultDelay / time.Millisecond)
+	}
+	e.mu.Lock()
+	id := e.cfg.Station.DMRID
+	e.mu.Unlock()
+	codec := echotest.CodecOf(in.settings)
+	var ambe vocoder.AMBE
+	if codec != echotest.CodecPlain {
+		ambe = e.ambeVocoder() // a transcoding test; plain needs none
+	}
+	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: codec, AMBE: ambe,
+		Delay: time.Duration(delay) * time.Millisecond, StationID: id, Callsign: echotest.Callsign, Logger: e.log})
+}
+
+// dialTarget maps a number dialed on the radio to a target of mode in: the
+// mode's own list first, then (P25, M17) the downloaded host lists, else the
+// bare target, which the mode resolves itself.
+func (e *Engine) dialTarget(in *instance) func(uint32) (mode.Target, error) {
+	return func(n uint32) (mode.Target, error) {
+		var t mode.Target
+		var err error
+		if in.name == mode.M17 {
+			t, err = mode.DialM17(n, e.m17Designators(in))
+		} else {
+			t, err = mode.DialTarget(in.name, n)
+		}
+		if err != nil {
+			return t, err
+		}
+		if r, ok := in.settings.Reflector(t.ID); ok {
+			return r, nil
+		}
+		if (in.name == mode.P25 || in.name == mode.M17) && e.o.Reflectors != nil {
+			if r, ok := e.o.Reflectors(in.name, t.ID); ok {
+				if r.ID == "" {
+					r.ID = t.ID
+				}
+				return r, nil
+			}
+		}
+		return t, nil
+	}
+}
+
+// m17Designators lists the M17 reflectors the node knows: the mode's own
+// list and the downloaded host list.
+func (e *Engine) m17Designators(in *instance) []string {
+	var out []string
+	for _, r := range in.settings.Reflectors {
+		out = append(out, r.ID)
+	}
+	if e.o.ReflectorNames != nil {
+		out = append(out, e.o.ReflectorNames(mode.M17)...)
+	}
+	return out
+}
+
+// targetLinker links mode in to t as a call from the radio does, and
+// remembers the tune like one made from the UI.
+func (e *Engine) targetLinker(in *instance) func(mode.Target) error {
+	return func(t mode.Target) error {
+		if err := in.m.Connect(e.ctx, t); err != nil {
+			return err
+		}
+		now := in.m.Status().Target
+		go e.retuned(in, now)
+		return nil
+	}
+}
+
+// linker links reflector mode in to a reflector number dialed on the radio.
+func (e *Engine) linker(in *instance) func(string) error {
+	link := e.targetLinker(in)
+	return func(ref string) error {
+		t, ok := e.reflectorTarget(in, ref)
+		if !ok {
+			return fmt.Errorf("%s reflector %s is not in the reflector list", strings.ToUpper(in.name), ref)
+		}
+		return link(t)
+	}
+}
+
+// unlinker unlinks reflector mode in, as a call to the unlink talkgroup from the radio does.
+func (e *Engine) unlinker(in *instance) func() error {
+	return func() error {
+		if err := in.m.Disconnect(e.ctx); err != nil {
+			return err
+		}
+		go e.retuned(in, nil)
+		return nil
+	}
+}
+
+// reflectorTarget finds reflector ref of mode in: in the mode's own
+// reflector list, else in the downloaded host lists (Options.Reflectors).
+func (e *Engine) reflectorTarget(in *instance, ref string) (mode.Target, bool) {
+	want := strings.TrimLeft(strings.TrimSpace(ref), "0")
+	if want == "" {
+		return mode.Target{}, false
+	}
+	for _, t := range in.settings.Reflectors {
+		if strings.EqualFold(strings.TrimLeft(strings.TrimSpace(t.ID), "0"), want) {
+			return t, true
+		}
+	}
+	if e.o.Reflectors == nil {
+		return mode.Target{}, false
+	}
+	id := want
+	if in.name == mode.YSF {
+		if n, err := strconv.Atoi(want); err == nil {
+			id = fmt.Sprintf("%05d", n)
+		}
+	}
+	t, ok := e.o.Reflectors(in.name, id)
+	if ok && t.ID == "" {
+		t.ID = id
+	}
+	return t, ok
+}
+
+// bridgeLevels are the analog audio settings (AGCs and static gains) as the
+// bridge uses them: the network to radio ones for the mode's audio to the
+// radio, the radio to network ones for the radio's audio to the mode.
+func bridgeLevels(p stepParams) rf.Levels {
+	return rf.Levels{
+		ToRadioAGC: p.modeAGC, ToRadioParams: p.txAGC, ToRadioGainDb: p.txGainDb,
+		FromRadioAGC: p.radioAGC, FromRadioParams: p.rxAGC, FromRadioGainDb: p.rxGainDb,
+	}
+}

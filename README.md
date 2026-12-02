@@ -4,7 +4,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 nodespot continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install nodespot fresh.
 
-nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board such as the SHARI USB (including the SHARI PiXX boards) or the SHARI PiHat (including the PiHat Neo and the Unistorm and 52Pi case versions), or another USB radio interface) and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk or AllStarLink 3 (ASL3) and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board such as the SHARI USB (including the SHARI PiXX boards) or the SHARI PiHat (including the PiHat Neo and the Unistorm and 52Pi case versions), or another USB radio interface; or an MMDVM hat, DMR mode only: a DMR handheld talks through it, in simplex or duplex, to the active mode, and the hat transmits only with Allow transmit on) and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk or AllStarLink 3 (ASL3) and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
 
 > nodespot is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
 
@@ -16,7 +16,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 - **Live dashboard** for every local node: links, keyed state (who is transmitting right now), connection time, mode, node information and the wider network, updated about once a second.
 - **Connect, disconnect, monitor and local monitor**, with permanent links and an optional "disconnect before connect" so you do not bridge two networks by accident.
-- **Modes page** (the Modes item in the top bar): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked. Pick a button to see that mode: status and who is calling, connect and disconnect with host-list or node search, the last tune, per-mode favorites (add, remove, move, connect, pin to the dashboard) and its settings in a collapsible section, with the AMBE vocoder install for the modes that need it. Making a mode active is an explicit button; connecting a target also activates it. Favorites pinned to the dashboard connect in one tap and switch the mode if needed. The old Settings > Modes routes redirect here (`/settings/modes/<mode>` opens `/modes?mode=<mode>`).
+- **Modes page** (the Modes item in the top bar): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR+, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked. Pick a button to see that mode: status and who is calling, connect and disconnect with host-list or node search, the last tune, per-mode favorites (add, remove, move, connect, pin to the dashboard) and its settings in a collapsible section, with the AMBE vocoder install for the modes that need it. Making a mode active is an explicit button; connecting a target also activates it. Favorites pinned to the dashboard connect in one tap and switch the mode if needed. The old Settings > Modes routes redirect here (`/settings/modes/<mode>` opens `/modes?mode=<mode>`).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
@@ -218,7 +218,7 @@ sudo apt remove nodespot     # keeps users and favorites in /var/lib/nodespot
 sudo apt purge nodespot      # also deletes them
 ```
 
-`apt purge` also deletes the config history (`/var/lib/nodespot-config-history`) and nodespot's digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
+`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`) and nodespot's digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
 
 ## Reporting bugs
 

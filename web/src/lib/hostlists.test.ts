@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { masterOptions, masterSearch, masterHint } from './hostlists.ts';
-import { MASTER_OTHER, splitAddress, masterChoice, masterAddress, masterPick, masterLabel, emptyListNote, masterListNote, listRows, whenText, refreshWait } from './hostlists.ts';
+import { MASTER_OTHER, splitAddress, masterChoice, masterAddress, masterPick, masterLabel, emptyListNote, masterListNote, listRows, whenText, refreshWait, tgListMode, tgName, tgLabel, tgSearch } from './hostlists.ts';
 import type { HostItem, HostListsStatus } from './types';
 
 const bm: HostItem[] = [
@@ -67,15 +67,15 @@ const st: HostListsStatus = {
   nodelist: { count: 100, updated: null, source: 'none', error: 'no nodelist URL configured' },
 };
 
-test('rows: ASL nodes first, then the five lists; a missing list is empty', () => {
+test('rows: ASL nodes first, then the lists; a missing list is empty', () => {
   const rows = listRows(st);
-  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17']);
+  assert.deepEqual(rows.map((r) => r.id), ['nodelist', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'bmtg', 'tgiftg']);
   assert.equal(rows[0].error, 'no nodelist URL configured');
   assert.equal(rows[1].count, 4);
   assert.equal(rows[2].error, 'download failed: HTTP 503');
   assert.equal(rows[3].count, 0);
   assert.deepEqual(listRows(null), []);
-  assert.equal(listRows({ lists: {} }).length, 5);
+  assert.equal(listRows({ lists: {} }).length, 7);
 });
 
 test('update time and the wait for the next manual refresh', () => {
@@ -110,4 +110,35 @@ test('the master hint names the list entry, or says a typed address is used as i
   assert.equal(masterHint('bm', 'bm2.example.net', bm), 'From the list: 3104 – United States');
   assert.equal(masterHint('bm', 'any.example.net:54007', bm), 'Not in the list: used as typed.');
   assert.equal(masterHint('dmr-other', 'dmr2.example.net:55555', other), 'From the list: Second master (dmr2.example.net:55555)');
+});
+
+const tgs = [
+  { value: '2', name: 'Cluster' }, { value: '91', name: 'World-wide' }, { value: '93', name: 'North America' }, { value: '910', name: 'Test Nine Ten' },
+  { value: '3100', name: 'USA' }, { value: '31665', name: 'Tac USA 91' },
+].map((o) => ({ ...o, address: '', port: 0 }));
+
+test('talkgroup lists: which list names a mode, and the name of a number', () => {
+  assert.equal(tgListMode('bm'), 'bmtg');
+  assert.equal(tgListMode('tgif'), 'tgiftg');
+  assert.equal(tgListMode('dmr'), '');
+  assert.equal(tgName(tgs, '91'), 'World-wide');
+  assert.equal(tgName(tgs, ' 091 '), 'World-wide');
+  assert.equal(tgName(tgs, 3100), 'USA');
+  assert.equal(tgName(tgs, '92'), '');
+  assert.equal(tgName(tgs, 'x'), '');
+  assert.equal(tgName([], '91'), '');
+  assert.equal(tgLabel(tgs[1]), '91 World-wide');
+});
+
+test('talkgroup search: digits match the number start, exact first; words match number or name', () => {
+  const v = (text: string) => tgSearch(tgs, text).map((o) => o.value);
+  assert.deepEqual(v('91'), ['91', '910', '31665']); // exact, then starts with, then the name
+  assert.deepEqual(v('31'), ['3100', '31665']);
+  assert.deepEqual(v('usa'), ['3100', '31665']);
+  assert.deepEqual(v('USA tac'), ['31665']);
+  assert.deepEqual(v('world'), ['91']);
+  assert.deepEqual(v('3100 usa'), ['3100']);
+  assert.deepEqual(v('777'), []); // a bare number that is not listed: the box still accepts it
+  assert.equal(v('').length, tgs.length);
+  assert.equal(tgSearch(tgs, '', 2).length, 2);
 });

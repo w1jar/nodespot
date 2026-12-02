@@ -38,8 +38,13 @@ type Schedule struct {
 	Enabled bool   `json:"enabled"`
 	// Mode is the node mode the schedule acts on, Target the node,
 	// talkgroup or reflector on it (a disconnect may leave it empty: any).
-	Mode       string     `json:"mode"`
-	Target     string     `json:"target"`
+	Mode   string `json:"mode"`
+	Target string `json:"target"`
+	// Slot is the DMR slot (1 or 2) of the target, for a DMR mode that keeps
+	// a talkgroup per slot (both slots of a duplex hat); 0 leaves it to the
+	// node (the slot used last). A mode with one target ignores it. A
+	// disconnect with a slot drops that slot's talkgroup only.
+	Slot       int        `json:"slot,omitempty"`
 	Action     string     `json:"action"`
 	Days       []int      `json:"days"`
 	Date       string     `json:"date"`
@@ -86,6 +91,9 @@ func (s *Schedule) Normalize() error {
 		if r < 0x20 || r == 0x7f {
 			return invalid("target has control characters")
 		}
+	}
+	if s.Slot < 0 || s.Slot > 2 {
+		return invalid("slot must be 1 or 2 (or none)")
 	}
 	switch s.Action {
 	case ActionConnect:

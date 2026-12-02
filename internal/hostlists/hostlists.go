@@ -57,8 +57,29 @@ const (
 	metaName = "meta.json"
 )
 
-// Modes are the accepted list modes, in display order.
+// Modes are the host lists (the host list files), in display order.
 var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17"}
+
+// Talkgroup lists: the descriptive names of the BrandMeister and TGIF
+// talkgroups ("91 World-wide"). They come from the networks' own JSON APIs,
+// not the base URL, are optional (a failure never fails a refresh and
+// never makes the retry quicker) and keep their last good copy like the rest.
+const (
+	ModeBMTG   = "bmtg"
+	ModeTGIFTG = "tgiftg"
+
+	// BMTalkgroupsURL and TGIFTalkgroupsURL are where the lists come from.
+	BMTalkgroupsURL   = "https://api.brandmeister.network/v2/talkgroup"
+	TGIFTalkgroupsURL = "https://api.tgif.network/dmr/talkgroups/json"
+)
+
+// TGModes are the talkgroup lists, after Modes in the status.
+var TGModes = []string{ModeBMTG, ModeTGIFTG}
+
+// allModes is Modes then TGModes.
+var allModes = append(append([]string{}, Modes...), TGModes...)
+
+func isTG(mode string) bool { return mode == ModeBMTG || mode == ModeTGIFTG }
 
 var files = map[string]string{
 	"dmr":  "DMR_Hosts.txt",
@@ -66,9 +87,12 @@ var files = map[string]string{
 	"p25":  "P25_Hosts.txt",
 	"nxdn": "NXDN_Hosts.txt",
 	"m17":  "M17_Hosts.txt",
+	// The talkgroup lists are kept as served (JSON).
+	ModeBMTG:   "BM_Talkgroups.json",
+	ModeTGIFTG: "TGIF_Talkgroups.json",
 }
 
-// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17.
+// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, bmtg, tgiftg.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -111,6 +135,11 @@ type Options struct {
 	RetryMin time.Duration
 	// OnChange is called after the status changed.
 	OnChange func()
+	// TGURLs overrides where the talkgroup lists are downloaded from (keys
+	// ModeBMTG, ModeTGIFTG). Without an entry the real URL is used, except
+	// when the base URL is overridden (a mirror, a test server): then
+	// the talkgroup list is not downloaded.
+	TGURLs map[string]string
 }
 
 // ListStatus is the state of one list.
@@ -140,6 +169,8 @@ type fileMeta struct {
 type loaded struct {
 	items []Item
 	etag  string
+	once  sync.Once
+	byNum map[string]string // talkgroup lists: number to name, built on first lookup
 }
 
 // Manager downloads the lists on a schedule and serves lookups from them.
@@ -210,6 +241,21 @@ func (m *Manager) baseURL() string {
 	return b
 }
 
+// tgURL is where the talkgroup list of mode is downloaded from; "" when it is
+// not (the base URL is overridden and the list has no URL of its own).
+func (m *Manager) tgURL(mode string) string {
+	if u := m.o.TGURLs[mode]; u != "" {
+		return u
+	}
+	if m.baseURL() != DefaultBaseURL {
+		return ""
+	}
+	if mode == ModeBMTG {
+		return BMTalkgroupsURL
+	}
+	return TGIFTalkgroupsURL
+}
+
 // load parses data into a list; it has to hold at least one entry.
 func load(mode string, data []byte) (*loaded, error) {
 	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
@@ -217,8 +263,12 @@ func load(mode string, data []byte) (*loaded, error) {
 	if len(items) == 0 {
 		return nil, errors.New("the list has no usable entries")
 	}
-	if len(items) > Max {
-		items = items[:Max]
+	limit := Max
+	if isTG(mode) {
+		limit = MaxTG
+	}
+	if len(items) > limit {
+		items = items[:limit]
 	}
 	sum := sha256.Sum256(data)
 	return &loaded{items: items, etag: hex.EncodeToString(sum[:8])}, nil
@@ -231,7 +281,7 @@ func (m *Manager) Load() {
 	if b, err := os.ReadFile(filepath.Join(m.o.Dir, metaName)); err == nil {
 		_ = json.Unmarshal(b, &meta)
 	}
-	for _, mode := range Modes {
+	for _, mode := range allModes {
 		data, err := readFile(m.path(mode))
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -252,6 +302,17 @@ func (m *Manager) Load() {
 		m.mu.Unlock()
 	}
 	m.changed()
+}
+
+func statRegular(p string) (os.FileInfo, error) {
+	fi, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	return fi, nil
 }
 
 func readFile(p string) ([]byte, error) {
@@ -347,7 +408,7 @@ func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	st := Status{Busy: m.busy, Lists: map[string]ListStatus{}}
-	for _, mode := range Modes {
+	for _, mode := range allModes {
 		ls := ListStatus{Error: m.errs[mode]}
 		if l := m.lists[mode]; l != nil {
 			ls.Entries = len(l.items)
@@ -475,7 +536,13 @@ func (m *Manager) Refresh(ctx context.Context) error {
 		// A refresh that got nothing does not count: the admin may try again
 		// at once (the network was down, say).
 		m.mu.Lock()
-		if len(m.errs) >= len(Modes) {
+		n := 0
+		for _, mode := range Modes { // the optional talkgroup lists do not count
+			if m.errs[mode] != "" {
+				n++
+			}
+		}
+		if n >= len(Modes) {
 			m.lastManual = time.Time{}
 		}
 		m.mu.Unlock()
@@ -507,7 +574,10 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		return err
 	}
 	var first error
-	for _, mode := range Modes {
+	for _, mode := range allModes {
+		if isTG(mode) && m.tgURL(mode) == "" {
+			continue
+		}
 		err := m.fetch(ctx, mode, force)
 		m.mu.Lock()
 		if err != nil {
@@ -516,7 +586,7 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 			delete(m.errs, mode)
 		}
 		m.mu.Unlock()
-		if err != nil && first == nil {
+		if err != nil && first == nil && !isTG(mode) {
 			first = fmt.Errorf("%s: %w", mode, err)
 		}
 		if ctx.Err() != nil {
@@ -538,7 +608,11 @@ func (m *Manager) fetch(ctx context.Context, mode string, force bool) error {
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.baseURL()+files[mode], nil)
+	u := m.baseURL() + files[mode]
+	if isTG(mode) {
+		u = m.tgURL(mode)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
 	}

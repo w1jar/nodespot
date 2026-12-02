@@ -9,8 +9,9 @@ Wants=network-online.target
 Type=simple
 User=nodespot-node
 Group=nodespot-node
-# The sound card (audio); the CM108 hidraw and the CH340 serial port get
-# group nodespot-node from 60-nodespot-node.rules. The Pi's own serial port
+# The sound card (audio); the CM108 hidraw, the CH340 serial port, the Pi's
+# PL011 UART (ttyAMA0, the MMDVM hat) and the I2C display get group
+# nodespot-node from 60-nodespot-node.rules. The Pi's own serial port
 # (/dev/serial0: ttyAMA0 or ttyS0; ttyAMA0 on a Pi 5), where the SHARI PiHat and Pi Zero board
 # have their SA818, is group dialout on Raspberry Pi OS.
 SupplementaryGroups=audio dialout
@@ -42,6 +43,7 @@ DeviceAllow=char-ttyUSB rw
 # virtual consoles. A missing ttyS0 is skipped with a warning.
 DeviceAllow=char-ttyAMA rw
 DeviceAllow=/dev/ttyS0 rw
+DeviceAllow=char-i2c rw
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

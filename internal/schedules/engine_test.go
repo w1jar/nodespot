@@ -111,33 +111,42 @@ type fakeLinker struct {
 
 func newFakeLinker() *fakeLinker { return &fakeLinker{links: map[string]string{}} }
 
-func (l *fakeLinker) Connect(_ context.Context, m, target string) error {
+// linkKey is "mode>target", with "@TS1" or "@TS2" for a slot.
+func linkKey(m, target string, slot int) string {
+	k := m + ">" + target
+	if slot != 0 {
+		k += fmt.Sprintf("@TS%d", slot)
+	}
+	return k
+}
+
+func (l *fakeLinker) Connect(_ context.Context, m, target string, slot int) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.calls = append(l.calls, fmt.Sprintf("connect %s>%s", m, target))
+	l.calls = append(l.calls, "connect "+linkKey(m, target, slot))
 	if l.err != nil {
 		return l.err
 	}
-	l.links[m+">"+target] = "linked"
+	l.links[linkKey(m, target, slot)] = "linked"
 	return nil
 }
-func (l *fakeLinker) Disconnect(_ context.Context, m, target string) error {
+func (l *fakeLinker) Disconnect(_ context.Context, m, target string, slot int) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.calls = append(l.calls, fmt.Sprintf("disconnect %s>%s", m, target))
+	l.calls = append(l.calls, "disconnect "+linkKey(m, target, slot))
 	if l.err != nil {
 		return l.err
 	}
-	delete(l.links, m+">"+target)
+	delete(l.links, linkKey(m, target, slot))
 	return nil
 }
-func (l *fakeLinker) Linked(m, target string) (bool, bool) {
+func (l *fakeLinker) Linked(m, target string, slot int) (bool, bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.unknown {
 		return false, false
 	}
-	_, ok := l.links[m+">"+target]
+	_, ok := l.links[linkKey(m, target, slot)]
 	return ok, true
 }
 

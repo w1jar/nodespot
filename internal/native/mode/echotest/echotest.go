@@ -130,15 +130,35 @@ func (m *Mode) Start(context.Context) error {
 	}
 	m.mu.Unlock()
 	m.SetTarget(&mode.Target{ID: "echo", Name: "Parrot"})
-	m.SetState(mode.StateConnected, "talk to hear yourself"+m.codecNote(), "")
+	m.SetState(mode.StateConnected, ReadyText(m.codec), "")
 	return nil
 }
 
-func (m *Mode) codecNote() string {
-	if m.codec == CodecPlain {
+func (m *Mode) codecNote() string { return CodecNote(m.codec) }
+
+// The status phrases of the echo test. The Parrot on a DMR hat (rf.Parrot)
+// uses them too, so both read the same.
+const (
+	// StatusRecording is the status while the radio's call is recorded.
+	StatusRecording = "recording…"
+	// StatusPlaying is the status while the playback runs.
+	StatusPlaying = "playing back"
+)
+
+// CodecNote is " (codec)" for a codec other than plain, else "".
+func CodecNote(codec string) string {
+	if codec == CodecPlain || codec == "" {
 		return ""
 	}
-	return " (" + m.codec + ")"
+	return " (" + codec + ")"
+}
+
+// ReadyText is the status while the Parrot waits for a transmission.
+func ReadyText(codec string) string { return "talk to hear yourself" + CodecNote(codec) }
+
+// RecordedText is the status after a recording of d.
+func RecordedText(d time.Duration, codec string) string {
+	return fmt.Sprintf("recorded %.1f s%s", float64(d/time.Millisecond)/1000, CodecNote(codec))
 }
 
 func (m *Mode) tick(ctx context.Context, d time.Duration) {
@@ -247,7 +267,7 @@ func (m *Mode) EndTx() {
 	m.mu.Unlock()
 
 	m.SetLevels(&rep)
-	m.SetState(mode.StateConnected, fmt.Sprintf("recorded %.1f s%s", float64(rep.DurationMs)/1000, m.codecNote()), "")
+	m.SetState(mode.StateConnected, RecordedText(time.Duration(rep.DurationMs)*time.Millisecond, m.codec), "")
 	go m.code(ctx, gen, frames)
 }
 

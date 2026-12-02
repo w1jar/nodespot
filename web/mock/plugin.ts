@@ -55,7 +55,9 @@ const stationVal = (f: Field) => (f.stationDefault && station[f.stationDefault] 
 const missingOf = (m: ModeDef) => m.fields.filter((f) => f.required && !(f.secret ? secrets[m.name]?.[f.key] : (values[m.name]?.[f.key] ?? f.default ?? '') !== '') && !stationVal(f));
 const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
-const tunes: Record<string, { target?: string; unlinked?: boolean }> = { bm: { target: '91' } };
+const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
+// With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
+const bothSlots = (name: string) => station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
 type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
@@ -106,6 +108,7 @@ const presets = [
   { name: 'shari-pihat', title: 'SHARI PiHat / Pi Zero', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
   { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
+  { name: 'mmdvm', title: 'MMDVM hat (DMR mode only)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). DMR mode only: the node receives from a handheld, and sends network calls over the hat when Allow transmit is on.', defaults: iface('mmdvm', false, {}) },
   { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
 ];
 const usbChip = radioPresent ? { chip: 'CM108B', usbId: '0d8c:0012', product: 'USB Audio Device' } : {};
@@ -136,6 +139,17 @@ const resolved = (): Record<string, any> => {
   const d = (presets.find((x) => x.name === name) ?? presets[presets.length - 1]!).defaults as Record<string, any>;
   if (!d.audio) return { ...d };
   return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818, sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port };
+};
+// The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
+let modemReopens = 0, piPrepared = false, i2cPrepared = false;
+const mockModem = () => {
+  const on = (station.radio as Record<string, any>).preset === 'mmdvm';
+  const base = { configured: on, running: on, connected: on, device: '/dev/serial0', baud: 115200, detectOnly: true, duplexCapable: false, duplex: true,
+    flags: { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false },
+    rxOverflows: 0, txOverflows: 0, space: [0, 0], reopens: modemReopens, naks: 0 };
+  if (!on) return base;
+  return { ...base, protocol: 1, description: 'MMDVM_HS-v1.6.1 20231115 14.7456MHz dual ADF7021 FW by AUTHORS. GitID #7e16099', board: 'MMDVM_HS', firmware: '1.6.1',
+    buildDate: '2023-11-15', duplexCapable: true, modes: ['dstar', 'dmr', 'ysf', 'p25', 'nxdn', 'pocsag', 'm17'], state: 'idle', space: [10, 25], lastStatus: new Date().toISOString() };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = 'allstar', target = '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
@@ -243,7 +257,7 @@ function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
-    ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}) } } : {}), ...(on ? { since } : {}),
+    ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
     ...(on && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
@@ -253,7 +267,7 @@ const modeList = (role: string) => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}),
   ...(role === 'admin' ? { fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {} } : {}),
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
-  ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target } } : {}), active: d.name === active, status: modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: d.name === active, status: modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -275,7 +289,9 @@ const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) |
 const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, location: c.place, ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
 const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.name, place: h.place, id: h.id, mode: h.mode, target: h.target }, h.mode);
 const nowCalling = () => ({
-  current: talker ? callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since)) : null,
+  // With no mode selected an RF call (the MMDVM hat) shows as "via RF" and is not passed on.
+  current: talker ? (active ? callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since))
+    : { ...callOf({ callsign: '', name: '', place: '', id: talker.id, mode: 'rf', target: '91' }, true, Date.parse(talker.since)), via: 'rf', slot: 2, noMode: true }) : null,
   recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => callOf(callFor(h), false, h.start, h.end)),
 });
 const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => enrich(h, h.mode)).map((h) => ({ mode: h.mode, callsign: h.callsign, name: h.name, place: h.place, ...(h.id ? { id: h.id } : {}), target: h.target, start: iso(h.start), ...(h.end ? { end: iso(h.end), durationNs: (h.end - h.start) * 1e6 } : {}) }));
@@ -340,10 +356,10 @@ export function mockApi(): Plugin {
   const event = (kind: string, extra: Record<string, unknown> = {}) => broadcast('nodeevent', () => ({ kind, mode: active, at: iso(now()), ...extra }));
 
   // The one active mode: select it, optionally connect a target (a connect takes a moment).
-  const selectMode = (mode: string, t?: string) => {
+  const selectMode = (mode: string, t?: string, slot?: number) => {
     active = mode; talker = null; cos = false;
     since = iso(now());
-    if (mode && t) tunes[mode] = { target: t };
+    if (mode && t) tunes[mode] = { target: t, ...(bothSlots(mode) ? { slot: slot === 1 ? 1 : slot === 2 ? 2 : tunes[mode]?.slot ?? 2 } : {}) };
     else if (mode && !tunes[mode]?.unlinked && tunes[mode]?.target) t = tunes[mode].target;
     if (!mode) { target = ''; state = 'idle'; } else if (t) { target = t; state = 'connecting'; setTimeout(() => { if (active === mode && target === t) { state = 'connected'; pushNode(); event('state', { state: 'connected' }); } }, 1200); } else if (mode === 'echotest') { target = ''; state = 'connected'; } else { target = ''; state = 'idle'; }
     pushNode();
@@ -363,8 +379,13 @@ export function mockApi(): Plugin {
       setInterval(() => {
         tick++;
         // A talker on the active mode for 8 s of every 30 s, once it is connected.
-        const want = active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || tick % 30 < 8);
-        if (want && !talker) {
+        const rfOnly = !active && nodeRunning && (station.radio as Record<string, any>).preset === 'mmdvm' && tick % 30 < 8;
+        const want = rfOnly || (active && state === 'connected' && nodeRunning && mockTalker !== 'local' && (mockTalker === 'remote' || tick % 30 < 8));
+        if (rfOnly && !talker) {
+          talker = { callsign: '', name: '', place: '', id: 1234567, since: iso(now()) };
+          heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now() });
+          event('talk_start', { talker });
+        } else if (want && !talker) {
           const pool = CALLERS.filter((c) => c.mode === active); const c = (mockTalker === 'remote' ? pool[pool.length - 1] : pool[tick % Math.max(1, pool.length)]) ?? CALLERS[0];
           talker = { callsign: c.callsign, name: c.name, place: c.place, id: c.id, since: iso(now()) }; cos = true;
           heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now() });
@@ -490,14 +511,14 @@ export function mockApi(): Plugin {
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
           sched.manual(`manual select ${mode || 'idle'} by ${user.username}`);
-          selectMode(mode, body.target ? String(body.target) : undefined); return json(res, 200, nodeJSON());
+          selectMode(mode, body.target ? String(body.target) : undefined, +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/connect' && m === 'POST') {
           if (!canOp) return forbid();
           if (!active) return err(res, 409, 'pick a mode first', 'no_mode');
           if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
           sched.manual(`manual connect ${body.target} by ${user.username}`);
-          selectMode(active, String(body.target)); return json(res, 200, nodeJSON());
+          selectMode(active, String(body.target), +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/disconnect' && m === 'POST') {
           if (!canOp) return forbid();
@@ -548,6 +569,41 @@ export function mockApi(): Plugin {
           const changes = serialPrepared ? [] : ['Switched off the login screen on the serial port.', "Turned on the Pi's serial port."];
           serialPrepared = true;
           return json(res, 200, { model: 'Raspberry Pi Zero 2 W Rev 1.0', method: 'raspi-config', changes, rebootNeeded: true, reasons: ['The Pi needs a restart to use the new settings.'] });
+        }
+        if (p === '/radio/modem' && m === 'GET') {
+          if (!isAdmin) return forbid();
+          return json(res, 200, mockModem());
+        }
+        if (p === '/radio/modem/reset' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
+          modemReopens++;
+          return json(res, 200, mockModem());
+        }
+        if (p === '/radio/device-check' && m === 'GET') {
+          if (!isAdmin) return forbid();
+          return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'], i2c: { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/i2c-1', exists: i2cPrepared, owner: 'root', group: 'i2c', mode: 'Dcrw-rw----', nodeAccess: i2cPrepared, configEnabled: i2cPrepared, address: '0x3c', found: i2cPrepared, rebootNeeded: false, problems: i2cPrepared ? [] : ['I2C is not turned on yet (Prepare I2C)'] }, nextion: { port: 'modem', modem: true, exists: true, hatPresent: true } });
+        }
+        if (p === '/display' && m === 'GET') {
+          if (!isAdmin) return forbid();
+          const d: Record<string, any> = (station as Record<string, any>).display ?? {};
+          return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
+        }
+        if (p === '/display/test' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          return json(res, 200, { ok: true, seconds: 10 });
+        }
+        if (p === '/display/prepare' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          const changes = i2cPrepared ? [] : ['Set dtparam=i2c_arm=on in config.txt', 'Added i2c-dev to /etc/modules'];
+          i2cPrepared = true;
+          return json(res, 200, { changes, rebootNeeded: changes.length > 0 });
+        }
+        if (p === '/radio/prepare' && m === 'POST') {
+          if (!isAdmin) return forbid();
+          const changes = piPrepared ? [] : ['Removed the serial console (console=serial0,115200) from cmdline.txt', 'Set enable_uart=1 and dtoverlay=disable-bt under [all] in config.txt', 'Stopped and disabled serial-getty@ttyAMA0.service'];
+          piPrepared = true;
+          return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', changes, units: [{ name: 'serial-getty@ttyAMA0.service', present: true, active: changes.length > 0, enabled: changes.length > 0, disabled: changes.length > 0 }, { name: 'hciuart.service', present: false, active: false, enabled: false, disabled: false }], rebootNeeded: changes.length > 0, reasons: changes.length ? ['The boot settings changed'] : [] });
         }
         if (p === '/radio/program' && m === 'POST') {
           if (!isAdmin) return forbid();
@@ -691,15 +747,16 @@ export function mockApi(): Plugin {
           if (m === 'POST') {
             if (!defOf(body.mode ?? '')) return err(res, 400, 'unknown mode', 'bad_request');
             if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
-            if (favs.some((f) => f.mode === body.mode && f.target === body.target)) return err(res, 409, 'already a favorite', 'conflict');
-            const f = { id: nextFav++, mode: body.mode, target: String(body.target).trim(), label: body.label || String(body.target), group: body.group || '', position: 99, pinned: false };
+            const slotOf = (v: unknown) => (+(v as number) === 1 ? 1 : 2);
+            if (favs.some((f) => f.mode === body.mode && f.target === body.target && slotOf((f as any).slot) === slotOf(body.slot))) return err(res, 409, 'already a favorite', 'conflict');
+            const f = { id: nextFav++, mode: body.mode, target: String(body.target).trim(), label: body.label || String(body.target), group: body.group || '', position: 99, pinned: false, ...(+body.slot === 1 || +body.slot === 2 ? { slot: +body.slot } : {}) } as any;
             favs.push(f); broadcast('favorites', sortedFavs); return json(res, 201, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null });
           }
         }
         if ((mm = /^\/favorites\/(\d+)$/.exec(p))) {
           if (!canOp) return forbid();
           const f = favs.find((x) => x.id === +mm![1]); if (!f) return err(res, 404, 'not found', 'not_found');
-          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
+          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; if (typeof body.slot === 'number') (f as any).slot = body.slot || undefined; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
           if (m === 'DELETE') { favs = favs.filter((x) => x !== f); broadcast('favorites', sortedFavs); return json(res, 204); }
         }
         if (p === '/lookup' && m === 'GET') {

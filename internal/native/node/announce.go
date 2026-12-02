@@ -1,0 +1,277 @@
+package node
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/prompts"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// After a mode switch the node says the new mode's name on the air (a short
+// spoken clip, see internal/native/prompts). Every switch that changes the
+// active mode asks for it once: Select (the web UI's Make active and the
+// schedules) and a mode switch from a DMR radio. Start, a config reload and a
+// mode's own restart do not. The setting is the dial plan's Announce.
+
+// announceWait is how long an announcement waits for the channel to be free
+// before it is skipped. A variable for tests.
+var announceWait = 5 * time.Second
+
+// holdWait is how long a notice or announcement waits for the slot: base plus
+// the RF hang and the rf package's guard after the radio's own call, which
+// these calls wait out before they key.
+func (e *Engine) holdWait(base time.Duration) time.Duration {
+	e.mu.Lock()
+	h := e.cfg.Station.Advanced.Hang()
+	e.mu.Unlock()
+	return base + h + rf.NoticeGuard
+}
+
+// radioReply is where a mode switch from a DMR radio is answered: the slot of
+// the call, the mode's code (the call's source) and the caller's ID.
+type radioReply struct {
+	slot     int
+	code, id uint32
+}
+
+// announcer is an RF link that can transmit a call of its own (rf.Endpoint).
+type announcer interface {
+	Announce(ctx context.Context, a rf.Announcement) error
+}
+
+// silentFrame reports whether a PCM frame is silent (every sample is zero or
+// nearly so).
+func silentFrame(f *audio.Frame) bool {
+	for _, v := range f {
+		if v > 8 || v < -8 {
+			return false
+		}
+	}
+	return true
+}
+
+// announceOn reports whether the setting is on.
+func (e *Engine) announceOn() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.DialPlan.AnnounceOn()
+}
+
+// announceSwitch asks for the spoken name of mode name after a switch to it.
+// For a switch from a radio r says where the radio is answered, and the
+// result tells whether the announcement is its answer (true: no silent
+// confirmation is needed; it falls back to one itself when it cannot play).
+// It never blocks: the clip plays on another goroutine, or in the audio step.
+func (e *Engine) announceSwitch(name string, r *radioReply) bool {
+	if !e.announceOn() {
+		return false
+	}
+	frames := prompts.Frames(name)
+	if len(frames) == 0 {
+		return false
+	}
+	if h := e.annHook; h != nil {
+		h(name, r)
+		return r != nil
+	}
+	switch {
+	case e.o.RF == nil:
+		e.queueSoundChip(name, frames)
+		return false
+	case !e.dmrHat():
+		e.annSkipOnce.Do(func() {
+			e.log.Info("announce: not played: the mode name is spoken on a DMR hat or a sound-chip radio only", "hat", e.o.ModemConfig.HatMode)
+		})
+		return false
+	}
+	if _, ok := e.o.RF.(announcer); !ok {
+		return false
+	}
+	if r != nil {
+		// The caller's goroutine is the switch's own, off opMu and the engine loop.
+		e.playHat(name, frames, r, nil)
+		return true
+	}
+	in := e.activeInstance()
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		e.playHat(name, frames, nil, in)
+	}()
+	return false
+}
+
+// hatCall is the call the announcement goes out as on a DMR hat.
+func (e *Engine) hatCall(r *radioReply, in *instance) (a rf.Announcement, ok bool) {
+	if r != nil {
+		// A private call from the mode's code to the caller.
+		return rf.Announcement{Slot: r.slot, Src: r.code, Dst: r.id, Private: true}, true
+	}
+	if in == nil || e.o.RF == nil {
+		return a, false
+	}
+	e.mu.Lock()
+	station := e.cfg.Station.DMRID
+	e.mu.Unlock()
+	slots := e.o.RF.Slots()
+	if len(slots) == 0 {
+		return a, false
+	}
+	// The mode's own timeslot, as syncRF links it.
+	slot := slots[len(slots)-1]
+	for _, s := range slots {
+		if s == e.radioSlot(in) {
+			slot = s
+		}
+	}
+	a.Slot = slot
+	src := station
+	if src == 0 {
+		src = e.dialPlan().Code(in.name)
+	}
+	a.Src = src
+	// A group call to the talkgroup the mode is linked to; a mode with no
+	// talkgroup (a reflector or a node) is told by a private call to the
+	// station's own ID, which the station's radio shows.
+	if t := in.m.Status().Target; t != nil && IsDMRNet(in.name) && !t.Private {
+		if tg, err := strconv.ParseUint(t.ID, 10, 32); err == nil && tg > 0 {
+			a.Dst = uint32(tg)
+			return a, true
+		}
+	}
+	if station == 0 {
+		return a, false
+	}
+	a.Src, a.Dst, a.Private = e.dialPlan().Code(in.name), station, true
+	return a, true
+}
+
+func (e *Engine) dialPlan() mode.DialPlan {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.DialPlan
+}
+
+// announceLeadIn is how many frames of silence (18 frames, 360 ms) start a hat
+// announcement, so the radio can lock on before the mode name begins.
+const announceLeadIn = 18
+
+// playHat sends the clip through the software AMBE vocoder as a call on the
+// hat, waiting up to announceWait for the slot to be free. For a switch from a
+// radio (r set) it is the answer, and a silent notice goes instead when the
+// clip cannot be played.
+func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *instance) {
+	fallback := func() {
+		if r != nil {
+			e.confirmSwitch(r.slot, r.code, r.id)
+		}
+	}
+	a, ok := e.hatCall(r, in)
+	if !ok {
+		e.log.Info("announce: not played: no call to send it on", "mode", name)
+		return
+	}
+	ann := e.o.RF.(announcer)
+	voc := e.ambeVocoder()
+	a.Frames = make([][]byte, 0, announceLeadIn+len(frames))
+	for range announceLeadIn {
+		silence := vocoder.SilenceAMBE
+		a.Frames = append(a.Frames, silence[:])
+	}
+	silent, voiced := 0, 0 // SilenceAMBE replies, and clip frames that were not silent
+	for i := range frames {
+		pcm := [vocoder.PCMSamples]int16(frames[i])
+		b, err := voc.Encode(e.ctx, &pcm)
+		if err != nil {
+			if e.ctx.Err() == nil {
+				e.log.Info("announce: not played: the software AMBE vocoder failed: " + err.Error())
+			}
+			fallback()
+			return
+		}
+		if !silentFrame(&frames[i]) {
+			voiced++
+			if b == vocoder.SilenceAMBE {
+				silent++
+			}
+		}
+		a.Frames = append(a.Frames, b[:])
+	}
+	// The MD380 client answers a timeout with SilenceAMBE and no error.
+	if silent*2 > len(frames) && voiced > 0 {
+		if e.ctx.Err() == nil {
+			e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
+		}
+		fallback()
+		return
+	}
+	var stats rf.AnnounceStats
+	a.Stats = &stats
+	deadline := time.Now().Add(e.holdWait(announceWait))
+	for {
+		err := ann.Announce(e.ctx, a)
+		if !errors.Is(err, rf.ErrNoticeBusy) {
+			if err != nil && e.ctx.Err() == nil {
+				e.log.Info("announce: not played: " + err.Error())
+				fallback()
+			}
+			if err == nil {
+				e.log.Info("announce: sent "+name, "slot", a.Slot, "src", a.Src, "dst", a.Dst, "private", a.Private,
+					"frames", len(a.Frames), "silent_frames", silent, "write_errors", stats.WriteErrors)
+			}
+			return
+		}
+		if time.Now().After(deadline) {
+			e.log.Info("announce: skipped: the channel is busy", "mode", name, "slot", a.Slot)
+			return
+		}
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// frameSource plays frames as an audio.Source.
+type frameSource struct {
+	f []audio.Frame
+	i int
+}
+
+// Next implements audio.Source.
+func (s *frameSource) Next(f *audio.Frame) bool {
+	if s.i >= len(s.f) {
+		return false
+	}
+	*f = s.f[s.i]
+	s.i++
+	return true
+}
+
+// queueSoundChip hands the clip to the audio step, which keys the radio for it
+// as it does for the station ID once the channel is free.
+func (e *Engine) queueSoundChip(name string, frames []audio.Frame) {
+	if e.o.RadioAbsent {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	s := &e.sx
+	if s.ann != nil {
+		e.log.Info("announce: replaced a clip that had not played", "mode", name)
+	}
+	gain := e.params.txGainDb
+	out := make([]audio.Frame, len(frames))
+	copy(out, frames)
+	for i := range out {
+		audio.ApplyGain(&out[i], gain)
+	}
+	s.ann, s.annGo, s.annLimit, s.annMode = &frameSource{f: out}, false, e.now().Add(announceWait), name
+}

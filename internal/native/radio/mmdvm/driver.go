@@ -1,0 +1,1405 @@
+package mmdvm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/radio"
+)
+
+// DefaultBaud is the UART speed of MMDVM_HS hats. Full-size MMDVM boards
+// default to 460800.
+const DefaultBaud = 115200
+
+// Timing defaults, the same as other hotspot software's.
+const (
+	DefaultStatusInterval  = 250 * time.Millisecond
+	DefaultInactivity      = 2 * time.Second
+	DefaultBootWait        = 2 * time.Second
+	DefaultVersionAttempts = 6
+	DefaultVersionRetry    = 1500 * time.Millisecond
+	DefaultReplyTimeout    = 300 * time.Millisecond // 30 reads of 10 ms
+	DefaultPlayout         = 10 * time.Millisecond
+	DefaultTXHang          = 4 * time.Second
+	// StallTimeout is how long a slot may hold queued bursts without the
+	// modem taking one before its transmission is dropped; with TXHang it
+	// also bounds a transmission left open with nothing to send.
+	StallTimeout       = 2 * time.Second
+	DefaultTXTimeout   = 180 * time.Second // the same as advanced.txTimeoutS
+	DefaultReopenDelay = 2 * time.Second
+	DefaultRXTimeout   = 500 * time.Millisecond
+	DefaultQueueLen    = 100 // bursts per slot, 6 s of voice
+	DefaultSimplexSlot = 2
+)
+
+// Errors from the transmit methods.
+var (
+	ErrTXInhibited = errors.New("mmdvm: transmit is not allowed")
+	ErrNotOpen     = errors.New("mmdvm: the modem is not open")
+	ErrNoCall      = errors.New("mmdvm: no such transmission")
+	ErrBadSlot     = errors.New("mmdvm: no such slot")
+	ErrBadFrame    = errors.New("mmdvm: need a 7-byte AMBE frame")
+	ErrNoAnswer    = errors.New("mmdvm: the modem stopped answering")
+	ErrClosed      = errors.New("mmdvm: driver closed")
+)
+
+// errReopen ends a session when Reopen is called.
+var errReopen = errors.New("mmdvm: reopen asked")
+
+// Settings configure a [Driver]. Zero durations and counts take the
+// defaults above.
+type Settings struct {
+	// Port is the serial device; Baud its speed (default 115200).
+	Port string
+	Baud int
+	// Open opens the modem link instead of the serial port (tests, the
+	// fake modem). Close on the returned link must end a Read in progress.
+	Open func() (io.ReadWriteCloser, error)
+
+	// Modem is the SET_CONFIG content. DMR is always enabled and the
+	// initial mode is always idle; Modem.Duplex picks duplex (both slots)
+	// or simplex.
+	Modem Config
+	// Freq is sent with SET_FREQ; it is skipped when both frequencies are 0.
+	Freq Freq
+	// AllowTX lets the node transmit. Without it StartTX fails and the
+	// duplex downlink is never started.
+	AllowTX bool
+	// VoiceLevelDb lowers the level of the DMR voice the hat transmits, in
+	// dB (-24 to 0; 0 leaves frames as received). Only the gain field of
+	// each frame is rewritten. It is read at the start of each call.
+	VoiceLevelDb int
+	// SimplexSlot is the slot number a simplex modem's one slot has
+	// (default 2).
+	SimplexSlot int
+	// MarkSlot marks the calls a simplex modem transmits as direct mode
+	// TS1 or TS2 (1 or 2: the TDMA sync patterns of that slot) instead of
+	// the MS-sourced sync, which has no timeslot (0). SetMarkSlot changes
+	// it. A duplex modem ignores it. Receive is not affected.
+	MarkSlot int
+	// DetectOnly only identifies and watches the modem: GET_VERSION, then
+	// status polls. SET_FREQ and SET_CONFIG are not sent, nothing is sent
+	// at shutdown, and AllowTX is forced off, so the modem never keys up.
+	DetectOnly bool
+	// RXOnly receives DMR in simplex and never transmits: SET_FREQ with RF
+	// power 0, SET_CONFIG in simplex with DMR only, SET_MODE DMR. AllowTX is
+	// forced off, Modem.Duplex is forced off (a duplex modem hears nothing
+	// from a radio until it transmits), and a write filter drops every
+	// DMR_DATA, DMR_START and DMR_SHORTLC frame, so no transmit byte ever
+	// reaches the port, whatever calls the driver gets.
+	RXOnly bool
+	// RXMonitor, when set, sees every received DMR burst (with the bit
+	// errors the FEC corrected), call start, call end and DMR_LOST, for
+	// tools such as the RX offset calibration. It is called with the
+	// driver's receive lock held, so it must return quickly and never call
+	// back into the driver. It changes nothing about how calls are handled.
+	RXMonitor func(RXEvent)
+
+	// Hat is the mode the hat runs: ModeDMR (the default), or ModeYSF,
+	// ModeNXDN or ModeP25. A hat mode is simplex only, enables just that
+	// mode in SET_CONFIG and switches the modem to it at start-up. The
+	// node's software refuses these modes unless experimental modes are
+	// switched on (they have never been on the air).
+	Hat byte
+	// P25NAC is the P25 network access code (default 0x293; 0xF7E receives
+	// any). NXDNRAN is the NXDN radio access number, 0 to 63.
+	P25NAC  uint16
+	NXDNRAN int
+
+	StatusInterval  time.Duration
+	Inactivity      time.Duration // no status reply this long: close and reopen
+	BootWait        time.Duration // wait after opening, before GET_VERSION
+	VersionAttempts int
+	VersionRetry    time.Duration
+	ReplyTimeout    time.Duration // wait for a reply or an ACK
+	Playout         time.Duration // transmit tick: at most one burst per slot
+	TXHang          time.Duration // duplex downlink kept on after the last activity
+	StallTimeout    time.Duration // queued bursts the modem takes none of this long: drop (default StallTimeout)
+	// TXTimeout is the longest one transmission may last. A transmission
+	// that runs longer is ended with a terminator and the rest of its audio
+	// is dropped, so a stuck network call cannot hold the hat keyed. It is a
+	// backstop behind the endpoint's own TX timeout.
+	TXTimeout   time.Duration
+	ReopenDelay time.Duration
+	RXTimeout   time.Duration // a received call with no burst this long ends
+	QueueLen    int
+
+	Logger *slog.Logger
+}
+
+func (s *Settings) defaults() {
+	def := func(d *time.Duration, v time.Duration) {
+		if *d <= 0 {
+			*d = v
+		}
+	}
+	def(&s.StatusInterval, DefaultStatusInterval)
+	def(&s.Inactivity, DefaultInactivity)
+	def(&s.BootWait, DefaultBootWait)
+	def(&s.VersionRetry, DefaultVersionRetry)
+	def(&s.ReplyTimeout, DefaultReplyTimeout)
+	def(&s.Playout, DefaultPlayout)
+	def(&s.TXHang, DefaultTXHang)
+	def(&s.StallTimeout, StallTimeout)
+	def(&s.TXTimeout, DefaultTXTimeout)
+	def(&s.ReopenDelay, DefaultReopenDelay)
+	def(&s.RXTimeout, DefaultRXTimeout)
+	if s.VersionAttempts <= 0 {
+		s.VersionAttempts = DefaultVersionAttempts
+	}
+	if s.QueueLen <= 0 {
+		s.QueueLen = DefaultQueueLen
+	}
+	if s.SimplexSlot != 1 {
+		s.SimplexSlot = DefaultSimplexSlot
+	}
+	if s.Baud == 0 {
+		s.Baud = DefaultBaud
+	}
+	if s.Open == nil {
+		port, baud := s.Port, s.Baud
+		s.Open = func() (io.ReadWriteCloser, error) { return OpenSerial(port, baud) }
+	}
+	if s.Logger == nil {
+		s.Logger = slog.New(slog.DiscardHandler)
+	}
+	if !IsHatMode(s.Hat) {
+		s.Hat = ModeDMR
+	}
+	s.Modem.Modes = Modes{DMR: s.Hat == ModeDMR, YSF: s.Hat == ModeYSF, P25: s.Hat == ModeP25,
+		NXDN: s.Hat == ModeNXDN}
+	if s.Hat != ModeDMR {
+		s.Modem.Duplex = false
+		s.Modem.Modes.DMR = false
+	}
+	if s.P25NAC == 0 {
+		s.P25NAC = DefaultP25NAC
+	}
+	s.P25NAC &= 0xFFF
+	s.NXDNRAN &= 0x3F
+	s.Modem.InitialMode = ModeIdle
+	if s.DetectOnly {
+		s.AllowTX = false
+		s.RXOnly = false
+	}
+	if s.RXOnly {
+		s.AllowTX = false
+		s.Modem.Duplex = false
+		s.Freq.Power = 0
+	}
+}
+
+// Driver runs an MMDVM modem as a [radio.DigitalRadio] for DMR.
+//
+// Receive: DMR_DATA bursts are parsed with [dmr.RX] into call headers (from
+// the voice LC header or, for late entry, the embedded LC), AMBE frames and
+// ends (terminator, DMR_LOST, or RXTimeout of silence).
+//
+// Transmit: StartTX, WriteVoice and EndTX build bursts with [dmr.TX]
+// (BS-sourced sync on a duplex modem, MS-sourced on a simplex one, or direct mode TS1 or TS2 with MarkSlot) into a
+// queue per slot. The session writes at most one burst per slot every
+// Playout tick, and only while the free space the modem last reported is
+// above 1, counting it down per burst. A status reply resets the count to
+// the reported space less the bursts written after its GET_STATUS went out,
+// which the reply cannot include yet.
+type Driver struct {
+	s      Settings
+	log    *slog.Logger
+	duplex bool
+	mark   atomic.Int32 // simplex mark slot (Settings.MarkSlot)
+
+	closeOnce sync.Once
+	closed    chan struct{}
+	kick      chan struct{}
+	reopen    chan struct{}
+	retuneCh  chan retuneReq
+
+	mu       sync.Mutex
+	st       radio.ModemStatus
+	open     bool
+	proto    int
+	space    [2]int
+	written  [2]uint64   // bursts written per slot, this session
+	polls    [][2]uint64 // written at each GET_STATUS still unanswered
+	tx       [2]txSlot
+	slotAb   [2]bool // DMR_ABORT for this slot is due
+	started  bool    // duplex downlink on
+	stallOff bool    // a cutoff ended a transmission: the next downlink off is a stall
+	lastAct  time.Time
+	abort    bool // Abort called: send the abort sequence
+	wake     bool // RX on a stopped duplex downlink: start it
+	running  bool
+
+	rxMu sync.Mutex // RX state and every Sink call
+	rx   [2]rxSlot
+	sink network.Sink
+	ids  uint64
+	// rxCall is the call being received, for the status.
+	rxCall *radio.RXCall
+
+	blocked atomic.Uint64 // transmit frames the RXOnly write filter dropped
+
+	// Hat modes (YSF, NXDN, P25): the translator, and its transmit queue
+	// of modem frames under mu. hatDropped counts YSF Voice FR frames
+	// dropped.
+	hat        hatCodec
+	hq         [][]byte
+	hatCall    uint64
+	hatDropped atomic.Uint64
+
+	// ser is the serial passthrough to the hat's own port (serial.go).
+	ser serialPass
+}
+
+type txSlot struct {
+	call  uint64
+	tx    *dmr.TX
+	queue []dmr.Burst
+	start time.Time
+	// cut is true once the TX timeout ended the transmission: further
+	// voice for the call is dropped until EndTX.
+	cut bool
+	// gain lowers the level of the call's voice frames (nil: unchanged).
+	gain *dmr.GainAdjuster
+	// stat counts the transmission being built; own is the stat of each
+	// queued burst (parallel to queue; nil for a burst no one counts), and
+	// since is when the queue last became non-empty or took a burst.
+	stat  *txStat
+	own   []*txStat
+	since time.Time
+}
+
+// txStat counts one transmission for its "tx done" log line. A burst belongs
+// to the transmission that queued it, so a replaced or cut call is still
+// counted after the next one starts.
+type txStat struct {
+	slot     int
+	src, dst uint32
+	private  bool
+	start    time.Time
+	last     time.Time // the last burst written
+	bursts   int       // queued, headers and terminator included
+	written  int       // sent to the modem
+	minSpace int
+	seen     bool // minSpace is set
+	closed   bool // no more bursts will be queued
+	logged   bool
+	reason   string
+}
+
+type rxSlot struct {
+	rx     *dmr.RX
+	active bool
+	call   uint64
+	lc     dmr.LC
+	seq    uint32
+	last   time.Time
+}
+
+var _ radio.DigitalRadio = (*Driver)(nil)
+
+// New returns a driver; Run opens the modem.
+func New(s Settings) *Driver {
+	s.defaults()
+	d := &Driver{s: s, log: s.Logger, duplex: s.Modem.Duplex,
+		closed: make(chan struct{}), kick: make(chan struct{}, 1), reopen: make(chan struct{}, 1),
+		retuneCh: make(chan retuneReq, 4)}
+	d.st.Duplex = d.duplex
+	d.SetMarkSlot(s.MarkSlot)
+	d.st.Receive = s.RXOnly
+	d.st.TXAllowed = s.AllowTX
+	for i := range d.rx {
+		d.rx[i].rx = dmr.NewRX()
+	}
+	d.hat = newHat(&d.s, d.log, &d.hatDropped)
+	return d
+}
+
+// directSlot is the TXConfig.DirectSlot of the calls sent: the mark slot on
+// a simplex modem, else 0.
+func (d *Driver) directSlot() int {
+	if d.duplex {
+		return 0
+	}
+	return int(d.mark.Load())
+}
+
+// SetMarkSlot changes the slot a simplex modem marks its calls with (see
+// Settings.MarkSlot: 1, 2, or 0 for the MS sync). It applies from the next
+// call and does nothing on a duplex modem.
+func (d *Driver) SetMarkSlot(slot int) {
+	if slot < 0 || slot > 2 {
+		slot = 0
+	}
+	d.mark.Store(int32(slot))
+}
+
+// Slots is 2 for a duplex modem and 1 for a simplex one.
+func (d *Driver) Slots() int {
+	if d.duplex {
+		return 2
+	}
+	return 1
+}
+
+// slotIndex maps a call's slot to a queue: slot-1 on a duplex modem, the
+// one queue (index 1, DMR_DATA2) on a simplex one.
+func (d *Driver) slotIndex(slot int) (int, bool) {
+	if !d.duplex {
+		return 1, true
+	}
+	if slot != 1 && slot != 2 {
+		return 0, false
+	}
+	return slot - 1, true
+}
+
+// slotNumber is the slot a received burst on queue i is reported as.
+func (d *Driver) slotNumber(i int) int {
+	if !d.duplex {
+		return d.s.SimplexSlot
+	}
+	return i + 1
+}
+
+// Status is a snapshot of the modem.
+func (d *Driver) Status() radio.ModemStatus {
+	d.mu.Lock()
+	st := d.st
+	d.mu.Unlock()
+	d.rxMu.Lock()
+	if d.rxCall != nil {
+		c := *d.rxCall
+		st.RXCall = &c
+	}
+	d.rxMu.Unlock()
+	return st
+}
+
+// HatDropped counts the YSF Voice FR frames dropped because the node carries
+// DN (AMBE+2) voice only.
+func (d *Driver) HatDropped() uint64 { return d.hatDropped.Load() }
+
+// BlockedTX counts the transmit frames the receive-only write filter
+// dropped. It stays 0 unless something asked the driver to transmit.
+func (d *Driver) BlockedTX() uint64 { return d.blocked.Load() }
+
+// Close stops Run. It does not wait for Run to return.
+func (d *Driver) Close() error {
+	d.closeOnce.Do(func() { close(d.closed) })
+	return nil
+}
+
+// Reopen closes the modem and opens it again at once (a "reset" from the
+// UI). It does nothing when Run is not running.
+func (d *Driver) Reopen() {
+	select {
+	case d.reopen <- struct{}{}:
+	default:
+	}
+}
+
+func (d *Driver) poke() {
+	select {
+	case d.kick <- struct{}{}:
+	default:
+	}
+}
+
+// ---- transmit ----
+
+// StartTX starts a transmission on h.Slot (any slot on a simplex modem).
+// A transmission already on the slot is ended first.
+func (d *Driver) StartTX(h network.CallHeader) error {
+	if !d.s.AllowTX {
+		return ErrTXInhibited
+	}
+	i, ok := d.slotIndex(h.Slot)
+	if !ok {
+		return ErrBadSlot
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.open {
+		return ErrNotOpen
+	}
+	if d.hat != nil {
+		if d.hatCall != 0 {
+			d.queueHatLocked(d.hat.txEnd())
+		}
+		d.hatCall = h.Call
+		d.queueHatLocked(d.hat.txStart(h))
+		return nil
+	}
+	t := &d.tx[i]
+	if t.tx != nil && !t.cut {
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "replaced", false)
+	}
+	t.call, t.cut, t.start = h.Call, false, time.Now()
+	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
+	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
+		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
+	t.gain = nil
+	if d.s.VoiceLevelDb < 0 {
+		t.gain = dmr.NewGainAdjuster(d.s.VoiceLevelDb)
+	}
+	d.queueLocked(i, t.stat, t.tx.Start())
+	return nil
+}
+
+// WriteVoice adds one AMBE frame to the transmission f.Call.
+func (d *Driver) WriteVoice(f network.VoiceFrame) error {
+	if d.hat != nil {
+		if len(f.Data) != d.hat.size() || f.Codec != d.hat.codec() {
+			return ErrBadFrame
+		}
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		if d.hatCall == 0 || d.hatCall != f.Call {
+			return ErrNoCall
+		}
+		d.queueHatLocked(d.hat.txVoice(f.Data))
+		return nil
+	}
+	if len(f.Data) != dmr.AMBELen {
+		return ErrBadFrame
+	}
+	var a dmr.AMBE
+	copy(a[:], f.Data)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for i := range d.tx {
+		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
+			if !t.cut {
+				if t.gain != nil {
+					a = t.gain.Adjust(a)
+				}
+				d.queueLocked(i, t.stat, t.tx.Write(a))
+			}
+			return nil
+		}
+	}
+	return ErrNoCall
+}
+
+// EndTX ends the transmission on slot: the last burst is padded with
+// silence and the terminator follows.
+func (d *Driver) EndTX(slot int) error {
+	i, ok := d.slotIndex(slot)
+	if !ok {
+		return ErrBadSlot
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.hat != nil {
+		if d.hatCall == 0 {
+			return ErrNoCall
+		}
+		d.queueHatLocked(d.hat.txEnd())
+		d.hatCall = 0
+		return nil
+	}
+	t := &d.tx[i]
+	if t.tx == nil {
+		return ErrNoCall
+	}
+	if !t.cut {
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "ended", false)
+	}
+	t.tx, t.call, t.cut, t.stat = nil, 0, false, nil
+	return nil
+}
+
+// AbortSlot cuts the transmission on slot short: the bursts still queued for
+// it are dropped, a duplex modem is told DMR_ABORT for the slot, and the
+// terminator follows at once, so the radios hear the call end and the
+// transmitter does not play out seconds of stale audio. The other slot is
+// not touched. It is used when the mode behind a call goes away mid-call.
+func (d *Driver) AbortSlot(slot int) error {
+	i, ok := d.slotIndex(slot)
+	if !ok {
+		return ErrBadSlot
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.abortSlotLocked(i, "aborted")
+	d.poke()
+	return nil
+}
+
+// abortSlotLocked is AbortSlot with d.mu held; reason is the one logged in
+// the slot's "tx done" lines.
+func (d *Driver) abortSlotLocked(i int, reason string) {
+	t := &d.tx[i]
+	var end []dmr.TXFrame
+	if t.tx != nil && !t.cut {
+		end = t.tx.End()
+	}
+	had := len(t.queue) > 0 || t.tx != nil
+	d.dropSlotLocked(i, reason)
+	*t = txSlot{}
+	if had && d.open && !d.s.DetectOnly {
+		d.slotAb[i] = d.duplex
+		d.queueLocked(i, nil, end)
+	}
+}
+
+// dropSlotLocked logs the transmissions of slot i that have not finished
+// (the caller then clears the slot).
+func (d *Driver) dropSlotLocked(i int, reason string) {
+	t := &d.tx[i]
+	d.finishStatLocked(t.stat, reason, true)
+	for _, st := range t.own {
+		d.finishStatLocked(st, reason, true)
+	}
+}
+
+// finishStatLocked closes st with reason (the first reason stays unless
+// force) and logs it once everything it queued has been written, or at once
+// with force.
+func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
+	if st == nil || st.logged {
+		return
+	}
+	if !st.closed || force {
+		st.closed, st.reason = true, reason
+	}
+	if !force && st.written < st.bursts {
+		return
+	}
+	st.logged = true
+	var dur int64
+	if !st.last.IsZero() {
+		dur = st.last.Sub(st.start).Milliseconds()
+	}
+	space := -1
+	if st.seen {
+		space = st.minSpace
+	}
+	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
+		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
+		"min_space", space, "reason", st.reason)
+}
+
+// Abort drops every queued burst and stops the transmitter: DMR_ABORT for
+// both slots and DMR_START 0 on a duplex modem, then SET_MODE idle.
+func (d *Driver) Abort() {
+	d.mu.Lock()
+	for i := range d.tx {
+		d.dropSlotLocked(i, "aborted")
+		d.tx[i] = txSlot{}
+	}
+	d.slotAb = [2]bool{}
+	d.hq, d.hatCall = nil, 0
+	d.abort = d.open && !d.s.DetectOnly
+	d.mu.Unlock()
+	d.poke()
+}
+
+// queueHatLocked queues modem frames of a hat mode.
+func (d *Driver) queueHatLocked(fs [][]byte) {
+	for _, f := range fs {
+		if len(d.hq) >= d.s.QueueLen {
+			d.st.Dropped++
+			continue
+		}
+		d.hq = append(d.hq, f)
+	}
+	if len(fs) > 0 {
+		d.poke()
+	}
+}
+
+func (d *Driver) queueLocked(i int, st *txStat, fs []dmr.TXFrame) {
+	t := &d.tx[i]
+	for _, f := range fs {
+		if len(t.queue) >= d.s.QueueLen {
+			d.st.Dropped++
+			continue
+		}
+		if len(t.queue) == 0 {
+			t.since = time.Now()
+		}
+		t.queue = append(t.queue, f.Burst)
+		t.own = append(t.own, st)
+		if st != nil {
+			st.bursts++
+		}
+	}
+	if len(fs) > 0 {
+		d.poke()
+	}
+}
+
+// ---- run ----
+
+// Run opens the modem, configures it and serves it until ctx ends or Close
+// is called. A modem that cannot be opened, refuses its configuration or
+// stops answering is closed and opened again after ReopenDelay.
+func (d *Driver) Run(ctx context.Context, sink network.Sink) error {
+	d.mu.Lock()
+	if d.running {
+		d.mu.Unlock()
+		return errors.New("mmdvm: already running")
+	}
+	d.running = true
+	d.mu.Unlock()
+	defer func() {
+		d.mu.Lock()
+		d.running = false
+		d.mu.Unlock()
+	}()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	go func() {
+		select {
+		case <-d.closed:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	d.rxMu.Lock()
+	d.sink = sink
+	d.rxMu.Unlock()
+	select { // a Reopen from before Run has nothing to reopen
+	case <-d.reopen:
+	default:
+	}
+	for {
+		err := d.session(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		d.mu.Lock()
+		d.st.Reopens++
+		if errors.Is(err, errReopen) {
+			d.st.Error = ""
+		} else {
+			d.st.Error = err.Error()
+		}
+		d.mu.Unlock()
+		if errors.Is(err, errReopen) {
+			d.log.Info("mmdvm: reopening the modem")
+			continue
+		}
+		d.log.Warn("mmdvm: modem closed", "err", err)
+		t := time.NewTimer(d.s.ReopenDelay)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return nil
+		case <-d.reopen:
+		case <-t.C:
+		}
+		t.Stop()
+	}
+}
+
+// session is one open of the modem.
+func (d *Driver) session(ctx context.Context) error {
+	port, err := d.s.Open()
+	if err != nil {
+		return err
+	}
+	frames := make(chan Frame, 64)
+	rdErr := make(chan error, 1)
+	done := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		d.reader(port, frames, rdErr, done)
+	}()
+	defer func() {
+		d.mu.Lock()
+		d.open, d.started, d.abort, d.wake = false, false, false, false
+		d.slotAb = [2]bool{}
+		d.space = [2]int{}
+		d.written = [2]uint64{}
+		d.polls = nil
+		for i := range d.tx {
+			d.dropSlotLocked(i, "aborted")
+			d.tx[i] = txSlot{}
+		}
+		d.hq, d.hatCall = nil, 0
+		d.st.Open, d.st.TX = false, false
+		d.mu.Unlock()
+		d.serialClear()
+		close(done)
+		_ = port.Close()
+		wg.Wait()
+		d.endAllRX()
+	}()
+
+	w := &writer{port: port, rxOnly: d.s.RXOnly, blocked: &d.blocked, log: d.log}
+	if err := d.startup(ctx, w, frames, rdErr); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return err
+	}
+	now := time.Now()
+	d.mu.Lock()
+	d.open = true
+	d.st.Open = true
+	d.st.Error = ""
+	d.st.LastStatus = now
+	d.mu.Unlock()
+	d.log.Info("mmdvm: modem ready", "protocol", d.proto, "description", d.st.Description,
+		"duplex", d.duplex, "detectOnly", d.s.DetectOnly)
+
+	statusT := time.NewTicker(d.s.StatusInterval)
+	defer statusT.Stop()
+	playT := time.NewTicker(d.s.Playout)
+	defer playT.Stop()
+	lastStatus := now
+	if err := d.poll(w); err != nil {
+		return err
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			d.shutdown(w, frames, rdErr)
+			return ctx.Err()
+		case <-d.reopen:
+			d.shutdown(w, frames, rdErr)
+			return errReopen
+		case r := <-d.retuneCh:
+			if err := d.doRetune(ctx, w, frames, rdErr, r); err != nil {
+				return err
+			}
+		case err := <-rdErr:
+			return err
+		case f := <-frames:
+			if f.Cmd == CmdGetStatus {
+				lastStatus = time.Now()
+			}
+			d.onFrame(f)
+		case <-statusT.C:
+			if time.Since(lastStatus) > d.s.Inactivity {
+				return ErrNoAnswer
+			}
+			if err := d.poll(w); err != nil {
+				return err
+			}
+		case <-playT.C:
+			if err := d.playout(w); err != nil {
+				return err
+			}
+		case <-d.kick:
+			if err := d.playout(w); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// poll sends GET_STATUS, noting how many bursts had been written by then.
+func (d *Driver) poll(w *writer) error {
+	d.mu.Lock()
+	if len(d.polls) < 16 {
+		d.polls = append(d.polls, d.written)
+	}
+	d.mu.Unlock()
+	return w.write(GetStatus())
+}
+
+type writer struct {
+	port io.Writer
+	// rxOnly drops every frame that can make the modem transmit.
+	rxOnly  bool
+	blocked *atomic.Uint64
+	log     *slog.Logger
+}
+
+// txCommand is true for the commands that carry or start a transmission.
+func txCommand(cmd byte) bool {
+	switch cmd {
+	case CmdDMRData1, CmdDMRData2, CmdDMRStart, CmdDMRShortLC,
+		CmdYSFData, CmdNXDNData, CmdP25Hdr, CmdP25LDU:
+		return true
+	}
+	return false
+}
+
+func (w *writer) write(b ...[]byte) error {
+	for _, f := range b {
+		if w.rxOnly && len(f) > 2 && txCommand(f[2]) {
+			w.blocked.Add(1)
+			w.log.Warn("mmdvm: receive-only: transmit frame dropped", "cmd", CommandName(f[2]))
+			continue
+		}
+		if _, err := w.port.Write(f); err != nil {
+			return fmt.Errorf("mmdvm: write: %w", err)
+		}
+	}
+	return nil
+}
+
+// reader decodes the link. Received DMR goes to the sink at once; every
+// other frame goes to the session.
+func (d *Driver) reader(port io.Reader, frames chan<- Frame, rdErr chan<- error, done <-chan struct{}) {
+	var dec Decoder
+	buf := make([]byte, 512)
+	for {
+		n, err := port.Read(buf)
+		if n > 0 {
+			dec.Feed(buf[:n], func(f Frame) {
+				switch f.Cmd {
+				case CmdDMRData1, CmdDMRData2, CmdDMRLost1, CmdDMRLost2:
+					d.onRX(f)
+				case CmdYSFData, CmdYSFLost, CmdNXDNData, CmdNXDNLost, CmdP25Hdr, CmdP25LDU, CmdP25Lost:
+					d.onHatRX(f)
+				case CmdDebug1, CmdDebug2, CmdDebug3, CmdDebug4, CmdDebug5, CmdDebugDump:
+					d.log.Debug("mmdvm: modem debug", "text", cleanText(f.Payload))
+				default:
+					select {
+					case frames <- f:
+					case <-done:
+					}
+				}
+			})
+		}
+		if err != nil {
+			select {
+			case rdErr <- fmt.Errorf("mmdvm: read: %w", err):
+			default:
+			}
+			return
+		}
+	}
+}
+
+// startup runs GET_VERSION, SET_FREQ and SET_CONFIG.
+func (d *Driver) startup(ctx context.Context, w *writer, frames <-chan Frame, rdErr <-chan error) error {
+	if err := sleepCtx(ctx, d.s.BootWait); err != nil {
+		return err
+	}
+	var v Version
+	var verr error
+	for attempt := 0; attempt < d.s.VersionAttempts; attempt++ {
+		if attempt > 0 {
+			if err := sleepCtx(ctx, d.s.VersionRetry); err != nil {
+				return err
+			}
+		}
+		if err := w.write(GetVersion()); err != nil {
+			return err
+		}
+		f, err := d.await(ctx, frames, rdErr, CmdGetVersion)
+		if err != nil {
+			verr = err
+			if errors.Is(err, errTimeout) {
+				continue
+			}
+			return err
+		}
+		v, verr = ParseVersion(f.Payload)
+		break
+	}
+	if verr != nil {
+		if errors.Is(verr, errTimeout) {
+			return errors.New("mmdvm: the modem does not answer GET_VERSION")
+		}
+		return verr
+	}
+	if !v.Has(d.s.Hat) {
+		return fmt.Errorf("mmdvm: the modem (%s) has no %s", v.Description, ModeName(d.s.Hat))
+	}
+	b := ParseBoard(v.Description)
+	d.mu.Lock()
+	d.proto = v.Protocol
+	d.st.Protocol, d.st.Description = v.Protocol, v.Description
+	d.st.Board, d.st.Firmware, d.st.BuildDate = b.Name, b.Version, b.BuildDate
+	d.st.DuplexCapable = b.DuplexCapable
+	d.mu.Unlock()
+
+	if d.s.DetectOnly {
+		return nil
+	}
+	if d.s.Freq.RX != 0 || d.s.Freq.TX != 0 {
+		if err := d.command(ctx, w, frames, rdErr, SetFreq(d.s.Freq)); err != nil {
+			var nak *NAKError
+			if errors.As(err, &nak) {
+				return fmt.Errorf("%w (%s)", err, FreqHint())
+			}
+			return err
+		}
+	}
+	cfg, err := SetConfig(v.Protocol, d.s.Modem)
+	if err != nil {
+		return err
+	}
+	if err := d.command(ctx, w, frames, rdErr, cfg); err != nil {
+		return err
+	}
+	if d.s.RXOnly || !d.duplex || d.hat != nil {
+		// Receive needs the mode: the modem starts idle and a simplex
+		// modem only listens in its (DMR or hat) mode.
+		return d.command(ctx, w, frames, rdErr, SetMode(d.s.Hat))
+	}
+	return nil
+}
+
+var errTimeout = errors.New("mmdvm: no reply")
+
+// command writes a command that the modem ACKs and waits for the ACK.
+func (d *Driver) command(ctx context.Context, w *writer, frames <-chan Frame, rdErr <-chan error, b []byte) error {
+	cmd := b[2]
+	if err := w.write(b); err != nil {
+		return err
+	}
+	if _, err := d.await(ctx, frames, rdErr, cmd); err != nil {
+		if errors.Is(err, errTimeout) {
+			return fmt.Errorf("mmdvm: no answer to %s", CommandName(cmd))
+		}
+		return err
+	}
+	return nil
+}
+
+// await waits ReplyTimeout for the reply to cmd: the frame of that command,
+// or an ACK or NAK of it.
+func (d *Driver) await(ctx context.Context, frames <-chan Frame, rdErr <-chan error, cmd byte) (Frame, error) {
+	t := time.NewTimer(d.s.ReplyTimeout)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return Frame{}, ctx.Err()
+		case err := <-rdErr:
+			return Frame{}, err
+		case <-t.C:
+			return Frame{}, errTimeout
+		case f := <-frames:
+			switch f.Cmd {
+			case cmd:
+				return f, nil
+			case CmdACK, CmdNAK:
+				if acked, err := ParseAck(f); acked == cmd {
+					if err != nil {
+						d.countNAK(err)
+					}
+					return f, err
+				}
+			}
+			d.onFrame(f)
+		}
+	}
+}
+
+func sleepCtx(ctx context.Context, dur time.Duration) error {
+	t := time.NewTimer(dur)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func (d *Driver) countNAK(err error) {
+	d.mu.Lock()
+	d.st.NAKs++
+	d.st.Error = err.Error()
+	d.mu.Unlock()
+}
+
+// onFrame handles a frame outside start-up: status replies, ACKs and NAKs.
+func (d *Driver) onFrame(f Frame) {
+	switch f.Cmd {
+	case CmdGetStatus:
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		s, err := ParseStatus(d.proto, f.Payload)
+		if err != nil {
+			d.log.Debug("mmdvm: bad status", "err", err)
+			return
+		}
+		// The reply counts the bursts written before its GET_STATUS; the
+		// ones written since then are not in it yet.
+		since := d.written
+		if len(d.polls) > 0 {
+			since = d.polls[0]
+			d.polls = d.polls[1:]
+		}
+		d.space = [2]int{s.DMRSpace1 - int(d.written[0]-since[0]), s.DMRSpace2 - int(d.written[1]-since[1])}
+		if d.hat != nil {
+			d.space[1] = d.hat.space(s) - int(d.written[1]-since[1])
+		}
+		d.st.Mode = int(s.Mode)
+		d.st.State = ModeName(s.Mode)
+		d.st.Flags = int(s.Flags)
+		if d.proto < 2 {
+			d.st.Modes = ModeNames(s.EnabledModes)
+		}
+		if s.Flags&FlagRXOverflow != 0 && !d.st.RXOverflow {
+			d.st.RXOverflows++
+		}
+		if s.Flags&FlagTXOverflow != 0 && !d.st.TXOverflow {
+			d.st.TXOverflows++
+		}
+		d.st.TX = s.TX()
+		d.st.ADCOverflow = s.Flags&FlagADCOverflow != 0 && d.proto >= 2
+		d.st.RXOverflow = s.Flags&FlagRXOverflow != 0
+		d.st.TXOverflow = s.Flags&FlagTXOverflow != 0
+		d.st.Lockout = s.Flags&FlagLockout != 0 && d.proto >= 2
+		d.st.DACOverflow = s.Flags&FlagDACOverflow != 0 && d.proto >= 2
+		d.st.CarrierDetect = s.Flags&FlagCD != 0 && d.proto >= 2
+		d.st.Space = d.space
+		d.st.LastStatus = time.Now()
+	case CmdSerialData:
+		d.serialIn(f.Payload)
+	case CmdACK:
+	case CmdNAK:
+		_, err := ParseAck(f)
+		if err != nil {
+			d.log.Debug("mmdvm: NAK", "err", err)
+			d.countNAK(err)
+		}
+	default:
+		d.log.Debug("mmdvm: unexpected frame", "frame", f.String())
+	}
+}
+
+// playout sends the abort sequence, starts or stops the duplex downlink and
+// writes queued bursts as the modem's free space allows.
+func (d *Driver) playout(w *writer) error {
+	now := time.Now()
+	d.checkRXTimeout(now)
+
+	var out [][]byte
+	d.mu.Lock()
+	d.cutTimedOutLocked(now)
+	if d.abort {
+		d.abort = false
+		d.slotAb = [2]bool{}
+		for i := range d.tx {
+			d.dropSlotLocked(i, "aborted")
+			d.tx[i] = txSlot{}
+		}
+		if d.duplex {
+			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
+			if d.started {
+				d.log.Info("mmdvm: duplex tx off", "reason", "abort")
+			}
+		}
+		out = append(out, SetMode(ModeIdle))
+		if d.hat != nil {
+			out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
+			d.hq, d.hatCall = nil, 0
+		}
+		d.started, d.wake, d.stallOff = false, false, false
+	}
+	if d.hat == nil && d.s.AllowTX {
+		d.cutStuckLocked(now)
+	}
+	if d.hat != nil && d.s.AllowTX {
+		for len(d.hq) > 0 && d.space[1] > 1 {
+			out = append(out, d.hq[0])
+			d.hq = d.hq[1:]
+			d.space[1]--
+			d.written[1]++
+			d.lastAct = now
+		}
+	}
+	queued := false
+	for i := range d.tx {
+		if len(d.tx[i].queue) > 0 {
+			queued = true
+		}
+	}
+	if d.duplex && d.s.AllowTX && !d.started && (queued || d.wake) {
+		out = append(out, SetMode(ModeDMR), DMRStart(true))
+		d.started, d.stallOff = true, false
+		d.lastAct = now
+		d.log.Info("mmdvm: duplex tx on")
+	}
+	d.wake = false
+	for i := range d.tx {
+		if d.slotAb[i] {
+			// The modem's FIFO for the slot is empty after DMR_ABORT; the
+			// next status reply says how much room there is.
+			d.slotAb[i] = false
+			d.space[i] = 0
+			out = append(out, DMRAbort(i+1))
+		}
+	}
+	for i := range d.tx {
+		t := &d.tx[i]
+		if len(t.queue) == 0 {
+			continue
+		}
+		if st := t.own[0]; st != nil && (!st.seen || d.space[i] < st.minSpace) {
+			st.minSpace, st.seen = d.space[i], true
+		}
+		if d.space[i] <= 1 {
+			continue
+		}
+		b, st := t.queue[0], t.own[0]
+		t.queue, t.own = t.queue[1:], t.own[1:]
+		t.since = now
+		d.space[i]--
+		d.written[i]++
+		out = append(out, DMRData(i+1, 0, &b))
+		d.lastAct = now
+		if st != nil {
+			st.written++
+			st.last = now
+			if st.closed {
+				d.finishStatLocked(st, st.reason, false)
+			}
+		}
+	}
+	if d.duplex && d.started && !queued && d.txDoneLocked(0) && d.txDoneLocked(1) && now.Sub(d.lastAct) > d.s.TXHang {
+		// Back to idle as well: the modem only reports the radio's wake-up
+		// call while it is idle, and it switches to DMR by itself when the
+		// next burst arrives.
+		out = append(out, DMRStart(false), SetMode(ModeIdle))
+		d.started = false
+		reason := "idle"
+		if d.stallOff {
+			reason = "stall"
+		}
+		d.stallOff = false
+		d.log.Info("mmdvm: duplex tx off", "reason", reason)
+	}
+	if f := d.serialFrameLocked(now); f != nil {
+		out = append(out, f)
+	}
+	d.mu.Unlock()
+	return w.write(out...)
+}
+
+// txDoneLocked is true when queue i has no transmission in progress (one cut
+// by the TX timeout counts as done). Called with d.mu held.
+func (d *Driver) txDoneLocked(i int) bool { return d.tx[i].tx == nil || d.tx[i].cut }
+
+// SetTXTimeout changes the longest one transmission may last (0 or less
+// takes DefaultTXTimeout). It applies to transmissions already running.
+func (d *Driver) SetTXTimeout(t time.Duration) {
+	if t <= 0 {
+		t = DefaultTXTimeout
+	}
+	d.mu.Lock()
+	d.s.TXTimeout = t
+	d.mu.Unlock()
+}
+
+// SetVoiceLevelDb changes the DMR voice level (see Settings.VoiceLevelDb).
+// It applies from the next call.
+func (d *Driver) SetVoiceLevelDb(db int) {
+	d.mu.Lock()
+	d.s.VoiceLevelDb = db
+	d.mu.Unlock()
+}
+
+// cutTimedOutLocked ends a transmission that has run longer than TXTimeout:
+// the terminator is queued and the rest of the call's audio is dropped. It
+// is also the place the hat's keying is bounded when the network never ends
+// a call. Called with d.mu held.
+func (d *Driver) cutTimedOutLocked(now time.Time) {
+	for i := range d.tx {
+		t := &d.tx[i]
+		if t.tx == nil || t.cut || now.Sub(t.start) <= d.s.TXTimeout {
+			continue
+		}
+		t.cut = true
+		d.st.TXTimeouts++
+		d.log.Warn("mmdvm: transmission cut by the TX timeout", "slot", d.slotNumber(i), "timeout", d.s.TXTimeout)
+		d.queueLocked(i, t.stat, t.tx.End())
+		d.finishStatLocked(t.stat, "cut", false)
+	}
+}
+
+// cutStuckLocked is the safety cutoff of the DMR transmit path, with d.mu
+// held and the modem open. A slot whose queued bursts the modem has taken
+// none of for StallTimeout is dropped like AbortSlot does. On a duplex modem,
+// a transmission that was started and never ended, with nothing written on
+// either slot for TXHang plus StallTimeout, is ended the same way, so the
+// idle check can turn the transmitter off. A call that keeps writing bursts
+// moves lastAct and the slot's since, so it is never touched; a received
+// call only keeps the downlink up and has no transmission to end.
+func (d *Driver) cutStuckLocked(now time.Time) {
+	for i := range d.tx {
+		t := &d.tx[i]
+		if len(t.queue) == 0 || now.Sub(t.since) <= d.s.StallTimeout {
+			continue
+		}
+		counted := false
+		for _, st := range t.own {
+			counted = counted || st != nil
+		}
+		if !counted { // only the terminator of an earlier cutoff is left
+			t.queue, t.own = nil, nil
+			continue
+		}
+		d.log.Warn("mmdvm: modem accepted no bursts for 2s, dropping the slot's transmission",
+			"slot", d.slotNumber(i), "space", d.space[i])
+		d.abortSlotLocked(i, "stall")
+		d.stallOff = true
+	}
+	if !d.duplex || !d.started || now.Sub(d.lastAct) <= d.s.TXHang+d.s.StallTimeout {
+		return
+	}
+	for i := range d.tx {
+		if d.txDoneLocked(i) {
+			continue
+		}
+		d.log.Warn("mmdvm: transmission left open with nothing to send, ending it", "slot", d.slotNumber(i))
+		d.abortSlotLocked(i, "timeout")
+		d.stallOff = true
+	}
+}
+
+// shutdown stops transmission before the port closes. A detect-only
+// driver never configured the modem and sends nothing.
+// It waits (up to ReplyTimeout) for the modem's ACK of the final idle, so the
+// port is not closed on a command the modem has not taken yet.
+func (d *Driver) shutdown(w *writer, frames <-chan Frame, rdErr <-chan error) {
+	if d.s.DetectOnly {
+		return
+	}
+	var out [][]byte
+	if d.duplex {
+		out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
+		d.log.Info("mmdvm: duplex tx off", "reason", "abort")
+	}
+	if len(out) > 0 {
+		_ = w.write(out...)
+	}
+	_ = d.command(context.Background(), w, frames, rdErr, SetMode(ModeIdle))
+}
+
+// ---- receive ----
+
+func (d *Driver) onRX(f Frame) {
+	var i int
+	switch f.Cmd {
+	case CmdDMRData1, CmdDMRLost1:
+		i = 0
+	default:
+		i = 1
+	}
+	if !d.duplex {
+		i = 1 // a simplex modem reports everything on DMR_DATA2
+	}
+	if f.Cmd == CmdDMRLost1 || f.Cmd == CmdDMRLost2 {
+		d.rxMu.Lock()
+		d.monitor(RXEvent{Kind: RXLost, Slot: d.slotNumber(i), Time: time.Now()})
+		d.endRXLocked(i)
+		d.rxMu.Unlock()
+		return
+	}
+	df, err := ParseDMRData(f)
+	if err != nil {
+		return
+	}
+	ft, v, err := ParseControl(df.Control)
+	if err != nil {
+		return
+	}
+	now := time.Now()
+	d.mu.Lock()
+	if d.duplex && d.s.AllowTX && !d.started {
+		d.wake = true
+	} else if d.started {
+		d.lastAct = now
+	}
+	d.mu.Unlock()
+	if d.duplex {
+		d.poke()
+	}
+
+	d.rxMu.Lock()
+	defer d.rxMu.Unlock()
+	r := &d.rx[i]
+	res := r.rx.Push(ft, v, &df.Burst)
+	r.last = now
+	d.monitor(RXEvent{Kind: RXBurst, Slot: d.slotNumber(i), Time: now, Voice: res.HasVoice, FECErrors: res.FECErrors})
+	if res.LCValid {
+		if r.active && (res.LC.Src != r.lc.Src || res.LC.Dst != r.lc.Dst || res.LC.FLCO != r.lc.FLCO) {
+			d.endRXLocked(i)
+		}
+		if !r.active {
+			d.ids++
+			r.active, r.call, r.lc, r.seq = true, d.ids, res.LC, 0
+			d.rxCall = &radio.RXCall{Slot: d.slotNumber(i), Src: res.LC.Src, Dst: res.LC.Dst,
+				Private: res.LC.Private(), Since: now}
+			d.monitor(RXEvent{Kind: RXCallStart, Slot: d.slotNumber(i), Time: now,
+				Src: res.LC.Src, Dst: res.LC.Dst, Private: res.LC.Private()})
+			d.sinkHeader(network.CallHeader{Call: r.call, Src: strconv.FormatUint(uint64(res.LC.Src), 10),
+				SrcID: res.LC.Src, TG: res.LC.Dst, Slot: d.slotNumber(i), Private: res.LC.Private()})
+		}
+	}
+	if res.HasVoice && r.active {
+		for k := range res.Voice {
+			d.sinkVoice(network.VoiceFrame{Call: r.call, Seq: r.seq, Codec: network.CodecAMBE,
+				Data: append([]byte(nil), res.Voice[k][:]...)})
+			r.seq++
+		}
+	}
+	if res.End {
+		d.endRXLocked(i) // Push has reset the parser
+	}
+}
+
+func (d *Driver) sinkHeader(h network.CallHeader) {
+	if d.sink != nil {
+		d.sink.Header(h)
+	}
+}
+
+func (d *Driver) sinkVoice(f network.VoiceFrame) {
+	if d.sink != nil {
+		d.sink.Voice(f)
+	}
+}
+
+// endRXLocked ends the received call on queue i, if any.
+func (d *Driver) endRXLocked(i int) {
+	r := &d.rx[i]
+	r.rx.Reset()
+	if d.hat != nil {
+		d.hat.rxReset()
+	}
+	if !r.active {
+		return
+	}
+	r.active = false
+	d.rxCall = nil
+	d.monitor(RXEvent{Kind: RXCallEnd, Slot: d.slotNumber(i), Time: time.Now(), Src: r.lc.Src, Dst: r.lc.Dst})
+	if d.sink != nil {
+		d.sink.End(r.call)
+	}
+}
+
+func (d *Driver) checkRXTimeout(now time.Time) {
+	d.rxMu.Lock()
+	defer d.rxMu.Unlock()
+	for i := range d.rx {
+		if d.rx[i].active && now.Sub(d.rx[i].last) > d.s.RXTimeout {
+			d.endRXLocked(i)
+		}
+	}
+}
+
+func (d *Driver) endAllRX() {
+	d.rxMu.Lock()
+	defer d.rxMu.Unlock()
+	for i := range d.rx {
+		d.endRXLocked(i)
+	}
+}

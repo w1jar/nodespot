@@ -4,7 +4,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { fmtAgo } from '../lib/util';
   import { modeTitle } from '../lib/modes';
-  import { MANUAL_ACTIONS, activeFor, cancelText, countdown, crossesMidnight, evLabel, fmtAt, fmtWhen, manualActionLabel, nodeParts, resultClass, tzDiffers } from '../lib/schedules';
+  import { MANUAL_ACTIONS, schedSlot, activeFor, cancelText, countdown, crossesMidnight, evLabel, fmtAt, fmtWhen, manualActionLabel, nodeParts, resultClass, tzDiffers } from '../lib/schedules';
   import type { ManualAction, Schedule } from '../lib/types';
   import ScheduleDialog from './ScheduleDialog.svelte';
   import Confirm from './Confirm.svelte';
@@ -114,7 +114,7 @@
                 <td class="max-w-48 font-medium"><div class="truncate" title={s.name}>{s.name || '—'}</div></td>
                 <td class="whitespace-nowrap">{fmtWhen(s)}{#if crossesMidnight(s)}<span class="ml-1 text-xs text-muted">(+1 day)</span>{/if}</td>
                 <td><div class="flex flex-wrap items-center gap-1"><span>{modeText(s)}</span>{@render badges(s)}</div></td>
-                <td class="whitespace-nowrap font-mono">{s.target || 'any'}</td>
+                <td class="whitespace-nowrap font-mono">{s.target || 'any'}{schedSlot(s)}</td>
                 <td><Toggle checked={s.enabled} disabled={!op} label="{s.enabled ? 'Disable' : 'Enable'} {title(s)}" onchange={(v) => toggleOne(s, v)} /></td>
                 <td class="max-w-56"><div class="truncate">{@render result(s)}</div></td>
                 {#if op}<td>{@render menu(s)}</td>{/if}
@@ -132,7 +132,7 @@
               {@render menu(s)}
             </div>
             <div class="mt-0.5 text-sm tabular-nums">{fmtWhen(s)}{#if crossesMidnight(s)}<span class="ml-1 text-xs text-muted">(+1 day)</span>{/if}</div>
-            <div class="mt-0.5 flex flex-wrap items-center gap-1 text-sm"><span class="font-mono">{s.target || 'any'}</span><span class="text-muted">· {modeText(s)}</span>{@render badges(s)}</div>
+            <div class="mt-0.5 flex flex-wrap items-center gap-1 text-sm"><span class="font-mono">{s.target || 'any'}{schedSlot(s)}</span><span class="text-muted">· {modeText(s)}</span>{@render badges(s)}</div>
             <div class="mt-0.5 text-xs">{@render result(s)}</div>
           </li>
         {/each}

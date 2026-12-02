@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
@@ -21,11 +22,15 @@ type Node interface {
 	Modes(ctx context.Context) ([]node.ModeInfo, error)
 	Station(ctx context.Context) (node.Station, error)
 	SaveStation(ctx context.Context, st node.Station) (node.Status, error)
+	DialPlan(ctx context.Context) (node.DialPlanInfo, error)
+	SaveDialPlan(ctx context.Context, p mode.DialPlan) (node.DialPlanInfo, error)
 	SaveMode(ctx context.Context, name string, s mode.Settings) ([]node.ModeInfo, error)
 	DeleteMode(ctx context.Context, name string) error
 	Select(ctx context.Context, name string, t *mode.Target) (node.Status, error)
+	SelectAnnounced(ctx context.Context, name string, t *mode.Target) (node.Status, error)
 	Connect(ctx context.Context, t mode.Target) (node.Status, error)
 	Disconnect(ctx context.Context) (node.Status, error)
+	DisconnectSlot(ctx context.Context, slot int) (node.Status, error)
 	LastHeard(ctx context.Context, limit int) ([]mode.Heard, error)
 	RadioLevels(ctx context.Context) (radio.Levels, error)
 	InputLevel(ctx context.Context) (node.InputLevel, error)
@@ -35,6 +40,14 @@ type Node interface {
 	RadioInfo(ctx context.Context) (node.RadioDetail, error)
 	RadioProgram(ctx context.Context) (node.Status, error)
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
+	ModemStatus(ctx context.Context) (node.ModemInfo, error)
+	ModemReset(ctx context.Context) (node.ModemInfo, error)
+	BMCard(ctx context.Context) (node.BMState, error)
+	BMAction(ctx context.Context, action string, slot, group int) (node.BMState, error)
+	BMKey(ctx context.Context, key string, clear bool) (node.BMState, error)
+	DMRStatic(ctx context.Context, action string, slot, group int) (node.DMRStatics, error)
+	DisplayStatus(ctx context.Context) (display.Status, error)
+	DisplayTest(ctx context.Context) (display.Status, error)
 	TestTone(ctx context.Context, seconds float64, stop bool) (node.Status, error)
 	Reload(ctx context.Context) (node.Status, error)
 	SearchDirectory(ctx context.Context, name, q string, limit int) (mode.DirResult, error)
@@ -74,6 +87,7 @@ type nodeWatch struct {
 	err     string
 	modes   []string // every mode name the node knows
 	allstar string   // this station's AllStar node number ("" when none)
+	perSlot map[string]bool
 }
 
 func newNodeWatch() *nodeWatch { return &nodeWatch{err: "not connected yet"} }
@@ -111,15 +125,27 @@ func (n *nodeWatch) down(err error) {
 func (n *nodeWatch) setModes(l []node.ModeInfo) {
 	names := make([]string, 0, len(l))
 	as := ""
+	per := map[string]bool{}
 	for _, m := range l {
 		names = append(names, m.Name)
+		if len(m.Slots) == 2 {
+			per[m.Name] = true
+		}
 		if m.Name == modeAllStar {
 			as = m.Settings.Get("node", "")
 		}
 	}
 	n.mu.Lock()
-	n.modes, n.allstar = names, as
+	n.modes, n.allstar, n.perSlot = names, as, per
 	n.mu.Unlock()
+}
+
+// slotMode reports whether mode m runs on both slots of the hat, with a
+// talkgroup per slot.
+func (n *nodeWatch) slotMode(m string) bool {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.perSlot[m]
 }
 
 func (n *nodeWatch) modeNames() []string {
@@ -132,6 +158,54 @@ func (n *nodeWatch) allStarNode() string {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.allstar
+}
+
+// linkedOn is linkedTo for slot (1 or 2) of a mode with a talkgroup per
+// slot: the target linked on that slot (with slot 0, on either slot). A
+// mode with one target is linkedTo.
+func linkedOn(st node.Status, m, target string, slot int) bool {
+	if st.Mode == nil || len(st.Mode.Slots) == 0 {
+		return linkedTo(st, m, target)
+	}
+	if slot == 0 {
+		if target == "" {
+			return linkedTo(st, m, "")
+		}
+		return slotOf(st, m, target) != 0
+	}
+	if st.Active != m {
+		return false
+	}
+	switch st.Mode.State {
+	case mode.StateConnected, mode.StateConnecting:
+	default:
+		return false
+	}
+	for _, ss := range st.Mode.Slots {
+		if ss.Slot == slot && ss.Target != nil {
+			return target == "" || strings.EqualFold(ss.Target.ID, target)
+		}
+	}
+	return false
+}
+
+// slotOf is the slot target is linked on, with mode m active and keeping a
+// talkgroup per slot (0: none).
+func slotOf(st node.Status, m, target string) int {
+	if st.Active != m || st.Mode == nil {
+		return 0
+	}
+	switch st.Mode.State {
+	case mode.StateConnected, mode.StateConnecting:
+	default:
+		return 0
+	}
+	for _, ss := range st.Mode.Slots {
+		if ss.Target != nil && strings.EqualFold(ss.Target.ID, target) {
+			return ss.Slot
+		}
+	}
+	return 0
 }
 
 // linkedTo reports whether st has mode m active and linked to target (any
@@ -278,7 +352,11 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 			}
 			s.nodeChanged()
 		case mode.EventTalkEnd:
-			s.nc.tr.TalkEnd(ev.Mode.Mode)
+			slot := 0
+			if ev.Mode.Talker != nil {
+				slot = ev.Mode.Talker.Slot
+			}
+			s.nc.tr.TalkEndSlot(ev.Mode.Mode, slot)
 			s.nodeChanged()
 		case mode.EventState:
 			s.nodeChanged()

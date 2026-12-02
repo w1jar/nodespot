@@ -33,6 +33,8 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("DELETE /api/modes/{mode}", s.authed(store.RoleAdmin, s.handleModeDelete))
 	m.HandleFunc("GET /api/station", s.authed(store.RoleAdmin, s.handleStationGet))
 	m.HandleFunc("PUT /api/station", s.authed(store.RoleAdmin, s.handleStationPut))
+	m.HandleFunc("GET /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanGet))
+	m.HandleFunc("PUT /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanPut))
 	m.HandleFunc("POST /api/select", s.authed(store.RoleOperator, s.handleSelect))
 	m.HandleFunc("POST /api/connect", s.authed(store.RoleOperator, s.handleConnect))
 	m.HandleFunc("POST /api/disconnect", s.authed(store.RoleOperator, s.handleDisconnect))
@@ -45,6 +47,10 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetGet))
 	m.HandleFunc("POST /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetStart))
 	m.HandleFunc("DELETE /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetCancel))
+	s.modemRoutes()
+	s.bmRoutes()
+	s.dmrRoutes()
+	s.displayRoutes()
 	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(store.RoleAdmin, s.handleTuningDismiss))
 	m.HandleFunc("POST /api/radio/tone", s.authed(store.RoleAdmin, s.handleTestTone))
 	m.HandleFunc("DELETE /api/radio/tone", s.authed(store.RoleAdmin, s.handleTestToneStop))
@@ -130,7 +136,7 @@ func (s *Server) modesJSON(l []node.ModeInfo, admin bool) []node.ModeInfo {
 	for i, m := range l {
 		m.Status = s.enrichStatus(m.Status)
 		if !admin {
-			m.Fields, m.Settings, m.SecretsSet = nil, mode.Settings{}, nil
+			m.Fields, m.Settings, m.SecretsSet, m.Warnings = nil, mode.Settings{}, nil, nil
 		}
 		out[i] = m
 	}
@@ -394,21 +400,44 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request, u store.U
 }
 
 // handleDisconnect drops the active mode's link (the mode stays active).
+// An optional body {"slot": 1|2} drops one slot's talkgroup only, on a DMR
+// mode with a talkgroup per slot; no body, or slot 0, drops every link.
 func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.nodeReady(w) {
 		return
 	}
+	var in struct {
+		Slot int `json:"slot"`
+	}
+	if !decode(w, r, &in, true) {
+		return
+	}
+	if in.Slot < 0 || in.Slot > 2 {
+		writeErr(w, http.StatusBadRequest, "bad_request", "slot must be 1 or 2 (0 or none: every slot)")
+		return
+	}
 	ctx, cancel := nodeCtx(r)
 	defer cancel()
-	st, err := s.d.Node.Disconnect(ctx)
+	st, err := s.d.Node.DisconnectSlot(ctx, in.Slot)
 	if err != nil {
 		s.nodeErr(w, err)
 		return
 	}
-	s.audit(u, "node.disconnect", map[string]any{"mode": st.Active})
+	detail := map[string]any{"mode": st.Active}
+	if in.Slot != 0 {
+		detail["slot"] = in.Slot
+	}
+	notice := st.Notice
+	if notice != "" {
+		detail["notice"] = notice
+	}
+	st.Notice = "" // a one-time remark, not node state
+	s.audit(u, "node.disconnect", detail)
 	s.adopt(st)
 	s.manualSchedules(st.Active, "disconnect by "+u.Username)
-	writeJSON(w, 200, s.nodeJSON())
+	out := s.nodeJSON()
+	out.Notice = notice
+	writeJSON(w, 200, out)
 }
 
 // handleHeard serves the node's last heard list across modes, newest first
@@ -695,7 +724,7 @@ func (s *Server) handleHostLists(w http.ResponseWriter, r *http.Request, _ store
 	writeJSON(w, 200, l)
 }
 
-// hostListsStatus is the state of every downloaded list: the Pi-Star host
+// hostListsStatus is the state of every downloaded list: the hotspot host
 // lists (lists, busy, nextManual) and the AllStar node list (nodelist).
 type hostListsStatus struct {
 	hostlists.Status
@@ -749,4 +778,54 @@ func (s *Server) handleHostListsRefresh(w http.ResponseWriter, r *http.Request, 
 	}
 	s.audit(u, "hostlists.refresh", detail)
 	writeJSON(w, 200, s.hostListsStatus())
+}
+
+// handleDialPlanGet serves the DMR dial plan: what is saved, the effective
+// numbers of every mode, and the station's own ID.
+func (s *Server) handleDialPlanGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	info, err := s.d.Node.DialPlan(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, info)
+}
+
+// handleDialPlanPut checks and saves the dial plan. A plan with problems is
+// refused with 400 and a "fields" map from the field ("unlinkTg",
+// "switchIds", "codes.<mode>", "prefixes.<mode>") to its message, so the card
+// can show each one on its row.
+func (s *Server) handleDialPlanPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	var in mode.DialPlan
+	if !decode(w, r, &in, false) {
+		return
+	}
+	in = in.Compact()
+	if errs := in.Validate(); len(errs) > 0 {
+		fields := make(map[string]string, len(errs))
+		for _, e := range errs {
+			if _, dup := fields[e.Field]; !dup {
+				fields[e.Field] = e.Msg
+			}
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": errs[0].Msg, "code": "invalid", "fields": fields})
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	info, err := s.d.Node.SaveDialPlan(ctx, in)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "dialplan.save", nil)
+	writeJSON(w, 200, info)
 }

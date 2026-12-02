@@ -1,9 +1,9 @@
 <script lang="ts">
   // The AMBE vocoder install banner: shown to admins while the install job runs (and after it failed, with a retry).
   // The page that shows it calls trackVocoder() from lib/vocoder.svelte.ts.
-  import { isAdmin } from '../lib/store.svelte';
+  import { app, isAdmin } from '../lib/store.svelte';
   import { toastError } from '../lib/toast.svelte';
-  import { elapsedText, vocoderLastLine, vocoderStartMs, vocoderStep } from '../lib/modes';
+  import { elapsedText, vocoderLastLine, vocoderStartMs, vocoderStep, vocoderInstallText } from '../lib/modes';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
 
   const v = $derived(vocoder.status);
@@ -25,7 +25,7 @@
 
 {#if isAdmin() && running}
   <div class="space-y-1 rounded border border-warn/60 bg-warn/5 px-3 py-2 text-sm" role="status" data-testid="vocoder-banner">
-    <p>Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR, YSF and NXDN have no voice until it finishes.</p>
+    <p>{vocoderInstallText(app.node?.radio.preset, app.node?.radio.hatMode)}</p>
     <p class="text-xs text-muted" data-testid="vocoder-progress">{elapsedText(vocoderStartMs(v, vocoder.firstSeen), now)} · {vocoderStep(v?.jobLog)}</p>
   </div>
 {:else if isAdmin() && failed}

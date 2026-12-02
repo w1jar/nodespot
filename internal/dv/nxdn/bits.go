@@ -1,6 +1,6 @@
 package nxdn
 
-// Bit helpers: bit 0 is the MSB of byte 0, as in MMDVMHost.
+// Bit helpers: bit 0 is the MSB of byte 0, as in the usual hotspot software.
 
 func getBit(p []byte, i int) bool { return p[i>>3]&(0x80>>(uint(i)&7)) != 0 }
 

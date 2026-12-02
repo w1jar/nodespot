@@ -23,6 +23,8 @@ type FavoriteJSON struct {
 	Group    string `json:"group"`
 	Position int    `json:"position"`
 	Pinned   bool   `json:"pinned"`
+	// Slot is the timeslot (1 or 2) of a favorite of a DMR mode on both slots; absent means the default, slot 2.
+	Slot int `json:"slot,omitempty"`
 	// Info is the AllStar node list entry (allstar favorites only).
 	Info *nodelist.Info `json:"info"`
 }
@@ -38,7 +40,7 @@ func (s *Server) info(node string) *nodelist.Info {
 }
 
 func (s *Server) favJSON(f store.Favorite) FavoriteJSON {
-	out := FavoriteJSON{ID: f.ID, Mode: f.Mode, Target: f.Target, Label: f.Label, Group: f.Group, Position: f.Position, Pinned: f.Pinned}
+	out := FavoriteJSON{ID: f.ID, Mode: f.Mode, Target: f.Target, Label: f.Label, Group: f.Group, Position: f.Position, Pinned: f.Pinned, Slot: f.Slot}
 	if f.Mode == modeAllStar {
 		out.Info = s.info(f.Target)
 	}

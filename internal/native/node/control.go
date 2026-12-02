@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -50,9 +51,9 @@ const (
 	OpSaveStation   = "save_station" // {station} -> Status
 	OpSaveMode      = "save_mode"    // {mode, settings} -> ModeInfo list
 	OpDeleteMode    = "delete_mode"  // {mode}
-	OpSelect        = "select"       // {mode, target?} -> Status ("" or "none": idle)
+	OpSelect        = "select"       // {mode, target?, announce?} -> Status ("" or "none": idle)
 	OpConnect       = "connect"      // {target} on the active mode -> Status
-	OpDisconnect    = "disconnect"   // -> Status
+	OpDisconnect    = "disconnect"   // {slot?} -> Status (slot 1 or 2: that slot only)
 	OpLastHeard     = "last_heard"   // {limit?} -> []mode.Heard
 	OpNowCalling    = "now_calling"  // -> *Calling (null when nobody is talking)
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
@@ -60,6 +61,10 @@ const (
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
+	OpModemStatus   = "modem_status"         // -> ModemInfo (never the modem's unique ID)
+	OpModemReset    = "modem_reset"          // -> ModemInfo (closes and reopens the MMDVM modem)
+	OpDisplayStatus = "display_status"       // -> display.Status
+	OpDisplayTest   = "display_test"         // -> display.Status (shows the test pattern for about 10 s)
 	OpTestTone      = "test_tone"            // {seconds?, stop?} -> Status (seconds 0: 5, at most 10)
 	OpAutosetRx     = "autoset_rx"           // {cancel?} -> AutosetStatus (starts, or cancels, the receive auto-set)
 	OpAutosetStat   = "autoset_status"       // -> AutosetStatus
@@ -67,14 +72,28 @@ const (
 	OpConfig        = "config"               // -> the station settings (no mode passwords)
 	OpReload        = "reload"               // read the config file again
 	OpDirSearch     = "directory_search"     // {mode, q, limit?} -> mode.DirResult (EchoLink's station list)
+	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
+	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
+	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
+	OpDialPlan      = "dialplan"             // -> DialPlanInfo
+	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
 
 // Server serves the control API on a Unix socket.
 type Server struct {
-	e     *Engine
-	log   *slog.Logger
-	allow func(uid int) bool
+	e       *Engine
+	log     *slog.Logger
+	allow   func(uid int) bool
+	display DisplayControl
+}
+
+// DisplayControl is the running display (a *display.Runner): its status and
+// the test pattern.
+type DisplayControl interface {
+	Status() display.Status
+	Test() error
 }
 
 // ServerOptions configures a Server.
@@ -83,6 +102,9 @@ type ServerOptions struct {
 	// own uid; the socket's mode and group do the rest).
 	Allow func(uid int) bool
 	Log   *slog.Logger
+	// Display is the node's display, if it runs one. Without it the status
+	// follows the saved settings and the test pattern is refused.
+	Display DisplayControl
 }
 
 // NewServer returns a control server for e.
@@ -94,7 +116,7 @@ func NewServer(e *Engine, o ServerOptions) *Server {
 		me := os.Getuid()
 		o.Allow = func(uid int) bool { return uid == 0 || uid == me }
 	}
-	return &Server{e: e, log: o.Log, allow: o.Allow}
+	return &Server{e: e, log: o.Log, allow: o.Allow, display: o.Display}
 }
 
 // Listen creates the Unix socket at path with mode 0660, replacing a stale
@@ -248,6 +270,19 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpDialPlan:
+		return e.DialPlanInfo(), nil
+	case OpSaveDialPlan:
+		var a struct {
+			Plan mode.DialPlan `json:"plan"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if err := e.SaveDialPlan(a.Plan); err != nil {
+			return nil, err
+		}
+		return e.DialPlanInfo(), nil
 	case OpSaveMode:
 		var a struct {
 			Mode     string        `json:"mode"`
@@ -270,13 +305,18 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return nil, e.DeleteMode(ctx, a.Mode)
 	case OpSelect:
 		var a struct {
-			Mode   string       `json:"mode"`
-			Target *mode.Target `json:"target"`
+			Mode     string       `json:"mode"`
+			Target   *mode.Target `json:"target"`
+			Announce bool         `json:"announce"` // say the new mode's name (a schedule's switch); missing: no
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		if err := e.Select(ctx, a.Mode, a.Target); err != nil {
+		sel := e.Select
+		if a.Announce {
+			sel = e.SelectAnnounced
+		}
+		if err := sel(ctx, a.Mode, a.Target); err != nil {
 			return nil, err
 		}
 		return e.Status(), nil
@@ -292,10 +332,19 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		}
 		return e.Status(), nil
 	case OpDisconnect:
-		if err := e.Disconnect(ctx); err != nil {
+		var a struct {
+			Slot int `json:"slot"`
+		}
+		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return e.Status(), nil
+		note, err := e.DisconnectSlotNote(ctx, a.Slot)
+		if err != nil {
+			return nil, err
+		}
+		st := e.Status()
+		st.Notice = note
+		return st, nil
 	case OpLastHeard:
 		var a struct {
 			Limit int `json:"limit"`
@@ -325,6 +374,54 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Levels(), nil
 	case OpRadioInfo:
 		return e.RadioInfo(), nil
+	case OpBMCard:
+		return e.BMCard(ctx), nil
+	case OpBMAction:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return bmResult(e.BMAction(ctx, a.Action, a.Slot, a.Group))
+	case OpDMRStatic:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.DMRStatic(ctx, a.Action, a.Slot, a.Group)
+	case OpBMKey:
+		var a struct {
+			Key   string `json:"key"`
+			Clear bool   `json:"clear"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return bmResult(e.BMSetKey(ctx, a.Key, a.Clear))
+	case OpModemStatus:
+		return e.ModemInfo(), nil
+	case OpDisplayStatus:
+		return s.displayStatus(), nil
+	case OpDisplayTest:
+		if s.display == nil {
+			return nil, errors.New("this node has no display support running")
+		}
+		if err := s.display.Test(); err != nil {
+			return nil, err
+		}
+		return s.displayStatus(), nil
+	case OpModemReset:
+		if err := e.ResetModem(); err != nil {
+			return nil, err
+		}
+		return e.ModemInfo(), nil
 	case OpTuningDismiss:
 		if err := e.DismissTuning(); err != nil {
 			return nil, err
@@ -389,4 +486,30 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return nil, errors.New("no op")
 	}
 	return nil, fmt.Errorf("unknown op %q", req.Op)
+}
+
+// displayStatus is the display's state: the runner's, or, without one, what
+// the saved settings say.
+func (s *Server) displayStatus() display.Status {
+	if s.display != nil {
+		return s.display.Status()
+	}
+	c := s.e.Config().Station.Display.Resolved()
+	if c.Type == display.TypeNextion {
+		return display.Status{
+			Type: c.Type, Enabled: c.Enabled, Port: c.Nextion.Port, Baud: c.Nextion.Baud, Layout: c.Nextion.Layout,
+		}
+	}
+	return display.Status{
+		Type: display.TypeOLED, Enabled: c.Enabled, Controller: c.Controller, Bus: c.Bus,
+		Address: fmt.Sprintf("0x%02x", c.Address),
+	}
+}
+
+// bmResult adapts a BrandMeister call to a control reply.
+func bmResult(st BMState, err error) (any, error) {
+	if err != nil {
+		return nil, err
+	}
+	return st, nil
 }

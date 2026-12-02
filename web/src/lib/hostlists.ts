@@ -91,7 +91,7 @@ export function masterListNote(kind: Kind): string {
 
 export interface ListRow { id: string; label: string; count: number; updated: string; error: string }
 
-const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors']];
+const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names']];
 
 /** The rows of the Host lists card, AllStar nodes first. A list that was never fetched has no update time. */
 export function listRows(st: HostListsStatus | null): ListRow[] {
@@ -117,4 +117,47 @@ export function refreshWait(nextManual: string | undefined, now: number): number
   if (!nextManual) return 0;
   const t = new Date(nextManual).getTime();
   return Number.isNaN(t) ? 0 : Math.max(0, Math.ceil((t - now) / 1000));
+}
+
+// ---- Talkgroup names (BrandMeister, TGIF): the lists the node downloads once a day. Value is the number, name the description.
+
+/** The host list that names the talkgroups of a mode: bmtg for BrandMeister, tgiftg for TGIF; '' for any other mode. */
+export function tgListMode(mode: string): string {
+  return mode === 'bm' ? 'bmtg' : mode === 'tgif' ? 'tgiftg' : '';
+}
+
+const tgNum = (s: string) => s.trim().replace(/^0+(?=\d)/, '');
+
+/** The name of a talkgroup ("World-wide" for 91), '' when the list does not know it. */
+export function tgName(items: readonly HostItem[], tg: string | number): string {
+  const n = tgNum(String(tg));
+  if (!/^\d+$/.test(n)) return '';
+  return items.find((it) => it.value === n)?.name ?? '';
+}
+
+/** How a talkgroup reads in the suggestions and on the cards: "91 World-wide". */
+export function tgLabel(it: HostItem): string {
+  return `${it.value} ${it.name}`.trim();
+}
+
+/**
+ * The talkgroups matching typed text, best first. Digits match the start of the number (an exact number first);
+ * words must all appear in the number or the name, so "usa" finds "3100 USA" and "world" finds "91 World-wide".
+ * Empty text lists the first entries. A bare number that is not in the list is still accepted by the input row.
+ */
+export function tgSearch(items: readonly HostItem[], text: string, limit = 50): HostItem[] {
+  const t = text.trim().toLowerCase();
+  if (t === '') return items.slice(0, limit);
+  if (/^\d+$/.test(t)) {
+    const n = tgNum(t);
+    const exact = items.filter((it) => it.value === n);
+    const starts = items.filter((it) => it.value !== n && it.value.startsWith(n));
+    const inName = items.filter((it) => !it.value.startsWith(n) && it.name.toLowerCase().includes(t));
+    return [...exact, ...starts, ...inName].slice(0, limit);
+  }
+  const words = t.split(/\s+/).filter(Boolean);
+  return items.filter((it) => {
+    const hay = `${it.value} ${it.name}`.toLowerCase();
+    return words.every((w) => hay.includes(w));
+  }).slice(0, limit);
 }

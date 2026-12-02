@@ -52,6 +52,14 @@ type Call struct {
 	// TargetName its name when a favorite knows it.
 	Target     string `json:"target,omitempty"`
 	TargetName string `json:"targetName,omitempty"`
+	// Via is "rf" for a talker on the node's own radio (a handheld on the
+	// MMDVM modem), empty for a network talker. Slot is the DMR slot of
+	// an RF call.
+	Via  string `json:"via,omitempty"`
+	Slot int    `json:"slot,omitempty"`
+	// NoMode is true for an RF call heard while no mode is selected: it is
+	// shown, but not passed on.
+	NoMode bool `json:"noMode,omitempty"`
 	// Start is RFC 3339 UTC. End is empty while talking.
 	Start  string `json:"start"`
 	End    string `json:"end,omitempty"`
@@ -62,8 +70,13 @@ type Call struct {
 
 // Snapshot is what the page shows.
 type Snapshot struct {
-	// Current is the talker shown (nil: nobody is talking).
+	// Current is the talker shown (nil: nobody is talking): the call that
+	// started last.
 	Current *Call `json:"current"`
+	// Calls lists every call going on now, ordered by slot, when there is
+	// more than one: a DMR mode with a talkgroup per slot (both slots of a
+	// duplex hat) can have a call on each slot at once. Empty otherwise.
+	Calls []Call `json:"calls,omitempty"`
 	// Recent holds finished calls, newest first.
 	Recent []Call `json:"recent"`
 }
@@ -79,7 +92,7 @@ type Tracker struct {
 	OnChange func(Snapshot)
 
 	mu     sync.Mutex
-	cur    *Call
+	cur    []*Call // the calls going on, oldest first
 	recent []Call
 }
 
@@ -92,7 +105,7 @@ func id(m string, start time.Time, call string) string {
 
 // fromTalker builds a call from what the node reported.
 func fromTalker(m string, t mode.Talker, start time.Time) Call {
-	c := Call{Kind: m, Call: t.Callsign, Name: t.Name, Location: t.Place, Target: t.Target, start: start}
+	c := Call{Kind: m, Call: t.Callsign, Name: t.Name, Location: t.Place, Target: t.Target, Via: t.Via, Slot: t.Slot, NoMode: t.NoMode, start: start}
 	if t.ID != 0 {
 		c.DMRID = strconv.FormatUint(uint64(t.ID), 10)
 	}
@@ -118,7 +131,10 @@ func isDigits(s string) bool {
 }
 
 // TalkStart reports that t started talking on mode m. A new talker
-// replaces the one shown (the older call is finished).
+// replaces the one shown (the older call is finished), except that a DMR
+// call on slot 1 or 2 replaces only a call of the same mode on the same slot
+// (or with no slot): calls on the two slots of a mode with a talkgroup per
+// slot go on at once.
 func (t *Tracker) TalkStart(m string, tk mode.Talker) {
 	now := t.Now()
 	start := tk.Since
@@ -131,12 +147,16 @@ func (t *Tracker) TalkStart(m string, tk mode.Talker) {
 		t.Resolve(&c)
 	}
 	t.mu.Lock()
-	if t.cur != nil && t.cur.ID == c.ID {
-		t.mu.Unlock()
-		return
+	for _, o := range t.cur {
+		if o.ID == c.ID {
+			t.mu.Unlock()
+			return
+		}
 	}
-	t.finishLocked(now)
-	t.cur = &c
+	t.finishLocked(now, func(o *Call) bool {
+		return o.Kind != m || c.Slot == 0 || o.Slot == 0 || o.Slot == c.Slot
+	})
+	t.cur = append(t.cur, &c)
 	s := t.snapshotLocked()
 	t.mu.Unlock()
 	t.emit(s)
@@ -144,13 +164,24 @@ func (t *Tracker) TalkStart(m string, tk mode.Talker) {
 
 // TalkEnd reports that the talker on mode m stopped ("" ends whoever is
 // talking).
-func (t *Tracker) TalkEnd(m string) {
+func (t *Tracker) TalkEnd(m string) { t.TalkEndSlot(m, 0) }
+
+// TalkEndSlot reports that the talker on slot (1 or 2) of mode m stopped;
+// slot 0 ends every call of m ("" for m: everyone's).
+func (t *Tracker) TalkEndSlot(m string, slot int) {
 	t.mu.Lock()
-	if t.cur == nil || (m != "" && t.cur.Kind != m) {
+	match := func(o *Call) bool {
+		return m == "" || (o.Kind == m && (slot == 0 || o.Slot == slot || o.Slot == 0))
+	}
+	hit := false
+	for _, o := range t.cur {
+		hit = hit || match(o)
+	}
+	if !hit {
 		t.mu.Unlock()
 		return
 	}
-	t.finishLocked(t.Now())
+	t.finishLocked(t.Now(), match)
 	s := t.snapshotLocked()
 	t.mu.Unlock()
 	t.emit(s)
@@ -164,7 +195,7 @@ func (t *Tracker) Seed(heard []mode.Heard) {
 		if h.End.IsZero() {
 			continue
 		}
-		c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target}, h.Start)
+		c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target, Via: h.Via, Slot: h.Slot}, h.Start)
 		c.End = h.End.UTC().Format(time.RFC3339)
 		if t.Resolve != nil {
 			t.Resolve(&c)
@@ -188,16 +219,22 @@ func (t *Tracker) Seed(heard []mode.Heard) {
 	t.emit(s)
 }
 
-// finishLocked moves the current call to the recent list.
-func (t *Tracker) finishLocked(now time.Time) {
-	c := t.cur
-	t.cur = nil
-	if c == nil || now.Sub(c.start) < MinDuration {
-		return
+// finishLocked moves the current calls that match to the recent list.
+func (t *Tracker) finishLocked(now time.Time, match func(*Call) bool) {
+	var keep []*Call
+	for _, c := range t.cur {
+		if !match(c) {
+			keep = append(keep, c)
+			continue
+		}
+		if now.Sub(c.start) < MinDuration {
+			continue
+		}
+		c.Active = false
+		c.End = now.UTC().Format(time.RFC3339)
+		t.recent = append([]Call{*c}, t.recent...)
 	}
-	c.Active = false
-	c.End = now.UTC().Format(time.RFC3339)
-	t.recent = append([]Call{*c}, t.recent...)
+	t.cur = keep
 	t.sortLocked()
 }
 
@@ -222,9 +259,19 @@ func (t *Tracker) Snapshot() Snapshot {
 
 func (t *Tracker) snapshotLocked() Snapshot {
 	s := Snapshot{Recent: append([]Call{}, t.recent...)}
-	if t.cur != nil {
-		c := *t.cur
+	if n := len(t.cur); n > 0 {
+		c := *t.cur[n-1]
 		s.Current = &c
+	}
+	if len(t.cur) > 1 {
+		for _, c := range t.cur {
+			s.Calls = append(s.Calls, *c)
+		}
+		for i := 1; i < len(s.Calls); i++ {
+			for j := i; j > 0 && s.Calls[j].Slot < s.Calls[j-1].Slot; j-- {
+				s.Calls[j], s.Calls[j-1] = s.Calls[j-1], s.Calls[j]
+			}
+		}
 	}
 	return s
 }
@@ -246,8 +293,8 @@ func (t *Tracker) Refill(f func(*Call) bool) {
 			changed = true
 		}
 	}
-	if t.cur != nil {
-		one(t.cur)
+	for _, c := range t.cur {
+		one(c)
 	}
 	for i := range t.recent {
 		one(&t.recent[i])

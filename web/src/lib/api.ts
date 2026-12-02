@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, InputLevel, NowCalling, RadioInfo, Sa818SerialCheck, Sa818SerialPrepare, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -134,10 +134,13 @@ export const api = {
   installVocoder: () => req<Vocoder>('POST', '/vocoder/install'),
   station: () => req<Station>('GET', '/station'),
   saveStation: (s: Station) => req<NodeJSON>('PUT', '/station', s),
+  dialPlan: () => req<DialPlanInfo>('GET', '/dialplan'),
+  saveDialPlan: (p: DialPlan) => req<DialPlanInfo>('PUT', '/dialplan', p),
   /** Makes `mode` the active one (and connects `t` when given); an empty mode makes the node idle. */
   select: (mode: string, t?: TargetBody) => req<NodeJSON>('POST', '/select', { mode, ...(t ?? {}) }),
   connect: (t: TargetBody) => req<NodeJSON>('POST', '/connect', t),
-  disconnect: () => req<NodeJSON>('POST', '/disconnect'),
+  /** Drops every link, or only `slot` (1 or 2) of a mode that holds a talkgroup per slot. */
+  disconnect: (slot?: number) => req<NodeJSON>('POST', '/disconnect', slot === 1 || slot === 2 ? { slot } : undefined),
   heard: (limit = 50) => req<Heard[]>('GET', `/heard?limit=${limit}`),
   radio: () => req<RadioLevels>('GET', '/radio'),
   setRadio: (p: { rxVolume?: number; txVolume?: number; rxBoost?: boolean }) => req<RadioLevels>('PUT', '/radio', p),
@@ -149,6 +152,29 @@ export const api = {
   radioInput: () => req<InputLevel>('GET', '/radio/input'),
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
   radioProgram: () => req<NodeJSON>('POST', '/radio/program'),
+  /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */
+  modem: () => req<ModemInfo>('GET', '/radio/modem'),
+  modemReset: () => req<ModemInfo>('POST', '/radio/modem/reset'),
+  /** The BrandMeister card (Homebrew connection). Admin. The mutations answer with the fresh state. */
+  bm: () => req<BMState>('GET', '/bm'),
+  bmAddStatic: (slot: number, group: number) => req<BMState>('POST', '/bm/static', { slot, group }),
+  bmRemoveStatic: (slot: number, group: number) => req<BMState>('DELETE', `/bm/static/${slot}/${group}`),
+  bmDropDynamic: (slot: number) => req<BMState>('POST', '/bm/drop-dynamic', { slot }),
+  bmDropCallRoute: (slot: number) => req<BMState>('POST', '/bm/drop-call-route', { slot }),
+  bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
+  bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
+  /** DMR+ static talkgroups (admin). The node saves the list and logs in again, so the link drops for a moment. */
+  dmrAddStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', '/dmr/static', { slot, group }),
+  dmrRemoveStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('DELETE', `/dmr/static/${slot}/${group}`),
+  /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
+  radioPrepare: () => req<RFPrepareResult>('POST', '/radio/prepare'),
+  radioDeviceCheck: () => req<RFDeviceCheck>('GET', '/radio/device-check'),
+  /** The small I2C display: found or not, and why. Admin. */
+  display: () => req<DisplayStatus>('GET', '/display'),
+  /** Shows the test pattern for about ten seconds; refused while the display is off in the settings. Admin. */
+  displayTest: () => req<DisplayStatus>('POST', '/display/test'),
+  /** Turns the Pi's I2C bus on; says whether a reboot is needed. Admin. */
+  displayPrepare: () => req<I2CPrepareResult>('POST', '/display/prepare'),
   /** Whether the Pi's serial port is ready for an SA818 (admin); probe also asks the module (only when the port is ready). */
   sa818SerialCheck: (probe = false) => req<Sa818SerialCheck>('GET', `/radio/sa818/serial${probe ? '?probe=1' : ''}`),
   /** Turns the Pi's serial port on and its console off (admin); a reboot is needed afterward. */
@@ -163,8 +189,8 @@ export const api = {
   restartNodeService: () => req<{ ok: boolean }>('POST', '/system/node-service/restart'),
 
   favorites: (mode = '') => req<Favorite[]>('GET', `/favorites${mode ? '?mode=' + q(mode) : ''}`),
-  addFavorite: (f: { mode: string; target: string; label?: string; group?: string }) => req<Favorite>('POST', '/favorites', f),
-  updateFavorite: (id: number, f: { target?: string; label?: string; group?: string; pinned?: boolean }) => req<Favorite>('PUT', `/favorites/${id}`, f),
+  addFavorite: (f: { mode: string; target: string; label?: string; group?: string; slot?: number }) => req<Favorite>('POST', '/favorites', f),
+  updateFavorite: (id: number, f: { target?: string; label?: string; group?: string; pinned?: boolean; slot?: number }) => req<Favorite>('PUT', `/favorites/${id}`, f),
   deleteFavorite: (id: number) => req<void>('DELETE', `/favorites/${id}`),
   reorder: (mode: string, ids: number[]) => req<void>('POST', '/favorites/reorder', { mode, ids }),
 

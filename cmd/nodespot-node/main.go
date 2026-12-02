@@ -7,6 +7,9 @@
 // runs idle), serves the control API on /run/nodespot-node/control.sock and
 // logs to stderr. SIGHUP reloads the config; SIGINT and SIGTERM stop it.
 // Every exit path unkeys the transmitter.
+//
+// "nodespot-node calibrate" is a separate command (see calibrate.go): it
+// finds the best receive offset of an MMDVM modem.
 package main
 
 import (
@@ -24,10 +27,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/display"
+	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/radioid"
 )
 
 var version = "dev"
@@ -45,10 +54,15 @@ const webUser = "nodespot"
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
 func run(args []string, stderr io.Writer) (code int) {
+	if len(args) > 0 && args[0] == "calibrate" {
+		return runCalibrate(args[1:], os.Stdin, os.Stdout, stderr)
+	}
 	fs := flag.NewFlagSet("nodespot-node", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
+	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
+	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -58,6 +72,7 @@ func run(args []string, stderr io.Writer) (code int) {
 		fmt.Fprintln(stderr, "nodespot-node", version)
 		return 0
 	}
+	ctl.Version = version
 	level := slog.LevelInfo
 	if *debug {
 		level = slog.LevelDebug
@@ -79,6 +94,8 @@ func run(args []string, stderr io.Writer) (code int) {
 	case err != nil:
 		log.Error("radio", "err", err)
 		return 1
+	case rinfo.Interface.Preset == radio.PresetMMDVM:
+		log.Info("radio preset mmdvm: the sound-chip radio is not used")
 	case rinfo.Present:
 		log.Info("radio interface", "preset", rinfo.Interface.Preset, "chip", rinfo.Chip, "usb", rinfo.USBID,
 			"ptt", rinfo.Interface.PTTPin, "cos", rinfo.Interface.COS, "sa818", rinfo.Interface.SA818)
@@ -110,10 +127,56 @@ func run(args []string, stderr io.Writer) (code int) {
 		stop()
 	}
 
-	e, err := node.New(cfg, node.Options{
+	// The mmdvm preset runs the MMDVM driver and its RF endpoint; the
+	// engine keeps the radioless PCM path.
+	opts := node.Options{
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
 		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged,
-	})
+	}
+	// Callers are named from the web app's radioid.net list when this process
+	// can read it; the list is indexed in the background, never on the render path.
+	var look node.Lookup
+	if *ridPath != "" {
+		rid := radioid.NewReader(*ridPath)
+		look = node.RadioIDLookup(rid)
+		opts.Callers = look
+		opts.CallerID = func(call string) uint32 {
+			if u, ok := rid.ByCallsign(call); ok {
+				return u.ID
+			}
+			return 0
+		}
+	}
+	opts.BMAPI = bmapi.New(version)
+	if *hlDir != "" {
+		dir := *hlDir
+		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }
+		opts.TGName = hostlists.NewTGFiles(dir).Name
+		opts.Reflectors = func(m, ref string) (mode.Target, bool) {
+			it, ok := hostlists.LookupFile(dir, m, ref)
+			if !ok || it.Address == "" {
+				return mode.Target{}, false
+			}
+			return mode.Target{ID: ref, Name: it.Name, Host: it.Address, Port: it.Port}, true
+		}
+		opts.ReflectorNames = func(m string) []string { return hostlists.NamesFile(dir, m) }
+	}
+	// The display reaches the hat's own serial port through the modem driver
+	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
+	var hatSerial display.ModemSerial
+	if rinfo.Interface.Preset == radio.PresetMMDVM {
+		ms := cfg.Station.Radio.MMDVM.Resolved()
+		mctx, cancelModem := context.WithCancel(ctx)
+		mr := startModem(mctx, cfg, ms, log)
+		defer func() {
+			cancelModem()
+			mr.stop()
+		}()
+		opts.Modem, opts.ModemConfig = mr.d, ms
+		hatSerial = mr.d
+		opts.RF = mr.ep
+	}
+	e, err := node.New(cfg, opts)
 	if err != nil {
 		log.Error("node", "err", err)
 		return 1
@@ -132,7 +195,16 @@ func run(args []string, stderr io.Writer) (code int) {
 		log.Error("control", "err", err)
 		return 1
 	}
-	srv := node.NewServer(e, node.ServerOptions{Allow: allowed(), Log: log})
+	// The display (an I2C OLED or a Nextion screen) follows the saved settings live (switched off by
+	// default); a missing display is a status, never a failure.
+	disp := display.NewManager(e.DisplaySourceWith(node.CachedIP(node.LocalIP, 15*time.Second), look), func() display.ModemSerial { return hatSerial })
+	dctx, cancelDisplay := context.WithCancel(ctx)
+	displayDone := make(chan struct{})
+	go func() {
+		defer close(displayDone)
+		disp.Run(dctx)
+	}()
+	srv := node.NewServer(e, node.ServerOptions{Allow: allowed(), Log: log, Display: disp})
 	go func() {
 		if err := srv.Serve(ctx, ln); err != nil {
 			log.Error("control", "err", err)
@@ -147,6 +219,11 @@ func run(args []string, stderr io.Writer) (code int) {
 	defer clock.Stop()
 	e.Run(ctx, clock)
 	log.Info("stopping")
+	cancelDisplay() // switches the panel off
+	select {
+	case <-displayDone:
+	case <-time.After(2 * time.Second):
+	}
 	if restart.Load() {
 		return exitRestart
 	}

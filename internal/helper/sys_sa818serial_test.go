@@ -200,7 +200,7 @@ func TestSA818EnableUART(t *testing.T) {
 		if string(got) != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.in, got, tc.want)
 		}
-		if !sa818UARTEnabled(got, false) {
+		if !uartEnabled(got, false) {
 			t.Errorf("%q: not enabled after", tc.in)
 		}
 	}
@@ -319,11 +319,11 @@ func TestSA818EnableUARTPi5(t *testing.T) {
 		if string(got) != tc.want {
 			t.Errorf("%q: got %q, want %q", tc.in, got, tc.want)
 		}
-		if !sa818UARTEnabled(got, true) {
+		if !uartEnabled(got, true) {
 			t.Errorf("%q: not enabled after", tc.in)
 		}
 	}
-	if sa818UARTEnabled([]byte("enable_uart=1\n"), true) || sa818UARTEnabled([]byte("dtparam=uart0=on\n"), false) {
+	if uartEnabled([]byte("enable_uart=1\n"), true) || uartEnabled([]byte("dtparam=uart0=on\n"), false) {
 		t.Error("the Pi 5 and other Pis share a setting")
 	}
 	out, removed := sa818RemoveConsole([]byte("console=ttyAMA10,115200 console=tty1 quiet\n"))

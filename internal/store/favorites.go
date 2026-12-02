@@ -20,6 +20,9 @@ type Favorite struct {
 	Position int    `json:"position"`
 	// Pinned favorites show on the overview page.
 	Pinned bool `json:"pinned"`
+	// Slot is the timeslot (1 or 2) a favorite of a DMR mode that runs on both
+	// slots connects on; 0 means the default, slot 2.
+	Slot int `json:"slot,omitempty"`
 }
 
 var (
@@ -34,12 +37,12 @@ var (
 // MaxFavoritesPerMode caps the favorites of one mode.
 const MaxFavoritesPerMode = 200
 
-const favCols = `id,mode,target,label,grp,position,pinned`
+const favCols = `id,mode,target,label,grp,position,pinned,slot`
 
 func scanFavorite(r interface{ Scan(...any) error }) (Favorite, error) {
 	var f Favorite
 	var pin int
-	err := r.Scan(&f.ID, &f.Mode, &f.Target, &f.Label, &f.Group, &f.Position, &pin)
+	err := r.Scan(&f.ID, &f.Mode, &f.Target, &f.Label, &f.Group, &f.Position, &pin, &f.Slot)
 	f.Pinned = pin != 0
 	return f, err
 }
@@ -78,10 +81,15 @@ func (s *Store) GetFavorite(id int64) (Favorite, error) {
 	return f, err
 }
 
-// AddFavorite appends a favorite at the end of its mode. It returns
-// ErrDuplicate for a saved mode and target, ErrLimit past
-// MaxFavoritesPerMode.
+// AddFavorite appends a favorite without a slot (see AddFavoriteSlot).
 func (s *Store) AddFavorite(mode, target, label, group string) (Favorite, error) {
+	return s.AddFavoriteSlot(mode, target, label, group, 0)
+}
+
+// AddFavoriteSlot appends a favorite at the end of its mode. slot is 0 (the
+// default), 1 or 2. It returns ErrDuplicate for a saved mode, target and slot
+// (0 counts as slot 2), ErrLimit past MaxFavoritesPerMode.
+func (s *Store) AddFavoriteSlot(mode, target, label, group string, slot int) (Favorite, error) {
 	var n int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM favorites WHERE mode=?`, mode).Scan(&n); err != nil {
 		return Favorite{}, fmt.Errorf("add favorite: %w", err)
@@ -89,9 +97,9 @@ func (s *Store) AddFavorite(mode, target, label, group string) (Favorite, error)
 	if n >= MaxFavoritesPerMode {
 		return Favorite{}, ErrLimit
 	}
-	res, err := s.db.Exec(`INSERT INTO favorites(mode,target,label,grp,position)
-		VALUES (?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM favorites WHERE mode=?))`,
-		mode, target, label, group, mode)
+	res, err := s.db.Exec(`INSERT INTO favorites(mode,target,label,grp,position,slot)
+		VALUES (?,?,?,?,(SELECT COALESCE(MAX(position),-1)+1 FROM favorites WHERE mode=?),?)`,
+		mode, target, label, group, mode, slot)
 	if err != nil {
 		if isUnique(err) {
 			return Favorite{}, ErrDuplicate
@@ -102,9 +110,9 @@ func (s *Store) AddFavorite(mode, target, label, group string) (Favorite, error)
 	return s.GetFavorite(id)
 }
 
-// UpdateFavorite changes the fields that are not nil. It returns
+// UpdateFavorite changes the fields that are not nil (slot: 0, 1 or 2). It returns
 // ErrNotFound or ErrDuplicate.
-func (s *Store) UpdateFavorite(id int64, target, label, group *string, pinned *bool) (Favorite, error) {
+func (s *Store) UpdateFavorite(id int64, target, label, group *string, pinned *bool, slot *int) (Favorite, error) {
 	var sets []string
 	var args []any
 	add := func(col string, v any) { sets = append(sets, col+"=?"); args = append(args, v) }
@@ -119,6 +127,9 @@ func (s *Store) UpdateFavorite(id int64, target, label, group *string, pinned *b
 	}
 	if pinned != nil {
 		add("pinned", b2i(*pinned))
+	}
+	if slot != nil {
+		add("slot", *slot)
 	}
 	if len(sets) == 0 {
 		return s.GetFavorite(id)

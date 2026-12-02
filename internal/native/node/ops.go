@@ -12,8 +12,10 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // Status is a snapshot of the node for the UI. It never carries a password.
@@ -39,6 +41,10 @@ type Status struct {
 	// The node opens the radio once, so it restarts itself to apply it
 	// (Options.RadioChanged); until then the old wiring is in use.
 	RestartRequired bool `json:"restartRequired,omitempty"`
+	// Notice is a one-time remark on the answer of a disconnect (for example
+	// that BrandMeister would not remove a static talkgroup). Status() never
+	// sets it; it is not part of the node's state.
+	Notice string `json:"notice,omitempty"`
 }
 
 // RadioStatus is the radio side.
@@ -56,8 +62,21 @@ type RadioStatus struct {
 	Product  string `json:"product,omitempty"`
 	Detected bool   `json:"detected,omitempty"`
 	SA818    bool   `json:"sa818"`
-	PTT      bool   `json:"ptt"`
-	COS      bool   `json:"cos"`
+	// HatMode is the mode the MMDVM modem runs ("dmr", "ysf", "nxdn" or
+	// "p25"); empty with any other preset.
+	HatMode string `json:"hatMode,omitempty"`
+	// Kind is "mmdvm" when the node runs an MMDVM hat (the sound-chip radio
+	// is not used; Present is false), empty otherwise. Modem is then the
+	// hat's state: "ready", "not responding" (it was open and stopped
+	// answering) or "not found".
+	Kind  string `json:"kind,omitempty"`
+	Modem string `json:"modem,omitempty"`
+	// PTT and COS: with a sound-chip radio, the transmitter key and the
+	// carrier input. With a hat, PTT is on while a network call goes out
+	// over the hat and COS while the hat receives an RF call (the RF
+	// endpoint ends both with its hang and TX timeouts).
+	PTT bool `json:"ptt"`
+	COS bool `json:"cos"`
 	// NeedsTuning is true when a radio is present, its sound chip has a
 	// receive level control and the audio has not been tuned (or the reminder
 	// dismissed) for this hardware: the page shows "tune your audio".
@@ -107,19 +126,86 @@ type IDStatus struct {
 	Why     string    `json:"why,omitempty"`
 }
 
+// rfStatuser is the RF endpoint's slot snapshot (*rf.Endpoint).
+type rfStatuser interface{ Status() []rf.SlotStatus }
+
+// hatState is the MMDVM hat's part of Status: kind "mmdvm" (empty without a
+// hat), the modem's state, whether a network call is on the air (PTT) and
+// whether an RF call is being received (COS), and whether an RF call is being
+// passed on to the active mode (rx, the Dashboard's "Local station"). The
+// sound-chip PTT and COS are not used with the hat. stepHat publishes the
+// same values as events when they change. Called without mu.
+func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
+	if e.o.Modem == nil {
+		return
+	}
+	ms := e.o.Modem.Status()
+	switch {
+	case ms.Open:
+		state = "ready"
+	case ms.Reopens > 0:
+		state = "not responding"
+	default:
+		state = "not found"
+	}
+	ptt = ms.Open && ms.TX
+	cos = ms.Open && ms.RXCall != nil
+	if rs, ok := e.o.RF.(rfStatuser); ok {
+		for _, sl := range rs.Status() {
+			ptt = ptt || sl.State == rf.StateNet
+			cos = cos || sl.State == rf.StateRF
+			rx = rx || sl.State == rf.StateRF && sl.Mode != ""
+		}
+	}
+	return "mmdvm", state, ptt, cos, rx
+}
+
+// stepHat publishes EventPTT, EventCOS and EventRx for the MMDVM hat when its
+// combined PTT, COS or "RF call passed on" changes (any slot's RF or network
+// call starting, ending or hanging, or the modem's TX and RX flags), so the
+// station card follows the hat live. It is what hatState reports in Status,
+// checked after every step: the RF endpoint holds its lock while it changes
+// state, so nothing is called back from there. The sound chip's own events
+// are unchanged. Called without mu.
+func (e *Engine) stepHat(now time.Time) {
+	e.hatMu.Lock()
+	defer e.hatMu.Unlock()
+	kind, _, ptt, cos, rx := e.hatState()
+	if kind == "" {
+		return
+	}
+	if ptt != e.hat.ptt {
+		e.hat.ptt = ptt
+		e.publishOn(EventPTT, ptt, now)
+	}
+	if cos != e.hat.cos {
+		e.hat.cos = cos
+		e.publishOn(EventCOS, cos, now)
+	}
+	if rx != e.hat.rx {
+		e.hat.rx = rx
+		e.publishOn(EventRx, rx, now)
+	}
+}
+
 // Status returns a snapshot of the node.
 func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
+	kind, modemState, hatPTT, hatCOS, hatRx := e.hatState()
 	e.mu.Lock()
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
+	hat := ""
+	if e.o.Modem != nil {
+		hat = e.o.ModemConfig.HatMode
+	}
 	st := Status{
 		Callsign: e.cfg.Station.Callsign,
 		Started:  e.started,
 		Radio: RadioStatus{
-			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos,
+			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos, Kind: kind, Modem: modemState,
 			Level: e.inputLevelLocked(), LastRx: e.sx.lastRx,
 			Preset: string(e.info.Interface.Preset), Chip: e.info.Chip, USBID: e.info.USBID,
-			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818,
+			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
 			NeedsTuning: needsTuning,
@@ -130,6 +216,9 @@ func (e *Engine) Status() Status {
 		},
 		Configured:      e.cfg.Station.Callsign != "",
 		RestartRequired: e.wiringChanged(e.cfg.Station.Radio),
+	}
+	if kind != "" {
+		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline
@@ -175,15 +264,56 @@ type ModeInfo struct {
 	// Missing lists the keys of the required fields that have no value and
 	// no station fallback.
 	Missing []string `json:"missing,omitempty"`
+	// MissingText says why a setting is needed when the field list alone
+	// does not (for example the BrandMeister hotspot password).
+	MissingText []string `json:"missingText,omitempty"`
+	// Warnings are non-blocking remarks on the settings (admins).
+	Warnings []string `json:"warnings,omitempty"`
+	// Hat is true when an MMDVM hat is fitted: the fields marked HatOnly apply.
+	Hat bool `json:"hat,omitempty"`
+	// Connection is the BrandMeister mode's connection, mode.ConnHomebrew or
+	// mode.ConnRewind (empty for every other mode).
+	Connection string `json:"connection,omitempty"`
+	// Slots is [1, 2] when the mode runs on both slots of an MMDVM hat (a
+	// DMR network on a duplex hat): every talkgroup target then carries a
+	// slot, and Slot is the one a target without one gets (the slot last
+	// used on the mode, else 2). Both are empty for every other mode.
+	Slots []int `json:"slots,omitempty"`
+	Slot  int   `json:"slot,omitempty"`
+	// Radio says how a DMR radio on the hat reaches the mode, when it is
+	// not as it is: "DMR" for Parrot on a DMR hat (the frames are recorded
+	// and replayed as they came, with no vocoder; with another codec than
+	// plain it is "DMR, via vocoder", a transcoding test); "DMR, repacked" for YSF
+	// and NXDN on a DMR hat (a DMR call goes to the linked reflector and back, with no vocoder). Empty
+	// for every other mode.
+	// "DMR, via vocoder" for ASL and EchoLink, and "DMR, transcoded" for P25
+	// and M17: the radio's AMBE is decoded to audio with the software AMBE
+	// vocoder and the mode's audio is encoded back (see rf.Bridge).
+	Radio string `json:"radio,omitempty"`
+	// RadioWarning is the quality warning for a DMR radio on a mode that
+	// codes the audio again (P25, M17).
+	RadioWarning string `json:"radioWarning,omitempty"`
+	// HatVocoder says a DMR radio on the hat needs the software AMBE vocoder
+	// to use the mode (NeedsAmbe is then set too).
+	HatVocoder bool `json:"hatVocoder,omitempty"`
+	// Statics are the static talkgroups of the DMR+ mode, each on its slot
+	// (TS2 for all on a simplex hat); StaticsDuplex says the slots are real.
+	// Both are empty for every other mode.
+	Statics       []dv.Static `json:"statics,omitempty"`
+	StaticsDuplex bool        `json:"staticsDuplex,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
 	// Last is the last target, shown with Reconnect; the mode reconnects to
 	// it when activated unless the operator disconnected (nil when it never
 	// connected).
-	Last   *mode.Target `json:"last,omitempty"`
-	Status *mode.Status `json:"status,omitempty"`
-	Error  string       `json:"error,omitempty"` // why it could not be built
+	Last *mode.Target `json:"last,omitempty"`
+	// LastSlots is every slot's last target, ordered by slot, on a mode
+	// that keeps a talkgroup per slot (empty otherwise); Last is then the
+	// one tuned last.
+	LastSlots []mode.Target `json:"lastSlots,omitempty"`
+	Status    *mode.Status  `json:"status,omitempty"`
+	Error     string        `json:"error,omitempty"` // why it could not be built
 }
 
 // Modes lists every mode with its settings. Passwords are never returned.
@@ -213,10 +343,39 @@ func (e *Engine) Modes() []ModeInfo {
 			Name: sp.Name, Title: sp.Title, TargetLabel: sp.TargetLabel,
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
-			Last: cloneTarget(tunes[sp.Name].Target),
+			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
 		}
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)
+		}
+		mi.MissingText = sp.MissingText(env, s)
+		mi.Warnings = sp.Warnings(env, s)
+		mi.Hat = env.Hat.Set
+		if env.Hat.Set {
+			mi.Radio, mi.RadioWarning = e.radioText(sp.Name, cfg)
+			mi.HatVocoder = e.bridgedRadio(sp.Name)
+			if e.parrotRadio(sp.Name) {
+				// Plain replays the frames as they came; any other codec
+				// is a transcoding test through the vocoder.
+				mi.HatVocoder = e.parrotVocoder(cfg)
+				mi.NeedsAmbe = mi.HatVocoder
+			}
+			if mi.HatVocoder {
+				mi.NeedsAmbe = true
+			}
+		}
+		if e.bothSlots(cfg, sp.Name, env) {
+			mi.Slots, mi.Slot = []int{1, 2}, e.defaultSlot(sp.Name)
+			if o := dv.OnlySlot(s); o != 0 {
+				mi.Slots, mi.Slot = []int{o}, o // Timeslots: one slot only
+			}
+		}
+		if sp.Name == mode.BM {
+			mi.Connection = mode.BMConnection(env, s)
+		}
+		if sp.Name == mode.DMR {
+			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
+			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
@@ -278,7 +437,18 @@ func (e *Engine) SaveStation(st Station) error {
 // preset that was already chosen automatically changes nothing.
 func (e *Engine) wiringChanged(r RadioConfig) bool {
 	iface, err := r.InterfaceFor(e.info.AutoPreset())
-	return err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port
+	if err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port {
+		return true
+	}
+	// Any MMDVM setting reopens the modem with the new settings.
+	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
+}
+
+// sameWiring is Equal without the DMR receive level, which is applied to the
+// running modem and needs no reopen.
+func sameWiring(a, b MMDVMSettings) bool {
+	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
+	return a.Equal(b)
 }
 
 // hasSA818 reports whether the radio in use has an SA818 module to program.
@@ -393,9 +563,12 @@ func (e *Engine) Reload(ctx context.Context) error {
 	e.cfg = c.Clone()
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.publishDial(c)
+	e.applyModemTimers(c)
 	if same {
 		return nil
 	}
+	e.syncRF(e.activeInstance()) // a changed dial plan reaches the active mode's radio link
 	e.applyModes(c)
 	var errs []error
 	if !reflect.DeepEqual(oldRadio, c.Station.Radio) {
@@ -709,4 +882,14 @@ func (e *Engine) inputLevelLocked() InputLevel {
 		l.PeakDb, l.RMSDb = e.sx.rx.Levels()
 	}
 	return l
+}
+
+// lastSlotsOf is every slot's remembered target in tu, ordered by slot: the
+// slots remembered, plus the target when a slot of its own is not among them
+// (a tune from before the slots were kept).
+func lastSlotsOf(tu Tune) []mode.Target {
+	if len(tu.Slots) == 0 {
+		return nil
+	}
+	return mergeSlots(tu.Slots, nil)
 }

@@ -116,3 +116,62 @@ func TestResolveAndRefill(t *testing.T) {
 		t.Fatal("refill without change emitted")
 	}
 }
+
+// An RF talker carries its via-RF marker and slot into the current call, the
+// recent list and the seed from the last-heard list.
+func TestViaRF(t *testing.T) {
+	tr, c, _ := newT()
+	tr.TalkStart(mode.BM, mode.Talker{ID: 1234567, Target: "91", Via: "rf", Slot: 2})
+	if cur := tr.Snapshot().Current; cur == nil || cur.Via != "rf" || cur.Slot != 2 || cur.DMRID != "1234567" {
+		t.Fatalf("current %+v", cur)
+	}
+	c.add(2 * time.Second)
+	tr.TalkEnd(mode.BM)
+	if r := tr.Snapshot().Recent; len(r) != 1 || r[0].Via != "rf" || r[0].Slot != 2 {
+		t.Fatalf("recent %+v", r)
+	}
+	tr2, _, _ := newT()
+	start := c.t.Add(-time.Minute)
+	tr2.Seed([]mode.Heard{{Mode: mode.BM, ID: 1234567, Target: "91", Via: "rf", Slot: 2, Start: start, End: start.Add(3 * time.Second)}})
+	if r := tr2.Snapshot().Recent; len(r) != 1 || r[0].Via != "rf" || r[0].Slot != 2 {
+		t.Fatalf("seeded %+v", r)
+	}
+	// A network talker has neither.
+	tr.TalkStart(mode.BM, mode.Talker{ID: 7654321, Target: "91"})
+	if cur := tr.Snapshot().Current; cur == nil || cur.Via != "" || cur.Slot != 0 {
+		t.Fatalf("network talker %+v", cur)
+	}
+}
+
+// Calls on the two slots of one mode go on at once; each ends on its own.
+func TestTwoSlots(t *testing.T) {
+	tr, c, _ := newT()
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N1CALL", ID: 2345678, Target: "91", Slot: 2})
+	c.add(time.Second)
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "3100", Slot: 1})
+	s := tr.Snapshot()
+	if s.Current == nil || s.Current.Call != "N0CALL" || len(s.Calls) != 2 || s.Calls[0].Slot != 1 || s.Calls[1].Slot != 2 {
+		t.Fatalf("snapshot %+v", s)
+	}
+	c.add(time.Second)
+	tr.TalkEndSlot(mode.BM, 1)
+	s = tr.Snapshot()
+	if s.Current == nil || s.Current.Call != "N1CALL" || len(s.Calls) != 0 || len(s.Recent) != 1 || s.Recent[0].Call != "N0CALL" {
+		t.Fatalf("snapshot %+v", s)
+	}
+	// A new call on the same slot replaces it; one on another mode replaces all.
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N2CALL", ID: 3456789, Target: "91", Slot: 2})
+	if s = tr.Snapshot(); s.Current.Call != "N2CALL" || len(s.Calls) != 0 {
+		t.Fatalf("snapshot %+v", s)
+	}
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "3100", Slot: 1})
+	c.add(time.Second)
+	tr.TalkStart(mode.YSF, mode.Talker{Callsign: "N3CALL"})
+	if s = tr.Snapshot(); s.Current.Call != "N3CALL" || len(s.Calls) != 0 {
+		t.Fatalf("snapshot %+v", s)
+	}
+	tr.TalkEnd("")
+	if s = tr.Snapshot(); s.Current != nil {
+		t.Fatalf("snapshot %+v", s)
+	}
+}

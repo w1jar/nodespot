@@ -20,6 +20,7 @@ import (
 	"github.com/w1jar/nodespot/internal/api"
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/backupsvc"
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
 	"github.com/w1jar/nodespot/internal/favstats"
@@ -52,6 +53,12 @@ type env struct {
 	ck   map[string]string // role -> cookie header
 	clk  *fakeClock        // with opts.schedules
 	eng  *schedules.Engine // with opts.schedules
+	// modem is the node's MMDVM modem (opts.modem).
+	modem node.Modem
+	// display is the node's display (opts.display).
+	display node.DisplayControl
+	// bm is the node's BrandMeister API client (opts.bm).
+	bm *bmapi.Client
 }
 
 type fakeClock struct {
@@ -87,6 +94,12 @@ type opts struct {
 	nodeCfg *node.Config
 	// radioid is the radioid.net list (nil: none).
 	radioid *radioid.Manager
+	// modem gives the node an MMDVM modem.
+	modem node.Modem
+	// display gives the node a display.
+	display node.DisplayControl
+	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
+	bm *bmapi.Client
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -113,7 +126,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display, BMAPI: e.bm})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -188,7 +201,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display, bm: o.bm}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)
@@ -681,6 +694,14 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	if _, _, d, _ := as.Counts(); d != 1 {
 		t.Fatalf("disconnects: %d", d)
 	}
+	// A slot goes to the node; a mode with one target and no slot drops it.
+	if c := e.do("op", "POST", "/api/disconnect", map[string]int{"slot": 1}, &n); c != 200 {
+		t.Fatal(c, n)
+	}
+	if _, _, d, _ := as.Counts(); d != 2 {
+		t.Fatalf("disconnects: %d", d)
+	}
+	expectErr(t, e, "op", "POST", "/api/disconnect", map[string]int{"slot": 3}, 400, "bad_request")
 
 	// one radio, one mode: selecting BM stops AllStar
 	if c := e.do("op", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &n); c != 200 || n.Active != mode.BM {
@@ -689,7 +710,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	if as.Running() {
 		t.Fatal("AllStar still runs next to BM")
 	}
-	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" || c[0].Slot != 1 {
+	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" || c[0].Slot != 0 { // a single-slot connection ignores the slot
 		t.Fatalf("bm connects: %+v", c)
 	}
 	// idle
@@ -730,6 +751,22 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	tune, _ := os.ReadFile(filepath.Join(filepath.Dir(e.node.ConfigPath), "tune.json"))
 	if !bytes.Contains(tune, []byte(`"1998"`)) {
 		t.Fatalf("last target not remembered: %s", tune)
+	}
+}
+
+// A tune the mode refuses because of the slot (a talkgroup that is static on
+// the other slot) is 409 node_refused with the mode's own message.
+func TestSelectStaticOtherSlot(t *testing.T) {
+	e := newEnv(t, opts{})
+	e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
+	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
+	e.fake(mode.BM).ConnectFn = func(mode.Target) error { return &mode.SlotBlockedError{Msg: msg} }
+	for _, path := range []string{"/api/select", "/api/connect"} {
+		var er struct{ Error, Code string }
+		body := map[string]any{"mode": "bm", "target": "91", "slot": 2}
+		if c := e.do("op", "POST", path, body, &er); c != 409 || er.Code != "node_refused" || er.Error != msg {
+			t.Errorf("%s: %d %+v", path, c, er)
+		}
 	}
 }
 
@@ -828,7 +865,7 @@ func TestRadioInfoAndPreset(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/radio/info", nil, &d); c != 200 {
 		t.Fatal(c)
 	}
-	if len(d.Presets) != 5 || d.Presets[0].Name != "shari-usb" || d.Interface.Preset == "" {
+	if len(d.Presets) != 6 || d.Presets[0].Name != "shari-usb" || d.Interface.Preset == "" {
 		t.Fatalf("%+v", d)
 	}
 	// A bad preset is refused with the node's words; a good one is saved.
@@ -943,6 +980,13 @@ func TestFavoriteEchoLinkTargets(t *testing.T) {
 	}
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "N0CALL-X"}, 400, "bad_target")
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "no spaces"}, 400, "bad_target")
+	// a conference (saved in upper case)
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": "*echotest*"}, &f); c != 201 || f.Target != "*ECHOTEST*" {
+		t.Fatal(c, f)
+	}
+	for _, bad := range []string{"*", "**", "*A B*", "*ECHO"} {
+		expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "echolink", "target": bad}, 400, "bad_target")
+	}
 	// AllStar still takes only node numbers
 	expectErr(t, e, "op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "N0CALL"}, 400, "bad_target")
 	// writes need an operator
@@ -1489,5 +1533,34 @@ func TestRadioTuningDismiss(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("not audited: %v", aud)
+	}
+}
+
+// A favorite keeps its timeslot; the same target on the two slots is two favorites, and slot 0 counts as slot 2.
+func TestFavoriteSlot(t *testing.T) {
+	e := newEnv(t, opts{})
+	var a, b api.FavoriteJSON
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &a); c != 201 || a.Slot != 1 {
+		t.Fatalf("%d %+v", c, a)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91"}, &b); c != 201 || b.Slot != 0 {
+		t.Fatalf("%d %+v", c, b)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 2}, nil); c != 409 {
+		t.Fatalf("slot 2 is the default slot: %d", c)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "92", "slot": 3}, nil); c != 400 {
+		t.Fatalf("slot 3: %d", c)
+	}
+	var up api.FavoriteJSON
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", b.ID), map[string]any{"slot": 1}, &up); c != 409 {
+		t.Fatalf("moving onto the slot of another favorite: %d", c)
+	}
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 409 {
+		t.Fatalf("slot 2 collides with the default slot: %d", c)
+	}
+	e.do("op", "DELETE", fmt.Sprintf("/api/favorites/%d", b.ID), nil, nil)
+	if c := e.do("op", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 200 || up.Slot != 2 {
+		t.Fatalf("%d %+v", c, up)
 	}
 }

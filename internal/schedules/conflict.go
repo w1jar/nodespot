@@ -124,6 +124,14 @@ func pairOverlap(a, b Schedule) bool {
 // Wall-clock minutes are compared, so DST edge cases are ignored. An entry
 // of others with the same ID as s is skipped (s being saved over it).
 func Conflicts(s Schedule, others []Schedule) []Schedule {
+	return ConflictsSlots(s, others, nil)
+}
+
+// ConflictsSlots is Conflicts where perSlot reports whether a mode keeps a
+// talkgroup per slot (a DMR mode on both slots of a duplex hat; nil: none
+// does): two windows of such a mode on different slots (1 and 2) run side
+// by side and do not clash.
+func ConflictsSlots(s Schedule, others []Schedule, perSlot func(string) bool) []Schedule {
 	var out []Schedule
 	if s.Action != ActionConnect || !s.Enabled {
 		return out
@@ -133,6 +141,9 @@ func Conflicts(s Schedule, others []Schedule) []Schedule {
 			continue
 		}
 		if o.Action != ActionConnect || !o.Enabled {
+			continue
+		}
+		if s.Mode == o.Mode && s.Slot != 0 && o.Slot != 0 && s.Slot != o.Slot && perSlot != nil && perSlot(s.Mode) {
 			continue
 		}
 		if pairOverlap(s, o) {

@@ -22,6 +22,7 @@ func Spec() mode.Spec {
 					"ambe (DMR, YSF, NXDN; needs the vocoder), imbe (P25), codec2 (M17), gsm (EchoLink), ulaw (ASL)."},
 			{Key: KeyDelay, Label: "Playback delay (ms)", Kind: mode.FieldNumber, Advanced: true,
 				Default: "1000", Help: "Pause between the end of your transmission and the playback."},
+			mode.RadioSlotField(),
 		},
 		// Only the AMBE codec needs the software AMBE vocoder.
 		AMBEFor: func(s mode.Settings) bool {

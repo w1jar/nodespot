@@ -1,11 +1,12 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
-import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, NowCall, Refused, Station, Target, Vocoder } from './types';
+import { isMMDVM } from './mmdvm.ts';
+import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, SlotStatus, Station, Target, Vocoder } from './types';
 
 /** The modes in the order the UI lists them. */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
 
 const TITLES: Record<string, string> = {
-  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot',
+  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
 };
 
 /** The display name of a mode; the server's title wins when the list is loaded. */
@@ -21,6 +22,16 @@ export function sortModes<T extends { name: string }>(l: T[]): T[] {
 
 /** "Target" label of a mode: the server's targetLabel, else a generic one. */
 export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel || 'Target';
+/** The short label in front of a linked target on the mode card: "TG" for a talkgroup, else the target label. */
+export const targetTag = (m: ModeInfo | undefined): string => (/^talkgroup$/i.test(targetLabel(m)) ? 'TG' : targetLabel(m));
+
+/** Visible text of a Reconnect button: "Reconnect TG 92" for a talkgroup, the reflector name for a reflector, else the ID. */
+export function reconnectLabel(info: ModeInfo | undefined, t: Pick<Target, 'id' | 'name'> | undefined): string {
+  if (!t?.id) return 'Reconnect';
+  if (targetTag(info) === 'TG') return `Reconnect TG ${t.id}`;
+  const short = /reflector/i.test(targetLabel(info)) && t.name ? t.name : t.id;
+  return `Reconnect ${short}`;
+}
 
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
@@ -29,6 +40,69 @@ export function targetText(t: Target | undefined): string {
   if (t.incoming) return `Incoming from node ${t.id}${t.name && t.name !== t.id ? ` (${t.name})` : ''}`;
   return t.name && t.name !== t.id ? `${t.id} ${t.name}` : t.id;
 }
+
+// ---- Timeslots: a DMR mode that runs on both slots of the hat (ModeInfo.slots) gives each target a slot, TS1 or TS2.
+
+/** The slot a target without one gets, and the one an unset favorite slot means. */
+export const DEFAULT_SLOT = 2;
+
+/** True when the mode runs on both slots, so its targets have a timeslot. */
+export const hasSlots = (m: Pick<ModeInfo, 'slots'> | undefined): boolean => (m?.slots?.length ?? 0) >= 2;
+
+/** A slot as 1 or 2: anything but 1 is the default, slot 2. */
+export const effectiveSlot = (slot: number | undefined): 1 | 2 => (slot === 1 ? 1 : DEFAULT_SLOT);
+
+/** The slot the tune box starts on: the one last used on the mode (the server's `slot`), else TS2. */
+export function defaultSlot(m: Pick<ModeInfo, 'slots' | 'slot'> | undefined): 1 | 2 {
+  return hasSlots(m) ? effectiveSlot(m?.slot) : DEFAULT_SLOT;
+}
+
+/** " · TS1" or " · TS2" for a slot that is set (1 or 2), else "". */
+export const slotSuffix = (slot: number | undefined): string => (slot === 1 || slot === 2 ? ` · TS${slot}` : '');
+
+/** "TS1" or "TS2" for a slot that is set (1 or 2), else "". */
+export const slotName = (slot: number | undefined): string => slotSuffix(slot).slice(3);
+
+/** The slot to send with a connect: the chosen one on a mode with both slots, else none (a single-slot connection ignores it). */
+export const slotFor = (m: Pick<ModeInfo, 'slots'> | undefined, slot: number | undefined): number | undefined => (hasSlots(m) ? effectiveSlot(slot) : undefined);
+
+/** A target as a line: its name or ID, and the slot when the mode runs on both. "91 World · TS1". */
+export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): string {
+  const base = targetText(t);
+  return base && hasSlots(m) ? base + slotSuffix(t?.slot) : base;
+}
+
+/** The linked slots of a mode that holds a talkgroup per slot, ordered TS1 then TS2; empty for a single-target mode (no `slots`) or when no slot is linked. */
+export const linkedSlots = (st: Pick<ModeStatus, 'slots'> | undefined): SlotStatus[] => (st?.slots ?? []).filter((s) => !!s.target).sort((a, b) => a.slot - b.slot);
+
+/** The active mode keeps a talkgroup per slot: both slots in use (the mode runs on TS1 and TS2). Timeslots-single and simplex are not. */
+export const perSlotActive = (info: Pick<ModeInfo, 'slots'> | undefined, st: Pick<ModeStatus, 'slots'> | undefined): boolean => hasSlots(info) || (st?.slots?.length ?? 0) >= 2;
+
+/** The remembered talkgroup of one slot: from `lastSlots`, else `last` when it is that slot's (a tune with no slot counts as TS2); undefined when none. */
+export function lastForSlot(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined, slot: 1 | 2): Target | undefined {
+  const own = info?.lastSlots?.find((t) => !!t.id && t.slot === slot);
+  if (own) return own;
+  const l = info?.last;
+  return l && l.id && effectiveSlot(l.slot) === slot ? l : undefined;
+}
+
+/** One slot of a per-slot card: what is linked on it (with its talker), else the remembered talkgroup for Reconnect. */
+export interface SlotView { slot: 1 | 2; linked?: SlotStatus; last?: Target }
+
+/** Both slots, TS1 then TS2, whether linked or not, for the mode card of a per-slot mode. */
+export function slotViews(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined, st: Pick<ModeStatus, 'slots'> | undefined): SlotView[] {
+  const linked = linkedSlots(st);
+  return ([1, 2] as const).map((slot) => {
+    const l = linked.find((r) => r.slot === slot);
+    return l ? { slot, linked: l } : { slot, last: lastForSlot(info, slot) };
+  });
+}
+
+/** A slot's talker came in over the radio (the hat): shown in the local station's color. */
+export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
+
+/** What lights a card of a mode with per-slot rows: local when a talker on a slot is on RF, remote when any slot has a talker, else none. */
+export const slotsLive = (rows: Pick<SlotStatus, 'talker'>[]): 'local' | 'remote' | undefined => (rows.some(slotLocal) ? 'local' : rows.some((r) => r.talker) ? 'remote' : undefined);
 
 /** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
 export function inboundText(i: Inbound | undefined): string {
@@ -69,9 +143,19 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
   return out.slice(0, limit);
 }
 
+/** A draft value as text: drafts hold strings, but a number input may hand over a number, so never call string methods on a raw value. */
+export const asText = (v: unknown): string => (v == null ? '' : String(v));
+
 /** Whether the form shows a field: one with showIf only while that bool field is on in the draft. */
 export function fieldShown(f: ModeField, draft: Record<string, string>): boolean {
   return !f.showIf || draft[f.showIf] === 'true';
+}
+
+/** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots
+ * (the server then reports slots, [1, 2] or the one slot). The field is hidden then; its saved value stays in the draft and the
+ * payload. DMR+ is the exception: its master takes a talkgroup only on the right slot, so the field stays. Every other field applies. */
+export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined): boolean {
+  return !(f.key === 'slot' && m?.name !== 'dmr' && (m?.slots?.length ?? 0) > 0);
 }
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
@@ -81,13 +165,46 @@ export function draftOf(m: ModeInfo): Record<string, string> {
   return d;
 }
 
-/** The values to save: a blank secret is left out so the server keeps it. */
+/** The fields the form shows: those marked hatOnly (the BrandMeister connection, the ESSID) only when an MMDVM hat is fitted;
+ * those marked managed (the BrandMeister API key, kept by its own card) never. */
+export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
+  return fields.filter((f) => !f.managed && (!f.hatOnly || hat));
+}
+
+/** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister
+ * and DMR modes carry one, and only while the mode is active and connected. */
+export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
+  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && name !== 'dmr')) return '';
+  const d = st.detail ?? '';
+  return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
+}
+
+/** The note under a mode's status (a call the mode did not pass on, and why), only while the mode is active. */
+export function noteLine(st: Pick<ModeStatus, 'note'> | undefined, active: boolean): string {
+  return active ? (st?.note ?? '') : '';
+}
+
+/** The text of a select option: its label when the field gives one, else the stored value. */
+export const optionText = (f: Pick<ModeField, 'optionLabels'>, o: string): string => f.optionLabels?.[o] ?? o;
+
+/** The line for a mode a DMR radio reaches other than as it is (repacked, via the vocoder, transcoded), or "". */
+export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
+  return info?.radio ? `Radio: ${info.radio}` : '';
+}
+
+/** The quality warning of a mode a DMR radio reaches through two vocoders (P25, M17 on a DMR hat), or "". */
+export function radioWarning(info: Pick<ModeInfo, 'radioWarning'> | undefined): string {
+  return info?.radioWarning ?? '';
+}
+
+/** The values to save: a blank secret is left out so the server keeps it, and so is a managed field. */
 export function savePayload(fields: ModeField[], draft: Record<string, string>): Record<string, string> {
   const v: Record<string, string> = {};
   for (const f of fields) {
-    const x = (draft[f.key] ?? '').trim();
+    if (f.managed) continue; // kept by its own card (the API key, the DMR+ static talkgroups); the server keeps the saved value
+    const x = asText(draft[f.key]).trim();
     if (f.secret && x === '') continue;
-    v[f.key] = f.kind === 'password' ? draft[f.key] : x;
+    v[f.key] = f.kind === 'password' ? asText(draft[f.key]) : x;
   }
   return v;
 }
@@ -105,14 +222,14 @@ export function stationValue(f: ModeField, st?: StationValues, draft?: Record<st
 /** The suffix added to the station value: the one in parentheses at the end of the chosen option of the field's
  * stationSuffixFrom select ("Repeater (-R)" gives "-R"), else the field's stationSuffix. */
 export function stationSuffix(f: ModeField, draft?: Record<string, string>): string {
-  const m = f.stationSuffixFrom ? /\((-[A-Za-z0-9]+)\)\s*$/.exec(draft?.[f.stationSuffixFrom] ?? '') : null;
+  const m = f.stationSuffixFrom ? /\((-[A-Za-z0-9]+)\)\s*$/.exec(asText(draft?.[f.stationSuffixFrom])) : null;
   return m ? m[1] : f.stationSuffix ?? '';
 }
 
 /** The warning under an explicit EchoLink callsign without -L or -R ("" for an empty one, or any other field). */
 export function callsignWarning(f: ModeField, value: string): string {
   if (f.key !== 'callsign' || f.stationSuffix !== '-L') return '';
-  const v = value.trim().toUpperCase();
+  const v = asText(value).trim().toUpperCase();
   if (!v || /-[LR]$/.test(v)) return '';
   return 'Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R.';
 }
@@ -131,7 +248,7 @@ export function missingField(m: ModeInfo, draft: Record<string, string>, st?: St
   for (const f of m.fields ?? []) {
     if (!f.required) continue;
     if (f.stationDefault && (!st || stationValue(f, st))) continue;
-    if ((draft[f.key] ?? '').trim() !== '') continue;
+    if (asText(draft[f.key]).trim() !== '') continue;
     if (f.secret && m.secretsSet?.[f.key]) continue;
     return f;
   }
@@ -164,12 +281,56 @@ export function notReadyShort(m: ModeInfo): string {
 /** True when the draft differs from the saved values (a typed secret counts). */
 export function dirty(m: ModeInfo, draft: Record<string, string>): boolean {
   const base = draftOf(m);
-  return (m.fields ?? []).some((f) => (draft[f.key] ?? '') !== (base[f.key] ?? ''));
+  return (m.fields ?? []).some((f) => !f.managed && asText(draft[f.key]) !== asText(base[f.key]));
 }
 
-/** True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered. */
-export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null): boolean {
+/**
+ * True when the mode needs the AMBE vocoder and it is not installed and running. v is null until GET /api/vocoder answered.
+ * With the MMDVM hat, DMR frames pass as they are: only the modes a DMR radio reaches through the vocoder (hatVocoder) need it.
+ */
+export function needsVocoder(m: ModeInfo | undefined, v: Vocoder | null, preset?: string): boolean {
+  if (isMMDVM(preset) && !m?.hatVocoder) return false;
   return !!m?.needsAmbe && !!v && !(v.installed && v.active);
+}
+
+/** The mode the MMDVM hat runs: "dmr" (also when unset), "ysf", "nxdn" or "p25". */
+export type HatMode = 'dmr' | 'ysf' | 'nxdn' | 'p25';
+const hatOf = (hat?: string): HatMode => (hat === 'ysf' || hat === 'nxdn' || hat === 'p25' ? hat : 'dmr');
+
+/** The text of the vocoder install banner. With an MMDVM hat the hat's own mode needs no vocoder, so the text says what still waits. */
+export function vocoderInstallText(preset?: string, hat?: string): string {
+  if (!isMMDVM(preset)) return 'Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR+, YSF and NXDN have no voice until it finishes.';
+  if (hatOf(hat) === 'dmr') return 'Installing the AMBE vocoder. This can take a few minutes. Your radio already works on BrandMeister, TGIF and DMR+ through the hat; calls between the radio and ASL, EchoLink, P25 or M17 wait until it finishes.';
+  return "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.";
+}
+
+/**
+ * The modes whose frames match the hat's voice codec, so RF calls pass as they are with no vocoder. A DMR, YSF or NXDN hat
+ * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it.
+ */
+export function mmdvmDirectModes(hat?: string): readonly string[] {
+  return hatOf(hat) === 'p25' ? ['p25'] : ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'];
+}
+
+/**
+ * The modes that need the software AMBE vocoder to reach the hat's RF calls, by hat mode. DMR hat: ASL, EchoLink, P25 and M17
+ * (RF calls reach them now, see ModeInfo.hatVocoder). YSF or NXDN hat: the same, not passed yet. P25 hat: the DMR networks, YSF
+ * and NXDN, not passed yet. D-Star is not covered.
+ */
+export function mmdvmVocoderModes(hat?: string): readonly string[] {
+  return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
+}
+
+/** True when RF calls of the hat need the vocoder to reach this mode. */
+export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(name ?? '');
+
+/**
+ * The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, a mode that takes the hat's frames,
+ * or one the node says the radio reaches: ModeInfo.radio is set).
+ */
+export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: string): string {
+  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(m.name)) return '';
+  return 'RF calls not passed in this preview';
 }
 
 /** Whether to keep polling GET /api/vocoder: an install is running. */
@@ -234,11 +395,13 @@ export function pendingOutcome(p: Pending | null, active: string | undefined, no
 export const hasTarget = (m: ModeInfo | undefined): boolean => !!m && m.name !== 'echotest';
 
 /** The kind of target picker a mode gets: a search of the AllStar node list, a list of reflectors, or a plain input. */
-export type PickerKind = 'nodes' | 'hosts' | 'plain' | 'none';
+export type PickerKind = 'nodes' | 'hosts' | 'talkgroups' | 'plain' | 'none';
 export function pickerKind(m: ModeInfo | undefined): PickerKind {
   if (!m || !hasTarget(m)) return 'none';
   if (m.name === 'allstar' || m.name === 'echolink') return 'nodes';
-  return m.needsHost ? 'hosts' : 'plain';
+  if (m.name === 'bm' || m.name === 'tgif') return 'talkgroups';
+  // M17's target is a reflector plus a module, so the Go spec leaves needsHost off; it still picks from the reflector list.
+  return m.needsHost || m.name === 'm17' ? 'hosts' : 'plain';
 }
 
 /** The modules of an M17 reflector: A to Z. */
@@ -253,8 +416,15 @@ export function m17Tune(text: string, module: string): string {
 }
 /** An M17 target split into reflector and module; null when it is not one. */
 export function m17Split(value: string): { reflector: string; module: string } | null {
-  const v = value.trim().toUpperCase();
+  const v = asText(value).trim().toUpperCase();
   return M17_TARGET.test(v) ? { reflector: v.slice(0, 7), module: v.slice(8) } : null;
+}
+/** What picking a reflector list item sets: "M17-XXX B" gives reflector and module; a bare "M17-XXX" keeps the current module; null for anything else. */
+export function m17Pick(value: string, module: string): { reflector: string; module: string } | null {
+  const s = m17Split(value);
+  if (s) return s;
+  const v = asText(value).trim().toUpperCase();
+  return /^M17-[A-Z0-9]{3}$/.test(v) ? { reflector: v, module } : null;
 }
 
 /** The target to connect to from what is typed: M17 adds the module, the others use the text as it is. */
@@ -300,19 +470,41 @@ export function movedIds(list: Pick<Favorite, 'id'>[], id: number, delta: number
 }
 
 /** The favorite of a mode with this target, if any. */
-export const findFavorite = (all: Favorite[], mode: string, target: string): Favorite | undefined => all.find((f) => f.mode === mode && f.target === target.trim());
+/**
+ * The favorite of a mode with this target, if any. On a mode with both slots pass `slot`: the same target on TS1 and TS2 are two
+ * favorites (an unset slot is TS2). Without `slot` the slot is not compared.
+ */
+export const findFavorite = (all: Favorite[], mode: string, target: string, slot?: number): Favorite | undefined =>
+  all.find((f) => f.mode === mode && f.target === target.trim() && (slot === undefined || effectiveSlot(f.slot) === effectiveSlot(slot)));
+
+/** True when two favorites are the same one: the same mode and target and, when slots are in use, the same effective slot. */
+export const sameFavorite = (a: Pick<Favorite, 'mode' | 'target' | 'slot'>, b: Pick<Favorite, 'mode' | 'target' | 'slot'>): boolean =>
+  a.mode === b.mode && a.target === b.target && effectiveSlot(a.slot) === effectiveSlot(b.slot);
+
+/** The favorites without repeats: the first of each mode, target and slot stays. */
+export function dedupeFavorites<T extends Pick<Favorite, 'mode' | 'target' | 'slot'>>(all: T[]): T[] {
+  return all.filter((f, i) => all.findIndex((g) => sameFavorite(f, g)) === i);
+}
+
+/** The second line of a favorite's chip: its target and, when it has a slot, "· TS1" or "· TS2". */
+export const favoriteTargetText = (f: Pick<Favorite, 'target' | 'slot'>): string => f.target + slotSuffix(f.slot);
+
+/** The small line under a favorite's name on its chip: the target (when the name differs) and the slot (when set); "" for neither. */
+export function favoriteSub(f: Pick<Favorite, 'target' | 'label' | 'slot'>): string {
+  return f.label && f.label !== f.target ? favoriteTargetText(f) : slotName(f.slot);
+}
 
 /** Why the current target cannot be saved as a favorite ("" when it can). */
-export function favoriteBlock(all: Favorite[], mode: string, target: string): string {
+export function favoriteBlock(all: Favorite[], mode: string, target: string, slot?: number): string {
   const t = target.trim();
   if (!t) return 'Enter or connect a target first';
-  if (findFavorite(all, mode, t)) return 'Already a favorite';
+  if (findFavorite(all, mode, t, slot)) return 'Already a favorite';
   return '';
 }
 
-/** A name a new favorite gets: the target's name when known, else its ID, cut to FAV_NAME_MAX. */
-export function defaultFavName(target: string, name?: string): string {
-  const n = (name && name !== target ? name : target).trim();
+/** A name a new favorite gets: the target's own name when known, else the name the talkgroup list gives it (BrandMeister, TGIF), else its ID, cut to FAV_NAME_MAX. */
+export function defaultFavName(target: string, name?: string, listName?: string): string {
+  const n = (name && name !== target ? name : listName && listName !== target ? listName : target).trim();
   return [...n].slice(0, FAV_NAME_MAX).join('');
 }
 
@@ -327,10 +519,23 @@ export function validFavName(name: string): string | null {
 export const pinnedFavorites = (all: Favorite[]): Favorite[] => all.filter((f) => f.pinned);
 
 /** True when a favorite is what the node is connected to now (its mode is active and its target is the current one). */
-export function favoriteActive(f: Pick<Favorite, 'mode' | 'target'>, active: string | undefined, target: Target | undefined): boolean {
+export function favoriteActive(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, active: string | undefined, target: Target | undefined): boolean {
   if (!target || f.mode !== active) return false;
+  if (target.slot && effectiveSlot(f.slot) !== effectiveSlot(target.slot)) return false; // a slot only counts when the connection has one
   const a = target.id.trim().toUpperCase(), b = f.target.trim().toUpperCase();
   return a === b || (f.mode === 'm17' && b.startsWith(a + ' '));
+}
+
+/** The targets a mode is connected to now: the linked slots of a mode with a talkgroup per slot, else its one target (none when unset). */
+export function linkedTargets(status: Pick<ModeStatus, 'slots' | 'target'> | undefined): Target[] {
+  const linked = linkedSlots(status).map((s) => s.target).filter((t): t is Target => !!t);
+  if (linked.length) return linked;
+  return status?.target ? [status.target] : [];
+}
+
+/** True when a favorite is active on any of the given targets (see favoriteActive). */
+export function favoriteActiveAny(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, active: string | undefined, targets: Target[]): boolean {
+  return targets.some((t) => favoriteActive(f, active, t));
 }
 
 
@@ -343,6 +548,18 @@ export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'gsm', label: 'GSM (EchoLink)' },
   { value: 'ulaw', label: 'µ-law (ASL)' },
 ];
+
+/** True when the Parrot's radio is a DMR radio on an MMDVM hat: the preset is mmdvm and the hat mode is dmr (also when unset). */
+export const parrotOnDMRHat = (preset?: string, hat?: string): boolean => isMMDVM(preset) && hatOf(hat) === 'dmr';
+
+/**
+ * The codec choices the picker shows. On a DMR hat the plain option is a passthrough: the radio's frames come back as they were
+ * received, with no vocoder; every other codec is a transcoding test through the software AMBE vocoder.
+ */
+export function echoCodecOptions(preset?: string, hat?: string): { value: string; label: string }[] {
+  if (!parrotOnDMRHat(preset, hat)) return ECHO_CODECS;
+  return ECHO_CODECS.map((o) => (o.value === 'plain' ? { ...o, label: 'DMR passthrough (as received)' } : o));
+}
 
 /** The echo test's saved codec ("plain" when none is stored or the stored one is unknown). */
 export function echoCodec(m: ModeInfo | undefined): string {

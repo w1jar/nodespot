@@ -1,0 +1,172 @@
+package mmdvm
+
+import (
+	"log/slog"
+	"strings"
+	"sync/atomic"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	air "github.com/w1jar/nodespot/internal/dv/ysf"
+)
+
+const (
+	ysfFrameTotal = 6 // FICH FT: FN runs 0..6
+	ysfCSMode     = 2 // FICH CS, as the network client sends it
+	ysfVoicePer   = 5 // AMBE frames per communications frame
+)
+
+// ysfHat carries YSF V/D mode 2 ("DN") voice, which holds AMBE+2 frames like
+// the YSF network client does, between the modem and the node. Voice FR
+// ("VW") frames hold full-rate IMBE, which the node's AMBE-only path cannot
+// carry, so they are dropped and counted.
+type ysfHat struct {
+	log     *slog.Logger
+	dropped *atomic.Uint64
+
+	rxOn     bool
+	vwLogged bool
+
+	src  string
+	buf  [][air.AMBELen]byte
+	comm int
+}
+
+func (y *ysfHat) codec() network.Codec { return network.CodecAMBE }
+func (y *ysfHat) size() int            { return air.AMBELen }
+func (y *ysfHat) space(s Status) int   { return s.YSFSpace }
+func (y *ysfHat) rxReset()             { y.rxOn, y.vwLogged = false, false }
+
+func trimCS(b []byte) string { return strings.TrimRight(string(b), " \x00") }
+
+func padCS(s string) string {
+	if len(s) > air.CallsignLen {
+		s = s[:air.CallsignLen]
+	}
+	return s + strings.Repeat(" ", air.CallsignLen-len(s))
+}
+
+func (y *ysfHat) rx(data []byte, lost bool, o hatOut) {
+	if lost {
+		if y.rxOn {
+			o.end()
+		}
+		return
+	}
+	if len(data) != air.FrameLen {
+		return
+	}
+	f, ok := air.DecodeFICH(data)
+	if !ok {
+		// A communications frame whose FICH is lost: the call goes on
+		// with DN voice (the mode the network client carries).
+		if !y.rxOn {
+			return
+		}
+		f = air.FICH{FI: air.FICommunications, DT: air.DTVDMode2}
+	}
+	switch f.FI {
+	case air.FITerminator:
+		if y.rxOn {
+			o.end()
+		}
+		return
+	case air.FIHeader:
+		src := ""
+		if csd1, ok1, _, _ := air.ReadCSD(data); ok1 {
+			src = trimCS(csd1[10:])
+		}
+		y.vwLogged = false
+		o.start(network.CallHeader{Src: src})
+		y.rxOn = true
+		return
+	case air.FICommunications:
+	default:
+		return
+	}
+	if !y.rxOn {
+		y.vwLogged = false
+		o.start(network.CallHeader{})
+		y.rxOn = true
+	}
+	switch f.DT {
+	case air.DTVDMode2:
+		for j := 0; j < ysfVoicePer; j++ {
+			a, _ := air.ReadVCH(data, j)
+			o.voice(a[:])
+		}
+	case air.DTVoiceFRMode:
+		n := uint64(len(air.VWBlocks(f)))
+		y.dropped.Add(n)
+		if !y.vwLogged {
+			y.vwLogged = true
+			y.log.Info("mmdvm: YSF Voice FR (VW) frame dropped: only DN (AMBE+2) voice is carried; "+
+				"the rest of this call's VW frames are dropped too", "dgid", f.DGID)
+		}
+	}
+}
+
+func (y *ysfHat) frame(fi, fn uint8) []byte {
+	fr := make([]byte, air.FrameLen)
+	copy(fr, air.Sync[:])
+	air.FICH{FI: fi, CS: ysfCSMode, FN: fn, FT: ysfFrameTotal, DT: air.DTVDMode2}.Encode(fr)
+	return fr
+}
+
+func (y *ysfHat) headerOrTerm(fi uint8) []byte {
+	fr := y.frame(fi, 0)
+	var csd1, csd2 [20]byte
+	copy(csd1[:], padCS("ALL")+y.src)
+	copy(csd2[:], strings.Repeat(" ", 20))
+	air.WriteCSD(fr, csd1, csd2)
+	out, _ := YSFData(fr)
+	return out
+}
+
+func (y *ysfHat) txStart(h network.CallHeader) [][]byte {
+	y.src = padCS(strings.ToUpper(strings.TrimSpace(h.Src)))
+	y.buf, y.comm = nil, 0
+	return [][]byte{y.headerOrTerm(air.FIHeader)}
+}
+
+func (y *ysfHat) sendComm() []byte {
+	for len(y.buf) < ysfVoicePer {
+		y.buf = append(y.buf, air.AMBESilence)
+	}
+	fn := uint8(y.comm % (ysfFrameTotal + 1))
+	y.comm++
+	fr := y.frame(air.FICommunications, fn)
+	var dch [10]byte
+	switch fn {
+	case 0:
+		copy(dch[:], padCS("ALL"))
+	case 1, 2:
+		copy(dch[:], y.src)
+	default:
+		copy(dch[:], strings.Repeat(" ", 10))
+	}
+	air.WriteDCH(fr, dch)
+	for j, a := range y.buf {
+		air.WriteVCH(fr, j, a)
+	}
+	y.buf = y.buf[:0]
+	out, _ := YSFData(fr)
+	return out
+}
+
+func (y *ysfHat) txVoice(data []byte) [][]byte {
+	var a [air.AMBELen]byte
+	copy(a[:], data)
+	y.buf = append(y.buf, a)
+	if len(y.buf) == ysfVoicePer {
+		return [][]byte{y.sendComm()}
+	}
+	return nil
+}
+
+func (y *ysfHat) txEnd() [][]byte {
+	var out [][]byte
+	if len(y.buf) > 0 {
+		out = append(out, y.sendComm())
+	}
+	return append(out, y.headerOrTerm(air.FITerminator))
+}

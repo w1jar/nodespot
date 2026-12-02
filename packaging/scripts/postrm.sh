@@ -71,7 +71,8 @@ purge)
 	# The digital voice engine: its config (may hold network passwords), its
 	# runtime directory and its system user.
 	rm -rf "$ROOT/var/lib/nodespot-dv" "$ROOT/run/nodespot-dv"
-	# The root-only state of the helper: the config history (git), the
+	# The root-only state of the helper: the old config history of earlier
+	# versions, the
 	# digital modes install and bridge-node records, pending restored settings
 	# and the ini history of the previous stack (both hold passwords), and the
 	# port 80 move state. The directories of 1.x installs are removed too (the

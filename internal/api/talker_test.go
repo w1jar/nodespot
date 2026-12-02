@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/api"
+	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/nowcalling"
 	"github.com/w1jar/nodespot/internal/radioid"
@@ -113,6 +114,37 @@ func TestTalkerLookup(t *testing.T) {
 	}
 }
 
+// An RF talker (a handheld on the modem) is resolved by its DMR ID like a
+// network talker, and keeps its via-RF marker and slot in the node status
+// and in the last-heard list.
+func TestTalkerViaRF(t *testing.T) {
+	e := newEnv(t, opts{radioid: fakeRadioID(t)})
+	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	f := e.fake(mode.BM)
+	f.KeyTalker(mode.Talker{ID: 1234568, Target: "91", Via: "rf", Slot: 2})
+	n := e.waitNode("the RF talker", func(n api.NodeJSON) bool { return talkerOf(n) != nil && talkerOf(n).ID == 1234568 })
+	if tk := talkerOf(n); tk.Callsign != "N1CALL" || tk.Via != "rf" || tk.Slot != 2 {
+		t.Fatalf("RF talker: %+v", tk)
+	}
+	time.Sleep(nowcalling.MinDuration + 50*time.Millisecond)
+	f.Unkey()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		var l []mode.Heard
+		e.do("viewer", "GET", "/api/heard?limit=10", nil, &l)
+		if len(l) > 0 && l[0].ID == 1234568 && l[0].Callsign == "N1CALL" {
+			if l[0].Via != "rf" || l[0].Slot != 2 {
+				t.Fatalf("heard row: %+v", l[0])
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no RF row in the last-heard list")
+}
+
 // A DMR+ or TGIF call arrives with the DMR ID and no callsign (the talker
 // has Callsign ""): "Now calling" and the node status get the callsign from
 // the radioid.net list instead of showing the digits.
@@ -125,5 +157,52 @@ func TestNowCallingCallsignFromID(t *testing.T) {
 	n := e.waitNode("the talker", func(n api.NodeJSON) bool { return talkerOf(n) != nil && talkerOf(n).ID == 1234568 })
 	if tk := talkerOf(n); tk.Callsign != "N1CALL" {
 		t.Fatalf("talker %+v", tk)
+	}
+}
+
+// A talkgroup is named by the downloaded list when no favorite names it; a
+// favorite wins.
+func TestNowCallingTalkgroupName(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "BM_Talkgroups.json"), []byte(`{"91":"World-wide","93":"North America","94":"Asia"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hl := hostlists.New(hostlists.Options{Dir: dir})
+	hl.Load()
+	e := newEnv(t, opts{hostlists: hl})
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "93", "label": "My NA"}, nil); c != 201 {
+		t.Fatalf("favorite: %d", c)
+	}
+	// A favorite saved without a label is named by the list too.
+	var fav api.FavoriteJSON
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "94"}, &fav); c != 201 || fav.Label != "Asia" {
+		t.Fatalf("default label: %d %+v", c, fav)
+	}
+	if c := e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "7777"}, &fav); c != 201 || fav.Label != "7777" {
+		t.Fatalf("unknown label: %d %+v", c, fav)
+	}
+	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	f := e.fake(mode.BM)
+	for _, c := range []struct{ tg, want string }{{"91", "World-wide"}, {"93", "My NA"}, {"3100", ""}} {
+		f.KeyTalker(mode.Talker{ID: 7654321, Target: c.tg})
+		var nc nowcalling.Snapshot
+		deadline := time.Now().Add(5 * time.Second)
+		for time.Now().Before(deadline) {
+			// A fresh snapshot each time: decoding into the last one would
+			// keep its omitted fields (the previous call's targetName).
+			nc = nowcalling.Snapshot{}
+			e.do("viewer", "GET", "/api/nowcalling", nil, &nc)
+			if nc.Current != nil && nc.Current.Target == c.tg {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if nc.Current == nil || nc.Current.Target != c.tg || nc.Current.TargetName != c.want {
+			t.Fatalf("TG %s: %+v, want name %q", c.tg, nc.Current, c.want)
+		}
+		time.Sleep(nowcalling.MinDuration + 50*time.Millisecond)
+		f.Unkey()
 	}
 }

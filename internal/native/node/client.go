@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -158,6 +159,20 @@ func (c *Client) SaveStation(ctx context.Context, st Station) (Status, error) {
 	return out, err
 }
 
+// DialPlan returns the DMR dial plan, saved and effective.
+func (c *Client) DialPlan(ctx context.Context) (DialPlanInfo, error) {
+	var out DialPlanInfo
+	err := c.Call(ctx, OpDialPlan, nil, &out)
+	return out, err
+}
+
+// SaveDialPlan checks and saves the dial plan; the active mode uses it at once.
+func (c *Client) SaveDialPlan(ctx context.Context, p mode.DialPlan) (DialPlanInfo, error) {
+	var out DialPlanInfo
+	err := c.Call(ctx, OpSaveDialPlan, map[string]any{"plan": p}, &out)
+	return out, err
+}
+
 // SaveMode merges s into a mode's settings; a blank secret keeps the saved
 // one.
 func (c *Client) SaveMode(ctx context.Context, name string, s mode.Settings) ([]ModeInfo, error) {
@@ -179,6 +194,14 @@ func (c *Client) Select(ctx context.Context, name string, t *mode.Target) (Statu
 	return out, err
 }
 
+// SelectAnnounced is Select for a switch the node announces by voice (a
+// schedule's).
+func (c *Client) SelectAnnounced(ctx context.Context, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "announce": true}, &out)
+	return out, err
+}
+
 // Connect links the active mode to t.
 func (c *Client) Connect(ctx context.Context, t mode.Target) (Status, error) {
 	var out Status
@@ -188,8 +211,18 @@ func (c *Client) Connect(ctx context.Context, t mode.Target) (Status, error) {
 
 // Disconnect drops the active mode's link.
 func (c *Client) Disconnect(ctx context.Context) (Status, error) {
+	return c.DisconnectSlot(ctx, 0)
+}
+
+// DisconnectSlot drops the active mode's link on slot (1 or 2) only, or
+// every link with slot 0.
+func (c *Client) DisconnectSlot(ctx context.Context, slot int) (Status, error) {
 	var out Status
-	err := c.Call(ctx, OpDisconnect, nil, &out)
+	var args any
+	if slot != 0 {
+		args = map[string]int{"slot": slot}
+	}
+	err := c.Call(ctx, OpDisconnect, args, &out)
 	return out, err
 }
 
@@ -252,6 +285,62 @@ func (c *Client) AutosetStatus(ctx context.Context) (AutosetStatus, error) {
 func (c *Client) RadioInfo(ctx context.Context) (RadioDetail, error) {
 	var out RadioDetail
 	err := c.Call(ctx, OpRadioInfo, nil, &out)
+	return out, err
+}
+
+// ModemStatus reports the MMDVM modem.
+func (c *Client) ModemStatus(ctx context.Context) (ModemInfo, error) {
+	var out ModemInfo
+	err := c.Call(ctx, OpModemStatus, nil, &out)
+	return out, err
+}
+
+// ModemReset closes the MMDVM modem and opens it again.
+func (c *Client) ModemReset(ctx context.Context) (ModemInfo, error) {
+	var out ModemInfo
+	err := c.Call(ctx, OpModemReset, nil, &out)
+	return out, err
+}
+
+// BMCard returns the BrandMeister card (cached for a minute on the node).
+func (c *Client) BMCard(ctx context.Context) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMCard, nil, &out)
+	return out, err
+}
+
+// BMAction changes the BrandMeister device (BMAddStatic and the other actions).
+func (c *Client) BMAction(ctx context.Context, action string, slot, group int) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMAction, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
+// DMRStatic makes a DMR+ talkgroup static on a slot (DMRAddStatic) or removes it.
+func (c *Client) DMRStatic(ctx context.Context, action string, slot, group int) (DMRStatics, error) {
+	var out DMRStatics
+	err := c.Call(ctx, OpDMRStatic, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
+// BMKey saves the BrandMeister API key, or removes it with clear.
+func (c *Client) BMKey(ctx context.Context, key string, clear bool) (BMState, error) {
+	var out BMState
+	err := c.Call(ctx, OpBMKey, map[string]any{"key": key, "clear": clear}, &out)
+	return out, err
+}
+
+// DisplayStatus reports the I2C display.
+func (c *Client) DisplayStatus(ctx context.Context) (display.Status, error) {
+	var out display.Status
+	err := c.Call(ctx, OpDisplayStatus, nil, &out)
+	return out, err
+}
+
+// DisplayTest shows the display's test pattern for a few seconds.
+func (c *Client) DisplayTest(ctx context.Context) (display.Status, error) {
+	var out display.Status
+	err := c.Call(ctx, OpDisplayTest, nil, &out)
 	return out, err
 }
 

@@ -304,3 +304,34 @@ func TestSwitchPersisted(t *testing.T) {
 		t.Fatalf("on: %v %+v", err, g.Status())
 	}
 }
+
+func TestReaderLoadsInBackground(t *testing.T) {
+	path := write(t, sample)
+	r := NewReader(path)
+	if r.Ready() {
+		t.Fatal("indexed before the first lookup")
+	}
+	// The first lookup starts the indexing and does not wait for it.
+	r.ByID(1234567)
+	deadline := time.Now().Add(5 * time.Second)
+	for !r.Ready() && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !r.Ready() {
+		t.Fatal("list not loaded")
+	}
+	if u, ok := r.ByID(1234567); !ok || u.Callsign != "N0CALL" {
+		t.Errorf("by id %+v %v", u, ok)
+	}
+	if _, ok := r.ByCallsign("n3call"); !ok {
+		t.Error("by callsign")
+	}
+	if _, ok := r.ByID(1); ok {
+		t.Error("unknown id found")
+	}
+	// A missing file never panics or blocks.
+	m := NewReader(path + ".none")
+	if _, ok := m.ByID(1234567); ok || m.Ready() {
+		t.Error("missing file")
+	}
+}

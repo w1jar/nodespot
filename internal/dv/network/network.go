@@ -41,6 +41,10 @@ type CallHeader struct {
 	Room    string
 	Slot    int
 	Private bool
+	// LoopExempt marks a call the RF loop guard must not take for the RF
+	// talker's own echo, though its SrcID equals the talker's (a bridged
+	// call that carries the node's ID because the talker had none).
+	LoopExempt bool
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is
@@ -75,6 +79,33 @@ type Network interface {
 	WriteVoice(f VoiceFrame) error
 	EndTX(call uint64) error
 	Status() ctl.NetStatus
+}
+
+// Settler is implemented by a network whose Tune finishes in the
+// background (a master that is logged in to again). WaitTuned blocks until
+// the tune has taken effect or ctx ends, so that a call sent after a retune
+// does not go out ahead of it. A network whose Tune is complete when it
+// returns does not implement it.
+type Settler interface {
+	WaitTuned(ctx context.Context) error
+}
+
+// Forgetter is implemented by a network that can drop its target without
+// telling the master (the Homebrew client sends no kerchunk to the unlink
+// talkgroup). It is for a caller that has already cleared the master's side
+// by other means, such as the BrandMeister API.
+type Forgetter interface {
+	Forget(ctx context.Context) error
+}
+
+// SlotUnlinker is implemented by a network that keeps one target per slot
+// (the Homebrew client on both slots of a duplex hat): a Tune with a slot
+// replaces only that slot's target, and these drop one slot's target and
+// leave the other. UnlinkSlot tells the master (a kerchunk to the unlink
+// talkgroup on that slot); ForgetSlot sends nothing, like Forget.
+type SlotUnlinker interface {
+	UnlinkSlot(ctx context.Context, slot int) error
+	ForgetSlot(ctx context.Context, slot int) error
 }
 
 // Factory builds a network from its config.

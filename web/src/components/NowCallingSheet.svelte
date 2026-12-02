@@ -1,12 +1,16 @@
 <script lang="ts">
-  // The Now Calling details sheet. The caller passes the rows and links; `children` adds more (the app's Recent list).
-  import type { Snippet } from 'svelte';
-  import type { SheetRow } from '../lib/nowcalling';
+  // The one caller details sheet (Now Calling, the talker lines, Last heard). It follows the caller that was clicked:
+  // if that call ends and somebody else talks, it says "ended" and keeps showing the clicked caller.
+  import { clock } from '../lib/store.svelte';
+  import { callSheet, closeCaller } from '../lib/callsheet.svelte';
+  import { callerLinks, callerRows, callerTitle } from '../lib/nowcalling';
   import X from '@lucide/svelte/icons/x';
   import ExternalLink from '@lucide/svelte/icons/external-link';
-  let { open = $bindable(false), title, rows = [], links = [], children }: {
-    open: boolean; title: string; rows?: SheetRow[]; links?: { label: string; href: string }[]; children?: Snippet;
-  } = $props();
+  const c = $derived(callSheet.get?.() ?? null);
+  const open = $derived(!!c);
+  const ended = $derived(callSheet.wasLive && !!c && !c.active);
+  const rows = $derived(c ? callerRows(c, clock.now, { ended }) : []);
+  const links = $derived(c ? callerLinks(c) : []);
   let dlg: HTMLDialogElement | undefined = $state();
   $effect(() => {
     if (!dlg) return;
@@ -15,13 +19,13 @@
   });
 </script>
 
-<dialog bind:this={dlg} onclose={() => (open = false)} onclick={(e) => { if (e.target === dlg) open = false; }}
+<dialog bind:this={dlg} onclose={closeCaller} onclick={(e) => { if (e.target === dlg) closeCaller(); }}
   aria-labelledby="nc-title"
   class="nc-sheet m-auto w-[calc(100%-1.5rem)] max-w-md rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50 max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none">
-  {#if open}
+  {#if c}
     <div class="flex items-center justify-between border-b border-line px-4 py-2">
-      <h2 id="nc-title" class="text-base font-semibold">{title}</h2>
-      <button class="btn btn-icon border-transparent min-h-11 min-w-11" aria-label="Close" onclick={() => (open = false)}><X size={18} /></button>
+      <h2 id="nc-title" class="text-base font-semibold">{callerTitle(c)}{#if ended}<span class="badge ml-2 align-middle text-xs font-normal text-muted" data-testid="sheet-ended">Ended</span>{/if}</h2>
+      <button class="btn btn-icon border-transparent min-h-11 min-w-11" aria-label="Close" onclick={closeCaller}><X size={18} /></button>
     </div>
     <div class="max-h-[75dvh] space-y-4 overflow-y-auto p-4 text-sm">
       {#if rows.length > 0}
@@ -37,7 +41,6 @@
           {#each links as l, i (l.label + i)}<a class="btn min-h-11" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<ExternalLink size={14} /></a>{/each}
         </div>
       {/if}
-      {@render children?.()}
     </div>
   {/if}
 </dialog>

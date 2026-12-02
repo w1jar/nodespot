@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/w1jar/nodespot/internal/helper"
+	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -32,14 +33,31 @@ func (s *Server) sa818SerialHost(w http.ResponseWriter) SA818SerialHost {
 	return h
 }
 
+// modemConfigured reports whether the radio is (or after a restart will be)
+// an MMDVM hat. The hat is on the Pi's serial port, so nothing may be sent
+// to that port as an SA818 command: the probe is skipped.
+func (s *Server) modemConfigured(r *http.Request) bool {
+	if s.d.Node == nil {
+		return false
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	d, err := s.d.Node.RadioInfo(ctx)
+	if err != nil {
+		return false
+	}
+	return d.Interface.Preset == radio.PresetMMDVM || (d.Resolved != nil && d.Resolved.Preset == radio.PresetMMDVM)
+}
+
 // handleSA818SerialCheck reports the Pi's serial port. ?probe=1 also sends the
-// SA818 one AT+DMOCONNECT, never when the login console is on the port.
+// SA818 one AT+DMOCONNECT, never when the login console is on the port, and
+// never when an MMDVM hat is the configured radio.
 func (s *Server) handleSA818SerialCheck(w http.ResponseWriter, r *http.Request, _ store.User) {
 	h := s.sa818SerialHost(w)
 	if h == nil {
 		return
 	}
-	probe := r.URL.Query().Get("probe") == "1"
+	probe := r.URL.Query().Get("probe") == "1" && !s.modemConfigured(r)
 	res, err := h.SA818SerialCheck(r.Context(), probe)
 	if err != nil {
 		s.systemError(w, err)

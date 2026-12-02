@@ -13,6 +13,7 @@ A schedule belongs to one local node and one target node.
 | `enabled` | bool | per-schedule switch |
 | `node` | string | local node; must be a current local node when saved |
 | `target` | string | node number (`^[1-9][0-9]{0,9}$`), not equal to `node` |
+| `slot` | int, optional | native node: the DMR slot (1 or 2) of the target, for a DMR mode that holds a talkgroup per slot (both slots of a duplex hat, docs/MMDVM.md "One talkgroup per slot"). Absent or `0`: a connect gets the slot used last on the mode (else TS2), and a disconnect drops the slot holding its target (every slot when it names none). A connect tunes only that slot; a disconnect, or the end of a window, drops only that slot (on BrandMeister with an API key quietly, else TG 4000). A mode with one target ignores it. Other values are refused (`400 bad_request`, "slot must be 1 or 2 (or none)"). Schedules saved before the field load with none |
 | `action` | `connect` \| `disconnect` | |
 | `mode` | `transceive` \| `monitor` \| `localmonitor` | connect only |
 | `permanent` | bool | permanent link (ilink 13/12/18); the end of the window then disconnects permanently (ilink 11) |
@@ -134,7 +135,8 @@ Two schedules **conflict** when all of these hold:
 - both `action: connect`;
 - both enabled (the one being saved counts as enabled if its `enabled` is true; disabled schedules never conflict);
 - at least one has `exclusive: true` (effective value: `localmonitor` is never exclusive, `Normalize` clears it);
-- their time spans overlap on some actual date.
+- their time spans overlap on some actual date;
+- not on different slots of one mode: two schedules of the same mode with slots 1 and 2 do not conflict when that mode holds a talkgroup per slot (`ConflictsSlots`; the API asks the node whether the mode lists both slots). With either slot absent they are checked as before.
 
 Spans: a connect with `end` covers `[start, end)`; `end` < `start` crosses midnight into the next day. A connect without `end` is an instant at `start`: it conflicts when it lies inside the other's span (`start` inclusive, `end` exclusive); two instants never conflict. Weekly against weekly is checked on a week circle, so a window spilling over midnight into the next weekday (Saturday into Sunday wraps) is covered. Weekly against once uses the date's weekday plus the spill of the previous day. Once against once compares actual dates. The arithmetic is in wall-clock minutes per weekday or date; DST edge cases (a gap or repeated hour) are ignored. Past one-off dates are not special-cased.
 

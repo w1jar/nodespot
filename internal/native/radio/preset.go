@@ -34,6 +34,10 @@ const (
 	PresetURI Preset = "uri"
 	// PresetNone is a radioless node: no audio, no PTT.
 	PresetNone Preset = "none"
+	// PresetMMDVM is an MMDVM modem (an MMDVM_HS hat on the Pi's UART):
+	// a digital radio, with no sound chip. Its settings are under
+	// station.radio.mmdvm.
+	PresetMMDVM Preset = "mmdvm"
 
 	// PresetLegacySHARI is the name the SHARI USB preset had before 1.0.6.
 	// Configs that still say it keep working: it is read as PresetSHARIUSB.
@@ -172,6 +176,13 @@ var presets = []PresetInfo{
 		Defaults: Interface{Preset: PresetURI, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, COSActiveLow: true, CTCSS: cm108.SourceNone},
 	},
 	{
+		Name:  PresetMMDVM,
+		Title: "MMDVM hat (DMR mode only)",
+		Description: "An MMDVM_HS hotspot hat on the Pi's serial port, for DMR. " +
+			"It passes DMR calls between a handheld and the BrandMeister, TGIF or DMR+ network, and transmits only when Allow transmit is on.",
+		Defaults: Interface{Preset: PresetMMDVM, COS: cm108.SourceNone, CTCSS: cm108.SourceNone},
+	},
+	{
 		Name:        PresetNone,
 		Title:       "None (radioless)",
 		Description: "No radio. The node links modes with no audio to or from a radio.",
@@ -221,7 +232,8 @@ func (o Overrides) Equal(p Overrides) bool {
 // Resolve applies overrides to a preset. PresetAuto resolves to the SHARI USB
 // when shari is true (a SHARI was detected) and to none otherwise; see
 // [ResolveAuto] for the other guesses. The legacy name "shari" is the SHARI
-// USB.
+// USB. The none and mmdvm presets ignore overrides: there is no
+// sound-chip interface to apply them to.
 func Resolve(p Preset, ov Overrides, shari bool) (Interface, error) {
 	auto := PresetNone
 	if shari {
@@ -244,10 +256,10 @@ func ResolveAuto(p Preset, ov Overrides, auto Preset) (Interface, error) {
 	p = Canonical(p)
 	info, ok := LookupPreset(p)
 	if !ok {
-		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari-usb, shari-pihat, sa818, uri or none)", p)
+		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari-usb, shari-pihat, sa818, uri, mmdvm or none)", p)
 	}
 	in := info.Defaults
-	if p == PresetNone {
+	if p == PresetNone || p == PresetMMDVM {
 		return in, nil
 	}
 	if ov.PTTPin != 0 {
