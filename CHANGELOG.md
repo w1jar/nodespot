@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.4] - 2026-12-02
+
+### Changed
+- On the Modes page the link line of every mode (ASL, EchoLink, YSF, NXDN, P25, M17, and DMR networks without timeslot lines) has a Disconnect button, as on the Dashboard and the timeslot lines of BrandMeister. The linked row of the list keeps its Disconnect too.
+
 ## [1.1.3] - 2026-12-02
 
 ### Changed

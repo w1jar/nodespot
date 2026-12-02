@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, targetInRows, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
+import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -160,19 +160,6 @@ describe('rowAction', () => {
     assert.equal(rowAction({ kind: 'auto', linked: false }), 'none');
     assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
     assert.equal(rowAction({ kind: 'auto', linked: true }), 'none');
-  });
-});
-
-describe('targetInRows', () => {
-  const rows = [{ target: '1997' }, { target: 'M17-123 B' }];
-  it('finds a linked target in the list', () => {
-    assert.equal(targetInRows(rows, ' 1997 '), true);
-    assert.equal(targetInRows(rows, '1998'), false);
-    assert.equal(targetInRows(rows, undefined), false);
-  });
-  it('matches an M17 row with a module only on M17', () => {
-    assert.equal(targetInRows(rows, 'm17-123', true), true);
-    assert.equal(targetInRows(rows, 'm17-123', false), false);
   });
 });
 

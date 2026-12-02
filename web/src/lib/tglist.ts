@@ -170,7 +170,7 @@ export function slotLine(i: SlotLineIn): SlotLine {
 
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row, . */
+/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row). */
 export type RowAction = 'connect' | 'disconnect' | 'none';
 
 export function rowAction(o: { kind: RowKind; linked: boolean }): RowAction {
@@ -183,9 +183,6 @@ export const rowIsTarget = (rowTarget: string, id: string, m17 = false): boolean
   const a = rowTarget.trim().toUpperCase(), b = id.trim().toUpperCase();
   return !!b && (a === b || (m17 && a.startsWith(`${b} `)));
 };
-
-/** Is the linked target `id` in the list? When it is, its row holds the Disconnect and the status line needs none. */
-export const targetInRows = (rows: readonly Pick<ListRow, 'target'>[], id: string | undefined, m17 = false): boolean => !!id && rows.some((r) => rowIsTarget(r.target, id, m17));
 
 /**
  * The row each linked target is, one row per target (so a link never shows two Disconnect buttons). The slot counts on a mode with both slots; a target with
