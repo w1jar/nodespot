@@ -130,7 +130,7 @@ It measures loudness, clipping and vocoder distortion on hot input (what the par
 
 **4. Network on your radio.** The node transmits a reference clip at three levels. The user picks the one that is not harsh. It repeats once or twice around the pick, a short bisection. This is the only part the node cannot measure.
 
-**5. Check every mode with a reference message.** A short clip at a known fixed level, for example a generated voice saying "This is a nodespot level check". No recorded person, no callsign. It is generated with known parameters, reproducibly, with the same generated voice as the node's spoken mode clips (`internal/native/prompts/`, 8 kHz s16le mono, produced as its `README.md` describes). It is stored the way those clips are: raw PCM beside them, built into the node. Whether that fits the no-`*.pcm` rule in section 10, which is about test fixtures, is **to verify**; the other way is to generate it at test time. It is played as it would arrive in each path (analog, AMBE vocoder, Codec 2, and so on). At 50% handheld volume the user answers per clip: comfortable, too quiet or too loud. Known level in and verdict out is a real measurement. If a path comes out louder or quieter (vocoders shift level), the node corrects that path internally so all modes sound alike.
+**5. Check every mode with a reference message.** A short clip at a known fixed level, for example a generated voice saying "This is a nodespot level check". No recorded person, no callsign. It is generated with known parameters, reproducibly, with the same generated voice as the node's spoken mode clips (`internal/native/prompts/`, 8 kHz s16le mono, produced as its `README.md` describes). It is stored the way those clips are: raw PCM beside them, built into the node. It is played as it would arrive in each path (analog, AMBE vocoder, Codec 2, and so on). At 50% handheld volume the user answers per clip: comfortable, too quiet or too loud. Known level in and verdict out is a real measurement. If a path comes out louder or quieter (vocoders shift level), the node corrects that path internally so all modes sound alike.
 
 **6. Summary.** A card: "Your radio: good. Network on your radio: -26." Saved, with **Redo**.
 
@@ -204,8 +204,9 @@ Each step is tested on a node before the next.
 - The new work lives on a separate page, Settings > Audio Tuning. The Audio tab and the old advanced fields (`rxAgcTargetDb`, `txAgcTargetDb`, `agcMaxDb`, `rxGainDb`, `txGainDb`, `radioAgc`, `modeAgc`) stay as they are until the new page is proven.
 - Max gain: the guided page measures the noise floor between words and sets it per radio. 18 dB stays the default until measured.
 - EchoLink (GSM) counts as analog (-23), and is its own path internally.
+- Default max gain before a radio is measured: 18 dB, unchanged. The lower targets already make the AGC use about 3 to 4 dB less gain, and changing one thing at a time keeps the comparison with the owner's field results clear. Revisit once real radios have been measured.
+- The reference clip is stored as raw PCM beside the spoken mode clips in `internal/native/prompts/` and built into the node, like them. The no-`*.pcm` rule in section 10 is only for test fixtures.
 
 ## 12. Open questions for the owner
 
-1. Default max gain before a radio is measured: keep 18 dB, or pick another value once we have measurements from real radios?
-2. Is a raw PCM reference clip stored beside the mode clips acceptable, or should it be generated at test time only? (Section 5, step 5.)
+None at the moment.
