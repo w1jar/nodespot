@@ -474,7 +474,7 @@ func TestTimeouts(t *testing.T) {
 	// A local station transmits too long: the mode hears the end.
 	g.r.SetCarrier(true)
 	for i := 0; i < 150; i++ {
-		g.r.Inject(frame(100))
+		g.r.Inject(frame(1000)) // above the sound floor, or nothing is sent
 		g.step(1)
 	}
 	sent := len(bm.Sent())
@@ -490,7 +490,9 @@ func TestTimeouts(t *testing.T) {
 	g.r.SetCarrier(false)
 	g.step(1)
 	g.r.SetCarrier(true)
-	g.r.Inject(frame(100))
+	g.r.Inject(frame(1000))
+	g.step(1)
+	g.r.SetCarrier(false) // the frame is held 40 ms; the end sends it
 	g.step(1)
 	if len(bm.Sent()) != sent+1 {
 		t.Fatal("receive still locked after the carrier dropped")

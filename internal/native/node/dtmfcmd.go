@@ -16,7 +16,11 @@ import (
 // A new `*` starts over. Anything else is ignored. Once the `*` is heard the
 // radio's audio is not sent to the network until the command ends, so the
 // tones and whatever is said meanwhile do not reach the mode or the linked
-// node. The first 20 to 40 ms of the `*` tone have already gone out by then.
+// node. The step (stepRF) holds the audio 40 ms before it sends it, so the
+// frames of the `*` are still held when it is recognized and are dropped, and
+// it sends nothing before the first frame with sound: a transmission that is
+// only a command sends nothing. With the setting off no tones are read, and
+// the hold and the leading-silence skip still apply (they do no harm).
 //
 // The digits are read in this order (dtmfParse): a mode's code switches to it;
 // the unlink code unlinks the active mode; the dial prefix and a number tune
@@ -39,6 +43,8 @@ type dtmfState struct {
 	// on: a command is being entered, and the audio is held back.
 	on  bool
 	buf []byte // the digits after the '*'
+	// done: a command just ended with '#' (read and cleared by the step).
+	done bool
 }
 
 // dtmfFrame looks at one received frame and reports whether it is held back
@@ -58,7 +64,7 @@ func (e *Engine) dtmfFrame(f *audio.Frame) (mute bool) {
 	case !s.on || k == 0:
 	case k == '#':
 		e.dtmfRun()
-		s.on, s.buf = false, s.buf[:0]
+		s.on, s.buf, s.done = false, s.buf[:0], true
 		// The frame that completed the tone still carries it.
 		return true
 	case k >= '0' && k <= '9' && len(s.buf) < dtmfMaxDigits:

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/dtmf"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -72,6 +73,15 @@ type simplex struct {
 	rfStart  time.Time // a local transmission into the receiver began
 	rfSentTo mode.Mode // the mode that received its audio
 	rfLocked bool      // timed out: ignore the carrier until it drops
+	// rfSound: the transmission has had its first frame with sound; until
+	// then nothing is sent to the mode (see stepRF).
+	rfSound bool
+	// rfHold is a FIFO of the last rfHeld conditioned frames not yet sent,
+	// so the frames of a '*' still in it can be dropped when it is
+	// recognized.
+	rfHold    [dtmf.MinFrames]audio.Frame
+	rfHeld    int
+	rfCmdTail bool // a command ended with '#': mute what is left of its tone
 	// rfOn: a local transmission is being received and forwarded to the
 	// active mode (for the status).
 	rfOn bool
@@ -402,6 +412,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
 		s.rxDeemph.Reset()
+		s.rfSound, s.rfHeld, s.rfCmdTail = false, 0, false
 		if s.dtmf.det != nil {
 			s.dtmf.det.Reset()
 		}
@@ -417,6 +428,10 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	if s.rfSentTo != nil && s.rfSentTo != m {
 		s.rfSentTo.EndTx()
 		s.rfSentTo = nil
+		s.rfHeld = 0 // what was held was for the other mode
+	}
+	if s.rfHeld > 0 && m == nil {
+		s.rfHeld = 0 // no mode to send what is held to
 	}
 	for i := 0; i < maxCatchUp; i++ {
 		var f audio.Frame
@@ -445,12 +460,54 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			s.radioAGC.Process(&f, p.rxAGC)
 		}
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
-		if m == nil || muted {
+		if m == nil {
+			s.dtmf.done = false
 			continue
 		}
-		m.Send(f)
-		s.rfSentTo = m
+		if muted || s.rfCmdTail {
+			// A command in progress, or the rest of the tone that ended
+			// one: nothing goes out, and what is held (the first frames of
+			// the '*') is dropped.
+			s.rfHeld = 0
+			if !muted && !soundFrame(&pre) {
+				s.rfCmdTail = false
+			}
+			if s.dtmf.done {
+				s.dtmf.done, s.rfCmdTail = false, true
+				s.rfSound = false // what follows the command starts afresh
+			}
+			continue
+		}
+		if !s.rfSound {
+			if !soundFrame(&pre) {
+				continue // leading silence is not sent
+			}
+			s.rfSound = true
+		}
+		// Hold each frame for dtmf.MinFrames frames before it is sent.
+		if s.rfHeld == len(s.rfHold) {
+			m.Send(s.rfHold[0])
+			s.rfSentTo = m
+			copy(s.rfHold[:], s.rfHold[1:])
+			s.rfHeld--
+		}
+		s.rfHold[s.rfHeld] = f
+		s.rfHeld++
 	}
+}
+
+// soundFloorDb is the level of the conditioned audio (RMS of a frame, dBFS)
+// at or above which a frame has sound: the same -50 dBFS that counts a frame
+// as voiced in the level reports. A quiet receiver's noise floor is well
+// below it; if the noise is above it the leading silence is simply sent.
+const soundFloorDb = audio.VoicedFloorDb
+
+// soundFrame reports whether the frame is louder than soundFloorDb.
+func soundFrame(f *audio.Frame) bool {
+	var r audio.Rolling
+	r.Add(f)
+	_, rms := r.Levels()
+	return rms >= soundFloorDb
 }
 
 // drainRX drops the receiver's queued audio after measuring it.
@@ -470,6 +527,14 @@ func (e *Engine) drainRX(c <-chan audio.Frame, now time.Time) {
 // the end. The radio is not keyed for it.
 func (e *Engine) endRF(now time.Time, m mode.Mode) {
 	s := &e.sx
+	// What is held goes out before the end, unless a command is in progress.
+	if s.rfHeld > 0 && !s.dtmf.on && !s.rfCmdTail && m != nil {
+		for i := 0; i < s.rfHeld; i++ {
+			m.Send(s.rfHold[i])
+		}
+		s.rfSentTo = m
+	}
+	s.rfHeld = 0
 	e.dtmfEnd()
 	e.autosetRFEnd()
 	if sum, ok := s.rxAcc.Summary(now); ok {
