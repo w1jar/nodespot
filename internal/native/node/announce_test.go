@@ -257,10 +257,16 @@ func TestAnnounceOnTheHat(t *testing.T) {
 	}
 	waitFor(t, func() bool { return len(rfl.played()) == 1 })
 	a := rfl.played()[0]
-	if a.Private || a.Dst != 91 || a.Src != 1234567 || a.Slot != 2 || len(a.Frames) != n {
+	if a.Private || a.Dst != 91 || a.Src != 1234567 || a.Slot != 2 || len(a.Frames) != n+announceLeadIn {
 		t.Errorf("UI announcement %+v (%d frames)", a, len(a.Frames))
 	}
-	if int(a.Frames[3][0]) != int(prompts.Frames(mode.BM)[3][0]&0xff) {
+	for i := 0; i < announceLeadIn && i < len(a.Frames); i++ {
+		if [vocoder.AMBEBytes]byte(a.Frames[i]) != vocoder.SilenceAMBE {
+			t.Errorf("frame %d is not the lead-in silence", i)
+			break
+		}
+	}
+	if int(a.Frames[announceLeadIn+3][0]) != int(prompts.Frames(mode.BM)[3][0]&0xff) {
 		t.Error("the frames are not the clip's")
 	}
 
@@ -269,7 +275,7 @@ func TestAnnounceOnTheHat(t *testing.T) {
 	}
 	waitFor(t, func() bool { return len(rfl.played()) == 2 })
 	b := rfl.played()[1]
-	if !b.Private || b.Src != 9004 || b.Dst != 1234567 || b.Slot != 1 || len(b.Frames) != len(prompts.Frames(mode.YSF)) {
+	if !b.Private || b.Src != 9004 || b.Dst != 1234567 || b.Slot != 1 || len(b.Frames) != announceLeadIn+len(prompts.Frames(mode.YSF)) {
 		t.Errorf("radio announcement %+v", b)
 	}
 	if got := rfl.got(); len(got) != 0 {
@@ -421,7 +427,7 @@ func TestAnnounceSentLog(t *testing.T) {
 	waitFor(t, func() bool { return strings.Contains(buf.String(), "announce: sent") })
 	out := buf.String()
 	for _, w := range []string{"announce: sent " + mode.BM, "slot=2", "src=1234567", "dst=91", "private=false",
-		"frames=" + strconv.Itoa(len(prompts.Frames(mode.BM))), "silent_frames=0", "write_errors=0"} {
+		"frames=" + strconv.Itoa(announceLeadIn+len(prompts.Frames(mode.BM))), "silent_frames=0", "write_errors=0"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("log lacks %q:\n%s", w, out)
 		}

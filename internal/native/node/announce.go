@@ -158,6 +158,10 @@ func (e *Engine) dialPlan() mode.DialPlan {
 	return e.cfg.DialPlan
 }
 
+// announceLeadIn is how many frames of silence (18 frames, 360 ms) start a hat
+// announcement, so the radio can lock on before the mode name begins.
+const announceLeadIn = 18
+
 // playHat sends the clip through the software AMBE vocoder as a call on the
 // hat, waiting up to announceWait for the slot to be free. For a switch from a
 // radio (r set) it is the answer, and a silent notice goes instead when the
@@ -175,7 +179,11 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 	}
 	ann := e.o.RF.(announcer)
 	voc := e.ambeVocoder()
-	a.Frames = make([][]byte, 0, len(frames))
+	a.Frames = make([][]byte, 0, announceLeadIn+len(frames))
+	for range announceLeadIn {
+		silence := vocoder.SilenceAMBE
+		a.Frames = append(a.Frames, silence[:])
+	}
 	silent, voiced := 0, 0 // SilenceAMBE replies, and clip frames that were not silent
 	for i := range frames {
 		pcm := [vocoder.PCMSamples]int16(frames[i])
@@ -196,7 +204,7 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 		a.Frames = append(a.Frames, b[:])
 	}
 	// The MD380 client answers a timeout with SilenceAMBE and no error.
-	if silent*2 > len(a.Frames) && voiced > 0 {
+	if silent*2 > len(frames) && voiced > 0 {
 		if e.ctx.Err() == nil {
 			e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
 		}

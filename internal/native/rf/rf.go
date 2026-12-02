@@ -1019,8 +1019,11 @@ func loopExempt(m mode.FrameMode) bool {
 // NoticeGuard is the extra time after the RF hang before the node's own calls
 // (Announce, PrivateNotice) start, so the radio is back in receive and the hat
 // has left receive for the slot. A network call is held for the hang only;
-// these start on their own, so they wait longer.
-const NoticeGuard = 300 * time.Millisecond
+// these start on their own, so they wait longer. With the default 500 ms hang
+// the wait is about 1.5 s after the radio unkeys, close to the delay of a
+// network parrot reply, which radios decode; a shorter wait left radios
+// showing a signal but no call.
+const NoticeGuard = 1 * time.Second
 
 // ErrNoticeBusy is returned by PrivateNotice when the slot has a call.
 var ErrNoticeBusy = errors.New("rf: the slot is busy")
