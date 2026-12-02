@@ -74,3 +74,77 @@ func TestPrivateNotice(t *testing.T) {
 	}
 	none(t, h.r.starts, "StartTX")
 }
+
+// A mode switch links a new mode while the radio is still keyed. The call
+// is not ended by the link: the notice waits for the hang time and the
+// guard after the radio really unkeys.
+func TestLinkDuringSwallowedCall(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.e.SetModeSwitch(func(c network.CallHeader) bool { return c.Private && c.TG == 9004 })
+	h.sink.Header(codeHeader(10, 2, src, 9004))
+	h.rfVoice(10, 0)
+	h.sync()
+	other := newFakeMode("C")
+	if err := h.e.Link(2, other); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, h.m[1].frames, "SetFrames")
+	recv(t, other.frames, "SetFrames")
+	if s := h.status(2); s.State != StateRF {
+		t.Fatalf("after the link %+v", s)
+	}
+	// Still keyed, well past the hang time: the notice is refused.
+	h.clk.add(DefaultHang + NoticeGuard + time.Second)
+	h.rfVoice(10, 1)
+	h.sync()
+	if err := h.e.PrivateNotice(h.ctx, 2, 9004, src); !errors.Is(err, ErrNoticeBusy) {
+		t.Errorf("while keyed: %v", err)
+	}
+	h.sink.End(10)
+	h.sync()
+	h.clk.add(DefaultHang + NoticeGuard - time.Millisecond)
+	if err := h.e.PrivateNotice(h.ctx, 2, 9004, src); !errors.Is(err, ErrNoticeBusy) {
+		t.Errorf("inside the guard: %v", err)
+	}
+	none(t, h.r.starts, "StartTX")
+	h.clk.add(time.Millisecond)
+	if err := h.e.PrivateNotice(h.ctx, 2, 9004, src); err != nil {
+		t.Errorf("after the guard: %v", err)
+	}
+	recv(t, h.r.starts, "StartTX")
+	none(t, other.hdrs, "SendHeader")
+	none(t, other.voice, "SendFrame")
+}
+
+// An ordinary RF call relinked to another mode mid-call ends the old mode's
+// frames and sends nothing to the new one.
+func TestLinkMidCallSendsNothingToNewMode(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.rfHeader(10, 2, src)
+	recv(t, h.m[1].hdrs, "SendHeader")
+	h.rfVoice(10, 0)
+	recv(t, h.m[1].voice, "SendFrame")
+	other := newFakeMode("C")
+	if err := h.e.Link(2, other); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, h.m[1].ends, "EndFrames")
+	recv(t, h.m[1].frames, "SetFrames")
+	recv(t, other.frames, "SetFrames")
+	h.rfVoice(10, 1)
+	h.rfVoice(10, 2)
+	h.sync()
+	if s := h.status(2); s.State != StateRF {
+		t.Errorf("mid-call %+v", s)
+	}
+	h.sink.End(10)
+	h.sync()
+	none(t, h.m[1].voice, "SendFrame to the old mode")
+	none(t, h.m[1].ends, "second EndFrames")
+	none(t, other.hdrs, "SendHeader")
+	none(t, other.voice, "SendFrame")
+	none(t, other.ends, "EndFrames")
+	if s := h.status(2); s.State != StateHang || !s.HangRF {
+		t.Errorf("after the end %+v", s)
+	}
+}

@@ -392,10 +392,27 @@ func (e *Endpoint) Link(slotN int, m mode.FrameMode) error {
 		return nil
 	}
 	now := e.cfg.Now()
-	e.endRF(s, now, false)
+	// The radio's own call is not ended here: the radio is still keyed (a
+	// mode switch by private call links a new mode mid-call), and the hang
+	// and the notice guard must count from when it really ends. The old
+	// mode's call ends, and the rest of the call is passed to no one.
+	keepRF := s.state == StateRF
+	keepHang := s.state == StateHang && s.hangRF
+	if keepRF {
+		if s.rfNet && !s.rfCut && s.m != nil {
+			_ = s.m.EndFrames()
+		}
+		s.rfNet = false
+		if s.rfBare {
+			s.rfBare = false
+			e.bareTalk(s, false, now)
+		}
+	}
 	e.endNet(s, now, false)
 	e.unlinkLocked(s)
-	s.state, s.since = StateIdle, now
+	if !keepRF && !keepHang {
+		s.state, s.since = StateIdle, now
+	}
 	if m == nil {
 		e.snap(s)
 		return nil

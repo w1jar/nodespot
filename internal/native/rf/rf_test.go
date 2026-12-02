@@ -658,7 +658,12 @@ func TestLinkDuringCall(t *testing.T) {
 	recv(t, h.m[1].ends, "EndFrames")
 	recv(t, h.m[1].frames, "SetFrames")
 	recv(t, other.frames, "SetFrames")
-	h.clk.add(3 * time.Second) // past the loop guard of the ended RF call
+	// The radio's call goes on (it is passed to no one); once it ends, the
+	// new mode's calls reach the radio after the hang time.
+	h.sink.End(10)
+	h.sync()
+	h.clk.add(3 * time.Second) // past the hang and the loop guard of the ended RF call
+	h.tick()
 	// The new mode's calls reach the radio.
 	other.header(5, src)
 	for i := range 3 {
