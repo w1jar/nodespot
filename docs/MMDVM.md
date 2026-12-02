@@ -362,6 +362,8 @@ This applies only when the hat runs DMR and the selected mode is YSF or NXDN. Wi
 
 ### DMR dial plan
 
+A sound-chip radio uses the same codes as DTMF (`*` then the code): see "Switching modes by DTMF" in docs/NATIVE_NODE.md.
+
 One plan for the whole node, in Settings > Station > Radio, in the "DMR dial plan" card. The card shows for an administrator when the hat runs DMR. It replaces the per-mode dial prefix and unlink talkgroup settings. Saving applies at once: the active mode uses the new numbers without a restart.
 
 - **Unlink talkgroup.** One for every mode (default 4000). A group call to it unlinks the active mode's target.

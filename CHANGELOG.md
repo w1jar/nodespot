@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.1] - 2026-12-15
+
+### Added
+- Switching modes by DTMF from a sound-chip (analog) radio: key up and press `*`, then a mode's code from the dial plan (for example `*9004` for YSF), then `#` or unkey, and the node switches to that mode and says its name. It uses the dial plan's "Switch modes from the radio" setting (`dialPlan.modeSwitch`) and codes; there is no PIN, and anyone who can key the receiver can switch. While a command is being keyed the radio's audio is not sent to the network. The Settings > Station > Radio card for a sound-chip radio now shows the switch, the code table and "Announce mode changes" (it replaces the separate announce toggle), and `GET`/`PUT /api/dialplan` report `analog`. See docs/NATIVE_NODE.md.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added

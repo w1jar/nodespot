@@ -9,6 +9,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -188,9 +189,13 @@ type DialPlanInfo struct {
 	Unlink   uint32 `json:"unlinkTg"`
 	// StationID is the station's own DMR ID, always allowed to switch (0: unset).
 	StationID uint32 `json:"stationId"`
-	// DMR is true when the hat runs DMR: the plan has an effect only then.
-	DMR   bool          `json:"dmr"`
-	Modes []DialPlanRow `json:"modes"`
+	// DMR is true when an MMDVM hat runs DMR: the unlink talkgroup, the dial
+	// prefixes and the allowed IDs have an effect only then.
+	DMR bool `json:"dmr"`
+	// Analog is true when the radio is a sound-chip one: the codes are keyed
+	// as DTMF (see dtmfcmd.go), and nothing else of the plan applies to it.
+	Analog bool          `json:"analog"`
+	Modes  []DialPlanRow `json:"modes"`
 }
 
 // DialPlanInfo returns the dial plan for display.
@@ -198,12 +203,13 @@ func (e *Engine) DialPlanInfo() DialPlanInfo {
 	e.mu.Lock()
 	p := e.cfg.DialPlan
 	id := e.cfg.Station.DMRID
+	hat := radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM
 	e.mu.Unlock()
-	return dialPlanInfo(p, id, e.dmrHat())
+	return dialPlanInfo(p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
 }
 
-func dialPlanInfo(p mode.DialPlan, id uint32, dmr bool) DialPlanInfo {
-	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), StationID: id, DMR: dmr}
+func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
+	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), StationID: id, DMR: dmr, Analog: analog}
 	for _, m := range mode.PlanModes {
 		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
 		if r.Digits > 0 {
