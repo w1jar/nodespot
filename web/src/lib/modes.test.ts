@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import { reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
 
 const bm: ModeInfo = {
@@ -591,4 +591,27 @@ test('reconnectLabel names the target', () => {
   assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301' }), 'Reconnect 12301');
   assert.equal(reconnectLabel({ targetLabel: 'Node' } as ModeInfo, { id: '1999', name: 'W1AW' }), 'Reconnect 1999');
   assert.equal(reconnectLabel(undefined, undefined), 'Reconnect');
+});
+
+test('parrot codec options: on a DMR hat plain is a passthrough, the rest keep their labels', () => {
+  const label = (l: { value: string; label: string }[], v: string) => l.find((o) => o.value === v)?.label;
+  for (const [preset, hat] of [['mmdvm', undefined], ['mmdvm', ''], ['mmdvm', 'dmr'], [' MMDVM ', 'dmr']] as const) {
+    const o = echoCodecOptions(preset, hat);
+    assert.equal(label(o, 'plain'), 'DMR passthrough (as received)', `${preset} ${hat}`);
+    assert.deepEqual(o.map((x) => x.value), ['plain', 'ambe', 'imbe', 'codec2', 'gsm', 'ulaw']);
+    assert.equal(label(o, 'ambe'), 'AMBE (DMR, YSF, NXDN)');
+    assert.equal(label(o, 'ulaw'), 'µ-law (ASL)');
+  }
+  for (const [preset, hat] of [[undefined, undefined], ['shari', 'dmr'], ['mmdvm', 'ysf'], ['mmdvm', 'nxdn'], ['mmdvm', 'p25']] as const) {
+    assert.equal(label(echoCodecOptions(preset, hat), 'plain'), 'Plain (no codec)', `${preset} ${hat}`);
+    assert.equal(parrotOnDMRHat(preset, hat), false);
+  }
+});
+
+test('needsVocoder on a DMR hat: the Parrot needs it only with a codec other than plain', () => {
+  const off = { installed: false, active: false } as never;
+  const plain = { name: 'echotest', needsAmbe: false, hatVocoder: false } as ModeInfo;
+  const gsm = { name: 'echotest', needsAmbe: true, hatVocoder: true } as ModeInfo;
+  assert.equal(needsVocoder(plain, off, 'mmdvm'), false);
+  assert.equal(needsVocoder(gsm, off, 'mmdvm'), true);
 });

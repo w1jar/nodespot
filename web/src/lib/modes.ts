@@ -549,6 +549,18 @@ export const ECHO_CODECS: { value: string; label: string }[] = [
   { value: 'ulaw', label: 'µ-law (ASL)' },
 ];
 
+/** True when the Parrot's radio is a DMR radio on an MMDVM hat: the preset is mmdvm and the hat mode is dmr (also when unset). */
+export const parrotOnDMRHat = (preset?: string, hat?: string): boolean => isMMDVM(preset) && hatOf(hat) === 'dmr';
+
+/**
+ * The codec choices the picker shows. On a DMR hat the plain option is a passthrough: the radio's frames come back as they were
+ * received, with no vocoder; every other codec is a transcoding test through the software AMBE vocoder.
+ */
+export function echoCodecOptions(preset?: string, hat?: string): { value: string; label: string }[] {
+  if (!parrotOnDMRHat(preset, hat)) return ECHO_CODECS;
+  return ECHO_CODECS.map((o) => (o.value === 'plain' ? { ...o, label: 'DMR passthrough (as received)' } : o));
+}
+
 /** The echo test's saved codec ("plain" when none is stored or the stored one is unknown). */
 export function echoCodec(m: ModeInfo | undefined): string {
   const c = (m?.settings?.values?.codec ?? '').trim().toLowerCase();

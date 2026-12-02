@@ -251,7 +251,8 @@ type ModeInfo struct {
 	Slot  int   `json:"slot,omitempty"`
 	// Radio says how a DMR radio on the hat reaches the mode, when it is
 	// not as it is: "DMR" for Parrot on a DMR hat (the frames are recorded
-	// and replayed as they came, with no vocoder); "DMR, repacked" for YSF
+	// and replayed as they came, with no vocoder; with another codec than
+	// plain it is "DMR, via vocoder", a transcoding test); "DMR, repacked" for YSF
 	// and NXDN on a DMR hat (a DMR call goes to the linked reflector and back, with no vocoder). Empty
 	// for every other mode.
 	// "DMR, via vocoder" for ASL and EchoLink, and "DMR, transcoded" for P25
@@ -320,13 +321,16 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.Warnings = sp.Warnings(env, s)
 		mi.Hat = env.Hat.Set
 		if env.Hat.Set {
-			mi.Radio, mi.RadioWarning = e.radioText(sp.Name)
+			mi.Radio, mi.RadioWarning = e.radioText(sp.Name, cfg)
 			mi.HatVocoder = e.bridgedRadio(sp.Name)
+			if e.parrotRadio(sp.Name) {
+				// Plain replays the frames as they came; any other codec
+				// is a transcoding test through the vocoder.
+				mi.HatVocoder = e.parrotVocoder(cfg)
+				mi.NeedsAmbe = mi.HatVocoder
+			}
 			if mi.HatVocoder {
 				mi.NeedsAmbe = true
-			}
-			if e.parrotRadio(sp.Name) {
-				mi.NeedsAmbe = false // the frames are replayed as they came
 			}
 		}
 		if e.bothSlots(cfg, sp.Name, env) {

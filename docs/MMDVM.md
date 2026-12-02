@@ -67,7 +67,7 @@ Status: **have** means nodespot already has it, **M*n*** is the milestone below,
 | Backup and restore | have; RF settings M6 |
 | Pi-Star backup import | later |
 | Cross-mode (DMR RF to ASL, EchoLink) | M7 |
-| DMR RF to Parrot | have: the radio's frames are recorded and replayed as they came, no vocoder (see "DMR radio to Parrot") |
+| DMR RF to Parrot | have: the radio's frames are recorded and replayed as they came, no vocoder unless a codec is chosen (see "DMR radio to Parrot") |
 | DMR RF to YSF or NXDN through AMBE repack | M8 (done: see "DMR radio to a YSF or NXDN reflector") |
 | YSF on RF | M9 |
 | NXDN, P25, M17 on RF | later |
@@ -362,12 +362,14 @@ This applies only when the hat runs DMR and the selected mode is YSF or NXDN. Wi
 
 ### DMR radio to Parrot
 
-This applies only when the hat runs DMR and Parrot is the active mode. The Parrot needs no vocoder here: `rf.Parrot` records the radio's call as it arrives, the DMR AMBE frames in order, and after the call ends and the playback delay has passed it plays the same frames back as a DMR call at the frame rate (one frame per 20 ms).
+This applies only when the hat runs DMR and Parrot is the active mode. With the default codec the Parrot needs no vocoder: `rf.Parrot` records the radio's call as it arrives, the DMR AMBE frames in order, and after the call ends and the playback delay has passed it plays the same frames back as a DMR call at the frame rate (one frame per 20 ms).
 
 - **Where it plays.** On the talkgroup and slot the radio used (on a duplex hat the slot the call came in on). The playback comes from the node's own DMR ID, the ID it uses for network calls it transmits on the hat (the radio's ID when the station has none). The Parrot is exempt from the endpoint's loop guard, so the station ID may be the radio's own, and a key-up right after the playback is accepted.
-- **Limits.** The Parrot's own: a recording is at most 60 s (3000 frames; the rest of a longer call is not recorded), and the playback starts after its *Playback delay* setting (default 1000 ms). The *Codec* setting does not apply: the frames are not decoded or recoded.
+- **Limits.** The Parrot's own: a recording is at most 60 s (3000 frames; the rest of a longer call is not recorded), and the playback starts after its *Playback delay* setting (default 1000 ms).
+- **Codec.** *Plain*, the default, is a passthrough (the picker calls it "DMR passthrough (as received)"): the frames are replayed byte for byte, with no vocoder. Any other codec is a transcoding test. After the call ends and before the playback, each recorded AMBE frame is decoded to audio with the software AMBE vocoder, the audio goes through the chosen codec (the same coders the analog Parrot uses), and it is encoded to AMBE again; the playback keeps one frame per 20 ms and the same frame count. With *AMBE* that decode and re-encode is the whole test, one generation. The coding runs within the playback delay or just before the playback starts. If the vocoder fails, the original frames play back and the log warns once. A codec change takes effect for the next call.
 - **Key-up during playback.** A key-up while the playback runs is ignored: the call is not recorded and the playback goes on. A key-up while the recording waits for its delay replaces it, as with an analog radio.
-- **Modes card.** It says "Radio: DMR", shows no "RF calls not passed" badge, and never asks for the vocoder.
+- **Now talking and status.** While the radio talks to the Parrot, the Now talking panel shows the radio's talker, as for any RF call. During the playback it shows a network talker named Parrot (callsign PARROT). The Parrot's status line reads "recording…", then "recorded N s" with the codec in parentheses unless it is plain, then "playing back", then "talk to hear yourself", the same phrases as the analog Parrot.
+- **Modes card.** With the plain codec it says "Radio: DMR", shows no "RF calls not passed" badge, and never asks for the vocoder. With another codec it says "Radio: DMR, via vocoder" and shows "Needs vocoder" until the software AMBE vocoder runs.
 
 ### DMR radio to ASL, EchoLink, P25 or M17
 

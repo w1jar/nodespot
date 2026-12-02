@@ -68,10 +68,20 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 // DMR radio's AMBE frames as they are).
 func IsDMRNet(d string) bool { return d == mode.BM || d == mode.TGIF || d == mode.DMR }
 
-// RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat: the radio's DMR
-// frames are recorded and played back as they came, with no vocoder
-// (rf.Parrot).
+// RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat with the plain
+// codec: the radio's DMR frames are recorded and played back as they came,
+// with no vocoder (rf.Parrot). Any other codec is a transcoding test through
+// the software AMBE vocoder (RadioDMRVocoder).
 const RadioDMRReplay = "DMR"
+
+// parrotCodec is the codec setting of the Parrot in c (plain by default).
+func parrotCodec(c *Config) string { return echotest.CodecOf(c.Modes[mode.EchoTest]) }
+
+// parrotVocoder reports whether the Parrot of c, on a DMR hat, runs the
+// radio's frames through the software AMBE vocoder: any codec but plain.
+func (e *Engine) parrotVocoder(c *Config) bool {
+	return e.parrotRadio(mode.EchoTest) && parrotCodec(c) != echotest.CodecPlain
+}
 
 // parrotRadio reports whether a DMR radio on the hat reaches mode name as
 // frames the Parrot records and replays (rf.Parrot): the hat speaks DMR and
@@ -122,8 +132,10 @@ func (e *Engine) bridgedRadio(name string) bool {
 
 // radioText is ModeInfo.Radio of mode name, and the warning that goes with
 // it, for a DMR radio on the hat.
-func (e *Engine) radioText(name string) (text, warning string) {
+func (e *Engine) radioText(name string, c *Config) (text, warning string) {
 	switch {
+	case e.parrotRadio(name) && e.parrotVocoder(c):
+		return RadioDMRVocoder, ""
 	case e.parrotRadio(name):
 		return RadioDMRReplay, ""
 	case e.reflectorRadio(name):
@@ -228,6 +240,9 @@ func (e *Engine) syncRF(in *instance) {
 	key := ""
 	if have {
 		key = fmt.Sprintf("%p|%t|%t|%t|%t", in, both, refl, bridge, parrot)
+		if parrot {
+			key += "|" + echotest.CodecOf(in.settings) // a codec change builds a new Parrot
+		}
 	}
 	if key == "" || key != e.rfKey {
 		for _, n := range slots {
@@ -342,7 +357,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 }
 
 // parrot wraps the Parrot mode in, for a DMR radio (see rf.Parrot). Its
-// length cap and playback delay are the mode's own.
+// length cap, playback delay and codec are the mode's own.
 func (e *Engine) parrot(in *instance) mode.FrameMode {
 	delay, err := in.settings.Int(echotest.KeyDelay, int(echotest.DefaultDelay/time.Millisecond))
 	if err != nil || delay < 0 {
@@ -351,7 +366,12 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 	e.mu.Lock()
 	id := e.cfg.Station.DMRID
 	e.mu.Unlock()
-	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames,
+	codec := echotest.CodecOf(in.settings)
+	var ambe vocoder.AMBE
+	if codec != echotest.CodecPlain {
+		ambe = e.ambeVocoder() // a transcoding test; plain needs none
+	}
+	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: codec, AMBE: ambe,
 		Delay: time.Duration(delay) * time.Millisecond, StationID: id, Callsign: echotest.Callsign, Logger: e.log})
 }
 

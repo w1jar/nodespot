@@ -10,7 +10,7 @@
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, slotSuffix, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    vocoderBusy, reconnectLabel, targetLabel, targetTag, ECHO_CODECS, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
+    vocoderBusy, reconnectLabel, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
@@ -254,7 +254,8 @@
   // ---- The echo test's codec: saved at once, used by the next recording (the node restarts the echo test on a save).
   let codecBusy = $state(false);
   const codec = $derived(echoCodec(info));
-  const ambeNote = $derived(admin && sel === 'echotest' && codec === 'ambe' && needsVocoder(info, voc));
+  const codecOptions = $derived(echoCodecOptions(app.node?.radio.preset, app.node?.radio.hatMode));
+  const ambeNote = $derived(admin && sel === 'echotest' && codec !== 'plain' && needsVocoder(info, voc, app.node?.radio.preset));
   async function setCodec(ev: Event) {
     const el = ev.currentTarget as HTMLSelectElement, v = el.value;
     if (codecBusy || v === codec) return;
@@ -262,7 +263,7 @@
     try {
       await api.saveMode('echotest', { values: echoCodecValues(info, v) });
       await refreshModes();
-      toast(`Parrot codec: ${ECHO_CODECS.find((o) => o.value === v)?.label ?? v}. The next recording uses it.`);
+      toast(`Parrot codec: ${codecOptions.find((o) => o.value === v)?.label ?? v}. The next recording uses it.`);
     } catch (e) { el.value = codec; toastError(e); } finally { codecBusy = false; }
   }
   // ---- The settings card: its own card below the mode card, collapsible; a mode that is not ready opens it.
@@ -389,12 +390,12 @@
             <div class="flex flex-wrap items-center gap-2">
               <label class="label !mb-0" for="echo-codec">Codec</label>
               <select id="echo-codec" class="input !min-h-9 !w-auto min-w-0 max-w-full py-1" value={codec} disabled={codecBusy} onchange={setCodec}>
-                {#each ECHO_CODECS as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
+                {#each codecOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
               </select>
             </div>
             {@render hideSwitch()}
             {#if ambeNote}
-              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">The AMBE codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/modes?mode=dmr">DMR+ settings</a>.</p>
+              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/modes?mode=dmr">DMR+ settings</a>.</p>
             {/if}
           </div>
         {/if}
