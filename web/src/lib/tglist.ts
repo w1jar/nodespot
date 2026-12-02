@@ -14,7 +14,7 @@ export interface StaticEntry { slot: number; tg: number; kind: 'static' | 'auto'
 export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined): boolean =>
   info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew');
 
-/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm (administrators), so not before that is loaded. */
+/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded. */
 export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): boolean =>
   info?.name === 'dmr' || (hasStatics(info) && !!bm);
 
@@ -92,9 +92,9 @@ export function pluralLabel(label: string | undefined): string {
 }
 
 /** The line of an empty list. */
-export function emptyListText(label: string | undefined, canStar: boolean, withLock: boolean): string {
+export function emptyListText(label: string | undefined, withLock: boolean): string {
   const noun = pluralLabel(label).toLowerCase();
-  return canStar ? `No ${noun} yet. Type one above, then star${withLock ? ' or lock' : ''} it.` : `No ${noun} yet.`;
+  return `No ${noun} yet. Type one above, then star${withLock ? ' or lock' : ''} it.`;
 }
 
 /** The badge of a row. Modes with statics: Static, Auto-static, or Dynamic (with the countdown of the linked BrandMeister row). Others: only the linked row has one. */
@@ -170,11 +170,10 @@ export function slotLine(i: SlotLineIn): SlotLine {
 
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row, or no rights). */
+/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row, . */
 export type RowAction = 'connect' | 'disconnect' | 'none';
 
-export function rowAction(o: { kind: RowKind; linked: boolean; canOperate: boolean }): RowAction {
-  if (!o.canOperate) return 'none';
+export function rowAction(o: { kind: RowKind; linked: boolean }): RowAction {
   if (o.kind !== 'dynamic') return 'none';
   return o.linked ? 'disconnect' : 'connect';
 }

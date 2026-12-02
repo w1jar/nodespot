@@ -10,8 +10,8 @@ import (
 
 func (s *Server) systemLogsRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/logs", s.authed(store.RoleAdmin, s.handleLogs))
-	m.HandleFunc("GET /api/system/services", s.authed(store.RoleAdmin, s.handleServices))
+	m.HandleFunc("GET /api/system/logs", s.authed(s.handleLogs))
+	m.HandleFunc("GET /api/system/services", s.authed(s.handleServices))
 }
 
 // handleLogs: unit must be on the helper's allowlist, lines is clamped to

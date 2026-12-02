@@ -10,7 +10,7 @@ import (
 )
 
 func (s *Server) auditRoutes() {
-	s.mux.HandleFunc("GET /api/audit", s.authed(store.RoleAdmin, s.handleAuditList))
+	s.mux.HandleFunc("GET /api/audit", s.authed(s.handleAuditList))
 }
 
 // AuditEntry is one row of GET /api/audit. Detail is the stored JSON text

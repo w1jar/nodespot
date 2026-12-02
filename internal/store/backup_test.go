@@ -17,7 +17,7 @@ func TestSnapshotInspectMigrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st.Close()
-	if _, err := st.CreateUser("alice", "hash", RoleAdmin); err != nil {
+	if _, err := st.CreateUser("alice", "hash"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.AddFavorite("allstar", "1999", "Hub", ""); err != nil {
@@ -131,5 +131,34 @@ func TestInspectBeforeSchedules(t *testing.T) {
 	in, err := Inspect(snap)
 	if err != nil || in.Schedules != 0 || in.Version != 3 {
 		t.Fatalf("inspect %+v %v", in, err)
+	}
+}
+
+// A backup of an earlier version may hold several accounts: Inspect lists the
+// one a restore keeps first, and MigrateFile deletes the others.
+func TestMigrateFileKeepsOldestAdmin(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(filepath.Join(dir, "a.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	rawUser(t, st, 1, "viewer1", "viewer")
+	rawUser(t, st, 2, "boss", "admin")
+	rawUser(t, st, 3, "boss2", "admin")
+	snap := filepath.Join(dir, "snap.db")
+	if err := st.Snapshot(snap); err != nil {
+		t.Fatal(err)
+	}
+	in, err := Inspect(snap)
+	if err != nil || len(in.Users) != 3 || in.Users[0].Username != "boss" {
+		t.Fatal(in, err)
+	}
+	if err := MigrateFile(snap, nil); err != nil {
+		t.Fatal(err)
+	}
+	in, err = Inspect(snap)
+	if err != nil || len(in.Users) != 1 || in.Users[0].Username != "boss" || in.Users[0].Role != "admin" {
+		t.Fatal(in, err)
 	}
 }

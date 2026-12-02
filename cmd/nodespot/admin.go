@@ -30,24 +30,25 @@ const (
 
 const adminUsage = `Usage: nodespot admin <command> [options]
 
-Manage nodespot accounts directly in the database of the configured data
+Manage the nodespot account directly in the database of the configured data
 directory. Safe while the service is running. Run as root (sudo) or as the
 service user, because the database is not world-writable.
 
 Commands:
-  create [--username NAME] [--role admin|operator|viewer]
-        Create an account (default role: admin). Prompts for the username
-        (default "admin") and, twice and without echo, for the password.
-        Creating the first account completes the first-run setup.
+  create [--username NAME]
+        Create the node's account. Prompts for the username (default
+        "admin") and, twice and without echo, for the password. A node has
+        one account: this fails when one exists already. Creating it
+        completes the first-run setup.
   reset-password USER
         Set a new password for USER and sign that user out everywhere.
   setup-code
         Print the one-time first-run setup code (the web setup page takes it
-        to create the administrator or restore a backup). Only while no
+        to create the account or restore a backup). Only while no
         account exists; otherwise exits 1. The setup link is
         http://<host>:<port>/#/setup?code=CODE
   list [--quiet]
-        List accounts. With --quiet print nothing and exit 3 when there are
+        List the account. With --quiet print nothing and exit 3 when there are
         no accounts (0 otherwise), for scripts.
 
 Options (all commands):
@@ -97,12 +98,11 @@ func runAdmin(args []string, env adminEnv) int {
 	fs.SetOutput(env.errw)
 	fs.Usage = func() { fmt.Fprint(env.errw, adminUsage) }
 	cfgPath := fs.String("config", config.DefaultConfigPath, "path to nodespot.conf")
-	var username, role string
+	var username string
 	var quiet bool
 	switch cmd {
 	case "create":
 		fs.StringVar(&username, "username", "", "account name (default: prompt, \"admin\")")
-		fs.StringVar(&role, "role", store.RoleAdmin, "role")
 	case "list":
 		fs.BoolVar(&quiet, "quiet", false, "print nothing; exit 3 when there are no accounts")
 		fs.BoolVar(&quiet, "q", false, "same as --quiet")
@@ -127,10 +127,6 @@ func runAdmin(args []string, env adminEnv) int {
 			return exitUsage
 		}
 	}
-	if cmd == "create" && !store.ValidRole(role) {
-		fmt.Fprintf(env.errw, "nodespot admin create: invalid role %q (admin, operator or viewer)\n", role)
-		return exitUsage
-	}
 
 	cfg, err := config.Load(*cfgPath)
 	if err != nil {
@@ -148,7 +144,7 @@ func runAdmin(args []string, env adminEnv) int {
 	code := exitOK
 	switch cmd {
 	case "create":
-		rerr = adminCreate(st, cfg.DataDir, username, role, env)
+		rerr = adminCreate(st, cfg.DataDir, username, env)
 	case "reset-password":
 		rerr = adminResetPassword(st, pos[0], env)
 	case "list":
@@ -296,7 +292,12 @@ func (r *reader) password() (string, error) {
 	return a, nil
 }
 
-func adminCreate(st *store.Store, dataDir, username, role string, env adminEnv) error {
+func adminCreate(st *store.Store, dataDir, username string, env adminEnv) error {
+	if n, err := st.CountUsers(); err != nil {
+		return err
+	} else if n > 0 {
+		return errors.New("an account exists already (a node has one account); to change its password use: nodespot admin reset-password <user>")
+	}
 	r := newReader(env)
 	if username == "" {
 		username = defaultAdmin
@@ -315,11 +316,6 @@ func adminCreate(st *store.Store, dataDir, username, role string, env adminEnv) 
 	if err := auth.ValidateUsername(username); err != nil {
 		return err
 	}
-	if _, err := st.UserByName(username); err == nil {
-		return fmt.Errorf("user %q already exists", username)
-	} else if !errors.Is(err, store.ErrNotFound) {
-		return err
-	}
 	pw, err := r.password()
 	if err != nil {
 		return err
@@ -328,17 +324,17 @@ func adminCreate(st *store.Store, dataDir, username, role string, env adminEnv) 
 	if err != nil {
 		return err
 	}
-	if _, err := st.CreateUser(username, hash, role); err != nil {
+	if _, err := st.CreateUser(username, hash); err != nil {
 		if errors.Is(err, store.ErrExists) {
-			return fmt.Errorf("user %q already exists", username)
+			return errors.New("an account exists already (a node has one account)")
 		}
 		return err
 	}
-	// Users exist now, so first-run setup is complete.
+	// The account exists now, so first-run setup is complete.
 	if err := os.Remove(filepath.Join(dataDir, "setup-code")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		fmt.Fprintf(env.errw, "nodespot admin: warning: could not remove setup-code: %v\n", err)
 	}
-	fmt.Fprintf(env.out, "Created %s account %q.\n", role, username)
+	fmt.Fprintf(env.out, "Created account %q.\n", username)
 	return nil
 }
 
@@ -357,13 +353,13 @@ func adminResetPassword(st *store.Store, username string, env adminEnv) error {
 	if err != nil {
 		return err
 	}
-	if err := st.UpdateUser(u.ID, nil, &hash); err != nil {
+	if err := st.UpdateUserPassword(u.ID, hash); err != nil {
 		return err
 	}
 	if err := st.DeleteUserSessions(u.ID, ""); err != nil {
 		return err
 	}
-	fmt.Fprintf(env.out, "Password for %q changed; all of that user's sessions were signed out.\n", u.Username)
+	fmt.Fprintf(env.out, "Password for %q changed; all of its sessions were signed out.\n", u.Username)
 	return nil
 }
 
@@ -379,13 +375,13 @@ func adminList(st *store.Store, quiet bool, env adminEnv) (int, error) {
 		return exitOK, nil
 	}
 	if len(users) == 0 {
-		fmt.Fprintln(env.out, "No users yet. Create one with: nodespot admin create")
+		fmt.Fprintln(env.out, "No account yet. Create it with: nodespot admin create")
 		return exitOK, nil
 	}
 	tw := tabwriter.NewWriter(env.out, 0, 4, 2, ' ', 0)
-	fmt.Fprintln(tw, "USERNAME\tROLE\tCREATED")
+	fmt.Fprintln(tw, "USERNAME\tCREATED")
 	for _, u := range users {
-		fmt.Fprintf(tw, "%s\t%s\t%s\n", u.Username, u.Role, u.Created.Local().Format("2006-01-02 15:04"))
+		fmt.Fprintf(tw, "%s\t%s\n", u.Username, u.Created.Local().Format("2006-01-02 15:04"))
 	}
 	return exitOK, tw.Flush()
 }

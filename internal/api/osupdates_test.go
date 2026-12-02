@@ -128,21 +128,6 @@ func waitOS(t *testing.T, e *env, pred func(osInfoResp) bool) osInfoResp {
 	return osInfoResp{}
 }
 
-func TestOSUpdatesAdminOnly(t *testing.T) {
-	fo := &fakeOS{st: sampleOS()}
-	e := osEnv(t, fo)
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/updates", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/updates/os/check", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/updates/os/apply", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/system/reboot", nil, 403, "forbidden")
-		expectErr(t, e, role, "POST", "/api/system/restart-nodespot", nil, 403, "forbidden")
-	}
-	if fo.checks+fo.applies+fo.reboots+fo.restarts != 0 {
-		t.Fatalf("helper reached by a non-admin: %+v", fo)
-	}
-}
-
 func TestOSCheckApplyRebootAudit(t *testing.T) {
 	fo := &fakeOS{st: sampleOS()}
 	e := osEnv(t, fo)
@@ -217,14 +202,14 @@ func TestPowerUnavailable(t *testing.T) {
 	expectErr(t, e, "admin", "POST", "/api/updates/os/check", nil, 503, "updates_unavailable")
 }
 
-func TestSSEUpdatesBadgeAdminOnly(t *testing.T) {
+func TestSSEUpdatesBadge(t *testing.T) {
 	fo := &fakeOS{st: sampleOS()}
 	e, om := osEnvOM(t, fo)
 	// the check result is in place before the streams open
 	if err := om.CheckNow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	adm, op, vw := e.stream("admin"), e.stream("op"), e.stream("viewer")
+	adm := e.stream("admin")
 	ev := adm.wait(func(ev sseEvent) bool { return ev.name == "updates" })
 	var b struct {
 		OS       int  `json:"os"`
@@ -237,26 +222,10 @@ func TestSSEUpdatesBadgeAdminOnly(t *testing.T) {
 	if strings.Contains(ev.data, "libssl3") {
 		t.Fatalf("package names in the badge: %s", ev.data)
 	}
-	// a change is pushed to admins; others get nothing, ever
+	// a change is pushed
 	fo.set(func(s *helper.OSStatus) { s.Packages = s.Packages[:1] })
 	if err := om.CheckNow(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	adm.wait(func(ev sseEvent) bool { return ev.name == "updates" && strings.Contains(ev.data, `"os":1`) })
-	for _, s := range []*sseStream{op, vw} {
-		s.first() // hello
-		s.first() // nodes
-		deadline := time.After(300 * time.Millisecond)
-	loop:
-		for {
-			select {
-			case ev := <-s.events:
-				if ev.name == "updates" {
-					t.Fatalf("badge sent to a non-admin: %s", ev.data)
-				}
-			case <-deadline:
-				break loop
-			}
-		}
-	}
 }

@@ -22,7 +22,7 @@ test('endMsg is the explicit end', () => {
 test('endText covers the server reasons', () => {
   for (const r of ['idle', 'limit', 'disabled', 'logout', 'error', 'detach', 'admin-ended', 'closed', 'whatever']) assert.ok(endText(r).length > 5);
   assert.match(endText('idle'), /15 minutes/);
-  assert.match(endText('admin-ended'), /administrator/);
+  assert.match(endText('admin-ended'), /ended/);
   assert.match(endText('detach'), /reattach/);
   assert.equal(endText('start: the session did not start (login exited with status 1 after 0.2s)'), 'Could not start the terminal: the session did not start (login exited with status 1 after 0.2s)');
 });

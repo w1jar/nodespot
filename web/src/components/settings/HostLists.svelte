@@ -2,14 +2,12 @@
   import { onMount } from 'svelte';
   import RefreshCw from '@lucide/svelte/icons/refresh-cw';
   import { api } from '../../lib/api';
-  import { isAdmin } from '../../lib/store.svelte';
-  import { toast, toastError } from '../../lib/toast.svelte';
+    import { toast, toastError } from '../../lib/toast.svelte';
   import { listRows, refreshWait, whenText } from '../../lib/hostlists';
   import type { HostListsStatus } from '../../lib/types';
 
   // The lists nodespot downloads: the AllStar node list and the digital voice host lists (DMR masters, YSF, P25, NXDN, M17).
   let st = $state<HostListsStatus | null>(null), loadErr = $state(''), busy = $state(false), now = $state(Date.now());
-  const admin = $derived(isAdmin());
   const rows = $derived(listRows(st));
   const wait = $derived(refreshWait(st?.nextManual, now));
   const running = $derived(busy || !!st?.busy || !!st?.nodelist?.busy);
@@ -39,11 +37,11 @@
 <section class="card space-y-3 p-4" aria-label="Host lists" data-testid="hostlists-card">
   <div class="flex flex-wrap items-center gap-2">
     <h2 class="min-w-0 flex-1 text-base font-semibold">Host lists</h2>
-    {#if admin}
+    
       <button class="btn btn-primary btn-sm" type="button" disabled={running} onclick={refresh} data-testid="hostlists-refresh" title="Download all lists now">
         <RefreshCw size={14} class={running ? 'animate-spin' : ''} aria-hidden="true" />{running ? 'Refreshing…' : 'Refresh'}
       </button>
-    {/if}
+    
   </div>
   <p class="text-xs text-muted">The ASL node list and the reflector and master lists the Modes page offers. They download by themselves about once a day.{#if wait > 0}{' '}The next manual refresh is allowed in {Math.ceil(wait / 60)} min.{/if}</p>
   {#if st}

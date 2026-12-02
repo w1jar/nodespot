@@ -2,7 +2,7 @@ nodespot - native radio node and web control panel
 ===============================================
 
 Open the web UI:      http://<this-host>:8080   (8080 is the default port; see "listen" in nodespot.conf)
-Admin account:        sudo nodespot admin create   (shows in the install output as a setup link)
+Account:              sudo nodespot admin create   (shows in the install output as a setup link)
 Setup link fallback:  http://<this-host>:<port>/#/setup?code=<code>, with the code from
                       /var/lib/nodespot/setup-code or "journalctl -u nodespot"
 Lost password:        sudo nodespot admin reset-password <user>
@@ -54,16 +54,16 @@ AllStarLink 3 and Asterisk
   uses the radio (sudo systemctl disable --now asterisk).
 
 Updates
-  Settings > Updates in the web UI (administrators), or the usual:
+  Settings > Updates in the web UI, or the usual:
       sudo apt update && sudo apt install --only-upgrade nodespot
   The repository is added by the install script; see https://w1jar.github.io/nodespot/
 
 Reporting bugs
-  Settings > About > Report a bug (prefilled form), and Download diagnostics (admin)
+  Settings > About > Report a bug (prefilled form), and Download diagnostics
   for a log file with IP addresses and secrets removed. https://github.com/w1jar/nodespot
 
 Removal
-  apt remove nodespot   keeps /var/lib/nodespot (users, favorites) and the user
+  apt remove nodespot   keeps /var/lib/nodespot (account, favorites) and the user
   apt purge nodespot    deletes them, the node config (/etc/nodespot/node.json,
                      /etc/nodespot/sa818.json) and the nodespot-node user, and the state
                      left by 2.x (/var/lib/nodespot-dv, /var/lib/nodespot-config-history,

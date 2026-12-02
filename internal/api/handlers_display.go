@@ -24,12 +24,12 @@ var (
 	_ I2CHost = (*helper.DemoSystem)(nil)
 )
 
-// displayRoutes are the small I2C OLED display. All admin only.
+// displayRoutes are the small I2C OLED display.
 func (s *Server) displayRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/display", s.authed(store.RoleAdmin, s.handleDisplayGet))
-	m.HandleFunc("POST /api/display/test", s.authed(store.RoleAdmin, s.handleDisplayTest))
-	m.HandleFunc("POST /api/display/prepare", s.authed(store.RoleAdmin, s.handleDisplayPrepare))
+	m.HandleFunc("GET /api/display", s.authed(s.handleDisplayGet))
+	m.HandleFunc("POST /api/display/test", s.authed(s.handleDisplayTest))
+	m.HandleFunc("POST /api/display/prepare", s.authed(s.handleDisplayPrepare))
 }
 
 // displayWiring is the saved bus and address of the display (the defaults

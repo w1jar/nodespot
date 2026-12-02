@@ -1,4 +1,4 @@
-// The Settings area: THE one list. Seven groups (#/settings/<group>); a group is either a page of stacked cards or a
+// The Settings area: THE one list. Five groups (#/settings/<group>); a group is either a page of stacked cards or a
 // set of tabs (#/settings/<group>/<tab>). A new page is one component plus one line here; the shell does not change.
 import type { Component } from 'svelte';
 
@@ -22,8 +22,6 @@ export interface SettingsGroup {
   /** URL part: #/settings/<id>. */
   id: string;
   label: string;
-  /** Admins only. Without it everyone (operators and viewers too) can open the group. */
-  admin?: boolean;
   /** Tabbed group: a tab bar, one page per tab. The first visible tab opens when the URL names none. */
   tabs?: SettingsTab[];
   /** Single-page group: these components, stacked in this order. */
@@ -31,15 +29,14 @@ export interface SettingsGroup {
 }
 
 export const groups: SettingsGroup[] = [
-  { id: 'station', label: 'Station', admin: true, tabs: [
+  { id: 'station', label: 'Station', tabs: [
     { id: 'station', label: 'Station', title: 'Station', bare: true, load: () => import('./Station.svelte') },
     { id: 'radio', label: 'Radio', bare: true, load: () => import('./RadioTune.svelte') },
     { id: 'audio', label: 'Audio', bare: true, load: () => import('./AudioTune.svelte') },
     { id: 'lookup', label: 'Caller lookup', bare: true, load: () => import('./CallerLookup.svelte') },
     { id: 'hostlists', label: 'Host lists', bare: true, load: () => import('./HostLists.svelte') },
   ] },
-  { id: 'access', label: 'Access', admin: true, pages: [() => import('./Users.svelte')] },
-  { id: 'system', label: 'System', admin: true, tabs: [
+  { id: 'system', label: 'System', tabs: [
     { id: 'overview', label: 'Overview', title: 'Host and time', load: () => import('./Overview.svelte') },
     { id: 'updates', label: 'Updates', bare: true, load: () => import('./Updates.svelte') },
     { id: 'network', label: 'Network', load: () => import('./Network.svelte') },
@@ -48,7 +45,7 @@ export const groups: SettingsGroup[] = [
     { id: 'node', label: 'Node service', load: () => import('./NodeService.svelte') },
     { id: 'terminal', label: 'Terminal', load: () => import('./Terminal.svelte') },
   ] },
-  { id: 'maintenance', label: 'Maintenance', admin: true, tabs: [
+  { id: 'maintenance', label: 'Maintenance', tabs: [
     { id: 'backup', label: 'Backup & restore', load: () => import('../Backup.svelte') },
     { id: 'logs', label: 'Logs & services', load: () => import('./LogsServices.svelte') },
     { id: 'diagnostics', label: 'Diagnostics', load: () => import('./Diagnostics.svelte') },
@@ -58,13 +55,8 @@ export const groups: SettingsGroup[] = [
   { id: 'account', label: 'Account', pages: [() => import('./Account.svelte')] },
 ];
 
-/** Where "#/settings" lands: Station for an admin, Account for everyone else. */
-export const defaultFor = (admin: boolean): string => (admin ? 'station' : 'account');
-
-/** The groups a viewer may open. */
-export function visibleGroups(list: readonly SettingsGroup[], admin: boolean): SettingsGroup[] {
-  return list.filter((g) => admin || !g.admin);
-}
+/** Where "#/settings" lands. */
+export const defaultGroup = 'station';
 
 /** A group's tabs. */
 export function visibleTabs(g: SettingsGroup): SettingsTab[] {

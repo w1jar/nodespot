@@ -75,6 +75,9 @@ type simplex struct {
 	// rfOn: a local transmission is being received and forwarded to the
 	// active mode (for the status).
 	rfOn bool
+	// rfTalkMode is the mode a local transmission was shown as a talker on
+	// (empty: none shown).
+	rfTalkMode string
 
 	netStart time.Time // the network started keying the transmitter
 	txLocked bool      // timed out: ignore the network until it stops
@@ -215,6 +218,7 @@ func (e *Engine) Step(now time.Time) {
 	if on := rfActive && !s.rfLocked && m != nil; on != s.rfOn {
 		s.rfOn = on
 		e.publishOn(EventRx, on, now)
+		e.localTalker(on, now)
 	}
 
 	// Network side: the active mode's audio for the radio.
@@ -546,6 +550,41 @@ func (e *Engine) dropPTT() {
 	if e.sx.tone != nil {
 		e.endTone(e.now(), "")
 	}
+}
+
+// localTalker shows a local transmission into the sound-chip radio's
+// receiver as a talker of the active mode (Via mode.ViaLocal), so it appears
+// in Now calling and Last heard as RF calls of the hat do. An analog radio
+// sends no ID, so the station callsign stands for whoever keys it. Not for the
+// MMDVM hat (it reports its own RF calls).
+func (e *Engine) localTalker(on bool, now time.Time) {
+	s := &e.sx
+	if !on {
+		name := s.rfTalkMode
+		if name == "" {
+			return
+		}
+		s.rfTalkMode = ""
+		ev := mode.Event{Kind: mode.EventTalkEnd, Mode: name, At: now}
+		e.heard.end(name, now)
+		e.hub.publish(Event{Kind: EventMode, At: now, Mode: &ev})
+		return
+	}
+	if e.active == nil || radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM {
+		return
+	}
+	call := e.cfg.Station.Callsign
+	if call == "" {
+		call = "Local radio"
+	}
+	t := mode.Talker{Callsign: call, Via: mode.ViaLocal, Since: now}
+	if tg := e.active.m.Status().Target; tg != nil {
+		t.Target = tg.ID
+	}
+	s.rfTalkMode = e.active.name
+	e.heard.start(e.active.name, t)
+	ev := mode.Event{Kind: mode.EventTalkStart, Mode: e.active.name, At: now, Talker: &t}
+	e.hub.publish(Event{Kind: EventMode, At: now, Mode: &ev})
 }
 
 func (e *Engine) publishOn(k EventKind, on bool, now time.Time) {

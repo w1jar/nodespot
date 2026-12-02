@@ -75,14 +75,12 @@ describe('server field errors and visibility', () => {
     assert.deepEqual(fieldErrors(undefined), {});
     assert.deepEqual(fieldErrors({ fields: 'no' }), {});
   });
-  it('shows for an administrator on a DMR hat or a sound-chip radio', () => {
-    assert.equal(dialPlanVisible({ dmr: true }, true), true);
-    assert.equal(dialPlanVisible({ dmr: false, analog: true }, true), true);
-    assert.equal(dialPlanVisible({ dmr: false }, true), false);
-    assert.equal(dialPlanVisible({ dmr: false, analog: false }, true), false);
-    assert.equal(dialPlanVisible({ dmr: true }, false), false);
-    assert.equal(dialPlanVisible({ dmr: false, analog: true }, false), false);
-    assert.equal(dialPlanVisible(null, true), false);
+  it('shows on a DMR hat or a sound-chip radio', () => {
+    assert.equal(dialPlanVisible({ dmr: true }), true);
+    assert.equal(dialPlanVisible({ dmr: false, analog: true }), true);
+    assert.equal(dialPlanVisible({ dmr: false }), false);
+    assert.equal(dialPlanVisible({ dmr: false, analog: false }), false);
+    assert.equal(dialPlanVisible(null), false);
   });
   it('shows the DMR-only fields on a DMR hat only', () => {
     assert.equal(dialPlanDmrFields({ dmr: true }), true);

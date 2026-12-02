@@ -1,6 +1,6 @@
 // In-memory web port of nodespot for `npm run dev:mock` (docs/API.md "Web port"). Dev only.
 type Ctx = {
-  m: string; p: string; url: URL; body: any; user: { username: string; role: string } | undefined;
+  m: string; p: string; url: URL; body: any; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
 };
 
@@ -18,7 +18,6 @@ function webPort() {
 export function handleSvc(c: Ctx): boolean {
   const { m, p } = c;
   if (p !== '/system/web-port') return false;
-  if (c.user?.role !== 'admin') { c.err(403, 'forbidden', 'forbidden'); return true; }
   if (m === 'GET') { c.json(200, webPort()); return true; }
   if (m === 'PUT') {
     const a = c.body?.action;

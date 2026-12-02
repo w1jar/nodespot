@@ -23,8 +23,8 @@ const resultOpenFor = 30 * time.Minute
 
 func (s *Server) backupRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/backup/info", s.authed(store.RoleAdmin, s.handleBackupInfo))
-	m.HandleFunc("POST /api/backup", s.authed(store.RoleAdmin, s.handleBackupCreate))
+	m.HandleFunc("GET /api/backup/info", s.authed(s.handleBackupInfo))
+	m.HandleFunc("POST /api/backup", s.authed(s.handleBackupCreate))
 	m.HandleFunc("POST /api/restore/upload", s.handleRestoreUpload)
 	m.HandleFunc("POST /api/restore/{id}/apply", s.handleRestoreApply)
 	m.HandleFunc("DELETE /api/restore/{id}", s.handleRestoreCancel)
@@ -103,15 +103,11 @@ func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request, u st
 	_, _ = io.Copy(w, c.File)
 }
 
-// restoreAuth decides who may upload or apply: an admin session or, only
+// restoreAuth decides who may upload or apply: a signed-in session or, only
 // while no user exists, the setup code. A rejection has been written.
 // password is checked for a session user only when needPassword is set.
 func (s *Server) restoreAuth(w http.ResponseWriter, r *http.Request, code, password string, needPassword bool) (store.User, bool) {
 	if u, ok := s.d.Auth.Authenticate(r); ok {
-		if auth.RoleRank(u.Role) < auth.RoleRank(store.RoleAdmin) {
-			writeErr(w, http.StatusForbidden, "forbidden", "insufficient permissions")
-			return u, false
-		}
 		if !needPassword {
 			return u, true
 		}
@@ -158,13 +154,9 @@ func (s *Server) restoreAuth(w http.ResponseWriter, r *http.Request, code, passw
 }
 
 // preAuth rejects, before any byte of the body is read, a request that can
-// never succeed: a non-admin session, or no session while setup is done.
+// never succeed: no session while setup is done.
 func (s *Server) preAuth(w http.ResponseWriter, r *http.Request) bool {
-	if u, ok := s.d.Auth.Authenticate(r); ok {
-		if auth.RoleRank(u.Role) < auth.RoleRank(store.RoleAdmin) {
-			writeErr(w, http.StatusForbidden, "forbidden", "insufficient permissions")
-			return false
-		}
+	if _, ok := s.d.Auth.Authenticate(r); ok {
 		return true
 	}
 	need, err := s.d.Auth.SetupNeeded()
@@ -333,13 +325,8 @@ func (s *Server) handleRestoreResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if time.Since(res.At) >= resultOpenFor {
-		u, ok := s.d.Auth.Authenticate(r)
-		if !ok {
+		if _, ok := s.d.Auth.Authenticate(r); !ok {
 			writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
-			return
-		}
-		if auth.RoleRank(u.Role) < auth.RoleRank(store.RoleAdmin) {
-			writeErr(w, http.StatusForbidden, "forbidden", "insufficient permissions")
 			return
 		}
 	}

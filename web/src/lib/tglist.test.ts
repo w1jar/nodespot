@@ -49,9 +49,8 @@ describe('list words', () => {
     assert.equal(pluralLabel(undefined), 'Targets');
   });
   it('words the empty list', () => {
-    assert.equal(emptyListText('Talkgroup', true, true), 'No talkgroups yet. Type one above, then star or lock it.');
-    assert.equal(emptyListText('Reflector', true, false), 'No reflectors yet. Type one above, then star it.');
-    assert.equal(emptyListText('Node', false, false), 'No nodes yet.');
+    assert.equal(emptyListText('Talkgroup', true), 'No talkgroups yet. Type one above, then star or lock it.');
+    assert.equal(emptyListText('Reflector', false), 'No reflectors yet. Type one above, then star it.');
   });
   it('labels the lock', () => {
     assert.equal(lockLabel(true, 1, 91, false), 'Make TG 91 static on TS1');
@@ -153,17 +152,14 @@ describe('slotLine', () => {
 
 describe('rowAction', () => {
   it('connects an unlinked row and disconnects a linked dynamic one', () => {
-    assert.equal(rowAction({ kind: 'dynamic', linked: false, canOperate: true }), 'connect');
-    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: true }), 'disconnect');
+    assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
+    assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
   it('gives a static or auto-static row no button, linked or not', () => {
-    assert.equal(rowAction({ kind: 'static', linked: false, canOperate: true }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: false, canOperate: true }), 'none');
-    assert.equal(rowAction({ kind: 'static', linked: true, canOperate: true }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: true, canOperate: true }), 'none');
-  });
-  it('has no button without rights', () => {
-    assert.equal(rowAction({ kind: 'dynamic', linked: true, canOperate: false }), 'none');
+    assert.equal(rowAction({ kind: 'static', linked: false }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: false }), 'none');
+    assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
+    assert.equal(rowAction({ kind: 'auto', linked: true }), 'none');
   });
 });
 

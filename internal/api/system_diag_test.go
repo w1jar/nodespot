@@ -6,7 +6,6 @@ import (
 	"compress/gzip"
 	"context"
 	"io"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -41,15 +40,6 @@ func (d *diagSys) DiagBundle(_ context.Context, req helper.DiagRequest) (io.Read
 func TestDiagBundleEndpoint(t *testing.T) {
 	d := &diagSys{fakeSys: newFakeSys()}
 	e := newEnv(t, opts{sysHost: d})
-
-	// Roles: admin only.
-	for _, role := range []string{"viewer", "op"} {
-		for _, p := range []string{"/api/system/diagnostics", "/api/system/diagnostics/bundle"} {
-			if c := e.do(role, "GET", p, nil, nil); c != http.StatusForbidden {
-				t.Errorf("%s %s: %d", role, p, c)
-			}
-		}
-	}
 
 	// Preview.
 	var plan struct {

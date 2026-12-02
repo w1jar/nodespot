@@ -4,7 +4,7 @@
   // static gain in station.advanced. Mixer levels apply at once; the AGC and gain are saved in station.advanced, with no restart.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
-  import { app, isAdmin, refreshNode } from '../../lib/store.svelte';
+  import { app, refreshNode } from '../../lib/store.svelte';
   import { router } from '../../lib/router.svelte';
   import { hasSA818, autoPreset, resolveInterface } from '../../lib/radio';
   import { wantsAutosetFocus } from '../../lib/tuning';
@@ -18,7 +18,6 @@
 
   let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
   let err = $state(''), busy = $state(false), step = $state<1 | 2>(1), toneBusy = $state(false), sw = $state(false);
-  const admin = $derived(isAdmin());
   const present = $derived(app.node?.radio.present ?? false);
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const dirty = $derived(!!saved && audioDirty(saved, adv, saved.id));
@@ -164,18 +163,18 @@
 {#snippet gainSlider(key: 'rxGainDb' | 'txGainDb', label: string)}
   {@const f = GAIN_FIELDS.find((x) => x.key === key)!}
   <label class="label" for="au-{key}">{label}: {gainText(gainOf(key))}</label>
-  <input id="au-{key}" class="w-full accent-[var(--accent)]" type="range" min={f.min} max={f.max} step={f.step} value={gainOf(key)} disabled={!admin} onchange={(e) => setGain(key, +e.currentTarget.value)} />
+  <input id="au-{key}" class="w-full accent-[var(--accent)]" type="range" min={f.min} max={f.max} step={f.step} value={gainOf(key)} onchange={(e) => setGain(key, +e.currentTarget.value)} />
 {/snippet}
 
 {#snippet saveRow()}
   {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
-  {#if admin}
+  
     <div class="flex flex-wrap items-center gap-2">
       <button class="btn btn-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button>
       <button class="btn btn-accent-outline" type="button" disabled={busy || !dirty} onclick={() => saved && fill(saved)}>Revert</button>
       {#if dirty}<span class="badge" role="status">Unsaved changes</span>{/if}
     </div>
-  {/if}
+  
 {/snippet}
 
 {#if mmdvm}
@@ -183,17 +182,17 @@
     <h2 class="text-base font-semibold">DMR receive level</h2>
     <div class="max-w-xs">
       <label class="label" for="au-vlevel">Level</label>
-      <select id="au-vlevel" class="input" bind:value={vl} disabled={!admin || vlBusy} data-testid="mm-vlevel">
+      <select id="au-vlevel" class="input" bind:value={vl} disabled={vlBusy} data-testid="mm-vlevel">
         {#each MMDVM_VOICE_LEVELS as db (db)}<option value={db}>{voiceLevelLabel(db)}</option>{/each}
       </select>
     </div>
     <p class="text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
-    {#if admin}
+    
       <div class="flex flex-wrap items-center gap-2">
         <button class="btn btn-primary" type="submit" disabled={vlBusy || vl === vlSaved}>{vlBusy ? 'Saving…' : 'Save'}</button>
         {#if vl !== vlSaved}<span class="badge" role="status">Unsaved changes</span>{/if}
       </div>
-    {/if}
+    
     <p class="text-xs text-muted">Applies from the next call. No restart needed.</p>
   </form>
   <section class="card mt-4 space-y-2 p-4" aria-label="Analog audio" data-testid="mm-analog-note">
@@ -233,17 +232,17 @@
         {#if rxSteps}
           {@const cur = fractionStep(lv.CaptureVolume, rxSteps)}
           <label class="label" for="au-rx">Receive level (sound chip): {rxDrag === null ? stepText(cur, rxSteps, lv.CaptureDb) : stepText(rxDrag, rxSteps)}</label>
-          <input id="au-rx" class="w-full accent-[var(--accent)]" type="range" min="0" max={rxSteps} step="1" disabled={!admin || autoRunning} value={cur}
+          <input id="au-rx" class="w-full accent-[var(--accent)]" type="range" min="0" max={rxSteps} step="1" disabled={autoRunning} value={cur}
             oninput={(e) => (rxDrag = +e.currentTarget.value)} onchange={(e) => { rxDrag = null; setLevel({ rxVolume: stepFraction(+e.currentTarget.value, rxSteps) }); }} />
         {:else}
           <label class="label" for="au-rx">Receive level (sound chip): {levelText(lv.CaptureVolume)}</label>
-          <input id="au-rx" class="w-full accent-[var(--accent)]" type="range" min="0" max="100" step="1" disabled={!admin || autoRunning} value={levelPercent(lv.CaptureVolume)} onchange={(e) => setLevel({ rxVolume: levelFraction(+e.currentTarget.value) })} />
+          <input id="au-rx" class="w-full accent-[var(--accent)]" type="range" min="0" max="100" step="1" disabled={autoRunning} value={levelPercent(lv.CaptureVolume)} onchange={(e) => setLevel({ rxVolume: levelFraction(+e.currentTarget.value) })} />
         {/if}
       {:else if saved}
         {@render gainSlider('rxGainDb', 'Receive gain')}
       {/if}
     </div>
-    {#if admin && rxSteps}
+    {#if rxSteps}
       <div class="flex flex-wrap items-center gap-2">
         {#if autoRunning}
           <button type="button" class="btn btn-bad-outline" onclick={cancelAuto}>Cancel</button>
@@ -260,7 +259,7 @@
         <button type="button" class="btn btn-bad-outline" disabled={toneBusy} onclick={stopTone}>Stop</button>
         <span class="text-sm text-muted" role="status">Sending a 1 kHz tone…</span>
       {:else}
-        <button type="button" class="btn btn-primary" disabled={toneBusy || !admin} onclick={sendTone}>Send test tone</button>
+        <button type="button" class="btn btn-primary" disabled={toneBusy} onclick={sendTone}>Send test tone</button>
         <span class="text-xs text-muted">1 kHz for 5 seconds.</span>
       {/if}
     </div>
@@ -269,11 +268,11 @@
         {#if txSteps}
           {@const cur = fractionStep(lv.PlaybackVolume, txSteps)}
           <label class="label" for="au-tx">Transmit level (sound chip): {txDrag === null ? stepText(cur, txSteps, lv.PlaybackDb) : stepText(txDrag, txSteps)}</label>
-          <input id="au-tx" class="w-full accent-[var(--accent)]" type="range" min="0" max={txSteps} step="1" disabled={!admin} value={cur}
+          <input id="au-tx" class="w-full accent-[var(--accent)]" type="range" min="0" max={txSteps} step="1" value={cur}
             oninput={(e) => (txDrag = +e.currentTarget.value)} onchange={(e) => { txDrag = null; setLevel({ txVolume: stepFraction(+e.currentTarget.value, txSteps) }); }} />
         {:else}
           <label class="label" for="au-tx">Transmit level (sound chip): {levelText(lv.PlaybackVolume)}</label>
-          <input id="au-tx" class="w-full accent-[var(--accent)]" type="range" min="0" max="100" step="1" disabled={!admin} value={levelPercent(lv.PlaybackVolume)} onchange={(e) => setLevel({ txVolume: levelFraction(+e.currentTarget.value) })} />
+          <input id="au-tx" class="w-full accent-[var(--accent)]" type="range" min="0" max="100" step="1" value={levelPercent(lv.PlaybackVolume)} onchange={(e) => setLevel({ txVolume: levelFraction(+e.currentTarget.value) })} />
         {/if}
       {:else if saved}
         {@render gainSlider('txGainDb', 'Transmit gain')}
@@ -283,7 +282,7 @@
     <div class="flex flex-wrap items-center justify-between gap-2">
       <button type="button" class="btn btn-sm" onclick={() => (step = 1)}>Back: receive</button>
       {#if !echoActive}
-        <button type="button" class="btn btn-sm" disabled={sw || !admin} onclick={useEcho}>Switch to parrot</button>
+        <button type="button" class="btn btn-sm" disabled={sw} onclick={useEcho}>Switch to parrot</button>
       {:else}<span class="text-xs text-muted">The parrot is active. Pick another mode on the Modes page when done.</span>{/if}
     </div>
     {#if app.node?.echoTest}<p class="text-xs text-muted tabular-nums" data-testid="echo-report">Last parrot: {reportSummary(app.node.echoTest)}</p>{/if}
@@ -301,7 +300,7 @@
       {:else}
         <p class="text-xs text-muted">AGC works on audio. It is used for every call through an analog radio (SHARI or a USB interface), in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder. Radio → network evens out your transmissions; Network → radio evens out the stations you hear.</p>
       {/if}
-      <fieldset class="space-y-3" disabled={!admin}>
+      <fieldset class="space-y-3">
         {#each [{ key: 'radioAgc', label: 'Radio → network', f: AGC_TARGET_FIELDS[0]! }, { key: 'modeAgc', label: 'Network → radio', f: AGC_TARGET_FIELDS[1]! }] as row (row.key)}
           {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
           <div class="grid items-center gap-2 sm:grid-cols-[1fr_12rem]">
@@ -322,7 +321,7 @@
       <section class="card mt-4 space-y-3 p-4" aria-label="Filters">
         <h2 class="text-base font-semibold">Filters</h2>
         <p class="text-xs text-muted">How the radio's audio is wired. The defaults suit an SA818 radio board or a radio's speaker and mic jacks.</p>
-        <fieldset class="space-y-3" disabled={!admin}>
+        <fieldset class="space-y-3">
           <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={flatOn} onchange={(e) => (adv.flatAudio = e.currentTarget.checked)} /><span>Software pre- and de-emphasis<span class="block text-xs text-muted">Adds pre-emphasis to the audio sent to the radio and de-emphasis to the audio received from it, 6 dB per octave as on two-way radios. Use it when the radio's own emphasis is off: a data port or discriminator, or a SHARI or other SA818 radio with the SA818's emphasis off (the SHARI manual's setup). {sa818 ? 'On by default for an SA818, unless its own emphasis is on.' : 'Off by default.'}</span></span></label>
           {#if doubleEmphasis}<p class="text-sm text-warn" role="alert" data-testid="double-emphasis">The SA818's emphasis is on too: the audio gets emphasis twice. Turn one of them off.</p>{/if}
           <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={plOn} onchange={(e) => (adv.plFilter = e.currentTarget.checked)} /><span>PL filter (receive)<span class="block text-xs text-muted">A 300 Hz high-pass that removes the PL tone from received audio. {sa818 ? 'Off by default for an SA818, which filters it itself.' : 'On by default.'}</span></span></label>
@@ -335,7 +334,7 @@
       <summary class="cursor-pointer px-4 py-3 text-sm font-semibold">Advanced</summary>
       <div class="space-y-4 border-t border-line p-4">
         <p class="text-xs text-muted">Fixed gain and AGC limits. The defaults suit most radios.</p>
-        <fieldset class="grid gap-3 sm:grid-cols-2" disabled={!admin}>{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</fieldset>
+        <fieldset class="grid gap-3 sm:grid-cols-2">{#each advFields as f (f.key)}{@render num(f, adv, 'au')}{/each}</fieldset>
         {#if lv && !mmdvm}
           <div class="space-y-1 text-xs text-muted tabular-nums" data-testid="chip-levels">
             <p>Sound chip mixer: receive {levelText(lv.CaptureVolume)}, transmit {levelText(lv.PlaybackVolume)}.</p>

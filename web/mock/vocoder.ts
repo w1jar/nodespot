@@ -1,6 +1,6 @@
 // The AMBE vocoder install for `npm run dev:mock`: GET /api/vocoder and POST /api/vocoder/install. Dev only.
 type Ctx = {
-  extra?: () => string[]; m: string; p: string; user: { username: string; role: string } | undefined;
+  extra?: () => string[]; m: string; p: string; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
 };
 
@@ -20,7 +20,6 @@ function status(c: { extra?: () => string[] }) {
 export function handleVocoder(c: Ctx): boolean {
   const { m, p } = c;
   if (p !== '/vocoder' && p !== '/vocoder/install') return false;
-  if (c.user?.role !== 'admin') { c.err(403, 'forbidden', 'forbidden'); return true; }
   if (p === '/vocoder' && m === 'GET') { c.json(200, status(c)); return true; }
   if (p === '/vocoder/install' && m === 'POST') {
     if (installed) { c.json(200, status(c)); return true; }

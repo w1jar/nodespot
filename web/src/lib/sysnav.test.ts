@@ -21,18 +21,17 @@ test('movedPath maps each old System section to its tab', () => {
 });
 
 test('movedPath maps every flat settings id of the first Settings layout', () => {
-  assert.equal(Object.keys(OLD_IDS).length, 20);
+  assert.equal(Object.keys(OLD_IDS).length, 19);
   assert.equal(movedPath('/settings/audio-levels'), '/settings/station/audio');
   for (const id of ['dv-engine', 'dv-identity', 'dv-bridge', 'dv-audio']) assert.equal(movedPath('/settings/' + id), '/modes');
   assert.equal(movedPath('/settings/dv-user-list'), '/settings/station/lookup');
-  assert.equal(movedPath('/settings/users'), '/settings/access');
   assert.equal(movedPath('/settings/web-port'), '/settings/system/web-port');
   assert.equal(movedPath('/settings/backup/'), '/settings/maintenance/backup');
   assert.equal(movedPath('/settings/audit'), '/settings/maintenance/audit');
 });
 
 test('movedPath leaves current routes alone', () => {
-  for (const p of ['/', '/settings', '/settings/about', '/settings/account', '/settings/system', '/settings/system/updates', '/settings/access', '/modes', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
+  for (const p of ['/', '/settings', '/settings/about', '/settings/account', '/settings/system', '/settings/system/updates', '/modes', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
 });
 
 test('every redirect target is a settings route', () => {
@@ -48,41 +47,31 @@ test('isSettingsPath', () => {
 
 const G = [
   { id: 'allstarlink', tabs: ['asterisk', 'audio-levels', 'node-list'] },
-  { id: 'access', tabs: [] },
+  { id: 'extra', tabs: [] },
   { id: 'system', tabs: ['overview', 'updates'] },
   { id: 'about', tabs: [] },
   { id: 'account', tabs: [] },
 ];
-const OTHER = G.filter((g) => g.id === 'about' || g.id === 'account');
 
 test('settingsRoute: group and tab', () => {
-  assert.deepEqual(settingsRoute('/settings/system/updates', G, 'system', true), { group: 'system', tab: 'updates' });
-  assert.deepEqual(settingsRoute('/settings/system/', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.deepEqual(settingsRoute('/settings/allstarlink', G, 'system', true), { group: 'allstarlink', tab: 'asterisk' });
-  assert.deepEqual(settingsRoute('/settings/allstarlink/audio-levels', G, 'system', true), { group: 'allstarlink', tab: 'audio-levels' });
-  assert.deepEqual(settingsRoute('/settings/access', G, 'system', true), { group: 'access', tab: null });
+  assert.deepEqual(settingsRoute('/settings/system/updates', G, 'system'), { group: 'system', tab: 'updates' });
+  assert.deepEqual(settingsRoute('/settings/system/', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.deepEqual(settingsRoute('/settings/allstarlink', G, 'system'), { group: 'allstarlink', tab: 'asterisk' });
+  assert.deepEqual(settingsRoute('/settings/allstarlink/audio-levels', G, 'system'), { group: 'allstarlink', tab: 'audio-levels' });
+  assert.deepEqual(settingsRoute('/settings/extra', G, 'system'), { group: 'extra', tab: null });
 });
 
 test('settingsRoute: an unknown tab shows the first tab, a tab on a single page is ignored', () => {
-  assert.deepEqual(settingsRoute('/settings/system/nope', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.deepEqual(settingsRoute('/settings/access/users', G, 'system', true), { group: 'access', tab: null });
+  assert.deepEqual(settingsRoute('/settings/system/nope', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.deepEqual(settingsRoute('/settings/extra/users', G, 'system'), { group: 'extra', tab: null });
 });
 
 test('settingsRoute: default landing and unknown groups', () => {
-  assert.deepEqual(settingsRoute('/settings', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.deepEqual(settingsRoute('/settings/', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.deepEqual(settingsRoute('/settings/nope', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.deepEqual(settingsRoute('/settings/a/b/c', G, 'system', true), { group: 'system', tab: 'overview' });
-  assert.equal(settingsRoute('/dv', G, 'system', true), null);
-});
-
-test('settingsRoute: operators and viewers open only About and Account', () => {
-  assert.deepEqual(settingsRoute('/settings', OTHER, 'account', false), { group: 'account', tab: null });
-  assert.deepEqual(settingsRoute('/settings/about', OTHER, 'account', false), { group: 'about', tab: null });
-  assert.equal(settingsRoute('/settings/system', OTHER, 'account', false), null);
-  assert.equal(settingsRoute('/settings/system/updates', OTHER, 'account', false), null);
-  assert.equal(settingsRoute('/settings/nope', OTHER, 'account', false), null);
-  assert.equal(settingsRoute('/settings/a/b/c', OTHER, 'account', false), null);
+  assert.deepEqual(settingsRoute('/settings', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.deepEqual(settingsRoute('/settings/', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.deepEqual(settingsRoute('/settings/nope', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.deepEqual(settingsRoute('/settings/a/b/c', G, 'system'), { group: 'system', tab: 'overview' });
+  assert.equal(settingsRoute('/dv', G, 'system'), null);
 });
 
 test('clampLines', () => {

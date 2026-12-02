@@ -33,7 +33,9 @@ func (s *Store) Snapshot(dst string) error {
 	return nil
 }
 
-// InspectedUser is an account of a database file.
+// InspectedUser is an account of a database file. Backups of earlier
+// versions may hold several; a restore keeps only the first one listed (the
+// oldest administrator, see EnforceSingleAccount).
 type InspectedUser struct{ Username, Role string }
 
 // Inspection is what a backup's database file holds.
@@ -77,7 +79,7 @@ func Inspect(path string) (Inspection, error) {
 	if in.Version > len(migrations) {
 		return in, ErrSchemaNewer
 	}
-	rows, err := db.Query(`SELECT username, role FROM users ORDER BY id`)
+	rows, err := db.Query(`SELECT username, role FROM users ORDER BY (role='admin') DESC, id`)
 	if err != nil {
 		return in, fmt.Errorf("not an nodespot database: %w", err)
 	}
@@ -88,8 +90,8 @@ func Inspect(path string) (Inspection, error) {
 		if err := rows.Scan(&u.Username, &u.Role); err != nil {
 			return in, err
 		}
-		if !ValidRole(u.Role) {
-			return in, errors.New("database has an invalid role")
+		if u.Role != "admin" && u.Role != "operator" && u.Role != "viewer" {
+			return in, errors.New("database has an invalid account")
 		}
 		in.Users = append(in.Users, u)
 	}

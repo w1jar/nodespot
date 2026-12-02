@@ -9,7 +9,6 @@ export const OLD_IDS: Readonly<Record<string, readonly [string, string?]>> = {
   'dv-audio': ['modes'],
   'dv-user-list': ['modes', 'lookup'],
   'dv-callsigns': ['modes', 'lookup'],
-  'users': ['access'],
   'overview': ['system', 'overview'],
   'updates': ['system', 'updates'],
   'network': ['system', 'network'],
@@ -68,18 +67,16 @@ export interface NavGroup { id: string; tabs: readonly string[] }
 export interface SettingsRoute { group: string; tab: string | null }
 
 /**
- * The group and tab a settings route shows, or null when the page does not exist for this viewer (the app then
- * shows the Dashboard). `groups` are the ones the viewer may open; `fallback` is where "#/settings" (or an unknown
- * group, for an admin) lands. A viewer who may only open Account and About never gets the fallback for an unknown
- * group. A missing or unknown tab shows the group's first tab; a single-page group has no tab.
+ * The group and tab a settings route shows, or null when the page does not exist (the app then
+ * shows the Dashboard). `fallback` is where "#/settings" (or an unknown group) lands. A missing or unknown tab
+ * shows the group's first tab; a single-page group has no tab.
  */
-export function settingsRoute(path: string, groups: readonly NavGroup[], fallback: string, admin: boolean): SettingsRoute | null {
+export function settingsRoute(path: string, groups: readonly NavGroup[], fallback: string): SettingsRoute | null {
   if (!isSettingsPath(path)) return null;
   const m = /^\/settings(?:\/([a-z0-9-]+)(?:\/([a-z0-9-]+))?)?\/?$/.exec(path);
   const want = m ? m[1] : '?';
   let g = groups.find((x) => x.id === want);
   if (!g) {
-    if (want && !admin) return null;
     g = groups.find((x) => x.id === fallback);
     if (!g) return null;
     return { group: g.id, tab: g.tabs[0] ?? null };

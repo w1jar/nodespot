@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { groups, visibleGroups, defaultFor } from './sections.ts';
+import { groups, defaultGroup } from './sections.ts';
 import { MOVED, OLD_IDS, modesMoved } from '../../lib/sysnav.ts';
 
 const tabIds = (id: string) => groups.find((g) => g.id === id)?.tabs?.map((t) => t.id);
 
-test('six groups in the menu order; the modes live on the Modes page', () => {
-  assert.deepEqual(groups.map((g) => g.label), ['Station', 'Access', 'System', 'Maintenance', 'About', 'Account']);
-  assert.deepEqual(groups.map((g) => g.id), ['station', 'access', 'system', 'maintenance', 'about', 'account']);
+test('five groups in the menu order; the modes live on the Modes page', () => {
+  assert.deepEqual(groups.map((g) => g.label), ['Station', 'System', 'Maintenance', 'About', 'Account']);
+  assert.deepEqual(groups.map((g) => g.id), ['station', 'system', 'maintenance', 'about', 'account']);
 });
 
 test('group and tab ids are unique kebab-case', () => {
@@ -39,15 +39,9 @@ test('no Asterisk, ASL services or bridge pages are left', () => {
   for (const id of all) assert.doesNotMatch(id, /asterisk|asl-services|node-list|bridge|digital/);
 });
 
-test('an admin sees every group, anyone else only About and Account', () => {
-  assert.equal(visibleGroups(groups, true).length, 6);
-  assert.deepEqual(visibleGroups(groups, false).map((g) => g.id), ['about', 'account']);
-});
-
-test('the default group is one the role can open', () => {
-  assert.equal(defaultFor(true), 'station');
-  assert.ok(visibleGroups(groups, true).some((g) => g.id === defaultFor(true)));
-  assert.ok(visibleGroups(groups, false).some((g) => g.id === defaultFor(false)));
+test('there is no Users or Access page, and the default group exists', () => {
+  assert.equal(groups.some((g) => g.id === 'access'), false);
+  assert.ok(groups.some((g) => g.id === defaultGroup));
 });
 
 test('every redirect and old id lands on a real group and tab', () => {

@@ -143,13 +143,13 @@ Later, you sign in at `http://nodespot.local:8080`:
 
 ## First-run setup
 
-### Create the administrator
+### Create the account
 
-1. On the **nodespot setup** page, the **Create admin** tab is selected. The setup code is already filled in from the link.
-2. Type an **Admin username** and a **Password** (at least 8 characters). Type the password again in **Confirm password**.
-3. Press **Create admin and sign in**.
+1. On the **nodespot setup** page, the **Create account** tab is selected. The setup code is already filled in from the link.
+2. Type a **Username** and a **Password** (at least 8 characters). Type the password again in **Confirm password**.
+3. Press **Create account and sign in**.
 
-![Create the administrator](images/manual/setup-admin.png)
+![Create the account](images/manual/setup-admin.png)
 
 > **Replacing an old node?** Choose the **Restore from a backup** tab instead. You need the setup code and the backup file. See [Backup and restore](#backup-and-restore).
 
@@ -175,11 +175,11 @@ On a phone the same page looks like this, and the menu button at the top right o
 
 ![The Dashboard on a phone](images/manual/dashboard-phone.png)
 
-The pages are **Dashboard**, **Modes**, **Schedules** and **Settings**. Settings has seven groups: **Station**, **Access**, **System**, **Maintenance**, **About** and **Account**. Under **Station** you find the tabs **Station**, **Radio**, **Audio**, **Caller lookup** and **Host lists**.
+The pages are **Dashboard**, **Modes**, **Schedules** and **Settings**. Settings has five groups: **Station**, **System**, **Maintenance**, **About** and **Account**. Under **Station** you find the tabs **Station**, **Radio**, **Audio**, **Caller lookup** and **Host lists**.
 
 ![Settings, Station](images/manual/settings-station.png)
 
-To add other people, use **Settings, Access, Add user**. A user can be an admin, an operator or a viewer.
+A node has one account, and it has full access. To change its password, use **Settings, Account**. Everyone who knows the password can do everything, so keep it private.
 
 ## Radio setup
 
@@ -526,6 +526,8 @@ The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `ysf.pcm`, `nx
 
 Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
 
+> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup, never to a static one you only heard. Tune the talkgroup you want to talk on and treat statics as listen-only. See [Known issues](KNOWN_ISSUES.md).
+
 1. To save the target you typed, press the **star** on its row in the list (a target you typed appears there as a row). Or press **Add** in the list header to type one in. You can also put it in a group.
 2. Press a favorite to connect. This also switches to its mode.
 3. Press the **pin** next to a favorite to show it on the Dashboard under **Pinned**, where it connects with one tap.
@@ -553,7 +555,7 @@ The node has one radio and one mode, so two schedules cannot overlap; the dialog
 
 ## Backup and restore
 
-A backup is one file with your station, your mode settings, the radio module settings, the nodespot users, favorites and schedules. With it you can put the same node on a new SD card.
+A backup is one file with your station, your mode settings, the radio module settings, the account, favorites and schedules. With it you can put the same node on a new SD card.
 
 ### Make a backup
 
@@ -606,7 +608,7 @@ Wait a few minutes after power-up. Check the cable or the Wi-Fi name and passwor
 A fresh card does its first-start setup and may restart. Wait 20 to 30 minutes and run the installer again.
 
 **I lost the setup link, or I forgot the password.**
-On the Pi, run `sudo nodespot admin setup-code` to show the setup link code again. To set a new password for a user, run `sudo nodespot admin reset-password <user>`. `sudo nodespot admin list` lists the accounts.
+On the Pi, run `sudo nodespot admin setup-code` to show the setup link code again. To set a new password, run `sudo nodespot admin reset-password <user>`. `sudo nodespot admin list` shows the account.
 
 **The page does not open.**
 nodespot uses port 8080 unless you chose another one. Use `http://nodespot.local:8080`. If the node still does not answer, restart it from the footer (**Restart nodespot**) or power-cycle the Pi.

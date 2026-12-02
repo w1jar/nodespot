@@ -85,7 +85,7 @@
   });
   // A job can be running without this page having started it: after the
   // upgrade restarts the server the page reloads while the job is still
-  // finishing (or another admin started it). Keep polling until it ends.
+  // finishing (or another tab started it). Keep polling until it ends.
   $effect(() => {
     if (app.updating || upd?.job !== 'running') return;
     let alive = true;
@@ -143,7 +143,7 @@
     }, 2000);
     return () => { alive = false; clearInterval(t); };
   });
-  // Another admin's check or the daily check changes counts: refresh.
+  // Another tab's check or the daily check changes counts: refresh.
   $effect(() => { app.updates.os; app.updates.security; app.updates.reboot; app.updates.nodespot; untrack(() => { loadUpd(); }); });
 </script>
 <div class="space-y-4">

@@ -1,6 +1,6 @@
 // In-memory WiFi manager for `npm run dev:mock` (docs/API.md "WiFi"). Dev only.
 type Ctx = {
-  m: string; p: string; url: URL; body: any; user: { username: string; role: string } | undefined;
+  m: string; p: string; url: URL; body: any; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
 };
 
@@ -28,7 +28,6 @@ const pskOk = (s: string) => s === '' || (s.length === 64 ? /^[0-9a-fA-F]{64}$/.
 export function handleWifi(c: Ctx): boolean {
   const { m, p } = c;
   if (!p.startsWith('/system/wifi')) return false;
-  if (c.user?.role !== 'admin') { c.err(403, 'forbidden', 'forbidden'); return true; }
   if (p === '/system/wifi' && m === 'GET') { c.json(200, view()); return true; }
   if (p === '/system/wifi/scan' && m === 'POST') {
     c.json(200, { networks: [

@@ -23,8 +23,8 @@ type DiagBundler interface {
 
 func (s *Server) systemDiagRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/diagnostics", s.authed(store.RoleAdmin, s.handleDiagPlan))
-	m.HandleFunc("GET /api/system/diagnostics/bundle", s.authed(store.RoleAdmin, s.handleDiagBundle))
+	m.HandleFunc("GET /api/system/diagnostics", s.authed(s.handleDiagPlan))
+	m.HandleFunc("GET /api/system/diagnostics/bundle", s.authed(s.handleDiagBundle))
 }
 
 // DiagPlanJSON is the answer of GET /api/system/diagnostics: what the bundle

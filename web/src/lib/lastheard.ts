@@ -19,7 +19,7 @@ export interface HeardItem {
   start: number;
   /** How many consecutive transmissions of the same station on the same target the row stands for; absent for one. */
   count?: number;
-  /** "via RF" when the call came in over the radio (the MMDVM hat); '' for a network call. */
+  /** "via RF" when the call came in over the radio (the MMDVM hat), "local radio" for a station on an analog radio; '' for a network call. */
   via: string;
   /** The caller's name and place for the muted second line under the callsign ("Pat Example · Springfield, XX"); '' when not known. */
   person: string;

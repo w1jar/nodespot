@@ -10,7 +10,7 @@ interface Deps {
   link: (mode: string, target: string) => void;
   unlink: () => void;
   modes: () => string[];
-  broadcast: (ev: string, f: (role: string) => unknown) => void;
+  broadcast: (ev: string, f: () => unknown) => void;
   pushNode: () => void;
 }
 const p2 = (n: number) => String(n).padStart(2, '0');
@@ -132,11 +132,10 @@ export function createSchedules(d: Deps) {
       push();
     },
     /** Returns true when the request was handled. */
-    handle(m: string, p: string, body: any, canOp: boolean, json: (c: number, b?: unknown) => void, err: (c: number, msg: string, code: string) => void, forbid: () => void): boolean {
+    handle(m: string, p: string, body: any, json: (c: number, b?: unknown) => void, err: (c: number, msg: string, code: string) => void): boolean {
       let mm: RegExpExecArray | null;
       if (p === '/schedules' && m === 'GET') { json(200, snapshot()); return true; }
       if (!p.startsWith('/schedules')) return false;
-      if (!canOp) { forbid(); return true; }
       if (p === '/schedules/enabled' && m === 'PUT') {
         if (typeof body.enabled !== 'boolean') { err(400, 'enabled (bool) is required', 'bad_request'); return true; }
         enabled = body.enabled; pausedReason = ''; pausedAt = null; resumeAt = null; if (enabled) lastTick = Date.now();

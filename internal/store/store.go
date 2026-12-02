@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"strconv"
 	"strings"
@@ -22,24 +23,13 @@ var (
 	ErrExists   = errors.New("store: already exists")
 )
 
-// Roles.
-const (
-	RoleAdmin    = "admin"
-	RoleOperator = "operator"
-	RoleViewer   = "viewer"
-)
-
-// ValidRole reports whether r is a known role.
-func ValidRole(r string) bool { return r == RoleAdmin || r == RoleOperator || r == RoleViewer }
-
 // Store wraps the database.
 type Store struct{ db *sql.DB }
 
-// User is an account. PWHash is only filled by lookups that need it.
+// User is the node's account. PWHash is only filled by lookups that need it.
 type User struct {
 	ID       int64
 	Username string
-	Role     string
 	PWHash   string
 	Created  time.Time
 }
@@ -254,6 +244,12 @@ func Open(path string) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	if n, err := s.EnforceSingleAccount(); err != nil {
+		db.Close()
+		return nil, err
+	} else if n > 0 {
+		log.Printf("store: the node has one account; removed %d other account(s) and their sessions", n)
+	}
 	return s, nil
 }
 
@@ -321,24 +317,34 @@ func isUnique(err error) bool {
 
 // Users -----------------------------------------------------------------
 
-// CreateUser inserts a user.
-func (s *Store) CreateUser(username, pwHash, role string) (User, error) {
+// storedRole is what the legacy role column of the users table holds: the
+// column stays for compatibility with older databases and backups, and every
+// account has full access.
+const storedRole = "admin"
+
+// CreateUser inserts the node's account. It fails with ErrExists when an
+// account exists already (the node has exactly one).
+func (s *Store) CreateUser(username, pwHash string) (User, error) {
 	now := time.Now()
-	res, err := s.db.Exec(`INSERT INTO users(username,pw_hash,role,created) VALUES (?,?,?,?)`, username, pwHash, role, ts(now))
+	res, err := s.db.Exec(`INSERT INTO users(username,pw_hash,role,created)
+		SELECT ?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM users)`, username, pwHash, storedRole, ts(now))
 	if err != nil {
 		if isUnique(err) {
 			return User{}, ErrExists
 		}
 		return User{}, err
 	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return User{}, ErrExists
+	}
 	id, _ := res.LastInsertId()
-	return User{ID: id, Username: username, Role: role, Created: fromTS(ts(now))}, nil
+	return User{ID: id, Username: username, Created: fromTS(ts(now))}, nil
 }
 
 func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var c int64
-	err := row.Scan(&u.ID, &u.Username, &u.PWHash, &u.Role, &c)
+	err := row.Scan(&u.ID, &u.Username, &u.PWHash, &c)
 	if errors.Is(err, sql.ErrNoRows) {
 		return User{}, ErrNotFound
 	}
@@ -346,7 +352,7 @@ func scanUser(row interface{ Scan(...any) error }) (User, error) {
 	return u, err
 }
 
-const userCols = `id,username,pw_hash,role,created`
+const userCols = `id,username,pw_hash,created`
 
 // UserByName looks a user up case-insensitively (includes PWHash).
 func (s *Store) UserByName(name string) (User, error) {
@@ -358,7 +364,7 @@ func (s *Store) UserByID(id int64) (User, error) {
 	return scanUser(s.db.QueryRow(`SELECT `+userCols+` FROM users WHERE id = ?`, id))
 }
 
-// ListUsers returns all users by id.
+// ListUsers returns all users by id (one, once the node is set up).
 func (s *Store) ListUsers() ([]User, error) {
 	rows, err := s.db.Query(`SELECT ` + userCols + ` FROM users ORDER BY id`)
 	if err != nil {
@@ -384,44 +390,9 @@ func (s *Store) CountUsers() (int, error) {
 	return n, err
 }
 
-// CountAdmins returns the number of admin users.
-func (s *Store) CountAdmins() (int, error) {
-	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM users WHERE role='admin'`).Scan(&n)
-	return n, err
-}
-
-// UpdateUser changes the role and/or password hash (nil leaves unchanged).
-func (s *Store) UpdateUser(id int64, role, pwHash *string) error {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if role != nil {
-		res, err := tx.Exec(`UPDATE users SET role=? WHERE id=?`, *role, id)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
-	}
-	if pwHash != nil {
-		res, err := tx.Exec(`UPDATE users SET pw_hash=? WHERE id=?`, *pwHash, id)
-		if err != nil {
-			return err
-		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return ErrNotFound
-		}
-	}
-	return tx.Commit()
-}
-
-// DeleteUser removes a user (sessions cascade).
-func (s *Store) DeleteUser(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM users WHERE id=?`, id)
+// UpdateUserPassword changes a user's password hash.
+func (s *Store) UpdateUserPassword(id int64, pwHash string) error {
+	res, err := s.db.Exec(`UPDATE users SET pw_hash=? WHERE id=?`, pwHash, id)
 	if err != nil {
 		return err
 	}
@@ -429,6 +400,44 @@ func (s *Store) DeleteUser(id int64) error {
 		return ErrNotFound
 	}
 	return nil
+}
+
+// EnforceSingleAccount makes the database hold at most one account, the way
+// the node has exactly one. Databases of earlier versions (and backups made
+// with them) may hold several accounts with roles: the oldest administrator
+// stays (the lowest id with the admin role, or the lowest id if none is an
+// administrator) and every other account is deleted with its sessions. The
+// kept account's legacy role column is set to admin. It returns the number of
+// accounts removed. It is idempotent and runs on every Open.
+func (s *Store) EnforceSingleAccount() (int, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	var keep sql.NullInt64
+	if err := tx.QueryRow(`SELECT id FROM users ORDER BY (role='admin') DESC, id LIMIT 1`).Scan(&keep); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return 0, err
+	}
+	if !keep.Valid {
+		return 0, nil
+	}
+	// Sessions go first (do not rely on the foreign key cascade alone).
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id <> ?`, keep.Int64); err != nil {
+		return 0, err
+	}
+	res, err := tx.Exec(`DELETE FROM users WHERE id <> ?`, keep.Int64)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	if _, err := tx.Exec(`UPDATE users SET role=? WHERE id=? AND role<>?`, storedRole, keep.Int64, storedRole); err != nil {
+		return 0, err
+	}
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return int(n), nil
 }
 
 // Sessions --------------------------------------------------------------
@@ -447,9 +456,9 @@ func (s *Store) SessionByHash(tokenHash string, now time.Time) (Session, User, e
 	var se Session
 	var u User
 	var exp, cr, ls, uc int64
-	err := s.db.QueryRow(`SELECT s.token_hash,s.user_id,s.expires,s.created,s.last_seen,u.id,u.username,u.role,u.created
+	err := s.db.QueryRow(`SELECT s.token_hash,s.user_id,s.expires,s.created,s.last_seen,u.id,u.username,u.created
 		FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires>?`, tokenHash, ts(now)).
-		Scan(&se.TokenHash, &se.UserID, &exp, &cr, &ls, &u.ID, &u.Username, &u.Role, &uc)
+		Scan(&se.TokenHash, &se.UserID, &exp, &cr, &ls, &u.ID, &u.Username, &uc)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Session{}, User{}, ErrNotFound
 	}

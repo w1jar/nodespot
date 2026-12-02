@@ -23,7 +23,7 @@ const maxHiddenModes = 32
 type SettingsJSON struct {
 	// FavoritesScan is the favorites activity scan switch (default off).
 	FavoritesScan bool `json:"favoritesScan"`
-	// HiddenModes are the modes an admin hid from the Modes row and the
+	// HiddenModes are the modes the user hid from the Modes row and the
 	// mode pickers (default none). Hiding keeps a mode's settings, its
 	// favorites and its schedules.
 	HiddenModes []string `json:"hiddenModes"`
@@ -72,7 +72,7 @@ func cleanModeNames(in []string) ([]string, bool) {
 	return out, true
 }
 
-// handleHiddenModesPut replaces the hidden-modes list (admin). The modes
+// handleHiddenModesPut replaces the hidden-modes list. The modes
 // themselves are not touched.
 func (s *Server) handleHiddenModesPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {

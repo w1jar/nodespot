@@ -16,9 +16,6 @@ import (
 // sseMsg is a pre-framed SSE message for every client.
 type sseMsg struct {
 	all []byte
-	// admin, when set, is sent to admin clients instead of all; a message
-	// with only admin set reaches admins and nobody else.
-	admin []byte
 }
 
 func frame(event string, v any) []byte {
@@ -30,10 +27,9 @@ func frame(event string, v any) []byte {
 }
 
 type client struct {
-	ch    chan sseMsg
-	admin atomic.Bool
-	done  chan struct{}
-	once  sync.Once
+	ch   chan sseMsg
+	done chan struct{}
+	once sync.Once
 }
 
 func (c *client) close() { c.once.Do(func() { close(c.done) }) }
@@ -183,7 +179,6 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 
 	c := s.hub.add()
-	c.admin.Store(u.Role == store.RoleAdmin)
 	defer s.hub.remove(c)
 
 	nj := s.nodeJSON()
@@ -195,7 +190,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	if !write(frame("nowcalling", s.nc.tr.Snapshot())) {
 		return
 	}
-	if c.admin.Load() && s.d.Updates != nil && !write(frame("updates", s.updatesBadge())) {
+	if s.d.Updates != nil && !write(frame("updates", s.updatesBadge())) {
 		return
 	}
 	ping := time.NewTicker(s.PingInterval)
@@ -210,26 +205,17 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 		case <-c.done:
 			return
 		case m := <-c.ch:
-			b := m.all
-			if m.admin != nil {
-				b = nil
-				if c.admin.Load() {
-					b = m.admin
-				}
-			}
-			if len(b) == 0 {
+			if len(m.all) == 0 {
 				continue
 			}
-			if !write(b) {
+			if !write(m.all) {
 				return
 			}
 		case <-ping.C:
-			// Re-validate: logout, deletion or a role change take effect.
-			cu, err := s.d.Auth.Validate(token)
-			if err != nil {
+			// Re-validate: a logout takes effect.
+			if _, err := s.d.Auth.Validate(token); err != nil {
 				return
 			}
-			c.admin.Store(cu.Role == store.RoleAdmin)
 			if !write([]byte(": ping\n\n")) {
 				return
 			}

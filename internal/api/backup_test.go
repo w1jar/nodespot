@@ -118,14 +118,6 @@ func (e *bkEnv) backupBytes(role string) []byte {
 
 func TestBackupAuthMatrix(t *testing.T) {
 	e := newBk(t, opts{}, "1.0.0", true)
-	for _, role := range []string{"viewer", "op"} {
-		for _, c := range []struct{ m, p string }{
-			{"GET", "/api/backup/info"}, {"POST", "/api/backup"}, {"POST", "/api/restore/upload"},
-			{"POST", "/api/restore/abc/apply"}, {"DELETE", "/api/restore/abc"},
-		} {
-			expectErr(t, e.env, role, c.m, c.p, map[string]string{}, 403, "forbidden")
-		}
-	}
 	for _, c := range []struct{ m, p string }{
 		{"GET", "/api/backup/info"}, {"POST", "/api/backup"}, {"POST", "/api/restore/upload"},
 		{"POST", "/api/restore/abc/apply"}, {"DELETE", "/api/restore/abc"},
@@ -191,7 +183,7 @@ func TestBackupRoundTripDemo(t *testing.T) {
 	if prev["radio"] == nil || prev["radio"].(map[string]any)["bandwidth"] != "narrow" || prev["radio"].(map[string]any)["rxMHz"] != 146.52 {
 		t.Errorf("radio: %v", prev["radio"])
 	}
-	if len(prev["users"].([]any)) != 3 {
+	if len(prev["users"].([]any)) != 1 {
 		t.Errorf("users: %v", prev["users"])
 	}
 	parts := prev["parts"].(map[string]any)
@@ -277,7 +269,6 @@ func TestRestoreResultThirtyMinuteRule(t *testing.T) {
 	}
 	write(time.Now().Add(-31 * time.Minute))
 	expectErr(t, e.env, "", "GET", "/api/restore/result", nil, 401, "unauthorized")
-	expectErr(t, e.env, "op", "GET", "/api/restore/result", nil, 403, "forbidden")
 	if st := e.do("admin", "GET", "/api/restore/result", nil, nil); st != 200 {
 		t.Fatalf("old admin: %d", st)
 	}
@@ -315,7 +306,7 @@ func TestRestoreSetupCodePath(t *testing.T) {
 		t.Fatalf("apply: %+v", res)
 	}
 	// once a user exists the code path is closed
-	if _, err := e.st.CreateUser("boss", testHash("admin"), "admin"); err != nil {
+	if _, err := e.st.CreateUser("boss", testHash("admin")); err != nil {
 		t.Fatal(err)
 	}
 	st, out = e.upload("", map[string]string{"code": codeFile}, arc)

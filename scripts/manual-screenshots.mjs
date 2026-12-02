@@ -175,7 +175,7 @@ try {
   await phone.context().close();
   await page.context().close();
 
-  // ---- First run: the setup page (admin account or restore) and "Set up your station".
+  // ---- First run: the setup page (create the account or restore) and "Set up your station".
   const setup = await mock({ MOCK_SETUP: '1' }); servers.push(setup);
   page = await newPage(browser, setup.url + '#/setup?code=123456', 1280, 560);
   await sleep(1800);

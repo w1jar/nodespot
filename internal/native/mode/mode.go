@@ -58,6 +58,10 @@ type Target struct {
 	App bool `json:"app,omitempty"`
 }
 
+// ViaLocal is Talker.Via for a local station heard on a sound-chip radio
+// (an analog radio sends no ID, so the station callsign stands for it).
+const ViaLocal = "local"
+
 // State is where a mode is in its life.
 type State string
 
@@ -78,7 +82,7 @@ type Talker struct {
 	Place    string `json:"place,omitempty"`
 	ID       uint32 `json:"id,omitempty"`     // DMR or NXDN radio id, when the network sends one
 	Target   string `json:"target,omitempty"` // talkgroup or room the call is on
-	// Via is "rf" when the talker is on this node's own radio (a handheld
+	// Via is "local" for a station on an analog radio (see ViaLocal), "rf" when the talker is on this node's own radio (a handheld
 	// on the MMDVM modem) and empty when the network sent the call. Slot is
 	// the DMR slot of an RF call, and of a network call on a mode that runs
 	// on both slots of a duplex hat (Status.Slots).
@@ -237,7 +241,7 @@ type Heard struct {
 	Place    string        `json:"place,omitempty"`
 	ID       uint32        `json:"id,omitempty"`
 	Target   string        `json:"target,omitempty"`
-	Via      string        `json:"via,omitempty"` // "rf": heard on the node's own radio
+	Via      string        `json:"via,omitempty"` // "rf" (hat) or "local" (analog radio): heard on the node's own radio
 	Slot     int           `json:"slot,omitempty"`
 	Start    time.Time     `json:"start"`
 	End      time.Time     `json:"end,omitempty"`

@@ -20,14 +20,14 @@ export function setVocoder(v: Vocoder) {
 
 export async function loadVocoder() { try { setVocoder(await api.vocoder()); } catch { /* the notice stays hidden when the status is unknown */ } }
 
-/** Start the install (admin); the status poll picks it up from there. */
+/** Start the install; the status poll picks it up from there. */
 export async function installVocoder() {
   const v = await api.installVocoder();
   setVocoder(v);
   if (v.job === 'running') toast('Installing the AMBE vocoder…');
 }
 
-/** Call from an $effect in an admin page: loads the status and polls while an install runs. Returns the cleanup. */
+/** Call from an $effect: loads the status and polls while an install runs. Returns the cleanup. */
 export function trackVocoder(): () => void {
   void loadVocoder();
   const t = setInterval(() => { if (vocoderBusy(vocoder.status)) void loadVocoder(); }, 2000);

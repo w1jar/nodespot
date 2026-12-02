@@ -1,7 +1,7 @@
 import { handleSvc } from './system_svc.ts';
 // In-memory System tab for `npm run dev:mock` (docs/API.md "System"). Dev only.
 type Ctx = {
-  m: string; p: string; url: URL; body: any; user: { username: string; role: string } | undefined;
+  m: string; p: string; url: URL; body: any; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
   file: (name: string, text: string) => void;
 };
@@ -11,7 +11,7 @@ const UNITS = ['nodespot', 'nodespot-node', 'nodespot-helper', 'NetworkManager',
 const host = { hostname: 'node-demo', prettyHostname: '', os: 'Debian GNU/Linux 12 (bookworm)', hostnameAvailable: true, hostnamectlAvailable: true, hostnamectlMissing: false, timezone: 'America/Chicago', ntp: true, ntpSynchronized: true, canNtp: true, localRtc: false, timeAvailable: true, now: '', clock: '' };
 const audit: { id: number; time: string; user: string; action: string; detail: string }[] = [];
 function note(user: string, action: string, detail: object) { audit.push({ id: audit.length + 1, time: new Date().toISOString(), user, action, detail: JSON.stringify(detail) }); }
-for (let i = 0; i < 120; i++) audit.push({ id: audit.length + 1, time: new Date(Date.now() - (120 - i) * 3600e3).toISOString(), user: i % 3 ? 'admin' : 'op', action: i % 4 ? 'favorite.add' : 'config.apply', detail: JSON.stringify({ node: '2001', n: i }) });
+for (let i = 0; i < 120; i++) audit.push({ id: audit.length + 1, time: new Date(Date.now() - (120 - i) * 3600e3).toISOString(), user: 'admin', action: i % 4 ? 'favorite.add' : 'config.apply', detail: JSON.stringify({ node: '2001', n: i }) });
 const term = { enabled: false };
 const termStatus = () => ({ enabled: term.enabled, available: true, sessions: 0, maxSessions: 2, idleMinutes: 15, maxHours: 8 });
 const DIAG_PLAN = {
@@ -38,8 +38,7 @@ export function handleSystem(c: Ctx): boolean {
   if (!p.startsWith('/system/') && p !== '/audit') return false;
   const known = ['/system/diagnostics', '/system/diagnostics/bundle', '/system/host', '/system/timezones', '/system/poweroff', '/system/logs', '/system/services', '/system/network', '/system/terminal', '/system/terminal/ticket', '/system/terminal/sessions', '/audit'];
   if (!known.includes(p) && !/^\/system\/terminal\/sessions\/[0-9a-f]{16}\/end$/.test(p)) return false;
-  if (c.user?.role !== 'admin') { c.err(403, 'forbidden', 'forbidden'); return true; }
-  const who = c.user.username;
+  const who = c.user?.username ?? 'admin';
   if (p === '/system/host' && m === 'GET') { c.json(200, status()); return true; }
   if (p === '/system/host' && m === 'PUT') {
     const b = c.body ?? {};

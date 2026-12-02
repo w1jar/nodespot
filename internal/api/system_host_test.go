@@ -58,19 +58,13 @@ func (f *fakeSys) Network(context.Context) (helper.NetStatus, error) {
 	return helper.NetStatus{Available: true, Interfaces: []helper.NetIface{{Name: "eth0", State: "UP"}}}, nil
 }
 
-func TestSystemRoles(t *testing.T) {
+func TestSystemRequireLogin(t *testing.T) {
 	e := newEnv(t, opts{sysHost: newFakeSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/host"}, {"PUT", "/api/system/host"}, {"GET", "/api/system/timezones"}, {"POST", "/api/system/poweroff"},
 		{"GET", "/api/system/logs?unit=nodespot-node"}, {"GET", "/api/system/node-service"}, {"POST", "/api/system/node-service/restart"}, {"GET", "/api/system/services"}, {"GET", "/api/system/network"}, {"GET", "/api/audit"},
 	} {
-		for _, role := range []string{"op", "viewer"} {
-			var body any
-			if ep[0] == "PUT" {
-				body = map[string]any{"ntp": false}
-			}
-			expectErr(t, e, role, ep[0], ep[1], body, 403, "forbidden")
-		}
+		expectErr(t, e, "", ep[0], ep[1], map[string]any{}, 401, "unauthorized")
 	}
 }
 

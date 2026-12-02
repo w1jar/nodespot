@@ -3,7 +3,7 @@
   // a save at once, with no restart. Empty means the default. The SA818 filters are with the other SA818 values on the Channel card.
   // The audio levels, AGC, software emphasis and PL filter are on the Audio tab.
   import { api } from '../../lib/api';
-  import { isAdmin, refreshNode } from '../../lib/store.svelte';
+  import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { DELAY_FIELDS, ID_FIELDS, RADIO_ADV_KEYS, TIMER_FIELDS, audioBody, audioDirty, audioError, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
@@ -13,7 +13,6 @@
   let saved = $state<Station | null>(null), adv = $state<StationAdvanced>({}), id = $state<StationId>({});
   let lv = $state<RadioLevels | null>(null);
   let err = $state(''), busy = $state(false);
-  const admin = $derived(isAdmin());
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const dirty = $derived(!!saved && audioDirty(saved, adv, id));
 
@@ -57,7 +56,7 @@
   </div>
   {#if saved}
     <form class="space-y-4" onsubmit={save}>
-      <fieldset class="space-y-4" disabled={!admin}>
+      <fieldset class="space-y-4">
         <fieldset class="space-y-3">
           <legend class="text-sm font-medium">Timers</legend>
           <p class="text-xs text-muted">When the transmitter keys and unkeys, and the longest transmission.</p>
@@ -86,13 +85,13 @@
       </fieldset>
 
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
-      {#if admin}
+      
         <div class="flex flex-wrap items-center gap-2">
           <button class="btn btn-primary" type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button>
           <button class="btn btn-accent-outline" type="button" disabled={busy || !dirty} onclick={() => saved && fill(saved)}>Revert</button>
           <p class="text-xs text-muted">Applies at once. No restart needed. Empty fields use the default shown.</p>
         </div>
-      {/if}
+      
     </form>
   {:else}<p class="text-sm text-muted">Loading…</p>{/if}
 </section>

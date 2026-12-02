@@ -25,12 +25,12 @@ type WifiHost interface {
 
 func (s *Server) systemWifiRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/system/wifi", s.authed(store.RoleAdmin, s.handleWifiGet))
-	m.HandleFunc("POST /api/system/wifi/scan", s.authed(store.RoleAdmin, s.handleWifiScan))
-	m.HandleFunc("POST /api/system/wifi/networks", s.authed(store.RoleAdmin, s.handleWifiAdd))
-	m.HandleFunc("DELETE /api/system/wifi/networks/{id}", s.authed(store.RoleAdmin, s.handleWifiForget))
-	m.HandleFunc("PUT /api/system/wifi/order", s.authed(store.RoleAdmin, s.handleWifiOrder))
-	m.HandleFunc("PUT /api/system/wifi/hotspot", s.authed(store.RoleAdmin, s.handleWifiHotspot))
+	m.HandleFunc("GET /api/system/wifi", s.authed(s.handleWifiGet))
+	m.HandleFunc("POST /api/system/wifi/scan", s.authed(s.handleWifiScan))
+	m.HandleFunc("POST /api/system/wifi/networks", s.authed(s.handleWifiAdd))
+	m.HandleFunc("DELETE /api/system/wifi/networks/{id}", s.authed(s.handleWifiForget))
+	m.HandleFunc("PUT /api/system/wifi/order", s.authed(s.handleWifiOrder))
+	m.HandleFunc("PUT /api/system/wifi/hotspot", s.authed(s.handleWifiHotspot))
 }
 
 // wifiHost returns the WiFi helper or answers 503.

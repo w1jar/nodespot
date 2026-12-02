@@ -36,7 +36,7 @@ DST: a start time that does not exist on a given day (spring forward gap) runs a
 ## Behavior
 
 - **Global switch.** Setting `schedules.enabled` (store settings, default `true`). While paused nothing runs. The API also reports why it is paused: `pausedReason` (`""` when paused from the switch, or e.g. `manual connect 1000 on 2001 by op`), `pausedAt` and, when the pause ends by itself, `resumeAt`.
-- **Manual action.** Any connect, disconnect or disconnect-all sent through the panel's API (`POST /api/nodes/{node}/connect|disconnect|disconnect-all`, by any user) is handled according to the setting `schedules.manual_action` (since 1.1.24, see below): `pause` (default) cancels the occurrences running now and pauses all schedules until the operator turns the switch back on; `pause_today` does the same but resumes at the next local midnight; `cancel` cancels only the running occurrences on that node and keeps schedules on. Cancelled occurrences stay cancelled after re-enabling (they are not caught up); their next occurrence runs normally. Changes made outside the panel (DTMF, Allmon3, links dropping by themselves) are not detected and do not trigger it. The scheduler's own commands never do.
+- **Manual action.** Any connect, disconnect or disconnect-all sent through the panel's API (`POST /api/nodes/{node}/connect|disconnect|disconnect-all`, by the signed-in account) is handled according to the setting `schedules.manual_action` (since 1.1.24, see below): `pause` (default) cancels the occurrences running now and pauses all schedules until the operator turns the switch back on; `pause_today` does the same but resumes at the next local midnight; `cancel` cancels only the running occurrences on that node and keeps schedules on. Cancelled occurrences stay cancelled after re-enabling (they are not caught up); their next occurrence runs normally. Changes made outside the panel (DTMF, Allmon3, links dropping by themselves) are not detected and do not trigger it. The scheduler's own commands never do.
 - **Overlap check (1.1.24).** Saving a schedule that conflicts with another is refused (`409 schedule_conflict`), see "Overlap check" below.
 - **Connect with an end time (window).** At `start` the scheduler connects. At `end` it disconnects the target if it is linked (whether or not the scheduler made the link). If the target is already linked in the requested mode at `start`, the connect is skipped (`skipped: already connected`) but the window still ends with a disconnect.
 - **Connect without an end, and disconnect.** Single events at `start`. A disconnect of a target that is not linked is `skipped: not connected`.
@@ -64,7 +64,7 @@ DST: a start time that does not exist on a given day (spring forward gap) runs a
 
 ## API
 
-All read endpoints: all roles. Writes: operator (and admin).
+Every endpoint needs a signed-in session.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
@@ -95,16 +95,16 @@ Snapshot:
 
 `resumeAt` is set only while paused "for today" (`pause_today`). `lastCancel` is the cancel notice (`{"reason", "at", "until", "ids", "names"}`) while the cancelled windows would still be running, else `null`. `upcoming` lists the next 10 events (a window gives a `connect` and a `disconnect` event). It is computed even while paused (so the UI can show what would happen), and the UI greys it out then.
 
-SSE event `schedules` (all roles) carries the Snapshot. It is sent after every change (CRUD, switch, pause, each executed event). The initial snapshot is fetched over REST on login, like favorites.
+SSE event `schedules` carries the Snapshot. It is sent after every change (CRUD, switch, pause, each executed event). The initial snapshot is fetched over REST on login, like favorites.
 
 ## UI
 
-- **Schedules tab** (`#/schedules`), right after Dashboard, visible to all roles; write controls only for operator and admin.
-  - Top card: global switch (Active / Paused, with the pause reason and time; "Paused until 00:00 (manual connect …)" when `resumeAt` is set), the "When I connect or disconnect manually" setting (select for operator and admin, plain text for viewers), the cancel notice when present, "Next: Connect 2001 → 1000 (Tuesday net), Tue 19:00, in 2 h 18 min", and the node time zone note.
+- **Schedules tab** (`#/schedules`), right after Dashboard.
+  - Top card: global switch (Active / Paused, with the pause reason and time; "Paused until 00:00 (manual connect …)" when `resumeAt` is set), the "When I connect or disconnect manually" setting (a select), the cancel notice when present, "Next: Connect 2001 → 1000 (Tuesday net), Tue 19:00, in 2 h 18 min", and the node time zone note.
   - Table: name, when (`Tue, Thu 19:00–20:30`, `Mon–Fri 07:00`, `2026-12-01 19:00–21:00`; `(+1 day)` hint for windows crossing midnight), node → target (node column only with more than one local node), mode (+ permanent / disconnect-others badges), per-schedule enabled toggle, last result, row menu (Edit, Delete with confirmation). "Running now" badge on active windows.
   - Upcoming list: the next 10 events with countdowns.
   - Add / Edit dialog: name, local node (select, only with more than one), action (Connect / Disconnect), target (NodePicker), mode, permanent, disconnect others first (default from the user's "Disconnect before Connect/Monitor" setting), repeat (Weekly with day toggles Mon … Sun, or Once with a date), start, end (connect only, optional). Client-side validation mirrors the server's, including the overlap check (inline warning, Save disabled).
-- **Dashboard card**, between the connect bar and favorites: one compact line: "Schedules: Active/Paused" switch (operator), the next event with countdown (or "Running: … until 20:30"), pause reason when paused ("Paused until midnight" when `resumeAt` is set), the cancel notice when present, and a link to the Schedules tab. With no schedules it shows "No schedules" and the link only.
+- **Dashboard card**, between the connect bar and favorites: one compact line: "Schedules: Active/Paused" switch, the next event with countdown (or "Running: … until 20:30"), pause reason when paused ("Paused until midnight" when `resumeAt` is set), the cancel notice when present, and a link to the Schedules tab. With no schedules it shows "No schedules" and the link only.
 
 ## Implementation notes
 
@@ -146,7 +146,7 @@ Frontend: `web/src/lib/schedules.ts` mirrors the function; `ScheduleDialog` show
 
 ### Manual action setting
 
-Setting `schedules.manual_action`, changed with `PUT /api/schedules/settings` (operator and admin; viewers see the text). Values:
+Setting `schedules.manual_action`, changed with `PUT /api/schedules/settings` . Values:
 
 | Value | UI text | Effect of a manual connect, disconnect or disconnect-all |
 |---|---|---|

@@ -52,7 +52,7 @@ export function endText(reason: string): string {
     case 'limit': return 'Closed at the maximum session length.';
     case 'disabled': return 'The terminal was turned off.';
     case 'logout': return 'Closed because you were logged out.';
-    case 'admin-ended': return 'An administrator ended this session.';
+    case 'admin-ended': return 'This session was ended.';
     case 'detach':
     case 'error': return 'The connection was lost. The session keeps running for a short while: reattach from the list below.';
     default: return 'Session closed.';

@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { app, canOperate, clock, refreshSchedules, setManualAction, setSchedulesEnabled } from '../lib/store.svelte';
+  import { app, clock, refreshSchedules, setManualAction, setSchedulesEnabled } from '../lib/store.svelte';
   import { ApiError, api } from '../lib/api';
   import { toastError } from '../lib/toast.svelte';
   import { fmtAgo } from '../lib/util';
   import { modeTitle } from '../lib/modes';
-  import { MANUAL_ACTIONS, schedSlot, activeFor, cancelText, countdown, crossesMidnight, evLabel, fmtAt, fmtWhen, manualActionLabel, nodeParts, resultClass, tzDiffers } from '../lib/schedules';
+  import { MANUAL_ACTIONS, schedSlot, activeFor, cancelText, countdown, crossesMidnight, evLabel, fmtAt, fmtWhen, nodeParts, resultClass, tzDiffers } from '../lib/schedules';
   import type { ManualAction, Schedule } from '../lib/types';
   import ScheduleDialog from './ScheduleDialog.svelte';
   import Confirm from './Confirm.svelte';
@@ -15,7 +15,6 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import Dots from '@lucide/svelte/icons/ellipsis';
 
-  const op = $derived(canOperate());
   const snap = $derived(app.schedules);
   const list = $derived(snap?.schedules ?? []);
   const paused = $derived(!!snap && !snap.enabled);
@@ -50,15 +49,13 @@
   {#if activeFor(snap, s.id)}<span class="badge border-ok text-ok" title="The window is open now">Running now</span>{/if}
 {/snippet}
 {#snippet menu(s: Schedule)}
-  {#if op}
-    <Menu label="Actions for {title(s)}" btnClass="btn btn-sm btn-icon" align="right">
-      {#snippet trigger()}<Dots size={15} />{/snippet}
-      {#snippet items(close)}
-        <button role="menuitem" class="btn btn-sm w-full justify-start border-transparent" onclick={() => { close(); editing = s; dlg = true; }}><Pencil size={14} />Edit</button>
-        <button role="menuitem" class="btn btn-sm w-full justify-start border-transparent text-danger" onclick={() => { close(); del = s; delOpen = true; }}><Trash size={14} />Delete</button>
-      {/snippet}
-    </Menu>
-  {/if}
+  <Menu label="Actions for {title(s)}" btnClass="btn btn-sm btn-icon" align="right">
+    {#snippet trigger()}<Dots size={15} />{/snippet}
+    {#snippet items(close)}
+      <button role="menuitem" class="btn btn-sm w-full justify-start border-transparent" onclick={() => { close(); editing = s; dlg = true; }}><Pencil size={14} />Edit</button>
+      <button role="menuitem" class="btn btn-sm w-full justify-start border-transparent text-danger" onclick={() => { close(); del = s; delOpen = true; }}><Trash size={14} />Delete</button>
+    {/snippet}
+  </Menu>
 {/snippet}
 {#snippet result(s: Schedule)}
   {#if s.lastResult}<span class={resultClass(s.lastResult)} title={s.lastResult}>{s.lastResult}</span>{#if s.lastRun}<span class="text-xs text-muted"> · {ago(s)}</span>{/if}{:else}<span class="text-muted">—</span>{/if}
@@ -69,24 +66,18 @@
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h1 class="text-sm font-semibold uppercase tracking-wide text-muted">Schedules</h1>
       {#if snap}
-        {#if op}
-          <span class="inline-flex items-center gap-1.5"><Toggle checked={snap.enabled} disabled={busy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggleAll} /><b class="text-sm font-semibold {snap.enabled ? 'text-ok' : 'text-warn'}">{snap.enabled ? 'Active' : 'Paused'}</b></span>
-        {:else}
-          <b class="text-sm font-semibold {snap.enabled ? 'text-ok' : 'text-warn'}">{snap.enabled ? 'Active' : 'Paused'}</b>
-        {/if}
+        <span class="inline-flex items-center gap-1.5"><Toggle checked={snap.enabled} disabled={busy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggleAll} /><b class="text-sm font-semibold {snap.enabled ? 'text-ok' : 'text-warn'}">{snap.enabled ? 'Active' : 'Paused'}</b></span>
         {#if paused && snap.resumeAt}<span class="text-sm text-warn">Paused until {nodeParts(snap.resumeAt).time}{snap.pausedReason ? ` (${snap.pausedReason})` : ''}</span>
         {:else if paused && snap.pausedReason}<span class="text-sm text-warn">Paused: {snap.pausedReason}{snap.pausedAt ? `, ${nodeParts(snap.pausedAt).time}` : ''}</span>{/if}
       {/if}
-      {#if op}<button class="btn btn-sm btn-primary ml-auto" onclick={() => { editing = null; dlg = true; }} disabled={app.modes.every((m) => !m.configured)}><Plus size={13} />Add schedule</button>{/if}
+      <button class="btn btn-sm btn-primary ml-auto" onclick={() => { editing = null; dlg = true; }} disabled={app.modes.every((m) => !m.configured)}><Plus size={13} />Add schedule</button>
     </div>
     {#if snap}
       <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <label for="manualaction" class="text-muted">When I connect or disconnect manually:</label>
-        {#if op}
-          <select id="manualaction" class="input w-auto py-0.5" value={snap.manualAction} disabled={busy} onchange={(e) => changeManual(e.currentTarget.value as ManualAction)}>
-            {#each MANUAL_ACTIONS as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
-          </select>
-        {:else}<b id="manualaction" class="font-medium">{manualActionLabel(snap.manualAction)}</b>{/if}
+        <select id="manualaction" class="input w-auto py-0.5" value={snap.manualAction} disabled={busy} onchange={(e) => changeManual(e.currentTarget.value as ManualAction)}>
+          {#each MANUAL_ACTIONS as m (m.value)}<option value={m.value}>{m.label}</option>{/each}
+        </select>
       </div>
       {#if snap.lastCancel}<p class="mt-1 text-sm text-warn" role="status">{cancelText(snap.lastCancel)}.</p>{/if}
     {/if}
@@ -103,11 +94,11 @@
     {#if !snap}
       <p class="py-6 text-center text-sm text-muted" role="status">Loading…</p>
     {:else if list.length === 0}
-      <p class="rounded-md border border-line bg-surface px-3 py-8 text-center text-sm text-muted">No schedules yet.{op ? ' Use Add schedule to connect a link at a set time, for example a weekly net.' : ''}</p>
+      <p class="rounded-md border border-line bg-surface px-3 py-8 text-center text-sm text-muted">No schedules yet. Use Add schedule to connect a link at a set time, for example a weekly net.</p>
     {:else}
       <div class="hidden rounded-md border border-line bg-surface sm:block">
         <table class="tbl" aria-label="Schedules">
-          <thead><tr><th>Name</th><th>When</th><th>Mode</th><th>Target</th><th class="w-12">On</th><th>Last result</th>{#if op}<th class="w-10"><span class="sr-only">Actions</span></th>{/if}</tr></thead>
+          <thead><tr><th>Name</th><th>When</th><th>Mode</th><th>Target</th><th class="w-12">On</th><th>Last result</th><th class="w-10"><span class="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {#each list as s (s.id)}
               <tr class={s.enabled && !paused ? '' : 'opacity-60'}>
@@ -115,9 +106,9 @@
                 <td class="whitespace-nowrap">{fmtWhen(s)}{#if crossesMidnight(s)}<span class="ml-1 text-xs text-muted">(+1 day)</span>{/if}</td>
                 <td><div class="flex flex-wrap items-center gap-1"><span>{modeText(s)}</span>{@render badges(s)}</div></td>
                 <td class="whitespace-nowrap font-mono">{s.target || 'any'}{schedSlot(s)}</td>
-                <td><Toggle checked={s.enabled} disabled={!op} label="{s.enabled ? 'Disable' : 'Enable'} {title(s)}" onchange={(v) => toggleOne(s, v)} /></td>
+                <td><Toggle checked={s.enabled} label="{s.enabled ? 'Disable' : 'Enable'} {title(s)}" onchange={(v) => toggleOne(s, v)} /></td>
                 <td class="max-w-56"><div class="truncate">{@render result(s)}</div></td>
-                {#if op}<td>{@render menu(s)}</td>{/if}
+                <td>{@render menu(s)}</td>
               </tr>
             {/each}
           </tbody>
@@ -128,7 +119,7 @@
           <li class="rounded-md border border-line bg-surface p-2 {s.enabled && !paused ? '' : 'opacity-70'}">
             <div class="flex items-center gap-2">
               <div class="min-w-0 flex-1 truncate font-medium">{title(s)}</div>
-              <Toggle checked={s.enabled} disabled={!op} label="{s.enabled ? 'Disable' : 'Enable'} {title(s)}" onchange={(v) => toggleOne(s, v)} />
+              <Toggle checked={s.enabled} label="{s.enabled ? 'Disable' : 'Enable'} {title(s)}" onchange={(v) => toggleOne(s, v)} />
               {@render menu(s)}
             </div>
             <div class="mt-0.5 text-sm tabular-nums">{fmtWhen(s)}{#if crossesMidnight(s)}<span class="ml-1 text-xs text-muted">(+1 day)</span>{/if}</div>

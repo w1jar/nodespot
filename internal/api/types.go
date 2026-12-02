@@ -9,10 +9,9 @@ import (
 type UserJSON struct {
 	ID       int64  `json:"id"`
 	Username string `json:"username"`
-	Role     string `json:"role"`
 }
 
-func userJSON(u store.User) UserJSON { return UserJSON{ID: u.ID, Username: u.Username, Role: u.Role} }
+func userJSON(u store.User) UserJSON { return UserJSON{ID: u.ID, Username: u.Username} }
 
 // FavoriteJSON is the API Favorite object: a saved target of one mode.
 type FavoriteJSON struct {

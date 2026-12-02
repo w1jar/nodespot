@@ -5,7 +5,7 @@
   import { tick } from 'svelte';
   import { api } from '../lib/api';
   import { router } from '../lib/router.svelte';
-  import { app, canOperate, isAdmin, refreshFavorites, refreshModes } from '../lib/store.svelte';
+  import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
     CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
@@ -56,8 +56,6 @@
     e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="row-connect"]')?.click();
   }
 
-  const op = $derived(canOperate());
-  const admin = $derived(isAdmin());
   const list = $derived(sortModes(app.modes));
   const active = $derived(app.node?.active ?? '');
   // Hidden modes (Settings.hiddenModes) leave the row unless active; "Edit" shows them all with a show/hide checkbox.
@@ -136,7 +134,7 @@
   function pickNode(i: NodeInfo) { pickedName = i.callsign || ''; }
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
-  function noVoiceWarning() { if (admin && needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
+  function noVoiceWarning() { if (needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : 'Enter a target', 'error'); return; }
     const s = slotFor(info, sl); // a single-slot connection sends none
@@ -160,11 +158,11 @@
 
   // ---- The one list of the mode: its favorites and, on BrandMeister (Homebrew) and DMR+, its static talkgroups. The star saves a favorite, the lock makes a
   // talkgroup static (BrandMeister's API with a key; DMR+ saves it in the settings and logs in again). The statics come from BrandMeister's profile (the
-  // state is shared and polled while the page shows BrandMeister, administrators only) or from the mode list (DMR+).
+  // state is shared and polled while the page shows BrandMeister) or from the mode list (DMR+).
   const listTitle = $derived(pluralLabel(targetLabel(info)));
   const isTG = $derived(targetTag(info) === 'TG');
   const withStatics = $derived(hasStatics(info));
-  const bmTrack = $derived(sel === 'bm' && info?.connection === 'homebrew' && admin);
+  const bmTrack = $derived(sel === 'bm' && info?.connection === 'homebrew');
   $effect(() => {
     if (!bmTrack) return;
     bmKey.version; // the key was saved or removed in the settings
@@ -175,7 +173,7 @@
   const known = $derived(staticsKnown(info, bmSt));
   const rowsSlot = $derived(rowsSlotted(info));
   const singleSlot = $derived(sel === 'dmr' ? 2 : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
-  const lockShown = $derived(sel === 'bm' ? bmTrack : dmrStaticAvailable(info, admin));
+  const lockShown = $derived(sel === 'bm' ? bmTrack : dmrStaticAvailable(info));
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
   const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17' }, [
@@ -263,7 +261,7 @@
   let codecBusy = $state(false);
   const codec = $derived(echoCodec(info));
   const codecOptions = $derived(echoCodecOptions(app.node?.radio.preset, app.node?.radio.hatMode));
-  const ambeNote = $derived(admin && sel === 'echotest' && codec !== 'plain' && needsVocoder(info, voc, app.node?.radio.preset));
+  const ambeNote = $derived(sel === 'echotest' && codec !== 'plain' && needsVocoder(info, voc, app.node?.radio.preset));
   async function setCodec(ev: Event) {
     const el = ev.currentTarget as HTMLSelectElement, v = el.value;
     if (codecBusy || v === codec) return;
@@ -278,7 +276,7 @@
   let openFor = $state<Record<string, boolean>>({});
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
-  const vocNeeded = $derived(admin && needsVocoder(info, voc, preset));
+  const vocNeeded = $derived(needsVocoder(info, voc, preset));
   // The Talkgroups list's "Set API key" link opens the BrandMeister settings; the key block then opens Advanced and scrolls to itself.
   $effect(() => {
     bmKey.reveal;
@@ -289,7 +287,7 @@
   const settingsOpen = $derived(openFor[sel] ?? (!!info && (!info.configured || vocNeeded)));
 
   // The software AMBE vocoder: an install is a helper job; the shared store polls until it ends.
-  $effect(() => { if (admin) return trackVocoder(); });
+  $effect(() => trackVocoder());
 
   const DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted', unset: 'bg-muted/40' } as const;
   const TXT = { ok: 'text-ok', err: 'text-danger', warn: 'text-warn', off: 'text-muted', unset: 'text-muted' } as const;
@@ -320,9 +318,9 @@
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h2 class="text-base font-semibold">Modes</h2>
         <span class="min-w-0 text-xs text-muted" data-testid="active-line">{active ? `Active: ${modeTitle(active, app.modes)}` : 'No mode is active. The radio is idle.'}</span>
-        {#if admin}
+        
           <button type="button" class="btn btn-sm ml-auto {editRow ? 'btn-accent-outline' : ''}" aria-pressed={editRow} data-testid="modes-edit" title="Show or hide modes in this row" onclick={() => (editRow = !editRow)}>{editRow ? 'Done' : 'Edit'}</button>
-        {/if}
+        
       </div>
       {#if editRow}<p class="text-xs text-muted" data-testid="modes-edit-help">Untick a mode to hide it from this row and the favorite and schedule pickers. Its settings, favorites and schedules stay.</p>{/if}
       <div class="flex flex-wrap gap-1.5" role="group" aria-label="Choose a mode" data-testid="mode-buttons">
@@ -343,11 +341,11 @@
             <span class="size-2 shrink-0 rounded-full {DOT[c.tone]}" aria-hidden="true"></span>
             <span class="font-medium">{m.title || modeTitle(m.name)}</span>
             <span class="text-xs {TXT[c.tone]}">{c.text}</span>
-            {#if rfNotPassedText(m, preset, hat)}<span class="badge !px-1.5 !py-0 text-[11px] text-muted" data-testid="mode-rf-badge">{rfNotPassedText(m, preset, hat)}</span>{:else if admin && needsVocoder(m, voc, preset)}<span class="badge border-warn !px-1.5 !py-0 text-[11px] text-warn" data-testid="mode-vocoder-badge">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
+            {#if rfNotPassedText(m, preset, hat)}<span class="badge !px-1.5 !py-0 text-[11px] text-muted" data-testid="mode-rf-badge">{rfNotPassedText(m, preset, hat)}</span>{:else if needsVocoder(m, voc, preset)}<span class="badge border-warn !px-1.5 !py-0 text-[11px] text-warn" data-testid="mode-vocoder-badge">{vocoderBusy(voc) ? 'Installing vocoder…' : 'Needs vocoder'}</span>{/if}
           </button>
           {/if}
         {/each}
-        {#if !editRow && admin && hiddenList.length}
+        {#if !editRow && hiddenList.length}
           <Menu label="{hiddenList.length} hidden {hiddenList.length === 1 ? 'mode' : 'modes'}" align="auto" btnClass="btn !min-h-10 gap-1 !px-2.5 text-xs text-muted" items={hiddenMenu}>
             {#snippet trigger()}<EyeOff size={13} aria-hidden="true" /><span data-testid="hidden-chip">+{hiddenList.length} hidden</span>{/snippet}
           </Menu>
@@ -375,7 +373,7 @@
           <h2 class="text-base font-semibold">{title}</h2>
           {#if isActive}<span class="badge border-accent text-accent">Active</span>{/if}
           {#if isActive && st}<span class="badge {st.state === 'connected' ? 'text-ok' : st.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(st.state)}</span>{/if}
-          {#if op && info.configured}
+          {#if info.configured}
             <span class="ml-auto flex flex-wrap gap-2">
               {#if sel === 'echotest'}
                 <button class="btn btn-sm {isActive ? 'btn-bad-outline' : 'btn-primary'}" disabled={busy} onclick={startStop}><Power size={13} aria-hidden="true" />{isActive ? 'Stop parrot' : 'Start parrot'}</button>
@@ -388,7 +386,7 @@
           {/if}
         </div>
 
-        {#if sel === 'echotest' && admin}
+        {#if sel === 'echotest'}
           <div class="space-y-1.5" data-testid="echo-codec">
             <div class="flex flex-wrap items-center gap-2">
               <label class="label !mb-0" for="echo-codec">Codec</label>
@@ -404,7 +402,7 @@
         {/if}
 
         {#if !info.configured}
-          <p class="text-sm text-muted" data-testid="not-ready-line">{#if admin}This mode is not ready. Open its settings below.{:else}This mode is not set up yet. Ask an administrator.{/if}</p>
+          <p class="text-sm text-muted" data-testid="not-ready-line">This mode is not ready. Open its settings below.</p>
         {:else}
           {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, sel, perSlotActive(info, st), talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
@@ -420,12 +418,12 @@
                     {#if ln}
                       <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{ln.text}</span>
                       {#if ln.listening}<span class="text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}
-                      {#if op && r && ln.disconnect}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="{ln.disconnect} on TS{v.slot}" onclick={() => disconnectSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln.disconnect}</button>{/if}
-                      {#if op && ln.reconnect && hasTarget(info)}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, lt)} on TS{v.slot}" title="Connect {title} to {lt.id} on TS{v.slot} again" onclick={() => connect(lt.id, lt.name && lt.name !== lt.id ? lt.name : '', v.slot)}>{reconnectLabel(info, lt)}</button>{/if}
+                      {#if r && ln.disconnect}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="{ln.disconnect} on TS{v.slot}" onclick={() => disconnectSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln.disconnect}</button>{/if}
+                      {#if ln.reconnect && hasTarget(info)}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, lt)} on TS{v.slot}" title="Connect {title} to {lt.id} on TS{v.slot} again" onclick={() => connect(lt.id, lt.name && lt.name !== lt.id ? lt.name : '', v.slot)}>{reconnectLabel(info, lt)}</button>{/if}
                     {:else if r}
                       <span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>
                       <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="slot-target">{targetText(r.target)} · TS{r.slot}</span>
-                      {#if op}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="Disconnect {targetTag(info) === 'TG' ? 'TG ' : ''}{targetText(r.target)} on TS{r.slot}" onclick={() => disconnectSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                      <button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="slot-disconnect" aria-label="Disconnect {targetTag(info) === 'TG' ? 'TG ' : ''}{targetText(r.target)} on TS{r.slot}" onclick={() => disconnectSlot(r.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>
                     {/if}
                   </div>
                   <div class="ml-auto flex min-w-0 max-w-full items-center gap-1.5 rounded border border-line bg-surface-2 px-3 py-1.5 text-sm {sr?.talker ? (slotLocal(sr) ? 'talk-live talk-local' : 'talk-live') : ''}" aria-live="polite" data-testid="slot-now-calling" data-live={sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined}>
@@ -442,7 +440,7 @@
                 {#if v.last}
                   <span class="text-muted" aria-hidden="true">·</span>
                   <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetTag(info) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span></span>
-                  {#if op && hasTarget(info) && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, v.last)} on TS{v.slot}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>{reconnectLabel(info, v.last)}</button>{/if}
+                  {#if hasTarget(info) && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="slot-reconnect" aria-label="{reconnectLabel(info, v.last)} on TS{v.slot}" title="Connect {title} to {v.last.id} on TS{v.slot} again" onclick={() => v.last && connect(v.last.id, v.last.name && v.last.name !== v.last.id ? v.last.name : '', v.slot)}>{reconnectLabel(info, v.last)}</button>{/if}
                 {/if}
               </div>
               {/if}
@@ -453,11 +451,11 @@
                   {#if sline && sline.kind !== 'idle' && st?.state !== 'error'}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{sline.text}</span>
                     {#if sline.listening}<span class="text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}
-                    {#if op && sline.disconnect}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" aria-label={sline.disconnect} onclick={disconnect}><Unplug size={12} aria-hidden="true" />{sline.disconnect}</button>{/if}
+                    {#if sline.disconnect}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" aria-label={sline.disconnect} onclick={disconnect}><Unplug size={12} aria-hidden="true" />{sline.disconnect}</button>{/if}
                   {:else if linked}
                     {#if !st?.target?.incoming}<span class="text-[11px] uppercase tracking-wide text-muted">{targetTag(info)}</span>{/if}
                     <span class="min-w-0 truncate font-mono font-medium text-ok" data-testid="linked-target">{targetLine(st?.target, info)}</span>
-                    {#if op && !targetInRows(rows, st?.target?.id, sel === 'm17')}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+                    {#if !targetInRows(rows, st?.target?.id, sel === 'm17')}<button class="btn btn-sm btn-bad-outline shrink-0" disabled={busy} data-testid="disconnect" onclick={disconnect}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
                   {:else if isActive && st?.error}
                     <span class="text-danger" role="alert">{st.error}</span>
                   {:else}
@@ -466,7 +464,7 @@
                   {#if info.last && !linked && (sline ? sline.kind === 'idle' || sline.reconnect : lastOk)}
                     <span class="text-muted" aria-hidden="true">·</span>
                     <span class="text-xs text-muted" data-testid="last-tune">Last: <span class="font-mono">{targetLine(info.last, info)}</span></span>
-                    {#if op && hasTarget(info) && (sline ? sline.reconnect : lastOk)}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '', info.last?.slot)}>{reconnectLabel(info, info.last)}</button>{/if}
+                    {#if hasTarget(info) && (sline ? sline.reconnect : lastOk)}<button type="button" class="btn btn-sm max-w-[50%] shrink-0 truncate" disabled={busy} data-testid="reconnect" title="Connect {title} to {info.last.id} again" onclick={() => connect(info.last?.id ?? '', info.last?.name && info.last.name !== info.last.id ? info.last.name : '', info.last?.slot)}>{reconnectLabel(info, info.last)}</button>{/if}
                   {/if}
                 </div>
               {/if}
@@ -499,7 +497,7 @@
           {/if}
 
           <!-- The picker card: where a target is chosen. -->
-          {#if op && hasTarget(info)}
+          {#if hasTarget(info)}
             <div data-testid="connect-card">
               <form class="space-y-1" onsubmit={(e) => { e.preventDefault(); void connect(); }} data-testid="connect-form">
                 <label class="sr-only" for="mtarget">{targetLabel(info)}</label>
@@ -531,7 +529,7 @@
                   <button class="btn btn-primary !min-h-10 grow sm:grow-0" disabled={busy || !value}><Plug size={14} aria-hidden="true" />Connect</button>
                 </div>
                 {#if kind === 'hosts' && hostLists[sel] && !hostLists[sel].items.length}
-                  <p class="text-xs text-warn" role="status" data-testid="hosts-empty">{emptyListNote(sel, sel.toUpperCase())}{#if admin}{' '}<a class="underline" href="#/settings/station/hostlists">Open it</a>{/if}</p>
+                  <p class="text-xs text-warn" role="status" data-testid="hosts-empty">{emptyListNote(sel, sel.toUpperCase())}{' '}<a class="underline" href="#/settings/station/hostlists">Open it</a></p>
                 {/if}
                 {#if info.targetHelp}<p class="text-xs text-muted">{info.targetHelp}{#if !isActive}{' '}Connecting makes {title} the active mode.{/if}</p>{/if}
               </form>
@@ -544,8 +542,8 @@
               <div class="mb-1 flex flex-wrap items-center gap-2">
                 <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{listTitle}</h3>
                 <span class="ml-auto flex flex-wrap gap-2">
-                  {#if op && bmTrack && bmSt}<button type="button" class="btn btn-sm" disabled={lockBusy || !bmSt.keySet} data-testid="bm-drop" title={bmSt.keySet ? 'Drop the dynamic talkgroups' : BM_NO_KEY} onclick={dropDynamics}>Drop dynamics</button>{/if}
-                  {#if op}<button class="btn btn-sm" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>{/if}
+                  {#if bmTrack && bmSt}<button type="button" class="btn btn-sm" disabled={lockBusy || !bmSt.keySet} data-testid="bm-drop" title={bmSt.keySet ? 'Drop the dynamic talkgroups' : BM_NO_KEY} onclick={dropDynamics}>Drop dynamics</button>{/if}
+                  <button class="btn btn-sm" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>
                 </span>
               </div>
               {#if bmTrack && bmSt && !bmSt.keySet}
@@ -554,7 +552,7 @@
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
               {#if rows.length === 0}
-                <p class="text-sm text-muted" data-testid="list-empty">{emptyListText(targetLabel(info), op, lockShown)}</p>
+                <p class="text-sm text-muted" data-testid="list-empty">{emptyListText(targetLabel(info), lockShown)}</p>
               {:else}
                 <ul class="divide-y divide-line rounded-md border border-line" data-testid="favorites" aria-label="{listTitle} for {title}">
                   {#each rows as r (r.key)}
@@ -562,7 +560,7 @@
                     {@const badge = rowBadgeText(r)}
                     {@const nm = rowName(r)}
                     {@const fi = r.fav ? favs.findIndex((x) => x.id === r.fav?.id) : -1}
-                    {@const act = rowAction({ kind: r.kind, linked: !!lk, canOperate: op })}
+                    {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                     <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
                     <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface-2' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
@@ -573,7 +571,7 @@
                       {#if lockShown && r.tg}
                         <button type="button" class="btn btn-sm btn-icon {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
                       {/if}
-                      {#if op}
+                      
                         <button type="button" class="btn btn-sm btn-icon" disabled={busy} aria-pressed={!!r.fav} data-testid="row-star" aria-label="Favorite {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={r.fav ? 'Remove from the favorites' : 'Save as a favorite'} onclick={() => toggleStar(r)}>
                           <Star size={14} class={r.fav ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
                         {#if r.fav}
@@ -592,14 +590,14 @@
                         {#if act === 'none'}<span class="btn btn-sm invisible" aria-hidden="true">Connect</span>
                         {:else if act === 'disconnect'}<button type="button" class="btn btn-sm btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
                         {:else}<button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
-                      {/if}
+                      
                     </li>
                   {/each}
                 </ul>
                 {#if sel === 'dmr' && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
               {/if}
             </section>
-            {#if op && recent.length}
+            {#if recent.length}
               <div>
                 <h3 class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">Recent</h3>
                 <div class="flex flex-wrap gap-1.5" data-testid="recent">
@@ -610,8 +608,8 @@
           {/if}
         {/if}
       </section>
-      {#if admin && sel !== 'echotest'}
-        <!-- The mode's settings: their own collapsible card below the mode card. Administrators only; a mode that is not ready opens it. -->
+      {#if sel !== 'echotest'}
+        <!-- The mode's settings: their own collapsible card below the mode card. A mode that is not ready opens it. -->
         <section id="mode-settings-card" class="card p-0" aria-label="{title} settings" data-testid="settings-section" data-mode={sel}>
           <button type="button" class="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm font-medium" aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'mode-settings' : undefined} data-testid="settings-toggle" onclick={() => (openFor[sel] = !settingsOpen)}>
             {#if settingsOpen}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight size={16} aria-hidden="true" />{/if}

@@ -198,7 +198,7 @@ const echoSearch = (q: string, limit: number) => {
   return { loaded: true, updated: '2026-11-27T06:00:00Z', results };
 };
 
-// Hidden modes (an app setting, admin only to change). MOCK_HIDDEN=p25,nxdn starts with some hidden.
+// Hidden modes (an app setting). MOCK_HIDDEN=p25,nxdn starts with some hidden.
 let hiddenModes: string[] = (process.env.MOCK_HIDDEN ?? '').split(',').map((x) => x.trim()).filter(Boolean).sort();
 const settingsJSON = () => ({ hiddenModes });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number }
@@ -263,9 +263,9 @@ function modeStatus(name: string) {
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
   };
 }
-const modeList = (role: string) => MODES.map((d) => ({
+const modeList = () => MODES.map((d) => ({
   name: d.name, title: d.title, targetLabel: d.targetLabel, targetHelp: d.targetHelp, needsHost: d.needsHost, ...(ambeNeeded(d) ? { needsAmbe: true } : {}),
-  ...(role === 'admin' ? { fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {} } : {}),
+  fields: d.fields, settings: { values: Object.fromEntries(Object.entries(values[d.name] ?? {})) }, secretsSet: secrets[d.name] ?? {},
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: d.name === active, status: modeStatus(d.name),
 }));
@@ -303,8 +303,7 @@ const radioLevels = () => ({ CaptureVolume: station.radio.rxVolume, PlaybackVolu
 let userList = { enabled: true, entries: 183204, updated: iso(now() - 86400e3), checked: iso(now() - 3600e3), size: 9.4e6, busy: false };
 let hamdb = { enabled: false, cached: 0, today: 0, dailyMax: 500 };
 
-let users = [{ id: 1, username: 'admin', role: 'admin' }, { id: 2, username: 'op', role: 'operator' }, { id: 3, username: 'guest', role: 'viewer' }];
-let nextUser = 4;
+let users = [{ id: 1, username: 'admin' }];
 let setupNeeded = process.env.MOCK_SETUP === '1';
 // Simulated update: apply runs ~6s, then the "server" restarts (SSE streams close) and reports the new version.
 let mockVersion = '2.0.0';
@@ -339,8 +338,8 @@ const osBadge = () => ({ nodespot: upgradable(), nodespotVersion: upgradable() ?
 const system = () => ({ updateAvailable: upgradable(), updateVersion: upgradable() ? candidate() : '', hostname: 'node-demo', cpuTemp: 44 + Math.random() * 6, load: [0.12, 0.1, 0.05].map((x) => x + Math.random() * 0.1), memTotal: 1024e6, memAvailable: 512e6, uptime: 120660 + Math.floor(process.uptime()), node: { running: nodeRunning, mode: active, uptime: nodeRunning ? 18000 : null, error: nodeRunning ? null : 'control socket unreachable' }, version: mockVersion });
 
 export function mockApi(): Plugin {
-  const sessions = new Map<string, { id: number; username: string; role: string }>();
-  const clients = new Set<{ res: ServerResponse; role: string }>();
+  const sessions = new Map<string, { id: number; username: string }>();
+  const clients = new Set<{ res: ServerResponse }>();
   const json = (res: ServerResponse, code: number, body?: unknown) => {
     res.statusCode = code;
     if (body !== undefined) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(body)); } else res.end();
@@ -350,7 +349,7 @@ export function mockApi(): Plugin {
   const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let d = ''; req.on('data', (c) => (d += c.toString('latin1'))); req.on('end', () => { rawBody = d; try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
   const sse = (c: { res: ServerResponse }, ev: string, data: unknown) => c.res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
   restartClients = () => { clients.forEach((c) => c.res.end()); clients.clear(); };
-  const broadcast = (ev: string, f: (role: string) => unknown) => clients.forEach((c) => { const d = f(c.role); if (d !== undefined) sse(c, ev, d); });
+  const broadcast = (ev: string, f: () => unknown) => clients.forEach((c) => { const d = f(); if (d !== undefined) sse(c, ev, d); });
   const pushNode = () => broadcast('node', () => nodeJSON());
   const stopTone = () => { if (testTone) { clearTimeout(testTone); testTone = null; ptt = false; pushNode(); } };
   const event = (kind: string, extra: Record<string, unknown> = {}) => broadcast('nodeevent', () => ({ kind, mode: active, at: iso(now()), ...extra }));
@@ -412,13 +411,13 @@ export function mockApi(): Plugin {
         const user = cookie ? sessions.get(cookie) : undefined;
         if (m !== 'GET' && req.headers['x-nodespot'] !== '1') return err(res, 403, 'missing X-nodespot header', 'csrf');
         const body = m === 'GET' ? {} : await readBody(req);
-        const login = (u: { id: number; username: string; role: string }) => { const tok = Math.random().toString(36).slice(2); sessions.set(tok, u); res.setHeader('Set-Cookie', `nodespot_session=${tok}; Path=/; HttpOnly; SameSite=Strict`); };
+        const login = (u: { id: number; username: string }) => { const tok = Math.random().toString(36).slice(2); sessions.set(tok, u); res.setHeader('Set-Cookie', `nodespot_session=${tok}; Path=/; HttpOnly; SameSite=Strict`); };
 
         if (p === '/setup') {
           if (m === 'GET') return json(res, 200, { needed: setupNeeded, hotspot: process.env.MOCK_HOTSPOT === '1', station: !stationSet });
           if (!setupNeeded) return err(res, 409, 'setup has already been completed', 'setup_done');
           if (body.code !== '123456') return err(res, 403, 'wrong setup code (mock: 123456)', 'bad_setup_code');
-          users = [{ id: 1, username: body.username, role: 'admin' }]; setupNeeded = false; login(users[0]); return json(res, 204);
+          users = [{ id: 1, username: body.username }]; setupNeeded = false; login(users[0]); return json(res, 204);
         }
         if (p === '/login' && m === 'POST') {
           const u = users.find((x) => x.username === body.username);
@@ -428,8 +427,6 @@ export function mockApi(): Plugin {
         if (p === '/logout') { if (cookie) sessions.delete(cookie); return json(res, 204); }
         if (handleBackup({ m, p, body, raw: rawBody, res, user, setupNeeded, setupDone: () => { setupNeeded = false; }, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), restart: () => restartClients() })) return;
         if (!user) return err(res, 401, 'authentication required', 'unauthorized');
-        const isAdmin = user.role === 'admin', canOp = user.role !== 'viewer';
-        const forbid = () => err(res, 403, 'forbidden', 'forbidden');
         let mm: RegExpExecArray | null;
         if (handleVocoder({ extra: () => (ambeNeeded(defOf('echotest')!) ? ['echotest'] : []), m, p, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleWifi({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
@@ -439,22 +436,21 @@ export function mockApi(): Plugin {
         if (p === '/password') { if (body.current !== 'pass') return err(res, 400, 'current password is wrong', 'bad_credentials'); return json(res, 204); }
         if (p === '/events') {
           res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-          const c = { res, role: user.role };
+          const c = { res };
           clients.add(c); req.on('close', () => clients.delete(c));
           sse(c, 'hello', { user, version: mockVersion, instance: mockInstance, settings: settingsJSON(), setupNeeded: !stationSet });
           sse(c, 'node', nodeJSON());
           sse(c, 'nowcalling', nowCalling());
-          if (user.role === 'admin') sse(c, 'updates', osBadge());
+          sse(c, 'updates', osBadge());
           sse(c, 'system', system()); sse(c, 'favorites', sortedFavs()); sse(c, 'schedules', sched.snapshot());
           return;
         }
 
         // ---- The node: status, modes, station, the one active mode.
         if (p === '/node' && m === 'GET') return json(res, 200, nodeJSON());
-        if (p === '/node/reload' && m === 'POST') { if (!isAdmin) return forbid(); return json(res, 200, nodeJSON()); }
-        if (p === '/modes' && m === 'GET') return json(res, 200, modeList(user.role));
+        if (p === '/node/reload' && m === 'POST') { return json(res, 200, nodeJSON()); }
+        if (p === '/modes' && m === 'GET') return json(res, 200, modeList());
         if ((mm = /^\/modes\/([a-z0-9]+)$/.exec(p)) && (m === 'PUT' || m === 'DELETE')) {
-          if (!isAdmin) return forbid();
           const d = defOf(mm[1]); if (!d) return err(res, 404, 'unknown mode', 'not_found');
           if (m === 'DELETE') { if (active === d.name) selectMode(''); delete values[d.name]; delete secrets[d.name]; delete tunes[d.name]; return json(res, 204); }
           const v: Record<string, string> = (body.values ?? {}) as Record<string, string>;
@@ -468,10 +464,9 @@ export function mockApi(): Plugin {
           }
           const miss = d.fields.find((f) => f.required && !f.secret && (values[d.name]?.[f.key] ?? '') === '' && !f.default && !stationVal(f));
           if (miss) return err(res, 400, `${miss.label} is required`, 'bad_request');
-          return json(res, 200, modeList(user.role));
+          return json(res, 200, modeList());
         }
         if (p === '/station') {
-          if (!isAdmin) return forbid();
           if (m === 'GET') return json(res, 200, { ...station, active: active ? { mode: active, target: target ? { id: target } : undefined } : undefined });
           if (m === 'PUT') {
             if (!/^[A-Za-z0-9/]{3,12}$/.test(String(body.callsign ?? ''))) return err(res, 400, 'enter the station callsign', 'bad_request');
@@ -506,7 +501,6 @@ export function mockApi(): Plugin {
           }
         }
         if (p === '/select' && m === 'POST') {
-          if (!canOp) return forbid();
           const mode = String(body.mode ?? '');
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
@@ -514,31 +508,27 @@ export function mockApi(): Plugin {
           selectMode(mode, body.target ? String(body.target) : undefined, +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/connect' && m === 'POST') {
-          if (!canOp) return forbid();
           if (!active) return err(res, 409, 'pick a mode first', 'no_mode');
           if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
           sched.manual(`manual connect ${body.target} by ${user.username}`);
           selectMode(active, String(body.target), +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/disconnect' && m === 'POST') {
-          if (!canOp) return forbid();
           sched.manual(`manual disconnect by ${user.username}`);
           if (active) tunes[active] = { unlinked: true };
           target = ''; state = 'idle'; talker = null; pushNode(); return json(res, 200, nodeJSON());
         }
         if (p === '/heard' && m === 'GET') return json(res, 200, heardJSON().slice(0, +(url.searchParams.get('limit') ?? 50)));
         if (p === '/radio' && (m === 'GET' || m === 'PUT')) {
-          if (m === 'PUT') { if (!isAdmin) return forbid(); for (const k of ['rxVolume', 'txVolume']) if (body[k] != null && !(typeof body[k] === 'number' && body[k] >= 0 && body[k] <= 1)) return err(res, 400, `${k} must be 0 to 1`, 'bad_request');
+          if (m === 'PUT') { for (const k of ['rxVolume', 'txVolume']) if (body[k] != null && !(typeof body[k] === 'number' && body[k] >= 0 && body[k] <= 1)) return err(res, 400, `${k} must be 0 to 1`, 'bad_request');
             if (typeof body.rxVolume === 'number') { station.radio.rxVolume = Math.round(body.rxVolume * CAP_STEPS) / CAP_STEPS; audioTuned = true; pushNode(); } if (typeof body.txVolume === 'number') station.radio.txVolume = Math.round(body.txVolume * PLAY_STEPS) / PLAY_STEPS; if (typeof body.rxBoost === 'boolean') station.radio.rxBoost = body.rxBoost; }
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
           return json(res, 200, radioLevels());
         }
         if (p === '/radio/tuning/dismiss' && m === 'POST') {
-          if (!isAdmin) return forbid();
           audioTuned = true; pushNode(); return json(res, 200, nodeJSON());
         }
         if (p === '/radio/autoset' && (m === 'GET' || m === 'POST' || m === 'DELETE')) {
-          if (!isAdmin) return forbid();
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
           if (m === 'POST') {
             if (auto && ['waiting', 'measuring'].includes(autoStatus().state)) return err(res, 409, 'an auto-set is already running', 'node_refused');
@@ -550,68 +540,55 @@ export function mockApi(): Plugin {
           return json(res, 200, st);
         }
         if (p === '/radio/input' && m === 'GET') {
-          if (!isAdmin) return forbid();
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
           return json(res, 200, inputLevel());
         }
         if (p === '/radio/info' && m === 'GET') {
-          if (!isAdmin) return forbid();
           const r = resolved();
           const dev = !r.sa818 ? {} : r.sa818Port === 'uart' || ((!r.sa818Port || r.sa818Port === 'auto') && piHat) ? (serialPrepared && serialRebooted ? { sa818Device: '/dev/serial0' } : serialPrepared ? { sa818DeviceError: 'The Pi needs a restart to finish switching the serial port.' } : { sa818DeviceError: "The Pi's serial port is not turned on yet. Press Prepare serial port, then restart the Pi." }) : r.sa818Port?.startsWith('/dev/') ? { sa818Device: r.sa818Port } : { sa818Device: '/dev/ttyUSB0' };
           return json(res, 200, { present: radioPresent && r.audio, detected: radioPresent, ...usbChip, shari: radioPresent, guess: autoName, ...(board32 ? { audioUnsupported: true, audioUnsupportedReason: 'Analog radio interfaces (USB sound cards, SA818 audio, AllStarLink or EchoLink voice through a local radio) are not supported on 32-bit boards. Use a 64-bit OS (Raspberry Pi Zero 2 W or newer) for them. On this board, pick None (radioless): AllStarLink and EchoLink still connect to their networks, but no audio reaches a local radio.' } : {}), serialBridge: radioPresent && !piHat, ...(piHat ? { uart: { device: '/dev/serial0', target: 'ttyS0', exists: false, probed: false, answered: false, reason: "The Pi's serial port is not enabled yet. Press Prepare serial port to turn it on." } } : {}), ...dev, interface: r, preset: station.radio.preset ?? '', presets, resolved: r, ...(programmedFilters ? { sa818Filters: programmedFilters } : {}), ...(programmedSA818 ? { sa818Programmed: programmedSA818 } : {}) });
         }
         if (p === '/radio/sa818/serial' && m === 'GET') {
-          if (!isAdmin) return forbid();
           return json(res, 200, serialCheck(url.searchParams.get('probe') === '1'));
         }
         if (p === '/radio/sa818/serial/prepare' && m === 'POST') {
-          if (!isAdmin) return forbid();
           const changes = serialPrepared ? [] : ['Switched off the login screen on the serial port.', "Turned on the Pi's serial port."];
           serialPrepared = true;
           return json(res, 200, { model: 'Raspberry Pi Zero 2 W Rev 1.0', method: 'raspi-config', changes, rebootNeeded: true, reasons: ['The Pi needs a restart to use the new settings.'] });
         }
         if (p === '/radio/modem' && m === 'GET') {
-          if (!isAdmin) return forbid();
           return json(res, 200, mockModem());
         }
         if (p === '/radio/modem/reset' && m === 'POST') {
-          if (!isAdmin) return forbid();
           if ((station.radio as Record<string, any>).preset !== 'mmdvm') return err(res, 409, 'node: no MMDVM modem is in use (the radio preset is not mmdvm)', 'node_refused');
           modemReopens++;
           return json(res, 200, mockModem());
         }
         if (p === '/radio/device-check' && m === 'GET') {
-          if (!isAdmin) return forbid();
           return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/serial0', linkTarget: piPrepared ? 'ttyAMA0' : 'ttyS0', exists: true, owner: 'root', group: piPrepared ? 'nodespot-node' : 'dialout', mode: 'Dcrw-rw----', nodeAccess: piPrepared, uartEnabled: piPrepared, btDisabled: piPrepared, consoleOnUart: !piPrepared, consoleRunning: !piPrepared, rebootNeeded: false, problems: piPrepared ? [] : ['The Pi is not prepared for the hat yet (Prepare the Pi)'], i2c: { model: 'Raspberry Pi 4 Model B Rev 1.5', pi: true, device: '/dev/i2c-1', exists: i2cPrepared, owner: 'root', group: 'i2c', mode: 'Dcrw-rw----', nodeAccess: i2cPrepared, configEnabled: i2cPrepared, address: '0x3c', found: i2cPrepared, rebootNeeded: false, problems: i2cPrepared ? [] : ['I2C is not turned on yet (Prepare I2C)'] }, nextion: { port: 'modem', modem: true, exists: true, hatPresent: true } });
         }
         if (p === '/display' && m === 'GET') {
-          if (!isAdmin) return forbid();
           const d: Record<string, any> = (station as Record<string, any>).display ?? {};
           return json(res, 200, { enabled: !!d.enabled, running: !!d.enabled, type: d.type ?? 'oled', mode: 'idle', ...(d.type === 'nextion' ? { port: d.nextion?.port ?? '', baud: d.nextion?.baud ?? 9600, layout: d.nextion?.layout ?? 'standard', nextion: { port: d.nextion?.port ?? '', modem: d.nextion?.port === 'modem', exists: true, hatPresent: true } } : {}) });
         }
         if (p === '/display/test' && m === 'POST') {
-          if (!isAdmin) return forbid();
           return json(res, 200, { ok: true, seconds: 10 });
         }
         if (p === '/display/prepare' && m === 'POST') {
-          if (!isAdmin) return forbid();
           const changes = i2cPrepared ? [] : ['Set dtparam=i2c_arm=on in config.txt', 'Added i2c-dev to /etc/modules'];
           i2cPrepared = true;
           return json(res, 200, { changes, rebootNeeded: changes.length > 0 });
         }
         if (p === '/radio/prepare' && m === 'POST') {
-          if (!isAdmin) return forbid();
           const changes = piPrepared ? [] : ['Removed the serial console (console=serial0,115200) from cmdline.txt', 'Set enable_uart=1 and dtoverlay=disable-bt under [all] in config.txt', 'Stopped and disabled serial-getty@ttyAMA0.service'];
           piPrepared = true;
           return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', changes, units: [{ name: 'serial-getty@ttyAMA0.service', present: true, active: changes.length > 0, enabled: changes.length > 0, disabled: changes.length > 0 }, { name: 'hciuart.service', present: false, active: false, enabled: false, disabled: false }], rebootNeeded: changes.length > 0, reasons: changes.length ? ['The boot settings changed'] : [] });
         }
         if (p === '/radio/program' && m === 'POST') {
-          if (!isAdmin) return forbid();
           programSA818();
           return json(res, 200, nodeJSON());
         }
         if (p === '/radio/tone' && (m === 'POST' || m === 'DELETE')) {
-          if (!isAdmin) return forbid();
           if (m === 'DELETE') { stopTone(); return json(res, 200, nodeJSON()); }
           const secs = body?.seconds ?? 5;
           if (typeof secs !== 'number' || secs < 1 || secs > 10) return err(res, 400, 'seconds must be 1 to 10', 'bad_request');
@@ -629,31 +606,26 @@ export function mockApi(): Plugin {
         }
         if (p === '/hostlists/status' && m === 'GET') return json(res, 200, hostListsStatus());
         if (p === '/hostlists/refresh' && m === 'POST') {
-          if (!isAdmin) return forbid();
           if (hostListsNext > Date.now()) return err(res, 409, 'the lists were refreshed a moment ago', 'hostlists_busy');
           hostListsLoaded = true; hostListsNext = Date.now() + 10 * 60_000;
           return json(res, 200, hostListsStatus());
         }
         if (p === '/system/node-service' && m === 'GET') {
-          if (!isAdmin) return forbid();
           return json(res, 200, { available: true, service: { unit: 'nodespot-node.service', description: 'nodespot node', active: nodeRunning ? 'active' : 'failed', sub: nodeRunning ? 'running' : 'failed', enabled: 'enabled', since: 'Mon 2026-11-16 08:00:01 UTC' } });
         }
         if (p === '/system/node-service/restart' && m === 'POST') {
-          if (!isAdmin) return forbid();
           nodeRunning = false; pushNode(); setTimeout(() => { nodeRunning = true; pushNode(); }, 3000);
           return json(res, 202, { ok: true });
         }
 
         // ---- Caller lookup lists.
         if (p === '/dv/userlist') {
-          if (!isAdmin) return forbid();
           if (m === 'PUT') userList = { ...userList, enabled: !!body.enabled };
           if (m === 'POST' || p.endsWith('/download')) userList = { ...userList, updated: iso(now()) };
           return json(res, 200, userList);
         }
-        if (p === '/dv/userlist/download' && m === 'POST') { if (!isAdmin) return forbid(); userList = { ...userList, updated: iso(now()) }; return json(res, 200, userList); }
+        if (p === '/dv/userlist/download' && m === 'POST') { userList = { ...userList, updated: iso(now()) }; return json(res, 200, userList); }
         if (p === '/dv/hamdb') {
-          if (!isAdmin) return forbid();
           if (m === 'PUT') hamdb = { ...hamdb, enabled: !!body.enabled };
           return json(res, 200, hamdb);
         }
@@ -661,7 +633,6 @@ export function mockApi(): Plugin {
 
         if (p === '/settings' && m === 'GET') return json(res, 200, settingsJSON());
         if (p === '/settings/hidden-modes' && m === 'PUT') {
-          if (!isAdmin) return forbid();
           if (!Array.isArray(body.hiddenModes)) return err(res, 400, 'hiddenModes: a list of mode names is required', 'bad_request');
           const list = [...new Set((body.hiddenModes as unknown[]).map((x) => String(x).toLowerCase()))].sort();
           if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 32) return err(res, 400, 'hiddenModes: bad mode name', 'bad_request');
@@ -674,7 +645,6 @@ export function mockApi(): Plugin {
           return json(res, 200, echoSearch(url.searchParams.get('q') ?? '', Math.min(lim, 200)));
         }
         if (p === '/updates' || p.startsWith('/updates/')) {
-          if (!isAdmin) return forbid();
           if (p === '/updates' && m === 'GET') return json(res, 200, updInfo());
           if (p === '/updates/check' && m === 'POST') { updChecked = new Date().toISOString(); return json(res, 200, updInfo()); }
           if (p === '/updates/channel' && m === 'PUT') {
@@ -692,58 +662,38 @@ export function mockApi(): Plugin {
           }
         }
         if (p === '/updates/os/check' && m === 'POST') {
-          if (!isAdmin) return forbid();
           if (osJob === 'running') return err(res, 409, 'an update is already running', 'update_running');
-          osChecking = true; broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined));
-          setTimeout(() => { osChecking = false; osChecked = new Date().toISOString(); broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined)); }, 2500);
+          osChecking = true; broadcast('updates', () => osBadge());
+          setTimeout(() => { osChecking = false; osChecked = new Date().toISOString(); broadcast('updates', () => osBadge()); }, 2500);
           return json(res, 202, updInfo());
         }
         if (p === '/updates/os/apply' && m === 'POST') {
-          if (!isAdmin) return forbid();
           if (osJob === 'running' || updJob === 'running') return err(res, 409, 'an update is already running', 'update_running');
           osJob = 'running';
-          setTimeout(() => { osJob = 'succeeded'; osApplied = true; osReboot = true; osChecked = new Date().toISOString(); broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined)); }, 6000);
+          setTimeout(() => { osJob = 'succeeded'; osApplied = true; osReboot = true; osChecked = new Date().toISOString(); broadcast('updates', () => osBadge()); }, 6000);
           return json(res, 202, updInfo());
         }
         if (p === '/system/reboot' && m === 'POST') {
-          if (!isAdmin) return forbid();
-          serialRebooted = true; osReboot = false; broadcast('updates', (r) => (r === 'admin' ? osBadge() : undefined));
+          serialRebooted = true; osReboot = false; broadcast('updates', () => osBadge());
           setTimeout(() => restartClients(), 500);
           return json(res, 202, { ok: true });
         }
-        if (p === '/system/restart-nodespot' && m === 'POST') { if (!isAdmin) return forbid(); setTimeout(() => { mockInstance = Math.random().toString(16).slice(2, 10); restartClients(); }, 500); return json(res, 202, { ok: true }); }
-        if (p === '/users' || p.startsWith('/users/')) {
-          if (!isAdmin) return forbid();
-          if (p === '/users' && m === 'GET') return json(res, 200, users);
-          if (p === '/users' && m === 'POST') {
-            if (!body.username || !body.password) return err(res, 400, 'username and password required', 'bad_request');
-            if (users.some((u) => u.username === body.username)) return err(res, 409, 'user exists', 'conflict');
-            const u = { id: nextUser++, username: body.username, role: body.role || 'viewer' }; users.push(u); return json(res, 201, u);
-          }
-          if ((mm = /^\/users\/(\d+)$/.exec(p))) {
-            const u = users.find((x) => x.id === +mm![1]); if (!u) return err(res, 404, 'not found', 'not_found');
-            if (m === 'PUT') { if (body.role) { if (u.role === 'admin' && body.role !== 'admin' && users.filter((x) => x.role === 'admin').length < 2) return err(res, 409, 'cannot demote the last admin', 'last_admin'); u.role = body.role; } return json(res, 200, u); }
-            if (m === 'DELETE') { if (u.id === user.id) return err(res, 409, 'cannot delete yourself', 'conflict'); users = users.filter((x) => x !== u); return json(res, 204); }
-          }
-        }
+        if (p === '/system/restart-nodespot' && m === 'POST') { setTimeout(() => { mockInstance = Math.random().toString(16).slice(2, 10); restartClients(); }, 500); return json(res, 202, { ok: true }); }
         if (p === '/about' && m === 'GET') return json(res, 200, { version: mockVersion, nodeRunning, nodeStarted: started, platform: { os: 'linux', arch: 'arm64', model: 'Raspberry Pi 4 Model B Rev 1.5', distro: 'Debian GNU/Linux 13 (trixie)', kernel: '6.12.0-rpi', hardware: 'SHARI SA818 (placeholder)' } });
         if (p === '/diagnostics' && m === 'GET') {
-          if (!isAdmin) return forbid();
           res.statusCode = 200; res.setHeader('Content-Type', 'text/plain; charset=utf-8');
           res.setHeader('Content-Disposition', `attachment; filename="nodespot-diagnostics-${new Date().toISOString().slice(0, 10)}.txt"`);
           return res.end(`nodespot diagnostics (mock)\nnodespot: ${mockVersion}\nPassword = <redacted>\n`);
         }
-        if (sched.handle(m, p, body, canOp, (c, b) => json(res, c, b), (c, msg, code) => err(res, c, msg, code), forbid)) return;
+        if (sched.handle(m, p, body, (c, b) => json(res, c, b), (c, msg, code) => err(res, c, msg, code))) return;
 
         // ---- Favorites: a saved target of one mode.
         if (p === '/favorites/reorder' && m === 'POST') {
-          if (!canOp) return forbid();
           (body.ids as number[]).forEach((id, i) => { const f = favs.find((x) => x.id === id); if (f) f.position = i; });
           broadcast('favorites', sortedFavs); return json(res, 204);
         }
         if (p === '/favorites') {
           if (m === 'GET') { const mode = url.searchParams.get('mode'); return json(res, 200, sortedFavs().filter((f) => !mode || f.mode === mode)); }
-          if (!canOp) return forbid();
           if (m === 'POST') {
             if (!defOf(body.mode ?? '')) return err(res, 400, 'unknown mode', 'bad_request');
             if (!String(body.target ?? '').trim()) return err(res, 400, 'a target is required', 'bad_request');
@@ -754,7 +704,6 @@ export function mockApi(): Plugin {
           }
         }
         if ((mm = /^\/favorites\/(\d+)$/.exec(p))) {
-          if (!canOp) return forbid();
           const f = favs.find((x) => x.id === +mm![1]); if (!f) return err(res, 404, 'not found', 'not_found');
           if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; if (typeof body.slot === 'number') (f as any).slot = body.slot || undefined; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
           if (m === 'DELETE') { favs = favs.filter((x) => x !== f); broadcast('favorites', sortedFavs); return json(res, 204); }

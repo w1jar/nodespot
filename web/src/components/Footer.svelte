@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { app, isAdmin, awaitRestart } from '../lib/store.svelte';
+  import { app, awaitRestart } from '../lib/store.svelte';
   import { api, lostConnection } from '../lib/api';
   import { toast, toastError } from '../lib/toast.svelte';
   import { cToF, fmtUptime, bugReportUrl } from '../lib/util';
@@ -22,12 +22,10 @@
     <span class={s.node.running ? '' : 'text-danger'} title={s.node.error ?? ''}>Node: {s.node.running ? 'running' : 'down'}</span>
   {:else}<span class="text-muted">Loading system status…</span>{/if}
   <a class="text-xs text-muted underline hover:text-fg" href={bugReportUrl({ version: app.version })} target="_blank" rel="noopener noreferrer">Report a bug</a>
-  {#if isAdmin()}
-    <span class="ml-auto flex gap-2">
+  <span class="ml-auto flex gap-2">
       <button class="btn btn-sm btn-danger" disabled={!!app.restarting} onclick={() => (restartNodespot = true)}>Restart nodespot</button>
       <button class="btn btn-sm btn-danger" onclick={() => (restartNode = true)}>Restart node</button>
     </span>
-  {/if}
 </footer>
 <Confirm bind:open={restartNode} title="Restart the node?" message="The node daemon restarts. The active mode drops and reconnects once it is up. This page reconnects automatically." confirmLabel="Restart node" onconfirm={doRestartNode} />
 <Confirm bind:open={restartNodespot} title="Restart nodespot?" message="Restart nodespot? The panel will be unavailable for a few seconds." confirmLabel="Restart nodespot" onconfirm={doRestartNodespot} />

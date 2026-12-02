@@ -164,10 +164,10 @@ func run(cfgPath string, dev, demoMode bool) error {
 			if err != nil {
 				return err
 			}
-			if _, err := st.CreateUser("demo", h, store.RoleAdmin); err != nil {
+			if _, err := st.CreateUser("demo", h); err != nil {
 				return err
 			}
-			fmt.Println("DEMO MODE: log in as user 'demo' with password 'demo' (admin)")
+			fmt.Println("DEMO MODE: log in as user 'demo' with password 'demo'")
 		}
 		seedDemo(st, time.Now())
 	} else {

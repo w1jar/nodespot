@@ -26,37 +26,37 @@ var reModeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,23}$`)
 
 func (s *Server) nodeRoutes() {
 	m := s.mux
-	m.HandleFunc("GET /api/node", s.authed(store.RoleViewer, s.handleNodeGet))
-	m.HandleFunc("POST /api/node/reload", s.authed(store.RoleAdmin, s.handleNodeReload))
-	m.HandleFunc("GET /api/modes", s.authed(store.RoleViewer, s.handleModesGet))
-	m.HandleFunc("PUT /api/modes/{mode}", s.authed(store.RoleAdmin, s.handleModePut))
-	m.HandleFunc("DELETE /api/modes/{mode}", s.authed(store.RoleAdmin, s.handleModeDelete))
-	m.HandleFunc("GET /api/station", s.authed(store.RoleAdmin, s.handleStationGet))
-	m.HandleFunc("PUT /api/station", s.authed(store.RoleAdmin, s.handleStationPut))
-	m.HandleFunc("GET /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanGet))
-	m.HandleFunc("PUT /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanPut))
-	m.HandleFunc("POST /api/select", s.authed(store.RoleOperator, s.handleSelect))
-	m.HandleFunc("POST /api/connect", s.authed(store.RoleOperator, s.handleConnect))
-	m.HandleFunc("POST /api/disconnect", s.authed(store.RoleOperator, s.handleDisconnect))
-	m.HandleFunc("GET /api/heard", s.authed(store.RoleViewer, s.handleHeard))
-	m.HandleFunc("GET /api/radio", s.authed(store.RoleAdmin, s.handleRadioGet))
-	m.HandleFunc("GET /api/radio/input", s.authed(store.RoleAdmin, s.handleRadioInput))
-	m.HandleFunc("PUT /api/radio", s.authed(store.RoleAdmin, s.handleRadioPut))
-	m.HandleFunc("GET /api/radio/info", s.authed(store.RoleAdmin, s.handleRadioInfo))
-	m.HandleFunc("POST /api/radio/program", s.authed(store.RoleAdmin, s.handleRadioProgram))
-	m.HandleFunc("GET /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetGet))
-	m.HandleFunc("POST /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetStart))
-	m.HandleFunc("DELETE /api/radio/autoset", s.authed(store.RoleAdmin, s.handleAutosetCancel))
+	m.HandleFunc("GET /api/node", s.authed(s.handleNodeGet))
+	m.HandleFunc("POST /api/node/reload", s.authed(s.handleNodeReload))
+	m.HandleFunc("GET /api/modes", s.authed(s.handleModesGet))
+	m.HandleFunc("PUT /api/modes/{mode}", s.authed(s.handleModePut))
+	m.HandleFunc("DELETE /api/modes/{mode}", s.authed(s.handleModeDelete))
+	m.HandleFunc("GET /api/station", s.authed(s.handleStationGet))
+	m.HandleFunc("PUT /api/station", s.authed(s.handleStationPut))
+	m.HandleFunc("GET /api/dialplan", s.authed(s.handleDialPlanGet))
+	m.HandleFunc("PUT /api/dialplan", s.authed(s.handleDialPlanPut))
+	m.HandleFunc("POST /api/select", s.authed(s.handleSelect))
+	m.HandleFunc("POST /api/connect", s.authed(s.handleConnect))
+	m.HandleFunc("POST /api/disconnect", s.authed(s.handleDisconnect))
+	m.HandleFunc("GET /api/heard", s.authed(s.handleHeard))
+	m.HandleFunc("GET /api/radio", s.authed(s.handleRadioGet))
+	m.HandleFunc("GET /api/radio/input", s.authed(s.handleRadioInput))
+	m.HandleFunc("PUT /api/radio", s.authed(s.handleRadioPut))
+	m.HandleFunc("GET /api/radio/info", s.authed(s.handleRadioInfo))
+	m.HandleFunc("POST /api/radio/program", s.authed(s.handleRadioProgram))
+	m.HandleFunc("GET /api/radio/autoset", s.authed(s.handleAutosetGet))
+	m.HandleFunc("POST /api/radio/autoset", s.authed(s.handleAutosetStart))
+	m.HandleFunc("DELETE /api/radio/autoset", s.authed(s.handleAutosetCancel))
 	s.modemRoutes()
 	s.bmRoutes()
 	s.dmrRoutes()
 	s.displayRoutes()
-	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(store.RoleAdmin, s.handleTuningDismiss))
-	m.HandleFunc("POST /api/radio/tone", s.authed(store.RoleAdmin, s.handleTestTone))
-	m.HandleFunc("DELETE /api/radio/tone", s.authed(store.RoleAdmin, s.handleTestToneStop))
-	m.HandleFunc("GET /api/hostlists", s.authed(store.RoleOperator, s.handleHostLists))
-	m.HandleFunc("GET /api/hostlists/status", s.authed(store.RoleOperator, s.handleHostListsStatus))
-	m.HandleFunc("POST /api/hostlists/refresh", s.authed(store.RoleAdmin, s.handleHostListsRefresh))
+	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(s.handleTuningDismiss))
+	m.HandleFunc("POST /api/radio/tone", s.authed(s.handleTestTone))
+	m.HandleFunc("DELETE /api/radio/tone", s.authed(s.handleTestToneStop))
+	m.HandleFunc("GET /api/hostlists", s.authed(s.handleHostLists))
+	m.HandleFunc("GET /api/hostlists/status", s.authed(s.handleHostListsStatus))
+	m.HandleFunc("POST /api/hostlists/refresh", s.authed(s.handleHostListsRefresh))
 }
 
 // nodeCtx bounds one node call made for a request.
@@ -111,9 +111,8 @@ func (s *Server) handleNodeReload(w http.ResponseWriter, r *http.Request, u stor
 	writeJSON(w, 200, s.nodeJSON())
 }
 
-// handleModesGet lists the modes. Viewers and operators get what the Modes
-// view needs; the settings (values, reflectors) are for admins only.
-func (s *Server) handleModesGet(w http.ResponseWriter, r *http.Request, u store.User) {
+// handleModesGet lists the modes with their settings.
+func (s *Server) handleModesGet(w http.ResponseWriter, r *http.Request, _ store.User) {
 	if !s.nodeReady(w) {
 		return
 	}
@@ -125,19 +124,16 @@ func (s *Server) handleModesGet(w http.ResponseWriter, r *http.Request, u store.
 		return
 	}
 	s.nw.setModes(l)
-	writeJSON(w, 200, s.modesJSON(l, u.Role == store.RoleAdmin))
+	writeJSON(w, 200, s.modesJSON(l))
 }
 
-func (s *Server) modesJSON(l []node.ModeInfo, admin bool) []node.ModeInfo {
+func (s *Server) modesJSON(l []node.ModeInfo) []node.ModeInfo {
 	if l == nil {
 		l = []node.ModeInfo{}
 	}
 	out := make([]node.ModeInfo, len(l))
 	for i, m := range l {
 		m.Status = s.enrichStatus(m.Status)
-		if !admin {
-			m.Fields, m.Settings, m.SecretsSet, m.Warnings = nil, mode.Settings{}, nil, nil
-		}
 		out[i] = m
 	}
 	return out
@@ -178,7 +174,7 @@ func (s *Server) handleModePut(w http.ResponseWriter, r *http.Request, u store.U
 	s.audit(u, "mode.save", map[string]any{"mode": m, "keys": keys})
 	s.nw.setModes(l)
 	s.nodeChanged()
-	writeJSON(w, 200, s.modesJSON(l, true))
+	writeJSON(w, 200, s.modesJSON(l))
 }
 
 func (s *Server) handleModeDelete(w http.ResponseWriter, r *http.Request, u store.User) {

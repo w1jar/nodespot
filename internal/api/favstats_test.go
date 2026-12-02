@@ -35,20 +35,17 @@ func TestFavStatsEndpointsRequireLogin(t *testing.T) {
 	if code := e.do("", "PUT", "/api/favorites/scan", map[string]any{"enabled": true}, nil); code != 401 {
 		t.Fatalf("anonymous toggle: %d", code)
 	}
-	if code := e.do("viewer", "PUT", "/api/favorites/scan", map[string]any{"enabled": true}, nil); code != 403 {
-		t.Fatalf("viewer toggle: %d", code)
-	}
 	var u favstats.Update
-	if code := e.do("viewer", "GET", "/api/favorites/stats", nil, &u); code != 200 || u.Enabled || len(u.Stats) != 0 {
-		t.Fatalf("viewer snapshot: %d %+v", code, u)
+	if code := e.do("admin", "GET", "/api/favorites/stats", nil, &u); code != 200 || u.Enabled || len(u.Stats) != 0 {
+		t.Fatalf("snapshot: %d %+v", code, u)
 	}
 }
 
 func TestFavStatsOffMeansNoRequests(t *testing.T) {
 	e, hits := favStatsEnv(t)
 	var f struct{ ID int64 }
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, &f)
-	st := e.stream("viewer")
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, &f)
+	st := e.stream("admin")
 	defer st.cancel()
 	time.Sleep(700 * time.Millisecond)
 	if hits.Load() != 0 {
@@ -57,7 +54,7 @@ func TestFavStatsOffMeansNoRequests(t *testing.T) {
 	var s struct {
 		FavoritesScan bool `json:"favoritesScan"`
 	}
-	e.do("viewer", "GET", "/api/settings", nil, &s)
+	e.do("admin", "GET", "/api/settings", nil, &s)
 	if s.FavoritesScan {
 		t.Fatal("scan on by default")
 	}
@@ -65,15 +62,15 @@ func TestFavStatsOffMeansNoRequests(t *testing.T) {
 
 func TestFavStatsScanFlow(t *testing.T) {
 	e, hits := favStatsEnv(t)
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, nil)
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91"}, nil)           // not AllStar: never queried
-	e.do("op", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": localNode}, nil) // this station: never queried
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, nil)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91"}, nil)           // not AllStar: never queried
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": localNode}, nil) // this station: never queried
 
 	// Nobody watching: switching on sends nothing yet.
-	if code := e.do("op", "PUT", "/api/favorites/scan", map[string]any{"enabled": true}, nil); code != 200 {
+	if code := e.do("admin", "PUT", "/api/favorites/scan", map[string]any{"enabled": true}, nil); code != 200 {
 		t.Fatal(code)
 	}
-	if code := e.do("op", "PUT", "/api/favorites/scan", map[string]any{}, nil); code != 400 {
+	if code := e.do("admin", "PUT", "/api/favorites/scan", map[string]any{}, nil); code != 400 {
 		t.Fatalf("missing enabled: %d", code)
 	}
 	time.Sleep(500 * time.Millisecond)
@@ -81,7 +78,7 @@ func TestFavStatsScanFlow(t *testing.T) {
 		t.Fatal("polled without a viewer")
 	}
 
-	st := e.stream("viewer")
+	st := e.stream("admin")
 	defer st.cancel()
 	ev := st.wait(func(ev sseEvent) bool {
 		return ev.name == "favstats" && strings.Contains(ev.data, `"stats":{"2001"`)
@@ -99,19 +96,19 @@ func TestFavStatsScanFlow(t *testing.T) {
 	}
 	// Snapshot and settings agree; the favorites list itself never carries activity.
 	var snap favstats.Update
-	e.do("viewer", "GET", "/api/favorites/stats", nil, &snap)
+	e.do("admin", "GET", "/api/favorites/stats", nil, &snap)
 	if !snap.Enabled || len(snap.Stats) == 0 {
 		t.Fatalf("%+v", snap)
 	}
-	_, b, _ := e.raw("GET", "/api/favorites", nil, e.ck["viewer"], nil)
+	_, b, _ := e.raw("GET", "/api/favorites", nil, e.ck["admin"], nil)
 	if strings.Contains(string(b), "rxPct") {
 		t.Fatal("activity leaked into the favorites list")
 	}
 	// Off again: values are dropped and an event says so.
-	e.do("op", "PUT", "/api/favorites/scan", map[string]any{"enabled": false}, nil)
+	e.do("admin", "PUT", "/api/favorites/scan", map[string]any{"enabled": false}, nil)
 	st.wait(func(ev sseEvent) bool { return ev.name == "favstats" && strings.Contains(ev.data, `"enabled":false`) })
 	snap = favstats.Update{}
-	e.do("viewer", "GET", "/api/favorites/stats", nil, &snap)
+	e.do("admin", "GET", "/api/favorites/stats", nil, &snap)
 	if snap.Enabled || len(snap.Stats) != 0 {
 		t.Fatalf("%+v", snap)
 	}

@@ -953,3 +953,40 @@ func TestNetDroppedAndRxEvents(t *testing.T) {
 		t.Fatalf("netDropped %d after a mode change", n)
 	}
 }
+
+// TestLocalTransmissionIsATalker: a local station keying an analog radio
+// shows as a talker of the active mode under the station callsign (Via
+// "local") and lands in the last-heard list with its target and duration.
+func TestLocalTransmissionIsATalker(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	evs, stop := g.e.Subscribe()
+	defer stop()
+	g.r.SetCarrier(true)
+	g.step(10)
+	g.r.SetCarrier(false)
+	g.step(5)
+	var start, end *mode.Event
+	for len(evs) > 0 {
+		ev := <-evs
+		if ev.Kind != EventMode || ev.Mode == nil {
+			continue
+		}
+		switch ev.Mode.Kind {
+		case mode.EventTalkStart:
+			start = ev.Mode
+		case mode.EventTalkEnd:
+			end = ev.Mode
+		}
+	}
+	if start == nil || end == nil {
+		t.Fatalf("talk events start=%v end=%v, want both", start, end)
+	}
+	if tk := start.Talker; start.Mode != mode.BM || tk == nil || tk.Callsign != "N0CALL" || tk.Via != mode.ViaLocal || tk.Target != "91" {
+		t.Fatalf("start %+v talker %+v", start, start.Talker)
+	}
+	h := g.e.Heard(5)
+	if len(h) != 1 || h[0].Callsign != "N0CALL" || h[0].Via != mode.ViaLocal || h[0].Mode != mode.BM || h[0].Target != "91" || h[0].End.IsZero() || h[0].Duration <= 0 {
+		t.Fatalf("heard %+v", h)
+	}
+}

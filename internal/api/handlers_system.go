@@ -22,7 +22,7 @@ type SystemHost interface {
 	Network(ctx context.Context) (helper.NetStatus, error)
 }
 
-// systemRoutes registers the admin-only System tab endpoints. Every feature
+// systemRoutes registers the System tab endpoints. Every feature
 // has its own file with its own routes function; add one line here for a new
 // sub-section.
 func (s *Server) systemRoutes() {

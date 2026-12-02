@@ -62,7 +62,7 @@ func (s *Server) handleUpdatesApply(w http.ResponseWriter, r *http.Request, u st
 	writeJSON(w, http.StatusAccepted, info)
 }
 
-// handleUpdatesDevGet looks up a dev build by commit hash (admin only).
+// handleUpdatesDevGet looks up a dev build by commit hash.
 func (s *Server) handleUpdatesDevGet(w http.ResponseWriter, r *http.Request, _ store.User) {
 	commit, ok := updates.NormalizeDevCommit(r.URL.Query().Get("commit"))
 	if !ok {
@@ -81,7 +81,7 @@ func (s *Server) handleUpdatesDevGet(w http.ResponseWriter, r *http.Request, _ s
 	writeJSON(w, 200, info)
 }
 
-// handleUpdatesDevInstall installs a dev build by commit hash (admin only).
+// handleUpdatesDevInstall installs a dev build by commit hash.
 func (s *Server) handleUpdatesDevInstall(w http.ResponseWriter, r *http.Request, u store.User) {
 	var body struct {
 		Commit string `json:"commit"`
@@ -108,7 +108,7 @@ func (s *Server) handleUpdatesDevInstall(w http.ResponseWriter, r *http.Request,
 	writeJSON(w, http.StatusAccepted, info)
 }
 
-// handleUpdatesChannel switches the update channel (PUT, admin only).
+// handleUpdatesChannel switches the update channel (PUT).
 func (s *Server) handleUpdatesChannel(w http.ResponseWriter, r *http.Request, u store.User) {
 	var body struct {
 		Channel string `json:"channel"`
@@ -139,7 +139,7 @@ type Power interface {
 	Reboot(ctx context.Context) error
 }
 
-// UpdatesBadge is the admin-only SSE event "updates": counts only, never
+// UpdatesBadge is the SSE event "updates": counts only, never
 // package names.
 type UpdatesBadge struct {
 	Nodespot        bool   `json:"nodespot"`
@@ -162,9 +162,9 @@ func (s *Server) updatesBadge() UpdatesBadge {
 	return b
 }
 
-// broadcastUpdates sends the badge counts to admin clients only.
+// broadcastUpdates sends the badge counts to every client.
 func (s *Server) broadcastUpdates() {
-	s.hub.broadcast(sseMsg{admin: frame("updates", s.updatesBadge())})
+	s.hub.broadcast(sseMsg{all: frame("updates", s.updatesBadge())})
 }
 
 func (s *Server) osManager(w http.ResponseWriter) *updates.OSManager {

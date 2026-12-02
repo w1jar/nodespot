@@ -61,7 +61,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	e := hostListsEnv(t, false)
 
 	var st statusDoc
-	if c := e.do("op", "GET", "/api/hostlists/status", nil, &st); c != 200 {
+	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 {
 		t.Fatalf("status: %d", c)
 	}
 	if len(st.Lists) != 7 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
@@ -69,7 +69,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	}
 
 	// The DMR list is not there yet: the pickers get 503.
-	if c, code := e.errCode("op", "GET", "/api/hostlists?mode=bm", nil); c != 503 || code != "hostlists_unavailable" {
+	if c, code := e.errCode("admin", "GET", "/api/hostlists?mode=bm", nil); c != 503 || code != "hostlists_unavailable" {
 		t.Fatalf("bm before refresh: %d %q", c, code)
 	}
 
@@ -93,10 +93,10 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 
 	// The BrandMeister and other-master pickers.
 	var bm, other hostlists.List
-	if c := e.do("op", "GET", "/api/hostlists?mode=bm", nil, &bm); c != 200 || len(bm.Items) != 2 || bm.Items[0].Name != "2001 – Test Land" || bm.Items[1].Value != "192.0.2.10" || bm.Items[1].Port != 0 {
+	if c := e.do("admin", "GET", "/api/hostlists?mode=bm", nil, &bm); c != 200 || len(bm.Items) != 2 || bm.Items[0].Name != "2001 – Test Land" || bm.Items[1].Value != "192.0.2.10" || bm.Items[1].Port != 0 {
 		t.Fatalf("bm: %d %+v", c, bm)
 	}
-	if c := e.do("op", "GET", "/api/hostlists?mode=dmr-other", nil, &other); c != 200 || len(other.Items) != 1 || other.Items[0].Value != "192.0.2.13" || other.Items[0].Port != 55555 || other.Items[0].Password != "secret" {
+	if c := e.do("admin", "GET", "/api/hostlists?mode=dmr-other", nil, &other); c != 200 || len(other.Items) != 1 || other.Items[0].Value != "192.0.2.13" || other.Items[0].Port != 55555 || other.Items[0].Password != "secret" {
 		t.Fatalf("other: %d %+v", c, other)
 	}
 }
@@ -112,18 +112,15 @@ func TestHostListsRefreshFailureIsNotARefusal(t *testing.T) {
 	}
 }
 
-func TestHostListsRoles(t *testing.T) {
+func TestHostListsRequireLogin(t *testing.T) {
 	e := hostListsEnv(t, false)
-	expectErr(t, e, "viewer", "GET", "/api/hostlists/status", nil, 403, "forbidden")
-	expectErr(t, e, "op", "POST", "/api/hostlists/refresh", nil, 403, "forbidden")
-	expectErr(t, e, "viewer", "POST", "/api/hostlists/refresh", nil, 403, "forbidden")
 	expectErr(t, e, "", "GET", "/api/hostlists/status", nil, 401, "unauthorized")
 }
 
 func TestHostListsStatusWithoutManager(t *testing.T) {
 	e := newEnv(t, opts{})
 	var st statusDoc
-	if c := e.do("op", "GET", "/api/hostlists/status", nil, &st); c != 200 || st.Lists == nil || len(st.Lists) != 0 {
+	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 || st.Lists == nil || len(st.Lists) != 0 {
 		t.Fatalf("status: %d %+v", c, st)
 	}
 	expectErr(t, e, "admin", "POST", "/api/hostlists/refresh", nil, 503, "hostlists_unavailable")
@@ -134,23 +131,23 @@ func TestHostListsStatusWithoutManager(t *testing.T) {
 func TestConnectWithEmptyHostList(t *testing.T) {
 	e := hostListsEnv(t, false)
 	var n api.NodeJSON
-	if c := e.do("op", "POST", "/api/select", map[string]string{"mode": "ysf"}, &n); c != 200 {
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "ysf"}, &n); c != 200 {
 		t.Fatalf("select: %d", c)
 	}
 	var er struct{ Error, Code string }
-	c := e.do("op", "POST", "/api/connect", map[string]string{"target": "00001"}, &er)
+	c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "00001"}, &er)
 	if c != 409 || er.Code != "hostlist_empty" || er.Error != "The YSF list hasn't downloaded yet; trying now. Try again in a moment." {
 		t.Fatalf("connect: %d %+v", c, er)
 	}
 	// a literal host:port needs no list
-	if c := e.do("op", "POST", "/api/connect", map[string]string{"target": "192.0.2.50:42000"}, &n); c != 200 {
+	if c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "192.0.2.50:42000"}, &n); c != 200 {
 		t.Fatalf("host:port: %d", c)
 	}
 	// the background download fills the list; the admin's button is not blocked
 	deadline := time.Now().Add(10 * time.Second)
 	var st statusDoc
 	for time.Now().Before(deadline) {
-		e.do("op", "GET", "/api/hostlists/status", nil, &st)
+		e.do("admin", "GET", "/api/hostlists/status", nil, &st)
 		if st.Lists["ysf"].Entries == 1 {
 			break
 		}
@@ -159,7 +156,7 @@ func TestConnectWithEmptyHostList(t *testing.T) {
 	if st.Lists["ysf"].Entries != 1 || st.NextManual != "" {
 		t.Fatalf("after: %+v", st)
 	}
-	if c := e.do("op", "POST", "/api/connect", map[string]string{"target": "00001"}, &n); c != 200 {
+	if c := e.do("admin", "POST", "/api/connect", map[string]string{"target": "00001"}, &n); c != 200 {
 		t.Fatalf("connect after download: %d", c)
 	}
 }

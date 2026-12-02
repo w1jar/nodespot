@@ -66,14 +66,14 @@ func TestLoginSessionAndLimit(t *testing.T) {
 	s.Now = func() time.Time { return now }
 	s.Limiter.Now = s.Now
 	h, _ := HashPassword("password123")
-	s.Store.CreateUser("alice", h, store.RoleOperator)
+	s.Store.CreateUser("alice", h)
 
 	tok, u, err := s.Login("1.2.3.4", "Alice", "password123")
 	if err != nil || u.Username != "alice" || u.PWHash != "" {
 		t.Fatal(err, u)
 	}
 	got, err := s.Validate(tok)
-	if err != nil || got.Role != store.RoleOperator {
+	if err != nil || got.Username != "alice" {
 		t.Fatal(err)
 	}
 	// token itself must not be stored
@@ -157,7 +157,7 @@ func TestSetupFlow(t *testing.T) {
 		t.Fatal("short password accepted")
 	}
 	tok, u, err := s.CompleteSetup("1.1.1.1", strings.ToLower(code), "admin", "password123")
-	if err != nil || u.Role != store.RoleAdmin || tok == "" {
+	if err != nil || u.Username != "admin" || tok == "" {
 		t.Fatal(err, u)
 	}
 	if _, err := os.Stat(p); !os.IsNotExist(err) {
@@ -327,7 +327,7 @@ func TestSetupCodeRemovedWhenUserExists(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Store.CreateUser("admin", hash, store.RoleAdmin); err != nil {
+	if _, err := s.Store.CreateUser("admin", hash); err != nil {
 		t.Fatal(err)
 	}
 	code, err := s.EnsureSetupCode()

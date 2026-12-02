@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { app, canOperate, clock, setSchedulesEnabled } from '../lib/store.svelte';
+  import { app, clock, setSchedulesEnabled } from '../lib/store.svelte';
   import { toastError } from '../lib/toast.svelte';
   import { cancelText, countdown, evLabel, fmtAt, nodeParts } from '../lib/schedules';
   import Toggle from './Toggle.svelte';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 
-  const op = $derived(canOperate());
   const snap = $derived(app.schedules);
   const next = $derived(snap?.upcoming[0]);
   const running = $derived.by(() => {
@@ -26,11 +25,7 @@
     {#if snap.schedules.length === 0}
       <span class="text-muted">No schedules</span>
     {:else}
-      {#if op}
-        <span class="inline-flex items-center gap-1.5"><Toggle checked={snap.enabled} disabled={busy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggle} /><span class={snap.enabled ? 'text-ok' : 'text-warn'}>{snap.enabled ? 'Active' : 'Paused'}</span></span>
-      {:else}
-        <span class="font-medium {snap.enabled ? 'text-ok' : 'text-warn'}">{snap.enabled ? 'Active' : 'Paused'}</span>
-      {/if}
+      <span class="inline-flex items-center gap-1.5"><Toggle checked={snap.enabled} disabled={busy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggle} /><span class={snap.enabled ? 'text-ok' : 'text-warn'}>{snap.enabled ? 'Active' : 'Paused'}</span></span>
       {#if !snap.enabled && snap.resumeAt}
         <span class="text-warn">Paused until midnight{snap.pausedReason ? ` (${snap.pausedReason})` : ''}</span>
       {:else if !snap.enabled && snap.pausedReason}

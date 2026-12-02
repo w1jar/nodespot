@@ -1,5 +1,5 @@
 // Package auth implements password hashing, sessions, login rate limiting,
-// the first-run setup code, and HTTP middleware (session, roles, CSRF).
+// the first-run setup code, and HTTP middleware (session, CSRF).
 package auth
 
 import (

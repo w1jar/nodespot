@@ -67,7 +67,7 @@ func TestAdminCreateFirstUserRemovesSetupCode(t *testing.T) {
 		t.Fatal("setup still needed after create")
 	}
 	u, err := st.UserByName("admin")
-	if err != nil || u.Role != store.RoleAdmin {
+	if err != nil {
 		t.Fatal(u, err)
 	}
 	if ok, _ := auth.VerifyPassword("hunter2hunter2", u.PWHash); !ok {
@@ -80,18 +80,25 @@ func TestAdminCreateFirstUserRemovesSetupCode(t *testing.T) {
 
 func TestAdminCreateOptionsAndDuplicate(t *testing.T) {
 	r := newRig(t)
-	if code, out, e := r.run("longenough1\nlongenough1\n", "create", "--username", "Bob", "--role", "viewer"); code != 0 || !strings.Contains(out, "viewer") {
-		t.Fatal(code, out, e)
-	}
-	code, _, e := r.run("longenough1\nlongenough1\n", "create", "--username", "bob")
-	if code != 1 || !strings.Contains(e, "already exists") {
-		t.Fatalf("duplicate: %d %q", code, e)
-	}
-	if code, _, _ := r.run("", "create", "--role", "root"); code != 2 {
-		t.Fatalf("bad role exit %d", code)
-	}
 	if code, _, e := r.run("longenough1\nlongenough1\n", "create", "--username", "bad name"); code != 1 || !strings.Contains(e, "username") {
 		t.Fatal(code, e)
+	}
+	if code, out, e := r.run("longenough1\nlongenough1\n", "create", "--username", "Bob"); code != 0 || !strings.Contains(out, "Bob") {
+		t.Fatal(code, out, e)
+	}
+	// A node has one account: a second one is refused, whatever its name.
+	for _, name := range []string{"bob", "carol"} {
+		code, _, e := r.run("longenough1\nlongenough1\n", "create", "--username", name)
+		if code != 1 || !strings.Contains(e, "exists already") {
+			t.Fatalf("second account %s: %d %q", name, code, e)
+		}
+	}
+	if n, _ := r.store().CountUsers(); n != 1 {
+		t.Fatal("users", n)
+	}
+	// The role option is gone.
+	if code, _, _ := r.run("", "create", "--role", "viewer"); code != 2 {
+		t.Fatalf("--role exit %d", code)
 	}
 }
 
@@ -166,16 +173,15 @@ func TestAdminResetPassword(t *testing.T) {
 
 func TestAdminList(t *testing.T) {
 	r := newRig(t)
-	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "No users") {
+	if code, out, _ := r.run("", "list"); code != 0 || !strings.Contains(out, "No account") {
 		t.Fatal(code, out)
 	}
 	if code, out, _ := r.run("", "list", "--quiet"); code != exitNoUsers || out != "" {
 		t.Fatal(code, out)
 	}
 	r.run("longenough1\nlongenough1\n", "create", "--username", "alice")
-	r.run("longenough1\nlongenough1\n", "create", "--username", "bob", "--role", "operator")
 	code, out, _ := r.run("", "list")
-	if code != 0 || !strings.Contains(out, "alice") || !strings.Contains(out, "operator") || !strings.Contains(out, "USERNAME") {
+	if code != 0 || !strings.Contains(out, "alice") || strings.Contains(out, "ROLE") || !strings.Contains(out, "USERNAME") {
 		t.Fatal(code, out)
 	}
 	if code, out, _ := r.run("", "list", "-q"); code != 0 || out != "" {

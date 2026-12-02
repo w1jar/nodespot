@@ -231,16 +231,13 @@ func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {
 
 type handlerFunc func(w http.ResponseWriter, r *http.Request, u store.User)
 
-// authed wraps a handler with session auth and a minimum role.
-func (s *Server) authed(min string, h handlerFunc) http.HandlerFunc {
+// authed wraps a handler with session auth: the node has one account with
+// full access, so being signed in is the only requirement.
+func (s *Server) authed(h handlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		u, ok := s.d.Auth.Authenticate(r)
 		if !ok {
 			writeErr(w, http.StatusUnauthorized, "unauthorized", "authentication required")
-			return
-		}
-		if auth.RoleRank(u.Role) < auth.RoleRank(min) {
-			writeErr(w, http.StatusForbidden, "forbidden", "insufficient permissions")
 			return
 		}
 		h(w, r, u)
@@ -256,56 +253,51 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/setup", s.handleSetupPost)
 	m.HandleFunc("POST /api/login", s.handleLogin)
 	m.HandleFunc("POST /api/logout", s.handleLogout)
-	m.HandleFunc("GET /api/session", s.authed(store.RoleViewer, s.handleSession))
-	m.HandleFunc("POST /api/password", s.authed(store.RoleViewer, s.handlePassword))
-	// users
-	m.HandleFunc("GET /api/users", s.authed(store.RoleAdmin, s.handleUsersList))
-	m.HandleFunc("POST /api/users", s.authed(store.RoleAdmin, s.handleUsersCreate))
-	m.HandleFunc("PUT /api/users/{id}", s.authed(store.RoleAdmin, s.handleUsersUpdate))
-	m.HandleFunc("DELETE /api/users/{id}", s.authed(store.RoleAdmin, s.handleUsersDelete))
+	m.HandleFunc("GET /api/session", s.authed(s.handleSession))
+	m.HandleFunc("POST /api/password", s.authed(s.handlePassword))
 	// the node: status, modes, station, the link, last heard, the radio
 	s.nodeRoutes()
 	// favorites
-	m.HandleFunc("GET /api/favorites", s.authed(store.RoleViewer, s.handleFavList))
-	m.HandleFunc("GET /api/favorites/stats", s.authed(store.RoleViewer, s.handleFavStats))
-	m.HandleFunc("PUT /api/favorites/scan", s.authed(store.RoleOperator, s.handleFavScan))
-	m.HandleFunc("POST /api/favorites", s.authed(store.RoleOperator, s.handleFavCreate))
-	m.HandleFunc("POST /api/favorites/reorder", s.authed(store.RoleOperator, s.handleFavReorder))
-	m.HandleFunc("PUT /api/favorites/{id}", s.authed(store.RoleOperator, s.handleFavUpdate))
-	m.HandleFunc("DELETE /api/favorites/{id}", s.authed(store.RoleOperator, s.handleFavDelete))
+	m.HandleFunc("GET /api/favorites", s.authed(s.handleFavList))
+	m.HandleFunc("GET /api/favorites/stats", s.authed(s.handleFavStats))
+	m.HandleFunc("PUT /api/favorites/scan", s.authed(s.handleFavScan))
+	m.HandleFunc("POST /api/favorites", s.authed(s.handleFavCreate))
+	m.HandleFunc("POST /api/favorites/reorder", s.authed(s.handleFavReorder))
+	m.HandleFunc("PUT /api/favorites/{id}", s.authed(s.handleFavUpdate))
+	m.HandleFunc("DELETE /api/favorites/{id}", s.authed(s.handleFavDelete))
 	// schedules
-	m.HandleFunc("GET /api/schedules", s.authed(store.RoleViewer, s.handleSchedList))
-	m.HandleFunc("POST /api/schedules", s.authed(store.RoleOperator, s.handleSchedCreate))
-	m.HandleFunc("PUT /api/schedules/enabled", s.authed(store.RoleOperator, s.handleSchedEnabled))
-	m.HandleFunc("PUT /api/schedules/settings", s.authed(store.RoleOperator, s.handleSchedSettings))
-	m.HandleFunc("PUT /api/schedules/{id}", s.authed(store.RoleOperator, s.handleSchedUpdate))
-	m.HandleFunc("DELETE /api/schedules/{id}", s.authed(store.RoleOperator, s.handleSchedDelete))
+	m.HandleFunc("GET /api/schedules", s.authed(s.handleSchedList))
+	m.HandleFunc("POST /api/schedules", s.authed(s.handleSchedCreate))
+	m.HandleFunc("PUT /api/schedules/enabled", s.authed(s.handleSchedEnabled))
+	m.HandleFunc("PUT /api/schedules/settings", s.authed(s.handleSchedSettings))
+	m.HandleFunc("PUT /api/schedules/{id}", s.authed(s.handleSchedUpdate))
+	m.HandleFunc("DELETE /api/schedules/{id}", s.authed(s.handleSchedDelete))
 	// settings
-	m.HandleFunc("GET /api/settings", s.authed(store.RoleViewer, s.handleSettingsGet))
-	m.HandleFunc("PUT /api/settings/hidden-modes", s.authed(store.RoleAdmin, s.handleHiddenModesPut))
+	m.HandleFunc("GET /api/settings", s.authed(s.handleSettingsGet))
+	m.HandleFunc("PUT /api/settings/hidden-modes", s.authed(s.handleHiddenModesPut))
 	// lookup, nodelist, system, events
-	m.HandleFunc("GET /api/lookup/{node}", s.authed(store.RoleViewer, s.handleLookup))
-	m.HandleFunc("GET /api/lookup", s.authed(store.RoleViewer, s.handleSearch))
-	m.HandleFunc("GET /api/echolink/search", s.authed(store.RoleViewer, s.handleEchoLinkSearch))
-	m.HandleFunc("GET /api/nodelist", s.authed(store.RoleViewer, s.handleNodelist))
-	m.HandleFunc("POST /api/nodelist/refresh", s.authed(store.RoleAdmin, s.handleNodelistRefresh))
-	m.HandleFunc("GET /api/system", s.authed(store.RoleViewer, s.handleSystem))
-	m.HandleFunc("GET /api/about", s.authed(store.RoleViewer, s.handleAbout))
-	m.HandleFunc("GET /api/diagnostics", s.authed(store.RoleAdmin, s.handleDiagnostics))
+	m.HandleFunc("GET /api/lookup/{node}", s.authed(s.handleLookup))
+	m.HandleFunc("GET /api/lookup", s.authed(s.handleSearch))
+	m.HandleFunc("GET /api/echolink/search", s.authed(s.handleEchoLinkSearch))
+	m.HandleFunc("GET /api/nodelist", s.authed(s.handleNodelist))
+	m.HandleFunc("POST /api/nodelist/refresh", s.authed(s.handleNodelistRefresh))
+	m.HandleFunc("GET /api/system", s.authed(s.handleSystem))
+	m.HandleFunc("GET /api/about", s.authed(s.handleAbout))
+	m.HandleFunc("GET /api/diagnostics", s.authed(s.handleDiagnostics))
 	s.backupRoutes()
 	s.nowCallingRoutes()
 	s.systemRoutes()
-	m.HandleFunc("GET /api/updates", s.authed(store.RoleAdmin, s.handleUpdatesGet))
-	m.HandleFunc("POST /api/updates/check", s.authed(store.RoleAdmin, s.handleUpdatesCheck))
-	m.HandleFunc("POST /api/updates/apply", s.authed(store.RoleAdmin, s.handleUpdatesApply))
-	m.HandleFunc("GET /api/updates/dev", s.authed(store.RoleAdmin, s.handleUpdatesDevGet))
-	m.HandleFunc("POST /api/updates/dev", s.authed(store.RoleAdmin, s.handleUpdatesDevInstall))
-	m.HandleFunc("PUT /api/updates/channel", s.authed(store.RoleAdmin, s.handleUpdatesChannel))
-	m.HandleFunc("POST /api/updates/os/check", s.authed(store.RoleAdmin, s.handleOSCheck))
-	m.HandleFunc("POST /api/updates/os/apply", s.authed(store.RoleAdmin, s.handleOSApply))
-	m.HandleFunc("POST /api/system/reboot", s.authed(store.RoleAdmin, s.handleReboot))
-	m.HandleFunc("POST /api/system/restart-nodespot", s.authed(store.RoleAdmin, s.handleRestartNodespot))
-	m.HandleFunc("GET /api/events", s.authed(store.RoleViewer, s.handleEvents))
+	m.HandleFunc("GET /api/updates", s.authed(s.handleUpdatesGet))
+	m.HandleFunc("POST /api/updates/check", s.authed(s.handleUpdatesCheck))
+	m.HandleFunc("POST /api/updates/apply", s.authed(s.handleUpdatesApply))
+	m.HandleFunc("GET /api/updates/dev", s.authed(s.handleUpdatesDevGet))
+	m.HandleFunc("POST /api/updates/dev", s.authed(s.handleUpdatesDevInstall))
+	m.HandleFunc("PUT /api/updates/channel", s.authed(s.handleUpdatesChannel))
+	m.HandleFunc("POST /api/updates/os/check", s.authed(s.handleOSCheck))
+	m.HandleFunc("POST /api/updates/os/apply", s.authed(s.handleOSApply))
+	m.HandleFunc("POST /api/system/reboot", s.authed(s.handleReboot))
+	m.HandleFunc("POST /api/system/restart-nodespot", s.authed(s.handleRestartNodespot))
+	m.HandleFunc("GET /api/events", s.authed(s.handleEvents))
 	m.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})

@@ -12,7 +12,7 @@ import (
 func TestAbout(t *testing.T) {
 	e := newEnv(t, opts{})
 	expectErr(t, e, "", "GET", "/api/about", nil, 401, "unauthorized")
-	for _, role := range []string{"admin", "op", "viewer"} {
+	for _, role := range []string{"admin"} {
 		var a struct {
 			Version     string `json:"version"`
 			NodeRunning bool   `json:"nodeRunning"`
@@ -46,9 +46,6 @@ func TestDiagnostics(t *testing.T) {
 	e.srv.AddSecret("late-resolved-secret")
 	ring.Write([]byte("oops late-resolved-secret\n"))
 
-	for _, role := range []string{"op", "viewer"} {
-		expectErr(t, e, role, "GET", "/api/diagnostics", nil, 403, "forbidden")
-	}
 	expectErr(t, e, "", "GET", "/api/diagnostics", nil, 401, "unauthorized")
 
 	code, body, hdr := e.raw("GET", "/api/diagnostics", nil, e.ck["admin"], nil)

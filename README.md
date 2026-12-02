@@ -21,11 +21,11 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
-- **Radio tune** (administrators): receive and transmit levels and the SA818 channel, tones, squelch and filters.
-- **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, nodespot users, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
-- **Settings** (administrators; the Settings item in the top bar, with Station, Radio, Caller lookup, Access, System, Maintenance, About and Account; mode settings are no longer here, they are on the Modes page): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
+- **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
+- **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
+- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are on the Modes page): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the nodespot database are never included. Read it before posting it publicly.
-- **Users and roles**: admin, operator and viewer, with rate-limited login and CSRF protection.
+- **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
 - **Built-in bug reporting**: Settings, About has a prefilled issue form, and Settings, Maintenance, Diagnostics has a diagnostics download that removes private data.
 - Light and dark themes, works on phones and tablets.
@@ -111,13 +111,13 @@ It uses the same code as the Modes page (`nodespot-helper vocoder-install --wait
 
 ### First login
 
-The installer ends by printing a one-time setup link (`http://<your-node>:8080/#/setup?code=...`, with your port if you chose another). Open it to create the administrator, or to restore a backup from an existing node. Lost the link? Run `sudo nodespot admin setup-code`, or create the admin in the terminal with `sudo nodespot admin create`. Then log in at `http://<your-node>:8080`. Forgot the password? Run:
+The installer ends by printing a one-time setup link (`http://<your-node>:8080/#/setup?code=...`, with your port if you chose another). Open it to create the account, or to restore a backup from an existing node. Lost the link? Run `sudo nodespot admin setup-code`, or create the account in the terminal with `sudo nodespot admin create`. Then log in at `http://<your-node>:8080`. Forgot the password? Run:
 
 ```sh
 sudo nodespot admin reset-password <user>
 ```
 
-`sudo nodespot admin list` shows the accounts.
+`sudo nodespot admin list` shows the account.
 
 ### Web port
 
@@ -131,7 +131,7 @@ The installer writes it to `listen` in `/etc/nodespot/nodespot.conf` (`listen = 
 
 #### Port 80
 
-Administrators can move nodespot to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if Apache runs, turn it off first in **Settings, System, ASL web services**. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts nodespot. The page shows the new address; open it within 60 seconds to confirm. If you do not, nodespot goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it. While nodespot is on port 80, Apache cannot be turned back on.
+You can move nodespot to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if Apache runs, turn it off first in **Settings, System, ASL web services**. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts nodespot. The page shows the new address; open it within 60 seconds to confirm. If you do not, nodespot goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it. While nodespot is on port 80, Apache cannot be turned back on.
 
 #### Port 80 and the other ASL web services at install (`NODESPOT_TAKEOVER`)
 
@@ -200,21 +200,21 @@ On the **DV** page, the Digital Modes card shows the bridge node and its link, h
 
 Either of:
 
-- **Settings, System, Updates** in the web page (administrators): *Check now*, then *Update*. Links are not affected; the page reconnects by itself.
+- **Settings, System, Updates** in the web page: *Check now*, then *Update*. Links are not affected; the page reconnects by itself.
 - `sudo apt update && sudo apt upgrade`
 
 ## Terminal
 
-**Settings, System, Terminal** (administrators, off by default): a Linux login prompt in the browser, using xterm.js. Turn it on in that section, then *Connect* and log in with a Linux account name and password; no root shell is handed out. It closes after 15 minutes without typing, two sessions at most; the audit log records when it was used, never what was typed.
+**Settings, System, Terminal** (off by default): a Linux login prompt in the browser, using xterm.js. Turn it on in that section, then *Connect* and log in with a Linux account name and password; no root shell is handed out. It closes after 15 minutes without typing, two sessions at most; the audit log records when it was used, never what was typed.
 
 ## WiFi
 
-**Settings, System, WiFi** (administrators): scan, add a network (with or without a password), remove one, reorder the saved networks, connect now. If the node has no network for 3 minutes and no Ethernet cable, it opens an unprotected setup network called `nodespot-<hostname>`; join it and open `http://10.42.0.1:<port>`. It switches off when a saved network connects. Use it only to set up WiFi, because others nearby can see what you type. Administrators can turn it off there. It needs NetworkManager and a WiFi device.
+**Settings, System, WiFi**: scan, add a network (with or without a password), remove one, reorder the saved networks, connect now. If the node has no network for 3 minutes and no Ethernet cable, it opens an unprotected setup network called `nodespot-<hostname>`; join it and open `http://10.42.0.1:<port>`. It switches off when a saved network connects. Use it only to set up WiFi, because others nearby can see what you type. Administrators can turn it off there. It needs NetworkManager and a WiFi device.
 
 ## Uninstall
 
 ```sh
-sudo apt remove nodespot     # keeps users and favorites in /var/lib/nodespot
+sudo apt remove nodespot     # keeps the account and favorites in /var/lib/nodespot
 sudo apt purge nodespot      # also deletes them
 ```
 
@@ -226,7 +226,7 @@ Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template
 
 Add logs if you can, either of:
 
-- the diagnostics file: **Settings, Maintenance, Diagnostics** (administrators). It lists versions, system and node state, configuration and the recent server log. IP addresses, passwords and secrets, email addresses and other stations' callsigns are removed automatically, but please read it before you attach it;
+- the diagnostics file: **Settings, Maintenance, Diagnostics**. It lists versions, system and node state, configuration and the recent server log. IP addresses, passwords and secrets, email addresses and other stations' callsigns are removed automatically, but please read it before you attach it;
 - `journalctl -u nodespot -n 100 --no-pager`
 
 Never paste passwords or other private data into an issue. Feature ideas are welcome too: [request a feature](https://github.com/w1jar/nodespot/issues/new?template=feature_request.yml).
@@ -263,7 +263,7 @@ cd web && npm run dev:mock   # UI dev server with a mock API
 
 Layout: `cmd/` (binaries), `internal/` (packages: `astconf`, `ami`, `rpt`, `api`, `auth`, `store`, `updates`, `helper`, ...), `web/` (UI), `packaging/` (nfpm config, systemd units, `install.sh`, `publish-apt.sh`), `docs/` (design, API and handover notes), `tools/`.
 
-Read [docs/HANDOVER.md](docs/HANDOVER.md) first, then [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred).
+Known problems and workarounds: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md). Read [docs/HANDOVER.md](docs/HANDOVER.md) first, then [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred).
 
 ### Releasing
 

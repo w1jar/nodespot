@@ -472,7 +472,7 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 </div>
 <p class="note">Run this on the node (over SSH or in a terminal). It works on plain Debian 12/13 or Raspberry Pi OS Lite (64-bit; on a Raspberry Pi Zero W or another 32-bit board it is a hotspot and network node, with no software vocoder and no analog radio audio). nodespot runs its own node: it does not need AllStarLink 3 or Asterisk.</p>
 <p class="note warn">On a freshly flashed card, wait for its first-boot setup to finish before you install. The installer checks this.</p>
-<p class="note">At the end the installer prints a one-time setup link. Open it to create the administrator or to restore a backup from an existing node. <code>sudo nodespot admin setup-code</code> shows the code again.</p>
+<p class="note">At the end the installer prints a one-time setup link. Open it to create the account or to restore a backup from an existing node. <code>sudo nodespot admin setup-code</code> shows the code again.</p>
 </section>
 
 <section class="card" aria-labelledby="h-opts">

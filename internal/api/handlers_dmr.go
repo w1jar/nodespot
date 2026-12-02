@@ -17,8 +17,8 @@ const dmrMaxGroup = 16777215
 
 func (s *Server) dmrRoutes() {
 	m := s.mux
-	m.HandleFunc("POST /api/dmr/static", s.authed(store.RoleAdmin, s.handleDMRAddStatic))
-	m.HandleFunc("DELETE /api/dmr/static/{slot}/{group}", s.authed(store.RoleAdmin, s.handleDMRRemoveStatic))
+	m.HandleFunc("POST /api/dmr/static", s.authed(s.handleDMRAddStatic))
+	m.HandleFunc("DELETE /api/dmr/static/{slot}/{group}", s.authed(s.handleDMRRemoveStatic))
 }
 
 func checkDMRStatic(w http.ResponseWriter, slot, group int) bool {
