@@ -552,3 +552,19 @@ export interface BMState {
   deviceId?: number; duplex: boolean; simplexSlot: number; info?: BMInfo; subscriptions: BMSubscription[];
   keySet: boolean; fetchedAt?: string; error?: string;
 }
+
+/** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes and prefixes are mode names. */
+export interface DialPlan {
+  modeSwitch?: boolean; /** Say the new mode's name on the air after a switch; omitted is on. */ announce?: boolean; switchIds?: number[]; unlinkTg?: number;
+  codes?: Record<string, number>; prefixes?: Record<string, number>;
+}
+/** One row of the dial plan with the effective numbers. digits is the width of the number dialed after the prefix, 0 for a mode that is not dialed. */
+export interface DialPlanRow { mode: string; title: string; code: number; defaultCode: number; digits: number; prefix: number }
+export interface DialPlanInfo {
+  plan: DialPlan; modeSwitch: boolean; /** The effective "Announce mode changes" setting. */ announce: boolean; unlinkTg: number;
+  /** The station's own DMR ID, always allowed to switch (0: not set). */
+  stationId: number;
+  /** True when the hat runs DMR: the plan has an effect only then. */
+  dmr: boolean;
+  modes: DialPlanRow[];
+}

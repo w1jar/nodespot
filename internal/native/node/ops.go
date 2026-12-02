@@ -563,10 +563,12 @@ func (e *Engine) Reload(ctx context.Context) error {
 	e.cfg = c.Clone()
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.publishDial(c)
 	e.applyModemTimers(c)
 	if same {
 		return nil
 	}
+	e.syncRF(e.activeInstance()) // a changed dial plan reaches the active mode's radio link
 	e.applyModes(c)
 	var errs []error
 	if !reflect.DeepEqual(oldRadio, c.Station.Radio) {

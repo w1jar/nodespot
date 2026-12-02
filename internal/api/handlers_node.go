@@ -33,6 +33,8 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("DELETE /api/modes/{mode}", s.authed(store.RoleAdmin, s.handleModeDelete))
 	m.HandleFunc("GET /api/station", s.authed(store.RoleAdmin, s.handleStationGet))
 	m.HandleFunc("PUT /api/station", s.authed(store.RoleAdmin, s.handleStationPut))
+	m.HandleFunc("GET /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanGet))
+	m.HandleFunc("PUT /api/dialplan", s.authed(store.RoleAdmin, s.handleDialPlanPut))
 	m.HandleFunc("POST /api/select", s.authed(store.RoleOperator, s.handleSelect))
 	m.HandleFunc("POST /api/connect", s.authed(store.RoleOperator, s.handleConnect))
 	m.HandleFunc("POST /api/disconnect", s.authed(store.RoleOperator, s.handleDisconnect))
@@ -776,4 +778,54 @@ func (s *Server) handleHostListsRefresh(w http.ResponseWriter, r *http.Request, 
 	}
 	s.audit(u, "hostlists.refresh", detail)
 	writeJSON(w, 200, s.hostListsStatus())
+}
+
+// handleDialPlanGet serves the DMR dial plan: what is saved, the effective
+// numbers of every mode, and the station's own ID.
+func (s *Server) handleDialPlanGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	info, err := s.d.Node.DialPlan(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, info)
+}
+
+// handleDialPlanPut checks and saves the dial plan. A plan with problems is
+// refused with 400 and a "fields" map from the field ("unlinkTg",
+// "switchIds", "codes.<mode>", "prefixes.<mode>") to its message, so the card
+// can show each one on its row.
+func (s *Server) handleDialPlanPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	var in mode.DialPlan
+	if !decode(w, r, &in, false) {
+		return
+	}
+	in = in.Compact()
+	if errs := in.Validate(); len(errs) > 0 {
+		fields := make(map[string]string, len(errs))
+		for _, e := range errs {
+			if _, dup := fields[e.Field]; !dup {
+				fields[e.Field] = e.Msg
+			}
+		}
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": errs[0].Msg, "code": "invalid", "fields": fields})
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	info, err := s.d.Node.SaveDialPlan(ctx, in)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "dialplan.save", nil)
+	writeJSON(w, 200, info)
 }

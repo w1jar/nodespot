@@ -30,6 +30,11 @@ type Config struct {
 	Version int                      `json:"version"`
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
+	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
+	// that switch modes, dial prefixes and the unlink talkgroup. Empty is the
+	// default plan. Saved dial prefixes and unlink talkgroups of the older
+	// per-mode settings are moved here when the config is loaded.
+	DialPlan mode.DialPlan `json:"dialPlan,omitzero"`
 }
 
 // Station is everything about the station that is not a mode.
@@ -553,6 +558,10 @@ func (c *Config) Normalize() {
 			c.Modes[nk] = s
 		}
 	}
+	// The per-mode DMR dial prefix and unlink talkgroup of earlier builds are
+	// node-wide now: carried over once, so nothing changes on the air.
+	c.DialPlan.MigrateLegacy(c.Modes)
+	c.DialPlan = c.DialPlan.Compact()
 }
 
 // Validate checks the config and reports every problem in plain words.
@@ -649,6 +658,9 @@ func (c *Config) Validate() error {
 		if _, ok := mode.Lookup(st.Active.Mode); !ok {
 			errs = append(errs, fmt.Errorf("active mode %q is not a known mode", st.Active.Mode))
 		}
+	}
+	for _, e := range c.DialPlan.Validate() {
+		errs = append(errs, fmt.Errorf("dial plan: %w", e))
 	}
 	names := make([]string, 0, len(c.Modes))
 	for n := range c.Modes {

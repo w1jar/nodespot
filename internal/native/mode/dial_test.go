@@ -106,34 +106,6 @@ func TestParseUnlinkTG(t *testing.T) {
 	}
 }
 
-func TestDMRRadioDefaultsAndSettings(t *testing.T) {
-	for _, name := range []string{YSF, NXDN, AllStar, EchoLink, P25, M17} {
-		if p, u := DMRRadio(name, Settings{}); p != DefaultDialPrefix || u != DefaultUnlinkTG {
-			t.Errorf("%s defaults %d %d", name, p, u)
-		}
-		s := Settings{Values: map[string]string{KeyDMRDialPrefix: "9", KeyDMRUnlinkTG: "4100"}}
-		if p, u := DMRRadio(name, s); p != 9 || u != 4100 {
-			t.Errorf("%s set %d %d", name, p, u)
-		}
-		if errs := CheckDMRRadio(name, s); len(errs) != 0 {
-			t.Errorf("%s: %v", name, errs)
-		}
-	}
-	// A prefix too large for six digits is fine for five.
-	s := Settings{Values: map[string]string{KeyDMRDialPrefix: "100"}}
-	if errs := CheckDMRRadio(YSF, s); len(errs) != 0 {
-		t.Errorf("ysf: %v", errs)
-	}
-	if errs := CheckDMRRadio(AllStar, s); len(errs) != 1 {
-		t.Errorf("allstar: %v", errs)
-	}
-	// The unlink talkgroup may not be inside the dial range.
-	s = Settings{Values: map[string]string{KeyDMRUnlinkTG: "712345"}}
-	if errs := CheckDMRRadio(P25, s); len(errs) != 1 {
-		t.Errorf("p25 unlink in range: %v", errs)
-	}
-}
-
 func TestDialTargetPerMode(t *testing.T) {
 	ok := []struct {
 		name string
@@ -166,21 +138,6 @@ func TestDialTargetPerMode(t *testing.T) {
 	for _, c := range bad {
 		if tg, err := DialTarget(c.name, c.n); err == nil {
 			t.Errorf("%s %d: %q accepted", c.name, c.n, tg.ID)
-		}
-	}
-}
-
-func TestDialFields(t *testing.T) {
-	for _, name := range []string{YSF, NXDN, AllStar, EchoLink, P25, M17} {
-		p, u := DialPrefixField(name), UnlinkTGField(name)
-		if p.Key != KeyDMRDialPrefix || u.Key != KeyDMRUnlinkTG {
-			t.Errorf("%s keys %q %q", name, p.Key, u.Key)
-		}
-		if !p.HatOnly || !p.Advanced || !u.HatOnly || !u.Advanced {
-			t.Errorf("%s: fields must be hat-only and advanced", name)
-		}
-		if p.Help == "" || u.Help == "" {
-			t.Errorf("%s: no help", name)
 		}
 	}
 }

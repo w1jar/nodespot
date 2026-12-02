@@ -1,0 +1,101 @@
+<script lang="ts">
+  // The DMR dial plan: how a DMR radio reaches the modes, node-wide. A private call to a mode's code switches the node
+  // to that mode, and a group call to a prefix plus a number links a reflector or node. Shown only on a DMR hat.
+  import { api, ApiError } from '../../lib/api';
+  import { isAdmin } from '../../lib/store.svelte';
+  import { toast, toastError } from '../../lib/toast.svelte';
+  import { dialHint, dialPlanBody, dialPlanErrors, dialPlanForm, dialPlanVisible, fieldErrors, DEFAULT_PREFIX, DEFAULT_UNLINK } from '../../lib/dialplan';
+  import type { FieldErrors } from '../../lib/dialplan';
+  import type { DialPlanInfo } from '../../lib/types';
+
+  const admin = $derived(isAdmin());
+  let info = $state<DialPlanInfo | null>(null);
+  let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, stationId: 0, dmr: false, modes: [] }));
+  let errs = $state<FieldErrors>({}), busy = $state(false);
+
+  async function load() {
+    try { const i = await api.dialPlan(); info = i; f = dialPlanForm(i); errs = {}; } catch (e) { toastError(e); }
+  }
+  $effect(() => { if (admin) load(); });
+
+  const show = $derived(dialPlanVisible(info, admin));
+  const hintFor = (mode: string, digits: number) => dialHint(mode, f.prefixes[mode]?.trim() || DEFAULT_PREFIX, digits);
+
+  async function save(ev: Event) {
+    ev.preventDefault();
+    if (!info) return;
+    errs = dialPlanErrors(f, info.modes);
+    if (Object.keys(errs).length) return;
+    busy = true;
+    try {
+      const i = await api.saveDialPlan(dialPlanBody(f, info.modes));
+      info = i; f = dialPlanForm(i); toast('Dial plan saved');
+    } catch (e) {
+      const fe = e instanceof ApiError ? fieldErrors(e.body) : {};
+      if (Object.keys(fe).length) errs = fe; else toastError(e);
+    } finally { busy = false; }
+  }
+</script>
+
+{#if show && info}
+  <section class="card mt-4 space-y-4 p-4" aria-label="DMR dial plan" data-testid="dialplan-card">
+    <h2 class="text-base font-semibold">DMR dial plan</h2>
+    <p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a dial prefix plus a number links a reflector or node, and the unlink talkgroup drops the link. A scheduled change always wins.</p>
+    <form class="space-y-4" onsubmit={save} novalidate>
+      <fieldset class="space-y-4" disabled={!admin}>
+        <label class="flex cursor-pointer items-start gap-2 text-sm">
+          <input type="checkbox" class="mt-0.5 size-4 accent-[var(--accent)]" bind:checked={f.modeSwitch} data-testid="dialplan-switch" />
+          <span>Switch modes from the radio<span class="block text-xs text-muted">A private call to a mode's code, from this station's DMR ID{info.stationId ? '' : ' (not set yet)'} or an ID below, makes that mode the active one.</span></span>
+        </label>
+
+        <label class="flex cursor-pointer items-start gap-2 text-sm">
+          <input type="checkbox" class="mt-0.5 size-4 accent-[var(--accent)]" bind:checked={f.announce} data-testid="dialplan-announce" />
+          <span>Announce mode changes<span class="block text-xs text-muted">After a switch the node says the new mode's name on the air.</span></span>
+        </label>
+
+        <div>
+          <label class="label" for="dp-ids">Also allowed to switch</label>
+          <input id="dp-ids" class="input font-mono" bind:value={f.switchIds} placeholder="DMR IDs, separated by commas or spaces" autocomplete="off" spellcheck="false" inputmode="numeric"
+            aria-invalid={errs.switchIds ? 'true' : undefined} aria-describedby={errs.switchIds ? 'dp-ids-err' : undefined} />
+          {#if errs.switchIds}<p id="dp-ids-err" class="mt-1 text-xs text-danger" role="alert">{errs.switchIds}</p>{/if}
+        </div>
+
+        <div>
+          <label class="label" for="dp-unlink">Unlink talkgroup</label>
+          <input id="dp-unlink" class="input tabular-nums sm:max-w-40" bind:value={f.unlinkTg} placeholder={String(DEFAULT_UNLINK)} inputmode="numeric" autocomplete="off"
+            aria-invalid={errs.unlinkTg ? 'true' : undefined} aria-describedby={errs.unlinkTg ? 'dp-unlink-err' : undefined} />
+          <p class="mt-1 text-xs text-muted">One for every mode. A group call to it drops the link.</p>
+          {#if errs.unlinkTg}<p id="dp-unlink-err" class="mt-1 text-xs text-danger" role="alert">{errs.unlinkTg}</p>{/if}
+        </div>
+
+        <div role="table" aria-label="Mode codes and dial prefixes" class="space-y-2">
+          <div role="row" class="hidden grid-cols-[8rem_7rem_1fr] gap-3 text-xs font-medium text-muted sm:grid">
+            <span role="columnheader">Mode</span><span role="columnheader">Mode code</span><span role="columnheader">Dial prefix</span>
+          </div>
+          {#each info.modes as r (r.mode)}
+            <div role="row" class="grid gap-2 rounded border border-line p-2 sm:grid-cols-[8rem_7rem_1fr] sm:items-start sm:gap-3 sm:border-0 sm:p-0" data-testid={'dialplan-row-' + r.mode}>
+              <span role="cell" class="text-sm font-medium sm:pt-1.5">{r.title}</span>
+              <div role="cell">
+                <label class="label sm:sr-only" for={'dp-code-' + r.mode}>{r.title} mode code</label>
+                <input id={'dp-code-' + r.mode} class="input tabular-nums" bind:value={f.codes[r.mode]} placeholder={String(r.defaultCode)} inputmode="numeric" autocomplete="off"
+                  aria-invalid={errs['codes.' + r.mode] ? 'true' : undefined} aria-describedby={errs['codes.' + r.mode] ? 'dp-code-err-' + r.mode : undefined} />
+                {#if errs['codes.' + r.mode]}<p id={'dp-code-err-' + r.mode} class="mt-1 text-xs text-danger" role="alert">{errs['codes.' + r.mode]}</p>{/if}
+              </div>
+              <div role="cell">
+                {#if r.digits}
+                  <label class="label sm:sr-only" for={'dp-prefix-' + r.mode}>{r.title} dial prefix</label>
+                  <input id={'dp-prefix-' + r.mode} class="input tabular-nums sm:max-w-28" bind:value={f.prefixes[r.mode]} placeholder={String(DEFAULT_PREFIX)} inputmode="numeric" autocomplete="off"
+                    aria-invalid={errs['prefixes.' + r.mode] ? 'true' : undefined} aria-describedby={'dp-prefix-hint-' + r.mode} />
+                  <p id={'dp-prefix-hint-' + r.mode} class="mt-1 text-xs" class:text-muted={!errs['prefixes.' + r.mode]} class:text-danger={!!errs['prefixes.' + r.mode]} role={errs['prefixes.' + r.mode] ? 'alert' : undefined}>{errs['prefixes.' + r.mode] || hintFor(r.mode, r.digits)}</p>
+                {:else}
+                  <span class="text-sm text-muted sm:pt-1.5" aria-label="No dial prefix">—</span>
+                {/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+      </fieldset>
+      {#if admin}<button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>{/if}
+    </form>
+  </section>
+{/if}

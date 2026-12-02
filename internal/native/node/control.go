@@ -76,6 +76,8 @@ const (
 	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
 	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
+	OpDialPlan      = "dialplan"             // -> DialPlanInfo
+	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
 
@@ -268,6 +270,19 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpDialPlan:
+		return e.DialPlanInfo(), nil
+	case OpSaveDialPlan:
+		var a struct {
+			Plan mode.DialPlan `json:"plan"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if err := e.SaveDialPlan(a.Plan); err != nil {
+			return nil, err
+		}
+		return e.DialPlanInfo(), nil
 	case OpSaveMode:
 		var a struct {
 			Mode     string        `json:"mode"`

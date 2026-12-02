@@ -1,0 +1,102 @@
+// Package prompts holds the short spoken clips the node plays on the air to
+// name a mode after it switches to it ("BrandMeister", "Parrot", ...).
+//
+// A clip is raw signed 16-bit little-endian PCM, 8000 Hz, mono: the node's
+// audio format (see internal/native/audio). The clips are embedded; a file of
+// the same name in Dir replaces one (see README.md).
+package prompts
+
+import (
+	"embed"
+	"encoding/binary"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"sync"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+)
+
+//go:embed *.pcm
+var embedded embed.FS
+
+// Dir is where an operator's own clips are looked for: <Dir>/<name>.pcm
+// replaces the embedded clip of that name. A variable so tests can point it
+// elsewhere.
+var Dir = "/etc/nodespot/prompts"
+
+// Log is where an override that cannot be used is reported (default: slog's).
+var Log = slog.Default()
+
+// names maps a mode name (as the dial plan and the node know it) to the base
+// name of its clip. DMR+ and the other Homebrew masters share one clip.
+var names = map[string]string{
+	"bm":       "brandmeister",
+	"tgif":     "tgif",
+	"dmr":      "dmrplus",
+	"ysf":      "ysf",
+	"nxdn":     "nxdn",
+	"p25":      "p25",
+	"m17":      "m17",
+	"allstar":  "allstar",
+	"echolink": "echolink",
+	"echotest": "parrot",
+}
+
+// Name is the clip's file name (without .pcm) for a mode, "" for a mode with
+// no clip.
+func Name(mode string) string { return names[mode] }
+
+var warned sync.Map // override path -> true: logged once
+
+// Frames returns the clip that names mode as 160-sample frames, or nil when
+// the mode has none. An override file in Dir wins; an unreadable or empty one
+// is logged (once) and the embedded clip is used. The audio is padded with
+// silence or trimmed to whole frames.
+func Frames(mode string) []audio.Frame {
+	base, ok := names[mode]
+	if !ok {
+		return nil
+	}
+	if Dir != "" {
+		p := filepath.Join(Dir, base+".pcm")
+		if b, err := os.ReadFile(p); err == nil {
+			if fr := toFrames(b); len(fr) > 0 {
+				return fr
+			}
+			warn(p, "the file is empty or shorter than a sample", nil)
+		} else if !os.IsNotExist(err) {
+			warn(p, "the file cannot be read", err)
+		}
+	}
+	b, err := embedded.ReadFile(base + ".pcm")
+	if err != nil {
+		return nil
+	}
+	return toFrames(b)
+}
+
+func warn(path, why string, err error) {
+	if _, dup := warned.LoadOrStore(path, true); dup {
+		return
+	}
+	args := []any{"file", path}
+	if err != nil {
+		args = append(args, "err", err)
+	}
+	Log.Warn("prompts: override ignored, using the built-in clip: "+why, args...)
+}
+
+// toFrames cuts raw s16le into frames: a trailing odd byte is dropped and the
+// last frame is padded with silence. Fewer than one sample gives nil.
+func toFrames(b []byte) []audio.Frame {
+	n := len(b) / 2
+	if n == 0 {
+		return nil
+	}
+	out := make([]audio.Frame, (n+audio.FrameSamples-1)/audio.FrameSamples)
+	for i := 0; i < n; i++ {
+		out[i/audio.FrameSamples][i%audio.FrameSamples] = int16(binary.LittleEndian.Uint16(b[2*i:]))
+	}
+	return out
+}

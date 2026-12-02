@@ -159,6 +159,20 @@ func (c *Client) SaveStation(ctx context.Context, st Station) (Status, error) {
 	return out, err
 }
 
+// DialPlan returns the DMR dial plan, saved and effective.
+func (c *Client) DialPlan(ctx context.Context) (DialPlanInfo, error) {
+	var out DialPlanInfo
+	err := c.Call(ctx, OpDialPlan, nil, &out)
+	return out, err
+}
+
+// SaveDialPlan checks and saves the dial plan; the active mode uses it at once.
+func (c *Client) SaveDialPlan(ctx context.Context, p mode.DialPlan) (DialPlanInfo, error) {
+	var out DialPlanInfo
+	err := c.Call(ctx, OpSaveDialPlan, map[string]any{"plan": p}, &out)
+	return out, err
+}
+
 // SaveMode merges s into a mode's settings; a blank secret keeps the saved
 // one.
 func (c *Client) SaveMode(ctx context.Context, name string, s mode.Settings) ([]ModeInfo, error) {

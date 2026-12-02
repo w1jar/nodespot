@@ -350,15 +350,45 @@ The air-format repacks (`internal/dv/xmode`, both directions, with round-trip te
 
 ### DMR radio to a YSF or NXDN reflector
 
-This applies only when the hat runs DMR and the selected mode is YSF or NXDN. With a YSF or NXDN hat the mode carries the radio's own frames and nothing changes. Two advanced, hat-only settings of YSF and NXDN choose the numbers it uses (see Shortcuts).
+This applies only when the hat runs DMR and the selected mode is YSF or NXDN. With a YSF or NXDN hat the mode carries the radio's own frames and nothing changes. The dial prefix and the unlink talkgroup it uses are in the DMR dial plan (see Shortcuts).
 
 - **RF to the reflector.** A DMR group call on any talkgroup goes to the reflector the mode is linked to. The voice is not decoded: the 49-bit AMBE+2 frames of the DMR call go to the YSF or NXDN client as they are (the modem driver and the clients do the air-format repack, `xmode` maps the call header). The caller is named by callsign, looked up from the DMR ID.
 - **Reflector to the radio.** Reflector calls reach the radio as DMR group calls on the mode's slot: slot 2 by default (the one slot of a simplex hat), from the caller's DMR ID when the user list knows the callsign, else the station's, on the talkgroup the radio last keyed (TG 7 before that).
-- **Shortcuts.** The dial prefix (`dmr_dial_prefix`, "DMR dial prefix", default 7) and a five-digit number link that reflector (found in the downloaded host lists), so with the default TG 712345 links reflector 12345 and talks on it; TG 700010 is reflector 10. A call to the unlink talkgroup (`dmr_unlink_tg`, "DMR unlink talkgroup", default 4000) unlinks. Any other talkgroup talks on the current reflector. With none linked the call is not passed on, and the log says to link one in the web app or dial the prefix and its number. The prefix is 1 to 166 (so every prefix and five-digit number fits in 24 bits); the unlink talkgroup is 1 to 16777215, not 9990 (the echo test) and not in the prefix's dial range (prefix times 100000 to that plus 99999). Both are saved with the mode and read when the mode starts; empty keeps the defaults.
-- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped.
+- **Shortcuts.** The dial prefix and a five-digit number link that reflector (found in the downloaded host lists), so with the default TG 712345 links reflector 12345 and talks on it; TG 700010 is reflector 10. A call to the unlink talkgroup (default 4000) unlinks. Any other talkgroup talks on the current reflector. With none linked the call is not passed on, and the log says to link one in the web app or dial the prefix and its number. The prefix and the unlink talkgroup are set in the node-wide DMR dial plan, not per mode (see DMR dial plan below).
+- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped, except a private call to a mode code, which switches modes (see DMR dial plan below).
 - **Not repacked.** Frames that are not AMBE+2 cannot be repacked without a vocoder, and no per-frame vocoder path exists: a YSF Voice FR call carries IMBE, so it is skipped with a log line ("not AMBE+2"), and a reflector call with no AMBE+2 frame never reaches the radio. YSF DN (V/D mode 2) and NXDN calls are AMBE+2 and pass.
 - **Status.** The Modes card says "Radio: DMR, repacked" under YSF and NXDN (`ModeInfo.radio`). The "RF call not passed on: ... is selected but cannot carry it" refusal no longer applies to them.
 - **Limit.** On a duplex hat only slot 2 is linked, so a call keyed on slot 1 is not passed on.
+
+### DMR dial plan
+
+One plan for the whole node, in Settings > Station > Radio, in the "DMR dial plan" card. The card shows for an administrator when the hat runs DMR. It replaces the per-mode dial prefix and unlink talkgroup settings. Saving applies at once: the active mode uses the new numbers without a restart.
+
+- **Unlink talkgroup.** One for every mode (default 4000). A group call to it unlinks the active mode's target.
+- **Mode code.** One private-call number per mode. The defaults:
+
+  | Mode | Code | Dial prefix | Number after the prefix | Example |
+  | --- | --- | --- | --- | --- |
+  | BrandMeister | 9001 | none | | |
+  | TGIF | 9002 | none | | |
+  | DMR+ | 9003 | none | | |
+  | YSF | 9004 | 7 | 5 digits | TG 712345 links reflector 12345 |
+  | NXDN | 9005 | 7 | 5 digits | TG 712345 links reflector 12345 |
+  | P25 | 9006 | 7 | 5 digits | TG 712345 links talkgroup 12345 |
+  | M17 | 9007 | 7 | 5 digits | TG 712345 links reflector 123, module 45 |
+  | ASL | 9008 | 7 | 6 digits | TG 7123456 links node 123456 |
+  | EchoLink | 9009 | 7 | 6 digits | TG 7123456 links node 123456 |
+  | Parrot | 9010 | none | | |
+
+  The card shows the same hint under each prefix, worked out from the prefix and the width of that mode's number. An empty box means the default.
+- **Validation.** Saving is refused, with the message on the row it belongs to, when: a code is not 1 to 16777215, two modes have the same code, a code is 9990 (the echo test), equals the unlink talkgroup, or falls inside the dial range of any dialing mode (prefix times 10^digits up to that plus 10^digits minus 1); a prefix is not 1 to 166 for a five-digit mode or 1 to 15 for a six-digit one (so every prefix and number fits in 24 bits), or is set for a mode that is not dialed; the unlink talkgroup is not 1 to 16777215, is 9990, equals a code, or is inside any dial range; or an ID in the switch list is not 1 to 16777215.
+- **Switching modes by private call.** With "Switch modes from the radio" on (the default) and a DMR hat, a DMR private call to a mode's code makes that mode the active one, the same as Make active in the web app (the mode connects to the target it remembers, unless it was disconnected on purpose). The call is read at its header and goes no further: it is not passed to the active mode or to any network, and the rest of the call is swallowed. The log says `rf: mode switch to <mode> by <id>`. A mode that is already active is left alone and only confirmed.
+- **Who may switch.** The station's own DMR ID and the IDs in "Also allowed to switch". A code call from any other ID is dropped and logged as `rf: mode switch refused for ID <id>: not allowed`. With the switch off, a private call to a code is handled like any other private call.
+- **Confirmation.** The node answers with a short silent private call from the code to the caller's ID, on the slot the caller used, so the radio shows the code. If that slot is busy for a few seconds the confirmation is skipped.
+- **Spoken mode name.** With "Announce mode changes" on (the default), the node says the new mode's name on the air after a switch, from the radio, from Make active in the web app or from a schedule. A switch from the radio is answered by a private call from the code to the caller, on the caller's slot, with the spoken name in place of the silence, so the radio hears the mode. A web app or schedule switch goes out on the mode's Timeslot as a group call to the talkgroup the mode is linked to (from the station's DMR ID), or, for a mode with no talkgroup, as a private call from the code to the station's DMR ID. The clip goes through the software AMBE vocoder; if that fails, a switch from the radio gets the silent confirmation instead. It waits up to 5 seconds for the slot to be free and is skipped, with a log line, if it is not: it never cuts into a call. Nothing is said when the mode did not change, when the switch failed, or at startup. On a YSF, NXDN or P25 hat there is no path for it and it is skipped. The clips are built in; to use your own, put raw s16le, 8000 Hz, mono files named like the built-in ones in `/etc/nodespot/prompts/` (see `internal/native/prompts/README.md`).
+- **Untouched.** Group calls (a group call to a code number is an ordinary talkgroup call), the echo test (a private call to 9990) and every other private call go on exactly as before. A schedule window that changes the mode still wins: at its next start it makes its own mode active.
+- **Migration.** A node.json from an earlier build kept `dmr_dial_prefix` and `dmr_unlink_tg` in the settings of each mode. When the config loads, they move into the plan once and the old keys are dropped from the file at the next save. The prefix of each mode becomes that mode's prefix. The unlink talkgroup is the first value that differs from 4000, going through the modes in alphabetical order of their names, and that the plan accepts. The numbers on air do not change, except that a node that had different unlink talkgroups for different modes now has one for all.
+- **node.json.** `dialPlan` at the top level: `modeSwitch` (bool, default true), `announce` (bool, default true: the spoken mode name), `switchIds` (list of DMR IDs), `unlinkTg`, `codes` and `prefixes` (by mode name: `bm`, `tgif`, `dmr`, `ysf`, `nxdn`, `p25`, `m17`, `allstar`, `echolink`, `echotest`). Values that equal the defaults are not saved. See [API.md](API.md) for `GET`/`PUT /api/dialplan`.
 
 ### DMR radio to Parrot
 
@@ -378,7 +408,7 @@ This applies only when the hat runs DMR and the selected mode is ASL (native IAX
 - **RF to the mode.** A DMR group call on any talkgroup goes to what the mode is linked to. The radio's AMBE+2 frames are decoded to 8 kHz audio and sent to the mode paced at one frame per 20 ms; the end of the call ends the transmission.
 - **Mode to the radio.** The mode's audio is encoded to AMBE+2 and sent as a DMR group call on the mode's slot (slot 2 of a duplex hat, the one slot of a simplex hat; slot 1 stays unlinked, as for YSF and NXDN), from the caller's DMR ID when the user list knows the callsign, else the station's, on the talkgroup the radio last keyed (TG 7 before that). A call from the mode starts with its first audio frame and ends after a short gap.
 - **Quality.** ASL and EchoLink pass the audio through one vocoder pair (the Modes card says "Radio: DMR, via vocoder"). P25 and M17 code the audio again inside the mode (IMBE and Codec2), so the call goes AMBE, audio, IMBE or Codec2 and back: two vocoders, and the Modes card says "Radio: DMR, transcoded" with a warning, "A DMR radio reaches P25 through two vocoders, which loses audio quality. Use a P25 radio for the best audio." (M17 the same, with an M17 radio). The path is allowed but discouraged; use a P25 or M17 radio on a hat of that mode for the best audio.
-- **Shortcuts.** The same two advanced, hat-only settings as YSF and NXDN, *DMR dial prefix* (`dmr_dial_prefix`, default 7) and *DMR unlink talkgroup* (`dmr_unlink_tg`, default 4000), on each of these modes. The prefix and a number link a target; the number has a fixed width per mode, so the prefix and the number cannot be confused:
+- **Shortcuts.** The prefix and the unlink talkgroup come from the node-wide DMR dial plan (see DMR dial plan below), the same for every mode. The prefix and a number link a target; the number has a fixed width per mode, so the prefix and the number cannot be confused:
 
   | Mode | Number | Example (prefix 7) | Links |
   | --- | --- | --- | --- |
@@ -387,8 +417,8 @@ This applies only when the hat runs DMR and the selected mode is ASL (native IAX
   | P25 | talkgroup, up to 5 digits | TG 710100 | talkgroup 10100 |
   | M17 | reflector (3 digits) and module (2 digits, 01 is A to 26 is Z) | TG 712302 | M17-123 module B |
 
-  The prefix is 1 to 166 for the five-digit modes (YSF, NXDN, P25, M17) and 1 to 15 for the six-digit ones (ASL, EchoLink), so every prefix and number fits in 24 bits; the unlink talkgroup is 1 to 16777215, not 9990 and not in the prefix's dial range. A P25 or M17 target takes its address from the mode's reflector list or the downloaded host lists (an M17 reflector is looked up by its name without the module). A P25 talkgroup above 65535 is refused. Any other talkgroup talks on what is linked now; with nothing linked the call is not passed on and the log says to link one in the web app or dial. A call to the unlink talkgroup unlinks.
-- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped.
+  The prefix is 1 to 166 for the five-digit modes (YSF, NXDN, P25, M17) and 1 to 15 for the six-digit ones (ASL, EchoLink), so every prefix and number fits in 24 bits. A P25 or M17 target takes its address from the mode's reflector list or the downloaded host lists (an M17 reflector is looked up by its name without the module). A P25 talkgroup above 65535 is refused. Any other talkgroup talks on what is linked now; with nothing linked the call is not passed on and the log says to link one in the web app or dial. A call to the unlink talkgroup unlinks.
+- **Not routed.** Private calls and the echo test (TG 9990) are logged and dropped, except a private call to a mode code, which switches modes (see DMR dial plan below).
 - **Limits.** An ASL node of seven digits and an M17 reflector with letters in its name cannot be dialed: link them in the web app or from a favorite. The vocoder frame goes through one request each way per 20 ms, so a slow or missing vocoder gives silence for a frame that fails in the middle of a call, logged once and then every hundredth failure. When the vocoder fails on the first frames of a call from the mode, the call is not keyed on the radio and the log says the software AMBE vocoder is not answering. Only one slot is linked on a duplex hat, so a call keyed on slot 1 is not passed on. The hat-mode matrix for a YSF, NXDN or P25 hat is unchanged: nothing is bridged there yet.
 
 ## Pi setup

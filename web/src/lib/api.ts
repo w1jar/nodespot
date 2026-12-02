@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DMRStatic, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -134,6 +134,8 @@ export const api = {
   installVocoder: () => req<Vocoder>('POST', '/vocoder/install'),
   station: () => req<Station>('GET', '/station'),
   saveStation: (s: Station) => req<NodeJSON>('PUT', '/station', s),
+  dialPlan: () => req<DialPlanInfo>('GET', '/dialplan'),
+  saveDialPlan: (p: DialPlan) => req<DialPlanInfo>('PUT', '/dialplan', p),
   /** Makes `mode` the active one (and connects `t` when given); an empty mode makes the node idle. */
   select: (mode: string, t?: TargetBody) => req<NodeJSON>('POST', '/select', { mode, ...(t ?? {}) }),
   connect: (t: TargetBody) => req<NodeJSON>('POST', '/connect', t),

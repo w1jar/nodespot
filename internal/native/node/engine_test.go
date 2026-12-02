@@ -31,11 +31,12 @@ func off() *bool { b := false; return &b }
 
 func intp(v int) *int { return &v }
 
-// quietConfig is a station with the AGCs and ID off, so a
+// quietConfig is a station with the AGCs, ID and mode announcements off, so a
 // test turns on only what it checks.
 func quietConfig() *Config {
 	return &Config{
-		Version: ConfigVersion,
+		Version:  ConfigVersion,
+		DialPlan: mode.DialPlan{Announce: off()},
 		Station: Station{
 			Callsign: "N0CALL",
 			ID:       IDConfig{Enabled: off()},

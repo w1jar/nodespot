@@ -207,6 +207,10 @@ type slot struct {
 	txStart  time.Time
 	txFrames int
 
+	// annCall is the id of the node's own announcement on the air (see
+	// Announce), 0 when none: the slot is its until it ends.
+	annCall uint64
+
 	// Loop guard.
 	lastRFSrc  uint32
 	lastRFEnd  time.Time
@@ -237,6 +241,21 @@ type Endpoint struct {
 	blocked      string
 	unlinkedHint string
 	onTalk       func(mode.Event)
+	// modeSwitch sees the header of every RF call first (see SetModeSwitch).
+	modeSwitch func(network.CallHeader) bool
+}
+
+// SetModeSwitch sets f to see the header of every RF call before anything
+// else does. When f returns true the call is the radio's own request (a
+// private call to a mode code): it is swallowed, nothing of it reaches the
+// linked mode, and it shows as no talker. f is called with the endpoint's lock
+// held in the endpoint's loop: it must be quick and must not call the
+// endpoint (start any work on another goroutine). A call that is not a new RF
+// call (the slot is busy with the network's) never reaches f.
+func (e *Endpoint) SetModeSwitch(f func(network.CallHeader) bool) {
+	e.mu.Lock()
+	e.modeSwitch = f
+	e.mu.Unlock()
 }
 
 // SetTimers changes the hang time and the TX timeout (a value of 0 or less
@@ -601,6 +620,21 @@ func (e *Endpoint) onRF(ev rfEvent) {
 }
 
 func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
+	if e.modeSwitch != nil && h.Private && !(s.state == StateRF && s.rfCall == h.Call) &&
+		s.state != StateNet && !(s.state == StateHang && !s.hangRF) && e.modeSwitch(h) {
+		// The radio asked the node for something: swallow the call. The slot is
+		// the call's until it ends (its voice is dropped), then it hangs.
+		if s.state == StateRF {
+			e.endRF(s, now, false)
+		} else if s.state == StatePending {
+			e.dropNet(s)
+		}
+		s.state, s.since = StateRF, now
+		s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
+		s.rfCut, s.rfNet, s.rfBare = false, false, false
+		e.snap(s)
+		return
+	}
 	if s.m == nil && e.blocked != "" {
 		s.st.NoMode++
 		e.log.Info("rf: RF call not passed on: "+e.blocked+" is selected but cannot carry it", "slot", s.n, "src", h.SrcID, "tg", h.TG)
@@ -750,7 +784,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	}
 	rfHang := s.state == StateHang && s.hangRF
 	switch {
-	case s.state != StateIdle && s.state != StateHang:
+	case s.state != StateIdle && s.state != StateHang, s.annCall != 0:
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
 		return
@@ -937,7 +971,7 @@ func (e *Endpoint) housekeeping() {
 				e.fill(s, now)
 			}
 		case StateHang:
-			if !now.Before(s.until) {
+			if !now.Before(s.until) && s.annCall == 0 {
 				s.state, s.since = StateIdle, now
 			}
 		}
@@ -970,4 +1004,184 @@ type LoopGuardExempt interface{ LoopGuardExempt() bool }
 func loopExempt(m mode.FrameMode) bool {
 	x, ok := m.(LoopGuardExempt)
 	return ok && x.LoopGuardExempt()
+}
+
+// ---- notice to the radio ----
+
+// ErrNoticeBusy is returned by PrivateNotice when the slot has a call.
+var ErrNoticeBusy = errors.New("rf: the slot is busy")
+
+// noticeFrames is how many silent voice frames a notice carries: one burst,
+// so a radio that shows the caller of a call only once it has voice does.
+const noticeFrames = 3
+
+// PrivateNotice sends a short silent private call from src to dst on slot
+// (the header, one burst of silence and the terminator), so the radio shows
+// src as the caller. It is how the node answers a request made by private
+// call, such as a mode switch. It sends nothing and returns ErrNoticeBusy while
+// the slot has a call; the hang time of the radio's own call does not count
+// (it is over once the call is). It waits for the endpoint's loop.
+func (e *Endpoint) PrivateNotice(ctx context.Context, slotN int, src, dst uint32) error {
+	err := ErrNotRunning
+	e.do(ctx, func() { err = e.notice(slotN, src, dst) })
+	return err
+}
+
+// ErrNotRunning is returned by PrivateNotice while the endpoint is not running.
+var ErrNotRunning = errors.New("rf: not running")
+
+func (e *Endpoint) notice(slotN int, src, dst uint32) error {
+	i, ok := e.rfIndex(slotN)
+	if !ok {
+		return ErrNoSlot
+	}
+	if e.cfg.ReceiveOnly {
+		return errors.New("rf: the radio cannot transmit")
+	}
+	s := e.slots[i]
+	now := e.cfg.Now()
+	if s.state != StateIdle && !(s.state == StateHang && s.hangRF) {
+		return ErrNoticeBusy
+	}
+	e.ids++
+	h := network.CallHeader{Call: e.ids, Src: strconv.FormatUint(uint64(src), 10), SrcID: src, TG: dst, Private: true, Slot: s.n, LoopExempt: true}
+	if err := e.r.StartTX(h); err != nil {
+		return err
+	}
+	silence := dmr.SilenceAMBE[:]
+	if e.cfg.Codec == network.CodecIMBE {
+		silence = p25.IMBESilence[:]
+	}
+	for range noticeFrames {
+		if err := e.r.WriteVoice(network.VoiceFrame{Call: h.Call, Codec: e.cfg.Codec, Data: silence}); err != nil {
+			s.st.Errors++
+		}
+	}
+	err := e.r.EndTX(s.n)
+	// The slot is ours until the call is out and the hang time has passed.
+	s.state, s.hangRF, s.since = StateHang, false, now
+	s.until = now.Add(e.cfg.Hang + noticeFrames*audio.FrameDuration)
+	e.snap(s)
+	return err
+}
+
+// ---- announcement ----
+
+// Announcement is a short call the node makes by itself: a spoken clip, as
+// codec frames, that names the mode it just switched to.
+type Announcement struct {
+	Slot int
+	// Src and Dst are the call's source and destination: a private call
+	// from a mode code to the radio that asked, or a group call to a
+	// talkgroup.
+	Src, Dst uint32
+	Private  bool
+	// Frames are codec frames of the endpoint's codec, one per 20 ms.
+	Frames [][]byte
+	// Interval is the time between frames (default audio.FrameDuration).
+	Interval time.Duration
+}
+
+// Announce transmits a on a slot of the radio, paced at the frame rate, and
+// returns when it is out. It does not start while the slot has a call (it
+// returns ErrNoticeBusy; the hang time of the radio's own call does not
+// count) and it never cuts into one: a call that begins during the
+// announcement is refused as busy. It returns early, ending the call, when ctx
+// ends or the slot is no longer ours. The slot hangs after it.
+func (e *Endpoint) Announce(ctx context.Context, a Announcement) error {
+	if len(a.Frames) == 0 {
+		return errors.New("rf: nothing to announce")
+	}
+	err := ErrNotRunning
+	var call uint64
+	e.do(ctx, func() { call, err = e.startAnnounce(a) })
+	if err != nil {
+		return err
+	}
+	// The radio's queue is short: the first burst goes at once, the rest at the frame rate.
+	pre := min(e.cfg.Prebuffer, len(a.Frames))
+	iv := a.Interval
+	if iv <= 0 {
+		iv = audio.FrameDuration
+	}
+	tick := time.NewTicker(iv)
+	defer tick.Stop()
+	i := pre
+	for i < len(a.Frames) {
+		select {
+		case <-ctx.Done():
+			e.do(context.WithoutCancel(ctx), func() { e.endAnnounce(a.Slot, call, true) })
+			return ctx.Err()
+		case <-tick.C:
+		}
+		ok := false
+		e.do(ctx, func() { ok = e.writeAnnounce(a.Slot, call, a.Frames[i]) })
+		if !ok {
+			return errors.New("rf: the announcement was cut off")
+		}
+		i++
+	}
+	e.do(context.WithoutCancel(ctx), func() { e.endAnnounce(a.Slot, call, false) })
+	return nil
+}
+
+func (e *Endpoint) startAnnounce(a Announcement) (uint64, error) {
+	i, ok := e.rfIndex(a.Slot)
+	if !ok {
+		return 0, ErrNoSlot
+	}
+	if e.cfg.ReceiveOnly {
+		return 0, errors.New("rf: the radio cannot transmit")
+	}
+	s := e.slots[i]
+	if (s.state != StateIdle && !(s.state == StateHang && s.hangRF)) || s.annCall != 0 {
+		return 0, ErrNoticeBusy
+	}
+	now := e.cfg.Now()
+	e.ids++
+	h := network.CallHeader{Call: e.ids, Src: strconv.FormatUint(uint64(a.Src), 10), SrcID: a.Src, TG: a.Dst, Private: a.Private, Slot: s.n, LoopExempt: true}
+	if err := e.r.StartTX(h); err != nil {
+		return 0, err
+	}
+	s.annCall = h.Call
+	s.state, s.hangRF, s.since = StateHang, false, now
+	s.until = now.Add(time.Duration(len(a.Frames))*audio.FrameDuration + e.cfg.Hang + time.Second)
+	for _, d := range a.Frames[:min(e.cfg.Prebuffer, len(a.Frames))] {
+		e.writeFrame(s, h.Call, d)
+	}
+	e.snap(s)
+	return h.Call, nil
+}
+
+func (e *Endpoint) writeFrame(s *slot, call uint64, d []byte) {
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: call, Codec: e.cfg.Codec, Data: d}); err != nil {
+		s.st.Errors++
+	}
+}
+
+// writeAnnounce sends one more frame; false when the announcement is gone.
+func (e *Endpoint) writeAnnounce(slotN int, call uint64, d []byte) bool {
+	i, ok := e.rfIndex(slotN)
+	if !ok || e.slots[i].annCall != call {
+		return false
+	}
+	s := e.slots[i]
+	e.writeFrame(s, call, d)
+	s.until = e.cfg.Now().Add(e.cfg.Hang + time.Second) // hangs on while it plays
+	return true
+}
+
+// endAnnounce ends the announcement call and starts the slot's hang.
+func (e *Endpoint) endAnnounce(slotN int, call uint64, cut bool) {
+	i, ok := e.rfIndex(slotN)
+	if !ok || e.slots[i].annCall != call {
+		return
+	}
+	s := e.slots[i]
+	s.annCall = 0
+	e.stopTX(s, cut)
+	now := e.cfg.Now()
+	s.state, s.hangRF, s.since = StateHang, false, now
+	s.until = now.Add(e.cfg.Hang)
+	e.snap(s)
 }

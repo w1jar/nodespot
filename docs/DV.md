@@ -215,7 +215,7 @@ After the password, a Homebrew client sends the master a config packet (RPTC) th
 
 NXDN is a native reflector client. It has no password and no login: the engine registers with the reflector by sending polls, using the callsign of the identity. Set your *NXDN ID* (1-65535) in Options; it is required to enable NXDN, and erasing it turns NXDN off. Under "advanced" are the RAN, the local listen address and the poll and back-off timers. *Enable* needs the identity and the NXDN ID. Clearing a field and saving clears it (an empty option is dropped and its default applies). On the dashboard, tune a reflector talkgroup; unlink is `9999`.
 
-With a DMR MMDVM hat, NXDN has the same two advanced settings as YSF, *DMR dial prefix* (`dmr_dial_prefix`, default 7) and *DMR unlink talkgroup* (`dmr_unlink_tg`, default 4000): a DMR radio calls the prefix and a five-digit reflector number to link that reflector, and the unlink talkgroup to unlink it. See [MMDVM.md](MMDVM.md).
+With a DMR MMDVM hat, a DMR radio calls the dial prefix and a five-digit reflector number to link that reflector, and the unlink talkgroup to unlink it. Both are set in the node-wide DMR dial plan, not per mode. See [MMDVM.md](MMDVM.md), "DMR dial plan".
 
 ## M17 (reflector client)
 
@@ -232,7 +232,7 @@ Tested against an in-process fake reflector and an echo reflector through the br
 YSF is a native reflector client for System Fusion reflectors (YSFReflector style). It has no password and no login: the engine polls the reflector to keep the link up and uses the callsign of the identity as the node callsign, so *Enable* needs the identity.
 
 - The card is enable/disable only: there is no address or port. Enable it, then tune a reflector on the dashboard, picked from the YSF list. Nothing is linked when the engine starts. An address or port stored by an earlier 2.0 build is ignored and dropped.
-- Under "advanced": the poll period, the link timeout and the call end timeout. With a DMR MMDVM hat two more advanced settings choose how a DMR radio links and unlinks a reflector: *DMR dial prefix* (`dmr_dial_prefix`, default 7: the prefix and a five-digit reflector number, 7 and 12345 give TG 712345) and *DMR unlink talkgroup* (`dmr_unlink_tg`, default 4000). See [MMDVM.md](MMDVM.md), "DMR radio to a YSF or NXDN reflector".
+- Under "advanced": the poll period, the link timeout and the call end timeout. How a DMR radio on an MMDVM hat links and unlinks a reflector (a dial prefix, default 7, and a five-digit reflector number, so 7 and 12345 give TG 712345, and the unlink talkgroup, default 4000) is set in the node-wide DMR dial plan. See [MMDVM.md](MMDVM.md), "DMR dial plan".
 - Voice is received in **DN (V/D mode 2)** and in **Voice FR (VW)**; a call may use either. Your transmissions are always sent in DN. Wires-X is not supported.
 - VW is IMBE-coded and decoded by the built-in pure-Go IMBE codec (see "Voice codecs"); DN uses the software AMBE vocoder.
 

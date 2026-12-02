@@ -260,6 +260,10 @@ func (e *Engine) syncRF(in *instance) {
 		if parrot {
 			key += "|" + echotest.CodecOf(in.settings) // a codec change builds a new Parrot
 		}
+		if refl || bridge {
+			p, u := e.dialFor(in.name) // a changed dial plan builds a new one
+			key += fmt.Sprintf("|%d|%d", p, u)
+		}
 	}
 	if key == "" || key != e.rfKey {
 		for _, n := range slots {
@@ -343,7 +347,7 @@ func (e *Engine) rfNoteText() string {
 func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.FrameMode {
 	c := rf.ReflectorConfig{Mode: fm, Slot: slot, Link: e.linker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, Logger: e.log}
-	c.DialPrefix, c.UnlinkTG = dv.ReflectorRadio(in.settings)
+	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	e.mu.Unlock()
@@ -367,7 +371,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 		DialDigits: mode.DialDigits(in.name),
 		Target:     e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, Logger: e.log}
-	c.DialPrefix, c.UnlinkTG = mode.DMRRadio(in.name, in.settings)
+	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	e.mu.Unlock()

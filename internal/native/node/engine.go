@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -126,13 +127,17 @@ type Engine struct {
 	rfKey    string                    // how the RF endpoint slots are linked now (see syncRF)
 	bridged  atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
 	bridgeRF atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
-	ambeMu   sync.Mutex
-	ambeOwn  *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
-	since    time.Time
-	info     radio.Info
-	capture  atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
-	sx       simplex
-	started  time.Time
+	dial     atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
+	// annHook, when set (tests), replaces the playing of a mode announcement.
+	annHook     func(name string, r *radioReply)
+	annSkipOnce sync.Once // the "no way to speak on this hat" log line
+	ambeMu      sync.Mutex
+	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
+	since       time.Time
+	info        radio.Info
+	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
+	sx          simplex
+	started     time.Time
 
 	bm    bmCache // the BrandMeister card's cache (bmcard.go)
 	heard heardLog
@@ -192,6 +197,13 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		// An RF call heard with no mode selected shows as "via RF" in Now
 		// calling and Last heard, though nothing is passed on.
 		t.SetTalkHandler(e.rfOnlyEvent)
+	}
+	e.publishDial(cfg)
+	if t, ok := o.RF.(interface {
+		SetModeSwitch(func(network.CallHeader) bool)
+	}); ok && e.dmrHat() {
+		// A DMR radio switches modes by private call to a mode's code.
+		t.SetModeSwitch(e.modeSwitchRequest)
 	}
 	return e, nil
 }
@@ -489,7 +501,12 @@ func (e *Engine) instanceFor(n string) (*instance, error) {
 func (e *Engine) Select(ctx context.Context, n string, t *mode.Target) error {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
-	return e.selectLocked(ctx, n, t, true)
+	before := e.activeInstance()
+	err := e.selectLocked(ctx, n, t, true)
+	if after := e.activeInstance(); after != nil && after != before {
+		e.announceSwitch(after.name, nil) // never blocks: the clip plays elsewhere
+	}
+	return err
 }
 
 func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, persist bool) error {
@@ -722,6 +739,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	e.cfg = c.Clone()
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.publishDial(c)
 	e.applyModemTimers(c)
 	if apply {
 		e.applyModes(c)

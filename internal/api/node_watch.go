@@ -22,6 +22,8 @@ type Node interface {
 	Modes(ctx context.Context) ([]node.ModeInfo, error)
 	Station(ctx context.Context) (node.Station, error)
 	SaveStation(ctx context.Context, st node.Station) (node.Status, error)
+	DialPlan(ctx context.Context) (node.DialPlanInfo, error)
+	SaveDialPlan(ctx context.Context, p mode.DialPlan) (node.DialPlanInfo, error)
 	SaveMode(ctx context.Context, name string, s mode.Settings) ([]node.ModeInfo, error)
 	DeleteMode(ctx context.Context, name string) error
 	Select(ctx context.Context, name string, t *mode.Target) (node.Status, error)

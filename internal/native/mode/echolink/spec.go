@@ -59,8 +59,6 @@ func Spec() mode.Spec {
 			{Key: KeyName, Label: "Name", Kind: mode.FieldText, Help: "Shown to the stations you connect to."},
 			{Key: KeyLocation, Label: "Location", Kind: mode.FieldText, Help: "Shown in the EchoLink directory."},
 			{Key: KeyInfo, Label: "Station info", Kind: mode.FieldText, Advanced: true},
-			mode.DialPrefixField(mode.EchoLink),
-			mode.UnlinkTGField(mode.EchoLink),
 			{Key: KeyServers, Label: "Directory servers", Kind: mode.FieldText, Advanced: true,
 				Help: "Comma-separated host or host:port list. Default: the public EchoLink servers."},
 			mode.RadioSlotField(),
@@ -69,7 +67,7 @@ func Spec() mode.Spec {
 			if c := s.Get(KeyCallsign, ""); c != "" && strings.ContainsAny(c, " \t,") {
 				return errors.New("EchoLink callsign must not contain spaces or commas")
 			}
-			return errors.Join(mode.CheckDMRRadio(mode.EchoLink, s)...)
+			return nil
 		},
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
 			return New(env, s, Options{})

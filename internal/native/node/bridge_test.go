@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -193,7 +194,8 @@ func TestBridgeDialMapping(t *testing.T) {
 	for _, c := range cases {
 		e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, func(cfg *Config) {
 			if c.prefix != "" {
-				cfg.Modes[c.name] = mode.Settings{Values: map[string]string{mode.KeyDMRDialPrefix: c.prefix}}
+				n, _ := strconv.Atoi(c.prefix)
+				cfg.DialPlan.Prefixes = map[string]uint32{c.name: uint32(n)}
 			}
 		})
 		if err := e.Select(context.Background(), c.name, nil); err != nil {
@@ -312,39 +314,18 @@ func TestBridgeUnlinkedWhenModeChanges(t *testing.T) {
 	}
 }
 
-// ASL, EchoLink, P25 and M17 have the DMR dial settings (hat-only,
-// advanced), checked on save with the width of their own number.
-func TestBridgeModeDialSettings(t *testing.T) {
+// The per-mode dial settings are gone from the mode specs: the node's dial
+// plan holds them.
+func TestBridgeModeHasNoDialSettings(t *testing.T) {
 	for _, name := range append([]string{mode.YSF, mode.NXDN}, bridgeModes...) {
 		sp, ok := mode.Lookup(name)
 		if !ok {
 			t.Fatalf("%s: no spec", name)
 		}
-		for _, k := range []string{mode.KeyDMRDialPrefix, mode.KeyDMRUnlinkTG} {
-			f, ok := sp.Field(k)
-			if !ok || !f.HatOnly || !f.Advanced {
-				t.Errorf("%s %s: %+v", name, k, f)
+		for _, k := range []string{mode.LegacyKeyDMRDialPrefix, mode.LegacyKeyDMRUnlinkTG} {
+			if _, ok := sp.Field(k); ok {
+				t.Errorf("%s still has field %s", name, k)
 			}
-		}
-		env := mode.Env{Callsign: "N0CALL", DMRID: 1234567, NXDNID: 12345}
-		with := func(k, v string) mode.Settings {
-			vals := map[string]string{k: v}
-			for bk, bv := range map[string]string{"node": "1999", "callsign": "N0CALL", "password": "secret"} {
-				if _, ok := sp.Field(bk); ok {
-					vals[bk] = bv
-				}
-			}
-			return mode.Settings{Values: vals}
-		}
-		// 100 is a valid prefix for five digits and not for six.
-		err := sp.CheckEnv(env, with(mode.KeyDMRDialPrefix, "100"))
-		bad := err != nil && strings.Contains(err.Error(), "dial prefix")
-		if want := mode.DialDigits(name) == 6; bad != want {
-			t.Errorf("%s: prefix 100 error %v", name, err)
-		}
-		err = sp.CheckEnv(env, with(mode.KeyDMRUnlinkTG, "9990"))
-		if err == nil || !strings.Contains(err.Error(), "echo test") {
-			t.Errorf("%s: unlink 9990 error %v", name, err)
 		}
 	}
 }

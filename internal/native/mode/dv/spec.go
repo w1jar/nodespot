@@ -42,10 +42,6 @@ const (
 	KeyBMAPIKey = "bm_api_key"
 	// KeyTimeslots limits a DMR network on both slots of a duplex hat to one.
 	KeyTimeslots = "timeslots"
-	// KeyDMRDialPrefix and KeyDMRUnlinkTG are the talkgroups a DMR radio on
-	// an MMDVM hat uses to link and unlink a YSF or NXDN reflector.
-	KeyDMRDialPrefix = mode.KeyDMRDialPrefix
-	KeyDMRUnlinkTG   = mode.KeyDMRUnlinkTG
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -144,38 +140,6 @@ var timeslotsField = mode.Field{Key: KeyTimeslots, Label: "Timeslots", Kind: mod
 	OptionLabels: map[string]string{slotsBoth: "Both", slotsOne: "TS1 only", slotsTwo: "TS2 only"},
 	Help:         "Only used with a duplex hat over Homebrew. Both: every talkgroup has a slot you choose. TS1 or TS2 only: for a radio with one channel, every talkgroup uses that slot and calls on the other slot are not passed on."}
 
-// The defaults and limits of the DMR radio numbers (see mode.DefaultDialPrefix
-// and mode.DialDigits; a YSF or NXDN reflector number has five digits). The
-// node tests check they agree with rf's.
-const (
-	refDialPrefix = mode.DefaultDialPrefix
-	refUnlinkTG   = mode.DefaultUnlinkTG
-	maxDialPrefix = 166 // prefix*100000+99999 must fit in 24 bits
-	echoTG        = mode.EchoTG
-)
-
-// dmrDialPrefixField and dmrUnlinkTGField are the numbers of a DMR radio
-// talking to a YSF or NXDN reflector (see rf.Reflector).
-var (
-	dmrDialPrefixField = mode.DialPrefixField(mode.YSF)
-	dmrUnlinkTGField   = mode.UnlinkTGField(mode.YSF)
-)
-
-// ReflectorRadio is the dial prefix and the unlink talkgroup a mode's
-// settings give a DMR radio (the defaults when unset or not valid), for a YSF
-// or NXDN reflector (five-digit numbers).
-func ReflectorRadio(s mode.Settings) (prefix, unlink uint32) {
-	return mode.DMRRadio(mode.YSF, s)
-}
-
-// parseDialPrefix parses a DMR dial prefix of a five-digit mode.
-func parseDialPrefix(v string) (uint32, error) { return mode.ParseDialPrefix(v, 5) }
-
-// parseUnlinkTG parses a DMR unlink talkgroup of a five-digit mode.
-func parseUnlinkTG(v string, prefix uint32) (uint32, error) {
-	return mode.ParseUnlinkTG(v, prefix, 5)
-}
-
 // OnlySlot is the slot a mode's Timeslots setting limits it to (1 or 2),
 // 0 for both.
 func OnlySlot(s mode.Settings) int {
@@ -247,8 +211,6 @@ var defs = []def{
 			callsignField(true),
 			advanced("poll_ms", "Poll interval (ms)", mode.FieldNumber, "", ""),
 			advanced("timeout_ms", "Reflector timeout (ms)", mode.FieldNumber, "", ""),
-			dmrDialPrefixField,
-			dmrUnlinkTGField,
 			optionsField,
 			mode.RadioSlotField(),
 		},
@@ -260,8 +222,6 @@ var defs = []def{
 			callsignField(true),
 			{Key: KeyDMRID, Label: "Radio ID", Kind: mode.FieldNumber, StationDefault: mode.StationDMRID,
 				Help: "Your DMR ID, used as the P25 source ID."},
-			mode.DialPrefixField(mode.P25),
-			mode.UnlinkTGField(mode.P25),
 			optionsField,
 			mode.RadioSlotField(),
 		},
@@ -275,8 +235,6 @@ var defs = []def{
 			{Key: KeyNXDNID, Label: "NXDN ID", Kind: mode.FieldNumber, Required: true,
 				StationDefault: mode.StationNXDNID},
 			advanced("nxdn_ran", "RAN", mode.FieldNumber, "", ""),
-			dmrDialPrefixField,
-			dmrUnlinkTGField,
 			optionsField,
 			mode.RadioSlotField(),
 		},
@@ -289,8 +247,6 @@ var defs = []def{
 			callsignField(true),
 			advanced("suffix", "Callsign suffix", mode.FieldText, "", "Added to the callsign, such as H."),
 			advanced("can", "Channel access number", mode.FieldNumber, "", ""),
-			mode.DialPrefixField(mode.M17),
-			mode.UnlinkTGField(mode.M17),
 			optionsField,
 			mode.RadioSlotField(),
 		},
@@ -492,9 +448,6 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, err)
 		}
 	}
-	if _, ok := d.field(KeyDMRDialPrefix); ok {
-		errs = append(errs, mode.CheckDMRRadio(d.name, s)...)
-	}
 	if d.hasStatics() {
 		if _, err := ParseStatics(s.Get(KeyStatics, "")); err != nil {
 			errs = append(errs, err)
@@ -604,7 +557,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots, KeyDMRDialPrefix, KeyDMRUnlinkTG:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)

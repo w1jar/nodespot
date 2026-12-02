@@ -7,7 +7,6 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
-	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -100,26 +99,13 @@ func TestReflectorDialFromRadio(t *testing.T) {
 	}
 }
 
-// The reflector's dial prefix and unlink talkgroup are the mode's settings.
+// The reflector's dial prefix and unlink talkgroup come from the dial plan.
 func TestReflectorConfiguredNumbers(t *testing.T) {
-	if p, u := dv.ReflectorRadio(mode.Settings{}); p != rf.DefaultDialPrefix || rf.MaxDialPrefix != 166 || rf.EchoTG != 9990 || u != rf.DefaultUnlinkTG {
-		t.Errorf("dv defaults %d %d differ from rf", p, u)
-	}
-	for _, c := range []struct {
-		set          map[string]string
-		prefix, unlk uint32
-	}{
-		{nil, 7, 4000},
-		{map[string]string{"dmr_dial_prefix": "9", "dmr_unlink_tg": "5000"}, 9, 5000},
-		{map[string]string{"dmr_dial_prefix": "bad", "dmr_unlink_tg": "9990"}, 7, 4000},
-	} {
-		p, u := dv.ReflectorRadio(mode.Settings{Values: c.set})
-		if p != c.prefix || u != c.unlk {
-			t.Errorf("%v: %d %d", c.set, p, u)
-		}
+	if rf.DefaultDialPrefix != mode.DefaultDialPrefix || rf.MaxDialPrefix != 166 || rf.EchoTG != 9990 || rf.DefaultUnlinkTG != mode.DefaultUnlinkTG {
+		t.Error("rf defaults differ from mode")
 	}
 	e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
-	e.cfg.Modes[mode.YSF] = mode.Settings{Values: map[string]string{"dmr_dial_prefix": "9", "dmr_unlink_tg": "5000"}}
+	e.cfg.DialPlan = mode.DialPlan{UnlinkTG: 5000, Prefixes: map[string]uint32{mode.YSF: 9}}
 	e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
 		return mode.Target{ID: ref, Name: "Example"}, true
 	}

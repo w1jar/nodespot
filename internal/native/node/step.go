@@ -94,6 +94,13 @@ type simplex struct {
 	id  audio.Source // ID playing
 	idT idTimer
 
+	// ann is the spoken mode name (see announce.go): it waits until the
+	// channel is free (annGo false) or gives up at annLimit, then plays.
+	ann      audio.Source
+	annGo    bool
+	annLimit time.Time
+	annMode  string
+
 	// tone is the transmit test tone (TestTone), nil when none; it starts
 	// once the transmitter has been keyed for the key-up delay and is
 	// dropped at toneLimit whatever happens.
@@ -281,13 +288,40 @@ func (e *Engine) Step(now time.Time) {
 			toneOn = true // keying up
 		}
 	}
-	if wantNet || toneOn {
+	// The spoken mode name waits for a quiet channel and never cuts into a call.
+	annOn := false
+	if s.ann != nil {
+		busy := rfActive || netTalking || toneOn || s.id != nil
+		switch {
+		case !s.annGo && busy && now.After(s.annLimit):
+			e.log.Info("announce: skipped: the channel is busy", "mode", s.annMode)
+			s.ann = nil
+		case !s.annGo && busy:
+			// wait for the channel
+		case rfActive || netTalking:
+			e.log.Info("announce: stopped: the radio or the network became busy", "mode", s.annMode)
+			s.ann = nil
+		case s.ptt && now.Sub(s.pttAt) >= p.txOnDelay:
+			s.annGo = true
+			var f audio.Frame
+			if s.ann.Next(&f) {
+				mix(&out, &f)
+				annOn = true
+			} else {
+				s.ann = nil
+			}
+		default:
+			s.annGo = true
+			annOn = true // keying up
+		}
+	}
+	if wantNet || toneOn || annOn {
 		s.idT.transmitted(now, p.id)
 	}
 
 	// The station ID: RF only.
 	if s.id == nil {
-		inTail := s.ptt && !wantNet && !toneOn
+		inTail := s.ptt && !wantNet && !toneOn && !annOn
 		if why := s.idT.due(now, p.id, s.ptt, inTail, rfActive); why != idNone {
 			if src := e.idSource(now); src != nil {
 				if !s.ptt {
@@ -311,7 +345,7 @@ func (e *Engine) Step(now time.Time) {
 	}
 
 	// PTT.
-	content := wantNet || idPlaying || toneOn
+	content := wantNet || idPlaying || toneOn || annOn
 	if content {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
@@ -498,7 +532,7 @@ func (e *Engine) dropPTT() {
 		e.sx.ptt = false
 		e.publishOn(EventPTT, false, e.now())
 	}
-	e.sx.id = nil
+	e.sx.id, e.sx.ann = nil, nil
 	if e.sx.tone != nil {
 		e.endTone(e.now(), "")
 	}
