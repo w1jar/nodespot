@@ -16,6 +16,10 @@
 //     handheld cannot hear the network call while it transmits anyway).
 //   - Hang: after a call ends the slot stays reserved for Hang for the
 //     same source: RF after an RF call, the network after a network call.
+//     A network call that starts during RF hang is not dropped: it waits
+//     for the hang to end (an echo or parrot reply starts right after the
+//     user unkeys), then goes on the air with everything it buffered. An RF
+//     key-up during that wait takes the slot and drops the network call.
 //   - TX timeout: an RF call longer than TXTimeout is ended on the network
 //     and its remaining frames dropped; a network call longer than
 //     TXTimeout is ended on the radio and the slot is held until the
@@ -176,6 +180,10 @@ type slot struct {
 	since  time.Time
 	hangRF bool
 	until  time.Time // hang end
+
+	// holdUntil is set while a network call that began during RF hang
+	// waits for the hang to end; zero otherwise.
+	holdUntil time.Time
 
 	// RF call.
 	rfCall  uint64 // the radio's call id
@@ -740,8 +748,9 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 		e.snap(s)
 		return
 	}
+	rfHang := s.state == StateHang && s.hangRF
 	switch {
-	case s.state != StateIdle && (s.state != StateHang || s.hangRF):
+	case s.state != StateIdle && s.state != StateHang:
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
 		return
@@ -749,6 +758,12 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 		s.st.Loops++
 		e.log.Info("rf: dropped a network call from the RF talker", "slot", s.n, "src", src)
 		return
+	}
+	s.holdUntil = time.Time{}
+	if rfHang {
+		// Accept the call but keep it off the air until the RF hang ends.
+		s.holdUntil = s.until
+		e.log.Info("rf: network call waits for the RF hang to end", "slot", s.n, "src", src)
 	}
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
@@ -791,7 +806,9 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			return
 		}
 		s.pre = append(s.pre, data)
-		if len(s.pre) >= e.cfg.Prebuffer {
+		// While held, all frames stay buffered (not capped) and go out
+		// together when the hold ends.
+		if len(s.pre) >= e.cfg.Prebuffer && !now.Before(s.holdUntil) {
 			e.startNetTX(s, now)
 		}
 	case StateNet:
@@ -811,6 +828,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 
 // startNetTX puts the pending network call on the air with its prebuffer.
 func (e *Endpoint) startNetTX(s *slot, now time.Time) {
+	s.holdUntil = time.Time{}
 	e.ids++
 	s.txCall = e.ids
 	h := s.netHdr
@@ -848,7 +866,8 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	case StatePending:
 		// A call shorter than the prebuffer still goes out when it ended
 		// by itself; one cut off (hang false: the mode was unlinked) does
-		// not start on the air now.
+		// not start on the air now. A call that ends while still held for
+		// the RF hang also goes out now: the hang is nearly over.
 		if hang && len(s.pre) > 0 && !s.netCut {
 			e.startNetTX(s, now)
 		}
@@ -887,6 +906,7 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 
 // dropNet forgets the pending network call: its frames are ignored.
 func (e *Endpoint) dropNet(s *slot) {
+	s.holdUntil = time.Time{}
 	s.pre = nil
 	s.txCall = 0
 	s.state = StateIdle
@@ -908,6 +928,10 @@ func (e *Endpoint) housekeeping() {
 				e.endNet(s, now, true)
 				s.netCall = 0
 				break
+			}
+			if s.state == StatePending && !s.netCut && !s.holdUntil.IsZero() &&
+				!now.Before(s.holdUntil) && len(s.pre) >= e.cfg.Prebuffer {
+				e.startNetTX(s, now)
 			}
 			if s.state == StateNet && !s.netCut {
 				e.fill(s, now)

@@ -386,11 +386,14 @@ func TestHang(t *testing.T) {
 	h.tick()
 	m.header(5, src)
 	h.sync()
-	if s := h.status(2); s.State != StateHang || s.Busy != 1 {
+	if s := h.status(2); s.State != StatePending || s.Busy != 0 {
 		t.Errorf("status %+v", s)
 	}
 	h.rfHeader(11, 2, src)
 	recv(t, m.hdrs, "SendHeader")
+	if s := h.status(2); s.State != StateRF || s.Busy != 1 {
+		t.Errorf("status after RF took the slot %+v", s)
+	}
 	h.sink.End(11)
 	recv(t, m.ends, "EndFrames")
 	h.sync()
@@ -826,6 +829,124 @@ func TestLoopGuardExempt(t *testing.T) {
 	h.rfHeader(11, n, src) // keyed up right after the playback
 	recv(t, m.hdrs, "SendHeader after the playback")
 	if s := h.status(n); s.Loops != 0 {
+		t.Errorf("status %+v", s)
+	}
+}
+
+// rfCallThenEnd runs a short RF call on slot 2 and leaves the slot in RF hang.
+func (h *harness) rfCallThenEnd(call uint64) {
+	h.t.Helper()
+	h.rfHeader(call, 2, src)
+	recv(h.t, h.m[1].hdrs, "SendHeader")
+	h.sink.End(call)
+	recv(h.t, h.m[1].ends, "EndFrames")
+	h.sync()
+}
+
+const replySrc = 7654321
+
+func TestNetworkWaitsOutRFHang(t *testing.T) {
+	h := start(t, 2, Config{Hang: time.Second})
+	m := h.m[1]
+	h.rfCallThenEnd(10)
+	h.clk.add(200 * time.Millisecond)
+	m.header(5, replySrc)
+	for i := range 5 {
+		m.frame(5, i)
+	}
+	h.sync()
+	none(t, h.r.starts, "StartTX during the RF hang")
+	none(t, h.r.writes, "WriteVoice during the RF hang")
+	if s := h.status(2); s.State != StatePending || s.Busy != 0 || s.SrcID != replySrc {
+		t.Errorf("status during the hold %+v", s)
+	}
+	// Housekeeping before the hang ends changes nothing.
+	h.clk.add(200 * time.Millisecond)
+	m.frame(5, 5)
+	h.sync()
+	h.tick()
+	none(t, h.r.starts, "StartTX before the hang ends")
+	// The first frame past the hang puts it on the air with every frame.
+	h.clk.add(600 * time.Millisecond)
+	m.frame(5, 6)
+	st := recv(t, h.r.starts, "StartTX after the hang")
+	if st.Slot != 2 || st.SrcID != replySrc {
+		t.Errorf("StartTX %+v", st)
+	}
+	for i := range 7 {
+		if f := recv(t, h.r.writes, "WriteVoice"); !bytes.Equal(f.Data, ambe(i)) {
+			t.Fatalf("frame %d: %+v", i, f)
+		}
+	}
+	h.sync()
+	if s := h.status(2); s.State != StateNet || s.Busy != 0 {
+		t.Errorf("status after the start %+v", s)
+	}
+}
+
+func TestNetworkHeldStartsFromHousekeeping(t *testing.T) {
+	h := start(t, 2, Config{Hang: time.Second})
+	m := h.m[1]
+	h.rfCallThenEnd(10)
+	m.header(5, replySrc)
+	for i := range 4 {
+		m.frame(5, i)
+	}
+	h.sync()
+	none(t, h.r.starts, "StartTX during the RF hang")
+	for i := 4; i < 7; i++ {
+		h.clk.add(250 * time.Millisecond)
+		m.frame(5, i)
+		h.sync()
+	}
+	h.clk.add(250 * time.Millisecond) // the hang is over, no frame arrives
+	h.sync()
+	none(t, h.r.starts, "StartTX before housekeeping")
+	h.tick()
+	recv(t, h.r.starts, "StartTX from housekeeping")
+	for range 7 {
+		recv(t, h.r.writes, "WriteVoice")
+	}
+}
+
+func TestRFKeyUpDuringHold(t *testing.T) {
+	h := start(t, 2, Config{Hang: time.Second})
+	m := h.m[1]
+	h.rfCallThenEnd(10)
+	m.header(5, replySrc)
+	for i := range 5 {
+		m.frame(5, i)
+	}
+	h.sync()
+	h.clk.add(300 * time.Millisecond)
+	h.rfHeader(11, 2, src)
+	recv(t, m.hdrs, "SendHeader")
+	h.sync()
+	if s := h.status(2); s.State != StateRF || s.Busy != 1 {
+		t.Errorf("status %+v", s)
+	}
+	// The dropped call never goes on the air, even after the hang time.
+	h.clk.add(2 * time.Second)
+	m.frame(5, 5)
+	m.end(5)
+	h.tick()
+	none(t, h.r.starts, "StartTX")
+	none(t, h.r.writes, "WriteVoice")
+}
+
+func TestNetworkBusyDuringActiveRF(t *testing.T) {
+	h := start(t, 2, Config{Hang: time.Second})
+	m := h.m[1]
+	h.rfHeader(10, 2, src)
+	recv(t, m.hdrs, "SendHeader")
+	m.header(5, replySrc)
+	for i := range 5 {
+		m.frame(5, i)
+	}
+	h.clk.add(2 * time.Second)
+	h.sync()
+	none(t, h.r.starts, "StartTX")
+	if s := h.status(2); s.State != StateRF || s.Busy != 1 {
 		t.Errorf("status %+v", s)
 	}
 }

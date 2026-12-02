@@ -46,6 +46,7 @@ Release notes are taken from the section of the tag being released
 - Modes page: a mode's settings moved out of its card into their own collapsible card below it, so they no longer run into the target list.
 
 ### Fixed
+- A reply that starts right after you unkey (an ASL parrot, EchoLink ECHOTEST) was dropped as busy because it began during the half-second hang after your call; it now waits for the hang to end and goes on the air.
 - BrandMeister over Homebrew: keying up on a dynamic talkgroup did not restart the "drops in N min" countdown when the profile had been read shortly before. The later of the key-up's 15 minutes and BrandMeister's own expiry now counts, and the node reads the profile again about 20 s after a key-up.
 - Modes page: the M17 reflector box suggests reflectors from the downloaded M17 list as you type again, and picking one fills in the reflector.
 - On a DMR mode with a talkgroup per slot, disconnecting one slot, both slots one at a time, or every slot no longer forgets a slot's last talkgroup: both are kept and shown as *Last* with Reconnect (`last` and `lastSlots` of `GET /api/modes`), and connecting one slot again keeps the other slot's remembered talkgroup. A slot disconnected on purpose is still not linked again when the mode is activated.
