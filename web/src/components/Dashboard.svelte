@@ -5,11 +5,13 @@
   import { app, canOperate, clock, isAdmin, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
+  import { hasSlots, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
+  import { followNow, followTalker } from '../lib/callsheet.svelte';
+  import CallerButton from './CallerButton.svelte';
   import type { ModeState, Favorite, RadioLevels, Reading, Talker, Target } from '../lib/types';
   import VocoderBanner from './VocoderBanner.svelte';
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -25,7 +27,7 @@
 
   const op = $derived(canOperate());
   const node = $derived(app.node);
-  const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard));
+  const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k))));
   const pins = $derived(pinnedFavorites(app.favorites));
 
   // The sound chip's levels, polled while the page is open (admin only: the endpoint is not open to viewers).
@@ -79,10 +81,13 @@
       if (isAdmin() && needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const talker = $derived(node?.mode?.talker);
+  // A talker line opens the caller details sheet; it stays on the clicked talker and says "ended" when that one stops.
+  const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
   // A mode that holds a talkgroup per slot: a line per linked slot; the card lights up when any slot has a talker.
   const slotRows = $derived(linkedSlots(node?.mode));
   // On a per-slot mode that is active, both slots always have a row: linked, or not connected with the remembered talkgroup.
   const modeInfo = $derived(app.modes.find((m) => m.name === node?.active));
+  const slotsOn = $derived(perSlotActive(modeInfo, node?.mode));
   const views = $derived(node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
   // BrandMeister's statics (administrators) and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
   const bmWatch = $derived(isAdmin() && node?.active === 'bm' && modeInfo?.connection === 'homebrew');
@@ -155,7 +160,7 @@
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
           {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
         </div>
-        {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', slotsOn, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
         {#each views as v (v.slot)}
         {@const r = v.linked}
         {@const ln = known ? lineFor(v.slot, r?.target, v.last, node.mode?.state) : undefined}
@@ -193,8 +198,8 @@
         <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={live} aria-live="polite">
           <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
           {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
-          {:else if talker}<span class="min-w-0 truncate"><b class="font-mono">{talker.callsign || (talker.id ? `ID ${talker.id}` : 'Someone')}</b>{#if talker.name}{' · '}{talker.name}{/if}{#if talker.place}{' · '}<span class="text-muted">{talker.place}</span>{/if}</span>
-          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><b class="font-mono">{who(app.nowcalling.current)}</b>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
+          {:else if talker}<span class="min-w-0 truncate">{@render talkerName(talker)}</span>
+          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><CallerButton get={followNow(app.nowcalling.current, slotsOn)}><b class="font-mono">{who(app.nowcalling.current)}</b></CallerButton>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
           {:else}<span class="text-muted">Nobody is talking</span>{/if}
         </div>
         {/each}

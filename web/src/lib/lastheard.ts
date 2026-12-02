@@ -1,7 +1,8 @@
 // The rows of the Last heard table (LastHeardTable.svelte).
 // A call of any mode ends up in the same shape: callsign, mode, target, when, and the lookup links the callsign opens.
 import { modeTitle } from './modes.ts';
-import { placeText, qrzUrl, radioidUrl, viaTag } from './nowcalling.ts';
+import { callerFromHeard, callerFromNow, lookupCall, placeText, radioidUrl, viaTag } from './nowcalling.ts';
+import type { Caller } from './nowcalling.ts';
 import type { Heard, NowCall } from './types';
 
 export interface HeardItem {
@@ -27,16 +28,17 @@ export interface HeardItem {
   /** Lookup links; '' when there is nothing to look up (a pseudo-callsign, no DMR ID). */
   qrz: string;
   radioid: string;
+  /** What the details sheet shows for this row: that call, on that slot. */
+  caller: Caller;
 }
+
+/** Whether a mode runs on both timeslots (the table then names the slot in the sheet). */
+export type SlotsOf = (mode: string) => boolean;
 
 /** The second line under a callsign: the name and the place, whichever are known. */
 export const personLine = (name: string | undefined, place: string | undefined): string => [name, place].map((x) => (x ?? '').trim()).filter(Boolean).join(' · ');
 
-/** A callsign worth a lookup: letters and a digit, so "Echo test", a bare DMR ID and "Private call" are not. */
-export function lookupCall(call: string | undefined): string {
-  const c = (call ?? '').trim();
-  return /[A-Za-z]/.test(c) && /\d/.test(c) ? qrzUrl(c) : '';
-}
+export { lookupCall };
 
 const parseAt = (s: string | undefined): number => { const t = s ? Date.parse(s.replace(' ', 'T')) : NaN; return Number.isFinite(t) ? t : 0; };
 
@@ -50,7 +52,7 @@ export function targetCell(mode: string, target: string | undefined): string {
 }
 
 /** GET /api/heard rows (every mode) as table rows. */
-export function heardItems(heard: Heard[] | undefined): HeardItem[] {
+export function heardItems(heard: Heard[] | undefined, slotsOf: SlotsOf = () => false): HeardItem[] {
   return (heard ?? []).map((h, i) => {
     const call = (h.callsign ?? '').trim();
     return {
@@ -65,12 +67,13 @@ export function heardItems(heard: Heard[] | undefined): HeardItem[] {
       title: h.id ? `ID ${h.id}` : undefined,
       qrz: lookupCall(call),
       radioid: h.id ? radioidUrl({ kind: h.mode, dmrId: String(h.id) }) : '',
+      caller: callerFromHeard(h, slotsOf(h.mode)),
     };
   });
 }
 
 /** Now Calling's recent list (of every mode) as table rows. */
-export function callItems(recent: NowCall[] | undefined): HeardItem[] {
+export function callItems(recent: NowCall[] | undefined, slotsOf: SlotsOf = () => false): HeardItem[] {
   return (recent ?? []).map((c) => {
     const call = (c.call ?? '').trim();
     return {
@@ -85,6 +88,7 @@ export function callItems(recent: NowCall[] | undefined): HeardItem[] {
       title: (c.targetName ?? '').trim() || undefined,
       qrz: lookupCall(call),
       radioid: radioidUrl(c),
+      caller: callerFromNow(c, slotsOf(c.kind)),
     };
   });
 }
@@ -118,7 +122,7 @@ export function collapseHeard(rows: HeardItem[]): HeardItem[] {
 }
 
 /** The one Last heard list: the node's heard log and the strip's recent calls, newest first, each transmission once, repeats collapsed. */
-export function mergeHeard(recent: NowCall[] | undefined, heard: Heard[] | undefined, limit = 12): HeardItem[] {
-  const all = [...callItems(recent), ...heardItems(heard)].sort((a, b) => b.at - a.at);
+export function mergeHeard(recent: NowCall[] | undefined, heard: Heard[] | undefined, limit = 12, slotsOf: SlotsOf = () => false): HeardItem[] {
+  const all = [...callItems(recent, slotsOf), ...heardItems(heard, slotsOf)].sort((a, b) => b.at - a.at);
   return collapseHeard(dedupeHeard(all)).slice(0, limit);
 }

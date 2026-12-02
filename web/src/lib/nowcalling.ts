@@ -1,5 +1,5 @@
 // Text helpers for the Now Calling strip and its details sheet. Pure functions, tested in nowcalling.test.ts.
-import type { NowCall, NowCalling } from './types';
+import type { Heard, NowCall, NowCalling, Talker } from './types';
 import { modeTitle } from './modes.ts';
 
 const US: Record<string, string> = {
@@ -50,7 +50,7 @@ export function mainLine(c: NowCall): string {
 }
 
 /** The target of a call as the UI shows it: "TG 91", "Room", "2001". */
-function targetPart(c: NowCall, slots = false): string {
+function targetPart(c: Pick<NowCall, 'kind' | 'target' | 'slot'>, slots = false): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
   if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
@@ -83,6 +83,11 @@ export function sourceShort(c: NowCall, slots = false): string {
 export function qrzUrl(call: string | undefined): string {
   const c = (call ?? '').trim();
   return /^[A-Za-z0-9/]{3,12}$/.test(c) ? `https://www.qrz.com/db/${encodeURIComponent(c.toUpperCase())}` : '';
+}
+/** A callsign worth a lookup: letters and a digit, so "Echo test", a bare DMR ID and "Private call" are not. */
+export function lookupCall(call: string | undefined): string {
+  const c = (call ?? '').trim();
+  return /[A-Za-z]/.test(c) && /\d/.test(c) ? qrzUrl(c) : '';
 }
 export function radioidUrl(c: Pick<NowCall, 'kind' | 'dmrId'>): string {
   const id = (c.dmrId ?? '').trim();
@@ -177,4 +182,95 @@ export interface SheetRow { label: string; value: string; cls?: string; note?: s
 export function modeHref(mode: string | undefined, slot?: number): string {
   if (!mode) return '';
   return `#/modes?mode=${encodeURIComponent(mode)}${slot === 1 || slot === 2 ? `&slot=${slot}` : ''}`;
+}
+
+/** Everything the one caller details sheet shows, whichever list the caller was clicked in (Now Calling, a talker line, Last Heard). Every field is optional: a row appears only when known. */
+export interface Caller {
+  call?: string; name?: string; place?: string; dmrId?: string; node?: string;
+  /** The mode ("bm", "ysf", "allstar"). */
+  kind: string; target?: string; targetName?: string; slot?: number;
+  /** The mode runs on both timeslots, so the slot means something. */
+  slots: boolean;
+  via?: string; start?: string; end?: string; /** Duration in seconds when the source gave one but no end time. */ durSec?: number; active: boolean;
+}
+
+const trim = (s: string | undefined): string => (s ?? '').trim();
+
+/** A Now Calling call as a caller. AllStar has no person: the node description names the target and the node list's location is the place. */
+export function callerFromNow(c: NowCall, slots: boolean): Caller {
+  const as = c.kind === 'allstar';
+  return {
+    call: trim(c.call), name: as ? '' : trim(c.name) || trim(c.first), place: as ? trim(c.location) : placeFull(c) || trim(c.location),
+    dmrId: trim(c.dmrId), node: trim(c.node), kind: c.kind, target: trim(c.target) || (as ? trim(c.node) : ''), targetName: trim(c.targetName) || (as ? trim(c.desc) : ''),
+    slot: c.slot, slots, via: c.via, start: c.start, end: c.end, active: c.active,
+  };
+}
+
+/** A GET /api/heard row as a caller (finished). `slots`: the row's mode runs on both timeslots. */
+export function callerFromHeard(h: Heard, slots: boolean): Caller {
+  return {
+    call: trim(h.callsign), name: trim(h.name), place: trim(h.place), dmrId: h.id ? String(h.id) : '', kind: h.mode, target: trim(h.target),
+    slot: h.slot, slots, via: h.via, start: h.start, end: h.end, durSec: h.durationNs ? h.durationNs / 1e9 : undefined, active: false,
+  };
+}
+
+/** A mode's talker as a caller; `active` says whether it is still talking. */
+export function callerFromTalker(t: Talker, kind: string, slots: boolean, active: boolean): Caller {
+  return {
+    call: trim(t.callsign), name: trim(t.name), place: trim(t.place), dmrId: t.id ? String(t.id) : '', kind, target: trim(t.target),
+    slot: t.slot, slots, via: t.via, start: t.since, active,
+  };
+}
+
+/** Whether there is anything to look up or show: a callsign, an ID or an AllStar node. A row with none is not clickable. */
+export const hasCaller = (c: Pick<Caller, 'call' | 'dmrId' | 'node'>): boolean => !!(trim(c.call) || trim(c.dmrId) || trim(c.node));
+
+/** The sheet title: the callsign, else the DMR ID, else the node. */
+export function callerTitle(c: Pick<Caller, 'call' | 'dmrId' | 'node'>): string {
+  return trim(c.call) || (trim(c.dmrId) ? `ID ${trim(c.dmrId)}` : trim(c.node) ? `Node ${trim(c.node)}` : 'Unknown');
+}
+
+/** The slot of a caller when it means something ("TS2"); '' otherwise. */
+export const callerSlot = (c: Pick<Caller, 'slot' | 'slots'>): string => (c.slots && (c.slot === 1 || c.slot === 2) ? `TS${c.slot}` : '');
+
+/** The label of the clickable caller: "N0CALL: details", "N0CALL on TS2: details". */
+export function callerAria(c: Caller): string {
+  const s = callerSlot(c);
+  return `${callerTitle(c)}${s ? ` on ${s}` : ''}: details`;
+}
+
+const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', allstar: 'Node' };
+
+/** "May 3, 2026, 10:00:05 AM" in the viewer's locale. */
+export function whenText(iso: string | undefined): string {
+  const t = Date.parse((iso ?? '').replace(' ', 'T'));
+  return Number.isFinite(t) ? new Date(t).toLocaleString() : '';
+}
+
+/** The sheet rows of a caller, each only when known. `ended`: the sheet was opened on a live call that has stopped since. `fmt` formats the start time. */
+export function callerRows(c: Caller, now: number, o: { ended?: boolean; fmt?: (iso: string | undefined) => string } = {}): SheetRow[] {
+  const rows: SheetRow[] = [];
+  const add = (label: string, value: string, note?: string) => { if (value) rows.push(note ? { label, value, note } : { label, value }); };
+  add('Name', trim(c.name));
+  add('Location', trim(c.place));
+  add('DMR ID', trim(c.dmrId));
+  add('Mode', c.kind ? modeTitle(c.kind) : '');
+  add(TARGET_LABEL[c.kind] ?? 'Target', [targetPart(c as Pick<NowCall, 'kind' | 'target' | 'slot'>), trim(c.targetName)].filter(Boolean).join(' '));
+  add('Timeslot', callerSlot(c));
+  add('Via', c.kind ? (c.via === 'rf' ? 'RF' : 'Network') : '');
+  const start = (o.fmt ?? whenText)(c.start);
+  if (c.active) add('When', start || 'Talking now', start ? 'talking now' : undefined);
+  else add('When', start, o.ended ? 'ended' : undefined);
+  const secs = durationSec({ id: '', kind: c.kind, start: c.start ?? '', end: c.end, active: c.active }, now) ?? (c.durSec ?? null);
+  add('Duration', durText(secs));
+  return rows;
+}
+
+/** The lookup buttons of a caller: QRZ for a real-looking callsign, radioid.net for a DMR ID (not for AllStar or EchoLink). */
+export function callerLinks(c: Caller): { label: string; href: string }[] {
+  const out: { label: string; href: string }[] = [];
+  const q = lookupCall(c.call), r = radioidUrl({ kind: c.kind, dmrId: c.dmrId });
+  if (q) out.push({ label: 'QRZ lookup', href: q });
+  if (r) out.push({ label: 'radioid.net', href: r });
+  return out;
 }

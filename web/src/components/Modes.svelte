@@ -19,6 +19,8 @@
   import { parseGroup, refreshedText, slotsOf } from '../lib/bm';
   import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, staticsKnown, targetInRows } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
+  import { followTalker } from '../lib/callsheet.svelte';
+  import CallerButton from './CallerButton.svelte';
   import Toggle from './Toggle.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -292,6 +294,8 @@
   const DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted', unset: 'bg-muted/40' } as const;
   const TXT = { ok: 'text-ok', err: 'text-danger', warn: 'text-warn', off: 'text-muted', unset: 'text-muted' } as const;
   const talker = $derived(isActive ? st?.talker : undefined);
+  // A talker opens the caller details sheet; it stays on the clicked talker and says "ended" when that one stops.
+  const talkersNow = () => (isActive ? [st?.talker, ...(st?.talkers ?? []), ...(st?.slots?.map((x) => x.talker) ?? [])] : []);
   /** A local station is transmitting into the receiver and the node sends its audio to this (active) mode. */
   const localTx = $derived(isActive && !!app.node?.radio.rxActive);
   // A mode that holds a talkgroup per slot: one row per linked slot (TS1, TS2), each with its own Disconnect, detail and talker.
@@ -411,7 +415,7 @@
         {#if !info.configured}
           <p class="text-sm text-muted" data-testid="not-ready-line">{#if admin}This mode is not ready. Open its settings below.{:else}This mode is not set up yet. Ask an administrator.{/if}</p>
         {:else}
-          {#snippet talkerName(t: Talker)}<b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+          {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, sel, perSlotActive(info, st), talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
           <div class="space-y-0.5 px-0.5" data-testid="mode-status">
             {#each views as v (v.slot)}

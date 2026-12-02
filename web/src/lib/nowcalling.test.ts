@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -134,4 +134,86 @@ test('modeHref links to the Modes page of the mode, with the slot when there is 
   assert.equal(modeHref('ysf'), '#/modes?mode=ysf');
   assert.equal(modeHref('ysf', 0), '#/modes?mode=ysf');
   assert.equal(modeHref(undefined, 1), '');
+});
+
+// The caller details sheet.
+const fmt = (iso: string | undefined) => (iso ? `at ${iso}` : '');
+const NOW = Date.parse('2026-11-21T10:00:30Z');
+const labels = (rows: { label: string }[]) => rows.map((r) => r.label);
+const val = (rows: { label: string; value: string }[], l: string) => rows.find((r) => r.label === l)?.value;
+
+test('sheet rows: everything known, in order', () => {
+  const c = callerFromNow({ ...base, dmrId: '1234567', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', slot: 2, via: 'rf', end: '2026-11-21T10:00:12Z', active: false }, true);
+  const rows = callerRows(c, NOW, { fmt });
+  assert.deepEqual(labels(rows), ['Name', 'Location', 'DMR ID', 'Mode', 'Talkgroup', 'Timeslot', 'Via', 'When', 'Duration']);
+  assert.equal(val(rows, 'Name'), 'Alex Example');
+  assert.equal(val(rows, 'Location'), 'Springfield, Illinois, United States');
+  assert.equal(val(rows, 'Talkgroup'), 'TG 91 Example');
+  assert.equal(val(rows, 'Timeslot'), 'TS2');
+  assert.equal(val(rows, 'Via'), 'RF');
+  assert.equal(val(rows, 'Duration'), '12 s');
+  assert.equal(rows.find((r) => r.label === 'When')?.note, undefined);
+});
+
+test('sheet rows: unknown fields are left out', () => {
+  const rows = callerRows({ kind: 'ysf', call: 'N0CALL', slots: false, active: false }, NOW, { fmt });
+  assert.deepEqual(labels(rows), ['Mode', 'Via']);
+  assert.equal(val(rows, 'Via'), 'Network');
+});
+
+test('sheet rows: the timeslot only where slots apply', () => {
+  const on = callerRows(callerFromNow({ ...base, slot: 1 }, true), NOW, { fmt });
+  assert.equal(val(on, 'Timeslot'), 'TS1');
+  assert.equal(val(callerRows(callerFromNow({ ...base, slot: 1 }, false), NOW, { fmt }), 'Timeslot'), undefined);
+  assert.equal(val(callerRows(callerFromNow({ ...base, slot: undefined }, true), NOW, { fmt }), 'Timeslot'), undefined);
+  assert.equal(callerAria(callerFromNow({ ...base, slot: 2 }, true)), 'N0CALL on TS2: details');
+  assert.equal(callerAria(callerFromNow({ ...base, slot: 2 }, false)), 'N0CALL: details');
+});
+
+test('sheet rows: live shows talking now with a running duration; an ended one is marked', () => {
+  const live = callerRows(callerFromNow({ ...base, end: undefined, active: true }, false), NOW, { fmt });
+  assert.deepEqual(live.find((r) => r.label === 'When'), { label: 'When', value: 'at ' + base.start, note: 'talking now' });
+  assert.equal(val(live, 'Duration'), '30 s');
+  assert.equal(live.find((r) => r.label === 'When')?.note, 'talking now');
+  const ended = callerRows(callerFromNow({ ...base, end: '2026-11-21T10:00:20Z', active: false }, false), NOW, { fmt, ended: true });
+  assert.equal(ended.find((r) => r.label === 'When')?.note, 'ended');
+  assert.equal(val(ended, 'Duration'), '20 s');
+  assert.equal(val(callerRows({ kind: 'bm', slots: false, active: true }, NOW, { fmt }), 'When'), 'Talking now');
+});
+
+test('sheet rows: target labels by mode', () => {
+  assert.equal(callerRows({ kind: 'ysf', target: 'YSF-TEST', slots: false, active: false }, NOW, { fmt }).find((r) => r.value === 'YSF-TEST')?.label, 'Reflector');
+  const as = callerFromNow({ id: 'x', kind: 'allstar', call: 'N0CALL', node: '2001', desc: 'Example hub', location: 'Sampleburg, ST', start: base.start, active: false }, false);
+  const rows = callerRows(as, NOW, { fmt });
+  assert.equal(val(rows, 'Node'), '2001 Example hub');
+  assert.equal(val(rows, 'Location'), 'Sampleburg, ST');
+  assert.equal(val(rows, 'Name'), undefined);
+});
+
+test('callers from heard rows and talkers', () => {
+  const h = callerFromHeard({ mode: 'bm', id: 1234567, target: '91', slot: 2, via: 'rf', start: '2026-11-21T10:00:00Z', durationNs: 7e9, name: 'Pat Example', place: 'Springfield, XX' }, true);
+  const rows = callerRows(h, NOW, { fmt });
+  assert.equal(val(rows, 'Duration'), '7 s');
+  assert.equal(val(rows, 'DMR ID'), '1234567');
+  assert.equal(callerTitle(h), 'ID 1234567');
+  const t = callerFromTalker({ callsign: 'N1CALL', id: 1234567, since: '2026-11-21T10:00:00Z', target: '9', slot: 1 }, 'bm', true, true);
+  assert.equal(t.active, true);
+  assert.equal(callerTitle(t), 'N1CALL');
+});
+
+test('title, clickable and links', () => {
+  assert.equal(callerTitle({ call: 'N0CALL', dmrId: '1234567' }), 'N0CALL');
+  assert.equal(callerTitle({ dmrId: '1234567' }), 'ID 1234567');
+  assert.equal(callerTitle({ node: '2001' }), 'Node 2001');
+  assert.equal(hasCaller({}), false);
+  assert.equal(hasCaller({ call: ' ' }), false);
+  assert.equal(hasCaller({ dmrId: '1234567' }), true);
+  assert.deepEqual(callerLinks({ kind: 'bm', call: 'N0CALL', dmrId: '1234567', slots: false, active: false }), [
+    { label: 'QRZ lookup', href: 'https://www.qrz.com/db/N0CALL' },
+    { label: 'radioid.net', href: 'https://radioid.net/database/view?id=1234567' },
+  ]);
+  assert.deepEqual(callerLinks({ kind: 'bm', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['radioid.net']);
+  assert.deepEqual(callerLinks({ kind: 'allstar', call: 'N0CALL', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['QRZ lookup']);
+  assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false }), []);
+  assert.equal(lookupCall('Private call'), '');
 });

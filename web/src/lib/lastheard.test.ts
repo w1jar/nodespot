@@ -84,3 +84,13 @@ test('rows heard on the radio carry the via RF tag', () => {
   assert.equal(heardItems([h()])[0].via, '');
   assert.equal(callItems([c({ kind: 'bm', via: 'rf' })])[0].via, 'via RF');
 });
+
+test('rows carry the caller for the details sheet, with the slot only where slots apply', () => {
+  const [a] = heardItems([h({ slot: 1, id: 1234567 })], (m) => m === 'bm');
+  assert.equal(a.caller.slots, true);
+  assert.equal(a.caller.slot, 1);
+  assert.equal(a.caller.dmrId, '1234567');
+  assert.equal(heardItems([h({ slot: 1 })])[0].caller.slots, false);
+  assert.equal(callItems([c({ kind: 'bm', slot: 2 })], () => true)[0].caller.slots, true);
+  assert.equal(mergeHeard(undefined, [h({ callsign: '' })], 12)[0].caller.call, '');
+});
