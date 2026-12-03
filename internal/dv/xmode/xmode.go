@@ -63,5 +63,5 @@ func ToReflector(h network.CallHeader, call string) network.CallHeader {
 // station's when the caller has none; tg is the talkgroup the radio linked
 // the reflector with; slot is the radio slot. It is always a group call.
 func FromReflector(h network.CallHeader, id, tg uint32, slot int) network.CallHeader {
-	return network.CallHeader{Call: h.Call, Src: h.Src, SrcID: id, TG: tg, Slot: slot}
+	return network.CallHeader{Call: h.Call, Src: h.Src, SrcID: id, TG: tg, Slot: slot, OrigID: h.SrcID}
 }

@@ -873,8 +873,8 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
 	if s.netTapOn && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
-		levelKnown(s.m.Name(), h) && !e.radioHeardBack(s.m.Name(), h) {
-		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: src, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
+		levelKnown(s.m.Name(), stationHdr(s.m, h)) && !e.radioHeardBack(s.m, h) {
+		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
 			s.levelDb = db
 		}
 	}
@@ -911,8 +911,8 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		return
 	}
 	if s.netTapOn && !s.netCut && e.netTap != nil {
-		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
-			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m.Name(), s.netHdr)}
+		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
+			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m, s.netHdr)}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
 		e.levelFrame(s, data)

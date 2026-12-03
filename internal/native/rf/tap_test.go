@@ -3,6 +3,8 @@ package rf
 import (
 	"bytes"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -534,18 +536,126 @@ func TestLevelerSkipsYSFAndNXDNParrotsAndOwnCalls(t *testing.T) {
 	}
 }
 
-// What a DMR radio sends a reflector, repacked (rf.Reflector), is not a YSF
-// or NXDN hat's call: it is not tapped.
-func TestNetTappedSkipsReflector(t *testing.T) {
+// reflectorCall plays a call of the YSF or NXDN reflector behind a Reflector
+// linked to slot 2 (a DMR hat): the reflector mode's header hdr and n loud
+// frames, as they reach the radio. It returns the frames' GainDb.
+func (h *harness) reflectorCall(r *Reflector, in *fakeMode, hdr network.CallHeader, n int) []float64 {
+	h.t.Helper()
+	call := hdr.Call
+	in.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call, Header: hdr}
+	for i, d := range rep(n, fLoud) {
+		in.recv <- mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
+			Frame: network.VoiceFrame{Call: call, Seq: uint32(i), Codec: network.CodecAMBE, Data: d}}
+	}
+	recv(h.t, h.r.starts, "StartTX")
+	gains := make([]float64, n)
+	for i := range gains {
+		gains[i] = recv(h.t, h.r.writes, "WriteVoice").GainDb
+	}
+	in.end(call)
+	h.sync()
+	return gains
+}
+
+// linkReflector links a Reflector over a fake mode called name to slot 2.
+func (h *harness) linkReflector(name string, target *mode.Target, ids map[string]uint32) (*Reflector, *fakeMode) {
+	h.t.Helper()
+	in := newFakeMode(name)
+	in.target = target
+	r := NewReflector(ReflectorConfig{Mode: in, Slot: 2, StationID: src,
+		IDOf: func(call string) uint32 { return ids[call] }})
+	if err := h.e.Link(2, r); err != nil {
+		h.t.Fatal(err)
+	}
+	if !recv(h.t, in.frames, "SetFrames") {
+		h.t.Fatal("SetFrames(false) on link")
+	}
+	return r, in
+}
+
+// The calls of a YSF or NXDN reflector reach a DMR hat as DMR group calls
+// (Reflector): they are tapped, leveled and named by the original station,
+// never by the DMR ID the Reflector maps it to, which is the node's own when
+// the caller has none (two unknown callsigns are two stations).
+func TestLevelerLevelsReflectorCalls(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		mode    string
+		hdr     network.CallHeader
+		wantSrc string
+		wantID  uint32
+	}{
+		{"YSF mapped ID", mode.YSF, network.CallHeader{Call: 80, Src: "N1CALL-7"}, "N1CALL-7", 0},
+		{"YSF unknown, ID fell back to the station's", mode.YSF, network.CallHeader{Call: 81, Src: "N2CALL"}, "N2CALL", 0},
+		{"NXDN", mode.NXDN, network.CallHeader{Call: 82, Src: "1234567", SrcID: 1234}, "1234567", 1234},
+	} {
+		h := start(t, 2, Config{})
+		r, in := h.linkReflector(c.mode, &mode.Target{ID: "12345"}, map[string]uint32{"N1CALL-7": 3101234})
+		var asked []LevelRequest
+		var starts []LevelStart
+		var tapped []NetTapEvent
+		var mu sync.Mutex // the call's end reaches the endpoint through the Reflector's goroutine
+		h.e.SetNetTap(func(ev NetTapEvent) { mu.Lock(); tapped = append(tapped, ev); mu.Unlock() })
+		h.e.SetLeveler(func(q LevelRequest) float64 { asked = append(asked, q); return -8 })
+		h.e.SetLevelStart(func(l LevelStart) (float64, bool) { starts = append(starts, l); return -8, true })
+		gains := h.reflectorCall(r, in, c.hdr, LevelSkipFrames+LevelSettleFrames+10)
+		mu.Lock()
+		defer mu.Unlock()
+		if gains[len(gains)-1] != -8 {
+			t.Errorf("%s: last GainDb %v, want -8", c.name, gains[len(gains)-1])
+		}
+		if len(asked) != 2 || asked[0].Mode != c.mode || asked[0].Src != c.hdr.Src || asked[0].SrcID != c.wantID {
+			t.Errorf("%s: leveler asked %+v", c.name, asked)
+		}
+		if len(starts) != 1 || starts[0].Mode != c.mode || starts[0].Src != c.wantSrc || starts[0].SrcID != c.wantID {
+			t.Errorf("%s: header hook %+v", c.name, starts)
+		}
+		if len(tapped) == 0 || tapped[0].Mode != c.mode || tapped[0].Src != c.hdr.Src || tapped[0].SrcID != c.wantID || tapped[0].Echo {
+			t.Errorf("%s: net tap %+v", c.name, tapped)
+		}
+	}
+}
+
+// A reflector's parrot through a Reflector is not tapped nor leveled.
+func TestLevelerSkipsReflectorParrot(t *testing.T) {
+	for _, c := range []struct {
+		mode   string
+		target string
+		hdr    network.CallHeader
+	}{
+		{mode.YSF, "22022", network.CallHeader{Call: 83, Src: "N1CALL"}},
+		{mode.NXDN, "10", network.CallHeader{Call: 84, Src: "1234567", SrcID: 1234}},
+	} {
+		h := start(t, 2, Config{})
+		r, in := h.linkReflector(c.mode, &mode.Target{ID: c.target}, nil)
+		var tapped atomic.Int32
+		asked := 0
+		h.e.SetNetTap(func(NetTapEvent) { tapped.Add(1) })
+		h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -8 })
+		for i, g := range h.reflectorCall(r, in, c.hdr, LevelSkipFrames+LevelSpeechFrames+5) {
+			if g != 0 {
+				t.Fatalf("%s: frame %d GainDb %v", c.mode, i, g)
+			}
+		}
+		if tapped.Load() != 0 || asked != 0 {
+			t.Errorf("%s: parrot tapped %d, asked %d", c.mode, tapped.Load(), asked)
+		}
+	}
+}
+
+// netTapped takes a Reflector's calls, but not a parrot target's.
+func TestNetTappedReflector(t *testing.T) {
 	for _, n := range []string{mode.YSF, mode.NXDN} {
 		fm := newFakeMode(n)
 		h := network.CallHeader{Src: "N0CALL", SrcID: src, TG: 91}
-		if !netTapped(fm, h) {
-			t.Errorf("%s: a hat's call is not tapped", n)
+		if !netTapped(fm, h) || !netTapped(NewReflector(ReflectorConfig{Mode: fm}), h) {
+			t.Errorf("%s: a hat's or a reflector's call is not tapped", n)
 		}
-		if netTapped(NewReflector(ReflectorConfig{Mode: fm}), h) {
-			t.Errorf("%s: a repacked call is tapped", n)
-		}
+	}
+	fm := newFakeMode(mode.YSF)
+	fm.target = &mode.Target{ID: "22022"}
+	if netTapped(NewReflector(ReflectorConfig{Mode: fm}), network.CallHeader{}) {
+		t.Error("a reflector parrot is tapped")
 	}
 }
 

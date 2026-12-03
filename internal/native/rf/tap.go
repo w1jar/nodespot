@@ -36,10 +36,12 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 // NetTapEvent is a copy of what a network sent to the radio on one call: a
 // voice frame, or the end of the call. Only frames that came from a real
 // network as they are are copied: a DMR network (BrandMeister, TGIF, DMR+) on
-// a DMR hat, or the YSF or NXDN mode on a YSF or NXDN hat. Never audio the
-// node encoded itself (the Bridge, announcements, test tones), the Parrot's
-// replay, the frames a Reflector repacks, nor a call to an echo or parrot
-// target.
+// a DMR hat, the YSF or NXDN mode on a YSF or NXDN hat, or a YSF or NXDN
+// reflector's calls through a Reflector to a DMR hat (Mode is then the
+// reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
+// YSF: never the DMR ID the Reflector maps it to). Never audio the node
+// encoded itself (the Bridge, announcements, test tones), the Parrot's
+// replay, nor a call to an echo or parrot target.
 type NetTapEvent struct {
 	Slot int
 	Call uint64 // the mode's call id
@@ -90,23 +92,39 @@ func levelKnown(name string, h network.CallHeader) bool {
 	return h.SrcID != 0
 }
 
-// radioHeardBack reports whether the network call h on the mode called name
+// radioHeardBack reports whether the network call h on mode m
 // is from the radio itself (its last RF call's ID, or on YSF its callsign),
 // an echo and not another station.
-func (e *Endpoint) radioHeardBack(name string, h network.CallHeader) bool {
-	if name == mode.YSF {
+func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
+	if m.Name() == mode.YSF {
 		c := StationCall(h.Src)
 		return c != "" && c == e.radioCall
+	}
+	if _, repacked := m.(*Reflector); repacked {
+		return false // SrcID is a DMR ID here, and the NXDN ID is not the radio's
 	}
 	return h.SrcID != 0 && h.SrcID == e.radioSrc
 }
 
+// stationHdr is the header h of a call on m as the leveler names its talker:
+// as it is, but for a Reflector call, whose SrcID is a DMR ID (or the node's
+// own when the caller has none), it is the caller's ID on the YSF or NXDN side
+// (CallHeader.OrigID; 0 on YSF), so the station is the original one.
+func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
+	if _, repacked := m.(*Reflector); repacked {
+		h.SrcID = h.OrigID
+	}
+	return h
+}
+
 // netTapped reports whether the network call h on mode m is a real station's
-// call passed through as it is: m is a DMR network on a DMR hat, or the YSF
-// or NXDN mode on a YSF or NXDN hat (not the Bridge, Reflector or Parrot,
-// which carry other modes' or the node's own audio), and the call is not to
-// the DMR echo talkgroup nor to a target named like a parrot (YSF reflector
-// 22022, NXDN talkgroup 10).
+// call passed through as it is: m is a DMR network on a DMR hat, the YSF or
+// NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
+// reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge or
+// Parrot, which carry the node's own audio), and the call is not to the DMR
+// echo talkgroup nor to a target named like a parrot (YSF reflector 22022,
+// NXDN talkgroup 10). A Reflector call's talker is the original YSF or NXDN
+// station (stationHdr).
 func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
@@ -117,9 +135,6 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 			return false
 		}
 	case mode.YSF, mode.NXDN:
-		if _, repacked := m.(*Reflector); repacked {
-			return false // a DMR radio's call, repacked: not these modes' frames
-		}
 	default:
 		return false
 	}
@@ -133,7 +148,7 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	}
 	s.netTapOn = false
 	if e.netTap != nil {
-		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 			RadioID: e.radioSrc, End: true})
 	}
 }
@@ -231,7 +246,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
 		return
 	}
-	if e.radioHeardBack(s.m.Name(), s.netHdr) {
+	if e.radioHeardBack(s.m, s.netHdr) {
 		return // the radio heard back (a parrot echo), not another station
 	}
 	if s.lvlMeter == nil {
@@ -256,7 +271,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	} else {
 		s.lvlDone = true
 	}
-	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.levelDb = db

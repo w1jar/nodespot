@@ -49,6 +49,11 @@ type CallHeader struct {
 	// talker's own echo, though its SrcID equals the talker's (a bridged
 	// call that carries the node's ID because the talker had none).
 	LoopExempt bool
+	// OrigID is the caller's ID on the YSF or NXDN side of a reflector call
+	// passed to a DMR radio (xmode.FromReflector): SrcID is then a DMR ID, or
+	// the node's own when the caller has none. 0 when there is none (YSF has
+	// no IDs) or for any other call.
+	OrigID uint32
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is
