@@ -131,7 +131,7 @@ func hatMeterEngine(t *testing.T, voc vocoder.AMBE, set func(*Config)) (*Engine,
 	if set != nil {
 		set(cfg)
 	}
-	mc := &MMDVMConfig{RXFreqHz: 441000000}
+	mc := &MMDVMConfig{RXFreqHz: 441000000, LevelerOn: bp(false)} // most tests start with the leveler off
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
@@ -658,8 +658,15 @@ func TestLevelDecision(t *testing.T) {
 		{"quiet", -44 - gap, gap, 100, -44, 6},
 		{"quiet, too early to raise", -44 - gap, gap, 99, -44, 0},
 		{"loud, clamped", 0 - gap, gap, 50, 0, -24},
-		{"quiet, clamped", -60 - gap, gap, 500, -60, 6},
+		{"quiet, clamped", -50 - gap, gap, 500, -50, 6},
 		{"another gap", -38 + 70, -70, 100, -38, 0},
+		{"just above the floor", -48 - gap, gap, 100, -48, 6},
+		{"at the floor", -50 - gap, gap, 100, -50, 6},
+		{"below the floor, at the boost gate", -68 - gap, gap, 100, -68, 0},
+		{"below the floor, many frames", -68 - gap, gap, 5000, -68, 0},
+		{"below the floor, few frames", -68 - gap, gap, 1, -68, 0},
+		{"below the floor, a kerchunk", -70 - gap, gap, 500, -70, 0},
+		{"loud, many frames", -20 - gap, gap, 5000, -20, -18},
 	} {
 		est, corr := levelDecision(c.reading, c.gap, c.frames)
 		if math.Abs(est-c.est) > 1e-9 || math.Abs(corr-c.corr) > 1e-9 {
@@ -707,7 +714,7 @@ func TestLevelerLoudCallAfterLowStartNeverRaised(t *testing.T) {
 // A steady quiet call gets no raise before 100 speech frames, then at most +6.
 func TestLevelerQuietCallRaisedLateAndCapped(t *testing.T) {
 	m := levelerMeter(t)
-	got := levelRun(m, 2, []float64{-52, -52, -52, -52})
+	got := levelRun(m, 2, []float64{-47, -47, -47, -47})
 	if got[0] != 0 {
 		t.Errorf("raised at 50 speech frames: %v", got)
 	}
@@ -820,18 +827,64 @@ func TestHatLevelerReportsCorrection(t *testing.T) {
 
 // The leveler setting comes from the saved MMDVM settings, at start and live.
 func TestHatLevelerSetting(t *testing.T) {
-	if (&MMDVMConfig{}).Resolved().LevelerOn || !(&MMDVMConfig{LevelerOn: true}).Resolved().LevelerOn {
-		t.Error("levelerOn is not read")
+	if !(&MMDVMConfig{}).Resolved().LevelerOn || !(*MMDVMConfig)(nil).Resolved().LevelerOn ||
+		!(&MMDVMConfig{LevelerOn: bp(true)}).Resolved().LevelerOn || (&MMDVMConfig{LevelerOn: bp(false)}).Resolved().LevelerOn {
+		t.Error("levelerOn defaults to on, and an explicit false is off")
 	}
-	a, b := (&MMDVMConfig{}).Resolved(), (&MMDVMConfig{LevelerOn: true}).Resolved()
+	var saved MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"rxFreqHz":441000000}`), &saved); err != nil || !saved.Resolved().LevelerOn {
+		t.Errorf("a saved config without the field reads off: %v", err)
+	}
+	if err := json.Unmarshal([]byte(`{"levelerOn":false}`), &saved); err != nil || saved.Resolved().LevelerOn {
+		t.Errorf("an explicit false reads on: %v", err)
+	}
+	a, b := (&MMDVMConfig{LevelerOn: bp(false)}).Resolved(), (&MMDVMConfig{}).Resolved()
 	if a.Equal(b) {
 		t.Error("settings with and without the leveler are equal")
 	}
 	e, _ := hatMeterEngine(t, &toneAMBE{}, nil)
 	c := e.Config()
-	c.Station.Radio.MMDVM = &MMDVMConfig{RXFreqHz: 441000000, LevelerOn: true}
+	c.Station.Radio.MMDVM = &MMDVMConfig{RXFreqHz: 441000000, LevelerOn: bp(true)}
 	e.applyModemTimers(c)
 	if !e.HatLevelNow().LevelerOn {
 		t.Error("applyModemTimers did not turn the leveler on")
+	}
+}
+
+// A fresh node (no leveler setting saved) starts with the leveler on.
+func TestHatLevelerOnByDefault(t *testing.T) {
+	cfg := quietConfig()
+	mc := &MMDVMConfig{RXFreqHz: 441000000}
+	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
+	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: &tapRF{slotRF: slotRF{slots: []int{2}}}, Now: time.Now,
+		AMBE: &toneAMBE{}, Build: func(string, mode.Env, mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	if !e.HatLevelNow().LevelerOn {
+		t.Error("a fresh node starts with the leveler off")
+	}
+}
+
+// A call that reads below the floor is never raised, however long it is; one
+// above it still is, and a loud one is still cut.
+func TestLevelerNoBoostBelowFloor(t *testing.T) {
+	m := levelerMeter(t)
+	for i, g := range levelRun(m, 20, []float64{-68, -68, -68, -68, -68, -68}) {
+		if g != 0 {
+			t.Errorf("-68 dBov raised at update %d: %v", i, g)
+		}
+	}
+	if got := levelRun(m, 21, []float64{-48, -48, -48}); got[0] != 0 || got[1] != 6 {
+		t.Errorf("-48 dBov: %v, want 0 then +6", got)
+	}
+	if got := levelRun(m, 22, []float64{-20}); got[0] >= 0 {
+		t.Errorf("a loud call was not cut: %v", got)
 	}
 }

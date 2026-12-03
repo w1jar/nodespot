@@ -85,6 +85,10 @@ const (
 	// HatLevelBoostFrames is how many speech frames (about 2 s) a call needs
 	// before the leveler may raise it; fewer count as no correction.
 	HatLevelBoostFrames = 100
+	// HatLevelBoostFloorDb is the estimated level below which the leveler
+	// never raises a call: a kerchunk, an open mic or noise reads around -60
+	// to -70 dBov and must not be boosted.
+	HatLevelBoostFloorDb = -50.0
 	// HatLevelStepDb is the most a later update may move the correction
 	// from the one before it.
 	HatLevelStepDb = 6.0
@@ -596,11 +600,12 @@ func levelGap(own []float64) float64 {
 // level (activePowDb + gapDb) and the correction toward HatDefaultRefDb,
 // clamped to HatLevelMinDb to HatLevelMaxDb, 0 inside the deadband. A
 // boost needs HatLevelBoostFrames speech frames; with fewer, a positive
-// result is 0 (a cut may apply from the first decision).
+// result is 0 (a cut may apply from the first decision). An estimate below
+// HatLevelBoostFloorDb is never raised either.
 func levelDecision(activePowDb, gapDb float64, speechFrames int) (estDb, corrDb float64) {
 	estDb = activePowDb + gapDb
 	d := HatDefaultRefDb - estDb
-	if math.Abs(d) < HatLevelDeadbandDb || (d > 0 && speechFrames < HatLevelBoostFrames) {
+	if math.Abs(d) < HatLevelDeadbandDb || (d > 0 && (speechFrames < HatLevelBoostFrames || estDb < HatLevelBoostFloorDb)) {
 		return estDb, 0
 	}
 	return estDb, min(max(d, HatLevelMinDb), HatLevelMaxDb)

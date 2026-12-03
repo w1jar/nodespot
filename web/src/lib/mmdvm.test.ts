@@ -155,18 +155,23 @@ test('hat modes: saved experimental settings round-trip', () => {
 });
 
 test('saving only the DMR leveler', () => {
-  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: true };
-  assert.deepEqual(withLeveler(stored, true), stored);
-  const off = withLeveler(stored, false);
-  assert.equal('levelerOn' in off, false);
-  assert.deepEqual(off, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
-  assert.deepEqual(withLeveler(undefined, true), { levelerOn: true });
-  assert.deepEqual(withLeveler(undefined, false), {});
-  assert.equal(stored.levelerOn, true); // the input is not changed
+  // On is the default: a saved config without the field reads as on, and an explicit false is off.
+  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false };
+  const on = withLeveler(stored, true);
+  assert.equal('levelerOn' in on, false);
+  assert.deepEqual(on, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  assert.deepEqual(withLeveler(stored, false), stored);
+  assert.deepEqual(withLeveler(undefined, true), {});
+  assert.deepEqual(withLeveler(undefined, false), { levelerOn: false });
+  assert.equal(stored.levelerOn, false); // the input is not changed
   const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: { ...stored, levelerOn: undefined } }, advanced: {}, id: {} } as unknown as Station;
-  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: true });
+  assert.deepEqual(levelerBody(st, false).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
+  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
   // The settings form keeps it.
-  assert.equal(mmdvmForm({ levelerOn: true }).levelerOn, true);
-  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), { levelerOn: true });
+  assert.equal(mmdvmForm(undefined).levelerOn, true);
+  assert.equal(mmdvmForm({}).levelerOn, true);
+  assert.equal(mmdvmForm({ levelerOn: false }).levelerOn, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
 });

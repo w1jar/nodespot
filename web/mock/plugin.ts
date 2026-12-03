@@ -229,7 +229,7 @@ const levelsNow = () => {
   };
 };
 // MOCK_HAT: a quiet DMR radio on a hat. The node judges each transmission against the fixed target (-38 dBov), 3 dB either way is fine.
-// Other stations' median (here -37.9 dBov from 7 calls) is only shown for comparison. With the leveler on (station.radio.mmdvm.levelerOn)
+// Other stations' median (here -37.9 dBov from 7 calls) is only shown for comparison. With the leveler on (the default; station.radio.mmdvm.levelerOn false turns it off)
 // the calls of other stations show how much each was raised or lowered.
 const HAT_REF = -38;
 // EXPERIMENT: the gain index reading (no decoding) beside P.56. The gap is about +3 dB with a standard deviation of 1 (fixed offsets here).
@@ -239,7 +239,7 @@ const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => (
   verdict: p56Db - HAT_REF > 3 ? 'hot' : p56Db - HAT_REF < -3 ? 'quiet' : 'ok',
   ...gainOf(p56Db, [3.4, 2.1, 3.9, 2.7, 3.0][i]),
 }));
-const levelerOn = () => !!(station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn;
+const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
 const hatOthers = () => [-36.8, -39.5, -37.9, -41.2, -38.3, -35.6, -40.1, -38.8, -37.1, -39.9].map((p56Db, i) => ({
   at: iso(now() - (90e3 + i * 170e3)), srcId: 1234567 + i * 11, tg: 91 + (i % 8), p56Db, speechSec: [6.2, 3.8, 9.5, 2.4, 5.0, 7.7, 4.1, 3.3, 12.0, 2.9][i],

@@ -83,7 +83,7 @@ func TestRadioInputHat(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 || l.Hat == nil || len(l.Hat.History) != 0 || l.LastRx != nil {
 		t.Fatalf("before: %d %+v", c, l)
 	}
-	if h := l.Hat; h.TargetDb != -38 || h.OthersDb != 0 || h.OthersCalls != 0 || h.LevelerOn {
+	if h := l.Hat; h.TargetDb != -38 || h.OthersDb != 0 || h.OthersCalls != 0 || !h.LevelerOn {
 		t.Fatalf("before: target %+v", h)
 	}
 	for call := uint64(1); call <= 3; call++ {

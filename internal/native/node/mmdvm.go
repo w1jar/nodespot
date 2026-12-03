@@ -87,10 +87,10 @@ type MMDVMConfig struct {
 	// LevelerOn evens out the incoming DMR network calls sent to the hat:
 	// each is measured over its first second of speech, then raised
 	// (at most 6 dB, after about two seconds) or lowered toward the fixed
-	// target of the level check, and kept adjusting during the call (default
-	// off). It is applied live,
-	// from the next call.
-	LevelerOn bool `json:"levelerOn,omitempty"`
+	// target of the level check, and kept adjusting during the call (unset:
+	// on; a call that reads below -50 dBov is never raised). It is applied
+	// live, from the next call.
+	LevelerOn *bool `json:"levelerOn,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -154,7 +154,7 @@ func defaultMMDVMDevice() string {
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if m == nil {
 		return s
@@ -185,7 +185,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	if m.VoiceLevelDb != nil {
 		s.VoiceLevelDb = *m.VoiceLevelDb
 	}
-	s.LevelerOn = m.LevelerOn
+	s.LevelerOn = on(m.LevelerOn, true)
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
 		s.P25NAC = *m.P25NAC

@@ -58,7 +58,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
-    levelerOn: !!c?.levelerOn,
+    levelerOn: c?.levelerOn ?? true,
   };
 }
 
@@ -134,7 +134,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
-  if (f.levelerOn) c.levelerOn = true;
+  if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   return c;
 }
 
@@ -164,10 +164,10 @@ export function voiceLevelBody(st: Station, db: number): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withVoiceLevel(st.radio.mmdvm, db) } };
 }
 
-/** The stored modem settings with only the DMR leveler changed: off leaves the field out, every other field stays as stored. */
+/** The stored modem settings with only the DMR leveler changed: on (the default) leaves the field out, off stores false, every other field stays as stored. */
 export function withLeveler(c: MMDVMConfig | undefined, on: boolean): MMDVMConfig {
   const { levelerOn: _old, ...rest } = c ?? {};
-  return on ? { ...rest, levelerOn: true } : rest;
+  return on ? rest : { ...rest, levelerOn: false };
 }
 
 /** The station to save for the DMR leveler on or off: the station as stored, with only radio.mmdvm.levelerOn changed. */

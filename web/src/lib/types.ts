@@ -326,7 +326,7 @@ export interface MMDVMConfig {
   p25Nac?: number; nxdnRan?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
   voiceLevelDb?: number;
-  /** The DMR leveler: evens out the network calls sent to the hat (default off). Applied live, from the next call. */
+  /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */
   levelerOn?: boolean;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
