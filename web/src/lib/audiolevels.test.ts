@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXED_LEVEL_HINT, automaticText, clearedText, linkedNotice, parrotAvailable, parseCleared, replacementText, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, transmissionText, withOffsets } from './audiolevels.ts';
+import { linkedNotice, parrotAvailable, parseCleared, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -41,8 +41,6 @@ test('override detection and notice', () => {
   assert.equal(overrideTarget({ rxAgcTargetDb: 0 }, 'rx'), undefined);
   assert.equal(overrideTarget({ rxAgcTargetDb: -25 }, 'rx'), -25);
   assert.equal(overrideTarget({ rxAgcTargetDb: -25 }, 'tx'), undefined);
-  assert.equal(overrideNotice({ txAgcTargetDb: -25 }, 'tx'), 'Your Audio tab target of -25 dBFS is used in every mode.');
-  assert.equal(overrideNotice({ txAgcTargetDb: -25 }, 'rx'), '');
 });
 
 test('speech level text needs a P.56 level', () => {
@@ -75,16 +73,16 @@ test('dirty compares the offsets only', () => {
   assert.equal(offsetsDirty({ txLevelDb: -1 }, { rx: 0, tx: 0 }), true);
 });
 
-test('the replacement text lists what the node picks by mode', () => {
-  assert.equal(replacementText({ rxAgcTargetDb: -25 }, 'rx'), 'Your -25 dBFS is replaced by a level picked for each mode: -25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink.');
-  assert.equal(replacementText({ txAgcTargetDb: -20 }, 'tx'), 'Your -20 dBFS is replaced by a level picked for each mode: -25 in every mode.');
-  assert.equal(replacementText({}, 'rx'), '');
+test('the fixed level text names the Audio tab and its value', () => {
+  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'tx'), 'Fixed on the Audio tab at -25 dB');
+  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'rx'), '');
 });
 
-test('the replacement text includes the offset and joins equal targets', () => {
-  assert.equal(automaticText('rx', { rxLevelDb: 3 }), '-22 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -19 on ASL and EchoLink.');
-  assert.equal(automaticText('rx', { rxLevelDb: -3 }), '-28 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -25 on ASL and EchoLink.');
-  assert.equal(automaticText('tx', { txLevelDb: 2 }), '-23 in every mode.');
+test('the total of a direction is one value or a range', () => {
+  assert.equal(totalText(levelsNow({}).tx), '-25 dB');
+  assert.equal(totalText(levelsNow({}).rx), '-25 to -22 dB');
+  assert.equal(totalText(levelsNow({ rxAgcTargetDb: -20 }).rx), '-20 dB');
+  assert.equal(totalText([]), '');
 });
 
 test('cleared targets survive storage and restore the exact value', () => {
@@ -93,8 +91,6 @@ test('cleared targets survive storage and restore the exact value', () => {
   for (const v of [null, undefined, '', 'nope']) assert.deepEqual(parseCleared(v), {});
   assert.deepEqual(restoreOverride({ hangMs: 1 }, 'tx', -18.5), { hangMs: 1, txAgcTargetDb: -18.5 });
   assert.deepEqual(restoreOverride(clearOverride({ rxAgcTargetDb: -25 }, 'rx'), 'rx', -25), { rxAgcTargetDb: -25 });
-  assert.equal(clearedText(-25), 'The Audio tab target of -25 dBFS is cleared.');
-  assert.match(FIXED_LEVEL_HINT, /Audio tab/);
 });
 
 test('the linked notice shows only while linked', () => {
@@ -104,6 +100,7 @@ test('the linked notice shows only while linked', () => {
   assert.equal(linkedNotice('bm', 'idle', 'BrandMeister', ['91']), '');
   assert.equal(linkedNotice('bm', 'connected', 'BrandMeister', []), '');
   assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['']), '');
+  assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['echo']), '');
 });
 
 test('the Parrot is available when the node lists it as ready', () => {
@@ -115,8 +112,72 @@ test('the Parrot is available when the node lists it as ready', () => {
 
 test('the last transmission readout shows both levels', () => {
   const rx = { at: '', durationMs: 4000, peakDb: -6, speechDb: -30, agcGainDb: 4, outDb: -26, agcAtMax: false, clipped: 0, p56Db: -29.6, p56OutDb: -25.8 };
-  assert.equal(transmissionText(rx), 'Into the node: -30 dBov · Sent to the network: -26 dBov');
-  assert.equal(transmissionText({ ...rx, p56OutDb: undefined }), 'Into the node: -30 dBov');
-  assert.equal(transmissionText({ ...rx, p56Db: -90 }), '');
+  assert.equal(transmissionText(rx), 'You went out at -26 dB');
+  assert.equal(transmissionText({ ...rx, p56OutDb: undefined }), 'You came in at -30 dB');
+  assert.equal(transmissionDetail(rx), 'Into the node: -30 dBov · Sent to the network: -26 dBov');
+  assert.equal(transmissionDetail({ ...rx, p56OutDb: undefined }), 'Into the node: -30 dBov');
+  assert.doesNotMatch(transmissionText(rx), /dBov|P\.56|AGC/);
+  assert.equal(transmissionText({ ...rx, p56Db: -90, p56OutDb: undefined }), '');
+  assert.equal(transmissionDetail({ ...rx, p56Db: -90 }), '');
   assert.equal(transmissionText(undefined), '');
+});
+
+test('the Parrot never gets the linked banner', () => {
+  assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['Parrot']), '');
+  assert.equal(linkedNotice('echotest', 'connecting', 'Parrot', ['x']), '');
+  assert.notEqual(linkedNotice('bm', 'connected', 'BrandMeister', ['TG 91']), '');
+});
+
+test('levelsNow adds the target, your adjustment and the correction per group', () => {
+  const n = levelsNow({ rxLevelDb: 1, txLevelDb: -2, levelTrimDb: { ambe: 2.5, codec2: -1, ulaw: 0.5 } });
+  assert.deepEqual(n.rx.map((r) => r.label), ['AMBE modes', 'P25', 'M17', 'EchoLink', 'AllStarLink']);
+  assert.deepEqual(n.rx[0], { label: 'AMBE modes', target: -25, adjust: 1, correction: 2.5, total: -21.5, fixed: false });
+  assert.equal(n.rx[1].total, -24);
+  assert.equal(n.rx[2].total, -25);
+  assert.deepEqual([n.rx[3].target, n.rx[3].total], [-22, -21]);
+  assert.equal(n.rx[4].total, -20.5);
+  assert.deepEqual(n.tx, [{ label: 'All networks', target: -25, adjust: -2, correction: 0, total: -27, fixed: false }]);
+});
+
+test('levelsNow with nothing set is the targets, and clamps', () => {
+  const n = levelsNow({});
+  assert.deepEqual(n.rx.map((r) => r.total), [-25, -25, -25, -22, -22]);
+  assert.equal(n.tx[0].total, -25);
+  assert.equal(levelsNow({ rxLevelDb: 6, levelTrimDb: { gsm: 6 } }).rx[3].total, -10);
+});
+
+test('levelsNow shows a fixed level from the Audio tab as the total', () => {
+  const n = levelsNow({ rxAgcTargetDb: -20, txAgcTargetDb: -18, rxLevelDb: 3, levelTrimDb: { ambe: 2 } });
+  assert.ok(n.rx.every((r) => r.fixed && r.total === -20 && r.adjust === 0 && r.correction === 0));
+  assert.deepEqual([n.tx[0].fixed, n.tx[0].total], [true, -18]);
+});
+
+test('signedText and tunedAtText', () => {
+  assert.equal(signedText(1.5), '+1.5');
+  assert.equal(signedText(-2), '-2');
+  assert.equal(signedText(0), '0');
+  assert.equal(signedText(-0.04), '0');
+  assert.equal(tunedAtText('2026-12-02T10:11:12Z'), 'Guided test applied 2026-12-02');
+  assert.equal(tunedAtText(undefined), 'The guided test has not been applied yet.');
+  assert.equal(tunedAtText('nonsense'), 'The guided test has not been applied yet.');
+});
+
+test('resetLevels clears the offsets, corrections and date, and keeps the AGC targets and the rest', () => {
+  const adv = { rxLevelDb: 1, txLevelDb: -1, levelTrimDb: { ambe: 2 }, levelTunedAt: '2026-12-02T10:00:00Z', rxAgcTargetDb: -20, txAgcTargetDb: -22, hangMs: 400, md380: { a: 1 } };
+  const r = resetLevels(adv);
+  assert.deepEqual(r, { rxAgcTargetDb: -20, txAgcTargetDb: -22, hangMs: 400, md380: { a: 1 } });
+  assert.equal(adv.rxLevelDb, 1);
+  assert.equal(levelsAreDefault(adv), false);
+  assert.equal(levelsAreDefault(r), true);
+  assert.equal(levelsAreDefault({ levelTrimDb: { ambe: 0 } }), true);
+});
+
+test('levelSnapshot and restoreLevels undo a reset', () => {
+  const adv = { rxLevelDb: 1, levelTrimDb: { gsm: -1 }, levelTunedAt: '2026-12-02T10:00:00Z', txAgcTargetDb: -22 };
+  const snap = levelSnapshot(adv);
+  assert.deepEqual(snap, { rxLevelDb: 1, levelTrimDb: { gsm: -1 }, levelTunedAt: '2026-12-02T10:00:00Z' });
+  assert.deepEqual(restoreLevels(resetLevels(adv), snap), adv);
+  assert.deepEqual(levelSnapshot({}), {});
+  snap.levelTrimDb!.gsm = 5;
+  assert.equal(adv.levelTrimDb.gsm, -1);
 });

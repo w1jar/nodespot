@@ -140,14 +140,15 @@ export interface TuneRow {
   codec: string; modes: string[]; path: string; available: boolean; note?: string; agc: boolean;
   targetDb: number; sentDb: number; sentPeakDb: number; diffDb: number; codecShiftDb: number; trimDb: number; expectedDb: number;
 }
-export interface TuneSettings { rxLevelDb: number; txLevelDb: number; levelTrimDb?: Record<string, number>; rxAgcTargetDb: number; txAgcTargetDb: number }
+export interface TuneSettings { rxLevelDb: number; txLevelDb: number; levelTrimDb?: Record<string, number>; rxAgcTargetDb: number; txAgcTargetDb: number; levelTunedAt?: string }
+export interface TunePath { codec: string; modes: string[] }
 export interface TuneStatus {
   state: TuneState; reason?: string; blocker?: TuneBlocker;
-  take: number; maxTakes: number; recording: boolean; takes: TuneTake[] | null;
-  chosen: number; varied?: boolean; inDb: number; inPeakDb: number;
+  take: number; takesNeeded: number; recording: boolean; speechSec: number; minSpeechSec: number; takes: TuneTake[] | null;
+  offMic?: boolean; spreadDb?: number; inDb: number; inPeakDb: number;
   rows?: TuneRow[];
   playing?: string; playback?: 'hear' | 'reference';
-  refAgc: boolean; refAnswers: number; refComfortable: boolean; refNextStepDb: number;
+  refAgc: boolean; refPaths?: TunePath[]; refAnswers: number; refComfortable: boolean; refNextStepDb: number;
   current?: TuneSettings; suggested?: TuneSettings; clearsRxOverride?: boolean; clearsTxOverride?: boolean;
   previous?: TuneSettings; undone?: boolean;
 }
@@ -173,6 +174,8 @@ export interface NodeJSON {
      * network call goes out over it and cos while it receives an RF call. */
     kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
+    /** A guided audio test is running (transmissions are not passed on). */
+    tuneRunning?: boolean;
     /** The summary of the last local transmission, kept until the next. */
     lastRx?: RxSummary;
     /** True while the test tone (POST /api/radio/tone) is keyed. */
@@ -283,6 +286,8 @@ export interface StationAdvanced {
   rxGainDb?: number; txGainDb?: number;
   /** Level offsets, -6 to 6 dB: your radio on the network and the network on your radio. 0 or unset is none. */
   rxLevelDb?: number; txLevelDb?: number;
+  /** Per-codec corrections, -6 to 6 dB, keyed ambe, imbe, codec2, gsm, ulaw; and when the guided test last applied (RFC 3339). */
+  levelTrimDb?: Record<string, number>; levelTunedAt?: string;
   /** flatAudio: software pre- and de-emphasis, the two-way radio curve (6 dB per octave); use it when the radio's own
    * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
    * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */

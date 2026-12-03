@@ -241,9 +241,10 @@ func (e *Engine) Step(now time.Time) {
 	if !carrier {
 		s.rfLocked = false
 	}
-	// During the guided test what the radio hears is measured, not sent on.
+	// While the guided test waits for a take or plays on the radio, what the
+	// radio hears is measured, not sent on.
 	mRF := m
-	if e.tuneOn() {
+	if e.tuneBlocksRF() {
 		mRF = nil
 	}
 	e.stepRF(now, mRF, rfActive)

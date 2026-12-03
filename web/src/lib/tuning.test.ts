@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNE_HREF, showTuneBanner, wantsAutosetFocus } from './tuning.ts';
+import { TUNE_HREF,TUNE_RUNNING_TEXT, showTuneBanner, tuneLeaveRequest, showTuneRunning, wantsAutosetFocus } from './tuning.ts';
 
 const node = (o: { running?: boolean; present?: boolean; needsTuning?: boolean | undefined } = {}) => ({
   running: o.running ?? true,
@@ -27,4 +27,22 @@ test('Tune now opens the Audio tab with the focus flag, which the tab reads', ()
   assert.equal(wantsAutosetFocus(''), false);
   assert.equal(wantsAutosetFocus('x=1&tune'), true);
   assert.equal(wantsAutosetFocus('other=1'), false);
+});
+
+test('the running notice shows only while the node says a test runs', () => {
+  assert.equal(showTuneRunning({ running: true, radio: { tuneRunning: true } }), true);
+  assert.equal(showTuneRunning({ running: true, radio: { tuneRunning: false } }), false);
+  assert.equal(showTuneRunning({ running: true, radio: {} }), false);
+  assert.equal(showTuneRunning({ running: false, radio: { tuneRunning: true } }), false);
+  assert.equal(showTuneRunning(null), false);
+  assert.equal(TUNE_RUNNING_TEXT, 'Guided audio test running: transmissions are not passed on');
+});
+
+test('leaving the page cancels the test with a keepalive DELETE that carries the header and the cookie', () => {
+  const { url, init } = tuneLeaveRequest();
+  assert.equal(url, '/api/radio/tune');
+  assert.equal(init.method, 'DELETE');
+  assert.equal(init.keepalive, true);
+  assert.equal(init.credentials, 'same-origin');
+  assert.equal((init.headers as Record<string, string>)['X-nodespot'], '1');
 });
