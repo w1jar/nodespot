@@ -240,10 +240,10 @@ const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => (
   ...gainOf(p56Db, [3.4, 2.1, 3.9, 2.7, 3.0][i]),
 }));
 const levelerOn = () => !!(station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn;
-const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(9, Math.max(-24, d)).toFixed(1); };
+const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
 const hatOthers = () => [-36.8, -39.5, -37.9, -41.2, -38.3, -35.6, -40.1, -38.8, -37.1, -39.9].map((p56Db, i) => ({
   at: iso(now() - (90e3 + i * 170e3)), srcId: 1234567 + i * 11, tg: 91 + (i % 8), p56Db, speechSec: [6.2, 3.8, 9.5, 2.4, 5.0, 7.7, 4.1, 3.3, 12.0, 2.9][i],
-  // levelDb: what the leveler did (0 with it off or inside the 3 dB deadband), toward -38 and limited to -24..+9.
+  // levelDb: what the leveler did (0 with it off or inside the 3 dB deadband), toward -38 and limited to -24..+6.
   levelDb: levelerOn() ? levelFor(p56Db) : 0,
   ...gainOf(p56Db, [3.8, 2.4, 3.1, 4.2, 2.0, 3.5, 2.8, 3.3, 1.9, 3.6][i]),
 }));

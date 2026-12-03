@@ -2,6 +2,7 @@ package rf
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -147,17 +148,57 @@ func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
 	}
 }
 
-// netLevelCall plays a network call of n frames to slot 2 and returns the
-// GainDb of every frame the radio was given.
-func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
+// levelAMBE builds a frame with pitch index b0 and gain index b2 (the other
+// bits 0), at the AMBE+2 bit positions of the gain meter.
+func levelAMBE(b0, b2 int) []byte {
+	f := make([]byte, 7)
+	set := func(p int, v bool) {
+		if v {
+			f[p>>3] |= 0x80 >> (p & 7)
+		}
+	}
+	for k, p := range []int{0, 1, 2, 3, 37, 38, 39} {
+		set(p, b0&(1<<(6-k)) != 0)
+	}
+	for k, p := range []int{8, 9, 10, 11, 36} {
+		set(p, b2&(1<<(4-k)) != 0)
+	}
+	return f
+}
+
+// Frame kinds for the leveler tests: a loud voice frame (steady level about
+// 83 dB on the gain scale), a quiet one (about 24 dB below zero, far under
+// the loud window), silence, erasure and tone.
+var (
+	fLoud    = levelAMBE(40, 31)
+	fQuiet   = levelAMBE(40, 0)
+	fMid     = levelAMBE(40, 20) // about 73 dB steady: 10 dB under fLoud
+	fSilence = levelAMBE(124, 31)
+	fErasure = levelAMBE(121, 31)
+	fTone    = levelAMBE(126, 31)
+)
+
+// rep is n copies of frame f.
+func rep(n int, f []byte) [][]byte {
+	out := make([][]byte, n)
+	for i := range out {
+		out[i] = f
+	}
+	return out
+}
+
+// netLevelFrames plays a network call made of frames to slot 2 and returns
+// the GainDb of every frame the radio was given.
+func (h *harness) netLevelFrames(call uint64, tg uint32, frames [][]byte) []float64 {
 	m := h.m[1]
 	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call,
 		Header: network.CallHeader{Call: call, Src: "N0CALL", SrcID: src, TG: tg}}
-	for i := range n {
-		m.frame(call, i)
+	for i, d := range frames {
+		m.recv <- mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
+			Frame: network.VoiceFrame{Call: call, Seq: uint32(i), Codec: network.CodecAMBE, Data: d}}
 	}
 	recv(h.t, h.r.starts, "StartTX")
-	gains := make([]float64, n)
+	gains := make([]float64, len(frames))
 	for i := range gains {
 		gains[i] = recv(h.t, h.r.writes, "WriteVoice").GainDb
 	}
@@ -166,22 +207,43 @@ func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
 	return gains
 }
 
-// The leveler is asked once, after LevelFrames frames, and its answer applies
-// from then to the end of the call; the frames before it go out untouched.
-func TestLevelerLatchesAfterLevelFrames(t *testing.T) {
+// netLevelCall plays n loud voice frames to slot 2 and returns their GainDb.
+func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
+	return h.netLevelFrames(call, tg, rep(n, fLoud))
+}
+
+// The leveler is first asked once the call has LevelSpeechFrames speech frames
+// (after the LevelSkipFrames settling ones), then after every
+// LevelSpeechFrames more; the frames before an answer go out untouched, and the
+// latest answer applies to the frames after it.
+func TestLevelerAsksOnSpeechAndKeepsMeasuring(t *testing.T) {
 	h := start(t, 2, Config{})
 	h.m[1].name = mode.BM
 	var asked []LevelRequest
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return 6 }) // runs in the loop
-	gains := h.netLevelCall(30, 91, LevelFrames+15)
-	if len(asked) != 1 || asked[0].Slot != 2 || asked[0].Call != 30 || asked[0].SrcID != src || asked[0].TG != 91 {
-		t.Fatalf("leveler asked %+v", asked)
+	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return float64(len(asked)) * 2 }) // runs in the loop
+	first := LevelSkipFrames + LevelSpeechFrames
+	gains := h.netLevelCall(30, 91, first+2*LevelSpeechFrames+10)
+	if len(asked) != 3 {
+		t.Fatalf("leveler asked %d times: %+v", len(asked), asked)
+	}
+	if r := asked[0]; r.Slot != 2 || r.Call != 30 || r.SrcID != src || r.TG != 91 || r.SpeechFrames != LevelSpeechFrames {
+		t.Errorf("first request %+v", r)
+	}
+	for i, r := range asked {
+		if r.SpeechFrames != LevelSpeechFrames*(i+1) {
+			t.Errorf("request %d covers %d speech frames", i, r.SpeechFrames)
+		}
 	}
 	for i, g := range gains {
 		want := 0.0
-		if i >= LevelFrames-1 {
+		switch {
+		case i >= first+2*LevelSpeechFrames-1:
 			want = 6
+		case i >= first+LevelSpeechFrames-1:
+			want = 4
+		case i >= first-1:
+			want = 2
 		}
 		if g != want {
 			t.Errorf("frame %d: GainDb %v, want %v", i, g, want)
@@ -190,14 +252,63 @@ func TestLevelerLatchesAfterLevelFrames(t *testing.T) {
 	// The next call starts over: untouched until its own decision.
 	h.clk.add(5 * time.Second)
 	h.tick()
-	if g := h.netLevelCall(31, 91, LevelFrames-5); len(asked) != 1 {
-		t.Errorf("a short call was asked: %+v", asked)
-	} else {
-		for i, v := range g {
-			if v != 0 {
-				t.Errorf("short call frame %d: GainDb %v", i, v)
-			}
+	n := len(asked)
+	for i, v := range h.netLevelCall(31, 91, first-5) {
+		if v != 0 {
+			t.Errorf("short call frame %d: GainDb %v", i, v)
 		}
+	}
+	if len(asked) != n {
+		t.Errorf("a short call was asked: %+v", asked[n:])
+	}
+}
+
+// Silence, erasure and tone frames, and frames far below the call's loudest,
+// are not speech: a call that starts with a second of silence or low frames
+// is asked only once it has speech, and the reading covers the loud frames
+// only (a steady loud frame reads about 83 dB on the gain scale).
+func TestLevelerCountsSpeechOnly(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		head [][]byte
+	}{
+		{"silence", rep(50, fSilence)},
+		{"erasure and tone", append(rep(25, fErasure), rep(25, fTone)...)},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name = mode.BM
+		var asked []LevelRequest
+		h.e.SetNetTap(func(NetTapEvent) {})
+		h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -10 })
+		// Fewer than the needed speech frames after the head: never asked.
+		h.netLevelFrames(40, 91, append(slices.Clone(c.head), rep(LevelSkipFrames+LevelSpeechFrames-1, fLoud)...))
+		if len(asked) != 0 {
+			t.Errorf("%s: asked before enough speech: %+v", c.name, asked)
+		}
+		h.clk.add(5 * time.Second)
+		h.tick()
+		h.netLevelFrames(41, 91, append(slices.Clone(c.head), rep(LevelSkipFrames+LevelSpeechFrames, fLoud)...))
+		if len(asked) != 1 || asked[0].SpeechFrames != LevelSpeechFrames || asked[0].ActivePowDb < 80 {
+			t.Errorf("%s: asked %+v", c.name, asked)
+		}
+	}
+	// Quiet frames before the loud speech are outside the active window: they
+	// do not count and do not pull the reading down.
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.BM
+	var asked []LevelRequest
+	h.e.SetNetTap(func(NetTapEvent) {})
+	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return 0 })
+	h.netLevelFrames(42, 91, slices.Concat(rep(50, fQuiet), rep(LevelSkipFrames+LevelSpeechFrames+10, fLoud)))
+	if len(asked) != 1 || asked[0].SpeechFrames != LevelSpeechFrames || asked[0].ActivePowDb < 80 {
+		t.Errorf("quiet head: asked %+v", asked)
+	}
+	// A quieter call (10 dB under the loud one) reads 10 dB lower.
+	h.clk.add(5 * time.Second)
+	h.tick()
+	h.netLevelFrames(43, 91, rep(LevelSkipFrames+LevelSpeechFrames, fMid))
+	if len(asked) != 2 || asked[0].ActivePowDb-asked[1].ActivePowDb < 8 {
+		t.Errorf("mid call: asked %+v", asked)
 	}
 }
 
@@ -213,7 +324,7 @@ func TestLevelerSkipsWhatTheTapSkips(t *testing.T) {
 		n := 0
 		h.e.SetNetTap(func(NetTapEvent) {})
 		h.e.SetLeveler(func(LevelRequest) float64 { n++; return 6 })
-		for i, g := range h.netLevelCall(32, c.tg, LevelFrames+5) {
+		for i, g := range h.netLevelCall(32, c.tg, LevelSkipFrames+3*LevelSpeechFrames) {
 			if g != 0 {
 				t.Errorf("%s: frame %d GainDb %v", c.name, i, g)
 			}
@@ -221,5 +332,26 @@ func TestLevelerSkipsWhatTheTapSkips(t *testing.T) {
 		if n != 0 {
 			t.Errorf("%s: leveler asked %d times", c.name, n)
 		}
+	}
+}
+
+// A call from the radio's own source ID (its own voice played back) is not
+// leveled.
+func TestLevelerSkipsOwnID(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.BM
+	n := 0
+	h.e.SetNetTap(func(NetTapEvent) {})
+	h.e.SetLeveler(func(LevelRequest) float64 { n++; return 6 })
+	h.e.mu.Lock()
+	h.e.radioSrc = src
+	h.e.mu.Unlock()
+	for i, g := range h.netLevelCall(33, 91, LevelSkipFrames+2*LevelSpeechFrames) {
+		if g != 0 {
+			t.Errorf("frame %d GainDb %v", i, g)
+		}
+	}
+	if n != 0 {
+		t.Errorf("leveler asked %d times", n)
 	}
 }

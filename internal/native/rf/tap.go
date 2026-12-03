@@ -89,31 +89,44 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	}
 }
 
-// LevelFrames is how many voice frames of a tapped network call the endpoint
-// passes unchanged and measures (0.5 s) before it asks the leveler for the
-// call's correction.
-const LevelFrames = 25
+// The leveler decides on speech, not on time: the first moments of a call are
+// often key-up silence and breath, and the decoder's gain recursion starts at
+// 0, so the first frames read far too low.
+const (
+	// LevelSkipFrames is how many of a call's first voice frames the reading
+	// leaves out while the gain recursion settles (0.1 s).
+	LevelSkipFrames = 5
+	// LevelSpeechFrames is how many speech frames (voice frames within
+	// dmr.ActiveWindowDb of the call's loudest, after the skipped ones) the
+	// first decision waits for (about 1 s), and the number of further speech
+	// frames between the later ones.
+	LevelSpeechFrames = 50
+)
 
-// LevelRequest asks the leveler for the correction of one network call: what
-// the endpoint read from the call's first LevelFrames frames.
+// LevelRequest asks the leveler for the correction of one network call, from
+// what the endpoint read of the call so far.
 type LevelRequest struct {
 	Slot  int
 	Call  uint64 // the mode's call id
 	SrcID uint32
 	TG    uint32
-	// ActivePowDb is the power mean of the call's voice frames so far on the
+	// ActivePowDb is the power mean of the call's speech frames so far on the
 	// gain index scale (dmr.GainReading.FramesPowDb), dB.
 	ActivePowDb float64
+	// SpeechFrames is how many speech frames that mean covers.
+	SpeechFrames int
 }
 
 // SetLeveler sets f to decide the level correction of the calls the net tap
 // sees (the same calls: never the echo talkgroup, a parrot, the Bridge or
-// the radio's own ID). The first LevelFrames frames of a call go out as they
-// are; f then gets the reading and returns a correction in dB (positive
-// raises, 0 leaves the call), which applies to the rest of the call through
-// network.VoiceFrame.GainDb. A call with no voice frame to read is not
-// asked. f runs in the endpoint's loop with its lock held: it must return at
-// once, never block and never call the endpoint. A nil f removes the leveler.
+// the radio's own ID). Frames go out as they are until the call has
+// LevelSpeechFrames speech frames; f then gets the reading over the whole call
+// so far and returns a correction in dB (positive raises, 0 leaves the call),
+// which applies to the frames that follow through network.VoiceFrame.GainDb.
+// f is asked again after every LevelSpeechFrames further speech frames, and its
+// last answer stands. A call with no speech is never asked. f runs in the
+// endpoint's loop with its lock held: it must return at once, never block and
+// never call the endpoint. A nil f removes the leveler.
 func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
 	e.mu.Lock()
 	e.leveler = f
@@ -121,24 +134,36 @@ func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
 }
 
 // levelFrame feeds one frame of the slot's tapped network call to its level
-// meter and, at LevelFrames, latches the correction.
+// meter and, whenever the call has enough new speech, asks the leveler.
+// Erasure, tone and silence frames, and frames far below the call's loudest,
+// are not speech (dmr.GainMeter).
 func (e *Endpoint) levelFrame(s *slot, data []byte) {
-	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
+	if e.leveler == nil || !s.netTapOn || e.cfg.Codec != network.CodecAMBE {
 		return
 	}
+	if id := s.netHdr.SrcID; id != 0 && id == e.radioSrc {
+		return // the radio heard back (a parrot echo), not another station
+	}
 	if s.lvlMeter == nil {
-		s.lvlMeter = &dmr.GainMeter{}
+		s.lvlMeter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
+		s.lvlNext, s.lvlCheck = LevelSpeechFrames, LevelSpeechFrames
 	}
 	s.lvlMeter.Add(dmr.AMBE(data))
-	if s.lvlFrames++; s.lvlFrames < LevelFrames {
+	// Reading the meter is O(call length): only look when the voice frames
+	// could have reached the next mark.
+	if s.lvlMeter.VoiceFrames() < s.lvlCheck {
 		return
 	}
 	r := s.lvlMeter.Result()
-	s.lvlMeter, s.lvlDone = nil, true
-	if r.ActiveFrames == 0 {
+	if r.ActiveFrames < s.lvlNext {
+		// At least that many more voice frames are needed.
+		s.lvlCheck = s.lvlMeter.VoiceFrames() + s.lvlNext - r.ActiveFrames
 		return
 	}
-	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, ActivePowDb: r.FramesPowDb})
+	s.lvlNext = r.ActiveFrames + LevelSpeechFrames
+	s.lvlCheck = s.lvlMeter.VoiceFrames() + LevelSpeechFrames
+	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+		ActivePowDb: r.FramesPowDb, SpeechFrames: r.ActiveFrames})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.levelDb = db
 	}

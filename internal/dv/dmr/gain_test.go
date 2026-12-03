@@ -379,3 +379,25 @@ func TestGainShiftMidCall(t *testing.T) {
 		t.Errorf("back to 0: offset %.2f dB", m)
 	}
 }
+
+// SkipVoice leaves the first voice frames out of the active reading and
+// VoiceFrames counts the rest (silence frames are not voice frames).
+func TestGainMeterSkipVoice(t *testing.T) {
+	r := rand.New(rand.NewSource(11))
+	m := GainMeter{SkipVoice: 3}
+	for i := 0; i < 10; i++ {
+		m.Add(gainFrame(r, 40, 31))
+		m.Add(gainFrame(r, 124, 31)) // silence: neither skipped nor counted
+		if want := max(i+1-3, 0); m.VoiceFrames() != want {
+			t.Fatalf("after %d voice frames: VoiceFrames %d, want %d", i+1, m.VoiceFrames(), want)
+		}
+	}
+	if got := m.Result(); got.ActiveFrames != 7 {
+		t.Errorf("active frames %d, want 7", got.ActiveFrames)
+	}
+	e := GainMeter{SkipVoice: 5}
+	e.Add(gainFrame(r, 40, 31))
+	if e.VoiceFrames() != 0 || e.Result().ActiveFrames != 0 {
+		t.Error("empty meter")
+	}
+}

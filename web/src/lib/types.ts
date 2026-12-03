@@ -87,7 +87,7 @@ export interface HatResult extends HatGain { at: string; p56Db: number; speechSe
 /** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
 export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number }
 /** EXPERIMENTAL: one measured call of another station on a DMR network. */
-export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (0 when off, within the deadband, or too short). */ levelDb?: number }
+export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number }
 /** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }

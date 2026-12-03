@@ -219,13 +219,14 @@ type slot struct {
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
-	// The leveler's state for the network call (see SetLeveler): frames
-	// measured, the meter until the decision, whether it was made, and the
-	// correction in dB it latched (0 until then).
-	lvlFrames int
-	lvlMeter  *dmr.GainMeter
-	lvlDone   bool
-	levelDb   float64
+	// The leveler's state for the network call (see SetLeveler): the meter,
+	// the speech-frame count that triggers the next question, the voice-frame
+	// count at which the meter is next read, and the correction in dB of the
+	// last answer (0 until the first).
+	lvlMeter *dmr.GainMeter
+	lvlNext  int
+	lvlCheck int
+	levelDb  float64
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -859,7 +860,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
-	s.lvlFrames, s.lvlMeter, s.lvlDone, s.levelDb = 0, nil, false, 0
+	s.lvlMeter, s.lvlNext, s.lvlCheck, s.levelDb = nil, 0, 0, 0
 	e.snap(s)
 }
 

@@ -6,7 +6,7 @@ export const HAT_HREF = '#/settings/station/audio-tuning';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
 export const HAT_NOTE = "Other stations are the calls you hear from BrandMeister, TGIF and DMR+. You are judged against the fixed target, not against them. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming DMR calls';
-export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF and DMR+: after half a second of each call the node raises or lowers the rest of it toward the target. It changes only the hat's audio, from the next call, and leaves the echo talkgroup and parrots alone.";
+export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF and DMR+: after about a second of speech the node raises or lowers the rest of each call toward the target, and keeps adjusting during the call. It raises at most 6 dB, and only after about two seconds. It changes only the hat's audio, from the next call, and leaves the echo talkgroup and parrots alone.";
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 export const HAT_TREND_TEXT: Record<string, string> = {
   hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',

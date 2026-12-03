@@ -136,6 +136,11 @@ const ActiveWindowDb = 20.0
 // frames are skipped and do not move gamma, as in the decoder. Use one meter
 // per call; it is not safe for concurrent use.
 type GainMeter struct {
+	// SkipVoice is how many of the first voice frames Result leaves out of
+	// the active reading, while the gamma recursion (which starts at 0) is
+	// still settling. Set it before the first Add; the zero value skips none.
+	SkipVoice int
+
 	gamma  float64
 	frames int
 	sumDb  float64   // sum of the level of every counted frame
@@ -183,6 +188,12 @@ func (m *GainMeter) Add(f AMBE) {
 	}
 }
 
+// VoiceFrames is how many voice frames (not silence) count toward the active
+// reading so far, SkipVoice excluded. It is cheap, unlike Result.
+func (m *GainMeter) VoiceFrames() int {
+	return max(len(m.voice)-m.SkipVoice, 0)
+}
+
 // Result is the reading so far. It does not change the meter, so it may be
 // asked again after more frames.
 func (m *GainMeter) Result() GainReading {
@@ -190,15 +201,16 @@ func (m *GainMeter) Result() GainReading {
 	if m.frames > 0 {
 		r.FramesDb = m.sumDb / float64(m.frames)
 	}
-	if len(m.voice) == 0 {
+	voice := m.voice[min(max(m.SkipVoice, 0), len(m.voice)):]
+	if len(voice) == 0 {
 		return r
 	}
-	hi := float64(m.voice[0])
-	for _, l := range m.voice {
+	hi := float64(voice[0])
+	for _, l := range voice {
 		hi = math.Max(hi, float64(l))
 	}
 	var sum, pow float64
-	for _, l := range m.voice {
+	for _, l := range voice {
 		if v := float64(l); v >= hi-ActiveWindowDb {
 			r.ActiveFrames++
 			sum += v

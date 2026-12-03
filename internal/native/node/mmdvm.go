@@ -85,8 +85,10 @@ type MMDVMConfig struct {
 	// (default 0: as received). It is applied live, from the next call.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
 	// LevelerOn evens out the incoming DMR network calls sent to the hat:
-	// each is measured for half a second and then raised or lowered toward
-	// the fixed target of the level check (default off). It is applied live,
+	// each is measured over its first second of speech, then raised
+	// (at most 6 dB, after about two seconds) or lowered toward the fixed
+	// target of the level check, and kept adjusting during the call (default
+	// off). It is applied live,
 	// from the next call.
 	LevelerOn bool `json:"levelerOn,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
