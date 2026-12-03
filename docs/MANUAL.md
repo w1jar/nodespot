@@ -243,7 +243,7 @@ The **Channel** card sets the radio module:
 
 Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (analog radios only), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
-The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. Press **Save** below the boxes. **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
+The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
 
 **Sound chip, receive**
 

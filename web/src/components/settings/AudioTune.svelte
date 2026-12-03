@@ -3,7 +3,7 @@
   // card, a hat has none), "Network on your radio" (how others sound to you) and "Your radio on the network" (how you sound to others),
   // each with a row for each group of modes, the live receive meter, the sound chip (analog radio only) and Advanced (filters, AGC, a
   // fixed level, the level details and Reset to defaults).
-  // Saving: the level offsets (station.advanced rxLevelDb, txLevelDb) have one Save and Revert; the hat's controls, the sound chip's
+  // Saving: the level offsets (station.advanced rxLevelDb, txLevelDb), the hat's controls, the sound chip's
   // mixer and the gain sliders save when let go; Advanced has its own Save and Revert. Everything applies without a restart.
   import { untrack } from 'svelte';
   import { api } from '../../lib/api';
@@ -111,10 +111,10 @@
     await api.saveStation(audioBody(fresh, change(fresh.advanced), fresh.id));
     await refreshNode(); await load('off'); await poll();
   }
-  async function saveOffsets(ev: Event) {
-    ev.preventDefault();
+  // A slider saves when let go: only its own direction changes, over the station as stored now. On an error it goes back to the saved value.
+  async function saveOffset(dir: Direction, v: number) {
     offBusy = true;
-    try { await put((a) => withOffsets(a, edit)); toast('Audio levels saved'); } catch (e) { toastError(e); } finally { offBusy = false; }
+    try { await put((a) => withOffsets(a, { ...offsetsOf(a), [dir]: v })); toast('Audio level saved'); } catch (e) { toastError(e); if (saved) setEdit(saved); } finally { offBusy = false; }
   }
   // Reset to defaults clears the offsets, corrections and test date in one write; the fixed levels stay. Undo puts them back.
   const isDefault = $derived(!!saved && levelsAreDefault(saved.advanced));
@@ -260,7 +260,7 @@
         <label class="label !mb-0" for="au-{dir}-range">Level</label>
         <span class="text-xs text-muted tabular-nums" data-testid="au-{dir}-total">{fixed ? '' : totalText(now[dir])}</span>
       </div>
-      <input id="au-{dir}-range" class="w-full accent-[var(--accent)]" type="range" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed} aria-valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" />
+      <input id="au-{dir}-range" class="w-full accent-[var(--accent)]" type="range" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} value={edit[dir]} disabled={!!fixed || offBusy} oninput={(e) => (edit[dir] = +e.currentTarget.value)} onchange={(e) => saveOffset(dir, +e.currentTarget.value)} aria-valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" />
       <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>Normal</span><span>Louder</span></div>
       {#if fixed}
         <p class="text-sm text-warn" role="status" data-testid="au-{dir}-fixed">{fixed}</p>
@@ -295,7 +295,7 @@
   {#if !saved}
     <p class="text-sm text-muted">Loading…</p>
   {:else}
-    <form class="space-y-4" onsubmit={saveOffsets} data-testid="au-levels">
+    <div class="space-y-4" data-testid="au-levels">
       {#if showPass || showBridge}
         <section class="card space-y-4 p-4" aria-label="Network on your radio" data-testid="au-box-in">
           <div>
@@ -367,9 +367,7 @@
           {/if}
         </section>
       {/if}
-
-      {#if showBridge}{@render saveRow(offDirty, () => saved && setEdit(saved), offBusy)}{/if}
-    </form>
+    </div>
 
     <!-- The one live meter of the page; the guided test has its own, inside the test. -->
     {#if (present && !isHat) || (isHat && hat)}
