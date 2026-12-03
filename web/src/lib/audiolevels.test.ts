@@ -104,6 +104,7 @@ test('the linked notice shows only while linked', () => {
   assert.equal(linkedNotice('bm', 'idle', 'BrandMeister', ['91']), '');
   assert.equal(linkedNotice('bm', 'connected', 'BrandMeister', []), '');
   assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['']), '');
+  assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['echo']), '');
 });
 
 test('the Parrot is available when the node lists it as ready', () => {

@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.1.5] - 2026-12-02
+## [1.1.5] - 2026-12-03
 
 ### Added
 - The ITU-T P.56 active speech level is in the level reports and in Last transmission ("Speech level: -26 dBov (ITU-T P.56)"), measured over the speech only, as speech codecs are tested.
@@ -20,6 +20,9 @@ Release notes are taken from the section of the tag being released
 - The guided test now starts with Listen, then Talk, Results and Summary; Results Play uses the level chosen in Listen. Two usable takes are enough and their average is used. A take is rejected only for less than 2 s of speech, clipping, or being too quiet; two takes more than 6 dB apart show "one take may have been off-mic" with Talk again, and the test can continue. The talk step shows "Take 1 of 2", the speech heard so far and a list of takes with their level or the reason.
 - While the guided test runs, what the radio hears is held back from the active mode only while a take is recorded and while the test plays audio to the radio, not for the whole test. Leaving the page cancels the test, and an idle test ends after 5 minutes instead of 30.
 - Audio Tuning is simpler: plain short sentences, no technical terms in the main text (they are under Details), and the sliders are under a closed "Adjust by hand". The linked-mode warning no longer shows while the Parrot is active.
+
+### Fixed
+- The audio levels page no longer warns that you're linked to an audience while you're on the Parrot.
 
 ## [1.1.4] - 2026-12-02
 
