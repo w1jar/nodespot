@@ -5,6 +5,7 @@ import type {
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { WebPortStatus } from './svcweb';
+import { tuneLeaveRequest } from './tuning';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public body?: Record<string, unknown>) { super(message); }
@@ -146,6 +147,8 @@ export const api = {
   tuneStatus: () => req<TuneStatus>('GET', '/radio/tune'),
   tuneStart: () => req<TuneStatus>('POST', '/radio/tune'),
   tuneCancel: () => req<TuneStatus>('DELETE', '/radio/tune'),
+  /** Cancels the test as the page goes away: fire and forget, kept alive past the unload. */
+  tuneLeave: () => { const r = tuneLeaveRequest(); try { void fetch(r.url, r.init).catch(() => {}); } catch { /* the page is going away */ } },
   tuneStep: (a: TuneAction) => req<TuneStatus>('POST', '/radio/tune/step', a),
   tuneApply: () => req<TuneStatus>('POST', '/radio/tune/apply'),
   /** Dismisses the "tune your audio" reminder for the radio in use. */

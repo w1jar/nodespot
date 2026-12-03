@@ -18,30 +18,36 @@ import (
 
 // The guided audio test (Settings > Audio Tuning > Guided test).
 //
-// The operator talks into the node's radio a few times. Each take is the
-// conditioned audio at the point just before the static receive gain
-// (after the PL filter and de-emphasis), at most 15 s of it, and is judged
-// on its P.56 active speech level: it is usable with at least 2 s of
-// speech and no clipping. The takes end when the last two usable ones
-// agree within 2 dB, or after 5 usable takes (the median is used and the
-// result says they varied).
+// The steps are: set the volume (on the page), Listen (a reference clip as
+// the network sounds on your radio, which sets the suggestion for
+// txLevelDb), Talk, Results, Summary. In Talk the operator talks into the
+// node's radio. Each take is the conditioned audio at the point just before
+// the static receive gain (after the PL filter and de-emphasis), at most 15 s
+// of it, and is judged on its P.56 active speech level: it is usable with at
+// least 2 s of speech, no clipping and enough level for the radio AGC. Two
+// usable takes are needed, and the test goes on with their average (the
+// radio AGC levels the rest). When the two differ by more than 6 dB the
+// status says offMic, so the page can suggest one was off the microphone, but
+// the test is not held up.
 //
-// The chosen take is then run down every path the node sends audio on, one
+// The averaged take is then run down every path the node sends audio on, one
 // per codec: the static receive gain, a fresh radio AGC with that path's
 // parameters, the codec. The codec's change of level is the trim that
 // brings what the network gets to the path's target (see Advanced.LevelTrimDB).
-// The operator can hear a take as it would be sent, and a reference clip
-// through each codec on the way to the radio, and says whether it is
-// comfortable; that sets a suggestion for txLevelDb. Nothing is saved until
-// Apply, which writes the suggestions in one config save and keeps the old
-// values for Undo.
+// The operator can hear the take as it would be sent, at the network to radio
+// level chosen in Listen. Nothing is saved until Apply, which writes the
+// suggestions in one config save and keeps the old values for Undo.
+//
+// While a test runs the radio's audio is not passed to the mode only while a
+// take is waited for or recorded and while the test plays audio on the radio;
+// an abandoned test is ended after tuneIdleLimit.
 const (
 	tuneMinSpeech   = 2 * time.Second
 	tuneMaxFrames   = int(15 * time.Second / audio.FrameDuration)
-	tuneAgreeDb     = 2.0
-	tuneMaxUsable   = 5
+	tuneTakesNeeded = 2   // usable takes the test needs
+	tuneOffMicDb    = 6.0 // takes further apart than this: one may have been off the microphone
 	tuneMaxAttempts = 8
-	tuneIdleLimit   = 30 * time.Minute
+	tuneIdleLimit   = 5 * time.Minute
 	tuneClipFrames  = 3 // samples at the clip level that count as clipped
 	// tuneRefDb is the P.56 level (dBov) the reference clip is normalized to.
 	tuneRefDb     = -26.0
@@ -58,10 +64,10 @@ const (
 // Guided test states.
 const (
 	TuneIdle      = "idle"
-	TuneTaking    = "taking"    // waiting for a take, or recording one
-	TuneMeasuring = "measuring" // running the take down each path
+	TuneReference = "reference" // Listen: the network on your radio (the first step)
+	TuneTaking    = "taking"    // Talk: waiting for a take, or recording one
+	TuneMeasuring = "measuring" // running the takes down each path
 	TuneResults   = "results"   // the table; hear yourself
-	TuneReference = "reference" // the network on your radio
 	TuneSummary   = "summary"   // review; apply
 	TuneApplied   = "applied"
 	TuneAborted   = "aborted" // stopped by the node (Reason says why)
@@ -80,7 +86,7 @@ const (
 	TuneActPlay      = "play"      // hear yourself through Codec
 	TuneActStop      = "stop"      // stop what plays
 	TuneActNext      = "next"      // go on to the next step
-	TuneActRedo      = "redo"      // talk again from the start
+	TuneActRedo      = "redo"      // talk again (the Listen answers are kept)
 	TuneActReference = "reference" // play the reference clip through Codec
 	TuneActAnswer    = "answer"    // Verdict: comfortable, quiet or loud
 	TuneActUndo      = "undo"      // restore what Apply replaced
@@ -160,6 +166,8 @@ type TuneSettings struct {
 	LevelTrimDb   map[string]float64 `json:"levelTrimDb,omitempty"`
 	RxAgcTargetDb float64            `json:"rxAgcTargetDb"` // 0: not set
 	TxAgcTargetDb float64            `json:"txAgcTargetDb"`
+	// LevelTunedAt is when the test applied the levels (RFC 3339), "" if never.
+	LevelTunedAt string `json:"levelTunedAt,omitempty"`
 }
 
 // TuneStatus is the state of the guided test.
@@ -168,16 +176,21 @@ type TuneStatus struct {
 	// Reason is why the test was aborted or failed.
 	Reason  string       `json:"reason,omitempty"`
 	Blocker *TuneBlocker `json:"blocker,omitempty"` // when it cannot start
-	// Take is the number of the take being waited for or recorded.
-	Take      int        `json:"take"`
-	MaxTakes  int        `json:"maxTakes"`
-	Recording bool       `json:"recording"`
-	Takes     []TuneTake `json:"takes"`
-	// Chosen is the take the results are from (1-based, 0: none) and Varied
-	// says the takes did not agree, so the median was used.
-	Chosen int  `json:"chosen"`
-	Varied bool `json:"varied,omitempty"`
-	// InDb and InPeakDb: the chosen take, into the node.
+	// Take is the number of the usable take being waited for or recorded
+	// (1 to TakesNeeded). SpeechSec is the active speech heard so far in the
+	// take being recorded and MinSpeechSec what a take needs.
+	Take         int     `json:"take"`
+	TakesNeeded  int     `json:"takesNeeded"`
+	Recording    bool    `json:"recording"`
+	SpeechSec    float64 `json:"speechSec"`
+	MinSpeechSec float64 `json:"minSpeechSec"`
+	// Takes are the takes so far, usable or not (with the reason).
+	Takes []TuneTake `json:"takes"`
+	// OffMic says the two takes were more than 6 dB (SpreadDb) apart, so one
+	// may have been off the microphone. The test goes on with their average.
+	OffMic   bool    `json:"offMic,omitempty"`
+	SpreadDb float64 `json:"spreadDb,omitempty"`
+	// InDb and InPeakDb: the average of the takes, into the node.
 	InDb     float64   `json:"inDb"`
 	InPeakDb float64   `json:"inPeakDb"`
 	Rows     []TuneRow `json:"rows,omitempty"`
@@ -185,12 +198,14 @@ type TuneStatus struct {
 	// it is: "hear" (the take as sent) or "reference".
 	Playing  string `json:"playing,omitempty"`
 	Playback string `json:"playback,omitempty"`
-	// Reference: the network on your radio. RefAGC is false when the level
-	// to the radio is not automatic, so the step is skipped.
-	RefAGC     bool    `json:"refAgc"`
-	RefAnswers int     `json:"refAnswers"`
-	RefComfort bool    `json:"refComfortable"`
-	RefStepDb  float64 `json:"refNextStepDb"`
+	// Reference (Listen): the network on your radio. RefAGC is false when the
+	// level to the radio is not automatic, so the step is skipped. RefPaths
+	// are the paths the clip can be played through.
+	RefAGC     bool       `json:"refAgc"`
+	RefPaths   []TunePath `json:"refPaths,omitempty"`
+	RefAnswers int        `json:"refAnswers"`
+	RefComfort bool       `json:"refComfortable"`
+	RefStepDb  float64    `json:"refNextStepDb"`
 	// Current and Suggested settings, and what Apply will clear.
 	Current          *TuneSettings `json:"current,omitempty"`
 	Suggested        *TuneSettings `json:"suggested,omitempty"`
@@ -199,6 +214,13 @@ type TuneStatus struct {
 	// Previous: the settings Apply replaced, for Undo.
 	Previous *TuneSettings `json:"previous,omitempty"`
 	Undone   bool          `json:"undone,omitempty"`
+}
+
+// TunePath is a codec the reference clip can be played through, with the
+// modes that use it.
+type TunePath struct {
+	Codec string   `json:"codec"`
+	Modes []string `json:"modes"` // titles
 }
 
 // TuneAction is one request of TuneStep.
@@ -217,9 +239,10 @@ type tuneSession struct {
 	frames   [][]audio.Frame // the usable takes' audio, parallel to takes
 	cur      []audio.Frame
 	curClip  int
-	skipRF   bool // the take ended at the limit: ignore the rest of the transmission
-	chosen   int  // index into takes, -1
-	varied   bool
+	skipRF   bool          // the take ended at the limit: ignore the rest of the transmission
+	combined []audio.Frame // the usable takes at their average level, one after the other
+	offMic   bool
+	spreadDb float64
 	rows     []TuneRow
 	inDb     float64
 	inPeak   float64
@@ -238,10 +261,12 @@ type tuneSession struct {
 }
 
 // tuneCodecs are the codec rows in order, with the modes that use each.
-var tuneCodecs = []struct {
+type tuneCodec struct {
 	codec string
 	modes []string
-}{
+}
+
+var tuneCodecs = []tuneCodec{
 	{CodecAMBE, []string{mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN}},
 	{CodecIMBE, []string{mode.P25}},
 	{CodecCodec2, []string{mode.M17}},
@@ -308,47 +333,54 @@ func judgeTake(n int, frames []audio.Frame, clipped int, gainDb, quietBelow floa
 	switch {
 	case !ok || t.SpeechSec < tuneMinSpeech.Seconds():
 		t.Reason = TakeShort
-		t.Message = fmt.Sprintf("That was too short: I heard %.1f seconds of speech and need at least %.0f. Keep talking for about 5 seconds.",
-			t.SpeechSec, tuneMinSpeech.Seconds())
+		t.Message = fmt.Sprintf("Too short: I heard %.1f seconds of speech and need %.0f.", t.SpeechSec, tuneMinSpeech.Seconds())
 	case clipped >= tuneClipFrames:
 		t.Reason = TakeClipped
-		t.Message = "That was too loud: the sound clipped. Turn the handheld's volume down a little, or talk a bit further from the microphone, and try again."
+		t.Message = "Too loud: the sound was distorted. Turn your handheld's volume down a little."
 	case t.P56Db < quietBelow:
 		t.Reason = TakeQuiet
-		t.Message = "That was too quiet. Turn the handheld's volume up, or press Auto-set on the Audio tab, and try again."
+		t.Message = "Too quiet. Turn your handheld's volume up a little."
 	default:
 		t.Usable = true
-		t.Message = fmt.Sprintf("Good: %.1f seconds of speech at %.1f dBov.", t.SpeechSec, t.P56Db)
+		t.Message = fmt.Sprintf("Good: %.1f seconds of speech.", t.SpeechSec)
 	}
 	return t
 }
 
-// tuneVerdict decides whether the takes are done. usable are the P.56 levels
-// of the usable takes in order. done is true when the last two agree within
-// tuneAgreeDb (pick is then the last) or when the limit of takes is reached
-// (pick is the median, varied true).
-func tuneVerdict(usable []float64, attempts int) (done bool, pick int, varied bool) {
-	n := len(usable)
-	if n >= 2 && math.Abs(usable[n-1]-usable[n-2]) <= tuneAgreeDb {
-		return true, n - 1, false
+// combineTakes puts the takes' audio one after the other, each brought to
+// the average of their levels (levels are the P.56 levels, dBov, after the
+// static receive gain, parallel to takes). It returns the audio and the
+// average level.
+func combineTakes(takes [][]audio.Frame, levels []float64) ([]audio.Frame, float64) {
+	if len(takes) == 0 || len(takes) != len(levels) {
+		return nil, audio.FloorDb
 	}
-	if n >= tuneMaxUsable || (attempts >= tuneMaxAttempts && n > 0) {
-		idx := make([]int, n)
-		for i := range idx {
-			idx[i] = i
+	var sum float64
+	for _, l := range levels {
+		sum += l
+	}
+	avg := sum / float64(len(levels))
+	gap := make([]audio.Frame, int(tuneRefGap/audio.FrameDuration))
+	var out []audio.Frame
+	for i, tk := range takes {
+		if i > 0 {
+			out = append(out, gap...)
 		}
-		slices.SortStableFunc(idx, func(a, b int) int {
-			switch {
-			case usable[a] < usable[b]:
-				return -1
-			case usable[a] > usable[b]:
-				return 1
-			}
-			return 0
-		})
-		return true, idx[n/2], true
+		for _, f := range tk {
+			audio.ApplyGain(&f, avg-levels[i])
+			out = append(out, f)
+		}
 	}
-	return false, -1, false
+	return out, avg
+}
+
+// takeSpread is how far apart the levels of the takes are, dB.
+func takeSpread(levels []float64) float64 {
+	if len(levels) < 2 {
+		return 0
+	}
+	lo, hi := slices.Min(levels), slices.Max(levels)
+	return hi - lo
 }
 
 // tuneMeasureCfg is what measuring a path needs.
@@ -511,6 +543,7 @@ func (e *Engine) tuneSettingsLocked() TuneSettings {
 		RxLevelDb: a.RxLevelDB, TxLevelDb: a.TxLevelDB,
 		LevelTrimDb:   maps.Clone(a.LevelTrimDB),
 		RxAgcTargetDb: a.RxAGCTarget, TxAgcTargetDb: a.TxAGCTarget,
+		LevelTunedAt: a.LevelTunedAt,
 	}
 }
 
@@ -554,22 +587,30 @@ func (e *Engine) TuneStatus() TuneStatus {
 
 func (e *Engine) tuneStatusLocked() TuneStatus {
 	t := e.sx.tune
-	st := TuneStatus{State: TuneIdle, MaxTakes: tuneMaxUsable, Takes: []TuneTake{}}
+	st := TuneStatus{State: TuneIdle, TakesNeeded: tuneTakesNeeded, MinSpeechSec: tuneMinSpeech.Seconds(), Takes: []TuneTake{}}
 	if t == nil {
 		st.Blocker = e.tuneBlockerLocked(true)
 		return st
 	}
 	st.State, st.Reason = t.state, t.reason
 	st.Takes = slices.Clone(t.takes)
-	st.Take = len(t.takes) + 1
+	st.Take = min(usableTakes(t.takes)+1, tuneTakesNeeded)
 	st.Recording = t.state == TuneTaking && len(t.cur) > 0 && !t.skipRF
+	if st.Recording {
+		if _, act, ok := audio.P56Of(t.cur); ok {
+			st.SpeechSec = act * float64(len(t.cur)) * audio.FrameDuration.Seconds()
+		}
+	}
 	st.Playing, st.Playback = "", ""
 	if e.sx.tp != nil {
 		st.Playing, st.Playback = t.playing, t.playback
 	}
-	if t.chosen >= 0 {
-		st.Chosen, st.Varied = t.chosen+1, t.varied
+	if t.combined != nil {
+		st.OffMic, st.SpreadDb = t.offMic, t.spreadDb
 		st.InDb, st.InPeakDb = t.inDb, t.inPeak
+	}
+	for _, tc := range tuneCodecs {
+		st.RefPaths = append(st.RefPaths, TunePath{Codec: tc.codec, Modes: tuneModeTitles(tc.modes)})
 	}
 	st.Rows = slices.Clone(t.rows)
 	st.RefAGC = e.cfg.Station.Advanced.agcModeOn()
@@ -628,18 +669,20 @@ func (e *Engine) tuneSuggestLocked(t *tuneSession) TuneSettings {
 func (e *Engine) TuneStart() (TuneStatus, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if t := e.sx.tune; t != nil && (t.state == TuneTaking || t.state == TuneMeasuring || t.state == TuneResults ||
-		t.state == TuneReference || t.state == TuneSummary) {
+	if tuneRunning(e.sx.tune) {
 		return e.tuneStatusLocked(), ErrTuneBusy
 	}
 	if b := e.tuneBlockerLocked(true); b != nil {
 		return e.tuneStatusLocked(), errors.New(b.Message)
 	}
 	e.tuneEndLocked()
-	e.sx.tune = &tuneSession{
-		state: TuneTaking, chosen: -1, lastAct: e.now(),
-		sugTx: e.cfg.Station.Advanced.TxLevelDB,
+	// Listen comes first; it is skipped when the level to the radio is not automatic.
+	first := TuneReference
+	if !e.cfg.Station.Advanced.agcModeOn() {
+		first = TuneTaking
 	}
+	e.sx.tune = &tuneSession{state: first, lastAct: e.now(), sugTx: e.cfg.Station.Advanced.TxLevelDB}
+
 	return e.tuneStatusLocked(), nil
 }
 
@@ -684,12 +727,23 @@ func (e *Engine) tuneAbortLocked(reason string) {
 	}
 	e.tuneEndLocked()
 	t.state, t.reason = TuneAborted, reason
-	t.cur, t.frames, t.rows = nil, nil, nil
+	t.cur, t.frames, t.rows, t.combined = nil, nil, nil, nil
 	e.logf(e.now(), "guided audio test stopped: %s", reason)
 }
 
 func tuneRunning(t *tuneSession) bool {
-	return t != nil && slices.Contains([]string{TuneTaking, TuneMeasuring, TuneResults, TuneReference, TuneSummary}, t.state)
+	return t != nil && slices.Contains([]string{TuneReference, TuneTaking, TuneMeasuring, TuneResults, TuneSummary}, t.state)
+}
+
+// usableTakes counts the usable takes.
+func usableTakes(takes []TuneTake) int {
+	n := 0
+	for _, k := range takes {
+		if k.Usable {
+			n++
+		}
+	}
+	return n
 }
 
 // tuneTick checks a running test every step: a link or a call that starts
@@ -701,7 +755,7 @@ func (e *Engine) tuneTick(now time.Time, m mode.Mode) {
 	}
 	switch {
 	case now.Sub(t.lastAct) > tuneIdleLimit:
-		e.tuneAbortLocked("The test was left for 30 minutes, so it was stopped.")
+		e.tuneAbortLocked("The test was left for 5 minutes, so it was stopped.")
 	case e.active == nil:
 		e.tuneAbortLocked("The mode was switched off during the test.")
 	case m != nil && e.active.name != mode.EchoTest && e.tuneLinked(e.active):
@@ -716,9 +770,20 @@ func (e *Engine) tuneLinked(in *instance) bool {
 	return st.Target != nil || st.State == mode.StateConnected || st.State == mode.StateConnecting
 }
 
-// tuneOn reports whether a test is running (the radio's audio is not sent
-// to the active mode meanwhile). Called with mu.
+// tuneOn reports whether a test is running. Called with mu.
 func (e *Engine) tuneOn() bool { return tuneRunning(e.sx.tune) }
+
+// tuneBlocksRF reports whether the radio's audio must not reach the active
+// mode now: while a take is waited for or recorded (it is the operator
+// testing, not a call), and while the test plays on the radio. In the other
+// steps the mode hears the radio as usual. Called with mu.
+func (e *Engine) tuneBlocksRF() bool {
+	t := e.sx.tune
+	if t == nil {
+		return false
+	}
+	return t.state == TuneTaking || t.skipRF || e.sx.tp != nil
+}
 
 // tuneFrame takes one conditioned frame of a transmission, before the static
 // receive gain, into the take being recorded. clipped is the number of raw
@@ -739,10 +804,10 @@ func (e *Engine) tuneFrame(f *audio.Frame, clipped int) {
 // tuneRFEnd is called when a transmission ends. Called with mu.
 func (e *Engine) tuneRFEnd() {
 	t := e.sx.tune
-	if t == nil || t.state != TuneTaking {
+	if t == nil {
 		return
 	}
-	if len(t.cur) > 0 {
+	if t.state == TuneTaking && len(t.cur) > 0 {
 		e.tuneEndTake()
 	}
 	t.skipRF = false
@@ -775,30 +840,32 @@ func (e *Engine) tuneEndTake() {
 	}
 	t.cur, t.curClip, t.lastAct = nil, 0, now
 	var levels []float64
-	var idx []int
+	var frames [][]audio.Frame
 	for i, k := range t.takes {
 		if k.Usable {
 			levels = append(levels, k.P56Db)
-			idx = append(idx, i)
+			frames = append(frames, t.frames[i])
 		}
 	}
-	done, pick, varied := tuneVerdict(levels, len(t.takes))
-	if !done {
+	if len(levels) < tuneTakesNeeded {
 		if len(t.takes) >= tuneMaxAttempts {
-			t.state, t.reason = TuneFailed, "None of the takes could be used. Check the handheld's volume (about half) and try again."
+			t.state, t.reason = TuneFailed, "None of the takes could be used. Turn your handheld's volume to about half and try again."
 		}
 		return
 	}
-	t.chosen, t.varied = idx[pick], varied
-	t.inDb, t.inPeak = t.takes[t.chosen].P56Db, t.takes[t.chosen].PeakDb
+	t.combined, t.inDb = combineTakes(frames, levels)
+	t.inPeak = peakDbOf(t.combined) + gain
+	t.spreadDb = takeSpread(levels)
+	t.offMic = t.spreadDb > tuneOffMicDb
+	t.frames = nil
 	t.state = TuneMeasuring
 	e.tuneMeasureStartLocked(t)
 }
 
-// tuneMeasureStartLocked runs the chosen take down the paths in the
+// tuneMeasureStartLocked runs the averaged takes down the paths in the
 // background (the vocoder may take a while). Called with mu.
 func (e *Engine) tuneMeasureStartLocked(t *tuneSession) {
-	take := slices.Clone(t.frames[t.chosen])
+	take := slices.Clone(t.combined)
 	adv := e.cfg.Station.Advanced
 	ctx, cancel := context.WithTimeout(e.ctx, tuneMeasureTimeout)
 	t.measure = cancel
@@ -851,36 +918,34 @@ func (e *Engine) TuneStep(a TuneAction) (TuneStatus, error) {
 		if r == nil || !r.Available {
 			return e.tuneStatusLocked(), ErrTuneNoCodec
 		}
-		if err := e.tunePlayLocked(t, "hear", r.Codec, r.sent, e.cfg.Station.Advanced); err != nil {
+		if err := e.tunePlayLocked(t, "hear", r.Codec, r.sent, e.tuneAirLocked(t)); err != nil {
 			return e.tuneStatusLocked(), err
 		}
 	case TuneActNext:
 		e.tuneStopPlayLocked(now)
 		switch t.state {
-		case TuneResults:
-			if e.cfg.Station.Advanced.agcModeOn() {
-				t.state = TuneReference
-			} else {
-				t.state = TuneSummary
-			}
 		case TuneReference:
+			t.state = TuneTaking
+		case TuneResults:
 			t.state = TuneSummary
 		default:
 			return e.tuneStatusLocked(), ErrTuneStep
 		}
 	case TuneActRedo:
-		if t.state != TuneResults && t.state != TuneReference && t.state != TuneSummary {
+		if t.state != TuneResults && t.state != TuneSummary {
 			return e.tuneStatusLocked(), ErrTuneStep
 		}
 		e.tuneStopPlayLocked(now)
-		*t = tuneSession{state: TuneTaking, chosen: -1, lastAct: now, sugTx: e.cfg.Station.Advanced.TxLevelDB}
+		// Only the takes are done again: what was chosen in Listen stays.
+		*t = tuneSession{
+			state: TuneTaking, lastAct: now, sugTx: t.sugTx,
+			refAnswers: t.refAnswers, refComfort: t.refComfort, refCoded: t.refCoded, refBase: t.refBase,
+		}
 	case TuneActReference:
 		if t.state != TuneReference {
 			return e.tuneStatusLocked(), ErrTuneStep
 		}
-		adv := e.cfg.Station.Advanced
-		adv.TxLevelDB, adv.TxAGCTarget = t.sugTx, 0
-		if err := e.tunePlayLocked(t, "reference", a.Codec, coded, adv); err != nil {
+		if err := e.tunePlayLocked(t, "reference", a.Codec, coded, e.tuneAirLocked(t)); err != nil {
 			return e.tuneStatusLocked(), err
 		}
 	case TuneActAnswer:
@@ -904,6 +969,16 @@ func (e *Engine) TuneStep(a TuneAction) (TuneStatus, error) {
 	return e.tuneStatusLocked(), nil
 }
 
+// tuneAirLocked is the settings as the test will leave them for the network
+// to radio direction: the level chosen in Listen (what Apply saves) and no
+// target set on the Audio tab (Apply clears it). What the test plays on the
+// radio then sounds as the network will. Called with mu.
+func (e *Engine) tuneAirLocked(t *tuneSession) Advanced {
+	adv := e.cfg.Station.Advanced
+	adv.TxLevelDB, adv.TxAGCTarget = t.sugTx, 0
+	return adv
+}
+
 func tuneRowOf(t *tuneSession, codec string) *TuneRow {
 	for i := range t.rows {
 		if t.rows[i].Codec == codec {
@@ -922,7 +997,7 @@ func (e *Engine) tuneReferenceCoded(codec string) ([]audio.Frame, error) {
 		e.mu.Unlock()
 		return nil, ErrTuneStep
 	}
-	if r := tuneRowOf(t, codec); r == nil || !r.Available {
+	if !slices.ContainsFunc(tuneCodecs, func(tc tuneCodec) bool { return tc.codec == codec }) {
 		e.mu.Unlock()
 		return nil, ErrTuneNoCodec
 	}
@@ -1002,6 +1077,7 @@ func (e *Engine) TuneApply() (TuneStatus, error) {
 	}
 	prev := e.tuneSettingsLocked()
 	sug := e.tuneSuggestLocked(t)
+	sug.LevelTunedAt = e.now().UTC().Truncate(time.Second).Format(time.RFC3339)
 	c := e.cfg.Clone()
 	e.mu.Unlock()
 	if err := e.tuneSave(c, sug); err != nil {
@@ -1022,6 +1098,7 @@ func (e *Engine) tuneSave(c *Config, s TuneSettings) error {
 	a.RxLevelDB, a.TxLevelDB = s.RxLevelDb, s.TxLevelDb
 	a.RxAGCTarget, a.TxAGCTarget = s.RxAgcTargetDb, s.TxAgcTargetDb
 	a.LevelTrimDB = maps.Clone(s.LevelTrimDb)
+	a.LevelTunedAt = s.LevelTunedAt
 	c.Normalize()
 	if err := c.Validate(); err != nil {
 		return err

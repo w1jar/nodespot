@@ -134,6 +134,14 @@ It measures loudness, clipping and vocoder distortion on hot input (what the par
 
 **6. Summary.** A card: "Your radio: good. Network on your radio: -26." Saved, with **Redo**.
 
+### Rework after the first trial (1.1.5)
+
+- Order: 0 Set volume, 1 **Listen** (reference clip, picks the level to the radio), 2 **Talk**, 3 Results, 4 Summary. Results Play uses the level chosen in Listen.
+- Takes: two usable takes, averaged. Rejected only for under 2 s of P.56-active speech, clipping, or too quiet for the AGC. More than 6 dB apart shows a note ("one take may have been off-mic") with Talk again; the test may continue. The "agree within 2 dB" rule is gone. The talk step shows "Take 1 of 2", the speech heard so far and the take list.
+- Radio audio is held back from the active mode only while a take is recorded and while the test plays audio to the radio. Leaving the page cancels the test (`DELETE /api/radio/tune`, `fetch` with `keepalive`); the idle limit is 5 minutes. The dashboard shows a notice with Cancel while a test runs (`radio.tuneRunning`).
+- "Your levels now" box (target, your change, the fix, the total, per direction and per group of modes; `advanced.levelTunedAt` when the test was last applied) and "Reset to defaults" with Undo. Reset is one config write by the page (no endpoint of its own; the config write is already audited) and leaves the AGC targets alone.
+- Plain wording: no dBov, P.56, AGC or codec in the main text, only "dB"; the technical numbers are under Details. The guided test comes first; the sliders are under a closed "Adjust by hand".
+
 ## 6. Hardware notes
 
 - **SHARI** uses an SA818 radio module with an identical audio path on every unit. A measured preset can cover network to radio for all SHARI nodes. Step 4 may then be skipped or prefilled. Preset values: **to measure**.

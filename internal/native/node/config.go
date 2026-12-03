@@ -274,6 +274,9 @@ type Advanced struct {
 	// by hand; empty when the test was not run. Ignored in a direction whose
 	// target is set on the Audio tab (rxAgcTargetDb).
 	LevelTrimDB map[string]float64 `json:"levelTrimDb,omitempty"`
+	// LevelTunedAt is when the guided audio test last applied its levels
+	// (RFC 3339); empty when it never did, or after the levels were reset.
+	LevelTunedAt string `json:"levelTunedAt,omitempty"`
 	// RxGainDB (radio to network) and TxGainDB (network to radio) are static
 	// gains, -20 to 20 dB, applied before the AGC.
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
@@ -666,6 +669,11 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("audio: level trim for %q: the codec must be one of %s", k, strings.Join(TrimCodecs, ", ")))
 		case math.IsNaN(v) || v < -MaxTrimDb || v > MaxTrimDb:
 			errs = append(errs, fmt.Errorf("audio: level trim for %s must be -%d to %d dB", k, MaxTrimDb, MaxTrimDb))
+		}
+	}
+	if a.LevelTunedAt != "" {
+		if _, err := time.Parse(time.RFC3339, a.LevelTunedAt); err != nil {
+			errs = append(errs, errors.New("audio: levelTunedAt must be a time in RFC 3339 format"))
 		}
 	}
 	if a.AGCMax < 0 || a.AGCMax > audio.MaxGainLimitDb {

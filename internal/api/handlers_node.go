@@ -669,6 +669,7 @@ func (s *Server) handleTuneStart(w http.ResponseWriter, r *http.Request, u store
 		return
 	}
 	s.audit(u, "radio.tune.start", nil)
+	s.nodeChanged() // the status says a test is running (the Dashboard shows it)
 	writeJSON(w, 200, st)
 }
 
@@ -684,6 +685,7 @@ func (s *Server) handleTuneCancel(w http.ResponseWriter, r *http.Request, _ stor
 		s.nodeErr(w, err)
 		return
 	}
+	s.nodeChanged()
 	writeJSON(w, 200, st)
 }
 
@@ -729,6 +731,7 @@ func (s *Server) handleTuneApply(w http.ResponseWriter, r *http.Request, u store
 		detail["rxLevelDb"], detail["txLevelDb"], detail["levelTrimDb"] = st.Current.RxLevelDb, st.Current.TxLevelDb, st.Current.LevelTrimDb
 	}
 	s.audit(u, "radio.tune.apply", detail)
+	s.nodeChanged()
 	writeJSON(w, 200, st)
 }
 

@@ -1538,9 +1538,11 @@ func TestRadioTuneGuided(t *testing.T) {
 	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "echotest"}, nil); c != 200 {
 		t.Fatalf("select echotest: %d", c)
 	}
-	if c := e.do("admin", "POST", "/api/radio/tune", nil, &st); c != 200 || st.State != "taking" || st.Take != 1 || st.MaxTakes != 5 {
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &st); c != 200 || st.State != "taking" || st.Take != 1 || st.TakesNeeded != 2 {
 		t.Fatalf("start: %d %+v", c, st)
 	}
+	// The node status says a test is running, for the Dashboard notice.
+	e.waitNode("test running", func(n api.NodeJSON) bool { return n.Radio.TuneRunning })
 	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 {
 		t.Fatalf("second start: %d", c)
 	}
@@ -1560,6 +1562,7 @@ func TestRadioTuneGuided(t *testing.T) {
 			t.Fatalf("cancel: %d %+v", c, st)
 		}
 	}
+	e.waitNode("test ended", func(n api.NodeJSON) bool { return !n.Radio.TuneRunning })
 	aud, _ := e.st.ListAudit(30)
 	found := false
 	for _, a := range aud {

@@ -14,3 +14,18 @@ export function showTuneBanner(node: Pick<NodeJSON, 'running'> & { radio: Pick<N
 export function wantsAutosetFocus(query: string): boolean {
   return new URLSearchParams(query).has('tune');
 }
+
+/** The text of the dashboard notice while a guided audio test runs. */
+export const TUNE_RUNNING_TEXT = 'Guided audio test running: transmissions are not passed on';
+
+/** The notice shows while the node says a guided audio test is running. It is hidden while the node cannot be reached: the flag is then stale. */
+export function showTuneRunning(node: Pick<NodeJSON, 'running'> & { radio: Pick<NodeJSON['radio'], 'tuneRunning'> } | null | undefined): boolean {
+  return !!node && node.running && node.radio.tuneRunning === true;
+}
+
+/** The request that cancels the guided test when the page is left (closed, reloaded or navigated away). fetch with keepalive survives the unload
+ * and can carry the X-nodespot header that sendBeacon cannot set; the cookie goes along with same-origin credentials. */
+export const tuneLeaveRequest = (): { url: string; init: RequestInit } => ({
+  url: '/api/radio/tune',
+  init: { method: 'DELETE', keepalive: true, credentials: 'same-origin', headers: { 'X-nodespot': '1', Accept: 'application/json' } },
+});

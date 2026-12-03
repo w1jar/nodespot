@@ -62,34 +62,44 @@ func TestJudgeTake(t *testing.T) {
 	if d := b.P56Db - a.P56Db; math.Abs(d-6) > 1e-9 {
 		t.Errorf("gain 6 dB changed the level by %.2f", d)
 	}
-	if !strings.Contains(judgeTake(1, speechFrames(5*time.Second, 30), 0, 0, -50).Message, "Auto-set") {
-		t.Error("the quiet reason does not point to Auto-set")
+	for _, bad := range []string{"dBov", "P.56", "AGC", "codec"} {
+		for _, fr := range [][]audio.Frame{speechFrames(time.Second, 6000), speechFrames(5*time.Second, 30)} {
+			if strings.Contains(judgeTake(1, fr, 0, 0, -50).Message, bad) {
+				t.Errorf("a take message uses %q", bad)
+			}
+		}
 	}
 }
 
-func TestTuneVerdict(t *testing.T) {
-	cases := []struct {
-		name     string
-		levels   []float64
-		attempts int
-		done     bool
-		pick     int
-		varied   bool
-	}{
-		{"one take is not enough", []float64{-26}, 1, false, -1, false},
-		{"two that agree", []float64{-26, -25}, 2, true, 1, false},
-		{"two that differ", []float64{-26, -20}, 2, false, -1, false},
-		{"the last two agree", []float64{-26, -20, -19}, 3, true, 2, false},
-		{"exactly 2 dB agrees", []float64{-26, -24}, 2, true, 1, false},
-		{"five that never agree: the median", []float64{-30, -20, -26, -16, -23}, 5, true, 4, true},
-		{"unusable ones count as attempts", []float64{-30, -20}, 8, true, 1, true},
-		{"nothing usable yet", nil, 8, false, -1, false},
+func TestCombineTakes(t *testing.T) {
+	a, b := speechFrames(4*time.Second, 2000), speechFrames(4*time.Second, 8000) // 12 dB apart
+	la, _, _ := audio.P56Of(a)
+	lb, _, _ := audio.P56Of(b)
+	out, avg := combineTakes([][]audio.Frame{a, b}, []float64{la, lb})
+	if want := (la + lb) / 2; math.Abs(avg-want) > 1e-9 {
+		t.Errorf("average %.2f, want %.2f", avg, want)
 	}
-	for _, tc := range cases {
-		done, pick, varied := tuneVerdict(tc.levels, tc.attempts)
-		if done != tc.done || pick != tc.pick || varied != tc.varied {
-			t.Errorf("%s: %v %d %v, want %v %d %v", tc.name, done, pick, varied, tc.done, tc.pick, tc.varied)
-		}
+	lo, _, ok := audio.P56Of(out)
+	if !ok || math.Abs(lo-avg) > 1.5 {
+		t.Errorf("the combined take is at %.1f dBov, want about %.1f", lo, avg)
+	}
+	if len(out) <= len(a)+len(b) {
+		t.Error("no gap between the takes")
+	}
+	if got, _ := combineTakes(nil, nil); got != nil {
+		t.Error("no takes gave audio")
+	}
+}
+
+func TestTakeSpread(t *testing.T) {
+	if v := takeSpread([]float64{-26}); v != 0 {
+		t.Errorf("one take: %v", v)
+	}
+	if v := takeSpread([]float64{-26, -19.5}); v != 6.5 {
+		t.Errorf("spread %v", v)
+	}
+	if v := takeSpread([]float64{-20, -26}); v != 6 {
+		t.Errorf("spread is not signed: %v", v)
 	}
 }
 
@@ -282,15 +292,39 @@ func (g *rig) tuneWait(state string) TuneStatus {
 	return TuneStatus{}
 }
 
-// tuneToResults runs two agreeing takes and waits for the results.
-func (g *rig) tuneToResults() TuneStatus {
+// tuneToTalk starts a test, gives the verdicts in Listen and goes on to Talk.
+func (g *rig) tuneToTalk(verdicts ...string) {
 	g.t.Helper()
-	if _, err := g.e.TuneStart(); err != nil {
+	st, err := g.e.TuneStart()
+	if err != nil {
 		g.t.Fatal(err)
 	}
+	if st.State != TuneReference {
+		g.t.Fatalf("a test starts in Listen: %+v", st)
+	}
+	for _, v := range verdicts {
+		if _, err := g.e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: v}); err != nil {
+			g.t.Fatal(err)
+		}
+	}
+	if st, err = g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil || st.State != TuneTaking {
+		g.t.Fatalf("Listen to Talk: %+v %v", st.State, err)
+	}
+}
+
+// tuneTalk records two takes and waits for the results.
+func (g *rig) tuneTalk() TuneStatus {
+	g.t.Helper()
 	g.say(4*time.Second, 4000)
 	g.say(4*time.Second, 4200)
 	return g.tuneWait(TuneResults)
+}
+
+// tuneToResults runs Listen and two takes and waits for the results.
+func (g *rig) tuneToResults() TuneStatus {
+	g.t.Helper()
+	g.tuneToTalk()
+	return g.tuneTalk()
 }
 
 func TestTuneRefusedWhileLinked(t *testing.T) {
@@ -326,7 +360,7 @@ func TestTuneRefusedWithNoMode(t *testing.T) {
 	}
 }
 
-func TestTuneTakesAgreeAndMeasure(t *testing.T) {
+func TestTuneTakesNeedTwoUsableAndAreAveraged(t *testing.T) {
 	g := guidedRig(t, nil)
 	if _, err := g.e.TuneStart(); err != nil {
 		t.Fatal(err)
@@ -334,24 +368,36 @@ func TestTuneTakesAgreeAndMeasure(t *testing.T) {
 	if _, err := g.e.TuneStart(); !errors.Is(err, ErrTuneBusy) {
 		t.Errorf("second start: %v", err)
 	}
+	// Take steps out of order are refused.
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActRedo}); !errors.Is(err, ErrTuneStep) {
+		t.Errorf("redo in Listen: %v", err)
+	}
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
+		t.Fatal(err)
+	}
 	g.say(500*time.Millisecond, 4000) // a kerchunk
 	st := g.e.TuneStatus()
-	if len(st.Takes) != 1 || st.Takes[0].Usable || st.Takes[0].Reason != TakeShort || st.Take != 2 || st.State != TuneTaking {
+	if len(st.Takes) != 1 || st.Takes[0].Usable || st.Takes[0].Reason != TakeShort || st.Take != 1 || st.TakesNeeded != 2 || st.State != TuneTaking {
 		t.Fatalf("after a short take: %+v", st)
 	}
 	g.say(4*time.Second, 4000)
-	g.say(4*time.Second, 14000) // 10 dB louder: does not agree
 	st = g.e.TuneStatus()
-	if st.State != TuneTaking || len(st.Takes) != 3 {
-		t.Fatalf("takes that disagree: %+v", st)
+	if st.State != TuneTaking || st.Take != 2 || usableTakes(st.Takes) != 1 {
+		t.Fatalf("after one usable take: %+v", st)
 	}
-	g.say(4*time.Second, 13000)
+	// Two takes 3 dB apart used to be "agreeing", 10 dB apart "disagreeing";
+	// now two usable takes are all that is needed, and it moves on.
+	g.say(4*time.Second, 12000)
 	st = g.tuneWait(TuneResults)
-	if st.Varied || st.Chosen != 4 || len(st.Rows) != len(tuneCodecs) {
+	if len(st.Takes) != 3 || len(st.Rows) != len(tuneCodecs) {
 		t.Fatalf("results %+v", st)
 	}
-	if st.InDb > -5 || st.InDb < -60 {
-		t.Errorf("into the node %.1f dBov", st.InDb)
+	if !st.OffMic || st.SpreadDb < 8 || st.SpreadDb > 12 {
+		t.Errorf("takes 10 dB apart: offMic %v spread %.1f", st.OffMic, st.SpreadDb)
+	}
+	a, b := st.Takes[1].P56Db, st.Takes[2].P56Db
+	if want := (a + b) / 2; math.Abs(st.InDb-want) > 1e-6 {
+		t.Errorf("into the node %.2f, want the average %.2f", st.InDb, want)
 	}
 	// Nothing was sent to the Parrot, and nothing is saved.
 	if n := len(g.fake(mode.EchoTest).Sent()); n != 0 {
@@ -363,31 +409,61 @@ func TestTuneTakesAgreeAndMeasure(t *testing.T) {
 	if len(g.e.Config().Station.Advanced.LevelTrimDB) != 0 {
 		t.Error("the config changed before Apply")
 	}
+	// Talk again keeps what was chosen in Listen and starts the takes over.
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictQuiet}); !errors.Is(err, ErrTuneStep) {
+		t.Errorf("answer after Listen: %v", err)
+	}
+	st, err := g.e.TuneStep(TuneAction{Action: TuneActRedo})
+	if err != nil || st.State != TuneTaking || len(st.Takes) != 0 || st.OffMic || st.Take != 1 {
+		t.Fatalf("talk again: %+v %v", st, err)
+	}
 }
 
-func TestTuneFiveTakesUseTheMedian(t *testing.T) {
+func TestTuneTwoCloseTakesAreNotOffMic(t *testing.T) {
 	g := guidedRig(t, nil)
-	if _, err := g.e.TuneStart(); err != nil {
-		t.Fatal(err)
-	}
-	for _, amp := range []float64{2000, 6000, 3000, 9000, 4300} { // 3 dB or more apart in a row
-		g.say(4*time.Second, amp)
-	}
+	g.tuneToTalk()
+	g.say(4*time.Second, 4000)
+	g.say(4*time.Second, 7000) // about 5 dB: no note
 	st := g.tuneWait(TuneResults)
-	if !st.Varied || len(st.Takes) != 5 {
-		t.Fatalf("%+v", st)
+	if st.OffMic || st.SpreadDb < 3 || st.SpreadDb > 6 {
+		t.Errorf("offMic %v spread %.1f", st.OffMic, st.SpreadDb)
 	}
-	// The median level is the 4300 take (index 5).
-	if st.Chosen != 5 {
-		t.Errorf("chose take %d, want 5", st.Chosen)
+}
+
+func TestTuneStatusShowsSpeechSoFar(t *testing.T) {
+	g := guidedRig(t, nil)
+	g.tuneToTalk()
+	g.r.SetCarrier(true)
+	for _, f := range speechFrames(1500*time.Millisecond, 4000) {
+		g.r.Inject(f)
+		g.step(1)
+	}
+	st := g.e.TuneStatus()
+	if !st.Recording || st.SpeechSec < 0.8 || st.SpeechSec > 1.6 || st.MinSpeechSec != 2 {
+		t.Errorf("while keyed: %+v", st)
+	}
+	g.r.SetCarrier(false)
+	g.step(3)
+	st = g.e.TuneStatus()
+	if st.Recording || st.SpeechSec != 0 || len(st.Takes) != 1 || st.Takes[0].Usable {
+		t.Errorf("after a short take: %+v", st)
+	}
+}
+
+func TestTuneGivesUpAfterEightUnusableTakes(t *testing.T) {
+	g := guidedRig(t, nil)
+	g.tuneToTalk()
+	for i := 0; i < tuneMaxAttempts; i++ {
+		g.say(500*time.Millisecond, 4000)
+	}
+	if st := g.e.TuneStatus(); st.State != TuneFailed {
+		t.Errorf("%+v", st.State)
 	}
 }
 
 func TestTuneTakeIsCappedAndClippedRetried(t *testing.T) {
 	g := guidedRig(t, nil)
-	if _, err := g.e.TuneStart(); err != nil {
-		t.Fatal(err)
-	}
+	g.tuneToTalk()
 	g.say(20*time.Second, 5000) // longer than 15 s
 	st := g.e.TuneStatus()
 	if len(st.Takes) != 1 || !st.Takes[0].Usable {
@@ -405,7 +481,8 @@ func TestTuneHearYourselfAndApply(t *testing.T) {
 		c.Station.Advanced.TxAGCTarget = -15 // an Audio tab target: Apply clears it
 		c.Station.Advanced.RxLevelDB = 1
 	})
-	st := g.tuneToResults()
+	g.tuneToTalk(VerdictQuiet, VerdictLoud)
+	st := g.tuneTalk()
 	if _, err := g.e.TuneStep(TuneAction{Action: "bogus"}); err == nil {
 		t.Error("an unknown action was accepted")
 	}
@@ -444,23 +521,14 @@ func TestTuneHearYourselfAndApply(t *testing.T) {
 	if _, err := g.e.TuneStep(TuneAction{Action: TuneActPlay, Codec: "nope"}); !errors.Is(err, ErrTuneNoCodec) {
 		t.Errorf("play an unknown codec: %v", err)
 	}
-	// Results, reference, summary.
-	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictQuiet}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := g.e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictLoud}); err != nil {
-		t.Fatal(err)
-	}
-	st = g.e.TuneStatus()
-	if st.Suggested == nil || st.Suggested.TxLevelDb != 1.5 || st.RefAnswers != 2 {
+	// The level chosen in Listen is the one in the results.
+	if st = g.e.TuneStatus(); st.Suggested == nil || st.Suggested.TxLevelDb != 1.5 || st.RefAnswers != 2 {
 		t.Fatalf("after quiet then loud: %+v", st.Suggested)
 	}
 	if !st.ClearsTxOverride {
 		t.Error("the status does not say the Audio tab target is in the way")
 	}
+	// Summary.
 	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
 		t.Fatal(err)
 	}
@@ -478,6 +546,12 @@ func TestTuneHearYourselfAndApply(t *testing.T) {
 	if a.LevelTrimDB[CodecAMBE] <= 0 {
 		t.Errorf("no AMBE trim saved: %v", a.LevelTrimDB)
 	}
+	if at, err := time.Parse(time.RFC3339, a.LevelTunedAt); err != nil || at.Sub(g.e.now()) > time.Minute || g.e.now().Sub(at) > time.Minute {
+		t.Errorf("levelTunedAt %q (%v)", a.LevelTunedAt, err)
+	}
+	if st.Previous.LevelTunedAt != "" || st.Current.LevelTunedAt != a.LevelTunedAt {
+		t.Errorf("previous %+v current %+v", st.Previous, st.Current)
+	}
 	if st.Previous == nil || st.Previous.TxAgcTargetDb != -15 || st.Previous.TxLevelDb != 0 {
 		t.Fatalf("previous %+v", st.Previous)
 	}
@@ -486,7 +560,7 @@ func TestTuneHearYourselfAndApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	a = g.e.Config().Station.Advanced
-	if a.TxAGCTarget != -15 || a.TxLevelDB != 0 || len(a.LevelTrimDB) != 0 {
+	if a.TxAGCTarget != -15 || a.TxLevelDB != 0 || len(a.LevelTrimDB) != 0 || a.LevelTunedAt != "" {
 		t.Errorf("after undo: %+v", a)
 	}
 	if _, err := g.e.TuneStep(TuneAction{Action: TuneActUndo}); !errors.Is(err, ErrTuneNoUndo) {
@@ -502,40 +576,83 @@ func TestTuneApplyNeedsTheSummary(t *testing.T) {
 	}
 }
 
-func TestTuneReferencePlaysAtTheSuggestedLevel(t *testing.T) {
+// playedLevel plays call through the reference or a result and returns the
+// P.56 level on the air.
+func (g *rig) playedLevel(act TuneAction) float64 {
+	g.t.Helper()
+	n := len(g.r.Played())
+	if _, err := g.e.TuneStep(act); err != nil {
+		g.t.Fatal(err)
+	}
+	for i := 0; i < 3000 && g.e.TuneStatus().Playing != ""; i++ {
+		g.step(1)
+	}
+	var fr []audio.Frame
+	for _, f := range g.r.Played()[n:] {
+		if loud(f) {
+			fr = append(fr, f)
+		}
+	}
+	if len(fr) < 20 {
+		g.t.Fatalf("%v played %d loud frames", act.Action, len(fr))
+	}
+	l, _, _ := audio.P56Of(fr)
+	g.step(30)
+	return l
+}
+
+func TestTuneListenComesFirstAndPlaysAtTheSuggestedLevel(t *testing.T) {
 	g := guidedRig(t, nil)
-	g.tuneToResults()
-	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
-		t.Fatal(err)
+	if st, err := g.e.TuneStart(); err != nil || st.State != TuneReference || len(st.RefPaths) != len(tuneCodecs) {
+		t.Fatalf("start: %+v %v", st, err)
 	}
-	level := func() float64 {
-		n := len(g.r.Played())
-		if _, err := g.e.TuneStep(TuneAction{Action: TuneActReference, Codec: CodecULaw}); err != nil {
-			t.Fatal(err)
-		}
-		for i := 0; i < 3000 && g.e.TuneStatus().Playing != ""; i++ {
-			g.step(1)
-		}
-		var fr []audio.Frame
-		for _, f := range g.r.Played()[n:] {
-			if loud(f) {
-				fr = append(fr, f)
-			}
-		}
-		if len(fr) < 20 {
-			t.Fatalf("the reference played %d loud frames", len(fr))
-		}
-		l, _, _ := audio.P56Of(fr)
-		g.step(30)
-		return l
-	}
-	before := level()
+	// The clip can be played before anything was recorded.
+	before := g.playedLevel(TuneAction{Action: TuneActReference, Codec: CodecULaw})
 	if _, err := g.e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictQuiet}); err != nil {
 		t.Fatal(err)
 	}
-	after := level()
+	after := g.playedLevel(TuneAction{Action: TuneActReference, Codec: CodecULaw})
 	if d := after - before; d < 2 || d > 4 {
 		t.Errorf("the replay is %.1f dB louder after one quiet answer, want about 3", d)
+	}
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActReference, Codec: "nope"}); !errors.Is(err, ErrTuneNoCodec) {
+		t.Errorf("an unknown path: %v", err)
+	}
+	// Talk and results come after; the results' Play is at the chosen level.
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActReference, Codec: CodecULaw}); !errors.Is(err, ErrTuneStep) {
+		t.Errorf("the clip in Talk: %v", err)
+	}
+	g.tuneTalk()
+	hear := g.playedLevel(TuneAction{Action: TuneActPlay, Codec: CodecULaw})
+	// A second, quieter result: the same take after a "loud" answer is not
+	// possible now (Listen is over), so check against the suggested level.
+	st := g.e.TuneStatus()
+	if st.Suggested == nil || st.Suggested.TxLevelDb != 3 {
+		t.Fatalf("suggested %+v", st.Suggested)
+	}
+	// With the chosen +3 dB and the network to radio AGC at its target
+	// of -25 dBFS + 3, the take is leveled to about the same as the clip.
+	if math.Abs(hear-after) > 6 {
+		t.Errorf("Play in the results is at %.1f dBov, the Listen clip at %.1f", hear, after)
+	}
+}
+
+func TestTuneResultsPlayUsesTheListenLevelNotTheSavedOne(t *testing.T) {
+	// The saved txLevelDb is 0 and an Audio tab target is set: Play must
+	// follow what Apply will leave (the Listen choice, no Audio tab target).
+	g := guidedRig(t, func(c *Config) { c.Station.Advanced.TxAGCTarget = -10 })
+	g.tuneToTalk(VerdictLoud)
+	g.tuneTalk()
+	quiet := g.playedLevel(TuneAction{Action: TuneActPlay, Codec: CodecULaw})
+	g2 := guidedRig(t, func(c *Config) { c.Station.Advanced.TxAGCTarget = -10 })
+	g2.tuneToTalk(VerdictQuiet)
+	g2.tuneTalk()
+	loudL := g2.playedLevel(TuneAction{Action: TuneActPlay, Codec: CodecULaw})
+	if d := loudL - quiet; d < 5 || d > 7 {
+		t.Errorf("a +3 dB and a -3 dB choice play %.1f dB apart, want 6", d)
 	}
 }
 
@@ -588,7 +705,7 @@ func TestTuneAbortsOnInboundCall(t *testing.T) {
 	}
 }
 
-func TestTuneCancelAndExpiry(t *testing.T) {
+func TestTuneCancel(t *testing.T) {
 	g := guidedRig(t, nil)
 	g.tuneToResults()
 	g.e.TuneStep(TuneAction{Action: TuneActPlay, Codec: CodecULaw})
@@ -596,32 +713,127 @@ func TestTuneCancelAndExpiry(t *testing.T) {
 	if st := g.e.TuneCancel(); st.State != TuneIdle {
 		t.Fatalf("after cancel %+v", st)
 	}
+	if g.e.Status().Radio.TuneRunning {
+		t.Error("the status still says a test runs")
+	}
 	g.step(2)
 	if g.r.PTT() {
 		t.Error("keyed after cancel")
 	}
-	if _, err := g.e.TuneStart(); err != nil {
-		t.Fatal(err)
-	}
-	g.mu.Lock()
-	g.now = g.now.Add(tuneIdleLimit + time.Minute)
-	g.mu.Unlock()
-	g.step(1)
-	if st := g.e.TuneStatus(); st.State != TuneAborted || !strings.Contains(st.Reason, "30 minutes") {
-		t.Errorf("after a long wait %+v", st)
-	}
 }
 
-func TestTuneTakesAreNotSentToTheMode(t *testing.T) {
+func TestTuneIdleLimitIsFiveMinutes(t *testing.T) {
+	if tuneIdleLimit != 5*time.Minute {
+		t.Fatalf("the idle limit is %v", tuneIdleLimit)
+	}
 	g := guidedRig(t, nil)
 	if _, err := g.e.TuneStart(); err != nil {
 		t.Fatal(err)
 	}
+	if !g.e.Status().Radio.TuneRunning {
+		t.Error("the status does not say a test runs")
+	}
+	g.mu.Lock()
+	g.now = g.now.Add(tuneIdleLimit - time.Minute)
+	g.mu.Unlock()
+	g.step(1)
+	if st := g.e.TuneStatus(); st.State != TuneReference {
+		t.Fatalf("stopped after 4 minutes: %+v", st.State)
+	}
+	// A step is activity.
+	g.e.TuneStep(TuneAction{Action: TuneActStop})
+	g.mu.Lock()
+	g.now = g.now.Add(tuneIdleLimit - time.Minute)
+	g.mu.Unlock()
+	g.step(1)
+	if st := g.e.TuneStatus(); st.State != TuneReference {
+		t.Fatalf("stopped although the user was active: %+v", st.State)
+	}
+	g.mu.Lock()
+	g.now = g.now.Add(2 * time.Minute)
+	g.mu.Unlock()
+	g.step(1)
+	if st := g.e.TuneStatus(); st.State != TuneAborted || !strings.Contains(st.Reason, "5 minutes") {
+		t.Errorf("after a long wait %+v", st)
+	}
+	if g.e.Status().Radio.TuneRunning {
+		t.Error("the status still says a test runs")
+	}
+}
+
+// What the radio hears is held back from the mode only while a take is waited
+// for or recorded, and while the test plays on the radio.
+func TestTuneForwardsToTheModeExceptWhileTakingOrPlaying(t *testing.T) {
+	g := guidedRig(t, nil)
+	sent := func() int { return len(g.fake(mode.EchoTest).Sent()) }
+
+	// Listen: the mode hears the radio as usual.
+	if _, err := g.e.TuneStart(); err != nil {
+		t.Fatal(err)
+	}
+	g.say(2*time.Second, 4000)
+	n0 := sent()
+	if n0 == 0 {
+		t.Fatal("RF audio is held back in Listen")
+	}
+	// Talk: held back, takes recorded.
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
+		t.Fatal(err)
+	}
+	g.say(4*time.Second, 4000)
+	if sent() != n0 {
+		t.Errorf("%d frames reached the mode while a take was recorded", sent()-n0)
+	}
+	if len(g.e.TuneStatus().Takes) != 1 {
+		t.Error("the take was not recorded")
+	}
+	g.say(4*time.Second, 4000)
+	g.tuneWait(TuneResults)
+	// Results: forwarded again.
+	g.say(2*time.Second, 4000)
+	g.step(50) // the mode's own tail
+	n1 := sent()
+	if n1 == n0 {
+		t.Error("RF audio is held back in the results")
+	}
+	// Playing on the radio: held back (the playback itself ends when the
+	// radio starts receiving).
+	blocked := func() bool {
+		g.e.mu.Lock()
+		defer g.e.mu.Unlock()
+		return g.e.tuneBlocksRF()
+	}
+	if blocked() {
+		t.Error("held back in the results")
+	}
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActPlay, Codec: CodecULaw}); err != nil {
+		t.Fatal(err)
+	}
+	if !blocked() {
+		t.Error("not held back while the test plays")
+	}
+	g.e.TuneStep(TuneAction{Action: TuneActStop})
+	g.step(5)
+	if blocked() {
+		t.Error("still held back after stop")
+	}
+	// Summary: forwarded.
+	if _, err := g.e.TuneStep(TuneAction{Action: TuneActNext}); err != nil {
+		t.Fatal(err)
+	}
+	g.say(2*time.Second, 4000)
+	if sent() == n1 {
+		t.Error("RF audio is held back in the summary")
+	}
+}
+
+func TestTuneTakesAreNotSentToTheModeAndAfterCancelTheyAre(t *testing.T) {
+	g := guidedRig(t, nil)
+	g.tuneToTalk()
 	g.say(3*time.Second, 4000)
 	if n := len(g.fake(mode.EchoTest).Sent()); n != 0 {
 		t.Errorf("%d frames reached the mode", n)
 	}
-	// And after the test ends, RF audio goes to it again.
 	g.e.TuneCancel()
 	g.say(2*time.Second, 4000)
 	if n := len(g.fake(mode.EchoTest).Sent()); n == 0 {
@@ -629,11 +841,27 @@ func TestTuneTakesAreNotSentToTheMode(t *testing.T) {
 	}
 }
 
-func TestTuneNoAGCSkipsTheReference(t *testing.T) {
+func TestTuneNoAGCSkipsListen(t *testing.T) {
 	g := guidedRig(t, func(c *Config) { c.Station.Advanced.ModeAGC = bp(false) })
-	g.tuneToResults()
-	st, err := g.e.TuneStep(TuneAction{Action: TuneActNext})
-	if err != nil || st.State != TuneSummary || st.RefAGC {
+	st, err := g.e.TuneStart()
+	if err != nil || st.State != TuneTaking || st.RefAGC {
 		t.Fatalf("%+v %v", st.State, err)
+	}
+	g.tuneTalk()
+	st, err = g.e.TuneStep(TuneAction{Action: TuneActNext})
+	if err != nil || st.State != TuneSummary {
+		t.Fatalf("%+v %v", st.State, err)
+	}
+}
+
+func TestLevelTunedAtIsValidated(t *testing.T) {
+	c := guidedRig(t, nil).e.Config()
+	c.Station.Advanced.LevelTunedAt = "2026-12-02T10:00:00Z"
+	if err := c.Validate(); err != nil {
+		t.Errorf("a good time: %v", err)
+	}
+	c.Station.Advanced.LevelTunedAt = "yesterday"
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "levelTunedAt") {
+		t.Errorf("a bad time: %v", err)
 	}
 }

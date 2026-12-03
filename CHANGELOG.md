@@ -7,13 +7,19 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - The ITU-T P.56 active speech level is in the level reports and in Last transmission ("Speech level: -26 dBov (ITU-T P.56)"), measured over the speech only, as speech codecs are tested.
-- A guided test on Settings > Audio Tuning: set your handheld to about half volume, talk for a few seconds, and the node measures how loud you are into the node and on every network, lets you play back how you sound through each codec, plays a reference voice so you can say if the network on your radio is comfortable, and applies the result (with Undo). Nothing you say during the test is sent to a network.
+- A guided test on Settings > Audio Tuning: set your handheld to about half volume, listen to a sample voice and say if it is comfortable, talk twice, and the node measures how loud you are on every network, lets you play back how you sound, and applies the result (with Undo). The test comes first on the page and is the obvious action.
 - A per-codec level correction (`advanced.levelTrimDb`, -6 to +6 dB for AMBE, IMBE, Codec 2, GSM and u-law) that makes up for what each codec does to the level. The guided test sets it.
-- Last transmission shows the level after the AGC: "Into the node: X dBov · Sent to the network: Y dBov" (`p56OutDb`).
+- Last transmission says "You went out at -25 dB" (the level after the AGC, `p56OutDb`); the technical line ("Into the node: X dBov · Sent to the network: Y dBov") is under Details.
 - Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
+- Audio Tuning shows "Your levels now" in plain words, per direction and grouped like the results (AMBE modes, P25, M17, EchoLink, AllStarLink): the target, your change, the fix for the network and the total, with the date the guided test was last applied (`advanced.levelTunedAt`).
+- "Reset to defaults" on Audio Tuning clears your changes, the fixes and the test date in one save, after a confirmation, and offers Undo. Fixed levels set on the Audio tab are kept.
+- While a guided test runs, the dashboard shows "Guided audio test running: transmissions are not passed on" with a Cancel button (`radio.tuneRunning`).
 
 ### Changed
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.
+- The guided test now starts with Listen, then Talk, Results and Summary; Results Play uses the level chosen in Listen. Two usable takes are enough and their average is used. A take is rejected only for less than 2 s of speech, clipping, or being too quiet; two takes more than 6 dB apart show "one take may have been off-mic" with Talk again, and the test can continue. The talk step shows "Take 1 of 2", the speech heard so far and a list of takes with their level or the reason.
+- While the guided test runs, what the radio hears is held back from the active mode only while a take is recorded and while the test plays audio to the radio, not for the whole test. Leaving the page cancels the test, and an idle test ends after 5 minutes instead of 30.
+- Audio Tuning is simpler: plain short sentences, no technical terms in the main text (they are under Details), and the sliders are under a closed "Adjust by hand". The linked-mode warning no longer shows while the Parrot is active.
 
 ## [1.1.4] - 2026-12-02
 

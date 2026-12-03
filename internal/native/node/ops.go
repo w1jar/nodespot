@@ -81,6 +81,9 @@ type RadioStatus struct {
 	// receive level control and the audio has not been tuned (or the reminder
 	// dismissed) for this hardware: the page shows "tune your audio".
 	NeedsTuning bool `json:"needsTuning"`
+	// TuneRunning: a guided audio test is open (until it is applied,
+	// cancelled or ended). The Dashboard shows a notice with Cancel.
+	TuneRunning bool `json:"tuneRunning,omitempty"`
 	// Level is the receive level over the last 100 ms (see InputLevel).
 	Level InputLevel `json:"level"`
 	// LastRx summarizes the last local transmission long enough to judge
@@ -211,7 +214,7 @@ func (e *Engine) Status() Status {
 			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
-			NeedsTuning: needsTuning,
+			NeedsTuning: needsTuning, TuneRunning: e.tuneOn(),
 		},
 		ID: IDStatus{
 			Enabled: e.params.id.on, Owed: e.sx.idT.owed,
