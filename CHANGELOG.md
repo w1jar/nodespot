@@ -35,6 +35,8 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 - The audio levels page no longer warns that you're linked to an audience while you're on the Parrot.
 - The node could not read the downloaded host lists (the folder was created without access for other users), so reflectors dialed from the radio were reported as not in the list, and talkgroup names and BrandMeister master detection failed. The folder is now world-readable, and an upgrade repairs an existing one.
+- A saved dial plan whose unlink talkgroup is 7 loads with talk-through off.
+- The leveler help on the Audio tab no longer says the level keeps adjusting during the call; it describes the decision at about a second, one refinement at about three seconds, and the fixed level after that.
 
 ## [1.1.4] - 2026-12-02
 

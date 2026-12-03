@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"math"
 	"os"
@@ -756,6 +757,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	if c.Modes == nil {
 		c.Modes = map[string]mode.Settings{}
+	}
+	if c.DialPlan.TalkTG == nil && c.DialPlan.UnlinkTG == mode.DefaultTalkTG {
+		// A plan saved before talk-through existed: its unlink talkgroup
+		// is the new default talk-through one, so talk-through stays off.
+		c.DialPlan.TalkTG = ptrTo(uint32(0))
+		slog.Info("dial plan: the unlink talkgroup is "+strconv.Itoa(mode.DefaultTalkTG)+", so talk-through is off (set a talk-through talkgroup in the dial plan to turn it on)", "unlinkTg", c.DialPlan.UnlinkTG)
 	}
 	c.Normalize()
 	if err := c.Validate(); err != nil {

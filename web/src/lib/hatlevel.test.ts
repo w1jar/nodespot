@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP, ownText } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP, HAT_LEVELER_HELP, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -106,4 +106,11 @@ test('the outgoing level suggestion', () => {
 test('own level text for the details', () => {
   assert.equal(ownText({ ownDb: -42.4 }), 'Your own calls: -42 dBov on the target scale, before the outgoing level.');
   assert.equal(ownText({}), 'Your own level is worked out after three of your calls.');
+});
+
+test('leveler help describes the real behavior', () => {
+  assert.doesNotMatch(HAT_LEVELER_HELP, /keeps adjusting/);
+  assert.match(HAT_LEVELER_HELP, /refines once at about three seconds, then holds that level/);
+  assert.match(HAT_LEVELER_HELP, /24 dB/);
+  assert.match(HAT_LEVELER_HELP, /at most 6 dB/);
 });

@@ -1,10 +1,13 @@
 package node
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -490,5 +493,38 @@ func TestAGCDefaultsBothOn(t *testing.T) {
 	rx, tx, modeOn, radioOn := Advanced{}.AGC(PathAnalog)
 	if !modeOn || !radioOn || rx.TargetDb != -22 || tx.TargetDb != -25 {
 		t.Fatalf("rx %+v tx %+v mode %v radio %v", rx, tx, modeOn, radioOn)
+	}
+}
+
+// A saved plan with unlinkTg 7 and no talkTg loads with talk-through off, and
+// says so once; an explicit talkTg equal to unlinkTg is still rejected.
+func TestLoadConfigUnlink7(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+
+	write := func(plan string) string {
+		p := filepath.Join(t.TempDir(), "node.json")
+		if err := os.WriteFile(p, []byte(`{"version":`+strconv.Itoa(ConfigVersion)+`,"dialPlan":`+plan+`}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	c, err := LoadConfig(write(`{"unlinkTg":7}`))
+	if err != nil {
+		t.Fatalf("unlink 7: %v", err)
+	}
+	if c.DialPlan.Unlink() != 7 || c.DialPlan.Talk() != 0 {
+		t.Errorf("unlink %d talk %d, want 7 and off", c.DialPlan.Unlink(), c.DialPlan.Talk())
+	}
+	if n := strings.Count(buf.String(), "talk-through is off"); n != 1 {
+		t.Errorf("logged %d times: %q", n, buf.String())
+	}
+	if _, err := LoadConfig(write(`{"unlinkTg":7,"talkTg":7}`)); err == nil {
+		t.Error("explicit talkTg equal to unlinkTg loaded")
+	}
+	if c, err := LoadConfig(write(`{"unlinkTg":4100}`)); err != nil || c.DialPlan.Talk() != 7 {
+		t.Errorf("other unlink: %v %+v", err, c)
 	}
 }
