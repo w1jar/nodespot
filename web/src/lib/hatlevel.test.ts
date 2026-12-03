@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -101,4 +101,9 @@ test('the outgoing level suggestion', () => {
   assert.equal(outSuggestText({ outSuggestDb: -6 }), 'Set from my calls (\u22126 dB)');
   assert.equal(outSuggestText({ outSuggestDb: 0 }), 'Set from my calls (0 dB)');
   assert.equal(HAT_OUT_HELP, 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.');
+});
+
+test('own level text for the details', () => {
+  assert.equal(ownText({ ownDb: -42.4 }), 'Your own calls: -42 dBov on the target scale, before the outgoing level.');
+  assert.equal(ownText({}), 'Your own level is worked out after three of your calls.');
 });

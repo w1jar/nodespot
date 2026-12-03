@@ -1,4 +1,4 @@
-// The Audio Tuning page (Settings, Station): one level control per direction. Pure functions, tested in audiolevels.test.ts.
+// The Audio tab (Settings, Station): one level control per direction. Pure functions, tested in audiolevels.test.ts.
 // The limits match Validate in internal/native/node/config.go: -6 to 6 dB, 0 or unset is none.
 import type { AudioLevels, ModeInfo, ModeState, RxSummary, StationAdvanced } from './types';
 
@@ -8,7 +8,7 @@ export const LEVEL_MIN = -6;
 export const LEVEL_MAX = 6;
 export const LEVEL_STEP = 0.5;
 
-/** The two controls: the station.advanced key of each offset, the key of the old Audio tab target that overrides it, and the labels. */
+/** The two controls: the station.advanced key of each offset, the key of the fixed level (Advanced) that overrides it, and the labels. */
 export const DIRECTIONS: { dir: Direction; key: 'rxLevelDb' | 'txLevelDb'; oldKey: 'rxAgcTargetDb' | 'txAgcTargetDb'; label: string; help: string }[] = [
   { dir: 'rx', key: 'rxLevelDb', oldKey: 'rxAgcTargetDb', label: 'Your radio on the network', help: 'How loud you sound to other stations.' },
   { dir: 'tx', key: 'txLevelDb', oldKey: 'txAgcTargetDb', label: 'Network on your radio', help: 'How loud other stations sound on your radio.' },
@@ -33,27 +33,27 @@ export function offsetWord(n: number): 'Quieter' | 'Normal' | 'Louder' {
   return v < 0 ? 'Quieter' : v > 0 ? 'Louder' : 'Normal';
 }
 
-/** The old Audio tab target of a direction when one is set (non-zero), else undefined. */
+/** The fixed level of a direction (set in Advanced) when one is set (non-zero), else undefined. */
 export function overrideTarget(adv: StationAdvanced, dir: Direction): number | undefined {
   const v = Number(adv[dir === 'rx' ? 'rxAgcTargetDb' : 'txAgcTargetDb']);
   return Number.isFinite(v) && v !== 0 ? v : undefined;
 }
 
-/** "Fixed on the Audio tab at -25 dB" when a direction is overridden by the Audio tab, or '' when it is not. */
+/** "Fixed in Advanced at -25 dB" when a direction has a fixed level, or '' when it has not. */
 export function fixedLevelText(adv: StationAdvanced, dir: Direction): string {
   const t = overrideTarget(adv, dir);
-  return t === undefined ? '' : `Fixed on the Audio tab at ${t} dB`;
+  return t === undefined ? '' : `Fixed in Advanced at ${t} dB`;
 }
 
 const PATH_NAMES: Record<AudioLevels['path'], string> = { vocoder: 'vocoder', analog: 'analog', echolink: 'EchoLink' };
 
-/** "Target now: -25 dBFS (vocoder)", or the Audio tab as the reason when it overrides; '' until the node has told. */
+/** "Target now: -25 dBFS (vocoder)", or the fixed level as the reason when it overrides; '' until the node has told. */
 export function targetText(levels: AudioLevels | undefined, dir: Direction): string {
   if (!levels) return '';
   const v = dir === 'rx' ? levels.rxTargetDb : levels.txTargetDb;
   if (!Number.isFinite(v)) return '';
   const over = dir === 'rx' ? levels.rxOverride : levels.txOverride;
-  const why = over ? 'set on the Audio tab' : dir === 'rx' ? (PATH_NAMES[levels.path] ?? levels.path) : 'every mode';
+  const why = over ? 'fixed in Advanced' : dir === 'rx' ? (PATH_NAMES[levels.path] ?? levels.path) : 'every mode';
   return `Target now: ${v} dBFS (${why})`;
 }
 
@@ -75,13 +75,6 @@ export function withOffsets(adv: StationAdvanced, o: Offsets): StationAdvanced {
   return out;
 }
 
-/** adv without the old Audio tab target of a direction: it is saved as unset, so the node picks the target by mode. */
-export function clearOverride(adv: StationAdvanced, dir: Direction): StationAdvanced {
-  const out: StationAdvanced = { ...adv };
-  delete out[dir === 'rx' ? 'rxAgcTargetDb' : 'txAgcTargetDb'];
-  return out;
-}
-
 /** Whether the edited offsets differ from the saved ones. */
 export const offsetsDirty = (saved: StationAdvanced, edited: Offsets): boolean => {
   const s = offsetsOf(saved);
@@ -93,24 +86,6 @@ export const TARGET_VOCODER_DB = -25;
 export const TARGET_ANALOG_DB = -22;
 export const TARGET_ECHOLINK_DB = -22;
 export const TARGET_TO_RADIO_DB = -25;
-
-/** The Audio tab targets that "Use per-mode levels" cleared, kept so they can be put back. */
-export type Cleared = Partial<Record<Direction, number>>;
-
-/** The cleared targets from their stored JSON; anything unusable is left out. */
-export function parseCleared(raw: string | null | undefined): Cleared {
-  const out: Cleared = {};
-  try {
-    const o = JSON.parse(raw ?? '') as Record<string, unknown>;
-    for (const d of ['rx', 'tx'] as Direction[]) { const v = o?.[d]; if (typeof v === 'number' && Number.isFinite(v) && v !== 0) out[d] = v; }
-  } catch { /* nothing stored, or not JSON */ }
-  return out;
-}
-
-/** adv with the old Audio tab target of a direction set back to value (the undo of clearOverride). */
-export function restoreOverride(adv: StationAdvanced, dir: Direction, value: number): StationAdvanced {
-  return { ...adv, [dir === 'rx' ? 'rxAgcTargetDb' : 'txAgcTargetDb']: value };
-}
 
 /** The linked warning at the top: '' unless a mode is active and linked (connected or connecting) to at least one target. targets are the display texts. */
 export function linkedNotice(active: string, state: ModeState | undefined, title: string, targets: string[]): string {
@@ -151,7 +126,7 @@ const PATH_TARGET = { vocoder: TARGET_VOCODER_DB, analog: TARGET_ANALOG_DB, echo
 const clampTarget = (v: number): number => Math.min(-6, Math.max(-40, v));
 const whole = (v: number): number => Math.round(v * 10) / 10 || 0;
 
-/** One row of the box: what the node aims for, your adjustment, the correction for the codec, and the total. A fixed level from the Audio tab replaces all of them (fixed). */
+/** One row of the box: what the node aims for, your adjustment, the correction for the codec, and the total. A fixed level (set in Advanced) replaces all of them (fixed). */
 export interface LevelRow { label: string; target: number; adjust: number; correction: number; total: number; fixed: boolean }
 export interface LevelsNow { rx: LevelRow[]; tx: LevelRow[] }
 
@@ -219,4 +194,25 @@ export function resetLevels(adv: StationAdvanced): StationAdvanced {
 /** adv with the snapshot put back (the undo of resetLevels). */
 export function restoreLevels(adv: StationAdvanced, snap: LevelSnapshot): StationAdvanced {
   return { ...resetLevels(adv), ...snap };
+}
+
+// ---- Which groups of modes a row covers ----
+
+/** The modes a row of the Audio tab stands for: the ones passed through as the radio sends them (DMR networks, YSF, NXDN) and the ones the node transcodes (AllStar, EchoLink, P25, M17). */
+export const PASS_GROUPS: { label: string; names: string[] }[] = [
+  { label: 'DMR', names: ['bm', 'tgif', 'dmr'] },
+  { label: 'YSF', names: ['ysf'] },
+  { label: 'NXDN', names: ['nxdn'] },
+];
+export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
+  { label: 'AllStar', names: ['allstar'] },
+  { label: 'EchoLink', names: ['echolink'] },
+  { label: 'P25', names: ['p25'] },
+  { label: 'M17', names: ['m17'] },
+];
+
+/** The row's title, from the groups that have a mode set up: "DMR, YSF, NXDN", or less. '' when none has one. Before the node has listed its modes every group counts, so the row is not hidden by a slow load. */
+export function groupsLabel(groups: { label: string; names: string[] }[], modes: Pick<ModeInfo, 'name' | 'configured'>[] | undefined): string {
+  const set = !modes?.length ? null : new Set(modes.filter((m) => m.configured).map((m) => m.name));
+  return groups.filter((g) => !set || g.names.some((n) => set.has(n))).map((g) => g.label).join(', ');
 }

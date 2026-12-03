@@ -104,10 +104,8 @@ try {
   await save(section(page, 'Interface'), 'radio-interface');
   await save(section(page, 'Channel'), 'radio-channel');
   await go(page, main.url, '/settings/station/audio');
-  await save(section(page, 'Tuning'), 'audio-tuning-receive');
-  await page.click('button[role=tab]:has-text("2. Transmit")');
-  await sleep(500);
-  await save(section(page, 'Tuning'), 'audio-tuning-transmit');
+  await save(section(page, 'Sound chip'), 'audio-tuning-receive');
+  await save(section(page, 'Sound chip'), 'audio-tuning-transmit');
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 

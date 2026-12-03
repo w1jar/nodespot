@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -214,4 +214,15 @@ test('the outgoing level', () => {
   const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: stored }, advanced: {}, id: {} } as unknown as Station;
   assert.deepEqual(outLevelBody(st, 1.5).radio.mmdvm, { ...stored, outLevelDb: 1.5 });
   assert.deepEqual(outLevelBody(st, 0).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
+});
+
+test('the voice level slider runs from the quietest stop to as received', () => {
+  assert.equal(VOICE_STOP_MAX, MMDVM_VOICE_LEVELS.length - 1);
+  assert.equal(voiceStopDb(0), -24);
+  assert.equal(voiceStopDb(VOICE_STOP_MAX), 0);
+  assert.equal(voiceStopOf(0), VOICE_STOP_MAX);
+  assert.equal(voiceStopOf(-24), 0);
+  for (const db of MMDVM_VOICE_LEVELS) assert.equal(voiceStopDb(voiceStopOf(db)), db);
+  assert.equal(voiceStopDb(voiceStopOf(-10)), -9); // not on the list: the nearest stop
+  assert.equal(voiceStopDb(99), 0);
 });

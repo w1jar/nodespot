@@ -1,4 +1,4 @@
-// The guided audio test on the Audio Tuning page. Pure functions, tested in audiotune.test.ts.
+// The guided audio test on the Audio tab. Pure functions, tested in audiotune.test.ts.
 // The node runs the test (internal/native/node/audiotune.go); this file turns its status into plain words and decides what to show.
 import type { TunePath, TuneRow, TuneSettings, TuneStatus, TuneTake } from './types';
 

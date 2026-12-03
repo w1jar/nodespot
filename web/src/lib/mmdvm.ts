@@ -14,6 +14,18 @@ export const MMDVM_VOICE_LEVEL_HELP = 'Lowers network calls sent to your radio, 
 /** The label of a DMR receive level: "0 dB (as received)" or "−6 dB". */
 export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);
 
+/** The voice level slider has one stop for each level, the quietest first (-24 dB) and "as received" (0 dB) last. */
+const VOICE_STOPS = [...MMDVM_VOICE_LEVELS].reverse();
+export const VOICE_STOP_MAX = VOICE_STOPS.length - 1;
+/** The stop of a saved level; one that is not on the list takes the nearest stop. */
+export function voiceStopOf(db: number): number {
+  let best = VOICE_STOP_MAX;
+  VOICE_STOPS.forEach((v, i) => { if (Math.abs(v - db) < Math.abs(VOICE_STOPS[best]! - db)) best = i; });
+  return best;
+}
+/** The level of a stop (limited to the list). */
+export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
+
 /** The modes a hat can run. YSF, NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED, cannot be selected and are refused on save. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
   { value: 'dmr', label: 'DMR', tested: true },
@@ -44,11 +56,11 @@ export interface MMDVMForm {
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
-  /** The DMR leveler (set on the Audio Tuning card; the form keeps it). */
+  /** The DMR leveler (set on the Audio tab; the form keeps it). */
   levelerOn: boolean;
   /** The leveler's station memory (set on the same card; the form keeps it). */
   levelerMemoryOn: boolean;
-  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio Tuning card; the form keeps it). */
+  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
   outLevelDb: number;
 }
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Dashboard hint: the last few DMR transmissions on a hat were all too loud or all too quiet. Dismissible; links to Audio Tuning.
+  // Dashboard hint: the last few DMR transmissions on a hat were all too loud or all too quiet. Dismissible; links to the Audio tab.
   import { app } from '../lib/store.svelte';
   import { HAT_HREF, hintVisible, loadDismissed, nextDismissed, saveDismissed, trendText } from '../lib/hatlevel';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';

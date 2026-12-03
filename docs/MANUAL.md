@@ -241,9 +241,11 @@ The **Channel** card sets the radio module:
 
 #### Tuning the audio and levels
 
-Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
+Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (analog radios only), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
-**1. Receive**
+The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. Press **Save** below the boxes. **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
+
+**Sound chip, receive**
 
 1. Take a handheld radio and talk on the node's frequency.
 2. Press **Auto-set** and keep talking in a normal voice. The meter shows your level.
@@ -251,14 +253,14 @@ Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your r
 
 ![Audio tuning, receive](images/manual/audio-tuning-receive.png)
 
-**2. Transmit**
+**Sound chip, transmit**
 
-1. Press **Next: transmit**, then **Send test tone**. The node sends a 1 kHz tone for 5 seconds.
+1. Under **Transmit**, press **Send test tone**. The node sends a 1 kHz tone for 5 seconds.
 2. Listen on a handheld. Move the **Transmit level (sound chip)** slider until the tone is clear and not distorted, about as loud as other stations. There is no Auto-set here, because the node cannot hear what it sends.
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
-**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio Tuning page shows a **Radio level check** instead. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise its mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. ASL, EchoLink, P25 and M17 are leveled by the node anyway. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check needs the software AMBE vocoder.
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio page has no guided test or sound chip then; it shows the **Radio level check** under **Last transmission** instead. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise its mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. ASL, EchoLink, P25 and M17 are leveled by the node anyway. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check needs the software AMBE vocoder.
 
 #### Checking with Parrot
 

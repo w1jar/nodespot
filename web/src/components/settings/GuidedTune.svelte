@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The guided test at the top of Audio Tuning. The node runs it (listen, talk, measure every path, apply); this card shows the
+  // The guided test at the top of the Audio tab (analog radio only). The node runs it (listen, talk, measure every path, apply); this card shows the
   // node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
   // the test, because the node does not pass on transmissions while it runs.
   import { onDestroy, untrack } from 'svelte';

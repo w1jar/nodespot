@@ -216,7 +216,7 @@ const now = () => Date.now();
 const iso = (t: number) => new Date(t).toISOString();
 
 // The AGC targets by the active mode's path, as the node picks them: -25 for vocoder modes and to the radio, -22 for ASL and EchoLink;
-// an old target set on the Audio tab applies as it is in every mode, and the level offsets (-6 to 6) move the pick.
+// a fixed level set in Advanced (the AGC target) applies as it is in every mode, and the level offsets (-6 to 6) move the pick.
 const levelsNow = () => {
   const path = ['bm', 'dmr', 'tgif', 'ysf', 'nxdn', 'p25', 'm17'].includes(active) ? 'vocoder' : active === 'echolink' ? 'echolink' : 'analog';
   const clamp = (v: number) => Math.min(-6, Math.max(-40, v));

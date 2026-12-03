@@ -33,7 +33,6 @@ export const groups: SettingsGroup[] = [
     { id: 'station', label: 'Station', title: 'Station', bare: true, load: () => import('./Station.svelte') },
     { id: 'radio', label: 'Radio', bare: true, load: () => import('./RadioTune.svelte') },
     { id: 'audio', label: 'Audio', bare: true, load: () => import('./AudioTune.svelte') },
-    { id: 'audio-tuning', label: 'Audio Tuning', bare: true, load: () => import('./AudioTuning.svelte') },
     { id: 'lookup', label: 'Caller lookup', bare: true, load: () => import('./CallerLookup.svelte') },
     { id: 'hostlists', label: 'Host lists', bare: true, load: () => import('./HostLists.svelte') },
   ] },

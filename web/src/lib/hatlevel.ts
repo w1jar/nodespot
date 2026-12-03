@@ -3,7 +3,7 @@
 import { clampOutLevel } from './mmdvm.ts';
 import type { HatGain, HatGapStats, HatLevel, HatOther, HatResult, RxSummary } from './types';
 
-export const HAT_HREF = '#/settings/station/audio-tuning';
+export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
 export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the fixed target, not against them. On BrandMeister, TGIF, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
@@ -112,6 +112,13 @@ export function medianGapText(s: HatGapStats | undefined): string { return gapSu
 export function outSuggestion(hat: Pick<HatLevel, 'outSuggestDb'>): number | undefined {
   const v = hat.outSuggestDb;
   return typeof v === 'number' && Number.isFinite(v) ? clampOutLevel(v) : undefined;
+}
+
+/** Where your own calls stand on the target scale, for the details: "Your own calls: -42 dBov on the target scale, before the outgoing level", or what is missing. */
+export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
+  const v = hat.ownDb;
+  if (typeof v !== 'number' || !Number.isFinite(v)) return 'Your own level is worked out after three of your calls.';
+  return `Your own calls: ${Math.round(v)} dBov on the target scale, before the outgoing level.`;
 }
 
 /** "Set from my calls (+3.5 dB)", "Set from my calls (0 dB)", "Set from my calls (\u22126 dB)", or plain "Set from my calls" with no suggestion yet. */

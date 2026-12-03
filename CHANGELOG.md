@@ -24,7 +24,7 @@ Release notes are taken from the section of the tag being released
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.
 - The guided test now starts with Listen, then Talk, Results and Summary; Results Play uses the level chosen in Listen. Two usable takes are enough and their average is used. A take is rejected only for less than 2 s of speech, clipping, or being too quiet; two takes more than 6 dB apart show "one take may have been off-mic" with Talk again, and the test can continue. The talk step shows "Take 1 of 2", the speech heard so far and a list of takes with their level or the reason.
 - While the guided test runs, what the radio hears is held back from the active mode only while a take is recorded and while the test plays audio to the radio, not for the whole test. Leaving the page cancels the test, and an idle test ends after 5 minutes instead of 30.
-- Audio Tuning is simpler: one Levels box with a slider next to each level, plain short sentences, no technical terms in the main text (they are under Details), details folded away, and one meter.
+- Audio and Audio Tuning are one Audio tab, arranged by direction, with a row for each group of modes; only what applies to your radio is shown.
 
 ### Fixed
 - The audio levels page no longer warns that you're linked to an audience while you're on the Parrot.

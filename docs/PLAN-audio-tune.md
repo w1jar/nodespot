@@ -110,7 +110,7 @@ Why a lower max gain can help: 18 dB of gain lifts word tails and pauses. Audio 
 
 A guided page, run once per radio, a few minutes. Admin only.
 
-**Separate page while testing.** The new work lives on its own page, Settings > Audio Tuning (its own route, for example `#/settings/station/audio-tuning`, a new tab entry in `web/src/components/settings/sections.ts`; route **to verify** against the router). The existing Audio tab stays unchanged, with the old advanced fields visible, until the new page is proven. Folding it into the Audio tab is a later step.
+**One Audio tab.** The page was first tried out on its own tab, Settings > Audio Tuning; it is now merged into Settings > Station > Audio, and `#/settings/station/audio-tuning` redirects there (`MOVED` in `web/src/lib/sysnav.ts`). Order: the linked warning, the guided test (analog radio only), the box Network on your radio, the box Your radio on the network (each with a row for each group of modes: DMR, YSF, NXDN, passed through, on a hat only; AllStar, EchoLink, P25, M17 on a hat, or All modes on an analog radio), the live receive meter and last transmission, the sound chip (analog radio only), and a folded Advanced.
 
 The two controls are named "Your radio on the network" and "Network on your radio". Each is a slider from Quieter to Louder with Normal in the middle. Wording to be adjusted after the owner sees it.
 
@@ -148,7 +148,7 @@ The guided test records from a sound card, which a hat does not have, and a DMR 
 - Order: 0 Set volume, 1 **Listen** (reference clip, picks the level to the radio), 2 **Talk**, 3 Results, 4 Summary. Results Play uses the level chosen in Listen.
 - Takes: two usable takes, averaged. Rejected only for under 2 s of P.56-active speech, clipping, or too quiet for the AGC. More than 6 dB apart shows a note ("one take may have been off-mic") with Talk again; the test may continue. The "agree within 2 dB" rule is gone. The talk step shows "Take 1 of 2", the speech heard so far and the take list.
 - Radio audio is held back from the active mode only while a take is recorded and while the test plays audio to the radio. Leaving the page cancels the test (`DELETE /api/radio/tune`, `fetch` with `keepalive`); the idle limit is 5 minutes. The dashboard shows a notice with Cancel while a test runs (`radio.tuneRunning`).
-- One "Levels" box: each direction with its total and its slider, one Save and Revert, and "Reset to defaults" with Undo. Under Details: the per-mode breakdown (target, your change, the fix, the total, per group of modes), the target the node uses, the last transmission's technical line and `advanced.levelTunedAt` (when the test was last applied). A fixed target from the Audio tab shows as one line with "Use per-mode levels" (then "Per-mode levels in use" with Undo). The page has one live meter, the guided test's; the last transmission is one line in the box. Reset is one config write by the page (no endpoint of its own; the config write is already audited) and leaves the AGC targets alone.
+- Two boxes, one per direction, each with the total and the slider of its row, and one Save and Revert for the two sliders. Under Advanced > Level details: the per-mode breakdown (target, your change, the fix, the total, per group of modes), the target the node uses and `advanced.levelTunedAt` (when the test was last applied); and "Reset to defaults" with Undo. "Use one fixed level in every mode" in Advanced (a checkbox and a value per direction, saved as `rxAgcTargetDb` and `txAgcTargetDb`) replaces the AGC target fields; the matching slider then shows "Fixed in Advanced at X dB" and is off. The page has one live meter; the guided test keeps its own inside the test. Reset is one config write by the page (no endpoint of its own; the config write is already audited) and leaves the fixed levels alone.
 - Plain wording: no dBov, P.56, AGC or codec in the main text, only "dB"; the technical numbers are under Details. The guided test comes first; the sliders sit in the Levels box next to each total.
 
 ## 6. Hardware notes
@@ -192,7 +192,7 @@ Target 1.1.5. If it is too large, split:
 2. The guided steps, also on the separate Audio Tuning page. **Built.** Differences from the plan: one row per codec (AMBE, IMBE, Codec 2, GSM, u-law) rather than per mode; the per-codec correction is `advanced.levelTrimDb` (-6 to 6); the receive offset is kept as it is and only the network-to-radio offset follows the listening answers; "hear yourself" plays the take as sent, before the correction; at most 8 takes (5 usable); a session ends after 30 minutes idle; having no mode is a blocker; the reference step is skipped when the level to the radio is not automatic; the quiet-take limit comes from the AGC's target and maximum gain.
 3. Passive learning.
 
-Folding the Audio Tuning page into the Audio tab is a later step, after it is proven.
+The Audio Tuning page was folded into the Audio tab (see section 5).
 
 Each step is tested on a node before the next.
 
@@ -218,7 +218,7 @@ Each step is tested on a node before the next.
 - Analog (ASL, EchoLink) radio to network target: -23. Vocoder paths and network to radio: -26 dBov (P.56). Section 4 has the reasons.
 - Control wording: "Your radio on the network" and "Network on your radio", each a slider from Quieter to Louder with Normal in the middle. To be adjusted after the owner sees it.
 - Reference clip: generated with known parameters, with the same generated voice as the node's other spoken clips. No recorded person.
-- The new work lives on a separate page, Settings > Audio Tuning. The Audio tab and the old advanced fields (`rxAgcTargetDb`, `txAgcTargetDb`, `agcMaxDb`, `rxGainDb`, `txGainDb`, `radioAgc`, `modeAgc`) stay as they are until the new page is proven.
+- The new work is on the Audio tab. The old advanced fields (`rxAgcTargetDb`, `txAgcTargetDb`, `agcMaxDb`, `rxGainDb`, `txGainDb`, `radioAgc`, `modeAgc`) are kept and live under Advanced.
 - Max gain: the guided page measures the noise floor between words and sets it per radio. 18 dB stays the default until measured.
 - EchoLink (GSM) counts as analog (-23), and is its own path internally.
 - Default max gain before a radio is measured: 18 dB, unchanged. The lower targets already make the AGC use about 3 to 4 dB less gain, and changing one thing at a time keeps the comparison with the owner's field results clear. Revisit once real radios have been measured.

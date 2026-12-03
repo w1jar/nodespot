@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkedNotice, parrotAvailable, parseCleared, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
+import { BRIDGE_GROUPS, PASS_GROUPS, groupsLabel, linkedNotice, parrotAvailable, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -26,13 +26,13 @@ test('offset text and word', () => {
   assert.deepEqual([-1, 0, 1].map(offsetWord), ['Quieter', 'Normal', 'Louder']);
 });
 
-test('target text names the path, or the Audio tab when it overrides', () => {
+test('target text names the path, or the fixed level when it overrides', () => {
   assert.equal(targetText(lv(), 'rx'), 'Target now: -25 dBFS (vocoder)');
   assert.equal(targetText(lv({ path: 'analog', rxTargetDb: -22 }), 'rx'), 'Target now: -22 dBFS (analog)');
   assert.equal(targetText(lv({ path: 'echolink', rxTargetDb: -22 }), 'rx'), 'Target now: -22 dBFS (EchoLink)');
   assert.equal(targetText(lv({ path: 'analog' }), 'tx'), 'Target now: -25 dBFS (every mode)');
-  assert.equal(targetText(lv({ rxOverride: true, rxTargetDb: -20 }), 'rx'), 'Target now: -20 dBFS (set on the Audio tab)');
-  assert.equal(targetText(lv({ txOverride: true }), 'tx'), 'Target now: -25 dBFS (set on the Audio tab)');
+  assert.equal(targetText(lv({ rxOverride: true, rxTargetDb: -20 }), 'rx'), 'Target now: -20 dBFS (fixed in Advanced)');
+  assert.equal(targetText(lv({ txOverride: true }), 'tx'), 'Target now: -25 dBFS (fixed in Advanced)');
   assert.equal(targetText(undefined, 'rx'), '');
 });
 
@@ -59,13 +59,6 @@ test('saving offsets leaves 0 out and keeps every other key', () => {
   assert.deepEqual(offsetsOf(adv), { rx: 2, tx: 0 });
 });
 
-test('clearing the old target removes only that key', () => {
-  const adv = { rxAgcTargetDb: -25, txAgcTargetDb: -20, agcMaxDb: 12 };
-  assert.deepEqual(clearOverride(adv, 'rx'), { txAgcTargetDb: -20, agcMaxDb: 12 });
-  assert.deepEqual(clearOverride(adv, 'tx'), { rxAgcTargetDb: -25, agcMaxDb: 12 });
-  assert.deepEqual(adv, { rxAgcTargetDb: -25, txAgcTargetDb: -20, agcMaxDb: 12 }); // not changed in place
-});
-
 test('dirty compares the offsets only', () => {
   assert.equal(offsetsDirty({ rxLevelDb: 2 }, { rx: 2, tx: 0 }), false);
   assert.equal(offsetsDirty({}, { rx: 0, tx: 0 }), false);
@@ -73,8 +66,8 @@ test('dirty compares the offsets only', () => {
   assert.equal(offsetsDirty({ txLevelDb: -1 }, { rx: 0, tx: 0 }), true);
 });
 
-test('the fixed level text names the Audio tab and its value', () => {
-  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'tx'), 'Fixed on the Audio tab at -25 dB');
+test('the fixed level text names Advanced and its value', () => {
+  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'tx'), 'Fixed in Advanced at -25 dB');
   assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'rx'), '');
 });
 
@@ -83,14 +76,6 @@ test('the total of a direction is one value or a range', () => {
   assert.equal(totalText(levelsNow({}).rx), '-25 to -22 dB');
   assert.equal(totalText(levelsNow({ rxAgcTargetDb: -20 }).rx), '-20 dB');
   assert.equal(totalText([]), '');
-});
-
-test('cleared targets survive storage and restore the exact value', () => {
-  assert.deepEqual(parseCleared('{"rx":-25,"tx":-18.5}'), { rx: -25, tx: -18.5 });
-  assert.deepEqual(parseCleared('{"rx":0,"tx":"x"}'), {});
-  for (const v of [null, undefined, '', 'nope']) assert.deepEqual(parseCleared(v), {});
-  assert.deepEqual(restoreOverride({ hangMs: 1 }, 'tx', -18.5), { hangMs: 1, txAgcTargetDb: -18.5 });
-  assert.deepEqual(restoreOverride(clearOverride({ rxAgcTargetDb: -25 }, 'rx'), 'rx', -25), { rxAgcTargetDb: -25 });
 });
 
 test('the linked notice shows only while linked', () => {
@@ -146,7 +131,7 @@ test('levelsNow with nothing set is the targets, and clamps', () => {
   assert.equal(levelsNow({ rxLevelDb: 6, levelTrimDb: { gsm: 6 } }).rx[3].total, -10);
 });
 
-test('levelsNow shows a fixed level from the Audio tab as the total', () => {
+test('levelsNow shows a fixed level as the total', () => {
   const n = levelsNow({ rxAgcTargetDb: -20, txAgcTargetDb: -18, rxLevelDb: 3, levelTrimDb: { ambe: 2 } });
   assert.ok(n.rx.every((r) => r.fixed && r.total === -20 && r.adjust === 0 && r.correction === 0));
   assert.deepEqual([n.tx[0].fixed, n.tx[0].total], [true, -18]);
@@ -180,4 +165,15 @@ test('levelSnapshot and restoreLevels undo a reset', () => {
   assert.deepEqual(levelSnapshot({}), {});
   snap.levelTrimDb!.gsm = 5;
   assert.equal(adv.levelTrimDb.gsm, -1);
+});
+
+test('a row is titled by the groups of modes that are set up', () => {
+  const m = (...names: string[]) => names.map((name) => ({ name, configured: true }));
+  assert.equal(groupsLabel(PASS_GROUPS, m('bm', 'ysf', 'nxdn', 'echotest')), 'DMR, YSF, NXDN');
+  assert.equal(groupsLabel(PASS_GROUPS, m('tgif', 'nxdn')), 'DMR, NXDN');
+  assert.equal(groupsLabel(BRIDGE_GROUPS, m('allstar', 'echolink', 'p25', 'm17')), 'AllStar, EchoLink, P25, M17');
+  assert.equal(groupsLabel(BRIDGE_GROUPS, [...m('echolink'), { name: 'p25', configured: false }]), 'EchoLink');
+  assert.equal(groupsLabel(BRIDGE_GROUPS, m('bm', 'ysf')), '');
+  assert.equal(groupsLabel(PASS_GROUPS, []), 'DMR, YSF, NXDN'); // not listed yet: nothing is hidden
+  assert.equal(groupsLabel(PASS_GROUPS, undefined), 'DMR, YSF, NXDN');
 });
