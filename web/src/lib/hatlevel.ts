@@ -4,19 +4,33 @@ import type { HatLevel, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio-tuning';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
-export const HAT_NOTE = "The node can't change this for BrandMeister, TGIF, DMR+, YSF and NXDN: your radio's level goes to them as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+export const HAT_NOTE = "Other stations are the calls you hear from BrandMeister, TGIF and DMR+. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+/** Calls from other stations the node needs before it uses what it heard instead of the estimate (HatRefMinCalls in hatlevel.go). */
+export const HAT_REF_MIN_CALLS = 3;
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 export const HAT_TREND_TEXT: Record<string, string> = {
-  hot: 'Your radio has been loud on the last few transmissions. Lower its mic gain one step.',
-  quiet: 'Your radio has been quiet on the last few transmissions. Raise its mic gain one step.',
+  hot: 'Your radio has been louder than other stations on the last few transmissions. Lower its mic gain one step.',
+  quiet: 'Your radio has been quieter than other stations on the last few transmissions. Raise its mic gain one step.',
 };
 
 /** The advice for one result, in the words the owner asked for. */
 export function adviceText(r: Pick<HatResult, 'verdict' | 'deltaDb'>): string {
   const n = Math.round(Math.abs(r.deltaDb));
-  if (r.verdict === 'hot') return `Your radio is about ${n} dB louder than the networks expect. Lower its mic gain one step, then talk again.`;
-  if (r.verdict === 'quiet') return `Your radio is about ${n} dB quieter than the networks expect. Raise its mic gain one step, then talk again.`;
+  if (r.verdict === 'hot') return `Your radio is about ${n} dB louder than other stations. Lower its mic gain one step, then talk again.`;
+  if (r.verdict === 'quiet') return `Your radio is about ${n} dB quieter than other stations. Raise its mic gain one step, then talk again.`;
   return "Your radio's level is good.";
+}
+
+/** "Other stations: -38 dBov (from 7 calls)", or, while the estimate is used, "about -38 dBov (estimated until 3 calls from other stations are heard)". */
+export function otherText(hat: Pick<HatLevel, 'refDb' | 'refCalls' | 'refDefault'>): string {
+  const db = Math.round(hat.refDb);
+  if (hat.refDefault) return `Other stations: about ${db} dBov (estimated until ${HAT_REF_MIN_CALLS} calls from other stations are heard)`;
+  return `Other stations: ${db} dBov (from ${hat.refCalls} ${hat.refCalls === 1 ? 'call' : 'calls'})`;
+}
+
+/** "You: -42 dBov · Other stations: ...". */
+export function levelsText(r: Pick<HatResult, 'p56Db'>, hat: Pick<HatLevel, 'refDb' | 'refCalls' | 'refDefault'>): string {
+  return `You: ${Math.round(r.p56Db)} dBov · ${otherText(hat)}`;
 }
 
 export function verdictLabel(v: string): string { return v === 'hot' ? 'Too loud' : v === 'quiet' ? 'Too quiet' : 'Good'; }

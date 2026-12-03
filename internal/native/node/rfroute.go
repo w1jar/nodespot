@@ -365,7 +365,7 @@ func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.Frame
 // bridge wraps audio mode in for a DMR radio on slot (see rf.Bridge).
 func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	e.mu.Lock()
-	lv := bridgeLevels(e.params, e.levelPathOf(in.name), e.levelCodecOf(in.name))
+	lv := e.bridgeLevelsLocked(e.levelPathOf(in.name), e.levelCodecOf(in.name))
 	e.mu.Unlock()
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
 		DialDigits: mode.DialDigits(in.name),

@@ -3,6 +3,10 @@ package rf
 import (
 	"bytes"
 	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 // The tap sees a copy of every RF frame and the end; the frames still reach
@@ -68,5 +72,77 @@ func TestTapSkipsCallsNotPassedOn(t *testing.T) {
 	h.sync()
 	if n != 0 {
 		t.Errorf("tap saw %d events of a busy call", n)
+	}
+}
+
+func (m *fakeMode) Status() mode.Status { return mode.Status{} }
+
+// netCallOn plays a network call of three frames to slot 2 on the harness
+// and waits for the endpoint to have put it on the air (or dropped it).
+func (h *harness) netCallOn(call uint64, srcID, tg uint32) {
+	m := h.m[1]
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call,
+		Header: network.CallHeader{Call: call, Src: "N0CALL", SrcID: srcID, TG: tg}}
+	for i := range DefaultPrebuffer {
+		m.frame(call, i)
+	}
+	recv(h.t, h.r.starts, "StartTX")
+	for range DefaultPrebuffer {
+		recv(h.t, h.r.writes, "WriteVoice")
+	}
+	m.end(call)
+	h.sync()
+}
+
+// Another station's DMR network call is copied to the net tap, frame by
+// frame and its end, with the radio's last source ID, and still reaches the
+// radio untouched.
+func TestNetTapCopiesDMRNetworkCall(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.BM
+	var got []NetTapEvent
+	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) }) // runs in the loop
+	h.rfHeader(10, 2, 7654321)                                    // the radio's own call sets its ID
+	recv(t, h.m[1].hdrs, "SendHeader")
+	h.sink.End(10)
+	recv(t, h.m[1].ends, "EndFrames")
+	h.clk.add(5 * time.Second)
+	h.tick()
+	h.netCallOn(20, src, 91)
+	if len(got) != DefaultPrebuffer+1 {
+		t.Fatalf("net tap saw %d events, want %d frames and the end", len(got), DefaultPrebuffer)
+	}
+	for i, ev := range got[:DefaultPrebuffer] {
+		if ev.End || ev.Slot != 2 || ev.Call != 20 || ev.SrcID != src || ev.RadioID != 7654321 || !bytes.Equal(ev.Frame[:], ambe(i)) {
+			t.Errorf("event %d: %+v", i, ev)
+		}
+	}
+	if end := got[DefaultPrebuffer]; !end.End || end.Call != 20 || end.SrcID != src {
+		t.Errorf("end %+v", end)
+	}
+}
+
+// What is not another station's call as it came is not copied: the echo
+// talkgroup, a parrot target, and every mode that is not a DMR network (the
+// Bridge's and Parrot's audio, a reflector's frames).
+func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		mode string
+		tg   uint32
+	}{
+		{"echo talkgroup", mode.BM, EchoTG},
+		{"bridge (ASL)", mode.AllStar, 91},
+		{"reflector (YSF)", mode.YSF, 91},
+		{"parrot", mode.EchoTest, 91},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name = c.mode
+		n := 0
+		h.e.SetNetTap(func(NetTapEvent) { n++ })
+		h.netCallOn(21, src, c.tg)
+		if n != 0 {
+			t.Errorf("%s: net tap saw %d events", c.name, n)
+		}
 	}
 }

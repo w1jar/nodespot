@@ -66,7 +66,31 @@ type tapRF struct {
 	slotRF
 	mu    sync.Mutex
 	tap   func(rf.TapEvent)
+	ntap  func(rf.NetTapEvent)
 	meter *hatMeter
+}
+
+func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
+
+// netCall sends a call of another station (src) of n frames of amplitude amp
+// (in 100s) on slot 2, then its end; radioID is the radio's last source ID.
+func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	for i := range n {
+		for len(r.meter.netJobs) > hatQueue/2 {
+			time.Sleep(time.Millisecond)
+		}
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, Frame: [7]byte{amp, byte(i >> 8), byte(i)}})
+	}
+	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
+}
+
+// refCallsN waits until the reference holds n calls.
+func refCallsN(t *testing.T, e *Engine, n int) {
+	t.Helper()
+	hatWait(t, "reference calls", func() bool { return e.HatLevelNow().RefCalls == n })
 }
 
 func (r *tapRF) SetTap(f func(rf.TapEvent)) { r.mu.Lock(); r.tap = f; r.mu.Unlock() }
@@ -159,7 +183,7 @@ func TestHatTrend(t *testing.T) {
 
 // A hot radio is measured through the vocoder: the last transmission is
 // summarized from the decoded audio, marked dmr, and judged against the
-// vocoder path's target.
+// reference (here the default).
 func TestHatMeasureHot(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	r.call(1, 150, 40, true) // 3 s of a tone of amplitude 4000
@@ -173,11 +197,11 @@ func TestHatMeasureHot(t *testing.T) {
 		t.Errorf("status lastRx %+v", st.Radio.LastRx)
 	}
 	h := e.HatLevelNow()
-	if h.TargetDb != -26 || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
+	if h.TargetDb != HatDefaultRefDb || h.RefDb != -38 || !h.RefDefault || h.RefReady || h.RefCalls != 0 || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
 		t.Errorf("hat %+v", h)
 	}
 	res := h.History[0]
-	if res.Verdict != HatHot || math.Abs(res.DeltaDb-(want+26)) > 1 || res.SpeechSec < 2.5 || h.Trend != "" {
+	if res.Verdict != HatHot || math.Abs(res.DeltaDb-(want+38)) > 1 || res.SpeechSec < 2.5 || h.Trend != "" {
 		t.Errorf("result %+v trend %q", res, h.Trend)
 	}
 	// Three hot transmissions in a row raise the trend, in the status too.
@@ -191,7 +215,7 @@ func TestHatMeasureHot(t *testing.T) {
 		t.Errorf("status trend %q", st.Radio.HatTrend)
 	}
 	// A good one clears it.
-	r.call(4, 150, 20, true) // amplitude 2000: about -27 dBov
+	r.call(4, 150, 5, true) // amplitude 500: about -39 dBov, near the default reference
 	hatWait(t, "four results", func() bool { return hatHistoryLen(e) == 4 })
 	h = e.HatLevelNow()
 	if h.History[0].Verdict != HatOK || h.Trend != "" || e.Status().Radio.HatTrend != "" {
@@ -202,7 +226,7 @@ func TestHatMeasureHot(t *testing.T) {
 func TestHatQuietAndHistoryLimit(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	for i := range HatHistoryN + 2 {
-		r.call(uint64(i+1), 150, 5, true) // amplitude 500: about -39 dBov
+		r.call(uint64(i+1), 150, 2, true) // amplitude 200: about -47 dBov
 	}
 	hatWait(t, "the history to fill", func() bool { return hatHistoryLen(e) == HatHistoryN })
 	time.Sleep(50 * time.Millisecond)
@@ -227,22 +251,119 @@ func TestHatShortCall(t *testing.T) {
 	}
 }
 
-// The target is the vocoder path's, with the level offset, and the Audio
-// tab's target wins.
-func TestHatTarget(t *testing.T) {
+// Until three calls of other stations are heard the reference is the
+// provisional default; then it is their median, of the last HatRefN, and the
+// card judges against it. The Audio tab's target no longer matters.
+func TestHatReference(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, func(c *Config) { c.Station.Advanced.RxAGCTarget = -30 })
+	if h := e.HatLevelNow(); h.RefDb != -38 || !h.RefDefault || h.RefReady || h.RefCalls != 0 || h.TargetDb != -38 {
+		t.Fatalf("start %+v", h)
+	}
+	r.netCall(1, 111, 999, 150, 5) // about -39
+	r.netCall(2, 112, 999, 150, 5)
+	refCallsN(t, e, 2)
+	if h := e.HatLevelNow(); !h.RefDefault || h.RefReady || h.RefDb != -38 {
+		t.Errorf("two calls: %+v", h)
+	}
+	r.netCall(3, 113, 999, 150, 20) // about -27
+	refCallsN(t, e, 3)
+	h := e.HatLevelNow()
+	if !h.RefReady || h.RefDefault || h.RefCalls != 3 || math.Abs(h.RefDb-toneDb(500)) > 1 || h.TargetDb != h.RefDb {
+		t.Fatalf("three calls: %+v (median is the -39 call)", h)
+	}
+	// The radio is judged against it: a call as loud as the median is good.
+	r.call(10, 150, 5, true)
+	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
+	if res := e.HatLevelNow().History[0]; res.Verdict != HatOK || math.Abs(res.DeltaDb) > 1 {
+		t.Errorf("result %+v", res)
+	}
+}
+
+// refDb is the median (the mean of the middle two when even), ready from
+// HatRefMinCalls, the default before.
+func TestRefDb(t *testing.T) {
 	for _, c := range []struct {
-		name string
-		set  func(*Config)
-		want float64
+		in    []float64
+		want  float64
+		calls int
+		ready bool
 	}{
-		{"default", nil, -26},
-		{"offset", func(c *Config) { c.Station.Advanced.RxLevelDB = 2 }, -24},
-		{"override", func(c *Config) { c.Station.Advanced.RxAGCTarget = -30; c.Station.Advanced.RxLevelDB = 2 }, -31},
+		{nil, HatDefaultRefDb, 0, false},
+		{[]float64{-20, -30}, HatDefaultRefDb, 2, false},
+		{[]float64{-30, -20, -50}, -30, 3, true},
+		{[]float64{-30, -20, -50, -40}, -35, 4, true},
+		{[]float64{-30.04, -30.04, -30.04}, -30, 3, true},
 	} {
-		e, _ := hatMeterEngine(t, &toneAMBE{}, c.set)
-		if got := e.HatLevelNow().TargetDb; got != c.want {
-			t.Errorf("%s: target %v, want %v", c.name, got, c.want)
+		got, n, ready := refDb(c.in)
+		if got != c.want || n != c.calls || ready != c.ready {
+			t.Errorf("refDb(%v) = %v, %d, %v; want %v, %d, %v", c.in, got, n, ready, c.want, c.calls, c.ready)
 		}
+	}
+}
+
+// Only the last HatRefN calls count.
+func TestHatReferenceKeepsLast(t *testing.T) {
+	m := newHatMeter(&Engine{})
+	for range HatRefN {
+		m.addRef(-50)
+	}
+	for range HatRefN {
+		m.addRef(-30)
+	}
+	if db, n, ready := m.reference(); db != -30 || n != HatRefN || !ready {
+		t.Errorf("reference %v %d %v", db, n, ready)
+	}
+}
+
+// Calls from the radio's own ID (a parrot echoing the owner) and calls too
+// short to judge are not other stations.
+func TestHatReferenceExclusions(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.netCall(1, 999, 999, 150, 20) // the radio's own ID
+	r.netCall(2, 111, 999, 50, 20)  // 1 s: too short
+	r.netCall(3, 112, 999, 150, 20) // a real one: the only one that counts
+	refCallsN(t, e, 1)
+	time.Sleep(50 * time.Millisecond)
+	if n := e.HatLevelNow().RefCalls; n != 1 {
+		t.Errorf("%d reference calls, want 1", n)
+	}
+	// With no known radio ID, a call from ID 0 is kept (nothing to compare).
+	r.netCall(4, 0, 0, 150, 20)
+	refCallsN(t, e, 2)
+}
+
+// The offset is the vocoder path's RX target minus the reference, clamped
+// to 0..24 dB.
+func TestHatOffset(t *testing.T) {
+	for _, c := range []struct{ target, ref, want float64 }{
+		{-25, -38, 13}, {-25, -25, 0}, {-25, -20, 0}, {-25, -60, 24}, {-25, -49, 24}, {-25, -48, 23}, {-30, -38, 8},
+	} {
+		if got := hatOffset(c.target, c.ref); got != c.want {
+			t.Errorf("hatOffset(%v, %v) = %v, want %v", c.target, c.ref, got, c.want)
+		}
+	}
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	e.mu.Lock()
+	def := e.hatOffsetLocked()
+	e.mu.Unlock()
+	if def != 13 {
+		t.Errorf("default offset %v, want 13", def)
+	}
+	e.mu.Lock()
+	lv := e.bridgeLevelsLocked(PathVocoder, CodecAMBE)
+	e.mu.Unlock()
+	if lv.HatOffsetDb != 13 {
+		t.Errorf("bridge levels carry %v dB, want 13", lv.HatOffsetDb)
+	}
+	for i := range 3 {
+		r.netCall(uint64(i+1), 111, 999, 150, 20) // about -27
+	}
+	refCallsN(t, e, 3)
+	e.mu.Lock()
+	got := e.hatOffsetLocked()
+	e.mu.Unlock()
+	if want := hatOffset(-25, toneDb(2000)); math.Abs(got-want) > 0.1 || got > 3 {
+		t.Errorf("learned offset %v, want %v", got, want)
 	}
 }
 
@@ -305,6 +426,12 @@ func TestHatLossyCallNotJudged(t *testing.T) {
 // Without a DMR hat there is no check, and the guided test is blocked on one.
 func TestHatAbsentAndGuidedTestBlocked(t *testing.T) {
 	e, _, _ := bridgeEngine(t, []int{2}, &MMDVMConfig{}, nil) // an RF endpoint with no tap
+	e.mu.Lock()
+	off := e.bridgeLevelsLocked(PathVocoder, CodecAMBE).HatOffsetDb
+	e.mu.Unlock()
+	if off != 0 {
+		t.Errorf("hat offset %v without a level check", off)
+	}
 	if e.HatLevelNow() != nil || e.InputLevel().Hat != nil || e.Status().Radio.HatTrend != "" {
 		t.Error("a check without a tap")
 	}
@@ -329,14 +456,18 @@ func TestHatJSON(t *testing.T) {
 	var m struct {
 		LastRx struct{ Source string }
 		Hat    struct {
-			TargetDb float64
-			History  []struct {
+			TargetDb   float64
+			RefDb      float64
+			RefCalls   int
+			RefReady   bool
+			RefDefault bool
+			History    []struct {
 				Verdict string
 				DeltaDb float64
 			}
 		}
 	}
-	if err := json.Unmarshal(b, &m); err != nil || m.LastRx.Source != "dmr" || m.Hat.TargetDb != -26 ||
+	if err := json.Unmarshal(b, &m); err != nil || m.LastRx.Source != "dmr" || m.Hat.TargetDb != -38 || !m.Hat.RefDefault || m.Hat.RefDb != -38 || m.Hat.RefCalls != 0 || m.Hat.RefReady ||
 		len(m.Hat.History) != 1 || m.Hat.History[0].Verdict != "hot" {
 		t.Errorf("%v %s", err, b)
 	}

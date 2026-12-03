@@ -134,6 +134,25 @@ type Levels struct {
 	FromRadioAGC    bool
 	FromRadioParams audio.AGCParams
 	FromRadioGainDb float64
+	// HatOffsetDb is the makeup gain of a DMR radio on a hat: real radios put
+	// less level into their AMBE than the node's vocoder path expects. The
+	// radio's audio gets +HatOffsetDb before FromRadioGainDb and the AGC, and
+	// the mode's audio gets -HatOffsetDb just before it is encoded (after the
+	// AGC), so it reaches the radio at the level real DMR stations have. It
+	// is clamped to 0..MaxHatOffsetDb, and a call keeps the value it started
+	// with: a change applies from the next call.
+	HatOffsetDb float64
+}
+
+// MaxHatOffsetDb is the largest Levels.HatOffsetDb.
+const MaxHatOffsetDb = 24
+
+// ClampHatOffset limits a hat makeup gain to 0..MaxHatOffsetDb.
+func ClampHatOffset(db float64) float64 {
+	if db != db { // NaN
+		return 0
+	}
+	return min(max(db, 0), MaxHatOffsetDb)
 }
 
 func (l Levels) normal() Levels {
@@ -147,6 +166,7 @@ func (l Levels) normal() Levels {
 		return p.Clamp()
 	}
 	l.ToRadioParams, l.FromRadioParams = fix(l.ToRadioParams), fix(l.FromRadioParams)
+	l.HatOffsetDb = ClampHatOffset(l.HatOffsetDb)
 	return l
 }
 
@@ -274,6 +294,8 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 func (b *Bridge) txPump(ctx context.Context) {
 	var next time.Time
 	agc := audio.NewAGC() // levels the radio's audio; reset at the end of each call
+	var offset float64    // the hat makeup gain of the call under way
+	newCall := true       // the next frame starts a call
 	for {
 		var j bridgeJob
 		select {
@@ -285,6 +307,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 			b.c.Mode.EndTx()
 			next = time.Time{}
 			agc.Reset()
+			newCall = true
 			continue
 		}
 		var f [vocoder.AMBEBytes]byte
@@ -309,6 +332,10 @@ func (b *Bridge) txPump(ctx context.Context) {
 		next = next.Add(b.c.Pace)
 		out := audio.Frame(pcm)
 		lv := b.levels()
+		if newCall {
+			offset, newCall = lv.HatOffsetDb, false
+		}
+		audio.ApplyGain(&out, offset)
 		audio.ApplyGain(&out, lv.FromRadioGainDb)
 		if lv.FromRadioAGC {
 			agc.Process(&out, lv.FromRadioParams)
@@ -329,6 +356,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	var firstErr error    // the first of them
 	var pending [][]byte  // the frames of those, to send as silence if the vocoder recovers
 	var abandoned bool    // the vocoder never answered at the start: no DMR call
+	var offset float64    // the hat makeup gain of the call under way
 	agc := audio.NewAGC() // levels the mode's audio; reset for each call
 	end := func() {
 		if call != 0 {
@@ -354,6 +382,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			if !active {
 				active = true
 				agc.Reset()
+				offset = b.levels().HatOffsetDb
 			}
 			if abandoned {
 				continue
@@ -363,6 +392,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			if lv.ToRadioAGC {
 				agc.Process(&f, lv.ToRadioParams)
 			}
+			audio.ApplyGain(&f, -offset)
 			pcm := [vocoder.PCMSamples]int16(f)
 			ambe, err := b.c.AMBE.Encode(ctx, &pcm)
 			if err != nil {

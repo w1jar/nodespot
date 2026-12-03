@@ -1,7 +1,7 @@
 <script lang="ts">
   // The "Radio level check" card of the Audio Tuning page, shown instead of the guided test when the radio is a DMR radio on a hat. The node decodes the radio's
   // frames only to measure them (nothing is changed or forwarded), so the advice is about the radio's own mic gain.
-  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, resultText, shortText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, levelsText, otherText, resultText, shortText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import type { HatLevel, RxSummary } from '../../lib/types';
 
@@ -23,8 +23,11 @@
     <div class="space-y-1" data-testid="hat-result">
       <p class="text-sm font-semibold {tone(latest.verdict)}" data-testid="hat-verdict">{verdictLabel(latest.verdict)}</p>
       <p class="text-sm" data-testid="hat-advice">{adviceText(latest)}</p>
-      <p class="text-xs text-muted tabular-nums">{resultText(latest)}. The networks expect about {Math.round(hat.targetDb)} dBov.</p>
+      <p class="text-xs text-muted tabular-nums" data-testid="hat-levels">{levelsText(latest, hat)}</p>
+      <p class="text-xs text-muted tabular-nums">{resultText(latest)}.</p>
     </div>
+  {:else}
+    <p class="text-xs text-muted tabular-nums" data-testid="hat-ref">{otherText(hat)}</p>
   {/if}
   {#if hat.history.length > 1}
     <div data-testid="hat-history">

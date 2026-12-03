@@ -216,6 +216,10 @@ type slot struct {
 	// Announce), 0 when none: the slot is its until it ends.
 	annCall uint64
 
+	// netTapOn is set for a network call whose frames are copied to the
+	// net tap (see SetNetTap).
+	netTapOn bool
+
 	// Loop guard.
 	lastRFSrc  uint32
 	lastRFEnd  time.Time
@@ -250,6 +254,10 @@ type Endpoint struct {
 	modeSwitch func(network.CallHeader) bool
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
+	// netTap sees a copy of the DMR network's frames to the radio (see
+	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
+	netTap   func(NetTapEvent)
+	radioSrc uint32
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -689,6 +697,9 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.state, s.since = StateRF, now
 	s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
 	s.rfCut = false
+	if src != 0 {
+		e.radioSrc = src
+	}
 	if s.m == nil {
 		// No mode is selected: show the talker, send nothing.
 		s.rfNet, s.rfBare = false, true
@@ -837,6 +848,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
+	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	e.snap(s)
 }
 
@@ -868,6 +880,11 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	}
 	if len(data) != frameLen(e.cfg.Codec) {
 		return
+	}
+	if s.netTapOn && !s.netCut && e.netTap != nil {
+		ev := NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, RadioID: e.radioSrc}
+		copy(ev.Frame[:], data)
+		e.netTap(ev)
 	}
 	switch s.state {
 	case StatePending:
@@ -931,6 +948,9 @@ func (e *Endpoint) write(s *slot, data []byte) {
 
 // endNet ends the slot's network call on the radio.
 func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
+	if s.state == StatePending || s.state == StateNet {
+		e.netTapEnd(s)
+	}
 	switch s.state {
 	case StatePending:
 		// A call shorter than the prebuffer still goes out when it ended
@@ -975,6 +995,7 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 
 // dropNet forgets the pending network call: its frames are ignored.
 func (e *Endpoint) dropNet(s *slot) {
+	e.netTapEnd(s)
 	s.holdUntil = time.Time{}
 	s.pre = nil
 	s.txCall = 0

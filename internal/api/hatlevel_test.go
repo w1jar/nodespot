@@ -16,8 +16,17 @@ import (
 
 // hatRF is an RF endpoint with a tap the test sends frames through.
 type hatRF struct {
-	mu  sync.Mutex
-	tap func(rf.TapEvent)
+	mu   sync.Mutex
+	tap  func(rf.TapEvent)
+	ntap func(rf.NetTapEvent)
+}
+
+func (r *hatRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
+func (r *hatRF) sendNet(ev rf.NetTapEvent) {
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	f(ev)
 }
 
 func (*hatRF) Slots() []int                   { return []int{2} }
@@ -59,9 +68,13 @@ func TestRadioInputHat(t *testing.T) {
 			P56OutDb float64
 		}
 		Hat *struct {
-			TargetDb float64
-			OkDb     float64
-			History  []struct {
+			TargetDb   float64
+			RefDb      float64
+			RefCalls   int
+			RefReady   bool
+			RefDefault bool
+			OkDb       float64
+			History    []struct {
 				Verdict string
 				DeltaDb float64
 			}
@@ -70,6 +83,9 @@ func TestRadioInputHat(t *testing.T) {
 	}
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 || l.Hat == nil || len(l.Hat.History) != 0 || l.LastRx != nil {
 		t.Fatalf("before: %d %+v", c, l)
+	}
+	if h := l.Hat; h.TargetDb != -38 || h.RefDb != -38 || h.RefCalls != 0 || h.RefReady || !h.RefDefault {
+		t.Fatalf("before: reference %+v", h)
 	}
 	for call := uint64(1); call <= 3; call++ {
 		for i := range 150 {
@@ -89,11 +105,29 @@ func TestRadioInputHat(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	if l.Hat == nil || len(l.Hat.History) != 3 || l.Hat.Trend != "hot" || l.Hat.TargetDb != -26 || l.Hat.OkDb != 3 {
+	if l.Hat == nil || len(l.Hat.History) != 3 || l.Hat.Trend != "hot" || l.Hat.TargetDb != -38 || l.Hat.OkDb != 3 {
 		t.Fatalf("hat %+v", l.Hat)
 	}
 	if h := l.Hat.History[0]; h.Verdict != "hot" || h.DeltaDb < 3 {
 		t.Errorf("result %+v", h)
+	}
+	// Three calls of other stations (the same loud audio) make the reference
+	// ready, and the radio is then judged against it.
+	for call := uint64(11); call <= 13; call++ {
+		for i := range 150 {
+			r.sendNet(rf.NetTapEvent{Slot: 2, Call: call, SrcID: 111, RadioID: 999, Frame: [7]byte{byte(i >> 8), byte(i)}})
+			if i%40 == 39 {
+				time.Sleep(60 * time.Millisecond)
+			}
+		}
+		r.sendNet(rf.NetTapEvent{Slot: 2, Call: call, SrcID: 111, RadioID: 999, End: true})
+	}
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && (l.Hat == nil || !l.Hat.RefReady); time.Sleep(20 * time.Millisecond) {
+		l.Hat = nil
+		e.do("admin", "GET", "/api/radio/input", nil, &l)
+	}
+	if h := l.Hat; h == nil || !h.RefReady || h.RefDefault || h.RefCalls != 3 || h.TargetDb != h.RefDb || math.Abs(h.RefDb+21.2) > 1 {
+		t.Errorf("reference after three calls: %+v", h)
 	}
 	if l.LastRx == nil || l.LastRx.Source != "dmr" || l.LastRx.P56OutDb != l.LastRx.P56Db {
 		t.Errorf("lastRx %+v", l.LastRx)

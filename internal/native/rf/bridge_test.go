@@ -698,3 +698,96 @@ func TestBridgeNoTalkerWhenNotPassedOn(t *testing.T) {
 		t.Fatalf("events %+v", got)
 	}
 }
+
+// The hat makeup gain is clamped to 0..MaxHatOffsetDb.
+func TestBridgeHatOffsetClamp(t *testing.T) {
+	b, _, _ := levelRig(t, BridgeConfig{})
+	for _, c := range []struct{ in, want float64 }{{15, 15}, {0, 0}, {-5, 0}, {40, MaxHatOffsetDb}, {math.NaN(), 0}} {
+		b.SetLevels(Levels{HatOffsetDb: c.in})
+		if got := b.levels().HatOffsetDb; got != c.want {
+			t.Errorf("HatOffsetDb %v became %v, want %v", c.in, got, c.want)
+		}
+	}
+}
+
+// The mode's audio loses HatOffsetDb just before it is encoded (after the
+// AGC), and a call keeps the offset it started with: a new one applies from
+// the next call.
+func TestBridgeHatOffsetToRadio(t *testing.T) {
+	b, m, voc := levelRig(t, BridgeConfig{Levels: Levels{HatOffsetDb: 12}})
+	in := loudFrame(3000)
+	for range 5 {
+		m.Deliver(in)
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 5 })
+	b.SetLevels(Levels{HatOffsetDb: 6}) // mid-call: not applied yet
+	for range 5 {
+		m.Deliver(in)
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 10 })
+	time.Sleep(3 * QuietGap) // the call ends
+	for range 5 {
+		m.Deliver(in)
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 15 })
+	fr := voc.frames()
+	for i, want := range []float64{-12, -12, -6} {
+		got := rms(fr[i*5+4]) - rms(in)
+		if math.Abs(got-want) > 0.5 {
+			t.Errorf("frame %d: %.2f dB, want %v", i*5+4, got, want)
+		}
+	}
+}
+
+// The AGC cannot undo the offset: it is applied after it.
+func TestBridgeHatOffsetAfterAGC(t *testing.T) {
+	_, m, voc := levelRig(t, BridgeConfig{Levels: Levels{ToRadioAGC: true, ToRadioParams: audio.AGCParams{TargetDb: -25}, HatOffsetDb: 15}})
+	for range 40 {
+		m.Deliver(loudFrame(6000))
+	}
+	waitFor(t, "frames", func() bool { return len(voc.frames()) == 40 })
+	fr := voc.frames()
+	if got := rms(fr[len(fr)-1]); math.Abs(got-(-40)) > 3 {
+		t.Errorf("level %.1f dBFS, want about -40 (the -25 target less 15)", got)
+	}
+}
+
+// The radio's audio gets +HatOffsetDb before the static gain, and the offset
+// of a call is the one it started with.
+func TestBridgeHatOffsetFromRadio(t *testing.T) {
+	r := &bridgeRig{m: modetest.New(mode.AllStar), voc: &fakeAMBE{}}
+	b := NewBridge(BridgeConfig{Mode: r.m, AMBE: r.voc, Slot: 2, Pace: time.Millisecond,
+		Levels: Levels{HatOffsetDb: 12, FromRadioGainDb: -6}})
+	b.SetFrames(true)
+	defer b.SetFrames(false)
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "1999"}); err != nil {
+		t.Fatal(err)
+	}
+	call := func(n int) {
+		if err := b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+			t.Fatal(err)
+		}
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{50, 0, 0, 0, 0, 0, 0}})
+		waitFor(t, "first audio", func() bool { return len(r.m.Sent()) == 1 })
+		b.SetLevels(Levels{HatOffsetDb: 0, FromRadioGainDb: -6}) // mid-call: the call keeps 12
+		_ = b.SendFrame(network.VoiceFrame{Data: []byte{50, 0, 0, 0, 0, 0, 0}})
+		_ = b.EndFrames()
+		waitFor(t, "audio", func() bool { return len(r.m.Sent()) == n })
+	}
+	call(2)
+	want := 50.0 * math.Pow(10, 6.0/20) // +12 -6
+	for i, s := range r.m.Sent() {
+		if got := float64(s[10]); math.Abs(got-want) > 2 {
+			t.Errorf("frame %d: sample %v, want about %v", i, got, want)
+		}
+	}
+	// The next call uses the new offset (0): -6 dB only.
+	b.SetLevels(Levels{HatOffsetDb: 0, FromRadioGainDb: -6})
+	_ = b.SendHeader(network.CallHeader{TG: 91})
+	_ = b.SendFrame(network.VoiceFrame{Data: []byte{50, 0, 0, 0, 0, 0, 0}})
+	_ = b.EndFrames()
+	waitFor(t, "audio", func() bool { return len(r.m.Sent()) == 3 })
+	if got, want := float64(r.m.Sent()[2][10]), 50*math.Pow(10, -6.0/20); math.Abs(got-want) > 2 {
+		t.Errorf("next call: sample %v, want about %v", got, want)
+	}
+}

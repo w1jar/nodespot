@@ -848,12 +848,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 	if t, ok := e.o.Modem.(interface{ SetVoiceLevelDb(int) }); ok {
 		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
 	}
-	if b := e.bridgeRF.Load(); b != nil {
-		e.mu.Lock()
-		l := bridgeLevels(e.params, e.levelPathLocked(), e.levelCodecLocked())
-		e.mu.Unlock()
-		b.SetLevels(l)
-	}
+	e.refreshBridgeLevels()
 }
 
 // rfOnlyEvent folds a talk event of an RF call into the last-heard list and
