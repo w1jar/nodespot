@@ -345,3 +345,57 @@ func TestReflectorReceiveTGPerMode(t *testing.T) {
 		r.SetFrames(false)
 	}
 }
+
+// A group call to the talk-through talkgroup goes to the reflector linked now
+// (from the web app or the radio) and never relinks; with nothing linked it
+// is not passed on; a custom talkgroup moves it, and 0 turns it off.
+func TestReflectorTalkThrough(t *testing.T) {
+	r, m := newReflector(t) // linked "12345", as from the web app
+	r.c.TalkTG = 7
+	m.fail = true // a relink would fail loudly
+	if err := rfCall(t, r, 7, false); err != nil {
+		t.Fatalf("talk-through: %v", err)
+	}
+	recv(t, m.hdrs, "header")
+	recv(t, m.voice, "voice")
+	recv(t, m.ends, "end")
+	if m.ref() != "12345" {
+		t.Fatalf("relinked to %q", m.ref())
+	}
+	m.fail = false
+	// Linked by dialing, then talk-through keeps it.
+	if err := rfCall(t, r, 54321, false); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, m.hdrs, "header")
+	recv(t, m.voice, "voice")
+	recv(t, m.ends, "end")
+	if err := rfCall(t, r, 7, false); err != nil || m.ref() != "54321" {
+		t.Fatalf("after dial: %v linked %q", err, m.ref())
+	}
+	recv(t, m.hdrs, "header")
+	// Nothing linked: consumed, and nothing is linked.
+	if err := m.set(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || m.ref() != "" {
+		t.Fatalf("unlinked: %v linked %q", err, m.ref())
+	}
+	none(t, m.hdrs, "header of a call with nothing linked")
+	// Custom: 8 talks, 7 dials reflector 7.
+	r.c.TalkTG = 8
+	m.set("12345")
+	if err := rfCall(t, r, 8, false); err != nil || m.ref() != "12345" {
+		t.Fatalf("custom: %v linked %q", err, m.ref())
+	}
+	recv(t, m.hdrs, "header")
+	if err := rfCall(t, r, 7, false); err != nil || m.ref() != "7" {
+		t.Fatalf("7 as a number: %v linked %q", err, m.ref())
+	}
+	recv(t, m.hdrs, "header")
+	// Off: 8 is just reflector 8.
+	r.c.TalkTG = 0
+	if err := rfCall(t, r, 8, false); err != nil || m.ref() != "8" {
+		t.Fatalf("off: %v linked %q", err, m.ref())
+	}
+}

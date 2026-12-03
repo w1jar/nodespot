@@ -19,6 +19,9 @@ const (
 // The defaults and limits of the DMR radio numbers.
 const (
 	DefaultUnlinkTG = 4000
+	// DefaultTalkTG is the talk-through talkgroup: a group call to it talks
+	// on whatever is linked, with no relink (see DialPlan.TalkTG).
+	DefaultTalkTG = 7
 	// EchoTG is the echo test of a DMR network: never dialed or an unlink.
 	EchoTG = 9990
 	// DialTGMax is the largest DMR talkgroup (24 bits).

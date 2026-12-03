@@ -30,6 +30,10 @@ type ReflectorConfig struct {
 	// takes DefaultUnlinkTG). A group call to it links the reflector of that
 	// number like any other.
 	UnlinkTG uint32
+	// TalkTG is the talk-through talkgroup (0: none): a group call to it
+	// talks on the reflector linked now and never links (see
+	// mode.DialPlan.TalkTG).
+	TalkTG uint32
 	// Link links Mode to a reflector number ("12345"), Unlink drops the
 	// link. Both are needed.
 	Link   func(ref string) error
@@ -228,7 +232,9 @@ func (r *Reflector) push(ev mode.FrameEvent) {
 }
 
 // SendHeader starts an RF call. A group call to talkgroup N links reflector
-// N unless it is linked already, and the call goes to it. A private call to
+// N unless it is linked already, and the call goes to it; a group call to the
+// talk-through talkgroup (TalkTG) goes to the reflector linked now and links
+// nothing (with nothing linked it is not passed on). A private call to
 // the unlink talkgroup unlinks the reflector and is consumed
 // (mode.ErrCallConsumed), as is any other private call and the echo test
 // (logged). A number that is not a reflector number, or one the node cannot
@@ -254,17 +260,26 @@ func (r *Reflector) SendHeader(h network.CallHeader) error {
 		r.log.Info("rf: RF call not passed to the "+name+" reflector: the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
 		return mode.ErrCallConsumed
 	}
-	ref := Dialed(name, h.TG)
-	if ref == "" {
-		err := fmt.Errorf("TG %d is not a %s reflector number (1 to 99999)", h.TG, strings.ToUpper(name))
-		r.log.Warn("rf: RF call not passed on: "+err.Error(), "tg", h.TG)
-		return err
-	}
-	if !sameRef(ref, linked) {
-		r.log.Info("rf: "+name+" reflector linked from RF", "reflector", ref, "tg", h.TG)
-		if err := r.c.Link(ref); err != nil {
-			r.log.Warn("rf: RF call not passed on: could not link the "+name+" reflector", "reflector", ref, "err", err)
+	if r.c.TalkTG != 0 && h.TG == r.c.TalkTG {
+		// The talk-through talkgroup talks on what is linked now (from the
+		// radio or the web app) and never relinks.
+		if linked == "" {
+			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
+	} else {
+		ref := Dialed(name, h.TG)
+		if ref == "" {
+			err := fmt.Errorf("TG %d is not a %s reflector number (1 to 99999)", h.TG, strings.ToUpper(name))
+			r.log.Warn("rf: RF call not passed on: "+err.Error(), "tg", h.TG)
 			return err
+		}
+		if !sameRef(ref, linked) {
+			r.log.Info("rf: "+name+" reflector linked from RF", "reflector", ref, "tg", h.TG)
+			if err := r.c.Link(ref); err != nil {
+				r.log.Warn("rf: RF call not passed on: could not link the "+name+" reflector", "reflector", ref, "err", err)
+				return err
+			}
 		}
 	}
 	call := ""

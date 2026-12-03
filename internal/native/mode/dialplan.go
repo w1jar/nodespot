@@ -29,8 +29,22 @@ type DialPlan struct {
 	// private call to it on a DMR network, a private call to it in the
 	// dialing modes (see DialDigits).
 	UnlinkTG uint32 `json:"unlinkTg,omitempty"`
+	// TalkTG is the talk-through talkgroup (nil: DefaultTalkTG, 0: off). In
+	// the dialing modes a DMR group call to it talks on whatever is linked
+	// now and never relinks (see DialPlan.Talk). On BrandMeister, TGIF and
+	// DMR+ it has no special meaning.
+	TalkTG *uint32 `json:"talkTg,omitempty"`
 	// Codes are the private-call codes by mode name (see PlanModes).
 	Codes map[string]uint32 `json:"codes,omitempty"`
+}
+
+// Talk is the talk-through talkgroup: the one a DMR group call talks on
+// whatever is linked with, without relinking (default 7, 0 is off).
+func (p DialPlan) Talk() uint32 {
+	if p.TalkTG == nil {
+		return DefaultTalkTG
+	}
+	return *p.TalkTG
 }
 
 // UnmarshalJSON reads a plan as it is saved, and accepts (and drops) the
@@ -84,7 +98,7 @@ func PlanModeOf(name string) (PlanMode, bool) {
 }
 
 // DialPlanError is one problem of a dial plan, on one field: "unlinkTg",
-// "switchIds", or "codes.<mode>".
+// "talkTg", "switchIds", or "codes.<mode>".
 type DialPlanError struct {
 	Field string `json:"field"`
 	Msg   string `json:"error"`
@@ -94,7 +108,7 @@ func (e DialPlanError) Error() string { return e.Msg }
 
 // IsZero reports whether the plan is empty (the default plan).
 func (p DialPlan) IsZero() bool {
-	return p.ModeSwitch == nil && p.Announce == nil && len(p.SwitchIDs) == 0 && p.UnlinkTG == 0 && len(p.Codes) == 0
+	return p.ModeSwitch == nil && p.Announce == nil && len(p.SwitchIDs) == 0 && p.UnlinkTG == 0 && p.TalkTG == nil && len(p.Codes) == 0
 }
 
 // SwitchOn reports whether a private call to a code switches modes.
@@ -166,6 +180,9 @@ func (p DialPlan) Compact() DialPlan {
 	if p.UnlinkTG != DefaultUnlinkTG {
 		out.UnlinkTG = p.UnlinkTG
 	}
+	if t := p.Talk(); t != DefaultTalkTG {
+		out.TalkTG = &t
+	}
 	for k, v := range p.Codes {
 		k = strings.ToLower(strings.TrimSpace(k))
 		if m, ok := PlanModeOf(k); v == 0 || ok && v == m.DefaultCode {
@@ -212,6 +229,18 @@ func (p DialPlan) Validate() []DialPlanError {
 		add("unlinkTg", "Unlink talkgroup %d is the echo test: use another number", unlink)
 	}
 
+	// The talk-through talkgroup: off (0), or a talkgroup of its own.
+	if talk := p.Talk(); talk != 0 {
+		switch {
+		case talk > DialTGMax:
+			add("talkTg", "Talk-through talkgroup %d is not valid: use a number from 1 to %d, or 0 to turn it off", talk, DialTGMax)
+		case talk == unlink:
+			add("talkTg", "Talk-through talkgroup %d is the unlink talkgroup: use another number", talk)
+		case talk == EchoTG:
+			add("talkTg", "Talk-through talkgroup %d is the echo test: use another number", talk)
+		}
+	}
+
 	// The codes: valid, not the echo test, not the unlink talkgroup, and each
 	// once.
 	byCode := map[uint32][]string{}
@@ -256,6 +285,8 @@ func fieldRank(f string) int {
 		return 0
 	case f == "unlinkTg":
 		return 1
+	case f == "talkTg":
+		return 2
 	}
 	name := f[strings.IndexByte(f, '.')+1:]
 	for i, m := range PlanModes {

@@ -6,6 +6,10 @@ import type { DialPlan, DialPlanInfo, DialPlanRow } from './types';
 export const MAX_DMR_ID = 16777215;
 export const ECHO_TG = 9990;
 export const DEFAULT_UNLINK = 4000;
+export const DEFAULT_TALK = 7;
+
+/** The help under the talk-through talkgroup box. */
+export const TALK_HELP = "A group call to this talkgroup talks on whatever is linked now, without relinking. 0 turns it off.";
 
 /** What a dialed number is called, by mode. */
 const NOUN: Record<string, string> = { ysf: 'reflector', nxdn: 'reflector', p25: 'talkgroup', allstar: 'node', echolink: 'node' };
@@ -27,6 +31,8 @@ export interface DialPlanForm {
   /** Comma or space separated DMR IDs. */
   switchIds: string;
   unlinkTg: string;
+  /** The talk-through talkgroup: '' is the default (7), '0' is off. */
+  talkTg: string;
   /** By mode name; '' is the default. */
   codes: Record<string, string>;
 }
@@ -35,7 +41,7 @@ const blank = (n: number | undefined, dflt: number) => (n === undefined || n ===
 
 /** The form of a saved plan: a value that is the default shows as an empty box with the default as its placeholder. */
 export function dialPlanForm(info: DialPlanInfo): DialPlanForm {
-  const f: DialPlanForm = { modeSwitch: info.modeSwitch, announce: info.announce ?? info.plan.announce !== false, switchIds: (info.plan.switchIds ?? []).join(', '), unlinkTg: blank(info.plan.unlinkTg, DEFAULT_UNLINK), codes: {} };
+  const f: DialPlanForm = { modeSwitch: info.modeSwitch, announce: info.announce ?? info.plan.announce !== false, switchIds: (info.plan.switchIds ?? []).join(', '), unlinkTg: blank(info.plan.unlinkTg, DEFAULT_UNLINK), talkTg: blank(info.plan.talkTg, DEFAULT_TALK), codes: {} };
   for (const r of info.modes) {
     f.codes[r.mode] = blank(info.plan.codes?.[r.mode], r.defaultCode);
   }
@@ -57,13 +63,14 @@ export function dialPlanBody(f: DialPlanForm, rows: readonly DialPlanRow[]): Dia
   const ids = parseIds(f.switchIds).filter((n) => !Number.isNaN(n));
   if (ids.length) p.switchIds = ids;
   if (f.unlinkTg.trim()) p.unlinkTg = num(f.unlinkTg);
+  if (f.talkTg.trim()) p.talkTg = num(f.talkTg);
   for (const r of rows) {
     if (f.codes[r.mode]?.trim()) (p.codes ??= {})[r.mode] = num(f.codes[r.mode]);
   }
   return p;
 }
 
-/** The field names are those of the API: "unlinkTg", "switchIds", "codes.<mode>". */
+/** The field names are those of the API: "unlinkTg", "talkTg", "switchIds", "codes.<mode>". */
 export type FieldErrors = Record<string, string>;
 
 /** Checks made in the browser before Save: whole numbers in range, and codes that differ. The node's own checks (the dial ranges, the echo number) come back from the API on the same rows. */
@@ -72,6 +79,12 @@ export function dialPlanErrors(f: DialPlanForm, rows: readonly DialPlanRow[]): F
   const range = (n: number) => !Number.isInteger(n) || n < 1 || n > MAX_DMR_ID;
   for (const n of parseIds(f.switchIds)) if (range(n)) { e.switchIds = `IDs are whole numbers from 1 to ${MAX_DMR_ID}`; break; }
   if (f.unlinkTg.trim() && range(num(f.unlinkTg))) e.unlinkTg = `A whole number from 1 to ${MAX_DMR_ID}`;
+  if (f.talkTg.trim()) {
+    const n = num(f.talkTg);
+    if (n !== 0 && range(n)) e.talkTg = `A whole number from 1 to ${MAX_DMR_ID}, or 0 for off`;
+    else if (n !== 0 && n === (f.unlinkTg.trim() ? num(f.unlinkTg) : DEFAULT_UNLINK)) e.talkTg = 'Same as the unlink talkgroup';
+    else if (n === ECHO_TG) e.talkTg = `${ECHO_TG} is the echo test`;
+  }
   const seen = new Map<number, string>();
   for (const r of rows) {
     const raw = f.codes[r.mode]?.trim() ?? '';
@@ -101,7 +114,7 @@ export function dialPlanVisible(info: Pick<DialPlanInfo, 'dmr' | 'analog'> | nul
   return !!info && (!!info.dmr || !!info.analog);
 }
 
-/** The DMR-only fields (allowed IDs, unlink talkgroup) show on a DMR hat only; a sound-chip radio shows the switch, the codes and the announcement. */
+/** The DMR-only fields (allowed IDs, unlink and talk-through talkgroups) show on a DMR hat only; a sound-chip radio shows the switch, the codes and the announcement. */
 export function dialPlanDmrFields(info: Pick<DialPlanInfo, 'dmr'> | null | undefined): boolean {
   return !!info?.dmr;
 }

@@ -555,12 +555,14 @@ export interface BMState {
 /** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes are mode names. */
 export interface DialPlan {
   modeSwitch?: boolean; /** Say the new mode's name on the air after a switch; omitted is on. */ announce?: boolean; switchIds?: number[]; unlinkTg?: number;
+  /** The talk-through talkgroup: a group call to it talks on whatever is linked. Omitted is 7, 0 is off. */ talkTg?: number;
   codes?: Record<string, number>;
 }
 /** One row of the dial plan with the effective numbers. digits is the most digits the mode dials, 0 for a mode that is not dialed. */
 export interface DialPlanRow { mode: string; title: string; code: number; defaultCode: number; digits: number }
 export interface DialPlanInfo {
   plan: DialPlan; modeSwitch: boolean; /** The effective "Announce mode changes" setting. */ announce: boolean; unlinkTg: number;
+  /** The effective talk-through talkgroup (0: off). */ talkTg: number;
   /** The station's own DMR ID, always allowed to switch (0: not set). */
   stationId: number;
   /** True when an MMDVM hat runs DMR: the allowed IDs, unlink talkgroup have an effect only then. */

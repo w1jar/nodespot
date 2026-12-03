@@ -44,6 +44,10 @@ type BridgeConfig struct {
 	// DefaultUnlinkTG). A group call to it links the target of that number
 	// like any other.
 	UnlinkTG uint32
+	// TalkTG is the talk-through talkgroup (0: none): a group call to it
+	// talks on what the mode is linked to now and never links (see
+	// mode.DialPlan.TalkTG).
+	TalkTG uint32
 	// Target maps a dialed number (the talkgroup of a group call) to the
 	// target to link (mode.DialTarget,
 	// with a reflector list's address when the mode needs one).
@@ -444,7 +448,9 @@ func (b *Bridge) push(ev mode.FrameEvent) {
 }
 
 // SendHeader starts an RF call. A group call to talkgroup N links the target
-// numbered N (b.c.Target) unless it is linked already, and talks on it. A
+// numbered N (b.c.Target) unless it is linked already, and talks on it; a
+// group call to the talk-through talkgroup (b.c.TalkTG) talks on what is
+// linked now and links nothing (with nothing linked it is not passed on). A
 // private call to the unlink talkgroup unlinks the mode and is consumed
 // (mode.ErrCallConsumed), as is any other private call and the echo test
 // (logged). A number that is no target of the mode (b.c.Target fails) is
@@ -470,18 +476,27 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 		b.log.Info("rf: RF call not passed to "+name+": the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
 		return mode.ErrCallConsumed
 	}
-	// What is linked now decides, not what was dialed last: the target may
-	// have been changed in the web app since.
-	t, err := b.c.Target(h.TG)
-	if err != nil {
-		b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
-		return err
-	}
-	if !strings.EqualFold(strings.TrimSpace(t.ID), linked) {
-		b.log.Info("rf: "+name+" linked from RF", "target", t.ID, "tg", h.TG)
-		if err := b.c.Link(t); err != nil {
-			b.log.Warn("rf: RF call not passed on: could not link "+name, "target", t.ID, "err", err)
+	if b.c.TalkTG != 0 && h.TG == b.c.TalkTG {
+		// The talk-through talkgroup talks on what is linked now (from the
+		// radio or the web app) and never relinks.
+		if linked == "" {
+			b.log.Info("rf: RF call not passed to "+name+": nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a target in the web app or dial its number)", "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
+	} else {
+		// What is linked now decides, not what was dialed last: the target
+		// may have been changed in the web app since.
+		t, err := b.c.Target(h.TG)
+		if err != nil {
+			b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
 			return err
+		}
+		if !strings.EqualFold(strings.TrimSpace(t.ID), linked) {
+			b.log.Info("rf: "+name+" linked from RF", "target", t.ID, "tg", h.TG)
+			if err := b.c.Link(t); err != nil {
+				b.log.Warn("rf: RF call not passed on: could not link "+name, "target", t.ID, "err", err)
+				return err
+			}
 		}
 	}
 	b.mu.Lock()

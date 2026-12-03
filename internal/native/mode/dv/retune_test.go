@@ -246,3 +246,22 @@ func TestRFRetuneWaitsForSettlingNetwork(t *testing.T) {
 		t.Errorf("StartTX %+v", h)
 	}
 }
+
+// The talk-through talkgroup has no meaning on a DMR network: a group call to
+// TG 7 tunes the mode to TG 7 like any other.
+func TestRFTalkThroughTalkgroupIsAnOrdinaryTG(t *testing.T) {
+	for _, name := range dmrModes {
+		t.Run(name, func(t *testing.T) {
+			m, n, _ := startFrames(t, name, mode.Target{ID: "91"}, network.CodecAMBE)
+			if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: mode.DefaultTalkTG, Slot: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if tu := recvT(t, n.tunes, "retune"); tu.TG != mode.DefaultTalkTG {
+				t.Errorf("retune %+v", tu)
+			}
+			if got := targetID(m); got != "7" {
+				t.Errorf("target %q", got)
+			}
+		})
+	}
+}

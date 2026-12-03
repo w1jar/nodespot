@@ -9,7 +9,7 @@ const rows: DialPlanRow[] = [
   { mode: 'allstar', title: 'ASL', code: 9008, defaultCode: 9008, digits: 6 },
   { mode: 'echolink', title: 'EchoLink', code: 9009, defaultCode: 9009, digits: 6 },
 ];
-const info = (plan = {}): DialPlanInfo => ({ plan, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: true, modes: rows });
+const info = (plan = {}): DialPlanInfo => ({ plan, modeSwitch: true, announce: true, unlinkTg: 4000, talkTg: 7, stationId: 1234567, dmr: true, modes: rows });
 
 describe('dial hint', () => {
   it('uses the real number width of the mode', () => {
@@ -33,6 +33,22 @@ describe('dial plan form', () => {
     assert.deepEqual(dialPlanBody(dialPlanForm(info()), rows), {});
     assert.deepEqual(dialPlanBody(f, rows), { unlinkTg: 4100, codes: { ysf: 9100 }, switchIds: [7654321, 7654322] });
     assert.deepEqual(dialPlanBody({ ...f, modeSwitch: false }, rows).modeSwitch, false);
+  });
+  it('has a talk-through talkgroup: 7 is the default, 0 is off and is saved', () => {
+    assert.equal(dialPlanForm(info()).talkTg, '');
+    assert.equal(dialPlanForm(info({ talkTg: 7 })).talkTg, '');
+    assert.equal(dialPlanForm(info({ talkTg: 0 })).talkTg, '0');
+    assert.equal(dialPlanForm(info({ talkTg: 8 })).talkTg, '8');
+    assert.deepEqual(dialPlanBody(dialPlanForm(info({ talkTg: 0 })), rows), { talkTg: 0 });
+    assert.deepEqual(dialPlanBody(dialPlanForm(info({ talkTg: 8 })), rows), { talkTg: 8 });
+  });
+  it('flags a talk-through talkgroup out of range or equal to the unlink talkgroup', () => {
+    const e = (talk: string, unlink = '') => { const x = dialPlanForm(info()); x.talkTg = talk; x.unlinkTg = unlink; return dialPlanErrors(x, rows).talkTg; };
+    assert.ok(e('16777216') && e('abc') && e('4000') && e('4100', '4100') && e('9990'));
+    assert.equal(e('0'), undefined);
+    assert.equal(e('7'), undefined);
+    assert.equal(e('4000', '4100'), undefined);
+    assert.equal(e(''), undefined);
   });
   it('reads IDs separated by commas or spaces', () => {
     assert.deepEqual(parseIds('1, 2 3,4\n5'), [1, 2, 3, 4, 5]);

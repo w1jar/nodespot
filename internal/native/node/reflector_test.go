@@ -135,3 +135,29 @@ func TestReflectorConfiguredNumbers(t *testing.T) {
 		t.Error("not disconnected")
 	}
 }
+
+// A group call to the talk-through talkgroup talks on the reflector linked
+// now (in the web app or from the radio) and never relinks; with nothing
+// linked it is not passed on.
+func TestReflectorTalkThrough(t *testing.T) {
+	for _, name := range []string{mode.YSF, mode.NXDN} {
+		e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
+		if err := e.Select(context.Background(), name, nil); err != nil {
+			t.Fatal(err)
+		}
+		m := rfl.at(2)
+		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || len(fakes[name].Connects()) != 0 {
+			t.Fatalf("%s: unlinked: %v %v", name, err, fakes[name].Connects())
+		}
+		if err := e.Select(context.Background(), name, &mode.Target{ID: "12345"}); err != nil {
+			t.Fatal(err)
+		}
+		n := len(fakes[name].Connects())
+		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); err != nil {
+			t.Fatalf("%s: talk-through: %v", name, err)
+		}
+		if got := fakes[name].Connects(); len(got) != n || fakes[name].Status().Target.ID != "12345" {
+			t.Fatalf("%s: relinked: %v", name, got)
+		}
+	}
+}

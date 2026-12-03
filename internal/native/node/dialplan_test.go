@@ -175,6 +175,22 @@ func TestSaveDialPlanValidatesAndApplies(t *testing.T) {
 	if u := e.unlinkTG(); u != 4100 {
 		t.Errorf("unlinkTG %d", u)
 	}
+	// The talk-through talkgroup: 7 until saved, never the unlink talkgroup.
+	if tg := e.talkTG(); tg != 7 {
+		t.Errorf("default talkTG %d", tg)
+	}
+	if err := e.SaveDialPlan(mode.DialPlan{UnlinkTG: 4100, TalkTG: &[]uint32{4100}[0]}); err == nil {
+		t.Error("talk-through equal to the unlink talkgroup saved")
+	}
+	if err := e.SaveDialPlan(mode.DialPlan{TalkTG: &[]uint32{0}[0]}); err != nil || e.talkTG() != 0 {
+		t.Errorf("talk-through off: %v %d", err, e.talkTG())
+	}
+	if info := dialPlanInfo(e.DialPlan(), 0, true, false); info.Talk != 0 {
+		t.Errorf("info talk %d", info.Talk)
+	}
+	if info := dialPlanInfo(mode.DialPlan{}, 0, true, false); info.Talk != 7 {
+		t.Errorf("default info talk %d", info.Talk)
+	}
 }
 
 // A config saved by an older build moves its per-mode dial settings into the

@@ -733,3 +733,74 @@ func TestBridgeReceiveTalkgroupRadioLinked(t *testing.T) {
 		}
 	}
 }
+
+// A group call to the talk-through talkgroup talks on whatever is linked now,
+// whether the radio or the web app linked it, and never relinks. With nothing
+// linked it is not passed on. Any other number still dials.
+func TestBridgeTalkThrough(t *testing.T) {
+	for _, name := range []string{mode.AllStar, mode.EchoLink} {
+		r := newBridgeRig(t, name)
+		r.b.c.TalkTG = 7
+		// Nothing linked: consumed, nothing linked, nothing talks.
+		if err := r.b.SendHeader(network.CallHeader{TG: 7}); !errors.Is(err, mode.ErrCallConsumed) {
+			t.Fatalf("%s: unlinked talk-through: %v", name, err)
+		}
+		if got := r.m.Connects(); len(got) != 0 {
+			t.Fatalf("%s: talk-through linked %v", name, got)
+		}
+		// Linked from the web app.
+		if err := r.m.Connect(context.Background(), mode.Target{ID: "2001"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.b.SendHeader(network.CallHeader{TG: 7}); err != nil {
+			t.Fatalf("%s: web-linked talk-through: %v", name, err)
+		}
+		if err := r.b.SendFrame(network.VoiceFrame{Codec: network.CodecAMBE, Data: []byte{5, 0, 0, 0, 0, 0, 0}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.b.EndFrames(); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, name+" audio", func() bool { return len(r.m.Sent()) == 1 })
+		if got := r.m.Connects(); len(got) != 1 || r.b.Linked() != "2001" {
+			t.Fatalf("%s: connects %v linked %q", name, got, r.b.Linked())
+		}
+		// Linked from the radio by dialing, then talk-through keeps it.
+		if err := r.b.SendHeader(network.CallHeader{TG: 1999}); err != nil {
+			t.Fatal(err)
+		}
+		if err := r.b.SendHeader(network.CallHeader{TG: 7}); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.m.Connects(); len(got) != 2 || r.b.Linked() != "1999" {
+			t.Fatalf("%s: connects %v linked %q", name, got, r.b.Linked())
+		}
+		// A private call to the unlink talkgroup still unlinks.
+		if err := r.b.SendHeader(network.CallHeader{TG: DefaultUnlinkTG, Private: true}); !errors.Is(err, mode.ErrCallConsumed) || r.b.Linked() != "" {
+			t.Fatalf("%s: unlink %v linked %q", name, err, r.b.Linked())
+		}
+	}
+}
+
+// A custom talk-through talkgroup is the one that talks; 7 then dials node 7
+// (refused by ASL: under four digits), and with 0 the feature is off.
+func TestBridgeTalkThroughCustomAndOff(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	r.b.c.TalkTG = 8
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "2001"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 8}); err != nil || r.b.Linked() != "2001" {
+		t.Fatalf("custom: %v linked %q", err, r.b.Linked())
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 7}); err != nil || r.b.Linked() != "7" {
+		t.Fatalf("7 is a normal number: %v linked %q", err, r.b.Linked())
+	}
+	r.b.c.TalkTG = 0
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "2001"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 8}); err != nil || r.b.Linked() != "8" {
+		t.Fatalf("off: %v linked %q", err, r.b.Linked())
+	}
+}

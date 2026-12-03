@@ -66,6 +66,13 @@ func (e *Engine) unlinkTG() uint32 {
 	return e.cfg.DialPlan.Unlink()
 }
 
+// talkTG is the talk-through talkgroup of the dialing modes (0: off).
+func (e *Engine) talkTG() uint32 {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg.DialPlan.Talk()
+}
+
 // noticeWait is how long a notice waits for the slot to be free, on top of the RF hang (holdWait).
 const noticeWait = 3 * time.Second
 
@@ -188,6 +195,8 @@ type DialPlanInfo struct {
 	// Announce is whether the node says the new mode's name after a switch.
 	Announce bool   `json:"announce"`
 	Unlink   uint32 `json:"unlinkTg"`
+	// Talk is the effective talk-through talkgroup (0: off).
+	Talk uint32 `json:"talkTg"`
 	// StationID is the station's own DMR ID, always allowed to switch (0: unset).
 	StationID uint32 `json:"stationId"`
 	// DMR is true when an MMDVM hat runs DMR: the unlink talkgroup and the
@@ -210,7 +219,7 @@ func (e *Engine) DialPlanInfo() DialPlanInfo {
 }
 
 func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
-	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), StationID: id, DMR: dmr, Analog: analog}
+	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), Talk: p.Talk(), StationID: id, DMR: dmr, Analog: analog}
 	for _, m := range mode.PlanModes {
 		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
 		out.Modes = append(out.Modes, r)

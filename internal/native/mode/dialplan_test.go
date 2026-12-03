@@ -8,6 +8,8 @@ import (
 
 func boolp(b bool) *bool { return &b }
 
+func u32p(n uint32) *uint32 { return &n }
+
 func fieldErrs(p DialPlan) map[string]string {
 	m := map[string]string{}
 	for _, e := range p.Validate() {
@@ -80,6 +82,13 @@ func TestDialPlanValidate(t *testing.T) {
 		{"unlink is a code", DialPlan{UnlinkTG: 9004}, "unlinkTg"},
 		{"switch id 0", DialPlan{SwitchIDs: []uint32{0}}, "switchIds"},
 		{"switch id big", DialPlan{SwitchIDs: []uint32{16777216}}, "switchIds"},
+		{"talk equals unlink", DialPlan{TalkTG: u32p(4000)}, "talkTg"},
+		{"talk equals a custom unlink", DialPlan{UnlinkTG: 4100, TalkTG: u32p(4100)}, "talkTg"},
+		{"unlink equals the default talk", DialPlan{UnlinkTG: 7}, "talkTg"},
+		{"talk too big", DialPlan{TalkTG: u32p(16777216)}, "talkTg"},
+		{"talk echo", DialPlan{TalkTG: u32p(9990)}, "talkTg"},
+		{"talk off", DialPlan{TalkTG: u32p(0)}, ""},
+		{"talk custom", DialPlan{TalkTG: u32p(8)}, ""},
 		{"ok", DialPlan{SwitchIDs: []uint32{7654321}, UnlinkTG: 4100}, ""},
 	}
 	for _, c := range cases {
@@ -174,5 +183,38 @@ func TestMigrateLegacy(t *testing.T) {
 	q.MigrateLegacy(map[string]Settings{YSF: set(LegacyKeyDMRUnlinkTG, "5000")})
 	if q.UnlinkTG != 4200 {
 		t.Errorf("existing unlink overwritten: %d", q.UnlinkTG)
+	}
+}
+
+func TestDialPlanTalkTG(t *testing.T) {
+	// A saved plan without the key loads with 7; 0 is off and is kept.
+	var p DialPlan
+	if err := json.Unmarshal([]byte(`{"unlinkTg":4100}`), &p); err != nil || p.Talk() != 7 {
+		t.Fatalf("default: %+v %v", p, err)
+	}
+	for in, want := range map[string]uint32{`{"talkTg":0}`: 0, `{"talkTg":8}`: 8, `{"talkTg":7}`: 7} {
+		var q DialPlan
+		if err := json.Unmarshal([]byte(in), &q); err != nil || q.Talk() != want {
+			t.Errorf("%s: %d %v", in, q.Talk(), err)
+		}
+		out, _ := json.Marshal(q.Compact())
+		var back DialPlan
+		if err := json.Unmarshal(out, &back); err != nil || back.Talk() != want {
+			t.Errorf("%s saved as %s: %d %v", in, out, back.Talk(), err)
+		}
+	}
+	// The default is left out when saved; off and a custom value are not.
+	if c := (DialPlan{TalkTG: u32p(7)}).Compact(); c.TalkTG != nil || !c.IsZero() {
+		t.Errorf("default kept: %+v", c)
+	}
+	if c := (DialPlan{TalkTG: u32p(0)}).Compact(); c.TalkTG == nil || c.Talk() != 0 || c.IsZero() {
+		t.Errorf("off lost: %+v", c)
+	}
+	// A saved plan with the unlink talkgroup at 7 and no talkTg conflicts.
+	if m := fieldErrs(DialPlan{UnlinkTG: 7}); m["talkTg"] == "" {
+		t.Errorf("unlink 7 with the default talk-through: %v", m)
+	}
+	if m := fieldErrs(DialPlan{UnlinkTG: 7, TalkTG: u32p(0)}); len(m) != 0 {
+		t.Errorf("unlink 7 with talk-through off: %v", m)
 	}
 }

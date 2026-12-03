@@ -4,12 +4,12 @@
   // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show.
   import { api, ApiError } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_UNLINK } from '../../lib/dialplan';
+  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_UNLINK, DEFAULT_TALK, TALK_HELP } from '../../lib/dialplan';
   import type { FieldErrors } from '../../lib/dialplan';
   import type { DialPlanInfo } from '../../lib/types';
 
   let info = $state<DialPlanInfo | null>(null);
-  let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, stationId: 0, dmr: false, analog: false, modes: [] }));
+  let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, talkTg: DEFAULT_TALK, stationId: 0, dmr: false, analog: false, modes: [] }));
   let errs = $state<FieldErrors>({}), busy = $state(false);
 
   async function load() {
@@ -69,6 +69,14 @@
             aria-invalid={errs.unlinkTg ? 'true' : undefined} aria-describedby={errs.unlinkTg ? 'dp-unlink-err' : undefined} />
           <p class="mt-1 text-xs text-muted">One for every mode. A private call to it drops the link (in BrandMeister, TGIF and DMR+ a group call does too).</p>
           {#if errs.unlinkTg}<p id="dp-unlink-err" class="mt-1 text-xs text-danger" role="alert">{errs.unlinkTg}</p>{/if}
+        </div>
+
+        <div>
+          <label class="label" for="dp-talk">Talk-through talkgroup</label>
+          <input id="dp-talk" class="input tabular-nums sm:max-w-40" bind:value={f.talkTg} placeholder={String(DEFAULT_TALK)} inputmode="numeric" autocomplete="off"
+            aria-invalid={errs.talkTg ? 'true' : undefined} aria-describedby={errs.talkTg ? 'dp-talk-err' : 'dp-talk-help'} />
+          <p id="dp-talk-help" class="mt-1 text-xs text-muted">{TALK_HELP}</p>
+          {#if errs.talkTg}<p id="dp-talk-err" class="mt-1 text-xs text-danger" role="alert">{errs.talkTg}</p>{/if}
         </div>
         {/if}
 

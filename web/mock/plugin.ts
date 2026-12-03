@@ -55,6 +55,7 @@ const stationVal = (f: Field) => (f.stationDefault && station[f.stationDefault] 
 const missingOf = (m: ModeDef) => m.fields.filter((f) => f.required && !(f.secret ? secrets[m.name]?.[f.key] : (values[m.name]?.[f.key] ?? f.default ?? '') !== '') && !stationVal(f));
 const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
+let dialPlan: Record<string, any> = {};
 const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
 // MOCK_HAT=1: a duplex MMDVM hat on BrandMeister (Homebrew), the scenario for the README shot of both timeslots. BrandMeister is the
 // active mode, TG 91 is static on TS1 and TG 93 dynamic on TS2, favorites are TGs 91-98, and N1CALL is talking on TS2 all the time.
@@ -662,6 +663,27 @@ export function mockApi(): Plugin {
           const lim = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 50;
           if (!Number.isInteger(lim) || lim < 1) return err(res, 400, 'limit: a positive whole number is required', 'bad_request');
           return json(res, 200, echoSearch(url.searchParams.get('q') ?? '', Math.min(lim, 200)));
+        }
+        if (p === '/dialplan') {
+          // Like the node: the saved plan with defaults omitted, and the effective numbers. A saved plan without talkTg has 7; 0 is off.
+          if (m === 'PUT') {
+            const unlink = body.unlinkTg ?? 4000, talk = body.talkTg ?? 7;
+            const fields: Record<string, string> = {};
+            if (!Number.isInteger(unlink) || unlink < 1 || unlink > 16777215) fields.unlinkTg = 'Unlink talkgroup is not valid: use a number from 1 to 16777215';
+            if (talk !== 0 && (!Number.isInteger(talk) || talk < 1 || talk > 16777215)) fields.talkTg = 'Talk-through talkgroup is not valid: use a number from 1 to 16777215, or 0 to turn it off';
+            else if (talk !== 0 && talk === unlink) fields.talkTg = `Talk-through talkgroup ${talk} is the unlink talkgroup: use another number`;
+            if (Object.keys(fields).length) return json(res, 400, { error: Object.values(fields)[0], code: 'invalid', fields });
+            dialPlan = { ...body };
+            if (dialPlan.talkTg === 7) delete dialPlan.talkTg;
+            if (dialPlan.unlinkTg === 4000) delete dialPlan.unlinkTg;
+          }
+          if (m === 'GET' || m === 'PUT') {
+            const codes = ['bm', 'tgif', 'dmr', 'ysf', 'nxdn', 'p25', 'm17', 'allstar', 'echolink', 'echotest'];
+            const titles = ['BrandMeister', 'TGIF', 'DMR+', 'YSF', 'NXDN', 'P25', 'M17', 'ASL', 'EchoLink', 'Parrot'];
+            const digits = [0, 0, 0, 5, 5, 5, 5, 6, 6, 0];
+            return json(res, 200, { plan: dialPlan, modeSwitch: dialPlan.modeSwitch !== false, announce: dialPlan.announce !== false, unlinkTg: dialPlan.unlinkTg ?? 4000, talkTg: dialPlan.talkTg ?? 7, stationId: station.dmrId, dmr: station.radio.preset === 'mmdvm', analog: station.radio.preset !== 'mmdvm',
+              modes: codes.map((c, i) => ({ mode: c, title: titles[i], code: dialPlan.codes?.[c] ?? 9001 + i, defaultCode: 9001 + i, digits: digits[i] })) });
+          }
         }
         if (p === '/updates' || p.startsWith('/updates/')) {
           if (p === '/updates' && m === 'GET') return json(res, 200, updInfo());

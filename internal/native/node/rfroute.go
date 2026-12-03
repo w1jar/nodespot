@@ -345,7 +345,7 @@ func (e *Engine) rfNoteText() string {
 // fm, for a DMR radio on slot (see rf.Reflector).
 func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.FrameMode {
 	c := rf.ReflectorConfig{Mode: fm, Slot: slot, Link: e.linker(in), Unlink: e.unlinker(in),
-		IDOf: e.o.CallerID, UnlinkTG: e.unlinkTG(), Logger: e.log}
+		IDOf: e.o.CallerID, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	e.mu.Unlock()
@@ -367,7 +367,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	e.mu.Unlock()
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
 		Target: e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
-		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), Logger: e.log}
+		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	e.mu.Unlock()
