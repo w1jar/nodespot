@@ -103,7 +103,7 @@ export const playLabel = (row: Pick<TuneRow, 'codec'>, playing: string | undefin
 
 /** The explanation of the listen step. */
 export function referenceHelp(st: TuneStatus): string {
-  const base = 'Play the clip and turn your radio\'s volume until it is comfortable to listen to. Then tell me how it sounded.';
+  const base = 'Keep your radio\'s volume at half. Play a clip and say how loud it sounds: one answer covers all the clips. Too loud or too quiet changes the level a step; play it again until it sounds comfortable.';
   return st.refAnswers > 0 && st.refNextStepDb > 0 ? `${base} The next change will be about ${st.refNextStepDb} dB.` : base;
 }
 

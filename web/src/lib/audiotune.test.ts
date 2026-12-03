@@ -64,6 +64,16 @@ test('the off-mic note shows only when the takes differ', () => {
   assert.match(offMicNote(st({ offMic: true, spreadDb: 7.4 })), /7 dB apart.*one take may have been off-mic/);
 });
 
+test('the listen help keeps the volume at half and has one answer for all clips', () => {
+  const first = referenceHelp(st());
+  assert.match(first, /Keep your radio's volume at half/);
+  assert.match(first, /one answer covers all the clips/);
+  assert.doesNotMatch(first, /turn your radio/i);
+  assert.doesNotMatch(first, /next change/);
+  assert.match(referenceHelp(st({ refAnswers: 1, refNextStepDb: 1.5 })), /The next change will be about 1\.5 dB\.$/);
+  assert.doesNotMatch(referenceHelp(st({ refAnswers: 1, refNextStepDb: 0 })), /next change/);
+});
+
 test('the main texts never use the technical words', () => {
   const texts = [talkHeadline(st()), talkHeadline(st({ recording: true })), takeTitle(st()), speechSoFar(st()), offMicNote(st({ offMic: true, spreadDb: 8 })), referenceHelp(st()),
     rowText(row()), rowText(row({ trimDb: 0 })), ...changeLines({ rxLevelDb: 0, txLevelDb: 0, rxAgcTargetDb: 0, txAgcTargetDb: 0 }, { rxLevelDb: 1, txLevelDb: 0, rxAgcTargetDb: 0, txAgcTargetDb: 0, levelTrimDb: { ambe: 1 } }, true, true)];

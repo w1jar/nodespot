@@ -19,7 +19,8 @@ import (
 // The guided audio test (Settings > Audio Tuning > Guided test).
 //
 // The steps are: set the volume (on the page), Listen (a reference clip as
-// the network sounds on your radio, which sets the suggestion for
+// the network sounds on your radio; one answer covers all the clips and
+// moves the single level, which sets the suggestion for
 // txLevelDb), Talk, Results, Summary. In Talk the operator talks into the
 // node's radio. Each take is the conditioned audio at the point just before
 // the static receive gain (after the PL filter and de-emphasis), at most 15 s
