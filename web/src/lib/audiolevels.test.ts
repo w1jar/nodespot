@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXED_LEVEL_HINT, automaticText, clearedText, linkedNotice, parrotAvailable, parseCleared, replacementText, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
+import { linkedNotice, parrotAvailable, parseCleared, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -41,8 +41,6 @@ test('override detection and notice', () => {
   assert.equal(overrideTarget({ rxAgcTargetDb: 0 }, 'rx'), undefined);
   assert.equal(overrideTarget({ rxAgcTargetDb: -25 }, 'rx'), -25);
   assert.equal(overrideTarget({ rxAgcTargetDb: -25 }, 'tx'), undefined);
-  assert.equal(overrideNotice({ txAgcTargetDb: -25 }, 'tx'), 'A fixed level of -25 dB from the Audio tab is used in every mode.');
-  assert.equal(overrideNotice({ txAgcTargetDb: -25 }, 'rx'), '');
 });
 
 test('speech level text needs a P.56 level', () => {
@@ -75,16 +73,16 @@ test('dirty compares the offsets only', () => {
   assert.equal(offsetsDirty({ txLevelDb: -1 }, { rx: 0, tx: 0 }), true);
 });
 
-test('the replacement text lists what the node picks by mode', () => {
-  assert.equal(replacementText({ rxAgcTargetDb: -25 }, 'rx'), 'Your fixed -25 dB is replaced by a level picked for each mode: -25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink.');
-  assert.equal(replacementText({ txAgcTargetDb: -20 }, 'tx'), 'Your fixed -20 dB is replaced by a level picked for each mode: -25 in every mode.');
-  assert.equal(replacementText({}, 'rx'), '');
+test('the fixed level text names the Audio tab and its value', () => {
+  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'tx'), 'Fixed on the Audio tab at -25 dB');
+  assert.equal(fixedLevelText({ txAgcTargetDb: -25 }, 'rx'), '');
 });
 
-test('the replacement text includes the offset and joins equal targets', () => {
-  assert.equal(automaticText('rx', { rxLevelDb: 3 }), '-22 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -19 on ASL and EchoLink.');
-  assert.equal(automaticText('rx', { rxLevelDb: -3 }), '-28 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -25 on ASL and EchoLink.');
-  assert.equal(automaticText('tx', { txLevelDb: 2 }), '-23 in every mode.');
+test('the total of a direction is one value or a range', () => {
+  assert.equal(totalText(levelsNow({}).tx), '-25 dB');
+  assert.equal(totalText(levelsNow({}).rx), '-25 to -22 dB');
+  assert.equal(totalText(levelsNow({ rxAgcTargetDb: -20 }).rx), '-20 dB');
+  assert.equal(totalText([]), '');
 });
 
 test('cleared targets survive storage and restore the exact value', () => {
@@ -93,8 +91,6 @@ test('cleared targets survive storage and restore the exact value', () => {
   for (const v of [null, undefined, '', 'nope']) assert.deepEqual(parseCleared(v), {});
   assert.deepEqual(restoreOverride({ hangMs: 1 }, 'tx', -18.5), { hangMs: 1, txAgcTargetDb: -18.5 });
   assert.deepEqual(restoreOverride(clearOverride({ rxAgcTargetDb: -25 }, 'rx'), 'rx', -25), { rxAgcTargetDb: -25 });
-  assert.equal(clearedText(-25), 'The fixed level of -25 dB is cleared.');
-  assert.match(FIXED_LEVEL_HINT, /Audio tab/);
 });
 
 test('the linked notice shows only while linked', () => {

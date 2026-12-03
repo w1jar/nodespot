@@ -39,10 +39,10 @@ export function overrideTarget(adv: StationAdvanced, dir: Direction): number | u
   return Number.isFinite(v) && v !== 0 ? v : undefined;
 }
 
-/** The notice shown when a direction is overridden by the Audio tab, or '' when it is not. */
-export function overrideNotice(adv: StationAdvanced, dir: Direction): string {
+/** "Fixed on the Audio tab at -25 dB" when a direction is overridden by the Audio tab, or '' when it is not. */
+export function fixedLevelText(adv: StationAdvanced, dir: Direction): string {
   const t = overrideTarget(adv, dir);
-  return t === undefined ? '' :`A fixed level of ${t} dB from the Audio tab is used in every mode.`;
+  return t === undefined ? '' : `Fixed on the Audio tab at ${t} dB`;
 }
 
 const PATH_NAMES: Record<AudioLevels['path'], string> = { vocoder: 'vocoder', analog: 'analog', echolink: 'EchoLink' };
@@ -94,32 +94,6 @@ export const TARGET_ANALOG_DB = -22;
 export const TARGET_ECHOLINK_DB = -22;
 export const TARGET_TO_RADIO_DB = -25;
 
-/** The modes of each radio to network path, as the user knows them. */
-const VOCODER_MODES = ['BrandMeister', 'DMR', 'TGIF', 'YSF', 'NXDN', 'P25', 'M17'];
-const ANALOG_MODES = ['ASL'];
-const ECHOLINK_MODES = ['EchoLink'];
-
-/** "A, B and C". */
-const andList = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-
-/** What the node picks by mode for a direction, with the saved offset: "-25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink." Paths with the same target are joined. */
-export function automaticText(dir: Direction, adv: StationAdvanced): string {
-  const off = offsetOf(adv[dir === 'rx' ? 'rxLevelDb' : 'txLevelDb']);
-  if (dir === 'tx') return `${TARGET_TO_RADIO_DB + off} in every mode.`;
-  const groups: { v: number; names: string[] }[] = [];
-  for (const [base, names] of [[TARGET_VOCODER_DB, VOCODER_MODES], [TARGET_ANALOG_DB, ANALOG_MODES], [TARGET_ECHOLINK_DB, ECHOLINK_MODES]] as [number, string[]][]) {
-    const v = base + off, g = groups.find((x) => x.v === v);
-    if (g) g.names.push(...names); else groups.push({ v, names: [...names] });
-  }
-  return groups.map((g) => `${g.v} on ${andList(g.names)}`).join('; ') + '.';
-}
-
-/** The explanation next to the override notice: what replaces the Audio tab target when it is cleared. */
-export function replacementText(adv: StationAdvanced, dir: Direction): string {
-  const t = overrideTarget(adv, dir);
-  return t === undefined ? '' :`Your fixed ${t} dB is replaced by a level picked for each mode: ${automaticText(dir, adv)}`;
-}
-
 /** The Audio tab targets that "Use per-mode levels" cleared, kept so they can be put back. */
 export type Cleared = Partial<Record<Direction, number>>;
 
@@ -137,12 +111,6 @@ export function parseCleared(raw: string | null | undefined): Cleared {
 export function restoreOverride(adv: StationAdvanced, dir: Direction, value: number): StationAdvanced {
   return { ...adv, [dir === 'rx' ? 'rxAgcTargetDb' : 'txAgcTargetDb']: value };
 }
-
-/** The line shown where the notice was after a clear. */
-export const clearedText = (value: number): string =>`The fixed level of ${value} dB is cleared.`;
-
-/** The hint under a direction that nothing overrides. */
-export const FIXED_LEVEL_HINT ='To use one fixed level in every mode, set it on the Audio tab.';
 
 /** The linked warning at the top: '' unless a mode is active and linked (connected or connecting) to at least one target. targets are the display texts. */
 export function linkedNotice(active: string, state: ModeState | undefined, title: string, targets: string[]): string {
@@ -169,7 +137,7 @@ export function transmissionDetail(rx: RxSummary | undefined | null): string {
   return ok(rx?.p56OutDb) ? `${into} · Sent to the network: ${Math.round(rx.p56OutDb)} dBov` : into;
 }
 
-// ---- "Your levels now" ----
+// ---- The levels in use now ----
 
 /** The codec trim each group of modes uses, and what the user knows it as. */
 export const LEVEL_GROUPS: { key: string; label: string; path: 'vocoder' | 'analog' | 'echolink' }[] = [
@@ -200,6 +168,14 @@ export function levelsNow(adv: StationAdvanced): LevelsNow {
     ? { label: 'All networks', target: TARGET_TO_RADIO_DB, adjust: 0, correction: 0, total: clampTarget(fixedTx), fixed: true }
     : { label: 'All networks', target: TARGET_TO_RADIO_DB, adjust: txAdj, correction: 0, total: whole(clampTarget(TARGET_TO_RADIO_DB + txAdj)), fixed: false }];
   return { rx, tx };
+}
+
+/** The total of a direction in one short text: "-25 dB", or "-25 to -22 dB" when the modes differ. */
+export function totalText(rows: LevelRow[]): string {
+  const v = rows.map((r) => r.total);
+  if (!v.length) return '';
+  const lo = Math.min(...v), hi = Math.max(...v);
+  return lo === hi ? `${lo} dB` : `${lo} to ${hi} dB`;
 }
 
 /** A signed number for a column: "+1.5", "-2", "0". */
