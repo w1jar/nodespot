@@ -76,7 +76,7 @@ func TestTapSkipsCallsNotPassedOn(t *testing.T) {
 	}
 }
 
-func (m *fakeMode) Status() mode.Status { return mode.Status{} }
+func (m *fakeMode) Status() mode.Status { return mode.Status{Target: m.target} }
 
 // netCallOn plays a network call of three frames to slot 2 on the harness
 // and waits for the endpoint to have put it on the air (or dropped it).
@@ -124,8 +124,8 @@ func TestNetTapCopiesDMRNetworkCall(t *testing.T) {
 }
 
 // What is not another station's call as it came is not copied: the echo
-// talkgroup, a parrot target, and every mode that is not a DMR network (the
-// Bridge's and Parrot's audio, a reflector's frames).
+// talkgroup, a parrot target, and every mode that is not a DMR network, YSF
+// or NXDN (the Bridge's and Parrot's audio).
 func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
 	for _, c := range []struct {
 		name string
@@ -134,7 +134,6 @@ func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
 	}{
 		{"echo talkgroup", mode.BM, EchoTG},
 		{"bridge (ASL)", mode.AllStar, 91},
-		{"reflector (YSF)", mode.YSF, 91},
 		{"parrot", mode.EchoTest, 91},
 	} {
 		h := start(t, 2, Config{})
@@ -190,9 +189,13 @@ func rep(n int, f []byte) [][]byte {
 // netLevelFrames plays a network call made of frames to slot 2 and returns
 // the GainDb of every frame the radio was given.
 func (h *harness) netLevelFrames(call uint64, tg uint32, frames [][]byte) []float64 {
-	m := h.m[1]
-	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call,
-		Header: network.CallHeader{Call: call, Src: "N0CALL", SrcID: src, TG: tg}}
+	return h.netLevelFramesFrom(network.CallHeader{Call: call, Src: "N0CALL", SrcID: src, TG: tg}, frames)
+}
+
+// netLevelFramesFrom is netLevelFrames for the call of header hdr.
+func (h *harness) netLevelFramesFrom(hdr network.CallHeader, frames [][]byte) []float64 {
+	m, call := h.m[1], hdr.Call
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call, Header: hdr}
 	for i, d := range frames {
 		m.recv <- mode.FrameEvent{Kind: mode.FrameVoice, Call: call,
 			Frame: network.VoiceFrame{Call: call, Seq: uint32(i), Codec: network.CodecAMBE, Data: d}}
@@ -363,9 +366,9 @@ func TestLevelStartCorrectsFromTheFirstFrame(t *testing.T) {
 	h.e.SetNetTap(func(NetTapEvent) {})
 	var asked, headers int
 	h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -10 })
-	h.e.SetLevelStart(func(slot int, call uint64, srcID, tg uint32) (float64, bool) {
+	h.e.SetLevelStart(func(l LevelStart) (float64, bool) {
 		headers++
-		return -10, srcID == src
+		return -10, l.SrcID == src
 	})
 	gains := h.netLevelCall(60, 91, LevelSkipFrames+LevelSettleFrames+10)
 	if headers != 1 {
@@ -388,7 +391,7 @@ func TestLevelStartUnknownTalker(t *testing.T) {
 	h.m[1].name = mode.BM
 	h.e.SetNetTap(func(NetTapEvent) {})
 	h.e.SetLeveler(func(LevelRequest) float64 { return -10 })
-	h.e.SetLevelStart(func(int, uint64, uint32, uint32) (float64, bool) { return 0, false })
+	h.e.SetLevelStart(func(LevelStart) (float64, bool) { return 0, false })
 	gains := h.netLevelCall(61, 91, LevelSkipFrames+LevelSpeechFrames+5)
 	if gains[0] != 0 || gains[len(gains)-1] != -10 {
 		t.Errorf("gains %v ... %v", gains[0], gains[len(gains)-1])
@@ -409,7 +412,7 @@ func TestLevelStartSkipsWhatTheTapSkips(t *testing.T) {
 		n := 0
 		h.e.SetNetTap(func(NetTapEvent) {})
 		h.e.SetLeveler(func(LevelRequest) float64 { return 6 })
-		h.e.SetLevelStart(func(int, uint64, uint32, uint32) (float64, bool) { n++; return 6, true })
+		h.e.SetLevelStart(func(LevelStart) (float64, bool) { n++; return 6, true })
 		if c.own {
 			h.e.mu.Lock()
 			h.e.radioSrc = src
@@ -446,5 +449,110 @@ func TestLevelerLocksAfterRefinement(t *testing.T) {
 	h.netLevelCall(64, 91, LevelSkipFrames+LevelSpeechFrames)
 	if len(asked) != 3 || asked[2].SpeechFrames != LevelSpeechFrames {
 		t.Errorf("next call: %+v", asked[2:])
+	}
+}
+
+// The YSF and NXDN modes' calls (a YSF or NXDN hat) are tapped, leveled and
+// named by the mode, with the callsign (YSF) or the ID (NXDN), and a
+// remembered station is corrected at the header.
+func TestLevelerLevelsYSFAndNXDNCalls(t *testing.T) {
+	for _, c := range []struct {
+		mode string
+		hdr  network.CallHeader
+	}{
+		{mode.YSF, network.CallHeader{Call: 70, Src: "N1CALL-7"}},
+		{mode.NXDN, network.CallHeader{Call: 70, Src: "1234567", SrcID: 1234, TG: 2002}},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name = c.mode
+		var asked []LevelRequest
+		var starts []LevelStart
+		var tapped []NetTapEvent
+		h.e.SetNetTap(func(ev NetTapEvent) { tapped = append(tapped, ev) })
+		h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -8 })
+		h.e.SetLevelStart(func(l LevelStart) (float64, bool) { starts = append(starts, l); return -8, true })
+		gains := h.netLevelFramesFrom(c.hdr, rep(LevelSkipFrames+LevelSettleFrames+10, fLoud))
+		if len(asked) != 2 || asked[0].Mode != c.mode || asked[0].Src != c.hdr.Src || asked[0].SrcID != c.hdr.SrcID || asked[0].SpeechFrames != LevelSpeechFrames {
+			t.Errorf("%s: leveler asked %+v", c.mode, asked)
+		}
+		if len(starts) != 1 || starts[0].Mode != c.mode || starts[0].Src != c.hdr.Src || starts[0].SrcID != c.hdr.SrcID || starts[0].TG != c.hdr.TG {
+			t.Errorf("%s: header hook %+v", c.mode, starts)
+		}
+		for i, g := range gains {
+			if g != -8 {
+				t.Fatalf("%s: frame %d GainDb %v, want -8", c.mode, i, g)
+			}
+		}
+		if len(tapped) == 0 || tapped[0].Mode != c.mode || tapped[0].Src != c.hdr.Src || tapped[0].SrcID != c.hdr.SrcID || tapped[0].Echo {
+			t.Errorf("%s: net tap %+v", c.mode, tapped)
+		}
+	}
+}
+
+// A YSF reflector's or NXDN talkgroup's parrot is not tapped nor leveled, and
+// neither is the node's own call heard back (its callsign on YSF, its ID on
+// NXDN). The DMR echo talkgroup number is an ordinary NXDN talkgroup.
+func TestLevelerSkipsYSFAndNXDNParrotsAndOwnCalls(t *testing.T) {
+	ysfHdr := network.CallHeader{Call: 71, Src: "N1CALL"}
+	nxdnHdr := network.CallHeader{Call: 71, Src: "1234567", SrcID: 1234, TG: 2002}
+	for _, c := range []struct {
+		name   string
+		mode   string
+		hdr    network.CallHeader
+		target *mode.Target
+		own    bool // the radio's last RF call was from the talker
+		leveld bool // the call is another station's: leveled
+	}{
+		{"YSF parrot reflector", mode.YSF, ysfHdr, &mode.Target{ID: "22022"}, false, false},
+		{"YSF parrot by name", mode.YSF, ysfHdr, &mode.Target{ID: "12345", Name: "Parrot"}, false, false},
+		{"NXDN parrot talkgroup", mode.NXDN, nxdnHdr, &mode.Target{ID: "10"}, false, false},
+		{"YSF own callsign", mode.YSF, network.CallHeader{Call: 71, Src: "n1call/p"}, &mode.Target{ID: "12345"}, true, false},
+		{"NXDN own ID", mode.NXDN, nxdnHdr, &mode.Target{ID: "2002"}, true, false},
+		{"YSF other station", mode.YSF, ysfHdr, &mode.Target{ID: "12345"}, false, true},
+		{"NXDN talkgroup 9990", mode.NXDN, network.CallHeader{Call: 71, Src: "1234567", SrcID: 1234, TG: EchoTG}, &mode.Target{ID: "9990"}, false, true},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name, h.m[1].target = c.mode, c.target
+		var tapped, asked, starts int
+		h.e.SetNetTap(func(NetTapEvent) { tapped++ })
+		h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -6 })
+		h.e.SetLevelStart(func(LevelStart) (float64, bool) { starts++; return -6, true })
+		if c.own {
+			h.e.mu.Lock()
+			h.e.radioSrc, h.e.radioCall = 1234, "N1CALL"
+			h.e.mu.Unlock()
+		}
+		gains := h.netLevelFramesFrom(c.hdr, rep(LevelSkipFrames+LevelSettleFrames, fLoud))
+		got := gains[len(gains)-1] != 0
+		if got != c.leveld || (asked > 0) != c.leveld || (starts > 0) != c.leveld {
+			t.Errorf("%s: last GainDb %v, asked %d, header hook %d, want leveled %v", c.name, gains[len(gains)-1], asked, starts, c.leveld)
+		}
+		// The tap still copies the node's own call heard back (marked Echo).
+		if (tapped > 0) != (c.leveld || c.own) {
+			t.Errorf("%s: net tap saw %d events", c.name, tapped)
+		}
+	}
+}
+
+// What a DMR radio sends a reflector, repacked (rf.Reflector), is not a YSF
+// or NXDN hat's call: it is not tapped.
+func TestNetTappedSkipsReflector(t *testing.T) {
+	for _, n := range []string{mode.YSF, mode.NXDN} {
+		fm := newFakeMode(n)
+		h := network.CallHeader{Src: "N0CALL", SrcID: src, TG: 91}
+		if !netTapped(fm, h) {
+			t.Errorf("%s: a hat's call is not tapped", n)
+		}
+		if netTapped(NewReflector(ReflectorConfig{Mode: fm}), h) {
+			t.Errorf("%s: a repacked call is tapped", n)
+		}
+	}
+}
+
+func TestStationCall(t *testing.T) {
+	for in, want := range map[string]string{"N0CALL": "N0CALL", " n0call ": "N0CALL", "N0CALL-7": "N0CALL", "n0call/p": "N0CALL", "N0CALL  ": "N0CALL", "": "", "-7": "-7"} {
+		if got := StationCall(in); got != want {
+			t.Errorf("StationCall(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

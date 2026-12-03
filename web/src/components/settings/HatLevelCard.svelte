@@ -18,7 +18,7 @@
     busy = true;
     try {
       await api.saveStation(stationBody(levelerBody(await api.station(), on), false));
-      await refreshNode(); onchange?.(); toast(on ? 'DMR leveler on' : 'DMR leveler off');
+      await refreshNode(); onchange?.(); toast(on ? 'Leveler on' : 'Leveler off');
     } catch (e) { toastError(e); (ev.currentTarget as HTMLInputElement).checked = hat.levelerOn; } finally { busy = false; }
   }
   async function toggleMemory(ev: Event) {
@@ -90,7 +90,7 @@
       {#if others.length}
         <p class="pt-1 text-xs text-muted">{HAT_OTHERS_TITLE}</p>
         <ul class="space-y-1 text-sm" data-testid="hat-others">
-          {#each others as o (o.at + o.srcId)}
+          {#each others as o (o.at + o.srcId + (o.src ?? ''))}
             <li class="tabular-nums">
               <div class="flex flex-wrap justify-between gap-x-3"><span>{otherWho(o)}</span><span>{Math.round(o.p56Db)} dBov</span></div>
               <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>{ago(o.at)}{#if leveledText(o)} · <span data-testid="hat-leveled">{leveledText(o)}</span>{/if}</span><span>{framesText(o)}</span></div>

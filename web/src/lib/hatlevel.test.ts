@@ -13,7 +13,7 @@ test('labels, result text and the note', () => {
   assert.equal(verdictLabel('quiet'), 'Too quiet');
   assert.equal(verdictLabel('ok'), 'Good');
   assert.equal(resultText({ p56Db: -20.4, speechSec: 4.25 }), '-20 dBov, 4.3 s of speech');
-  assert.match(HAT_NOTE, /BrandMeister, TGIF, DMR\+, YSF and NXDN/);
+  assert.match(HAT_NOTE, /DMR networks, YSF and NXDN/);
   assert.match(HAT_NOTE, /ASL, EchoLink, P25 and M17/);
 });
 test('trend text', () => {
@@ -72,6 +72,9 @@ test('the experiment texts', () => {
   assert.equal(framesText({ activePowDb: -35.4, gapDb: -2.26 }), 'frames -35 dB · gap -2.3');
   assert.equal(framesText({}), '');
   assert.equal(otherWho({ srcId: 1234567, tg: 91 }), 'ID 1234567 · TG 91');
+  assert.equal(otherWho({ mode: 'dmr', srcId: 1234567, tg: 91 }), 'DMR · ID 1234567 · TG 91');
+  assert.equal(otherWho({ mode: 'nxdn', srcId: 1234, tg: 10 }), 'NXDN · ID 1234 · TG 10');
+  assert.equal(otherWho({ mode: 'ysf', src: 'N0CALL', srcId: 0, tg: 0 }), 'YSF · N0CALL');
   assert.equal(gapSummaryText({ n: 20, meanDb: 3.04, sdDb: 0.96, minDb: 1, maxDb: 5 }), 'Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)');
   assert.equal(gapSummaryText({ n: 1, meanDb: -1.5, sdDb: 0, minDb: -1.5, maxDb: -1.5 }), 'Frame reading vs P.56: gap -1.5 dB (1 call)');
   assert.equal(gapSummaryText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');

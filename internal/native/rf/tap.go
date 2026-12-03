@@ -2,6 +2,7 @@ package rf
 
 import (
 	"math"
+	"strings"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -32,20 +33,28 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 	e.mu.Unlock()
 }
 
-// NetTapEvent is a copy of what a DMR network sent to the radio on one call:
-// a voice frame, or the end of the call. Only frames that came from a real
-// DMR network as they are (BrandMeister, TGIF, DMR+) are copied: never audio
-// the node encoded itself (the Bridge, announcements, test tones), the
-// Parrot's replay, a reflector's frames, nor a call to an echo or parrot
-// talkgroup.
+// NetTapEvent is a copy of what a network sent to the radio on one call: a
+// voice frame, or the end of the call. Only frames that came from a real
+// network as they are are copied: a DMR network (BrandMeister, TGIF, DMR+) on
+// a DMR hat, or the YSF or NXDN mode on a YSF or NXDN hat. Never audio the
+// node encoded itself (the Bridge, announcements, test tones), the Parrot's
+// replay, the frames a Reflector repacks, nor a call to an echo or parrot
+// target.
 type NetTapEvent struct {
-	Slot  int
-	Call  uint64 // the mode's call id
-	SrcID uint32 // the talker's DMR ID
+	Slot int
+	Call uint64 // the mode's call id
+	// Mode is the mode's name (mode.BM, mode.DMR, mode.TGIF, mode.YSF or
+	// mode.NXDN).
+	Mode  string
+	Src   string // the talker's callsign, as the network sent it (YSF)
+	SrcID uint32 // the talker's DMR or NXDN ID (0 on YSF)
 	TG    uint32 // the call's talkgroup (or the target ID of a private call)
 	// RadioID is the source ID of the radio's last RF call (0 when none
 	// yet): a call from it is an echo of the radio itself.
 	RadioID uint32
+	// Echo is set when the call is the radio heard back: from the radio's
+	// own ID, or on YSF from its own callsign.
+	Echo bool
 	// End marks the end of the call (Frame is then unset).
 	End   bool
 	Frame [dmr.AMBELen]byte
@@ -62,16 +71,55 @@ func (e *Endpoint) SetNetTap(f func(NetTapEvent)) {
 	e.mu.Unlock()
 }
 
+// StationCall is the key of a callsign for the leveler: trimmed, upper case,
+// without a portable or SSID part ("/P", "-7"), "" when nothing is left.
+func StationCall(call string) string {
+	call = strings.ToUpper(strings.TrimSpace(call))
+	if i := strings.IndexAny(call, "-/ "); i > 0 {
+		call = call[:i]
+	}
+	return call
+}
+
+// levelKnown reports whether the call header h names a station for mode m:
+// a callsign on YSF, an ID on the others.
+func levelKnown(name string, h network.CallHeader) bool {
+	if name == mode.YSF {
+		return StationCall(h.Src) != ""
+	}
+	return h.SrcID != 0
+}
+
+// radioHeardBack reports whether the network call h on the mode called name
+// is from the radio itself (its last RF call's ID, or on YSF its callsign),
+// an echo and not another station.
+func (e *Endpoint) radioHeardBack(name string, h network.CallHeader) bool {
+	if name == mode.YSF {
+		c := StationCall(h.Src)
+		return c != "" && c == e.radioCall
+	}
+	return h.SrcID != 0 && h.SrcID == e.radioSrc
+}
+
 // netTapped reports whether the network call h on mode m is a real station's
-// call passed through as it is: m is a DMR network (not the Bridge, Reflector
-// or Parrot, which carry other modes' or the node's own audio) and the call
-// is not to the echo talkgroup nor to a target named like a parrot.
+// call passed through as it is: m is a DMR network on a DMR hat, or the YSF
+// or NXDN mode on a YSF or NXDN hat (not the Bridge, Reflector or Parrot,
+// which carry other modes' or the node's own audio), and the call is not to
+// the DMR echo talkgroup nor to a target named like a parrot (YSF reflector
+// 22022, NXDN talkgroup 10).
 func netTapped(m mode.FrameMode, h network.CallHeader) bool {
-	if m == nil || h.TG == EchoTG {
+	if m == nil {
 		return false
 	}
 	switch m.Name() {
 	case mode.BM, mode.DMR, mode.TGIF:
+		if h.TG == EchoTG {
+			return false
+		}
+	case mode.YSF, mode.NXDN:
+		if _, repacked := m.(*Reflector); repacked {
+			return false // a DMR radio's call, repacked: not these modes' frames
+		}
 	default:
 		return false
 	}
@@ -85,7 +133,8 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	}
 	s.netTapOn = false
 	if e.netTap != nil {
-		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc, End: true})
+		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+			RadioID: e.radioSrc, End: true})
 	}
 }
 
@@ -110,8 +159,12 @@ const (
 // LevelRequest asks the leveler for the correction of one network call, from
 // what the endpoint read of the call so far.
 type LevelRequest struct {
-	Slot  int
-	Call  uint64 // the mode's call id
+	Slot int
+	Call uint64 // the mode's call id
+	// Mode is the mode's name (mode.BM, mode.DMR, mode.TGIF, mode.YSF or
+	// mode.NXDN), Src the callsign the network sent (YSF).
+	Mode  string
+	Src   string
 	SrcID uint32
 	TG    uint32
 	// ActivePowDb is the power mean of the call's loudest-window frames so far
@@ -128,7 +181,7 @@ type LevelRequest struct {
 
 // SetLeveler sets f to decide the level correction of the calls the net tap
 // sees (the same calls: never the echo talkgroup, a parrot, the Bridge or
-// the radio's own ID). Frames go out as they are until the call has
+// the radio's own ID or callsign). Frames go out as they are until the call has
 // LevelSpeechFrames speech frames; f then gets the readings over the call so
 // far and returns a correction in dB (positive raises, 0 leaves the call),
 // which applies to the frames that follow through network.VoiceFrame.GainDb.
@@ -142,17 +195,28 @@ func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
 	e.mu.Unlock()
 }
 
+// LevelStart names a tapped network call at its header, for SetLevelStart.
+type LevelStart struct {
+	Slot int
+	Call uint64 // the mode's call id
+	Mode string // the mode's name (see LevelRequest)
+	Src  string // the talker's callsign (YSF)
+	// SrcID is the talker's DMR or NXDN ID.
+	SrcID uint32
+	TG    uint32
+}
+
 // SetLevelStart sets f to give a tapped network call its correction at the
 // call header, before its first frame, from what the leveler remembers of the
-// talker (src): it returns the correction in dB and true, or false when the
-// talker is not remembered. The call is then leveled from its first frame
+// talker (its callsign on YSF, its ID otherwise): it returns the correction in
+// dB and true, or false when the talker is not remembered. The call is then leveled from its first frame
 // and the leveler's later answers (see SetLeveler) are still asked for, so
 // the call is measured, but a leveler that answers with the same correction
 // keeps it for the whole call. It is asked for the same calls as the leveler
-// (never the radio's own ID). f runs in the endpoint's loop with its lock
+// (never the radio's own ID or callsign). f runs in the endpoint's loop with its lock
 // held: it must return at once, never block and never call the endpoint. A
 // nil f removes it.
-func (e *Endpoint) SetLevelStart(f func(slot int, call uint64, src, tg uint32) (float64, bool)) {
+func (e *Endpoint) SetLevelStart(f func(LevelStart) (float64, bool)) {
 	e.mu.Lock()
 	e.levelStart = f
 	e.mu.Unlock()
@@ -167,7 +231,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
 		return
 	}
-	if id := s.netHdr.SrcID; id != 0 && id == e.radioSrc {
+	if e.radioHeardBack(s.m.Name(), s.netHdr) {
 		return // the radio heard back (a parrot echo), not another station
 	}
 	if s.lvlMeter == nil {
@@ -192,7 +256,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	} else {
 		s.lvlDone = true
 	}
-	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
 		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.levelDb = db

@@ -1,8 +1,14 @@
 package node
 
-import "container/list"
+import (
+	"container/list"
+	"strconv"
 
-// Constants of the per-station level memory of the DMR leveler.
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// Constants of the per-station level memory of the hat leveler.
 const (
 	// HatMemoryMax is how many stations the memory keeps; the least recently
 	// used one goes first.
@@ -12,31 +18,70 @@ const (
 	HatMemoryWeight = 0.3
 )
 
+// The leveler's modes, as HatOther.Mode and the station keys name them. The
+// DMR networks (BrandMeister, TGIF, DMR+) share one ID space.
+const (
+	HatModeDMR  = "dmr"
+	HatModeYSF  = "ysf"
+	HatModeNXDN = "nxdn"
+)
+
+// hatModeOf is the leveler's mode of a mode name: HatModeYSF for the YSF
+// mode, HatModeNXDN for NXDN and HatModeDMR for any other (the DMR networks).
+func hatModeOf(name string) string {
+	switch name {
+	case mode.YSF:
+		return HatModeYSF
+	case mode.NXDN:
+		return HatModeNXDN
+	}
+	return HatModeDMR
+}
+
+// hatStationKey is the memory key of a station of the mode called name: its
+// callsign on YSF (trimmed, upper case, no "/P" or "-7" part), its ID on NXDN
+// and the DMR networks, each behind the mode's prefix so a DMR ID and an NXDN
+// ID with the same digits are two stations. "" when the call names no
+// station.
+func hatStationKey(name, src string, id uint32) string {
+	m := hatModeOf(name)
+	if m == HatModeYSF {
+		if c := rf.StationCall(src); c != "" {
+			return m + ":" + c
+		}
+		return ""
+	}
+	if id == 0 {
+		return ""
+	}
+	return m + ":" + strconv.FormatUint(uint64(id), 10)
+}
+
 // hatMemory remembers the estimated P.56 level (dBov, as the leveler
-// estimates it) of the stations heard, by source DMR ID: an exponential
-// average over their calls. It stores the estimate, not the correction. It
+// estimates it) of the stations heard, by station key (hatStationKey): an
+// exponential average over their calls. It stores the estimate, not the correction. It
 // is in memory only (empty after a restart) and keeps at most HatMemoryMax
 // stations, evicting the least recently used. Not safe for concurrent use:
 // the hatMeter's lock guards it.
 type hatMemory struct {
 	max   int
 	order *list.List // front is the most recently used
-	byID  map[uint32]*list.Element
+	byID  map[string]*list.Element
 }
 
 type hatMemEntry struct {
-	src uint32
+	key string
 	est float64
 }
 
 func newHatMemory(max int) *hatMemory {
-	return &hatMemory{max: max, order: list.New(), byID: map[uint32]*list.Element{}}
+	return &hatMemory{max: max, order: list.New(), byID: map[string]*list.Element{}}
 }
 
-// get is the remembered level of src and whether there is one; it counts as
+// get is the remembered level of key and whether there is one; it counts as
 // a use.
-func (h *hatMemory) get(src uint32) (float64, bool) {
-	el, ok := h.byID[src]
+func (h *hatMemory) get(key string) (float64, bool) {
+	el, ok := h.byID[key]
 	if !ok {
 		return 0, false
 	}
@@ -44,20 +89,20 @@ func (h *hatMemory) get(src uint32) (float64, bool) {
 	return el.Value.(*hatMemEntry).est, true
 }
 
-// update folds the estimate of one more call of src into its remembered level
+// update folds the estimate of one more call of key into its remembered level
 // (the first call sets it).
-func (h *hatMemory) update(src uint32, est float64) {
-	if el, ok := h.byID[src]; ok {
+func (h *hatMemory) update(key string, est float64) {
+	if el, ok := h.byID[key]; ok {
 		e := el.Value.(*hatMemEntry)
 		e.est = (1-HatMemoryWeight)*e.est + HatMemoryWeight*est
 		h.order.MoveToFront(el)
 		return
 	}
-	h.byID[src] = h.order.PushFront(&hatMemEntry{src: src, est: est})
+	h.byID[key] = h.order.PushFront(&hatMemEntry{key: key, est: est})
 	for h.order.Len() > h.max {
 		last := h.order.Back()
 		h.order.Remove(last)
-		delete(h.byID, last.Value.(*hatMemEntry).src)
+		delete(h.byID, last.Value.(*hatMemEntry).key)
 	}
 }
 

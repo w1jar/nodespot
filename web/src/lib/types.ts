@@ -86,8 +86,8 @@ export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastR
 export interface HatResult extends HatGain { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
 /** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
 export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number; /** The median of the speech frames' levels (dB) and P.56 minus it. Absent when the call had no frame above the speech floor. */ medianDb?: number; medianGapDb?: number }
-/** EXPERIMENTAL: one measured call of another station on a DMR network. */
-export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
+/** EXPERIMENTAL: one measured call of another station on a DMR network, YSF or NXDN. */
+export interface HatOther extends HatGain { at: string; /** The call's mode: "dmr", "ysf" or "nxdn". Absent on an older node (DMR). */ mode?: 'dmr' | 'ysf' | 'nxdn'; /** The talker's callsign, on YSF (srcId is 0 there). */ src?: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
 /** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }

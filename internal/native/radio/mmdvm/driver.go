@@ -255,14 +255,28 @@ type Driver struct {
 	hq         [][]byte
 	hatCall    uint64
 	hatDropped atomic.Uint64
+	// hatGain changes the level of the AMBE+2 voice of the YSF or NXDN call
+	// on the air (nil for P25 and with no call); hatCapped is set once the
+	// deep-cut cap was logged for the call.
+	hatGain   *dmr.GainAdjuster
+	hatCapped bool
 
 	// ser is the serial passthrough to the hat's own port (serial.go).
 	ser serialPass
 }
 
 // maxTotalCutDb limits the receive level plus the per-frame correction of a
-// DMR call: deeper cuts fall in the coarse low end of the AMBE gain table.
+// DMR, YSF or NXDN call: deeper cuts fall in the coarse low end of the AMBE gain table.
 const maxTotalCutDb = -24.0
+
+// capCut limits a total level shift to maxTotalCutDb and says whether it did.
+// Past that cut the AMBE gain table is too coarse and quiet frames waver.
+func capCut(db float64) (float64, bool) {
+	if db < maxTotalCutDb {
+		return maxTotalCutDb, true
+	}
+	return db, false
+}
 
 type txSlot struct {
 	call  uint64
@@ -444,6 +458,14 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 			d.queueHatLocked(d.hat.txEnd())
 		}
 		d.hatCall = h.Call
+		d.hatCapped = false
+		d.hatGain = nil
+		if d.hat.codec() == network.CodecAMBE {
+			// YSF and NXDN carry the same AMBE+2 frames as DMR, so the same
+			// gain rewrite levels them. The DMR receive level (VoiceLevelDb)
+			// is a DMR setting: the base shift is 0.
+			d.hatGain = dmr.NewGainShift(0)
+		}
 		d.queueHatLocked(d.hat.txStart(h))
 		return nil
 	}
@@ -476,7 +498,20 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		if d.hatCall == 0 || d.hatCall != f.Call {
 			return ErrNoCall
 		}
-		d.queueHatLocked(d.hat.txVoice(f.Data))
+		data := f.Data
+		if d.hatGain != nil && len(data) == dmr.AMBELen {
+			var a dmr.AMBE
+			copy(a[:], data)
+			shift, capped := capCut(f.GainDb)
+			if capped && !d.hatCapped {
+				d.hatCapped = true
+				d.log.Info("mmdvm: level cut limited", "hat", d.s.Hat, "wantDb", f.GainDb, "limitDb", maxTotalCutDb)
+			}
+			d.hatGain.SetShift(shift)
+			a = d.hatGain.Adjust(a)
+			data = a[:]
+		}
+		d.queueHatLocked(d.hat.txVoice(data))
 		return nil
 	}
 	if len(f.Data) != dmr.AMBELen {
@@ -490,16 +525,11 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
 			if !t.cut {
 				if t.gain != nil {
-					shift := t.baseDb + f.GainDb
-					if shift < maxTotalCutDb {
-						// Past this the AMBE gain table is too coarse and
-						// quiet frames waver.
-						if !t.capped {
-							t.capped = true
-							d.log.Info("mmdvm: level cut limited", "slot", d.slotNumber(i),
-								"wantDb", shift, "limitDb", maxTotalCutDb)
-						}
-						shift = maxTotalCutDb
+					shift, capped := capCut(t.baseDb + f.GainDb)
+					if capped && !t.capped {
+						t.capped = true
+						d.log.Info("mmdvm: level cut limited", "slot", d.slotNumber(i),
+							"wantDb", t.baseDb+f.GainDb, "limitDb", maxTotalCutDb)
 					}
 					t.gain.SetShift(shift)
 					a = t.gain.Adjust(a)

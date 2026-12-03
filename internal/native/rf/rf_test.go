@@ -62,6 +62,7 @@ func (r *fakeRadio) Close() error                          { return nil }
 type fakeMode struct {
 	mode.Mode // nil: the audio path is not used
 	name      string
+	target    *mode.Target // Status's Target
 	codec     network.Codec
 	recv      chan mode.FrameEvent
 	frames    chan bool

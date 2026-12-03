@@ -126,12 +126,20 @@ func (r *tapRF) callPaced(id uint64, n int, amp byte, end, paced bool) {
 }
 
 func hatMeterEngine(t *testing.T, voc vocoder.AMBE, set func(*Config)) (*Engine, *tapRF) {
+	return hatModeEngine(t, voc, "", set)
+}
+
+// hatModeEngine is hatMeterEngine for a modem running hat ("" is DMR).
+func hatModeEngine(t *testing.T, voc vocoder.AMBE, hat string, set func(*Config)) (*Engine, *tapRF) {
 	t.Helper()
 	cfg := quietConfig()
 	if set != nil {
 		set(cfg)
 	}
 	mc := &MMDVMConfig{RXFreqHz: 441000000, LevelerOn: bp(false)} // most tests start with the leveler off
+	if hat != "" {
+		mc.ExperimentalModes, mc.HatMode = true, hat
+	}
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
@@ -1060,26 +1068,26 @@ func TestHatMedianGap(t *testing.T) {
 // HatMemoryMax stations, evicting the least recently used, and clears.
 func TestHatMemory(t *testing.T) {
 	h := newHatMemory(3)
-	if _, ok := h.get(1); ok || h.len() != 0 {
+	if _, ok := h.get(dmrKey(1)); ok || h.len() != 0 {
 		t.Fatal("not empty")
 	}
-	h.update(1, -30)
-	if v, _ := h.get(1); v != -30 {
+	h.update(dmrKey(1), -30)
+	if v, _ := h.get(dmrKey(1)); v != -30 {
 		t.Errorf("first call sets the level: %v", v)
 	}
-	h.update(1, -40)
-	if v, _ := h.get(1); math.Abs(v-(-33)) > 1e-9 { // 0.7*-30 + 0.3*-40
+	h.update(dmrKey(1), -40)
+	if v, _ := h.get(dmrKey(1)); math.Abs(v-(-33)) > 1e-9 { // 0.7*-30 + 0.3*-40
 		t.Errorf("average %v, want -33", v)
 	}
-	h.update(2, -20)
-	h.update(3, -20)
-	h.get(1) // 1 is the most recently used; 2 the least
-	h.update(4, -20)
-	if _, ok := h.get(2); ok || h.len() != 3 {
+	h.update(dmrKey(2), -20)
+	h.update(dmrKey(3), -20)
+	h.get(dmrKey(1)) // 1 is the most recently used; 2 the least
+	h.update(dmrKey(4), -20)
+	if _, ok := h.get(dmrKey(2)); ok || h.len() != 3 {
 		t.Errorf("the least recently used station was not evicted (len %d)", h.len())
 	}
 	for _, id := range []uint32{1, 3, 4} {
-		if _, ok := h.get(id); !ok {
+		if _, ok := h.get(dmrKey(id)); !ok {
 			t.Errorf("station %d evicted", id)
 		}
 	}
@@ -1087,7 +1095,7 @@ func TestHatMemory(t *testing.T) {
 	if h.len() != 0 {
 		t.Error("clear left stations")
 	}
-	if _, ok := h.get(1); ok {
+	if _, ok := h.get(dmrKey(1)); ok {
 		t.Error("a cleared station is remembered")
 	}
 	if HatMemoryMax != 500 {
@@ -1095,10 +1103,13 @@ func TestHatMemory(t *testing.T) {
 	}
 }
 
+// dmrKey is the memory key of a DMR station.
+func dmrKey(id uint32) string { return hatStationKey("", "", id) }
+
 func memGet(m *hatMeter, src uint32) (float64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.mem.get(src)
+	return m.mem.get(dmrKey(src))
 }
 
 // A station's call that reached the first decision enters the memory when it
@@ -1111,7 +1122,7 @@ func TestLevelerMemoryFlow(t *testing.T) {
 	m.setMemory(true)
 	r.tg = 91
 	const src = 1234567
-	if _, ok := m.levelStart(2, 1, src, 91); ok {
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 1, SrcID: src, TG: 91}); ok {
 		t.Fatal("an unknown station was leveled at the header")
 	}
 	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: src, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
@@ -1127,7 +1138,7 @@ func TestLevelerMemoryFlow(t *testing.T) {
 		t.Errorf("snapshot %+v / %+v", h, h.Others[0])
 	}
 	// The next call: corrected at the header, and the leveler's answers hold it.
-	if got, ok := m.levelStart(2, 2, src, 91); !ok || math.Abs(got+8) > 1e-9 {
+	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, SrcID: src, TG: 91}); !ok || math.Abs(got+8) > 1e-9 {
 		t.Fatalf("header: %v %v, want -8", got, ok)
 	}
 	req.Call, req.ActivePowDb = 2, -50-HatDefaultGapDb // reads far quieter now
@@ -1149,7 +1160,7 @@ func TestLevelerMemoryFlow(t *testing.T) {
 	if h := e.HatForget(); h.MemoryStations != 0 {
 		t.Errorf("after forget: %d stations", h.MemoryStations)
 	}
-	if _, ok := m.levelStart(2, 3, src, 91); ok {
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 3, SrcID: src, TG: 91}); ok {
 		t.Error("a forgotten station was leveled at the header")
 	}
 }
@@ -1173,7 +1184,7 @@ func TestLevelerMemoryOnlyLeveledCalls(t *testing.T) {
 	m.level(rf.LevelRequest{Slot: 2, Call: 3, SrcID: 4003, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames})
 	r.netCall(3, 4003, 999, 100, 20)
 	othersCallsN(t, e, 2)
-	if _, ok := m.levelStart(2, 4, 4003, 91); ok {
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 4, SrcID: 4003, TG: 91}); ok {
 		t.Error("memory off: leveled at the header")
 	}
 	m.setMemory(true)
@@ -1203,15 +1214,15 @@ func TestLevelerMemoryHeaderRules(t *testing.T) {
 	for i, c := range []struct{ est, want float64 }{{-38, 0}, {-36, 0}, {-26, -12}, {0, -24}, {-44, 6}, {-48, 6}, {-50, 6}, {-55, 0}, {-70, 0}} {
 		src := uint32(100 + i)
 		m.mu.Lock()
-		m.mem.update(src, c.est)
+		m.mem.update(dmrKey(src), c.est)
 		m.mu.Unlock()
-		got, ok := m.levelStart(2, uint64(i+1), src, 91)
+		got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: uint64(i + 1), SrcID: src, TG: 91})
 		if !ok || math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("est %v: %v %v, want %v", c.est, got, ok, c.want)
 		}
 	}
 	m.setLeveler(false)
-	if _, ok := m.levelStart(2, 50, 100, 91); ok {
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 50, SrcID: 100, TG: 91}); ok {
 		t.Error("leveler off: leveled at the header")
 	}
 }
@@ -1231,5 +1242,175 @@ func TestHatLevelerMemorySetting(t *testing.T) {
 	}
 	if !sameWiring(a, b) {
 		t.Error("the memory setting needs no modem reopen")
+	}
+}
+
+// A DMR ID, an NXDN ID and a YSF callsign never share a memory key, and a
+// callsign is the same station with a portable or SSID part, any case.
+func TestHatStationKeys(t *testing.T) {
+	d, n := hatStationKey(mode.BM, "", 1234), hatStationKey(mode.NXDN, "", 1234)
+	if d == n || d != hatStationKey(mode.TGIF, "", 1234) || d != hatStationKey("", "", 1234) {
+		t.Errorf("DMR %q, NXDN %q", d, n)
+	}
+	y := hatStationKey(mode.YSF, "N1CALL", 0)
+	for _, c := range []string{"n1call", " N1CALL ", "N1CALL-7", "N1CALL/P", "n1call/m"} {
+		if got := hatStationKey(mode.YSF, c, 0); got != y {
+			t.Errorf("%q: key %q, want %q", c, got, y)
+		}
+	}
+	if y == hatStationKey(mode.YSF, "N0CALL", 0) || y == d || y == n {
+		t.Errorf("YSF key %q collides", y)
+	}
+	if k := hatStationKey(mode.YSF, "  ", 99); k != "" {
+		t.Errorf("a YSF call with no callsign has key %q", k)
+	}
+	if k := hatStationKey(mode.NXDN, "N1CALL", 0); k != "" {
+		t.Errorf("an NXDN call with no ID has key %q", k)
+	}
+}
+
+// One memory holds every mode's stations under the shared 500 cap, and clear
+// forgets them all.
+func TestHatMemoryAcrossModes(t *testing.T) {
+	h := newHatMemory(3)
+	d, n, y := hatStationKey(mode.BM, "", 1234), hatStationKey(mode.NXDN, "", 1234), hatStationKey(mode.YSF, "N1CALL", 0)
+	h.update(d, -30)
+	h.update(n, -40)
+	h.update(y, -20)
+	if h.len() != 3 {
+		t.Fatalf("%d stations, want 3 (a DMR and an NXDN ID with the same digits are two)", h.len())
+	}
+	for k, want := range map[string]float64{d: -30, n: -40, y: -20} {
+		if v, ok := h.get(k); !ok || v != want {
+			t.Errorf("%q: %v %v, want %v", k, v, ok, want)
+		}
+	}
+	h.update(hatStationKey(mode.NXDN, "", 5), -10) // evicts the least recently used, whatever its mode
+	if h.len() != 3 {
+		t.Errorf("%d stations over the cap", h.len())
+	}
+	h.clear()
+	if h.len() != 0 {
+		t.Error("clear left stations")
+	}
+}
+
+// A YSF or NXDN hat has the meter, the leveler and the memory; a P25 hat
+// (transcoded) has none.
+func TestHatMeterOnYSFAndNXDNHats(t *testing.T) {
+	for hat, want := range map[string]bool{HatYSF: true, HatNXDN: true, HatP25: false} {
+		e, _ := hatModeEngine(t, &toneAMBE{}, hat, nil)
+		if got := e.HatLevelNow() != nil; got != want {
+			t.Errorf("%s hat: level check %v, want %v", hat, got, want)
+		}
+	}
+}
+
+// A YSF call is leveled and remembered by callsign, and the next call of the
+// same station (any case, with a suffix) is corrected from its header; an NXDN
+// call with a DMR-looking ID of the same digits is another station. The
+// snapshot names each call's mode and the YSF callsign, and forgetting empties
+// everything.
+func TestLevelerYSFAndNXDNFlow(t *testing.T) {
+	e, r := hatModeEngine(t, &toneAMBE{}, HatYSF, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	call := func(ev rf.NetTapEvent, n int) {
+		for i := range n {
+			for len(m.netJobs) > hatQueue/2 {
+				time.Sleep(time.Millisecond)
+			}
+			ev.Frame = [7]byte{20, byte(i >> 8), byte(i)}
+			f(ev)
+		}
+		ev.End = true
+		f(ev)
+	}
+	ysfCall := func(id uint64, src string) rf.NetTapEvent {
+		return rf.NetTapEvent{Slot: 2, Call: id, Mode: mode.YSF, Src: src}
+	}
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 1, Mode: mode.YSF, Src: "N1CALL-7"}); ok {
+		t.Fatal("an unknown YSF station was leveled at the header")
+	}
+	req := rf.LevelRequest{Slot: 2, Call: 1, Mode: mode.YSF, Src: "N1CALL-7", ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+	if got := m.level(req); math.Abs(got+8) > 1e-9 {
+		t.Fatalf("first YSF call: %v, want -8", got)
+	}
+	call(ysfCall(1, "N1CALL-7"), 100)
+	othersCallsN(t, e, 1)
+	if o := e.HatLevelNow().Others[0]; o.Mode != HatModeYSF || o.Src != "N1CALL-7" || o.SrcID != 0 || o.LevelDb != -8 {
+		t.Errorf("other %+v", o)
+	}
+	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, Mode: mode.YSF, Src: "n1call/p"}); !ok || math.Abs(got+8) > 1e-9 {
+		t.Errorf("same YSF station, other spelling: %v %v, want -8 from memory", got, ok)
+	}
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 3, Mode: mode.NXDN, SrcID: 1234}); ok {
+		t.Error("an NXDN ID was taken for a YSF callsign")
+	}
+	// An NXDN call is remembered under its own prefix.
+	req = rf.LevelRequest{Slot: 2, Call: 4, Mode: mode.NXDN, SrcID: 1234, TG: 2002, ActivePowDb: -26 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+	if got := m.level(req); got >= 0 {
+		t.Fatalf("a loud NXDN call: %v, want a cut", got)
+	}
+	call(rf.NetTapEvent{Slot: 2, Call: 4, Mode: mode.NXDN, SrcID: 1234, TG: 2002}, 100)
+	othersCallsN(t, e, 2)
+	if h := e.HatLevelNow(); h.MemoryStations != 2 || h.Others[0].Mode != HatModeNXDN || h.Others[0].SrcID != 1234 {
+		t.Errorf("snapshot %d stations, other %+v", h.MemoryStations, h.Others[0])
+	}
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 5, Mode: mode.BM, SrcID: 1234, TG: 91}); ok {
+		t.Error("a DMR ID was taken for an NXDN ID")
+	}
+	if h := e.HatForget(); h.MemoryStations != 0 {
+		t.Errorf("after forget: %d stations", h.MemoryStations)
+	}
+	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 6, Mode: mode.YSF, Src: "N1CALL"}); ok {
+		t.Error("a forgotten YSF station was leveled at the header")
+	}
+}
+
+// The node's own callsign on YSF and its own NXDN ID are not other stations:
+// not measured, not leveled, not remembered.
+func TestLevelerSkipsOwnYSFCallsignAndNXDNID(t *testing.T) {
+	e, r := hatModeEngine(t, &toneAMBE{}, HatNXDN, func(c *Config) { c.Station.NXDNID = 4321 })
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	for _, ev := range []rf.NetTapEvent{
+		{Slot: 2, Call: 1, Mode: mode.YSF, Src: "n0call-1"}, // the station's callsign is N0CALL
+		{Slot: 2, Call: 2, Mode: mode.NXDN, SrcID: 4321, TG: 2002},
+	} {
+		req := rf.LevelRequest{Slot: 2, Call: ev.Call, Mode: ev.Mode, Src: ev.Src, SrcID: ev.SrcID, ActivePowDb: -26 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+		if got := m.level(req); got != 0 {
+			t.Errorf("%s: own call leveled by %v", ev.Mode, got)
+		}
+		if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: ev.Call, Mode: ev.Mode, Src: ev.Src, SrcID: ev.SrcID}); ok {
+			t.Errorf("%s: own call leveled at the header", ev.Mode)
+		}
+		for i := range 100 {
+			for len(m.netJobs) > hatQueue/2 {
+				time.Sleep(time.Millisecond)
+			}
+			ev.Frame = [7]byte{20, byte(i >> 8), byte(i)}
+			f(ev)
+		}
+		ev.End = true
+		f(ev)
+	}
+	// An echo marked by the endpoint is skipped the same way.
+	for i := range 100 {
+		f(rf.NetTapEvent{Slot: 2, Call: 3, Mode: mode.YSF, Src: "N2CALL", Echo: true, Frame: [7]byte{20, 0, byte(i)}})
+	}
+	f(rf.NetTapEvent{Slot: 2, Call: 3, Mode: mode.YSF, Src: "N2CALL", Echo: true, End: true})
+	hatWait(t, "the worker to take every event", func() bool { return len(m.netJobs) == 0 })
+	time.Sleep(100 * time.Millisecond) // the last event is being handled
+	if h := e.HatLevelNow(); h.OthersCalls != 0 || h.MemoryStations != 0 {
+		t.Errorf("%d calls, %d stations: own calls were measured", h.OthersCalls, h.MemoryStations)
 	}
 }

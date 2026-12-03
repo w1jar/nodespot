@@ -14,10 +14,11 @@ import (
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
-// Level check for a DMR radio on an MMDVM hat.
+// Level check for a DMR, YSF or NXDN radio on an MMDVM hat.
 //
 // A DMR radio's AMBE frames pass to BrandMeister, TGIF, DMR+, YSF and NXDN
-// untouched, so the node cannot level them (ASL, EchoLink, P25 and M17 are
+// untouched (and so do a YSF or NXDN hat's own frames), so the node cannot
+// level them (ASL, EchoLink, P25 and M17 are
 // decoded by rf.Bridge, whose AGC levels them). To tell the user whether the
 // radio's mic gain is right, the node decodes a copy of every RF frame with
 // the software AMBE vocoder, purely to measure the ITU-T P.56 speech level,
@@ -34,21 +35,26 @@ import (
 //
 // Other stations are measured the same way, from the other direction: the RF
 // endpoint copies the frames of the calls a DMR network (BrandMeister, TGIF,
-// DMR+) sends to the radio (rf.Endpoint.SetNetTap) into a second bounded
-// queue, and the same worker decodes them. Calls the node encoded itself
-// (the Bridge, announcements, test tones), the Parrot's replay, calls to the
-// echo talkgroup or a parrot target, and calls from the radio's own source ID
-// never reach the tap, or are dropped here, so the median of those calls
-// (othersDb) is other people's radios only. It is shown for comparison and
+// DMR+) sends to a DMR hat, or the YSF or NXDN mode sends to a YSF or NXDN
+// hat (rf.Endpoint.SetNetTap), into a second bounded queue, and the same
+// worker decodes them. YSF, NXDN and DMR frames are the same 49-bit AMBE+2
+// frames, so one meter reads them all. Calls the node encoded itself (the
+// Bridge, announcements, test tones), the Parrot's replay, calls to the echo
+// talkgroup or a parrot target (the YSF parrot reflector, NXDN talkgroup 10),
+// and calls from the radio's own source ID or callsign, or the station's own
+// callsign or NXDN ID, never reach the tap, or are dropped here, so the median
+// of those calls (othersDb) is other people's radios only. It is shown for comparison and
 // drives nothing: hot radios bias it, so the target stays fixed.
 //
-// The DMR leveler (an option, MMDVMConfig.LevelerOn) evens out those same
-// calls on their way to the hat. The RF endpoint reads the gain index level of
+// The leveler (an option, MMDVMConfig.LevelerOn) evens out those same
+// calls on their way to the hat: DMR, YSF and NXDN calls alike (P25 is
+// transcoded by the node and not leveled here). The RF endpoint reads the gain index level of
 // each call's speech frames (not erasure, tone or silence frames, nor frames
 // below dmr.SpeechFloorDb; rf.Endpoint.SetLeveler). After rf.LevelSpeechFrames
 // of them (about 1 s) it asks hatMeter.level for a correction, and applies it
 // to the frames that follow through the modem driver's single gain adjuster
-// (network.VoiceFrame.GainDb, added to the DMR receive level). It asks once
+// (network.VoiceFrame.GainDb, added to the DMR receive level; a YSF or NXDN
+// hat has its own adjuster with no receive level). It asks once
 // more after rf.LevelSettleFrames (about 3 s), and the answer then holds for
 // the rest of the call, so the level does not drift. The first decision may
 // cut but not raise; a raise needs HatLevelBoostFrames speech frames, and the
@@ -56,9 +62,10 @@ import (
 // when the new target differs by that much.
 //
 // With the station memory on (MMDVMConfig.LevelerMemoryOn, the default) the
-// node also remembers each station's estimated level by its DMR ID (an
-// exponential average over its calls, in memory only, at most HatMemoryMax
-// stations). A call from a remembered station is leveled from its very first
+// node also remembers each station's estimated level by its DMR ID, its YSF
+// callsign or its NXDN ID, each under the mode's own prefix (an exponential
+// average over its calls, in memory only, at most HatMemoryMax stations in
+// all). A call from a remembered station is leveled from its very first
 // frame, from the header, and keeps that correction for the whole call; the
 // call is still measured and its estimate joins the memory when it ends.
 // Unknown stations decide, refine and lock as above.
@@ -185,12 +192,17 @@ type HatGain struct {
 
 // HatOther is one call of another station that was measured.
 type HatOther struct {
-	At        time.Time `json:"at"`
-	SrcID     uint32    `json:"srcId"`
-	TG        uint32    `json:"tg"`
-	P56Db     float64   `json:"p56Db"`
-	SpeechSec float64   `json:"speechSec"`
-	// LevelDb is the correction the DMR leveler applied to the call, dB (0
+	At time.Time `json:"at"`
+	// Mode is HatModeDMR, HatModeYSF or HatModeNXDN, the mode of the call.
+	Mode string `json:"mode"`
+	// Src is the talker's callsign as the network sent it, on YSF (where
+	// SrcID is 0).
+	Src       string  `json:"src,omitempty"`
+	SrcID     uint32  `json:"srcId"`
+	TG        uint32  `json:"tg"`
+	P56Db     float64 `json:"p56Db"`
+	SpeechSec float64 `json:"speechSec"`
+	// LevelDb is the correction the leveler applied to the call, dB (0
 	// when it was off, the call was within the deadband, or it was too short).
 	LevelDb float64 `json:"levelDb"`
 	// FromMemory is set when the correction came from the station memory
@@ -302,7 +314,7 @@ type HatLevel struct {
 	OthersDb float64 `json:"othersDb"`
 	// OthersCalls is how many calls the median covers (at most HatRefN).
 	OthersCalls int `json:"othersCalls"`
-	// LevelerOn is whether the DMR leveler is on.
+	// LevelerOn is whether the leveler is on.
 	LevelerOn bool `json:"levelerOn"`
 	// MemoryOn is whether the leveler remembers each station's level
 	// (mmdvm.levelerMemoryOn), and MemoryStations how many it remembers now.
@@ -339,6 +351,7 @@ type hatRaw struct {
 // hatOtherRaw is a measured call of another station.
 type hatOtherRaw struct {
 	at              time.Time
+	mode, call      string
 	src, tg         uint32
 	p56Db, speechSc float64
 	levelDb         float64
@@ -364,6 +377,8 @@ type hatCall struct {
 	skip         bool // an excluded call: not decoded, not kept
 	slot         int
 	src, tg      uint32
+	mode, from   string        // the leveler's mode (HatMode*) and the YSF callsign as sent
+	key          string        // the station's memory key ("" for none)
 	gm           dmr.GainMeter // the experimental gain index reading
 }
 
@@ -381,9 +396,11 @@ type hatMeter struct {
 	others  []hatOtherRaw // oldest first, at most HatGapN
 	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
-	lvlOn   bool                // the DMR leveler is on
+	lvlOn   bool                // the leveler is on
 	memOn   bool                // the leveler remembers stations
 	mem     *hatMemory          // the stations' remembered levels
+	ownCall string              // the station's own callsign (StationCall), "" unset
+	ownNXDN uint32              // the station's own NXDN ID, 0 unset
 	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
 
 	// Worker state (only the worker goroutine touches these).
@@ -493,8 +510,11 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		}
 		// A call from the radio's own ID is the radio heard back (a parrot
 		// echo): not another station.
+		// A call from the node itself (its callsign or NXDN ID) is not another
+		// station either.
 		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
-			skip: ev.SrcID != 0 && ev.SrcID == ev.RadioID, src: ev.SrcID, tg: ev.TG, slot: ev.Slot}
+			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID),
+			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
 		m.netCalls[ev.Slot] = c
 	}
 	c.last = now
@@ -580,7 +600,7 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 		levelDb, fromMem = r.db, r.mem
 	}
 	m.mu.Unlock()
-	m.addOther(hatOtherRaw{at: now, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
+	m.addOther(hatOtherRaw{at: now, mode: c.mode, call: c.from, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
 		levelDb: levelDb, fromMemory: fromMem, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
 }
@@ -629,6 +649,34 @@ func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Unlock()
 }
 
+// setOwn sets the station's own callsign and NXDN ID: a YSF call from that
+// callsign, or an NXDN call from that ID, is the node's own and is not
+// leveled nor measured as another station's. It applies from the next call.
+func (m *hatMeter) setOwn(call string, nxdnID uint32) {
+	m.mu.Lock()
+	m.ownCall, m.ownNXDN = rf.StationCall(call), nxdnID
+	m.mu.Unlock()
+}
+
+// own reports whether a network call of the mode called name from src or id
+// is the station's own (see setOwn).
+func (m *hatMeter) own(name, src string, id uint32) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.ownLocked(name, src, id)
+}
+
+// ownLocked is own with mu held.
+func (m *hatMeter) ownLocked(name, src string, id uint32) bool {
+	switch hatModeOf(name) {
+	case HatModeYSF:
+		return m.ownCall != "" && rf.StationCall(src) == m.ownCall
+	case HatModeNXDN:
+		return m.ownNXDN != 0 && id == m.ownNXDN
+	}
+	return false
+}
+
 // setMemory turns the station memory on or off. It applies from the next
 // call; the memory itself is kept while it is off.
 func (m *hatMeter) setMemory(on bool) {
@@ -652,8 +700,8 @@ func (m *hatMeter) forget() int {
 func (m *hatMeter) remember(c *hatCall) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if r := m.lvl[c.slot]; m.lvlOn && m.memOn && c.src != 0 && r.call == c.call && r.has {
-		m.mem.update(c.src, r.est)
+	if r := m.lvl[c.slot]; m.lvlOn && m.memOn && c.key != "" && r.call == c.call && r.has {
+		m.mem.update(c.key, r.est)
 	}
 }
 
@@ -663,19 +711,20 @@ func (m *hatMeter) remember(c *hatCall) {
 // raised below the floor, a raise allowed at once), and true; false for an
 // unknown station, with the leveler or the memory off. It runs in the
 // endpoint's loop and must never block.
-func (m *hatMeter) levelStart(slot int, call uint64, src, tg uint32) (float64, bool) {
+func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.lvlOn || !m.memOn || src == 0 {
+	key := hatStationKey(l.Mode, l.Src, l.SrcID)
+	if !m.lvlOn || !m.memOn || key == "" || m.ownLocked(l.Mode, l.Src, l.SrcID) {
 		return 0, false
 	}
-	est, ok := m.mem.get(src)
+	est, ok := m.mem.get(key)
 	if !ok {
 		return 0, false
 	}
 	corr := levelCorrection(est, HatLevelBoostFrames)
-	m.lvl[slot] = hatLevelRec{call: call, db: corr, mem: true}
-	m.e.log.Info("hat leveler", "slot", slot, "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
+	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true}
+	m.e.log.Info("hat leveler", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
 	return corr, true
 }
 
@@ -751,7 +800,7 @@ func levelRefine(first, target float64) float64 {
 func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.lvlOn {
+	if !m.lvlOn || m.ownLocked(r.Mode, r.Src, r.SrcID) {
 		return 0
 	}
 	est, by := m.levelEstimateLocked(r)
@@ -768,7 +817,7 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	if again {
 		corr = levelRefine(rec.db, corr)
 	}
-	m.e.log.Info("hat leveler", "slot", r.Slot, "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
+	m.e.log.Info("hat leveler", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
 	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true}
 	return corr
 }
@@ -847,25 +896,26 @@ func (m *hatMeter) snapshot() HatLevel {
 	h.MedianGapStats = gapSummary(ownMed, otherMed)
 	for i := len(others) - 1; i >= 0 && len(h.Others) < HatOthersN; i-- {
 		o := others[i]
-		h.Others = append(h.Others, HatOther{At: o.at, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), FromMemory: o.fromMemory, HatGain: o.gain.rounded()})
+		h.Others = append(h.Others, HatOther{At: o.at, Mode: o.mode, Src: o.call, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), FromMemory: o.fromMemory, HatGain: o.gain.rounded()})
 	}
 	return h
 }
 
 // ---- Engine ----
 
-// HatTuneMessage is why the guided test does not run on a DMR hat.
+// HatTuneMessage is why the guided test does not run on a hat.
 const HatTuneMessage = "The guided test records from a sound card, and a hat has none. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
 
 // initHatMeter links the meter to the RF endpoint. Called from New.
 func (e *Engine) initHatMeter() {
 	t, ok := e.o.RF.(interface{ SetTap(func(rf.TapEvent)) })
-	if !ok || !e.dmrHat() {
+	if !ok || !e.leveledHat() {
 		return
 	}
 	e.hatLvl = newHatMeter(e)
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
+	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)
@@ -875,11 +925,17 @@ func (e *Engine) initHatMeter() {
 			l.SetLeveler(e.hatLvl.level)
 		}
 		if l, ok := e.o.RF.(interface {
-			SetLevelStart(func(int, uint64, uint32, uint32) (float64, bool))
+			SetLevelStart(func(rf.LevelStart) (float64, bool))
 		}); ok {
 			l.SetLevelStart(e.hatLvl.levelStart)
 		}
 	}
+}
+
+// leveledHat is true when the modem runs a mode whose frames the level check
+// and the leveler read: DMR, YSF or NXDN (all AMBE+2). P25 is IMBE.
+func (e *Engine) leveledHat() bool {
+	return e.dmrHat() || e.o.ModemConfig.HatMode == HatYSF || e.o.ModemConfig.HatMode == HatNXDN
 }
 
 // startHatMeter starts the decoding goroutine. Called from Start.
@@ -899,7 +955,7 @@ func (e *Engine) startHatMeter() {
 // the node levels to, -25 by default) minus the fixed target of the check
 // (HatDefaultRefDb), so a radio at the target reaches the mode at the RX
 // target and the mode's audio reaches the radio at the target. 0 without a
-// DMR hat level check. Called with mu.
+// hat level check. Called with mu.
 func (e *Engine) hatOffsetLocked() float64 {
 	if e.hatLvl == nil {
 		return 0
@@ -940,7 +996,7 @@ func (e *Engine) hatLevelLocked() *HatLevel {
 	return &h
 }
 
-// hatTrendLocked is the trend of the check, "" without a DMR hat. Called with mu.
+// hatTrendLocked is the trend of the check, "" without a leveled hat. Called with mu.
 func (e *Engine) hatTrendLocked() string {
 	if e.hatLvl == nil {
 		return ""
@@ -949,7 +1005,7 @@ func (e *Engine) hatTrendLocked() string {
 }
 
 // HatForget empties the leveler's station memory and returns the check's
-// state; nil when the node has no DMR hat.
+// state; nil when the node has no DMR, YSF or NXDN hat.
 func (e *Engine) HatForget() *HatLevel {
 	if e.hatLvl == nil {
 		return nil
@@ -958,7 +1014,7 @@ func (e *Engine) HatForget() *HatLevel {
 	return e.HatLevelNow()
 }
 
-// HatLevelNow is the level check's state, nil when the node has no DMR hat.
+// HatLevelNow is the level check's state, nil when the node has no DMR, YSF or NXDN hat.
 func (e *Engine) HatLevelNow() *HatLevel {
 	if e.hatLvl == nil {
 		return nil

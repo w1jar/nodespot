@@ -268,12 +268,15 @@ type Endpoint struct {
 	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
 	netTap   func(NetTapEvent)
 	radioSrc uint32
+	// radioCall is the StationCall of the radio's last RF call's callsign
+	// ("" when none yet), the radioSrc of YSF.
+	radioCall string
 	// leveler decides the level correction of tapped network calls (see
 	// SetLeveler).
 	leveler func(LevelRequest) float64
 	// levelStart gives the correction of a call at its header from what is
 	// remembered of its station (see SetLevelStart).
-	levelStart func(slot int, call uint64, src, tg uint32) (float64, bool)
+	levelStart func(LevelStart) (float64, bool)
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -716,6 +719,9 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	if src != 0 {
 		e.radioSrc = src
 	}
+	if c := StationCall(h.Src); c != "" {
+		e.radioCall = c
+	}
 	if s.m == nil {
 		// No mode is selected: show the talker, send nothing.
 		s.rfNet, s.rfBare = false, true
@@ -866,8 +872,9 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
-	if s.netTapOn && e.leveler != nil && e.levelStart != nil && src != 0 && src != e.radioSrc && e.cfg.Codec == network.CodecAMBE {
-		if db, ok := e.levelStart(s.n, call, src, h.TG); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
+	if s.netTapOn && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
+		levelKnown(s.m.Name(), h) && !e.radioHeardBack(s.m.Name(), h) {
+		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: src, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
 			s.levelDb = db
 		}
 	}
@@ -904,7 +911,8 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		return
 	}
 	if s.netTapOn && !s.netCut && e.netTap != nil {
-		ev := NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc}
+		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG,
+			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m.Name(), s.netHdr)}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
 		e.levelFrame(s, data)
