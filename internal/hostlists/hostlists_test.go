@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -458,5 +459,45 @@ func TestLookupFile(t *testing.T) {
 		if _, ok := LookupFile(dir, c[0], c[1]); ok {
 			t.Errorf("%v found", c)
 		}
+	}
+}
+
+// The node daemon runs as another user: under the service's umask (0027) the
+// folder must still be 0755 and the lists 0644, also for a folder that an
+// earlier version created 0750. Not parallel: it changes the process umask.
+func TestPermissionsUnderRestrictiveUmask(t *testing.T) {
+	old := syscall.Umask(0o027)
+	defer syscall.Umask(old)
+	s := &srv{}
+	ts := httptest.NewServer(s.handler(t))
+	defer ts.Close()
+	dir := filepath.Join(t.TempDir(), "hostlists")
+	if err := os.Mkdir(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	m := New(Options{Dir: dir, Version: "9.9", Settings: set{SettingBaseURL: ts.URL + "/dl"}})
+	if err := m.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Fatalf("folder: %v %v", fi, err)
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, e := range ents {
+		if e.Name() == metaName {
+			continue
+		}
+		fi, err := e.Info()
+		if err != nil || fi.Mode().Perm() != 0o644 {
+			t.Fatalf("%s: %v %v", e.Name(), fi, err)
+		}
+		n++
+	}
+	if n == 0 {
+		t.Fatal("no list files written")
 	}
 }

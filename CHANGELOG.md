@@ -12,6 +12,9 @@ Release notes are taken from the section of the tag being released
 - The dial prefix setting is removed from the dial plan, the web app and the API. A saved plan with `prefixes` loads and the prefixes are dropped at the next save; a radio that dialed 712345 now dials 12345. On an analog radio the DTMF numbers lose the prefix too (`*12345#`, `*1997#`, `*91#`).
 - Known issues: M17 reflectors whose names give the same keypad digits cannot be told apart from a radio; link them from the web app (docs/KNOWN_ISSUES.md).
 
+### Fixed
+- The node could not read the downloaded host lists (the folder was created without access for other users), so reflectors dialed from the radio were reported as not in the list, and talkgroup names and BrandMeister master detection failed. The folder is now world-readable, and an upgrade repairs an existing one.
+
 ## [1.1.4] - 2026-12-02
 
 ### Changed
