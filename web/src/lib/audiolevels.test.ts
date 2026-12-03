@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, withOffsets } from './audiolevels.ts';
+import { FIXED_LEVEL_HINT, automaticText, clearedText, linkedNotice, parrotAvailable, parseCleared, replacementText, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, withOffsets } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -69,4 +69,42 @@ test('dirty compares the offsets only', () => {
   assert.equal(offsetsDirty({}, { rx: 0, tx: 0 }), false);
   assert.equal(offsetsDirty({}, { rx: 1, tx: 0 }), true);
   assert.equal(offsetsDirty({ txLevelDb: -1 }, { rx: 0, tx: 0 }), true);
+});
+
+test('the replacement text lists what the node picks by mode', () => {
+  assert.equal(replacementText({ rxAgcTargetDb: -25 }, 'rx'), 'Your -25 dBFS is replaced by: -25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink.');
+  assert.equal(replacementText({ txAgcTargetDb: -20 }, 'tx'), 'Your -20 dBFS is replaced by: -25 in every mode.');
+  assert.equal(replacementText({}, 'rx'), '');
+});
+
+test('the replacement text includes the offset and joins equal targets', () => {
+  assert.equal(automaticText('rx', { rxLevelDb: 3 }), '-22 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -19 on ASL and EchoLink.');
+  assert.equal(automaticText('rx', { rxLevelDb: -3 }), '-28 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -25 on ASL and EchoLink.');
+  assert.equal(automaticText('tx', { txLevelDb: 2 }), '-23 in every mode.');
+});
+
+test('cleared targets survive storage and restore the exact value', () => {
+  assert.deepEqual(parseCleared('{"rx":-25,"tx":-18.5}'), { rx: -25, tx: -18.5 });
+  assert.deepEqual(parseCleared('{"rx":0,"tx":"x"}'), {});
+  for (const v of [null, undefined, '', 'nope']) assert.deepEqual(parseCleared(v), {});
+  assert.deepEqual(restoreOverride({ hangMs: 1 }, 'tx', -18.5), { hangMs: 1, txAgcTargetDb: -18.5 });
+  assert.deepEqual(restoreOverride(clearOverride({ rxAgcTargetDb: -25 }, 'rx'), 'rx', -25), { rxAgcTargetDb: -25 });
+  assert.equal(clearedText(-25), 'The Audio tab target of -25 dBFS is cleared.');
+  assert.match(FIXED_LEVEL_HINT, /Audio tab/);
+});
+
+test('the linked notice shows only while linked', () => {
+  assert.equal(linkedNotice('bm', 'connected', 'BrandMeister', ['TG 91']), "You're linked to BrandMeister TG 91. Level changes apply to this link at once. To try levels without an audience, disconnect or switch to the Parrot.");
+  assert.match(linkedNotice('ysf', 'connecting', 'YSF', ['A', 'B']), /^You're linked to YSF A, B\./);
+  assert.equal(linkedNotice('', 'connected', 'X', ['1']), '');
+  assert.equal(linkedNotice('bm', 'idle', 'BrandMeister', ['91']), '');
+  assert.equal(linkedNotice('bm', 'connected', 'BrandMeister', []), '');
+  assert.equal(linkedNotice('echotest', 'connected', 'Parrot', ['']), '');
+});
+
+test('the Parrot is available when the node lists it as ready', () => {
+  assert.equal(parrotAvailable([{ name: 'echotest', configured: true }]), true);
+  assert.equal(parrotAvailable([{ name: 'echotest', configured: false }]), false);
+  assert.equal(parrotAvailable([{ name: 'bm', configured: true }]), false);
+  assert.equal(parrotAvailable(undefined), false);
 });

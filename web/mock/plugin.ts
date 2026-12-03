@@ -186,6 +186,8 @@ const enrich = <T extends { callsign: string; name: string; place: string; id?: 
 // MOCK_TALKER=remote keeps a talker on the active mode (the ID-only one on BrandMeister); MOCK_TALKER=local keys the
 // local station (radio.rxActive). Unset: a talker for 8 s of every 30 s.
 const mockTalker = process.env.MOCK_TALKER ?? '';
+/** MOCK_RX=1: the radio is receiving all the time (the live level bars move and cos is set). */
+const mockRx = process.env.MOCK_RX === '1';
 
 // The EchoLink directory: loaded while EchoLink is the active mode (it logs in then), or always with MOCK_ECHO_DIR=1.
 const ECHO_DIR = [
@@ -227,11 +229,11 @@ const levelsNow = () => {
   };
 };
 const inputLevel = () => {
-  const t = Date.now() / 1000, on = cos || Math.sin(t / 3) > 0.2;
+  const t = Date.now() / 1000, rx = cos || mockRx, on = rx || Math.sin(t / 3) > 0.2;
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos, ...(radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -266,7 +268,7 @@ const autoStatus = () => {
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   id: { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },

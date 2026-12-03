@@ -7,8 +7,10 @@
   import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { audioBody } from '../../lib/audio';
-  import { DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, clearOverride, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, speechLevelText, targetText, withOffsets } from '../../lib/audiolevels';
-  import type { Direction, Offsets } from '../../lib/audiolevels';
+  import { DIRECTIONS, FIXED_LEVEL_HINT, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, clearOverride, clearedText, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, parrotAvailable, parseCleared, replacementText, restoreOverride, speechLevelText, targetText, withOffsets } from '../../lib/audiolevels';
+  import type { Cleared, Direction, Offsets } from '../../lib/audiolevels';
+  import { barPercent, isHot } from '../../lib/levels';
+  import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import type { InputLevel, Station } from '../../lib/types';
 
   let saved = $state<Station | null>(null), edit = $state<Offsets>({ rx: 0, tx: 0 }), inp = $state<InputLevel | null>(null);
@@ -21,7 +23,26 @@
   function fill(s: Station) { saved = s; edit = offsetsOf(s.advanced); }
   async function load() { try { fill(await api.station()); } catch (e) { toastError(e); } }
   async function poll() { try { inp = await api.radioInput(); } catch { /* no radio, or the node is down */ } }
-  $effect(() => { untrack(load); poll(); const t = setInterval(poll, 2000); return () => clearInterval(t); });
+  // The live bar while the node hears the radio: polled fast only then, and only while the page is visible.
+  const receiving = $derived(!!(app.node?.radio.cos || inp?.cos));
+  let visible = $state(typeof document === 'undefined' || document.visibilityState !== 'hidden');
+  $effect(() => { const f = () => (visible = document.visibilityState !== 'hidden'); document.addEventListener('visibilitychange', f); return () => document.removeEventListener('visibilitychange', f); });
+  $effect(() => { untrack(load); });
+  $effect(() => { if (!visible) return; poll(); const t = setInterval(poll, receiving ? 250 : 2000); return () => clearInterval(t); });
+
+  // The Audio tab targets cleared here, kept for Undo (and in sessionStorage so a reload in the same tab keeps them).
+  const KEY = 'nodespot.audioTuning.cleared';
+  let cleared = $state<Cleared>(untrack(() => { try { return parseCleared(sessionStorage.getItem(KEY)); } catch { return {}; } }));
+  function remember(c: Cleared) { cleared = c; try { if (Object.keys(c).length) sessionStorage.setItem(KEY, JSON.stringify(c)); else sessionStorage.removeItem(KEY); } catch { /* storage may be blocked */ } }
+  const hint = FIXED_LEVEL_HINT.split('the Audio tab');
+
+  // A linked mode: level changes reach the other end at once.
+  const active = $derived(app.node?.active ?? '');
+  const info = $derived(app.modes.find((m) => m.name === active));
+  const link = $derived(linkedNotice(active, app.node?.mode?.state, info?.title || modeTitle(active, app.modes), linkedTargets(app.node?.mode).map((t) => targetLine(t, info))));
+  const parrot = $derived(parrotAvailable(app.modes));
+  let switching = $state(false);
+  async function toParrot() { switching = true; try { await api.select('echotest'); toast('Parrot is active'); } catch (e) { toastError(e); } finally { switching = false; } }
 
   // Only these keys change, over the station as saved now, so a change made on the Audio tab meanwhile is kept.
   async function put(change: (adv: Station['advanced']) => Station['advanced']) {
@@ -36,13 +57,26 @@
   }
   async function useAutomatic(dir: Direction) {
     clearing = dir;
-    try { await put((adv) => clearOverride(adv, dir)); toast('The Audio tab target is cleared'); } catch (e) { toastError(e); } finally { clearing = null; }
+    const was = saved ? overrideTarget(saved.advanced, dir) : undefined;
+    try { await put((adv) => clearOverride(adv, dir)); if (was !== undefined) remember({ ...cleared, [dir]: was }); toast('The Audio tab target is cleared'); } catch (e) { toastError(e); } finally { clearing = null; }
+  }
+  async function undo(dir: Direction) {
+    const v = cleared[dir];
+    if (v === undefined) return;
+    clearing = dir;
+    try { await put((adv) => restoreOverride(adv, dir, v)); const { [dir]: _gone, ...rest } = cleared; remember(rest); toast('The Audio tab target is back'); } catch (e) { toastError(e); } finally { clearing = null; }
   }
 </script>
 
 <section class="card space-y-4 p-4" aria-label="Audio Tuning">
   <h2 class="text-base font-semibold">Audio Tuning</h2>
-  <p class="text-sm text-muted" data-testid="at-intro">This page is being tried out. The node now picks how loud the audio is by mode, and you nudge it here. The Audio tab still works as before.</p>
+  <p class="text-sm text-muted" data-testid="at-intro">Two level controls and the speech level of your last transmission. The node picks a level for each mode; these move it quieter or louder. A guided test is coming later.</p>
+  {#if link}
+    <div class="flex flex-wrap items-center gap-2 rounded border border-warn p-2" data-testid="at-linked">
+      <p class="min-w-0 flex-1 text-sm text-warn" role="status">{link}</p>
+      {#if parrot}<button type="button" class="btn btn-sm btn-accent-outline" disabled={switching} onclick={toParrot} data-testid="at-parrot">{switching ? 'Switching…' : 'Switch to Parrot'}</button>{/if}
+    </div>
+  {/if}
 
   {#if !saved}
     <p class="text-sm text-muted">Loading…</p>
@@ -60,9 +94,20 @@
           <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>Normal</span><span>Louder</span></div>
           {#if notice}
             <div class="flex flex-wrap items-center gap-2 rounded border border-line p-2" data-testid="at-{d.dir}-override">
-              <p class="text-sm text-warn" role="status">{notice}</p>
+              <div class="min-w-0 flex-1 space-y-1">
+                <p class="text-sm text-warn" role="status">{notice}</p>
+                <p class="text-xs text-muted" data-testid="at-{d.dir}-replaced">{replacementText(saved.advanced, d.dir)}</p>
+              </div>
               <button type="button" class="btn btn-sm btn-accent-outline" disabled={clearing !== null || busy} onclick={() => useAutomatic(d.dir)}>{clearing === d.dir ? 'Clearing…' : 'Use automatic levels'}</button>
             </div>
+          {:else}
+            {#if cleared[d.dir] !== undefined}
+              <div class="flex flex-wrap items-center gap-2 rounded border border-line p-2" data-testid="at-{d.dir}-cleared">
+                <p class="text-sm" role="status">{clearedText(cleared[d.dir] ?? 0)}</p>
+                <button type="button" class="btn btn-sm btn-accent-outline" disabled={clearing !== null || busy} onclick={() => undo(d.dir)} data-testid="at-{d.dir}-undo">{clearing === d.dir ? 'Restoring…' : 'Undo'}</button>
+              </div>
+            {/if}
+            <p class="text-xs text-muted" data-testid="at-{d.dir}-hint">{hint[0]}<a class="text-accent underline" href="#/settings/station/audio">the Audio tab</a>{hint[1]}</p>
           {/if}
           {#if targetText(inp?.levels, d.dir)}
             <details data-testid="at-{d.dir}-details">
@@ -84,6 +129,14 @@
     {#if present}
       <div class="rounded border border-line p-3" data-testid="at-last">
         <p class="text-xs text-muted">{lastRx ? `Last transmission (${(lastRx.durationMs / 1000).toFixed(1)} s)` : 'Last transmission'}</p>
+        {#if receiving}
+          <div class="mt-1 space-y-1" data-testid="at-meter">
+            <p class="text-sm font-semibold text-ok" role="status">Receiving now</p>
+            <div class="relative h-4 overflow-hidden rounded bg-black/10 dark:bg-white/10" role="meter" aria-label="Radio receive level" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(inp?.peakDb ?? -60)}>
+              <div class="absolute inset-y-0 left-0 {isHot(inp?.peakDb ?? -90) ? 'bg-red-500' : 'bg-accent'}" style="width: {barPercent(inp?.peakDb ?? -90)}%"></div>
+            </div>
+          </div>
+        {/if}
         <p class="mt-1 text-sm tabular-nums" data-testid="at-speech">{speech || (lastRx ? 'No speech level was measured.' : 'Key up and talk to see your level.')}</p>
       </div>
     {/if}

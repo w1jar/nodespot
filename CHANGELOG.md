@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - The ITU-T P.56 active speech level is in the level reports and in Last transmission ("Speech level: -26 dBov (ITU-T P.56)"), measured over the speech only, as speech codecs are tested.
-- Settings > Audio Tuning, a page being tried out, with one level control per direction: "Your radio on the network" and "Network on your radio", each from Quieter to Louder (-6 to +6 dB). It shows the target the node uses now. The Audio tab is unchanged and still works as before.
+- Settings > Audio Tuning, a page being tried out, with one level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB). It shows a live level bar while you transmit, warns when you are linked, and "Use automatic levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
 
 ### Changed
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.

@@ -1,6 +1,6 @@
 // The Audio Tuning page (Settings, Station): one level control per direction. Pure functions, tested in audiolevels.test.ts.
 // The limits match Validate in internal/native/node/config.go: -6 to 6 dB, 0 or unset is none.
-import type { AudioLevels, RxSummary, StationAdvanced } from './types';
+import type { AudioLevels, ModeInfo, ModeState, RxSummary, StationAdvanced } from './types';
 
 export type Direction = 'rx' | 'tx';
 
@@ -87,3 +87,69 @@ export const offsetsDirty = (saved: StationAdvanced, edited: Offsets): boolean =
   const s = offsetsOf(saved);
   return s.rx !== edited.rx || s.tx !== edited.tx;
 };
+
+/** The AGC target of each path with no offset, dBFS: the same numbers as internal/native/node/levels.go. */
+export const TARGET_VOCODER_DB = -25;
+export const TARGET_ANALOG_DB = -22;
+export const TARGET_ECHOLINK_DB = -22;
+export const TARGET_TO_RADIO_DB = -25;
+
+/** The modes of each radio to network path, as the user knows them. */
+const VOCODER_MODES = ['BrandMeister', 'DMR', 'TGIF', 'YSF', 'NXDN', 'P25', 'M17'];
+const ANALOG_MODES = ['ASL'];
+const ECHOLINK_MODES = ['EchoLink'];
+
+/** "A, B and C". */
+const andList = (xs: string[]): string => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/** What the node picks by mode for a direction, with the saved offset: "-25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink." Paths with the same target are joined. */
+export function automaticText(dir: Direction, adv: StationAdvanced): string {
+  const off = offsetOf(adv[dir === 'rx' ? 'rxLevelDb' : 'txLevelDb']);
+  if (dir === 'tx') return `${TARGET_TO_RADIO_DB + off} in every mode.`;
+  const groups: { v: number; names: string[] }[] = [];
+  for (const [base, names] of [[TARGET_VOCODER_DB, VOCODER_MODES], [TARGET_ANALOG_DB, ANALOG_MODES], [TARGET_ECHOLINK_DB, ECHOLINK_MODES]] as [number, string[]][]) {
+    const v = base + off, g = groups.find((x) => x.v === v);
+    if (g) g.names.push(...names); else groups.push({ v, names: [...names] });
+  }
+  return groups.map((g) => `${g.v} on ${andList(g.names)}`).join('; ') + '.';
+}
+
+/** The explanation next to the override notice: what replaces the Audio tab target when it is cleared. */
+export function replacementText(adv: StationAdvanced, dir: Direction): string {
+  const t = overrideTarget(adv, dir);
+  return t === undefined ? '' : `Your ${t} dBFS is replaced by: ${automaticText(dir, adv)}`;
+}
+
+/** The Audio tab targets that "Use automatic levels" cleared, kept so they can be put back. */
+export type Cleared = Partial<Record<Direction, number>>;
+
+/** The cleared targets from their stored JSON; anything unusable is left out. */
+export function parseCleared(raw: string | null | undefined): Cleared {
+  const out: Cleared = {};
+  try {
+    const o = JSON.parse(raw ?? '') as Record<string, unknown>;
+    for (const d of ['rx', 'tx'] as Direction[]) { const v = o?.[d]; if (typeof v === 'number' && Number.isFinite(v) && v !== 0) out[d] = v; }
+  } catch { /* nothing stored, or not JSON */ }
+  return out;
+}
+
+/** adv with the old Audio tab target of a direction set back to value (the undo of clearOverride). */
+export function restoreOverride(adv: StationAdvanced, dir: Direction, value: number): StationAdvanced {
+  return { ...adv, [dir === 'rx' ? 'rxAgcTargetDb' : 'txAgcTargetDb']: value };
+}
+
+/** The line shown where the notice was after a clear. */
+export const clearedText = (value: number): string => `The Audio tab target of ${value} dBFS is cleared.`;
+
+/** The hint under a direction that nothing overrides. */
+export const FIXED_LEVEL_HINT = 'To use one fixed level in every mode, set the AGC target on the Audio tab.';
+
+/** The linked warning at the top: '' unless a mode is active and linked (connected or connecting) to at least one target. targets are the display texts. */
+export function linkedNotice(active: string, state: ModeState | undefined, title: string, targets: string[]): string {
+  const t = targets.map((x) => x.trim()).filter(Boolean);
+  if (!active || (state !== 'connected' && state !== 'connecting') || !t.length) return '';
+  return `You're linked to ${title} ${t.join(', ')}. Level changes apply to this link at once. To try levels without an audience, disconnect or switch to the Parrot.`;
+}
+
+/** The Parrot (echo test mode) can be switched to: the node lists it as ready. */
+export const parrotAvailable = (modes: Pick<ModeInfo, 'name' | 'configured'>[] | undefined): boolean => !!modes?.some((m) => m.name === 'echotest' && m.configured);
