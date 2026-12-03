@@ -281,7 +281,9 @@ func (g *rig) say(d time.Duration, amp float64) {
 
 func (g *rig) tuneWait(state string) TuneStatus {
 	g.t.Helper()
-	for i := 0; i < 300; i++ {
+	// Measuring runs every take down each codec path, which is slow under
+	// -race on a busy CI runner, so allow well over the usual few seconds.
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); {
 		st := g.e.TuneStatus()
 		if st.State == state {
 			return st
