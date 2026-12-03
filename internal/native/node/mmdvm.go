@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // MMDVM defaults.
@@ -84,6 +86,11 @@ type MMDVMConfig struct {
 	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
 	// (default 0: as received). It is applied live, from the next call.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
+	// OutLevelDb shifts the radio's own AMBE+2 voice on its way to a DMR
+	// network, YSF, NXDN or the Parrot by a fixed amount, in dB, -12 to +6 in
+	// 0.5 steps (default 0: frames untouched). The Bridge and the transcoded
+	// modes are not changed. It is applied live, from the next transmission.
+	OutLevelDb *float64 `json:"outLevelDb,omitempty"`
 	// LevelerOn evens out the incoming DMR network calls sent to the hat:
 	// each is measured over its first second of speech, then raised
 	// (at most 6 dB, after about two seconds) or lowered toward the fixed
@@ -136,6 +143,9 @@ type MMDVMSettings struct {
 	TXLevel    int    `json:"txLevel"`
 	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
 	VoiceLevelDb int `json:"voiceLevelDb"`
+	// OutLevelDb is the outgoing level of the radio's own calls, -12 to +6 dB
+	// in 0.5 steps (see MMDVMConfig).
+	OutLevelDb float64 `json:"outLevelDb"`
 	// LevelerOn is the DMR leveler of the level check (see MMDVMConfig).
 	LevelerOn bool `json:"levelerOn"`
 	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
@@ -191,6 +201,9 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.VoiceLevelDb != nil {
 		s.VoiceLevelDb = *m.VoiceLevelDb
+	}
+	if m.OutLevelDb != nil {
+		s.OutLevelDb = rf.ClampOutLevel(*m.OutLevelDb)
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
 	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
@@ -343,6 +356,9 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.VoiceLevelDb != nil && (*m.VoiceLevelDb < MinVoiceLevelDb || *m.VoiceLevelDb > 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: DMR receive level must be %d to 0 dB", MinVoiceLevelDb))
+	}
+	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
+		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))
 	}
 	if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))

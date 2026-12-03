@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -88,4 +88,17 @@ test('the experiment texts', () => {
   assert.equal(memoryText(0), 'No stations remembered');
   assert.equal(memoryText(undefined), 'No stations remembered');
   assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame readings are free \(no decoding\)\./);
+});
+test('the outgoing level suggestion', () => {
+  assert.equal(outSuggestion({}), undefined);
+  assert.equal(outSuggestion({ outSuggestDb: Number.NaN }), undefined);
+  assert.equal(outSuggestion({ outSuggestDb: 4.5 }), 4.5);
+  assert.equal(outSuggestion({ outSuggestDb: 9 }), 6); // never past the setting's range
+  assert.equal(outSuggestion({ outSuggestDb: -20 }), -12);
+  assert.equal(outSuggestion({ outSuggestDb: 0 }), 0);
+  assert.equal(outSuggestText({}), 'Set from my calls');
+  assert.equal(outSuggestText({ outSuggestDb: 4.5 }), 'Set from my calls (+4.5 dB)');
+  assert.equal(outSuggestText({ outSuggestDb: -6 }), 'Set from my calls (\u22126 dB)');
+  assert.equal(outSuggestText({ outSuggestDb: 0 }), 'Set from my calls (0 dB)');
+  assert.equal(HAT_OUT_HELP, 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.');
 });

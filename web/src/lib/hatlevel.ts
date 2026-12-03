@@ -1,14 +1,17 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
+import { clampOutLevel } from './mmdvm.ts';
 import type { HatGain, HatGapStats, HatLevel, HatOther, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio-tuning';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
-export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the fixed target, not against them. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the fixed target, not against them. On BrandMeister, TGIF, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
 export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF, DMR+, YSF and NXDN: after about a second of speech the node raises or lowers the rest of each call toward the target, and keeps adjusting during the call. It raises at most 6 dB, and only after about two seconds. It changes only the hat's audio, from the next call, and leaves the echo talkgroup and parrots alone.";
 export const HAT_MEMORY_LABEL = "Remember each station's level";
 export const HAT_MEMORY_HELP = 'A station heard before is leveled from its first frame, and holds that level for the call. It is kept in memory only (up to 500 stations) and forgotten at a restart.';
+export const HAT_OUT_LABEL = 'Outgoing level';
+export const HAT_OUT_HELP = 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.';
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 export const HAT_TREND_TEXT: Record<string, string> = {
   hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',
@@ -104,3 +107,16 @@ export function gapSummaryText(s: HatGapStats | undefined, what = 'Frame reading
 
 /** "Median reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call that has a median. */
 export function medianGapText(s: HatGapStats | undefined): string { return gapSummaryText(s, 'Median reading'); }
+
+/** The outgoing level "Set from my calls" would set, dB, or undefined until three of your calls are calibrated (or on an older node). */
+export function outSuggestion(hat: Pick<HatLevel, 'outSuggestDb'>): number | undefined {
+  const v = hat.outSuggestDb;
+  return typeof v === 'number' && Number.isFinite(v) ? clampOutLevel(v) : undefined;
+}
+
+/** "Set from my calls (+3.5 dB)", "Set from my calls (0 dB)", "Set from my calls (\u22126 dB)", or plain "Set from my calls" with no suggestion yet. */
+export function outSuggestText(hat: Pick<HatLevel, 'outSuggestDb'>): string {
+  const v = outSuggestion(hat);
+  if (v === undefined) return 'Set from my calls';
+  return `Set from my calls (${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v)} dB)`;
+}

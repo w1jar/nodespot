@@ -14,6 +14,7 @@ Release notes are taken from the section of the tag being released
 - A per-codec level correction (`advanced.levelTrimDb`, -6 to +6 dB for AMBE, IMBE, Codec 2, GSM and u-law) that makes up for what each codec does to the level. The guided test sets it.
 - Last transmission shows the level after the AGC: "Into the node: X dBov · Sent to the network: Y dBov" (`p56OutDb`).
 - Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
+- An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount, with a button that sets it from your calls.
 
 ### Changed
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.

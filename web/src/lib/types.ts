@@ -99,6 +99,10 @@ export interface HatLevel {
   othersDb: number; othersCalls: number;
   /** The DMR leveler is on (mmdvm.levelerOn). */
   levelerOn: boolean;
+  /** The outgoing level now (mmdvm.outLevelDb), dB. Absent on an older node (0). */
+  outLevelDb?: number;
+  /** The level of your own transmissions on the target scale (dBov, as your radio sends them, before the outgoing level), and the outgoing level that would bring it to the target (-12 to +6 dB, 0.5 steps). Both absent until three of your calls are calibrated. */
+  ownDb?: number; outSuggestDb?: number;
   /** The leveler remembers each station's level (mmdvm.levelerMemoryOn) and how many stations it remembers now. Absent on an older node. */
   memoryOn?: boolean; memoryStations?: number;
   okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
@@ -334,6 +338,8 @@ export interface MMDVMConfig {
   levelerOn?: boolean;
   /** The leveler remembers each station's level and levels a known station from its first frame (unset: on; false turns it off). Applied live, from the next call. */
   levelerMemoryOn?: boolean;
+  /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
+  outLevelDb?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

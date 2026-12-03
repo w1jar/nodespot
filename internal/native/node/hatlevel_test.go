@@ -71,7 +71,8 @@ type tapRF struct {
 	ntap  func(rf.NetTapEvent)
 	lvl   func(rf.LevelRequest) float64
 	meter *hatMeter
-	b4    byte // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
+	out   float64 // the outgoing level last set (SetOutLevel)
+	b4    byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
 	tg    uint32
 }
 

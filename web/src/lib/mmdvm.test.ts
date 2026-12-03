@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -180,4 +180,38 @@ test('saving only the DMR leveler', () => {
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
+});
+
+test('the outgoing level', () => {
+  assert.equal(outLevelLabel(0), 'Unchanged');
+  assert.equal(outLevelLabel(3.5), '+3.5 dB');
+  assert.equal(outLevelLabel(-6), '\u22126 dB');
+  assert.equal(clampOutLevel(2.3), 2.5);
+  assert.equal(clampOutLevel(-20), -12);
+  assert.equal(clampOutLevel(20), 6);
+  assert.equal(clampOutLevel(Number.NaN), 0);
+  assert.equal(Object.is(clampOutLevel(-0.2), 0), true);
+  assert.equal(validOutLevel(-12), true);
+  assert.equal(validOutLevel(6), true);
+  assert.equal(validOutLevel(-0.5), true);
+  assert.equal(validOutLevel(6.5), false);
+  assert.equal(validOutLevel(-12.5), false);
+  assert.equal(validOutLevel(1.25), false);
+  assert.equal(mmdvmForm(undefined).outLevelDb, 0);
+  assert.equal(mmdvmForm({ outLevelDb: -4.5 }).outLevelDb, -4.5);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ outLevelDb: -4.5 })), { outLevelDb: -4.5 });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ outLevelDb: 0 })), {});
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 7 }), /outgoing level/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 1.25 }), /outgoing level/);
+  assert.equal(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: -12 }), '');
+  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false, outLevelDb: 2 };
+  assert.deepEqual(withOutLevel(stored, -3), { ...stored, outLevelDb: -3 });
+  assert.equal('outLevelDb' in withOutLevel(stored, 0), false); // 0 is the default and is left out
+  assert.deepEqual(withOutLevel(undefined, 4), { outLevelDb: 4 });
+  assert.deepEqual(withOutLevel(undefined, 0), {});
+  assert.deepEqual(withOutLevel({}, 40), { outLevelDb: 6 });
+  assert.equal(stored.outLevelDb, 2); // the input is not changed
+  const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: stored }, advanced: {}, id: {} } as unknown as Station;
+  assert.deepEqual(outLevelBody(st, 1.5).radio.mmdvm, { ...stored, outLevelDb: 1.5 });
+  assert.deepEqual(outLevelBody(st, 0).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
 });

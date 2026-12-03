@@ -200,6 +200,9 @@ type slot struct {
 	rfCut   bool // TX timeout: the rest is dropped
 	rfGone  uint64
 	rfBare  bool // no mode is selected: the call is shown, not passed on
+	// rfGain shifts the level of the RF call's AMBE+2 frames on their way to
+	// the mode by the fixed outgoing level (see SetOutLevel); nil: unchanged.
+	rfGain *dmr.GainAdjuster
 
 	// Network call.
 	netCall  uint64 // the mode's call id
@@ -264,6 +267,8 @@ type Endpoint struct {
 	modeSwitch func(network.CallHeader) bool
 	// tap sees a copy of the RF voice frames (see SetTap).
 	tap func(TapEvent)
+	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
+	outDb float64
 	// netTap sees a copy of the DMR network's frames to the radio (see
 	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
 	netTap   func(NetTapEvent)
@@ -736,6 +741,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		return
 	}
 	s.rfNet = true
+	s.rfGain = e.outShift(s.m)
 	hh := h
 	hh.Slot = s.n
 	if err := s.m.SendHeader(hh); errors.Is(err, mode.ErrCallConsumed) {
@@ -775,6 +781,11 @@ func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 		return
 	}
 	f.Codec = e.cfg.Codec
+	if s.rfGain != nil && len(f.Data) == dmr.AMBELen {
+		// The tap above has already seen the frame as the radio sent it. The
+		// frame is copied: its bytes are the caller's.
+		f.Data = e.shiftOut(s.rfGain, f.Data)
+	}
 	if err := s.m.SendFrame(f); err != nil {
 		s.st.Errors++
 	}

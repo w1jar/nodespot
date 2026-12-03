@@ -48,6 +48,8 @@ export interface MMDVMForm {
   levelerOn: boolean;
   /** The leveler's station memory (set on the same card; the form keeps it). */
   levelerMemoryOn: boolean;
+  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio Tuning card; the form keeps it). */
+  outLevelDb: number;
 }
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
@@ -60,7 +62,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
-    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true,
+    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
   };
 }
 
@@ -111,6 +113,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The DMR receive level must be -24 to 0 dB';
+  if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -138,6 +141,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
+  if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
   return c;
 }
 
@@ -176,6 +180,38 @@ export function withLeveler(c: MMDVMConfig | undefined, on: boolean): MMDVMConfi
 /** The station to save for the DMR leveler on or off: the station as stored, with only radio.mmdvm.levelerOn changed. */
 export function levelerBody(st: Station, on: boolean): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withLeveler(st.radio.mmdvm, on) } };
+}
+
+/** The outgoing level's range and step, dB. */
+export const OUT_LEVEL_MIN = -12;
+export const OUT_LEVEL_MAX = 6;
+export const OUT_LEVEL_STEP = 0.5;
+
+/** An outgoing level the node accepts: -12 to +6 dB in 0.5 steps. */
+export const validOutLevel = (db: number): boolean => Number.isFinite(db) && db >= OUT_LEVEL_MIN && db <= OUT_LEVEL_MAX && Number.isInteger(db / OUT_LEVEL_STEP);
+
+/** db limited to -12..+6 and rounded to 0.5 dB (NaN is 0, and -0 is 0). */
+export function clampOutLevel(db: number): number {
+  if (!Number.isFinite(db)) return 0;
+  return Math.min(OUT_LEVEL_MAX, Math.max(OUT_LEVEL_MIN, Math.round(db / OUT_LEVEL_STEP) * OUT_LEVEL_STEP)) + 0;
+}
+
+/** "Unchanged" at 0, else "+3.5 dB" or "\u22126 dB". */
+export function outLevelLabel(db: number): string {
+  if (!db) return 'Unchanged';
+  return `${db > 0 ? '+' : '\u2212'}${Math.abs(db)} dB`;
+}
+
+/** The stored modem settings with only the outgoing level changed: 0 (the default) leaves the field out, every other field stays as stored. */
+export function withOutLevel(c: MMDVMConfig | undefined, db: number): MMDVMConfig {
+  const { outLevelDb: _old, ...rest } = c ?? {};
+  const v = clampOutLevel(db);
+  return v ? { ...rest, outLevelDb: v } : rest;
+}
+
+/** The station to save for a new outgoing level: the station as stored, with only radio.mmdvm.outLevelDb changed. */
+export function outLevelBody(st: Station, db: number): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withOutLevel(st.radio.mmdvm, db) } };
 }
 
 /** The stored modem settings with only the leveler's station memory changed: on (the default) leaves the field out, off stores false. */

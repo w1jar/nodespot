@@ -1,10 +1,10 @@
 <script lang="ts">
   // The "Radio level check" card of the Audio Tuning page, shown instead of the guided test when the radio is a DMR radio on a hat. The node decodes the radio's
   // frames only to measure them (nothing is changed or forwarded), so the advice is about the radio's own mic gain.
-  import { HAT_EXPERIMENT_NOTE, HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_MEMORY_HELP, HAT_MEMORY_LABEL, HAT_NOTE, HAT_OTHERS_TITLE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, gapSummaryText, leveledText, levelsText, medianGapText, memoryText, otherWho, otherText, resultText, shortText, targetText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_EXPERIMENT_NOTE, HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_MEMORY_HELP, HAT_MEMORY_LABEL, HAT_NOTE, HAT_OTHERS_TITLE, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, gapSummaryText, leveledText, levelsText, medianGapText, memoryText, otherWho, otherText, outSuggestText, outSuggestion, resultText, shortText, targetText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import { api } from '../../lib/api';
-  import { levelerBody, levelerMemoryBody } from '../../lib/mmdvm';
+  import { OUT_LEVEL_MAX, OUT_LEVEL_MIN, OUT_LEVEL_STEP, levelerBody, levelerMemoryBody, outLevelBody, outLevelLabel } from '../../lib/mmdvm';
   import { stationBody } from '../../lib/station';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
@@ -29,6 +29,18 @@
       await refreshNode(); onchange?.(); toast(on ? 'Remembering stations' : 'Not remembering stations');
     } catch (e) { toastError(e); (ev.currentTarget as HTMLInputElement).checked = hat.memoryOn ?? true; } finally { busy = false; }
   }
+  // The outgoing level is saved when the slider is let go (or the button is pressed), and applies from the next transmission.
+  let out = $state(0);
+  $effect(() => { out = hat.outLevelDb ?? 0; });
+  async function saveOut(db: number) {
+    busy = true;
+    try {
+      await api.saveStation(stationBody(outLevelBody(await api.station(), db), false));
+      await refreshNode(); onchange?.(); toast(db ? `Outgoing level ${outLevelLabel(db)}` : 'Outgoing level unchanged');
+    } catch (e) { toastError(e); out = hat.outLevelDb ?? 0; } finally { busy = false; }
+  }
+  const suggested = $derived(outSuggestion(hat));
+  function useSuggestion() { if (suggested === undefined) return; out = suggested; void saveOut(suggested); }
   async function forget() {
     busy = true;
     try { await api.hatForget(); await refreshNode(); onchange?.(); toast('Station memory cleared'); } catch (e) { toastError(e); } finally { busy = false; }
@@ -68,6 +80,12 @@
       <button type="button" class="rounded border border-line px-2 py-0.5 text-text disabled:opacity-50" disabled={busy || !hat.memoryStations} onclick={forget} data-testid="hat-memory-clear">Clear memory</button>
     </div>
     <p class="text-xs text-muted">{HAT_MEMORY_HELP}</p>
+  </div>
+  <div class="space-y-1" data-testid="hat-out">
+    <div class="flex items-center justify-between gap-2 text-sm"><label for="hat-out-level">{HAT_OUT_LABEL}</label><span class="tabular-nums" data-testid="hat-out-value">{outLevelLabel(out)}</span></div>
+    <input id="hat-out-level" type="range" class="w-full" min={OUT_LEVEL_MIN} max={OUT_LEVEL_MAX} step={OUT_LEVEL_STEP} bind:value={out} disabled={busy} onchange={() => saveOut(out)} data-testid="hat-out-slider" />
+    <p class="text-xs text-muted">{HAT_OUT_HELP}</p>
+    <button type="button" class="rounded border border-line px-2 py-0.5 text-xs text-text disabled:opacity-50" disabled={busy || suggested === undefined} onclick={useSuggestion} data-testid="hat-out-suggest">{outSuggestText(hat)}</button>
   </div>
   {#if hat.history.length > 1}
     <div data-testid="hat-history">

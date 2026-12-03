@@ -102,6 +102,9 @@ const (
 	// to estimate from the median reading plus their mean median gap instead
 	// of from the power reading.
 	HatMedianGapMin = 3
+	// HatOwnCallsMin is how many calibrated own calls (each with a median
+	// reading) the outgoing level suggestion needs.
+	HatOwnCallsMin = HatMedianGapMin
 	// HatLevelDeadbandDb is how far from the target an estimate may be and
 	// the leveler still leaves the call alone.
 	HatLevelDeadbandDb = 3.0
@@ -316,6 +319,8 @@ type HatLevel struct {
 	OthersCalls int `json:"othersCalls"`
 	// LevelerOn is whether the leveler is on.
 	LevelerOn bool `json:"levelerOn"`
+	// OutLevelDb is the outgoing level now (mmdvm.outLevelDb), dB.
+	OutLevelDb float64 `json:"outLevelDb"`
 	// MemoryOn is whether the leveler remembers each station's level
 	// (mmdvm.levelerMemoryOn), and MemoryStations how many it remembers now.
 	MemoryOn       bool    `json:"memoryOn"`
@@ -339,6 +344,44 @@ type HatLevel struct {
 	// MedianGapStats is the same for the median reading (P.56 minus
 	// MedianDb), over the calls that have one (EXPERIMENTAL).
 	MedianGapStats HatGapSummary `json:"medianGapStats"`
+	// OwnDb is the level of the radio's own transmissions on the target scale
+	// (P.56 dBov, as the radio sent them, before any outgoing level): the mean
+	// of its calibrated calls. Absent with fewer than HatOwnCallsMin of them.
+	OwnDb *float64 `json:"ownDb,omitempty"`
+	// OutSuggestDb is the outgoing level (mmdvm.outLevelDb) that would bring
+	// OwnDb to TargetDb: TargetDb minus OwnDb, rounded to 0.5 dB and limited to
+	// rf.MinOutLevelDb..rf.MaxOutLevelDb. Absent with OwnDb.
+	OutSuggestDb *float64 `json:"outSuggestDb,omitempty"`
+}
+
+// ownLevel is the level of the radio's own transmissions on the target scale
+// from the calls that carry a median reading, and how many that is: the
+// leveler's own calibration read the other way. It estimates another station's
+// call as its median reading plus the mean median gap (P.56 minus median) of
+// these calls, so for the radio itself the estimate is the mean of the medians
+// plus the mean gap, which is the mean of the calls' P.56 levels. Taken from
+// the raw results, which are measured on the frames as the radio sent them
+// (the RF tap sees them before the outgoing level), so the figure does not
+// move with the outgoing level. ok is false with fewer than HatOwnCallsMin
+// calls.
+func ownLevel(raw []hatRaw) (db float64, n int, ok bool) {
+	var med, gap []float64
+	for _, r := range raw {
+		if r.gain != nil && r.gain.median {
+			med, gap = append(med, r.gain.MedianDb), append(gap, r.gain.MedianGapDb)
+		}
+	}
+	if len(med) < HatOwnCallsMin {
+		return 0, len(med), false
+	}
+	return gapStats(med).MeanDb + gapStats(gap).MeanDb, len(med), true
+}
+
+// outSuggest is the outgoing level that brings an own level of ownDb to
+// HatDefaultRefDb: the difference rounded to 0.5 dB and limited to the range
+// of the setting.
+func outSuggest(ownDb float64) float64 {
+	return rf.ClampOutLevel(HatDefaultRefDb - ownDb)
 }
 
 // hatRaw is a judged transmission before it is compared with the target.
@@ -397,6 +440,7 @@ type hatMeter struct {
 	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
 	lvlOn   bool                // the leveler is on
+	outDb   float64             // the outgoing level, dB (shown only)
 	memOn   bool                // the leveler remembers stations
 	mem     *hatMemory          // the stations' remembered levels
 	ownCall string              // the station's own callsign (StationCall), "" unset
@@ -649,6 +693,13 @@ func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Unlock()
 }
 
+// setOut sets the outgoing level the snapshot shows (the RF endpoint applies it).
+func (m *hatMeter) setOut(db float64) {
+	m.mu.Lock()
+	m.outDb = db
+	m.mu.Unlock()
+}
+
 // setOwn sets the station's own callsign and NXDN ID: a YSF call from that
 // callsign, or an NXDN call from that ID, is the node's own and is not
 // leveled nor measured as another station's. It applies from the next call.
@@ -858,12 +909,13 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
 	all, voc, refs, others, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others), m.lvlOn
+	outDb := m.outDb
 	memOn, memN := m.memOn, m.mem.len()
 	m.mu.Unlock()
 	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb := HatDefaultRefDb
 	othersDb, calls := othersMedian(refs)
-	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, MemoryOn: memOn, MemoryStations: memN,
+	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
 		Vocoder: voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
 	verdicts := make([]string, 0, len(raw))
@@ -894,6 +946,11 @@ func (m *hatMeter) snapshot() HatLevel {
 	}
 	h.GapStats = gapSummary(ownGaps, otherGaps)
 	h.MedianGapStats = gapSummary(ownMed, otherMed)
+	if own, _, ok := ownLevel(all); ok {
+		sug := outSuggest(own)
+		own = round1(own)
+		h.OwnDb, h.OutSuggestDb = &own, &sug
+	}
 	for i := len(others) - 1; i >= 0 && len(h.Others) < HatOthersN; i-- {
 		o := others[i]
 		h.Others = append(h.Others, HatOther{At: o.at, Mode: o.mode, Src: o.call, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), FromMemory: o.fromMemory, HatGain: o.gain.rounded()})
@@ -915,6 +972,7 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl = newHatMeter(e)
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
+	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {

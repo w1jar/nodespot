@@ -75,6 +75,7 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 		codec = network.CodecIMBE
 	}
 	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: !ms.AllowTX, Codec: codec, Logger: log})
+	ep.SetOutLevel(m.OutLevelDb)
 	r := &modemRunner{d: d, ep: ep}
 	r.wg.Add(1)
 	go func() {
