@@ -111,6 +111,9 @@ const (
 	EventLog    EventKind = "log"    // Text: a problem worth showing
 	// EventTone: On: the transmit test tone started or ended (TestTone).
 	EventTone EventKind = "tone"
+	// EventLevel: a DMR radio on a hat finished a transmission that was
+	// measured (Status.Radio.LastRx, HatTrend); the status is worth re-reading.
+	EventLevel EventKind = "level"
 )
 
 // Event is what a control subscriber receives.

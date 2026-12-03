@@ -1,0 +1,122 @@
+package api_test
+
+import (
+	"context"
+	"math"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/native/node/nodetest"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// hatRF is an RF endpoint with a tap the test sends frames through.
+type hatRF struct {
+	mu  sync.Mutex
+	tap func(rf.TapEvent)
+}
+
+func (*hatRF) Slots() []int                   { return []int{2} }
+func (*hatRF) Link(int, mode.FrameMode) error { return nil }
+func (r *hatRF) SetTap(f func(rf.TapEvent))   { r.mu.Lock(); r.tap = f; r.mu.Unlock() }
+func (r *hatRF) send(ev rf.TapEvent) {
+	r.mu.Lock()
+	f := r.tap
+	r.mu.Unlock()
+	f(ev)
+}
+
+// loudAMBE decodes every frame to a sine of amplitude 4000, 440 Hz.
+type loudAMBE struct{}
+
+func (loudAMBE) Encode(context.Context, *[vocoder.PCMSamples]int16) ([vocoder.AMBEBytes]byte, error) {
+	return [vocoder.AMBEBytes]byte{}, nil
+}
+func (loudAMBE) Decode(_ context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	var pcm [vocoder.PCMSamples]int16
+	base := int(b[0])<<8 | int(b[1])
+	for i := range pcm {
+		pcm[i] = int16(4000 * math.Sin(2*math.Pi*440*float64(base*vocoder.PCMSamples+i)/8000))
+	}
+	return pcm, nil
+}
+
+// On a DMR hat GET /api/radio/input carries the radio's last transmission
+// (marked dmr) and the level check, and the status the trend.
+func TestRadioInputHat(t *testing.T) {
+	cfg := mmdvmNodeConfig()
+	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
+	r := &hatRF{}
+	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: r, ambe: loudAMBE{}})
+	var l struct {
+		LastRx *struct {
+			Source   string
+			P56Db    float64
+			P56OutDb float64
+		}
+		Hat *struct {
+			TargetDb float64
+			OkDb     float64
+			History  []struct {
+				Verdict string
+				DeltaDb float64
+			}
+			Trend string
+		}
+	}
+	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 || l.Hat == nil || len(l.Hat.History) != 0 || l.LastRx != nil {
+		t.Fatalf("before: %d %+v", c, l)
+	}
+	for call := uint64(1); call <= 3; call++ {
+		for i := range 150 {
+			r.send(rf.TapEvent{Slot: 2, Call: call, Frame: [7]byte{byte(i >> 8), byte(i)}})
+			if i%40 == 39 {
+				time.Sleep(60 * time.Millisecond) // the radio's pace, roughly
+			}
+		}
+		r.send(rf.TapEvent{Slot: 2, Call: call, End: true})
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		l.Hat = nil
+		e.do("admin", "GET", "/api/radio/input", nil, &l)
+		if l.Hat != nil && len(l.Hat.History) == 3 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if l.Hat == nil || len(l.Hat.History) != 3 || l.Hat.Trend != "hot" || l.Hat.TargetDb != -26 || l.Hat.OkDb != 3 {
+		t.Fatalf("hat %+v", l.Hat)
+	}
+	if h := l.Hat.History[0]; h.Verdict != "hot" || h.DeltaDb < 3 {
+		t.Errorf("result %+v", h)
+	}
+	if l.LastRx == nil || l.LastRx.Source != "dmr" || l.LastRx.P56OutDb != l.LastRx.P56Db {
+		t.Errorf("lastRx %+v", l.LastRx)
+	}
+	var n struct{ Radio struct{ HatTrend string } }
+	for end := time.Now().Add(10 * time.Second); n.Radio.HatTrend != "hot" && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		e.do("admin", "GET", "/api/node", nil, &n) // the status is refreshed on a timer
+	}
+	if n.Radio.HatTrend != "hot" {
+		t.Errorf("status %+v", n)
+	}
+}
+
+// Without a hat there is no level check in the answer.
+func TestRadioInputNoHat(t *testing.T) {
+	e := newEnv(t, opts{})
+	var m map[string]any
+	if c := e.do("admin", "GET", "/api/radio/input", nil, &m); c != 200 {
+		t.Fatal(c)
+	}
+	if _, ok := m["hat"]; ok {
+		t.Errorf("hat in %v", m)
+	}
+}
+
+var _ node.RFLink = (*hatRF)(nil)

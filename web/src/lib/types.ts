@@ -81,10 +81,16 @@ export interface AudioLevels {
   rxOverride: boolean; txOverride: boolean;
 }
 /** The live radio RX input level (GET /api/radio/input; also radio.level of the node status). */
-export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary; levels?: AudioLevels }
+export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary; levels?: AudioLevels; hat?: HatLevel }
+/** One judged DMR transmission on a hat (at least minSpeechSec of speech): P.56 level, and how far from the target (positive is louder). */
+export interface HatResult { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
+/** The radio level check of a hat (input level, hat). History is newest first; vocoder is "down" while the software AMBE vocoder is not answering. */
+export interface HatLevel { targetDb: number; okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
+  /** Where the transmission came from: "dmr" for a radio on a hat (empty for the analog input). */
+  source?: string;
   /** Loudest input sample, dBFS. */
   peakDb: number;
   /** Input speech RMS (gate open), dBFS. */
@@ -149,6 +155,8 @@ export interface NodeJSON {
     testTone?: boolean;
     /** True when a radio with a receive level control has not been tuned (or the reminder dismissed) for this hardware. */
     needsTuning?: boolean;
+    /** "hot" or "quiet" when the last few DMR transmissions on a hat were all off by more than 3 dB. */
+    hatTrend?: string;
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;

@@ -134,6 +134,15 @@ It measures loudness, clipping and vocoder distortion on hot input (what the par
 
 **6. Summary.** A card: "Your radio: good. Network on your radio: -26." Saved, with **Redo**.
 
+### Hat level check (DMR radio on an MMDVM hat)
+
+The guided test records from a sound card, which a hat does not have, and a DMR radio's AMBE frames pass to BrandMeister, TGIF, DMR+, YSF and NXDN untouched, so there is no AGC to tune. On a hat the page shows a simple Radio level check instead (`web/src/components/settings/HatLevelCard.svelte`): "Key up on the Parrot and talk for a few seconds", then the level of each transmission and what to do ("about 5 dB louder than the networks expect, lower the radio's mic gain one step"), with the last five results so the user can change the gain and try again. The node cannot change this level for those networks; ASL, EchoLink, P25 and M17 are leveled by the bridge's AGC anyway, and the card says so.
+
+- **Measurement only.** `rf.Endpoint.SetTap` hands a copy of each RF frame to `hatMeter` (`internal/native/node/hatlevel.go`), which only does a non-blocking send into a 128-frame queue. One goroutine decodes with the software AMBE vocoder (`ambeVocoder()`), feeds `audio.RxAccum` and keeps `lastRx` and a short history. The frames to the network are not touched or delayed. A full queue drops the copy; a call that lost more than a tenth of its frames is not judged. After three failed decodes in a row the decoding pauses for 30 s, so a missing vocoder costs nothing.
+- **Rules.** Level is the P.56 active speech level of the decoded audio. Target is the vocoder path's (-25 dBFS, -26 dBov P.56, plus `rxLevelDb`; `rxAgcTargetDb` wins). Within 3 dB is good. A transmission needs 2 s of active speech to count, as in the guided test. The AMBE codec trim is not applied: nothing is re-encoded.
+- **Trend.** If the last three judged transmissions were all hot, or all quiet, the Dashboard shows a dismissible hint linking to Settings > Audio Tuning.
+- **CPU.** One UDP round trip to the vocoder per 20 ms frame, only while the radio transmits, so about 50 small requests a second during a call and none otherwise; with ASL, EchoLink, P25 or M17 selected the bridge decodes the same frames a second time.
+
 ## 6. Hardware notes
 
 - **SHARI** uses an SA818 radio module with an identical audio path on every unit. A measured preset can cover network to radio for all SHARI nodes. Step 4 may then be skipped or prefilled. Preset values: **to measure**.

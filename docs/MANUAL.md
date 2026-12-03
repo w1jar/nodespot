@@ -258,6 +258,8 @@ Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your r
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio Tuning page shows a **Radio level check** instead. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise its mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. ASL, EchoLink, P25 and M17 are leveled by the node anyway. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check needs the software AMBE vocoder.
+
 #### Checking with Parrot
 
 Parrot plays your voice back to you. It needs no network and no account, so it proves that the radio and the audio work.

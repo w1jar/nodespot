@@ -86,6 +86,9 @@ type RadioStatus struct {
 	// LastRx summarizes the last local transmission long enough to judge
 	// (at least half a second of speech); it stays until the next one.
 	LastRx *audio.RxSummary `json:"lastRx,omitempty"`
+	// HatTrend is HatHot or HatQuiet when a DMR radio on the hat was that
+	// way for its last three transmissions (see HatLevel.Trend), else empty.
+	HatTrend string `json:"hatTrend,omitempty"`
 	// RxActive: a local station is transmitting into the receiver and its
 	// audio is being sent to the active mode.
 	RxActive bool `json:"rxActive,omitempty"`
@@ -115,6 +118,9 @@ type InputLevel struct {
 	// status's radio.lastRx; only the live level endpoint carries it here,
 	// so the tuning page needs one poll.
 	LastRx *audio.RxSummary `json:"lastRx,omitempty"`
+	// Hat is the DMR radio level check of a node with a DMR hat (nil
+	// without); only the live level endpoint carries it, as with LastRx.
+	Hat *HatLevel `json:"hat,omitempty"`
 	// Levels are the AGC targets in effect for the active mode's path (see
 	// Levels); only the live level endpoint carries them, as with LastRx.
 	Levels *Levels `json:"levels,omitempty"`
@@ -211,7 +217,7 @@ func (e *Engine) Status() Status {
 			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
-			NeedsTuning: needsTuning,
+			NeedsTuning: needsTuning, HatTrend: e.hatTrendLocked(),
 		},
 		ID: IDStatus{
 			Enabled: e.params.id.on, Owed: e.sx.idT.owed,
@@ -878,6 +884,7 @@ func (e *Engine) InputLevel() InputLevel {
 	l.LastRx = e.sx.lastRx
 	lv := e.cfg.Station.Advanced.LevelsFor(e.levelPathLocked(), e.levelCodecLocked())
 	l.Levels = &lv
+	l.Hat = e.hatLevelLocked()
 	return l
 }
 

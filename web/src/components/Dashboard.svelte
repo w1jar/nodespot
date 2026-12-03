@@ -17,6 +17,7 @@
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import LastHeardTable from './LastHeardTable.svelte';
   import SchedulesCard from './SchedulesCard.svelte';
+  import HatHint from './HatHint.svelte';
   import Footer from './Footer.svelte';
   import RadioTower from '@lucide/svelte/icons/radio-tower';
   import Mic from '@lucide/svelte/icons/mic';
@@ -125,6 +126,7 @@
         </div>
       </section>
     {/if}
+    <HatHint />
     {#if alerts.length}
       <section class="space-y-1" aria-label="Alerts" data-testid="alerts">
         {#each alerts as a (a.key)}

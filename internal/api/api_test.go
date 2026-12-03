@@ -23,6 +23,7 @@ import (
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/favstats"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -55,6 +56,9 @@ type env struct {
 	eng  *schedules.Engine // with opts.schedules
 	// modem is the node's MMDVM modem (opts.modem).
 	modem node.Modem
+	// rf and ambe give the node a hat's RF endpoint and vocoder.
+	rf   node.RFLink
+	ambe vocoder.AMBE
 	// display is the node's display (opts.display).
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (opts.bm).
@@ -94,8 +98,11 @@ type opts struct {
 	nodeCfg *node.Config
 	// radioid is the radioid.net list (nil: none).
 	radioid *radioid.Manager
-	// modem gives the node an MMDVM modem.
+	// modem gives the node an MMDVM modem; rf and ambe a hat's RF endpoint
+	// and software AMBE vocoder.
 	modem node.Modem
+	rf    node.RFLink
+	ambe  vocoder.AMBE
 	// display gives the node a display.
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
@@ -126,7 +133,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display, BMAPI: e.bm})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, Display: e.display, BMAPI: e.bm})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -201,7 +208,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display, bm: o.bm}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, display: o.display, bm: o.bm}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)

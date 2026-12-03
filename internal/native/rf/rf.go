@@ -248,6 +248,8 @@ type Endpoint struct {
 	onTalk       func(mode.Event)
 	// modeSwitch sees the header of every RF call first (see SetModeSwitch).
 	modeSwitch func(network.CallHeader) bool
+	// tap sees a copy of the RF voice frames (see SetTap).
+	tap func(TapEvent)
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -731,6 +733,11 @@ func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 		}
 		return
 	}
+	if e.tap != nil && len(f.Data) == dmr.AMBELen {
+		ev := TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID}
+		copy(ev.Frame[:], f.Data)
+		e.tap(ev)
+	}
 	if s.m == nil {
 		return
 	}
@@ -751,6 +758,9 @@ func (e *Endpoint) endRF(s *slot, now time.Time, hang bool) {
 	if s.rfBare {
 		s.rfBare = false
 		e.bareTalk(s, false, now)
+	}
+	if e.tap != nil {
+		e.tap(TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID, End: true})
 	}
 	s.lastRFSrc, s.lastRFEnd = s.rfHdr.SrcID, now
 	s.rfGone = s.rfCall

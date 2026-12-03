@@ -9,6 +9,7 @@
   import { audioBody } from '../../lib/audio';
   import { DIRECTIONS, FIXED_LEVEL_HINT, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, clearOverride, clearedText, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, parrotAvailable, parseCleared, replacementText, restoreOverride, targetText, transmissionText, withOffsets } from '../../lib/audiolevels';
   import GuidedTune from './GuidedTune.svelte';
+  import HatLevelCard from './HatLevelCard.svelte';
   import type { Cleared, Direction, Offsets } from '../../lib/audiolevels';
   import { barPercent, isHot } from '../../lib/levels';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
@@ -79,7 +80,7 @@
     </div>
   {/if}
 
-  {#if present}<GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load(); refreshNode(); }} />{/if}
+  {#if inp?.hat}<HatLevelCard hat={inp.hat} {lastRx} {receiving} />{:else if present}<GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load(); refreshNode(); }} />{/if}
 
   {#if !saved}
     <p class="text-sm text-muted">Loading…</p>
@@ -130,7 +131,7 @@
       <p class="text-xs text-muted">Applies from the next transmission. No restart needed.</p>
     </form>
 
-    {#if present}
+    {#if present && !inp?.hat}
       <div class="rounded border border-line p-3" data-testid="at-last">
         <p class="text-xs text-muted">{lastRx ? `Last transmission (${(lastRx.durationMs / 1000).toFixed(1)} s)` : 'Last transmission'}</p>
         {#if receiving}

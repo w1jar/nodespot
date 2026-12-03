@@ -228,12 +228,18 @@ const levelsNow = () => {
     rxOverride: oldRx !== 0, txOverride: oldTx !== 0,
   };
 };
+// MOCK_HAT: a hot DMR radio on a hat. The node judges each transmission against a -26 dBov target (P.56 minus 1 dB), 3 dB either way is fine.
+const hatHistory = () => [-20.4, -19.1, -21.8, -27.2, -18.9].map((p56Db, i) => ({
+  at: iso(now() - [20e3, 75e3, 140e3, 300e3, 520e3][i]), p56Db, speechSec: [4.6, 3.2, 5.1, 2.8, 6.0][i], deltaDb: +(p56Db + 26).toFixed(1),
+  verdict: p56Db + 26 > 3 ? 'hot' : p56Db + 26 < -3 ? 'quiet' : 'ok',
+}));
+const hatLastRx = () => ({ at: hatHistory()[0].at, durationMs: 5200, peakDb: -4.1, speechDb: -27, agcGainDb: 0, outDb: -27, agcAtMax: false, clipped: 0, p56Db: -20.4, p56Activity: 0.8, p56OutDb: -20.4, source: 'dmr' });
 const inputLevel = () => {
   const t = Date.now() / 1000, rx = cos || mockRx, on = rx || Math.sin(t / 3) > 0.2;
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: -26, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'hot' } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -279,7 +285,7 @@ const tuneSettings = () => {
   const a = station.advanced;
   return { rxLevelDb: Number(a.rxLevelDb ?? 0), txLevelDb: Number(a.txLevelDb ?? 0), ...(a.levelTrimDb ? { levelTrimDb: { ...a.levelTrimDb } } : {}), rxAgcTargetDb: Number(a.rxAgcTargetDb ?? 0), txAgcTargetDb: Number(a.txAgcTargetDb ?? 0) };
 };
-const tuneBlocker = () => !radioPresent ? { code: 'no-radio', message: 'This node has no radio to test.' }
+const tuneBlocker = () => hat ? { code: 'hat', message: 'The radio level check is used instead: key up on the Parrot and talk.' } : !radioPresent ? { code: 'no-radio', message: 'This node has no radio to test.' }
   : !active ? { code: 'no-mode', message: 'Pick a mode first. The test needs a mode to measure.' }
   : ['connected', 'connecting'].includes(state) && target ? { code: 'linked', message: 'Disconnect from the network first: the test would be heard on it.' } : undefined;
 const tuneStatus = () => {
@@ -319,7 +325,7 @@ const tuneStatus = () => {
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'hot' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   id: { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },

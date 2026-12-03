@@ -377,6 +377,8 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.refreshModes(ctx)
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
+	case node.EventLevel:
+		s.nodeChanged()
 	case node.EventID, node.EventLog:
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)

@@ -517,6 +517,9 @@ func (e *Engine) tuneSettingsLocked() TuneSettings {
 // tuneBlockerLocked says why a test cannot run now, nil when it can. Called
 // with mu.
 func (e *Engine) tuneBlockerLocked(start bool) *TuneBlocker {
+	if e.hatLvl != nil {
+		return &TuneBlocker{Code: "hat", Message: HatTuneMessage}
+	}
 	if e.o.RadioAbsent {
 		return &TuneBlocker{Code: "no-radio", Message: "No radio is connected, so there is nothing to test."}
 	}

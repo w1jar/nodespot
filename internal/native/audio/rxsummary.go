@@ -50,7 +50,14 @@ type RxSummary struct {
 	// node sends on to the network, before any codec), dBov; FloorDb when it
 	// had no speech. With the AGC off it equals P56Db.
 	P56OutDb float64 `json:"p56OutDb"`
+	// Source says where the audio came from: "" for the sound card, SourceDMR
+	// for a DMR radio on a hat, decoded with the software AMBE vocoder only
+	// to measure it (nothing is leveled, so P56OutDb equals P56Db).
+	Source string `json:"source,omitempty"`
 }
+
+// SourceDMR is RxSummary.Source of a DMR radio on a hat.
+const SourceDMR = "dmr"
 
 // RxAccum accumulates an RxSummary frame by frame. It runs its own speech
 // gate (the AGC's detector) on the input, so it works with the AGC off. Use

@@ -130,6 +130,7 @@ type Engine struct {
 	rfKey    string                    // how the RF endpoint slots are linked now (see syncRF)
 	bridged  atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
 	bridgeRF atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
+	hatLvl   *hatMeter                 // the DMR radio level check (hatlevel.go), nil without a DMR hat
 	dial     atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
@@ -202,6 +203,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		// calling and Last heard, though nothing is passed on.
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
+	e.initHatMeter()
 	e.publishDial(cfg)
 	if t, ok := o.RF.(interface {
 		SetModeSwitch(func(network.CallHeader) bool)
@@ -235,6 +237,7 @@ func (e *Engine) Start(ctx context.Context) error {
 		e.logf(e.now(), "%v", err)
 	}
 	e.migrate()
+	e.startHatMeter()
 	e.mu.Lock()
 	cfg = e.cfg
 	e.mu.Unlock()

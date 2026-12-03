@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	_ "github.com/w1jar/nodespot/internal/native/mode/all" // the mode specs (fields, titles)
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
@@ -48,6 +49,10 @@ type Options struct {
 	// Modem, when set, is the MMDVM modem the engine reports (see
 	// [DemoModem]).
 	Modem node.Modem
+	// RF and AMBE, when set, are the RF endpoint and the software AMBE
+	// vocoder of a hat.
+	RF   node.RFLink
+	AMBE vocoder.AMBE
 	// Display, when set, is the display the control server reports (a
 	// *display.Runner on a fake bus, or a stub).
 	Display node.DisplayControl
@@ -82,7 +87,7 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	e, err := node.New(cfg, node.Options{
 		BMAPI: o.BMAPI,
 		Radio: r.Radio, ConfigPath: r.ConfigPath, Log: o.Log, StopTimeout: time.Second,
-		Modem: o.Modem, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(),
+		Modem: o.Modem, RF: o.RF, AMBE: o.AMBE, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(),
 		// Like the real builder: an unknown mode or settings that fail
 		// the spec's check are refused.
 		Build: func(n string, env mode.Env, s mode.Settings) (mode.Mode, error) {
