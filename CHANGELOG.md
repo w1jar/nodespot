@@ -33,6 +33,7 @@ Release notes are taken from the section of the tag being released
 - Known issues: M17 reflectors whose names give the same keypad digits cannot be told apart from a radio; link them from the web app (docs/KNOWN_ISSUES.md).
 
 ### Fixed
+- Network calls no longer go silent on the radio after a short internet hiccup while the caller is still talking: the node rides out pauses of up to 1.5 seconds and puts the call back on the air if it was cut.
 - The audio levels page no longer warns that you're linked to an audience while you're on the Parrot.
 - The node could not read the downloaded host lists (the folder was created without access for other users), so reflectors dialed from the radio were reported as not in the list, and talkgroup names and BrandMeister master detection failed. The folder is now world-readable, and an upgrade repairs an existing one.
 - A saved dial plan whose unlink talkgroup is 7 loads with talk-through off.
