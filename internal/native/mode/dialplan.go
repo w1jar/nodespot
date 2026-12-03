@@ -1,18 +1,22 @@
 package mode
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 )
 
 // DialPlan is the node-wide DMR dial plan: what a DMR radio on an MMDVM hat
 // dials to switch modes (a private call to a mode's code), to link a target
-// (a prefix and the target's number) and to unlink (one talkgroup for every
-// mode). Every zero or empty value is the default, so an empty plan is the
-// default plan.
+// (a group call to the target's number) and to unlink (a call to one
+// talkgroup). Every zero or empty value is the default, so an empty plan is
+// the default plan.
+//
+// Earlier builds also had a dial prefix per mode ("prefixes"): a saved plan
+// that still has it loads, and the prefixes are dropped (see UnmarshalJSON).
 type DialPlan struct {
 	// ModeSwitch turns switching modes by private call on (nil: on).
 	ModeSwitch *bool `json:"modeSwitch,omitempty"`
@@ -21,13 +25,30 @@ type DialPlan struct {
 	Announce *bool `json:"announce,omitempty"`
 	// SwitchIDs are DMR IDs that may switch modes besides the station's own.
 	SwitchIDs []uint32 `json:"switchIds,omitempty"`
-	// UnlinkTG is the talkgroup that unlinks, for every mode (default 4000).
+	// UnlinkTG is the talkgroup that unlinks (default 4000): a group or
+	// private call to it on a DMR network, a private call to it in the
+	// dialing modes (see DialDigits).
 	UnlinkTG uint32 `json:"unlinkTg,omitempty"`
 	// Codes are the private-call codes by mode name (see PlanModes).
 	Codes map[string]uint32 `json:"codes,omitempty"`
-	// Prefixes are the dial prefixes by mode name, of the dialing modes only
-	// (default 7).
-	Prefixes map[string]uint32 `json:"prefixes,omitempty"`
+}
+
+// UnmarshalJSON reads a plan as it is saved, and accepts (and drops) the
+// "prefixes" field of earlier builds. Any other unknown field is still an
+// error.
+func (p *DialPlan) UnmarshalJSON(b []byte) error {
+	type plain DialPlan
+	var in struct {
+		plain
+		Prefixes json.RawMessage `json:"prefixes"` // removed: ignored
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&in); err != nil {
+		return err
+	}
+	*p = DialPlan(in.plain)
+	return nil
 }
 
 // PlanMode is one row of the dial plan: a mode with a switch code.
@@ -63,7 +84,7 @@ func PlanModeOf(name string) (PlanMode, bool) {
 }
 
 // DialPlanError is one problem of a dial plan, on one field: "unlinkTg",
-// "switchIds", "codes.<mode>" or "prefixes.<mode>".
+// "switchIds", or "codes.<mode>".
 type DialPlanError struct {
 	Field string `json:"field"`
 	Msg   string `json:"error"`
@@ -73,7 +94,7 @@ func (e DialPlanError) Error() string { return e.Msg }
 
 // IsZero reports whether the plan is empty (the default plan).
 func (p DialPlan) IsZero() bool {
-	return p.ModeSwitch == nil && p.Announce == nil && len(p.SwitchIDs) == 0 && p.UnlinkTG == 0 && len(p.Codes) == 0 && len(p.Prefixes) == 0
+	return p.ModeSwitch == nil && p.Announce == nil && len(p.SwitchIDs) == 0 && p.UnlinkTG == 0 && len(p.Codes) == 0
 }
 
 // SwitchOn reports whether a private call to a code switches modes.
@@ -100,27 +121,6 @@ func (p DialPlan) Code(name string) uint32 {
 		return m.DefaultCode
 	}
 	return 0
-}
-
-// Prefix is the dial prefix of mode name, 0 for a mode that is not dialed.
-func (p DialPlan) Prefix(name string) uint32 {
-	if DialDigits(name) == 0 {
-		return 0
-	}
-	if v := p.Prefixes[name]; v != 0 {
-		return v
-	}
-	return DefaultDialPrefix
-}
-
-// Radio is the dial prefix and the unlink talkgroup a DMR radio uses on mode
-// name.
-func (p DialPlan) Radio(name string) (prefix, unlink uint32) {
-	prefix = p.Prefix(name)
-	if prefix == 0 {
-		prefix = DefaultDialPrefix
-	}
-	return prefix, p.Unlink()
 }
 
 // ModeOfCode is the mode a private call to code switches to.
@@ -176,24 +176,7 @@ func (p DialPlan) Compact() DialPlan {
 		}
 		out.Codes[k] = v
 	}
-	for k, v := range p.Prefixes {
-		k = strings.ToLower(strings.TrimSpace(k))
-		if v == 0 || v == DefaultDialPrefix && DialDigits(k) > 0 {
-			continue
-		}
-		if out.Prefixes == nil {
-			out.Prefixes = map[string]uint32{}
-		}
-		out.Prefixes[k] = v
-	}
 	return out
-}
-
-// dialRange is the talkgroups prefix p dials with d digits.
-func dialRange(p uint32, d int) (lo, hi uint64) {
-	base := pow10(d)
-	lo = uint64(p) * base
-	return lo, lo + base - 1
 }
 
 // Validate checks the plan and returns every problem, each on its field, in
@@ -213,47 +196,11 @@ func (p DialPlan) Validate() []DialPlanError {
 			add("codes."+k, "%q is not a mode a DMR radio can switch to", k)
 		}
 	}
-	for _, k := range sortedKeys(p.Prefixes) {
-		switch {
-		case !known[k]:
-			add("prefixes."+k, "%q is not a mode", k)
-		case DialDigits(k) == 0:
-			add("prefixes."+k, "a DMR radio does not dial %s with a prefix", titleOf(k))
-		}
-	}
 	for _, id := range p.SwitchIDs {
 		if id < 1 || id > DialTGMax {
 			add("switchIds", "DMR ID %d is not valid: use a number from 1 to %d", id, DialTGMax)
 			break
 		}
-	}
-
-	// Prefixes: each within its limits.
-	prefix := map[string]uint32{}
-	for _, m := range PlanModes {
-		d := DialDigits(m.Name)
-		if d == 0 {
-			continue
-		}
-		pv := p.Prefix(m.Name)
-		if _, err := ParseDialPrefix(strconv.FormatUint(uint64(pv), 10), d); err != nil {
-			add("prefixes."+m.Name, "%s: use a number from 1 to %d", titleOf(m.Name), MaxDialPrefix(d))
-			continue
-		}
-		prefix[m.Name] = pv
-	}
-	// The ranges the prefixes dial, which no code or unlink may be in.
-	inRange := func(n uint32) (string, uint32, bool) {
-		for _, m := range PlanModes {
-			pv, ok := prefix[m.Name]
-			if !ok {
-				continue
-			}
-			if lo, hi := dialRange(pv, DialDigits(m.Name)); uint64(n) >= lo && uint64(n) <= hi {
-				return m.Name, pv, true
-			}
-		}
-		return "", 0, false
 	}
 
 	// The unlink talkgroup.
@@ -263,15 +210,10 @@ func (p DialPlan) Validate() []DialPlanError {
 		add("unlinkTg", "Unlink talkgroup %d is not valid: use a number from 1 to %d", unlink, DialTGMax)
 	case unlink == EchoTG:
 		add("unlinkTg", "Unlink talkgroup %d is the echo test: use another number", unlink)
-	default:
-		if name, pv, ok := inRange(unlink); ok {
-			lo, hi := dialRange(pv, DialDigits(name))
-			add("unlinkTg", "Unlink talkgroup %d is in the dial range of %s (prefix %d, %d to %d): use another number", unlink, titleOf(name), pv, lo, hi)
-		}
 	}
 
-	// The codes: valid, not the echo test, not the unlink talkgroup, not in a
-	// dial range, and each once.
+	// The codes: valid, not the echo test, not the unlink talkgroup, and each
+	// once.
 	byCode := map[uint32][]string{}
 	for _, m := range PlanModes {
 		c := p.Code(m.Name)
@@ -283,10 +225,6 @@ func (p DialPlan) Validate() []DialPlanError {
 			add("codes."+m.Name, "%s: code %d is the echo test: use another number", m.Title, c)
 		case c == unlink:
 			add("codes."+m.Name, "%s: code %d is the unlink talkgroup: use another number", m.Title, c)
-		default:
-			if name, pv, ok := inRange(c); ok {
-				add("codes."+m.Name, "%s: code %d is in the dial range of %s (prefix %d): use another number", m.Title, c, titleOf(name), pv)
-			}
 		}
 		byCode[c] = append(byCode[c], m.Name)
 	}
@@ -322,17 +260,10 @@ func fieldRank(f string) int {
 	name := f[strings.IndexByte(f, '.')+1:]
 	for i, m := range PlanModes {
 		if m.Name == name {
-			return 10 + i*2 + btoi(strings.HasPrefix(f, "prefixes"))
+			return 10 + i
 		}
 	}
 	return 1000
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 func titleOf(name string) string {
@@ -351,14 +282,13 @@ func sortedKeys(m map[string]uint32) []string {
 	return out
 }
 
-// MigrateLegacy moves the per-mode DMR dial prefix and unlink talkgroup that
-// earlier builds saved in the settings of the dialing modes into the plan,
-// and removes the old keys from the settings (modes is changed in place). A
-// prefix a mode saved becomes the plan's prefix of that mode, unless the plan
-// has one. The unlink talkgroup is the first value that differs from the
-// default, in mode name order, that the plan accepts with the prefixes, unless
-// the plan has one. Values that were not valid were ignored by the old code
-// and are dropped. It reports whether it changed anything.
+// MigrateLegacy moves the per-mode DMR unlink talkgroup that earlier builds
+// saved in the settings of the dialing modes into the plan, and removes the
+// old keys (that and the dial prefix, which no longer exists) from the
+// settings (modes is changed in place). The unlink talkgroup is the first
+// value that differs from the default, in mode name order, that the plan
+// accepts, unless the plan has one. Values that were not valid were ignored
+// by the old code and are dropped. It reports whether it changed anything.
 func (p *DialPlan) MigrateLegacy(modes map[string]Settings) bool {
 	names := make([]string, 0, len(modes))
 	for n := range modes {
@@ -369,23 +299,14 @@ func (p *DialPlan) MigrateLegacy(modes map[string]Settings) bool {
 	var unlinks []uint32
 	for _, n := range names {
 		s := modes[n]
-		pv, hasP := s.Values[LegacyKeyDMRDialPrefix]
+		_, hasP := s.Values[LegacyKeyDMRDialPrefix]
 		uv, hasU := s.Values[LegacyKeyDMRUnlinkTG]
 		if !hasP && !hasU {
 			continue
 		}
 		changed = true
-		d := DialDigits(n)
-		if hasP && p.Prefixes[n] == 0 && d > 0 {
-			if v, err := ParseDialPrefix(pv, d); err == nil && v != 0 && v != DefaultDialPrefix {
-				if p.Prefixes == nil {
-					p.Prefixes = map[string]uint32{}
-				}
-				p.Prefixes[n] = v
-			}
-		}
 		if hasU && p.UnlinkTG == 0 {
-			if v, err := ParseUnlinkTG(uv, 0, 0); err == nil && v != 0 && v != DefaultUnlinkTG {
+			if v, err := ParseUnlinkTG(uv); err == nil && v != 0 && v != DefaultUnlinkTG {
 				unlinks = append(unlinks, v)
 			}
 		}

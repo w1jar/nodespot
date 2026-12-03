@@ -110,7 +110,7 @@ func TestDTMFDialAnnouncesLink(t *testing.T) {
 	g := dtmfRig(t, mode.DialPlan{})
 	var l tokenLog
 	l.hook(g.e)
-	g.dialOn("*7001997#")
+	g.dialOn("*1997#")
 	if !g.connectedTo(mode.AllStar, "1997") {
 		t.Fatal("not linked")
 	}
@@ -135,7 +135,7 @@ func TestDTMFDialAnnounceOff(t *testing.T) {
 	g := quietRig(t, mode.DialPlan{})
 	var l tokenLog
 	l.hook(g.e)
-	g.dialOn("*7001997#")
+	g.dialOn("*1997#")
 	if !g.connectedTo(mode.AllStar, "1997") {
 		t.Fatal("not linked")
 	}
@@ -277,10 +277,10 @@ func TestHatDialSilent(t *testing.T) {
 		if err := e.Select(context.Background(), mode.AllStar, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := rfl.at(2).SendHeader(network.CallHeader{TG: 7001997, Slot: 2}); err != nil {
+		if err := rfl.at(2).SendHeader(network.CallHeader{TG: 1997, Slot: 2}); err != nil {
 			t.Fatal(err)
 		}
-		if err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Slot: 2}); err != mode.ErrCallConsumed {
+		if err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Private: true, Slot: 2}); err != mode.ErrCallConsumed {
 			t.Fatalf("unlink: %v", err)
 		}
 		l.none(t)

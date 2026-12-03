@@ -34,8 +34,8 @@ func (e *Engine) DialPlan() mode.DialPlan {
 	return e.cfg.Clone().DialPlan
 }
 
-// SaveDialPlan checks p, saves it and applies it: the active mode's dial
-// prefix and unlink talkgroup change at once.
+// SaveDialPlan checks p, saves it and applies it: the active mode's unlink
+// talkgroup changes at once.
 func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
@@ -54,15 +54,16 @@ func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
 	if err := e.commit(c, false); err != nil {
 		return err
 	}
-	e.syncRF(in) // the radio's dial prefix and unlink talkgroup are read when the mode is linked
+	e.syncRF(in) // the radio's unlink talkgroup is read when the mode is linked
 	return nil
 }
 
-// dialFor is the dial prefix and unlink talkgroup a DMR radio uses on mode name.
-func (e *Engine) dialFor(name string) (prefix, unlink uint32) {
+// unlinkTG is the talkgroup a private call to which unlinks a dialing mode
+// for a DMR radio.
+func (e *Engine) unlinkTG() uint32 {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.cfg.DialPlan.Radio(name)
+	return e.cfg.DialPlan.Unlink()
 }
 
 // noticeWait is how long a notice waits for the slot to be free, on top of the RF hang (holdWait).
@@ -172,10 +173,10 @@ type DialPlanRow struct {
 	Title       string `json:"title"`
 	Code        uint32 `json:"code"`
 	DefaultCode uint32 `json:"defaultCode"`
-	// Digits is the width of the number dialed after the prefix, 0 for a mode
-	// that is not dialed (a network, the echo test).
-	Digits int    `json:"digits"`
-	Prefix uint32 `json:"prefix"`
+	// Digits is the most digits of the number dialed (a group call to the
+	// target's number), 0 for a mode that is not dialed (a network, the echo
+	// test).
+	Digits int `json:"digits"`
 }
 
 // DialPlanInfo is the dial plan, saved and effective, for the Settings card.
@@ -189,8 +190,8 @@ type DialPlanInfo struct {
 	Unlink   uint32 `json:"unlinkTg"`
 	// StationID is the station's own DMR ID, always allowed to switch (0: unset).
 	StationID uint32 `json:"stationId"`
-	// DMR is true when an MMDVM hat runs DMR: the unlink talkgroup, the dial
-	// prefixes and the allowed IDs have an effect only then.
+	// DMR is true when an MMDVM hat runs DMR: the unlink talkgroup and the
+	// allowed IDs have an effect only then.
 	DMR bool `json:"dmr"`
 	// Analog is true when the radio is a sound-chip one: the codes are keyed
 	// as DTMF (see dtmfcmd.go), and nothing else of the plan applies to it.
@@ -212,9 +213,6 @@ func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
 	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), StationID: id, DMR: dmr, Analog: analog}
 	for _, m := range mode.PlanModes {
 		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
-		if r.Digits > 0 {
-			r.Prefix = p.Prefix(m.Name)
-		}
 		out.Modes = append(out.Modes, r)
 	}
 	return out

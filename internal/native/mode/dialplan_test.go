@@ -1,6 +1,7 @@
 package mode
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -29,11 +30,6 @@ func TestDialPlanDefaults(t *testing.T) {
 			t.Errorf("code %d -> %q %v", c, name, ok)
 		}
 	}
-	for _, n := range []string{YSF, NXDN, P25, M17, AllStar, EchoLink} {
-		if p.Prefix(n) != 7 {
-			t.Errorf("%s prefix %d", n, p.Prefix(n))
-		}
-	}
 	if errs := p.Validate(); len(errs) != 0 {
 		t.Errorf("defaults invalid: %v", errs)
 	}
@@ -52,12 +48,12 @@ func TestDialPlanDefaults(t *testing.T) {
 
 func TestDialPlanCompact(t *testing.T) {
 	p := DialPlan{ModeSwitch: boolp(true), SwitchIDs: []uint32{5, 3, 5}, UnlinkTG: 4000,
-		Codes: map[string]uint32{"ysf": 9004, BM: 9100}, Prefixes: map[string]uint32{YSF: 7, P25: 8}}
+		Codes: map[string]uint32{"ysf": 9004, BM: 9100}}
 	c := p.Compact()
 	if c.ModeSwitch != nil || len(c.SwitchIDs) != 2 || c.SwitchIDs[0] != 3 || c.UnlinkTG != 0 {
 		t.Errorf("compact: %+v", c)
 	}
-	if len(c.Codes) != 1 || c.Codes[BM] != 9100 || len(c.Prefixes) != 1 || c.Prefixes[P25] != 8 {
+	if len(c.Codes) != 1 || c.Codes[BM] != 9100 {
 		t.Errorf("compact maps: %+v", c)
 	}
 	if !(DialPlan{}).Compact().IsZero() {
@@ -76,17 +72,15 @@ func TestDialPlanValidate(t *testing.T) {
 		{"duplicate", DialPlan{Codes: map[string]uint32{BM: 9002}}, "codes." + BM},
 		{"echo", DialPlan{Codes: map[string]uint32{BM: 9990}}, "codes." + BM},
 		{"equals unlink", DialPlan{Codes: map[string]uint32{BM: 4000}}, "codes." + BM},
-		{"in dial range", DialPlan{Codes: map[string]uint32{BM: 712345}}, "codes." + BM},
+		{"code in the old dial range", DialPlan{Codes: map[string]uint32{BM: 712345}}, ""},
 		{"unknown mode", DialPlan{Codes: map[string]uint32{"nope": 5}}, "codes.nope"},
-		{"prefix too big", DialPlan{Prefixes: map[string]uint32{AllStar: 100}}, "prefixes." + AllStar},
-		{"prefix on non-dialing", DialPlan{Prefixes: map[string]uint32{BM: 7}}, "prefixes." + BM},
 		{"unlink echo", DialPlan{UnlinkTG: 9990}, "unlinkTg"},
-		{"unlink in range", DialPlan{UnlinkTG: 712345}, "unlinkTg"},
+		{"unlink in the old dial range", DialPlan{UnlinkTG: 712345}, ""},
 		{"unlink too big", DialPlan{UnlinkTG: 16777216}, "unlinkTg"},
 		{"unlink is a code", DialPlan{UnlinkTG: 9004}, "unlinkTg"},
 		{"switch id 0", DialPlan{SwitchIDs: []uint32{0}}, "switchIds"},
 		{"switch id big", DialPlan{SwitchIDs: []uint32{16777216}}, "switchIds"},
-		{"ok", DialPlan{SwitchIDs: []uint32{7654321}, UnlinkTG: 4100, Prefixes: map[string]uint32{YSF: 9}}, ""},
+		{"ok", DialPlan{SwitchIDs: []uint32{7654321}, UnlinkTG: 4100}, ""},
 	}
 	for _, c := range cases {
 		m := fieldErrs(c.p)
@@ -105,9 +99,34 @@ func TestDialPlanValidate(t *testing.T) {
 	if m["codes."+BM] == "" || m["codes."+TGIF] == "" {
 		t.Errorf("duplicate rows: %v", m)
 	}
-	// A prefix change moves the dial range a code may not enter.
-	if m := fieldErrs(DialPlan{Prefixes: map[string]uint32{YSF: 9}, Codes: map[string]uint32{BM: 912345}}); m["codes."+BM] == "" {
-		t.Errorf("code in the YSF range of prefix 9: %v", m)
+}
+
+func TestDialPlanDropsPrefixes(t *testing.T) {
+	// A plan saved by an earlier build has "prefixes": it loads, the prefixes
+	// are dropped, and saving it again leaves them out.
+	in := `{"unlinkTg":4100,"codes":{"ysf":9100},"prefixes":{"ysf":9,"allstar":8}}`
+	var p DialPlan
+	if err := json.Unmarshal([]byte(in), &p); err != nil {
+		t.Fatal(err)
+	}
+	if p.UnlinkTG != 4100 || p.Codes[YSF] != 9100 {
+		t.Errorf("plan %+v", p)
+	}
+	out, err := json.Marshal(p.Compact())
+	if err != nil || strings.Contains(string(out), "prefix") {
+		t.Errorf("saved %s %v", out, err)
+	}
+	// The strict decoder of the node's config accepts it too, but not other unknown fields.
+	dec := json.NewDecoder(strings.NewReader(`{"dialPlan":` + in + `}`))
+	dec.DisallowUnknownFields()
+	var w struct {
+		DialPlan DialPlan `json:"dialPlan"`
+	}
+	if err := dec.Decode(&w); err != nil || w.DialPlan.UnlinkTG != 4100 {
+		t.Errorf("strict decode: %+v %v", w, err)
+	}
+	if err := json.Unmarshal([]byte(`{"nope":1}`), &p); err == nil {
+		t.Error("unknown field accepted")
 	}
 }
 
@@ -128,9 +147,6 @@ func TestMigrateLegacy(t *testing.T) {
 	var p DialPlan
 	if !p.MigrateLegacy(modes) {
 		t.Fatal("nothing migrated")
-	}
-	if p.Prefixes[YSF] != 9 || p.Prefix(NXDN) != 7 {
-		t.Errorf("prefixes %v", p.Prefixes)
 	}
 	// Mode names go in sorted order: "nxdn" < "ysf", so NXDN's 4100 wins.
 	if p.Unlink() != 4100 {
@@ -159,5 +175,4 @@ func TestMigrateLegacy(t *testing.T) {
 	if q.UnlinkTG != 4200 {
 		t.Errorf("existing unlink overwritten: %d", q.UnlinkTG)
 	}
-	_ = strings.ToLower
 }

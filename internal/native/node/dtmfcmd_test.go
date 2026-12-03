@@ -221,7 +221,7 @@ func TestDTMFMutesTheNetwork(t *testing.T) {
 	if n := len(f.Sent()); n != afterStar {
 		t.Errorf("%d frames went out during the command", n-afterStar)
 	}
-	g.dial("99#") // 9099: not a mode; the command ends at #
+	g.dial("0#") // not a command; it ends at #
 	g.voice(10)
 	if n := len(f.Sent()); n-afterStar < 8 {
 		t.Errorf("audio after the command was held back: %d frames", n-afterStar)
@@ -277,7 +277,7 @@ func TestDTMFDialModeCode(t *testing.T) {
 
 func TestDTMFDialASLNode(t *testing.T) {
 	g := quietRig(t, mode.DialPlan{})
-	g.dialOn("*7001997#")
+	g.dialOn("*1997#")
 	if !g.connectedTo(mode.AllStar, "1997") {
 		t.Fatalf("connects %+v", g.fake(mode.AllStar).Connects())
 	}
@@ -298,12 +298,12 @@ func TestDTMFDialYSFReflector(t *testing.T) {
 	if !g.waitActive(mode.YSF) {
 		t.Fatal("no switch")
 	}
-	g.dialOn("*712345#")
+	g.dialOn("*12345#")
 	if !g.connectedTo(mode.YSF, "12345") {
 		t.Fatalf("connects %+v", g.fake(mode.YSF).Connects())
 	}
 	n := len(g.fake(mode.YSF).Connects())
-	g.dialOn("*799999#") // not in the list
+	g.dialOn("*99999#") // not in the list
 	time.Sleep(50 * time.Millisecond)
 	if len(g.fake(mode.YSF).Connects()) != n {
 		t.Error("an unknown reflector was linked")
@@ -322,7 +322,7 @@ func TestDTMFDialM17Lettered(t *testing.T) {
 	if !g.waitActive(mode.M17) {
 		t.Fatal("no switch")
 	}
-	g.dialOn("*796702#") // XOR is 967 on the keypad, module 02 is B
+	g.dialOn("*96702#") // XOR is 967 on the keypad, module 02 is B
 	if !g.connectedTo(mode.M17, "M17-XOR B") {
 		t.Fatalf("connects %+v", g.fake(mode.M17).Connects())
 	}
@@ -334,7 +334,7 @@ func TestDTMFDialTGOnBrandMeister(t *testing.T) {
 	if !g.waitActive(mode.BM) {
 		t.Fatal("no switch")
 	}
-	g.dialOn("*791#")
+	g.dialOn("*91#")
 	if !g.connectedTo(mode.BM, "91") {
 		t.Fatalf("connects %+v", g.fake(mode.BM).Connects())
 	}
@@ -342,7 +342,7 @@ func TestDTMFDialTGOnBrandMeister(t *testing.T) {
 
 func TestDTMFUnlink(t *testing.T) {
 	g := quietRig(t, mode.DialPlan{})
-	g.dialOn("*7001997#")
+	g.dialOn("*1997#")
 	if !g.connectedTo(mode.AllStar, "1997") {
 		t.Fatal("not linked")
 	}
@@ -366,9 +366,9 @@ func TestDTMFDialIgnored(t *testing.T) {
 		keys string
 	}{
 		{"unknown number", mode.DialPlan{}, "*5551212#"},
-		{"short ASL node", mode.DialPlan{}, "*71997#"},
-		{"prefix only", mode.DialPlan{}, "*7#"},
-		{"off", mode.DialPlan{ModeSwitch: &off}, "*7001997#"},
+		{"too short ASL node", mode.DialPlan{}, "*199#"},
+		{"too short ASL node, one digit", mode.DialPlan{}, "*7#"},
+		{"off", mode.DialPlan{ModeSwitch: &off}, "*1997#"},
 		{"off unlink", mode.DialPlan{ModeSwitch: &off}, "*4000#"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -397,13 +397,16 @@ func TestDTMFParse(t *testing.T) {
 	}{
 		{mode.AllStar, "9004", dtmfCmd{kind: dtmfSwitch, mode: mode.YSF}},
 		{mode.AllStar, "4000", dtmfCmd{kind: dtmfUnlink}},
-		{mode.AllStar, "7001997", dtmfCmd{kind: dtmfLink, n: 1997}},
-		{mode.YSF, "712345", dtmfCmd{kind: dtmfLink, n: 12345}},
-		{mode.BM, "791", dtmfCmd{kind: dtmfLink, n: 91}},
-		{mode.BM, "7", dtmfCmd{}},
-		{mode.EchoTest, "712345", dtmfCmd{}},
-		{"", "712345", dtmfCmd{}},
-		{mode.AllStar, "712345", dtmfCmd{}},
+		{mode.AllStar, "1997", dtmfCmd{kind: dtmfLink, n: 1997}},
+		{mode.AllStar, "001997", dtmfCmd{kind: dtmfLink, n: 1997}},
+		{mode.AllStar, "1234567", dtmfCmd{}}, // more than 6 digits
+		{mode.YSF, "12345", dtmfCmd{kind: dtmfLink, n: 12345}},
+		{mode.YSF, "123456", dtmfCmd{}}, // more than 5 digits
+		{mode.BM, "91", dtmfCmd{kind: dtmfLink, n: 91}},
+		{mode.BM, "3125", dtmfCmd{kind: dtmfLink, n: 3125}},
+		{mode.BM, "99999999", dtmfCmd{}}, // beyond 24 bits
+		{mode.EchoTest, "12345", dtmfCmd{}},
+		{"", "12345", dtmfCmd{}},
 	} {
 		if got := dtmfParse(p, c.active, c.digits); got != c.want {
 			t.Errorf("%s *%s: %+v, want %+v", c.active, c.digits, got, c.want)
@@ -412,8 +415,8 @@ func TestDTMFParse(t *testing.T) {
 }
 
 // A fast hand: tones of 3 frames (60 ms) with a gap of 0 or 1 frame, so a
-// digit follows another with no full frame of silence between. *73125 must
-// tune TG 3125, not lose the 3 after the 7.
+// digit follows another with no full frame of silence between. *3125 must
+// tune TG 3125, not lose a digit.
 func TestDTMFDialFastKeys(t *testing.T) {
 	for _, gap := range []int{0, 1} {
 		g := quietRig(t, mode.DialPlan{})
@@ -422,7 +425,7 @@ func TestDTMFDialFastKeys(t *testing.T) {
 			t.Fatal("no switch")
 		}
 		g.key()
-		for _, k := range []byte("*73125#") {
+		for _, k := range []byte("*3125#") {
 			g.keyFrames(k, 3, gap)
 		}
 		g.unkey()
@@ -477,7 +480,7 @@ func TestDTMFDialOnlyCommandSendsNothing(t *testing.T) {
 	f := g.fake(mode.AllStar)
 	g.key()
 	g.silence(15)
-	g.dial("*791")
+	g.dial("*91")
 	g.unkey()
 	nothingSent(t, f)
 	if !g.waitActive(mode.AllStar) {

@@ -150,6 +150,25 @@ func TestRFUnlink(t *testing.T) {
 	}
 }
 
+// A private call to TG 4000 unlinks like a group call to it; a private call to
+// any other number retunes nothing.
+func TestRFPrivateUnlink(t *testing.T) {
+	for _, name := range dmrModes {
+		t.Run(name, func(t *testing.T) {
+			m, n, _ := startFrames(t, name, mode.Target{ID: "91"}, network.CodecAMBE)
+			err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000, Private: true})
+			if !errors.Is(err, mode.ErrCallConsumed) {
+				t.Fatalf("SendHeader: %v", err)
+			}
+			recvT(t, n.unl, "Unlink")
+			if got := targetID(m); got != "" {
+				t.Errorf("target %q after unlink", got)
+			}
+			quiet(t, n.starts, "StartTX")
+		})
+	}
+}
+
 // A network call that is playing is not cut into a retune: the call keeps the
 // old behavior (it goes out with its own talkgroup, the target stays).
 func TestRFCallDuringNetworkRXDoesNotRetune(t *testing.T) {

@@ -1224,9 +1224,9 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 // up the way a hotspot's radio does with other hotspot software: a group call to a
 // talkgroup the mode is not tuned to tunes the mode to it first, through
 // Connect (the target, state and network subscription change exactly as for
-// a tune from the UI), and a call to TG 4000 unlinks, through Disconnect,
-// and is not passed on (ErrCallConsumed). It does nothing for a private call
-// (the parrot, TG 9990, included), a mode that is not logged in, or while a
+// a tune from the UI), and a call to TG 4000, group or private, unlinks,
+// through Disconnect, and is not passed on (ErrCallConsumed). It does nothing
+// for any other private call (the parrot, TG 9990, included), a mode that is not logged in, or while a
 // network call is being received: SendHeader then works as before.
 //
 // The tune is done when it returns: BrandMeister's CANCELLING and
@@ -1236,8 +1236,11 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 // a retune; the header job then also waits for a network that tunes in the
 // background (network.Settler: DMR - Other logs in again).
 func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
-	if !m.d.login || h.TG == 0 || h.Private || h.TG == parrotTG {
+	if !m.d.login || h.TG == 0 || h.TG == parrotTG {
 		return false, nil
+	}
+	if h.Private && h.TG != unlinkTG {
+		return false, nil // a private call retunes nothing; only the unlink is the node's
 	}
 	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
 	m.mu.Lock()

@@ -3,6 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.5] - 2026-12-03
+
+### Changed
+- Dialing from a DMR radio no longer uses a dial prefix. In YSF, NXDN, P25, M17, ASL and EchoLink a group call to a number links that target and talks on it (TG 12345 links YSF reflector 12345, TG 1997 links ASL node 1997, TG 12302 links M17-123 module B), and a group call to a number that is already linked just talks. A group call to 4000 links 4000 like any other number. A number the mode cannot dial is logged and the call is not passed on.
+- In those modes only a private call to the unlink talkgroup (4000 by default) unlinks. In BrandMeister, TGIF and DMR+ both a group call and a private call to it unlink; nothing else changes there.
+- Calls from the network reach the radio on the linked target's number as the talkgroup (YSF or NXDN reflector number, P25 talkgroup, ASL or EchoLink node number, M17 keypad digits and module), whether you linked it from the radio or the web app, from the first call. The talk-through talkgroup (TG 7) and the last keyed talkgroup are gone. A target with no number, or one that does not fit in 24 bits, is heard on TG 99 and the log says so.
+- The dial prefix setting is removed from the dial plan, the web app and the API. A saved plan with `prefixes` loads and the prefixes are dropped at the next save; a radio that dialed 712345 now dials 12345. On an analog radio the DTMF numbers lose the prefix too (`*12345#`, `*1997#`, `*91#`).
+- Known issues: M17 reflectors whose names give the same keypad digits cannot be told apart from a radio; link them from the web app (docs/KNOWN_ISSUES.md).
+
 ## [1.1.4] - 2026-12-02
 
 ### Changed

@@ -31,9 +31,9 @@ type Config struct {
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
 	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
-	// that switch modes, dial prefixes and the unlink talkgroup. Empty is the
-	// default plan. Saved dial prefixes and unlink talkgroups of the older
-	// per-mode settings are moved here when the config is loaded.
+	// that switch modes and the unlink talkgroup. Empty is the default plan.
+	// Saved unlink talkgroups of the older per-mode settings are moved here
+	// when the config is loaded; dial prefixes are dropped.
 	DialPlan mode.DialPlan `json:"dialPlan,omitzero"`
 }
 
@@ -558,8 +558,8 @@ func (c *Config) Normalize() {
 			c.Modes[nk] = s
 		}
 	}
-	// The per-mode DMR dial prefix and unlink talkgroup of earlier builds are
-	// node-wide now: carried over once, so nothing changes on the air.
+	// The per-mode DMR unlink talkgroup of earlier builds is (the dial prefix is dropped)
+	// node-wide now: carried over once.
 	c.DialPlan.MigrateLegacy(c.Modes)
 	c.DialPlan = c.DialPlan.Compact()
 }

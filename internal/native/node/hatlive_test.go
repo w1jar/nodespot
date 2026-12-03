@@ -183,12 +183,12 @@ func TestBridgedRFTalkerHeard(t *testing.T) {
 	ch, stop := e.Subscribe()
 	defer stop()
 	fm := rfl.at(2)
-	if err := fm.SendHeader(network.CallHeader{Call: 1, Src: "N0CALL", SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+	if err := fm.SendHeader(network.CallHeader{Call: 1, Src: "N0CALL", SrcID: 1234567, TG: 2000, Slot: 2}); err != nil {
 		t.Fatal(err)
 	}
 	h := e.Heard(10)
 	if len(h) != 1 || h[0].Mode != mode.AllStar || h[0].Callsign != "N0CALL" || h[0].ID != 1234567 ||
-		h[0].Target != "91" || h[0].Via != "rf" || h[0].Slot != 2 || !h[0].End.IsZero() {
+		h[0].Target != "2000" || h[0].Via != "rf" || h[0].Slot != 2 || !h[0].End.IsZero() {
 		t.Fatalf("heard %+v", h)
 	}
 	if err := fm.EndFrames(); err != nil {

@@ -165,15 +165,15 @@ func TestSaveDialPlanValidatesAndApplies(t *testing.T) {
 	if err := e.SaveDialPlan(mode.DialPlan{UnlinkTG: 9990}); err == nil {
 		t.Error("unlink 9990 saved")
 	}
-	if err := e.SaveDialPlan(mode.DialPlan{UnlinkTG: 4100, Prefixes: map[string]uint32{mode.YSF: 9}, SwitchIDs: []uint32{3, 3}}); err != nil {
+	if err := e.SaveDialPlan(mode.DialPlan{UnlinkTG: 4100, SwitchIDs: []uint32{3, 3}}); err != nil {
 		t.Fatal(err)
 	}
 	p := e.DialPlan()
-	if p.Unlink() != 4100 || p.Prefix(mode.YSF) != 9 || len(p.SwitchIDs) != 1 {
+	if p.Unlink() != 4100 || len(p.SwitchIDs) != 1 {
 		t.Errorf("saved %+v", p)
 	}
-	if pr, u := e.dialFor(mode.YSF); pr != 9 || u != 4100 {
-		t.Errorf("dialFor %d %d", pr, u)
+	if u := e.unlinkTG(); u != 4100 {
+		t.Errorf("unlinkTG %d", u)
 	}
 }
 
@@ -191,7 +191,7 @@ func TestConfigMigratesLegacyDialSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.DialPlan.Prefix(mode.YSF) != 9 || c.DialPlan.Prefix(mode.AllStar) != 8 || c.DialPlan.Unlink() != 5000 {
+	if c.DialPlan.Unlink() != 5000 {
 		t.Errorf("plan %+v", c.DialPlan)
 	}
 	for n, s := range c.Modes {
@@ -209,7 +209,7 @@ func TestConfigMigratesLegacyDialSettings(t *testing.T) {
 		t.Errorf("saved file:\n%s", b)
 	}
 	c2, err := LoadConfig(path)
-	if err != nil || c2.DialPlan.Unlink() != 5000 || c2.DialPlan.Prefix(mode.YSF) != 9 {
+	if err != nil || c2.DialPlan.Unlink() != 5000 {
 		t.Errorf("reload %v %+v", err, c2.DialPlan)
 	}
 	// A default config has no dial plan in its file.
@@ -218,6 +218,31 @@ func TestConfigMigratesLegacyDialSettings(t *testing.T) {
 	c3.Normalize()
 	if !c3.DialPlan.IsZero() {
 		t.Errorf("default plan %+v", c3.DialPlan)
+	}
+}
+
+// A config saved with the dial plan's "prefixes" (removed since) loads, drops
+// them, and the file saved again has none.
+func TestConfigDropsSavedPrefixes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "node.json")
+	old := `{"version":1,"station":{"callsign":"N0CALL"},"modes":{},
+	"dialPlan":{"unlinkTg":4100,"codes":{"bm":9100},"prefixes":{"ysf":9,"allstar":8}}}`
+	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DialPlan.Unlink() != 4100 || c.DialPlan.Code(mode.BM) != 9100 {
+		t.Errorf("plan %+v", c.DialPlan)
+	}
+	if err := SaveConfig(path, c); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if strings.Contains(string(b), "prefix") || !strings.Contains(string(b), `"unlinkTg"`) {
+		t.Errorf("saved file:\n%s", b)
 	}
 }
 
