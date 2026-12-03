@@ -260,6 +260,10 @@ type Driver struct {
 	ser serialPass
 }
 
+// maxTotalCutDb limits the receive level plus the per-frame correction of a
+// DMR call: deeper cuts fall in the coarse low end of the AMBE gain table.
+const maxTotalCutDb = -24.0
+
 type txSlot struct {
 	call  uint64
 	tx    *dmr.TX
@@ -272,6 +276,7 @@ type txSlot struct {
 	// baseDb is the receive level the call started with.
 	gain   *dmr.GainAdjuster
 	baseDb float64
+	capped bool // the deep-cut cap was logged for this call
 	// stat counts the transmission being built; own is the stat of each
 	// queued burst (parallel to queue; nil for a burst no one counts), and
 	// since is when the queue last became non-empty or took a burst.
@@ -447,7 +452,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.queueLocked(i, t.stat, t.tx.End())
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
-	t.call, t.cut, t.start = h.Call, false, time.Now()
+	t.call, t.cut, t.capped, t.start = h.Call, false, false, time.Now()
 	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
@@ -485,7 +490,18 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
 			if !t.cut {
 				if t.gain != nil {
-					t.gain.SetShift(t.baseDb + f.GainDb)
+					shift := t.baseDb + f.GainDb
+					if shift < maxTotalCutDb {
+						// Past this the AMBE gain table is too coarse and
+						// quiet frames waver.
+						if !t.capped {
+							t.capped = true
+							d.log.Info("mmdvm: level cut limited", "slot", d.slotNumber(i),
+								"wantDb", shift, "limitDb", maxTotalCutDb)
+						}
+						shift = maxTotalCutDb
+					}
+					t.gain.SetShift(shift)
 					a = t.gain.Adjust(a)
 				}
 				d.queueLocked(i, t.stat, t.tx.Write(a))

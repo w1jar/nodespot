@@ -58,7 +58,21 @@ func ambeIndex(f AMBE, pos []int) int {
 type GainAdjuster struct {
 	shift       float64 // level change in gamma units: negative is quieter
 	gOrig, gMod float64
+	prev        int  // last index sent
+	havePrev    bool // prev is valid
 }
+
+// gainHysteresis is how much worse (in gamma units) the previous index may be
+// than the best one and still be kept, or gainHysteresisStep times the gap
+// between the two indices when that is larger. The AmbeDg table is coarse at
+// the low end, so under a deep cut quiet frames sit between two indices and the closed
+// loop would alternate between them, which is heard as waviness. Keeping the
+// previous index bounds the error by this tolerance, and the loop still
+// corrects it, so the level does not drift.
+const (
+	gainHysteresis     = 0.1
+	gainHysteresisStep = 0.3
+)
 
 // NewGainAdjuster returns an adjuster that lowers the level by -db decibels.
 // db is 0 (no change) or negative; a positive db is treated as 0.
@@ -94,6 +108,10 @@ func (g *GainAdjuster) SetShift(db float64) {
 // tracked state; silence frames (124, 125) carry a normal gain field and are
 // adjusted. Only the five gain bits can differ from f.
 func (g *GainAdjuster) Adjust(f AMBE) AMBE {
+	return g.adjust(f, gainHysteresis, gainHysteresisStep)
+}
+
+func (g *GainAdjuster) adjust(f AMBE, tol, step float64) AMBE {
 	if g == nil {
 		return f
 	}
@@ -114,6 +132,11 @@ func (g *GainAdjuster) Adjust(f AMBE) AMBE {
 			best, bestErr = i, e
 		}
 	}
+	if g.havePrev && best != g.prev &&
+		math.Abs(ambeDg[g.prev]+0.5*g.gMod-target) <= bestErr+math.Max(tol, step*math.Abs(ambeDg[g.prev]-ambeDg[best])) {
+		best = g.prev
+	}
+	g.prev, g.havePrev = best, true
 	g.gMod = ambeDg[best] + 0.5*g.gMod
 	for k, p := range ambeB2Bits {
 		setBit(f[:], p, best&(1<<(4-k)) != 0)

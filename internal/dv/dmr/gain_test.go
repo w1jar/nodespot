@@ -465,3 +465,92 @@ func TestGainMeterMedianIgnoresBurst(t *testing.T) {
 		t.Errorf("the relative window and the power mean should move with the burst: %+v vs %+v", a, b)
 	}
 }
+
+// speechIndices builds a deterministic speech-shaped sequence of gain indices:
+// pauses at low indices, syllables that rise to mid/high indices and fall,
+// with sharp onsets and softer endings.
+func speechIndices(seed int64, n int) []int {
+	r := rand.New(rand.NewSource(seed))
+	out := make([]int, 0, n)
+	for len(out) < n {
+		for i, pause := 0, 8+r.Intn(20); i < pause; i++ { // pause / noise floor
+			out = append(out, r.Intn(6))
+		}
+		for s, syl := 0, 2+r.Intn(5); s < s+1 && s < syl; s++ {
+			peak := 14 + r.Intn(13)
+			rise, fall := 1+r.Intn(3), 4+r.Intn(6)
+			for i := 1; i <= rise; i++ { // onset
+				out = append(out, 4+(peak-4)*i/rise+r.Intn(3)-1)
+			}
+			for i := 1; i <= fall; i++ { // decay
+				out = append(out, max(peak-(peak-3)*i/fall+r.Intn(3)-1, 0))
+			}
+		}
+	}
+	return out[:n]
+}
+
+type gainSim struct{ rms, warble, warbleRev float64 }
+
+// simulateGain runs the sequence through an adjuster at shiftDb and compares
+// the receiver's gamma with the ideal: original gamma plus shift, clamped to
+// what the recursion can reach.
+func simulateGain(idx []int, shiftDb, tol, step float64) gainSim {
+	r := rand.New(rand.NewSource(7))
+	g := NewGainShift(shiftDb)
+	shift := shiftDb / db6
+	floor := ambeDg[0] / 0.5 // lowest steady-state gamma
+	var gOrig, gMod float64
+	var se float64
+	var outG, ideal []float64
+	for i, b2 := range idx {
+		out := g.adjust(gainFrame(r, 40, b2), tol, step)
+		gOrig = ambeDg[b2] + 0.5*gOrig
+		gMod = ambeDg[ambeIndex(out, ambeB2Bits[:])] + 0.5*gMod
+		if i < 10 {
+			continue
+		}
+		id := math.Max(gOrig+shift, floor)
+		outG, ideal = append(outG, gMod), append(ideal, id)
+		se += (gMod - id) * (gMod - id)
+	}
+	d2 := func(x []float64) (rms float64, rev int) {
+		var s float64
+		for i := 2; i < len(x); i++ {
+			d1, d0 := x[i]-x[i-1], x[i-1]-x[i-2]
+			s += (d1 - d0) * (d1 - d0)
+			if d1*d0 < 0 && math.Abs(d1) >= 0.5 && math.Abs(d0) >= 0.5 {
+				rev++
+			}
+		}
+		return math.Sqrt(s / float64(len(x)-2)), rev
+	}
+	ro, vo := d2(outG)
+	ri, vi := d2(ideal)
+	return gainSim{
+		rms:       math.Sqrt(se / float64(len(outG))),
+		warble:    math.Max(ro-ri, 0),
+		warbleRev: math.Max(float64(vo-vi), 0),
+	}
+}
+
+func TestGainDeepCutWarble(t *testing.T) {
+	idx := speechIndices(1, 20000)
+	for _, db := range []float64{-12, -20, -30} {
+		before := simulateGain(idx, db, 0, 0)
+		after := simulateGain(idx, db, gainHysteresis, gainHysteresisStep)
+		t.Logf("%3.0f dB: plain rms %.3f d2 %.3f rev %.0f | hysteresis rms %.3f d2 %.3f rev %.0f",
+			db, before.rms, before.warble, before.warbleRev, after.rms, after.warble, after.warbleRev)
+		if db <= -20 {
+			if after.warbleRev > 0.5*before.warbleRev {
+				t.Errorf("%.0f dB: reversals %.0f -> %.0f, want at least halved", db, before.warbleRev, after.warbleRev)
+			}
+		}
+		if after.warble > before.warble*1.02+1e-9 || after.warbleRev > before.warbleRev {
+			t.Errorf("%.0f dB: warble got worse", db)
+		}
+		if after.rms > before.rms*1.10 {
+			t.Errorf("%.0f dB: tracking error rose %.3f -> %.3f", db, before.rms, after.rms)
+		}
+	}
+}
