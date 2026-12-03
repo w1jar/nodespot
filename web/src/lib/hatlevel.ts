@@ -7,6 +7,8 @@ export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
 export const HAT_NOTE = "Other stations are the calls you hear from BrandMeister, TGIF and DMR+. You are judged against the fixed target, not against them. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming DMR calls';
 export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF and DMR+: after about a second of speech the node raises or lowers the rest of each call toward the target, and keeps adjusting during the call. It raises at most 6 dB, and only after about two seconds. It changes only the hat's audio, from the next call, and leaves the echo talkgroup and parrots alone.";
+export const HAT_MEMORY_LABEL = "Remember each station's level";
+export const HAT_MEMORY_HELP = 'A station heard before is leveled from its first frame, and holds that level for the call. It is kept in memory only (up to 500 stations) and forgotten at a restart.';
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 export const HAT_TREND_TEXT: Record<string, string> = {
   hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',
@@ -59,7 +61,7 @@ export function saveDismissed(trend: string): void { try { localStorage.setItem(
 export function nextDismissed(trend: string | undefined, dismissed: string): string { return trend ? dismissed : ''; }
 
 // EXPERIMENT: the loudness read from the AMBE frames' gain index, with no decoding, next to the decoded P.56 level.
-export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame reading is free (no decoding). The DMR leveler uses it to estimate each incoming call.';
+export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame readings are free (no decoding). The DMR leveler uses the median one, once your own calls have calibrated it, to estimate each incoming call.';
 export const HAT_OTHERS_TITLE = 'Other stations';
 
 /** A signed one-decimal number: "+3.0", "-1.2", "0.0". */
@@ -74,19 +76,27 @@ export function framesText(r: HatGain): string {
   return `frames ${Math.round(r.activePowDb)} dB · gap ${signed(r.gapDb)}`;
 }
 
-/** "leveled +6 dB" or "leveled -12 dB" for a call the leveler changed, "" for one it left alone. */
-export function leveledText(o: Pick<HatOther, 'levelDb'>): string {
+/** "leveled +6 dB" or "leveled -12 dB (remembered)" for a call the leveler changed (the second when the correction came from the node's memory of the station), "" for one it left alone. */
+export function leveledText(o: Pick<HatOther, 'levelDb' | 'fromMemory'>): string {
   const n = Math.round(o.levelDb ?? 0);
-  return n === 0 ? '' : `leveled ${n > 0 ? '+' : '-'}${Math.abs(n)} dB`;
+  return n === 0 ? '' : `leveled ${n > 0 ? '+' : '-'}${Math.abs(n)} dB${o.fromMemory ? ' (remembered)' : ''}`;
+}
+
+/** "12 stations remembered", "1 station remembered", "No stations remembered". */
+export function memoryText(n: number | undefined): string {
+  return !n ? 'No stations remembered' : `${n} ${n === 1 ? 'station' : 'stations'} remembered`;
 }
 
 /** "ID 1234567 · TG 91". */
 export function otherWho(o: Pick<HatOther, 'srcId' | 'tg'>): string { return `ID ${o.srcId} · TG ${o.tg}`; }
 
 /** "Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call yet. */
-export function gapSummaryText(s: HatGapStats | undefined): string {
+export function gapSummaryText(s: HatGapStats | undefined, what = 'Frame reading'): string {
   if (!s || s.n < 1) return '';
   const calls = `${s.n} ${s.n === 1 ? 'call' : 'calls'}`;
-  if (s.n < 2) return `Frame reading vs P.56: gap ${signed(s.meanDb)} dB (${calls})`;
-  return `Frame reading vs P.56: gap ${signed(s.meanDb)} dB on average, ±${(Math.round(s.sdDb * 10) / 10).toFixed(1)} (${calls})`;
+  if (s.n < 2) return `${what} vs P.56: gap ${signed(s.meanDb)} dB (${calls})`;
+  return `${what} vs P.56: gap ${signed(s.meanDb)} dB on average, ±${(Math.round(s.sdDb * 10) / 10).toFixed(1)} (${calls})`;
 }
+
+/** "Median reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call that has a median. */
+export function medianGapText(s: HatGapStats | undefined): string { return gapSummaryText(s, 'Median reading'); }

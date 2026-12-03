@@ -153,3 +153,19 @@ func TestRadioInputNoHat(t *testing.T) {
 }
 
 var _ node.RFLink = (*hatRF)(nil)
+
+// POST /api/radio/hat/leveler/forget needs a login and answers the level
+// check's state with the memory empty; GET shows the memory setting.
+func TestHatLevelerForget(t *testing.T) {
+	cfg := mmdvmNodeConfig()
+	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
+	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})
+	expectErr(t, e, "", "POST", "/api/radio/hat/leveler/forget", nil, 401, "unauthorized")
+	var h struct {
+		MemoryOn       bool
+		MemoryStations int
+	}
+	if c := e.do("admin", "POST", "/api/radio/hat/leveler/forget", nil, &h); c != 200 || !h.MemoryOn || h.MemoryStations != 0 {
+		t.Errorf("forget: %d %+v", c, h)
+	}
+}

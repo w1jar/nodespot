@@ -85,9 +85,9 @@ export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastR
 /** One judged DMR transmission on a hat (at least minSpeechSec of speech): P.56 level, and how far from the target (positive is louder). */
 export interface HatResult extends HatGain { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
 /** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
-export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number }
+export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number; /** The median of the speech frames' levels (dB) and P.56 minus it. Absent when the call had no frame above the speech floor. */ medianDb?: number; medianGapDb?: number }
 /** EXPERIMENTAL: one measured call of another station on a DMR network. */
-export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number }
+export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
 /** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }
@@ -99,9 +99,13 @@ export interface HatLevel {
   othersDb: number; othersCalls: number;
   /** The DMR leveler is on (mmdvm.levelerOn). */
   levelerOn: boolean;
+  /** The leveler remembers each station's level (mmdvm.levelerMemoryOn) and how many stations it remembers now. Absent on an older node. */
+  memoryOn?: boolean; memoryStations?: number;
   okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
   /** EXPERIMENTAL: the last 10 calls of other stations, newest first, and the gap statistics. Absent on an older node. */
-  others?: HatOther[]; gapStats?: HatGapSummary }
+  others?: HatOther[]; gapStats?: HatGapSummary;
+  /** EXPERIMENTAL: the same statistics for the median reading (P.56 minus medianDb). */
+  medianGapStats?: HatGapSummary }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
@@ -328,6 +332,8 @@ export interface MMDVMConfig {
   voiceLevelDb?: number;
   /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */
   levelerOn?: boolean;
+  /** The leveler remembers each station's level and levels a known station from its first frame (unset: on; false turns it off). Applied live, from the next call. */
+  levelerMemoryOn?: boolean;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

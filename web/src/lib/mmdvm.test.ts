@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -171,6 +171,12 @@ test('saving only the DMR leveler', () => {
   assert.equal(mmdvmForm(undefined).levelerOn, true);
   assert.equal(mmdvmForm({}).levelerOn, true);
   assert.equal(mmdvmForm({ levelerOn: false }).levelerOn, false);
+  assert.equal(mmdvmForm({}).levelerMemoryOn, true);
+  assert.equal(mmdvmForm({ levelerMemoryOn: false }).levelerMemoryOn, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: false })), { levelerMemoryOn: false });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: true })), {});
+  assert.deepEqual(withLevelerMemory({ device: '/dev/ttyAMA0', levelerOn: false }, false), { device: '/dev/ttyAMA0', levelerOn: false, levelerMemoryOn: false });
+  assert.deepEqual(withLevelerMemory({ levelerMemoryOn: false, allowTx: true }, true), { allowTx: true });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});

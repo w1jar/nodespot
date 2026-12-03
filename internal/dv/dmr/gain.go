@@ -1,6 +1,9 @@
 package dmr
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Gain adjustment of AMBE+2 voice frames without decoding the audio.
 //
@@ -127,6 +130,16 @@ const GainMeterMaxFrames = 15 * 60 * 50
 // and still count as active speech in GainMeter.
 const ActiveWindowDb = 20.0
 
+// SpeechFloorDb is the fixed level, on the gain scale, above which a voice
+// frame counts as speech for MedianDb and MedianFrames. Unlike ActiveWindowDb
+// it does not depend on the call's loudest frame, so a louder frame arriving
+// later never changes which frames count. The scale runs from about -24 dB
+// (index 0 held) to about 82 dB (index 31 held); a clean radio's speech reads
+// near 40 dB (about -38 dBov through the usual gap) and key-up noise, breath
+// and an open mic read well below 20 dB (about -56 dBov), so 20 dB keeps every
+// speech level a call can usefully be judged at and drops the pauses.
+const SpeechFloorDb = 20.0
+
 // GainMeter reads the loudness of a call from the gain index of its AMBE+2
 // frames, without decoding. It runs the decoder's recursion
 // gamma(n) = AmbeDg[b2(n)] + 0.5*gamma(n-1) and reports levels as 6.0206*gamma
@@ -168,6 +181,13 @@ type GainReading struct {
 	ActiveDb float64
 	// FramesPowDb is the power-domain mean over the active frames.
 	FramesPowDb float64
+	// MedianFrames is how many voice frames (after SkipVoice) were above
+	// SpeechFloorDb.
+	MedianFrames int
+	// MedianDb is the median level of those frames (0 when there are none):
+	// a robust reading that a few loud moments do not move, and that does not
+	// depend on the call's loudest frame.
+	MedianDb float64
 }
 
 // Add counts one frame of the call, in order.
@@ -215,6 +235,19 @@ func (m *GainMeter) Result() GainReading {
 			r.ActiveFrames++
 			sum += v
 			pow += math.Pow(10, v/10)
+		}
+	}
+	var sp []float64
+	for _, l := range voice {
+		if v := float64(l); v > SpeechFloorDb {
+			sp = append(sp, v)
+		}
+	}
+	if r.MedianFrames = len(sp); r.MedianFrames > 0 {
+		slices.Sort(sp)
+		r.MedianDb = sp[len(sp)/2]
+		if len(sp)%2 == 0 {
+			r.MedianDb = (sp[len(sp)/2-1] + sp[len(sp)/2]) / 2
 		}
 	}
 	n := float64(r.ActiveFrames)

@@ -58,6 +58,7 @@ const (
 	OpNowCalling    = "now_calling"  // -> *Calling (null when nobody is talking)
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
 	OpInputLevel    = "input_level"  // -> InputLevel
+	OpHatForget     = "hat_forget"   // -> HatLevel (empties the DMR leveler's station memory)
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
@@ -365,6 +366,12 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Levels(), nil
 	case OpInputLevel:
 		return e.InputLevel(), nil
+	case OpHatForget:
+		h := e.HatForget()
+		if h == nil {
+			return nil, errors.New("this node has no DMR hat")
+		}
+		return *h, nil
 	case OpRadioTune:
 		var a struct {
 			RxVolume *float64 `json:"rxVolume"`

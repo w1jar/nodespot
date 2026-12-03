@@ -458,6 +458,7 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
 	a.LevelerOn, b.LevelerOn = false, false
+	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
 	return a.Equal(b)
 }
 

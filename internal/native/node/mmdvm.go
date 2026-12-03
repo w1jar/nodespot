@@ -91,6 +91,11 @@ type MMDVMConfig struct {
 	// on; a call that reads below -50 dBov is never raised). It is applied
 	// live, from the next call.
 	LevelerOn *bool `json:"levelerOn,omitempty"`
+	// LevelerMemoryOn makes the leveler remember each station's level (by
+	// its DMR ID, in memory only) and level a station heard before from its
+	// first frame (unset: on). It only matters with the leveler on, and is
+	// applied live, from the next call.
+	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -133,7 +138,9 @@ type MMDVMSettings struct {
 	VoiceLevelDb int `json:"voiceLevelDb"`
 	// LevelerOn is the DMR leveler of the level check (see MMDVMConfig).
 	LevelerOn bool `json:"levelerOn"`
-	ResetGPIO *int `json:"resetGpio,omitempty"`
+	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
+	LevelerMemoryOn bool `json:"levelerMemoryOn"`
+	ResetGPIO       *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -154,7 +161,7 @@ func defaultMMDVMDevice() string {
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC}
 	if m == nil {
 		return s
@@ -186,6 +193,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		s.VoiceLevelDb = *m.VoiceLevelDb
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
+	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
 		s.P25NAC = *m.P25NAC

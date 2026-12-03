@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, otherWho, signed } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -55,6 +55,9 @@ test('what the leveler did to a call', () => {
   assert.equal(leveledText({ levelDb: 0 }), '');
   assert.equal(leveledText({ levelDb: 0.3 }), '');
   assert.equal(leveledText({}), '');
+  assert.equal(leveledText({ levelDb: -10, fromMemory: true }), 'leveled -10 dB (remembered)');
+  assert.equal(leveledText({ levelDb: 0, fromMemory: true }), '');
+  assert.equal(leveledText({ levelDb: 6, fromMemory: false }), 'leveled +6 dB');
 });
 test('the trend hint compares with the target', () => {
   assert.match(trendText('hot'), /louder than the target/);
@@ -73,5 +76,13 @@ test('the experiment texts', () => {
   assert.equal(gapSummaryText({ n: 1, meanDb: -1.5, sdDb: 0, minDb: -1.5, maxDb: -1.5 }), 'Frame reading vs P.56: gap -1.5 dB (1 call)');
   assert.equal(gapSummaryText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');
   assert.equal(gapSummaryText(undefined), '');
-  assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame reading is free \(no decoding\)\./);
+  assert.equal(medianGapText({ n: 20, meanDb: -71.04, sdDb: 0.96, minDb: -73, maxDb: -69 }), 'Median reading vs P.56: gap -71.0 dB on average, ±1.0 (20 calls)');
+  assert.equal(medianGapText({ n: 1, meanDb: -71.5, sdDb: 0, minDb: -71.5, maxDb: -71.5 }), 'Median reading vs P.56: gap -71.5 dB (1 call)');
+  assert.equal(medianGapText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');
+  assert.equal(medianGapText(undefined), '');
+  assert.equal(memoryText(12), '12 stations remembered');
+  assert.equal(memoryText(1), '1 station remembered');
+  assert.equal(memoryText(0), 'No stations remembered');
+  assert.equal(memoryText(undefined), 'No stations remembered');
+  assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame readings are free \(no decoding\)\./);
 });

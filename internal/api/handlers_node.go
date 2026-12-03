@@ -41,6 +41,7 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/heard", s.authed(s.handleHeard))
 	m.HandleFunc("GET /api/radio", s.authed(s.handleRadioGet))
 	m.HandleFunc("GET /api/radio/input", s.authed(s.handleRadioInput))
+	m.HandleFunc("POST /api/radio/hat/leveler/forget", s.authed(s.handleHatForget))
 	m.HandleFunc("PUT /api/radio", s.authed(s.handleRadioPut))
 	m.HandleFunc("GET /api/radio/info", s.authed(s.handleRadioInfo))
 	m.HandleFunc("POST /api/radio/program", s.authed(s.handleRadioProgram))
@@ -500,6 +501,23 @@ func (s *Server) handleRadioInput(w http.ResponseWriter, r *http.Request, _ stor
 		return
 	}
 	writeJSON(w, 200, l)
+}
+
+// handleHatForget empties the DMR leveler's station memory and answers the
+// radio level check's new state ({memoryStations: 0, ...}).
+func (s *Server) handleHatForget(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	h, err := s.d.Node.HatForget(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "radio.hat.leveler.forget", nil)
+	writeJSON(w, 200, h)
 }
 
 // handleRadioPut sets the sound chip's levels {rxVolume, txVolume} (0 to 1)

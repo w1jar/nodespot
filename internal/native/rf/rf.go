@@ -44,6 +44,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"sync"
 	"time"
@@ -221,11 +222,12 @@ type slot struct {
 	netTapOn bool
 	// The leveler's state for the network call (see SetLeveler): the meter,
 	// the speech-frame count that triggers the next question, the voice-frame
-	// count at which the meter is next read, and the correction in dB of the
-	// last answer (0 until the first).
+	// count at which the meter is next read, whether the last question was
+	// asked, and the correction in dB of the last answer (0 until the first).
 	lvlMeter *dmr.GainMeter
 	lvlNext  int
 	lvlCheck int
+	lvlDone  bool // the refinement was made: the correction is locked
 	levelDb  float64
 
 	// Loop guard.
@@ -269,6 +271,9 @@ type Endpoint struct {
 	// leveler decides the level correction of tapped network calls (see
 	// SetLeveler).
 	leveler func(LevelRequest) float64
+	// levelStart gives the correction of a call at its header from what is
+	// remembered of its station (see SetLevelStart).
+	levelStart func(slot int, call uint64, src, tg uint32) (float64, bool)
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -860,7 +865,12 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
-	s.lvlMeter, s.lvlNext, s.lvlCheck, s.levelDb = nil, 0, 0, 0
+	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
+	if s.netTapOn && e.leveler != nil && e.levelStart != nil && src != 0 && src != e.radioSrc && e.cfg.Codec == network.CodecAMBE {
+		if db, ok := e.levelStart(s.n, call, src, h.TG); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
+			s.levelDb = db
+		}
+	}
 	e.snap(s)
 }
 

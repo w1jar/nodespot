@@ -638,50 +638,67 @@ func TestHatGainJSON(t *testing.T) {
 	}
 }
 
-// The leveler's decision: the estimate is the reading plus the gap, the
-// correction goes toward the fixed target, inside the deadband it is 0, it is
-// clamped to -24..+6, and a raise needs 100 speech frames (a cut does not).
-func TestLevelDecision(t *testing.T) {
-	const gap = -76.5
+// The leveler's correction for an estimate: toward the fixed target, 0 inside
+// the deadband, clamped to -24..+6, and a raise needs 100 speech frames (a cut
+// does not) and an estimate at or above the -50 dBov floor.
+func TestLevelCorrection(t *testing.T) {
 	for _, c := range []struct {
-		name         string
-		reading, gap float64
-		frames       int
-		est, corr    float64
+		name   string
+		est    float64
+		frames int
+		corr   float64
 	}{
-		{"on target", -38 - gap, gap, 100, -38, 0},
-		{"inside the deadband, loud", -36 - gap, gap, 50, -36, 0},
-		{"inside the deadband, quiet", -40.9 - gap, gap, 100, -40.9, 0},
-		{"at the deadband edge, loud", -35 - gap, gap, 50, -35, -3},
-		{"at the deadband edge, quiet", -41 - gap, gap, 100, -41, 3},
-		{"loud", -26 - gap, gap, 50, -26, -12},
-		{"quiet", -44 - gap, gap, 100, -44, 6},
-		{"quiet, too early to raise", -44 - gap, gap, 99, -44, 0},
-		{"loud, clamped", 0 - gap, gap, 50, 0, -24},
-		{"quiet, clamped", -50 - gap, gap, 500, -50, 6},
-		{"another gap", -38 + 70, -70, 100, -38, 0},
-		{"just above the floor", -48 - gap, gap, 100, -48, 6},
-		{"at the floor", -50 - gap, gap, 100, -50, 6},
-		{"below the floor, at the boost gate", -68 - gap, gap, 100, -68, 0},
-		{"below the floor, many frames", -68 - gap, gap, 5000, -68, 0},
-		{"below the floor, few frames", -68 - gap, gap, 1, -68, 0},
-		{"below the floor, a kerchunk", -70 - gap, gap, 500, -70, 0},
-		{"loud, many frames", -20 - gap, gap, 5000, -20, -18},
+		{"on target", -38, 100, 0},
+		{"inside the deadband, loud", -36, 50, 0},
+		{"inside the deadband, quiet", -40.9, 100, 0},
+		{"at the deadband edge, loud", -35, 50, -3},
+		{"at the deadband edge, quiet", -41, 100, 3},
+		{"loud", -26, 50, -12},
+		{"quiet", -44, 100, 6},
+		{"quiet, too early to raise", -44, 99, 0},
+		{"loud, clamped", 0, 50, -24},
+		{"quiet, clamped", -50, 500, 6},
+		{"just above the floor", -48, 100, 6},
+		{"at the floor", -50, 100, 6},
+		{"below the floor, at the boost gate", -68, 100, 0},
+		{"below the floor, many frames", -68, 5000, 0},
+		{"below the floor, few frames", -68, 1, 0},
+		{"below the floor, a kerchunk", -70, 500, 0},
+		{"loud, many frames", -20, 5000, -18},
 	} {
-		est, corr := levelDecision(c.reading, c.gap, c.frames)
-		if math.Abs(est-c.est) > 1e-9 || math.Abs(corr-c.corr) > 1e-9 {
-			t.Errorf("%s: est %.2f corr %.2f, want %.2f, %.2f", c.name, est, corr, c.est, c.corr)
+		if corr := levelCorrection(c.est, c.frames); math.Abs(corr-c.corr) > 1e-9 {
+			t.Errorf("%s: corr %.2f, want %.2f", c.name, corr, c.corr)
 		}
 	}
 }
 
-// levelRun feeds a leveler a call's readings the way the RF endpoint does
-// (one request per 50 speech frames, from 50) and returns every answer.
-func levelRun(m *hatMeter, call uint64, readsDbov []float64) []float64 {
+// The refinement keeps the first decision unless the new target is at least
+// HatLevelStepDb away, and then moves at most HatLevelStepDb.
+func TestLevelRefine(t *testing.T) {
+	for _, c := range []struct{ first, target, want float64 }{
+		{-18, -18, -18}, {-18, -19, -18}, {-18, -16, -18}, {-18, -15.01, -18},
+		{-18, -15, -15}, {-18, -21, -21}, {-18, -30, -21}, {-18, 0, -15},
+		{0, 6, 3}, {0, 2.9, 0}, {0, -3, -3}, {-24, -24, -24}, {6, 6, 6},
+	} {
+		if got := levelRefine(c.first, c.target); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("first %v target %v: %v, want %v", c.first, c.target, got, c.want)
+		}
+	}
+}
+
+// levelRun feeds a leveler a call's readings the way the RF endpoint does:
+// a request at rf.LevelSpeechFrames speech frames and one at
+// rf.LevelSettleFrames (the endpoint asks no more), with the power reading
+// that puts the call at each given P.56 under the default gap.
+func levelRun(m *hatMeter, call uint64, readsDbov ...float64) []float64 {
 	var out []float64
 	for i, p56 := range readsDbov {
+		n := rf.LevelSpeechFrames
+		if i > 0 {
+			n = rf.LevelSettleFrames
+		}
 		out = append(out, m.level(rf.LevelRequest{Slot: 2, Call: call, SrcID: 1234567, TG: 91,
-			ActivePowDb: p56 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames * (i + 1)}))
+			ActivePowDb: p56 - HatDefaultGapDb, SpeechFrames: n}))
 	}
 	return out
 }
@@ -693,70 +710,104 @@ func levelerMeter(t *testing.T) *hatMeter {
 	return r.meter
 }
 
-// A call whose first estimates are low (key-up breath, a gamma that has not
-// settled) and then loud speech is cut at the end and never raised: the
-// boost needs 100 speech frames, and by then the readings are loud.
+// A call that starts low (key-up breath, a gamma that has not settled) and
+// then reads loud is not raised at the first decision (50 speech frames), and
+// the refinement cuts it by at most 3 dB.
 func TestLevelerLoudCallAfterLowStartNeverRaised(t *testing.T) {
 	m := levelerMeter(t)
-	// The first request (50 speech frames) still reads low, -50 dBov would
-	// ask for +12; the next ones are loud.
-	got := levelRun(m, 1, []float64{-50, -30, -24, -22, -22})
-	for i, g := range got {
-		if g > 0 {
-			t.Errorf("update %d raised the call: %v", i, got)
-		}
-	}
-	if got[0] != 0 || got[len(got)-1] >= -3 {
-		t.Errorf("answers %v: want 0 first and a cut at the end", got)
+	got := levelRun(m, 1, -50, -22)
+	if got[0] != 0 || got[1] != -3 {
+		t.Errorf("answers %v, want 0 then -3", got)
 	}
 }
 
-// A steady quiet call gets no raise before 100 speech frames, then at most +6.
+// A steady quiet call gets no raise at 50 speech frames; the refinement (150
+// frames) may raise it, by at most 3 dB from the first decision.
 func TestLevelerQuietCallRaisedLateAndCapped(t *testing.T) {
 	m := levelerMeter(t)
-	got := levelRun(m, 2, []float64{-47, -47, -47, -47})
-	if got[0] != 0 {
-		t.Errorf("raised at 50 speech frames: %v", got)
-	}
-	if got[1] != 6 {
-		t.Errorf("not raised by 100 speech frames: %v", got)
-	}
-	for _, g := range got {
-		if g > HatLevelMaxDb {
-			t.Errorf("raise above the cap: %v", got)
-		}
+	got := levelRun(m, 2, -47, -47)
+	if got[0] != 0 || got[1] != 3 {
+		t.Errorf("answers %v, want 0 then +3", got)
 	}
 }
 
 // A loud steady call is cut at the first decision, 50 speech frames in, with
-// no step limit on that first decision.
+// no step limit on that first decision, and the refinement keeps it.
 func TestLevelerLoudCallCutAtFirstDecision(t *testing.T) {
 	m := levelerMeter(t)
-	got := levelRun(m, 3, []float64{-21, -21, -21})
-	if math.Abs(got[0]+17) > 1e-9 || got[1] != -17 || got[2] != -17 {
+	got := levelRun(m, 3, -21, -21)
+	if math.Abs(got[0]+17) > 1e-9 || got[1] != -17 {
 		t.Errorf("answers %v, want -17 throughout", got)
 	}
 }
 
-// Each update after the first moves at most 6 dB from the one before.
-func TestLevelerUpdatesMoveAtMostSixDb(t *testing.T) {
+// The refinement moves at most 3 dB from the first decision and only for a
+// target at least 3 dB away; a new call starts fresh.
+func TestLevelerRefinementStep(t *testing.T) {
 	m := levelerMeter(t)
-	reads := []float64{-20, -38, -52, -20, -60, -20, -20, -20, -20, -60, -60, -60}
-	got := levelRun(m, 4, reads)
-	for i := 1; i < len(got); i++ {
-		if d := math.Abs(got[i] - got[i-1]); d > HatLevelStepDb+1e-9 {
-			t.Errorf("update %d moved %.1f dB: %v", i, d, got)
-		}
-		if got[i] < HatLevelMinDb || got[i] > HatLevelMaxDb {
-			t.Errorf("update %d out of range: %v", i, got)
+	for i, c := range []struct {
+		first, second float64 // P.56 readings
+		want          float64 // the refinement
+	}{
+		{-20, -19, -18},   // target -19: within 3 dB of -18, kept
+		{-20, -21.5, -18}, // target -16.5: 1.5 away, kept
+		{-20, -23, -15},   // target -15: 3 away, moves
+		{-20, -30, -15},   // target -8: 10 away, limited to 3
+		{-20, -50, -15},   // target 12 -> quiet, still limited
+		{-20, -39, -15},   // target 0 (deadband): -18 away, limited to 3
+	} {
+		got := levelRun(m, uint64(10+i), c.first, c.second)
+		if math.Abs(got[0]+18) > 1e-9 || math.Abs(got[1]-c.want) > 1e-9 {
+			t.Errorf("case %d: answers %v, want -18 then %v", i, got, c.want)
 		}
 	}
-	if got[3] != got[2]-6 && got[3] >= got[2] {
-		t.Errorf("a big jump was not followed: %v", got)
-	}
-	// A new call starts fresh: its first answer is not limited by the old one.
-	if g := levelRun(m, 5, []float64{-20}); math.Abs(g[0]+18) > 1e-9 {
+	if g := levelRun(m, 50, -20); math.Abs(g[0]+18) > 1e-9 {
 		t.Errorf("new call first answer %v", g)
+	}
+}
+
+// The estimate uses the median reading with at least HatMedianGapMin own
+// calls that have a median gap, and the power reading plus the power gap
+// (HatDefaultGapDb below HatOwnGapMin calls) before.
+func TestLevelEstimator(t *testing.T) {
+	r := rf.LevelRequest{ActivePowDb: 40, MedianDb: 30, SpeechFrames: 50}
+	pow := func(est float64, by string, e float64, b string, what string) {
+		t.Helper()
+		if math.Abs(est-e) > 1e-9 || by != b {
+			t.Errorf("%s: %v by %s, want %v by %s", what, est, by, e, b)
+		}
+	}
+	est, by := levelEstimate(r, nil, nil)
+	pow(est, by, 40+HatDefaultGapDb, "power", "fresh node")
+	est, by = levelEstimate(r, []float64{-70, -72, -74}, []float64{-60, -62})
+	pow(est, by, 40-72, "power", "two median gaps, three power gaps")
+	est, by = levelEstimate(r, []float64{-70, -72}, []float64{-60, -62, -64})
+	pow(est, by, 30-62, "median", "three median gaps")
+	est, by = levelEstimate(r, nil, []float64{-60, -62, -64})
+	pow(est, by, 30-62, "median", "median gaps only")
+}
+
+// The meter takes the gaps from the radio's own calls: the median gap only
+// from calls that have a median reading.
+func TestLevelEstimateLocked(t *testing.T) {
+	m := newHatMeter(&Engine{})
+	r := rf.LevelRequest{ActivePowDb: 40, MedianDb: 30}
+	for i := range 3 {
+		m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: -70 - float64(i), MedianGapDb: -60 - float64(i), median: i > 0}})
+	}
+	m.raw = append(m.raw, hatRaw{}) // a call with no frame reading
+	m.mu.Lock()
+	est, by := m.levelEstimateLocked(r)
+	m.mu.Unlock()
+	if by != "power" || math.Abs(est-(40-71)) > 1e-9 {
+		t.Errorf("two median calls: %v by %s", est, by)
+	}
+	m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: -70, MedianGapDb: -64, median: true}})
+	m.mu.Lock()
+	est, by = m.levelEstimateLocked(r)
+	m.mu.Unlock()
+	if by != "median" || math.Abs(est-(30-62.333333333)) > 1e-6 {
+		t.Errorf("three median calls: %v by %s", est, by)
 	}
 }
 
@@ -772,16 +823,72 @@ func TestLevelGap(t *testing.T) {
 	if g := levelGap([]float64{-70, -72, -74}); math.Abs(g+72) > 1e-9 {
 		t.Errorf("three: %v", g)
 	}
-	m := newHatMeter(&Engine{})
-	for _, g := range []float64{-70, -72, -74} {
-		m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: g}})
+}
+
+// levelFrameBits builds a frame with pitch index b0 and gain index b2.
+func levelFrameBits(b0, b2 int) dmr.AMBE {
+	var f dmr.AMBE
+	set := func(p int, v bool) {
+		if v {
+			f[p>>3] |= 0x80 >> (p & 7)
+		}
 	}
-	m.raw = append(m.raw, hatRaw{}) // a call with no frame reading
-	m.mu.Lock()
-	got := m.ownGapLocked()
-	m.mu.Unlock()
-	if math.Abs(got+72) > 1e-9 {
-		t.Errorf("own gap %v", got)
+	for k, p := range []int{0, 1, 2, 3, 37, 38, 39} {
+		set(p, b0&(1<<(6-k)) != 0)
+	}
+	for k, p := range []int{8, 9, 10, 11, 36} {
+		set(p, b2&(1<<(4-k)) != 0)
+	}
+	return f
+}
+
+// settleRun plays frames through a gain meter the way the RF endpoint does
+// and asks the leveler at the first and the settle mark, returning the answers
+// and the estimator names.
+func settleRun(m *hatMeter, call uint64, frames []dmr.AMBE) (answers []float64) {
+	gm := dmr.GainMeter{SkipVoice: rf.LevelSkipFrames}
+	next := rf.LevelSpeechFrames
+	for _, f := range frames {
+		gm.Add(f)
+		if next == 0 {
+			continue
+		}
+		if r := gm.Result(); r.MedianFrames >= next {
+			answers = append(answers, m.level(rf.LevelRequest{Slot: 2, Call: call, SrcID: 1234567, TG: 91,
+				ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames}))
+			if next == rf.LevelSpeechFrames {
+				next = rf.LevelSettleFrames
+			} else {
+				next = 0
+			}
+		}
+	}
+	return answers
+}
+
+// A call that alternates loud and quiet every second gets two corrections at
+// most, the second within 3 dB of the first.
+func TestLevelerAlternatingCall(t *testing.T) {
+	var frames []dmr.AMBE
+	for i := range 10 {
+		b2 := 31
+		if i%2 == 1 {
+			b2 = 12
+		}
+		for range 50 {
+			frames = append(frames, levelFrameBits(40, b2))
+		}
+	}
+	m := levelerMeter(t)
+	got := settleRun(m, 60, frames)
+	if len(got) != 2 {
+		t.Fatalf("answers %v, want two", got)
+	}
+	if got[0] >= 0 {
+		t.Errorf("a loud call was not cut: %v", got)
+	}
+	if math.Abs(got[1]-got[0]) > HatLevelStepDb+1e-9 {
+		t.Errorf("the second correction moved %.1f dB: %v", got[1]-got[0], got)
 	}
 }
 
@@ -796,7 +903,7 @@ func TestHatLevelerReportsCorrection(t *testing.T) {
 		t.Fatal("the meter did not set the leveler")
 	}
 	r.tg = 91
-	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: 1234567, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: 50} // est -30: -8 dB
+	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: 1234567, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames} // est -30: -8 dB
 	if got := lvl(req); got != 0 {
 		t.Errorf("off: correction %v", got)
 	}
@@ -872,19 +979,257 @@ func TestHatLevelerOnByDefault(t *testing.T) {
 	}
 }
 
-// A call that reads below the floor is never raised, however long it is; one
-// above it still is, and a loud one is still cut.
+// A call that reads below the floor is never raised, at the refinement
+// either; one above it is raised there (by at most 3 dB), and a loud one is
+// still cut.
 func TestLevelerNoBoostBelowFloor(t *testing.T) {
 	m := levelerMeter(t)
-	for i, g := range levelRun(m, 20, []float64{-68, -68, -68, -68, -68, -68}) {
+	for i, g := range levelRun(m, 20, -68, -68) {
 		if g != 0 {
 			t.Errorf("-68 dBov raised at update %d: %v", i, g)
 		}
 	}
-	if got := levelRun(m, 21, []float64{-48, -48, -48}); got[0] != 0 || got[1] != 6 {
-		t.Errorf("-48 dBov: %v, want 0 then +6", got)
+	if got := levelRun(m, 21, -48, -48); got[0] != 0 || got[1] != 3 {
+		t.Errorf("-48 dBov: %v, want 0 then +3", got)
 	}
-	if got := levelRun(m, 22, []float64{-20}); got[0] >= 0 {
+	if got := levelRun(m, 22, -20); got[0] >= 0 {
 		t.Errorf("a loud call was not cut: %v", got)
+	}
+	// Below the floor at the refinement after a first decision that cut.
+	if got := levelRun(m, 23, -30, -68); got[1] > 0 || got[1] < got[0] {
+		t.Errorf("raised below the floor: %v", got)
+	}
+}
+
+// The gain reading's median reaches the history, the others list, the
+// statistics and the JSON, from the calls that have one.
+func TestHatMedianGap(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	now := time.Now()
+	m.mu.Lock()
+	for i := range 3 {
+		m.raw = append(m.raw, hatRaw{at: now, p56Db: -40, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 35, MedianFrames: 9, MedianDb: 30 + float64(i)}, -40)})
+	}
+	m.raw = append(m.raw, hatRaw{at: now, p56Db: -40, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 35}, -40)}) // no median
+	m.others = append(m.others, hatOtherRaw{at: now, src: 5, tg: 91, p56Db: -30, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 45, MedianFrames: 9, MedianDb: 40}, -30)})
+	m.mu.Unlock()
+	h := e.HatLevelNow()
+	s := h.MedianGapStats
+	if s.Own.N != 3 || math.Abs(s.Own.MeanDb+71) > 1e-9 || s.Others.N != 1 || s.Others.MeanDb != -70 || s.All.N != 4 {
+		t.Errorf("median gap stats %+v", s)
+	}
+	if h.GapStats.Own.N != 4 {
+		t.Errorf("power gap stats %+v", h.GapStats)
+	}
+	if o := h.Others[0]; o.MedianDb != 40 || o.MedianGapDb != -70 {
+		t.Errorf("other %+v", o.HatGain)
+	}
+	if res := h.History[0]; res.MedianDb != 0 || res.MedianGapDb != 0 {
+		t.Errorf("call without a median: %+v", res.HatGain) // newest first
+	}
+	if res := h.History[1]; res.MedianDb != 32 || res.MedianGapDb != -72 {
+		t.Errorf("history %+v", res.HatGain)
+	}
+	b, err := json.Marshal(e.InputLevel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var j struct {
+		Hat struct {
+			History        []map[string]any
+			Others         []map[string]any
+			MedianGapStats map[string]map[string]float64
+		}
+	}
+	if err := json.Unmarshal(b, &j); err != nil {
+		t.Fatal(err)
+	}
+	if j.Hat.Others[0]["medianDb"] != float64(40) || j.Hat.Others[0]["medianGapDb"] != float64(-70) {
+		t.Errorf("others entry %+v", j.Hat.Others[0])
+	}
+	if _, ok := j.Hat.History[0]["medianDb"]; ok {
+		t.Errorf("a call without a median has one: %+v", j.Hat.History[0])
+	}
+	if j.Hat.MedianGapStats["own"]["n"] != 3 || j.Hat.MedianGapStats["all"]["n"] != 4 {
+		t.Errorf("medianGapStats %+v", j.Hat.MedianGapStats)
+	}
+}
+
+// The station memory keeps an exponential average per source ID, at most
+// HatMemoryMax stations, evicting the least recently used, and clears.
+func TestHatMemory(t *testing.T) {
+	h := newHatMemory(3)
+	if _, ok := h.get(1); ok || h.len() != 0 {
+		t.Fatal("not empty")
+	}
+	h.update(1, -30)
+	if v, _ := h.get(1); v != -30 {
+		t.Errorf("first call sets the level: %v", v)
+	}
+	h.update(1, -40)
+	if v, _ := h.get(1); math.Abs(v-(-33)) > 1e-9 { // 0.7*-30 + 0.3*-40
+		t.Errorf("average %v, want -33", v)
+	}
+	h.update(2, -20)
+	h.update(3, -20)
+	h.get(1) // 1 is the most recently used; 2 the least
+	h.update(4, -20)
+	if _, ok := h.get(2); ok || h.len() != 3 {
+		t.Errorf("the least recently used station was not evicted (len %d)", h.len())
+	}
+	for _, id := range []uint32{1, 3, 4} {
+		if _, ok := h.get(id); !ok {
+			t.Errorf("station %d evicted", id)
+		}
+	}
+	h.clear()
+	if h.len() != 0 {
+		t.Error("clear left stations")
+	}
+	if _, ok := h.get(1); ok {
+		t.Error("a cleared station is remembered")
+	}
+	if HatMemoryMax != 500 {
+		t.Errorf("cap %d", HatMemoryMax)
+	}
+}
+
+func memGet(m *hatMeter, src uint32) (float64, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.mem.get(src)
+}
+
+// A station's call that reached the first decision enters the memory when it
+// ends; its next call is leveled at the header and holds that correction,
+// and its estimate joins the average. The Other stations entry says so.
+func TestLevelerMemoryFlow(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	r.tg = 91
+	const src = 1234567
+	if _, ok := m.levelStart(2, 1, src, 91); ok {
+		t.Fatal("an unknown station was leveled at the header")
+	}
+	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: src, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+	if got := m.level(req); math.Abs(got+8) > 1e-9 {
+		t.Fatalf("first call: %v", got)
+	}
+	r.netCall(1, src, 999, 100, 20)
+	othersCallsN(t, e, 1)
+	if v, ok := memGet(m, src); !ok || math.Abs(v+30) > 1e-9 {
+		t.Fatalf("remembered %v %v, want -30", v, ok)
+	}
+	if h := e.HatLevelNow(); !h.MemoryOn || h.MemoryStations != 1 || h.Others[0].FromMemory {
+		t.Errorf("snapshot %+v / %+v", h, h.Others[0])
+	}
+	// The next call: corrected at the header, and the leveler's answers hold it.
+	if got, ok := m.levelStart(2, 2, src, 91); !ok || math.Abs(got+8) > 1e-9 {
+		t.Fatalf("header: %v %v, want -8", got, ok)
+	}
+	req.Call, req.ActivePowDb = 2, -50-HatDefaultGapDb // reads far quieter now
+	for _, n := range []int{rf.LevelSpeechFrames, rf.LevelSettleFrames} {
+		req.SpeechFrames = n
+		if got := m.level(req); math.Abs(got+8) > 1e-9 {
+			t.Errorf("at %d speech frames: %v, want the remembered -8", n, got)
+		}
+	}
+	r.netCall(2, src, 999, 100, 20)
+	othersCallsN(t, e, 2)
+	if v, _ := memGet(m, src); math.Abs(v-(-36)) > 1e-9 { // 0.7*-30 + 0.3*-50
+		t.Errorf("average %v, want -36", v)
+	}
+	if o := e.HatLevelNow().Others[0]; !o.FromMemory || o.LevelDb != -8 {
+		t.Errorf("other %+v", o)
+	}
+	// Clearing empties it.
+	if h := e.HatForget(); h.MemoryStations != 0 {
+		t.Errorf("after forget: %d stations", h.MemoryStations)
+	}
+	if _, ok := m.levelStart(2, 3, src, 91); ok {
+		t.Error("a forgotten station was leveled at the header")
+	}
+}
+
+// A call that never reached the first decision, one from the radio's own ID,
+// and one with the memory or the leveler off add nothing to the memory.
+func TestLevelerMemoryOnlyLeveledCalls(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	r.tg = 91
+	// Not asked: 100 frames of audio, but no leveler answer for the call.
+	r.netCall(1, 4001, 999, 100, 20)
+	othersCallsN(t, e, 1)
+	// From the radio's own ID: asked here by hand, but the call is skipped.
+	m.level(rf.LevelRequest{Slot: 2, Call: 2, SrcID: 999, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames})
+	r.netCall(2, 999, 999, 100, 20)
+	// Memory off: the call is leveled but not remembered.
+	m.setMemory(false)
+	m.level(rf.LevelRequest{Slot: 2, Call: 3, SrcID: 4003, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames})
+	r.netCall(3, 4003, 999, 100, 20)
+	othersCallsN(t, e, 2)
+	if _, ok := m.levelStart(2, 4, 4003, 91); ok {
+		t.Error("memory off: leveled at the header")
+	}
+	m.setMemory(true)
+	if h := e.HatLevelNow(); h.MemoryStations != 0 {
+		t.Errorf("%d stations remembered, want 0", h.MemoryStations)
+	}
+	// Leveler off: no memory either.
+	m.setLeveler(false)
+	m.mu.Lock()
+	m.lvl[2] = hatLevelRec{call: 5, est: -30, has: true}
+	m.mu.Unlock()
+	r.netCall(5, 4005, 999, 100, 20)
+	othersCallsN(t, e, 3)
+	if h := e.HatLevelNow(); h.MemoryStations != 0 {
+		t.Errorf("leveler off: %d stations remembered", h.MemoryStations)
+	}
+}
+
+// A remembered level is turned into a correction by the usual rules: the
+// deadband, the -24 and +6 caps, a raise at once (the memory is from earlier
+// calls) and never below the -50 dBov floor.
+func TestLevelerMemoryHeaderRules(t *testing.T) {
+	_, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	for i, c := range []struct{ est, want float64 }{{-38, 0}, {-36, 0}, {-26, -12}, {0, -24}, {-44, 6}, {-48, 6}, {-50, 6}, {-55, 0}, {-70, 0}} {
+		src := uint32(100 + i)
+		m.mu.Lock()
+		m.mem.update(src, c.est)
+		m.mu.Unlock()
+		got, ok := m.levelStart(2, uint64(i+1), src, 91)
+		if !ok || math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("est %v: %v %v, want %v", c.est, got, ok, c.want)
+		}
+	}
+	m.setLeveler(false)
+	if _, ok := m.levelStart(2, 50, 100, 91); ok {
+		t.Error("leveler off: leveled at the header")
+	}
+}
+
+// levelerMemoryOn defaults to on, like levelerOn, and is applied live.
+func TestHatLevelerMemorySetting(t *testing.T) {
+	if !(&MMDVMConfig{}).Resolved().LevelerMemoryOn || !(*MMDVMConfig)(nil).Resolved().LevelerMemoryOn || (&MMDVMConfig{LevelerMemoryOn: bp(false)}).Resolved().LevelerMemoryOn {
+		t.Error("levelerMemoryOn defaults to on, and an explicit false is off")
+	}
+	var saved MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"levelerMemoryOn":false}`), &saved); err != nil || saved.Resolved().LevelerMemoryOn {
+		t.Errorf("saved false: %+v %v", saved, err)
+	}
+	a, b := (&MMDVMConfig{LevelerMemoryOn: bp(false)}).Resolved(), (&MMDVMConfig{}).Resolved()
+	if a.Equal(b) && !sameWiring(a, b) {
+		t.Error("inconsistent")
+	}
+	if !sameWiring(a, b) {
+		t.Error("the memory setting needs no modem reopen")
 	}
 }

@@ -259,6 +259,14 @@ func (c *Client) RadioLevels(ctx context.Context) (radio.Levels, error) {
 	return out, err
 }
 
+// HatForget empties the DMR leveler's station memory and returns the radio
+// level check's new state.
+func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {
+	var out HatLevel
+	err := c.Call(ctx, OpHatForget, nil, &out)
+	return out, err
+}
+
 // InputLevel returns the radio's current receive level and carrier.
 func (c *Client) InputLevel(ctx context.Context) (InputLevel, error) {
 	var out InputLevel

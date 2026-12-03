@@ -46,6 +46,8 @@ export interface MMDVMForm {
   voiceLevelDb: number;
   /** The DMR leveler (set on the Audio Tuning card; the form keeps it). */
   levelerOn: boolean;
+  /** The leveler's station memory (set on the same card; the form keeps it). */
+  levelerMemoryOn: boolean;
 }
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
@@ -58,7 +60,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
-    levelerOn: c?.levelerOn ?? true,
+    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true,
   };
 }
 
@@ -135,6 +137,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
+  if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
   return c;
 }
 
@@ -173,6 +176,17 @@ export function withLeveler(c: MMDVMConfig | undefined, on: boolean): MMDVMConfi
 /** The station to save for the DMR leveler on or off: the station as stored, with only radio.mmdvm.levelerOn changed. */
 export function levelerBody(st: Station, on: boolean): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withLeveler(st.radio.mmdvm, on) } };
+}
+
+/** The stored modem settings with only the leveler's station memory changed: on (the default) leaves the field out, off stores false. */
+export function withLevelerMemory(c: MMDVMConfig | undefined, on: boolean): MMDVMConfig {
+  const { levelerMemoryOn: _old, ...rest } = c ?? {};
+  return on ? rest : { ...rest, levelerMemoryOn: false };
+}
+
+/** The station to save for the station memory on or off: the station as stored, with only radio.mmdvm.levelerMemoryOn changed. */
+export function levelerMemoryBody(st: Station, on: boolean): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withLevelerMemory(st.radio.mmdvm, on) } };
 }
 
 /** The status line of the modem card. */

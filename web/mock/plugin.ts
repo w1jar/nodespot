@@ -239,22 +239,28 @@ const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => (
   verdict: p56Db - HAT_REF > 3 ? 'hot' : p56Db - HAT_REF < -3 ? 'quiet' : 'ok',
   ...gainOf(p56Db, [3.4, 2.1, 3.9, 2.7, 3.0][i]),
 }));
+// The station memory: station.radio.mmdvm.levelerMemoryOn false turns it off; "Clear memory" empties it (12 stations to begin with).
+let hatMemory = 12;
+const memoryOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerMemoryOn ?? true) !== false;
 const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
 const hatOthers = () => [-36.8, -39.5, -37.9, -41.2, -38.3, -35.6, -40.1, -38.8, -37.1, -39.9].map((p56Db, i) => ({
   at: iso(now() - (90e3 + i * 170e3)), srcId: 1234567 + i * 11, tg: 91 + (i % 8), p56Db, speechSec: [6.2, 3.8, 9.5, 2.4, 5.0, 7.7, 4.1, 3.3, 12.0, 2.9][i],
   // levelDb: what the leveler did (0 with it off or inside the 3 dB deadband), toward -38 and limited to -24..+6.
   levelDb: levelerOn() ? levelFor(p56Db) : 0,
+  ...(levelerOn() && memoryOn() && hatMemory > 0 && i % 4 === 1 && levelFor(p56Db) !== 0 ? { fromMemory: true } : {}),
+  medianDb: +(p56Db - [-71.2, -72.0, -70.6, -71.8, -70.9, -71.5, -72.3, -71.0, -70.4, -71.6][i]).toFixed(1), medianGapDb: [-71.2, -72.0, -70.6, -71.8, -70.9, -71.5, -72.3, -71.0, -70.4, -71.6][i],
   ...gainOf(p56Db, [3.8, 2.4, 3.1, 4.2, 2.0, 3.5, 2.8, 3.3, 1.9, 3.6][i]),
 }));
 const hatGapStats = { own: { n: 5, meanDb: 3.0, sdDb: 0.7, minDb: 2.1, maxDb: 3.9 }, others: { n: 10, meanDb: 3.1, sdDb: 0.8, minDb: 1.9, maxDb: 4.2 }, all: { n: 15, meanDb: 3.1, sdDb: 0.8, minDb: 1.9, maxDb: 4.2 } };
+const hatMedianGapStats = { own: { n: 5, meanDb: -71.3, sdDb: 0.8, minDb: -72.2, maxDb: -70.4 }, others: { n: 10, meanDb: -71.3, sdDb: 0.6, minDb: -72.3, maxDb: -70.4 }, all: { n: 15, meanDb: -71.3, sdDb: 0.7, minDb: -72.3, maxDb: -70.4 } };
 const hatLastRx = () => ({ at: hatHistory()[0].at, durationMs: 5200, peakDb: -14.1, speechDb: -43, agcGainDb: 0, outDb: -43, agcAtMax: false, clipped: 0, p56Db: -42.4, p56Activity: 0.8, p56OutDb: -42.4, source: 'dmr' });
 const inputLevel = () => {
   const t = Date.now() / 1000, rx = cos || mockRx, on = rx || Math.sin(t / 3) > 0.2;
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), memoryOn: memoryOn(), memoryStations: hatMemory, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats, medianGapStats: hatMedianGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -630,6 +636,10 @@ export function mockApi(): Plugin {
             if (typeof body.rxVolume === 'number') { station.radio.rxVolume = Math.round(body.rxVolume * CAP_STEPS) / CAP_STEPS; audioTuned = true; pushNode(); } if (typeof body.txVolume === 'number') station.radio.txVolume = Math.round(body.txVolume * PLAY_STEPS) / PLAY_STEPS; if (typeof body.rxBoost === 'boolean') station.radio.rxBoost = body.rxBoost; }
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
           return json(res, 200, radioLevels());
+        }
+        if (p === '/radio/hat/leveler/forget' && m === 'POST') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          hatMemory = 0; pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
         }
         if (p === '/radio/tuning/dismiss' && m === 'POST') {
           audioTuned = true; pushNode(); return json(res, 200, nodeJSON());

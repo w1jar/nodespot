@@ -45,13 +45,28 @@ import (
 // The DMR leveler (an option, MMDVMConfig.LevelerOn) evens out those same
 // calls on their way to the hat. The RF endpoint reads the gain index level of
 // each call's speech frames (not erasure, tone or silence frames, nor frames
-// far below the call's loudest; rf.Endpoint.SetLeveler). After
-// rf.LevelSpeechFrames of them (about 1 s) and again every that many, it asks
-// hatMeter.level for a correction over the whole call so far, and applies the
-// latest to the frames that follow through the modem driver's single gain
-// adjuster (network.VoiceFrame.GainDb, added to the DMR receive level). The
-// first decision may cut but not raise; a raise needs HatLevelBoostFrames
-// speech frames, and later updates move at most HatLevelStepDb.
+// below dmr.SpeechFloorDb; rf.Endpoint.SetLeveler). After rf.LevelSpeechFrames
+// of them (about 1 s) it asks hatMeter.level for a correction, and applies it
+// to the frames that follow through the modem driver's single gain adjuster
+// (network.VoiceFrame.GainDb, added to the DMR receive level). It asks once
+// more after rf.LevelSettleFrames (about 3 s), and the answer then holds for
+// the rest of the call, so the level does not drift. The first decision may
+// cut but not raise; a raise needs HatLevelBoostFrames speech frames, and the
+// refinement moves at most HatLevelStepDb from the first decision, and only
+// when the new target differs by that much.
+//
+// With the station memory on (MMDVMConfig.LevelerMemoryOn, the default) the
+// node also remembers each station's estimated level by its DMR ID (an
+// exponential average over its calls, in memory only, at most HatMemoryMax
+// stations). A call from a remembered station is leveled from its very first
+// frame, from the header, and keeps that correction for the whole call; the
+// call is still measured and its estimate joins the memory when it ends.
+// Unknown stations decide, refine and lock as above.
+//
+// The estimate is the median level of the speech frames plus the mean gap
+// (P.56 minus median) of the radio's own calls, once HatMedianGapMin of them
+// have one; until then it is the power mean plus the power gap
+// (HatDefaultGapDb by default), so a fresh node is never miscalibrated.
 
 // The verdicts of a transmission against the target.
 const (
@@ -76,6 +91,10 @@ const (
 	// HatOwnGapMin is how many of the radio's own calls the leveler needs to
 	// use their mean gap instead of HatDefaultGapDb.
 	HatOwnGapMin = 3
+	// HatMedianGapMin is how many of the radio's own calls the leveler needs
+	// to estimate from the median reading plus their mean median gap instead
+	// of from the power reading.
+	HatMedianGapMin = 3
 	// HatLevelDeadbandDb is how far from the target an estimate may be and
 	// the leveler still leaves the call alone.
 	HatLevelDeadbandDb = 3.0
@@ -89,9 +108,10 @@ const (
 	// never raises a call: a kerchunk, an open mic or noise reads around -60
 	// to -70 dBov and must not be boosted.
 	HatLevelBoostFloorDb = -50.0
-	// HatLevelStepDb is the most a later update may move the correction
-	// from the one before it.
-	HatLevelStepDb = 6.0
+	// HatLevelStepDb is the most the refinement may move the correction from
+	// the first decision, and the least the new target must differ from it
+	// for the refinement to move at all.
+	HatLevelStepDb = 3.0
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
 	// HatMinSpeech is the least active speech a transmission needs to be
@@ -154,6 +174,13 @@ type HatGain struct {
 	ActivePowDb float64 `json:"activePowDb"`
 	// GapDb is P56Db minus ActivePowDb.
 	GapDb float64 `json:"gapDb"`
+	// MedianDb is the median level of the voice frames above
+	// dmr.SpeechFloorDb, dB (absent, 0, when there were none).
+	MedianDb float64 `json:"medianDb,omitempty"`
+	// MedianGapDb is P56Db minus MedianDb (absent with MedianDb).
+	MedianGapDb float64 `json:"medianGapDb,omitempty"`
+
+	median bool // MedianDb is a reading
 }
 
 // HatOther is one call of another station that was measured.
@@ -166,6 +193,9 @@ type HatOther struct {
 	// LevelDb is the correction the DMR leveler applied to the call, dB (0
 	// when it was off, the call was within the deadband, or it was too short).
 	LevelDb float64 `json:"levelDb"`
+	// FromMemory is set when the correction came from the station memory
+	// at the call's first frame and was held for the whole call.
+	FromMemory bool `json:"fromMemory,omitempty"`
 	*HatGain
 }
 
@@ -217,13 +247,24 @@ func (s HatGapStats) rounded() HatGapStats {
 	return HatGapStats{N: s.N, MeanDb: round1(s.MeanDb), SdDb: round1(s.SdDb), MinDb: round1(s.MinDb), MaxDb: round1(s.MaxDb)}
 }
 
+// gapSummary is the statistics of the radio's own gaps, other stations' gaps
+// and both, rounded for the API.
+func gapSummary(own, others []float64) HatGapSummary {
+	return HatGapSummary{Own: gapStats(own).rounded(), Others: gapStats(others).rounded(),
+		All: gapStats(append(slices.Clone(own), others...)).rounded()}
+}
+
 // hatGainOf is the gain reading of a finished call against its P.56 level,
 // nil when the call had no active voice frame.
 func hatGainOf(r dmr.GainReading, p56Db float64) *HatGain {
 	if r.ActiveFrames == 0 {
 		return nil
 	}
-	return &HatGain{FramesDb: r.FramesDb, ActiveDb: r.ActiveDb, ActivePowDb: r.FramesPowDb, GapDb: p56Db - r.FramesPowDb}
+	g := &HatGain{FramesDb: r.FramesDb, ActiveDb: r.ActiveDb, ActivePowDb: r.FramesPowDb, GapDb: p56Db - r.FramesPowDb}
+	if r.MedianFrames > 0 {
+		g.MedianDb, g.MedianGapDb, g.median = r.MedianDb, p56Db-r.MedianDb, true
+	}
+	return g
 }
 
 // rounded is the reading for the API: 0.1 dB.
@@ -231,7 +272,8 @@ func (g *HatGain) rounded() *HatGain {
 	if g == nil {
 		return nil
 	}
-	return &HatGain{FramesDb: round1(g.FramesDb), ActiveDb: round1(g.ActiveDb), ActivePowDb: round1(g.ActivePowDb), GapDb: round1(g.GapDb)}
+	return &HatGain{FramesDb: round1(g.FramesDb), ActiveDb: round1(g.ActiveDb), ActivePowDb: round1(g.ActivePowDb), GapDb: round1(g.GapDb),
+		MedianDb: round1(g.MedianDb), MedianGapDb: round1(g.MedianGapDb), median: g.median}
 }
 
 // HatResult is one judged transmission.
@@ -261,8 +303,12 @@ type HatLevel struct {
 	// OthersCalls is how many calls the median covers (at most HatRefN).
 	OthersCalls int `json:"othersCalls"`
 	// LevelerOn is whether the DMR leveler is on.
-	LevelerOn bool    `json:"levelerOn"`
-	OKDb      float64 `json:"okDb"`
+	LevelerOn bool `json:"levelerOn"`
+	// MemoryOn is whether the leveler remembers each station's level
+	// (mmdvm.levelerMemoryOn), and MemoryStations how many it remembers now.
+	MemoryOn       bool    `json:"memoryOn"`
+	MemoryStations int     `json:"memoryStations"`
+	OKDb           float64 `json:"okDb"`
 	// MinSpeechSec is the speech a transmission needs to be judged.
 	MinSpeechSec float64 `json:"minSpeechSec"`
 	// Vocoder is "ok" once a frame was decoded, "down" while the software
@@ -278,6 +324,9 @@ type HatLevel struct {
 	// GapStats is the gap between P.56 and the gain index reading over the
 	// last HatGapN results (EXPERIMENTAL).
 	GapStats HatGapSummary `json:"gapStats"`
+	// MedianGapStats is the same for the median reading (P.56 minus
+	// MedianDb), over the calls that have one (EXPERIMENTAL).
+	MedianGapStats HatGapSummary `json:"medianGapStats"`
 }
 
 // hatRaw is a judged transmission before it is compared with the target.
@@ -293,14 +342,17 @@ type hatOtherRaw struct {
 	src, tg         uint32
 	p56Db, speechSc float64
 	levelDb         float64
+	fromMemory      bool
 	gain            *HatGain
 }
 
 // hatLevelRec is the correction the leveler gave a call of a slot.
 type hatLevelRec struct {
-	call   uint64
-	db     float64 // the latest correction: the call's final one when it ends
-	logged float64 // the last correction written to the log
+	call uint64
+	db   float64 // the latest correction: the call's final one when it ends
+	est  float64 // the latest estimate of the call's P.56 level, dBov
+	has  bool    // est is set (the leveler was asked)
+	mem  bool    // the correction came from the station memory
 }
 
 type hatCall struct {
@@ -330,6 +382,8 @@ type hatMeter struct {
 	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
 	lvlOn   bool                // the DMR leveler is on
+	memOn   bool                // the leveler remembers stations
+	mem     *hatMemory          // the stations' remembered levels
 	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
 
 	// Worker state (only the worker goroutine touches these).
@@ -342,7 +396,7 @@ type hatMeter struct {
 
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
-		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}}
+		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax)}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
@@ -509,6 +563,7 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if c.skip || c.frames == 0 {
 		return
 	}
+	m.remember(c)
 	lost := int(m.netLost.Load() - c.lost0)
 	if (c.fail+lost)*10 > c.frames+lost {
 		return
@@ -520,12 +575,13 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	m.addRef(sum.P56Db)
 	m.mu.Lock()
 	var levelDb float64
+	var fromMem bool
 	if r := m.lvl[c.slot]; r.call == c.call {
-		levelDb = r.db
+		levelDb, fromMem = r.db, r.mem
 	}
 	m.mu.Unlock()
 	m.addOther(hatOtherRaw{at: now, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
-		levelDb: levelDb, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
+		levelDb: levelDb, fromMemory: fromMem, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
 }
 
@@ -573,17 +629,83 @@ func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Unlock()
 }
 
-// ownGapLocked is the gap the leveler adds to a call's gain index reading to
-// estimate its P.56 level: the mean gap of the radio's own calls with
-// HatOwnGapMin or more of them, else HatDefaultGapDb. Called with mu.
-func (m *hatMeter) ownGapLocked() float64 {
-	var gaps []float64
-	for _, r := range m.raw {
-		if r.gain != nil {
-			gaps = append(gaps, r.gain.GapDb)
+// setMemory turns the station memory on or off. It applies from the next
+// call; the memory itself is kept while it is off.
+func (m *hatMeter) setMemory(on bool) {
+	m.mu.Lock()
+	m.memOn = on
+	m.mu.Unlock()
+}
+
+// forget empties the station memory and returns how many stations it held.
+func (m *hatMeter) forget() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := m.mem.len()
+	m.mem.clear()
+	return n
+}
+
+// remember adds the final estimate of a finished call to its station's
+// remembered level: only for a call the leveler was asked about (at least
+// rf.LevelSpeechFrames speech frames), with the leveler and the memory on.
+func (m *hatMeter) remember(c *hatCall) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if r := m.lvl[c.slot]; m.lvlOn && m.memOn && c.src != 0 && r.call == c.call && r.has {
+		m.mem.update(c.src, r.est)
+	}
+}
+
+// levelStart is the RF endpoint's header hook (rf.Endpoint.SetLevelStart):
+// the correction of a call from a remembered station, from its remembered
+// estimate (the same rules as any decision: deadband, -24 to +6, never
+// raised below the floor, a raise allowed at once), and true; false for an
+// unknown station, with the leveler or the memory off. It runs in the
+// endpoint's loop and must never block.
+func (m *hatMeter) levelStart(slot int, call uint64, src, tg uint32) (float64, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.lvlOn || !m.memOn || src == 0 {
+		return 0, false
+	}
+	est, ok := m.mem.get(src)
+	if !ok {
+		return 0, false
+	}
+	corr := levelCorrection(est, HatLevelBoostFrames)
+	m.lvl[slot] = hatLevelRec{call: call, db: corr, mem: true}
+	m.e.log.Info("hat leveler", "slot", slot, "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
+	return corr, true
+}
+
+// levelEstimateLocked is the leveler's estimate of a call's P.56 level (dBov)
+// from the readings so far, and which estimator gave it: "median" (the median
+// reading plus the mean median gap of the radio's own calls) once
+// HatMedianGapMin of them have one, else "power" (the power reading plus
+// their mean power gap, HatDefaultGapDb with fewer than HatOwnGapMin).
+// Called with mu.
+func (m *hatMeter) levelEstimateLocked(r rf.LevelRequest) (estDb float64, by string) {
+	var powGaps, medGaps []float64
+	for _, o := range m.raw {
+		if o.gain == nil {
+			continue
+		}
+		powGaps = append(powGaps, o.gain.GapDb)
+		if o.gain.median {
+			medGaps = append(medGaps, o.gain.MedianGapDb)
 		}
 	}
-	return levelGap(gaps)
+	return levelEstimate(r, powGaps, medGaps)
+}
+
+// levelEstimate is the estimate from a request and the gaps of the radio's own
+// calls (see levelEstimateLocked).
+func levelEstimate(r rf.LevelRequest, powGaps, medGaps []float64) (float64, string) {
+	if len(medGaps) >= HatMedianGapMin {
+		return r.MedianDb + gapStats(medGaps).MeanDb, "median"
+	}
+	return r.ActivePowDb + levelGap(powGaps), "power"
 }
 
 // levelGap is the mean of the radio's own gaps, or HatDefaultGapDb with fewer
@@ -595,46 +717,59 @@ func levelGap(own []float64) float64 {
 	return gapStats(own).MeanDb
 }
 
-// levelDecision is the leveler's choice for a call whose speech frames have
-// the gain index reading (power mean, dB) activePowDb: the estimated P.56
-// level (activePowDb + gapDb) and the correction toward HatDefaultRefDb,
-// clamped to HatLevelMinDb to HatLevelMaxDb, 0 inside the deadband. A
-// boost needs HatLevelBoostFrames speech frames; with fewer, a positive
-// result is 0 (a cut may apply from the first decision). An estimate below
-// HatLevelBoostFloorDb is never raised either.
-func levelDecision(activePowDb, gapDb float64, speechFrames int) (estDb, corrDb float64) {
-	estDb = activePowDb + gapDb
+// levelCorrection is the correction toward HatDefaultRefDb for a call whose
+// estimated P.56 level is estDb, clamped to HatLevelMinDb to HatLevelMaxDb, 0
+// inside the deadband. A boost needs HatLevelBoostFrames speech frames; with
+// fewer, a positive result is 0 (a cut may apply from the first decision). An
+// estimate below HatLevelBoostFloorDb is never raised either.
+func levelCorrection(estDb float64, speechFrames int) float64 {
 	d := HatDefaultRefDb - estDb
 	if math.Abs(d) < HatLevelDeadbandDb || (d > 0 && (speechFrames < HatLevelBoostFrames || estDb < HatLevelBoostFloorDb)) {
-		return estDb, 0
+		return 0
 	}
-	return estDb, min(max(d, HatLevelMinDb), HatLevelMaxDb)
+	return min(max(d, HatLevelMinDb), HatLevelMaxDb)
+}
+
+// levelRefine is the refinement of the first decision first toward target:
+// first when target is within HatLevelStepDb of it, else target limited to
+// HatLevelStepDb from first.
+func levelRefine(first, target float64) float64 {
+	if math.Abs(target-first) < HatLevelStepDb {
+		return first
+	}
+	return min(max(target, first-HatLevelStepDb), first+HatLevelStepDb)
 }
 
 // level is the RF endpoint's leveler (rf.Endpoint.SetLeveler): the
 // correction in dB for a network call, 0 with the leveler off. It is asked
-// after every rf.LevelSpeechFrames speech frames of the call, with the reading
-// over the whole call so far. The first answer may be any correction; each
-// later one moves at most HatLevelStepDb from the one before. It runs in the
-// endpoint's loop and must never block.
+// twice per call: at rf.LevelSpeechFrames speech frames, when any correction
+// may apply (a boost only with HatLevelBoostFrames of them), and at
+// rf.LevelSettleFrames, when the answer may move at most HatLevelStepDb from
+// the first and only for a target that differs by that much. The endpoint
+// then holds that correction. It runs in the endpoint's loop and must never
+// block.
 func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.lvlOn {
 		return 0
 	}
-	est, corr := levelDecision(r.ActivePowDb, m.ownGapLocked(), r.SpeechFrames)
+	est, by := m.levelEstimateLocked(r)
 	rec, again := m.lvl[r.Slot]
 	again = again && rec.call == r.Call
+	if again && rec.mem {
+		// Leveled from memory: the correction stays; only the estimate is
+		// kept, for the memory when the call ends.
+		rec.est, rec.has = est, true
+		m.lvl[r.Slot] = rec
+		return rec.db
+	}
+	corr := levelCorrection(est, r.SpeechFrames)
 	if again {
-		corr = min(max(corr, rec.db-HatLevelStepDb), rec.db+HatLevelStepDb)
+		corr = levelRefine(rec.db, corr)
 	}
-	logged := rec.logged
-	if !again || math.Abs(corr-logged) >= 1 {
-		logged = corr
-		m.e.log.Info("hat leveler", "slot", r.Slot, "speechFrames", r.SpeechFrames, "estimateDbov", round1(est), "correctionDb", round1(corr))
-	}
-	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, logged: logged}
+	m.e.log.Info("hat leveler", "slot", r.Slot, "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
+	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true}
 	return corr
 }
 
@@ -674,11 +809,12 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
 	all, voc, refs, others, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others), m.lvlOn
+	memOn, memN := m.memOn, m.mem.len()
 	m.mu.Unlock()
 	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb := HatDefaultRefDb
 	othersDb, calls := othersMedian(refs)
-	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn,
+	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
 		Vocoder: voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
 	verdicts := make([]string, 0, len(raw))
@@ -690,22 +826,28 @@ func (m *hatMeter) snapshot() HatLevel {
 	}
 	h.Trend = HatTrend(verdicts)
 	slices.Reverse(h.History)
-	var ownGaps, otherGaps []float64
+	var ownGaps, otherGaps, ownMed, otherMed []float64
 	for _, r := range all {
 		if r.gain != nil {
 			ownGaps = append(ownGaps, r.gain.GapDb)
+			if r.gain.median {
+				ownMed = append(ownMed, r.gain.MedianGapDb)
+			}
 		}
 	}
 	for _, o := range others {
 		if o.gain != nil {
 			otherGaps = append(otherGaps, o.gain.GapDb)
+			if o.gain.median {
+				otherMed = append(otherMed, o.gain.MedianGapDb)
+			}
 		}
 	}
-	h.GapStats = HatGapSummary{Own: gapStats(ownGaps).rounded(), Others: gapStats(otherGaps).rounded(),
-		All: gapStats(append(slices.Clone(ownGaps), otherGaps...)).rounded()}
+	h.GapStats = gapSummary(ownGaps, otherGaps)
+	h.MedianGapStats = gapSummary(ownMed, otherMed)
 	for i := len(others) - 1; i >= 0 && len(h.Others) < HatOthersN; i-- {
 		o := others[i]
-		h.Others = append(h.Others, HatOther{At: o.at, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), HatGain: o.gain.rounded()})
+		h.Others = append(h.Others, HatOther{At: o.at, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), FromMemory: o.fromMemory, HatGain: o.gain.rounded()})
 	}
 	return h
 }
@@ -723,6 +865,7 @@ func (e *Engine) initHatMeter() {
 	}
 	e.hatLvl = newHatMeter(e)
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
+	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)
@@ -730,6 +873,11 @@ func (e *Engine) initHatMeter() {
 			SetLeveler(func(rf.LevelRequest) float64)
 		}); ok {
 			l.SetLeveler(e.hatLvl.level)
+		}
+		if l, ok := e.o.RF.(interface {
+			SetLevelStart(func(int, uint64, uint32, uint32) (float64, bool))
+		}); ok {
+			l.SetLevelStart(e.hatLvl.levelStart)
 		}
 	}
 }
@@ -798,6 +946,16 @@ func (e *Engine) hatTrendLocked() string {
 		return ""
 	}
 	return e.hatLvl.snapshot().Trend
+}
+
+// HatForget empties the leveler's station memory and returns the check's
+// state; nil when the node has no DMR hat.
+func (e *Engine) HatForget() *HatLevel {
+	if e.hatLvl == nil {
+		return nil
+	}
+	e.hatLvl.forget()
+	return e.HatLevelNow()
 }
 
 // HatLevelNow is the level check's state, nil when the node has no DMR hat.

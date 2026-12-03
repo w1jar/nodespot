@@ -401,3 +401,67 @@ func TestGainMeterSkipVoice(t *testing.T) {
 		t.Error("empty meter")
 	}
 }
+
+// MedianDb is the median of the per-frame levels of the voice frames above
+// SpeechFloorDb, after SkipVoice; frames below it, silence, erasure and tone
+// do not count.
+func TestGainMeterMedian(t *testing.T) {
+	r := rand.New(rand.NewSource(21))
+	m := GainMeter{SkipVoice: 5}
+	if got := m.Result(); got.MedianFrames != 0 || got.MedianDb != 0 {
+		t.Fatalf("empty: %+v", got)
+	}
+	for range 5 {
+		m.Add(gainFrame(r, 10, 31)) // skipped
+	}
+	m.Add(gainFrame(r, 120, 31)) // erasure
+	m.Add(gainFrame(r, 124, 20)) // silence
+	// Steady index 8 reads about 29.8 dB, above the floor: 40 frames.
+	for range 40 {
+		m.Add(gainFrame(r, 10, 8))
+	}
+	got := m.Result()
+	if got.MedianFrames < 35 || got.MedianFrames > 41 {
+		t.Fatalf("median frames %d", got.MedianFrames)
+	}
+	steady := db6 * 2 * ambeDg[8]
+	if math.Abs(got.MedianDb-steady) > 1 {
+		t.Errorf("median %v, want about %v", got.MedianDb, steady)
+	}
+	// Frames at index 4 (steady 12.5 dB) are below the floor.
+	var q GainMeter
+	for range 50 {
+		q.Add(gainFrame(r, 10, 4))
+	}
+	if g := q.Result(); g.MedianFrames != 0 || g.MedianDb != 0 || g.ActiveFrames == 0 {
+		t.Errorf("below the floor: %+v", g)
+	}
+}
+
+// One very loud burst does not move the median reading (it does move the
+// power reading) and does not change which frames count: the floor is fixed,
+// unlike the window under the call's loudest frame.
+func TestGainMeterMedianIgnoresBurst(t *testing.T) {
+	build := func(burst bool) GainReading {
+		r := rand.New(rand.NewSource(22))
+		m := GainMeter{SkipVoice: 5}
+		for i := range 200 {
+			b2 := 8 + (i/10)%3*4 // 8, 12, 16: normal speech movement
+			if burst && i >= 100 && i < 103 {
+				b2 = 31
+			}
+			m.Add(gainFrame(r, 10, b2))
+		}
+		return m.Result()
+	}
+	a, b := build(false), build(true)
+	if a.MedianFrames != b.MedianFrames {
+		t.Errorf("the burst changed which frames count: %d vs %d", a.MedianFrames, b.MedianFrames)
+	}
+	if math.Abs(a.MedianDb-b.MedianDb) > 1 {
+		t.Errorf("median moved %.2f dB: %v vs %v", b.MedianDb-a.MedianDb, a.MedianDb, b.MedianDb)
+	}
+	if b.ActiveFrames >= a.ActiveFrames || b.FramesPowDb-a.FramesPowDb < 3 {
+		t.Errorf("the relative window and the power mean should move with the burst: %+v vs %+v", a, b)
+	}
+}

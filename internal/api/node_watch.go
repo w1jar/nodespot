@@ -35,6 +35,7 @@ type Node interface {
 	LastHeard(ctx context.Context, limit int) ([]mode.Heard, error)
 	RadioLevels(ctx context.Context) (radio.Levels, error)
 	InputLevel(ctx context.Context) (node.InputLevel, error)
+	HatForget(ctx context.Context) (node.HatLevel, error)
 	RadioTune(ctx context.Context, rx, tx *float64, boost *bool) (radio.Levels, error)
 	AutosetRx(ctx context.Context, cancel bool) (node.AutosetStatus, error)
 	AutosetStatus(ctx context.Context) (node.AutosetStatus, error)

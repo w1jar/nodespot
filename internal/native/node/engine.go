@@ -849,7 +849,9 @@ func (e *Engine) applyModemTimers(c *Config) {
 		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
 	}
 	if e.hatLvl != nil {
-		e.hatLvl.setLeveler(c.Station.Radio.MMDVM.Resolved().LevelerOn)
+		mc := c.Station.Radio.MMDVM.Resolved()
+		e.hatLvl.setLeveler(mc.LevelerOn)
+		e.hatLvl.setMemory(mc.LevelerMemoryOn)
 	}
 	e.refreshBridgeLevels()
 }
