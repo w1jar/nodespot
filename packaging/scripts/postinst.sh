@@ -35,6 +35,9 @@ configure_user() {
 	for f in "$DATADIR/user.csv" "$DATADIR/user.csv.meta"; do
 		[ -f "$f" ] && chmod 0644 "$f"
 	done
+	# The host lists folder: nodespot-node reads the lists in it. Older
+	# versions created it 0750 (umask 0027), which the node could not enter.
+	[ ! -d "$DATADIR/hostlists" ] || chmod 0755 "$DATADIR/hostlists"
 }
 
 # The native node runs as its own user, so it never gets access to

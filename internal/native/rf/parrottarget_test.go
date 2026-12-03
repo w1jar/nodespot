@@ -61,6 +61,7 @@ func TestReflectorParrotReplyPassesLoopGuard(t *testing.T) {
 			n := h.e.Slots()[0]
 			m := &tgtMode{fakeMode: newFakeMode(c.name), tgt: &mode.Target{ID: c.ref, Name: c.tname}}
 			r := NewReflector(ReflectorConfig{Mode: m, Slot: n,
+				Link: func(string) error { return nil }, Unlink: func() error { return nil },
 				IDOf: func(string) uint32 { return src }, StationID: 1})
 			if err := h.e.Link(n, nil); err != nil {
 				t.Fatal(err)

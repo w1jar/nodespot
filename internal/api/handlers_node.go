@@ -913,7 +913,7 @@ func (s *Server) handleDialPlanGet(w http.ResponseWriter, r *http.Request, _ sto
 
 // handleDialPlanPut checks and saves the dial plan. A plan with problems is
 // refused with 400 and a "fields" map from the field ("unlinkTg",
-// "switchIds", "codes.<mode>", "prefixes.<mode>") to its message, so the card
+// "switchIds", "codes.<mode>") to its message, so the card
 // can show each one on its row.
 func (s *Server) handleDialPlanPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.nodeReady(w) {

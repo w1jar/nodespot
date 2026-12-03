@@ -25,9 +25,16 @@ Release notes are taken from the section of the tag being released
 - The guided test now starts with Listen, then Talk, Results and Summary; Results Play uses the level chosen in Listen. Two usable takes are enough and their average is used. A take is rejected only for less than 2 s of speech, clipping, or being too quiet; two takes more than 6 dB apart show "one take may have been off-mic" with Talk again, and the test can continue. The talk step shows "Take 1 of 2", the speech heard so far and a list of takes with their level or the reason.
 - While the guided test runs, what the radio hears is held back from the active mode only while a take is recorded and while the test plays audio to the radio, not for the whole test. Leaving the page cancels the test, and an idle test ends after 5 minutes instead of 30.
 - Audio and Audio Tuning are one Audio tab, arranged by direction, with a row for each group of modes; only what applies to your radio is shown.
+- Dialing from a DMR radio no longer uses a dial prefix. In YSF, NXDN, P25, M17, ASL and EchoLink a group call to a number links that target and talks on it (TG 12345 links YSF reflector 12345, TG 1997 links ASL node 1997, TG 12302 links M17-123 module B), and a group call to a number that is already linked just talks. A group call to 4000 links 4000 like any other number. A number the mode cannot dial is logged and the call is not passed on.
+- In those modes only a private call to the unlink talkgroup (4000 by default) unlinks. In BrandMeister, TGIF and DMR+ both a group call and a private call to it unlink; nothing else changes there.
+- Calls from the network reach the radio on the linked target's number as the talkgroup (YSF or NXDN reflector number, P25 talkgroup, ASL or EchoLink node number, M17 keypad digits and module), whether you linked it from the radio or the web app, from the first call. The last keyed talkgroup is gone. A target with no number, or one that does not fit in 24 bits, is heard on TG 99 and the log says so.
+- A group call to the talk-through talkgroup (7 by default, set in the dial plan) talks on whatever is linked now without relinking, so you can link from the web app and talk from any radio.
+- The dial prefix setting is removed from the dial plan, the web app and the API. A saved plan with `prefixes` loads and the prefixes are dropped at the next save; a radio that dialed 712345 now dials 12345. On an analog radio the DTMF numbers lose the prefix too (`*12345#`, `*1997#`, `*91#`).
+- Known issues: M17 reflectors whose names give the same keypad digits cannot be told apart from a radio; link them from the web app (docs/KNOWN_ISSUES.md).
 
 ### Fixed
 - The audio levels page no longer warns that you're linked to an audience while you're on the Parrot.
+- The node could not read the downloaded host lists (the folder was created without access for other users), so reflectors dialed from the radio were reported as not in the list, and talkgroup names and BrandMeister master detection failed. The folder is now world-readable, and an upgrade repairs an existing one.
 
 ## [1.1.4] - 2026-12-02
 

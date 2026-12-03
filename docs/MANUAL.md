@@ -285,20 +285,20 @@ The node reads the digits in this order:
 
 1. **A mode's code** switches to that mode.
 2. **The unlink code** (4000 by default) unlinks the active mode's link or target.
-3. **The dial prefix** (7 by default) followed by a number tunes that target in the **active** mode. The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node padded to 6 digits, a YSF or NXDN reflector or a P25 talkgroup with 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ the prefix and a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
+3. **A number** tunes that target in the **active** mode (there is no dial prefix). The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node of up to 6 digits, a YSF or NXDN reflector or a P25 talkgroup of up to 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
 
 | You key | What happens |
 |---|---|
 | `*9004#` | Switches to YSF |
-| `*7001997#` | Links ASL node 1997 (in ASL) |
-| `*791#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
-| `*712345#` | Links YSF reflector 12345 (in YSF) |
-| `*796702#` | Links M17-XOR module B (in M17) |
+| `*1997#` | Links ASL node 1997 (in ASL) |
+| `*91#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
+| `*12345#` | Links YSF reflector 12345 (in YSF) |
+| `*96702#` | Links M17-XOR module B (in M17) |
 | `*4000#` | Unlinks the active mode |
 
 A wrong code, a number the active mode does not dial (an ASL node with too few digits, for instance), a number in the Parrot or with no mode active, or an unfinished command does nothing. A new `*` starts over, and the digits are cleared when you unkey.
 
-The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The dial prefix and the unlink code are the dial plan's too (the default 7 and 4000 apply to an analog radio, since their fields show with a hat only). A mode code wins over a dial prefix that begins the same way.
+The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
 
 After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the mode card. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
 
@@ -386,20 +386,24 @@ You can change a code in the card. A mode that is already active is left alone.
 
 **Who may switch.** The station's own DMR ID may always switch. To allow other radios, type their DMR IDs in **Also allowed to switch**, separated by commas or spaces. A private call from any other ID is ignored. To stop switching from the radio altogether, clear **Switch modes from the radio** and press **Save**.
 
-**Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the **dial prefix** (default **7**) followed by the number. The hint under each prefix shows an example. For instance:
+**Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the number itself. The hint on each mode's row shows an example. For instance:
 
-| You want | Call talkgroup |
+| You want | Group call to |
 | --- | --- |
-| ASL node 1997 | `7001997` (7, then the node number padded to 6 digits) |
-| EchoLink node 123456 | `7123456` |
-| A YSF or NXDN reflector, number 12345 | `712345` |
-| A P25 talkgroup, number 10100 | `710100` |
-| M17 reflector M17-123, module B | `712302` (123, then the module as two digits: 01 is A, 02 is B) |
-| M17 reflector M17-XOR, module B | `796702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
+| ASL node 1997 | `1997` |
+| EchoLink node 123456 | `123456` |
+| A YSF or NXDN reflector, number 12345 | `12345` |
+| A P25 talkgroup, number 10100 | `10100` |
+| M17 reflector M17-123, module B | `12302` (123, then the module as two digits: 01 is A, 02 is B) |
+| M17 reflector M17-XOR, module B | `96702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
 
-A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node with seven digits cannot be dialed; link it in the web app. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so and links neither.
+There is no dial prefix. A group call to a number links that target (unless it is already linked) and talks on it. The one exception is the **Talk-through talkgroup** (7 by default, set in the dial plan card, 0 turns it off): a group call to it talks on whatever is linked now, whether you linked it from the radio or the web app, and never relinks. Link a target in the web app, then key up on any channel set to TG 7 and talk. With nothing linked the call is not passed on and the log says so. With it off, TG 7 is an ordinary number. A group call to 4000 links reflector, node or talkgroup 4000 like any other number. A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node of seven digits cannot be dialed; link it in the web app. M17 has no number 4000 (the module would be 00), so it is refused. A number the mode cannot dial is refused and the log says why; the call is not passed on. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so, links neither, and you link that one from the web app (see [Known issues](KNOWN_ISSUES.md)).
 
-**Unlink.** A group call to the **Unlink talkgroup** (default **4000**) drops the current link. One number serves every mode.
+**Calls from the network.** Whatever is linked, whether you linked it from the radio or the web app, its calls reach your radio as group calls on the linked number: YSF or NXDN reflector 12345 arrives on TG 12345, ASL node 1997 on TG 1997, and M17-123 module B on TG 12302. This holds from the first call after linking. Set your radio's receive group list to the numbers you use. A target with no number of its own (a name-only reflector) or one that does not fit in 24 bits is heard on TG 99, and the log says so.
+
+**Talk-through.** In YSF, NXDN, P25, M17, ASL and EchoLink, a group call to the **Talk-through talkgroup** (default **7**) talks on whatever is linked now without relinking. It cannot be the same number as the unlink talkgroup. In BrandMeister, TGIF and DMR+ it has no special meaning: TG 7 tunes talkgroup 7 there.
+
+**Unlink.** In YSF, NXDN, P25, M17, ASL and EchoLink only a **private call** to the **Unlink talkgroup** (default **4000**) drops the current link; a group call to it is an ordinary number. In BrandMeister, TGIF and DMR+ both a group call and a private call to it unlink. One number serves every mode.
 
 Saving the card takes effect at once; you do not restart the node.
 
@@ -446,7 +450,7 @@ You need an AllStarLink account with a node number and a node password.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** on the link line or on the linked node's row to leave the node.
 
-> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by dialing the prefix and the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
+> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 
 ![ASL](images/manual/mode-asl.png)
 
@@ -464,7 +468,7 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
 7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
-> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, dial the prefix and a node number to link it.
+> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
 
 If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
@@ -497,7 +501,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 ![YSF](images/manual/mode-ysf.png)
 
-> **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with the prefix and its number.
+> **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with a group call to its number.
 
 If the list of reflectors is empty, it has not downloaded yet. Open **Settings, Station, Host lists** and press **Refresh**.
 

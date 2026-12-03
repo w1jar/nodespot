@@ -1,7 +1,7 @@
 package rf
 
 import (
-	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -16,22 +16,9 @@ import (
 // Reserved numbers of a DMR radio talking to a YSF or NXDN reflector
 // (Reflector).
 const (
-	DefaultDialPrefix = 7    // prefix + a 5-digit reflector number links that reflector
-	DefaultUnlinkTG   = 4000 // a call to it unlinks the reflector
-	DefaultListenTG   = 7    // the talkgroup reflector calls reach the radio on until the radio keys one
-	EchoTG            = 9990 // the echo test: a network's, never a reflector's
-	// DialDigits is how many digits of a dialed talkgroup are the
-	// reflector number: prefix 7 and reflector 12345 dial TG 712345.
-	DialDigits = 5
-	dialBase   = 100000
-	// MaxDialPrefix is the largest dial prefix whose every reflector number
-	// (prefix*100000+99999) fits in 24 bits: 166 (167 would reach 16799999).
-	MaxDialPrefix = (0xFFFFFF - (dialBase - 1)) / dialBase
+	DefaultUnlinkTG = mode.DefaultUnlinkTG // a private call to it unlinks the reflector
+	EchoTG          = mode.EchoTG          // the echo test: a network's, never a reflector's
 )
-
-// ErrNoReflector is returned for an RF call while no reflector is linked and
-// the call does not link one.
-var ErrNoReflector = errors.New("rf: no reflector is linked")
 
 // ReflectorConfig configures a Reflector.
 type ReflectorConfig struct {
@@ -39,9 +26,14 @@ type ReflectorConfig struct {
 	Mode mode.FrameMode
 	// Slot is the DMR slot reflector calls reach the radio on.
 	Slot int
-	// DialPrefix and UnlinkTG are the reserved talkgroups (0 takes the
-	// defaults DefaultDialPrefix and DefaultUnlinkTG).
-	DialPrefix, UnlinkTG uint32
+	// UnlinkTG is the talkgroup a private call to unlinks the reflector (0
+	// takes DefaultUnlinkTG). A group call to it links the reflector of that
+	// number like any other.
+	UnlinkTG uint32
+	// TalkTG is the talk-through talkgroup (0: none): a group call to it
+	// talks on the reflector linked now and never links (see
+	// mode.DialPlan.TalkTG).
+	TalkTG uint32
 	// Link links Mode to a reflector number ("12345"), Unlink drops the
 	// link. Both are needed.
 	Link   func(ref string) error
@@ -57,15 +49,16 @@ type ReflectorConfig struct {
 
 // Reflector makes a YSF or NXDN mode usable from a DMR radio, with no
 // vocoder. The radio's calls are DMR group calls, whatever talkgroup they
-// are to: each goes to the reflector the mode is linked to, with the DMR
-// header mapped (xmode.ToReflector). A call to the dial prefix (7) and a
-// five-digit number links that reflector first, and a call to the unlink
-// talkgroup (4000) unlinks it. Both are settings of the mode.
-// Private calls and the echo test are not passed on.
+// are to: a group call to talkgroup N (1 to 99999) is a dial of reflector N,
+// which is linked first unless it already is, and the call goes to it with
+// the DMR header mapped (xmode.ToReflector). A private call to the unlink
+// talkgroup (4000, a setting of the dial plan) unlinks the reflector. Other
+// private calls and the echo test are not passed on.
 //
 // The other way, the calls of the reflector reach the radio as DMR group
-// calls on the mode's slot, to the talkgroup the radio last keyed
-// (xmode.FromReflector). The frames of both directions are the 49-bit
+// calls on the mode's slot, to the talkgroup of the linked reflector's number
+// (xmode.FromReflector; see mode.ReceiveTG), whether it was linked from the
+// radio or from the web app. The frames of both directions are the 49-bit
 // AMBE+2 frames the modem and the YSF and NXDN clients already exchange
 // (see package xmode), so nothing is decoded. A voice frame that is not
 // AMBE+2 (a YSF Voice FR call carries IMBE) cannot be repacked without a
@@ -79,19 +72,15 @@ type Reflector struct {
 	log *slog.Logger
 	out chan mode.FrameEvent
 
-	mu       sync.Mutex
-	on       bool
-	stop     chan struct{}
-	done     chan struct{}
-	listenTG uint32
-	lost     uint64
+	mu   sync.Mutex
+	on   bool
+	stop chan struct{}
+	done chan struct{}
+	lost uint64
 }
 
 // NewReflector returns the Reflector of c.
 func NewReflector(c ReflectorConfig) *Reflector {
-	if c.DialPrefix == 0 {
-		c.DialPrefix = DefaultDialPrefix
-	}
 	if c.UnlinkTG == 0 {
 		c.UnlinkTG = DefaultUnlinkTG
 	}
@@ -101,25 +90,21 @@ func NewReflector(c ReflectorConfig) *Reflector {
 	return &Reflector{FrameMode: c.Mode, c: c, log: c.Logger, out: make(chan mode.FrameEvent, 512)}
 }
 
-// Dial is the talkgroup that links reflector ref from a radio with the
-// given prefix: prefix 7 and reflector 12345 give 712345, reflector 10 gives
-// 700010. ok is false when ref is not a number of up to five digits or the
-// talkgroup would not fit in 24 bits.
-func Dial(prefix uint32, ref string) (tg uint32, ok bool) {
-	n, err := strconv.ParseUint(strings.TrimSpace(ref), 10, 32)
-	if err != nil || n == 0 || n >= dialBase || prefix == 0 {
-		return 0, false
-	}
-	tg64 := uint64(prefix)*dialBase + n
-	return uint32(tg64), tg64 <= 0xFFFFFF
-}
-
-// Dialed is the reflector number a talkgroup dials with prefix, or "".
-func Dialed(prefix, tg uint32) string {
-	if prefix == 0 || tg/dialBase != prefix || tg%dialBase == 0 {
+// Dialed is the reflector number a group call to talkgroup tg dials, or "":
+// the number itself, 1 to 99999 (mode.DialDigits of the mode).
+func Dialed(name string, tg uint32) string {
+	if d := mode.DialDigits(name); d == 0 || tg == 0 || uint64(tg) >= pow10(d) {
 		return ""
 	}
-	return strconv.Itoa(int(tg % dialBase))
+	return strconv.FormatUint(uint64(tg), 10)
+}
+
+func pow10(n int) uint64 {
+	p := uint64(1)
+	for ; n > 0; n-- {
+		p *= 10
+	}
+	return p
 }
 
 func sameRef(a, b string) bool {
@@ -207,12 +192,7 @@ func (r *Reflector) fromReflector(c *rxCall, ev mode.FrameEvent) {
 		}
 		if !c.started {
 			c.started = true
-			r.mu.Lock()
-			tg := r.listenTG
-			r.mu.Unlock()
-			if tg == 0 {
-				tg = DefaultListenTG
-			}
+			tg := mode.ReceiveTG(r.c.Mode.Name(), r.Linked())
 			id := uint32(0)
 			if r.c.IDOf != nil {
 				id = r.c.IDOf(c.hdr.Src)
@@ -251,46 +231,57 @@ func (r *Reflector) push(ev mode.FrameEvent) {
 	}
 }
 
-// SendHeader starts an RF call: a DMR group call on any talkgroup goes to
-// the reflector the mode is linked to. A call to prefix 7 and a five-digit
-// number links that reflector first, and a call to TG 4000 unlinks the
-// reflector and is consumed (mode.ErrCallConsumed). A private call and the
-// echo test are logged and consumed too. With no reflector linked the call
-// is refused with ErrNoReflector.
+// SendHeader starts an RF call. A group call to talkgroup N links reflector
+// N unless it is linked already, and the call goes to it; a group call to the
+// talk-through talkgroup (TalkTG) goes to the reflector linked now and links
+// nothing (with nothing linked it is not passed on). A private call to
+// the unlink talkgroup unlinks the reflector and is consumed
+// (mode.ErrCallConsumed), as is any other private call and the echo test
+// (logged). A number that is not a reflector number, or one the node cannot
+// link, is logged and its error returned: the call is not passed on.
 func (r *Reflector) SendHeader(h network.CallHeader) error {
 	name := r.c.Mode.Name()
-	if h.Private || h.TG == EchoTG {
-		r.log.Info("rf: RF call not passed to the "+name+" reflector: private calls and the echo test stay on a DMR network",
-			"src", h.SrcID, "tg", h.TG, "private", h.Private)
-		return mode.ErrCallConsumed
-	}
 	linked := r.Linked()
-	if h.TG == r.c.UnlinkTG {
+	if h.Private {
+		if h.TG != r.c.UnlinkTG {
+			r.log.Info("rf: RF call not passed to the "+name+" reflector: private calls other than the unlink call stay on a DMR network",
+				"src", h.SrcID, "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
 		if linked != "" {
-			r.log.Info("rf: "+name+" reflector unlinked from RF (TG "+strconv.Itoa(int(h.TG))+")", "reflector", linked)
+			r.log.Info("rf: "+name+" reflector unlinked from RF (private call to "+strconv.Itoa(int(h.TG))+")", "reflector", linked)
 			if err := r.c.Unlink(); err != nil {
 				return err
 			}
 		}
-		r.mu.Lock()
-		r.listenTG = 0
-		r.mu.Unlock()
 		return mode.ErrCallConsumed
 	}
-	if ref := Dialed(r.c.DialPrefix, h.TG); ref != "" && !sameRef(ref, linked) {
-		r.log.Info("rf: "+name+" reflector linked from RF", "reflector", ref, "tg", h.TG)
-		if err := r.c.Link(ref); err != nil {
-			r.log.Warn("rf: RF call not passed on: could not link the "+name+" reflector", "reflector", ref, "err", err)
+	if h.TG == EchoTG {
+		r.log.Info("rf: RF call not passed to the "+name+" reflector: the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
+		return mode.ErrCallConsumed
+	}
+	if r.c.TalkTG != 0 && h.TG == r.c.TalkTG {
+		// The talk-through talkgroup talks on what is linked now (from the
+		// radio or the web app) and never relinks.
+		if linked == "" {
+			r.log.Info("rf: RF call not passed to the "+name+" reflector: nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a reflector in the web app or dial its number)", "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
+	} else {
+		ref := Dialed(name, h.TG)
+		if ref == "" {
+			err := fmt.Errorf("TG %d is not a %s reflector number (1 to 99999)", h.TG, strings.ToUpper(name))
+			r.log.Warn("rf: RF call not passed on: "+err.Error(), "tg", h.TG)
 			return err
 		}
-	} else if linked == "" {
-		r.log.Info("rf: RF call not passed on: no "+name+" reflector is linked (link one in the web app, or dial "+
-			strconv.Itoa(int(r.c.DialPrefix))+" and its number)", "tg", h.TG)
-		return ErrNoReflector
+		if !sameRef(ref, linked) {
+			r.log.Info("rf: "+name+" reflector linked from RF", "reflector", ref, "tg", h.TG)
+			if err := r.c.Link(ref); err != nil {
+				r.log.Warn("rf: RF call not passed on: could not link the "+name+" reflector", "reflector", ref, "err", err)
+				return err
+			}
+		}
 	}
-	r.mu.Lock()
-	r.listenTG = h.TG
-	r.mu.Unlock()
 	call := ""
 	if r.c.CallOf != nil {
 		call = r.c.CallOf(h.SrcID)

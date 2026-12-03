@@ -4,47 +4,51 @@ import { analogDialHelp, dialHint, dialPlanDmrFields, dialPlanTitle, switchHint,
 import type { DialPlanInfo, DialPlanRow } from './types.ts';
 
 const rows: DialPlanRow[] = [
-  { mode: 'bm', title: 'BrandMeister', code: 9001, defaultCode: 9001, digits: 0, prefix: 0 },
-  { mode: 'ysf', title: 'YSF', code: 9004, defaultCode: 9004, digits: 5, prefix: 7 },
-  { mode: 'allstar', title: 'ASL', code: 9008, defaultCode: 9008, digits: 6, prefix: 7 },
-  { mode: 'echolink', title: 'EchoLink', code: 9009, defaultCode: 9009, digits: 6, prefix: 7 },
+  { mode: 'bm', title: 'BrandMeister', code: 9001, defaultCode: 9001, digits: 0 },
+  { mode: 'ysf', title: 'YSF', code: 9004, defaultCode: 9004, digits: 5 },
+  { mode: 'allstar', title: 'ASL', code: 9008, defaultCode: 9008, digits: 6 },
+  { mode: 'echolink', title: 'EchoLink', code: 9009, defaultCode: 9009, digits: 6 },
 ];
-const info = (plan = {}): DialPlanInfo => ({ plan, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: true, modes: rows });
+const info = (plan = {}): DialPlanInfo => ({ plan, modeSwitch: true, announce: true, unlinkTg: 4000, talkTg: 7, stationId: 1234567, dmr: true, modes: rows });
 
 describe('dial hint', () => {
   it('uses the real number width of the mode', () => {
-    assert.equal(dialHint('ysf', 7, 5), 'TG 712345 links reflector 12345. An analog radio keys *712345#.');
-    assert.equal(dialHint('p25', '8', 5), 'TG 812345 links talkgroup 12345. An analog radio keys *812345#.');
-    assert.equal(dialHint('m17', 7, 5), 'TG 712302 links M17-123 B; letters dial as on a phone keypad (M17-XOR B is 96702). An analog radio keys *712302#.');
-    assert.equal(dialHint('allstar', 7, 6), 'TG 7123456 links node 123456. An analog radio keys *7123456#.');
-    assert.equal(dialHint('echolink', 12, 6), 'TG 12123456 links node 123456. An analog radio keys *12123456#.');
+    assert.equal(dialHint('ysf', 5), 'A group call to 12345 links reflector 12345 and talks on it. An analog radio keys *12345#.');
+    assert.equal(dialHint('p25', 5), 'A group call to 12345 links talkgroup 12345 and talks on it. An analog radio keys *12345#.');
+    assert.equal(dialHint('m17', 5), 'A group call to 12302 links M17-123 B and talks on it; letters dial as on a phone keypad (M17-XOR B is 96702). An analog radio keys *12302#.');
+    assert.equal(dialHint('allstar', 6), 'A group call to 123456 links node 123456 and talks on it. An analog radio keys *123456#.');
   });
-  it('is empty for a mode that is not dialed or a prefix that is not a number', () => {
-    assert.equal(dialHint('bm', 7, 0), '');
-    assert.equal(dialHint('ysf', 'x', 5), '');
-    assert.equal(dialHint('ysf', '', 5), '');
-    assert.equal(dialHint('ysf', 0, 5), '');
-  });
-  it('says so when the prefix does not fit', () => {
-    assert.match(dialHint('allstar', 100, 6), /too long/);
-    assert.match(dialHint('ysf', 167, 5), /too long/);
-    assert.equal(dialHint('ysf', 166, 5), 'TG 16612345 links reflector 12345. An analog radio keys *16612345#.');
+  it('is empty for a mode that is not dialed', () => {
+    assert.equal(dialHint('bm', 0), '');
   });
 });
 
 describe('dial plan form', () => {
   it('shows defaults as empty boxes and saves only what differs', () => {
-    const f = dialPlanForm(info({ unlinkTg: 4100, codes: { ysf: 9100 }, prefixes: { allstar: 8 }, switchIds: [7654321, 7654322] }));
+    const f = dialPlanForm(info({ unlinkTg: 4100, codes: { ysf: 9100 }, switchIds: [7654321, 7654322] }));
     assert.equal(f.unlinkTg, '4100');
     assert.equal(f.codes.ysf, '9100');
     assert.equal(f.codes.bm, '');
-    assert.equal(f.prefixes.allstar, '8');
-    assert.equal(f.prefixes.ysf, '');
-    assert.equal('bm' in f.prefixes, false);
     assert.equal(f.switchIds, '7654321, 7654322');
     assert.deepEqual(dialPlanBody(dialPlanForm(info()), rows), {});
-    assert.deepEqual(dialPlanBody(f, rows), { unlinkTg: 4100, codes: { ysf: 9100 }, prefixes: { allstar: 8 }, switchIds: [7654321, 7654322] });
+    assert.deepEqual(dialPlanBody(f, rows), { unlinkTg: 4100, codes: { ysf: 9100 }, switchIds: [7654321, 7654322] });
     assert.deepEqual(dialPlanBody({ ...f, modeSwitch: false }, rows).modeSwitch, false);
+  });
+  it('has a talk-through talkgroup: 7 is the default, 0 is off and is saved', () => {
+    assert.equal(dialPlanForm(info()).talkTg, '');
+    assert.equal(dialPlanForm(info({ talkTg: 7 })).talkTg, '');
+    assert.equal(dialPlanForm(info({ talkTg: 0 })).talkTg, '0');
+    assert.equal(dialPlanForm(info({ talkTg: 8 })).talkTg, '8');
+    assert.deepEqual(dialPlanBody(dialPlanForm(info({ talkTg: 0 })), rows), { talkTg: 0 });
+    assert.deepEqual(dialPlanBody(dialPlanForm(info({ talkTg: 8 })), rows), { talkTg: 8 });
+  });
+  it('flags a talk-through talkgroup out of range or equal to the unlink talkgroup', () => {
+    const e = (talk: string, unlink = '') => { const x = dialPlanForm(info()); x.talkTg = talk; x.unlinkTg = unlink; return dialPlanErrors(x, rows).talkTg; };
+    assert.ok(e('16777216') && e('abc') && e('4000') && e('4100', '4100') && e('9990'));
+    assert.equal(e('0'), undefined);
+    assert.equal(e('7'), undefined);
+    assert.equal(e('4000', '4100'), undefined);
+    assert.equal(e(''), undefined);
   });
   it('reads IDs separated by commas or spaces', () => {
     assert.deepEqual(parseIds('1, 2 3,4\n5'), [1, 2, 3, 4, 5]);
@@ -61,11 +65,10 @@ describe('dial plan checks', () => {
     const e = dialPlanErrors(x, rows);
     assert.ok(e['codes.ysf'] && e['codes.bm']);
   });
-  it('flags a code out of range, the echo number, a bad ID and a prefix that is too long', () => {
-    const x = f(); x.codes.bm = '16777216'; x.codes.ysf = '9990'; x.switchIds = '12 ab'; x.unlinkTg = '0'; x.prefixes.allstar = '100';
+  it('flags a code out of range, the echo number, and a bad ID', () => {
+    const x = f(); x.codes.bm = '16777216'; x.codes.ysf = '9990'; x.switchIds = '12 ab'; x.unlinkTg = '0';
     const e = dialPlanErrors(x, rows);
-    for (const k of ['codes.bm', 'codes.ysf', 'switchIds', 'unlinkTg', 'prefixes.allstar']) assert.ok(e[k], k);
-    assert.equal(e['prefixes.ysf'], undefined);
+    for (const k of ['codes.bm', 'codes.ysf', 'switchIds', 'unlinkTg']) assert.ok(e[k], k);
   });
 });
 
@@ -90,15 +93,15 @@ describe('server field errors and visibility', () => {
   it('words the card for the radio', () => {
     assert.equal(dialPlanTitle({ dmr: true }), 'DMR dial plan');
     assert.equal(dialPlanTitle({ dmr: false }), 'Switch modes from the radio');
-    assert.equal(switchHint({ dmr: false, stationId: 0 }), 'Key up and press * then the code, a dial prefix and number, or the unlink code, then #. With this off none of them work.');
+    assert.equal(switchHint({ dmr: false, stationId: 0 }), 'Key up and press * then the code, a number to dial, or the unlink code, then #. With this off none of them work.');
     assert.match(switchHint({ dmr: true, stationId: 0 }), /not set yet/);
     assert.doesNotMatch(switchHint({ dmr: true, stationId: 1234567 }), /not set yet/);
   });
   it('keeps the hidden DMR fields as saved on a sound-chip radio', () => {
-    const i: DialPlanInfo = { ...info({ unlinkTg: 4100, switchIds: [7654321], prefixes: { ysf: 8 } }), dmr: false, analog: true };
+    const i: DialPlanInfo = { ...info({ unlinkTg: 4100, switchIds: [7654321] }), dmr: false, analog: true };
     const f = dialPlanForm(i);
     f.modeSwitch = false;
-    assert.deepEqual(dialPlanBody(f, rows), { modeSwitch: false, unlinkTg: 4100, switchIds: [7654321], prefixes: { ysf: 8 } });
+    assert.deepEqual(dialPlanBody(f, rows), { modeSwitch: false, unlinkTg: 4100, switchIds: [7654321] });
     assert.deepEqual(dialPlanErrors(f, rows), {});
   });
 });
@@ -122,9 +125,9 @@ describe('analog dial help', () => {
     assert.equal(analogDialHelp({ ...info(), analog: false }), null);
     assert.equal(analogDialHelp(null), null);
     const t = analogDialHelp({ ...info(), analog: true }) ?? '';
-    assert.match(t, /\*712345#/);
-    assert.match(t, /\*7001997#/);
-    assert.match(t, /\*791#/);
+    assert.match(t, /\*12345#/);
+    assert.match(t, /\*1997#/);
+    assert.match(t, /\*91#/);
     assert.match(t, /\*4000#/);
   });
 });

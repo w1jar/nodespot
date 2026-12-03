@@ -10,34 +10,36 @@ import (
 // LegacyKeyDMRDialPrefix and LegacyKeyDMRUnlinkTG are the per-mode settings
 // of the DMR dial prefix and unlink talkgroup that earlier builds kept in the
 // dialing modes. They are now node-wide (see DialPlan); a config that still
-// has them is migrated when it is loaded (see DialPlan.Migrate).
+// has them is migrated when it is loaded (see DialPlan.MigrateLegacy; the prefix is dropped).
 const (
 	LegacyKeyDMRDialPrefix = "dmr_dial_prefix"
 	LegacyKeyDMRUnlinkTG   = "dmr_unlink_tg"
 )
 
-// The defaults and limits of the DMR radio numbers. The same for every mode:
-// only one mode is active at a time, so one prefix serves them all.
+// The defaults and limits of the DMR radio numbers.
 const (
-	DefaultDialPrefix = 7
-	DefaultUnlinkTG   = 4000
+	DefaultUnlinkTG = 4000
+	// DefaultTalkTG is the talk-through talkgroup: a group call to it talks
+	// on whatever is linked, with no relink (see DialPlan.TalkTG).
+	DefaultTalkTG = 7
 	// EchoTG is the echo test of a DMR network: never dialed or an unlink.
 	EchoTG = 9990
 	// DialTGMax is the largest DMR talkgroup (24 bits).
 	DialTGMax = 0xFFFFFF
+	// FallbackTG is the talkgroup network audio reaches a DMR radio on when
+	// the linked target has no number that fits one (see ReceiveTG).
+	FallbackTG = 99
 )
 
-// DialDigits is how many digits of a dialed talkgroup are the target number
-// when a DMR radio dials mode name: prefix 7 and number 12345 dial TG 712345
-// with 5 digits, and prefix 7 and node 123456 dial TG 7123456 with 6. The
-// number of digits is fixed per mode, so the prefix and the number cannot be
-// confused. 0 for a mode a DMR radio does not dial.
+// DialDigits is the most digits of the number a DMR radio dials in mode name:
+// a group call to talkgroup N links the target numbered N (no prefix). 0 for
+// a mode a DMR radio does not dial.
 //
-//	YSF, NXDN  reflector number, 5 digits
-//	ASL        node number, 6 digits (a node of 7 digits cannot be dialed)
-//	EchoLink   node number, 6 digits
-//	P25        talkgroup, 5 digits
-//	M17        reflector number (3 digits) and module (2 digits: 01 is A), 5 digits
+//	YSF, NXDN  reflector number, up to 5 digits
+//	ASL        node number, up to 6 digits
+//	EchoLink   node number, up to 6 digits
+//	P25        talkgroup, up to 5 digits (at most 65535)
+//	M17        reflector code (3 digits) and module (2 digits: 01 is A), 5 digits
 func DialDigits(name string) int {
 	switch name {
 	case YSF, NXDN, P25, M17:
@@ -56,55 +58,9 @@ func pow10(n int) uint64 {
 	return p
 }
 
-// MaxDialPrefix is the largest dial prefix whose every number
-// (prefix*10^digits + 10^digits-1) fits in 24 bits: 166 for 5 digits, 15
-// for 6.
-func MaxDialPrefix(digits int) uint32 {
-	base := pow10(digits)
-	return uint32((DialTGMax - (base - 1)) / base)
-}
-
-// DialTG is the talkgroup that dials number n with prefix: prefix 7 and
-// number 12345 give 712345 with 5 digits. ok is false when n is 0 or has
-// more digits than the mode dials, or the talkgroup would not fit in 24 bits.
-func DialTG(prefix uint32, digits int, n uint64) (tg uint32, ok bool) {
-	base := pow10(digits)
-	if prefix == 0 || digits <= 0 || n == 0 || n >= base {
-		return 0, false
-	}
-	v := uint64(prefix)*base + n
-	return uint32(v), v <= DialTGMax
-}
-
-// DialedNumber is the number a talkgroup dials with prefix, or 0 when tg is
-// not in the prefix's dial range.
-func DialedNumber(prefix uint32, digits int, tg uint32) uint32 {
-	base := pow10(digits)
-	if prefix == 0 || digits <= 0 || uint64(tg)/base != uint64(prefix) {
-		return 0
-	}
-	return uint32(uint64(tg) % base)
-}
-
-// ParseDialPrefix parses a DMR dial prefix: 1 to MaxDialPrefix(digits), so
-// that prefix and the number's digits stay within 24 bits. "" is 0, nil (the
-// default).
-func ParseDialPrefix(v string, digits int) (uint32, error) {
-	v = strings.TrimSpace(v)
-	if v == "" {
-		return 0, nil
-	}
-	hi := MaxDialPrefix(digits)
-	n, err := strconv.ParseUint(v, 10, 32)
-	if err != nil || n < 1 || n > uint64(hi) {
-		return 0, fmt.Errorf("DMR dial prefix %q is not valid: use a number from 1 to %d", v, hi)
-	}
-	return uint32(n), nil
-}
-
-// ParseUnlinkTG parses a DMR unlink talkgroup: 1 to 16777215, not the echo
-// test and not a talkgroup that the dial prefix uses. "" is 0, nil.
-func ParseUnlinkTG(v string, prefix uint32, digits int) (uint32, error) {
+// ParseUnlinkTG parses a DMR unlink talkgroup: 1 to 16777215 and not the echo
+// test. "" is 0, nil.
+func ParseUnlinkTG(v string) (uint32, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0, nil
@@ -116,15 +72,59 @@ func ParseUnlinkTG(v string, prefix uint32, digits int) (uint32, error) {
 	if n == EchoTG {
 		return 0, fmt.Errorf("DMR unlink talkgroup %d is the echo test: use another number", n)
 	}
-	base := pow10(digits)
-	if lo := uint64(prefix) * base; prefix != 0 && n >= lo && n <= lo+base-1 {
-		return 0, fmt.Errorf("DMR unlink talkgroup %d is in the dial range of prefix %d (%d to %d): use another number", n, prefix, lo, lo+base-1)
-	}
 	return uint32(n), nil
 }
 
-// DialTarget is the target a DMR radio links by dialing number n (the digits
-// after the prefix, see DialDigits) on mode name. The error says why n is not
+// TargetTG is the talkgroup a DMR radio hears the target id of mode name on:
+// the number a group call dials to link it (see DialTarget). ok is false when
+// the target has no such number (it is not numeric, or its number does not
+// fit in 24 bits).
+//
+//	YSF, NXDN, P25, ASL, EchoLink  the number id as it is
+//	M17                            "M17-123 B" is 12302; a reflector with
+//	                               letters is its keypad digits ("M17-XOR C"
+//	                               is 96703, see KeypadCode)
+func TargetTG(name, id string) (tg uint32, ok bool) {
+	id = strings.TrimSpace(id)
+	if name == M17 {
+		f := strings.Fields(id)
+		if len(f) != 2 || len(f[1]) != 1 {
+			return 0, false
+		}
+		ref := strings.TrimPrefix(strings.ToUpper(f[0]), "M17-")
+		code := KeypadCode(ref)
+		mod := strings.ToUpper(f[1])[0]
+		if len(ref) != 3 || code == "" || mod < 'A' || mod > 'Z' {
+			return 0, false
+		}
+		n, err := strconv.ParseUint(code, 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		return uint32(n*100) + uint32(mod-'A'+1), true
+	}
+	if DialDigits(name) == 0 {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(id, 10, 32)
+	if err != nil || n == 0 || n > DialTGMax {
+		return 0, false
+	}
+	return uint32(n), true
+}
+
+// ReceiveTG is the talkgroup network audio reaches a DMR radio on while mode
+// name is linked to target id: TargetTG, or FallbackTG for a target with no
+// number of its own.
+func ReceiveTG(name, id string) uint32 {
+	if tg, ok := TargetTG(name, id); ok {
+		return tg
+	}
+	return FallbackTG
+}
+
+// DialTarget is the target a DMR radio links by a group call to talkgroup n
+// (see DialDigits) on mode name. The error says why n is not
 // a target of the mode.
 //
 //	ASL, EchoLink  the node number, as dialed (ASL nodes have 4 or more digits)
@@ -132,6 +132,9 @@ func ParseUnlinkTG(v string, prefix uint32, digits int) (uint32, error) {
 //	M17            "M17-123 B" for 12302: reflector 123, module 02 = B (a
 //	               reflector with letters in its name: see DialM17)
 func DialTarget(name string, n uint32) (Target, error) {
+	if d := DialDigits(name); d > 0 && (n == 0 || uint64(n) >= pow10(d)) {
+		return Target{}, fmt.Errorf("%d is not a number to dial in %s (1 to %d)", n, name, pow10(d)-1)
+	}
 	switch name {
 	case AllStar:
 		if n < 1000 {

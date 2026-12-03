@@ -2,7 +2,7 @@ package node
 
 import (
 	"context"
-	"strconv"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -175,29 +175,23 @@ func TestBridgeNotOnNativeHats(t *testing.T) {
 	}
 }
 
-// A DMR radio dials each mode: the prefix and the number, per mode. A
-// setting changes the prefix.
+// A DMR radio dials each mode by a group call to the target's number: no
+// prefix. A private call to the unlink talkgroup drops the link; a group call
+// to it links that number.
 func TestBridgeDialMapping(t *testing.T) {
 	cases := []struct {
-		name   string
-		prefix string
-		tg     uint32
-		id     string
+		name string
+		tg   uint32
+		id   string
 	}{
-		{mode.AllStar, "", 7001999, "1999"},
-		{mode.AllStar, "9", 9001999, "1999"},
-		{mode.EchoLink, "", 7123456, "123456"},
-		{mode.P25, "", 710100, "10100"},
-		{mode.M17, "", 712302, "M17-123 B"},
-		{mode.M17, "12", 1212302, "M17-123 B"},
+		{mode.AllStar, 1999, "1999"},
+		{mode.AllStar, 4000, "4000"},
+		{mode.EchoLink, 123456, "123456"},
+		{mode.P25, 10100, "10100"},
+		{mode.M17, 12302, "M17-123 B"},
 	}
 	for _, c := range cases {
-		e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, func(cfg *Config) {
-			if c.prefix != "" {
-				n, _ := strconv.Atoi(c.prefix)
-				cfg.DialPlan.Prefixes = map[string]uint32{c.name: uint32(n)}
-			}
-		})
+		e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
 		if err := e.Select(context.Background(), c.name, nil); err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -208,13 +202,43 @@ func TestBridgeDialMapping(t *testing.T) {
 		if len(got) == 0 || got[len(got)-1].ID != c.id {
 			t.Errorf("%s TG %d: connects %v, want %q", c.name, c.tg, got, c.id)
 		}
-		// The unlink talkgroup drops the link.
-		if err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Slot: 2}); err != mode.ErrCallConsumed {
+		// A group call to the unlink talkgroup does not unlink.
+		err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Slot: 2})
+		if c.tg != mode.DefaultUnlinkTG && c.name != mode.M17 && err != nil {
+			t.Errorf("%s: group call to the unlink TG: %v", c.name, err)
+		}
+		if c.name == mode.M17 && err == nil {
+			t.Errorf("%s: group call to 4000 has no module and must be refused", c.name)
+		}
+		if c.tg != mode.DefaultUnlinkTG && fakes[c.name].Status().Target == nil {
+			t.Errorf("%s: a group call unlinked", c.name)
+		}
+		// A private call to it does.
+		if err := rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Private: true, Slot: 2}); err != mode.ErrCallConsumed {
 			t.Errorf("%s: unlink: %v", c.name, err)
 		}
 		if fakes[c.name].Status().Target != nil {
 			t.Errorf("%s: still linked", c.name)
 		}
+	}
+}
+
+// The unlink talkgroup is the dial plan's: changing it moves the private call
+// that unlinks, and the bridge is rebuilt with it.
+func TestBridgeUnlinkFollowsDialPlan(t *testing.T) {
+	e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, func(cfg *Config) { cfg.DialPlan.UnlinkTG = 4100 })
+	if err := e.Select(context.Background(), mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = rfl.at(2).SendHeader(network.CallHeader{TG: mode.DefaultUnlinkTG, Private: true, Slot: 2})
+	if fakes[mode.AllStar].Status().Target == nil {
+		t.Fatal("4000 unlinked with a plan of 4100")
+	}
+	if err := rfl.at(2).SendHeader(network.CallHeader{TG: 4100, Private: true, Slot: 2}); err != mode.ErrCallConsumed {
+		t.Fatalf("unlink: %v", err)
+	}
+	if fakes[mode.AllStar].Status().Target != nil {
+		t.Error("still linked")
 	}
 }
 
@@ -232,7 +256,8 @@ func TestBridgeAudioPath(t *testing.T) {
 		fake := fakes[name]
 
 		// Radio to mode.
-		if err := fm.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
+		dial := map[string]uint32{mode.AllStar: 2000, mode.EchoLink: 2000, mode.P25: 2000, mode.M17: 12302}[name]
+		if err := fm.SendHeader(network.CallHeader{Call: 1, SrcID: 1234567, TG: dial, Slot: 2}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		for i := 0; i < 3; i++ {
@@ -267,6 +292,10 @@ func TestBridgeAudioPath(t *testing.T) {
 		fake.Unkey()
 		if len(got) < 4 || got[0].Kind != mode.FrameHeader || got[1].Kind != mode.FrameVoice || got[1].Frame.Data[0] != 8 {
 			t.Fatalf("%s: radio got %+v", name, got)
+		}
+		// The audio reaches the radio on the number that links what is linked.
+		if got[0].Header.TG != dial || got[0].Header.Private {
+			t.Errorf("%s: heard on TG %d, want %d", name, got[0].Header.TG, dial)
 		}
 		fm.SetFrames(false)
 	}
@@ -326,6 +355,63 @@ func TestBridgeModeHasNoDialSettings(t *testing.T) {
 			if _, ok := sp.Field(k); ok {
 				t.Errorf("%s still has field %s", name, k)
 			}
+		}
+	}
+}
+
+// A group call to the talk-through talkgroup (7 by default, from the dial
+// plan) talks on whatever is linked, from the web app or the radio, and never
+// relinks. With nothing linked it is not passed on. 0 turns it off, and a
+// custom value moves it.
+func TestBridgeTalkThrough(t *testing.T) {
+	targets := map[string]string{mode.AllStar: "2001", mode.EchoLink: "2001", mode.P25: "10100", mode.M17: "M17-123 B"}
+	for _, name := range bridgeModes {
+		e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
+		if err := e.Select(context.Background(), name, nil); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		call := func(tg uint32) error { return rfl.at(2).SendHeader(network.CallHeader{TG: tg, Slot: 2}) }
+		// Nothing linked: not passed on, nothing linked.
+		if err := call(7); !errors.Is(err, mode.ErrCallConsumed) || len(fakes[name].Connects()) != 0 {
+			t.Fatalf("%s: unlinked: %v %v", name, err, fakes[name].Connects())
+		}
+		// Linked in the web app: talks on it.
+		if err := e.Select(context.Background(), name, &mode.Target{ID: targets[name]}); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		n := len(fakes[name].Connects())
+		if err := call(7); err != nil || len(fakes[name].Connects()) != n {
+			t.Fatalf("%s: web-linked: %v connects %v", name, err, fakes[name].Connects())
+		}
+		// Dialed on the radio, then talk-through keeps that one.
+		if name == mode.AllStar || name == mode.EchoLink {
+			if err := call(2002); err != nil {
+				t.Fatal(err)
+			}
+			n = len(fakes[name].Connects())
+			if err := call(7); err != nil || len(fakes[name].Connects()) != n || fakes[name].Status().Target.ID != "2002" {
+				t.Fatalf("%s: radio-linked: %v %v", name, err, fakes[name].Connects())
+			}
+		}
+	}
+	// Off: 7 is an ordinary number. Custom: 8 talks and 7 dials.
+	zero := uint32(0)
+	eight := uint32(8)
+	for _, tc := range []struct {
+		tp         *uint32
+		talk, dial uint32
+	}{{&zero, 0, 7}, {&eight, 8, 7}} {
+		e, rfl, fakes := bridgeEngine(t, []int{1, 2}, &MMDVMConfig{}, func(c *Config) { c.DialPlan.TalkTG = tc.tp })
+		if err := e.Select(context.Background(), mode.EchoLink, &mode.Target{ID: "2001"}); err != nil {
+			t.Fatal(err)
+		}
+		if tc.talk != 0 {
+			if err := rfl.at(2).SendHeader(network.CallHeader{TG: tc.talk, Slot: 2}); err != nil || fakes[mode.EchoLink].Status().Target.ID != "2001" {
+				t.Fatalf("talk %d: %v", tc.talk, err)
+			}
+		}
+		if err := rfl.at(2).SendHeader(network.CallHeader{TG: tc.dial, Slot: 2}); err != nil || fakes[mode.EchoLink].Status().Target.ID != "7" {
+			t.Fatalf("dial %d: %v %+v", tc.dial, err, fakes[mode.EchoLink].Status().Target)
 		}
 	}
 }

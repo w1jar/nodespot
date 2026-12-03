@@ -256,7 +256,6 @@ func (e *Engine) Start(ctx context.Context) error {
 func (e *Engine) Close() error {
 	e.dropPTT()
 	e.opMu.Lock()
-	defer e.opMu.Unlock()
 	e.mu.Lock()
 	all := make([]*instance, 0, len(e.modes))
 	for _, in := range e.modes {
@@ -271,6 +270,9 @@ func (e *Engine) Close() error {
 	}
 	e.closeAMBE()
 	e.stop()
+	// A DTMF command that was started before Close takes opMu itself and finds
+	// no active mode, so it must not be waited for while opMu is held.
+	e.opMu.Unlock()
 	e.wg.Wait()
 	e.dropPTT()
 	return nil

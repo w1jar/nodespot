@@ -573,6 +573,12 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 	if err := os.MkdirAll(m.o.Dir, 0o755); err != nil {
 		return err
 	}
+	// The node daemon runs as another user and reads the lists. MkdirAll's
+	// mode is cut by the umask (0027 under systemd gives 0750), so set it
+	// explicitly, on every refresh, to repair a folder made earlier.
+	if err := os.Chmod(m.o.Dir, 0o755); err != nil {
+		return err
+	}
 	var first error
 	for _, mode := range allModes {
 		if isTG(mode) && m.tgURL(mode) == "" {
