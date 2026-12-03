@@ -494,24 +494,128 @@ func TestFrameTimeout(t *testing.T) {
 		t.Errorf("status %+v", s)
 	}
 
-	// Past 300 ms both calls end.
+	// Past 300 ms the RF call ends; the network call rides on.
 	h.clk.add(101 * time.Millisecond)
 	h.tick()
 	recv(t, h.m[1].ends, "EndFrames")
+	if s := h.status(2); s.State != StateHang {
+		t.Errorf("slot 2: %+v", s)
+	}
+	none(t, h.r.ends, "EndTX before the network timeout")
+
+	// Past 1.5 s the network call ends too.
+	h.clk.add(DefaultNetFrameTimeout)
+	h.tick()
 	if slot := recv(t, h.r.ends, "EndTX"); slot != 1 {
 		t.Errorf("EndTX(%d)", slot)
 	}
-	for _, n := range []int{1, 2} {
-		if s := h.status(n); s.State != StateHang {
-			t.Errorf("slot %d: %+v", n, s)
-		}
+	if s := h.status(1); s.State != StateHang {
+		t.Errorf("slot 1: %+v", s)
+	}
+	for len(h.r.writes) > 0 {
+		<-h.r.writes
 	}
 	// Late frames of the ended calls are ignored.
 	h.rfVoice(10, 1)
-	h.m[0].frame(5, 9)
 	h.sync()
 	none(t, h.m[1].voice, "SendFrame")
+}
+
+// stallHarness starts a network call on slot 1 and returns the harness.
+func stallHarness(t *testing.T) *harness {
+	h := start(t, 2, Config{})
+	h.netOnAir(1, 5, src)
+	return h
+}
+
+func drainCh[T any](ch chan T) int {
+	n := 0
+	for len(ch) > 0 {
+		<-ch
+		n++
+	}
+	return n
+}
+
+func TestNetPauseRidden(t *testing.T) {
+	h := stallHarness(t)
+	h.clk.add(time.Second)
+	h.tick()
+	if n := drainCh(h.r.writes); n == 0 {
+		t.Error("no silence fill during the pause")
+	}
+	none(t, h.r.ends, "EndTX")
+	if s := h.status(1); s.State != StateNet || s.Stalls != 0 {
+		t.Errorf("status %+v", s)
+	}
+	h.m[0].frame(5, 10)
+	h.sync()
+	if f := recv(t, h.r.writes, "WriteVoice"); f.Call == 0 {
+		t.Errorf("frame %+v", f)
+	}
+	none(t, h.r.starts, "StartTX")
+	none(t, h.r.ends, "EndTX")
+}
+
+func TestNetStallResumes(t *testing.T) {
+	h := stallHarness(t)
+	h.clk.add(DefaultNetFrameTimeout + time.Millisecond)
+	h.tick()
+	recv(t, h.r.ends, "EndTX")
+	if s := h.status(1); s.State != StateHang || s.Stalls != 1 {
+		t.Fatalf("status %+v", s)
+	}
+	drainCh(h.r.writes)
+
+	// The call speaks again within the hang: it goes back on the air.
+	for i := range DefaultPrebuffer {
+		h.m[0].frame(5, 20+i)
+	}
+	recv(t, h.r.starts, "StartTX again")
+	for range DefaultPrebuffer {
+		recv(t, h.r.writes, "WriteVoice")
+	}
+	if s := h.status(1); s.State != StateNet || s.SrcID != src {
+		t.Errorf("status %+v", s)
+	}
+	h.m[0].frame(5, 30)
+	h.sync()
+	recv(t, h.r.writes, "WriteVoice")
+	h.m[0].end(5)
+	h.sync()
+	recv(t, h.r.ends, "EndTX")
+	if s := h.status(1); s.Stalls != 1 {
+		t.Errorf("status %+v", s)
+	}
+}
+
+func TestNetLateFrameAfterEndIgnored(t *testing.T) {
+	h := stallHarness(t)
+	h.m[0].end(5)
+	h.sync()
+	recv(t, h.r.ends, "EndTX")
+	h.m[0].frame(5, 40)
+	h.sync()
+	none(t, h.r.starts, "StartTX")
 	none(t, h.r.writes, "WriteVoice")
+	if s := h.status(1); s.State != StateHang {
+		t.Errorf("status %+v", s)
+	}
+}
+
+func TestNetStallNotResumedAfterHang(t *testing.T) {
+	h := stallHarness(t)
+	h.clk.add(DefaultNetFrameTimeout + time.Millisecond)
+	h.tick()
+	recv(t, h.r.ends, "EndTX")
+	h.clk.add(DefaultHang + time.Millisecond)
+	h.tick()
+	h.m[0].frame(5, 50)
+	h.sync()
+	none(t, h.r.starts, "StartTX")
+	if s := h.status(1); s.State != StateIdle {
+		t.Errorf("status %+v", s)
+	}
 }
 
 func TestLoopGuard(t *testing.T) {
