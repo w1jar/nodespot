@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/rf"
@@ -69,6 +70,11 @@ const (
 	HatTrendN = 3
 	// HatHistoryN is how many results the history keeps.
 	HatHistoryN = 5
+	// HatOthersN is how many calls of other stations the "others" list shows.
+	HatOthersN = 10
+	// HatGapN is how many results of each kind the gap statistics cover (and
+	// how many of each the meter keeps).
+	HatGapN = 20
 
 	hatQueue         = 128 // frames: about 2.5 s of one call
 	hatDecodeTimeout = 250 * time.Millisecond
@@ -101,6 +107,98 @@ func HatTrend(verdicts []string) string {
 	return ""
 }
 
+// HatGain is the experimental gain index reading of a call: the loudness
+// read from the AMBE+2 frames' gain field without decoding (dmr.GainMeter),
+// next to the decoded P.56 level. The scale is the decoder's log2 amplitude,
+// not dBov, so GapDb has a constant offset; what matters is how steady it is.
+type HatGain struct {
+	// FramesDb is the mean frame level over every counted frame, silence
+	// included, dB.
+	FramesDb float64 `json:"framesDb"`
+	// ActiveDb is the mean over the voice frames within 20 dB of the loudest,
+	// dB (an approximation of speech only).
+	ActiveDb float64 `json:"activeDb"`
+	// ActivePowDb is the power-domain mean over the same frames, dB.
+	ActivePowDb float64 `json:"activePowDb"`
+	// GapDb is P56Db minus ActivePowDb.
+	GapDb float64 `json:"gapDb"`
+}
+
+// HatOther is one call of another station that was measured.
+type HatOther struct {
+	At        time.Time `json:"at"`
+	SrcID     uint32    `json:"srcId"`
+	TG        uint32    `json:"tg"`
+	P56Db     float64   `json:"p56Db"`
+	SpeechSec float64   `json:"speechSec"`
+	*HatGain
+}
+
+// HatGapStats summarizes gaps: count, mean, sample standard deviation (0 for
+// fewer than two), smallest and largest, dB.
+type HatGapStats struct {
+	N      int     `json:"n"`
+	MeanDb float64 `json:"meanDb"`
+	SdDb   float64 `json:"sdDb"`
+	MinDb  float64 `json:"minDb"`
+	MaxDb  float64 `json:"maxDb"`
+}
+
+// HatGapSummary is the gap statistics over the last HatGapN results of the
+// radio's own transmissions, of other stations' calls, and both.
+type HatGapSummary struct {
+	Own    HatGapStats `json:"own"`
+	Others HatGapStats `json:"others"`
+	All    HatGapStats `json:"all"`
+}
+
+// gapStats computes HatGapStats of gaps (not changed).
+func gapStats(gaps []float64) HatGapStats {
+	n := len(gaps)
+	if n == 0 {
+		return HatGapStats{}
+	}
+	var sum float64
+	lo, hi := gaps[0], gaps[0]
+	for _, g := range gaps {
+		sum += g
+		lo, hi = math.Min(lo, g), math.Max(hi, g)
+	}
+	mean := sum / float64(n)
+	var sd float64
+	if n > 1 {
+		var ss float64
+		for _, g := range gaps {
+			ss += (g - mean) * (g - mean)
+		}
+		sd = math.Sqrt(ss / float64(n-1))
+	}
+	return HatGapStats{N: n, MeanDb: mean, SdDb: sd, MinDb: lo, MaxDb: hi}
+}
+
+func round1(x float64) float64 { return math.Round(x*10) / 10 }
+
+func (s HatGapStats) rounded() HatGapStats {
+	return HatGapStats{N: s.N, MeanDb: round1(s.MeanDb), SdDb: round1(s.SdDb), MinDb: round1(s.MinDb), MaxDb: round1(s.MaxDb)}
+}
+
+// hatGainOf is the gain reading of a finished call against its P.56 level,
+// nil when the call had no active voice frame.
+func hatGainOf(r dmr.GainReading, p56Db float64) *HatGain {
+	if r.ActiveFrames == 0 {
+		return nil
+	}
+	return &HatGain{FramesDb: r.FramesDb, ActiveDb: r.ActiveDb, ActivePowDb: r.FramesPowDb, GapDb: p56Db - r.FramesPowDb}
+}
+
+// rounded is the reading for the API: 0.1 dB.
+func (g *HatGain) rounded() *HatGain {
+	if g == nil {
+		return nil
+	}
+	return &HatGain{FramesDb: round1(g.FramesDb), ActiveDb: round1(g.ActiveDb), ActivePowDb: round1(g.ActivePowDb), GapDb: round1(g.GapDb)}
+}
+
 // HatResult is one judged transmission.
 type HatResult struct {
 	At time.Time `json:"at"`
@@ -112,6 +210,8 @@ type HatResult struct {
 	DeltaDb float64 `json:"deltaDb"`
 	// Verdict is HatOK, HatHot or HatQuiet (HatVerdict of DeltaDb).
 	Verdict string `json:"verdict"`
+	// The experimental gain index reading (absent without active frames).
+	*HatGain
 }
 
 // HatLevel is the level check's state for GET /api/radio/input.
@@ -139,12 +239,27 @@ type HatLevel struct {
 	History []HatResult `json:"history"`
 	// Trend is HatHot or HatQuiet when the last three results agree.
 	Trend string `json:"trend,omitempty"`
+	// Others is the last HatOthersN measured calls of other stations, newest
+	// first (EXPERIMENTAL, with GapStats).
+	Others []HatOther `json:"others"`
+	// GapStats is the gap between P.56 and the gain index reading over the
+	// last HatGapN results (EXPERIMENTAL).
+	GapStats HatGapSummary `json:"gapStats"`
 }
 
 // hatRaw is a judged transmission before it is compared with the target.
 type hatRaw struct {
 	at              time.Time
 	p56Db, speechSc float64
+	gain            *HatGain
+}
+
+// hatOtherRaw is a measured call of another station.
+type hatOtherRaw struct {
+	at              time.Time
+	src, tg         uint32
+	p56Db, speechSc float64
+	gain            *HatGain
 }
 
 type hatCall struct {
@@ -154,6 +269,8 @@ type hatCall struct {
 	lost0        uint64
 	last         time.Time
 	skip         bool // an excluded call: not decoded, not kept
+	src, tg      uint32
+	gm           dmr.GainMeter // the experimental gain index reading
 }
 
 // hatMeter decodes copies of the radio's frames and keeps the results.
@@ -166,8 +283,9 @@ type hatMeter struct {
 	netLost atomic.Uint64
 
 	mu      sync.Mutex
-	raw     []hatRaw  // oldest first, at most HatHistoryN
-	refs    []float64 // P.56 of the last other-station calls, oldest first, at most HatRefN
+	raw     []hatRaw      // oldest first, at most HatGapN (the history shows HatHistoryN)
+	others  []hatOtherRaw // oldest first, at most HatGapN
+	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
 
 	// Worker state (only the worker goroutine touches these).
@@ -249,6 +367,9 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) {
 	c.last = now
 	c.frames++
+	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
+	// adjuster takes, so they convert directly.
+	c.gm.Add(dmr.AMBE(b))
 	pcm, ok := m.decode(ctx, b, now)
 	if !ok {
 		c.fail++
@@ -275,7 +396,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// A call from the radio's own ID is the radio heard back (a parrot
 		// echo): not another station.
 		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
-			skip: ev.SrcID != 0 && ev.SrcID == ev.RadioID}
+			skip: ev.SrcID != 0 && ev.SrcID == ev.RadioID, src: ev.SrcID, tg: ev.TG}
 		m.netCalls[ev.Slot] = c
 	}
 	c.last = now
@@ -353,6 +474,8 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 		return
 	}
 	m.addRef(sum.P56Db)
+	m.addOther(hatOtherRaw{at: now, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
+		gain: hatGainOf(c.gm.Result(), sum.P56Db)})
 	// A newly learned reference applies to the bridge from its next call.
 	m.e.refreshBridgeLevels()
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
@@ -364,6 +487,16 @@ func (m *hatMeter) addRef(p56 float64) {
 	m.refs = append(m.refs, p56)
 	if len(m.refs) > HatRefN {
 		m.refs = m.refs[len(m.refs)-HatRefN:]
+	}
+	m.mu.Unlock()
+}
+
+// addOther keeps one measured call of another station.
+func (m *hatMeter) addOther(o hatOtherRaw) {
+	m.mu.Lock()
+	m.others = append(m.others, o)
+	if len(m.others) > HatGapN {
+		m.others = m.others[len(m.others)-HatGapN:]
 	}
 	m.mu.Unlock()
 }
@@ -415,9 +548,10 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 		return
 	}
 	m.mu.Lock()
-	m.raw = append(m.raw, hatRaw{at: now, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds()})
-	if len(m.raw) > HatHistoryN {
-		m.raw = m.raw[len(m.raw)-HatHistoryN:]
+	m.raw = append(m.raw, hatRaw{at: now, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
+		gain: hatGainOf(c.gm.Result(), sum.P56Db)})
+	if len(m.raw) > HatGapN {
+		m.raw = m.raw[len(m.raw)-HatGapN:]
 	}
 	m.mu.Unlock()
 }
@@ -425,21 +559,39 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 // snapshot is the check's state judged against the reference.
 func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
-	raw, voc, refs := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs)
+	all, voc, refs, others := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others)
 	m.mu.Unlock()
+	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb, calls, ready := refDb(refs)
 	h := HatLevel{TargetDb: targetDb, RefDb: targetDb, RefCalls: calls, RefReady: ready, RefDefault: !ready,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
-		Vocoder: voc, History: make([]HatResult, 0, len(raw))}
+		Vocoder: voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
 	verdicts := make([]string, 0, len(raw))
 	for _, r := range raw {
 		d := math.Round((r.p56Db-targetDb)*10) / 10
 		v := HatVerdict(d)
 		verdicts = append(verdicts, v)
-		h.History = append(h.History, HatResult{At: r.at, P56Db: r.p56Db, SpeechSec: r.speechSc, DeltaDb: d, Verdict: v})
+		h.History = append(h.History, HatResult{At: r.at, P56Db: r.p56Db, SpeechSec: r.speechSc, DeltaDb: d, Verdict: v, HatGain: r.gain.rounded()})
 	}
 	h.Trend = HatTrend(verdicts)
 	slices.Reverse(h.History)
+	var ownGaps, otherGaps []float64
+	for _, r := range all {
+		if r.gain != nil {
+			ownGaps = append(ownGaps, r.gain.GapDb)
+		}
+	}
+	for _, o := range others {
+		if o.gain != nil {
+			otherGaps = append(otherGaps, o.gain.GapDb)
+		}
+	}
+	h.GapStats = HatGapSummary{Own: gapStats(ownGaps).rounded(), Others: gapStats(otherGaps).rounded(),
+		All: gapStats(append(slices.Clone(ownGaps), otherGaps...)).rounded()}
+	for i := len(others) - 1; i >= 0 && len(h.Others) < HatOthersN; i-- {
+		o := others[i]
+		h.Others = append(h.Others, HatOther{At: o.at, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, HatGain: o.gain.rounded()})
+	}
 	return h
 }
 

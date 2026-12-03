@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -68,6 +69,8 @@ type tapRF struct {
 	tap   func(rf.TapEvent)
 	ntap  func(rf.NetTapEvent)
 	meter *hatMeter
+	b4    byte // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
+	tg    uint32
 }
 
 func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
@@ -82,7 +85,7 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 		for len(r.meter.netJobs) > hatQueue/2 {
 			time.Sleep(time.Millisecond)
 		}
-		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, Frame: [7]byte{amp, byte(i >> 8), byte(i)}})
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: radioID, Frame: [7]byte{amp, byte(i >> 8), byte(i), 0, r.b4}})
 	}
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
@@ -111,7 +114,7 @@ func (r *tapRF) callPaced(id uint64, n int, amp byte, end, paced bool) {
 		for paced && len(r.meter.jobs) > hatQueue/2 {
 			time.Sleep(time.Millisecond)
 		}
-		r.send(rf.TapEvent{Slot: 2, Call: id, SrcID: 1234567, Frame: [7]byte{amp, byte(i >> 8), byte(i)}})
+		r.send(rf.TapEvent{Slot: 2, Call: id, SrcID: 1234567, Frame: [7]byte{amp, byte(i >> 8), byte(i), 0, r.b4}})
 	}
 	if end {
 		r.send(rf.TapEvent{Slot: 2, Call: id, SrcID: 1234567, End: true})
@@ -470,5 +473,159 @@ func TestHatJSON(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil || m.LastRx.Source != "dmr" || m.Hat.TargetDb != -38 || !m.Hat.RefDefault || m.Hat.RefDb != -38 || m.Hat.RefCalls != 0 || m.Hat.RefReady ||
 		len(m.Hat.History) != 1 || m.Hat.History[0].Verdict != "hot" {
 		t.Errorf("%v %s", err, b)
+	}
+}
+
+// gainOf is what a GainMeter reads from n frames like the test calls send.
+func gainOf(n int, amp, b4 byte) dmr.GainReading {
+	var m dmr.GainMeter
+	for i := range n {
+		m.Add(dmr.AMBE{amp, byte(i >> 8), byte(i), 0, b4})
+	}
+	return m.Result()
+}
+
+func TestGapStats(t *testing.T) {
+	if got := gapStats(nil); got != (HatGapStats{}) {
+		t.Errorf("empty: %+v", got)
+	}
+	if got := gapStats([]float64{3}); got != (HatGapStats{N: 1, MeanDb: 3, MinDb: 3, MaxDb: 3}) {
+		t.Errorf("one: %+v", got)
+	}
+	got := gapStats([]float64{2, 4, 4, 4, 5, 5, 7, 9})
+	// mean 5, sum of squares 32, sample sd sqrt(32/7)
+	if got.N != 8 || got.MeanDb != 5 || got.MinDb != 2 || got.MaxDb != 9 || math.Abs(got.SdDb-math.Sqrt(32.0/7)) > 1e-12 {
+		t.Errorf("%+v", got)
+	}
+	if r := (HatGapStats{N: 2, MeanDb: 1.04, SdDb: 0.96, MinDb: -0.04, MaxDb: 2.06}).rounded(); r != (HatGapStats{N: 2, MeanDb: 1, SdDb: 1, MinDb: -0, MaxDb: 2.1}) {
+		t.Errorf("rounded %+v", r)
+	}
+}
+
+// Every own call gets the gain reading beside the decoded level, and the
+// statistics follow.
+func TestHatGainOwn(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	for i := range 3 {
+		r.call(uint64(i+1), 150, 40, true) // b2 0 throughout
+	}
+	hatWait(t, "three results", func() bool { return hatHistoryLen(e) == 3 })
+	g := gainOf(150, 40, 0)
+	h := e.HatLevelNow()
+	res := h.History[0]
+	if res.HatGain == nil {
+		t.Fatalf("no gain in %+v", res)
+	}
+	if math.Abs(res.FramesDb-g.FramesDb) > 0.06 || math.Abs(res.ActiveDb-g.ActiveDb) > 0.06 || math.Abs(res.ActivePowDb-g.FramesPowDb) > 0.06 {
+		t.Errorf("gain %+v, want %+v", res.HatGain, g)
+	}
+	if math.Abs(res.GapDb-(res.P56Db-g.FramesPowDb)) > 0.06 {
+		t.Errorf("gap %v, p56 %v, active pow %v", res.GapDb, res.P56Db, g.FramesPowDb)
+	}
+	s := h.GapStats
+	if s.Own.N != 3 || s.Others.N != 0 || s.All.N != 3 || s.Own.SdDb > 0.3 || math.Abs(s.Own.MeanDb-res.GapDb) > 0.3 {
+		t.Errorf("stats %+v", s)
+	}
+	if len(h.Others) != 0 {
+		t.Errorf("others %+v", h.Others)
+	}
+}
+
+// Calls of other stations carry the same reading, with the talker and the
+// talkgroup, newest first, at most HatOthersN; the statistics cover the last
+// HatGapN of each kind and combine them.
+func TestHatGainOthers(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.b4, r.tg = 0x08, 93 // b2 = 1
+	for i := range HatOthersN + 2 {
+		r.netCall(uint64(i+1), uint32(1234500+i), 999, 100, 20)
+	}
+	refCallsN(t, e, HatOthersN+2)
+	r.b4 = 0
+	r.call(100, 150, 40, true)
+	hatWait(t, "own result", func() bool { return hatHistoryLen(e) == 1 })
+	h := e.HatLevelNow()
+	if len(h.Others) != HatOthersN {
+		t.Fatalf("%d others", len(h.Others))
+	}
+	o := h.Others[0]
+	if o.SrcID != 1234500+HatOthersN+1 || o.TG != 93 || o.HatGain == nil || o.SpeechSec < 1.9 || math.Abs(o.P56Db-toneDb(2000)) > 1 {
+		t.Errorf("newest other %+v", o)
+	}
+	if h.Others[1].SrcID != o.SrcID-1 {
+		t.Errorf("order: %d then %d", o.SrcID, h.Others[1].SrcID)
+	}
+	g := gainOf(100, 20, 0x08)
+	if math.Abs(o.FramesDb-g.FramesDb) > 0.06 || math.Abs(o.ActivePowDb-g.FramesPowDb) > 0.06 || math.Abs(o.GapDb-(o.P56Db-g.FramesPowDb)) > 0.06 {
+		t.Errorf("other gain %+v, want %+v", o.HatGain, g)
+	}
+	// The own call has a different gap (other b2), so the kinds differ.
+	s := h.GapStats
+	if s.Others.N != HatOthersN+2 || s.Own.N != 1 || s.All.N != HatOthersN+3 || s.Others.SdDb > 0.3 {
+		t.Errorf("stats %+v", s)
+	}
+	if lo, hi := math.Min(s.Own.MeanDb, s.Others.MeanDb), math.Max(s.Own.MeanDb, s.Others.MeanDb); s.All.MinDb > lo+0.06 || s.All.MaxDb < hi-0.06 || s.All.MeanDb < lo || s.All.MeanDb > hi {
+		t.Errorf("combined %+v", s)
+	}
+	// The own call of 3 s is not in the others list, and a call from the
+	// radio's own ID is in neither.
+	r.netCall(50, 999, 999, 100, 20)
+	time.Sleep(50 * time.Millisecond)
+	if n := e.HatLevelNow().GapStats.Others.N; n != HatOthersN+2 {
+		t.Errorf("own-ID call counted: %d", n)
+	}
+}
+
+// The gain fields reach the JSON of GET /api/radio/input.
+func TestHatGainJSON(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.tg = 91
+	r.netCall(1, 1234567, 999, 100, 20)
+	refCallsN(t, e, 1)
+	r.call(2, 150, 40, true)
+	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
+	b, err := json.Marshal(e.InputLevel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m struct {
+		Hat struct {
+			History  []map[string]any
+			Others   []map[string]any
+			GapStats map[string]map[string]float64
+		}
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"framesDb", "activeDb", "activePowDb", "gapDb", "p56Db"} {
+		if _, ok := m.Hat.History[0][k]; !ok {
+			t.Errorf("history entry lacks %s: %s", k, b)
+		}
+		if _, ok := m.Hat.Others[0][k]; !ok {
+			t.Errorf("others entry lacks %s: %s", k, b)
+		}
+	}
+	for _, k := range []string{"at", "srcId", "tg", "speechSec"} {
+		if _, ok := m.Hat.Others[0][k]; !ok {
+			t.Errorf("others entry lacks %s", k)
+		}
+	}
+	if m.Hat.Others[0]["tg"] != float64(91) || m.Hat.Others[0]["srcId"] != float64(1234567) {
+		t.Errorf("others %+v", m.Hat.Others[0])
+	}
+	for _, kind := range []string{"own", "others", "all"} {
+		st, ok := m.Hat.GapStats[kind]
+		if !ok {
+			t.Fatalf("gapStats lacks %s: %s", kind, b)
+		}
+		for _, k := range []string{"n", "meanDb", "sdDb", "minDb", "maxDb"} {
+			if _, ok := st[k]; !ok {
+				t.Errorf("gapStats.%s lacks %s", kind, k)
+			}
+		}
+	}
+	if m.Hat.GapStats["all"]["n"] != 2 {
+		t.Errorf("all %+v", m.Hat.GapStats["all"])
 	}
 }

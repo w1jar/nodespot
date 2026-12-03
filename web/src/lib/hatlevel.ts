@@ -1,6 +1,6 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
-import type { HatLevel, HatResult, RxSummary } from './types';
+import type { HatGain, HatGapStats, HatLevel, HatOther, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio-tuning';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
@@ -55,3 +55,30 @@ export function loadDismissed(): string { try { return localStorage.getItem(KEY)
 export function saveDismissed(trend: string): void { try { localStorage.setItem(KEY, trend); } catch { /* storage may be blocked */ } }
 /** A good result clears the dismissal, so the next trend is shown. */
 export function nextDismissed(trend: string | undefined, dismissed: string): string { return trend ? dismissed : ''; }
+
+// EXPERIMENT: the loudness read from the AMBE frames' gain index, with no decoding, next to the decoded P.56 level.
+export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame reading is free (no decoding). If the gap stays steady, it can drive a leveler.';
+export const HAT_OTHERS_TITLE = 'Other stations (experiment)';
+
+/** A signed one-decimal number: "+3.0", "-1.2", "0.0". */
+export function signed(n: number): string {
+  const r = Math.round(n * 10) / 10;
+  return (r > 0 ? '+' : '') + (Object.is(r, -0) ? 0 : r).toFixed(1);
+}
+
+/** "frames -35 dB · gap +3.0", or "" when the call has no frame reading. */
+export function framesText(r: HatGain): string {
+  if (r.activePowDb === undefined || r.gapDb === undefined) return '';
+  return `frames ${Math.round(r.activePowDb)} dB · gap ${signed(r.gapDb)}`;
+}
+
+/** "ID 1234567 · TG 91". */
+export function otherWho(o: Pick<HatOther, 'srcId' | 'tg'>): string { return `ID ${o.srcId} · TG ${o.tg}`; }
+
+/** "Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call yet. */
+export function gapSummaryText(s: HatGapStats | undefined): string {
+  if (!s || s.n < 1) return '';
+  const calls = `${s.n} ${s.n === 1 ? 'call' : 'calls'}`;
+  if (s.n < 2) return `Frame reading vs P.56: gap ${signed(s.meanDb)} dB (${calls})`;
+  return `Frame reading vs P.56: gap ${signed(s.meanDb)} dB on average, ±${(Math.round(s.sdDb * 10) / 10).toFixed(1)} (${calls})`;
+}

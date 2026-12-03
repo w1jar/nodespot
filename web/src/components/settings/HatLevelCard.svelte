@@ -1,7 +1,7 @@
 <script lang="ts">
   // The "Radio level check" card of the Audio Tuning page, shown instead of the guided test when the radio is a DMR radio on a hat. The node decodes the radio's
   // frames only to measure them (nothing is changed or forwarded), so the advice is about the radio's own mic gain.
-  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, levelsText, otherText, resultText, shortText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_EXPERIMENT_NOTE, HAT_NOTE, HAT_OTHERS_TITLE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, gapSummaryText, levelsText, otherWho, otherText, resultText, shortText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import type { HatLevel, RxSummary } from '../../lib/types';
 
@@ -9,6 +9,8 @@
   const latest = $derived(hat.history[0]);
   const short = $derived(tooShort(hat, lastRx));
   const tone = (v: string) => (v === 'ok' ? 'text-ok' : 'text-warn');
+  const summary = $derived(gapSummaryText(hat.gapStats?.all));
+  const others = $derived(hat.others ?? []);
   const ago = (at: string) => agoText(Math.max(0, Math.round((Date.now() - Date.parse(at)) / 1000)));
 </script>
 
@@ -34,9 +36,29 @@
       <p class="text-xs text-muted">Recent transmissions</p>
       <ul class="mt-1 space-y-0.5 text-sm">
         {#each hat.history as r (r.at)}
-          <li class="grid grid-cols-3 gap-3 tabular-nums"><span class="text-muted">{ago(r.at)}</span><span class="text-center">{Math.round(r.p56Db)} dBov</span><span class="text-right {tone(r.verdict)}">{verdictLabel(r.verdict)}</span></li>
+          <li class="tabular-nums">
+            <div class="grid grid-cols-3 gap-3"><span class="text-muted">{ago(r.at)}</span><span class="text-center">{Math.round(r.p56Db)} dBov</span><span class="text-right {tone(r.verdict)}">{verdictLabel(r.verdict)}</span></div>
+            {#if framesText(r)}<div class="text-xs text-muted" data-testid="hat-frames">{framesText(r)}</div>{/if}
+          </li>
         {/each}
       </ul>
+    </div>
+  {/if}
+  {#if summary || others.length}
+    <div class="space-y-1 border-t border-line pt-2" data-testid="hat-experiment">
+      {#if summary}<p class="text-sm tabular-nums" data-testid="hat-gap">{summary}</p>{/if}
+      <p class="text-xs text-muted">{HAT_EXPERIMENT_NOTE}</p>
+      {#if others.length}
+        <p class="pt-1 text-xs text-muted">{HAT_OTHERS_TITLE}</p>
+        <ul class="space-y-1 text-sm" data-testid="hat-others">
+          {#each others as o (o.at + o.srcId)}
+            <li class="tabular-nums">
+              <div class="flex flex-wrap justify-between gap-x-3"><span>{otherWho(o)}</span><span>{Math.round(o.p56Db)} dBov</span></div>
+              <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>{ago(o.at)}</span><span>{framesText(o)}</span></div>
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   {/if}
   <p class="text-xs text-muted" data-testid="hat-note">{HAT_NOTE}</p>

@@ -86,3 +86,96 @@ func (g *GainAdjuster) Adjust(f AMBE) AMBE {
 	}
 	return f
 }
+
+// GainMeterMaxFrames caps the voice frames a GainMeter stores (15 minutes of
+// 20 ms frames). Frames after the cap still count in FramesDb and Frames but
+// not in the active reading.
+const GainMeterMaxFrames = 15 * 60 * 50
+
+// ActiveWindowDb is how far below a call's loudest voice frame a frame may be
+// and still count as active speech in GainMeter.
+const ActiveWindowDb = 20.0
+
+// GainMeter reads the loudness of a call from the gain index of its AMBE+2
+// frames, without decoding. It runs the decoder's recursion
+// gamma(n) = AmbeDg[b2(n)] + 0.5*gamma(n-1) and reports levels as 6.0206*gamma
+// dB. The scale is the decoder's own log2 amplitude, not calibrated to dBov:
+// compare it with a measured level through a constant offset (the gap), not
+// as an absolute number. Erasure (pitch 120 to 123) and tone (126, 127)
+// frames are skipped and do not move gamma, as in the decoder. Use one meter
+// per call; it is not safe for concurrent use.
+type GainMeter struct {
+	gamma  float64
+	frames int
+	sumDb  float64   // sum of the level of every counted frame
+	voice  []float32 // level (dB) of each voice frame (not silence), capped
+}
+
+// GainReading is the result of a GainMeter.
+//
+// Levels are averaged in dB (the mean of the per-frame dB values), which is
+// how the gain index behaves (each step is a ratio) and is steady against a
+// few loud frames. FramesPowDb is the power-domain mean of the active frames,
+// 10*log10(mean(10^(L/10))), which matches P.56 (a power measure) and sits
+// above ActiveDb when the active frames vary.
+type GainReading struct {
+	// Frames is how many frames were counted (not erasure or tone), silence
+	// frames included.
+	Frames int
+	// ActiveFrames is how many voice frames were within ActiveWindowDb of the
+	// loudest one (0 when there was no voice frame).
+	ActiveFrames int
+	// FramesDb is the mean level over all counted frames, silence included.
+	FramesDb float64
+	// ActiveDb is the mean level over the active frames: an approximation of
+	// speech only.
+	ActiveDb float64
+	// FramesPowDb is the power-domain mean over the active frames.
+	FramesPowDb float64
+}
+
+// Add counts one frame of the call, in order.
+func (m *GainMeter) Add(f AMBE) {
+	b0 := ambeIndex(f, ambeB0Bits[:])
+	if (b0 >= 120 && b0 <= 123) || b0 >= 126 {
+		return
+	}
+	m.gamma = ambeDg[ambeIndex(f, ambeB2Bits[:])] + 0.5*m.gamma
+	l := db6 * m.gamma
+	m.frames++
+	m.sumDb += l
+	if b0 >= 124 { // silence frame: counted in FramesDb, never active
+		return
+	}
+	if len(m.voice) < GainMeterMaxFrames {
+		m.voice = append(m.voice, float32(l))
+	}
+}
+
+// Result is the reading so far. It does not change the meter, so it may be
+// asked again after more frames.
+func (m *GainMeter) Result() GainReading {
+	r := GainReading{Frames: m.frames}
+	if m.frames > 0 {
+		r.FramesDb = m.sumDb / float64(m.frames)
+	}
+	if len(m.voice) == 0 {
+		return r
+	}
+	hi := float64(m.voice[0])
+	for _, l := range m.voice {
+		hi = math.Max(hi, float64(l))
+	}
+	var sum, pow float64
+	for _, l := range m.voice {
+		if v := float64(l); v >= hi-ActiveWindowDb {
+			r.ActiveFrames++
+			sum += v
+			pow += math.Pow(10, v/10)
+		}
+	}
+	n := float64(r.ActiveFrames)
+	r.ActiveDb = sum / n
+	r.FramesPowDb = 10 * math.Log10(pow/n)
+	return r
+}

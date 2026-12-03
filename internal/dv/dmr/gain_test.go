@@ -153,3 +153,148 @@ func TestGainAdjustedFrameSurvivesFEC(t *testing.T) {
 		}
 	}
 }
+
+func TestGainMeterRecursionAndSkips(t *testing.T) {
+	r := rand.New(rand.NewSource(7))
+	var m GainMeter
+	if got := m.Result(); got != (GainReading{}) {
+		t.Fatalf("empty meter: %+v", got)
+	}
+	// b2 sequence with erasure and tone frames mixed in (they must not
+	// count or move gamma).
+	seq := []struct{ b0, b2 int }{{10, 20}, {120, 31}, {10, 25}, {127, 0}, {126, 0}, {123, 5}, {10, 3}}
+	var g float64
+	var sum float64
+	n := 0
+	for _, s := range seq {
+		m.Add(gainFrame(r, s.b0, s.b2))
+		if (s.b0 >= 120 && s.b0 <= 123) || s.b0 >= 126 {
+			continue
+		}
+		g = ambeDg[s.b2] + 0.5*g
+		sum += db6 * g
+		n++
+	}
+	got := m.Result()
+	if got.Frames != 3 || n != 3 {
+		t.Fatalf("frames %d (want 3)", got.Frames)
+	}
+	if math.Abs(got.FramesDb-sum/float64(n)) > 1e-3 {
+		t.Errorf("FramesDb %v, want %v", got.FramesDb, sum/float64(n))
+	}
+}
+
+func TestGainMeterSilenceAndActive(t *testing.T) {
+	r := rand.New(rand.NewSource(8))
+	var m GainMeter
+	// Constant b2=29 voice frames converge to gamma = 2*dg; then silence
+	// frames (b0 124, 125) with b2 0, and a few very quiet voice frames.
+	var g float64
+	var all, loud []float64
+	add := func(b0, b2 int, active bool) {
+		m.Add(gainFrame(r, b0, b2))
+		g = ambeDg[b2] + 0.5*g
+		l := db6 * g
+		all = append(all, l)
+		if active {
+			loud = append(loud, l)
+		}
+	}
+	for i := 0; i < 40; i++ {
+		add(50, 29, true)
+	}
+	for i := 0; i < 10; i++ {
+		add(124+i%2, 0, false)
+	}
+	for i := 0; i < 5; i++ { // voice again but far below the loudest: gamma decays
+		add(60, 0, false)
+	}
+	got := m.Result()
+	if got.Frames != 55 {
+		t.Fatalf("frames %d", got.Frames)
+	}
+	hi := 0.0
+	for _, l := range loud {
+		hi = math.Max(hi, l)
+	}
+	// Recompute the expected active set: voice frames within 20 dB of the max.
+	var act []float64
+	for i, l := range all {
+		if i < 40 || i >= 50 {
+			if l >= hi-20 {
+				act = append(act, l)
+			}
+		}
+	}
+	if got.ActiveFrames != len(act) {
+		t.Fatalf("active frames %d, want %d", got.ActiveFrames, len(act))
+	}
+	var s, p, f float64
+	for _, l := range act {
+		s += l
+		p += math.Pow(10, l/10)
+	}
+	for _, l := range all {
+		f += l
+	}
+	want := map[string][2]float64{
+		"ActiveDb":    {got.ActiveDb, s / float64(len(act))},
+		"FramesPowDb": {got.FramesPowDb, 10 * math.Log10(p/float64(len(act)))},
+		"FramesDb":    {got.FramesDb, f / float64(len(all))},
+	}
+	for k, v := range want {
+		if math.Abs(v[0]-v[1]) > 1e-3 {
+			t.Errorf("%s = %v, want %v", k, v[0], v[1])
+		}
+	}
+	if got.ActiveFrames >= 55 || got.FramesDb >= got.ActiveDb {
+		t.Errorf("silence should pull FramesDb below ActiveDb: %+v", got)
+	}
+	if got.FramesPowDb < got.ActiveDb-1e-9 {
+		t.Errorf("power mean %v below dB mean %v", got.FramesPowDb, got.ActiveDb)
+	}
+}
+
+func TestGainMeterActiveWindow(t *testing.T) {
+	r := rand.New(rand.NewSource(9))
+	var m GainMeter
+	// gamma stays about 2*dg for constant b2, so alternating long runs of b2=31
+	// and b2=0 give levels far more than 20 dB apart: 2*6.87*6.02 = 82.7 dB
+	// against 2*-2*6.02 = -24 dB.
+	for i := 0; i < 30; i++ {
+		m.Add(gainFrame(r, 40, 31))
+	}
+	for i := 0; i < 30; i++ {
+		m.Add(gainFrame(r, 40, 0))
+	}
+	got := m.Result()
+	if got.Frames != 60 || got.ActiveFrames >= 40 || got.ActiveFrames < 25 {
+		t.Fatalf("%+v", got)
+	}
+	if got.ActiveDb < 60 {
+		t.Errorf("quiet frames leaked into the active mean: %+v", got)
+	}
+}
+
+func TestGainMeterCap(t *testing.T) {
+	r := rand.New(rand.NewSource(10))
+	var m GainMeter
+	f := gainFrame(r, 40, 20)
+	for i := 0; i < GainMeterMaxFrames+500; i++ {
+		m.Add(f)
+	}
+	got := m.Result()
+	if got.Frames != GainMeterMaxFrames+500 || got.ActiveFrames < GainMeterMaxFrames-5 || got.ActiveFrames > GainMeterMaxFrames || len(m.voice) != GainMeterMaxFrames {
+		t.Errorf("%d frames, %d active, %d stored", got.Frames, got.ActiveFrames, len(m.voice))
+	}
+}
+
+func TestGainMeterOnlySilence(t *testing.T) {
+	r := rand.New(rand.NewSource(11))
+	var m GainMeter
+	m.Add(gainFrame(r, 124, 10))
+	got := m.Result()
+	if got.Frames != 1 || got.ActiveFrames != 0 || got.ActiveDb != 0 || got.FramesDb == 0 {
+		t.Errorf("%+v", got)
+	}
+}

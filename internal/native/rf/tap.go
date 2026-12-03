@@ -40,6 +40,7 @@ type NetTapEvent struct {
 	Slot  int
 	Call  uint64 // the mode's call id
 	SrcID uint32 // the talker's DMR ID
+	TG    uint32 // the call's talkgroup (or the target ID of a private call)
 	// RadioID is the source ID of the radio's last RF call (0 when none
 	// yet): a call from it is an echo of the radio itself.
 	RadioID uint32
@@ -82,6 +83,6 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	}
 	s.netTapOn = false
 	if e.netTap != nil {
-		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, RadioID: e.radioSrc, End: true})
+		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc, End: true})
 	}
 }

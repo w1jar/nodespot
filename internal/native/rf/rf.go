@@ -882,7 +882,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		return
 	}
 	if s.netTapOn && !s.netCut && e.netTap != nil {
-		ev := NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, RadioID: e.radioSrc}
+		ev := NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
 	}

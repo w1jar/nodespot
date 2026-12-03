@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, levelsText, otherText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE } from './hatlevel.ts';
+import { adviceText, hintVisible, levelsText, otherText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, otherWho, signed } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -51,4 +51,19 @@ test('the other stations line, estimated and learned', () => {
 test('the trend hint compares with other stations', () => {
   assert.match(trendText('hot'), /louder than other stations/);
   assert.match(trendText('quiet'), /quieter than other stations/);
+});
+test('the experiment texts', () => {
+  assert.equal(signed(3), '+3.0');
+  assert.equal(signed(-1.24), '-1.2');
+  assert.equal(signed(-0.04), '0.0');
+  assert.equal(signed(0), '0.0');
+  assert.equal(framesText({ activePowDb: -35.4, gapDb: 3.04 }), 'frames -35 dB · gap +3.0');
+  assert.equal(framesText({ activePowDb: -35.4, gapDb: -2.26 }), 'frames -35 dB · gap -2.3');
+  assert.equal(framesText({}), '');
+  assert.equal(otherWho({ srcId: 1234567, tg: 91 }), 'ID 1234567 · TG 91');
+  assert.equal(gapSummaryText({ n: 20, meanDb: 3.04, sdDb: 0.96, minDb: 1, maxDb: 5 }), 'Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)');
+  assert.equal(gapSummaryText({ n: 1, meanDb: -1.5, sdDb: 0, minDb: -1.5, maxDb: -1.5 }), 'Frame reading vs P.56: gap -1.5 dB (1 call)');
+  assert.equal(gapSummaryText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');
+  assert.equal(gapSummaryText(undefined), '');
+  assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame reading is free \(no decoding\)\./);
 });

@@ -113,11 +113,11 @@ func TestNetTapCopiesDMRNetworkCall(t *testing.T) {
 		t.Fatalf("net tap saw %d events, want %d frames and the end", len(got), DefaultPrebuffer)
 	}
 	for i, ev := range got[:DefaultPrebuffer] {
-		if ev.End || ev.Slot != 2 || ev.Call != 20 || ev.SrcID != src || ev.RadioID != 7654321 || !bytes.Equal(ev.Frame[:], ambe(i)) {
+		if ev.End || ev.Slot != 2 || ev.Call != 20 || ev.SrcID != src || ev.TG != 91 || ev.RadioID != 7654321 || !bytes.Equal(ev.Frame[:], ambe(i)) {
 			t.Errorf("event %d: %+v", i, ev)
 		}
 	}
-	if end := got[DefaultPrebuffer]; !end.End || end.Call != 20 || end.SrcID != src {
+	if end := got[DefaultPrebuffer]; !end.End || end.Call != 20 || end.SrcID != src || end.TG != 91 {
 		t.Errorf("end %+v", end)
 	}
 }
