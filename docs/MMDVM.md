@@ -506,6 +506,8 @@ Stations on the networks also differ a lot in loudness. The leveler (`levelerOn`
 
 The leveler can also remember each station's level (`levelerMemoryOn`, on by default, a checkbox on the same card). It keeps a running average per station for the last 500 stations (a DMR ID, an NXDN ID or a YSF callsign, kept apart so the same number in two modes is two stations), in memory only, and levels a remembered station from the first frame of its call. The Clear memory button on the card (`POST /api/radio/hat/leveler/forget`) forgets them all, and a restart does too. See docs/API.md.
 
+Each leveled call writes one log line at the end of the call: `hat leveler` with `slot`, `mode`, `caller` (the DMR ID, YSF callsign or NXDN ID), `by` (`median`, `power` or `memory`), `estimateDbov`, `correctionDb`, `refined` and `capped` (the total cut, with the DMR receive level, reached the 24 dB limit). The decisions, the refinement and the calls that were left alone are logged at debug level only.
+
 ### Outgoing level
 
 Your own transmissions pass to BrandMeister, TGIF, DMR+, YSF and NXDN as your radio made them, so a radio that is too quiet or too loud stays that way. The outgoing level (`outLevelDb`, a slider on the Radio level check card on Settings > Station > Audio Tuning) shifts them by one fixed amount, -12 to +6 dB in 0.5 steps, so they land near the check's target (-38 dBov). 0 (the default, shown as Unchanged) leaves the frames byte for byte as they are. The shift is the same for the whole call (nothing adjusts during a call), is saved like the other hat settings, and applies from the next transmission, with no restart.

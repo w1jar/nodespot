@@ -1,11 +1,14 @@
 package node
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -126,6 +129,27 @@ func (r *tapRF) callPaced(id uint64, n int, amp byte, end, paced bool) {
 	}
 }
 
+// hatTestLog, when set, is the logger the next hatModeEngine uses.
+var hatTestLog *slog.Logger
+
+// lockedBuf is a bytes.Buffer safe for a logger and a test to share.
+type lockedBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuf) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
 func hatMeterEngine(t *testing.T, voc vocoder.AMBE, set func(*Config)) (*Engine, *tapRF) {
 	return hatModeEngine(t, voc, "", set)
 }
@@ -145,7 +169,7 @@ func hatModeEngine(t *testing.T, voc vocoder.AMBE, hat string, set func(*Config)
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Now: time.Now,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Log: hatTestLog, Now: time.Now,
 		AMBE: voc, Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
 	if err != nil {
 		t.Fatal(err)
@@ -1413,5 +1437,43 @@ func TestLevelerSkipsOwnYSFCallsignAndNXDNID(t *testing.T) {
 	time.Sleep(100 * time.Millisecond) // the last event is being handled
 	if h := e.HatLevelNow(); h.OthersCalls != 0 || h.MemoryStations != 0 {
 		t.Errorf("%d calls, %d stations: own calls were measured", h.OthersCalls, h.MemoryStations)
+	}
+}
+
+// A leveled call logs exactly one Info line "hat leveler", at its end, naming
+// the caller; the decision and the refinement log at debug only.
+func TestLevelerLogsOneLinePerCall(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	m.setBase(-20)
+	r.tg = 91
+	const src = 1234567
+	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: src, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+	m.level(req)
+	req.SpeechFrames = rf.LevelSettleFrames
+	m.level(req)
+	r.netCall(1, src, 999, 100, 20)
+	othersCallsN(t, e, 1)
+	var info []string
+	for _, l := range strings.Split(buf.String(), "\n") {
+		if strings.Contains(l, "level=INFO") && strings.Contains(l, "hat leveler") {
+			info = append(info, l)
+		}
+	}
+	if len(info) != 1 {
+		t.Fatalf("%d Info lines, want 1:\n%s", len(info), buf.String())
+	}
+	for _, want := range []string{`msg="hat leveler"`, "slot=2", "mode=dmr", "caller=1234567", "by=power", "estimateDbov=-30", "correctionDb=-8", "refined=false", "capped=true"} {
+		if !strings.Contains(info[0], want) {
+			t.Errorf("line lacks %q: %s", want, info[0])
+		}
+	}
+	if !strings.Contains(buf.String(), "level=DEBUG msg=\"hat leveler: decision\"") {
+		t.Errorf("no debug decision line:\n%s", buf.String())
 	}
 }

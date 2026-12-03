@@ -856,6 +856,11 @@ func (e *Engine) applyModemTimers(c *Config) {
 		e.hatLvl.setLeveler(mc.LevelerOn)
 		e.hatLvl.setMemory(mc.LevelerMemoryOn)
 		e.hatLvl.setOut(mc.OutLevelDb)
+		base := 0.0
+		if mc.HatMode == HatDMR {
+			base = float64(mc.VoiceLevelDb)
+		}
+		e.hatLvl.setBase(base)
 		e.hatLvl.setOwn(c.Station.Callsign, c.Station.NXDNID)
 	}
 	e.refreshBridgeLevels()

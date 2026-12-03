@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -409,6 +410,11 @@ type hatLevelRec struct {
 	est  float64 // the latest estimate of the call's P.56 level, dBov
 	has  bool    // est is set (the leveler was asked)
 	mem  bool    // the correction came from the station memory
+	// What the call's log line (finishNet) reports: the estimate and
+	// estimator the final correction rests on, and whether it was refined.
+	by      string
+	estUsed float64
+	refined bool
 }
 
 type hatCall struct {
@@ -446,6 +452,7 @@ type hatMeter struct {
 	ownCall string              // the station's own callsign (StationCall), "" unset
 	ownNXDN uint32              // the station's own NXDN ID, 0 unset
 	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
+	baseDb  float64             // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 
 	// Worker state (only the worker goroutine touches these).
 	calls     map[int]*hatCall
@@ -560,6 +567,13 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID),
 			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
 		m.netCalls[ev.Slot] = c
+		if c.skip {
+			reason := "own call"
+			if ev.Echo {
+				reason = "echo or parrot"
+			}
+			m.e.log.Debug("hat leveler: call skipped", "slot", ev.Slot, "mode", c.mode, "reason", reason)
+		}
 	}
 	c.last = now
 	if c.skip {
@@ -624,7 +638,11 @@ func (m *hatMeter) expire(now time.Time) {
 // finishNet turns a finished call of another station into one reference
 // level, when it has HatMinSpeech of speech and did not lose too many frames.
 func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
-	if c.skip || c.frames == 0 {
+	if c.skip {
+		return
+	}
+	m.logLevel(c)
+	if c.frames == 0 {
 		return
 	}
 	m.remember(c)
@@ -647,6 +665,26 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	m.addOther(hatOtherRaw{at: now, mode: c.mode, call: c.from, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
 		levelDb: levelDb, fromMemory: fromMem, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
+}
+
+// logLevel writes the one Info line of a leveled call, at its end: who, how
+// it was decided, the final correction and whether the total cut hit the
+// limit. A call the leveler was never asked about (it ended before the first
+// decision, or the leveler was off) logs nothing.
+func (m *hatMeter) logLevel(c *hatCall) {
+	m.mu.Lock()
+	r, ok := m.lvl[c.slot]
+	base := m.baseDb
+	m.mu.Unlock()
+	if !ok || r.call != c.call || r.by == "" {
+		return
+	}
+	caller := c.key
+	if i := strings.IndexByte(caller, ':'); i >= 0 {
+		caller = caller[i+1:]
+	}
+	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
+		"estimateDbov", round1(r.estUsed), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb)
 }
 
 // addRef keeps the level of one more call of another station.
@@ -697,6 +735,15 @@ func (m *hatMeter) setLeveler(on bool) {
 func (m *hatMeter) setOut(db float64) {
 	m.mu.Lock()
 	m.outDb = db
+	m.mu.Unlock()
+}
+
+// setBase sets the DMR receive level (dB, 0 or less) that the driver adds to
+// every correction, 0 on a YSF or NXDN hat. The call's log line uses it to
+// report whether the total cut hit the limit.
+func (m *hatMeter) setBase(db float64) {
+	m.mu.Lock()
+	m.baseDb = min(db, 0)
 	m.mu.Unlock()
 }
 
@@ -774,8 +821,8 @@ func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
 		return 0, false
 	}
 	corr := levelCorrection(est, HatLevelBoostFrames)
-	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true}
-	m.e.log.Info("hat leveler", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
+	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est}
+	m.e.log.Debug("hat leveler: decision", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
 	return corr, true
 }
 
@@ -852,6 +899,7 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.lvlOn || m.ownLocked(r.Mode, r.Src, r.SrcID) {
+		m.e.log.Debug("hat leveler: call skipped", "slot", r.Slot, "mode", hatModeOf(r.Mode), "reason", map[bool]string{true: "own call", false: "leveler off"}[m.lvlOn])
 		return 0
 	}
 	est, by := m.levelEstimateLocked(r)
@@ -868,8 +916,8 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	if again {
 		corr = levelRefine(rec.db, corr)
 	}
-	m.e.log.Info("hat leveler", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
-	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true}
+	m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
+	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true, by: by, estUsed: est, refined: again && corr != rec.db}
 	return corr
 }
 
@@ -896,9 +944,13 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 	if c.acc.SpeechDuration() < HatMinSpeech || sum.P56Db <= audio.FloorDb {
 		return
 	}
+	gain := hatGainOf(c.gm.Result(), sum.P56Db)
+	if gain != nil && gain.median {
+		m.e.log.Debug("hat leveler: own call calibrated", "medianDb", round1(gain.MedianDb), "medianGapDb", round1(gain.MedianGapDb))
+	}
 	m.mu.Lock()
 	m.raw = append(m.raw, hatRaw{at: now, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
-		gain: hatGainOf(c.gm.Result(), sum.P56Db)})
+		gain: gain})
 	if len(m.raw) > HatGapN {
 		m.raw = m.raw[len(m.raw)-HatGapN:]
 	}

@@ -48,7 +48,7 @@ func hatStart(t *testing.T, hat byte, rxOnly bool) (*harness, *logBuf) {
 		s.Freq = rxFreq
 		s.RXOnly = rxOnly
 		s.AllowTX = !rxOnly
-		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), nil))
+		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), &slog.HandlerOptions{Level: slog.LevelDebug}))
 	})
 	h.waitOpen()
 	h.waitModem(func(s fake.State) bool { return s.Mode == hat })
@@ -591,7 +591,7 @@ func TestHatAppliesGainDb(t *testing.T) {
 	}
 }
 
-// The total cut is limited to -24 dB on a YSF or NXDN hat, logged once.
+// The total cut is limited to -24 dB on a YSF or NXDN hat, logged once (at debug level).
 func TestHatGainDbCutIsCapped(t *testing.T) {
 	for _, hat := range []byte{mmdvm.ModeYSF, mmdvm.ModeNXDN} {
 		plain, _ := hatLevelCall(t, hat, 0)

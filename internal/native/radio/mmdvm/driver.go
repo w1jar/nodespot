@@ -505,7 +505,7 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 			shift, capped := capCut(f.GainDb)
 			if capped && !d.hatCapped {
 				d.hatCapped = true
-				d.log.Info("mmdvm: level cut limited", "hat", d.s.Hat, "wantDb", f.GainDb, "limitDb", maxTotalCutDb)
+				d.log.Debug("mmdvm: level cut limited", "hat", d.s.Hat, "wantDb", f.GainDb, "limitDb", maxTotalCutDb)
 			}
 			d.hatGain.SetShift(shift)
 			a = d.hatGain.Adjust(a)
@@ -528,7 +528,7 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 					shift, capped := capCut(t.baseDb + f.GainDb)
 					if capped && !t.capped {
 						t.capped = true
-						d.log.Info("mmdvm: level cut limited", "slot", d.slotNumber(i),
+						d.log.Debug("mmdvm: level cut limited", "slot", d.slotNumber(i),
 							"wantDb", t.baseDb+f.GainDb, "limitDb", maxTotalCutDb)
 					}
 					t.gain.SetShift(shift)
