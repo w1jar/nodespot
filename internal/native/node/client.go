@@ -267,6 +267,14 @@ func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {
 	return out, err
 }
 
+// HatOutTune does one thing in the guided test of the hat's outgoing level
+// (status, start, apply or end) and returns its state.
+func (c *Client) HatOutTune(ctx context.Context, action string) (HatOutTune, error) {
+	var out HatOutTune
+	err := c.Call(ctx, OpHatOutTune, map[string]any{"action": action}, &out)
+	return out, err
+}
+
 // InputLevel returns the radio's current receive level and carrier.
 func (c *Client) InputLevel(ctx context.Context) (InputLevel, error) {
 	var out InputLevel

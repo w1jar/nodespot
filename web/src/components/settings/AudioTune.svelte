@@ -17,7 +17,7 @@
   import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
-  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_OUT_HELP, HAT_OUT_LABEL, outSuggestText, outSuggestion } from '../../lib/hatlevel';
+  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
   import { MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
@@ -25,6 +25,7 @@
   import GuidedTune from './GuidedTune.svelte';
   import HatLevelCard from './HatLevelCard.svelte';
   import HatDetails from './HatDetails.svelte';
+  import HatOutTune from './HatOutTune.svelte';
   import Confirm from '../Confirm.svelte';
 
   let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
@@ -151,8 +152,6 @@
   async function saveOut(db: number) {
     if (!(await hatSave((s) => outLevelBody(s, db), db ? `Outgoing level ${outLevelLabel(db)}` : 'Outgoing level unchanged'))) out = hat?.outLevelDb ?? 0;
   }
-  const suggested = $derived(hat ? outSuggestion(hat) : undefined);
-  function useSuggestion() { if (suggested === undefined) return; out = suggested; void saveOut(suggested); }
 
   // ---- The sound chip: the receive auto-set, in which the node listens to one transmission and sets the capture step.
   let auto = $state<AutosetStatus | null>(null);
@@ -354,7 +353,7 @@
                   </div>
                   <input id="hat-out-level" type="range" class="w-full accent-[var(--accent)]" min={OUT_LEVEL_MIN} max={OUT_LEVEL_MAX} step={OUT_LEVEL_STEP} bind:value={out} disabled={hatBusy} onchange={() => saveOut(out)} data-testid="hat-out-slider" />
                   <p class="text-xs text-muted">{HAT_OUT_HELP}</p>
-                  <button type="button" class="btn btn-sm btn-accent-outline" disabled={hatBusy || suggested === undefined} onclick={useSuggestion} data-testid="hat-out-suggest">{outSuggestText(hat)}</button>
+                  <HatOutTune onchange={() => { refreshNode(); load(); poll(); }} />
                 </div>
               {/if}
             </div>

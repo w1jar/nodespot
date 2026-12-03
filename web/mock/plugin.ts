@@ -471,6 +471,42 @@ export function mockApi(): Plugin {
   restartClients = () => { clients.forEach((c) => c.res.end()); clients.clear(); };
   const broadcast = (ev: string, f: () => unknown) => clients.forEach((c) => { const d = f(); if (d !== undefined) sse(c, ev, d); });
   const pushNode = () => broadcast('node', () => nodeJSON());
+  // The guided test of the hat's outgoing level: the takes arrive on a timer (every 2.5 s: a good one, a short one, then two more good ones).
+  const OUT_TAKES: { sec: number; db: number }[] = [{ sec: 4.8, db: -42.4 }, { sec: 1.4, db: -41 }, { sec: 5.1, db: -41.6 }, { sec: 4.4, db: -43.1 }];
+  let outTune: { state: 'idle' | 'running' | 'result' | 'done'; takes: { ok: boolean; levelDb?: number; speechSec: number; message: string }[]; levels: number[]; result?: Record<string, unknown> & { suggestDb: number }; applied: boolean; prev: string; prevTarget: string; timer: ReturnType<typeof setTimeout> | null } = { state: 'idle', takes: [], levels: [], applied: false, prev: '', prevTarget: '', timer: null };
+  const hatOutNeeded = () => (outTune.levels.length >= 3 && Math.max(...outTune.levels) - Math.min(...outTune.levels) > 6 ? Math.min(outTune.levels.length + 1, 5) : 3);
+  const hatOutJSON = () => ({
+    state: outTune.state, takes: outTune.takes, usable: outTune.levels.length, needed: hatOutNeeded(), minSpeechSec: 2, targetDb: HAT_REF, parrot: outTune.state !== 'idle', applied: outTune.applied, outLevelDb: outLevel(),
+    ...(outTune.result ? { result: outTune.result } : {}),
+    message: outTune.state === 'running' ? 'Talk for about 5 seconds in your normal voice.' : outTune.state === 'result' ? String(outTune.result?.message) : outTune.state === 'done' ? 'Talk on the Parrot to hear it.' : '',
+  });
+  const hatOutNext = () => {
+    outTune.timer = null;
+    if (outTune.state !== 'running') return;
+    const t = OUT_TAKES[outTune.takes.length % OUT_TAKES.length];
+    if (t.sec < 2) outTune.takes.push({ ok: false, speechSec: t.sec, message: `Too short: I heard ${t.sec} s of speech and need 2.` });
+    else { outTune.levels.push(t.db); outTune.takes.push({ ok: true, levelDb: t.db, speechSec: t.sec, message: `Heard ${t.sec} s at ${t.db.toFixed(1)} dBov.` }); }
+    if (outTune.levels.length >= 3 && outTune.levels.length >= hatOutNeeded()) {
+      const level = Math.round((outTune.levels.reduce((a, b) => a + b, 0) / outTune.levels.length) * 10) / 10, diff = Math.round((level - HAT_REF) * 10) / 10;
+      const suggestDb = Math.min(6, Math.max(-12, Math.round((HAT_REF - level) * 2) / 2)), n = Math.round(Math.abs(diff));
+      outTune.result = { levelDb: level, diffDb: diff, suggestDb, tooFar: Math.abs(diff) > 6, message: Math.abs(diff) < 1 ? "You're on target." : `You're ${n} dB ${diff < 0 ? 'quieter' : 'louder'} than the target.${Math.abs(diff) > 6 ? " Change your radio's mic gain one step and run the test again." : ''}` };
+      outTune.state = 'result';
+    } else outTune.timer = setTimeout(hatOutNext, 2500);
+    pushNode();
+  };
+  const hatOutStart = () => {
+    if (outTune.state === 'running') return;
+    if (outTune.state === 'idle') { outTune.prev = active; outTune.prevTarget = target; if (active !== 'echotest') selectMode('echotest'); }
+    Object.assign(outTune, { state: 'running', takes: [], levels: [], result: undefined, applied: false });
+    if (outTune.timer) clearTimeout(outTune.timer);
+    outTune.timer = setTimeout(hatOutNext, 2500);
+  };
+  const hatOutEnd = () => {
+    if (outTune.timer) clearTimeout(outTune.timer);
+    const was = outTune.state, prev = outTune.prev, prevTarget = outTune.prevTarget;
+    Object.assign(outTune, { state: 'idle', takes: [], levels: [], result: undefined, applied: false, timer: null, prev: '', prevTarget: '' });
+    if (was !== 'idle' && active === 'echotest' && prev !== 'echotest') selectMode(prev, prevTarget || undefined);
+  };
   const stopTone = () => { if (testTone) { clearTimeout(testTone); testTone = null; ptt = false; pushNode(); } };
   const event = (kind: string, extra: Record<string, unknown> = {}) => broadcast('nodeevent', () => ({ kind, mode: active, at: iso(now()), ...extra }));
 
@@ -650,6 +686,19 @@ export function mockApi(): Plugin {
         if (p === '/radio/hat/leveler/forget' && m === 'POST') {
           if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
           hatMemory = 0; pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
+        }
+        if (p === '/radio/hat/outtune') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (m === 'POST') hatOutStart();
+          if (m === 'DELETE') hatOutEnd();
+          if (m === 'GET' || m === 'POST' || m === 'DELETE') return json(res, 200, hatOutJSON());
+        }
+        if (p === '/radio/hat/outtune/apply' && m === 'POST') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (!outTune.result) return err(res, 409, 'the test has no result to apply yet', 'node_refused');
+          (station.radio.mmdvm as Record<string, unknown> | undefined) ??= {};
+          if (outTune.result.suggestDb) (station.radio.mmdvm as Record<string, unknown>).outLevelDb = outTune.result.suggestDb; else delete (station.radio.mmdvm as Record<string, unknown>).outLevelDb;
+          outTune.state = 'done'; outTune.applied = true; pushNode(); return json(res, 200, hatOutJSON());
         }
         if (p === '/radio/tuning/dismiss' && m === 'POST') {
           audioTuned = true; pushNode(); return json(res, 200, nodeJSON());

@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, HatOutTune, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -156,6 +156,11 @@ export const api = {
   radioInput: () => req<InputLevel>('GET', '/radio/input'),
   /** Empties the DMR leveler's station memory; answers the radio level check's new state. */
   hatForget: () => req<HatLevel>('POST', '/radio/hat/leveler/forget'),
+  /** The guided test of the hat's outgoing level: its state, Start (the node switches to the Parrot), Apply (saves the level) and End (Cancel or Done: the previous mode comes back). */
+  hatOutTune: () => req<HatOutTune>('GET', '/radio/hat/outtune'),
+  hatOutStart: () => req<HatOutTune>('POST', '/radio/hat/outtune'),
+  hatOutApply: () => req<HatOutTune>('POST', '/radio/hat/outtune/apply'),
+  hatOutEnd: () => req<HatOutTune>('DELETE', '/radio/hat/outtune'),
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
   radioProgram: () => req<NodeJSON>('POST', '/radio/program'),
   /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */

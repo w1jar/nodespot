@@ -621,6 +621,10 @@ func (m *hatMeter) setVocoder(s string) {
 
 // expire ends the calls that have gone quiet (their end was lost).
 func (m *hatMeter) expire(now time.Time) {
+	if m.e.hatOutStale(now) {
+		m.e.wg.Add(1)
+		go func() { defer m.e.wg.Done(); m.e.HatOutEnd(m.e.ctx) }()
+	}
 	for n, c := range m.calls {
 		if now.Sub(c.last) >= hatCallIdle {
 			m.finish(c, now)
@@ -926,11 +930,16 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 // that lost too many frames is dropped: its level would read too low.
 func (m *hatMeter) finish(c *hatCall, now time.Time) {
 	lost := int(m.lost.Load() - c.lost0)
-	if c.frames == 0 || (c.fail+lost)*10 > c.frames+lost {
+	if c.frames == 0 {
+		return
+	}
+	if (c.fail+lost)*10 > c.frames+lost {
+		m.e.hatOutTake(0, 0, true)
 		return
 	}
 	sum, ok := c.acc.Summary(now)
 	if !ok {
+		m.e.hatOutTake(0, c.acc.SpeechDuration(), false)
 		return
 	}
 	// Nothing is leveled here, so the audio "after the AGC" is the audio
@@ -941,6 +950,9 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 	e.sx.lastRx = &sum
 	e.mu.Unlock()
 	defer e.hub.publish(Event{Kind: EventLevel, At: now})
+	// The guided test of the outgoing level takes this call's level, as the
+	// check measured it (before the outgoing level), whatever its length.
+	e.hatOutTake(sum.P56Db, c.acc.SpeechDuration(), false)
 	if c.acc.SpeechDuration() < HatMinSpeech || sum.P56Db <= audio.FloorDb {
 		return
 	}
@@ -1022,6 +1034,7 @@ func (e *Engine) initHatMeter() {
 		return
 	}
 	e.hatLvl = newHatMeter(e)
+	e.hatOut = &hatOutTune{}
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb

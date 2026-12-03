@@ -1,7 +1,7 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
-import { clampOutLevel } from './mmdvm.ts';
-import type { HatGain, HatGapStats, HatLevel, HatOther, HatResult, RxSummary } from './types';
+import { outLevelLabel } from './mmdvm.ts';
+import type { HatGain, HatGapStats, HatLevel, HatOther, HatOutResult, HatOutTake, HatOutTune, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
@@ -108,12 +108,6 @@ export function gapSummaryText(s: HatGapStats | undefined, what = 'Frame reading
 /** "Median reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call that has a median. */
 export function medianGapText(s: HatGapStats | undefined): string { return gapSummaryText(s, 'Median reading'); }
 
-/** The outgoing level "Set from my calls" would set, dB, or undefined until three of your calls are calibrated (or on an older node). */
-export function outSuggestion(hat: Pick<HatLevel, 'outSuggestDb'>): number | undefined {
-  const v = hat.outSuggestDb;
-  return typeof v === 'number' && Number.isFinite(v) ? clampOutLevel(v) : undefined;
-}
-
 /** Where your own calls stand on the target scale, for the details: "Your own calls: -42 dBov on the target scale, before the outgoing level", or what is missing. */
 export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
   const v = hat.ownDb;
@@ -121,9 +115,38 @@ export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
   return `Your own calls: ${Math.round(v)} dBov on the target scale, before the outgoing level.`;
 }
 
-/** "Set from my calls (+3.5 dB)", "Set from my calls (0 dB)", "Set from my calls (\u22126 dB)", or plain "Set from my calls" with no suggestion yet. */
-export function outSuggestText(hat: Pick<HatLevel, 'outSuggestDb'>): string {
-  const v = outSuggestion(hat);
-  if (v === undefined) return 'Set from my calls';
-  return `Set from my calls (${v > 0 ? '+' : v < 0 ? '\u2212' : ''}${Math.abs(v)} dB)`;
+// ---- The guided test of the outgoing level ("Set my outgoing level"). The node runs it (internal/native/node/hatouttune.go); the words are here.
+
+export const OUT_TUNE_BUTTON = 'Set my outgoing level';
+export const OUT_TUNE_INTRO = "The node switches to the Parrot, which plays back what you say, so nobody on a network hears the test. Key up and talk three times, about 5 seconds each, in your normal voice. Then it works out how much to raise or lower your outgoing level, and puts your mode back when you finish.";
+export const OUT_TUNE_TALK = 'Talk for about 5 seconds in your normal voice.';
+export const OUT_TUNE_STEPS = ['Start', 'Talk', 'Result', 'Done'] as const;
+
+/** Which step of OUT_TUNE_STEPS the test is on (0 when it is not running). */
+export function outTuneStep(st: Pick<HatOutTune, 'state'> | null | undefined): number {
+  switch (st?.state) {
+    case 'running': return 1;
+    case 'result': return 2;
+    case 'done': return 3;
+    default: return 0;
+  }
 }
+
+/** "Take 2 of 3": the take the node waits for, out of the usable takes it wants now. */
+export function outTakeTitle(st: Pick<HatOutTune, 'usable' | 'needed'>): string { return `Take ${Math.min(st.usable + 1, st.needed)} of ${st.needed}`; }
+
+/** "Heard 4.2 s at -42.3 dBov." or why the take was rejected: the node's message. */
+export function outTakeText(t: Pick<HatOutTake, 'message'>): string { return t.message; }
+
+/** "You: -42 dBov \u00b7 Target -38" for the result. */
+export function outResultLine(r: Pick<HatOutResult, 'levelDb'>, st: Pick<HatOutTune, 'targetDb'>): string {
+  return `You: ${Math.round(r.levelDb)} dBov \u00b7 Target ${Math.round(st.targetDb)}`;
+}
+
+/** "Apply +4.5 dB" (the clamped value is what the node saves), "Apply 0 dB" at 0. */
+export function outApplyText(r: Pick<HatOutResult, 'suggestDb'>): string {
+  return r.suggestDb ? `Apply ${outLevelLabel(r.suggestDb)}` : 'Apply 0 dB';
+}
+
+/** "Outgoing level set to +4.5 dB." (or "Outgoing level set to 0 dB."). */
+export function outAppliedText(db: number): string { return `Outgoing level set to ${db ? outLevelLabel(db) : '0 dB'}.`; }

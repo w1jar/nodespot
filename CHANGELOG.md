@@ -14,7 +14,7 @@ Release notes are taken from the section of the tag being released
 - A per-codec level correction (`advanced.levelTrimDb`, -6 to +6 dB for AMBE, IMBE, Codec 2, GSM and u-law) that makes up for what each codec does to the level. The guided test sets it.
 - Last transmission says "You went out at -25 dB" (the level after the AGC, `p56OutDb`); the technical line ("Into the node: X dBov · Sent to the network: Y dBov") is under Details.
 - Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
-- An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount, with a button that sets it from your calls.
+- An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount, with a short guided test (talk three times on the Parrot) that sets it.
 - The hat leveler logs one line per call, naming the caller; the details are at debug level.
 - Audio Tuning shows "Your levels now" in plain words, per direction and grouped like the results (AMBE modes, P25, M17, EchoLink, AllStarLink): the target, your change, the fix for the network and the total, with the date the guided test was last applied (`advanced.levelTunedAt`).
 - "Reset to defaults" on Audio Tuning clears your changes, the fixes and the test date in one save, after a confirmation, and offers Undo. Fixed levels set on the Audio tab are kept.

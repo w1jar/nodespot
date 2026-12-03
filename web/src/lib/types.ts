@@ -92,6 +92,19 @@ export interface HatOther extends HatGain { at: string; /** The call's mode: "dm
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }
 /** The radio level check of a hat (input level, hat). History is newest first; vocoder is "down" while the software AMBE vocoder is not answering. */
+/** One transmission of the radio in the guided test of the outgoing level. */
+export interface HatOutTake { ok: boolean; levelDb?: number; speechSec: number; message: string }
+/** What the takes came to: the radio's level (dBov, before the outgoing level), its difference to the target, and the outgoing level that fixes it. */
+export interface HatOutResult { levelDb: number; diffDb: number; suggestDb: number; tooFar: boolean; message: string }
+/** GET /api/radio/hat/outtune: the guided test of the hat's outgoing level (it lives in the node, so it survives a page reload). */
+export interface HatOutTune {
+  state: 'idle' | 'running' | 'result' | 'done';
+  takes: HatOutTake[]; usable: number; needed: number; minSpeechSec: number; targetDb: number;
+  /** The node is on the Parrot for the test; notice says why not, when it is not. */
+  parrot: boolean; notice?: string;
+  result?: HatOutResult; applied: boolean; outLevelDb: number; message: string;
+}
+
 export interface HatLevel {
   /** The fixed P.56 level (dBov, -38) the radio is judged against and the leveler aims at. */
   targetDb: number;

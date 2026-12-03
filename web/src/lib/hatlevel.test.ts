@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outSuggestText, outSuggestion, HAT_OUT_HELP, HAT_LEVELER_HELP, ownText } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -89,17 +89,21 @@ test('the experiment texts', () => {
   assert.equal(memoryText(undefined), 'No stations remembered');
   assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame readings are free \(no decoding\)\./);
 });
-test('the outgoing level suggestion', () => {
-  assert.equal(outSuggestion({}), undefined);
-  assert.equal(outSuggestion({ outSuggestDb: Number.NaN }), undefined);
-  assert.equal(outSuggestion({ outSuggestDb: 4.5 }), 4.5);
-  assert.equal(outSuggestion({ outSuggestDb: 9 }), 6); // never past the setting's range
-  assert.equal(outSuggestion({ outSuggestDb: -20 }), -12);
-  assert.equal(outSuggestion({ outSuggestDb: 0 }), 0);
-  assert.equal(outSuggestText({}), 'Set from my calls');
-  assert.equal(outSuggestText({ outSuggestDb: 4.5 }), 'Set from my calls (+4.5 dB)');
-  assert.equal(outSuggestText({ outSuggestDb: -6 }), 'Set from my calls (\u22126 dB)');
-  assert.equal(outSuggestText({ outSuggestDb: 0 }), 'Set from my calls (0 dB)');
+test('the outgoing level test wording', () => {
+  assert.equal(outTuneStep(undefined), 0);
+  assert.deepEqual(['idle', 'running', 'result', 'done'].map((state) => outTuneStep({ state } as { state: 'idle' })), [0, 1, 2, 3]);
+  assert.equal(outTakeTitle({ usable: 0, needed: 3 }), 'Take 1 of 3');
+  assert.equal(outTakeTitle({ usable: 1, needed: 3 }), 'Take 2 of 3');
+  assert.equal(outTakeTitle({ usable: 3, needed: 4 }), 'Take 4 of 4');
+  assert.equal(outTakeTitle({ usable: 4, needed: 5 }), 'Take 5 of 5');
+  assert.equal(outTakeText({ message: 'Too short: I heard 1.5 s of speech and need 2.' }), 'Too short: I heard 1.5 s of speech and need 2.');
+  assert.equal(outResultLine({ levelDb: -42.4 }, { targetDb: -38 }), 'You: -42 dBov \u00b7 Target -38');
+  assert.equal(outApplyText({ suggestDb: 4.5 }), 'Apply +4.5 dB');
+  assert.equal(outApplyText({ suggestDb: -6 }), 'Apply \u22126 dB');
+  assert.equal(outApplyText({ suggestDb: 0 }), 'Apply 0 dB');
+  assert.equal(outAppliedText(4.5), 'Outgoing level set to +4.5 dB.');
+  assert.equal(outAppliedText(0), 'Outgoing level set to 0 dB.');
+  assert.deepEqual([...OUT_TUNE_STEPS], ['Start', 'Talk', 'Result', 'Done']);
   assert.equal(HAT_OUT_HELP, 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.');
 });
 

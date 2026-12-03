@@ -130,6 +130,7 @@ type Engine struct {
 	rfKey    string                    // how the RF endpoint slots are linked now (see syncRF)
 	bridged  atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
 	bridgeRF atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
+	hatOut   *hatOutTune               // the guided test of the outgoing level (hatouttune.go), nil with hatLvl
 	hatLvl   *hatMeter                 // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
 	dial     atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.

@@ -59,6 +59,7 @@ const (
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
 	OpInputLevel    = "input_level"  // -> InputLevel
 	OpHatForget     = "hat_forget"   // -> HatLevel (empties the DMR leveler's station memory)
+	OpHatOutTune    = "hat_outtune"  // {action: status|start|apply|end} -> HatOutTune (the guided test of the outgoing level)
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
@@ -372,6 +373,27 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, errors.New("this node has no DMR hat")
 		}
 		return *h, nil
+	case OpHatOutTune:
+		var a struct {
+			Action string `json:"action"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if e.hatOut == nil {
+			return nil, errors.New("this node has no DMR hat")
+		}
+		switch a.Action {
+		case "status", "":
+			return e.HatOutStatus(), nil
+		case "start":
+			return e.HatOutStart(ctx)
+		case "apply":
+			return e.HatOutApply(ctx)
+		case "end":
+			return e.HatOutEnd(ctx)
+		}
+		return nil, fmt.Errorf("unknown outgoing level test action %q", a.Action)
 	case OpRadioTune:
 		var a struct {
 			RxVolume *float64 `json:"rxVolume"`
