@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -142,6 +142,12 @@ export const api = {
   radioAutoset: () => req<AutosetStatus>('GET', '/radio/autoset'),
   startAutoset: () => req<AutosetStatus>('POST', '/radio/autoset'),
   cancelAutoset: () => req<AutosetStatus>('DELETE', '/radio/autoset'),
+  /** The guided Audio Tune test. Admin. */
+  tuneStatus: () => req<TuneStatus>('GET', '/radio/tune'),
+  tuneStart: () => req<TuneStatus>('POST', '/radio/tune'),
+  tuneCancel: () => req<TuneStatus>('DELETE', '/radio/tune'),
+  tuneStep: (a: TuneAction) => req<TuneStatus>('POST', '/radio/tune/step', a),
+  tuneApply: () => req<TuneStatus>('POST', '/radio/tune/apply'),
   /** Dismisses the "tune your audio" reminder for the radio in use. */
   dismissTuning: () => req<NodeJSON>('POST', '/radio/tuning/dismiss'),
   radioInput: () => req<InputLevel>('GET', '/radio/input'),

@@ -68,6 +68,7 @@ const (
 	OpTestTone      = "test_tone"            // {seconds?, stop?} -> Status (seconds 0: 5, at most 10)
 	OpAutosetRx     = "autoset_rx"           // {cancel?} -> AutosetStatus (starts, or cancels, the receive auto-set)
 	OpAutosetStat   = "autoset_status"       // -> AutosetStatus
+	OpTune          = "tune"                 // {action: status|start|cancel|apply|step, step?: TuneAction} -> TuneStatus (the guided audio test)
 	OpTuningDismiss = "radio_tuning_dismiss" // -> Status (dismisses the "tune your audio" reminder)
 	OpConfig        = "config"               // -> the station settings (no mode passwords)
 	OpReload        = "reload"               // read the config file again
@@ -432,6 +433,27 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpTune:
+		var a struct {
+			Action string     `json:"action"`
+			Step   TuneAction `json:"step"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		switch a.Action {
+		case "status", "":
+			return e.TuneStatus(), nil
+		case "start":
+			return e.TuneStart()
+		case "cancel":
+			return e.TuneCancel(), nil
+		case "apply":
+			return e.TuneApply()
+		case "step":
+			return e.TuneStep(a.Step)
+		}
+		return nil, fmt.Errorf("unknown tune action %q", a.Action)
 	case OpAutosetStat:
 		return e.AutosetStatus(), nil
 	case OpAutosetRx:

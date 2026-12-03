@@ -7,7 +7,10 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 - The ITU-T P.56 active speech level is in the level reports and in Last transmission ("Speech level: -26 dBov (ITU-T P.56)"), measured over the speech only, as speech codecs are tested.
-- Settings > Audio Tuning, a page being tried out, with one level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB). It shows a live level bar while you transmit, warns when you are linked, and "Use automatic levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
+- A guided test on Settings > Audio Tuning: set your handheld to about half volume, talk for a few seconds, and the node measures how loud you are into the node and on every network, lets you play back how you sound through each codec, plays a reference voice so you can say if the network on your radio is comfortable, and applies the result (with Undo). Nothing you say during the test is sent to a network.
+- A per-codec level correction (`advanced.levelTrimDb`, -6 to +6 dB for AMBE, IMBE, Codec 2, GSM and u-law) that makes up for what each codec does to the level. The guided test sets it.
+- Last transmission shows the level after the AGC: "Into the node: X dBov · Sent to the network: Y dBov" (`p56OutDb`).
+- Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
 
 ### Changed
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.

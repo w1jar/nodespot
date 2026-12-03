@@ -847,7 +847,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 	}
 	if b := e.bridgeRF.Load(); b != nil {
 		e.mu.Lock()
-		l := bridgeLevels(e.params, e.levelPathLocked())
+		l := bridgeLevels(e.params, e.levelPathLocked(), e.levelCodecLocked())
 		e.mu.Unlock()
 		b.SetLevels(l)
 	}

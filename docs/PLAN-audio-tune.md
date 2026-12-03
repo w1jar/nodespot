@@ -172,7 +172,7 @@ If a call comes in mid-test, the session aborts cleanly: playback stops, PTT is 
 Target 1.1.5. If it is too large, split:
 
 1. Defaults, per-path internal targets (EchoLink GSM as its own analog path), P.56 active speech level in `audio.Report` and `RxSummary`, and the single level control per direction, with migration. Built on the separate Audio Tuning page.
-2. The guided steps, also on the separate Audio Tuning page.
+2. The guided steps, also on the separate Audio Tuning page. **Built.** Differences from the plan: one row per codec (AMBE, IMBE, Codec 2, GSM, u-law) rather than per mode; the per-codec correction is `advanced.levelTrimDb` (-6 to 6); the receive offset is kept as it is and only the network-to-radio offset follows the listening answers; "hear yourself" plays the take as sent, before the correction; at most 8 takes (5 usable); a session ends after 30 minutes idle; having no mode is a blocker; the reference step is skipped when the level to the radio is not automatic; the quiet-take limit comes from the AGC's target and maximum gain.
 3. Passive learning.
 
 Folding the Audio Tuning page into the Audio tab is a later step, after it is proven.

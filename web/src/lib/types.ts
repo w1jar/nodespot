@@ -99,7 +99,29 @@ export interface RxSummary {
   clipped: number;
   /** ITU-T P.56 active speech level of the input, dBov (-90 for none), and the share of the transmission that was speech (0 to 1). */
   p56Db?: number; p56Activity?: number;
+  /** The P.56 level after the AGC (what is sent on), dBov. */
+  p56OutDb?: number;
 }
+/** The guided Audio Tune test (GET/POST/DELETE /api/radio/tune, POST /api/radio/tune/step and /apply). */
+export type TuneState = 'idle' | 'taking' | 'measuring' | 'results' | 'reference' | 'summary' | 'applied' | 'aborted' | 'failed';
+export interface TuneBlocker { code: 'no-radio' | 'no-mode' | 'linked' | 'busy' | string; message: string }
+export interface TuneTake { n: number; usable: boolean; reason?: 'short' | 'clipped' | 'quiet'; message: string; p56Db: number; peakDb: number; speechSec: number }
+export interface TuneRow {
+  codec: string; modes: string[]; path: string; available: boolean; note?: string; agc: boolean;
+  targetDb: number; sentDb: number; sentPeakDb: number; diffDb: number; codecShiftDb: number; trimDb: number; expectedDb: number;
+}
+export interface TuneSettings { rxLevelDb: number; txLevelDb: number; levelTrimDb?: Record<string, number>; rxAgcTargetDb: number; txAgcTargetDb: number }
+export interface TuneStatus {
+  state: TuneState; reason?: string; blocker?: TuneBlocker;
+  take: number; maxTakes: number; recording: boolean; takes: TuneTake[] | null;
+  chosen: number; varied?: boolean; inDb: number; inPeakDb: number;
+  rows?: TuneRow[];
+  playing?: string; playback?: 'hear' | 'reference';
+  refAgc: boolean; refAnswers: number; refComfortable: boolean; refNextStepDb: number;
+  current?: TuneSettings; suggested?: TuneSettings; clearsRxOverride?: boolean; clearsTxOverride?: boolean;
+  previous?: TuneSettings; undone?: boolean;
+}
+export interface TuneAction { action: 'play' | 'stop' | 'next' | 'redo' | 'reference' | 'answer' | 'undo'; codec?: string; verdict?: 'comfortable' | 'quiet' | 'loud' }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
 export interface AutosetStatus {
   state: 'idle' | 'waiting' | 'measuring' | 'done' | 'failed';

@@ -47,6 +47,11 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/radio/autoset", s.authed(s.handleAutosetGet))
 	m.HandleFunc("POST /api/radio/autoset", s.authed(s.handleAutosetStart))
 	m.HandleFunc("DELETE /api/radio/autoset", s.authed(s.handleAutosetCancel))
+	m.HandleFunc("GET /api/radio/tune", s.authed(s.handleTuneGet))
+	m.HandleFunc("POST /api/radio/tune", s.authed(s.handleTuneStart))
+	m.HandleFunc("DELETE /api/radio/tune", s.authed(s.handleTuneCancel))
+	m.HandleFunc("POST /api/radio/tune/step", s.authed(s.handleTuneStep))
+	m.HandleFunc("POST /api/radio/tune/apply", s.authed(s.handleTuneApply))
 	s.modemRoutes()
 	s.bmRoutes()
 	s.dmrRoutes()
@@ -631,6 +636,99 @@ func (s *Server) handleAutosetCancel(w http.ResponseWriter, r *http.Request, _ s
 		s.nodeErr(w, err)
 		return
 	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneGet answers the state of the guided audio test. Before one
+// starts, blocker says why it cannot (a link, no mode, no radio).
+func (s *Server) handleTuneGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStatus(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneStart starts the guided audio test. The node refuses (409) while
+// linked, with no mode or radio, or with a test already running.
+func (s *Server) handleTuneStart(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStart(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "radio.tune.start", nil)
+	writeJSON(w, 200, st)
+}
+
+// handleTuneCancel ends the guided audio test (none is not an error).
+func (s *Server) handleTuneCancel(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneCancel(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneStep does one thing in the test: {action: play|stop|next|redo|
+// reference|answer|undo, codec?, verdict?}. Undo is audited as it changes
+// the settings.
+func (s *Server) handleTuneStep(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	var in node.TuneAction
+	if !decode(w, r, &in, false) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStep(ctx, in)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	if in.Action == node.TuneActUndo {
+		s.audit(u, "radio.tune.undo", nil)
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneApply saves the levels and trims the test suggests in one config
+// write. The answer is the status with previous, the old values for Undo.
+func (s *Server) handleTuneApply(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneApply(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	detail := map[string]any{}
+	if st.Current != nil {
+		detail["rxLevelDb"], detail["txLevelDb"], detail["levelTrimDb"] = st.Current.RxLevelDb, st.Current.TxLevelDb, st.Current.LevelTrimDb
+	}
+	s.audit(u, "radio.tune.apply", detail)
 	writeJSON(w, 200, st)
 }
 

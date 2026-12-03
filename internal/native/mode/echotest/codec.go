@@ -172,10 +172,25 @@ func CodecOf(s mode.Settings) string {
 // failed counts the frames the codec could not code (they come back as they
 // were).
 func CodeFrames(ctx context.Context, codec string, v vocoder.AMBE, in []audio.Frame) (out []audio.Frame, failed int) {
-	c := newCoder(codec, func() ambeCoder { return ambeCoder{v: v} })
+	return CodeFramesLimit(ctx, codec, v, in, -1)
+}
+
+// CodeFramesLimit is CodeFrames that gives up once more than maxFailed frames
+// have failed (a negative maxFailed never gives up): out is then shorter than
+// in. A vocoder that keeps its counters (Stats) has its timeouts counted as
+// failures, as the echo test does, so a vocoder that is not there is found
+// out quickly.
+func CodeFramesLimit(ctx context.Context, codec string, v vocoder.AMBE, in []audio.Frame, maxFailed int) (out []audio.Frame, failed int) {
+	c := newCoder(codec, func() ambeCoder {
+		a := ambeCoder{v: v}
+		if s, ok := v.(interface{ Stats() vocoder.Stats }); ok {
+			a.stats = s.Stats
+		}
+		return a
+	})
 	out = make([]audio.Frame, len(in))
 	for i, f := range in {
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || (maxFailed >= 0 && failed > maxFailed) {
 			return out[:i], failed
 		}
 		var ok bool

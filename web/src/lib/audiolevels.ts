@@ -6,7 +6,7 @@ export type Direction = 'rx' | 'tx';
 
 export const LEVEL_MIN = -6;
 export const LEVEL_MAX = 6;
-export const LEVEL_STEP = 1;
+export const LEVEL_STEP = 0.5;
 
 /** The two controls: the station.advanced key of each offset, the key of the old Audio tab target that overrides it, and the labels. */
 export const DIRECTIONS: { dir: Direction; key: 'rxLevelDb' | 'txLevelDb'; oldKey: 'rxAgcTargetDb' | 'txAgcTargetDb'; label: string; help: string }[] = [
@@ -14,14 +14,14 @@ export const DIRECTIONS: { dir: Direction; key: 'rxLevelDb' | 'txLevelDb'; oldKe
   { dir: 'tx', key: 'txLevelDb', oldKey: 'txAgcTargetDb', label: 'Network on your radio', help: 'How loud other stations sound on your radio.' },
 ];
 
-/** A level offset from a saved or edited value: a whole number inside the limits, 0 for anything else. */
+/** A level offset from a saved or edited value: a multiple of 0.5 inside the limits, 0 for anything else. */
 export function offsetOf(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v);
   if (!Number.isFinite(n)) return 0;
-  return Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(n))) || 0;
+  return Math.min(LEVEL_MAX, Math.max(LEVEL_MIN, Math.round(n * 2) / 2)) || 0;
 }
 
-/** The offset as a small dB text: "0 dB", "+2 dB", "-3 dB". */
+/** The offset as a small dB text: "0 dB", "+2 dB", "-1.5 dB". */
 export function offsetText(n: number): string {
   const v = offsetOf(n);
   return `${v > 0 ? '+' : ''}${v} dB`;
@@ -117,10 +117,10 @@ export function automaticText(dir: Direction, adv: StationAdvanced): string {
 /** The explanation next to the override notice: what replaces the Audio tab target when it is cleared. */
 export function replacementText(adv: StationAdvanced, dir: Direction): string {
   const t = overrideTarget(adv, dir);
-  return t === undefined ? '' : `Your ${t} dBFS is replaced by: ${automaticText(dir, adv)}`;
+  return t === undefined ? '' : `Your ${t} dBFS is replaced by a level picked for each mode: ${automaticText(dir, adv)}`;
 }
 
-/** The Audio tab targets that "Use automatic levels" cleared, kept so they can be put back. */
+/** The Audio tab targets that "Use per-mode levels" cleared, kept so they can be put back. */
 export type Cleared = Partial<Record<Direction, number>>;
 
 /** The cleared targets from their stored JSON; anything unusable is left out. */
@@ -153,3 +153,11 @@ export function linkedNotice(active: string, state: ModeState | undefined, title
 
 /** The Parrot (echo test mode) can be switched to: the node lists it as ready. */
 export const parrotAvailable = (modes: Pick<ModeInfo, 'name' | 'configured'>[] | undefined): boolean => !!modes?.some((m) => m.name === 'echotest' && m.configured);
+
+/** "Into the node: -24 dBov · Sent to the network: -26 dBov" for the last transmission; '' when it has no P.56 level. The second part needs a node that reports the level after the AGC. */
+export function transmissionText(rx: RxSummary | undefined | null): string {
+  const ok = (v: number | undefined): v is number => v !== undefined && Number.isFinite(v) && v > -90;
+  if (!ok(rx?.p56Db)) return '';
+  const into = `Into the node: ${Math.round(rx.p56Db)} dBov`;
+  return ok(rx?.p56OutDb) ? `${into} · Sent to the network: ${Math.round(rx.p56OutDb)} dBov` : into;
+}

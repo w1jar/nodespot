@@ -365,7 +365,7 @@ func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.Frame
 // bridge wraps audio mode in for a DMR radio on slot (see rf.Bridge).
 func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	e.mu.Lock()
-	lv := bridgeLevels(e.params, e.levelPathOf(in.name))
+	lv := bridgeLevels(e.params, e.levelPathOf(in.name), e.levelCodecOf(in.name))
 	e.mu.Unlock()
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
 		DialDigits: mode.DialDigits(in.name),
@@ -526,8 +526,8 @@ func (e *Engine) reflectorTarget(in *instance, ref string) (mode.Target, bool) {
 // bridgeLevels are the analog audio settings (AGCs and static gains) as the
 // bridge uses them: the network to radio ones for the mode's audio to the
 // radio, the radio to network ones for the radio's audio to the mode.
-func bridgeLevels(p stepParams, path LevelPath) rf.Levels {
-	p.rxAGC, p.txAGC = p.agcFor(path)
+func bridgeLevels(p stepParams, path LevelPath, codec string) rf.Levels {
+	p.rxAGC, p.txAGC = p.agcFor(path, codec)
 	return rf.Levels{
 		ToRadioAGC: p.modeAGC, ToRadioParams: p.txAGC, ToRadioGainDb: p.txGainDb,
 		FromRadioAGC: p.radioAGC, FromRadioParams: p.rxAGC, FromRadioGainDb: p.rxGainDb,

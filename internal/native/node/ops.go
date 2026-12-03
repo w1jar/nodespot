@@ -876,7 +876,7 @@ func (e *Engine) InputLevel() InputLevel {
 	defer e.mu.Unlock()
 	l := e.inputLevelLocked()
 	l.LastRx = e.sx.lastRx
-	lv := e.cfg.Station.Advanced.Levels(e.levelPathLocked())
+	lv := e.cfg.Station.Advanced.LevelsFor(e.levelPathLocked(), e.levelCodecLocked())
 	l.Levels = &lv
 	return l
 }

@@ -1500,3 +1500,72 @@ func TestFavoriteSlot(t *testing.T) {
 		t.Fatalf("%d %+v", c, up)
 	}
 }
+
+func TestRadioTuneGuided(t *testing.T) {
+	cfg := testNodeConfig()
+	cfg.Modes[mode.EchoTest] = mode.Settings{}
+	e := newEnv(t, opts{nodeCfg: cfg})
+	var st node.TuneStatus
+	var out struct{ Code, Error string }
+
+	// Roles: an admin only.
+	expectErr(t, e, "", "GET", "/api/radio/tune", nil, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune", nil, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune/step", map[string]string{"action": "stop"}, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune/apply", nil, 401, "unauthorized")
+
+	// No mode: refused with the reason, and the status says why too.
+	if c := e.do("admin", "GET", "/api/radio/tune", nil, &st); c != 200 || st.State != "idle" || st.Blocker == nil || st.Blocker.Code != "no-mode" {
+		t.Fatalf("idle: %d %+v", c, st)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 || out.Code != "node_refused" || !strings.Contains(out.Error, "Parrot") {
+		t.Fatalf("no mode: %d %+v", c, out)
+	}
+
+	// Linked to a talkgroup: refused.
+	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	e.fake("bm")
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 || out.Code != "node_refused" {
+		t.Fatalf("linked: %d %+v", c, out)
+	}
+	if c := e.do("admin", "GET", "/api/radio/tune", nil, &st); c != 200 || st.Blocker == nil {
+		t.Fatalf("linked status: %d %+v", c, st)
+	}
+
+	// On the Parrot it starts, and a second start is refused.
+	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "echotest"}, nil); c != 200 {
+		t.Fatalf("select echotest: %d", c)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &st); c != 200 || st.State != "taking" || st.Take != 1 || st.MaxTakes != 5 {
+		t.Fatalf("start: %d %+v", c, st)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 {
+		t.Fatalf("second start: %d", c)
+	}
+	// A step that does not fit the state, and an unknown one.
+	if c := e.do("admin", "POST", "/api/radio/tune/step", map[string]string{"action": "play", "codec": "ambe"}, &out); c != 409 {
+		t.Fatalf("play too early: %d %+v", c, out)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune/step", map[string]string{"action": "bogus"}, &out); c != 409 {
+		t.Fatalf("unknown action: %d %+v", c, out)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune/apply", nil, &out); c != 409 {
+		t.Fatalf("apply too early: %d %+v", c, out)
+	}
+	// Cancel; none running is not an error.
+	for i := 0; i < 2; i++ {
+		if c := e.do("admin", "DELETE", "/api/radio/tune", nil, &st); c != 200 || st.State != "idle" {
+			t.Fatalf("cancel: %d %+v", c, st)
+		}
+	}
+	aud, _ := e.st.ListAudit(30)
+	found := false
+	for _, a := range aud {
+		found = found || a.Action == "radio.tune.start"
+	}
+	if !found {
+		t.Errorf("start not audited: %v", aud)
+	}
+}

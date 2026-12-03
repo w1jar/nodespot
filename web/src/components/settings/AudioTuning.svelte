@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Audio Tuning page (being tried out): one level control per direction. Each is an offset, -6 to +6 dB, on the target the
+  // The Audio Tuning page (being tried out): a guided test, then one level control per direction for manual adjustment. Each is an offset, -6 to +6 dB, on the target the
   // node picks by mode (vocoder, analog or EchoLink path). The Audio tab is unchanged and still works as before; a target set there
   // overrides the pick for its direction until it is cleared here. Saved in station.advanced (rxLevelDb, txLevelDb), no restart.
   import { untrack } from 'svelte';
@@ -7,7 +7,8 @@
   import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { audioBody } from '../../lib/audio';
-  import { DIRECTIONS, FIXED_LEVEL_HINT, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, clearOverride, clearedText, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, parrotAvailable, parseCleared, replacementText, restoreOverride, speechLevelText, targetText, withOffsets } from '../../lib/audiolevels';
+  import { DIRECTIONS, FIXED_LEVEL_HINT, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, clearOverride, clearedText, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, parrotAvailable, parseCleared, replacementText, restoreOverride, targetText, transmissionText, withOffsets } from '../../lib/audiolevels';
+  import GuidedTune from './GuidedTune.svelte';
   import type { Cleared, Direction, Offsets } from '../../lib/audiolevels';
   import { barPercent, isHot } from '../../lib/levels';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
@@ -18,7 +19,7 @@
   const dirty = $derived(!!saved && offsetsDirty(saved.advanced, edit));
   const present = $derived(app.node?.radio.present ?? false);
   const lastRx = $derived(inp?.lastRx ?? app.node?.radio.lastRx);
-  const speech = $derived(speechLevelText(lastRx));
+  const speech = $derived(transmissionText(lastRx));
 
   function fill(s: Station) { saved = s; edit = offsetsOf(s.advanced); }
   async function load() { try { fill(await api.station()); } catch (e) { toastError(e); } }
@@ -70,7 +71,7 @@
 
 <section class="card space-y-4 p-4" aria-label="Audio Tuning">
   <h2 class="text-base font-semibold">Audio Tuning</h2>
-  <p class="text-sm text-muted" data-testid="at-intro">Two level controls and the speech level of your last transmission. The node picks a level for each mode; these move it quieter or louder. A guided test is coming later.</p>
+  <p class="text-sm text-muted" data-testid="at-intro">The guided test measures your voice on every network and sets the levels for you. Below it, two sliders let you adjust by hand. The node picks a level for each mode; the sliders move it quieter or louder.</p>
   {#if link}
     <div class="flex flex-wrap items-center gap-2 rounded border border-warn p-2" data-testid="at-linked">
       <p class="min-w-0 flex-1 text-sm text-warn" role="status">{link}</p>
@@ -78,9 +79,12 @@
     </div>
   {/if}
 
+  {#if present}<GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load(); refreshNode(); }} />{/if}
+
   {#if !saved}
     <p class="text-sm text-muted">Loading…</p>
   {:else}
+    <h3 class="text-sm font-semibold">Manual adjustment</h3>
     <form class="space-y-5" onsubmit={save}>
       {#each DIRECTIONS as d (d.dir)}
         {@const notice = overrideNotice(saved.advanced, d.dir)}
@@ -98,7 +102,7 @@
                 <p class="text-sm text-warn" role="status">{notice}</p>
                 <p class="text-xs text-muted" data-testid="at-{d.dir}-replaced">{replacementText(saved.advanced, d.dir)}</p>
               </div>
-              <button type="button" class="btn btn-sm btn-accent-outline" disabled={clearing !== null || busy} onclick={() => useAutomatic(d.dir)}>{clearing === d.dir ? 'Clearing…' : 'Use automatic levels'}</button>
+              <button type="button" class="btn btn-sm btn-accent-outline" disabled={clearing !== null || busy} onclick={() => useAutomatic(d.dir)}>{clearing === d.dir ? 'Clearing…' : 'Use per-mode levels'}</button>
             </div>
           {:else}
             {#if cleared[d.dir] !== undefined}

@@ -1,14 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FIXED_LEVEL_HINT, automaticText, clearedText, linkedNotice, parrotAvailable, parseCleared, replacementText, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, withOffsets } from './audiolevels.ts';
+import { FIXED_LEVEL_HINT, automaticText, clearedText, linkedNotice, parrotAvailable, parseCleared, replacementText, restoreOverride, clearOverride, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideNotice, overrideTarget, speechLevelText, targetText, transmissionText, withOffsets } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
 
-test('offsets are whole numbers inside -6 to 6, 0 for anything else', () => {
+test('offsets are halves inside -6 to 6, 0 for anything else', () => {
   assert.equal(offsetOf(3), 3);
   assert.equal(offsetOf('-2'), -2);
-  assert.equal(offsetOf(2.6), 3);
+  assert.equal(offsetOf(2.6), 2.5);
+  assert.equal(offsetOf(-1.5), -1.5);
+  assert.equal(offsetOf(1.2), 1);
   assert.equal(offsetOf(99), 6);
   assert.equal(offsetOf(-99), -6);
   for (const v of [undefined, null, NaN, 'x', '']) assert.equal(offsetOf(v), 0);
@@ -19,6 +21,8 @@ test('offset text and word', () => {
   assert.equal(offsetText(0), '0 dB');
   assert.equal(offsetText(2), '+2 dB');
   assert.equal(offsetText(-3), '-3 dB');
+  assert.equal(offsetText(1.5), '+1.5 dB');
+  assert.equal(offsetText(-0.5), '-0.5 dB');
   assert.deepEqual([-1, 0, 1].map(offsetWord), ['Quieter', 'Normal', 'Louder']);
 });
 
@@ -72,8 +76,8 @@ test('dirty compares the offsets only', () => {
 });
 
 test('the replacement text lists what the node picks by mode', () => {
-  assert.equal(replacementText({ rxAgcTargetDb: -25 }, 'rx'), 'Your -25 dBFS is replaced by: -25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink.');
-  assert.equal(replacementText({ txAgcTargetDb: -20 }, 'tx'), 'Your -20 dBFS is replaced by: -25 in every mode.');
+  assert.equal(replacementText({ rxAgcTargetDb: -25 }, 'rx'), 'Your -25 dBFS is replaced by a level picked for each mode: -25 on BrandMeister, DMR, TGIF, YSF, NXDN, P25 and M17; -22 on ASL and EchoLink.');
+  assert.equal(replacementText({ txAgcTargetDb: -20 }, 'tx'), 'Your -20 dBFS is replaced by a level picked for each mode: -25 in every mode.');
   assert.equal(replacementText({}, 'rx'), '');
 });
 
@@ -107,4 +111,12 @@ test('the Parrot is available when the node lists it as ready', () => {
   assert.equal(parrotAvailable([{ name: 'echotest', configured: false }]), false);
   assert.equal(parrotAvailable([{ name: 'bm', configured: true }]), false);
   assert.equal(parrotAvailable(undefined), false);
+});
+
+test('the last transmission readout shows both levels', () => {
+  const rx = { at: '', durationMs: 4000, peakDb: -6, speechDb: -30, agcGainDb: 4, outDb: -26, agcAtMax: false, clipped: 0, p56Db: -29.6, p56OutDb: -25.8 };
+  assert.equal(transmissionText(rx), 'Into the node: -30 dBov · Sent to the network: -26 dBov');
+  assert.equal(transmissionText({ ...rx, p56OutDb: undefined }), 'Into the node: -30 dBov');
+  assert.equal(transmissionText({ ...rx, p56Db: -90 }), '');
+  assert.equal(transmissionText(undefined), '');
 });

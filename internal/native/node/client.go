@@ -288,6 +288,41 @@ func (c *Client) AutosetStatus(ctx context.Context) (AutosetStatus, error) {
 	return out, err
 }
 
+// TuneStatus returns the state of the guided audio test.
+func (c *Client) TuneStatus(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "status", nil)
+}
+
+// TuneStart starts the guided audio test.
+func (c *Client) TuneStart(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "start", nil)
+}
+
+// TuneCancel ends the guided audio test; the settings stay as they are.
+func (c *Client) TuneCancel(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "cancel", nil)
+}
+
+// TuneApply saves the levels and trims the test suggests.
+func (c *Client) TuneApply(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "apply", nil)
+}
+
+// TuneStep does one thing in the guided audio test.
+func (c *Client) TuneStep(ctx context.Context, a TuneAction) (TuneStatus, error) {
+	return c.tune(ctx, "step", &a)
+}
+
+func (c *Client) tune(ctx context.Context, action string, a *TuneAction) (TuneStatus, error) {
+	var out TuneStatus
+	args := map[string]any{"action": action}
+	if a != nil {
+		args["step"] = a
+	}
+	err := c.Call(ctx, OpTune, args, &out)
+	return out, err
+}
+
 // RadioInfo describes the radio interface: the preset, the pins, the
 // detected chip and the presets to choose from.
 func (c *Client) RadioInfo(ctx context.Context) (RadioDetail, error) {

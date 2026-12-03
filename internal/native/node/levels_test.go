@@ -162,8 +162,86 @@ func TestBridgeLevelsFollowPath(t *testing.T) {
 	c := &Config{}
 	c.Station.Advanced = Advanced{RxLevelDB: 2}
 	for path, want := range map[LevelPath]float64{PathVocoder: -23, PathAnalog: -20, PathEchoLink: -20} {
-		if l := bridgeLevels(paramsFor(c, false), path); l.FromRadioParams.TargetDb != want || l.ToRadioParams.TargetDb != -25 {
+		if l := bridgeLevels(paramsFor(c, false), path, ""); l.FromRadioParams.TargetDb != want || l.ToRadioParams.TargetDb != -25 {
 			t.Errorf("%s: levels %+v", path, l)
 		}
+	}
+}
+
+func TestLevelTrimTargets(t *testing.T) {
+	a := Advanced{RxLevelDB: 1, LevelTrimDB: map[string]float64{CodecAMBE: 3, CodecULaw: -2}}
+	// The trim is added to the path's target and the level offset, per codec.
+	if l := a.LevelsFor(PathVocoder, CodecAMBE); l.RxTargetDb != -25+1+3 || l.RxTrimDb != 3 {
+		t.Errorf("AMBE %+v", l)
+	}
+	if l := a.LevelsFor(PathVocoder, CodecIMBE); l.RxTargetDb != -24 || l.RxTrimDb != 0 {
+		t.Errorf("IMBE has no trim: %+v", l)
+	}
+	if l := a.LevelsFor(PathAnalog, CodecULaw); l.RxTargetDb != -22+1-2 {
+		t.Errorf("ulaw %+v", l)
+	}
+	if l := a.Levels(PathVocoder); l.RxTargetDb != -24 {
+		t.Errorf("no codec: %+v", l)
+	}
+	rx, _, _, _ := a.AGCFor(PathVocoder, CodecAMBE)
+	if rx.TargetDb != -21 {
+		t.Errorf("AGC target %v", rx.TargetDb)
+	}
+	// A target set on the Audio tab wins, trim and all.
+	a.RxAGCTarget = -18
+	if l := a.LevelsFor(PathVocoder, CodecAMBE); l.RxTargetDb != -18 || l.RxTrimDb != 0 || !l.RxOverride {
+		t.Errorf("override %+v", l)
+	}
+	// The sum stays inside the AGC's range.
+	a = Advanced{RxLevelDB: 6, LevelTrimDB: map[string]float64{CodecULaw: 6}}
+	if l := a.LevelsFor(PathAnalog, CodecULaw); l.RxTargetDb != -10 {
+		t.Errorf("%+v", l)
+	}
+}
+
+func TestCodecFor(t *testing.T) {
+	for name, want := range map[string]string{mode.BM: CodecAMBE, mode.YSF: CodecAMBE, mode.NXDN: CodecAMBE,
+		mode.P25: CodecIMBE, mode.M17: CodecCodec2, mode.EchoLink: CodecGSM, mode.AllStar: CodecULaw, "": ""} {
+		if got := CodecFor(name, ""); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+	if CodecFor(mode.EchoTest, "ambe") != CodecAMBE || CodecFor(mode.EchoTest, "plain") != "" {
+		t.Error("the Parrot follows its codec setting")
+	}
+}
+
+func TestLevelTrimValidation(t *testing.T) {
+	for name, tc := range map[string]struct {
+		trim map[string]float64
+		ok   bool
+	}{
+		"empty":         {nil, true},
+		"in range":      {map[string]float64{CodecAMBE: 6, CodecGSM: -6, CodecULaw: 1.5}, true},
+		"too high":      {map[string]float64{CodecAMBE: 6.5}, false},
+		"too low":       {map[string]float64{CodecCodec2: -7}, false},
+		"unknown codec": {map[string]float64{"plain": 1}, false},
+		"NaN":           {map[string]float64{CodecAMBE: math.NaN()}, false},
+	} {
+		c := quietConfig()
+		c.Station.Advanced.LevelTrimDB = tc.trim
+		c.Modes = nil
+		err := c.Validate()
+		if (err == nil) != tc.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Trims that do nothing are not kept, and the key is left out of the file.
+	c := quietConfig()
+	c.Station.Advanced.LevelTrimDB = map[string]float64{CodecAMBE: 0}
+	c.Normalize()
+	b, err := json.Marshal(c.Station.Advanced)
+	if err != nil || strings.Contains(string(b), "levelTrimDb") {
+		t.Errorf("empty trim written: %s %v", b, err)
+	}
+	c.Station.Advanced.LevelTrimDB = map[string]float64{CodecAMBE: 1.5}
+	b, _ = json.Marshal(c.Station.Advanced)
+	if !strings.Contains(string(b), `"levelTrimDb":{"ambe":1.5}`) {
+		t.Errorf("trim not written: %s", b)
 	}
 }

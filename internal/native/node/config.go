@@ -4,10 +4,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,6 +267,13 @@ type Advanced struct {
 	// overrides the pick and its offset.
 	RxLevelDB float64 `json:"rxLevelDb,omitempty"`
 	TxLevelDB float64 `json:"txLevelDb,omitempty"`
+	// LevelTrimDB is the per-codec correction the guided audio test finds
+	// (Audio Tuning): dB added to the radio to network AGC target of the
+	// paths that use the codec (ambe, imbe, codec2, gsm, ulaw), -6 to 6, so
+	// that what is sent after the codec reaches the path's target. Not set
+	// by hand; empty when the test was not run. Ignored in a direction whose
+	// target is set on the Audio tab (rxAgcTargetDb).
+	LevelTrimDB map[string]float64 `json:"levelTrimDb,omitempty"`
 	// RxGainDB (radio to network) and TxGainDB (network to radio) are static
 	// gains, -20 to 20 dB, applied before the AGC.
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
@@ -429,11 +438,17 @@ func (a *Advanced) UnmarshalJSON(b []byte) error {
 // AGC returns the AGC parameters of each direction on path and which AGCs
 // are on: rx is radio to network (RadioAGC), tx network to radio (ModeAGC).
 func (a Advanced) AGC(path LevelPath) (rx, tx audio.AGCParams, modeOn, radioOn bool) {
+	return a.AGCFor(path, "")
+}
+
+// AGCFor is AGC for the path of a mode that uses codec ("" for none): the
+// radio to network target also takes the codec's level trim.
+func (a Advanced) AGCFor(path LevelPath, codec string) (rx, tx audio.AGCParams, modeOn, radioOn bool) {
 	max := a.AGCMax
 	if max == 0 {
 		max = DefaultAGCMaxDb
 	}
-	l := a.Levels(path)
+	l := a.LevelsFor(path, codec)
 	rx = audio.AGCParams{TargetDb: l.RxTargetDb, MaxGainDb: max}.Clamp()
 	tx = audio.AGCParams{TargetDb: l.TxTargetDb, MaxGainDb: max}.Clamp()
 	return rx, tx, on(a.ModeAGC, true), on(a.RadioAGC, true)
@@ -544,6 +559,7 @@ func (c *Config) Normalize() {
 		r.MMDVM.LegacySlot1, r.MMDVM.LegacySlot2 = nil, nil
 	}
 	c.Station.Display.normalize()
+	c.Station.Advanced.normalizeTrim()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
 	// an older nodespot can still load the file.
 	r.SA818Port = sa818.NormalizePortChoice(r.SA818Port)
@@ -641,6 +657,15 @@ func (c *Config) Validate() error {
 	for name, v := range map[string]float64{"your radio on the network": a.RxLevelDB, "the network on your radio": a.TxLevelDB} {
 		if math.IsNaN(v) || v < -MaxLevelOffsetDb || v > MaxLevelOffsetDb {
 			errs = append(errs, fmt.Errorf("audio: level of %s must be -%d to %d dB", name, MaxLevelOffsetDb, MaxLevelOffsetDb))
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(a.LevelTrimDB)) {
+		v := a.LevelTrimDB[k]
+		switch {
+		case !slices.Contains(TrimCodecs, k):
+			errs = append(errs, fmt.Errorf("audio: level trim for %q: the codec must be one of %s", k, strings.Join(TrimCodecs, ", ")))
+		case math.IsNaN(v) || v < -MaxTrimDb || v > MaxTrimDb:
+			errs = append(errs, fmt.Errorf("audio: level trim for %s must be -%d to %d dB", k, MaxTrimDb, MaxTrimDb))
 		}
 	}
 	if a.AGCMax < 0 || a.AGCMax > audio.MaxGainLimitDb {
