@@ -1,11 +1,26 @@
 <script lang="ts">
   // The "Radio level check" card of the Audio Tuning page, shown instead of the guided test when the radio is a DMR radio on a hat. The node decodes the radio's
   // frames only to measure them (nothing is changed or forwarded), so the advice is about the radio's own mic gain.
-  import { HAT_EXPERIMENT_NOTE, HAT_NOTE, HAT_OTHERS_TITLE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, gapSummaryText, levelsText, otherWho, otherText, resultText, shortText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_EXPERIMENT_NOTE, HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_NOTE, HAT_OTHERS_TITLE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, gapSummaryText, leveledText, levelsText, otherWho, otherText, resultText, shortText, targetText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
+  import { api } from '../../lib/api';
+  import { levelerBody } from '../../lib/mmdvm';
+  import { stationBody } from '../../lib/station';
+  import { refreshNode } from '../../lib/store.svelte';
+  import { toast, toastError } from '../../lib/toast.svelte';
   import type { HatLevel, RxSummary } from '../../lib/types';
 
-  let { hat, lastRx, receiving }: { hat: HatLevel; lastRx?: RxSummary; receiving: boolean } = $props();
+  let { hat, lastRx, receiving, onchange }: { hat: HatLevel; lastRx?: RxSummary; receiving: boolean; onchange?: () => void } = $props();
+  // The leveler is saved on its own, over the station as stored now, and applies from the next call.
+  let busy = $state(false);
+  async function toggleLeveler(ev: Event) {
+    const on = (ev.currentTarget as HTMLInputElement).checked;
+    busy = true;
+    try {
+      await api.saveStation(stationBody(levelerBody(await api.station(), on), false));
+      await refreshNode(); onchange?.(); toast(on ? 'DMR leveler on' : 'DMR leveler off');
+    } catch (e) { toastError(e); (ev.currentTarget as HTMLInputElement).checked = hat.levelerOn; } finally { busy = false; }
+  }
   const latest = $derived(hat.history[0]);
   const short = $derived(tooShort(hat, lastRx));
   const tone = (v: string) => (v === 'ok' ? 'text-ok' : 'text-warn');
@@ -29,8 +44,12 @@
       <p class="text-xs text-muted tabular-nums">{resultText(latest)}.</p>
     </div>
   {:else}
-    <p class="text-xs text-muted tabular-nums" data-testid="hat-ref">{otherText(hat)}</p>
+    <p class="text-xs text-muted tabular-nums" data-testid="hat-ref">{[targetText(hat), otherText(hat)].filter(Boolean).join(' \u00b7 ')}</p>
   {/if}
+  <div class="space-y-1" data-testid="hat-leveler">
+    <label class="flex items-center gap-2 text-sm"><input type="checkbox" checked={hat.levelerOn} disabled={busy} onchange={toggleLeveler} data-testid="hat-leveler-toggle" />{HAT_LEVELER_LABEL}</label>
+    <p class="text-xs text-muted">{HAT_LEVELER_HELP}</p>
+  </div>
   {#if hat.history.length > 1}
     <div data-testid="hat-history">
       <p class="text-xs text-muted">Recent transmissions</p>
@@ -54,7 +73,7 @@
           {#each others as o (o.at + o.srcId)}
             <li class="tabular-nums">
               <div class="flex flex-wrap justify-between gap-x-3"><span>{otherWho(o)}</span><span>{Math.round(o.p56Db)} dBov</span></div>
-              <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>{ago(o.at)}</span><span>{framesText(o)}</span></div>
+              <div class="flex flex-wrap justify-between gap-x-3 text-xs text-muted"><span>{ago(o.at)}{#if leveledText(o)} · <span data-testid="hat-leveled">{leveledText(o)}</span>{/if}</span><span>{framesText(o)}</span></div>
             </li>
           {/each}
         </ul>

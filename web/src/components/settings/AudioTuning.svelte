@@ -80,7 +80,7 @@
     </div>
   {/if}
 
-  {#if inp?.hat}<HatLevelCard hat={inp.hat} {lastRx} {receiving} />{:else if present}<GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load(); refreshNode(); }} />{/if}
+  {#if inp?.hat}<HatLevelCard hat={inp.hat} {lastRx} {receiving} onchange={poll} />{:else if present}<GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load(); refreshNode(); }} />{/if}
 
   {#if !saved}
     <p class="text-sm text-muted">Loading…</p>

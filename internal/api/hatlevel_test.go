@@ -68,13 +68,12 @@ func TestRadioInputHat(t *testing.T) {
 			P56OutDb float64
 		}
 		Hat *struct {
-			TargetDb   float64
-			RefDb      float64
-			RefCalls   int
-			RefReady   bool
-			RefDefault bool
-			OkDb       float64
-			History    []struct {
+			TargetDb    float64
+			OthersDb    float64
+			OthersCalls int
+			LevelerOn   bool
+			OkDb        float64
+			History     []struct {
 				Verdict string
 				DeltaDb float64
 			}
@@ -84,8 +83,8 @@ func TestRadioInputHat(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 || l.Hat == nil || len(l.Hat.History) != 0 || l.LastRx != nil {
 		t.Fatalf("before: %d %+v", c, l)
 	}
-	if h := l.Hat; h.TargetDb != -38 || h.RefDb != -38 || h.RefCalls != 0 || h.RefReady || !h.RefDefault {
-		t.Fatalf("before: reference %+v", h)
+	if h := l.Hat; h.TargetDb != -38 || h.OthersDb != 0 || h.OthersCalls != 0 || h.LevelerOn {
+		t.Fatalf("before: target %+v", h)
 	}
 	for call := uint64(1); call <= 3; call++ {
 		for i := range 150 {
@@ -111,8 +110,8 @@ func TestRadioInputHat(t *testing.T) {
 	if h := l.Hat.History[0]; h.Verdict != "hot" || h.DeltaDb < 3 {
 		t.Errorf("result %+v", h)
 	}
-	// Three calls of other stations (the same loud audio) make the reference
-	// ready, and the radio is then judged against it.
+	// Three calls of other stations (the same loud audio) give a median for
+	// comparison; the target stays fixed.
 	for call := uint64(11); call <= 13; call++ {
 		for i := range 150 {
 			r.sendNet(rf.NetTapEvent{Slot: 2, Call: call, SrcID: 111, RadioID: 999, Frame: [7]byte{byte(i >> 8), byte(i)}})
@@ -122,12 +121,12 @@ func TestRadioInputHat(t *testing.T) {
 		}
 		r.sendNet(rf.NetTapEvent{Slot: 2, Call: call, SrcID: 111, RadioID: 999, End: true})
 	}
-	for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && (l.Hat == nil || !l.Hat.RefReady); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(10 * time.Second); time.Now().Before(end) && (l.Hat == nil || l.Hat.OthersCalls != 3); time.Sleep(20 * time.Millisecond) {
 		l.Hat = nil
 		e.do("admin", "GET", "/api/radio/input", nil, &l)
 	}
-	if h := l.Hat; h == nil || !h.RefReady || h.RefDefault || h.RefCalls != 3 || h.TargetDb != h.RefDb || math.Abs(h.RefDb+21.2) > 1 {
-		t.Errorf("reference after three calls: %+v", h)
+	if h := l.Hat; h == nil || h.OthersCalls != 3 || h.TargetDb != -38 || math.Abs(h.OthersDb+21.2) > 1 {
+		t.Errorf("others after three calls: %+v", h)
 	}
 	if l.LastRx == nil || l.LastRx.Source != "dmr" || l.LastRx.P56OutDb != l.LastRx.P56Db {
 		t.Errorf("lastRx %+v", l.LastRx)

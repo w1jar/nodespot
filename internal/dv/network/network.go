@@ -30,6 +30,10 @@ type VoiceFrame struct {
 	// the bridge sets it to the network's Codec().
 	Codec Codec
 	Data  []byte // 7 (AMBE), 11 (IMBE) or 8 (Codec2) bytes, as Codec says
+	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 only) to change
+	// the frame's level by this many dB on top of its own receive level:
+	// positive raises, negative lowers, 0 leaves it. Others ignore it.
+	GainDb float64
 }
 
 // CallHeader starts a call.

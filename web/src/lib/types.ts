@@ -87,16 +87,18 @@ export interface HatResult extends HatGain { at: string; p56Db: number; speechSe
 /** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
 export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number }
 /** EXPERIMENTAL: one measured call of another station on a DMR network. */
-export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number }
+export interface HatOther extends HatGain { at: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the DMR leveler applied to the call, dB (0 when off, within the deadband, or too short). */ levelDb?: number }
 /** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }
 /** The radio level check of a hat (input level, hat). History is newest first; vocoder is "down" while the software AMBE vocoder is not answering. */
 export interface HatLevel {
-  /** What the radio is judged against: refDb. */
+  /** The fixed P.56 level (dBov, -38) the radio is judged against and the leveler aims at. */
   targetDb: number;
-  /** The median P.56 level (dBov) of the last calls from other stations on DMR networks, or the node's estimate (-40) until refReady. */
-  refDb: number; refCalls: number; refReady: boolean; /** True while the estimate is used. */ refDefault: boolean;
+  /** For comparison only: the median P.56 level (dBov) of the last calls from other stations on DMR networks, and how many calls it covers (0 calls: no median). It drives no advice or gain. */
+  othersDb: number; othersCalls: number;
+  /** The DMR leveler is on (mmdvm.levelerOn). */
+  levelerOn: boolean;
   okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
   /** EXPERIMENTAL: the last 10 calls of other stations, newest first, and the gap statistics. Absent on an older node. */
   others?: HatOther[]; gapStats?: HatGapSummary }
@@ -324,6 +326,8 @@ export interface MMDVMConfig {
   p25Nac?: number; nxdnRan?: number;
   /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
   voiceLevelDb?: number;
+  /** The DMR leveler: evens out the network calls sent to the hat (default off). Applied live, from the next call. */
+  levelerOn?: boolean;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

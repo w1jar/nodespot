@@ -146,3 +146,80 @@ func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
 		}
 	}
 }
+
+// netLevelCall plays a network call of n frames to slot 2 and returns the
+// GainDb of every frame the radio was given.
+func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
+	m := h.m[1]
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call,
+		Header: network.CallHeader{Call: call, Src: "N0CALL", SrcID: src, TG: tg}}
+	for i := range n {
+		m.frame(call, i)
+	}
+	recv(h.t, h.r.starts, "StartTX")
+	gains := make([]float64, n)
+	for i := range gains {
+		gains[i] = recv(h.t, h.r.writes, "WriteVoice").GainDb
+	}
+	m.end(call)
+	h.sync()
+	return gains
+}
+
+// The leveler is asked once, after LevelFrames frames, and its answer applies
+// from then to the end of the call; the frames before it go out untouched.
+func TestLevelerLatchesAfterLevelFrames(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.BM
+	var asked []LevelRequest
+	h.e.SetNetTap(func(NetTapEvent) {})
+	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return 6 }) // runs in the loop
+	gains := h.netLevelCall(30, 91, LevelFrames+15)
+	if len(asked) != 1 || asked[0].Slot != 2 || asked[0].Call != 30 || asked[0].SrcID != src || asked[0].TG != 91 {
+		t.Fatalf("leveler asked %+v", asked)
+	}
+	for i, g := range gains {
+		want := 0.0
+		if i >= LevelFrames-1 {
+			want = 6
+		}
+		if g != want {
+			t.Errorf("frame %d: GainDb %v, want %v", i, g, want)
+		}
+	}
+	// The next call starts over: untouched until its own decision.
+	h.clk.add(5 * time.Second)
+	h.tick()
+	if g := h.netLevelCall(31, 91, LevelFrames-5); len(asked) != 1 {
+		t.Errorf("a short call was asked: %+v", asked)
+	} else {
+		for i, v := range g {
+			if v != 0 {
+				t.Errorf("short call frame %d: GainDb %v", i, v)
+			}
+		}
+	}
+}
+
+// Calls the net tap skips are never leveled.
+func TestLevelerSkipsWhatTheTapSkips(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		mode string
+		tg   uint32
+	}{{"echo talkgroup", mode.BM, EchoTG}, {"bridge (ASL)", mode.AllStar, 91}, {"parrot", mode.EchoTest, 91}} {
+		h := start(t, 2, Config{})
+		h.m[1].name = c.mode
+		n := 0
+		h.e.SetNetTap(func(NetTapEvent) {})
+		h.e.SetLeveler(func(LevelRequest) float64 { n++; return 6 })
+		for i, g := range h.netLevelCall(32, c.tg, LevelFrames+5) {
+			if g != 0 {
+				t.Errorf("%s: frame %d GainDb %v", c.name, i, g)
+			}
+		}
+		if n != 0 {
+			t.Errorf("%s: leveler asked %d times", c.name, n)
+		}
+	}
+}

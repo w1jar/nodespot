@@ -298,3 +298,84 @@ func TestGainMeterOnlySilence(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// shiftedReading runs frames of random gain indices in lo..hi through g and
+// returns the meter reading (active power, dB) of the original and the result.
+func shiftedReading(g *GainAdjuster, seed int64, n, lo, hi int) (orig, out float64) {
+	r := rand.New(rand.NewSource(seed))
+	var mo, mn GainMeter
+	b2 := (lo + hi) / 2
+	for i := 0; i < n; i++ {
+		b2 = min(hi, max(lo, b2+r.Intn(5)-2))
+		f := gainFrame(r, 30+r.Intn(60), b2)
+		mo.Add(f)
+		mn.Add(g.Adjust(f))
+	}
+	return mo.Result().FramesPowDb, mn.Result().FramesPowDb
+}
+
+func TestGainShiftBoost(t *testing.T) {
+	for _, db := range []float64{3, 6, 9} {
+		o, n := shiftedReading(NewGainShift(db), 11, 2000, 6, 20)
+		if d := n - o; math.Abs(d-db) > 1 {
+			t.Errorf("+%v dB raised the reading by %.2f dB", db, d)
+		}
+	}
+	for _, db := range []float64{-3, -9} {
+		o, n := shiftedReading(NewGainShift(db), 12, 2000, 12, 28)
+		if d := n - o; math.Abs(d-db) > 1 {
+			t.Errorf("%v dB moved the reading by %.2f dB", db, d)
+		}
+	}
+	// Limited by the top of the table: frames already near it cannot be
+	// raised by the full amount, and never lowered.
+	o, n := shiftedReading(NewGainShift(12), 13, 2000, 28, 31)
+	if d := n - o; d >= 12-1 || d < -0.5 {
+		t.Errorf("+12 dB near the table's top moved the reading by %.2f dB", d)
+	}
+}
+
+func TestGainShiftZeroAndBadValuesPass(t *testing.T) {
+	r := rand.New(rand.NewSource(3))
+	for _, g := range []*GainAdjuster{NewGainShift(0), NewGainShift(math.NaN()), NewGainShift(math.Inf(1))} {
+		for i := 0; i < 50; i++ {
+			f := gainFrame(r, 50, 5+r.Intn(25))
+			if g.Adjust(f) != f {
+				t.Fatal("a zero shift changed a frame")
+			}
+		}
+	}
+}
+
+// Changing the shift mid-call moves the level to the new one at once, with
+// no step beyond the change, and back to 0 returns frames to the original.
+func TestGainShiftMidCall(t *testing.T) {
+	r := rand.New(rand.NewSource(21))
+	g := NewGainShift(0)
+	var gOrig, gMod float64
+	step := func(shift float64, n int) (mean float64) {
+		g.SetShift(shift)
+		for i := 0; i < n; i++ {
+			b2 := 10 + r.Intn(8)
+			out := g.Adjust(gainFrame(r, 60, b2))
+			gOrig = ambeDg[b2] + 0.5*gOrig
+			gMod = ambeDg[ambeIndex(out, ambeB2Bits[:])] + 0.5*gMod
+			if i >= 4 {
+				mean += (gMod - gOrig) * db6 / float64(n-4)
+			}
+		}
+		return mean
+	}
+	if m := step(0, 20); math.Abs(m) > 0.01 {
+		t.Errorf("no shift: offset %.2f dB", m)
+	}
+	if m := step(6, 40); math.Abs(m-6) > 1 {
+		t.Errorf("+6: offset %.2f dB", m)
+	}
+	if m := step(-6, 40); math.Abs(m+6) > 1 {
+		t.Errorf("-6: offset %.2f dB", m)
+	}
+	if m := step(0, 40); math.Abs(m) > 1 {
+		t.Errorf("back to 0: offset %.2f dB", m)
+	}
+}

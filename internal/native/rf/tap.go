@@ -1,6 +1,8 @@
 package rf
 
 import (
+	"math"
+
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -84,5 +86,60 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	s.netTapOn = false
 	if e.netTap != nil {
 		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc, End: true})
+	}
+}
+
+// LevelFrames is how many voice frames of a tapped network call the endpoint
+// passes unchanged and measures (0.5 s) before it asks the leveler for the
+// call's correction.
+const LevelFrames = 25
+
+// LevelRequest asks the leveler for the correction of one network call: what
+// the endpoint read from the call's first LevelFrames frames.
+type LevelRequest struct {
+	Slot  int
+	Call  uint64 // the mode's call id
+	SrcID uint32
+	TG    uint32
+	// ActivePowDb is the power mean of the call's voice frames so far on the
+	// gain index scale (dmr.GainReading.FramesPowDb), dB.
+	ActivePowDb float64
+}
+
+// SetLeveler sets f to decide the level correction of the calls the net tap
+// sees (the same calls: never the echo talkgroup, a parrot, the Bridge or
+// the radio's own ID). The first LevelFrames frames of a call go out as they
+// are; f then gets the reading and returns a correction in dB (positive
+// raises, 0 leaves the call), which applies to the rest of the call through
+// network.VoiceFrame.GainDb. A call with no voice frame to read is not
+// asked. f runs in the endpoint's loop with its lock held: it must return at
+// once, never block and never call the endpoint. A nil f removes the leveler.
+func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
+	e.mu.Lock()
+	e.leveler = f
+	e.mu.Unlock()
+}
+
+// levelFrame feeds one frame of the slot's tapped network call to its level
+// meter and, at LevelFrames, latches the correction.
+func (e *Endpoint) levelFrame(s *slot, data []byte) {
+	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
+		return
+	}
+	if s.lvlMeter == nil {
+		s.lvlMeter = &dmr.GainMeter{}
+	}
+	s.lvlMeter.Add(dmr.AMBE(data))
+	if s.lvlFrames++; s.lvlFrames < LevelFrames {
+		return
+	}
+	r := s.lvlMeter.Result()
+	s.lvlMeter, s.lvlDone = nil, true
+	if r.ActiveFrames == 0 {
+		return
+	}
+	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, ActivePowDb: r.FramesPowDb})
+	if !math.IsNaN(db) && !math.IsInf(db, 0) {
+		s.levelDb = db
 	}
 }

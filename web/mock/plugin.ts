@@ -228,8 +228,9 @@ const levelsNow = () => {
     rxOverride: oldRx !== 0, txOverride: oldTx !== 0,
   };
 };
-// MOCK_HAT: a quiet DMR radio on a hat. The node judges each transmission against the median level of other stations' calls (here -38 dBov
-// from 7 calls; until 3 calls are heard it is the estimate, refDefault), 3 dB either way is fine.
+// MOCK_HAT: a quiet DMR radio on a hat. The node judges each transmission against the fixed target (-38 dBov), 3 dB either way is fine.
+// Other stations' median (here -37.9 dBov from 7 calls) is only shown for comparison. With the leveler on (station.radio.mmdvm.levelerOn)
+// the calls of other stations show how much each was raised or lowered.
 const HAT_REF = -38;
 // EXPERIMENT: the gain index reading (no decoding) beside P.56. The gap is about +3 dB with a standard deviation of 1 (fixed offsets here).
 const gainOf = (p56Db: number, gapDb: number) => ({ framesDb: +(p56Db - gapDb - 2.4).toFixed(1), activeDb: +(p56Db - gapDb - 0.6).toFixed(1), activePowDb: +(p56Db - gapDb).toFixed(1), gapDb });
@@ -238,8 +239,12 @@ const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => (
   verdict: p56Db - HAT_REF > 3 ? 'hot' : p56Db - HAT_REF < -3 ? 'quiet' : 'ok',
   ...gainOf(p56Db, [3.4, 2.1, 3.9, 2.7, 3.0][i]),
 }));
+const levelerOn = () => !!(station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn;
+const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(9, Math.max(-24, d)).toFixed(1); };
 const hatOthers = () => [-36.8, -39.5, -37.9, -41.2, -38.3, -35.6, -40.1, -38.8, -37.1, -39.9].map((p56Db, i) => ({
   at: iso(now() - (90e3 + i * 170e3)), srcId: 1234567 + i * 11, tg: 91 + (i % 8), p56Db, speechSec: [6.2, 3.8, 9.5, 2.4, 5.0, 7.7, 4.1, 3.3, 12.0, 2.9][i],
+  // levelDb: what the leveler did (0 with it off or inside the 3 dB deadband), toward -38 and limited to -24..+9.
+  levelDb: levelerOn() ? levelFor(p56Db) : 0,
   ...gainOf(p56Db, [3.8, 2.4, 3.1, 4.2, 2.0, 3.5, 2.8, 3.3, 1.9, 3.6][i]),
 }));
 const hatGapStats = { own: { n: 5, meanDb: 3.0, sdDb: 0.7, minDb: 2.1, maxDb: 3.9 }, others: { n: 10, meanDb: 3.1, sdDb: 0.8, minDb: 1.9, maxDb: 4.2 }, all: { n: 15, meanDb: 3.1, sdDb: 0.8, minDb: 1.9, maxDb: 4.2 } };
@@ -249,7 +254,7 @@ const inputLevel = () => {
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, refDb: HAT_REF, refCalls: 7, refReady: true, refDefault: false, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;

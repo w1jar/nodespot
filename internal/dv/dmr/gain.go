@@ -43,11 +43,17 @@ func ambeIndex(f AMBE, pos []int) int {
 	return v
 }
 
-// GainAdjuster lowers the level of the AMBE+2 frames of one call. It keeps
-// state across frames, so use one per call and feed it every frame in order.
-// The zero value (and NewGainAdjuster(0)) passes frames through unchanged.
+// GainAdjuster changes the level of the AMBE+2 frames of one call, lower or
+// higher. It keeps state across frames, so use one per call and feed it every
+// frame in order. The zero value (and NewGainAdjuster(0), NewGainShift(0))
+// passes frames through unchanged. It tracks the decoder's gamma from the
+// first frame on even with no shift, so the shift can change mid-call
+// (SetShift) and the rewritten stream follows smoothly: the closed loop pulls
+// the modified gamma to the new target through the decoder's own recursion.
+// Raising is limited by the top of the AmbeDg table: a loud frame cannot be
+// made louder than index 31 allows.
 type GainAdjuster struct {
-	atten       float64 // attenuation in gamma units, >= 0
+	shift       float64 // level change in gamma units: negative is quieter
 	gOrig, gMod float64
 }
 
@@ -57,7 +63,27 @@ func NewGainAdjuster(db int) *GainAdjuster {
 	if db >= 0 {
 		return &GainAdjuster{}
 	}
-	return &GainAdjuster{atten: -float64(db) / db6}
+	return &GainAdjuster{shift: float64(db) / db6}
+}
+
+// NewGainShift returns an adjuster that changes the level by db decibels:
+// negative lowers, positive raises, 0 and NaN leave frames unchanged.
+func NewGainShift(db float64) *GainAdjuster {
+	g := &GainAdjuster{}
+	g.SetShift(db)
+	return g
+}
+
+// SetShift changes the level change to db decibels (either sign) for the
+// frames that follow.
+func (g *GainAdjuster) SetShift(db float64) {
+	if g == nil {
+		return
+	}
+	if math.IsNaN(db) || math.IsInf(db, 0) {
+		db = 0
+	}
+	g.shift = db / db6
 }
 
 // Adjust returns f with its gain index rewritten. Erasure (pitch 120 to 123)
@@ -65,15 +91,20 @@ func NewGainAdjuster(db int) *GainAdjuster {
 // tracked state; silence frames (124, 125) carry a normal gain field and are
 // adjusted. Only the five gain bits can differ from f.
 func (g *GainAdjuster) Adjust(f AMBE) AMBE {
-	if g == nil || g.atten == 0 {
+	if g == nil {
 		return f
 	}
 	if b0 := ambeIndex(f, ambeB0Bits[:]); (b0 >= 120 && b0 <= 123) || b0 >= 126 {
 		return f
 	}
 	b2 := ambeIndex(f, ambeB2Bits[:])
+	inSync := g.gMod == g.gOrig // the receiver's gamma follows the original's
 	g.gOrig = ambeDg[b2] + 0.5*g.gOrig
-	target := g.gOrig - g.atten
+	if g.shift == 0 && inSync {
+		g.gMod = g.gOrig // the frame goes out as it is
+		return f
+	}
+	target := g.gOrig + g.shift
 	best, bestErr := 0, math.Inf(1)
 	for i, dg := range ambeDg {
 		if e := math.Abs(dg + 0.5*g.gMod - target); e < bestErr {

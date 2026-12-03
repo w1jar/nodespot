@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -152,4 +152,21 @@ test('hat modes: saved experimental settings round-trip', () => {
   assert.match(mmdvmError({ ...f, p25Nac: 4096 }), /NAC/);
   assert.match(mmdvmError({ ...f, nxdnRan: 64 }), /RAN/);
   assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
+});
+
+test('saving only the DMR leveler', () => {
+  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: true };
+  assert.deepEqual(withLeveler(stored, true), stored);
+  const off = withLeveler(stored, false);
+  assert.equal('levelerOn' in off, false);
+  assert.deepEqual(off, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  assert.deepEqual(withLeveler(undefined, true), { levelerOn: true });
+  assert.deepEqual(withLeveler(undefined, false), {});
+  assert.equal(stored.levelerOn, true); // the input is not changed
+  const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: { ...stored, levelerOn: undefined } }, advanced: {}, id: {} } as unknown as Station;
+  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: true });
+  // The settings form keeps it.
+  assert.equal(mmdvmForm({ levelerOn: true }).levelerOn, true);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), { levelerOn: true });
+  assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
 });

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -68,10 +69,13 @@ type tapRF struct {
 	mu    sync.Mutex
 	tap   func(rf.TapEvent)
 	ntap  func(rf.NetTapEvent)
+	lvl   func(rf.LevelRequest) float64
 	meter *hatMeter
 	b4    byte // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
 	tg    uint32
 }
+
+func (r *tapRF) SetLeveler(f func(rf.LevelRequest) float64) { r.mu.Lock(); r.lvl = f; r.mu.Unlock() }
 
 func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
 
@@ -90,10 +94,10 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
 
-// refCallsN waits until the reference holds n calls.
-func refCallsN(t *testing.T, e *Engine, n int) {
+// othersCallsN waits until the others' median covers n calls.
+func othersCallsN(t *testing.T, e *Engine, n int) {
 	t.Helper()
-	hatWait(t, "reference calls", func() bool { return e.HatLevelNow().RefCalls == n })
+	hatWait(t, "other stations' calls", func() bool { return e.HatLevelNow().OthersCalls == n })
 }
 
 func (r *tapRF) SetTap(f func(rf.TapEvent)) { r.mu.Lock(); r.tap = f; r.mu.Unlock() }
@@ -200,7 +204,7 @@ func TestHatMeasureHot(t *testing.T) {
 		t.Errorf("status lastRx %+v", st.Radio.LastRx)
 	}
 	h := e.HatLevelNow()
-	if h.TargetDb != HatDefaultRefDb || h.RefDb != -38 || !h.RefDefault || h.RefReady || h.RefCalls != 0 || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
+	if h.TargetDb != HatDefaultRefDb || h.OthersDb != 0 || h.OthersCalls != 0 || h.LevelerOn || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
 		t.Errorf("hat %+v", h)
 	}
 	res := h.History[0]
@@ -254,52 +258,57 @@ func TestHatShortCall(t *testing.T) {
 	}
 }
 
-// Until three calls of other stations are heard the reference is the
-// provisional default; then it is their median, of the last HatRefN, and the
-// card judges against it. The Audio tab's target no longer matters.
-func TestHatReference(t *testing.T) {
+// The target is fixed at HatDefaultRefDb: the median of other stations (and
+// the Audio tab's target) is shown for comparison and judges nothing, even
+// with hot radios in it.
+func TestHatFixedTarget(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, func(c *Config) { c.Station.Advanced.RxAGCTarget = -30 })
-	if h := e.HatLevelNow(); h.RefDb != -38 || !h.RefDefault || h.RefReady || h.RefCalls != 0 || h.TargetDb != -38 {
+	if h := e.HatLevelNow(); h.OthersDb != 0 || h.OthersCalls != 0 || h.TargetDb != -38 {
 		t.Fatalf("start %+v", h)
 	}
-	r.netCall(1, 111, 999, 150, 5) // about -39
-	r.netCall(2, 112, 999, 150, 5)
-	refCallsN(t, e, 2)
-	if h := e.HatLevelNow(); !h.RefDefault || h.RefReady || h.RefDb != -38 {
-		t.Errorf("two calls: %+v", h)
-	}
-	r.netCall(3, 113, 999, 150, 20) // about -27
-	refCallsN(t, e, 3)
+	r.netCall(1, 111, 999, 150, 20) // about -27: hot radios
+	r.netCall(2, 112, 999, 150, 20)
+	r.netCall(3, 113, 999, 150, 5) // about -39
+	othersCallsN(t, e, 3)
 	h := e.HatLevelNow()
-	if !h.RefReady || h.RefDefault || h.RefCalls != 3 || math.Abs(h.RefDb-toneDb(500)) > 1 || h.TargetDb != h.RefDb {
-		t.Fatalf("three calls: %+v (median is the -39 call)", h)
+	if h.TargetDb != -38 || h.OthersCalls != 3 || math.Abs(h.OthersDb-toneDb(2000)) > 1 {
+		t.Fatalf("three calls: %+v (median is a -27 call, the target stays -38)", h)
 	}
-	// The radio is judged against it: a call as loud as the median is good.
-	r.call(10, 150, 5, true)
+	// A call as loud as the median is too loud against the fixed target.
+	r.call(10, 150, 20, true)
 	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
-	if res := e.HatLevelNow().History[0]; res.Verdict != HatOK || math.Abs(res.DeltaDb) > 1 {
+	if res := e.HatLevelNow().History[0]; res.Verdict != HatHot || math.Abs(res.DeltaDb-(toneDb(2000)+38)) > 1 {
+		t.Errorf("result %+v", res)
+	}
+	// And one near -38 is good, whatever the others did.
+	r.call(11, 150, 5, true)
+	hatWait(t, "a second result", func() bool { return hatHistoryLen(e) == 2 })
+	if res := e.HatLevelNow().History[0]; res.Verdict != HatOK {
 		t.Errorf("result %+v", res)
 	}
 }
 
-// refDb is the median (the mean of the middle two when even), ready from
-// HatRefMinCalls, the default before.
-func TestRefDb(t *testing.T) {
+// othersMedian is the median (the mean of the middle two when even), 0 with
+// none.
+func TestOthersMedian(t *testing.T) {
 	for _, c := range []struct {
 		in    []float64
 		want  float64
 		calls int
-		ready bool
 	}{
-		{nil, HatDefaultRefDb, 0, false},
-		{[]float64{-20, -30}, HatDefaultRefDb, 2, false},
-		{[]float64{-30, -20, -50}, -30, 3, true},
-		{[]float64{-30, -20, -50, -40}, -35, 4, true},
-		{[]float64{-30.04, -30.04, -30.04}, -30, 3, true},
+		{nil, 0, 0},
+		{[]float64{-20}, -20, 1},
+		{[]float64{-30, -20, -50}, -30, 3},
+		{[]float64{-30, -20, -50, -40}, -35, 4},
+		{[]float64{-30.04, -30.04, -30.04}, -30, 3},
 	} {
-		got, n, ready := refDb(c.in)
-		if got != c.want || n != c.calls || ready != c.ready {
-			t.Errorf("refDb(%v) = %v, %d, %v; want %v, %d, %v", c.in, got, n, ready, c.want, c.calls, c.ready)
+		in := append([]float64(nil), c.in...)
+		got, n := othersMedian(in)
+		if got != c.want || n != c.calls {
+			t.Errorf("othersMedian(%v) = %v, %d; want %v, %d", c.in, got, n, c.want, c.calls)
+		}
+		if !slices.Equal(in, c.in) {
+			t.Errorf("othersMedian changed its input: %v", in)
 		}
 	}
 }
@@ -313,8 +322,8 @@ func TestHatReferenceKeepsLast(t *testing.T) {
 	for range HatRefN {
 		m.addRef(-30)
 	}
-	if db, n, ready := m.reference(); db != -30 || n != HatRefN || !ready {
-		t.Errorf("reference %v %d %v", db, n, ready)
+	if db, n := othersMedian(m.refs); db != -30 || n != HatRefN {
+		t.Errorf("median %v %d", db, n)
 	}
 }
 
@@ -325,18 +334,18 @@ func TestHatReferenceExclusions(t *testing.T) {
 	r.netCall(1, 999, 999, 150, 20) // the radio's own ID
 	r.netCall(2, 111, 999, 50, 20)  // 1 s: too short
 	r.netCall(3, 112, 999, 150, 20) // a real one: the only one that counts
-	refCallsN(t, e, 1)
+	othersCallsN(t, e, 1)
 	time.Sleep(50 * time.Millisecond)
-	if n := e.HatLevelNow().RefCalls; n != 1 {
+	if n := e.HatLevelNow().OthersCalls; n != 1 {
 		t.Errorf("%d reference calls, want 1", n)
 	}
 	// With no known radio ID, a call from ID 0 is kept (nothing to compare).
 	r.netCall(4, 0, 0, 150, 20)
-	refCallsN(t, e, 2)
+	othersCallsN(t, e, 2)
 }
 
-// The offset is the vocoder path's RX target minus the reference, clamped
-// to 0..24 dB.
+// The offset is the vocoder path's RX target minus the fixed target, clamped
+// to 0..24 dB, and other stations' calls do not move it.
 func TestHatOffset(t *testing.T) {
 	for _, c := range []struct{ target, ref, want float64 }{
 		{-25, -38, 13}, {-25, -25, 0}, {-25, -20, 0}, {-25, -60, 24}, {-25, -49, 24}, {-25, -48, 23}, {-30, -38, 8},
@@ -361,12 +370,12 @@ func TestHatOffset(t *testing.T) {
 	for i := range 3 {
 		r.netCall(uint64(i+1), 111, 999, 150, 20) // about -27
 	}
-	refCallsN(t, e, 3)
+	othersCallsN(t, e, 3)
 	e.mu.Lock()
 	got := e.hatOffsetLocked()
 	e.mu.Unlock()
-	if want := hatOffset(-25, toneDb(2000)); math.Abs(got-want) > 0.1 || got > 3 {
-		t.Errorf("learned offset %v, want %v", got, want)
+	if got != 13 {
+		t.Errorf("offset %v after loud calls from others, want 13", got)
 	}
 }
 
@@ -459,18 +468,17 @@ func TestHatJSON(t *testing.T) {
 	var m struct {
 		LastRx struct{ Source string }
 		Hat    struct {
-			TargetDb   float64
-			RefDb      float64
-			RefCalls   int
-			RefReady   bool
-			RefDefault bool
-			History    []struct {
+			TargetDb    float64
+			OthersDb    float64
+			OthersCalls int
+			LevelerOn   bool
+			History     []struct {
 				Verdict string
 				DeltaDb float64
 			}
 		}
 	}
-	if err := json.Unmarshal(b, &m); err != nil || m.LastRx.Source != "dmr" || m.Hat.TargetDb != -38 || !m.Hat.RefDefault || m.Hat.RefDb != -38 || m.Hat.RefCalls != 0 || m.Hat.RefReady ||
+	if err := json.Unmarshal(b, &m); err != nil || m.LastRx.Source != "dmr" || m.Hat.TargetDb != -38 || m.Hat.OthersDb != 0 || m.Hat.OthersCalls != 0 || m.Hat.LevelerOn ||
 		len(m.Hat.History) != 1 || m.Hat.History[0].Verdict != "hot" {
 		t.Errorf("%v %s", err, b)
 	}
@@ -540,7 +548,7 @@ func TestHatGainOthers(t *testing.T) {
 	for i := range HatOthersN + 2 {
 		r.netCall(uint64(i+1), uint32(1234500+i), 999, 100, 20)
 	}
-	refCallsN(t, e, HatOthersN+2)
+	othersCallsN(t, e, HatOthersN+2)
 	r.b4 = 0
 	r.call(100, 150, 40, true)
 	hatWait(t, "own result", func() bool { return hatHistoryLen(e) == 1 })
@@ -581,7 +589,7 @@ func TestHatGainJSON(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	r.tg = 91
 	r.netCall(1, 1234567, 999, 100, 20)
-	refCallsN(t, e, 1)
+	othersCallsN(t, e, 1)
 	r.call(2, 150, 40, true)
 	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
 	b, err := json.Marshal(e.InputLevel())
@@ -627,5 +635,116 @@ func TestHatGainJSON(t *testing.T) {
 	}
 	if m.Hat.GapStats["all"]["n"] != 2 {
 		t.Errorf("all %+v", m.Hat.GapStats["all"])
+	}
+}
+
+// The leveler's decision: the estimate is the reading plus the gap, the
+// correction goes toward the fixed target, inside the deadband it is 0, and it
+// is clamped to -24..+9.
+func TestLevelDecision(t *testing.T) {
+	const gap = -76.5
+	for _, c := range []struct {
+		name         string
+		reading, gap float64
+		est, corr    float64
+	}{
+		{"on target", -38 - gap, gap, -38, 0},
+		{"inside the deadband, loud", -36 - gap, gap, -36, 0},
+		{"inside the deadband, quiet", -40.9 - gap, gap, -40.9, 0},
+		{"at the deadband edge, loud", -35 - gap, gap, -35, -3},
+		{"at the deadband edge, quiet", -41 - gap, gap, -41, 3},
+		{"loud", -26 - gap, gap, -26, -12},
+		{"quiet", -44 - gap, gap, -44, 6},
+		{"loud, clamped", 0 - gap, gap, 0, -24},
+		{"quiet, clamped", -60 - gap, gap, -60, 9},
+		{"another gap", -38 + 70, -70, -38, 0},
+	} {
+		est, corr := levelDecision(c.reading, c.gap)
+		if math.Abs(est-c.est) > 1e-9 || math.Abs(corr-c.corr) > 1e-9 {
+			t.Errorf("%s: est %.2f corr %.2f, want %.2f, %.2f", c.name, est, corr, c.est, c.corr)
+		}
+	}
+}
+
+// The gap is the mean of the radio's own calls with three or more of them,
+// the default constant otherwise.
+func TestLevelGap(t *testing.T) {
+	if g := levelGap(nil); g != HatDefaultGapDb {
+		t.Errorf("none: %v", g)
+	}
+	if g := levelGap([]float64{-70, -71}); g != HatDefaultGapDb {
+		t.Errorf("two: %v", g)
+	}
+	if g := levelGap([]float64{-70, -72, -74}); math.Abs(g+72) > 1e-9 {
+		t.Errorf("three: %v", g)
+	}
+	m := newHatMeter(&Engine{})
+	for _, g := range []float64{-70, -72, -74} {
+		m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: g}})
+	}
+	m.raw = append(m.raw, hatRaw{}) // a call with no frame reading
+	m.mu.Lock()
+	got := m.ownGapLocked()
+	m.mu.Unlock()
+	if math.Abs(got+72) > 1e-9 {
+		t.Errorf("own gap %v", got)
+	}
+}
+
+// Off, the leveler gives 0 and records nothing; on, it latches the decision,
+// and the call's entry in the others list carries it.
+func TestHatLevelerReportsCorrection(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, func(c *Config) {})
+	r.mu.Lock()
+	lvl := r.lvl
+	r.mu.Unlock()
+	if lvl == nil {
+		t.Fatal("the meter did not set the leveler")
+	}
+	r.tg = 91
+	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: 1234567, TG: 91, ActivePowDb: -30 - HatDefaultGapDb} // est -30: -8 dB
+	if got := lvl(req); got != 0 {
+		t.Errorf("off: correction %v", got)
+	}
+	r.netCall(1, 1234567, 999, 100, 20)
+	othersCallsN(t, e, 1)
+	if h := e.HatLevelNow(); h.LevelerOn || h.Others[0].LevelDb != 0 {
+		t.Errorf("off: %+v", h)
+	}
+	e.hatLvl.setLeveler(true)
+	if !e.HatLevelNow().LevelerOn {
+		t.Error("levelerOn not reported")
+	}
+	if got := lvl(req); math.Abs(got+8) > 1e-9 {
+		t.Errorf("on: correction %v, want -8", got)
+	}
+	r.netCall(1, 1234568, 999, 100, 20) // the same slot and call id the decision named
+	othersCallsN(t, e, 2)
+	if o := e.HatLevelNow().Others[0]; o.LevelDb != -8 {
+		t.Errorf("other %+v, want levelDb -8", o)
+	}
+	// A call the leveler did not decide (another call id) reports 0.
+	r.netCall(7, 1234569, 999, 100, 20)
+	othersCallsN(t, e, 3)
+	if o := e.HatLevelNow().Others[0]; o.LevelDb != 0 {
+		t.Errorf("undecided call %+v", o)
+	}
+}
+
+// The leveler setting comes from the saved MMDVM settings, at start and live.
+func TestHatLevelerSetting(t *testing.T) {
+	if (&MMDVMConfig{}).Resolved().LevelerOn || !(&MMDVMConfig{LevelerOn: true}).Resolved().LevelerOn {
+		t.Error("levelerOn is not read")
+	}
+	a, b := (&MMDVMConfig{}).Resolved(), (&MMDVMConfig{LevelerOn: true}).Resolved()
+	if a.Equal(b) {
+		t.Error("settings with and without the leveler are equal")
+	}
+	e, _ := hatMeterEngine(t, &toneAMBE{}, nil)
+	c := e.Config()
+	c.Station.Radio.MMDVM = &MMDVMConfig{RXFreqHz: 441000000, LevelerOn: true}
+	e.applyModemTimers(c)
+	if !e.HatLevelNow().LevelerOn {
+		t.Error("applyModemTimers did not turn the leveler on")
 	}
 }

@@ -4,33 +4,35 @@ import type { HatGain, HatGapStats, HatLevel, HatOther, HatResult, RxSummary } f
 
 export const HAT_HREF = '#/settings/station/audio-tuning';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
-export const HAT_NOTE = "Other stations are the calls you hear from BrandMeister, TGIF and DMR+. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
-/** Calls from other stations the node needs before it uses what it heard instead of the estimate (HatRefMinCalls in hatlevel.go). */
-export const HAT_REF_MIN_CALLS = 3;
+export const HAT_NOTE = "Other stations are the calls you hear from BrandMeister, TGIF and DMR+. You are judged against the fixed target, not against them. The node can't change your level on BrandMeister, TGIF, DMR+, YSF and NXDN: it goes there as it is. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+export const HAT_LEVELER_LABEL = 'Level incoming DMR calls';
+export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF and DMR+: after half a second of each call the node raises or lowers the rest of it toward the target. It changes only the hat's audio, from the next call, and leaves the echo talkgroup and parrots alone.";
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
 export const HAT_TREND_TEXT: Record<string, string> = {
-  hot: 'Your radio has been louder than other stations on the last few transmissions. Lower its mic gain one step.',
-  quiet: 'Your radio has been quieter than other stations on the last few transmissions. Raise its mic gain one step.',
+  hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',
+  quiet: 'Your radio has been quieter than the target on the last few transmissions. Raise its mic gain one step.',
 };
 
 /** The advice for one result, in the words the owner asked for. */
 export function adviceText(r: Pick<HatResult, 'verdict' | 'deltaDb'>): string {
   const n = Math.round(Math.abs(r.deltaDb));
-  if (r.verdict === 'hot') return `Your radio is about ${n} dB louder than other stations. Lower its mic gain one step, then talk again.`;
-  if (r.verdict === 'quiet') return `Your radio is about ${n} dB quieter than other stations. Raise its mic gain one step, then talk again.`;
+  if (r.verdict === 'hot') return `Your radio is about ${n} dB louder than the target. Lower its mic gain one step, then talk again.`;
+  if (r.verdict === 'quiet') return `Your radio is about ${n} dB quieter than the target. Raise its mic gain one step, then talk again.`;
   return "Your radio's level is good.";
 }
 
-/** "Other stations: -38 dBov (from 7 calls)", or, while the estimate is used, "about -38 dBov (estimated until 3 calls from other stations are heard)". */
-export function otherText(hat: Pick<HatLevel, 'refDb' | 'refCalls' | 'refDefault'>): string {
-  const db = Math.round(hat.refDb);
-  if (hat.refDefault) return `Other stations: about ${db} dBov (estimated until ${HAT_REF_MIN_CALLS} calls from other stations are heard)`;
-  return `Other stations: ${db} dBov (from ${hat.refCalls} ${hat.refCalls === 1 ? 'call' : 'calls'})`;
+/** "Target: -38 dBov". */
+export function targetText(hat: Pick<HatLevel, 'targetDb'>): string { return `Target: ${Math.round(hat.targetDb)} dBov`; }
+
+/** "Other stations: median -30 dBov (for comparison)", or "" before any call of another station. */
+export function otherText(hat: Pick<HatLevel, 'othersDb' | 'othersCalls'>): string {
+  if (!hat.othersCalls) return '';
+  return `Other stations: median ${Math.round(hat.othersDb)} dBov (for comparison)`;
 }
 
-/** "You: -42 dBov · Other stations: ...". */
-export function levelsText(r: Pick<HatResult, 'p56Db'>, hat: Pick<HatLevel, 'refDb' | 'refCalls' | 'refDefault'>): string {
-  return `You: ${Math.round(r.p56Db)} dBov · ${otherText(hat)}`;
+/** "You: -42 dBov · Target: -38 dBov · Other stations: median -30 dBov (for comparison)". */
+export function levelsText(r: Pick<HatResult, 'p56Db'>, hat: Pick<HatLevel, 'targetDb' | 'othersDb' | 'othersCalls'>): string {
+  return [`You: ${Math.round(r.p56Db)} dBov`, targetText(hat), otherText(hat)].filter(Boolean).join(' \u00b7 ');
 }
 
 export function verdictLabel(v: string): string { return v === 'hot' ? 'Too loud' : v === 'quiet' ? 'Too quiet' : 'Good'; }
@@ -57,8 +59,8 @@ export function saveDismissed(trend: string): void { try { localStorage.setItem(
 export function nextDismissed(trend: string | undefined, dismissed: string): string { return trend ? dismissed : ''; }
 
 // EXPERIMENT: the loudness read from the AMBE frames' gain index, with no decoding, next to the decoded P.56 level.
-export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame reading is free (no decoding). If the gap stays steady, it can drive a leveler.';
-export const HAT_OTHERS_TITLE = 'Other stations (experiment)';
+export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame reading is free (no decoding). The DMR leveler uses it to estimate each incoming call.';
+export const HAT_OTHERS_TITLE = 'Other stations';
 
 /** A signed one-decimal number: "+3.0", "-1.2", "0.0". */
 export function signed(n: number): string {
@@ -70,6 +72,12 @@ export function signed(n: number): string {
 export function framesText(r: HatGain): string {
   if (r.activePowDb === undefined || r.gapDb === undefined) return '';
   return `frames ${Math.round(r.activePowDb)} dB · gap ${signed(r.gapDb)}`;
+}
+
+/** "leveled +6 dB" or "leveled -12 dB" for a call the leveler changed, "" for one it left alone. */
+export function leveledText(o: Pick<HatOther, 'levelDb'>): string {
+  const n = Math.round(o.levelDb ?? 0);
+  return n === 0 ? '' : `leveled ${n > 0 ? '+' : '-'}${Math.abs(n)} dB`;
 }
 
 /** "ID 1234567 · TG 91". */

@@ -268,8 +268,10 @@ type txSlot struct {
 	// cut is true once the TX timeout ended the transmission: further
 	// voice for the call is dropped until EndTX.
 	cut bool
-	// gain lowers the level of the call's voice frames (nil: unchanged).
-	gain *dmr.GainAdjuster
+	// gain changes the level of the call's voice frames (nil: unchanged);
+	// baseDb is the receive level the call started with.
+	gain   *dmr.GainAdjuster
+	baseDb float64
 	// stat counts the transmission being built; own is the stat of each
 	// queued burst (parallel to queue; nil for a burst no one counts), and
 	// since is when the queue last became non-empty or took a burst.
@@ -449,10 +451,11 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
-	t.gain = nil
-	if d.s.VoiceLevelDb < 0 {
-		t.gain = dmr.NewGainAdjuster(d.s.VoiceLevelDb)
-	}
+	// One adjuster per call carries the receive level and any per-frame
+	// shift (network.VoiceFrame.GainDb); it tracks the call from its first
+	// frame, so the shift can change mid-call.
+	t.baseDb = float64(min(d.s.VoiceLevelDb, 0))
+	t.gain = dmr.NewGainShift(t.baseDb)
 	d.queueLocked(i, t.stat, t.tx.Start())
 	return nil
 }
@@ -482,6 +485,7 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
 			if !t.cut {
 				if t.gain != nil {
+					t.gain.SetShift(t.baseDb + f.GainDb)
 					a = t.gain.Adjust(a)
 				}
 				d.queueLocked(i, t.stat, t.tx.Write(a))

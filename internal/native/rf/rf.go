@@ -219,6 +219,13 @@ type slot struct {
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
+	// The leveler's state for the network call (see SetLeveler): frames
+	// measured, the meter until the decision, whether it was made, and the
+	// correction in dB it latched (0 until then).
+	lvlFrames int
+	lvlMeter  *dmr.GainMeter
+	lvlDone   bool
+	levelDb   float64
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -258,6 +265,9 @@ type Endpoint struct {
 	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
 	netTap   func(NetTapEvent)
 	radioSrc uint32
+	// leveler decides the level correction of tapped network calls (see
+	// SetLeveler).
+	leveler func(LevelRequest) float64
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -849,6 +859,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
+	s.lvlFrames, s.lvlMeter, s.lvlDone, s.levelDb = 0, nil, false, 0
 	e.snap(s)
 }
 
@@ -885,6 +896,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		ev := NetTapEvent{Slot: s.n, Call: s.netCall, SrcID: s.netHdr.SrcID, TG: s.netHdr.TG, RadioID: e.radioSrc}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
+		e.levelFrame(s, data)
 	}
 	switch s.state {
 	case StatePending:
@@ -941,7 +953,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 
 func (e *Endpoint) write(s *slot, data []byte) {
 	s.txFrames++
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data}); err != nil {
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data, GainDb: s.levelDb}); err != nil {
 		s.st.Errors++
 	}
 }

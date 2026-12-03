@@ -84,6 +84,11 @@ type MMDVMConfig struct {
 	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
 	// (default 0: as received). It is applied live, from the next call.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
+	// LevelerOn evens out the incoming DMR network calls sent to the hat:
+	// each is measured for half a second and then raised or lowered toward
+	// the fixed target of the level check (default off). It is applied live,
+	// from the next call.
+	LevelerOn bool `json:"levelerOn,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -123,8 +128,10 @@ type MMDVMSettings struct {
 	RXLevel    int    `json:"rxLevel"`
 	TXLevel    int    `json:"txLevel"`
 	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
-	VoiceLevelDb int  `json:"voiceLevelDb"`
-	ResetGPIO    *int `json:"resetGpio,omitempty"`
+	VoiceLevelDb int `json:"voiceLevelDb"`
+	// LevelerOn is the DMR leveler of the level check (see MMDVMConfig).
+	LevelerOn bool `json:"levelerOn"`
+	ResetGPIO *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -176,6 +183,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	if m.VoiceLevelDb != nil {
 		s.VoiceLevelDb = *m.VoiceLevelDb
 	}
+	s.LevelerOn = m.LevelerOn
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
 		s.P25NAC = *m.P25NAC
