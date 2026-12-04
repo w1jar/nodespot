@@ -103,6 +103,18 @@ type MMDVMConfig struct {
 	// first frame (unset: on). It only matters with the leveler on, and is
 	// applied live, from the next call.
 	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
+	// RecordCalls saves every network call the leveler meters (DMR, YSF and
+	// NXDN, not the Bridge) on the node for the level review: its AMBE+2
+	// frames and what the leveler did, so the owner can replay it at other
+	// settings and rate it by ear (unset: off). The recordings hold other
+	// stations' voices and never leave the node. It is applied live, from the
+	// next call.
+	RecordCalls *bool `json:"recordCalls,omitempty"`
+	// RecordMaxMB caps the recordings' size on disk, 10 to 2000 MB (unset:
+	// 200); the oldest calls are deleted first. RecordDays is how long a call
+	// is kept, 1 to 90 days (unset: 7).
+	RecordMaxMB *int `json:"recordMaxMb,omitempty"`
+	RecordDays  *int `json:"recordDays,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -150,7 +162,12 @@ type MMDVMSettings struct {
 	LevelerOn bool `json:"levelerOn"`
 	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
 	LevelerMemoryOn bool `json:"levelerMemoryOn"`
-	ResetGPIO       *int `json:"resetGpio,omitempty"`
+	// RecordCalls, RecordMaxMB and RecordDays are the call recorder of the
+	// level review (see MMDVMConfig).
+	RecordCalls bool `json:"recordCalls"`
+	RecordMaxMB int  `json:"recordMaxMb"`
+	RecordDays  int  `json:"recordDays"`
+	ResetGPIO   *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -172,7 +189,7 @@ func defaultMMDVMDevice() string {
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
 		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
-		HatMode: HatDMR, P25NAC: DefaultP25NAC}
+		HatMode: HatDMR, P25NAC: DefaultP25NAC, RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays}
 	if m == nil {
 		return s
 	}
@@ -207,6 +224,13 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
 	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
+	s.RecordCalls = on(m.RecordCalls, false)
+	if m.RecordMaxMB != nil {
+		s.RecordMaxMB = min(max(*m.RecordMaxMB, MinRecordMaxMB), MaxRecordMaxMB)
+	}
+	if m.RecordDays != nil {
+		s.RecordDays = min(max(*m.RecordDays, 1), MaxRecordDays)
+	}
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
 		s.P25NAC = *m.P25NAC

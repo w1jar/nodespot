@@ -85,6 +85,8 @@ purge)
 	# network passwords), its runtime directory and its system user.
 	rm -f "$ROOT/etc/nodespot/node.json" "$ROOT/etc/nodespot/sa818.json" "$ROOT"/etc/nodespot/.node-*.json
 	rm -rf "$ROOT/run/nodespot-node"
+	# The level review's call recordings (other stations' voices).
+	rm -rf "$ROOT/var/lib/nodespot-node"
 	rmdir "$ROOT/etc/nodespot" 2>/dev/null || true
 	if getent passwd nodespot-node >/dev/null 2>&1; then
 		deluser --system nodespot-node >/dev/null 2>&1 || true

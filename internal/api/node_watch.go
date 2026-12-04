@@ -37,6 +37,7 @@ type Node interface {
 	InputLevel(ctx context.Context) (node.InputLevel, error)
 	HatForget(ctx context.Context) (node.HatLevel, error)
 	HatOutTune(ctx context.Context, action string) (node.HatOutTune, error)
+	HatReview(ctx context.Context, a node.ReviewArgs, out any) error
 	RadioTune(ctx context.Context, rx, tx *float64, boost *bool) (radio.Levels, error)
 	AutosetRx(ctx context.Context, cancel bool) (node.AutosetStatus, error)
 	AutosetStatus(ctx context.Context) (node.AutosetStatus, error)

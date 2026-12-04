@@ -135,8 +135,13 @@ func (r *tapRF) callPaced(id uint64, n int, amp byte, end, paced bool) {
 	}
 }
 
-// hatTestLog, when set, is the logger the next hatModeEngine uses.
-var hatTestLog *slog.Logger
+// hatTestLog, when set, is the logger the next hatModeEngine uses; hatTestState
+// the node's state directory and hatTestMC a change to its modem settings.
+var (
+	hatTestLog   *slog.Logger
+	hatTestState string
+	hatTestMC    func(*MMDVMConfig)
+)
 
 // lockedBuf is a bytes.Buffer safe for a logger and a test to share.
 type lockedBuf struct {
@@ -171,11 +176,14 @@ func hatModeEngine(t *testing.T, voc vocoder.AMBE, hat string, set func(*Config)
 	if hat != "" {
 		mc.ExperimentalModes, mc.HatMode = true, hat
 	}
+	if hatTestMC != nil {
+		hatTestMC(mc)
+	}
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Log: hatTestLog, Now: time.Now,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Log: hatTestLog, Now: time.Now, StateDir: hatTestState,
 		AMBE: voc, Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
 	if err != nil {
 		t.Fatal(err)

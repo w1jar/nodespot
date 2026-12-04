@@ -287,49 +287,95 @@ func (e *Endpoint) SetLevelStart(f func(LevelStart) (float64, bool)) {
 // no longer measured. A Bridge call (netMeasure) is asked about like any
 // other, marked LevelRequest.Bridge; it is never "heard back".
 func (e *Endpoint) levelFrame(s *slot, data []byte) {
-	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
+	if e.leveler == nil || !s.netTapOn || s.marks.Done() || e.cfg.Codec != network.CodecAMBE {
 		return
 	}
 	if !s.netMeasure && e.radioHeardBack(s.m, s.netHdr) {
 		return // the radio heard back (a parrot echo), not another station
 	}
-	e.levelMeter(s)
-	s.lvlMeter.Add(dmr.AMBE(data))
-	// Reading the meter is O(call length): only look when the voice frames
-	// could have reached the next mark.
-	if s.lvlMeter.VoiceFrames() < s.lvlCheck {
+	q, ask := s.marks.Add(data)
+	if !ask {
 		return
-	}
-	r := s.lvlMeter.Result()
-	if r.MedianFrames < s.lvlNext {
-		// At least that many more voice frames are needed.
-		s.lvlCheck = s.lvlMeter.VoiceFrames() + s.lvlNext - r.MedianFrames
-		return
-	}
-	early := s.lvlNext == LevelEarlyFrames
-	switch s.lvlNext {
-	case LevelEarlyFrames:
-		s.lvlNext = LevelSpeechFrames
-		s.lvlCheck = s.lvlMeter.VoiceFrames() + LevelSpeechFrames - r.MedianFrames
-	case LevelSpeechFrames:
-		s.lvlNext = LevelSettleFrames
-		s.lvlCheck = s.lvlMeter.VoiceFrames() + LevelSettleFrames - r.MedianFrames
-	default:
-		s.lvlDone = true
 	}
 	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Bridge: s.netMeasure, Early: early})
+		ActivePowDb: q.ActivePowDb, MedianDb: q.MedianDb, SpeechFrames: q.SpeechFrames, Bridge: s.netMeasure, Early: q.Early})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.setLevel(db)
 	}
 }
 
-// levelMeter makes the slot's level meter, once per call.
-func (e *Endpoint) levelMeter(s *slot) {
-	if s.lvlMeter == nil {
-		s.lvlMeter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
-		s.lvlNext, s.lvlCheck = LevelEarlyFrames, LevelEarlyFrames
+// LevelQuestion is what a call's marks (LevelMarks) read when one is reached:
+// the readings of a LevelRequest.
+type LevelQuestion struct {
+	ActivePowDb, MedianDb float64
+	SpeechFrames          int
+	Early                 bool
+}
+
+// LevelMarks decides when the leveler is asked about one call: it reads the
+// call's frames through a gain meter and says, at the early, the first and
+// the settle mark, that a question is due (the early mark is not a decision,
+// see LevelRequest.Early). It is the endpoint's own bookkeeping and also what
+// a replay of a recorded call runs, so both ask at the same frames. The zero
+// value is ready; a new call needs a new one.
+type LevelMarks struct {
+	meter *dmr.GainMeter
+	next  int // the speech-frame count that triggers the next question
+	check int // the voice-frame count at which the meter is next read
+	done  bool
+}
+
+func (m *LevelMarks) start() {
+	if m.meter == nil {
+		m.meter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
+		m.next, m.check = LevelEarlyFrames, LevelEarlyFrames
 	}
+}
+
+// Done reports whether the last question (the settle mark) was asked: the
+// correction is locked.
+func (m *LevelMarks) Done() bool { return m.done }
+
+// SkipTo makes the next question the one at speech frames at least n: a call
+// whose level was decided by a hold skips the early and first marks.
+func (m *LevelMarks) SkipTo(n int) {
+	m.start()
+	m.next = max(m.next, n)
+	m.check = max(m.check, n)
+}
+
+// Add feeds one AMBE+2 frame of the call and returns the question the frame
+// makes due, if any. Erasure, tone and silence frames, and frames below
+// dmr.SpeechFloorDb, are not speech (dmr.GainMeter).
+func (m *LevelMarks) Add(data []byte) (LevelQuestion, bool) {
+	if m.done {
+		return LevelQuestion{}, false
+	}
+	m.start()
+	m.meter.Add(dmr.AMBE(data))
+	// Reading the meter is O(call length): only look when the voice frames
+	// could have reached the next mark.
+	if m.meter.VoiceFrames() < m.check {
+		return LevelQuestion{}, false
+	}
+	r := m.meter.Result()
+	if r.MedianFrames < m.next {
+		// At least that many more voice frames are needed.
+		m.check = m.meter.VoiceFrames() + m.next - r.MedianFrames
+		return LevelQuestion{}, false
+	}
+	early := m.next == LevelEarlyFrames
+	switch m.next {
+	case LevelEarlyFrames:
+		m.next = LevelSpeechFrames
+		m.check = m.meter.VoiceFrames() + LevelSpeechFrames - r.MedianFrames
+	case LevelSpeechFrames:
+		m.next = LevelSettleFrames
+		m.check = m.meter.VoiceFrames() + LevelSettleFrames - r.MedianFrames
+	default:
+		m.done = true
+	}
+	return LevelQuestion{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Early: early}, true
 }
 
 // LevelRampFrames is how many frames (about 0.5 s) a change of the correction
@@ -338,31 +384,58 @@ func (e *Endpoint) levelMeter(s *slot) {
 // was held, and a remembered one, apply at once: nothing has played yet.
 const LevelRampFrames = 25
 
-// setLevel sets the correction the call wants. Before the call is on the air
-// the frames carry it at once; once frames have gone out it is reached in
-// LevelRampFrames frames (stepGain), also when a change comes while the last
-// one is still under way.
-func (s *slot) setLevel(db float64) {
-	s.levelDb = db
-	if s.state != StateNet || s.txFrames == 0 {
-		s.gainDb, s.rampStep = db, 0
-		return
-	}
-	s.rampStep = math.Abs(db-s.gainDb) / LevelRampFrames
+// LevelRamp is the gain a call carries on its way to the radio: it follows
+// the correction the leveler wants (Set) in equal steps of dB, one per frame
+// written (Step), so a change once the call is on the air is eased in. The
+// endpoint's slots and a replay of a recorded call both use it.
+type LevelRamp struct {
+	levelDb  float64 // the correction wanted now
+	gainDb   float64 // what the frames carry (network.VoiceFrame.GainDb)
+	rampStep float64 // dB per frame while gainDb is moving to levelDb
 }
 
-// stepGain moves the gain one frame toward the correction.
-func (s *slot) stepGain() {
-	d := s.levelDb - s.gainDb
+// Want is the correction the leveler wants now, Gain what the frames carry.
+func (r *LevelRamp) Want() float64 { return r.levelDb }
+func (r *LevelRamp) Gain() float64 { return r.gainDb }
+
+// Set sets the correction the call wants. Before the call is on the air
+// (onAir false) the frames carry it at once; once frames have gone out it is
+// reached in frames steps (Step), also when a change comes while the last one
+// is still under way.
+func (r *LevelRamp) Set(db float64, onAir bool, frames int) {
+	r.levelDb = db
+	if !onAir || frames <= 0 {
+		r.gainDb, r.rampStep = db, 0
+		return
+	}
+	r.rampStep = math.Abs(db-r.gainDb) / float64(frames)
+}
+
+// Release puts the call on the air: nothing has been played yet, so the
+// frames start at the correction as it is now, with no ramp.
+func (r *LevelRamp) Release() { r.gainDb, r.rampStep = r.levelDb, 0 }
+
+// Step moves the gain one frame toward the correction.
+func (r *LevelRamp) Step() {
+	d := r.levelDb - r.gainDb
 	if d == 0 {
 		return
 	}
-	if s.rampStep <= 0 || math.Abs(d) <= s.rampStep {
-		s.gainDb = s.levelDb
+	if r.rampStep <= 0 || math.Abs(d) <= r.rampStep {
+		r.gainDb = r.levelDb
 		return
 	}
-	s.gainDb += math.Copysign(s.rampStep, d)
+	r.gainDb += math.Copysign(r.rampStep, d)
 }
+
+// setLevel sets the correction the call wants (see LevelRamp.Set): the
+// frames carry it at once while the call is not on the air.
+func (s *slot) setLevel(db float64) {
+	s.ramp.Set(db, s.state == StateNet && s.txFrames > 0, LevelRampFrames)
+}
+
+// stepGain moves the gain one frame toward the correction.
+func (s *slot) stepGain() { s.ramp.Step() }
 
 // LevelHold lets the leveler keep a new station's network call off the air
 // until it knows the call's level from decoded audio, so the first words are
@@ -430,9 +503,7 @@ func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 		e.holdEnd(s, now, "decoded")
 		// Nothing has played yet: the correction applies to every held frame.
 		s.setLevel(p.Db)
-		e.levelMeter(s)
-		s.lvlNext = max(s.lvlNext, LevelSettleFrames)
-		s.lvlCheck = max(s.lvlCheck, LevelSettleFrames)
+		s.marks.SkipTo(LevelSettleFrames)
 	case p.Ready, p.Fallback:
 		e.holdEnd(s, now, "fallback")
 	case force:

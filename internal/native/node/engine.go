@@ -27,6 +27,10 @@ var sprintf = fmt.Sprintf
 
 // Options configures an Engine.
 type Options struct {
+	// StateDir is a directory the node may write its own state to (the call
+	// recordings of the level review live in a folder under it). "" keeps no
+	// state: the recorder is then not available.
+	StateDir string
 	// Radio is the radio. Required; a node with no radio passes a
 	// radio.Fake and RadioAbsent.
 	Radio       radio.Radio
@@ -858,6 +862,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 		mc := c.Station.Radio.MMDVM.Resolved()
 		e.hatLvl.setLeveler(mc.LevelerOn)
 		e.hatLvl.setMemory(mc.LevelerMemoryOn)
+		e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)
 		e.hatLvl.setOut(mc.OutLevelDb)
 		base := 0.0
 		if mc.HatMode == HatDMR {

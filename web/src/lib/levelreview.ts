@@ -1,0 +1,135 @@
+// The level review: wording and small helpers for recording network calls, replaying them at other leveler settings and rating them by ear.
+// The node records, decides and renders (internal/native/node/hatreview.go); the words live here. Pure functions, tested in levelreview.test.ts.
+import type { LevelParams, RecorderStatus, ReviewCall, ReviewCounts, ReviewModeStats } from './types';
+
+export const REVIEW_TITLE = 'Level review';
+export const REC_LABEL = 'Record network calls for level review';
+export const REC_HELP = "Saves the calls the leveler measures (DMR, YSF and NXDN from a network, not your own) on the node, so you can replay them at other leveler settings and rate how they sound. Off by default. A recording holds other stations' voices: it stays on this node, is never sent anywhere, and is deleted by the size cap, the retention time or the delete buttons. Recording never delays a call; if the node is too busy it skips the recording instead.";
+export const REC_MAX_LABEL = 'Size cap (MB)';
+export const REC_DAYS_LABEL = 'Keep for (days)';
+export const REC_MAX_MIN = 10;
+export const REC_MAX_MAX = 2000;
+export const REC_DAYS_MIN = 1;
+export const REC_DAYS_MAX = 90;
+export const REVIEW_INTRO = "Replays the recorded calls through the same leveler code the node runs live, at the settings below, and shows what it would have done. Nothing here changes the live leveler. Listen to a call in your browser or on your radio, then rate it: good, too quiet or too loud.";
+export const REVIEW_PRIVACY = "Stations show only as an anonymous number (Station 17); the callsign and ID stay on the node. The export has numbers only: no audio and no identities.";
+export const REVIEW_EXPORT_NOTE = 'The export is a file of numbers: each call\'s header, the replayed result, a level curve every half second before and after leveling, and your ratings with the settings they were given at. No audio, no callsigns, no IDs.';
+export const REVIEW_EMPTY_OFF = 'Recording is off. Turn on "Record network calls for level review" on the Audio tab, then come back after some calls.';
+export const REVIEW_EMPTY = 'No recorded calls yet. Calls from the networks are saved while recording is on.';
+export const REVIEW_NO_STATE = 'This node has no place to keep recordings, so the level review is not available.';
+export const REVIEW_RADIO_NOTE = 'Play on radio sends the call to your own radio through the hat, as a call from this node. It is refused while the radio is busy.';
+export const REVIEW_DELETE_ALL_ASK = 'Delete every recorded call? Your ratings are kept.';
+export const RATE_LABELS = { good: 'Good', quiet: 'Quiet', loud: 'Loud' } as const;
+export const NOTE_MAX = 200;
+
+/** One field of the replay settings panel. */
+export interface ParamField { key: keyof LevelParams; label: string; unit: string; min: number; max: number; step: number; help: string }
+export const PARAM_FIELDS: ParamField[] = [
+  { key: 'targetDb', label: 'Target', unit: 'dBov', min: -60, max: -10, step: 1, help: 'The level a call is leveled to.' },
+  { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0, max: 5, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is decided.' },
+  { key: 'holdMaxSec', label: 'Hold max', unit: 's', min: 0, max: 5, step: 0.1, help: 'The longest a new station is held, counted from its first voice frame.' },
+  { key: 'deadbandDb', label: 'Deadband', unit: 'dB', min: 0, max: 12, step: 0.5, help: 'A call this close to the target is left alone.' },
+  { key: 'stepDb', label: 'Step', unit: 'dB', min: 0.5, max: 12, step: 0.5, help: 'The least the refinement moves, and the most it raises.' },
+  { key: 'rampFrames', label: 'Ramp', unit: 'frames', min: 1, max: 100, step: 1, help: 'How many 20 ms frames a change takes to arrive.' },
+  { key: 'maxBoostDb', label: 'Boost limit', unit: 'dB', min: 0, max: 24, step: 1, help: 'The most a call is raised.' },
+  { key: 'maxCutDb', label: 'Cut limit', unit: 'dB', min: 0, max: 48, step: 1, help: 'The most a call is cut.' },
+];
+export const PARAM_TOGGLES: { key: 'earlyOn' | 'memoryOn'; label: string; help: string }[] = [
+  { key: 'earlyOn', label: 'Early cut', help: 'Cuts a very loud start at about half a second.' },
+  { key: 'memoryOn', label: 'Station memory', help: "Levels a station heard before from its first frame, from the level remembered in these recordings, oldest first." },
+];
+
+/** Whether the replay settings are the live ones. */
+export function sameParams(a: LevelParams, b: LevelParams): boolean {
+  return (Object.keys(a) as (keyof LevelParams)[]).every((k) => a[k] === b[k]);
+}
+
+/** The settings with one number clamped to its field's range (a blank or bad entry keeps the old value). */
+export function setParam(p: LevelParams, key: keyof LevelParams, raw: string | number): LevelParams {
+  const f = PARAM_FIELDS.find((x) => x.key === key);
+  const n = typeof raw === 'number' ? raw : raw.trim() === '' ? NaN : Number(raw);
+  if (!f || !Number.isFinite(n)) return p;
+  return { ...p, [key]: Math.min(f.max, Math.max(f.min, n)) };
+}
+
+/** "Station 17", "Station ?" for a call whose station was not known. */
+export function stationText(n: number): string { return n > 0 ? `Station ${n}` : 'Station ?'; }
+/** "Group 3", "" for none. */
+export function groupText(n: number): string { return n > 0 ? `Group ${n}` : ''; }
+
+/** "4.2 s". */
+export function durationText(ms: number): string { return `${(ms / 1000).toFixed(1)} s`; }
+
+/** A level: "-38 dBov", "n/a" when the call was not decoded or had too little speech. */
+export function dbovText(v: number | undefined): string { return v === undefined || !Number.isFinite(v) ? 'n/a' : `${Math.round(v * 10) / 10} dBov`; }
+
+/** A correction: "+3 dB", "-12 dB", "0 dB". */
+export function corrText(v: number): string {
+  const r = Math.round(v * 10) / 10;
+  return `${r > 0 ? '+' : ''}${Object.is(r, -0) ? 0 : r} dB`;
+}
+
+/** What decided the call: "memory", "decoded", "median", "power" in words; "none" when the leveler did not decide. */
+export function byText(by: string | undefined, decided = true): string {
+  if (!decided) return 'none';
+  switch (by) {
+    case 'memory': return 'memory';
+    case 'decoded': return 'decoded audio';
+    case 'median': return 'frame median';
+    case 'power': return 'frame power';
+    default: return by || 'none';
+  }
+}
+
+/** "held 0.8 s", "" when it was not held. */
+export function heldText(ms: number): string { return ms > 0 ? `held ${(ms / 1000).toFixed(1)} s` : ''; }
+
+/** What the leveler did to a call, in one line: "-6 dB, decoded audio, held 0.8 s, out -38 dBov". */
+export function didText(r: { decided: boolean; by?: string; correctionDb: number; heldMs: number; outDbov?: number }): string {
+  if (!r.decided) return `left alone, out ${dbovText(r.outDbov)}`;
+  return [corrText(r.correctionDb), byText(r.by), heldText(r.heldMs), `out ${dbovText(r.outDbov)}`].filter(Boolean).join(', ');
+}
+
+/** "Mean -38.2 dBov, std 2.1 dB, -44 to -33 (12 calls)", per mode in the summary. */
+export function statsText(s: ReviewModeStats): string {
+  return `${s.mode.toUpperCase()}: mean ${dbovText(s.meanDbov)}, std ${(Math.round(s.stdDb * 10) / 10).toFixed(1)} dB, ${Math.round(s.minDbov)} to ${Math.round(s.maxDbov)} (${s.calls} ${s.calls === 1 ? 'call' : 'calls'})`;
+}
+
+/** "3 good, 1 quiet, 0 loud". */
+export function countsText(c: ReviewCounts): string { return `${c.good} good, ${c.quiet} quiet, ${c.loud} loud`; }
+
+/** "12.4 MB", "830 KB", "0 B". */
+export function sizeText(bytes: number): string {
+  if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
+  if (bytes >= 1e3) return `${Math.round(bytes / 1e3)} KB`;
+  return `${bytes} B`;
+}
+
+/** The recorder's line: "Recording: 42 calls, 12.4 MB of 200 MB, kept 7 days", or why it is off. */
+export function recorderText(r: RecorderStatus | undefined): string {
+  if (!r || !r.available) return REVIEW_NO_STATE;
+  const kept = `${r.calls} ${r.calls === 1 ? 'call' : 'calls'}, ${sizeText(r.bytes)} of ${r.maxMb} MB, kept ${r.days} ${r.days === 1 ? 'day' : 'days'}`;
+  const skipped = r.dropped ? `; ${r.dropped} skipped when busy` : '';
+  return `${r.on ? 'Recording' : 'Recording is off'}: ${kept}${skipped}`;
+}
+
+/** The empty-list text for the recorder's state. */
+export function emptyText(r: RecorderStatus | undefined): string {
+  if (!r || !r.available) return REVIEW_NO_STATE;
+  return r.on ? REVIEW_EMPTY : REVIEW_EMPTY_OFF;
+}
+
+/** The value of a size or retention entry, clamped to its range; blank or bad keeps `old`. */
+export function clampRecord(raw: string | number, min: number, max: number, old: number): number {
+  const n = typeof raw === 'number' ? raw : raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : old;
+}
+
+/** The calls rated at least once, newest rating's verdict first: the verdict shown on a row. */
+export function lastRating(c: Pick<ReviewCall, 'ratings'>): string {
+  const r = c.ratings[c.ratings.length - 1];
+  return r ? RATE_LABELS[r.verdict] ?? r.verdict : '';
+}
+
+/** A note trimmed to the length the node keeps. */
+export function cleanNote(s: string): string { return s.trim().slice(0, NOTE_MAX); }

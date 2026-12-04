@@ -255,16 +255,10 @@ type slot struct {
 	// the speech-frame count that triggers the next question, the voice-frame
 	// count at which the meter is next read, whether the last question was
 	// asked, and the correction in dB of the last answer (0 until the first).
-	lvlMeter *dmr.GainMeter
-	lvlNext  int
-	lvlCheck int
-	lvlDone  bool // the refinement was made: the correction is locked
-	// levelDb is the correction the leveler wants now; gainDb is what the
-	// frames carry (GainDb): it follows levelDb in rampStep dB per frame once
-	// the call is on the air (see setLevel).
-	levelDb  float64
-	gainDb   float64
-	rampStep float64
+	marks LevelMarks
+	// ramp holds the correction the leveler wants now and what the frames
+	// carry (GainDb), which follows it once the call is on the air (see setLevel).
+	ramp LevelRamp
 	// hold is set while a pending network call is kept off the air until the
 	// leveler decides its level from decoded audio (see SetLevelHold);
 	// holdStart is the time of its first voice frame (zero before it).
@@ -929,7 +923,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
-	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone = nil, 0, 0, false
+	s.marks = LevelMarks{}
 	s.hold, s.holdStart = false, time.Time{}
 	s.setLevel(0)
 	// A Bridge call has no talker, so it never takes a remembered level.
@@ -1025,7 +1019,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 // resumeNet puts a network call that ended on a stall back on the air: it
 // restarts as a pending call with the same header, so the prebuffer and
 // StartTX happen as for a new call. The net tap stays off for the rest of the
-// call (netTapEnd already ran); the leveler's correction (s.levelDb) is kept.
+// call (netTapEnd already ran); the leveler's correction (s.ramp) is kept.
 func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	gap := now.Sub(s.netLast).Round(time.Millisecond)
 	e.log.Info("rf: network call resumed after a stall", "slot", s.n, "src", s.netHdr.SrcID, "gap", gap)
@@ -1059,7 +1053,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 	s.txStart, s.txFrames = now, 0
 	// Nothing has been played yet: the frames start at the correction as it
 	// is now, with no ramp.
-	s.gainDb, s.rampStep = s.levelDb, 0
+	s.ramp.Release()
 	for _, d := range s.pre {
 		e.write(s, d)
 	}
@@ -1070,7 +1064,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 func (e *Endpoint) write(s *slot, data []byte) {
 	s.txFrames++
 	s.stepGain()
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data, GainDb: s.gainDb}); err != nil {
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data, GainDb: s.ramp.Gain()}); err != nil {
 		s.st.Errors++
 	}
 }

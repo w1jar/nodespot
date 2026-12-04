@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, HatOutTune, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, HatOutTune, LevelParams, ReviewList, ReviewPlay, ReviewRating, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -86,6 +86,30 @@ async function downloadDiagnostics(maskIdentity: boolean): Promise<string> {
   return saveDownload(res, 'nodespot-diagnostics.tar.gz');
 }
 
+/** POST /api/radio/hat/review/export: the level review as a JSON or CSV file (numbers only, no audio, no identities), saved like a backup. */
+async function downloadReview(format: 'json' | 'csv', params?: LevelParams, limit = 0): Promise<string> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/radio/hat/review/export?format=${format}`, { method: 'POST', credentials: 'same-origin', headers: { 'X-nodespot': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ params, limit }) });
+  } catch { throw new ApiError(0, 'network', 'Cannot reach the server'); }
+  return saveDownload(res, `level-review.${format}`);
+}
+
+/** POST /api/radio/hat/review/{id}/wav: a recorded call at the settings, rendered by the node, as an audio Blob. */
+async function reviewWav(id: string, params?: LevelParams): Promise<Blob> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/radio/hat/review/${id}/wav`, { method: 'POST', credentials: 'same-origin', headers: { 'X-nodespot': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ params }) });
+  } catch { throw new ApiError(0, 'network', 'Cannot reach the server'); }
+  if (res.status === 401) onUnauthorized();
+  if (!res.ok) {
+    let code = 'error', msg = `${res.status} ${res.statusText}`;
+    try { const j = await res.json(); if (j.error) msg = j.error; if (j.code) code = j.code; } catch { /* not json */ }
+    throw new ApiError(res.status, code, msg);
+  }
+  return res.blob();
+}
+
 /** POST /api/restore/upload with progress (fetch cannot report upload progress). */
 function restoreUpload(file: File, auth: { password?: string; code?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
   return new Promise((resolve, reject) => {
@@ -160,6 +184,13 @@ export const api = {
   hatOutTune: () => req<HatOutTune>('GET', '/radio/hat/outtune'),
   hatOutStart: () => req<HatOutTune>('POST', '/radio/hat/outtune'),
   hatOutApply: () => req<HatOutTune>('POST', '/radio/hat/outtune/apply'),
+  /** The level review: the recorded calls, replayed at `params` (the live settings when absent). The node never sends a callsign or an ID. */
+  reviewList: (limit = 0) => req<ReviewList>('GET', `/radio/hat/review${limit ? `?limit=${limit}` : ''}`),
+  reviewReplay: (params?: LevelParams, limit = 0) => req<ReviewList>('POST', '/radio/hat/review/replay', { params, limit }),
+  reviewPlay: (id: string, params?: LevelParams) => req<ReviewPlay>('POST', `/radio/hat/review/${id}/play`, { params }),
+  reviewRate: (id: string, verdict: string, note: string, params?: LevelParams) => req<ReviewRating>('POST', `/radio/hat/review/${id}/rate`, { verdict, note, params }),
+  reviewDelete: (id: string) => req<{ deleted: number }>('DELETE', `/radio/hat/review/${id}`),
+  reviewDeleteAll: () => req<{ deleted: number }>('DELETE', '/radio/hat/review'),
   hatOutEnd: () => req<HatOutTune>('DELETE', '/radio/hat/outtune'),
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
   radioProgram: () => req<NodeJSON>('POST', '/radio/program'),
@@ -252,6 +283,8 @@ export const api = {
   endTerminalSession: (id: string) => req<{ ok: boolean }>('POST', `/system/terminal/sessions/${id}/end`),
   diagPlan: () => req<DiagPlan>('GET', '/system/diagnostics'),
   diagBundle: downloadDiagnostics,
+  reviewExport: downloadReview,
+  reviewWav,
   audit: (o: { before?: number; limit?: number; user?: string; action?: string } = {}) => req<AuditPage>('GET', `/audit?limit=${o.limit ?? 50}${o.before ? '&before=' + o.before : ''}${o.user ? '&user=' + q(o.user) : ''}${o.action ? '&action=' + q(o.action) : ''}`),
 
   nowcalling: () => req<NowCalling>('GET', '/nowcalling'),

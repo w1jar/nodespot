@@ -59,6 +59,9 @@ type Options struct {
 	// BMAPI is the BrandMeister API client of the node (default: one aimed at
 	// a closed local port, so nothing reaches the real BrandMeister).
 	BMAPI *bmapi.Client
+	// StateDir is the node's state directory (the level review's recordings);
+	// "" keeps none, so the recorder is not available.
+	StateDir string
 }
 
 // Start builds the engine from cfg (nil: an empty config), starts it and
@@ -87,7 +90,7 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	e, err := node.New(cfg, node.Options{
 		BMAPI: o.BMAPI,
 		Radio: r.Radio, ConfigPath: r.ConfigPath, Log: o.Log, StopTimeout: time.Second,
-		Modem: o.Modem, RF: o.RF, AMBE: o.AMBE, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(),
+		Modem: o.Modem, RF: o.RF, AMBE: o.AMBE, StateDir: o.StateDir, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(),
 		// Like the real builder: an unknown mode or settings that fail
 		// the spec's check are refused.
 		Build: func(n string, env mode.Env, s mode.Settings) (mode.Mode, error) {

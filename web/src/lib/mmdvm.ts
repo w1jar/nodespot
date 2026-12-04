@@ -65,7 +65,12 @@ export interface MMDVMForm {
   levelerMemoryOn: boolean;
   /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
   outLevelDb: number;
+  /** The call recorder for the level review (set on the Audio tab; the form keeps it). */
+  recordCalls: boolean; recordMaxMb: number; recordDays: number;
 }
+
+export const RECORD_MAX_MB_DEFAULT = 200;
+export const RECORD_DAYS_DEFAULT = 7;
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
 
@@ -78,6 +83,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
+    recordCalls: !!c?.recordCalls, recordMaxMb: c?.recordMaxMb ?? RECORD_MAX_MB_DEFAULT, recordDays: c?.recordDays ?? RECORD_DAYS_DEFAULT,
   };
 }
 
@@ -157,6 +163,9 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
   if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
+  if (f.recordCalls) c.recordCalls = true;
+  if (f.recordMaxMb !== RECORD_MAX_MB_DEFAULT) c.recordMaxMb = f.recordMaxMb;
+  if (f.recordDays !== RECORD_DAYS_DEFAULT) c.recordDays = f.recordDays;
   return c;
 }
 
@@ -270,4 +279,19 @@ export function modemBoardText(m: ModemInfo): string {
 export function prepareText(r: RFPrepareResult): string {
   const did = r.changes.length ? `Prepared the Pi (${r.changes.length} change${r.changes.length === 1 ? '' : 's'}).` : 'The Pi was already prepared.';
   return r.rebootNeeded ? `${did} Reboot the Pi to finish.` : did;
+}
+
+/** The stored modem settings with only the call recorder changed: off and the default size and days leave their fields out. */
+export function withRecorder(c: MMDVMConfig | undefined, on: boolean, maxMb: number, days: number): MMDVMConfig {
+  const { recordCalls: _a, recordMaxMb: _b, recordDays: _c, ...rest } = c ?? {};
+  const out: MMDVMConfig = { ...rest };
+  if (on) out.recordCalls = true;
+  if (maxMb !== RECORD_MAX_MB_DEFAULT) out.recordMaxMb = maxMb;
+  if (days !== RECORD_DAYS_DEFAULT) out.recordDays = days;
+  return out;
+}
+
+/** The station to save for new recorder settings: the station as stored, with only the radio.mmdvm record fields changed. */
+export function recorderBody(st: Station, on: boolean, maxMb: number, days: number): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withRecorder(st.radio.mmdvm, on, maxMb, days) } };
 }

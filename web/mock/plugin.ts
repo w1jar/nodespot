@@ -246,6 +246,30 @@ const memoryOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)
 const outLevel = () => Number((station.radio.mmdvm as Record<string, any> | undefined)?.outLevelDb ?? 0);
 const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
+// The level review: a few recorded calls (stations are anonymous numbers, as on the node). A replay moves each call to the chosen target.
+const REVIEW_DEFAULTS = { targetDb: HAT_REF, holdSpeechSec: 1, holdMaxSec: 1.5, deadbandDb: 3, stepDb: 3, rampFrames: 25, maxBoostDb: 6, maxCutDb: 24, boostFrames: 100, boostFloorDb: -60, earlyOn: true, earlyDb: 6, memoryOn: true };
+let reviewCalls = [-47, -31, -38.5, -26, -42, -36].map((callDbov, i) => ({
+  id: `20261204T0${i}0000Z-${(i + 1).toString(16).padStart(8, '0')}`, start: iso(Date.now() - (i + 1) * 600e3), mode: ['dmr', 'dmr', 'ysf', 'dmr', 'nxdn', 'dmr'][i], network: ['bm', 'tgif', 'ysf', 'bm', 'nxdn', 'dmrplus'][i],
+  slot: 2, station: [17, 4, 9, 17, 22, 4][i], group: [1, 2, 0, 1, 3, 2][i], durationMs: [6200, 4800, 7400, 3900, 5200, 8100][i], frames: [310, 240, 370, 195, 260, 405][i], lostFrames: [0, 2, 0, 0, 5, 0][i],
+  live: { decided: true, by: ['decoded', 'memory', 'decoded', 'median', 'decoded', 'memory'][i], estimateDbov: callDbov + 0.5, targetDb: HAT_REF, correctionDb: levelFor(callDbov), refined: i % 2 === 0, capped: false, early: i === 3, callDbov, outDbov: callDbov + levelFor(callDbov), heldMs: [900, 0, 1100, 0, 1000, 0][i] },
+}));
+let reviewRatings: any[] = [];
+const recorderJSON = () => ({ available: true, on: !!(station.radio.mmdvm as Record<string, any> | undefined)?.recordCalls, calls: reviewCalls.length, bytes: reviewCalls.length * 2200, maxMb: Number((station.radio.mmdvm as Record<string, any> | undefined)?.recordMaxMb ?? 200), days: Number((station.radio.mmdvm as Record<string, any> | undefined)?.recordDays ?? 7), written: 6, dropped: 0, queueLen: 0 });
+const reviewParams = (b: any) => ({ ...REVIEW_DEFAULTS, ...(b?.params ?? {}) });
+const reviewList = (b: any, replay: boolean) => {
+  const params = reviewParams(b), mode = new Map<string, number[]>(), live = new Map<string, number[]>();
+  const calls = reviewCalls.map((c) => {
+    const corr = Math.abs(params.targetDb - c.live.callDbov) < params.deadbandDb ? 0 : Math.min(params.maxBoostDb, Math.max(-params.maxCutDb, +(params.targetDb - c.live.callDbov).toFixed(1)));
+    const out = +(c.live.callDbov + corr).toFixed(1);
+    (mode.get(c.mode) ?? mode.set(c.mode, []).get(c.mode)!).push(out); (live.get(c.mode) ?? live.set(c.mode, []).get(c.mode)!).push(c.live.outDbov);
+    return { ...c, ratings: reviewRatings.filter((r) => r.callId === c.id), ...(replay ? { replay: { decided: true, by: c.live.by, estimateDbov: c.live.estimateDbov, targetDb: params.targetDb, correctionDb: corr, refined: c.live.refined, early: c.live.early, hold: c.live.heldMs ? 'decoded' : undefined, heldMs: c.live.heldMs, outDbov: out, callDbov: c.live.callDbov, leveledDbov: out, maxGainDb: corr, minGainDb: Math.min(0, corr) } } : {}) };
+  });
+  const stats = (m: Map<string, number[]>) => [...m].map(([k, v]) => { const mean = v.reduce((a, b) => a + b, 0) / v.length; return { mode: k, calls: v.length, meanDbov: +mean.toFixed(1), stdDb: +Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length).toFixed(2), minDbov: Math.min(...v), maxDbov: Math.max(...v) }; });
+  const count = (rs: any[]) => ({ good: rs.filter((r) => r.verdict === 'good').length, quiet: rs.filter((r) => r.verdict === 'quiet').length, loud: rs.filter((r) => r.verdict === 'loud').length });
+  return { recorder: recorderJSON(), defaults: REVIEW_DEFAULTS, params, calls, summary: { calls: calls.length, replay: stats(mode), live: stats(live), ratings: count(reviewRatings), ratingsHere: count(reviewRatings.filter((r) => r.params.targetDb === params.targetDb)) } };
+};
+// A one-second 440 Hz tone at 8 kHz as the call's audio.
+const reviewWav = () => { const n = 8000, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * i) / 8000) * 6000), 44 + i * 2); return b; };
 const hatOthers = () => [-36.8, -39.5, -37.9, -41.2, -38.3, -35.6, -40.1, -38.8, -37.1, -39.9].map((p56Db, i) => ({
   at: iso(now() - (90e3 + i * 170e3)), p56Db,
   // Mostly DMR; every fourth call is YSF (a callsign) and every fifth NXDN.
@@ -264,7 +288,7 @@ const inputLevel = () => {
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), outLevelDb: outLevel(), ownDb: -42.5, outSuggestDb: 4.5, memoryOn: memoryOn(), memoryStations: hatMemory, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats, medianGapStats: hatMedianGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { recorder: recorderJSON(), targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), outLevelDb: outLevel(), ownDb: -42.5, outSuggestDb: 4.5, memoryOn: memoryOn(), memoryStations: hatMemory, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats, medianGapStats: hatMedianGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -686,6 +710,27 @@ export function mockApi(): Plugin {
         if (p === '/radio/hat/leveler/forget' && m === 'POST') {
           if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
           hatMemory = 0; pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
+        }
+        if (p.startsWith('/radio/hat/review')) {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          const id = p.split('/')[4], act = p.split('/')[5];
+          if (p === '/radio/hat/review' && m === 'GET') return json(res, 200, reviewList({}, false));
+          if (p === '/radio/hat/review' && m === 'DELETE') { const n = reviewCalls.length; reviewCalls = []; pushNode(); return json(res, 200, { deleted: n }); }
+          if (p === '/radio/hat/review/replay' && m === 'POST') return json(res, 200, reviewList(body, true));
+          if (p === '/radio/hat/review/export' && m === 'POST') {
+            const l = reviewList(body, true), csv = new URL(req.url ?? '', 'http://x').searchParams.get('format') === 'csv';
+            res.statusCode = 200; res.setHeader('Content-Type', csv ? 'text/csv' : 'application/json'); res.setHeader('Content-Disposition', `attachment; filename="level-review.${csv ? 'csv' : 'json'}"`);
+            return void res.end(csv ? 'id,start,mode,station\n' + l.calls.map((c) => `${c.id},${c.start},${c.mode},${c.station}`).join('\n') + '\n' : JSON.stringify({ format: 'nodespot-level-review', version: 1, nodeVersion: 'mock', params: l.params, summary: l.summary, calls: l.calls }, null, 2));
+          }
+          const call = reviewCalls.find((c) => c.id === id);
+          if (!call) return err(res, 409, 'no such recording', 'node_refused');
+          if (act === 'wav' && m === 'POST') { res.statusCode = 200; res.setHeader('Content-Type', 'audio/wav'); return void res.end(reviewWav()); }
+          if (act === 'play' && m === 'POST') return json(res, 200, { id, seconds: call.durationMs / 1000, started: true });
+          if (act === 'rate' && m === 'POST') {
+            const r = { id: `r${reviewRatings.length + 1}`, callId: id, at: iso(Date.now()), verdict: body.verdict, note: body.note || undefined, params: reviewParams(body), mode: call.mode, station: call.station, result: { by: call.live.by, estimateDbov: call.live.estimateDbov, correctionDb: call.live.correctionDb, heldMs: call.live.heldMs, callDbov: call.live.callDbov, outDbov: call.live.outDbov } };
+            reviewRatings.push(r); return json(res, 200, r);
+          }
+          if (!act && m === 'DELETE') { reviewCalls = reviewCalls.filter((c) => c.id !== id); return json(res, 200, { deleted: 1 }); }
         }
         if (p === '/radio/hat/outtune') {
           if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');

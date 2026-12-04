@@ -122,7 +122,43 @@ export interface HatLevel {
   /** EXPERIMENTAL: the last 10 calls of other stations, newest first, and the gap statistics. Absent on an older node. */
   others?: HatOther[]; gapStats?: HatGapSummary;
   /** EXPERIMENTAL: the same statistics for the median reading (P.56 minus medianDb). */
-  medianGapStats?: HatGapSummary }
+  medianGapStats?: HatGapSummary;
+  /** The call recorder (mmdvm.recordCalls). Absent on an older node. */
+  recorder?: RecorderStatus }
+/** The recorder of network calls for the level review: the setting and what is kept on the node. */
+export interface RecorderStatus { available: boolean; on: boolean; calls: number; bytes: number; maxMb: number; days: number; written: number; dropped: number; queueLen: number; error?: string; oldest?: string }
+/** The leveler's settings as the level review replays them (the live ones are the defaults). */
+export interface LevelParams {
+  targetDb: number; holdSpeechSec: number; holdMaxSec: number; deadbandDb: number; stepDb: number; rampFrames: number;
+  maxBoostDb: number; maxCutDb: number; boostFrames: number; boostFloorDb: number; earlyOn: boolean; earlyDb: number; memoryOn: boolean;
+}
+/** What the leveler did with a recorded call, as the node logged it live. */
+export interface ReviewLive {
+  decided: boolean; by?: string; estimateDbov: number; targetDb: number; correctionDb: number; refined: boolean; capped: boolean; early: boolean;
+  callDbov?: number; outDbov?: number; memoryDb?: number; memoryEstDbov?: number; heldMs: number;
+}
+/** A recorded call replayed at some settings. */
+export interface ReviewReplay {
+  decided: boolean; by?: string; estimateDbov: number; targetDb: number; correctionDb: number; refined: boolean; early: boolean;
+  hold?: string; heldMs: number; outDbov?: number; callDbov?: number; leveledDbov?: number; maxGainDb: number; minGainDb: number; memoryEstDbov?: number;
+}
+export interface ReviewRating {
+  id: string; callId: string; at: string; verdict: 'good' | 'quiet' | 'loud'; note?: string; params: LevelParams; mode: string; station: number;
+  result: { by?: string; estimateDbov: number; correctionDb: number; heldMs: number; callDbov?: number; outDbov?: number };
+}
+/** A recorded call. A station is an anonymous number ("Station 17"): the node never sends a callsign or an ID. */
+export interface ReviewCall {
+  id: string; start: string; mode: string; network: string; slot: number; station: number; group: number;
+  durationMs: number; frames: number; lostFrames: number; live: ReviewLive; replay?: ReviewReplay; ratings: ReviewRating[];
+}
+export interface ReviewModeStats { mode: string; calls: number; meanDbov: number; stdDb: number; minDbov: number; maxDbov: number }
+export interface ReviewCounts { good: number; quiet: number; loud: number }
+export interface ReviewList {
+  recorder: RecorderStatus; defaults: LevelParams; params: LevelParams; calls: ReviewCall[];
+  summary: { calls: number; replay: ReviewModeStats[]; live: ReviewModeStats[]; ratings: ReviewCounts; ratingsHere: ReviewCounts };
+  skipped?: number;
+}
+export interface ReviewPlay { id: string; seconds: number; started: boolean }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
@@ -358,6 +394,10 @@ export interface MMDVMConfig {
   levelerMemoryOn?: boolean;
   /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
   outLevelDb?: number;
+  /** Saves every network call the leveler meters, for the level review (unset: off). The recordings stay on the node. */
+  recordCalls?: boolean;
+  /** The recordings' size cap in MB (10 to 2000, unset: 200; the oldest go first) and how many days they are kept (1 to 90, unset: 7). */
+  recordMaxMb?: number; recordDays?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

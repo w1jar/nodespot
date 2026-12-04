@@ -456,13 +456,16 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
 }
 
-// sameWiring is Equal without the DMR receive level, the outgoing level and the leveler, which
+// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the call recorder, which
 // are applied to the running modem and need no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
 	a.OutLevelDb, b.OutLevelDb = 0, 0
 	a.LevelerOn, b.LevelerOn = false, false
 	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
+	a.RecordCalls, b.RecordCalls = false, false
+	a.RecordMaxMB, b.RecordMaxMB = 0, 0
+	a.RecordDays, b.RecordDays = 0, 0
 	return a.Equal(b)
 }
 
