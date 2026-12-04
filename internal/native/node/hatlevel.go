@@ -57,17 +57,21 @@ import (
 // (network.VoiceFrame.GainDb, added to the DMR receive level; a YSF or NXDN
 // hat has its own adjuster with no receive level). It asks once
 // more after rf.LevelSettleFrames (about 3 s), and the answer then holds for
-// the rest of the call, so the level does not drift. The first decision may
-// cut but not raise; a raise needs HatLevelBoostFrames speech frames, and the
-// refinement moves at most HatLevelStepDb from the first decision, and only
-// when the new target differs by that much.
+// the rest of the call, so the level does not drift. An early question at
+// rf.LevelEarlyFrames (about 0.5 s) cuts a call already HatLevelEarlyDb over
+// the target. The first decision may cut but not raise; a raise needs
+// HatLevelBoostFrames speech frames. The refinement moves only when the new
+// target differs by HatLevelStepDb: a cut in full, a raise by at most
+// HatLevelStepDb.
 //
 // With the station memory on (MMDVMConfig.LevelerMemoryOn, the default) the
 // node also remembers each station's estimated level by its DMR ID, its YSF
 // callsign or its NXDN ID, each under the mode's own prefix (an exponential
 // average over its calls, in memory only, at most HatMemoryMax stations in
 // all). A call from a remembered station is leveled from its very first
-// frame, from the header, and keeps that correction for the whole call; the
+// frame, from the header, and keeps that correction unless the live reading
+// (at about 1 s and 3 s, or early) wants HatLevelStepDb or more more cut, when
+// it switches to that; it is never raised above the remembered one. The
 // call is still measured and its estimate joins the memory when it ends.
 // Unknown stations decide, refine and lock as above.
 //
@@ -133,10 +137,16 @@ const (
 	// never raises a call: a kerchunk, an open mic or noise reads around -60
 	// to -70 dBov and must not be boosted.
 	HatLevelBoostFloorDb = -50.0
-	// HatLevelStepDb is the most the refinement may move the correction from
-	// the first decision, and the least the new target must differ from it
-	// for the refinement to move at all.
+	// HatLevelStepDb is the least a new target must differ from the current
+	// correction for the refinement to move at all, and the most a refinement
+	// may raise it (a cut is taken in full).
 	HatLevelStepDb = 3.0
+	// HatLevelEarlyDb is how far over the target the estimate at the early
+	// mark (rf.LevelEarlyFrames, about half a second) must be for the leveler
+	// to cut then. Early readings tend to read low (the decoder's gain
+	// recursion starts at 0 at key-up), so one that is already this hot can be
+	// trusted; anything less waits for the first decision.
+	HatLevelEarlyDb = 10.0
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
 	// HatMinSpeech is the least active speech a transmission needs to be
@@ -432,6 +442,12 @@ type hatLevelRec struct {
 	by      string
 	estUsed float64
 	refined bool
+	// early is set when the call was cut at the early mark.
+	early bool
+	// memDb and memEst are what the station memory gave at the call header
+	// (mem set): its correction, which the call is never raised above, and
+	// the estimate it rests on.
+	memDb, memEst float64
 }
 
 type hatCall struct {
@@ -675,25 +691,26 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if c.skip {
 		return
 	}
+	// The call's P.56 level as the audio arrived, for the log line and the
+	// reference. A Bridge call is read from the gain index alone and never
+	// decoded, so it has none.
+	sum, ok := c.acc.Summary(now)
+	ok = ok && c.acc.SpeechDuration() >= HatMinSpeech && sum.P56Db > audio.FloorDb
 	if c.measure {
 		// Leveled (the leveler was asked and logs its one line), or, with the
 		// leveler off, measured only. Never remembered, never in the history.
-		if !m.logLevel(c) {
+		if !m.logLevel(c, sum.P56Db, ok) {
 			m.logMeasured(c)
 		}
 		return
 	}
-	m.logLevel(c)
+	m.logLevel(c, sum.P56Db, ok)
 	if c.frames == 0 {
 		return
 	}
 	m.remember(c)
 	lost := int(m.netLost.Load() - c.lost0)
-	if (c.fail+lost)*10 > c.frames+lost {
-		return
-	}
-	sum, ok := c.acc.Summary(now)
-	if !ok || c.acc.SpeechDuration() < HatMinSpeech || sum.P56Db <= audio.FloorDb {
+	if (c.fail+lost)*10 > c.frames+lost || !ok {
 		return
 	}
 	m.addRef(sum.P56Db)
@@ -713,7 +730,18 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 // it was decided, the final correction and whether the total cut hit the
 // limit. A call the leveler was never asked about (it ended before the first
 // decision, or the leveler was off) logs nothing and gives false.
-func (m *hatMeter) logLevel(c *hatCall) bool {
+//
+// callDbov is the whole call's P.56 level as the audio arrived (before any
+// correction), given with hasCall; with too little speech, or for a call that
+// was not decoded, both it and outDbov are left out. outDbov is the call's
+// level after the final correction: callDbov plus r.db. It is approximate
+// when the correction changed during the call (the early, first and settle
+// answers each applied to the frames after them), since it takes the last
+// correction for the whole call. early is whether the call was cut at the
+// early mark; for a remembered station memoryDb is the correction the memory
+// gave at the header, and by is "memory" while the call kept it, else the
+// estimator of the live reading that overrode it.
+func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	m.mu.Lock()
 	r, ok := m.lvl[c.slot]
 	base := m.baseDb
@@ -725,8 +753,16 @@ func (m *hatMeter) logLevel(c *hatCall) bool {
 	if i := strings.IndexByte(caller, ':'); i >= 0 {
 		caller = caller[i+1:]
 	}
-	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
-		"estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb)
+	args := []any{"slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
+		"estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb}
+	if hasCall {
+		args = append(args, "callDbov", round1(callDb), "outDbov", round1(callDb+r.db))
+	}
+	args = append(args, "early", r.early)
+	if r.mem {
+		args = append(args, "memoryDb", round1(r.memDb))
+	}
+	m.e.log.Info("hat leveler", args...)
 	return true
 }
 
@@ -903,7 +939,7 @@ func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
 		return 0, false
 	}
 	corr := levelCorrection(est, HatLevelBoostFrames)
-	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est, targetDb: HatDefaultRefDb}
+	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est, targetDb: HatDefaultRefDb, memDb: corr, memEst: est}
 	m.e.log.Debug("hat leveler: decision", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
 	return corr, true
 }
@@ -965,27 +1001,48 @@ func levelCorrectionTo(targetDb, estDb float64, speechFrames int) float64 {
 	return min(max(d, HatLevelMinDb), HatLevelMaxDb)
 }
 
-// levelRefine is the refinement of the first decision first toward target:
-// first when target is within HatLevelStepDb of it, else target limited to
-// HatLevelStepDb from first.
+// levelRefine is the correction after a later reading of a call whose
+// current correction is first, when the reading asks for target: first when
+// target is within HatLevelStepDb of it; a cut (target at least
+// HatLevelStepDb lower) in full, so a call that started quiet and turns out
+// loud is not left blasting; a raise (at least HatLevelStepDb higher) by at
+// most HatLevelStepDb, so the level never jumps up.
 func levelRefine(first, target float64) float64 {
 	if math.Abs(target-first) < HatLevelStepDb {
 		return first
 	}
-	return min(max(target, first-HatLevelStepDb), first+HatLevelStepDb)
+	return min(target, first+HatLevelStepDb)
 }
 
 // level is the RF endpoint's leveler (rf.Endpoint.SetLeveler): the
 // correction in dB for a network call, 0 with the leveler off. It is asked
-// twice per call: at rf.LevelSpeechFrames speech frames, when any correction
-// may apply (a boost only with HatLevelBoostFrames of them), and at
-// rf.LevelSettleFrames, when the answer may move at most HatLevelStepDb from
-// the first and only for a target that differs by that much. The endpoint
-// then holds that correction. A Bridge call (r.Bridge) aims at HatDefaultRefDb
-// plus the trim (read now, so a slider change applies at the next question),
-// and never takes a remembered level; with the leveler off it gets 0 and is
-// only measured. It runs in the endpoint's loop and must never
-// block.
+// three times per call, at speech frame marks:
+//
+//   - Early (r.Early, rf.LevelEarlyFrames, about 0.5 s): it cuts only a call
+//     whose estimate is at least HatLevelEarlyDb over the target (a call from
+//     memory: and that wants at least HatLevelStepDb more cut than the
+//     memory gave), by the full correction. Otherwise it returns the current
+//     correction (0, or the memory's) and does not count as a decision. Early
+//     readings tend to read low, so one that is already very hot is trusted.
+//   - First (rf.LevelSpeechFrames, about 1 s): the first decision, when any
+//     correction may apply (a boost only with HatLevelBoostFrames speech
+//     frames). After an early cut it decides fresh, but may ease that cut by
+//     at most HatLevelStepDb (see levelRefine).
+//   - Settle (rf.LevelSettleFrames, about 3 s): a refinement by levelRefine
+//     (a cut of HatLevelStepDb or more in full, a raise by at most
+//     HatLevelStepDb, nothing for less than HatLevelStepDb). The endpoint then
+//     holds that correction.
+//
+// A call from memory (rec.mem, the correction of the station at the header)
+// follows the same two rules at the first and settle marks: a live correction
+// at least HatLevelStepDb lower than the remembered one replaces it (by is
+// then the live estimator, refined is set, and the log line keeps memoryDb);
+// otherwise the remembered correction stays, and a call is never raised above
+// it. Its estimate is kept either way, for the memory when the call ends. A
+// Bridge call (r.Bridge) aims at HatDefaultRefDb plus the trim (read now, so a
+// slider change applies at the next question), and never takes a remembered
+// level; with the leveler off it gets 0 and is only measured. It runs in the
+// endpoint's loop and must never block.
 func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1000,19 +1057,41 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	}
 	rec, again := m.lvl[r.Slot]
 	again = again && rec.call == r.Call
-	if again && rec.mem && !r.Bridge {
-		// Leveled from memory: the correction stays; only the estimate is
-		// kept, for the memory when the call ends.
-		rec.est, rec.has = est, true
+	if !again {
+		rec = hatLevelRec{}
+	}
+	live := levelCorrectionTo(target, est, r.SpeechFrames)
+	if r.Early {
+		// Not a decision: it only cuts a call that is already very hot, and
+		// leaves the rest (and the estimate kept for the memory) to the first.
+		if est-target < HatLevelEarlyDb || live >= rec.db || rec.mem && live > rec.memDb-HatLevelStepDb {
+			return rec.db
+		}
+		rec.call, rec.db, rec.targetDb, rec.early = r.Call, live, target, true
+		rec.by, rec.estUsed, rec.refined = by, est, rec.mem
+		m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "targetDb", round1(target), "correctionDb", round1(live), "early", true)
 		m.lvl[r.Slot] = rec
-		return rec.db
+		return live
 	}
-	corr := levelCorrectionTo(target, est, r.SpeechFrames)
-	if again {
-		corr = levelRefine(rec.db, corr)
+	prev := rec.db
+	corr := live
+	if rec.mem {
+		// Leveled from memory: the live reading may only cut further.
+		if live > rec.memDb-HatLevelStepDb {
+			live = rec.memDb
+		}
+		corr = levelRefine(prev, live)
+	} else if again {
+		corr = levelRefine(prev, live) // after an early cut, or the first decision
 	}
-	m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "targetDb", round1(target), "correctionDb", round1(corr), "refined", again)
-	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true, targetDb: target, by: by, estUsed: est, refined: again && corr != rec.db}
+	rec.call, rec.db, rec.est, rec.has, rec.targetDb = r.Call, corr, est, true, target
+	if rec.mem && corr == rec.memDb {
+		rec.by, rec.estUsed, rec.refined = "memory", rec.memEst, false
+	} else {
+		rec.by, rec.estUsed, rec.refined = by, est, rec.refined || again && corr != prev
+	}
+	m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", rec.by, "estimateDbov", round1(est), "targetDb", round1(target), "correctionDb", round1(corr), "refined", rec.refined)
+	m.lvl[r.Slot] = rec
 	return corr
 }
 

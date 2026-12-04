@@ -118,4 +118,7 @@ test('leveler help describes the real behavior', () => {
   assert.match(HAT_LEVELER_HELP, /24 dB/);
   assert.match(HAT_LEVELER_HELP, /AllStar, EchoLink, P25 and M17/);
   assert.match(HAT_LEVELER_HELP, /at most 6 dB/);
+  assert.match(HAT_LEVELER_HELP, /cuts a very loud start at about half a second/);
+  assert.match(HAT_LEVELER_HELP, /cut further by any amount/);
+  assert.match(HAT_LEVELER_HELP, /cut further if they turn out louder/);
 });

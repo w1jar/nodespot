@@ -180,12 +180,19 @@ func (e *Endpoint) netTapEnd(s *slot) {
 
 // The leveler decides on speech, not on time: the first moments of a call are
 // often key-up silence and breath, and the decoder's gain recursion starts at
-// 0, so the first frames read far too low. It decides once, refines once and
-// then holds the level for the rest of the call.
+// 0, so the first frames read far too low. It may cut a call that is already
+// very hot early, decides once, refines once and then holds the level for the
+// rest of the call.
 const (
 	// LevelSkipFrames is how many of a call's first voice frames the reading
 	// leaves out while the gain recursion settles (0.1 s).
 	LevelSkipFrames = 5
+	// LevelEarlyFrames is how many speech frames the early look waits for
+	// (about 0.5 s, 0.6 s into the call with LevelSkipFrames): a call that
+	// already reads very hot is cut then, see LevelRequest.Early. It counts
+	// speech frames the same way as the other marks (GainReading.MedianFrames,
+	// after the skipped ones) and is well below LevelSpeechFrames.
+	LevelEarlyFrames = 25
 	// LevelSpeechFrames is how many speech frames (voice frames above
 	// dmr.SpeechFloorDb, after the skipped ones) the first decision waits for
 	// (about 1 s).
@@ -214,9 +221,14 @@ type LevelRequest struct {
 	// same scale (dmr.GainReading.MedianDb), dB.
 	MedianDb float64
 	// SpeechFrames is how many speech frames MedianDb covers
-	// (LevelSpeechFrames at the first question, LevelSettleFrames at the
-	// second).
+	// (LevelEarlyFrames at the early question, LevelSpeechFrames at the first,
+	// LevelSettleFrames at the last).
 	SpeechFrames int
+	// Early is set for the early question (LevelEarlyFrames): not a decision.
+	// The answer is the call's correction so far (a cut only for a call that
+	// is already very hot), and the first decision still follows at
+	// LevelSpeechFrames.
+	Early bool
 	// Bridge is set for a call that came through the Bridge: Mode is the
 	// linked mode's name, Src, SrcID and TG are the node's own and mean no
 	// talker.
@@ -226,11 +238,12 @@ type LevelRequest struct {
 // SetLeveler sets f to decide the level correction of the calls the net tap
 // sees (the same calls: never the echo talkgroup, a parrot or the radio's own
 // ID or callsign; the Bridge's calls are included, see LevelRequest.Bridge). Frames go out as they are until the call has
-// LevelSpeechFrames speech frames; f then gets the readings over the call so
+// LevelEarlyFrames speech frames; f then gets the readings over the call so
 // far and returns a correction in dB (positive raises, 0 leaves the call),
 // which applies to the frames that follow through network.VoiceFrame.GainDb.
-// f is asked once more, at LevelSettleFrames speech frames, and its answer
-// then stands for the rest of the call. A call with no speech is never asked.
+// f is asked an early question first, at LevelEarlyFrames speech frames
+// (LevelRequest.Early), and once more at LevelSettleFrames speech frames, and
+// its answer then stands for the rest of the call. A call with no speech is never asked.
 // f runs in the endpoint's loop with its lock held: it must return at once,
 // never block and never call the endpoint. A nil f removes the leveler.
 func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
@@ -267,7 +280,7 @@ func (e *Endpoint) SetLevelStart(f func(LevelStart) (float64, bool)) {
 }
 
 // levelFrame feeds one frame of the slot's tapped network call to its level
-// meter and asks the leveler at the first and the settle mark. Erasure, tone
+// meter and asks the leveler at the early, the first and the settle mark. Erasure, tone
 // and silence frames, and frames below dmr.SpeechFloorDb, are not speech
 // (dmr.GainMeter). Once the leveler has answered the second time the call is
 // no longer measured. A Bridge call (netMeasure) is asked about like any
@@ -281,7 +294,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	}
 	if s.lvlMeter == nil {
 		s.lvlMeter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
-		s.lvlNext, s.lvlCheck = LevelSpeechFrames, LevelSpeechFrames
+		s.lvlNext, s.lvlCheck = LevelEarlyFrames, LevelEarlyFrames
 	}
 	s.lvlMeter.Add(dmr.AMBE(data))
 	// Reading the meter is O(call length): only look when the voice frames
@@ -295,14 +308,19 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 		s.lvlCheck = s.lvlMeter.VoiceFrames() + s.lvlNext - r.MedianFrames
 		return
 	}
-	if s.lvlNext < LevelSettleFrames {
+	early := s.lvlNext == LevelEarlyFrames
+	switch s.lvlNext {
+	case LevelEarlyFrames:
+		s.lvlNext = LevelSpeechFrames
+		s.lvlCheck = s.lvlMeter.VoiceFrames() + LevelSpeechFrames - r.MedianFrames
+	case LevelSpeechFrames:
 		s.lvlNext = LevelSettleFrames
 		s.lvlCheck = s.lvlMeter.VoiceFrames() + LevelSettleFrames - r.MedianFrames
-	} else {
+	default:
 		s.lvlDone = true
 	}
 	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Bridge: s.netMeasure})
+		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Bridge: s.netMeasure, Early: early})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.levelDb = db
 	}

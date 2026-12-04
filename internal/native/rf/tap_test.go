@@ -217,6 +217,17 @@ func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
 	return h.netLevelFrames(call, tg, rep(n, fLoud))
 }
 
+// noEarly is f for the tests that do not look at the early question (see
+// TestLevelerAsksEarly): it is answered 0 and not counted.
+func noEarly(f func(LevelRequest) float64) func(LevelRequest) float64 {
+	return func(r LevelRequest) float64 {
+		if r.Early {
+			return 0
+		}
+		return f(r)
+	}
+}
+
 // The leveler is first asked once the call has LevelSpeechFrames speech frames
 // (after the LevelSkipFrames settling ones) and once more at LevelSettleFrames;
 // the frames before an answer go out untouched, and the latest answer applies
@@ -226,7 +237,7 @@ func TestLevelerAsksOnSpeechAndSettles(t *testing.T) {
 	h.m[1].name = mode.BM
 	var asked []LevelRequest
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return float64(len(asked)) * 2 }) // runs in the loop
+	h.e.SetLeveler(noEarly(func(r LevelRequest) float64 { asked = append(asked, r); return float64(len(asked)) * 2 })) // runs in the loop
 	first := LevelSkipFrames + LevelSpeechFrames
 	settle := LevelSkipFrames + LevelSettleFrames
 	gains := h.netLevelCall(30, 91, settle+2*LevelSpeechFrames+10)
@@ -281,7 +292,7 @@ func TestLevelerCountsSpeechOnly(t *testing.T) {
 		h.m[1].name = mode.BM
 		var asked []LevelRequest
 		h.e.SetNetTap(func(NetTapEvent) {})
-		h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -10 })
+		h.e.SetLeveler(noEarly(func(r LevelRequest) float64 { asked = append(asked, r); return -10 }))
 		// Fewer than the needed speech frames after the head: never asked.
 		h.netLevelFrames(40, 91, append(slices.Clone(c.head), rep(LevelSkipFrames+LevelSpeechFrames-1, fLoud)...))
 		if len(asked) != 0 {
@@ -300,7 +311,7 @@ func TestLevelerCountsSpeechOnly(t *testing.T) {
 	h.m[1].name = mode.BM
 	var asked []LevelRequest
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return 0 })
+	h.e.SetLeveler(noEarly(func(r LevelRequest) float64 { asked = append(asked, r); return 0 }))
 	h.netLevelFrames(42, 91, slices.Concat(rep(50, fQuiet), rep(LevelSkipFrames+LevelSpeechFrames+10, fLoud)))
 	if len(asked) != 1 || asked[0].SpeechFrames != LevelSpeechFrames || asked[0].ActivePowDb < 80 {
 		t.Errorf("quiet head: asked %+v", asked)
@@ -325,7 +336,7 @@ func TestLevelerSkipsWhatTheTapSkips(t *testing.T) {
 		h.m[1].name = c.mode
 		n := 0
 		h.e.SetNetTap(func(NetTapEvent) {})
-		h.e.SetLeveler(func(LevelRequest) float64 { n++; return 6 })
+		h.e.SetLeveler(noEarly(func(LevelRequest) float64 { n++; return 6 }))
 		for i, g := range h.netLevelCall(32, c.tg, LevelSkipFrames+3*LevelSpeechFrames) {
 			if g != 0 {
 				t.Errorf("%s: frame %d GainDb %v", c.name, i, g)
@@ -344,7 +355,7 @@ func TestLevelerSkipsOwnID(t *testing.T) {
 	h.m[1].name = mode.BM
 	n := 0
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(LevelRequest) float64 { n++; return 6 })
+	h.e.SetLeveler(noEarly(func(LevelRequest) float64 { n++; return 6 }))
 	h.e.mu.Lock()
 	h.e.radioSrc = src
 	h.e.mu.Unlock()
@@ -367,7 +378,12 @@ func TestLevelStartCorrectsFromTheFirstFrame(t *testing.T) {
 	h.m[1].name = mode.BM
 	h.e.SetNetTap(func(NetTapEvent) {})
 	var asked, headers int
-	h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -10 })
+	h.e.SetLeveler(func(r LevelRequest) float64 {
+		if !r.Early {
+			asked++
+		}
+		return -10
+	})
 	h.e.SetLevelStart(func(l LevelStart) (float64, bool) {
 		headers++
 		return -10, l.SrcID == src
@@ -392,7 +408,7 @@ func TestLevelStartUnknownTalker(t *testing.T) {
 	h := start(t, 2, Config{})
 	h.m[1].name = mode.BM
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(LevelRequest) float64 { return -10 })
+	h.e.SetLeveler(noEarly(func(LevelRequest) float64 { return -10 }))
 	h.e.SetLevelStart(func(LevelStart) (float64, bool) { return 0, false })
 	gains := h.netLevelCall(61, 91, LevelSkipFrames+LevelSpeechFrames+5)
 	if gains[0] != 0 || gains[len(gains)-1] != -10 {
@@ -413,7 +429,7 @@ func TestLevelStartSkipsWhatTheTapSkips(t *testing.T) {
 		h.m[1].name = c.mode
 		n := 0
 		h.e.SetNetTap(func(NetTapEvent) {})
-		h.e.SetLeveler(func(LevelRequest) float64 { return 6 })
+		h.e.SetLeveler(noEarly(func(LevelRequest) float64 { return 6 }))
 		h.e.SetLevelStart(func(LevelStart) (float64, bool) { n++; return 6, true })
 		if c.own {
 			h.e.mu.Lock()
@@ -437,7 +453,7 @@ func TestLevelerLocksAfterRefinement(t *testing.T) {
 	h.m[1].name = mode.BM
 	var asked []LevelRequest
 	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return float64(len(asked)) * -2 })
+	h.e.SetLeveler(noEarly(func(r LevelRequest) float64 { asked = append(asked, r); return float64(len(asked)) * -2 }))
 	gains := h.netLevelCall(63, 91, LevelSkipFrames+4*LevelSpeechFrames+LevelSettleFrames)
 	if len(asked) != 2 || asked[0].SpeechFrames != LevelSpeechFrames || asked[1].SpeechFrames != LevelSettleFrames {
 		t.Fatalf("asked %+v, want the first decision and one refinement", asked)
@@ -471,7 +487,12 @@ func TestLevelerLevelsYSFAndNXDNCalls(t *testing.T) {
 		var starts []LevelStart
 		var tapped []NetTapEvent
 		h.e.SetNetTap(func(ev NetTapEvent) { tapped = append(tapped, ev) })
-		h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -8 })
+		h.e.SetLeveler(func(r LevelRequest) float64 {
+			if !r.Early {
+				asked = append(asked, r)
+			}
+			return -8
+		})
 		h.e.SetLevelStart(func(l LevelStart) (float64, bool) { starts = append(starts, l); return -8, true })
 		gains := h.netLevelFramesFrom(c.hdr, rep(LevelSkipFrames+LevelSettleFrames+10, fLoud))
 		if len(asked) != 2 || asked[0].Mode != c.mode || asked[0].Src != c.hdr.Src || asked[0].SrcID != c.hdr.SrcID || asked[0].SpeechFrames != LevelSpeechFrames {
@@ -517,7 +538,7 @@ func TestLevelerSkipsYSFAndNXDNParrotsAndOwnCalls(t *testing.T) {
 		h.m[1].name, h.m[1].target = c.mode, c.target
 		var tapped, asked, starts int
 		h.e.SetNetTap(func(NetTapEvent) { tapped++ })
-		h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -6 })
+		h.e.SetLeveler(noEarly(func(LevelRequest) float64 { asked++; return -6 }))
 		h.e.SetLevelStart(func(LevelStart) (float64, bool) { starts++; return -6, true })
 		if c.own {
 			h.e.mu.Lock()
@@ -596,7 +617,7 @@ func TestLevelerLevelsReflectorCalls(t *testing.T) {
 		var tapped []NetTapEvent
 		var mu sync.Mutex // the call's end reaches the endpoint through the Reflector's goroutine
 		h.e.SetNetTap(func(ev NetTapEvent) { mu.Lock(); tapped = append(tapped, ev); mu.Unlock() })
-		h.e.SetLeveler(func(q LevelRequest) float64 { asked = append(asked, q); return -8 })
+		h.e.SetLeveler(noEarly(func(q LevelRequest) float64 { asked = append(asked, q); return -8 }))
 		h.e.SetLevelStart(func(l LevelStart) (float64, bool) { starts = append(starts, l); return -8, true })
 		gains := h.reflectorCall(r, in, c.hdr, LevelSkipFrames+LevelSettleFrames+10)
 		mu.Lock()
@@ -631,7 +652,7 @@ func TestLevelerSkipsReflectorParrot(t *testing.T) {
 		var tapped atomic.Int32
 		asked := 0
 		h.e.SetNetTap(func(NetTapEvent) { tapped.Add(1) })
-		h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -8 })
+		h.e.SetLeveler(noEarly(func(LevelRequest) float64 { asked++; return -8 }))
 		for i, g := range h.reflectorCall(r, in, c.hdr, LevelSkipFrames+LevelSpeechFrames+5) {
 			if g != 0 {
 				t.Fatalf("%s: frame %d GainDb %v", c.mode, i, g)
@@ -689,7 +710,7 @@ func TestNetTapLevelsBridgeCalls(t *testing.T) {
 	var asked []LevelRequest
 	started := 0
 	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -5 })
+	h.e.SetLeveler(noEarly(func(r LevelRequest) float64 { asked = append(asked, r); return -5 }))
 	h.e.SetLevelStart(func(LevelStart) (float64, bool) { started++; return -9, true })
 	n := LevelSkipFrames + LevelSettleFrames + 10
 	gains := h.netLevelFrames(40, 91, rep(n, fLoud))
@@ -721,5 +742,57 @@ func TestNetTapLevelsBridgeCalls(t *testing.T) {
 	h.netLevelFrames(41, 91, rep(10, fLoud))
 	if len(got) != 0 {
 		t.Errorf("a parrot call was copied: %d events", len(got))
+	}
+}
+
+// The leveler is asked three times: an early question at LevelEarlyFrames
+// speech frames (LevelRequest.Early), then the first decision and the settle
+// question. The early answer applies from the next frame, and a call too short
+// for it is never asked.
+func TestLevelerAsksEarly(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.BM
+	var asked []LevelRequest
+	h.e.SetNetTap(func(NetTapEvent) {})
+	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return float64(-4 * len(asked)) })
+	early := LevelSkipFrames + LevelEarlyFrames
+	first := LevelSkipFrames + LevelSpeechFrames
+	settle := LevelSkipFrames + LevelSettleFrames
+	gains := h.netLevelCall(90, 91, settle+10)
+	if len(asked) != 3 {
+		t.Fatalf("asked %d times: %+v", len(asked), asked)
+	}
+	for i, want := range []struct {
+		frames int
+		early  bool
+	}{{LevelEarlyFrames, true}, {LevelSpeechFrames, false}, {LevelSettleFrames, false}} {
+		if asked[i].SpeechFrames != want.frames || asked[i].Early != want.early {
+			t.Errorf("request %d: %+v, want %d speech frames, early %v", i, asked[i], want.frames, want.early)
+		}
+	}
+	if LevelEarlyFrames >= LevelSpeechFrames {
+		t.Fatal("the early mark must come before the first decision")
+	}
+	for i, g := range gains {
+		want := 0.0
+		switch {
+		case i >= settle-1:
+			want = -12
+		case i >= first-1:
+			want = -8
+		case i >= early-1:
+			want = -4
+		}
+		if g != want {
+			t.Errorf("frame %d: GainDb %v, want %v", i, g, want)
+		}
+	}
+	// A call that ends before the early mark is never asked.
+	h.clk.add(5 * time.Second)
+	h.tick()
+	n := len(asked)
+	h.netLevelCall(91, 91, early-2)
+	if len(asked) != n {
+		t.Errorf("a short call was asked: %+v", asked[n:])
 	}
 }

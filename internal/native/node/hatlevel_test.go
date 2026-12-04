@@ -707,12 +707,14 @@ func TestLevelCorrection(t *testing.T) {
 }
 
 // The refinement keeps the first decision unless the new target is at least
-// HatLevelStepDb away, and then moves at most HatLevelStepDb.
+// HatLevelStepDb away; a cut then goes in full, a raise by at most
+// HatLevelStepDb.
 func TestLevelRefine(t *testing.T) {
 	for _, c := range []struct{ first, target, want float64 }{
 		{-18, -18, -18}, {-18, -19, -18}, {-18, -16, -18}, {-18, -15.01, -18},
-		{-18, -15, -15}, {-18, -21, -21}, {-18, -30, -21}, {-18, 0, -15},
-		{0, 6, 3}, {0, 2.9, 0}, {0, -3, -3}, {-24, -24, -24}, {6, 6, 6},
+		{-18, -15, -15}, {-18, -21, -21}, {-18, -30, -30}, {-18, 0, -15},
+		{0, 6, 3}, {0, 2.9, 0}, {0, -3, -3}, {0, -14.9, -14.9}, {-24, -24, -24}, {6, 6, 6},
+		{-3, -2, -3}, {-3, 0, 0}, {-9, -5, -6}, {-9, -24, -24},
 	} {
 		if got := levelRefine(c.first, c.target); math.Abs(got-c.want) > 1e-9 {
 			t.Errorf("first %v target %v: %v, want %v", c.first, c.target, got, c.want)
@@ -746,12 +748,20 @@ func levelerMeter(t *testing.T) *hatMeter {
 
 // A call that starts low (key-up breath, a gamma that has not settled) and
 // then reads loud is not raised at the first decision (50 speech frames), and
-// the refinement cuts it by at most 3 dB.
+// the refinement cuts it in full: the field call at -23.1 dBov toward -38 got
+// only -3 dB when cuts were limited to a step.
 func TestLevelerLoudCallAfterLowStartNeverRaised(t *testing.T) {
 	m := levelerMeter(t)
-	got := levelRun(m, 1, -50, -22)
-	if got[0] != 0 || got[1] != -3 {
-		t.Errorf("answers %v, want 0 then -3", got)
+	got := levelRun(m, 1, -50, -23.1)
+	if got[0] != 0 || math.Abs(got[1]+14.9) > 1e-9 {
+		t.Errorf("answers %v, want 0 then -14.9", got)
+	}
+	if got := levelRun(m, 2, -50, -5); got[0] != 0 || got[1] != HatLevelMinDb {
+		t.Errorf("answers %v, want 0 then the -24 limit", got)
+	}
+	// A call that starts loud and turns quiet is still raised by at most 3 dB.
+	if got := levelRun(m, 3, -20, -44); math.Abs(got[0]+18) > 1e-9 || math.Abs(got[1]+15) > 1e-9 {
+		t.Errorf("answers %v, want -18 then -15", got)
 	}
 }
 
@@ -775,8 +785,8 @@ func TestLevelerLoudCallCutAtFirstDecision(t *testing.T) {
 	}
 }
 
-// The refinement moves at most 3 dB from the first decision and only for a
-// target at least 3 dB away; a new call starts fresh.
+// The refinement raises at most 3 dB from the first decision, cuts in full,
+// and moves only for a target at least 3 dB away; a new call starts fresh.
 func TestLevelerRefinementStep(t *testing.T) {
 	m := levelerMeter(t)
 	for i, c := range []struct {
@@ -789,6 +799,8 @@ func TestLevelerRefinementStep(t *testing.T) {
 		{-20, -30, -15},   // target -8: 10 away, limited to 3
 		{-20, -50, -15},   // target 12 -> quiet, still limited
 		{-20, -39, -15},   // target 0 (deadband): -18 away, limited to 3
+		{-20, -16, -22},   // target -22: 4 louder, a cut in full
+		{-20, -10, -24},   // target -28, clamped to the -24 limit
 	} {
 		got := levelRun(m, uint64(10+i), c.first, c.second)
 		if math.Abs(got[0]+18) > 1e-9 || math.Abs(got[1]-c.want) > 1e-9 {
@@ -1613,6 +1625,9 @@ func TestBridgeCallLeveledTowardTrim(t *testing.T) {
 			if len(lines) != 1 {
 				t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
 			}
+			if strings.Contains(lines[0], "callDbov=") || strings.Contains(lines[0], "outDbov=") || !strings.Contains(lines[0], "early=false") {
+				t.Errorf("a bridge call is never decoded, so it has no level fields: %s", lines[0])
+			}
 			for _, w := range []string{`msg="hat leveler"`, "slot=2", "mode=allstar", "by=power", fmt.Sprintf("targetDb=%v", round1(target)), fmt.Sprintf("correctionDb=%v", round1(want))} {
 				if !strings.Contains(lines[0], w) {
 					t.Errorf("line lacks %q: %s", w, lines[0])
@@ -1646,5 +1661,260 @@ func TestBridgeCallLeveledTowardTrim(t *testing.T) {
 	req.Call, req.Bridge = 3, false
 	if c := m.level(req); c != -8 {
 		t.Errorf("a network call got %v with a trim of 4, want -8", c)
+	}
+}
+
+// ask is one question of the RF endpoint to the leveler for the DMR station
+// 1234567 on slot 2, at the early, first or settle mark, with a call at the
+// given P.56 level (dBov, under the default gap).
+func ask(m *hatMeter, call uint64, mark string, p56 float64) float64 {
+	n := map[string]int{"early": rf.LevelEarlyFrames, "first": rf.LevelSpeechFrames, "settle": rf.LevelSettleFrames}[mark]
+	return m.level(rf.LevelRequest{Slot: 2, Call: call, SrcID: 1234567, TG: 91, ActivePowDb: p56 - HatDefaultGapDb, SpeechFrames: n, Early: mark == "early"})
+}
+
+// remembered starts a call of the station from a remembered level of est and
+// gives the correction the header got.
+func remembered(t *testing.T, m *hatMeter, call uint64, est float64) float64 {
+	t.Helper()
+	m.setMemory(true)
+	m.mu.Lock()
+	m.mem.update(dmrKey(1234567), est)
+	m.mu.Unlock()
+	corr, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: call, SrcID: 1234567, TG: 91})
+	if !ok {
+		t.Fatal("a remembered station was not leveled at the header")
+	}
+	return corr
+}
+
+func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
+
+// The early question cuts a call that is at least HatLevelEarlyDb over the
+// target and leaves the others alone, and is not a decision.
+func TestLevelerEarlyCutsOnlyHotCalls(t *testing.T) {
+	m := levelerMeter(t)
+	// -24 dBov is 14 dB over the -38 target: cut in full at once.
+	if got := ask(m, 1, "early", -24); !near(got, -14) {
+		t.Errorf("hot early: %v, want -14", got)
+	}
+	// -33 is 5 dB over: the first decision's business.
+	if got := ask(m, 2, "early", -33); got != 0 {
+		t.Errorf("early at -33: %v, want 0", got)
+	}
+	// Just under the early threshold.
+	if got := ask(m, 3, "early", HatDefaultRefDb+HatLevelEarlyDb-0.1); got != 0 {
+		t.Errorf("early just under the threshold: %v", got)
+	}
+	if got := ask(m, 4, "early", HatDefaultRefDb+HatLevelEarlyDb); !near(got, -10) {
+		t.Errorf("early at the threshold: %v, want -10", got)
+	}
+	// A quiet call is never raised early.
+	if got := ask(m, 5, "early", -50); got != 0 {
+		t.Errorf("quiet early: %v", got)
+	}
+	// An early answer that did not cut is no decision: the first one still
+	// is, and is not a refinement.
+	ask(m, 6, "early", -33)
+	if got := ask(m, 6, "first", -24); !near(got, -14) {
+		t.Errorf("first after a plain early: %v", got)
+	}
+	m.mu.Lock()
+	rec := m.lvl[2]
+	m.mu.Unlock()
+	if rec.refined || rec.early {
+		t.Errorf("record %+v: the first decision is not a refinement and no early cut was made", rec)
+	}
+}
+
+// After an early cut the 1 s decision decides fresh: it keeps or deepens the
+// cut, and eases it by at most HatLevelStepDb; the 3 s mark refines as usual.
+func TestLevelerEarlyCutThenFirstDecision(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		first, third float64 // P.56 readings at the first and the settle mark
+		wantFirst    float64
+		wantThird    float64
+	}{
+		{"kept", -24, -24, -14, -14},
+		{"deepened", -14, -14, -24, -24},
+		{"eased by a step", -38, -38, -11, -8}, // 0 wanted; at most +3 each mark
+		{"within a step", -26, -26, -14, -14},  // wants -12: 2 dB away, kept
+	} {
+		m := levelerMeter(t)
+		if got := ask(m, 1, "early", -24); !near(got, -14) {
+			t.Fatalf("%s: early %v", c.name, got)
+		}
+		g1 := ask(m, 1, "first", c.first)
+		g3 := ask(m, 1, "settle", c.third)
+		if !near(g1, c.wantFirst) || !near(g3, c.wantThird) {
+			t.Errorf("%s: answers %v, %v; want %v, %v", c.name, g1, g3, c.wantFirst, c.wantThird)
+		}
+		m.mu.Lock()
+		rec := m.lvl[2]
+		m.mu.Unlock()
+		if !rec.early {
+			t.Errorf("%s: the record does not note the early cut", c.name)
+		}
+	}
+}
+
+// A call from memory is cut early only for a very hot reading that also wants
+// at least a step more cut than the memory gave.
+func TestLevelerEarlyOnMemoryCall(t *testing.T) {
+	m := levelerMeter(t)
+	if got := remembered(t, m, 1, -30); !near(got, -8) {
+		t.Fatalf("header: %v", got)
+	}
+	// Hot (14 dB over) but only 6 dB more than the memory's -8: wants -14,
+	// 6 more cut, so it cuts.
+	if got := ask(m, 1, "early", -24); !near(got, -14) {
+		t.Errorf("hot memory call: %v, want -14", got)
+	}
+	// Not hot enough: 9 dB over, the memory's -8 stays.
+	m2 := levelerMeter(t)
+	remembered(t, m2, 1, -30)
+	if got := ask(m2, 1, "early", -29); !near(got, -8) {
+		t.Errorf("early at -29: %v, want the remembered -8", got)
+	}
+	// Hot enough but within a step of the memory: -8 stays.
+	m3 := levelerMeter(t)
+	remembered(t, m3, 1, -27) // -11
+	if got := ask(m3, 1, "early", -27.5); !near(got, -11) {
+		t.Errorf("early at -27.5 with memory -11: %v", got)
+	}
+	// A quiet reading never raises a memory call.
+	m4 := levelerMeter(t)
+	remembered(t, m4, 1, -30)
+	if got := ask(m4, 1, "early", -50); !near(got, -8) {
+		t.Errorf("quiet early on a memory call: %v", got)
+	}
+}
+
+// A call from memory is overridden downward when the live reading wants at
+// least a step more cut than the memory gave, at the 1 s or the 3 s mark, and
+// never raised above the memory's correction.
+func TestLevelerMemoryOverriddenDownward(t *testing.T) {
+	m := levelerMeter(t)
+	if got := remembered(t, m, 1, -30); !near(got, -8) { // remembered -30: -8
+		t.Fatalf("header: %v", got)
+	}
+	// Louder than remembered by 5 dB at 1 s: -25 wants -13, 5 dB more cut.
+	if got := ask(m, 1, "first", -25); !near(got, -13) {
+		t.Errorf("1 s, 5 dB hotter: %v, want -13", got)
+	}
+	m.mu.Lock()
+	rec := m.lvl[2]
+	m.mu.Unlock()
+	if !rec.refined || rec.by != "power" || !rec.mem || !near(rec.memDb, -8) || !near(rec.est, -25) {
+		t.Errorf("record %+v: want refined, by power, still from memory with its -8", rec)
+	}
+	// At 3 s it reads hotter still: cut in full, not a step.
+	if got := ask(m, 1, "settle", -20); !near(got, -18) {
+		t.Errorf("3 s, hotter still: %v, want -18", got)
+	}
+
+	// A reading 2 dB hotter than remembered is within a step: -8 stays, by memory.
+	m2 := levelerMeter(t)
+	remembered(t, m2, 1, -30)
+	for _, mark := range []string{"first", "settle"} {
+		if got := ask(m2, 1, mark, -28); !near(got, -8) {
+			t.Errorf("%s, 2 dB hotter: %v, want -8", mark, got)
+		}
+	}
+	m2.mu.Lock()
+	rec = m2.lvl[2]
+	m2.mu.Unlock()
+	if rec.refined || rec.by != "memory" || !near(rec.est, -28) || !rec.has {
+		t.Errorf("record %+v: want unrefined by memory, the live estimate kept", rec)
+	}
+
+	// Quieter than remembered: never raised, at either mark.
+	m3 := levelerMeter(t)
+	remembered(t, m3, 1, -30)
+	for _, mark := range []string{"first", "settle"} {
+		if got := ask(m3, 1, mark, -48); !near(got, -8) {
+			t.Errorf("%s, much quieter: %v, want the remembered -8", mark, got)
+		}
+	}
+
+	// Overridden at 1 s, then reading quiet at 3 s: eased by at most a step,
+	// and never above the remembered -8.
+	m4 := levelerMeter(t)
+	remembered(t, m4, 1, -30)
+	ask(m4, 1, "first", -20) // -18
+	if got := ask(m4, 1, "settle", -48); !near(got, -15) {
+		t.Errorf("3 s after an override, quiet: %v, want -15", got)
+	}
+	m5 := levelerMeter(t)
+	remembered(t, m5, 1, -30)
+	ask(m5, 1, "first", -26) // -12
+	if got := ask(m5, 1, "settle", -48); !near(got, -9) {
+		t.Errorf("eased: %v, want -9", got)
+	}
+}
+
+// A call that came back to the remembered correction reads as from memory.
+func TestLevelerMemoryEarlyCutThenFirstBack(t *testing.T) {
+	m := levelerMeter(t)
+	remembered(t, m, 1, -30) // -8
+	if got := ask(m, 1, "early", -24); !near(got, -14) {
+		t.Fatalf("early %v", got)
+	}
+	// The first decision reads the memory's own level again: eased toward -8,
+	// at most a step.
+	if got := ask(m, 1, "first", -30); !near(got, -11) {
+		t.Errorf("first: %v, want -11", got)
+	}
+	if got := ask(m, 1, "settle", -30); !near(got, -8) {
+		t.Errorf("settle: %v, want -8", got)
+	}
+	m.mu.Lock()
+	rec := m.lvl[2]
+	m.mu.Unlock()
+	if rec.by != "memory" || !near(rec.db, rec.memDb) {
+		t.Errorf("record %+v", rec)
+	}
+}
+
+// The call's Info line carries the whole call's level as it arrived, the
+// level after the final correction, and whether it was cut early; a Bridge
+// call (never decoded) has no level fields.
+func TestLevelerLogLineLevels(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	r.tg = 91
+	const src = 1234567
+	ask(m, 1, "early", -24) // cut early
+	ask(m, 1, "first", -24)
+	ask(m, 1, "settle", -24)
+	r.netCall(1, src, 999, 100, 20)
+	othersCallsN(t, e, 1)
+	var line string
+	for _, l := range infoLines(buf) {
+		if strings.Contains(l, "hat leveler") {
+			line = l
+		}
+	}
+	if line == "" {
+		t.Fatalf("no line:\n%s", buf.String())
+	}
+	var call, out float64
+	i := strings.Index(line, "callDbov=")
+	if i < 0 || !strings.Contains(line, "early=true") || !strings.Contains(line, "outDbov=") {
+		t.Fatalf("line lacks callDbov, outDbov or early=true: %s", line)
+	}
+	if _, err := fmt.Sscanf(line[i:], "callDbov=%g", &call); err != nil {
+		t.Fatal(err)
+	}
+	j := strings.Index(line, "outDbov=")
+	if _, err := fmt.Sscanf(line[j:], "outDbov=%g", &out); err != nil {
+		t.Fatal(err)
+	}
+	if math.Abs(out-(call-14)) > 0.11 || !strings.Contains(line, "correctionDb=-14") {
+		t.Errorf("callDbov %v outDbov %v: want out = call - 14: %s", call, out, line)
 	}
 }
