@@ -121,7 +121,12 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, rec hatLevelRec, 
 		held = true
 	default:
 	}
-	onAir := !held
+	// A held call plays its leading silence as it comes; the hold starts at
+	// its first speech frame (marks.Speech, the endpoint's own test), frame
+	// holdAt, and the limit counts from it. onAir is false while the speech is
+	// held (nothing of it has played, so the correction applies at once).
+	holdAt := -1
+	onAir := true
 	frames, fail := 0, 0
 	lostSeen := false
 	var prev hatDec
@@ -129,10 +134,14 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, rec hatLevelRec, 
 	end := func(i int, why string) {
 		held = false
 		res.Hold = why
-		res.HeldMs = int64(i) * audio.FrameDuration.Milliseconds()
+		from := i + 1 // no speech held: only the frame the call ended on
+		if holdAt >= 0 {
+			from = holdAt
+			res.HeldMs = int64(i-holdAt) * audio.FrameDuration.Milliseconds()
+		}
 		ramp.Release()
 		onAir = true
-		for j := 0; j <= i; j++ {
+		for j := from; j <= i; j++ {
 			res.GainDb[j] = float32(ramp.Gain())
 		}
 		releaseAt = i
@@ -152,6 +161,9 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, rec hatLevelRec, 
 				res.Decisions = append(res.Decisions, ReplayDecision{Frame: i, SpeechFrames: req.SpeechFrames, Early: req.Early, By: rec.by, EstimateDbov: round1(est), CorrectionDb: round1(corr)})
 			}
 			ramp.Set(corr, onAir, p.RampFrames)
+		}
+		if held && holdAt < 0 && marks.Speech() {
+			holdAt, onAir = i, false
 		}
 		// 2. The decoder: this frame, as the meter's worker does it.
 		if in.meterLost[i] {
@@ -177,8 +189,9 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, rec hatLevelRec, 
 				}
 			}
 		}
-		// 3. The endpoint looks at the held call (holdCheck).
-		if held {
+		// 3. The endpoint looks at the held call (holdCheck), once its speech
+		// has started.
+		if held && holdAt >= 0 {
 			switch {
 			case h.ready:
 				rec, has, started = decodedStart(p, in.call, h.db, h.p56), true, true
@@ -188,18 +201,18 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, rec hatLevelRec, 
 				end(i, "decoded")
 			case h.failed:
 				end(i, "fallback")
-			case t.Sub(base) >= p.holdMax():
+			case holdAt >= 0 && time.Duration(i-holdAt)*audio.FrameDuration >= p.holdMax():
 				end(i, "timeout")
 			}
 		}
-		if !held {
+		if !held || holdAt < 0 {
 			if i > releaseAt {
 				res.GainDb[i] = float32(ramp.Gain())
 				ramp.Step()
 			}
 		}
 	}
-	if held { // the call ended while held
+	if held { // the call ended while held (or before its first word)
 		end(n-1, "ended")
 	}
 	res.Decided = started && rec.by != ""

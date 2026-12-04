@@ -286,22 +286,27 @@ func (e *Endpoint) SetLevelStart(f func(LevelStart) (float64, bool)) {
 // (dmr.GainMeter). Once the leveler has answered the second time the call is
 // no longer measured. A Bridge call (netMeasure) is asked about like any
 // other, marked LevelRequest.Bridge; it is never "heard back".
-func (e *Endpoint) levelFrame(s *slot, data []byte) {
+//
+// It reports whether the frame is a speech frame (LevelMarks.Speech), false
+// when the call is not measured: the hold starts at the first one.
+func (e *Endpoint) levelFrame(s *slot, data []byte) (speech bool) {
 	if e.leveler == nil || !s.netTapOn || s.marks.Done() || e.cfg.Codec != network.CodecAMBE {
-		return
+		return false
 	}
 	if !s.netMeasure && e.radioHeardBack(s.m, s.netHdr) {
-		return // the radio heard back (a parrot echo), not another station
+		return false // the radio heard back (a parrot echo), not another station
 	}
 	q, ask := s.marks.Add(data)
+	speech = s.marks.Speech()
 	if !ask {
-		return
+		return speech
 	}
 	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 		ActivePowDb: q.ActivePowDb, MedianDb: q.MedianDb, SpeechFrames: q.SpeechFrames, Bridge: s.netMeasure, Early: q.Early})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
 		s.setLevel(db)
 	}
+	return speech
 }
 
 // LevelQuestion is what a call's marks (LevelMarks) read when one is reached:
@@ -343,6 +348,11 @@ func (m *LevelMarks) SkipTo(n int) {
 	m.next = max(m.next, n)
 	m.check = max(m.check, n)
 }
+
+// Speech reports whether the frame Add was last given is a speech frame (a
+// voice frame above dmr.SpeechFloorDb), the gain index's cheap test for the
+// first word of a call.
+func (m *LevelMarks) Speech() bool { return m.meter != nil && m.meter.LastSpeech() }
 
 // Add feeds one AMBE+2 frame of the call and returns the question the frame
 // makes due, if any. Erasure, tone and silence frames, and frames below
@@ -437,9 +447,11 @@ func (s *slot) setLevel(db float64) {
 // stepGain moves the gain one frame toward the correction.
 func (s *slot) stepGain() { s.ramp.Step() }
 
-// LevelHold lets the leveler keep a new station's network call off the air
-// until it knows the call's level from decoded audio, so the first words are
-// not played at full level before a decision. The three functions run in the
+// LevelHold lets the leveler hold back the speech of a new station's network
+// call until it knows the call's level from decoded audio, so the first words
+// are not played at full level before a decision. The call's leading silence
+// (key-up before the first word) is not held: it keys the radio and plays as
+// usual, and the hold starts at the first speech frame (LevelMarks.Speech). The three functions run in the
 // endpoint's loop with its lock held: they must return at once, never block
 // and never call the endpoint. The decision comes from another goroutine (the
 // meter that decodes the call), so the endpoint never waits on it: it polls
@@ -450,15 +462,18 @@ type LevelHold struct {
 	// Begin is asked at the header of a tapped, leveled call whose station
 	// has no remembered level (SetLevelStart said no, or is not set; never a
 	// Bridge call, an own, echo or parrot call). It returns true to hold the
-	// call: its frames are buffered and the radio stays unkeyed. False plays
-	// the call as before, leveled from the gain index estimate.
+	// call: from its first speech frame its frames are queued and not played
+	// (a call that opens with speech stays unkeyed, one that keyed on leading
+	// silence stays keyed and is fed silence). False plays the call as before,
+	// leveled from the gain index estimate.
 	Begin func(LevelStart) bool
-	// Poll is asked while the call is held: Ready with the correction when
+	// Poll is asked while the call's speech is held: Ready with the correction when
 	// the decision is made, Fallback when it will not come (the decoder
 	// failed or fell behind), neither to keep waiting.
 	Poll func(slot int, call uint64) HoldPoll
 	// Done, if set, is told when the hold ends, however it ends, with how
-	// long it lasted (from the call's first voice frame).
+	// long it lasted (from the call's first speech frame; 0 when the call
+	// ended before any).
 	Done func(slot int, call uint64, held time.Duration)
 }
 
@@ -470,11 +485,11 @@ type HoldPoll struct {
 }
 
 // SetLevelHold sets h to hold new stations' calls for a decision from decoded
-// audio (see LevelHold). A held call stays off the air, with all its frames
-// buffered, until the decision is Ready (the frames then all go out at that
-// correction from the first, and the early and first questions of SetLeveler
-// are skipped: the call is decided), until Poll says Fallback, until
-// Config.LevelHoldMax has passed since its first voice frame, or until the
+// audio (see LevelHold). A held call keeps its speech off the air, with all
+// its frames queued in order, until the decision is Ready (the frames then all
+// go out at that correction from the first, and the early and first questions
+// of SetLeveler are skipped: the call is decided), until Poll says Fallback,
+// until Config.LevelHoldMax has passed since its first speech frame, or until the
 // call ends or stalls; then it plays at the correction the gain index
 // estimate gave so far (the early mark, and the first decision, still ask
 // SetLeveler while the call is held), 0 if none. Calls that are not held
@@ -489,8 +504,8 @@ func (e *Endpoint) SetLevelHold(h *LevelHold) {
 // will not come, the limit has passed, or force is set (the call ends or
 // stalls).
 func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
-	if !s.hold {
-		return
+	if !s.hold || s.holdStart.IsZero() && !force {
+		return // not held, or no speech yet: the call plays its leading silence
 	}
 	var p HoldPoll
 	if e.levelHold != nil && e.levelHold.Poll != nil {
@@ -510,6 +525,25 @@ func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 		e.holdEnd(s, now, "ended")
 	case !s.holdStart.IsZero() && now.Sub(s.holdStart) >= e.cfg.LevelHoldMax:
 		e.holdEnd(s, now, "timeout")
+	}
+	if !s.hold && s.state == StateNet {
+		e.playHeld(s)
+	}
+}
+
+// holding reports whether the call's speech is being held: its first speech
+// frame has come and the hold has not ended.
+func (s *slot) holding() bool { return s.hold && !s.holdStart.IsZero() }
+
+// playHeld writes the speech queued during a hold on a keyed call, in order,
+// at the correction as it is now: nothing of the speech has played, so there
+// is no ramp. (An unkeyed call's queue is its prebuffer, written by startNetTX.)
+func (e *Endpoint) playHeld(s *slot) {
+	s.ramp.Release()
+	q := s.held
+	s.held = nil
+	for _, d := range q {
+		e.write(s, d)
 	}
 }
 

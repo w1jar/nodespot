@@ -77,6 +77,7 @@ type tapRF struct {
 	meter *hatMeter
 	out   float64 // the outgoing level last set (SetOutLevel)
 	b4    byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
+	hi    byte    // or-ed into byte 1 of every frame sent (its high nibble is the gain index's upper bits)
 	tg    uint32
 }
 
@@ -94,7 +95,7 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 		for len(r.meter.netJobs) > hatQueue/2 {
 			time.Sleep(time.Millisecond)
 		}
-		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: radioID, Frame: [7]byte{amp, byte(i >> 8), byte(i), 0, r.b4}})
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: radioID, Frame: [7]byte{amp, byte(i>>8) | r.hi, byte(i), 0, r.b4}})
 	}
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
@@ -1947,7 +1948,7 @@ func (r *tapRF) netFrames(id uint64, src uint32, from, n int, amp byte) {
 		for len(r.meter.netJobs) > hatQueue/2 {
 			time.Sleep(time.Millisecond)
 		}
-		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: 999, Frame: [7]byte{amp, byte(i >> 8), byte(i), 0, r.b4}})
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: 999, Frame: [7]byte{amp, byte(i>>8) | r.hi, byte(i), 0, r.b4}})
 	}
 }
 

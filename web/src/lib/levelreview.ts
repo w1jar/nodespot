@@ -26,8 +26,8 @@ export const NOTE_MAX = 200;
 export interface ParamField { key: keyof LevelParams; label: string; unit: string; min: number; max: number; step: number; help: string }
 export const PARAM_FIELDS: ParamField[] = [
   { key: 'targetDb', label: 'Target', unit: 'dBov', min: -60, max: -10, step: 1, help: 'The level a call is leveled to.' },
-  { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0, max: 5, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is decided.' },
-  { key: 'holdMaxSec', label: 'Hold max', unit: 's', min: 0, max: 5, step: 0.1, help: 'The longest a new station is held, counted from its first voice frame.' },
+  { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0, max: 5, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is decided (the silence after key-up does not count).' },
+  { key: 'holdMaxSec', label: 'Hold max', unit: 's', min: 0, max: 5, step: 0.1, help: 'The longest a new station\'s speech is held, counted from its first speech frame.' },
   { key: 'deadbandDb', label: 'Deadband', unit: 'dB', min: 0, max: 12, step: 0.5, help: 'A call this close to the target is left alone.' },
   { key: 'stepDb', label: 'Step', unit: 'dB', min: 0.5, max: 12, step: 0.5, help: 'The least the refinement moves, and the most it raises.' },
   { key: 'rampFrames', label: 'Ramp', unit: 'frames', min: 1, max: 100, step: 1, help: 'How many 20 ms frames a change takes to arrive.' },

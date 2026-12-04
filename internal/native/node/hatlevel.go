@@ -149,10 +149,11 @@ const (
 	HatLevelEarlyDb = 10.0
 	// HatHoldSpeech is how much active speech (decoded, P.56 gate open) a new
 	// station's call needs before the leveler decides its level from the decoded
-	// audio and lets the held call go on the air (about 0.6 s). With less, the
-	// call waits for it, up to rf.Config.LevelHoldMax (1 s after its first
-	// voice frame).
-	HatHoldSpeech = 600 * time.Millisecond
+	// audio and lets the held speech go on the air (1 s). Silence does not
+	// count: the hold starts at the call's first speech frame, so a station that
+	// keys up and waits is not cut short. With less, the call waits for it, up
+	// to rf.Config.LevelHoldMax (1.5 s after its first speech frame).
+	HatHoldSpeech = time.Second
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
 	// HatMinSpeech is the least active speech a transmission needs to be

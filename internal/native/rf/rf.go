@@ -74,7 +74,7 @@ const (
 	DefaultPrebuffer       = 3 // AMBE frames, one burst
 	// DefaultLevelHoldMax is the longest a new station's network call is held
 	// off the air for the leveler's decision (see SetLevelHold).
-	DefaultLevelHoldMax = time.Second
+	DefaultLevelHoldMax = 1500 * time.Millisecond
 	DefaultSimplexSlot  = 2
 )
 
@@ -98,9 +98,9 @@ type Config struct {
 	// Prebuffer is how many network frames are held before the radio
 	// starts transmitting a network call.
 	Prebuffer int
-	// LevelHoldMax is the longest a network call is kept off the air, after
-	// its first voice frame, while the leveler decides its level from decoded
-	// audio (SetLevelHold); default 1 s. Only calls the leveler asks to hold
+	// LevelHoldMax is the longest a network call's speech is held back, after
+	// its first speech frame, while the leveler decides its level from decoded
+	// audio (SetLevelHold); default 1.5 s. Only calls the leveler asks to hold
 	// wait at all.
 	LevelHoldMax time.Duration
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
@@ -259,11 +259,14 @@ type slot struct {
 	// ramp holds the correction the leveler wants now and what the frames
 	// carry (GainDb), which follows it once the call is on the air (see setLevel).
 	ramp LevelRamp
-	// hold is set while a pending network call is kept off the air until the
-	// leveler decides its level from decoded audio (see SetLevelHold);
-	// holdStart is the time of its first voice frame (zero before it).
+	// hold is set for a network call the leveler may hold (see SetLevelHold).
+	// The call plays as usual, its leading silence included, until its first
+	// speech frame; holdStart is the time of that frame (zero before it), and
+	// from it the call is held (holding): frames are queued (the unkeyed
+	// call's in pre, a keyed call's in held) until the leveler decides.
 	hold      bool
 	holdStart time.Time
+	held      [][]byte
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -924,7 +927,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
 	s.marks = LevelMarks{}
-	s.hold, s.holdStart = false, time.Time{}
+	s.hold, s.holdStart, s.held = false, time.Time{}, nil
 	s.setLevel(0)
 	// A Bridge call has no talker, so it never takes a remembered level.
 	known := false
@@ -973,12 +976,13 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	if len(data) != frameLen(e.cfg.Codec) {
 		return
 	}
+	speech := false
 	if s.netTapOn && !s.netCut && e.netTap != nil {
 		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 			RadioID: e.radioSrc, Echo: !s.netMeasure && e.radioHeardBack(s.m, s.netHdr), Measure: s.netMeasure}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
-		e.levelFrame(s, data)
+		speech = e.levelFrame(s, data)
 	}
 	switch s.state {
 	case StatePending:
@@ -987,12 +991,15 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		}
 		s.pre = append(s.pre, data)
 		if s.hold {
-			// A new station: held until the leveler decides (or gives up).
-			if s.holdStart.IsZero() {
+			// A new station: its speech is held until the leveler decides (or
+			// gives up). Leading silence is not held: it keys the radio as
+			// usual below. A call that opens with speech is held before it
+			// keys (nothing has gone out, so the hold is just the queue).
+			if s.holdStart.IsZero() && speech {
 				s.holdStart = now
 			}
 			e.holdCheck(s, now, false)
-			if s.hold {
+			if s.holding() {
 				return
 			}
 		}
@@ -1009,8 +1016,26 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			s.netCut = true
 			s.st.Timeouts++
 			e.log.Info("rf: network call cut by the TX timeout", "slot", s.n, "src", s.netHdr.SrcID)
+			if s.hold {
+				e.holdEnd(s, now, "cut")
+				s.held = nil
+			}
 			e.stopTX(s, false)
 			return
+		}
+		if s.hold {
+			// Keyed on the call's leading silence. At its first speech frame
+			// the hold starts: the radio stays keyed (housekeeping feeds it
+			// silence, see fill) and the speech is queued, in order, until the
+			// leveler decides.
+			if s.holdStart.IsZero() && speech {
+				s.holdStart = now
+			}
+			if s.holding() {
+				s.held = append(s.held, data)
+				e.holdCheck(s, now, false)
+				return
+			}
 		}
 		e.write(s, data)
 	}
@@ -1027,7 +1052,7 @@ func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	s.holdUntil = time.Time{}
 	s.state, s.since = StatePending, now
 	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
-	s.hold = false // a resumed call is never held again
+	s.hold, s.held = false, nil // a resumed call is never held again
 	e.snap(s)
 }
 
@@ -1074,6 +1099,16 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	if s.state == StatePending || s.state == StateNet {
 		e.netTapEnd(s)
 	}
+	if s.state == StateNet && s.hold {
+		// Held on the air: decide with what there is. A call that was cut
+		// (the mode unlinked) drops its queue with the rest of what is queued.
+		if hang && !s.netCut {
+			e.holdCheck(s, now, true)
+		} else {
+			e.holdEnd(s, now, "cut")
+			s.held = nil
+		}
+	}
 	switch s.state {
 	case StatePending:
 		// A call shorter than the prebuffer still goes out when it ended
@@ -1095,7 +1130,7 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	if !loopExempt(s.m) && !s.netHdr.LoopExempt {
 		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	}
-	s.pre, s.txCall = nil, 0
+	s.pre, s.held, s.txCall = nil, nil, 0
 	s.hold = false
 	e.toHang(s, now, false, hang)
 }
@@ -1124,7 +1159,7 @@ func (e *Endpoint) dropNet(s *slot) {
 	e.netTapEnd(s)
 	s.holdUntil = time.Time{}
 	s.hold = false
-	s.pre = nil
+	s.pre, s.held = nil, nil
 	s.txCall = 0
 	s.state = StateIdle
 }
@@ -1155,17 +1190,20 @@ func (e *Endpoint) housekeeping() {
 				break
 			}
 			released := false
-			if s.state == StatePending && !s.netCut && s.hold {
+			if s.state == StatePending && !s.netCut && s.holding() {
 				// Enforced here too, so a call whose frames stopped does not
 				// wait past its limit.
 				e.holdCheck(s, now, false)
 				released = !s.hold
 			}
-			if s.state == StatePending && !s.netCut && !s.hold && (released || !s.holdUntil.IsZero()) &&
+			if s.state == StatePending && !s.netCut && !s.holding() && (released || !s.holdUntil.IsZero()) &&
 				!now.Before(s.holdUntil) && len(s.pre) >= e.cfg.Prebuffer {
 				e.startNetTX(s, now)
 			}
 			if s.state == StateNet && !s.netCut {
+				if s.holding() {
+					e.holdCheck(s, now, false) // plays the queue when it releases
+				}
 				e.fill(s, now)
 			}
 		case StateHang:
@@ -1182,16 +1220,35 @@ func (e *Endpoint) housekeeping() {
 
 // fill sends silence when the network has fallen behind the air by more
 // than the prebuffer, so the radio does not run dry mid-call.
+//
+// While the call's speech is held on the air (holding) no network frame is
+// written, so the radio is fed silence at the air rate instead, from the
+// frame count alone: it stays as far ahead of the air as a call that just
+// keyed (Prebuffer-1 frames). Every frame written counts in txFrames, so when
+// the queue is released the speech goes straight out behind the silence and
+// fill adds nothing: the call plays later by the hold time, and the radio
+// holds that much more audio ahead of the air from then on. This silence is
+// the hold's, not a lagging network's, so it is not counted in Filled.
 func (e *Endpoint) fill(s *slot, now time.Time) {
 	due := int(now.Sub(s.txStart)/audio.FrameDuration) + 1
-	for s.txFrames+e.cfg.Prebuffer < due {
-		silence := dmr.SilenceAMBE[:]
-		if e.cfg.Codec == network.CodecIMBE {
-			silence = p25.IMBESilence[:]
+	if s.holding() {
+		for s.txFrames < due+e.cfg.Prebuffer-1 {
+			e.write(s, e.silence())
 		}
-		e.write(s, silence)
+		return
+	}
+	for s.txFrames+e.cfg.Prebuffer < due {
+		e.write(s, e.silence())
 		s.st.Filled++
 	}
+}
+
+// silence is the codec's silence frame.
+func (e *Endpoint) silence() []byte {
+	if e.cfg.Codec == network.CodecIMBE {
+		return p25.IMBESilence[:]
+	}
+	return dmr.SilenceAMBE[:]
 }
 
 // LoopGuardExempt is implemented by a frame mode whose network calls are

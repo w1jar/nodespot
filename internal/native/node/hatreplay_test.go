@@ -3,6 +3,7 @@ package node
 import (
 	"math"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
@@ -16,11 +17,19 @@ type synthSeg struct {
 	amp     float64
 }
 
+// silenceSeg is n frames of silence: AMBE silence frames (gain -1 marks them),
+// decoded to nothing.
+func silenceSeg(n int) synthSeg { return synthSeg{n, -1, 0} }
+
 func synthIn(segs ...synthSeg) replayIn {
 	in := replayIn{call: 7, mode: "dmr", powGap: HatDefaultGapDb}
 	for _, s := range segs {
 		for range s.n {
-			in.frames = append(in.frames, [vocoder.AMBEBytes]byte(levelFrameBits(40, s.gain)))
+			b0, gain := 40, s.gain
+			if gain < 0 {
+				b0, gain = 124, 31
+			}
+			in.frames = append(in.frames, [vocoder.AMBEBytes]byte(levelFrameBits(b0, gain)))
 			var f audio.Frame
 			for i := range f {
 				f[i] = int16(s.amp * math.Sin(2*math.Pi*440*float64(len(in.pcm)*audio.FrameSamples+i)/8000))
@@ -71,6 +80,7 @@ func TestReplayEqualsLive(t *testing.T) {
 		{"quiet", synthIn(synthSeg{300, 9, 300}), nil},
 		{"quiet start then loud (refine at 3 s)", synthIn(synthSeg{60, 9, 300}, synthSeg{240, 31, 8000}), nil},
 		{"loud start then quiet", synthIn(synthSeg{60, 31, 8000}, synthSeg{240, 9, 300}), nil},
+		{"leading silence then loud", synthIn(silenceSeg(75), synthSeg{300, 31, 8000}), nil},
 		{"remembered station", synthIn(synthSeg{300, 31, 8000}), ptr(-20.0)},
 		{"remembered quiet station, loud call", synthIn(synthSeg{300, 31, 8000}), ptr(-50.0)},
 	} {
@@ -133,12 +143,98 @@ func TestReplayHoldDecidedByDecodedAudio(t *testing.T) {
 		if d.By == "decoded" && d.Frame == int(r.HeldMs/20) {
 			decoded++
 		}
-		if !d.Early && d.SpeechFrames == rf.LevelSpeechFrames {
+		if !d.Early && d.SpeechFrames == rf.LevelSpeechFrames && d.Frame != int(r.HeldMs/20) {
 			t.Errorf("the 50 frame mark was asked after the hold's decision: %+v", d)
 		}
 	}
 	if decoded != 1 {
 		t.Errorf("decisions %+v", r.Decisions)
+	}
+}
+
+// The hold starts at the call's first speech frame: leading silence plays at
+// once (no gain, no decision), the 1 s of speech and the limit count from the
+// first word, and the queued speech starts at the decided gain.
+func TestReplayHoldStartsAtFirstSpeech(t *testing.T) {
+	const lead = 75 // 1.5 s of key-up silence
+	r := replayDefault(synthIn(silenceSeg(lead), synthSeg{300, 31, 8000}))
+	if r.Hold != "decoded" || !r.Decided || r.By != "decoded" {
+		t.Fatalf("hold %q by %q: %+v", r.Hold, r.By, r)
+	}
+	want := DefaultLevelParams().holdSpeech().Milliseconds()
+	if r.HeldMs < want-40 || r.HeldMs > want+400 {
+		t.Errorf("held %d ms, want about %d from the first word", r.HeldMs, want)
+	}
+	for i := range lead {
+		if r.GainDb[i] != 0 {
+			t.Fatalf("leading silence frame %d has gain %v", i, r.GainDb[i])
+		}
+	}
+	if r.CorrectionDb >= -3 {
+		t.Fatalf("correction %v: the test call must be cut", r.CorrectionDb)
+	}
+	for i := lead; i < lead+int(r.HeldMs/20)+1; i++ {
+		if math.Abs(float64(r.GainDb[i])-r.CorrectionDb) > 0.06 {
+			t.Fatalf("frame %d: gain %v, want the decided %v from the first word", i, r.GainDb[i], r.CorrectionDb)
+		}
+	}
+	decided := -1
+	for _, d := range r.Decisions {
+		if d.By == "decoded" && decided < 0 {
+			decided = d.Frame
+		}
+	}
+	if decided != lead+int(want/20)-1 {
+		t.Errorf("decoded decision at frame %d, want %d (1 s of speech after %d silent frames): %+v", decided, lead+int(want/20)-1, lead, r.Decisions)
+	}
+	// The limit counts from the first word, not from the first frame.
+	p := DefaultLevelParams()
+	p.HoldSpeechSec, p.HoldMaxSec = 3, 1.5
+	in := synthIn(silenceSeg(lead), synthSeg{300, 31, 8000})
+	in.canDecode = true
+	if r, _, _ := replayCall(p, in); r.Hold != "timeout" || r.HeldMs != 1500 {
+		t.Errorf("hold %q for %d ms, want a timeout at 1500 from the first word", r.Hold, r.HeldMs)
+	}
+	// A call that is only silence ends with nothing held.
+	if r := replayDefault(synthIn(silenceSeg(50))); r.Hold != "ended" || r.HeldMs != 0 {
+		t.Errorf("silence only: hold %q for %d ms", r.Hold, r.HeldMs)
+	}
+}
+
+// The decision reads speech, not time: leading silence neither counts toward
+// the hold's 1 s of speech nor dilutes the P.56 level.
+func TestHoldDecisionIgnoresLeadingSilence(t *testing.T) {
+	p := DefaultLevelParams()
+	speech := func(a *audio.RxAccum, n, from int) {
+		for i := from; i < from+n; i++ {
+			var f audio.Frame
+			for k := range f {
+				f[k] = int16(8000 * math.Sin(2*math.Pi*440*float64(i*audio.FrameSamples+k)/8000))
+			}
+			a.Add(&f, &f, 0, 0, false)
+		}
+	}
+	ref, lead := audio.NewRxAccum(), audio.NewRxAccum()
+	for range 100 { // 2 s of silence first
+		var f audio.Frame
+		lead.Add(&f, &f, 0, 0, false)
+	}
+	now := time.Unix(0, 0)
+	n := int(p.holdSpeech()/audio.FrameDuration) - 1
+	speech(ref, n, 0)
+	speech(lead, n, 0)
+	if ok, _ := p.holdDecision(readDec(lead, now, 1, 0, 100+n, 0, true)); ok {
+		t.Fatalf("decided on %d speech frames after 2 s of silence", n)
+	}
+	speech(ref, 1, n)
+	speech(lead, 1, n)
+	okRef, dbRef := p.holdDecision(readDec(ref, now, 1, 0, n+1, 0, true))
+	okLead, dbLead := p.holdDecision(readDec(lead, now, 1, 0, 100+n+1, 0, true))
+	if !okRef || !okLead {
+		t.Fatalf("not decided on 1 s of speech: ref %v, with silence %v", okRef, okLead)
+	}
+	if math.Abs(dbRef-dbLead) > 0.3 {
+		t.Errorf("leading silence moved the correction: %v against %v", dbLead, dbRef)
 	}
 }
 

@@ -181,6 +181,10 @@ type GainMeter struct {
 	frames int
 	sumDb  float64   // sum of the level of every counted frame
 	voice  []float32 // level (dB) of each voice frame (not silence), capped
+	// last is the level of the frame just added when it was a voice frame
+	// (lastVoice), for LastSpeech.
+	last      float64
+	lastVoice bool
 }
 
 // GainReading is the result of a GainMeter.
@@ -215,6 +219,7 @@ type GainReading struct {
 
 // Add counts one frame of the call, in order.
 func (m *GainMeter) Add(f AMBE) {
+	m.lastVoice = false
 	b0 := ambeIndex(f, ambeB0Bits[:])
 	if (b0 >= 120 && b0 <= 123) || b0 >= 126 {
 		return
@@ -226,10 +231,16 @@ func (m *GainMeter) Add(f AMBE) {
 	if b0 >= 124 { // silence frame: counted in FramesDb, never active
 		return
 	}
+	m.last, m.lastVoice = l, true
 	if len(m.voice) < GainMeterMaxFrames {
 		m.voice = append(m.voice, float32(l))
 	}
 }
+
+// LastSpeech reports whether the frame just added was a speech frame: a voice
+// frame (not silence, erasure or tone) above SpeechFloorDb. It is the test
+// for the first word of a call, from the gain index alone, with no decoding.
+func (m *GainMeter) LastSpeech() bool { return m.lastVoice && m.last > SpeechFloorDb }
 
 // VoiceFrames is how many voice frames (not silence) count toward the active
 // reading so far, SkipVoice excluded. It is cheap, unlike Result.

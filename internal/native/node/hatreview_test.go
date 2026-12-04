@@ -22,6 +22,7 @@ func reviewEngine(t *testing.T) (*Engine, string) {
 	t.Cleanup(func() { hatTestState, hatTestMC = "", nil })
 	e, r := hatModeEngine(t, &toneAMBE{}, "", nil)
 	r.tg = 4242424
+	r.hi = 0xF0 // a gain index that reads as speech, as the hold's start needs
 	r.netCall(1, 1234567, 999, 150, 150)
 	r.netCall(2, 1234568, 999, 150, 3)
 	hatWait(t, "the recordings", func() bool { return e.HatLevelNow().Recorder.Calls == 2 })
