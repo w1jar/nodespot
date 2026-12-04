@@ -50,7 +50,7 @@ jobs:
           echo "VERSION=$VERSION" >>"$GITHUB_ENV"  # later steps use the plain version
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y apt-utils
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: code
           fetch-depth: 0
