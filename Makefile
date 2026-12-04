@@ -8,9 +8,10 @@ APT_OWNER ?= w1jar
 APT_REPO  ?= nodespot
 APT_URL   ?= https://$(APT_OWNER).github.io/$(APT_REPO)
 
-# nfpm needs Go >= 1.25; with GOTOOLCHAIN=auto (the default) go fetches it.
+# nfpm needs Go >= 1.25; GOTOOLCHAIN=auto lets go fetch it (setup-go v6 sets
+# GOTOOLCHAIN=local, so it is set here explicitly).
 NFPM_VERSION ?= v2.46.3
-NFPM = go run github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
+NFPM = GOTOOLCHAIN=auto go run github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
 
 # Package version: tag vX.Y.Z -> X.Y.Z. Untagged (test builds, e.g. try/* branches):
 # NEXT~dev.N.g<sha>, N commits after the last release tag vX.Y.Z. NEXT is the
