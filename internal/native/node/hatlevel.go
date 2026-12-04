@@ -19,8 +19,8 @@ import (
 //
 // A DMR radio's AMBE frames pass to BrandMeister, TGIF, DMR+, YSF and NXDN
 // untouched (and so do a YSF or NXDN hat's own frames), so the node cannot
-// level them (ASL, EchoLink, P25 and M17 are
-// decoded by rf.Bridge, whose AGC levels them). To tell the user whether the
+// level them as audio (ASL, EchoLink, P25 and M17 are decoded by rf.Bridge,
+// whose AGC levels the audio before it is encoded). To tell the user whether the
 // radio's mic gain is right, the node decodes a copy of every RF frame with
 // the software AMBE vocoder, purely to measure the ITU-T P.56 speech level,
 // and compares it with a fixed target (HatDefaultRefDb). The copy is never
@@ -39,8 +39,8 @@ import (
 // DMR+) sends to a DMR hat, or the YSF or NXDN mode sends to a YSF or NXDN
 // hat (rf.Endpoint.SetNetTap), into a second bounded queue, and the same
 // worker decodes them. YSF, NXDN and DMR frames are the same 49-bit AMBE+2
-// frames, so one meter reads them all. Calls the node encoded itself (the
-// Bridge, announcements, test tones), the Parrot's replay, calls to the echo
+// frames, so one meter reads them all. Announcements and test tones (the
+// node's own audio), the Parrot's replay, calls to the echo
 // talkgroup or a parrot target (the YSF parrot reflector, NXDN talkgroup 10),
 // and calls from the radio's own source ID or callsign, or the station's own
 // callsign or NXDN ID, never reach the tap, or are dropped here, so the median
@@ -48,8 +48,8 @@ import (
 // drives nothing: hot radios bias it, so the target stays fixed.
 //
 // The leveler (an option, MMDVMConfig.LevelerOn) evens out those same
-// calls on their way to the hat: DMR, YSF and NXDN calls alike (P25 is
-// transcoded by the node and not leveled here). The RF endpoint reads the gain index level of
+// calls on their way to the hat: DMR, YSF and NXDN calls alike, and the
+// Bridge's (AllStar, EchoLink, P25, M17, see below). The RF endpoint reads the gain index level of
 // each call's speech frames (not erasure, tone or silence frames, nor frames
 // below dmr.SpeechFloorDb; rf.Endpoint.SetLeveler). After rf.LevelSpeechFrames
 // of them (about 1 s) it asks hatMeter.level for a correction, and applies it
@@ -70,6 +70,20 @@ import (
 // frame, from the header, and keeps that correction for the whole call; the
 // call is still measured and its estimate joins the memory when it ends.
 // Unknown stations decide, refine and lock as above.
+//
+// A Bridge call (NetTapEvent.Measure, LevelRequest.Bridge) is leveled the same
+// way, with the same estimator, limits and per-frame gain, so every mode lands
+// at the same level at the radio. It has no talker, so it never uses or writes
+// the station memory: it decides by power or median like a new station. Its
+// target is HatDefaultRefDb plus the trim (hatMeter.trimDb), the user's "Network
+// on your radio" slider for the transcoded modes (advanced.txLevelDb, or the
+// fixed level in Advanced), so at trim 0 it ends at HatDefaultRefDb like
+// DMR and YSF. The trim is applied once, to the target: the Bridge's AGC already
+// aims at -25 dBFS plus the trim, and its fixed makeup (hatOffsetLocked, 13 dB)
+// takes the encoded level to about HatDefaultRefDb plus the trim minus a dB,
+// so the leveler only trims that residual and keeps the slider's effect rather
+// than undoing it. With the leveler off a Bridge call is only measured and
+// logged ("hat level"), as before.
 //
 // The estimate is the median level of the speech frames plus the mean gap
 // (P.56 minus median) of the radio's own calls, once HatMedianGapMin of them
@@ -408,8 +422,11 @@ type hatLevelRec struct {
 	call uint64
 	db   float64 // the latest correction: the call's final one when it ends
 	est  float64 // the latest estimate of the call's P.56 level, dBov
-	has  bool    // est is set (the leveler was asked)
-	mem  bool    // the correction came from the station memory
+	// targetDb is the level the correction aims at (HatDefaultRefDb, plus the
+	// trim for a Bridge call).
+	targetDb float64
+	has      bool // est is set (the leveler was asked)
+	mem      bool // the correction came from the station memory
 	// What the call's log line (finishNet) reports: the estimate and
 	// estimator the final correction rests on, and whether it was refined.
 	by      string
@@ -428,7 +445,7 @@ type hatCall struct {
 	src, tg      uint32
 	mode, from   string        // the leveler's mode (HatMode*) and the YSF callsign as sent
 	key          string        // the station's memory key ("" for none)
-	measure      bool          // a Bridge call: measured and logged, never leveled or kept
+	measure      bool          // a Bridge call: leveled with no memory, or only measured and logged when the leveler is off
 	gm           dmr.GainMeter // the experimental gain index reading
 }
 
@@ -454,6 +471,7 @@ type hatMeter struct {
 	ownNXDN uint32              // the station's own NXDN ID, 0 unset
 	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
 	baseDb  float64             // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
+	trimDb  float64             // the transcoded modes' trim, dB, added to HatDefaultRefDb for a Bridge call
 
 	// Worker state (only the worker goroutine touches these).
 	calls     map[int]*hatCall
@@ -571,7 +589,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 			skip: !ev.Measure && (ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID)),
 			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
 		if c.measure {
-			// The Bridge's mode is named after the linked mode ("allstar"), "bridge" when unknown; it has no station memory key.
+			// The Bridge's mode is named after the linked mode ("allstar"), "bridge" when unknown; it has no station memory key (no reliable talker).
 			c.mode, c.key = ev.Mode, ""
 			if c.mode == "" {
 				c.mode = "bridge"
@@ -658,7 +676,11 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 		return
 	}
 	if c.measure {
-		m.logMeasured(c)
+		// Leveled (the leveler was asked and logs its one line), or, with the
+		// leveler off, measured only. Never remembered, never in the history.
+		if !m.logLevel(c) {
+			m.logMeasured(c)
+		}
 		return
 	}
 	m.logLevel(c)
@@ -690,31 +712,32 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 // logLevel writes the one Info line of a leveled call, at its end: who, how
 // it was decided, the final correction and whether the total cut hit the
 // limit. A call the leveler was never asked about (it ended before the first
-// decision, or the leveler was off) logs nothing.
-func (m *hatMeter) logLevel(c *hatCall) {
+// decision, or the leveler was off) logs nothing and gives false.
+func (m *hatMeter) logLevel(c *hatCall) bool {
 	m.mu.Lock()
 	r, ok := m.lvl[c.slot]
 	base := m.baseDb
 	m.mu.Unlock()
 	if !ok || r.call != c.call || r.by == "" {
-		return
+		return false
 	}
 	caller := c.key
 	if i := strings.IndexByte(caller, ':'); i >= 0 {
 		caller = caller[i+1:]
 	}
 	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
-		"estimateDbov", round1(r.estUsed), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb)
+		"estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb)
+	return true
 }
 
 // hatFrameSec is the length of one AMBE+2 voice frame, seconds.
 const hatFrameSec = 0.02
 
-// logMeasured writes the one Info line of a Bridge call at its end: the same
-// estimate the leveler would decide on (the gain index reading plus the radio's
-// own gaps, on frames before the hat's level shift), when the call had as much
-// speech as the leveler's first decision needs. Nothing is leveled, remembered
-// or shown in the history.
+// logMeasured writes the one Info line of a Bridge call at its end when the
+// leveler was off: the same estimate the leveler would decide on (the gain
+// index reading plus the radio's own gaps, on frames before the hat's level
+// shift), when the call had as much speech as the leveler's first decision
+// needs. Nothing is leveled, remembered or shown in the history.
 func (m *hatMeter) logMeasured(c *hatCall) {
 	r := c.gm.Result()
 	if r.MedianFrames < rf.LevelSpeechFrames {
@@ -769,6 +792,25 @@ func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Lock()
 	m.lvlOn = on
 	m.mu.Unlock()
+}
+
+// setTrim sets the transcoded modes' trim (dB): what a Bridge call's target
+// sits above HatDefaultRefDb. It applies at the call's next decision.
+func (m *hatMeter) setTrim(db float64) {
+	if math.IsNaN(db) || math.IsInf(db, 0) {
+		db = 0
+	}
+	m.mu.Lock()
+	m.trimDb = db
+	m.mu.Unlock()
+}
+
+// hatTrim is the trim of the transcoded modes in a: the network to radio AGC
+// target (advanced.txLevelDb, or the fixed level) above its default. The
+// Bridge's AGC aims at that target, so a leveler aiming at HatDefaultRefDb
+// plus the same number keeps the slider's effect instead of undoing it.
+func hatTrim(a Advanced) float64 {
+	return a.Levels(PathVocoder).TxTargetDb - TargetToRadioDb
 }
 
 // setOut sets the outgoing level the snapshot shows (the RF endpoint applies it).
@@ -861,7 +903,7 @@ func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
 		return 0, false
 	}
 	corr := levelCorrection(est, HatLevelBoostFrames)
-	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est}
+	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est, targetDb: HatDefaultRefDb}
 	m.e.log.Debug("hat leveler: decision", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
 	return corr, true
 }
@@ -904,13 +946,19 @@ func levelGap(own []float64) float64 {
 	return gapStats(own).MeanDb
 }
 
-// levelCorrection is the correction toward HatDefaultRefDb for a call whose
+// levelCorrection is the correction toward HatDefaultRefDb (see
+// levelCorrectionTo).
+func levelCorrection(estDb float64, speechFrames int) float64 {
+	return levelCorrectionTo(HatDefaultRefDb, estDb, speechFrames)
+}
+
+// levelCorrectionTo is the correction toward targetDb for a call whose
 // estimated P.56 level is estDb, clamped to HatLevelMinDb to HatLevelMaxDb, 0
 // inside the deadband. A boost needs HatLevelBoostFrames speech frames; with
 // fewer, a positive result is 0 (a cut may apply from the first decision). An
 // estimate below HatLevelBoostFloorDb is never raised either.
-func levelCorrection(estDb float64, speechFrames int) float64 {
-	d := HatDefaultRefDb - estDb
+func levelCorrectionTo(targetDb, estDb float64, speechFrames int) float64 {
+	d := targetDb - estDb
 	if math.Abs(d) < HatLevelDeadbandDb || (d > 0 && (speechFrames < HatLevelBoostFrames || estDb < HatLevelBoostFloorDb)) {
 		return 0
 	}
@@ -933,31 +981,38 @@ func levelRefine(first, target float64) float64 {
 // may apply (a boost only with HatLevelBoostFrames of them), and at
 // rf.LevelSettleFrames, when the answer may move at most HatLevelStepDb from
 // the first and only for a target that differs by that much. The endpoint
-// then holds that correction. It runs in the endpoint's loop and must never
+// then holds that correction. A Bridge call (r.Bridge) aims at HatDefaultRefDb
+// plus the trim (read now, so a slider change applies at the next question),
+// and never takes a remembered level; with the leveler off it gets 0 and is
+// only measured. It runs in the endpoint's loop and must never
 // block.
 func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.lvlOn || m.ownLocked(r.Mode, r.Src, r.SrcID) {
+	if !m.lvlOn || !r.Bridge && m.ownLocked(r.Mode, r.Src, r.SrcID) {
 		m.e.log.Debug("hat leveler: call skipped", "slot", r.Slot, "mode", hatModeOf(r.Mode), "reason", map[bool]string{true: "own call", false: "leveler off"}[m.lvlOn])
 		return 0
 	}
 	est, by := m.levelEstimateLocked(r)
+	target := HatDefaultRefDb
+	if r.Bridge {
+		target += m.trimDb
+	}
 	rec, again := m.lvl[r.Slot]
 	again = again && rec.call == r.Call
-	if again && rec.mem {
+	if again && rec.mem && !r.Bridge {
 		// Leveled from memory: the correction stays; only the estimate is
 		// kept, for the memory when the call ends.
 		rec.est, rec.has = est, true
 		m.lvl[r.Slot] = rec
 		return rec.db
 	}
-	corr := levelCorrection(est, r.SpeechFrames)
+	corr := levelCorrectionTo(target, est, r.SpeechFrames)
 	if again {
 		corr = levelRefine(rec.db, corr)
 	}
-	m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "correctionDb", round1(corr), "refined", again)
-	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true, by: by, estUsed: est, refined: again && corr != rec.db}
+	m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "targetDb", round1(target), "correctionDb", round1(corr), "refined", again)
+	m.lvl[r.Slot] = hatLevelRec{call: r.Call, db: corr, est: est, has: true, targetDb: target, by: by, estUsed: est, refined: again && corr != rec.db}
 	return corr
 }
 
@@ -1075,6 +1130,7 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
+	e.hatLvl.setTrim(hatTrim(e.cfg.Station.Advanced))
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)

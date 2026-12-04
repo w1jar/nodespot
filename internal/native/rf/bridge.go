@@ -139,7 +139,8 @@ type Levels struct {
 	// the mode's audio gets -HatOffsetDb just before it is encoded (after the
 	// AGC), so it reaches the radio at the level real DMR stations have. It
 	// is clamped to 0..MaxHatOffsetDb, and a call keeps the value it started
-	// with: a change applies from the next call.
+	// with: a change applies from the next call. The hat leveler trims what
+	// is left after this fixed makeup, so it only has to be close.
 	HatOffsetDb float64
 }
 
@@ -214,7 +215,9 @@ func (b *Bridge) FrameCodec() (network.Codec, bool) { return network.CodecAMBE, 
 func (b *Bridge) RecvFrames() <-chan mode.FrameEvent { return b.out }
 
 // MeasureOnly marks the Bridge's calls for the net tap: the audio is the
-// node's own, so it is measured and never leveled.
+// node's own, so there is no talker to remember. The hat leveler still levels
+// the call (toward the transcoded trim, see the node's hat leveler), but never
+// from or into its station memory.
 func (b *Bridge) MeasureOnly() bool { return true }
 
 // Linked is the target the mode is linked to, or "".

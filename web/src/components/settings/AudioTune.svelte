@@ -18,7 +18,7 @@
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
-  import { MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
+  import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
   import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
@@ -328,6 +328,7 @@
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-bridge">
               <h3 class="text-sm font-semibold">{bridgeTitle}</h3>
               {@render offsetSlider('tx')}
+              {#if hat && dmrHat}<p class="text-xs text-muted" data-testid="au-bridge-trim-help">{HAT_BRIDGE_TRIM_HELP}</p>{/if}
             </div>
           {/if}
           {#if hat}

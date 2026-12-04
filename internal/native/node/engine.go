@@ -865,6 +865,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 		}
 		e.hatLvl.setBase(base)
 		e.hatLvl.setOwn(c.Station.Callsign, c.Station.NXDNID)
+		e.hatLvl.setTrim(hatTrim(c.Station.Advanced))
 	}
 	e.refreshBridgeLevels()
 }

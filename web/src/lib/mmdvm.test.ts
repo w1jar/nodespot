@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -225,4 +225,11 @@ test('the voice level slider runs from the quietest stop to as received', () => 
   for (const db of MMDVM_VOICE_LEVELS) assert.equal(voiceStopDb(voiceStopOf(db)), db);
   assert.equal(voiceStopDb(voiceStopOf(-10)), -9); // not on the list: the nearest stop
   assert.equal(voiceStopDb(99), 0);
+});
+
+test('the radio volume is the one knob and the transcoded slider a small trim', () => {
+  assert.match(MMDVM_VOICE_LEVEL_HELP, /about half/);
+  assert.match(MMDVM_VOICE_LEVEL_HELP, /Every mode is leveled to the same point/);
+  assert.match(HAT_BRIDGE_TRIM_HELP, /small trim/);
+  assert.match(HAT_BRIDGE_TRIM_HELP, /even with DMR and YSF/);
 });

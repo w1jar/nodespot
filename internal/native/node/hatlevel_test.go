@@ -1479,56 +1479,86 @@ func TestLevelerLogsOneLinePerCall(t *testing.T) {
 	}
 }
 
-// A Bridge call is measured and logged once ("hat level") when it had enough
-// speech for the leveler's first decision, and nothing else changes: no
-// leveling, no memory, no reference, no history. A shorter call logs nothing.
-func TestBridgeCallMeasuredOnly(t *testing.T) {
-	buf := &lockedBuf{}
-	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	t.Cleanup(func() { hatTestLog = nil })
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	m := r.meter
-	m.setLeveler(true)
-	m.setMemory(true)
-	r.mu.Lock()
-	f := r.ntap
-	r.mu.Unlock()
-	// A loud voice frame on the gain scale (pitch index 40, gain index 31).
-	var loudFrame [7]byte
+// bridgeLoudFrame is a loud voice frame on the gain scale (pitch index 40,
+// gain index 31).
+func bridgeLoudFrame() [7]byte {
+	var f [7]byte
 	for k, p := range []int{0, 1, 2, 3, 37, 38, 39} {
 		if 40&(1<<(6-k)) != 0 {
-			loudFrame[p>>3] |= 0x80 >> (p & 7)
+			f[p>>3] |= 0x80 >> (p & 7)
 		}
 	}
 	for _, p := range []int{8, 9, 10, 11, 36} {
-		loudFrame[p>>3] |= 0x80 >> (p & 7)
+		f[p>>3] |= 0x80 >> (p & 7)
 	}
-	play := func(call uint64, n int) {
+	return f
+}
+
+// bridgePlayer returns a function that plays one Bridge call of n loud frames
+// through the net tap (as the endpoint does) and waits until the worker has
+// taken it. When ask is set it also asks the leveler once, at the first
+// decision, as the endpoint would, for a call estimated at est dBov (by
+// power, from the default gap), and returns that answer.
+func bridgePlayer(t *testing.T, m *hatMeter, r *tapRF) func(call uint64, n int, ask bool, est float64) float64 {
+	t.Helper()
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	loud := bridgeLoudFrame()
+	return func(call uint64, n int, ask bool, est float64) float64 {
+		var corr float64
 		for range n {
 			for len(m.netJobs) > hatQueue/2 {
 				time.Sleep(time.Millisecond)
 			}
-			f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, Frame: loudFrame})
+			f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, Frame: loud})
+		}
+		if ask {
+			corr = m.level(rf.LevelRequest{Slot: 2, Call: call, Mode: mode.AllStar, ActivePowDb: est - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames, Bridge: true})
 		}
 		f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, End: true})
 		hatWait(t, "the worker to take every event", func() bool { return len(m.netJobs) == 0 })
 		time.Sleep(100 * time.Millisecond)
+		return corr
 	}
-	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1) // one speech frame short
-	play(2, 100)
+}
+
+func infoLines(buf *lockedBuf) []string {
 	var lines []string
 	for _, l := range strings.Split(buf.String(), "\n") {
 		if strings.Contains(l, "level=INFO") {
 			lines = append(lines, l)
 		}
 	}
+	return lines
+}
+
+// With the leveler off a Bridge call is only measured and logged once ("hat
+// level") when it had enough speech for the leveler's first decision, and
+// nothing else changes: no leveling, no memory, no reference, no history. A
+// shorter call logs nothing.
+func TestBridgeCallMeasuredOnly(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(false)
+	m.setMemory(true)
+	m.setTrim(4)
+	play := bridgePlayer(t, m, r)
+	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1, false, 0) // one speech frame short
+	if corr := play(2, 100, true, -30); corr != 0 {
+		t.Errorf("the leveler is off but answered %v dB", corr)
+	}
+	lines := infoLines(buf)
 	if len(lines) != 1 {
 		t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
 	}
 	var gm dmr.GainMeter
 	gm.SkipVoice = rf.LevelSkipFrames
 	for range 100 {
-		gm.Add(dmr.AMBE(loudFrame))
+		gm.Add(dmr.AMBE(bridgeLoudFrame()))
 	}
 	g := gm.Result()
 	for _, want := range []string{`msg="hat level"`, "slot=2", "mode=allstar", "by=power", "speechSec=1.9"} {
@@ -1549,7 +1579,72 @@ func TestBridgeCallMeasuredOnly(t *testing.T) {
 	if n != 0 || refs != 0 {
 		t.Errorf("leveler state %d, references %d", n, refs)
 	}
-	if strings.Contains(buf.String(), "hat leveler") {
+	if strings.Contains(buf.String(), `msg="hat leveler"`) || strings.Contains(buf.String(), "decision") {
 		t.Errorf("the leveler ran:\n%s", buf.String())
+	}
+}
+
+// A Bridge call is leveled like any call, toward HatDefaultRefDb plus the
+// trim (applied once, to the target): the same estimate, the same limits. It
+// logs the normal "hat leveler" line with its mode and target, and never uses
+// or writes the station memory or the reference.
+func TestBridgeCallLeveledTowardTrim(t *testing.T) {
+	const est = -34.0 // the call's estimate, dBov: 4 dB over the target at trim 0, on it at +4
+	for _, c := range []struct {
+		name       string
+		trim, corr float64
+	}{{"trim 0", 0, -4}, {"trim +4", 4, 0}, {"trim -3", -3, -7}} {
+		t.Run(c.name, func(t *testing.T) {
+			buf := &lockedBuf{}
+			hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+			t.Cleanup(func() { hatTestLog = nil })
+			e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+			m := r.meter
+			m.setLeveler(true)
+			m.setMemory(true)
+			m.setTrim(c.trim)
+			play := bridgePlayer(t, m, r)
+			target := HatDefaultRefDb + c.trim
+			want := c.corr
+			if got := play(1, 100, true, est); got != want {
+				t.Errorf("correction %v, want %v (estimate %.1f toward %.1f)", got, want, est, target)
+			}
+			lines := infoLines(buf)
+			if len(lines) != 1 {
+				t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
+			}
+			for _, w := range []string{`msg="hat leveler"`, "slot=2", "mode=allstar", "by=power", fmt.Sprintf("targetDb=%v", round1(target)), fmt.Sprintf("correctionDb=%v", round1(want))} {
+				if !strings.Contains(lines[0], w) {
+					t.Errorf("line lacks %q: %s", w, lines[0])
+				}
+			}
+			h := e.HatLevelNow()
+			if h.OthersCalls != 0 || len(h.Others) != 0 || len(h.History) != 0 || h.MemoryStations != 0 {
+				t.Errorf("a bridge call changed the state: %+v", h)
+			}
+			m.mu.Lock()
+			rec, refs, mem := m.lvl[2], len(m.refs), m.mem.len()
+			m.mu.Unlock()
+			if rec.mem || rec.targetDb != target || refs != 0 || mem != 0 {
+				t.Errorf("rec %+v, references %d, memory %d", rec, refs, mem)
+			}
+		})
+	}
+	// The trim moves the target once: the same estimate gets a correction that
+	// differs by the trim, not by twice it.
+	m := newHatMeter(&Engine{log: slog.New(slog.DiscardHandler)})
+	m.lvlOn = true
+	req := rf.LevelRequest{Slot: 1, Call: 1, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames, Bridge: true}
+	c0 := m.level(req)
+	m.trimDb = 4
+	req.Call = 2
+	c4 := m.level(req)
+	if c0 != -8 || c4 != -4 {
+		t.Errorf("an estimate of -30 got %v at trim 0 and %v at +4, want -8 and -4", c0, c4)
+	}
+	// A call that is not the Bridge's ignores the trim.
+	req.Call, req.Bridge = 3, false
+	if c := m.level(req); c != -8 {
+		t.Errorf("a network call got %v with a trim of 4, want -8", c)
 	}
 }

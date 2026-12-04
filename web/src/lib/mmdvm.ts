@@ -10,7 +10,9 @@ export const MMDVM_DEFAULT_COLOR_CODE = 1;
 /** The radio volume choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
 export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
 export const RADIO_VOLUME_LABEL = 'Radio volume (all modes)';
-export const MMDVM_VOICE_LEVEL_HELP = 'Lowers everything the hat sends to your radio, every mode, for a radio that is too loud even at its lowest volume. The rows below balance each group of modes against the other.';
+export const MMDVM_VOICE_LEVEL_HELP = "Set your radio's own volume to about half, then set this once so it sounds right. Every mode is leveled to the same point, so this is the only adjustment you need.";
+/** The help under the slider of the transcoded modes on a DMR hat: a trim around "even with DMR and YSF". */
+export const HAT_BRIDGE_TRIM_HELP = 'A small trim. 0 sounds even with DMR and YSF; move it only if these modes sound a little loud or quiet next to them.';
 
 /** The label of a radio volume: "0 dB (as received)" or "−6 dB". */
 export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);

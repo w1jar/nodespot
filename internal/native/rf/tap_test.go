@@ -667,16 +667,17 @@ func TestStationCall(t *testing.T) {
 	}
 }
 
-// bridgeMode is a fake mode that the net tap treats as the Bridge: measured,
-// never leveled.
+// bridgeMode is a fake mode that the net tap treats as the Bridge: leveled
+// like any call, but with no talker for the station memory.
 type bridgeMode struct{ *fakeMode }
 
 func (bridgeMode) MeasureOnly() bool { return true }
 
 // A Bridge call is copied to the net tap with Measure set (and never as an
-// echo), reaches the radio untouched, and is never leveled: the leveler is not
-// asked, levelDb stays 0 and no frame carries a correction.
-func TestNetTapMeasuresBridgeCallsWithoutLeveling(t *testing.T) {
+// echo), and is leveled like any call: the leveler is asked (with Bridge set)
+// at the first and the settle mark, and its answer is the GainDb of the frames
+// that follow. The station memory is never asked for it (no level start).
+func TestNetTapLevelsBridgeCalls(t *testing.T) {
 	h := start(t, 2, Config{})
 	fm := h.m[1]
 	fm.name = mode.AllStar
@@ -685,10 +686,11 @@ func TestNetTapMeasuresBridgeCallsWithoutLeveling(t *testing.T) {
 	}
 	recv(t, fm.frames, "SetFrames")
 	var got []NetTapEvent
-	asked, started := 0, 0
+	var asked []LevelRequest
+	started := 0
 	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
-	h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -5 })
-	h.e.SetLevelStart(func(LevelStart) (float64, bool) { started++; return -5, true })
+	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return -5 })
+	h.e.SetLevelStart(func(LevelStart) (float64, bool) { started++; return -9, true })
 	n := LevelSkipFrames + LevelSettleFrames + 10
 	gains := h.netLevelFrames(40, 91, rep(n, fLoud))
 	if len(got) != n+1 {
@@ -699,18 +701,17 @@ func TestNetTapMeasuresBridgeCallsWithoutLeveling(t *testing.T) {
 			t.Fatalf("event %d: %+v", i, ev)
 		}
 	}
-	if asked != 0 || started != 0 {
-		t.Errorf("leveler asked %d times, level start %d", asked, started)
+	if len(asked) != 2 || started != 0 {
+		t.Fatalf("leveler asked %d times, level start %d; want 2 and 0", len(asked), started)
 	}
-	for i, g := range gains {
-		if g != 0 {
-			t.Fatalf("frame %d: GainDb %v", i, g)
+	for _, r := range asked {
+		if !r.Bridge || r.Mode != mode.AllStar {
+			t.Errorf("request %+v", r)
 		}
 	}
-	for _, s := range h.e.slots {
-		if s.levelDb != 0 {
-			t.Errorf("slot %d: levelDb %v", s.n, s.levelDb)
-		}
+	// The first frames go out as they are; the answer applies to the rest.
+	if gains[0] != 0 || gains[n-1] != -5 {
+		t.Errorf("first GainDb %v, last %v; want 0 and -5", gains[0], gains[n-1])
 	}
 	// The call to a parrot target through a bridge is not copied.
 	got = nil

@@ -116,5 +116,6 @@ test('leveler help describes the real behavior', () => {
   assert.doesNotMatch(HAT_LEVELER_HELP, /keeps adjusting/);
   assert.match(HAT_LEVELER_HELP, /refines once at about three seconds, then holds that level/);
   assert.match(HAT_LEVELER_HELP, /24 dB/);
+  assert.match(HAT_LEVELER_HELP, /AllStar, EchoLink, P25 and M17/);
   assert.match(HAT_LEVELER_HELP, /at most 6 dB/);
 });

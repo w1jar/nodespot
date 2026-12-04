@@ -239,8 +239,8 @@ type slot struct {
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
-	// netMeasure is set with netTapOn for a Bridge call: measured, never
-	// leveled.
+	// netMeasure is set with netTapOn for a Bridge call: leveled by the
+	// leveler but never from the station memory.
 	netMeasure bool
 	// The leveler's state for the network call (see SetLeveler): the meter,
 	// the speech-frame count that triggers the next question, the voice-frame
@@ -908,6 +908,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
 	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
+	// A Bridge call has no talker, so it never takes a remembered level.
 	if s.netTapOn && !s.netMeasure && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
 		levelKnown(s.m.Name(), stationHdr(s.m, h)) && !e.radioHeardBack(s.m, h) {
 		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
