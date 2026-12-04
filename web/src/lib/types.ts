@@ -350,7 +350,7 @@ export interface MMDVMConfig {
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
-  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
+  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, at once, mid-call included. */
   voiceLevelDb?: number;
   /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */
   levelerOn?: boolean;

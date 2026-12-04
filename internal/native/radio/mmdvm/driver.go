@@ -286,10 +286,10 @@ type txSlot struct {
 	// cut is true once the TX timeout ended the transmission: further
 	// voice for the call is dropped until EndTX.
 	cut bool
-	// gain changes the level of the call's voice frames (nil: unchanged);
-	// baseDb is the receive level the call started with.
+	// gain changes the level of the call's voice frames (nil: unchanged).
+	// The receive level (Settings.VoiceLevelDb) is read again for each
+	// frame, so a change applies mid-call.
 	gain   *dmr.GainAdjuster
-	baseDb float64
 	capped bool // the deep-cut cap was logged for this call
 	// stat counts the transmission being built; own is the stat of each
 	// queued burst (parallel to queue; nil for a burst no one counts), and
@@ -480,9 +480,9 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	// One adjuster per call carries the receive level and any per-frame
 	// shift (network.VoiceFrame.GainDb); it tracks the call from its first
-	// frame, so the shift can change mid-call.
-	t.baseDb = float64(min(d.s.VoiceLevelDb, 0))
-	t.gain = dmr.NewGainShift(t.baseDb)
+	// frame, so the shift can change mid-call. WriteVoice sets the shift
+	// from the current receive level for every frame.
+	t.gain = dmr.NewGainShift(float64(min(d.s.VoiceLevelDb, 0)))
 	d.queueLocked(i, t.stat, t.tx.Start())
 	return nil
 }
@@ -525,11 +525,12 @@ func (d *Driver) WriteVoice(f network.VoiceFrame) error {
 		if t := &d.tx[i]; t.tx != nil && t.call == f.Call {
 			if !t.cut {
 				if t.gain != nil {
-					shift, capped := capCut(t.baseDb + f.GainDb)
+					wantDb := float64(min(d.s.VoiceLevelDb, 0)) + f.GainDb
+					shift, capped := capCut(wantDb)
 					if capped && !t.capped {
 						t.capped = true
 						d.log.Debug("mmdvm: level cut limited", "slot", d.slotNumber(i),
-							"wantDb", t.baseDb+f.GainDb, "limitDb", maxTotalCutDb)
+							"wantDb", wantDb, "limitDb", maxTotalCutDb)
 					}
 					t.gain.SetShift(shift)
 					a = t.gain.Adjust(a)
@@ -1249,7 +1250,8 @@ func (d *Driver) SetTXTimeout(t time.Duration) {
 }
 
 // SetVoiceLevelDb changes the DMR voice level (see Settings.VoiceLevelDb).
-// It applies from the next call.
+// It applies at once, including to a call in progress: the next voice
+// frame written uses the new level.
 func (d *Driver) SetVoiceLevelDb(db int) {
 	d.mu.Lock()
 	d.s.VoiceLevelDb = db

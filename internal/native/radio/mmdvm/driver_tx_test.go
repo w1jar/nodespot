@@ -392,6 +392,52 @@ func TestVoiceLevel(t *testing.T) {
 	}
 }
 
+// TestVoiceLevelMidCall checks that SetVoiceLevelDb changes the level of the
+// frames written after it, in the call already running.
+func TestVoiceLevelMidCall(t *testing.T) {
+	const n = 6
+	frames := make([]dmr.AMBE, 2*n)
+	for i := range frames {
+		a := testAMBE(12)[i]
+		a[0] &= 0x0F
+		a[1] = a[1]&0x0F | 0xC0
+		a[4] &^= 0x08 // loud gain index (24)
+		frames[i] = a
+	}
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.VoiceLevelDb = 0 })
+	h.waitOpen()
+	if err := h.d.StartTX(network.CallHeader{Call: 1, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for i, a := range frames {
+		if i == n {
+			h.d.SetVoiceLevelDb(-12)
+		}
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(fake.State) bool {
+		_, _, ended := decodeBursts(h.m.Sent(2))
+		return ended
+	})
+	_, got, _ := decodeBursts(h.m.Sent(2))
+	if len(got) < len(frames) {
+		t.Fatalf("%d frames of %d", len(got), len(frames))
+	}
+	for i, a := range frames {
+		switch {
+		case i < n && got[i] != a:
+			t.Errorf("frame %d, before the change: altered", i)
+		case i >= n && got[i] == a:
+			t.Errorf("frame %d, after the change: not cut", i)
+		}
+	}
+}
+
 // startLogged runs a duplex driver whose log is captured.
 func startLogged(t *testing.T, o fake.Options, set func(*mmdvm.Settings)) (*harness, *logBuf) {
 	t.Helper()
