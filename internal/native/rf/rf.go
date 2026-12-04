@@ -72,7 +72,10 @@ const (
 	DefaultNetFrameTimeout = 1500 * time.Millisecond
 	DefaultLoopGuard       = 2 * time.Second
 	DefaultPrebuffer       = 3 // AMBE frames, one burst
-	DefaultSimplexSlot     = 2
+	// DefaultLevelHoldMax is the longest a new station's network call is held
+	// off the air for the leveler's decision (see SetLevelHold).
+	DefaultLevelHoldMax = time.Second
+	DefaultSimplexSlot  = 2
 )
 
 // Errors.
@@ -95,6 +98,11 @@ type Config struct {
 	// Prebuffer is how many network frames are held before the radio
 	// starts transmitting a network call.
 	Prebuffer int
+	// LevelHoldMax is the longest a network call is kept off the air, after
+	// its first voice frame, while the leveler decides its level from decoded
+	// audio (SetLevelHold); default 1 s. Only calls the leveler asks to hold
+	// wait at all.
+	LevelHoldMax time.Duration
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
 	SimplexSlot int
 	// Codec is the codec of the frames the radio carries: network.CodecAMBE
@@ -124,6 +132,7 @@ func (c *Config) defaults() {
 	def(&c.FrameTimeout, DefaultFrameTimeout)
 	def(&c.NetFrameTimeout, DefaultNetFrameTimeout)
 	def(&c.LoopGuard, DefaultLoopGuard)
+	def(&c.LevelHoldMax, DefaultLevelHoldMax)
 	def(&c.Tick, audio.FrameDuration)
 	if c.Prebuffer <= 0 {
 		c.Prebuffer = DefaultPrebuffer
@@ -250,7 +259,17 @@ type slot struct {
 	lvlNext  int
 	lvlCheck int
 	lvlDone  bool // the refinement was made: the correction is locked
+	// levelDb is the correction the leveler wants now; gainDb is what the
+	// frames carry (GainDb): it follows levelDb in rampStep dB per frame once
+	// the call is on the air (see setLevel).
 	levelDb  float64
+	gainDb   float64
+	rampStep float64
+	// hold is set while a pending network call is kept off the air until the
+	// leveler decides its level from decoded audio (see SetLevelHold);
+	// holdStart is the time of its first voice frame (zero before it).
+	hold      bool
+	holdStart time.Time
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -301,6 +320,9 @@ type Endpoint struct {
 	// levelStart gives the correction of a call at its header from what is
 	// remembered of its station (see SetLevelStart).
 	levelStart func(LevelStart) (float64, bool)
+	// levelHold holds a new station's calls for a decision from decoded audio
+	// (see SetLevelHold).
+	levelHold *LevelHold
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -907,13 +929,23 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
-	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
+	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone = nil, 0, 0, false
+	s.hold, s.holdStart = false, time.Time{}
+	s.setLevel(0)
 	// A Bridge call has no talker, so it never takes a remembered level.
+	known := false
 	if s.netTapOn && !s.netMeasure && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
 		levelKnown(s.m.Name(), stationHdr(s.m, h)) && !e.radioHeardBack(s.m, h) {
 		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
-			s.levelDb = db
+			s.setLevel(db)
+			known = true
 		}
+	}
+	// A new station (nothing remembered of it) is held off the air until its
+	// level is decided from decoded audio, when the leveler wants that.
+	if !known && s.netTapOn && !s.netMeasure && e.leveler != nil && e.levelHold != nil && e.levelHold.Begin != nil && e.cfg.Codec == network.CodecAMBE &&
+		!e.radioHeardBack(s.m, h) {
+		s.hold = e.levelHold.Begin(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG})
 	}
 	e.snap(s)
 }
@@ -960,6 +992,16 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			return
 		}
 		s.pre = append(s.pre, data)
+		if s.hold {
+			// A new station: held until the leveler decides (or gives up).
+			if s.holdStart.IsZero() {
+				s.holdStart = now
+			}
+			e.holdCheck(s, now, false)
+			if s.hold {
+				return
+			}
+		}
 		// While held, all frames stay buffered (not capped) and go out
 		// together when the hold ends.
 		if len(s.pre) >= e.cfg.Prebuffer && !now.Before(s.holdUntil) {
@@ -991,6 +1033,7 @@ func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	s.holdUntil = time.Time{}
 	s.state, s.since = StatePending, now
 	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
+	s.hold = false // a resumed call is never held again
 	e.snap(s)
 }
 
@@ -1014,6 +1057,9 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 	}
 	s.state, s.since = StateNet, now
 	s.txStart, s.txFrames = now, 0
+	// Nothing has been played yet: the frames start at the correction as it
+	// is now, with no ramp.
+	s.gainDb, s.rampStep = s.levelDb, 0
 	for _, d := range s.pre {
 		e.write(s, d)
 	}
@@ -1023,7 +1069,8 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 
 func (e *Endpoint) write(s *slot, data []byte) {
 	s.txFrames++
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data, GainDb: s.levelDb}); err != nil {
+	s.stepGain()
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data, GainDb: s.gainDb}); err != nil {
 		s.st.Errors++
 	}
 }
@@ -1040,6 +1087,8 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 		// not start on the air now. A call that ends while still held for
 		// the RF hang also goes out now: the hang is nearly over.
 		if hang && len(s.pre) > 0 && !s.netCut {
+			// Held for the leveler: decide with what is there, and play.
+			e.holdCheck(s, now, true)
 			e.startNetTX(s, now)
 		}
 	case StateNet:
@@ -1053,6 +1102,7 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	}
 	s.pre, s.txCall = nil, 0
+	s.hold = false
 	e.toHang(s, now, false, hang)
 }
 
@@ -1079,6 +1129,7 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 func (e *Endpoint) dropNet(s *slot) {
 	e.netTapEnd(s)
 	s.holdUntil = time.Time{}
+	s.hold = false
 	s.pre = nil
 	s.txCall = 0
 	s.state = StateIdle
@@ -1109,7 +1160,14 @@ func (e *Endpoint) housekeeping() {
 				}
 				break
 			}
-			if s.state == StatePending && !s.netCut && !s.holdUntil.IsZero() &&
+			released := false
+			if s.state == StatePending && !s.netCut && s.hold {
+				// Enforced here too, so a call whose frames stopped does not
+				// wait past its limit.
+				e.holdCheck(s, now, false)
+				released = !s.hold
+			}
+			if s.state == StatePending && !s.netCut && !s.hold && (released || !s.holdUntil.IsZero()) &&
 				!now.Before(s.holdUntil) && len(s.pre) >= e.cfg.Prebuffer {
 				e.startNetTX(s, now)
 			}

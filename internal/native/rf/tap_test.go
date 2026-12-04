@@ -2,6 +2,7 @@ package rf
 
 import (
 	"bytes"
+	"math"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -217,6 +218,34 @@ func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
 	return h.netLevelFrames(call, tg, rep(n, fLoud))
 }
 
+// gainChange is a new correction asked for at frame at.
+type gainChange struct {
+	at int
+	db float64
+}
+
+// rampedGains is the GainDb of n frames that start at start and move, from
+// every change's frame on, to its correction in LevelRampFrames equal steps
+// (a change during a ramp starts from where the ramp is).
+func rampedGains(n int, start float64, changes ...gainChange) []float64 {
+	out := make([]float64, n)
+	gain, target, step := start, start, 0.0
+	for i := range out {
+		for _, c := range changes {
+			if c.at == i {
+				target, step = c.db, math.Abs(c.db-gain)/LevelRampFrames
+			}
+		}
+		if d := target - gain; math.Abs(d) <= step {
+			gain = target
+		} else {
+			gain += math.Copysign(step, d)
+		}
+		out[i] = gain
+	}
+	return out
+}
+
 // noEarly is f for the tests that do not look at the early question (see
 // TestLevelerAsksEarly): it is answered 0 and not counted.
 func noEarly(f func(LevelRequest) float64) func(LevelRequest) float64 {
@@ -250,16 +279,10 @@ func TestLevelerAsksOnSpeechAndSettles(t *testing.T) {
 	if asked[1].SpeechFrames != LevelSettleFrames {
 		t.Errorf("second request covers %d speech frames", asked[1].SpeechFrames)
 	}
+	want := rampedGains(len(gains), 0, gainChange{first - 1, 2}, gainChange{settle - 1, 4})
 	for i, g := range gains {
-		want := 0.0
-		switch {
-		case i >= settle-1:
-			want = 4
-		case i >= first-1:
-			want = 2
-		}
-		if g != want {
-			t.Errorf("frame %d: GainDb %v, want %v", i, g, want)
+		if math.Abs(g-want[i]) > 1e-9 {
+			t.Errorf("frame %d: GainDb %v, want %v", i, g, want[i])
 		}
 	}
 	// The next call starts over: untouched until its own decision.
@@ -410,9 +433,14 @@ func TestLevelStartUnknownTalker(t *testing.T) {
 	h.e.SetNetTap(func(NetTapEvent) {})
 	h.e.SetLeveler(noEarly(func(LevelRequest) float64 { return -10 }))
 	h.e.SetLevelStart(func(LevelStart) (float64, bool) { return 0, false })
-	gains := h.netLevelCall(61, 91, LevelSkipFrames+LevelSpeechFrames+5)
+	gains := h.netLevelCall(61, 91, LevelSkipFrames+LevelSpeechFrames+LevelRampFrames+5)
 	if gains[0] != 0 || gains[len(gains)-1] != -10 {
 		t.Errorf("gains %v ... %v", gains[0], gains[len(gains)-1])
+	}
+	// The change came while the call was on the air: it was eased in.
+	at := LevelSkipFrames + LevelSpeechFrames - 1
+	if g := gains[at]; g >= 0 || g <= -10 {
+		t.Errorf("frame %d: GainDb %v, want a step on the way to -10", at, g)
 	}
 }
 
@@ -773,18 +801,10 @@ func TestLevelerAsksEarly(t *testing.T) {
 	if LevelEarlyFrames >= LevelSpeechFrames {
 		t.Fatal("the early mark must come before the first decision")
 	}
+	want := rampedGains(len(gains), 0, gainChange{early - 1, -4}, gainChange{first - 1, -8}, gainChange{settle - 1, -12})
 	for i, g := range gains {
-		want := 0.0
-		switch {
-		case i >= settle-1:
-			want = -12
-		case i >= first-1:
-			want = -8
-		case i >= early-1:
-			want = -4
-		}
-		if g != want {
-			t.Errorf("frame %d: GainDb %v, want %v", i, g, want)
+		if math.Abs(g-want[i]) > 1e-9 {
+			t.Errorf("frame %d: GainDb %v, want %v", i, g, want[i])
 		}
 	}
 	// A call that ends before the early mark is never asked.

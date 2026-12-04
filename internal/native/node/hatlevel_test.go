@@ -99,10 +99,15 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
 
-// othersCallsN waits until the others' median covers n calls.
+// othersCallsN waits until the others' median covers n calls and the list
+// shows them (the two are kept apart, so a test that reads Others[0] must wait
+// for the list too).
 func othersCallsN(t *testing.T, e *Engine, n int) {
 	t.Helper()
-	hatWait(t, "other stations' calls", func() bool { return e.HatLevelNow().OthersCalls == n })
+	hatWait(t, "other stations' calls", func() bool {
+		h := e.HatLevelNow()
+		return h.OthersCalls == n && len(h.Others) == min(n, HatOthersN)
+	})
 }
 
 func (r *tapRF) SetTap(f func(rf.TapEvent)) { r.mu.Lock(); r.tap = f; r.mu.Unlock() }
@@ -1151,8 +1156,9 @@ func memGet(m *hatMeter, src uint32) (float64, bool) {
 }
 
 // A station's call that reached the first decision enters the memory when it
-// ends; its next call is leveled at the header and holds that correction,
-// and its estimate joins the average. The Other stations entry says so.
+// ends, at its decoded P.56 level (the estimate only when too little was
+// decoded); its next call is leveled at the header and holds that correction,
+// and its level joins the average. The Other stations entry says so.
 func TestLevelerMemoryFlow(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	m := r.meter
@@ -1169,29 +1175,32 @@ func TestLevelerMemoryFlow(t *testing.T) {
 	}
 	r.netCall(1, src, 999, 100, 20)
 	othersCallsN(t, e, 1)
-	if v, ok := memGet(m, src); !ok || math.Abs(v+30) > 1e-9 {
-		t.Fatalf("remembered %v %v, want -30", v, ok)
+	loud := toneDb(2000) // what 100 frames of amplitude 20 decode to
+	if v, ok := memGet(m, src); !ok || math.Abs(v-loud) > 0.05 {
+		t.Fatalf("remembered %v %v, want the decoded %v, not the estimate -30", v, ok, loud)
 	}
+	corr := levelCorrection(loud, HatLevelBoostFrames)
 	if h := e.HatLevelNow(); !h.MemoryOn || h.MemoryStations != 1 || h.Others[0].FromMemory {
 		t.Errorf("snapshot %+v / %+v", h, h.Others[0])
 	}
 	// The next call: corrected at the header, and the leveler's answers hold it.
-	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, SrcID: src, TG: 91}); !ok || math.Abs(got+8) > 1e-9 {
-		t.Fatalf("header: %v %v, want -8", got, ok)
+	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, SrcID: src, TG: 91}); !ok || math.Abs(got-corr) > 0.05 {
+		t.Fatalf("header: %v %v, want %v", got, ok, corr)
 	}
 	req.Call, req.ActivePowDb = 2, -50-HatDefaultGapDb // reads far quieter now
 	for _, n := range []int{rf.LevelSpeechFrames, rf.LevelSettleFrames} {
 		req.SpeechFrames = n
-		if got := m.level(req); math.Abs(got+8) > 1e-9 {
-			t.Errorf("at %d speech frames: %v, want the remembered -8", n, got)
+		if got := m.level(req); math.Abs(got-corr) > 0.05 {
+			t.Errorf("at %d speech frames: %v, want the remembered %v", n, got, corr)
 		}
 	}
-	r.netCall(2, src, 999, 100, 20)
+	r.netCall(2, src, 999, 100, 10) // 6 dB quieter
 	othersCallsN(t, e, 2)
-	if v, _ := memGet(m, src); math.Abs(v-(-36)) > 1e-9 { // 0.7*-30 + 0.3*-50
-		t.Errorf("average %v, want -36", v)
+	quiet := toneDb(1000)
+	if v, _ := memGet(m, src); math.Abs(v-(0.7*loud+0.3*quiet)) > 0.05 {
+		t.Errorf("average %v, want %v", v, 0.7*loud+0.3*quiet)
 	}
-	if o := e.HatLevelNow().Others[0]; !o.FromMemory || o.LevelDb != -8 {
+	if o := e.HatLevelNow().Others[0]; !o.FromMemory || math.Abs(o.LevelDb-round1(corr)) > 1e-9 {
 		t.Errorf("other %+v", o)
 	}
 	// Clearing empties it.
@@ -1380,11 +1389,12 @@ func TestLevelerYSFAndNXDNFlow(t *testing.T) {
 	}
 	call(ysfCall(1, "N1CALL-7"), 100)
 	othersCallsN(t, e, 1)
+	corr := levelCorrection(toneDb(2000), HatLevelBoostFrames) // the decoded level is what is remembered
 	if o := e.HatLevelNow().Others[0]; o.Mode != HatModeYSF || o.Src != "N1CALL-7" || o.SrcID != 0 || o.LevelDb != -8 {
 		t.Errorf("other %+v", o)
 	}
-	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, Mode: mode.YSF, Src: "n1call/p"}); !ok || math.Abs(got+8) > 1e-9 {
-		t.Errorf("same YSF station, other spelling: %v %v, want -8 from memory", got, ok)
+	if got, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 2, Mode: mode.YSF, Src: "n1call/p"}); !ok || math.Abs(got-corr) > 0.05 {
+		t.Errorf("same YSF station, other spelling: %v %v, want %v from memory", got, ok, corr)
 	}
 	if _, ok := m.levelStart(rf.LevelStart{Slot: 2, Call: 3, Mode: mode.NXDN, SrcID: 1234}); ok {
 		t.Error("an NXDN ID was taken for a YSF callsign")
@@ -1481,7 +1491,7 @@ func TestLevelerLogsOneLinePerCall(t *testing.T) {
 	if len(info) != 1 {
 		t.Fatalf("%d Info lines, want 1:\n%s", len(info), buf.String())
 	}
-	for _, want := range []string{`msg="hat leveler"`, "slot=2", "mode=dmr", "caller=1234567", "by=power", "estimateDbov=-30", "correctionDb=-8", "refined=false", "capped=true"} {
+	for _, want := range []string{`msg="hat leveler"`, "slot=2", "mode=dmr", "caller=1234567", "by=power", "estimateDbov=-30", "correctionDb=-8", "refined=false", "capped=true", "heldMs=0"} {
 		if !strings.Contains(info[0], want) {
 			t.Errorf("line lacks %q: %s", want, info[0])
 		}
@@ -1916,5 +1926,245 @@ func TestLevelerLogLineLevels(t *testing.T) {
 	}
 	if math.Abs(out-(call-14)) > 0.11 || !strings.Contains(line, "correctionDb=-14") {
 		t.Errorf("callDbov %v outDbov %v: want out = call - 14: %s", call, out, line)
+	}
+}
+
+// netFrames sends n frames of amplitude amp (in 100s) of another station's
+// call on slot 2, from frame number from, without ending it.
+func (r *tapRF) netFrames(id uint64, src uint32, from, n int, amp byte) {
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	for i := from; i < from+n; i++ {
+		for len(r.meter.netJobs) > hatQueue/2 {
+			time.Sleep(time.Millisecond)
+		}
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: 999, Frame: [7]byte{amp, byte(i >> 8), byte(i), 0, r.b4}})
+	}
+}
+
+// holdPollWait polls the hold as the endpoint does until it says something.
+func holdPollWait(t *testing.T, m *hatMeter, call uint64) rf.HoldPoll {
+	t.Helper()
+	var p rf.HoldPoll
+	hatWait(t, "the hold's answer", func() bool {
+		p = m.holdPoll(2, call)
+		return p.Ready || p.Fallback
+	})
+	return p
+}
+
+func holdMeter(t *testing.T, voc vocoder.AMBE) (*Engine, *tapRF) {
+	t.Helper()
+	e, r := hatMeterEngine(t, voc, nil)
+	r.meter.setLeveler(true)
+	r.meter.setMemory(true)
+	r.tg = 91
+	return e, r
+}
+
+// A new station's call is decided from the decoded audio once it has
+// HatHoldSpeech of speech: the correction toward the target at the decoded
+// P.56 level, which may be a boost up to HatLevelMaxDb even this early (a
+// quiet call heard for 0.6 s), unlike the estimate's.
+func TestHoldDecidesFromDecodedAudio(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		amp  byte
+		want float64
+	}{
+		{"hot call is cut", 20, HatDefaultRefDb - toneDb(2000)},
+		{"quiet call is raised", 3, HatDefaultRefDb - toneDb(300)},
+		{"call in the deadband is left", 8, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, r := holdMeter(t, &toneAMBE{})
+			m := r.meter
+			if !m.holdBegin(rf.LevelStart{Slot: 2, Call: 1, SrcID: 1234567, TG: 91}) {
+				t.Fatal("a new station was not held")
+			}
+			// Fewer frames than HatHoldSpeech: no decision yet.
+			r.netFrames(1, 1234567, 0, 20, c.amp)
+			hatWait(t, "the frames to be decoded", func() bool { return len(m.netJobs) == 0 })
+			time.Sleep(20 * time.Millisecond)
+			if p := m.holdPoll(2, 1); p.Ready || p.Fallback {
+				t.Fatalf("decided on 0.4 s: %+v", p)
+			}
+			r.netFrames(1, 1234567, 20, 30, c.amp)
+			p := holdPollWait(t, m, 1)
+			if !p.Ready || math.Abs(p.Db-c.want) > 0.3 {
+				t.Fatalf("poll %+v, want ready at %v", p, c.want)
+			}
+			m.mu.Lock()
+			rec := m.lvl[2]
+			m.mu.Unlock()
+			if rec.call != 1 || rec.by != "decoded" || !rec.has || math.Abs(rec.db-p.Db) > 1e-9 || rec.early || rec.mem {
+				t.Errorf("rec %+v", rec)
+			}
+			if c.want > 0 && p.Db > HatLevelMaxDb {
+				t.Errorf("boost %v over the limit", p.Db)
+			}
+		})
+	}
+}
+
+// A call from a station the node is not to level (its own), or with the
+// leveler off, is not held; neither is one when the vocoder is known down.
+func TestHoldBeginRefusals(t *testing.T) {
+	_, r := holdMeter(t, &toneAMBE{})
+	m := r.meter
+	m.setOwn("N0CALL", 4321)
+	if m.holdBegin(rf.LevelStart{Slot: 2, Call: 1, Mode: "ysf", Src: "N0CALL-7"}) {
+		t.Error("the node's own call was held")
+	}
+	if !m.holdBegin(rf.LevelStart{Slot: 2, Call: 2, Mode: "ysf", Src: "N1CALL"}) {
+		t.Error("another station was not held")
+	}
+	m.setLeveler(false)
+	if m.holdBegin(rf.LevelStart{Slot: 2, Call: 3, SrcID: 1234567}) {
+		t.Error("held with the leveler off")
+	}
+	m.setLeveler(true)
+	m.downUntil.Store(time.Now().Add(time.Minute).UnixNano())
+	if m.holdBegin(rf.LevelStart{Slot: 2, Call: 4, SrcID: 1234567}) {
+		t.Error("held while the vocoder is backing off")
+	}
+}
+
+// When the vocoder fails, the held call falls back to the estimate at once,
+// the call is still played and, with too little decoded, the memory takes the
+// estimate as before.
+func TestHoldFallsBackWhenTheVocoderFails(t *testing.T) {
+	_, r := holdMeter(t, &toneAMBE{err: errors.New("no vocoder")})
+	m := r.meter
+	if !m.holdBegin(rf.LevelStart{Slot: 2, Call: 1, SrcID: 1234567, TG: 91}) {
+		t.Fatal("not held")
+	}
+	r.netFrames(1, 1234567, 0, 3, 20)
+	if p := holdPollWait(t, m, 1); !p.Fallback || p.Ready {
+		t.Fatalf("poll %+v, want fallback", p)
+	}
+	// The estimate decided this call (asked by hand, as the endpoint does).
+	req := rf.LevelRequest{Slot: 2, Call: 1, SrcID: 1234567, TG: 91, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames}
+	if got := m.level(req); math.Abs(got+8) > 1e-9 {
+		t.Fatalf("estimate: %v, want -8", got)
+	}
+	r.netFrames(1, 1234567, 3, 97, 20)
+	r.send2end(1, 1234567)
+	hatWait(t, "the estimate to be remembered", func() bool { _, ok := memGet(m, 1234567); return ok })
+	if v, _ := memGet(m, 1234567); math.Abs(v+30) > 1e-9 {
+		t.Errorf("remembered %v, want the estimate -30", v)
+	}
+	// After three failures the vocoder is backing off: new stations are not held.
+	if m.holdBegin(rf.LevelStart{Slot: 2, Call: 2, SrcID: 1234567, TG: 91}) {
+		t.Error("held while the vocoder is down")
+	}
+}
+
+// send2end ends the network call id of src on slot 2.
+func (r *tapRF) send2end(id uint64, src uint32) {
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: 999, End: true})
+}
+
+// A frame the queue dropped means the meter is behind: the hold gives up.
+func TestHoldFallsBackWhenTheMeterIsBehind(t *testing.T) {
+	_, r := holdMeter(t, &toneAMBE{})
+	m := r.meter
+	if !m.holdBegin(rf.LevelStart{Slot: 2, Call: 1, SrcID: 1234567, TG: 91}) {
+		t.Fatal("not held")
+	}
+	if p := m.holdPoll(2, 1); p.Ready || p.Fallback {
+		t.Fatalf("poll %+v", p)
+	}
+	m.netLost.Add(1)
+	if p := m.holdPoll(2, 1); !p.Fallback {
+		t.Errorf("poll %+v, want fallback", p)
+	}
+	if p := m.holdPoll(2, 99); !p.Fallback {
+		t.Errorf("another call: %+v, want fallback", p)
+	}
+}
+
+// The 3 s question uses the decoded level when the meter has enough of the
+// call, else the estimate; a meter that fell behind is not trusted.
+func TestLevelUsesDecodedAudioAtLaterMarks(t *testing.T) {
+	_, r := holdMeter(t, &toneAMBE{})
+	m := r.meter
+	loud := toneDb(2000)
+	r.netFrames(5, 1234567, 0, 170, 20)
+	hatWait(t, "the call to be decoded", func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.dec[2].call == 5 && m.dec[2].speech >= 3*time.Second
+	})
+	// The estimate says the call is far too quiet (+6); the decoded level says it is loud.
+	req := rf.LevelRequest{Slot: 2, Call: 5, SrcID: 1234567, TG: 91, ActivePowDb: -50 - HatDefaultGapDb, SpeechFrames: rf.LevelSettleFrames}
+	want := HatDefaultRefDb - loud
+	if got := m.level(req); math.Abs(got-want) > 0.3 {
+		t.Errorf("settle: %v, want the decoded %v", got, want)
+	}
+	m.mu.Lock()
+	rec := m.lvl[2]
+	m.mu.Unlock()
+	if rec.by != "decoded" || math.Abs(rec.estUsed-loud) > 0.3 {
+		t.Errorf("rec %+v", rec)
+	}
+	// Behind: the estimate decides.
+	m.netLost.Add(1)
+	req.Call = 5
+	m.mu.Lock()
+	delete(m.lvl, 2)
+	m.mu.Unlock()
+	if got := m.level(req); got != HatLevelMaxDb {
+		t.Errorf("meter behind: %v, want the estimate's +6", got)
+	}
+	// Too little decoded for the mark (a call that just began): the estimate.
+	r.netFrames(6, 1234567, 0, 10, 20)
+	hatWait(t, "the new call to be decoded", func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		return m.dec[2].call == 6
+	})
+	req.Call = 6
+	m.mu.Lock()
+	delete(m.lvl, 2)
+	m.mu.Unlock()
+	if got := m.level(req); got != HatLevelMaxDb {
+		t.Errorf("too little decoded: %v, want the estimate's +6", got)
+	}
+}
+
+// The call's log line says how long it was held and that it was decided on
+// decoded audio.
+func TestLevelerLogsHeldTime(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	e, r := holdMeter(t, &toneAMBE{})
+	m := r.meter
+	if !m.holdBegin(rf.LevelStart{Slot: 2, Call: 1, SrcID: 1234567, TG: 91}) {
+		t.Fatal("not held")
+	}
+	r.netFrames(1, 1234567, 0, 50, 20)
+	if p := holdPollWait(t, m, 1); !p.Ready {
+		t.Fatalf("poll %+v", p)
+	}
+	m.holdDone(2, 1, 740*time.Millisecond)
+	r.netFrames(1, 1234567, 50, 100, 20)
+	r.send2end(1, 1234567)
+	othersCallsN(t, e, 1)
+	var line string
+	for _, l := range strings.Split(buf.String(), "\n") {
+		if strings.Contains(l, "level=INFO") && strings.Contains(l, "hat leveler") {
+			line = l
+		}
+	}
+	for _, want := range []string{"by=decoded", "heldMs=740", "callDbov=-27.3", "early=false"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("line lacks %q: %s", want, line)
+		}
 	}
 }

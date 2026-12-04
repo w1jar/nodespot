@@ -147,6 +147,12 @@ const (
 	// recursion starts at 0 at key-up), so one that is already this hot can be
 	// trusted; anything less waits for the first decision.
 	HatLevelEarlyDb = 10.0
+	// HatHoldSpeech is how much active speech (decoded, P.56 gate open) a new
+	// station's call needs before the leveler decides its level from the decoded
+	// audio and lets the held call go on the air (about 0.6 s). With less, the
+	// call waits for it, up to rf.Config.LevelHoldMax (1 s after its first
+	// voice frame).
+	HatHoldSpeech = 600 * time.Millisecond
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
 	// HatMinSpeech is the least active speech a transmission needs to be
@@ -488,18 +494,25 @@ type hatMeter struct {
 	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
 	baseDb  float64             // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 	trimDb  float64             // the transcoded modes' trim, dB, added to HatDefaultRefDb for a Bridge call
+	// hold and dec are the decoder's side of a new station's hold (see
+	// holdBegin), by slot: written by the worker as it decodes, read by the
+	// endpoint's loop.
+	hold map[int]*hatHold
+	dec  map[int]hatDec
 
 	// Worker state (only the worker goroutine touches these).
 	calls     map[int]*hatCall
 	netCalls  map[int]*hatCall
 	fails     int
-	downUntil time.Time
+	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, holdBegin reads it)
+	noVoc     atomic.Bool  // the last decode found no vocoder
 	once      sync.Once
 }
 
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
-		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax)}
+		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax),
+		hold: map[int]*hatHold{}, dec: map[int]hatDec{}}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
@@ -565,22 +578,23 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 }
 
 // add decodes one frame into c.
-func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) {
+func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) (decoded bool) {
 	c.last = now
 	c.frames++
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
 	// adjuster takes, so they convert directly.
 	c.gm.Add(dmr.AMBE(b))
 	if c.measure {
-		return // read from the gain index alone: no decoding
+		return true // read from the gain index alone: no decoding
 	}
 	pcm, ok := m.decode(ctx, b, now)
 	if !ok {
 		c.fail++
-		return
+		return false
 	}
 	f := audio.Frame(pcm)
 	c.acc.Add(&f, &f, 0, 0, false)
+	return true
 }
 
 // handleNet takes one event of a network call to the radio.
@@ -625,7 +639,8 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 	if c.skip {
 		return
 	}
-	m.add(ctx, c, ev.Frame, now)
+	ok := m.add(ctx, c, ev.Frame, now)
+	m.publish(c, now, ok)
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff
@@ -633,10 +648,11 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 // nothing.
 func (m *hatMeter) decode(ctx context.Context, b [vocoder.AMBEBytes]byte, now time.Time) ([vocoder.PCMSamples]int16, bool) {
 	var none [vocoder.PCMSamples]int16
-	if now.Before(m.downUntil) {
+	if now.UnixNano() < m.downUntil.Load() {
 		return none, false
 	}
 	voc := m.e.ambeVocoder()
+	m.noVoc.Store(voc == nil)
 	if voc == nil {
 		return none, false
 	}
@@ -648,7 +664,7 @@ func (m *hatMeter) decode(ctx context.Context, b [vocoder.AMBEBytes]byte, now ti
 			return none, false
 		}
 		if m.fails++; m.fails >= hatFailLimit {
-			m.downUntil = now.Add(hatBackoff)
+			m.downUntil.Store(now.Add(hatBackoff).UnixNano())
 			m.fails = 0
 			m.setVocoder("down")
 		}
@@ -688,6 +704,7 @@ func (m *hatMeter) expire(now time.Time) {
 // finishNet turns a finished call of another station into one reference
 // level, when it has HatMinSpeech of speech and did not lose too many frames.
 func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
+	defer m.dropHold(c)
 	if c.skip {
 		return
 	}
@@ -708,12 +725,13 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if c.frames == 0 {
 		return
 	}
-	m.remember(c)
 	lost := int(m.netLost.Load() - c.lost0)
-	if (c.fail+lost)*10 > c.frames+lost || !ok {
+	good := (c.fail+lost)*10 <= c.frames+lost
+	// The memory takes the real level when the decoded audio is good.
+	m.remember(c, sum.P56Db, ok && good)
+	if !good || !ok {
 		return
 	}
-	m.addRef(sum.P56Db)
 	m.mu.Lock()
 	var levelDb float64
 	var fromMem bool
@@ -723,6 +741,9 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	m.mu.Unlock()
 	m.addOther(hatOtherRaw{at: now, mode: c.mode, call: c.from, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
 		levelDb: levelDb, fromMemory: fromMem, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
+	// The others' median counts the call last, so a reader that sees it also
+	// sees the call in the list.
+	m.addRef(sum.P56Db)
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
 }
 
@@ -745,6 +766,10 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	m.mu.Lock()
 	r, ok := m.lvl[c.slot]
 	base := m.baseDb
+	var heldMs int64
+	if h := m.hold[c.slot]; h != nil && h.call == c.call {
+		heldMs = h.held.Milliseconds()
+	}
 	m.mu.Unlock()
 	if !ok || r.call != c.call || r.by == "" {
 		return false
@@ -758,7 +783,7 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	if hasCall {
 		args = append(args, "callDbov", round1(callDb), "outDbov", round1(callDb+r.db))
 	}
-	args = append(args, "early", r.early)
+	args = append(args, "early", r.early, "heldMs", heldMs)
 	if r.mem {
 		args = append(args, "memoryDb", round1(r.memDb))
 	}
@@ -910,13 +935,25 @@ func (m *hatMeter) forget() int {
 	return n
 }
 
-// remember adds the final estimate of a finished call to its station's
-// remembered level: only for a call the leveler was asked about (at least
-// rf.LevelSpeechFrames speech frames), with the leveler and the memory on.
-func (m *hatMeter) remember(c *hatCall) {
+// remember adds the level of a finished call to its station's remembered
+// level, with the leveler and the memory on: the call's decoded P.56 level
+// (p56Db, when decoded is set: the call had enough speech and decoded well),
+// which is the real level, else the leveler's last estimate when it was asked
+// about the call (at least rf.LevelSpeechFrames speech frames, or a decision
+// from decoded audio). The memory is in memory only, so there is nothing to
+// migrate: an earlier build's entries were estimates, but they are gone at a
+// restart, and a station's entry is averaged with each call heard.
+func (m *hatMeter) remember(c *hatCall, p56Db float64, decoded bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if r := m.lvl[c.slot]; m.lvlOn && m.memOn && c.key != "" && r.call == c.call && r.has {
+	r := m.lvl[c.slot]
+	if !m.lvlOn || !m.memOn || c.key == "" || r.call != c.call {
+		return
+	}
+	switch {
+	case decoded:
+		m.mem.update(c.key, p56Db)
+	case r.has:
 		m.mem.update(c.key, r.est)
 	}
 }
@@ -942,6 +979,146 @@ func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
 	m.lvl[l.Slot] = hatLevelRec{call: l.Call, db: corr, mem: true, by: "memory", estUsed: est, targetDb: HatDefaultRefDb, memDb: corr, memEst: est}
 	m.e.log.Debug("hat leveler: decision", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
 	return corr, true
+}
+
+// hatHold is a new station's call that the endpoint holds off the air for a
+// decision from decoded audio (rf.LevelHold). The endpoint's loop starts it
+// (holdBegin) and polls it (holdPoll); the worker, as it decodes the call's
+// frames, fills in the decision (publish). Both sides go through the meter's
+// lock only for a few assignments, so neither ever waits on the other.
+type hatHold struct {
+	call   uint64
+	lostAt uint64 // netLost at the header: a frame lost after it means the meter is behind
+	// ready is set with the decision: the correction toward the target at the
+	// decoded P.56 level p56 (boost allowed, see publish). failed is set when
+	// a frame did not decode (no vocoder, a timeout), so the endpoint falls
+	// back to the estimate at once.
+	ready, failed bool
+	db, p56       float64
+	held          time.Duration // how long the endpoint held the call (holdDone)
+}
+
+// hatDec is the worker's latest reading of a network call decoded so far, by
+// slot, for the questions at the 1 s and 3 s marks (see decodedLocked).
+type hatDec struct {
+	call   uint64
+	p56    float64
+	speech time.Duration // decoded active speech
+	usable bool          // enough decoded well, with no frame lost to the queue
+	lostAt uint64        // netLost the call counts from
+}
+
+// holdBegin is rf.LevelHold.Begin: the call of a station with no remembered
+// level is held for a decoded decision, unless the leveler is off, it is the
+// node's own call, or the vocoder is known to be down or missing (then the
+// estimate decides at once). Runs in the endpoint's loop: must not block.
+func (m *hatMeter) holdBegin(l rf.LevelStart) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.lvlOn || m.ownLocked(l.Mode, l.Src, l.SrcID) || m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load() {
+		return false
+	}
+	m.hold[l.Slot] = &hatHold{call: l.Call, lostAt: m.netLost.Load()}
+	delete(m.dec, l.Slot)
+	return true
+}
+
+// holdPoll is rf.LevelHold.Poll: the decision once the worker has made it
+// (it then becomes the call's correction, "decoded"), or a fallback when the
+// decoder failed or the queue dropped a frame of the call. Runs in the
+// endpoint's loop: must not block.
+func (m *hatMeter) holdPoll(slot int, call uint64) rf.HoldPoll {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	h := m.hold[slot]
+	switch {
+	case h == nil || h.call != call:
+		return rf.HoldPoll{Fallback: true}
+	case h.ready:
+		m.lvl[slot] = hatLevelRec{call: call, db: h.db, est: h.p56, has: true, targetDb: HatDefaultRefDb, by: "decoded", estUsed: h.p56}
+		m.e.log.Debug("hat leveler: decision", "slot", slot, "by", "decoded", "estimateDbov", round1(h.p56), "targetDb", round1(HatDefaultRefDb), "correctionDb", round1(h.db))
+		return rf.HoldPoll{Ready: true, Db: h.db}
+	case h.failed || m.netLost.Load() > h.lostAt:
+		return rf.HoldPoll{Fallback: true}
+	}
+	return rf.HoldPoll{}
+}
+
+// holdDone is rf.LevelHold.Done: how long the call was held, for its log line.
+func (m *hatMeter) holdDone(slot int, call uint64, held time.Duration) {
+	m.mu.Lock()
+	if h := m.hold[slot]; h != nil && h.call == call {
+		h.held = held
+	}
+	m.mu.Unlock()
+}
+
+// dropHold forgets the decoder-side state of a finished call.
+func (m *hatMeter) dropHold(c *hatCall) {
+	m.mu.Lock()
+	if h := m.hold[c.slot]; h != nil && h.call == c.call {
+		delete(m.hold, c.slot)
+	}
+	if d, ok := m.dec[c.slot]; ok && d.call == c.call {
+		delete(m.dec, c.slot)
+	}
+	m.mu.Unlock()
+}
+
+// publish records what the worker has decoded of a network call after one
+// more frame (ok: it decoded), for the hold's decision and for the later
+// marks. A held call is decided once it has HatHoldSpeech of decoded speech:
+// the correction toward HatDefaultRefDb at its P.56 so far, allowed to raise
+// up to HatLevelMaxDb (the level is decoded, so no HatLevelBoostFrames wait;
+// the floor still applies). A frame that did not decode fails the hold.
+func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
+	if c.measure {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	h := m.hold[c.slot]
+	if h != nil && h.call != c.call {
+		h = nil
+	}
+	lostAt := c.lost0
+	if h != nil {
+		lostAt = h.lostAt
+	}
+	sum, sok := c.acc.Summary(now)
+	d := hatDec{call: c.call, speech: c.acc.SpeechDuration(), lostAt: lostAt}
+	d.usable = sok && sum.P56Db > audio.FloorDb && c.fail*10 <= c.frames && m.netLost.Load() == lostAt
+	if d.usable {
+		d.p56 = sum.P56Db
+	}
+	m.dec[c.slot] = d
+	if h == nil || h.ready || h.failed {
+		return
+	}
+	switch {
+	case !ok || m.netLost.Load() > h.lostAt:
+		h.failed = true
+	case d.usable && d.speech >= HatHoldSpeech:
+		h.ready, h.p56 = true, d.p56
+		h.db = levelCorrectionTo(HatDefaultRefDb, d.p56, HatLevelBoostFrames)
+	}
+}
+
+// decodedLocked is the decoded P.56 level (dBov) of the call a question r is
+// about, when the worker has enough of it: at least HatHoldSpeech and half of
+// the speech the question's mark stands for, decoded well, and no frame of the
+// call lost to the queue (the meter is not behind). Not for an early question
+// or a Bridge call (never decoded). Called with mu.
+func (m *hatMeter) decodedLocked(r rf.LevelRequest) (float64, bool) {
+	if r.Bridge || r.Early {
+		return 0, false
+	}
+	d, ok := m.dec[r.Slot]
+	if !ok || d.call != r.Call || !d.usable || m.netLost.Load() != d.lostAt {
+		return 0, false
+	}
+	need := max(HatHoldSpeech, time.Duration(r.SpeechFrames)*audio.FrameDuration/2)
+	return d.p56, d.speech >= need
 }
 
 // levelEstimateLocked is the leveler's estimate of a call's P.56 level (dBov)
@@ -1051,6 +1228,10 @@ func (m *hatMeter) level(r rf.LevelRequest) float64 {
 		return 0
 	}
 	est, by := m.levelEstimateLocked(r)
+	if p56, ok := m.decodedLocked(r); ok {
+		// The decoded audio's own level, which the gain index only estimates.
+		est, by = p56, "decoded"
+	}
 	target := HatDefaultRefDb
 	if r.Bridge {
 		target += m.trimDb
@@ -1222,6 +1403,9 @@ func (e *Engine) initHatMeter() {
 			SetLevelStart(func(rf.LevelStart) (float64, bool))
 		}); ok {
 			l.SetLevelStart(e.hatLvl.levelStart)
+		}
+		if l, ok := e.o.RF.(interface{ SetLevelHold(*rf.LevelHold) }); ok {
+			l.SetLevelHold(&rf.LevelHold{Begin: e.hatLvl.holdBegin, Poll: e.hatLvl.holdPoll, Done: e.hatLvl.holdDone})
 		}
 	}
 }

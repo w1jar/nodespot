@@ -3,6 +3,7 @@ package rf
 import (
 	"math"
 	"strings"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -292,10 +293,7 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	if !s.netMeasure && e.radioHeardBack(s.m, s.netHdr) {
 		return // the radio heard back (a parrot echo), not another station
 	}
-	if s.lvlMeter == nil {
-		s.lvlMeter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
-		s.lvlNext, s.lvlCheck = LevelEarlyFrames, LevelEarlyFrames
-	}
+	e.levelMeter(s)
 	s.lvlMeter.Add(dmr.AMBE(data))
 	// Reading the meter is O(call length): only look when the voice frames
 	// could have reached the next mark.
@@ -322,6 +320,137 @@ func (e *Endpoint) levelFrame(s *slot, data []byte) {
 	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
 		ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Bridge: s.netMeasure, Early: early})
 	if !math.IsNaN(db) && !math.IsInf(db, 0) {
-		s.levelDb = db
+		s.setLevel(db)
 	}
+}
+
+// levelMeter makes the slot's level meter, once per call.
+func (e *Endpoint) levelMeter(s *slot) {
+	if s.lvlMeter == nil {
+		s.lvlMeter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
+		s.lvlNext, s.lvlCheck = LevelEarlyFrames, LevelEarlyFrames
+	}
+}
+
+// LevelRampFrames is how many frames (about 0.5 s) a change of the correction
+// takes to reach its new value once the call is on the air: the gain moves in
+// equal steps in dB instead of jumping. The first correction of a call that
+// was held, and a remembered one, apply at once: nothing has played yet.
+const LevelRampFrames = 25
+
+// setLevel sets the correction the call wants. Before the call is on the air
+// the frames carry it at once; once frames have gone out it is reached in
+// LevelRampFrames frames (stepGain), also when a change comes while the last
+// one is still under way.
+func (s *slot) setLevel(db float64) {
+	s.levelDb = db
+	if s.state != StateNet || s.txFrames == 0 {
+		s.gainDb, s.rampStep = db, 0
+		return
+	}
+	s.rampStep = math.Abs(db-s.gainDb) / LevelRampFrames
+}
+
+// stepGain moves the gain one frame toward the correction.
+func (s *slot) stepGain() {
+	d := s.levelDb - s.gainDb
+	if d == 0 {
+		return
+	}
+	if s.rampStep <= 0 || math.Abs(d) <= s.rampStep {
+		s.gainDb = s.levelDb
+		return
+	}
+	s.gainDb += math.Copysign(s.rampStep, d)
+}
+
+// LevelHold lets the leveler keep a new station's network call off the air
+// until it knows the call's level from decoded audio, so the first words are
+// not played at full level before a decision. The three functions run in the
+// endpoint's loop with its lock held: they must return at once, never block
+// and never call the endpoint. The decision comes from another goroutine (the
+// meter that decodes the call), so the endpoint never waits on it: it polls
+// on every voice frame of the call and every housekeeping tick (20 ms),
+// whatever frames arrive, and the answer is a value the meter published under
+// its own lock.
+type LevelHold struct {
+	// Begin is asked at the header of a tapped, leveled call whose station
+	// has no remembered level (SetLevelStart said no, or is not set; never a
+	// Bridge call, an own, echo or parrot call). It returns true to hold the
+	// call: its frames are buffered and the radio stays unkeyed. False plays
+	// the call as before, leveled from the gain index estimate.
+	Begin func(LevelStart) bool
+	// Poll is asked while the call is held: Ready with the correction when
+	// the decision is made, Fallback when it will not come (the decoder
+	// failed or fell behind), neither to keep waiting.
+	Poll func(slot int, call uint64) HoldPoll
+	// Done, if set, is told when the hold ends, however it ends, with how
+	// long it lasted (from the call's first voice frame).
+	Done func(slot int, call uint64, held time.Duration)
+}
+
+// HoldPoll is the answer of LevelHold.Poll.
+type HoldPoll struct {
+	Ready    bool
+	Db       float64 // the correction, with Ready
+	Fallback bool
+}
+
+// SetLevelHold sets h to hold new stations' calls for a decision from decoded
+// audio (see LevelHold). A held call stays off the air, with all its frames
+// buffered, until the decision is Ready (the frames then all go out at that
+// correction from the first, and the early and first questions of SetLeveler
+// are skipped: the call is decided), until Poll says Fallback, until
+// Config.LevelHoldMax has passed since its first voice frame, or until the
+// call ends or stalls; then it plays at the correction the gain index
+// estimate gave so far (the early mark, and the first decision, still ask
+// SetLeveler while the call is held), 0 if none. Calls that are not held
+// start as usual after Config.Prebuffer frames. A nil h removes the hold.
+func (e *Endpoint) SetLevelHold(h *LevelHold) {
+	e.mu.Lock()
+	e.levelHold = h
+	e.mu.Unlock()
+}
+
+// holdCheck polls the held call and ends the hold when the decision is ready,
+// will not come, the limit has passed, or force is set (the call ends or
+// stalls).
+func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
+	if !s.hold {
+		return
+	}
+	var p HoldPoll
+	if e.levelHold != nil && e.levelHold.Poll != nil {
+		p = e.levelHold.Poll(s.n, s.netCall)
+	} else {
+		p.Fallback = true
+	}
+	switch {
+	case p.Ready && !math.IsNaN(p.Db) && !math.IsInf(p.Db, 0):
+		e.holdEnd(s, now, "decoded")
+		// Nothing has played yet: the correction applies to every held frame.
+		s.setLevel(p.Db)
+		e.levelMeter(s)
+		s.lvlNext = max(s.lvlNext, LevelSettleFrames)
+		s.lvlCheck = max(s.lvlCheck, LevelSettleFrames)
+	case p.Ready, p.Fallback:
+		e.holdEnd(s, now, "fallback")
+	case force:
+		e.holdEnd(s, now, "ended")
+	case !s.holdStart.IsZero() && now.Sub(s.holdStart) >= e.cfg.LevelHoldMax:
+		e.holdEnd(s, now, "timeout")
+	}
+}
+
+// holdEnd ends the hold of the call and tells the hold how long it lasted.
+func (e *Endpoint) holdEnd(s *slot, now time.Time, why string) {
+	s.hold = false
+	var held time.Duration
+	if !s.holdStart.IsZero() {
+		held = now.Sub(s.holdStart)
+	}
+	if e.levelHold != nil && e.levelHold.Done != nil {
+		e.levelHold.Done(s.n, s.netCall, held)
+	}
+	e.log.Debug("rf: held call released", "slot", s.n, "src", s.netHdr.SrcID, "why", why, "held", held.Round(time.Millisecond), "frames", len(s.pre))
 }
