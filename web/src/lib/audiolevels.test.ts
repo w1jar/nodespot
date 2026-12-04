@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BRIDGE_GROUPS, PASS_GROUPS, groupsLabel, linkedNotice, parrotAvailable, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
+import { BRIDGE_GROUPS, PASS_GROUPS, groupsLabel, linkedNotice, parrotAvailable, offsetOf, offsetText, offsetWord, offsetsDirty, offsetsOf, fixedLevelText, totalText, totalWithVolume, overrideTarget, speechLevelText, targetText, transmissionDetail, transmissionText, withOffsets, levelsNow, levelSnapshot, levelsAreDefault, resetLevels, restoreLevels, signedText, tunedAtText } from './audiolevels.ts';
 import type { AudioLevels } from './types.ts';
 
 const lv = (o: Partial<AudioLevels> = {}): AudioLevels => ({ path: 'vocoder', rxTargetDb: -25, txTargetDb: -25, rxOverride: false, txOverride: false, ...o });
@@ -76,6 +76,12 @@ test('the total of a direction is one value or a range', () => {
   assert.equal(totalText(levelsNow({}).rx), '-25 to -22 dB');
   assert.equal(totalText(levelsNow({ rxAgcTargetDb: -20 }).rx), '-20 dB');
   assert.equal(totalText([]), '');
+});
+
+test('the radio volume follows the total only when it lowers the audio', () => {
+  assert.equal(totalWithVolume('-19 dB', -9), '-19 dB, then \u22129 dB radio volume');
+  assert.equal(totalWithVolume('-19 dB', 0), '-19 dB');
+  assert.equal(totalWithVolume('', -9), '');
 });
 
 test('the linked notice shows only while linked', () => {

@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.1.5] - 2026-12-03
+## [1.1.5] - 2026-12-04
 
 ### Added
 - A level check for a DMR radio on an MMDVM hat. A DMR radio's audio passes to BrandMeister, TGIF, DMR+, YSF and NXDN untouched, so the node cannot level it; it now decodes a copy of each transmission with the software AMBE vocoder, only to measure it (nothing is forwarded, and a slow or missing vocoder never delays a frame), compares the ITU-T P.56 speech level with what the networks expect and tells you whether to lower or raise your radio's mic gain. Settings > Audio Tuning shows a Radio level check card with the last results instead of the guided test, Last transmission works on a hat (`lastRx.source` is `dmr`), and the Dashboard shows a small dismissible hint when your last three transmissions were all too loud or all too quiet (`hat` in `GET /api/radio/input`, `radio.hatTrend`).
@@ -16,11 +16,13 @@ Release notes are taken from the section of the tag being released
 - Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
 - An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount, with a short guided test (talk three times on the Parrot) that sets it.
 - The hat leveler logs one line per call, naming the caller; the details are at debug level.
+- Calls that reach a hat radio through the transcoding bridge (AllStar, EchoLink, P25, M17) are now measured and logged ("hat level", with the estimated level, the estimator and the seconds of speech), so you can compare them with DMR calls. They are only measured, never leveled, and they do not change the level check's history or trend.
 - Audio Tuning shows "Your levels now" in plain words, per direction and grouped like the results (AMBE modes, P25, M17, EchoLink, AllStarLink): the target, your change, the fix for the network and the total, with the date the guided test was last applied (`advanced.levelTunedAt`).
 - "Reset to defaults" on Audio Tuning clears your changes, the fixes and the test date in one save, after a confirmation, and offers Undo. Fixed levels set on the Audio tab are kept.
 - While a guided test runs, the dashboard shows "Guided audio test running: transmissions are not passed on" with a Cancel button (`radio.tuneRunning`).
 
 ### Changed
+- The hat's level slider on Audio is now "Radio volume (all modes)" at the top of "Network on your radio", because it always lowered everything the hat sends to the radio, not only DMR. It is shown on a DMR hat only (a YSF or NXDN hat never used it), and the AllStar row's total says "then -9 dB radio volume" when it is below 0.
 - When no AGC target is set on the Audio tab, the node now picks it by mode: -25 dBFS for vocoder modes (DMR networks, YSF, NXDN, P25, M17) and for network to radio in every mode, -22 for ASL and EchoLink. A target set on the Audio tab still applies to every mode, exactly as before.
 - The guided test now starts with Listen, then Talk, Results and Summary; Results Play uses the level chosen in Listen. Two usable takes are enough and their average is used. A take is rejected only for less than 2 s of speech, clipping, or being too quiet; two takes more than 6 dB apart show "one take may have been off-mic" with Talk again, and the test can continue. The talk step shows "Take 1 of 2", the speech heard so far and a list of takes with their level or the reason.
 - While the guided test runs, what the radio hears is held back from the active mode only while a take is recorded and while the test plays audio to the radio, not for the whole test. Leaving the page cancels the test, and an idle test ends after 5 minutes instead of 30.

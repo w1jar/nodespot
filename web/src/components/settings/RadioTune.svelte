@@ -118,7 +118,7 @@
     </div>
     {/if}
   </div>
-  <p class="text-xs text-muted">The DMR receive level is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
+  <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. With Allow transmit off the node only receives: it sends the hat the frequency with the transmit power at 0, so it never transmits. With it on (DMR hat only; YSF, NXDN and P25 never transmit), the RF power below is what the hat transmits at; test into a dummy load at a low power first.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>

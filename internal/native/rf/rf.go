@@ -239,6 +239,9 @@ type slot struct {
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
+	// netMeasure is set with netTapOn for a Bridge call: measured, never
+	// leveled.
+	netMeasure bool
 	// The leveler's state for the network call (see SetLeveler): the meter,
 	// the speech-frame count that triggers the next question, the voice-frame
 	// count at which the meter is next read, whether the last question was
@@ -903,8 +906,9 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
+	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
 	s.lvlMeter, s.lvlNext, s.lvlCheck, s.lvlDone, s.levelDb = nil, 0, 0, false, 0
-	if s.netTapOn && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
+	if s.netTapOn && !s.netMeasure && e.leveler != nil && e.levelStart != nil && e.cfg.Codec == network.CodecAMBE &&
 		levelKnown(s.m.Name(), stationHdr(s.m, h)) && !e.radioHeardBack(s.m, h) {
 		if db, ok := e.levelStart(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG}); ok && !math.IsNaN(db) && !math.IsInf(db, 0) {
 			s.levelDb = db
@@ -944,7 +948,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	}
 	if s.netTapOn && !s.netCut && e.netTap != nil {
 		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m, s.netHdr)}
+			RadioID: e.radioSrc, Echo: !s.netMeasure && e.radioHeardBack(s.m, s.netHdr), Measure: s.netMeasure}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
 		e.levelFrame(s, data)

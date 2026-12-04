@@ -153,6 +153,11 @@ export function totalText(rows: LevelRow[]): string {
   return lo === hi ? `${lo} dB` : `${lo} to ${hi} dB`;
 }
 
+/** The total with the hat's radio volume (dB, 0 or below) appended when it lowers the audio: "-19 dB, then \u22129 dB radio volume". */
+export function totalWithVolume(total: string, volumeDb: number): string {
+  return total && volumeDb < 0 ? `${total}, then \u2212${Math.abs(volumeDb)} dB radio volume` : total;
+}
+
 /** A signed number for a column: "+1.5", "-2", "0". */
 export const signedText = (v: number): string => `${whole(v) > 0 ? '+' : ''}${whole(v)}`;
 

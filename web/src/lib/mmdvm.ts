@@ -7,11 +7,12 @@ export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
 
-/** The DMR receive level choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
+/** The radio volume choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
 export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
-export const MMDVM_VOICE_LEVEL_HELP = 'Lowers network calls sent to your radio, for radios that are too loud even at the lowest volume. Only the hat\'s audio changes; your other channels stay as they are.';
+export const RADIO_VOLUME_LABEL = 'Radio volume (all modes)';
+export const MMDVM_VOICE_LEVEL_HELP = 'Lowers everything the hat sends to your radio, every mode, for a radio that is too loud even at its lowest volume. The rows below balance each group of modes against the other.';
 
-/** The label of a DMR receive level: "0 dB (as received)" or "−6 dB". */
+/** The label of a radio volume: "0 dB (as received)" or "−6 dB". */
 export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);
 
 /** The voice level slider has one stop for each level, the quietest first (-24 dB) and "as received" (0 dB) last. */
@@ -124,7 +125,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
-  if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The DMR receive level must be -24 to 0 dB';
+  if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
   if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';

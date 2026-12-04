@@ -666,3 +666,59 @@ func TestStationCall(t *testing.T) {
 		}
 	}
 }
+
+// bridgeMode is a fake mode that the net tap treats as the Bridge: measured,
+// never leveled.
+type bridgeMode struct{ *fakeMode }
+
+func (bridgeMode) MeasureOnly() bool { return true }
+
+// A Bridge call is copied to the net tap with Measure set (and never as an
+// echo), reaches the radio untouched, and is never leveled: the leveler is not
+// asked, levelDb stays 0 and no frame carries a correction.
+func TestNetTapMeasuresBridgeCallsWithoutLeveling(t *testing.T) {
+	h := start(t, 2, Config{})
+	fm := h.m[1]
+	fm.name = mode.AllStar
+	if err := h.e.Link(2, bridgeMode{fm}); err != nil {
+		t.Fatal(err)
+	}
+	recv(t, fm.frames, "SetFrames")
+	var got []NetTapEvent
+	asked, started := 0, 0
+	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
+	h.e.SetLeveler(func(LevelRequest) float64 { asked++; return -5 })
+	h.e.SetLevelStart(func(LevelStart) (float64, bool) { started++; return -5, true })
+	n := LevelSkipFrames + LevelSettleFrames + 10
+	gains := h.netLevelFrames(40, 91, rep(n, fLoud))
+	if len(got) != n+1 {
+		t.Fatalf("net tap saw %d events, want %d frames and the end", len(got), n)
+	}
+	for i, ev := range got {
+		if !ev.Measure || ev.Echo || ev.Mode != mode.AllStar || ev.End != (i == n) {
+			t.Fatalf("event %d: %+v", i, ev)
+		}
+	}
+	if asked != 0 || started != 0 {
+		t.Errorf("leveler asked %d times, level start %d", asked, started)
+	}
+	for i, g := range gains {
+		if g != 0 {
+			t.Fatalf("frame %d: GainDb %v", i, g)
+		}
+	}
+	for _, s := range h.e.slots {
+		if s.levelDb != 0 {
+			t.Errorf("slot %d: levelDb %v", s.n, s.levelDb)
+		}
+	}
+	// The call to a parrot target through a bridge is not copied.
+	got = nil
+	fm.target = &mode.Target{ID: "x", Name: "Parrot"}
+	h.clk.add(5 * time.Second)
+	h.tick()
+	h.netLevelFrames(41, 91, rep(10, fLoud))
+	if len(got) != 0 {
+		t.Errorf("a parrot call was copied: %d events", len(got))
+	}
+}

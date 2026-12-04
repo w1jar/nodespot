@@ -14,11 +14,11 @@
   import { wantsAutosetFocus } from '../../lib/tuning';
   import { AGC_DEFAULTS, AGC_FIELDS, AGC_TARGET_FIELDS, AUDIO_ADV_KEYS, GAIN_FIELDS, audioBody, audioDirty, audioError, effectiveFlat, effectivePL, fieldError, sa818EmphasisOn, withKeys } from '../../lib/audio';
   import type { NumField } from '../../lib/audio';
-  import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
+  import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
   import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
-  import { MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
+  import { MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
   import type { AutosetStatus, InputLevel, RadioInfo, RadioLevels, Station, StationAdvanced } from '../../lib/types';
@@ -143,7 +143,7 @@
   }
   async function saveVoice() {
     const db = voiceStopDb(voiceStop);
-    if (!(await hatSave((s) => voiceLevelBody(s, db), 'DMR level saved'))) voiceStop = voiceStopOf(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
+    if (!(await hatSave((s) => voiceLevelBody(s, db), 'Radio volume saved'))) voiceStop = voiceStopOf(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
   }
   async function toggleLeveler(ev: Event) {
     const box = ev.currentTarget as HTMLInputElement, on = box.checked;
@@ -257,7 +257,7 @@
     <div class="space-y-1.5" data-testid="au-{dir}">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3">
         <label class="label !mb-0" for="au-{dir}-range">Level</label>
-        <span class="text-xs text-muted tabular-nums" data-testid="au-{dir}-total">{fixed ? '' : totalText(now[dir])}</span>
+        <span class="text-xs text-muted tabular-nums" data-testid="au-{dir}-total">{fixed ? '' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceStopDb(voiceStop)) : totalText(now[dir])}</span>
       </div>
       <input id="au-{dir}-range" class="w-full accent-[var(--accent)]" type="range" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} value={edit[dir]} disabled={!!fixed || offBusy} oninput={(e) => (edit[dir] = +e.currentTarget.value)} onchange={(e) => saveOffset(dir, +e.currentTarget.value)} aria-valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" />
       <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>Normal</span><span>Louder</span></div>
@@ -301,19 +301,22 @@
             <h2 class="text-base font-semibold">Network on your radio</h2>
             <p class="text-xs text-muted">How other stations sound to you.</p>
           </div>
+          {#if hat && dmrHat}
+            <!-- The hat driver applies this to everything it sends to the radio, every mode, so it sits above both rows. A YSF or NXDN hat has no such shift. -->
+            <div class="space-y-1.5" data-testid="au-volume">
+              <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+                <label class="label !mb-0" for="au-vlevel">{RADIO_VOLUME_LABEL}</label>
+                <span class="text-xs text-muted tabular-nums" data-testid="au-vlevel-value">{voiceLevelLabel(voiceStopDb(voiceStop))}</span>
+              </div>
+              <input id="au-vlevel" class="w-full accent-[var(--accent)]" type="range" min="0" max={VOICE_STOP_MAX} step="1" bind:value={voiceStop} disabled={hatBusy} aria-valuetext={voiceLevelLabel(voiceStopDb(voiceStop))} onchange={saveVoice} data-testid="mm-vlevel" />
+              <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>As received</span></div>
+              <p class="text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
+            </div>
+          {/if}
           {#if showPass}
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
-                <div class="space-y-1.5">
-                  <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <label class="label !mb-0" for="au-vlevel">DMR level</label>
-                    <span class="text-xs text-muted tabular-nums" data-testid="au-vlevel-value">{voiceLevelLabel(voiceStopDb(voiceStop))}</span>
-                  </div>
-                  <input id="au-vlevel" class="w-full accent-[var(--accent)]" type="range" min="0" max={VOICE_STOP_MAX} step="1" bind:value={voiceStop} disabled={hatBusy} aria-valuetext={voiceLevelLabel(voiceStopDb(voiceStop))} onchange={saveVoice} data-testid="mm-vlevel" />
-                  <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>As received</span></div>
-                  <p class="text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
-                </div>
                 <div class="space-y-1">
                   <label class="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" class={chk} checked={hat.levelerOn} disabled={hatBusy} onchange={toggleLeveler} data-testid="hat-leveler-toggle" />{HAT_LEVELER_LABEL}</label>
                   <p class="text-xs text-muted">{HAT_LEVELER_HELP}</p>

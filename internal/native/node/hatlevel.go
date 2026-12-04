@@ -428,6 +428,7 @@ type hatCall struct {
 	src, tg      uint32
 	mode, from   string        // the leveler's mode (HatMode*) and the YSF callsign as sent
 	key          string        // the station's memory key ("" for none)
+	measure      bool          // a Bridge call: measured and logged, never leveled or kept
 	gm           dmr.GainMeter // the experimental gain index reading
 }
 
@@ -536,6 +537,9 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
 	// adjuster takes, so they convert directly.
 	c.gm.Add(dmr.AMBE(b))
+	if c.measure {
+		return // read from the gain index alone: no decoding
+	}
 	pcm, ok := m.decode(ctx, b, now)
 	if !ok {
 		c.fail++
@@ -563,9 +567,17 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// echo): not another station.
 		// A call from the node itself (its callsign or NXDN ID) is not another
 		// station either.
-		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
-			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID),
+		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(), measure: ev.Measure,
+			skip: !ev.Measure && (ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID)),
 			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
+		if c.measure {
+			// The Bridge's mode is named after the linked mode ("allstar"), "bridge" when unknown; it has no station memory key.
+			c.mode, c.key = ev.Mode, ""
+			if c.mode == "" {
+				c.mode = "bridge"
+			}
+			c.gm.SkipVoice = rf.LevelSkipFrames // as the leveler reads a call
+		}
 		m.netCalls[ev.Slot] = c
 		if c.skip {
 			reason := "own call"
@@ -645,6 +657,10 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if c.skip {
 		return
 	}
+	if c.measure {
+		m.logMeasured(c)
+		return
+	}
 	m.logLevel(c)
 	if c.frames == 0 {
 		return
@@ -689,6 +705,26 @@ func (m *hatMeter) logLevel(c *hatCall) {
 	}
 	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
 		"estimateDbov", round1(r.estUsed), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb)
+}
+
+// hatFrameSec is the length of one AMBE+2 voice frame, seconds.
+const hatFrameSec = 0.02
+
+// logMeasured writes the one Info line of a Bridge call at its end: the same
+// estimate the leveler would decide on (the gain index reading plus the radio's
+// own gaps, on frames before the hat's level shift), when the call had as much
+// speech as the leveler's first decision needs. Nothing is leveled, remembered
+// or shown in the history.
+func (m *hatMeter) logMeasured(c *hatCall) {
+	r := c.gm.Result()
+	if r.MedianFrames < rf.LevelSpeechFrames {
+		return
+	}
+	m.mu.Lock()
+	est, by := m.levelEstimateLocked(rf.LevelRequest{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames})
+	m.mu.Unlock()
+	m.e.log.Info("hat level", "slot", c.slot, "mode", c.mode, "estimateDbov", round1(est), "by", by,
+		"speechSec", round1(float64(r.MedianFrames)*hatFrameSec))
 }
 
 // addRef keeps the level of one more call of another station.

@@ -41,8 +41,8 @@ test('DMR receive level', () => {
   assert.equal(mmdvmForm({ voiceLevelDb: -12 }).voiceLevelDb, -12);
   assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: -12 })), { voiceLevelDb: -12 });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: 0 })), {});
-  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /receive level/);
-  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /receive level/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /radio volume/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /radio volume/);
   assert.equal(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -24 }), '');
 });
 

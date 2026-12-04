@@ -213,6 +213,10 @@ func (b *Bridge) FrameCodec() (network.Codec, bool) { return network.CodecAMBE, 
 // RecvFrames carries the mode's calls as DMR calls.
 func (b *Bridge) RecvFrames() <-chan mode.FrameEvent { return b.out }
 
+// MeasureOnly marks the Bridge's calls for the net tap: the audio is the
+// node's own, so it is measured and never leveled.
+func (b *Bridge) MeasureOnly() bool { return true }
+
 // Linked is the target the mode is linked to, or "".
 func (b *Bridge) Linked() string {
 	if t := b.c.Mode.Status().Target; t != nil {

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"slices"
@@ -1475,5 +1476,80 @@ func TestLevelerLogsOneLinePerCall(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "level=DEBUG msg=\"hat leveler: decision\"") {
 		t.Errorf("no debug decision line:\n%s", buf.String())
+	}
+}
+
+// A Bridge call is measured and logged once ("hat level") when it had enough
+// speech for the leveler's first decision, and nothing else changes: no
+// leveling, no memory, no reference, no history. A shorter call logs nothing.
+func TestBridgeCallMeasuredOnly(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
+	// A loud voice frame on the gain scale (pitch index 40, gain index 31).
+	var loudFrame [7]byte
+	for k, p := range []int{0, 1, 2, 3, 37, 38, 39} {
+		if 40&(1<<(6-k)) != 0 {
+			loudFrame[p>>3] |= 0x80 >> (p & 7)
+		}
+	}
+	for _, p := range []int{8, 9, 10, 11, 36} {
+		loudFrame[p>>3] |= 0x80 >> (p & 7)
+	}
+	play := func(call uint64, n int) {
+		for range n {
+			for len(m.netJobs) > hatQueue/2 {
+				time.Sleep(time.Millisecond)
+			}
+			f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, Frame: loudFrame})
+		}
+		f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, End: true})
+		hatWait(t, "the worker to take every event", func() bool { return len(m.netJobs) == 0 })
+		time.Sleep(100 * time.Millisecond)
+	}
+	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1) // one speech frame short
+	play(2, 100)
+	var lines []string
+	for _, l := range strings.Split(buf.String(), "\n") {
+		if strings.Contains(l, "level=INFO") {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) != 1 {
+		t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
+	}
+	var gm dmr.GainMeter
+	gm.SkipVoice = rf.LevelSkipFrames
+	for range 100 {
+		gm.Add(dmr.AMBE(loudFrame))
+	}
+	g := gm.Result()
+	for _, want := range []string{`msg="hat level"`, "slot=2", "mode=allstar", "by=power", "speechSec=1.9"} {
+		if !strings.Contains(lines[0], want) {
+			t.Errorf("line lacks %q: %s", want, lines[0])
+		}
+	}
+	if est := fmt.Sprintf("estimateDbov=%v", round1(g.FramesPowDb+HatDefaultGapDb)); !strings.Contains(lines[0], est) {
+		t.Errorf("line lacks %q: %s", est, lines[0])
+	}
+	h := e.HatLevelNow()
+	if h.OthersCalls != 0 || len(h.Others) != 0 || len(h.History) != 0 || h.MemoryStations != 0 {
+		t.Errorf("a bridge call changed the state: %+v", h)
+	}
+	m.mu.Lock()
+	n, refs := len(m.lvl), len(m.refs)
+	m.mu.Unlock()
+	if n != 0 || refs != 0 {
+		t.Errorf("leveler state %d, references %d", n, refs)
+	}
+	if strings.Contains(buf.String(), "hat leveler") {
+		t.Errorf("the leveler ran:\n%s", buf.String())
 	}
 }

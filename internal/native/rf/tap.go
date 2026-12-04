@@ -41,7 +41,8 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 // reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
 // YSF: never the DMR ID the Reflector maps it to). Never audio the node
 // encoded itself (the Bridge, announcements, test tones), the Parrot's
-// replay, nor a call to an echo or parrot target.
+// replay, nor a call to an echo or parrot target. The one exception is a
+// Bridge call, copied with Measure set, to be measured and never leveled.
 type NetTapEvent struct {
 	Slot int
 	Call uint64 // the mode's call id
@@ -57,6 +58,11 @@ type NetTapEvent struct {
 	// Echo is set when the call is the radio heard back: from the radio's
 	// own ID, or on YSF from its own callsign.
 	Echo bool
+	// Measure is set for a call that came through the Bridge (AllStar,
+	// EchoLink, P25, M17, analog): audio the node encoded itself, copied to
+	// be measured only. It is never leveled (Mode is then the linked mode's
+	// name, the IDs are the node's own and Echo is never set).
+	Measure bool
 	// End marks the end of the call (Frame is then unset).
 	End   bool
 	Frame [dmr.AMBELen]byte
@@ -106,6 +112,17 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 	return h.SrcID != 0 && h.SrcID == e.radioSrc
 }
 
+// measureOnly is implemented by the Bridge: the audio of its calls is the
+// node's own, so the net tap copies it for measuring only (NetTapEvent.Measure).
+type measureOnly interface{ MeasureOnly() bool }
+
+// isMeasureOnly reports whether m is a mode whose network calls are measured
+// but never leveled.
+func isMeasureOnly(m mode.FrameMode) bool {
+	b, ok := m.(measureOnly)
+	return ok && b.MeasureOnly()
+}
+
 // stationHdr is the header h of a call on m as the leveler names its talker:
 // as it is, but for a Reflector call, whose SrcID is a DMR ID (or the node's
 // own when the caller has none), it is the caller's ID on the YSF or NXDN side
@@ -117,7 +134,8 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 	return h
 }
 
-// netTapped reports whether the network call h on mode m is a real station's
+// netTapped reports whether the network call h on mode m is copied to the net
+// tap: a Bridge call (measure only, see isMeasureOnly), or a real station's
 // call passed through as it is: m is a DMR network on a DMR hat, the YSF or
 // NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
 // reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge or
@@ -128,6 +146,10 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
+	}
+	if isMeasureOnly(m) {
+		// The Bridge's own audio, measured only; not a call to a parrot.
+		return !IsParrotTarget(m.Name(), m.Status().Target)
 	}
 	switch m.Name() {
 	case mode.BM, mode.DMR, mode.TGIF:
@@ -149,7 +171,7 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	s.netTapOn = false
 	if e.netTap != nil {
 		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-			RadioID: e.radioSrc, End: true})
+			RadioID: e.radioSrc, Measure: s.netMeasure, End: true})
 	}
 }
 
@@ -241,9 +263,9 @@ func (e *Endpoint) SetLevelStart(f func(LevelStart) (float64, bool)) {
 // meter and asks the leveler at the first and the settle mark. Erasure, tone
 // and silence frames, and frames below dmr.SpeechFloorDb, are not speech
 // (dmr.GainMeter). Once the leveler has answered the second time the call is
-// no longer measured.
+// no longer measured. A Bridge call (netMeasure) is never leveled.
 func (e *Endpoint) levelFrame(s *slot, data []byte) {
-	if e.leveler == nil || !s.netTapOn || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
+	if e.leveler == nil || !s.netTapOn || s.netMeasure || s.lvlDone || e.cfg.Codec != network.CodecAMBE {
 		return
 	}
 	if e.radioHeardBack(s.m, s.netHdr) {
