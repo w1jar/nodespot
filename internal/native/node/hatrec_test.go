@@ -2,7 +2,6 @@ package node
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"os"
@@ -127,7 +126,7 @@ func TestRecorderSizeCapDeletesOldestFirst(t *testing.T) {
 	ents, _ := os.ReadDir(r.dir)
 	files := 0
 	for _, e := range ents {
-		if strings.HasSuffix(e.Name(), ".ambe") || strings.HasSuffix(e.Name(), ".json") && e.Name() != "numbers.json" {
+		if strings.HasSuffix(e.Name(), ".ambe") || strings.HasSuffix(e.Name(), ".json") {
 			files++
 		}
 	}
@@ -246,38 +245,22 @@ func TestRecorderRunSavesFromTheQueue(t *testing.T) {
 	}
 }
 
-func TestAnonymousNumbers(t *testing.T) {
-	r := newRec(t)
-	a, b := r.anon("station", "dmr:1234567"), r.anon("station", "dmr:1234568")
-	if a != 1 || b != 2 || r.anon("station", "dmr:1234567") != a {
-		t.Errorf("numbers %d %d", a, b)
+// The salt and numbers files of earlier builds are deleted at startup.
+func TestLeftoverNumberFilesRemoved(t *testing.T) {
+	state := t.TempDir()
+	dir := filepath.Join(state, recDirName)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
 	}
-	if g := r.anon("group", "4242424"); g != 1 {
-		t.Errorf("group %d", g)
-	}
-	if r.anon("station", "") != 0 || r.anon("group", "0") != 0 {
-		t.Error("no key must have no number")
-	}
-	for _, n := range []string{"numbers.json", "salt"} {
-		raw, err := os.ReadFile(filepath.Join(r.dir, n))
-		if err != nil {
-			t.Fatalf("%s: %v", n, err)
-		}
-		if strings.Contains(string(raw), "1234567") || strings.Contains(string(raw), "4242424") {
-			t.Errorf("%s holds a real key", n)
+	for _, n := range []string{"salt", "numbers.json"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
 		}
 	}
-	r2 := newHatRecorder(filepath.Dir(r.dir), recLog()) // the numbers survive a restart
-	if r2.anon("station", "dmr:1234568") != b || r2.anon("station", "dmr:1234567") != a {
-		t.Error("the numbers changed after a restart")
+	newHatRecorder(state, recLog())
+	for _, n := range []string{"salt", "numbers.json"} {
+		if _, err := os.Stat(filepath.Join(dir, n)); !os.IsNotExist(err) {
+			t.Errorf("%s still there: %v", n, err)
+		}
 	}
-	if r2.anon("station", "dmr:7") != 3 {
-		t.Error("next number")
-	}
-	// A new salt (the file removed) gives other numbers than the same keys got before: the number is not a function of the key alone.
-	salt, _ := os.ReadFile(filepath.Join(r.dir, "salt"))
-	if len(salt) < 16 {
-		t.Errorf("salt %d bytes", len(salt))
-	}
-	_ = json.Valid(salt)
 }

@@ -12,8 +12,8 @@ export const REC_MAX_MAX = 2000;
 export const REC_DAYS_MIN = 1;
 export const REC_DAYS_MAX = 90;
 export const REVIEW_INTRO = "Replays the recorded calls through the same leveler code the node runs live, at the settings below, and shows what it would have done. Nothing here changes the live leveler. Listen to a call in your browser or on your radio, then rate it: good, too quiet or too loud.";
-export const REVIEW_PRIVACY = "Stations show only as an anonymous number (Station 17); the callsign and ID stay on the node. The export has numbers only: no audio and no identities.";
-export const REVIEW_EXPORT_NOTE = 'The export is a file of numbers: each call\'s header, the replayed result, a level curve every half second before and after leveling, and your ratings with the settings they were given at. No audio, no callsigns, no IDs.';
+export const REVIEW_PRIVACY = "Each call shows who called (callsign, and ID where the mode has one) and the talkgroup, as they went out on the air. The recordings, which hold other stations' voices, stay on this node.";
+export const REVIEW_EXPORT_NOTE = 'The export has the numbers, the callers and talkgroups, and your ratings: each call\'s header, the replayed result, a level curve every half second before and after leveling, and your ratings with the settings they were given at. It has no audio.';
 export const REVIEW_EMPTY_OFF = 'Recording is off. Turn on "Record network calls for level review" on the Audio tab, then come back after some calls.';
 export const REVIEW_EMPTY = 'No recorded calls yet. Calls from the networks are saved while recording is on.';
 export const REVIEW_NO_STATE = 'This node has no place to keep recordings, so the level review is not available.';
@@ -51,10 +51,13 @@ export function setParam(p: LevelParams, key: keyof LevelParams, raw: string | n
   return { ...p, [key]: Math.min(f.max, Math.max(f.min, n)) };
 }
 
-/** "Station 17", "Station ?" for a call whose station was not known. */
-export function stationText(n: number): string { return n > 0 ? `Station ${n}` : 'Station ?'; }
-/** "Group 3", "" for none. */
-export function groupText(n: number): string { return n > 0 ? `Group ${n}` : ''; }
+/** "N0CALL (1234567)", "N0CALL", "1234567", or "Unknown caller" when the call named none. */
+export function callerText(c: Pick<ReviewCall, 'caller' | 'callerId'>): string {
+  if (!c.caller) return c.callerId ? String(c.callerId) : 'Unknown caller';
+  return c.callerId && String(c.callerId) !== c.caller ? `${c.caller} (${c.callerId})` : c.caller;
+}
+/** "TG 91", "" for none. */
+export function tgText(tg: number): string { return tg > 0 ? `TG ${tg}` : ''; }
 
 /** "4.2 s". */
 export function durationText(ms: number): string { return `${(ms / 1000).toFixed(1)} s`; }

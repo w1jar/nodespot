@@ -1401,7 +1401,7 @@ func (m *hatMeter) recFrame(c *hatCall, f [vocoder.AMBEBytes]byte) {
 	lost := m.netLost.Load()
 	miss := int(lost - c.lostSeen)
 	c.lostSeen = lost
-	m.rec.frame(recJob{slot: c.slot, call: c.call, start: c.started, mode: c.mode, network: c.network, key: c.key, tg: c.tg, frame: f, meterMiss: miss})
+	m.rec.frame(recJob{slot: c.slot, call: c.call, start: c.started, mode: c.mode, network: c.network, key: c.key, src: c.from, srcID: c.src, tg: c.tg, frame: f, meterMiss: miss})
 }
 
 // recEnd hands the finished call, with what the leveler did, to the recorder.

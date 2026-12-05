@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -42,19 +43,28 @@ func reviewEnv(t *testing.T) *env {
 
 func TestReviewRoutes(t *testing.T) {
 	e := reviewEnv(t)
-	noIDs := func(what string, b []byte) {
+	// The calls name their callers (IDs 1230001 and 1230002) and the talkgroup; the station key stays in the header.
+	hasCallers := func(what string, b []byte, csv bool) {
 		t.Helper()
-		for _, bad := range []string{"1230001", "1230002", "4242424", "stationKey", "dmr:"} {
-			if strings.Contains(string(b), bad) {
-				t.Errorf("%s shows %q: %.200s", what, bad, b)
+		b = bytes.Join(bytes.Fields(b), nil) // the export is indented
+		want := []string{`"caller":"1230001"`, `"caller":"1230002"`, `"callerId":1230001`, `"tg":4242424`}
+		if csv {
+			want = []string{",1230001,1230001,4242424,", ",1230002,1230002,4242424,"}
+		}
+		for _, w := range want {
+			if !strings.Contains(string(b), w) {
+				t.Errorf("%s lacks %s: %.200s", what, w, b)
 			}
+		}
+		if strings.Contains(string(b), "stationKey") {
+			t.Errorf("%s shows the station key", what)
 		}
 	}
 	code, b, _ := e.raw("GET", "/api/radio/hat/review", nil, e.ck["admin"], nil)
 	if code != 200 {
 		t.Fatalf("list %d %s", code, b)
 	}
-	noIDs("list", b)
+	hasCallers("list", b, false)
 	var l node.ReviewList
 	if err := json.Unmarshal(b, &l); err != nil || len(l.Calls) != 2 || !l.Recorder.On || l.Defaults.TargetDb != -38 {
 		t.Fatalf("list %+v %v", l, err)
@@ -67,7 +77,7 @@ func TestReviewRoutes(t *testing.T) {
 	if code != 200 {
 		t.Fatalf("replay %d %s", code, b)
 	}
-	noIDs("replay", b)
+	hasCallers("replay", b, false)
 	var rl node.ReviewList
 	_ = json.Unmarshal(b, &rl)
 	if rl.Params.TargetDb != -30 || len(rl.Calls) != 2 || rl.Calls[0].Replay == nil {
@@ -90,7 +100,7 @@ func TestReviewRoutes(t *testing.T) {
 		if code != 200 || !strings.HasPrefix(h.Get("Content-Type"), f.ctype) || !strings.Contains(h.Get("Content-Disposition"), "attachment") {
 			t.Errorf("%s export %d %q %q", f.format, code, h.Get("Content-Type"), h.Get("Content-Disposition"))
 		}
-		noIDs(f.format+" export", b)
+		hasCallers(f.format+" export", b, f.format == "csv")
 		if strings.Contains(string(b), "ambe") && f.format == "json" {
 			t.Errorf("export has audio data")
 		}

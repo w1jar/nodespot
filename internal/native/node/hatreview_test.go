@@ -42,27 +42,50 @@ func review[T any](t *testing.T, e *Engine, a ReviewArgs) *T {
 	return out
 }
 
-func noIdentity(t *testing.T, what string, v any) {
+// hasCaller checks that the JSON of v names the caller and the talkgroup
+// (and carries no station key).
+func hasCaller(t *testing.T, what string, v any) {
 	t.Helper()
 	b, _ := json.Marshal(v)
-	for _, bad := range []string{"1234567", "1234568", "4242424", "dmr:", "stationKey", "\"tg\""} {
-		if strings.Contains(string(b), bad) {
-			t.Errorf("%s shows %q: %.300s", what, bad, b)
+	for _, want := range []string{"\"caller\":\"1234567\"", "\"callerId\":1234567", "\"tg\":4242424"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s lacks %s: %.300s", what, want, b)
+		}
+	}
+	if strings.Contains(string(b), "stationKey") {
+		t.Errorf("%s shows the station key", what)
+	}
+}
+
+func TestReviewCaller(t *testing.T) {
+	for _, c := range []struct {
+		h  RecHeader
+		cs string
+		id uint32
+	}{
+		{RecHeader{Mode: "dmr", StationKey: "dmr:1234567"}, "1234567", 1234567},
+		{RecHeader{Mode: "dmr", StationKey: "dmr:1234567", Src: " n0call ", SrcID: 1234567}, "N0CALL", 1234567},
+		{RecHeader{Mode: "nxdn", StationKey: "nxdn:1234"}, "1234", 1234},
+		{RecHeader{Mode: "ysf", StationKey: "ysf:N1CALL"}, "N1CALL", 0},
+		{RecHeader{Mode: "dmr"}, "", 0},
+	} {
+		if cs, id := reviewCaller(c.h); cs != c.cs || id != c.id {
+			t.Errorf("%+v: %q %d, want %q %d", c.h, cs, id, c.cs, c.id)
 		}
 	}
 }
 
-func TestReviewListReplayAndAnonymity(t *testing.T) {
+func TestReviewListAndReplay(t *testing.T) {
 	e, dir := reviewEngine(t)
 	l := review[ReviewList](t, e, ReviewArgs{Action: "list"})
 	if len(l.Calls) != 2 || !l.Recorder.On || !l.Recorder.Available || l.Recorder.Written != 2 || l.Recorder.Dropped != 0 {
 		t.Fatalf("list %+v", l.Recorder)
 	}
 	c := l.Calls[1] // newest first
-	if c.Station != 1 || l.Calls[0].Station != 2 || c.Group != 1 || c.Mode != "dmr" || c.Frames != 150 || c.DurationMs != 3000 || c.Replay != nil {
+	if c.Caller != "1234567" || c.CallerID != 1234567 || l.Calls[0].Caller != "1234568" || c.TG != 4242424 || c.Mode != "dmr" || c.Frames != 150 || c.DurationMs != 3000 || c.Replay != nil {
 		t.Errorf("call %+v", c)
 	}
-	noIdentity(t, "list", l)
+	hasCaller(t, "list", l.Calls[1])
 
 	r := review[ReviewList](t, e, ReviewArgs{Action: "replay"})
 	quiet, loud := r.Calls[0], r.Calls[1]
@@ -78,7 +101,7 @@ func TestReviewListReplayAndAnonymity(t *testing.T) {
 	if len(r.Summary.Replay) != 1 || r.Summary.Replay[0].Mode != "dmr" || r.Summary.Replay[0].Calls != 2 || r.Summary.Calls != 2 {
 		t.Errorf("summary %+v", r.Summary)
 	}
-	noIdentity(t, "replay", r)
+	hasCaller(t, "replay", r.Calls[1])
 
 	// Other settings give other numbers: a different target.
 	p := DefaultLevelParams()
@@ -133,7 +156,7 @@ func TestReviewRatingsExportAndDelete(t *testing.T) {
 	r1 := review[Rating](t, e, ReviewArgs{Action: "rate", ID: id0, Verdict: "good", Note: " fine ", Params: &p})
 	review[Rating](t, e, ReviewArgs{Action: "rate", ID: id0, Verdict: "loud", Note: long})
 	review[Rating](t, e, ReviewArgs{Action: "rate", ID: id1, Verdict: "quiet"})
-	if r1.Note != "fine" || r1.Params.TargetDb != -35 || r1.CallID != id0 || r1.Station != 1 || r1.At.IsZero() || r1.Result.Start == "" {
+	if r1.Note != "fine" || r1.Params.TargetDb != -35 || r1.CallID != id0 || r1.Caller != "1234567" || r1.At.IsZero() || r1.Result.Start == "" {
 		t.Errorf("rating %+v", r1)
 	}
 	l := review[ReviewList](t, e, ReviewArgs{Action: "list"})
@@ -149,16 +172,16 @@ func TestReviewRatingsExportAndDelete(t *testing.T) {
 	}
 
 	x := review[ReviewExport](t, e, ReviewArgs{Action: "export"})
-	if x.Format != "nodespot-level-review" || x.Version != 2 || x.NodeVersion == "" || len(x.Calls) != 2 || x.Live.Defaults != DefaultLevelParams() {
+	if x.Format != "nodespot-level-review" || x.Version != 3 || x.NodeVersion == "" || len(x.Calls) != 2 || x.Live.Defaults != DefaultLevelParams() {
 		t.Fatalf("export %+v", x)
 	}
 	ec := x.Calls[0] // the export is oldest first
-	if ec.Replay == nil || len(ec.Curve) != 6 || len(ec.Ratings) != 2 || ec.Station != 1 {
+	if ec.Replay == nil || len(ec.Curve) != 6 || len(ec.Ratings) != 2 || ec.Caller != "1234567" || ec.TG != 4242424 {
 		t.Errorf("call %+v curve %d", ec.Replay, len(ec.Curve))
 	}
 	b, _ := json.Marshal(x)
-	noIdentity(t, "export", x)
-	for _, bad := range []string{"\"wav\"", "ambe", "frames\":[", "callsign"} {
+	hasCaller(t, "export", x.Calls[0])
+	for _, bad := range []string{"\"wav\"", "ambe", "frames\":[", "stationKey"} {
 		if strings.Contains(string(b), bad) {
 			t.Errorf("export has %q", bad)
 		}
@@ -168,13 +191,16 @@ func TestReviewRatingsExportAndDelete(t *testing.T) {
 		t.Fatalf("csv %d rows: %v", len(rows), err)
 	}
 	for _, row := range rows {
-		if len(row) != len(rows[0]) || strings.Contains(strings.Join(row, ","), "1234567") {
+		if len(row) != len(rows[0]) {
 			t.Errorf("row %v", row)
 		}
 	}
+	if h := strings.Join(rows[0][:7], ","); h != "id,start,mode,network,caller,caller_id,tg" || rows[1][4] != "1234567" || rows[1][6] != "4242424" {
+		t.Errorf("csv caller columns %v", rows[:2])
+	}
 
 	// Deleting a recording keeps its ratings (as the export's orphans) and
-	// deleting all clears the recordings and the numbers' files stay.
+	// deleting all clears the recordings.
 	if _, err := e.HatReview(context.Background(), ReviewArgs{Action: "delete", ID: id0}); err != nil {
 		t.Fatal(err)
 	}

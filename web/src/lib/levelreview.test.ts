@@ -1,17 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PARAM_FIELDS, REC_HELP, REVIEW_EXPORT_NOTE, REVIEW_PRIVACY, cleanNote, clampRecord, corrText, countsText, dbovText, didText, durationText, emptyText, groupText, heldText, limitedText, lastRating, recorderText, sameParams, setParam, sizeText, startText, stationText, statsText } from './levelreview.ts';
+import { PARAM_FIELDS, REC_HELP, REVIEW_EXPORT_NOTE, REVIEW_PRIVACY, cleanNote, clampRecord, corrText, countsText, dbovText, didText, durationText, emptyText, heldText, limitedText, lastRating, recorderText, sameParams, setParam, sizeText, startText, statsText, callerText, tgText } from './levelreview.ts';
 import { mmdvmConfig, mmdvmForm, recorderBody, withRecorder } from './mmdvm.ts';
 import type { LevelParams, RecorderStatus, Station } from './types.ts';
 
 const live: LevelParams = { targetDb: -38, followDbPerSec: 6, windowSec: 2, limitDb: 6, limitReleaseSec: 0.3, maxCutDb: 18, holdSpeechSec: 1, holdMaxSec: 1.5, memoryOn: true };
 const rec = (o: Partial<RecorderStatus> = {}): RecorderStatus => ({ available: true, on: true, calls: 42, bytes: 12_400_000, maxMb: 200, days: 7, written: 50, dropped: 0, queueLen: 0, ...o });
 
-test('anonymous station and group numbers', () => {
-  assert.equal(stationText(17), 'Station 17');
-  assert.equal(stationText(0), 'Station ?');
-  assert.equal(groupText(3), 'Group 3');
-  assert.equal(groupText(0), '');
+test('the caller and the talkgroup', () => {
+  assert.equal(callerText({ caller: 'N0CALL', callerId: 1234567 }), 'N0CALL (1234567)');
+  assert.equal(callerText({ caller: '1234567', callerId: 1234567 }), '1234567');
+  assert.equal(callerText({ caller: 'N1CALL' }), 'N1CALL');
+  assert.equal(callerText({ caller: '', callerId: 1234567 }), '1234567');
+  assert.equal(callerText({ caller: '' }), 'Unknown caller');
+  assert.equal(tgText(3100), 'TG 3100');
+  assert.equal(tgText(0), '');
 });
 
 test('numbers read as the page shows them', () => {
@@ -77,17 +80,19 @@ test('size and retention entries are clamped', () => {
 
 test('ratings and notes', () => {
   assert.equal(lastRating({ ratings: [] }), '');
-  const r = (verdict: 'good' | 'quiet' | 'loud') => ({ id: 'a', callId: 'c', at: '', verdict, params: live, mode: 'dmr', station: 1, result: { avgGainDb: 0, heldMs: 0 } });
+  const r = (verdict: 'good' | 'quiet' | 'loud') => ({ id: 'a', callId: 'c', at: '', verdict, params: live, mode: 'dmr', caller: 'N0CALL', result: { avgGainDb: 0, heldMs: 0 } });
   assert.equal(lastRating({ ratings: [r('good'), r('loud')] }), 'Loud');
   assert.equal(cleanNote('  hi  '), 'hi');
   assert.equal(cleanNote('x'.repeat(500)).length, 200);
 });
 
-test('the words say what stays on the node and name no identity', () => {
+test('the words say what stays on the node and what the export holds', () => {
   assert.match(REC_HELP, /stays on this node/);
   assert.match(REC_HELP, /other stations' voices/);
-  assert.match(REVIEW_PRIVACY, /anonymous/);
-  assert.match(REVIEW_EXPORT_NOTE, /No audio, no callsigns, no IDs/);
+  assert.match(REVIEW_PRIVACY, /who called/);
+  assert.match(REVIEW_PRIVACY, /stay on this node/);
+  assert.match(REVIEW_EXPORT_NOTE, /callers and talkgroups, and your ratings/);
+  assert.match(REVIEW_EXPORT_NOTE, /no audio/);
 });
 
 test('the recorder settings: off and the defaults are left out, the form keeps them', () => {

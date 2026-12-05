@@ -2,13 +2,10 @@ package node
 
 import (
 	"context"
-	"crypto/hmac"
 	"crypto/rand"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -38,9 +35,10 @@ import (
 //	<id>.json  the header (RecHeader), written last: a call with no header
 //	           is not complete and is cleaned up.
 //
-// The real station key (and the talkgroup) stays in the header on the node;
-// every API and export path shows only an anonymous number (see recAnon).
-// The recordings hold other stations' voices: they never leave the node.
+// The header names the caller (callsign and source ID, as they went out on
+// the air) and the talkgroup; the review page and its export show them
+// (see reviewCaller). The recordings hold other stations' voices: they never
+// leave the node.
 
 const (
 	// DefaultRecordMaxMB is the default size cap of the recordings, in MB,
@@ -130,10 +128,13 @@ type RecHeader struct {
 	Mode    string `json:"mode"`
 	Network string `json:"network"`
 	Slot    int    `json:"slot"`
-	// TG and StationKey are the real talkgroup and station: they stay on the
-	// node and are never sent to the web app (recAnon).
+	// TG is the talkgroup, StationKey the leveler's station key (mode prefix
+	// plus ID or callsign), Src the callsign and SrcID the source ID the
+	// call carried (recordings made before Src and SrcID have the key only).
 	TG         uint32 `json:"tg"`
 	StationKey string `json:"stationKey,omitempty"`
+	Src        string `json:"src,omitempty"`
+	SrcID      uint32 `json:"srcId,omitempty"`
 	Frames     int    `json:"frames"`
 	DurationMs int    `json:"durationMs"`
 	// Lost lists the frames with no data (7 zero bytes in the file): dropped
@@ -163,7 +164,8 @@ type recJob struct {
 	start time.Time
 	// First frame of a call: who and where.
 	mode, network, key string
-	tg                 uint32
+	src                string
+	srcID, tg          uint32
 	frame              [vocoder.AMBEBytes]byte
 	// meterMiss is how many frames the meter lost just before this one,
 	// recMiss how many the recorder's queue dropped.
@@ -206,9 +208,6 @@ type hatRecorder struct {
 	index   []recEntry // oldest first
 	total   int64
 	lastErr string
-	salt    []byte
-	nums    map[string]int // anonymous numbers by salted hash
-	numsErr bool
 
 	open map[int]*recCall // the worker's
 }
@@ -216,7 +215,7 @@ type hatRecorder struct {
 // newHatRecorder opens (and indexes) the recordings in stateDir/levelreview;
 // with stateDir "" the recorder is not available.
 func newHatRecorder(stateDir string, log *slog.Logger) *hatRecorder {
-	r := &hatRecorder{log: log, jobs: make(chan recJob, recQueue), now: time.Now, pend: map[int]int{}, open: map[int]*recCall{}, nums: map[string]int{}}
+	r := &hatRecorder{log: log, jobs: make(chan recJob, recQueue), now: time.Now, pend: map[int]int{}, open: map[int]*recCall{}}
 	r.maxMB.Store(DefaultRecordMaxMB)
 	r.days.Store(DefaultRecordDays)
 	if stateDir == "" {
@@ -229,6 +228,12 @@ func newHatRecorder(stateDir string, log *slog.Logger) *hatRecorder {
 		return r
 	}
 	r.dir = dir
+	// Earlier builds kept an HMAC salt and a numbers file here to show
+	// stations as anonymous numbers. Callers are shown as they are now, so
+	// both are leftovers: delete them.
+	for _, n := range []string{"salt", "numbers.json"} {
+		_ = os.Remove(filepath.Join(dir, n))
+	}
 	r.load()
 	return r
 }
@@ -320,7 +325,7 @@ func (r *hatRecorder) add(j recJob) {
 		if len(r.open) >= recOpenMax {
 			return
 		}
-		c = &recCall{call: j.call, h: RecHeader{Version: recHeaderVersion, Start: j.start, Mode: j.mode, Network: j.network, Slot: j.slot, TG: j.tg, StationKey: j.key}}
+		c = &recCall{call: j.call, h: RecHeader{Version: recHeaderVersion, Start: j.start, Mode: j.mode, Network: j.network, Slot: j.slot, TG: j.tg, StationKey: j.key, Src: j.src, SrcID: j.srcID}}
 		r.open[j.slot] = c
 	}
 	n := len(c.buf) / recFrameLen
@@ -352,7 +357,7 @@ func (r *hatRecorder) finish(j recJob) {
 		return
 	}
 	h := *j.hdr
-	h.Version, h.Start, h.Mode, h.Network, h.Slot, h.TG, h.StationKey = c.h.Version, c.h.Start, c.h.Mode, c.h.Network, c.h.Slot, c.h.TG, c.h.StationKey
+	h.Version, h.Start, h.Mode, h.Network, h.Slot, h.TG, h.StationKey, h.Src, h.SrcID = c.h.Version, c.h.Start, c.h.Mode, c.h.Network, c.h.Slot, c.h.TG, c.h.StationKey, c.h.Src, c.h.SrcID
 	h.Lost, h.MeterLost, h.Truncated = c.h.Lost, c.h.MeterLost, c.h.Truncated
 	for i := 0; i < j.recMiss && len(c.buf)/recFrameLen < RecMaxFrames; i++ { // frames lost at the very end
 		h.Lost = append(h.Lost, len(c.buf)/recFrameLen)
@@ -478,7 +483,6 @@ func (r *hatRecorder) load() {
 		}
 	}
 	sort.SliceStable(r.index, func(i, j int) bool { return r.index[i].h.Start.Before(r.index[j].h.Start) })
-	r.loadNums()
 	r.enforce()
 }
 
@@ -612,64 +616,4 @@ func (r *hatRecorder) status() RecorderStatus {
 		s.OldestStart = &t
 	}
 	return s
-}
-
-// ---- anonymous numbers ----
-
-// The numbers the web app shows for a station ("Station 17") and a talkgroup:
-// the first time a key is seen it gets the next number, kept in
-// levelreview/numbers.json under the key's salted hash (HMAC-SHA256 with a
-// random salt that never leaves the node, in levelreview/salt). So the
-// number is stable for as long as the salt is, and nothing the web app ever
-// sees can be turned back into an ID or a callsign.
-
-func (r *hatRecorder) loadNums() {
-	sb, err := os.ReadFile(filepath.Join(r.dir, "salt"))
-	if err != nil || len(sb) < 16 {
-		sb = make([]byte, 32)
-		_, _ = rand.Read(sb)
-		if err := writeAtomic(filepath.Join(r.dir, "salt"), sb); err != nil {
-			r.lastErr = err.Error()
-		}
-	}
-	r.salt = sb
-	if b, err := os.ReadFile(filepath.Join(r.dir, "numbers.json")); err == nil {
-		_ = json.Unmarshal(b, &r.nums)
-	}
-}
-
-// anon is the anonymous number of key in a namespace ("station" or "group"),
-// 0 for an empty key.
-func (r *hatRecorder) anon(space, key string) int {
-	if key == "" || key == "0" {
-		return 0
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.salt == nil {
-		r.salt = make([]byte, 32)
-		_, _ = rand.Read(r.salt)
-	}
-	m := hmac.New(sha256.New, r.salt)
-	m.Write([]byte(space + "\x00" + key))
-	h := space[:1] + hex.EncodeToString(m.Sum(nil)[:12])
-	if n, ok := r.nums[h]; ok {
-		return n
-	}
-	// Numbers count per namespace: the highest one in use plus one.
-	next := 1
-	for k, n := range r.nums {
-		if k[0] == space[0] && n >= next {
-			next = n + 1
-		}
-	}
-	r.nums[h] = next
-	if r.dir != "" {
-		if b, err := json.Marshal(r.nums); err == nil {
-			if err := writeAtomic(filepath.Join(r.dir, "numbers.json"), b); err != nil {
-				r.lastErr = fmt.Sprint(err)
-			}
-		}
-	}
-	return next
 }

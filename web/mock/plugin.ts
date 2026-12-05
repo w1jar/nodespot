@@ -246,11 +246,11 @@ const memoryOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)
 const outLevel = () => Number((station.radio.mmdvm as Record<string, any> | undefined)?.outLevelDb ?? 0);
 const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
-// The level review: a few recorded calls (stations are anonymous numbers, as on the node). A replay moves each call to the chosen target.
+// The level review: a few recorded calls (made-up callers and talkgroups). A replay moves each call to the chosen target.
 const REVIEW_DEFAULTS = { targetDb: HAT_REF, holdSpeechSec: 1, holdMaxSec: 1.5, deadbandDb: 3, stepDb: 3, rampFrames: 25, maxBoostDb: 6, maxCutDb: 24, boostFrames: 100, boostFloorDb: -60, earlyOn: true, earlyDb: 6, memoryOn: true };
 let reviewCalls = [-47, -31, -38.5, -26, -42, -36].map((callDbov, i) => ({
   id: `20261204T0${i}0000Z-${(i + 1).toString(16).padStart(8, '0')}`, start: iso(Date.now() - (i + 1) * 600e3), mode: ['dmr', 'dmr', 'ysf', 'dmr', 'nxdn', 'dmr'][i], network: ['bm', 'tgif', 'ysf', 'bm', 'nxdn', 'dmrplus'][i],
-  slot: 2, station: [17, 4, 9, 17, 22, 4][i], group: [1, 2, 0, 1, 3, 2][i], durationMs: [6200, 4800, 7400, 3900, 5200, 8100][i], frames: [310, 240, 370, 195, 260, 405][i], lostFrames: [0, 2, 0, 0, 5, 0][i],
+  slot: 2, caller: ['N0CALL', 'N1CALL', 'N1CALL', '1234569', 'N0CALL', 'N1CALL'][i], callerId: [1234567, 1234568, 0, 1234569, 1234567, 1234568][i] || undefined, tg: [91, 3100, 0, 91, 3100, 91][i], durationMs: [6200, 4800, 7400, 3900, 5200, 8100][i], frames: [310, 240, 370, 195, 260, 405][i], lostFrames: [0, 2, 0, 0, 5, 0][i],
   live: { decided: true, by: ['decoded', 'memory', 'decoded', 'median', 'decoded', 'memory'][i], estimateDbov: callDbov + 0.5, targetDb: HAT_REF, correctionDb: levelFor(callDbov), refined: i % 2 === 0, capped: false, early: i === 3, callDbov, outDbov: callDbov + levelFor(callDbov), heldMs: [900, 0, 1100, 0, 1000, 0][i] },
 }));
 let reviewRatings: any[] = [];
@@ -720,14 +720,14 @@ export function mockApi(): Plugin {
           if (p === '/radio/hat/review/export' && m === 'POST') {
             const l = reviewList(body, true), csv = new URL(req.url ?? '', 'http://x').searchParams.get('format') === 'csv';
             res.statusCode = 200; res.setHeader('Content-Type', csv ? 'text/csv' : 'application/json'); res.setHeader('Content-Disposition', `attachment; filename="level-review.${csv ? 'csv' : 'json'}"`);
-            return void res.end(csv ? 'id,start,mode,station\n' + l.calls.map((c) => `${c.id},${c.start},${c.mode},${c.station}`).join('\n') + '\n' : JSON.stringify({ format: 'nodespot-level-review', version: 1, nodeVersion: 'mock', params: l.params, summary: l.summary, calls: l.calls }, null, 2));
+            return void res.end(csv ? 'id,start,mode,caller,caller_id,tg\n' + l.calls.map((c) => `${c.id},${c.start},${c.mode},${c.caller},${c.callerId ?? ''},${c.tg || ''}`).join('\n') + '\n' : JSON.stringify({ format: 'nodespot-level-review', version: 3, nodeVersion: 'mock', params: l.params, summary: l.summary, calls: l.calls }, null, 2));
           }
           const call = reviewCalls.find((c) => c.id === id);
           if (!call) return err(res, 409, 'no such recording', 'node_refused');
           if (act === 'wav' && m === 'POST') { res.statusCode = 200; res.setHeader('Content-Type', 'audio/wav'); return void res.end(reviewWav()); }
           if (act === 'play' && m === 'POST') return json(res, 200, { id, seconds: call.durationMs / 1000, started: true });
           if (act === 'rate' && m === 'POST') {
-            const r = { id: `r${reviewRatings.length + 1}`, callId: id, at: iso(Date.now()), verdict: body.verdict, note: body.note || undefined, params: reviewParams(body), mode: call.mode, station: call.station, result: { by: call.live.by, estimateDbov: call.live.estimateDbov, correctionDb: call.live.correctionDb, heldMs: call.live.heldMs, callDbov: call.live.callDbov, outDbov: call.live.outDbov } };
+            const r = { id: `r${reviewRatings.length + 1}`, callId: id, at: iso(Date.now()), verdict: body.verdict, note: body.note || undefined, params: reviewParams(body), mode: call.mode, caller: call.caller, result: { by: call.live.by, estimateDbov: call.live.estimateDbov, correctionDb: call.live.correctionDb, heldMs: call.live.heldMs, callDbov: call.live.callDbov, outDbov: call.live.outDbov } };
             reviewRatings.push(r); return json(res, 200, r);
           }
           if (!act && m === 'DELETE') { reviewCalls = reviewCalls.filter((c) => c.id !== id); return json(res, 200, { deleted: 1 }); }

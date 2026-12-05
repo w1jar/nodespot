@@ -12,9 +12,10 @@ import (
 )
 
 // The level review (docs/MMDVM.md): recorded network calls, replayed at
-// settings the owner chooses. Every call here shows a station only as an
-// anonymous number; the node never sends the callsign, the ID or the
-// talkgroup number, so nothing here can leak them.
+// settings the owner chooses. A call is shown with its caller (callsign and
+// ID) and talkgroup, which are public on-air data. The recordings (other
+// stations' voices) never leave the node: no route here returns audio or AMBE
+// data except the wav of one call the owner plays in the browser.
 
 func (s *Server) reviewRoutes() {
 	m := s.mux
@@ -179,7 +180,7 @@ func (s *Server) handleReviewDeleteAll(w http.ResponseWriter, r *http.Request, u
 }
 
 // handleReviewExport answers the export as a download: JSON, or CSV with
-// ?format=csv. Numbers only; see node.ReviewExport.
+// ?format=csv. The numbers, callers, talkgroups and ratings; no audio. See node.ReviewExport.
 func (s *Server) handleReviewExport(w http.ResponseWriter, r *http.Request, u store.User) {
 	var b reviewBody
 	if !decode(w, r, &b, true) {

@@ -148,12 +148,12 @@ export interface ReviewReplay {
   outDbov?: number; callDbov?: number; leveledDbov?: number; settledDbov?: number; memoryDbov?: number;
 }
 export interface ReviewRating {
-  id: string; callId: string; at: string; verdict: 'good' | 'quiet' | 'loud'; note?: string; params: LevelParams; mode: string; station: number;
+  id: string; callId: string; at: string; verdict: 'good' | 'quiet' | 'loud'; note?: string; params: LevelParams; mode: string; caller?: string;
   result: { start?: string; heldMs: number; avgGainDb: number; callDbov?: number; outDbov?: number };
 }
-/** A recorded call. A station is an anonymous number ("Station 17"): the node never sends a callsign or an ID. */
+/** A recorded call: the caller (callsign, or the ID's digits), its DMR or NXDN ID where there is one, and the talkgroup (0: none). */
 export interface ReviewCall {
-  id: string; start: string; mode: string; network: string; slot: number; station: number; group: number;
+  id: string; start: string; mode: string; network: string; slot: number; caller: string; callerId?: number; tg: number;
   durationMs: number; frames: number; lostFrames: number; live: ReviewLive; replay?: ReviewReplay; ratings: ReviewRating[];
 }
 export interface ReviewModeStats { mode: string; calls: number; meanDbov: number; stdDb: number; minDbov: number; maxDbov: number }

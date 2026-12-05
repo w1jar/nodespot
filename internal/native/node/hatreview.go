@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -61,7 +62,7 @@ type Rating struct {
 	Note    string       `json:"note,omitempty"`
 	Params  LevelParams  `json:"params"`
 	Mode    string       `json:"mode"`
-	Station int          `json:"station"`
+	Caller  string       `json:"caller,omitempty"`
 	Result  RatingResult `json:"result"`
 }
 
@@ -74,16 +75,18 @@ type RatingResult struct {
 	OutDbov   *float64 `json:"outDbov,omitempty"`
 }
 
-// ReviewCall is one recorded call as the web app sees it: no station ID, no
-// callsign, no talkgroup, only anonymous numbers.
+// ReviewCall is one recorded call as the web app sees it: the caller (the
+// callsign, or the station key's name when the recording has no callsign), its
+// ID where the mode has one, and the talkgroup. Never any audio.
 type ReviewCall struct {
 	ID         string    `json:"id"`
 	Start      time.Time `json:"start"`
 	Mode       string    `json:"mode"`
 	Network    string    `json:"network"`
 	Slot       int       `json:"slot"`
-	Station    int       `json:"station"` // "Station n"; 0: unknown
-	Group      int       `json:"group"`   // "Group n"; 0: none
+	Caller     string    `json:"caller"`             // "": unknown
+	CallerID   uint32    `json:"callerId,omitempty"` // DMR or NXDN ID; 0: none
+	TG         uint32    `json:"tg"`                 // 0: none
 	DurationMs int       `json:"durationMs"`
 	Frames     int       `json:"frames"`
 	LostFrames int       `json:"lostFrames"`
@@ -162,9 +165,9 @@ type ReviewPlay struct {
 	Started bool    `json:"started"`
 }
 
-// ReviewExport is what the export button saves: numbers only. No audio, no
-// AMBE data, no callsign, no ID, no talkgroup number: stations and groups are
-// the anonymous numbers of the page.
+// ReviewExport is what the export button saves: the numbers, the callers and
+// talkgroups, and the ratings. No audio and no AMBE data. Version 3 names the
+// caller and tg; versions 1 and 2 had anonymous station and group numbers.
 type ReviewExport struct {
 	Format      string    `json:"format"`
 	Version     int       `json:"version"`
@@ -484,13 +487,67 @@ func (m *hatMeter) selected(a ReviewArgs) []RecHeader {
 	return all
 }
 
+// reviewExportVersion is ReviewExport.Version.
+const reviewExportVersion = 3
+
+// reviewCaller is who made a recording's call, the way the live leveler's log
+// names it (its "caller": the station key without the mode prefix), and the
+// caller's ID where the mode has one. A recording that has the callsign the
+// call carried names the DMR or NXDN caller by it; older ones have the key
+// only (the ID on DMR and NXDN, the callsign on YSF).
+func reviewCaller(h RecHeader) (caller string, id uint32) {
+	caller = h.StationKey
+	if i := strings.IndexByte(caller, ':'); i >= 0 {
+		caller = caller[i+1:]
+	}
+	caller = cleanCall(caller)
+	if h.Mode == HatModeYSF {
+		return caller, 0
+	}
+	id = h.SrcID
+	if id == 0 {
+		if n, err := strconv.ParseUint(caller, 10, 32); err == nil {
+			id = uint32(n)
+		}
+	}
+	if cs := cleanCall(h.Src); cs != "" {
+		caller = cs
+	}
+	return caller, id
+}
+
+// cleanCall keeps what a callsign can hold (letters, digits, "/" and "-"), at
+// most 16 characters, in upper case.
+func cleanCall(s string) string {
+	var b []rune
+	for _, r := range strings.ToUpper(strings.TrimSpace(s)) {
+		if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '/' || r == '-' {
+			b = append(b, r)
+		}
+		if len(b) == 16 {
+			break
+		}
+	}
+	return string(b)
+}
+
+// csvField is a CSV text field: callers hold only what cleanCall allows, so no
+// quoting is needed.
+func csvField(s string) string { return cleanCall(s) }
+
+// csvID is an ID or talkgroup for the CSV, empty for none.
+func csvID(n uint32) string {
+	if n == 0 {
+		return ""
+	}
+	return strconv.FormatUint(uint64(n), 10)
+}
+
 // view is a recording as the web app sees it.
 func (m *hatMeter) view(h RecHeader, ratings map[string][]Rating) ReviewCall {
-	c := ReviewCall{ID: h.ID, Start: h.Start, Mode: h.Mode, Network: h.Network, Slot: h.Slot, Station: m.rec.anon("station", h.StationKey),
+	caller, id := reviewCaller(h)
+	c := ReviewCall{ID: h.ID, Start: h.Start, Mode: h.Mode, Network: h.Network, Slot: h.Slot, Caller: caller, CallerID: id, TG: h.TG,
 		DurationMs: h.DurationMs, Frames: h.Frames, LostFrames: len(h.Lost), Live: h.Live, Ratings: []Rating{}}
-	if h.TG != 0 {
-		c.Group = m.rec.anon("group", fmt.Sprint(h.TG))
-	}
 	if r := ratings[h.ID]; len(r) > 0 {
 		c.Ratings = r
 	}
@@ -759,11 +816,12 @@ func (e *Engine) reviewRate(ctx context.Context, m *hatMeter, p LevelParams, a R
 	if err != nil {
 		return nil, err
 	}
+	caller, _ := reviewCaller(h)
 	var idb [4]byte
 	_, _ = rand.Read(idb[:])
 	r := Rating{ID: fmt.Sprintf("%x", idb), CallID: h.ID, At: e.now().UTC(), Verdict: a.Verdict, Note: note, Params: p, Mode: h.Mode,
-		Station: m.rec.anon("station", h.StationKey),
-		Result:  RatingResult{Start: res.Start, HeldMs: res.HeldMs, AvgGainDb: res.AvgGainDb, CallDbov: res.CallDbov, OutDbov: res.OutDbov}}
+		Caller: caller,
+		Result: RatingResult{Start: res.Start, HeldMs: res.HeldMs, AvgGainDb: res.AvgGainDb, CallDbov: res.CallDbov, OutDbov: res.OutDbov}}
 	if err := m.rev.addRating(m.rec, r); err != nil {
 		return nil, err
 	}
@@ -793,7 +851,7 @@ func (e *Engine) reviewExport(ctx context.Context, m *hatMeter, p LevelParams, a
 	sel := m.selected(a)
 	mem := replayMemory(p, m.rec.calls())
 	mc := e.cfg.Station.Radio.MMDVM.Resolved()
-	exp := &ReviewExport{Format: "nodespot-level-review", Version: 2, ExportedAt: e.now().UTC(), NodeVersion: ctl.Version, Params: p, Calls: []ExportCall{},
+	exp := &ReviewExport{Format: "nodespot-level-review", Version: reviewExportVersion, ExportedAt: e.now().UTC(), NodeVersion: ctl.Version, Params: p, Calls: []ExportCall{},
 		Live: ReviewLive{Defaults: DefaultLevelParams(), LevelerOn: mc.LevelerOn, MemoryOn: mc.LevelerMemoryOn, OutLevelDb: mc.OutLevelDb, HatMode: mc.HatMode,
 			RecordMaxMB: mc.RecordMaxMB, RecordDays: mc.RecordDays}}
 	var calls []ReviewCall
@@ -869,7 +927,7 @@ func (r *reviewer) addRating(rec *hatRecorder, x Rating) error {
 // ReviewCSV is the export as CSV: one row per call.
 func ReviewCSV(x *ReviewExport) []byte {
 	var b bytes.Buffer
-	b.WriteString("id,start,mode,network,station,group,duration_ms,lost_frames," +
+	b.WriteString("id,start,mode,network,caller,caller_id,tg,duration_ms,lost_frames," +
 		"live_start,live_held_ms,live_avg_gain_db,live_min_gain_db,live_max_gain_db,live_limited_ms,live_call_dbov,live_out_dbov," +
 		"replay_start,replay_held_ms,replay_avg_gain_db,replay_min_gain_db,replay_max_gain_db,replay_limited_ms,replay_hold,replay_call_dbov,replay_out_dbov,replay_leveled_dbov,ratings\n")
 	f := func(p *float64) string {
@@ -887,7 +945,7 @@ func ReviewCSV(x *ReviewExport) []byte {
 		if rp == nil {
 			rp = &ReplayResult{}
 		}
-		fmt.Fprintf(&b, "%s,%s,%s,%s,%d,%d,%d,%d,%s,%d,%v,%v,%v,%d,%s,%s,%s,%d,%v,%v,%v,%d,%s,%s,%s,%s,%s\n", c.ID, c.Start.UTC().Format(time.RFC3339), c.Mode, c.Network, c.Station, c.Group,
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%s,%s,%s,%d,%d,%s,%d,%v,%v,%v,%d,%s,%s,%s,%d,%v,%v,%v,%d,%s,%s,%s,%s,%s\n", c.ID, c.Start.UTC().Format(time.RFC3339), c.Mode, c.Network, csvField(c.Caller), csvID(c.CallerID), csvID(c.TG),
 			c.DurationMs, c.LostFrames, liveStart(c.Live), c.Live.HeldMs, c.Live.AvgGainDb, c.Live.MinGainDb, c.Live.MaxGainDb, c.Live.LimitedMs, f(c.Live.CallDbov), f(c.Live.OutDbov),
 			rp.Start, rp.HeldMs, rp.AvgGainDb, rp.MinGainDb, rp.MaxGainDb, rp.LimitedMs, rp.Hold, f(rp.CallDbov), f(rp.OutDbov), f(rp.LeveledDbov), strings.Join(rr, " "))
 	}

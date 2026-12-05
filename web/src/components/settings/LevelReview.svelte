@@ -8,7 +8,7 @@
   import { agoText } from '../../lib/nowcalling';
   import {
     NOTE_MAX, PARAM_FIELDS, PARAM_TOGGLES, RATE_LABELS, REVIEW_EXPORT_NOTE, REVIEW_INTRO, REVIEW_PRIVACY, REVIEW_RADIO_NOTE, REVIEW_DELETE_ALL_ASK, REVIEW_TITLE,
-    cleanNote, corrText, countsText, dbovText, didText, durationText, emptyText, groupText, lastRating, recorderText, sameParams, setParam, stationText, statsText,
+    cleanNote, corrText, countsText, dbovText, didText, durationText, emptyText, lastRating, recorderText, sameParams, setParam, callerText, tgText, statsText,
   } from '../../lib/levelreview';
   import type { LevelParams, ReviewCall, ReviewList } from '../../lib/types';
 
@@ -126,7 +126,7 @@
             <button type="button" class="block w-full text-left" aria-expanded={open === c.id} onclick={() => (open = open === c.id ? '' : c.id)} data-testid="lr-row">
               <span class="flex flex-wrap justify-between gap-x-3 text-sm tabular-nums">
                 <span>{ago(c.start)} · {c.mode.toUpperCase()} · {c.network}</span>
-                <span>{stationText(c.station)}{#if groupText(c.group)} · {groupText(c.group)}{/if} · {durationText(c.durationMs)}</span>
+                <span>{callerText(c)}{#if tgText(c.tg)} · {tgText(c.tg)}{/if} · {durationText(c.durationMs)}</span>
               </span>
               <span class="flex flex-wrap justify-between gap-x-3 text-xs text-muted tabular-nums">
                 <span>{#if c.live.estimateDbov !== undefined}estimate {dbovText(c.live.estimateDbov)} · {/if}decoded {dbovText(c.live.callDbov)}</span>
