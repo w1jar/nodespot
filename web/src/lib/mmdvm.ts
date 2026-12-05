@@ -63,6 +63,8 @@ export interface MMDVMForm {
   levelerOn: boolean;
   /** The leveler's station memory (set on the same card; the form keeps it). */
   levelerMemoryOn: boolean;
+  /** The leveler's target loudness in dBov, -44 to -30 (set on the Audio tab; the form keeps it). */
+  levelerTargetDb: number;
   /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
   outLevelDb: number;
   /** The gap between back-to-back calls on a slot, in ms (0 to 2000 in steps of 50; empty is the default). */
@@ -91,7 +93,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
-    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
+    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT,
   };
 }
@@ -143,6 +145,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
+  if (!validLevelerTarget(+f.levelerTargetDb)) return `The target loudness must be ${LEVELER_TARGET_MIN} to ${LEVELER_TARGET_MAX} dBov`;
   if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
   if (!blank(f.callGapMs) && !validAirMs(+f.callGapMs, CALL_GAP_MAX)) return `The gap between calls must be 0 to ${CALL_GAP_MAX} ms in steps of ${AIR_STEP_MS}`;
   if (!blank(f.radioDelayMs) && !validAirMs(+f.radioDelayMs, RADIO_DELAY_MAX)) return `The radio delay must be 0 to ${RADIO_DELAY_MAX} ms in steps of ${AIR_STEP_MS}`;
@@ -173,6 +176,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
+  if (+f.levelerTargetDb !== LEVELER_TARGET_DEFAULT) c.levelerTargetDb = +f.levelerTargetDb; // the default is left out
   if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
   if (!blank(f.callGapMs) && +f.callGapMs !== CALL_GAP_DEFAULT) c.callGapMs = +f.callGapMs;
   if (!blank(f.radioDelayMs) && +f.radioDelayMs !== RADIO_DELAY_DEFAULT) c.radioDelayMs = +f.radioDelayMs;
@@ -289,4 +293,32 @@ export function modemBoardText(m: ModemInfo): string {
 export function prepareText(r: RFPrepareResult): string {
   const did = r.changes.length ? `Prepared the Pi (${r.changes.length} change${r.changes.length === 1 ? '' : 's'}).` : 'The Pi was already prepared.';
   return r.rebootNeeded ? `${did} Reboot the Pi to finish.` : did;
+}
+
+// ---- The leveler's target loudness (mmdvm.levelerTargetDb). It sets how loud the leveler makes incoming network calls; it is not the
+// radio level check's target for your own transmissions, which stays at -38 dBov.
+
+export const LEVELER_TARGET_MIN = -44;
+export const LEVELER_TARGET_MAX = -30;
+export const LEVELER_TARGET_DEFAULT = -38;
+export const LEVELER_TARGET_STEP = 1;
+
+/** True when db is a whole number from -44 to -30. */
+export const validLevelerTarget = (db: number): boolean => Number.isInteger(db) && db >= LEVELER_TARGET_MIN && db <= LEVELER_TARGET_MAX;
+
+/** "-38 dBov (default)", "-34 dBov (4 dB louder)", "-41 dBov (3 dB quieter)". */
+export function levelerTargetLabel(db: number): string {
+  const d = db - LEVELER_TARGET_DEFAULT;
+  return `\u2212${Math.abs(db)} dBov (${d === 0 ? 'default' : `${Math.abs(d)} dB ${d > 0 ? 'louder' : 'quieter'}`})`;
+}
+
+/** The stored modem settings with only the target loudness changed: the default leaves the field out, every other field stays as stored. */
+export function withLevelerTarget(c: MMDVMConfig | undefined, db: number): MMDVMConfig {
+  const { levelerTargetDb: _old, ...rest } = c ?? {};
+  return db === LEVELER_TARGET_DEFAULT ? rest : { ...rest, levelerTargetDb: db };
+}
+
+/** The station to save for a new target loudness: the station as stored, with only radio.mmdvm.levelerTargetDb changed. */
+export function levelerTargetBody(st: Station, db: number): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withLevelerTarget(st.radio.mmdvm, db) } };
 }

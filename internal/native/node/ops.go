@@ -472,6 +472,7 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.OutLevelDb, b.OutLevelDb = 0, 0
 	a.LevelerOn, b.LevelerOn = false, false
 	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
+	a.LevelerTargetDb, b.LevelerTargetDb = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
 	return a.Equal(b)
@@ -896,12 +897,13 @@ const inputStale = 200 * time.Millisecond
 // InputLevel returns the radio's current receive level (cheap: no I/O).
 func (e *Engine) InputLevel() InputLevel {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	l := e.inputLevelLocked()
 	l.LastRx = e.sx.lastRx
 	lv := e.cfg.Station.Advanced.LevelsFor(e.levelPathLocked(), e.levelCodecLocked())
 	l.Levels = &lv
 	l.Hat = e.hatLevelLocked()
+	e.mu.Unlock()
+	e.hatSampleState(l.Hat) // reads the RF endpoint, without mu
 	return l
 }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The Audio tab, arranged by direction. From the top: the linked warning, the guided test (an analog radio only: it records from a sound
-  // card, a hat has none), "Network on your radio" (how others sound to you) and "Your radio on the network" (how you sound to others),
+  // The Audio tab, arranged by direction. From the top: the linked warning, the guided test (a sound chip: listen and talk; a DMR hat: listen
+  // only, which sets the leveler's target loudness and the Radio volume), "Network on your radio" (how others sound to you) and "Your radio on the network" (how you sound to others),
   // each with a row for each group of modes, the live receive meter, the sound chip (analog radio only) and Advanced (filters, AGC, a
   // fixed level, the level details and Reset to defaults).
   // Saving: the level offsets (station.advanced rxLevelDb, txLevelDb), the hat's controls, the sound chip's
@@ -17,7 +17,8 @@
   import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
-  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
+  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL, HAT_SAMPLE_HELP, HAT_SAMPLE_LABEL, HAT_TARGET_HELP, HAT_TARGET_LABEL, levelerTargetOf, sampleDisabledReason, targetDisabledReason } from '../../lib/hatlevel';
+  import { LEVELER_TARGET_MAX, LEVELER_TARGET_MIN, LEVELER_TARGET_STEP, levelerTargetBody, levelerTargetLabel } from '../../lib/mmdvm';
   import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
@@ -27,6 +28,9 @@
   import HatDetails from './HatDetails.svelte';
   import HatOutTune from './HatOutTune.svelte';
   import Confirm from '../Confirm.svelte';
+  import LevelSlider from './LevelSlider.svelte';
+  import SwitchRow from './SwitchRow.svelte';
+  import SampleButton from './SampleButton.svelte';
 
   let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
   let edit = $state<Offsets>({ rx: 0, tx: 0 }), fixedOn = $state({ rx: false, tx: false }), inp = $state<InputLevel | null>(null);
@@ -134,9 +138,25 @@
   }
 
   // ---- The hat's controls save when let go, each over the station as stored now, and apply from the next call.
-  let voiceStop = $state(VOICE_STOP_MAX), out = $state(0);
-  $effect(() => { voiceStop = voiceStopOf(saved?.radio.mmdvm?.voiceLevelDb ?? 0); });
+  let voiceStop = $state(VOICE_STOP_MAX), out = $state(0), target = $state(-38), sampleBusy = $state(false);
+  const savedVoice = $derived(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
+  $effect(() => { voiceStop = voiceStopOf(savedVoice); });
+  // The guided test can save a volume between the slider's stops: it is shown as saved until the slider is moved.
+  const voiceDb = $derived(voiceStop === voiceStopOf(savedVoice) ? savedVoice : voiceStopDb(voiceStop));
   $effect(() => { out = hat?.outLevelDb ?? 0; });
+  $effect(() => { target = levelerTargetOf(hat); });
+  const targetOff = $derived(hat ? targetDisabledReason(hat) : '');
+  async function saveTarget(db: number) {
+    if (!(await hatSave((s) => levelerTargetBody(s, db), `Target loudness ${levelerTargetLabel(db)}`))) target = levelerTargetOf(hat);
+  }
+  // Play sample: the guided test's sample voice through the hat as a DMR call, at the saved target and Radio volume.
+  async function playSample(stop = false) {
+    sampleBusy = true;
+    try { const h = stop ? await api.hatSampleStop() : await api.hatSample(); if (inp) inp = { ...inp, hat: h }; } catch (e) { toastError(e); } finally { sampleBusy = false; }
+    await poll();
+  }
+  // While the sample plays, its state comes from the level poll.
+  $effect(() => { if (!hat?.samplePlaying) return; const t = setInterval(poll, 500); return () => clearInterval(t); });
   async function hatSave(change: (s: Station) => Station, done: string) {
     hatBusy = true;
     try { await api.saveStation(stationBody(change(await api.station()), false)); await refreshNode(); await load(); await poll(); toast(done); return true; } catch (e) { toastError(e); return false; } finally { hatBusy = false; }
@@ -145,8 +165,7 @@
     const db = voiceStopDb(voiceStop);
     if (!(await hatSave((s) => voiceLevelBody(s, db), 'Radio volume saved'))) voiceStop = voiceStopOf(saved?.radio.mmdvm?.voiceLevelDb ?? 0);
   }
-  async function toggleLeveler(ev: Event) {
-    const box = ev.currentTarget as HTMLInputElement, on = box.checked;
+  async function toggleLeveler(on: boolean, box: HTMLInputElement) {
     if (!(await hatSave((s) => levelerBody(s, on), on ? 'Leveler on' : 'Leveler off'))) box.checked = hat?.levelerOn ?? false;
   }
   async function saveOut(db: number) {
@@ -254,19 +273,9 @@
 {#snippet offsetSlider(dir: Direction)}
   {#if saved && now}
     {@const fixed = fixedLevelText(saved.advanced, dir)}
-    <div class="space-y-1.5" data-testid="au-{dir}">
-      <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-        <label class="label !mb-0" for="au-{dir}-range">Level</label>
-        <span class="text-xs text-muted tabular-nums" data-testid="au-{dir}-total">{fixed ? '' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceStopDb(voiceStop)) : totalText(now[dir])}</span>
-      </div>
-      <input id="au-{dir}-range" class="w-full accent-[var(--accent)]" type="range" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} value={edit[dir]} disabled={!!fixed || offBusy} oninput={(e) => (edit[dir] = +e.currentTarget.value)} onchange={(e) => saveOffset(dir, +e.currentTarget.value)} aria-valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" />
-      <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>Normal</span><span>Louder</span></div>
-      {#if fixed}
-        <p class="text-sm text-warn" role="status" data-testid="au-{dir}-fixed">{fixed}</p>
-      {:else}
-        <p class="text-xs text-muted tabular-nums" data-testid="au-{dir}-value">{offsetWord(edit[dir])}, {offsetText(edit[dir])}</p>
-      {/if}
-    </div>
+    <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || offBusy}
+      valueText={fixed ? 'Fixed' : `${offsetWord(edit[dir])}, ${offsetText(edit[dir])}`} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']}
+      note={fixed} help={fixed ? '' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceDb) : totalText(now[dir])} onchange={(v) => saveOffset(dir, v)} />
   {/if}
 {/snippet}
 
@@ -286,9 +295,9 @@
     </div>
   {/if}
 
-  <!-- The guided test records from a sound card, so a hat (which has none) cannot run it: the node answers "hat" (internal/native/node/audiotune.go). -->
-  {#if present && !isHat}
-    <div class="card p-4" data-testid="au-guided"><GuidedTune peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load('all'); refreshNode(); }} /></div>
+  <!-- The guided test comes first. On a hat it plays its sample as a DMR call, so a YSF or NXDN hat has none (the node answers "hat"). -->
+  {#if (present && !isHat) || (hat && dmrHat)}
+    <div class="card p-4" data-testid="au-guided"><GuidedTune hat={isHat} peakDb={inp?.peakDb ?? -90} {receiving} onchange={() => { load('all'); refreshNode(); poll(); }} /></div>
   {/if}
 
   {#if !saved}
@@ -303,25 +312,25 @@
           </div>
           {#if hat && dmrHat}
             <!-- The hat driver applies this to everything it sends to the radio, every mode, so it sits above both rows. A YSF or NXDN hat has no such shift. -->
-            <div class="space-y-1.5" data-testid="au-volume">
-              <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                <label class="label !mb-0" for="au-vlevel">{RADIO_VOLUME_LABEL}</label>
-                <span class="text-xs text-muted tabular-nums" data-testid="au-vlevel-value">{voiceLevelLabel(voiceStopDb(voiceStop))}</span>
-              </div>
-              <input id="au-vlevel" class="w-full accent-[var(--accent)]" type="range" min="0" max={VOICE_STOP_MAX} step="1" bind:value={voiceStop} disabled={hatBusy} aria-valuetext={voiceLevelLabel(voiceStopDb(voiceStop))} onchange={saveVoice} data-testid="mm-vlevel" />
-              <div class="flex justify-between text-xs text-muted" aria-hidden="true"><span>Quieter</span><span>As received</span></div>
-              <p class="text-xs text-muted">{MMDVM_VOICE_LEVEL_HELP}</p>
-            </div>
+            <LevelSlider id="au-vlevel" label={RADIO_VOLUME_LABEL} testid="au-volume" sliderTestid="mm-vlevel" min={0} max={VOICE_STOP_MAX} step={1} bind:value={voiceStop} disabled={hatBusy}
+              valueText={voiceLevelLabel(voiceDb)} ends={['Quieter', 'As received']} help={MMDVM_VOICE_LEVEL_HELP} onchange={saveVoice} />
           {/if}
           {#if showPass}
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-in-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
-                <div class="space-y-1">
-                  <label class="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" class={chk} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} onchange={toggleLeveler} data-testid="hat-leveler-toggle" />{HAT_LEVELER_LABEL}</label>
-                  {#if hat.vocoderMissing}<p class="text-xs text-warn" data-testid="hat-leveler-novoc">{HAT_LEVELER_NO_VOCODER}</p>{/if}
-                  <p class="text-xs text-muted">{HAT_LEVELER_HELP}</p>
-                </div>
+                <SwitchRow label={HAT_LEVELER_LABEL} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} note={hat.vocoderMissing ? HAT_LEVELER_NO_VOCODER : ''} help={HAT_LEVELER_HELP} testid="hat-leveler-toggle" onchange={toggleLeveler} />
+                <!-- The leveler's target loudness: not the radio level check's target for your own transmissions, which stays at -38 dBov. -->
+                <LevelSlider id="hat-target" label={HAT_TARGET_LABEL} testid="hat-target" sliderTestid="hat-target-slider" min={LEVELER_TARGET_MIN} max={LEVELER_TARGET_MAX} step={LEVELER_TARGET_STEP} bind:value={target}
+                  disabled={hatBusy || !!targetOff} valueText={levelerTargetLabel(target)} ends={['Quieter', 'Louder']} note={targetOff} help={HAT_TARGET_HELP} onchange={saveTarget}>
+                  {#if dmrHat}
+                    <div class="space-y-1 pt-1" data-testid="hat-sample">
+                      <SampleButton label={HAT_SAMPLE_LABEL} playing={!!hat.samplePlaying} busy={sampleBusy} reason={sampleDisabledReason(hat)} testid="hat-sample-btn" onplay={() => playSample()} onstop={() => playSample(true)} />
+                      {#if hat.sampleError && !hat.samplePlaying}<p class="text-xs text-warn" role="status" data-testid="hat-sample-error">{hat.sampleError}</p>{/if}
+                      <p class="text-xs text-muted">{HAT_SAMPLE_HELP}</p>
+                    </div>
+                  {/if}
+                </LevelSlider>
               {/if}
             </div>
           {/if}
@@ -351,15 +360,10 @@
             <div class="space-y-3 border-t border-line pt-3" data-testid="au-row-out-pass">
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
-                <div class="space-y-1.5" data-testid="hat-out">
-                  <div class="flex flex-wrap items-baseline justify-between gap-x-3">
-                    <label class="label !mb-0" for="hat-out-level">{HAT_OUT_LABEL}</label>
-                    <span class="text-xs text-muted tabular-nums" data-testid="hat-out-value">{outLevelLabel(out)}</span>
-                  </div>
-                  <input id="hat-out-level" type="range" class="w-full accent-[var(--accent)]" min={OUT_LEVEL_MIN} max={OUT_LEVEL_MAX} step={OUT_LEVEL_STEP} bind:value={out} disabled={hatBusy} onchange={() => saveOut(out)} data-testid="hat-out-slider" />
-                  <p class="text-xs text-muted">{HAT_OUT_HELP}</p>
+                <LevelSlider id="hat-out-level" label={HAT_OUT_LABEL} testid="hat-out" sliderTestid="hat-out-slider" min={OUT_LEVEL_MIN} max={OUT_LEVEL_MAX} step={OUT_LEVEL_STEP} bind:value={out} disabled={hatBusy}
+                  valueText={outLevelLabel(out)} ends={['Quieter', 'Louder']} help={HAT_OUT_HELP} onchange={saveOut}>
                   <HatOutTune onchange={() => { refreshNode(); load(); poll(); }} />
-                </div>
+                </LevelSlider>
               {/if}
             </div>
           {/if}
@@ -495,7 +499,7 @@
               <p class="text-xs text-muted">Evens out loud and quiet stations to a target speech level, each way. It works on audio: {isHat ? 'on a hat, the calls bridged through the software AMBE vocoder (AllStar, EchoLink, P25 and M17), not the DMR network calls, which pass as digital frames.' : 'every call through an analog radio, in any mode, including DMR+, YSF and the other digital modes decoded by the software AMBE vocoder.'} Both are on by default.</p>
               {#each [{ key: 'radioAgc', label: 'Your radio on the network' }, { key: 'modeAgc', label: 'Network on your radio' }] as row (row.key)}
                 {@const on = (adv[row.key] as boolean | undefined) ?? AGC_DEFAULTS[row.key as 'radioAgc' | 'modeAgc']}
-                <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" role="switch" class={chk} checked={on} onchange={(e) => (adv[row.key] = e.currentTarget.checked)} data-testid="au-{row.key}" /><span>{row.label}</span></label>
+                <SwitchRow label={row.label} checked={on} testid="au-{row.key}" onchange={(v) => (adv[row.key] = v)} />
               {/each}
             </fieldset>
 
@@ -555,6 +559,7 @@
                   {#if targetText(inp?.levels, g.key as Direction)}<p class="mt-1 text-xs text-muted tabular-nums" data-testid="at-{g.key}-details">{targetText(inp?.levels, g.key as Direction)}</p>{/if}
                 </div>
               {/each}
+              {#if hat && dmrHat}<p class="text-xs text-muted tabular-nums" data-testid="at-hat-details">DMR network calls on your radio: the leveler aims at {levelerTargetLabel(levelerTargetOf(hat))}, then the Radio volume {voiceLevelLabel(voiceDb)} applies.</p>{/if}
               <p class="text-xs text-muted">Aim is what the node tries for. Yours is your own change. Fix is the small change the guided test adds for each kind of network. Total is the sum. All in dB.</p>
             </div>
           </details>

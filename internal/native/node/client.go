@@ -267,6 +267,19 @@ func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {
 	return out, err
 }
 
+// HatSample plays the hat leveler's sample on the radio (stop: stops it) and
+// returns the radio level check's state. A refusal is a *RemoteError with the
+// reason.
+func (c *Client) HatSample(ctx context.Context, stop bool) (HatLevel, error) {
+	action := "play"
+	if stop {
+		action = "stop"
+	}
+	var out HatLevel
+	err := c.Call(ctx, OpHatSample, map[string]any{"action": action}, &out)
+	return out, err
+}
+
 // HatOutTune does one thing in the guided test of the hat's outgoing level
 // (status, start, apply or end) and returns its state.
 func (c *Client) HatOutTune(ctx context.Context, action string) (HatOutTune, error) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -251,4 +251,25 @@ test('the call gap and radio delay: defaults, range and steps of 50, saved only 
   assert.equal(validAirMs(Number.NaN, 2000), false);
   assert.equal(CALL_GAP_HELP, 'Gap between back-to-back calls. Some radios keep the previous caller on screen without it.');
   assert.equal(RADIO_DELAY_HELP, 'How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.');
+});
+
+test('leveler target loudness', () => {
+  assert.equal(LEVELER_TARGET_MIN, -44); assert.equal(LEVELER_TARGET_MAX, -30); assert.equal(LEVELER_TARGET_DEFAULT, -38);
+  assert.equal(validLevelerTarget(-38), true); assert.equal(validLevelerTarget(-44), true); assert.equal(validLevelerTarget(-30), true);
+  assert.equal(validLevelerTarget(-29), false); assert.equal(validLevelerTarget(-45), false); assert.equal(validLevelerTarget(-37.5), false);
+  assert.equal(levelerTargetLabel(-38), '−38 dBov (default)');
+  assert.equal(levelerTargetLabel(-34), '−34 dBov (4 dB louder)');
+  assert.equal(levelerTargetLabel(-41), '−41 dBov (3 dB quieter)');
+  const f = mmdvmForm(undefined);
+  assert.equal(f.levelerTargetDb, -38);
+  assert.deepEqual(mmdvmConfig(f), {}, 'the default is left out');
+  const g = mmdvmForm({ levelerTargetDb: -33 });
+  assert.equal(mmdvmError(g), '');
+  assert.deepEqual(mmdvmConfig(g), { levelerTargetDb: -33 });
+  assert.match(mmdvmError({ ...g, levelerTargetDb: -20 }), /target loudness must be -44 to -30/);
+  assert.deepEqual(withLevelerTarget({ device: '/dev/ttyAMA0', levelerTargetDb: -33 }, -38), { device: '/dev/ttyAMA0' });
+  assert.deepEqual(withLevelerTarget(undefined, -35), { levelerTargetDb: -35 });
+  const st = { callsign: 'N0CALL', radio: { kind: 'mmdvm', mmdvm: { device: '/dev/ttyAMA0' } } } as unknown as Station;
+  assert.deepEqual(levelerTargetBody(st, -32).radio.mmdvm, { device: '/dev/ttyAMA0', levelerTargetDb: -32 });
+  assert.equal((levelerTargetBody(st, -32) as unknown as { callsign: string }).callsign, 'N0CALL');
 });

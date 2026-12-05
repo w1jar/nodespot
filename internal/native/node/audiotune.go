@@ -215,6 +215,17 @@ type TuneStatus struct {
 	// Previous: the settings Apply replaced, for Undo.
 	Previous *TuneSettings `json:"previous,omitempty"`
 	Undone   bool          `json:"undone,omitempty"`
+	// Hat says the test is the guided Listen test of an MMDVM hat: Listen
+	// and the summary only, with HatCurrent, HatSuggested and HatPrevious in
+	// place of Current, Suggested and Previous. RefEdge is HatTuneLoudest or
+	// HatTuneQuietest when the last answer could not move the setting, and
+	// PlayError why the last sample did not play.
+	Hat          bool             `json:"hat,omitempty"`
+	RefEdge      string           `json:"refEdge,omitempty"`
+	PlayError    string           `json:"playError,omitempty"`
+	HatCurrent   *HatTuneSettings `json:"hatCurrent,omitempty"`
+	HatSuggested *HatTuneSettings `json:"hatSuggested,omitempty"`
+	HatPrevious  *HatTuneSettings `json:"hatPrevious,omitempty"`
 }
 
 // TunePath is a codec the reference clip can be played through, with the
@@ -259,6 +270,7 @@ type tuneSession struct {
 	prev    *TuneSettings
 	undone  bool
 	measure context.CancelFunc
+	hat     *hatTune // the guided Listen test of a hat, nil on a sound chip
 }
 
 // tuneCodecs are the codec rows in order, with the modes that use each.
@@ -552,7 +564,7 @@ func (e *Engine) tuneSettingsLocked() TuneSettings {
 // with mu.
 func (e *Engine) tuneBlockerLocked(start bool) *TuneBlocker {
 	if e.hatLvl != nil {
-		return &TuneBlocker{Code: "hat", Message: HatTuneMessage}
+		return e.hatTuneBlockerLocked()
 	}
 	if e.o.RadioAbsent {
 		return &TuneBlocker{Code: "no-radio", Message: "No radio is connected, so there is nothing to test."}
@@ -597,6 +609,10 @@ func (e *Engine) tuneStatusLocked() TuneStatus {
 		return st
 	}
 	st.State, st.Reason = t.state, t.reason
+	if t.hat != nil {
+		e.hatTuneStatusLocked(t, &st)
+		return st
+	}
 	st.Takes = slices.Clone(t.takes)
 	st.Take = min(usableTakes(t.takes)+1, tuneTakesNeeded)
 	st.Recording = t.state == TuneTaking && len(t.cur) > 0 && !t.skipRF
@@ -680,6 +696,10 @@ func (e *Engine) TuneStart() (TuneStatus, error) {
 		return e.tuneStatusLocked(), errors.New(b.Message)
 	}
 	e.tuneEndLocked()
+	if e.hatLvl != nil {
+		e.hatTuneStartLocked()
+		return e.tuneStatusLocked(), nil
+	}
 	// Listen comes first; it is skipped when the level to the radio is not automatic.
 	first := TuneReference
 	if !e.cfg.Station.Advanced.agcModeOn() {
@@ -706,6 +726,7 @@ func (e *Engine) tuneEndLocked() {
 	if t == nil {
 		return
 	}
+	e.hatStopLocked(true)
 	if t.measure != nil {
 		t.measure()
 		t.measure = nil
@@ -760,6 +781,9 @@ func (e *Engine) tuneTick(now time.Time, m mode.Mode) {
 	switch {
 	case now.Sub(t.lastAct) > tuneIdleLimit:
 		e.tuneAbortLocked("The test was left for 5 minutes, so it was stopped.")
+	case t.hat != nil:
+		// A hat's test plays its sample as a call of its own; network calls
+		// on that slot are held back while it plays.
 	case e.active == nil:
 		e.tuneAbortLocked("The mode was switched off during the test.")
 	case m != nil && e.active.name != mode.EchoTest && e.tuneLinked(e.active):
@@ -893,6 +917,12 @@ func (e *Engine) tuneMeasureStartLocked(t *tuneSession) {
 func (e *Engine) TuneStep(a TuneAction) (TuneStatus, error) {
 	if a.Action == TuneActUndo {
 		return e.tuneUndo()
+	}
+	e.mu.Lock()
+	hat := e.sx.tune != nil && e.sx.tune.hat != nil
+	e.mu.Unlock()
+	if hat {
+		return e.hatTuneStep(a)
 	}
 	// The reference clip goes through a codec that may be slow (the software
 	// AMBE vocoder), so it is made before the lock is taken.
@@ -1074,6 +1104,9 @@ func (e *Engine) TuneApply() (TuneStatus, error) {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	t := e.sx.tune
+	if t != nil && t.hat != nil {
+		return e.hatTuneApplyLocked(t)
+	}
 	if t == nil || t.state != TuneSummary {
 		st := e.tuneStatusLocked()
 		e.mu.Unlock()
@@ -1116,6 +1149,9 @@ func (e *Engine) tuneUndo() (TuneStatus, error) {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	t := e.sx.tune
+	if t != nil && t.hat != nil {
+		return e.hatTuneUndoLocked(t)
+	}
 	if t == nil || t.state != TuneApplied || t.prev == nil || t.undone {
 		st := e.tuneStatusLocked()
 		e.mu.Unlock()

@@ -8,6 +8,7 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { OUT_TUNE_BUTTON, OUT_TUNE_INTRO, OUT_TUNE_STEPS, OUT_TUNE_TALK, outAppliedText, outApplyText, outResultLine, outTakeTitle, outTuneStep } from '../../lib/hatlevel';
   import type { HatOutTune } from '../../lib/types';
+  import StepList from './StepList.svelte';
 
   /** onchange runs after the node saved a level or put the mode back, so the page can read them again. */
   let { onchange = () => {} }: { onchange?: () => void } = $props();
@@ -36,11 +37,7 @@
     <button type="button" class="btn btn-sm btn-accent-outline" onclick={() => (intro = true)} data-testid="hat-out-open">{OUT_TUNE_BUTTON}</button>
   {:else}
     <div class="space-y-3 rounded border border-line p-3" role="group" aria-label={OUT_TUNE_BUTTON} data-testid="hat-out-stepper" data-step={step}>
-      <ol class="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Steps">
-        {#each OUT_TUNE_STEPS as name, i (name)}
-          <li class={i === step ? 'font-semibold text-accent' : i < step ? 'text-ok' : 'text-muted'} aria-current={i === step ? 'step' : undefined}>{i < step ? '✓ ' : `${i + 1}. `}{name}</li>
-        {/each}
-      </ol>
+      <StepList steps={OUT_TUNE_STEPS} {step} />
 
       {#if st && step === 1}
         <div class="space-y-2" data-testid="hat-out-talk">

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HAT_LEVELER_FAILED, levelerErrorText, adviceText, hintVisible, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, memoryText, outTuneStep, outTakeTitle, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
+import { HAT_LEVELER_FAILED, levelerErrorText, adviceText, hintVisible, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, memoryText, outTuneStep, outTakeTitle, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText, targetDisabledReason, levelerTargetOf, sampleDisabledReason, HAT_TARGET_LEVELER_OFF } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -42,12 +42,12 @@ test('a short call is one newer than the history', () => {
 });
 test('the target and the other stations line', () => {
   const none = { targetDb: -38, othersDb: 0, othersCalls: 0 };
-  assert.equal(targetText(none), 'Target: -38 dBov');
+  assert.equal(targetText(none), 'Check target: -38 dBov');
   assert.equal(otherText(none), '');
-  assert.equal(levelsText({ p56Db: -42.3 }, none), 'You: -42 dBov \u00b7 Target: -38 dBov');
+  assert.equal(levelsText({ p56Db: -42.3 }, none), 'You: -42 dBov \u00b7 Check target: -38 dBov');
   const some = { targetDb: -38, othersDb: -30.4, othersCalls: 7 };
   assert.equal(otherText(some), 'Other stations: median -30 dBov (for comparison)');
-  assert.equal(levelsText({ p56Db: -42.3 }, some), 'You: -42 dBov \u00b7 Target: -38 dBov \u00b7 Other stations: median -30 dBov (for comparison)');
+  assert.equal(levelsText({ p56Db: -42.3 }, some), 'You: -42 dBov \u00b7 Check target: -38 dBov \u00b7 Other stations: median -30 dBov (for comparison)');
 });
 test('the trend hint compares with the target', () => {
   assert.match(trendText('hot'), /louder than the target/);
@@ -100,4 +100,16 @@ test('the leveler error names the last call it did not level', () => {
   const e = { at: '2026-12-05T10:00:00Z', slot: 2, src: '1234567', reason: 'the vocoder did not decode its frames' };
   assert.equal(levelerErrorText(e, '3 min ago'), 'Leveler: the vocoder failed, the last call was not leveled (3 min ago, 1234567)');
   assert.equal(levelerErrorText({ ...e, src: '' }, 'just now'), 'Leveler: the vocoder failed, the last call was not leveled (just now)');
+});
+
+test('the target loudness slider and Play sample', () => {
+  assert.equal(targetDisabledReason({ levelerOn: true, vocoderMissing: false }), '');
+  assert.equal(targetDisabledReason({ levelerOn: false, vocoderMissing: false }), HAT_TARGET_LEVELER_OFF);
+  assert.equal(targetDisabledReason({ levelerOn: true, vocoderMissing: true }), HAT_LEVELER_NO_VOCODER);
+  assert.equal(levelerTargetOf(undefined), -38);
+  assert.equal(levelerTargetOf({ levelerTargetDb: -33 }), -33);
+  assert.equal(sampleDisabledReason(undefined), '');
+  assert.equal(sampleDisabledReason({}), '');
+  assert.equal(sampleDisabledReason({ sampleBlocker: { code: 'tx', message: 'Transmit is not allowed.' } }), 'Transmit is not allowed.');
+  assert.equal(sampleDisabledReason({ samplePlaying: true, sampleBlocker: { code: 'busy', message: 'The slot is busy.' } }), '', 'Stop stays usable while it plays');
 });

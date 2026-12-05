@@ -1,19 +1,25 @@
 <script lang="ts">
-  // The guided test at the top of the Audio tab (analog radio only). The node runs it (listen, talk, measure every path, apply); this card shows the
-  // node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
+  // The guided test at the top of the Audio tab. On a sound chip the node runs set volume, listen, talk, results and summary (it measures
+  // every path); on a DMR hat (hat) it runs set volume, listen and summary: the sample plays on the radio as a DMR call and the answers set
+  // the leveler's target loudness and the Radio volume. This card shows the node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
   // the test, because the node does not pass on transmissions while it runs.
   import { onDestroy, untrack } from 'svelte';
   import { api } from '../../lib/api';
   import { app } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { barPercent, isHot } from '../../lib/levels';
-  import { TUNE_STEPS, blockerText, changeLines, endedText, modesText, needsPolling, offMicNote, playLabel, pollMs, referenceHelp, rowDetail, rowText, running, speechSoFar, stepOf, takeLine, takeTitle, takesHint, takesOf, talkHeadline } from '../../lib/audiotune';
+  import StepList from './StepList.svelte';
+  import SampleButton from './SampleButton.svelte';
+  import ListenAnswers from './ListenAnswers.svelte';
+  import { appliedText, edgeText, hatTrialText, introText, redoLabel, stepsFor, summaryLines, blockerText, endedText, modesText, needsPolling, offMicNote, playLabel, pollMs, referenceHelp, rowDetail, rowText, running, speechSoFar, stepOf, takeLine, takeTitle, takesHint, takesOf, talkHeadline } from '../../lib/audiotune';
   import type { TuneAction, TuneStatus } from '../../lib/types';
 
-  let { peakDb = -90, receiving = false, onchange }: { peakDb?: number; receiving?: boolean; onchange?: () => void } = $props();
+  let { peakDb = -90, receiving = false, hat = false, onchange }: { peakDb?: number; receiving?: boolean; hat?: boolean; onchange?: () => void } = $props();
 
   let st = $state<TuneStatus | null>(null), busy = $state(false), volumeSet = $state(false);
   const step = $derived(stepOf(st));
+  const isHat = $derived(hat || !!st?.hat);
+  const intro = $derived(introText(isHat));
   const on = $derived(running(st));
   const blocker = $derived(blockerText(st));
   const ended = $derived(st ? endedText(st) : '');
@@ -56,18 +62,14 @@
 <section class="space-y-3 rounded border border-line p-3" aria-label="Guided test" data-testid="gt">
   <div class="space-y-1">
     <h3 class="text-sm font-semibold">Guided test</h3>
-    <ol class="flex flex-wrap gap-x-3 text-xs text-muted" aria-label="Steps" data-testid="gt-steps">
-      {#each TUNE_STEPS as name, i (name)}
-        <li class={i === step ? 'font-semibold text-accent' : ''} aria-current={i === step ? 'step' : undefined}>{i + 1}. {name}</li>
-      {/each}
-    </ol>
+    <StepList steps={stepsFor(isHat)} {step} testid="gt-steps" />
   </div>
 
   {#if !on && st?.state !== 'applied'}
-    <!-- Step 1 of 5: set the volume, then start. -->
+    <!-- Step 1: set the volume, then start. -->
     <div class="space-y-2" data-testid="gt-volume">
-      <p class="text-sm">This takes a few minutes. You listen to a sample voice, then talk twice, and the node sets your levels.</p>
-      <p class="text-sm">First, turn your handheld's volume to about half. While the test runs, nothing you say is passed on to a network.</p>
+      <p class="text-sm">{intro[0]}</p>
+      <p class="text-sm">{intro[1]}</p>
       {#if ended}<p class="text-sm text-warn" role="status" data-testid="gt-ended">{ended}</p>{/if}
       {#if blocker}<p class="text-sm text-warn" role="status" data-testid="gt-blocker">{blocker}</p>{/if}
       <label class="flex items-center gap-2 text-sm"><input type="checkbox" bind:checked={volumeSet} /> My volume is about half</label>
@@ -77,16 +79,18 @@
     <div class="space-y-2" data-testid="gt-reference">
       <p class="text-sm">{referenceHelp(st)}</p>
       <div class="flex flex-wrap gap-2">
-        {#each st.refPaths ?? [] as r (r.codec)}
-          <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => send({ action: st?.playing === r.codec ? 'stop' : 'reference', codec: r.codec })} data-testid="gt-ref-{r.codec}">{st.playing === r.codec ? '■ Stop' : '▶ Play'} {modesText(r)}</button>
-        {/each}
+        {#if st.hat}
+          <SampleButton label="Play sample" playing={!!st.playing} {busy} testid="gt-ref-sample" onplay={() => send({ action: 'reference' })} onstop={() => send({ action: 'stop' })} />
+        {:else}
+          {#each st.refPaths ?? [] as r (r.codec)}
+            <SampleButton label="Play {modesText(r)}" playing={st.playing === r.codec} {busy} testid="gt-ref-{r.codec}" onplay={() => send({ action: 'reference', codec: r.codec })} onstop={() => send({ action: 'stop' })} />
+          {/each}
+        {/if}
       </div>
-      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="How did it sound?">
-        <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => answer('quiet')} data-testid="gt-quiet">Too quiet</button>
-        <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => answer('comfortable')} data-testid="gt-comfortable">Comfortable</button>
-        <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => answer('loud')} data-testid="gt-loud">Too loud</button>
-        {#if st.refComfortable}<span class="badge border-ok text-ok" role="status">Comfortable</span>{/if}
-      </div>
+      {#if st.hat && st.hatSuggested}<p class="text-xs text-muted tabular-nums" data-testid="gt-trial">Now: {hatTrialText(st.hatSuggested)}</p>{/if}
+      {#if st.playError}<p class="text-sm text-warn" role="status" data-testid="gt-play-error">{st.playError}</p>{/if}
+      <ListenAnswers {busy} comfortable={st.refComfortable} onanswer={answer} />
+      {#if edgeText(st)}<p class="text-sm text-warn" role="status" data-testid="gt-edge">{edgeText(st)}</p>{/if}
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" disabled={busy} onclick={() => send({ action: 'next' })} data-testid="gt-next">Continue</button>
         <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
@@ -153,7 +157,7 @@
       </div>
     </div>
   {:else if st?.state === 'summary'}
-    {@const lines = changeLines(st.current, st.suggested, st.clearsRxOverride, st.clearsTxOverride)}
+    {@const lines = summaryLines(st)}
     <div class="space-y-2" data-testid="gt-summary">
       {#if lines.length}
         <p class="text-sm">These changes will be made:</p>
@@ -163,13 +167,13 @@
       {/if}
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" disabled={busy} onclick={apply} data-testid="gt-apply">{busy ? 'Applying…' : 'Apply'}</button>
-        <button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })}>Talk again</button>
+        <button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })} data-testid="gt-redo">{redoLabel(st)}</button>
         <button type="button" class="btn" disabled={busy} onclick={cancel} data-testid="gt-cancel">Cancel</button>
       </div>
     </div>
   {:else if st?.state === 'applied'}
     <div class="space-y-2" data-testid="gt-applied">
-      <p class="text-sm" role="status">{st.undone ? 'Your earlier levels are back.' : 'Applied. The new levels are used from the next transmission.'}</p>
+      <p class="text-sm" role="status">{appliedText(st)}</p>
       <div class="flex flex-wrap gap-2">
         {#if !st.undone}<button type="button" class="btn btn-accent-outline" disabled={busy} onclick={undo} data-testid="gt-undo">Undo</button>{/if}
         <button type="button" class="btn btn-primary" disabled={busy} onclick={again} data-testid="gt-done">Done</button>

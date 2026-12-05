@@ -9,11 +9,11 @@
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import type { HatLevel } from '../../lib/types';
+  import SwitchRow from './SwitchRow.svelte';
 
   let { hat, onchange }: { hat: HatLevel; onchange?: () => void } = $props();
   let busy = $state(false);
-  async function toggleMemory(ev: Event) {
-    const box = ev.currentTarget as HTMLInputElement, on = box.checked;
+  async function toggleMemory(on: boolean, box: HTMLInputElement) {
     busy = true;
     try {
       await api.saveStation(stationBody(levelerMemoryBody(await api.station(), on), false));
@@ -27,13 +27,11 @@
 </script>
 
 <div class="space-y-3" data-testid="hat-details">
-  <div class="space-y-1">
-    <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" checked={hat.memoryOn ?? true} disabled={busy || !hat.levelerOn} onchange={toggleMemory} data-testid="hat-memory-toggle" />{HAT_MEMORY_LABEL}</label>
+  <SwitchRow label={HAT_MEMORY_LABEL} checked={hat.memoryOn ?? true} disabled={busy || !hat.levelerOn} help={HAT_MEMORY_HELP} testid="hat-memory-toggle" onchange={toggleMemory}>
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
       <span data-testid="hat-memory-count">{memoryText(hat.memoryStations)}</span>
-      <button type="button" class="rounded border border-line px-2 py-0.5 text-text disabled:opacity-50" disabled={busy || !hat.memoryStations} onclick={forget} data-testid="hat-memory-clear">Forget</button>
+      <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy || !hat.memoryStations} onclick={forget} data-testid="hat-memory-clear">Forget</button>
     </div>
-    <p class="text-xs text-muted">{HAT_MEMORY_HELP}</p>
-  </div>
+  </SwitchRow>
   <p class="text-xs text-muted tabular-nums" data-testid="hat-own">{ownText(hat)}</p>
 </div>

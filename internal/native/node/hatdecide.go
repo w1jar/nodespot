@@ -13,9 +13,13 @@ import (
 // rf.Follower. Nothing here reads a clock, a lock or a queue.
 
 // LevelParams are the leveler's tunable numbers. The defaults are the live
-// constants (DefaultLevelParams); the live meter always runs on the defaults.
+// constants (DefaultLevelParams); the live meter runs on the defaults with
+// TargetDb set from mmdvm.levelerTargetDb (hatMeter.setTarget).
 type LevelParams struct {
-	// TargetDb is the P.56 level (dBov) a call is leveled to.
+	// TargetDb is the P.56 level (dBov) a call is leveled to: the leveler's
+	// target loudness (DefaultLevelerTargetDb unless set). It sets the
+	// follower's goal, the limiter's reference before the call's own level is
+	// known, and the correction a new or remembered station starts at.
 	TargetDb float64
 	// FollowDbPerSec is how fast the applied correction moves toward the one
 	// the call's level asks for, dB per second.
@@ -38,7 +42,7 @@ type LevelParams struct {
 
 // DefaultLevelParams are the live constants.
 func DefaultLevelParams() LevelParams {
-	return LevelParams{TargetDb: HatDefaultRefDb, FollowDbPerSec: rf.FollowRateDb / audio.FrameDuration.Seconds(), WindowSec: HatLevelWindow.Seconds(),
+	return LevelParams{TargetDb: DefaultLevelerTargetDb, FollowDbPerSec: rf.FollowRateDb / audio.FrameDuration.Seconds(), WindowSec: HatLevelWindow.Seconds(),
 		LimitDb: rf.LimitThreshDb, LimitReleaseSec: float64(rf.LimitReleaseFrames) * audio.FrameDuration.Seconds(), MaxCutDb: rf.LimitMaxCutDb,
 		HoldSpeechSec: HatHoldSpeech.Seconds(), MemoryOn: true}
 }

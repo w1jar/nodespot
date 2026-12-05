@@ -17,6 +17,10 @@ export function wantsAutosetFocus(query: string): boolean {
 
 /** The text of the dashboard notice while a guided audio test runs. */
 export const TUNE_RUNNING_TEXT = 'Guided audio test running: transmissions are not passed on';
+/** The same on a DMR hat, where only the Listen step runs: your transmissions still go out. */
+export const TUNE_RUNNING_HAT_TEXT = 'Guided listening test running: network calls are held back while the sample plays';
+/** The notice's text for the radio (a DMR hat has hatMode "dmr"). */
+export const tuneRunningText = (radio: { hatMode?: string } | undefined): string => (radio?.hatMode === 'dmr' ? TUNE_RUNNING_HAT_TEXT : TUNE_RUNNING_TEXT);
 
 /** The notice shows while the node says a guided audio test is running. It is hidden while the node cannot be reached: the flag is then stale. */
 export function showTuneRunning(node: Pick<NodeJSON, 'running'> & { radio: Pick<NodeJSON['radio'], 'tuneRunning'> } | null | undefined): boolean {

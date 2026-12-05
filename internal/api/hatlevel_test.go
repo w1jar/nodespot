@@ -252,3 +252,26 @@ func TestHatOutTuneNoHat(t *testing.T) {
 		}
 	}
 }
+
+// POST and DELETE /api/radio/hat/sample need a login; a refusal is 409 with
+// the reason, and the level check carries why Play sample is disabled.
+func TestHatSampleRoutes(t *testing.T) {
+	cfg := mmdvmNodeConfig()
+	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
+	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})
+	expectErr(t, e, "", "POST", "/api/radio/hat/sample", nil, 401, "unauthorized")
+	expectErr(t, e, "", "DELETE", "/api/radio/hat/sample", nil, 401, "unauthorized")
+	// This RF endpoint cannot send a call, so the sample cannot play.
+	expectErr(t, e, "admin", "POST", "/api/radio/hat/sample", nil, 409, "node_refused")
+	expectErr(t, e, "admin", "DELETE", "/api/radio/hat/sample", nil, 409, "node_refused")
+	var l struct {
+		Hat struct {
+			LevelerTargetDb float64
+			TargetDb        float64
+			SampleBlocker   *struct{ Code, Message string }
+		}
+	}
+	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 || l.Hat.LevelerTargetDb != -38 || l.Hat.TargetDb != -38 || l.Hat.SampleBlocker == nil || l.Hat.SampleBlocker.Code != node.HatSampleNoHat {
+		t.Errorf("input level: %d %+v", c, l.Hat)
+	}
+}

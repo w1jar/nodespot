@@ -99,8 +99,12 @@ export interface HatOutTune {
 }
 
 export interface HatLevel {
-  /** The fixed P.56 level (dBov, -38) the radio is judged against and the leveler aims at. */
+  /** The radio level check's fixed P.56 target for your own transmissions (dBov, -38). It never follows levelerTargetDb. */
   targetDb: number;
+  /** The leveler's target loudness for incoming network calls (mmdvm.levelerTargetDb, dBov, -44 to -30). Absent on an older node (-38). */
+  levelerTargetDb?: number;
+  /** Play sample: whether the sample plays now, why it cannot play (absent when it can) and why the last one did not play. */
+  samplePlaying?: boolean; sampleBlocker?: TuneBlocker; sampleError?: string;
   /** For comparison only: the median P.56 level (dBov) of the last calls from other stations on DMR networks, and how many calls it covers (0 calls: no median). It drives no advice or gain. */
   othersDb: number; othersCalls: number;
   /** The DMR leveler is on (mmdvm.levelerOn). */
@@ -159,7 +163,13 @@ export interface TuneStatus {
   refAgc: boolean; refPaths?: TunePath[]; refAnswers: number; refComfortable: boolean; refNextStepDb: number;
   current?: TuneSettings; suggested?: TuneSettings; clearsRxOverride?: boolean; clearsTxOverride?: boolean;
   previous?: TuneSettings; undone?: boolean;
+  /** The guided Listen test of a hat (Listen and Summary only): refEdge is "loudest" or "quietest" when the last answer could not move the
+   * setting, playError why the last sample did not play, and the hat settings in place of current, suggested and previous. */
+  hat?: boolean; refEdge?: 'loudest' | 'quietest'; playError?: string;
+  hatCurrent?: HatTuneSettings; hatSuggested?: HatTuneSettings; hatPrevious?: HatTuneSettings;
 }
+/** The settings the guided Listen test of a hat changes: the leveler's target loudness (dBov) and the Radio volume (dB, 0 or less). */
+export interface HatTuneSettings { levelerTargetDb: number; voiceLevelDb: number }
 export interface TuneAction { action: 'play' | 'stop' | 'next' | 'redo' | 'reference' | 'answer' | 'undo'; codec?: string; verdict?: 'comfortable' | 'quiet' | 'loud' }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
 export interface AutosetStatus {
@@ -353,6 +363,8 @@ export interface MMDVMConfig {
   levelerOn?: boolean;
   /** The leveler remembers each station's level and levels a known station from its first frame (unset: on; false turns it off). Applied live, from the next call. */
   levelerMemoryOn?: boolean;
+  /** The leveler's target loudness in dBov, -44 to -30 in 1 dB steps (unset: -38). Higher makes the radio louder and limits loud stations harder. Applied live. */
+  levelerTargetDb?: number;
   /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
   outLevelDb?: number;
   /** The gap between back-to-back calls on a slot in ms, 0 to 2000 in steps of 50 (unset: 300). Applied live. */

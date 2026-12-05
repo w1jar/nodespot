@@ -569,6 +569,9 @@ func (c *Config) Normalize() {
 	if r.MMDVM != nil {
 		r.MMDVM.Device = strings.TrimSpace(r.MMDVM.Device)
 		r.MMDVM.LegacySlot1, r.MMDVM.LegacySlot2 = nil, nil
+		if v := r.MMDVM.LevelerTargetDb; v != nil && *v == DefaultLevelerTargetDb {
+			r.MMDVM.LevelerTargetDb = nil // the default is not written
+		}
 	}
 	c.Station.Display.normalize()
 	c.Station.Advanced.normalizeTrim()

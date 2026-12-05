@@ -147,8 +147,17 @@ func (e *Engine) hatCall(r *radioReply, in *instance) (a rf.Announcement, ok boo
 		return a, false
 	}
 	e.mu.Lock()
-	station := e.cfg.Station.DMRID
+	station, plan := e.cfg.Station.DMRID, e.cfg.DialPlan
 	e.mu.Unlock()
+	return e.hatCallFor(in, station, plan)
+}
+
+// hatCallFor is hatCall for the active mode in, with the station's DMR ID and
+// dial plan as read under mu. It takes no lock.
+func (e *Engine) hatCallFor(in *instance, station uint32, plan mode.DialPlan) (a rf.Announcement, ok bool) {
+	if in == nil || e.o.RF == nil {
+		return a, false
+	}
 	slots := e.o.RF.Slots()
 	if len(slots) == 0 {
 		return a, false
@@ -163,7 +172,7 @@ func (e *Engine) hatCall(r *radioReply, in *instance) (a rf.Announcement, ok boo
 	a.Slot = slot
 	src := station
 	if src == 0 {
-		src = e.dialPlan().Code(in.name)
+		src = plan.Code(in.name)
 	}
 	a.Src = src
 	// A group call to the talkgroup the mode is linked to; a mode with no
@@ -178,7 +187,7 @@ func (e *Engine) hatCall(r *radioReply, in *instance) (a rf.Announcement, ok boo
 	if station == 0 {
 		return a, false
 	}
-	a.Src, a.Dst, a.Private = e.dialPlan().Code(in.name), station, true
+	a.Src, a.Dst, a.Private = plan.Code(in.name), station, true
 	return a, true
 }
 
@@ -208,35 +217,15 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 		return
 	}
 	ann := e.o.RF.(announcer)
-	voc := e.ambeVocoder()
-	a.Frames = make([][]byte, 0, announceLeadIn+len(frames))
-	for range announceLeadIn {
-		silence := vocoder.SilenceAMBE
-		a.Frames = append(a.Frames, silence[:])
-	}
-	silent, voiced := 0, 0 // SilenceAMBE replies, and clip frames that were not silent
-	for i := range frames {
-		pcm := [vocoder.PCMSamples]int16(frames[i])
-		b, err := voc.Encode(e.ctx, &pcm)
-		if err != nil {
-			if e.ctx.Err() == nil {
+	var silent int
+	var err error
+	if a.Frames, silent, err = e.hatEncode(e.ctx, frames); err != nil {
+		if e.ctx.Err() == nil {
+			if errors.Is(err, errVocoderSilent) {
+				e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
+			} else {
 				e.log.Info("announce: not played: the software AMBE vocoder failed: " + err.Error())
 			}
-			fallback()
-			return
-		}
-		if !silentFrame(&frames[i]) {
-			voiced++
-			if b == vocoder.SilenceAMBE {
-				silent++
-			}
-		}
-		a.Frames = append(a.Frames, b[:])
-	}
-	// The MD380 client answers a timeout with SilenceAMBE and no error.
-	if silent*2 > len(frames) && voiced > 0 {
-		if e.ctx.Err() == nil {
-			e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
 		}
 		fallback()
 		return
@@ -267,6 +256,42 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
+}
+
+// errVocoderSilent is hatEncode's error when the vocoder answered most of the
+// clip's voiced frames with SilenceAMBE: the vocoder client's answer to a
+// timeout, with no error.
+var errVocoderSilent = errors.New("the software AMBE vocoder did not answer in time")
+
+// hatEncode encodes frames with the software AMBE vocoder for a call on the
+// hat, after announceLeadIn frames of silence. silent is how many voiced
+// frames came back as SilenceAMBE.
+func (e *Engine) hatEncode(ctx context.Context, frames []audio.Frame) (out [][]byte, silent int, err error) {
+	voc := e.ambeVocoder()
+	out = make([][]byte, 0, announceLeadIn+len(frames))
+	for range announceLeadIn {
+		silence := vocoder.SilenceAMBE
+		out = append(out, silence[:])
+	}
+	voiced := 0 // clip frames that were not silent
+	for i := range frames {
+		pcm := [vocoder.PCMSamples]int16(frames[i])
+		b, err := voc.Encode(ctx, &pcm)
+		if err != nil {
+			return nil, silent, err
+		}
+		if !silentFrame(&frames[i]) {
+			voiced++
+			if b == vocoder.SilenceAMBE {
+				silent++
+			}
+		}
+		out = append(out, b[:])
+	}
+	if silent*2 > len(frames) && voiced > 0 {
+		return nil, silent, errVocoderSilent
+	}
+	return out, silent, nil
 }
 
 // frameSource plays frames as an audio.Source.

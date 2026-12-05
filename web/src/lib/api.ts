@@ -156,6 +156,9 @@ export const api = {
   radioInput: () => req<InputLevel>('GET', '/radio/input'),
   /** Empties the DMR leveler's station memory; answers the radio level check's new state. */
   hatForget: () => req<HatLevel>('POST', '/radio/hat/leveler/forget'),
+  /** Play sample: the Listen sample voice as a DMR call through the hat, at the leveler's target loudness and the Radio volume as saved. A refusal is 409 with the reason. */
+  hatSample: () => req<HatLevel>('POST', '/radio/hat/sample'),
+  hatSampleStop: () => req<HatLevel>('DELETE', '/radio/hat/sample'),
   /** The guided test of the hat's outgoing level: its state, Start (the node switches to the Parrot), Apply (saves the level) and End (Cancel or Done: the previous mode comes back). */
   hatOutTune: () => req<HatOutTune>('GET', '/radio/hat/outtune'),
   hatOutStart: () => req<HatOutTune>('POST', '/radio/hat/outtune'),

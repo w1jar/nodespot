@@ -1,0 +1,554 @@
+package node
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// Play sample and the guided Listen test on a DMR hat.
+//
+// Play sample sends the reference voice of the sound chip's Listen step
+// (referenceClip: the operator's levelcheck.pcm, or the mode name clips) to
+// the radio as a DMR call on the hat, encoded by the software AMBE vocoder.
+// The clip is brought to the leveler's target loudness (P.56, dBov) before it
+// is encoded, which is where the leveler brings a network call, and the hat's
+// driver then lowers it by the Radio volume as it does every DMR call it
+// transmits. So the sample sounds on the radio as a leveled call does. It
+// goes out as an announcement (rf.Endpoint.Announce): it does not start while
+// the slot has a call, and a network call that starts on the slot while it
+// plays is held back from the radio (counted as busy).
+//
+// The guided Listen test of a hat is the sound chip's guided test with its
+// Listen step only: Set volume (on the page), Listen, Summary, then Apply with
+// Undo. Each Too quiet or Too loud answer moves the trial setting by
+// hatTuneStepBig dB the first time and hatTuneStepSmall dB after, and the
+// sample plays again at once (hatTuneNext has the rules). Apply saves
+// mmdvm.levelerTargetDb and mmdvm.voiceLevelDb in one config write.
+
+// Codes of a Play sample blocker (TuneBlocker.Code), also used by the guided
+// Listen test of a hat.
+const (
+	HatSampleNoHat   = "no-hat"  // not a DMR hat
+	HatSampleVocoder = "vocoder" // the software vocoder is missing
+	HatSampleTX      = "tx"      // transmit is not allowed
+	HatSampleBusy    = "busy"    // the slot has a call, or the sample is playing
+	HatSampleNoCall  = "no-call" // no DMR ID to call the radio on
+	HatTuneLeveler   = "leveler" // the guided test: the leveler is off
+)
+
+// Messages of the blockers.
+const (
+	HatSampleNoHatMsg   = "Play sample needs a DMR hat."
+	HatSampleVocoderMsg = "Needs the software vocoder."
+	HatSampleTXMsg      = "Transmit is not allowed (Radio tab, Allow transmit), so the node cannot send the sample to your radio."
+	HatSampleBusyMsg    = "The slot is busy with a call. Try again when it is quiet."
+	HatSamplePlayingMsg = "The sample is already playing."
+	HatSampleNoCallMsg  = "Set the station's DMR ID, so the node can call your radio."
+	HatTuneLevelerMsg   = "The test sets the auto-leveler's target loudness. Turn the leveler on first."
+)
+
+// Steps of the guided Listen test of a hat, in dB.
+const (
+	hatTuneStepBig   = 3
+	hatTuneStepSmall = 1
+)
+
+// Edges of the guided Listen test of a hat (TuneStatus.RefEdge).
+const (
+	HatTuneLoudest  = "loudest"  // Too quiet at the top of the range
+	HatTuneQuietest = "quietest" // Too loud at the bottom of the range
+)
+
+// hatSampleWait is how long a sample waits for its slot to be free.
+const hatSampleWait = 3 * time.Second
+
+// ErrHatSampleNone is the answer to Stop with no sample playing.
+var ErrHatSampleNone = errors.New("no sample is playing")
+
+// HatTuneSettings are the settings the guided Listen test of a hat changes.
+type HatTuneSettings struct {
+	// LevelerTargetDb is mmdvm.levelerTargetDb (dBov), VoiceLevelDb
+	// mmdvm.voiceLevelDb, the Radio volume (dB, 0 or less).
+	LevelerTargetDb int `json:"levelerTargetDb"`
+	VoiceLevelDb    int `json:"voiceLevelDb"`
+}
+
+// hatSample is a sample on the air. Guarded by Engine.mu.
+type hatSample struct {
+	cancel context.CancelFunc
+	tune   bool // played by the guided test
+}
+
+// hatTune is the hat part of a guided test (tuneSession.hat).
+type hatTune struct {
+	trial   HatTuneSettings // what Listen plays and Apply saves
+	answers int             // Too quiet and Too loud answers
+	comfort bool
+	edge    string // HatTuneLoudest or HatTuneQuietest: the last answer could not move
+	playErr string // why the last sample did not play
+	prev    *HatTuneSettings
+}
+
+// hatSampleClip caches the encoded sample of one level.
+type hatSampleClip struct {
+	levelDb float64
+	frames  [][]byte
+}
+
+// hatTuneNext is the trial setting after a Too quiet or Too loud answer in
+// the guided Listen test of a hat. step is hatTuneStepBig for the first such
+// answer (answers 0) and hatTuneStepSmall after.
+//
+//   - Too quiet raises the target loudness, to at most MaxLevelerTargetDb.
+//     At the top, what is left of the step takes back a Radio volume cut.
+//   - Too loud lowers the target loudness to DefaultLevelerTargetDb (-38), no
+//     further: below that the Radio volume does the rest, to at most
+//     MinVoiceLevelDb. A lower target set by hand is left as it is.
+//
+// moved is false when the setting is already at that end of the range.
+func hatTuneNext(cur HatTuneSettings, verdict string, answers int) (next HatTuneSettings, moved bool) {
+	step := hatTuneStepBig
+	if answers > 0 {
+		step = hatTuneStepSmall
+	}
+	next = cur
+	switch verdict {
+	case VerdictQuiet:
+		up := min(step, max(MaxLevelerTargetDb-cur.LevelerTargetDb, 0))
+		next.LevelerTargetDb += up
+		next.VoiceLevelDb = min(cur.VoiceLevelDb+step-up, max(cur.VoiceLevelDb, 0))
+	case VerdictLoud:
+		down := min(step, max(cur.LevelerTargetDb-DefaultLevelerTargetDb, 0))
+		next.LevelerTargetDb -= down
+		next.VoiceLevelDb = max(cur.VoiceLevelDb-(step-down), min(cur.VoiceLevelDb, MinVoiceLevelDb))
+	}
+	return next, next != cur
+}
+
+// hatSampleBlockerLocked is why a sample cannot play, from what mu guards:
+// the hat, the vocoder and transmit. The slot is checked by hatSampleBlocker.
+// Called with mu.
+func (e *Engine) hatSampleBlockerLocked() *TuneBlocker {
+	if _, ok := e.o.RF.(announcer); !ok || e.hatLvl == nil || !e.dmrHat() {
+		return &TuneBlocker{Code: HatSampleNoHat, Message: HatSampleNoHatMsg}
+	}
+	if e.hatLvl.vocMissing.Load() {
+		return &TuneBlocker{Code: HatSampleVocoder, Message: HatSampleVocoderMsg}
+	}
+	mc := e.o.ModemConfig
+	if _, _, rx := mc.ModemFreq(); !rx || !mc.AllowTX {
+		return &TuneBlocker{Code: HatSampleTX, Message: HatSampleTXMsg}
+	}
+	return nil
+}
+
+// hatSampleCallLocked is the call a sample goes out as: the active mode's
+// announcement call (hatCall), or with no mode a private call to the
+// station's DMR ID on the default radio slot. Called with mu.
+func (e *Engine) hatSampleCallLocked() (rf.Announcement, bool) {
+	station, plan := e.cfg.Station.DMRID, e.cfg.DialPlan
+	if a, ok := e.hatCallFor(e.active, station, plan); ok {
+		return a, true
+	}
+	slots := e.o.RF.Slots()
+	if station == 0 || len(slots) == 0 {
+		return rf.Announcement{}, false
+	}
+	a := rf.Announcement{Slot: slots[len(slots)-1], Dst: station, Private: true, Src: plan.Code(mode.EchoTest)}
+	for _, s := range slots {
+		if s == mode.DefaultRadioSlot {
+			a.Slot = s
+		}
+	}
+	if a.Src == 0 {
+		a.Src = station
+	}
+	return a, true
+}
+
+// hatSampleBlocker is why a sample cannot play now (nil when it can) and the
+// call it would go out as. start also refuses while a sample plays. The RF
+// endpoint's slots are read without mu.
+func (e *Engine) hatSampleBlocker(start bool) (*TuneBlocker, rf.Announcement) {
+	e.mu.Lock()
+	b := e.hatSampleBlockerLocked()
+	var a rf.Announcement
+	ok := false
+	if b == nil {
+		a, ok = e.hatSampleCallLocked()
+	}
+	playing := e.hatPlay != nil
+	e.mu.Unlock()
+	switch {
+	case b != nil:
+		return b, a
+	case start && playing:
+		return &TuneBlocker{Code: HatSampleBusy, Message: HatSamplePlayingMsg}, a
+	case !ok:
+		return &TuneBlocker{Code: HatSampleNoCall, Message: HatSampleNoCallMsg}, a
+	case e.hatSlotBusy(a.Slot):
+		return &TuneBlocker{Code: HatSampleBusy, Message: HatSampleBusyMsg}, a
+	}
+	return nil, a
+}
+
+// hatSlotBusy reports whether slot has a call (an RF or network call, or one
+// about to start). Called without mu.
+func (e *Engine) hatSlotBusy(slot int) bool {
+	rs, ok := e.o.RF.(rfStatuser)
+	if !ok {
+		return false
+	}
+	for _, s := range rs.Status() {
+		if s.Slot == slot && (s.State == rf.StateRF || s.State == rf.StateNet || s.State == rf.StatePending) {
+			return true
+		}
+	}
+	return false
+}
+
+// HatSample plays the sample at the leveler's target loudness and the Radio
+// volume as saved. It returns when the sample has started (or was refused);
+// the error is the reason it cannot play.
+func (e *Engine) HatSample() (*HatLevel, error) {
+	e.mu.Lock()
+	mc := e.cfg.Station.Radio.MMDVM.Resolved()
+	e.mu.Unlock()
+	err := e.hatSamplePlay(float64(mc.LevelerTargetDb), false)
+	return e.HatLevelFull(), err
+}
+
+// HatSampleStop stops the sample.
+func (e *Engine) HatSampleStop() (*HatLevel, error) {
+	e.mu.Lock()
+	p := e.hatPlay
+	e.hatStopLocked(false)
+	e.mu.Unlock()
+	if p == nil {
+		return e.HatLevelFull(), ErrHatSampleNone
+	}
+	return e.HatLevelFull(), nil
+}
+
+// hatStopLocked stops the sample on the air; onlyTune stops only the guided
+// test's. Called with mu.
+func (e *Engine) hatStopLocked(onlyTune bool) {
+	if p := e.hatPlay; p != nil && (!onlyTune || p.tune) {
+		p.cancel()
+		e.hatPlay = nil
+	}
+}
+
+// hatSamplePlay starts the sample, brought to levelDb (P.56, dBov) before it
+// is encoded; tune marks the guided test's. It is encoded and sent in its own
+// goroutine.
+func (e *Engine) hatSamplePlay(levelDb float64, tune bool) error {
+	b, a := e.hatSampleBlocker(true)
+	if b != nil {
+		return errors.New(b.Message)
+	}
+	ctx, cancel := context.WithCancel(e.ctx)
+	p := &hatSample{cancel: cancel, tune: tune}
+	e.mu.Lock()
+	if e.hatPlay != nil {
+		e.mu.Unlock()
+		cancel()
+		return errors.New(HatSamplePlayingMsg)
+	}
+	e.hatPlay, e.hatSampleErr = p, ""
+	e.mu.Unlock()
+	e.wg.Add(1)
+	go func() {
+		defer e.wg.Done()
+		defer cancel()
+		err := e.hatSampleSend(ctx, a, levelDb)
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.hatPlay == p {
+			e.hatPlay = nil
+		}
+		if err != nil && ctx.Err() == nil {
+			e.hatSampleErr = err.Error()
+			if t := e.sx.tune; tune && t != nil && t.hat != nil {
+				t.hat.playErr = err.Error()
+			}
+			e.log.Info("hat sample: not played: " + err.Error())
+		}
+	}()
+	return nil
+}
+
+// hatSampleSend encodes the sample at levelDb (cached for the last level) and
+// sends it as a, waiting up to hatSampleWait for the slot.
+func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb float64) error {
+	e.mu.Lock()
+	c := e.hatClip
+	e.mu.Unlock()
+	if c == nil || c.levelDb != levelDb {
+		frames, _, err := e.hatEncode(ctx, normalizeP56(referenceClip(), levelDb))
+		if err != nil {
+			if errors.Is(err, errVocoderSilent) {
+				return err
+			}
+			return fmt.Errorf("the software AMBE vocoder failed: %w", err)
+		}
+		c = &hatSampleClip{levelDb: levelDb, frames: frames}
+		e.mu.Lock()
+		e.hatClip = c
+		e.mu.Unlock()
+	}
+	a.Frames = c.frames
+	ann := e.o.RF.(announcer)
+	deadline := time.Now().Add(hatSampleWait)
+	for {
+		err := ann.Announce(ctx, a)
+		if !errors.Is(err, rf.ErrNoticeBusy) {
+			if err == nil {
+				e.log.Info("hat sample: sent", "slot", a.Slot, "dst", a.Dst, "private", a.Private, "levelDb", levelDb)
+			}
+			return err
+		}
+		if time.Now().After(deadline) {
+			return errors.New(HatSampleBusyMsg)
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// hatSampleState fills the sample part of the hat's state. Called without mu.
+func (e *Engine) hatSampleState(h *HatLevel) {
+	if h == nil {
+		return
+	}
+	b, _ := e.hatSampleBlocker(false)
+	e.mu.Lock()
+	h.SamplePlaying = e.hatPlay != nil
+	h.SampleError = e.hatSampleErr
+	e.mu.Unlock()
+	h.SampleBlocker = b
+}
+
+// ---- The guided Listen test of a hat ----
+
+// hatTuneBlockerLocked is why the guided test cannot start on a hat. Called
+// with mu.
+func (e *Engine) hatTuneBlockerLocked() *TuneBlocker {
+	if b := e.hatSampleBlockerLocked(); b != nil {
+		if b.Code == HatSampleNoHat {
+			// A YSF or NXDN hat: the sample is a DMR call.
+			return &TuneBlocker{Code: "hat", Message: HatTuneMessage}
+		}
+		return b
+	}
+	if !e.hatLvl.levelerActiveLocked() {
+		return &TuneBlocker{Code: HatTuneLeveler, Message: HatTuneLevelerMsg}
+	}
+	return nil
+}
+
+// hatSavedLocked is the hat's settings as saved. Called with mu.
+func (e *Engine) hatSavedLocked() HatTuneSettings {
+	mc := e.cfg.Station.Radio.MMDVM.Resolved()
+	return HatTuneSettings{LevelerTargetDb: mc.LevelerTargetDb, VoiceLevelDb: mc.VoiceLevelDb}
+}
+
+// hatTrialLevelLocked is the level the sample is encoded at for the trial: the
+// trial target, plus the trial Radio volume minus the saved one (the driver
+// applies the saved one to every call it sends). Called with mu.
+func (e *Engine) hatTrialLevelLocked(h *hatTune) float64 {
+	return float64(h.trial.LevelerTargetDb + h.trial.VoiceLevelDb - e.hatSavedLocked().VoiceLevelDb)
+}
+
+// hatTuneStatusLocked fills the hat part of st. Called with mu.
+func (e *Engine) hatTuneStatusLocked(t *tuneSession, st *TuneStatus) {
+	h := t.hat
+	st.Hat = true
+	st.Takes, st.TakesNeeded, st.MinSpeechSec = []TuneTake{}, 0, 0
+	st.RefAGC = true
+	st.RefAnswers, st.RefComfort, st.RefEdge = h.answers, h.comfort, h.edge
+	st.RefStepDb = hatTuneStepBig
+	if h.answers > 0 {
+		st.RefStepDb = hatTuneStepSmall
+	}
+	st.PlayError = h.playErr
+	if p := e.hatPlay; p != nil && p.tune {
+		st.Playing, st.Playback = CodecAMBE, "reference"
+	}
+	cur := e.hatSavedLocked()
+	switch t.state {
+	case TuneReference, TuneSummary:
+		trial := h.trial
+		st.HatCurrent, st.HatSuggested = &cur, &trial
+	case TuneApplied:
+		st.HatCurrent, st.HatPrevious, st.Undone = &cur, h.prev, t.undone
+	}
+}
+
+// hatTuneStep does one thing in the guided Listen test of a hat: reference
+// (play the sample), stop, answer, next (to the summary) or redo (back to
+// Listen from the summary). An answer that moves the setting plays the sample
+// again.
+func (e *Engine) hatTuneStep(a TuneAction) (TuneStatus, error) {
+	e.mu.Lock()
+	t := e.sx.tune
+	if t == nil || t.hat == nil {
+		st := e.tuneStatusLocked()
+		e.mu.Unlock()
+		return st, ErrTuneNone
+	}
+	h := t.hat
+	t.lastAct = e.now()
+	fail := func(err error) (TuneStatus, error) {
+		st := e.tuneStatusLocked()
+		e.mu.Unlock()
+		return st, err
+	}
+	play := false
+	switch a.Action {
+	case TuneActStop:
+		e.hatStopLocked(true)
+	case TuneActReference:
+		if t.state != TuneReference {
+			return fail(ErrTuneStep)
+		}
+		e.hatStopLocked(true)
+		play = true
+	case TuneActAnswer:
+		if t.state != TuneReference {
+			return fail(ErrTuneStep)
+		}
+		switch a.Verdict {
+		case VerdictComfortable:
+			h.comfort, h.edge = true, ""
+		case VerdictQuiet, VerdictLoud:
+			next, moved := hatTuneNext(h.trial, a.Verdict, h.answers)
+			h.answers++
+			h.comfort = false
+			h.edge = ""
+			if moved {
+				h.trial = next
+				e.hatStopLocked(true)
+				play = true
+			} else if a.Verdict == VerdictQuiet {
+				h.edge = HatTuneLoudest
+			} else {
+				h.edge = HatTuneQuietest
+			}
+		default:
+			return fail(fmt.Errorf("the answer must be %s, %s or %s", VerdictComfortable, VerdictQuiet, VerdictLoud))
+		}
+	case TuneActNext:
+		if t.state != TuneReference {
+			return fail(ErrTuneStep)
+		}
+		e.hatStopLocked(true)
+		t.state = TuneSummary
+	case TuneActRedo:
+		if t.state != TuneSummary {
+			return fail(ErrTuneStep)
+		}
+		t.state = TuneReference
+	case TuneActPlay:
+		return fail(ErrTuneStep)
+	default:
+		return fail(fmt.Errorf("unknown action %q", a.Action))
+	}
+	level := e.hatTrialLevelLocked(h)
+	if play {
+		h.playErr = ""
+	}
+	e.mu.Unlock()
+	if play {
+		if err := e.hatSamplePlay(level, true); err != nil {
+			e.mu.Lock()
+			if e.sx.tune == t {
+				h.playErr = err.Error()
+			}
+			e.mu.Unlock()
+			if a.Action == TuneActReference {
+				return e.TuneStatus(), err
+			}
+			// The answer counted; the status says why the sample did not play.
+		}
+	}
+	return e.TuneStatus(), nil
+}
+
+// hatTuneApplyLocked saves the trial setting and keeps the old one for Undo.
+// Called with opMu and mu; it returns with mu released.
+func (e *Engine) hatTuneApplyLocked(t *tuneSession) (TuneStatus, error) {
+	if t.state != TuneSummary {
+		st := e.tuneStatusLocked()
+		e.mu.Unlock()
+		return st, ErrTuneStep
+	}
+	prev, sug := e.hatSavedLocked(), t.hat.trial
+	c := e.cfg.Clone()
+	e.mu.Unlock()
+	if err := e.hatTuneSave(c, sug); err != nil {
+		return e.TuneStatus(), err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.sx.tune == t {
+		e.hatStopLocked(true)
+		t.state, t.hat.prev, t.undone = TuneApplied, &prev, false
+	}
+	return e.tuneStatusLocked(), nil
+}
+
+// hatTuneUndoLocked puts back what Apply replaced. Called with opMu and mu;
+// it returns with mu released.
+func (e *Engine) hatTuneUndoLocked(t *tuneSession) (TuneStatus, error) {
+	if t.state != TuneApplied || t.hat.prev == nil || t.undone {
+		st := e.tuneStatusLocked()
+		e.mu.Unlock()
+		return st, ErrTuneNoUndo
+	}
+	prev := *t.hat.prev
+	c := e.cfg.Clone()
+	e.mu.Unlock()
+	if err := e.hatTuneSave(c, prev); err != nil {
+		return e.TuneStatus(), err
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.sx.tune == t {
+		t.undone = true
+	}
+	return e.tuneStatusLocked(), nil
+}
+
+// hatTuneSave writes s into c and commits it; both apply live. Called with opMu.
+func (e *Engine) hatTuneSave(c *Config, s HatTuneSettings) error {
+	r := &c.Station.Radio
+	if r.MMDVM == nil {
+		r.MMDVM = &MMDVMConfig{}
+	}
+	target := s.LevelerTargetDb
+	r.MMDVM.LevelerTargetDb = &target
+	r.MMDVM.VoiceLevelDb = nil
+	if s.VoiceLevelDb != 0 {
+		v := s.VoiceLevelDb
+		r.MMDVM.VoiceLevelDb = &v
+	}
+	c.Normalize()
+	if err := c.Validate(); err != nil {
+		return err
+	}
+	return e.commit(c, false)
+}
+
+// hatTuneStartLocked starts the guided Listen test of a hat. Called with mu.
+func (e *Engine) hatTuneStartLocked() {
+	e.sx.tune = &tuneSession{state: TuneReference, lastAct: e.now(), hat: &hatTune{trial: e.hatSavedLocked()}}
+}

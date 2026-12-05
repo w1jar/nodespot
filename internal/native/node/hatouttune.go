@@ -18,7 +18,7 @@ import (
 // hat level check measures it (P.56 of the decoded frames, before the
 // outgoing level, see hatMeter.finish), so the result does not depend on the
 // level that is set now. The usable takes give the radio's level, and the
-// suggested outgoing level brings it to HatDefaultRefDb.
+// suggested outgoing level brings it to HatCheckTargetDb.
 //
 // While the test runs the node is on the Parrot, so the talker hears the
 // result and no network does; Cancel and Done put the previous mode back.
@@ -155,7 +155,7 @@ func hatOutLevel(v []float64) float64 {
 // hatOutResult judges a radio level against the target.
 func hatOutResult(level float64) HatOutResultInfo {
 	level = round1(level)
-	diff := round1(level - HatDefaultRefDb)
+	diff := round1(level - HatCheckTargetDb)
 	r := HatOutResultInfo{LevelDb: level, DiffDb: diff, SuggestDb: outSuggest(level), TooFar: math.Abs(diff) > HatOutFarDb}
 	dir := "quieter"
 	if diff > 0 {
@@ -175,7 +175,7 @@ func hatOutResult(level float64) HatOutResultInfo {
 // status is the test as the API shows it. Called with t.mu.
 func (t *hatOutTune) status(outDb float64) HatOutTune {
 	st := HatOutTune{State: t.state, Takes: slices.Clone(t.takes), Usable: len(t.levels), MinSpeechSec: HatMinSpeech.Seconds(),
-		TargetDb: HatDefaultRefDb, Parrot: t.parrot, Notice: t.notice, Result: t.result, Applied: t.applied, OutLevelDb: outDb}
+		TargetDb: HatCheckTargetDb, Parrot: t.parrot, Notice: t.notice, Result: t.result, Applied: t.applied, OutLevelDb: outDb}
 	if st.State == "" {
 		st.State = HatOutIdle
 	}
@@ -248,7 +248,7 @@ func (e *Engine) hatOutStale(now time.Time) bool {
 // HatOutStatus is the state of the guided test of the outgoing level.
 func (e *Engine) HatOutStatus() HatOutTune {
 	if e.hatOut == nil {
-		return HatOutTune{State: HatOutIdle, Takes: []HatOutTake{}, MinSpeechSec: HatMinSpeech.Seconds(), TargetDb: HatDefaultRefDb}
+		return HatOutTune{State: HatOutIdle, Takes: []HatOutTake{}, MinSpeechSec: HatMinSpeech.Seconds(), TargetDb: HatCheckTargetDb}
 	}
 	out := e.hatOutDb()
 	e.hatOut.mu.Lock()

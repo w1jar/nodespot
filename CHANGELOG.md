@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.2.1] - 2026-12-05
+
+### Added
+- A Target loudness setting for the hat leveler (`levelerTargetDb` in the MMDVM settings, -44 to -30 dBov in 1 dB steps, -38 by default and left out at the default). It is the level the leveler brings every network call to, and it applies live, from the next call. A higher target means more boost and harder limiting. The station memory keeps levels, not corrections, so a new target applies to every remembered station at once. The radio level check still judges your own transmissions against its fixed -38 dBov.
+- Play sample next to the Target loudness slider: the guided test's sample voice, sent to your radio as a DMR call through the hat at the current target and Radio volume (`POST` and `DELETE /api/radio/hat/sample`). It is disabled, with the reason, when the software vocoder is missing, transmit is not allowed or the slot is busy.
+- A guided Listen test for a DMR radio on an MMDVM hat: set the volume to half, listen to the sample, answer Too quiet, Comfortable or Too loud until it is comfortable, then Apply (with Undo). Too quiet raises the target loudness up to -30 dBov; Too loud lowers it to -38 dBov, then lowers the Radio volume. Network calls are held back while the sample plays.
+
+### Changed
+- The Audio page looks and works the same for a sound chip and a hat: the guided test comes first for both, with the same steps, answers, summary and wording, the sliders and switches are the same controls, and Level details in Advanced describes the hat leveler too.
+- The Radio level check card says "Check target" for its fixed -38 dBov, so it is not mistaken for the leveler's Target loudness.
+- The MANUAL explains how to use your own recording as the listening sample.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

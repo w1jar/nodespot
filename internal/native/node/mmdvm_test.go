@@ -36,13 +36,16 @@ func ip(v int) *int { return &v }
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
-		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true,
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: -38,
 		CallGapMs: 300, RadioDelayMs: 500}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
 	if got := (&MMDVMConfig{}).Resolved(); !got.Equal(want) || got.AllowTX {
 		t.Errorf("empty: %+v", got)
+	}
+	if got := (&MMDVMConfig{LevelerTargetDb: ip(-33)}).Resolved(); got.LevelerTargetDb != -33 {
+		t.Errorf("leveler target %d", got.LevelerTargetDb)
 	}
 	if got := (&MMDVMConfig{VoiceLevelDb: ip(-12)}).Resolved(); got.VoiceLevelDb != -12 {
 		t.Errorf("voice level %d", got.VoiceLevelDb)
@@ -69,6 +72,27 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	b.ResetGPIO = nil
 	if a.Equal(b) {
 		t.Error("a reset pin and none compare equal")
+	}
+}
+
+// The leveler's target loudness is not written to node.json at its default.
+func TestLevelerTargetOmittedAtDefault(t *testing.T) {
+	for _, tc := range []struct {
+		v    int
+		want string
+	}{{-38, ""}, {-35, `"levelerTargetDb":-35`}} {
+		c := &Config{Version: ConfigVersion, Station: Station{Radio: RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{LevelerTargetDb: ip(tc.v)}}}}
+		c.Normalize()
+		b, err := json.Marshal(c.Station.Radio.MMDVM)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(b), "levelerTargetDb"); got != (tc.want != "") || (tc.want != "" && !strings.Contains(string(b), tc.want)) {
+			t.Errorf("%d: %s", tc.v, b)
+		}
+		if got := c.Station.Radio.MMDVM.Resolved().LevelerTargetDb; got != tc.v {
+			t.Errorf("%d: resolved %d", tc.v, got)
+		}
 	}
 }
 
@@ -104,6 +128,10 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"voice level too low", MMDVMConfig{VoiceLevelDb: ip(-25)}, "receive level"},
 		{"voice level positive", MMDVMConfig{VoiceLevelDb: ip(3)}, "receive level"},
 		{"voice level min", MMDVMConfig{VoiceLevelDb: ip(-24)}, ""},
+		{"leveler target min", MMDVMConfig{LevelerTargetDb: ip(-44)}, ""},
+		{"leveler target max", MMDVMConfig{LevelerTargetDb: ip(-30)}, ""},
+		{"leveler target too low", MMDVMConfig{LevelerTargetDb: ip(-45)}, "target loudness"},
+		{"leveler target too high", MMDVMConfig{LevelerTargetDb: ip(-29)}, "target loudness"},
 		{"dmr hat", MMDVMConfig{HatMode: "dmr"}, ""},
 		{"ysf refused", MMDVMConfig{HatMode: "ysf"}, "not tested yet"},
 		{"nxdn refused", MMDVMConfig{HatMode: "nxdn"}, "not tested yet"},
@@ -248,6 +276,8 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 		{"preset", func(r *RadioConfig) { r.Preset = "none" }, true},
 		// The DMR receive level is applied live: no restart.
 		{"voice level", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{VoiceLevelDb: ip(-12)} }, false},
+		// So is the leveler's target loudness.
+		{"leveler target", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{LevelerTargetDb: ip(-32)} }, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
