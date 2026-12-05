@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -555,3 +556,211 @@ func TestNormalCallLogsOnce(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// guardClock is the driver's clock in the call guard tests.
+type guardClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func newGuardClock() *guardClock { return &guardClock{t: time.Now()} }
+
+func (c *guardClock) Now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *guardClock) add(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+// callOn sends a whole call (start, n voice frames, end) on slot.
+func callOn(t *testing.T, d *mmdvm.Driver, slot int, call uint64, n int) {
+	t.Helper()
+	if err := d.StartTX(network.CallHeader{Call: call, SrcID: testSrc, TG: testTG, Slot: slot}); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range testAMBE(n) {
+		if err := d.WriteVoice(network.VoiceFrame{Call: call, Data: a[:]}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.EndTX(slot); err != nil {
+		t.Fatal(err)
+	}
+}
+
+const (
+	guardFIFO   = 21
+	guardFrames = 36 // a call that nearly fills the FIFO
+)
+
+// guardHarness runs a duplex driver on a fake clock, a modem with a 21-burst
+// FIFO that never drains by itself, and sends call 1 (slot 2) at once. It
+// returns after call 1 is on the modem; the clock has not moved.
+func guardHarness(t *testing.T) (h *harness, lb *logBuf, clk *guardClock, first int) {
+	t.Helper()
+	clk = newGuardClock()
+	h, lb = startLogged(t, fake.Options{Space: guardFIFO}, func(s *mmdvm.Settings) { s.Now = clk.Now })
+	// The idle FIFO depth is known from the first status replies.
+	h.waitModem(func(fake.State) bool { return h.d.Status().Space[1] >= guardFIFO })
+	first = len(voiceCall(testAMBE(guardFrames), false))
+	if first < 15 || first > guardFIFO-2 {
+		t.Fatalf("call 1 is %d bursts", first)
+	}
+	callOn(t, h.d, 2, 1, guardFrames)
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) == first })
+	waitLog(t, lb, "mmdvm: tx done")
+	return h, lb, clk, first
+}
+
+// A call that follows another within the window waits for the previous
+// call's estimated on-air end (its write time plus the bursts still in the
+// FIFO at 60 ms each) plus the guard. Nothing is lost, the header goes out
+// first (three LC header bursts, then voice with the embedded LC), and the
+// tx done line says how long the guard held it.
+func TestCallGuardHoldsNextCall(t *testing.T) {
+	h, lb, clk, first := guardHarness(t)
+	clk.add(100 * time.Millisecond)
+	const frames = 18
+	callOn(t, h.d, 2, 2, frames)
+	second := len(voiceCall(testAMBE(frames), false))
+	h.m.Drain(2, first) // the modem has room, so only the guard holds the call
+	until := time.Duration(first)*mmdvm.BurstDuration + mmdvm.CallGuard - 100*time.Millisecond
+
+	time.Sleep(60 * time.Millisecond)
+	if n := len(h.m.Sent(2)); n != first {
+		t.Fatalf("%d bursts on the modem before the guard ended, want %d", n, first)
+	}
+	clk.add(until - time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
+	if n := len(h.m.Sent(2)); n != first {
+		t.Fatalf("%d bursts on the modem 1 ms before the guard ended, want %d", n, first)
+	}
+	if st := h.d.Status(); st.Dropped != 0 {
+		t.Errorf("%d bursts dropped", st.Dropped)
+	}
+	clk.add(2 * time.Millisecond)
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) == first+second })
+	sent := h.m.Sent(2)
+	for i := first; i < first+3; i++ {
+		st, ok := sent[i].SlotType()
+		if !ok || st.DataType != dmr.DataVoiceLCHeader {
+			t.Errorf("burst %d of call 2: slot type %+v, want a voice LC header", i-first, st)
+		}
+	}
+	lc, voice, ended := decodeBursts(sent[first+3:])
+	if lc.Src != testSrc || lc.Dst != testTG || !ended || len(voice) < frames {
+		t.Errorf("call 2 after its header: LC %+v, %d voice frames, ended %v", lc, len(voice), ended)
+	}
+	waitDone(t, lb, 2)
+	line := tailLine(lb.String(), "mmdvm: tx done")
+	if w := logInt(t, line, "waitMs"); w < int(mmdvm.CallGuard.Milliseconds()) {
+		t.Errorf("waitMs %d, want at least the guard: %s", w, line)
+	}
+	for _, f := range []string{"dropped", "naks"} {
+		if n := logInt(t, line, f); n != 0 {
+			t.Errorf("%s %d: %s", f, n, line)
+		}
+	}
+	if !strings.Contains(line, "written="+itoa(second)) || !strings.Contains(line, "bursts="+itoa(second)) {
+		t.Errorf("not every burst of call 2 was written: %s", line)
+	}
+	if w := logInt(t, firstLine(lb.String(), "mmdvm: tx done"), "waitMs"); w != 0 {
+		t.Errorf("call 1 waitMs %d", w)
+	}
+}
+
+// A call that starts after the previous one's on-air end plus the guard
+// has passed is not held.
+func TestCallGuardPassed(t *testing.T) {
+	h, lb, clk, first := guardHarness(t)
+	clk.add(time.Duration(first)*mmdvm.BurstDuration + mmdvm.CallGuard + time.Millisecond)
+	h.m.Drain(2, first)
+	callOn(t, h.d, 2, 2, 12)
+	second := len(voiceCall(testAMBE(12), false))
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) == first+second })
+	waitDone(t, lb, 2)
+	if w := logInt(t, tailLine(lb.String(), "mmdvm: tx done"), "waitMs"); w != 0 {
+		t.Errorf("waitMs %d, want 0", w)
+	}
+}
+
+// The guard is per slot: a call on the other slot is written at once.
+func TestCallGuardOtherSlot(t *testing.T) {
+	h, lb, clk, first := guardHarness(t)
+	clk.add(100 * time.Millisecond)
+	callOn(t, h.d, 1, 2, 12)
+	second := len(voiceCall(testAMBE(12), false))
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(1)) == second })
+	if n := len(h.m.Sent(2)); n != first {
+		t.Errorf("%d bursts on slot 2, want %d", n, first)
+	}
+	waitDone(t, lb, 2)
+	if w := logInt(t, tailLine(lb.String(), "mmdvm: tx done"), "waitMs"); w != 0 {
+		t.Errorf("waitMs %d, want 0", w)
+	}
+}
+
+// Bursts the full queue discards are counted on the call's tx done line.
+func TestTXDoneCountsDropped(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{Space: 1}, func(s *mmdvm.Settings) {
+		s.StallTimeout = 100 * time.Millisecond
+		s.QueueLen = 10
+	})
+	writeCall(t, h.d, 1, 30, 0)
+	waitLog(t, lb, "mmdvm: tx done")
+	line := tailLine(lb.String(), "mmdvm: tx done")
+	d := logInt(t, line, "dropped")
+	if d == 0 || uint64(d) != h.d.Status().Dropped || !strings.Contains(line, "bursts=10 ") {
+		t.Errorf("dropped %d (status %d): %s", d, h.d.Status().Dropped, line)
+	}
+}
+
+// waitDone waits for n tx done lines.
+func waitDone(t *testing.T, lb *logBuf, n int) {
+	t.Helper()
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+		if strings.Count(lb.String(), "mmdvm: tx done") >= n {
+			return
+		}
+	}
+	t.Fatalf("fewer than %d tx done lines:\n%s", n, lb.String())
+}
+
+func tailLine(log, sub string) string {
+	var out string
+	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, sub) {
+			out = l
+		}
+	}
+	return out
+}
+
+func firstLine(log, sub string) string {
+	for _, l := range strings.Split(log, "\n") {
+		if strings.Contains(l, sub) {
+			return l
+		}
+	}
+	return ""
+}
+
+// logInt is the integer value of key=N in a log line.
+func logInt(t *testing.T, line, key string) int {
+	t.Helper()
+	_, rest, ok := strings.Cut(line, " "+key+"=")
+	if !ok {
+		t.Fatalf("no %s in %q", key, line)
+	}
+	v, _, _ := strings.Cut(rest, " ")
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		t.Fatalf("%s=%q in %q", key, v, line)
+	}
+	return n
+}

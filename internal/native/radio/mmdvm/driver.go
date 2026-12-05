@@ -41,6 +41,18 @@ const (
 	DefaultSimplexSlot = 2
 )
 
+// Network calls on one slot are kept apart on the air (see Driver).
+const (
+	// BurstDuration is one DMR burst on the air.
+	BurstDuration = 60 * time.Millisecond
+	// CallGuard is the quiet time wanted between the on-air end of one call
+	// and the first burst of the next on the same slot. A radio still in the
+	// previous call's tail ignores a new header and shows nothing, so a call
+	// that follows another waits for the previous one's estimated on-air end
+	// plus this. It matches the node's rf.NoticeGuard.
+	CallGuard = 1 * time.Second
+)
+
 // Errors from the transmit methods.
 var (
 	ErrTXInhibited = errors.New("mmdvm: transmit is not allowed")
@@ -133,6 +145,10 @@ type Settings struct {
 	RXTimeout   time.Duration // a received call with no burst this long ends
 	QueueLen    int
 
+	// Now is the clock of the transmit path (default time.Now); tests set
+	// it to control the guard between calls.
+	Now func() time.Time
+
 	Logger *slog.Logger
 }
 
@@ -153,6 +169,9 @@ func (s *Settings) defaults() {
 	def(&s.TXTimeout, DefaultTXTimeout)
 	def(&s.ReopenDelay, DefaultReopenDelay)
 	def(&s.RXTimeout, DefaultRXTimeout)
+	if s.Now == nil {
+		s.Now = time.Now
+	}
 	if s.VersionAttempts <= 0 {
 		s.VersionAttempts = DefaultVersionAttempts
 	}
@@ -211,6 +230,14 @@ func (s *Settings) defaults() {
 // above 1, counting it down per burst. A status reply resets the count to
 // the reported space less the bursts written after its GET_STATUS went out,
 // which the reply cannot include yet.
+//
+// A call that follows another on the same slot is held in the queue until
+// the previous call's estimated on-air end plus CallGuard. The modem's FIFO
+// holds up to about 21 bursts (1.3 s), so the previous call is still on the
+// air that long after its terminator was written; the end is the write time
+// plus the bursts still in the FIFO (its depth, the largest free space the
+// modem reported, less the free space now) times BurstDuration. The wait is
+// at most about 2.3 s (about 40 bursts), which the slot's queue holds.
 type Driver struct {
 	s      Settings
 	log    *slog.Logger
@@ -228,8 +255,11 @@ type Driver struct {
 	open     bool
 	proto    int
 	space    [2]int
-	written  [2]uint64   // bursts written per slot, this session
-	polls    [][2]uint64 // written at each GET_STATUS still unanswered
+	depth    [2]int       // the largest free space reported: the idle FIFO depth
+	airEnd   [2]time.Time // estimated on-air end of the last call written (zero: none)
+	lastStat [2]*txStat   // the call of the last burst written to the slot
+	written  [2]uint64    // bursts written per slot, this session
+	polls    [][2]uint64  // written at each GET_STATUS still unanswered
 	tx       [2]txSlot
 	slotAb   [2]bool // DMR_ABORT for this slot is due
 	started  bool    // duplex downlink on
@@ -308,6 +338,10 @@ type txStat struct {
 	private  bool
 	start    time.Time
 	last     time.Time // the last burst written
+	holdFrom time.Time // the first burst was first held by the guard
+	waitMs   int64     // how long the guard delayed the first burst
+	dropped  int       // bursts queueLocked discarded, the queue being full
+	naks     int       // modem NAKs while the call's bursts were written
 	bursts   int       // queued, headers and terminator included
 	written  int       // sent to the modem
 	minSpace int
@@ -474,7 +508,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.queueLocked(i, t.stat, t.tx.End())
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
-	t.call, t.cut, t.capped, t.start = h.Call, false, false, time.Now()
+	t.call, t.cut, t.capped, t.start = h.Call, false, false, d.s.Now()
 	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
@@ -600,6 +634,7 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 	had := len(t.queue) > 0 || t.tx != nil
 	d.dropSlotLocked(i, reason)
 	*t = txSlot{}
+	d.airEnd[i] = time.Time{} // the modem's FIFO for the slot is emptied
 	if had && d.open && !d.s.DetectOnly {
 		d.slotAb[i] = d.duplex
 		d.queueLocked(i, nil, end)
@@ -640,7 +675,7 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 	}
 	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
 		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
-		"min_space", space, "reason", st.reason)
+		"min_space", space, "waitMs", st.waitMs, "dropped", st.dropped, "naks", st.naks, "reason", st.reason)
 }
 
 // Abort drops every queued burst and stops the transmitter: DMR_ABORT for
@@ -652,6 +687,7 @@ func (d *Driver) Abort() {
 		d.tx[i] = txSlot{}
 	}
 	d.slotAb = [2]bool{}
+	d.airEnd = [2]time.Time{}
 	d.hq, d.hatCall = nil, 0
 	d.abort = d.open && !d.s.DetectOnly
 	d.mu.Unlock()
@@ -677,10 +713,13 @@ func (d *Driver) queueLocked(i int, st *txStat, fs []dmr.TXFrame) {
 	for _, f := range fs {
 		if len(t.queue) >= d.s.QueueLen {
 			d.st.Dropped++
+			if st != nil {
+				st.dropped++
+			}
 			continue
 		}
 		if len(t.queue) == 0 {
-			t.since = time.Now()
+			t.since = d.s.Now()
 		}
 		t.queue = append(t.queue, f.Burst)
 		t.own = append(t.own, st)
@@ -777,6 +816,9 @@ func (d *Driver) session(ctx context.Context) error {
 		d.open, d.started, d.abort, d.wake = false, false, false, false
 		d.slotAb = [2]bool{}
 		d.space = [2]int{}
+		d.depth = [2]int{}
+		d.airEnd = [2]time.Time{}
+		d.lastStat = [2]*txStat{}
 		d.written = [2]uint64{}
 		d.polls = nil
 		for i := range d.tx {
@@ -1040,7 +1082,7 @@ func (d *Driver) await(ctx context.Context, frames <-chan Frame, rdErr <-chan er
 			case CmdACK, CmdNAK:
 				if acked, err := ParseAck(f); acked == cmd {
 					if err != nil {
-						d.countNAK(err)
+						d.countNAK(cmd, err)
 					}
 					return f, err
 				}
@@ -1061,10 +1103,28 @@ func sleepCtx(ctx context.Context, dur time.Duration) error {
 	}
 }
 
-func (d *Driver) countNAK(err error) {
+// countNAK counts a NAK of command cmd. For the "tx done" naks field, the NAK
+// of a DMR_DATA frame goes to the call whose burst was last written to that
+// slot. A NAK of any other command (the modem's reply does not say which
+// call it was for) goes to every call being built or still being written. The
+// reply can arrive after the call's line was logged, and then it only counts
+// in the totals, so naks is a lower bound.
+func (d *Driver) countNAK(cmd byte, err error) {
 	d.mu.Lock()
 	d.st.NAKs++
 	d.st.Error = err.Error()
+	switch cmd {
+	case CmdDMRData1, CmdDMRData2:
+		if st := d.lastStat[(cmd-CmdDMRData1)/2]; st != nil && !st.logged {
+			st.naks++
+		}
+	default:
+		for i := range d.tx {
+			if st := d.tx[i].stat; st != nil && !st.logged {
+				st.naks++
+			}
+		}
+	}
 	d.mu.Unlock()
 }
 
@@ -1086,6 +1146,7 @@ func (d *Driver) onFrame(f Frame) {
 			since = d.polls[0]
 			d.polls = d.polls[1:]
 		}
+		d.depth[0], d.depth[1] = max(d.depth[0], s.DMRSpace1), max(d.depth[1], s.DMRSpace2)
 		d.space = [2]int{s.DMRSpace1 - int(d.written[0]-since[0]), s.DMRSpace2 - int(d.written[1]-since[1])}
 		if d.hat != nil {
 			d.space[1] = d.hat.space(s) - int(d.written[1]-since[1])
@@ -1115,10 +1176,10 @@ func (d *Driver) onFrame(f Frame) {
 		d.serialIn(f.Payload)
 	case CmdACK:
 	case CmdNAK:
-		_, err := ParseAck(f)
+		cmd, err := ParseAck(f)
 		if err != nil {
 			d.log.Debug("mmdvm: NAK", "err", err)
-			d.countNAK(err)
+			d.countNAK(cmd, err)
 		}
 	default:
 		d.log.Debug("mmdvm: unexpected frame", "frame", f.String())
@@ -1128,8 +1189,8 @@ func (d *Driver) onFrame(f Frame) {
 // playout sends the abort sequence, starts or stops the duplex downlink and
 // writes queued bursts as the modem's free space allows.
 func (d *Driver) playout(w *writer) error {
-	now := time.Now()
-	d.checkRXTimeout(now)
+	d.checkRXTimeout(time.Now())
+	now := d.s.Now()
 
 	var out [][]byte
 	d.mu.Lock()
@@ -1137,6 +1198,7 @@ func (d *Driver) playout(w *writer) error {
 	if d.abort {
 		d.abort = false
 		d.slotAb = [2]bool{}
+		d.airEnd = [2]time.Time{}
 		for i := range d.tx {
 			d.dropSlotLocked(i, "aborted")
 			d.tx[i] = txSlot{}
@@ -1196,6 +1258,20 @@ func (d *Driver) playout(w *writer) error {
 		if st := t.own[0]; st != nil && (!st.seen || d.space[i] < st.minSpace) {
 			st.minSpace, st.seen = d.space[i], true
 		}
+		if st := t.own[0]; st != nil && st.written == 0 && !d.airEnd[i].IsZero() {
+			// The first burst of a call that follows another on the slot:
+			// hold it until the previous call has been off the air for
+			// CallGuard. Everything behind it waits too, nothing is dropped.
+			if until := d.airEnd[i].Add(CallGuard); now.Before(until) {
+				if st.holdFrom.IsZero() {
+					st.holdFrom = now
+				}
+				// The wait is not a stall, and the modem stays keyed.
+				t.since, d.lastAct = now, now
+				continue
+			}
+			d.airEnd[i] = time.Time{}
+		}
 		if d.space[i] <= 1 {
 			continue
 		}
@@ -1207,8 +1283,18 @@ func (d *Driver) playout(w *writer) error {
 		out = append(out, DMRData(i+1, 0, &b))
 		d.lastAct = now
 		if st != nil {
+			d.lastStat[i] = st
+			if st.written == 0 && !st.holdFrom.IsZero() {
+				st.waitMs = now.Sub(st.holdFrom).Milliseconds()
+			}
 			st.written++
 			st.last = now
+			if st.closed && st.written == st.bursts {
+				// The terminator is out; the FIFO still holds the bursts
+				// the modem has not sent (depth less free space).
+				fifo := max(d.depth[i]-d.space[i], 0)
+				d.airEnd[i] = now.Add(time.Duration(fifo) * BurstDuration)
+			}
 			if st.closed {
 				d.finishStatLocked(st, st.reason, false)
 			}
