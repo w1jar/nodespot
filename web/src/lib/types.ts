@@ -118,8 +118,6 @@ export interface HatLevel {
   ownDb?: number; outSuggestDb?: number;
   /** The leveler remembers each station's level (mmdvm.levelerMemoryOn) and how many stations it remembers now. Absent on an older node. */
   memoryOn?: boolean; memoryStations?: number;
-  /** The leveler holds a new station's call while its level is decoded (mmdvm.levelerHoldOn). Absent on an older node (on). */
-  holdOn?: boolean;
   okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
   /** EXPERIMENTAL: the last 10 calls of other stations, newest first, and the gap statistics. Absent on an older node. */
   others?: HatOther[]; gapStats?: HatGapSummary;
@@ -399,8 +397,6 @@ export interface MMDVMConfig {
   levelerOn?: boolean;
   /** The leveler remembers each station's level and levels a known station from its first frame (unset: on; false turns it off). Applied live, from the next call. */
   levelerMemoryOn?: boolean;
-  /** The leveler holds a new station's call (up to 1.5 s) while it decodes the call's level (unset: on; false never holds: a new station starts at 0 dB). Applied live, from the next call. */
-  levelerHoldOn?: boolean;
   /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
   outLevelDb?: number;
   /** Saves every network call the leveler meters, for the level review (unset: off). The recordings stay on the node. */

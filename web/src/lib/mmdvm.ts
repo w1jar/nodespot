@@ -63,8 +63,6 @@ export interface MMDVMForm {
   levelerOn: boolean;
   /** The leveler's station memory (set on the same card; the form keeps it). */
   levelerMemoryOn: boolean;
-  /** Holding a new station's call while its level is decoded (set on the same card; the form keeps it). */
-  levelerHoldOn: boolean;
   /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
   outLevelDb: number;
   /** The call recorder for the level review (set on the Audio tab; the form keeps it). */
@@ -84,7 +82,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
-    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerHoldOn: c?.levelerHoldOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
+    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
     recordCalls: !!c?.recordCalls, recordMaxMb: c?.recordMaxMb ?? RECORD_MAX_MB_DEFAULT, recordDays: c?.recordDays ?? RECORD_DAYS_DEFAULT,
   };
 }
@@ -164,7 +162,6 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
   if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
   if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
-  if (!f.levelerHoldOn) c.levelerHoldOn = false;
   if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
   if (f.recordCalls) c.recordCalls = true;
   if (f.recordMaxMb !== RECORD_MAX_MB_DEFAULT) c.recordMaxMb = f.recordMaxMb;
@@ -250,17 +247,6 @@ export function withLevelerMemory(c: MMDVMConfig | undefined, on: boolean): MMDV
 /** The station to save for the station memory on or off: the station as stored, with only radio.mmdvm.levelerMemoryOn changed. */
 export function levelerMemoryBody(st: Station, on: boolean): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withLevelerMemory(st.radio.mmdvm, on) } };
-}
-
-/** The stored modem settings with only the new-station hold changed: on (the default) leaves the field out, off stores false. */
-export function withLevelerHold(c: MMDVMConfig | undefined, on: boolean): MMDVMConfig {
-  const { levelerHoldOn: _old, ...rest } = c ?? {};
-  return on ? rest : { ...rest, levelerHoldOn: false };
-}
-
-/** The station to save for the new-station hold on or off: the station as stored, with only radio.mmdvm.levelerHoldOn changed. */
-export function levelerHoldBody(st: Station, on: boolean): Station {
-  return { ...st, radio: { ...st.radio, mmdvm: withLevelerHold(st.radio.mmdvm, on) } };
 }
 
 /** The status line of the modem card. */

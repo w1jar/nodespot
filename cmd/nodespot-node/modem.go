@@ -64,18 +64,11 @@ type modemRunner struct {
 	wg sync.WaitGroup
 }
 
-func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, look node.Lookup, log *slog.Logger) *modemRunner {
+func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log *slog.Logger) *modemRunner {
 	log = log.With("radio", "mmdvm")
 	adv := cfg.Station.Advanced
 	ms := modemSettings(m, log)
 	ms.TXTimeout = adv.TxTimeout() + node.ModemTXTimeoutMargin
-	if look != nil {
-		// The tx done log line names the caller from the radioid.net list.
-		ms.Caller = func(id uint32) string {
-			p, _ := look(id, "")
-			return p.Callsign
-		}
-	}
 	d := mmdvm.New(ms)
 	codec := network.CodecAMBE
 	if m.HatMode == node.HatP25 {

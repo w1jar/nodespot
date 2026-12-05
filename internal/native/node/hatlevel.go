@@ -363,12 +363,9 @@ type HatLevel struct {
 	OutLevelDb float64 `json:"outLevelDb"`
 	// MemoryOn is whether the leveler remembers each station's level
 	// (mmdvm.levelerMemoryOn), and MemoryStations how many it remembers now.
-	MemoryOn       bool `json:"memoryOn"`
-	MemoryStations int  `json:"memoryStations"`
-	// HoldOn is whether a new station's call is held while its level is
-	// decoded (mmdvm.levelerHoldOn).
-	HoldOn bool    `json:"holdOn"`
-	OKDb   float64 `json:"okDb"`
+	MemoryOn       bool    `json:"memoryOn"`
+	MemoryStations int     `json:"memoryStations"`
+	OKDb           float64 `json:"okDb"`
 	// MinSpeechSec is the speech a transmission needs to be judged.
 	MinSpeechSec float64 `json:"minSpeechSec"`
 	// Vocoder is "ok" once a frame was decoded, "down" while the software
@@ -503,7 +500,6 @@ type hatMeter struct {
 	lvlOn   bool                // the leveler is on
 	outDb   float64             // the outgoing level, dB (shown only)
 	memOn   bool                // the leveler remembers stations
-	holdOn  bool                // a new station is held while its level is decoded
 	mem     *hatMemory          // the stations' remembered levels
 	ownCall string              // the station's own callsign (StationCall), "" unset
 	ownNXDN uint32              // the station's own NXDN ID, 0 unset
@@ -526,7 +522,7 @@ type hatMeter struct {
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax),
-		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), holdOn: true,
+		fol: map[int]*hatFollow{}, par: DefaultLevelParams(),
 		rec: newHatRecorder(e.o.StateDir, e.log), rev: newReviewer()}
 }
 
@@ -965,13 +961,6 @@ func (m *hatMeter) setMemory(on bool) {
 	m.mu.Unlock()
 }
 
-// setHold turns the new-station hold on or off. It applies from the next call.
-func (m *hatMeter) setHold(on bool) {
-	m.mu.Lock()
-	m.holdOn = on
-	m.mu.Unlock()
-}
-
 // forget empties the station memory and returns how many stations it held.
 func (m *hatMeter) forget() int {
 	m.mu.Lock()
@@ -1021,8 +1010,6 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 		b.Known, b.Db = true, m.par.desired(lv)
 	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load() || m.par.holdMax() <= 0:
 		f.start = StartFallback
-	case !m.holdOn:
-		f.start = StartOpen // never held: it starts at 0 dB and the follower takes it from there
 	default:
 		b.Hold = true
 	}
@@ -1224,12 +1211,12 @@ func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
 	all, voc, refs, others, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others), m.lvlOn
 	outDb := m.outDb
-	memOn, memN, holdOn := m.memOn, m.mem.len(), m.holdOn
+	memOn, memN := m.memOn, m.mem.len()
 	m.mu.Unlock()
 	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb := HatDefaultRefDb
 	othersDb, calls := othersMedian(refs)
-	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN, HoldOn: holdOn,
+	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
 		Recorder: m.rec.status(),
 		Vocoder:  voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
@@ -1288,7 +1275,6 @@ func (e *Engine) initHatMeter() {
 	e.hatOut = &hatOutTune{}
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
-	e.hatLvl.holdOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerHoldOn
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
 	mc := e.cfg.Station.Radio.MMDVM.Resolved()
 	e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)

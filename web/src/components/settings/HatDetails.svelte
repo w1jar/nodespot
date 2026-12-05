@@ -2,10 +2,10 @@
   // The auto-leveler's details on the Audio tab, folded under the box for DMR, YSF and NXDN: whether it remembers each station's level
   // (and forgetting them), where your own calls stand (calibration), and the last calls of other stations. The switch is saved on its
   // own, over the station as stored now, and applies from the next call.
-  import { HAT_EXPERIMENT_NOTE, HAT_HOLD_HELP, HAT_HOLD_LABEL, HAT_MEMORY_HELP, HAT_MEMORY_LABEL, HAT_OTHERS_TITLE, framesText, gapSummaryText, leveledText, medianGapText, memoryText, otherWho, ownText } from '../../lib/hatlevel';
+  import { HAT_EXPERIMENT_NOTE, HAT_MEMORY_HELP, HAT_MEMORY_LABEL, HAT_OTHERS_TITLE, framesText, gapSummaryText, leveledText, medianGapText, memoryText, otherWho, ownText } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import { api } from '../../lib/api';
-  import { levelerHoldBody, levelerMemoryBody, recorderBody } from '../../lib/mmdvm';
+  import { levelerMemoryBody, recorderBody } from '../../lib/mmdvm';
   import { REC_DAYS_LABEL, REC_DAYS_MAX, REC_DAYS_MIN, REC_HELP, REC_LABEL, REC_MAX_LABEL, REC_MAX_MAX, REC_MAX_MIN, clampRecord, recorderText } from '../../lib/levelreview';
   import { stationBody } from '../../lib/station';
   import { refreshNode } from '../../lib/store.svelte';
@@ -21,14 +21,6 @@
       await api.saveStation(stationBody(levelerMemoryBody(await api.station(), on), false));
       await refreshNode(); onchange?.(); toast(on ? 'Remembering stations' : 'Not remembering stations');
     } catch (e) { toastError(e); box.checked = hat.memoryOn ?? true; } finally { busy = false; }
-  }
-  async function toggleHold(ev: Event) {
-    const box = ev.currentTarget as HTMLInputElement, on = box.checked;
-    busy = true;
-    try {
-      await api.saveStation(stationBody(levelerHoldBody(await api.station(), on), false));
-      await refreshNode(); onchange?.(); toast(on ? 'Holding new stations' : 'Not holding new stations');
-    } catch (e) { toastError(e); box.checked = hat.holdOn ?? true; } finally { busy = false; }
   }
   async function forget() {
     busy = true;
@@ -62,10 +54,6 @@
       <button type="button" class="rounded border border-line px-2 py-0.5 text-text disabled:opacity-50" disabled={busy || !hat.memoryStations} onclick={forget} data-testid="hat-memory-clear">Forget</button>
     </div>
     <p class="text-xs text-muted">{HAT_MEMORY_HELP}</p>
-  </div>
-  <div class="space-y-1 border-t border-line pt-2">
-    <label class="flex items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" checked={hat.holdOn ?? true} disabled={busy || !hat.levelerOn} onchange={toggleHold} data-testid="hat-hold-toggle" />{HAT_HOLD_LABEL}</label>
-    <p class="text-xs text-muted">{HAT_HOLD_HELP}</p>
   </div>
   {#if rec?.available}
     <div class="space-y-1 border-t border-line pt-2" data-testid="hat-recorder">

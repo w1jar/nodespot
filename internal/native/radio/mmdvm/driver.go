@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -30,12 +29,7 @@ const (
 	DefaultVersionRetry    = 1500 * time.Millisecond
 	DefaultReplyTimeout    = 300 * time.Millisecond // 30 reads of 10 ms
 	DefaultPlayout         = 10 * time.Millisecond
-	// DefaultTXHang is how long the duplex hat stays keyed after the last
-	// activity. On a busy net the calls follow each other within seconds, and
-	// a radio misses a call that starts just after the hat unkeys (it shows
-	// no caller and no receive light), so the hat stays keyed between overs.
-	// It governs the duplex downlink only; a simplex hat is not keyed this way.
-	DefaultTXHang = 10 * time.Second
+	DefaultTXHang          = 4 * time.Second
 	// StallTimeout is how long a slot may hold queued bursts without the
 	// modem taking one before its transmission is dropped; with TXHang it
 	// also bounds a transmission left open with nothing to send.
@@ -45,25 +39,6 @@ const (
 	DefaultRXTimeout   = 500 * time.Millisecond
 	DefaultQueueLen    = 100 // bursts per slot, 6 s of voice
 	DefaultSimplexSlot = 2
-)
-
-// Network calls on one slot are kept apart on the air (see Driver).
-const (
-	// BurstDuration is one DMR burst on the air.
-	BurstDuration = 60 * time.Millisecond
-	// CallGuard is the quiet time wanted between the on-air end of one call
-	// and the first burst of the next on the same slot. A radio still in the
-	// previous call's tail ignores a new header and shows nothing, so a call
-	// that follows another waits for the previous one's estimated on-air end
-	// plus this. It matches the node's rf.NoticeGuard.
-	CallGuard = 1 * time.Second
-	// MaxLead is how far ahead of the on-air position (the burst being sent
-	// now) the driver writes a slot: 6 bursts, 360 ms. Bursts that would go
-	// further ahead stay in the node's queue and are written as the ones
-	// before them go on the air, so a burst of frames queued at once (a held
-	// call let go) never fills the modem's FIFO; the call just plays that
-	// much later. Nothing is dropped.
-	MaxLead = 6 * BurstDuration
 )
 
 // Errors from the transmit methods.
@@ -158,19 +133,6 @@ type Settings struct {
 	RXTimeout   time.Duration // a received call with no burst this long ends
 	QueueLen    int
 
-	// Caller resolves a DMR ID to its callsign for the "tx done" log line
-	// (nil: only a callsign the network sent is shown). It must answer from
-	// memory and never block.
-	Caller func(id uint32) string
-
-	// MaxLead is the furthest ahead of real time a slot is written (default
-	// the constant MaxLead; negative: no limit).
-	MaxLead time.Duration
-
-	// Now is the clock of the transmit path (default time.Now); tests set
-	// it to control the guard between calls.
-	Now func() time.Time
-
 	Logger *slog.Logger
 }
 
@@ -191,12 +153,6 @@ func (s *Settings) defaults() {
 	def(&s.TXTimeout, DefaultTXTimeout)
 	def(&s.ReopenDelay, DefaultReopenDelay)
 	def(&s.RXTimeout, DefaultRXTimeout)
-	if s.MaxLead == 0 {
-		s.MaxLead = MaxLead
-	}
-	if s.Now == nil {
-		s.Now = time.Now
-	}
 	if s.VersionAttempts <= 0 {
 		s.VersionAttempts = DefaultVersionAttempts
 	}
@@ -255,14 +211,6 @@ func (s *Settings) defaults() {
 // above 1, counting it down per burst. A status reply resets the count to
 // the reported space less the bursts written after its GET_STATUS went out,
 // which the reply cannot include yet.
-//
-// A call that follows another on the same slot is held in the queue until
-// the previous call's estimated on-air end plus CallGuard. The modem's FIFO
-// holds up to about 21 bursts (1.3 s), so the previous call is still on the
-// air that long after its terminator was written; the end is the write time
-// plus the bursts still in the FIFO (its depth, the largest free space the
-// modem reported, less the free space now) times BurstDuration. The wait is
-// at most about 2.3 s (about 40 bursts), which the slot's queue holds.
 type Driver struct {
 	s      Settings
 	log    *slog.Logger
@@ -280,13 +228,8 @@ type Driver struct {
 	open     bool
 	proto    int
 	space    [2]int
-	depth    [2]int       // the largest free space reported: the idle FIFO depth
-	airEnd   [2]time.Time // estimated on-air end of the last call written (zero: none)
-	fifoEnd  [2]time.Time // when the bursts written to the slot so far have all gone on the air
-	txOff    time.Time    // when the duplex hat was last unkeyed (zero: not this session)
-	lastStat [2]*txStat   // the call of the last burst written to the slot
-	written  [2]uint64    // bursts written per slot, this session
-	polls    [][2]uint64  // written at each GET_STATUS still unanswered
+	written  [2]uint64   // bursts written per slot, this session
+	polls    [][2]uint64 // written at each GET_STATUS still unanswered
 	tx       [2]txSlot
 	slotAb   [2]bool // DMR_ABORT for this slot is due
 	started  bool    // duplex downlink on
@@ -363,13 +306,8 @@ type txStat struct {
 	slot     int
 	src, dst uint32
 	private  bool
-	call     string // the caller's callsign, cleaned
 	start    time.Time
 	last     time.Time // the last burst written
-	holdFrom time.Time // the first burst was first held by the guard
-	waitMs   int64     // how long the guard delayed the first burst
-	dropped  int       // bursts queueLocked discarded, the queue being full
-	naks     int       // modem NAKs while the call's bursts were written
 	bursts   int       // queued, headers and terminator included
 	written  int       // sent to the modem
 	minSpace int
@@ -510,7 +448,6 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	if !ok {
 		return ErrBadSlot
 	}
-	call := d.callsign(h)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.open {
@@ -537,8 +474,8 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.queueLocked(i, t.stat, t.tx.End())
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
-	t.call, t.cut, t.capped, t.start = h.Call, false, false, d.s.Now()
-	t.stat = &txStat{slot: i, src: h.SrcID, call: call, dst: h.TG, private: h.Private, start: t.start}
+	t.call, t.cut, t.capped, t.start = h.Call, false, false, time.Now()
+	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	// One adjuster per call carries the receive level and any per-frame
@@ -663,8 +600,6 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 	had := len(t.queue) > 0 || t.tx != nil
 	d.dropSlotLocked(i, reason)
 	*t = txSlot{}
-	d.airEnd[i] = time.Time{} // the modem's FIFO for the slot is emptied
-	d.fifoEnd[i] = time.Time{}
 	if had && d.open && !d.s.DetectOnly {
 		d.slotAb[i] = d.duplex
 		d.queueLocked(i, nil, end)
@@ -703,14 +638,9 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 	if st.seen {
 		space = st.minSpace
 	}
-	args := []any{"slot", d.slotNumber(st.slot), "src", st.src}
-	if st.call != "" {
-		args = append(args, "call", st.call)
-	}
-	args = append(args, "dst", st.dst,
+	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
 		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
-		"min_space", space, "waitMs", st.waitMs, "dropped", st.dropped, "naks", st.naks, "reason", st.reason)
-	d.log.Info("mmdvm: tx done", args...)
+		"min_space", space, "reason", st.reason)
 }
 
 // Abort drops every queued burst and stops the transmitter: DMR_ABORT for
@@ -722,7 +652,6 @@ func (d *Driver) Abort() {
 		d.tx[i] = txSlot{}
 	}
 	d.slotAb = [2]bool{}
-	d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
 	d.hq, d.hatCall = nil, 0
 	d.abort = d.open && !d.s.DetectOnly
 	d.mu.Unlock()
@@ -748,13 +677,10 @@ func (d *Driver) queueLocked(i int, st *txStat, fs []dmr.TXFrame) {
 	for _, f := range fs {
 		if len(t.queue) >= d.s.QueueLen {
 			d.st.Dropped++
-			if st != nil {
-				st.dropped++
-			}
 			continue
 		}
 		if len(t.queue) == 0 {
-			t.since = d.s.Now()
+			t.since = time.Now()
 		}
 		t.queue = append(t.queue, f.Burst)
 		t.own = append(t.own, st)
@@ -851,10 +777,6 @@ func (d *Driver) session(ctx context.Context) error {
 		d.open, d.started, d.abort, d.wake = false, false, false, false
 		d.slotAb = [2]bool{}
 		d.space = [2]int{}
-		d.depth = [2]int{}
-		d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
-		d.txOff = time.Time{}
-		d.lastStat = [2]*txStat{}
 		d.written = [2]uint64{}
 		d.polls = nil
 		for i := range d.tx {
@@ -1118,7 +1040,7 @@ func (d *Driver) await(ctx context.Context, frames <-chan Frame, rdErr <-chan er
 			case CmdACK, CmdNAK:
 				if acked, err := ParseAck(f); acked == cmd {
 					if err != nil {
-						d.countNAK(cmd, err)
+						d.countNAK(err)
 					}
 					return f, err
 				}
@@ -1139,28 +1061,10 @@ func sleepCtx(ctx context.Context, dur time.Duration) error {
 	}
 }
 
-// countNAK counts a NAK of command cmd. For the "tx done" naks field, the NAK
-// of a DMR_DATA frame goes to the call whose burst was last written to that
-// slot. A NAK of any other command (the modem's reply does not say which
-// call it was for) goes to every call being built or still being written. The
-// reply can arrive after the call's line was logged, and then it only counts
-// in the totals, so naks is a lower bound.
-func (d *Driver) countNAK(cmd byte, err error) {
+func (d *Driver) countNAK(err error) {
 	d.mu.Lock()
 	d.st.NAKs++
 	d.st.Error = err.Error()
-	switch cmd {
-	case CmdDMRData1, CmdDMRData2:
-		if st := d.lastStat[(cmd-CmdDMRData1)/2]; st != nil && !st.logged {
-			st.naks++
-		}
-	default:
-		for i := range d.tx {
-			if st := d.tx[i].stat; st != nil && !st.logged {
-				st.naks++
-			}
-		}
-	}
 	d.mu.Unlock()
 }
 
@@ -1182,7 +1086,6 @@ func (d *Driver) onFrame(f Frame) {
 			since = d.polls[0]
 			d.polls = d.polls[1:]
 		}
-		d.depth[0], d.depth[1] = max(d.depth[0], s.DMRSpace1), max(d.depth[1], s.DMRSpace2)
 		d.space = [2]int{s.DMRSpace1 - int(d.written[0]-since[0]), s.DMRSpace2 - int(d.written[1]-since[1])}
 		if d.hat != nil {
 			d.space[1] = d.hat.space(s) - int(d.written[1]-since[1])
@@ -1212,10 +1115,10 @@ func (d *Driver) onFrame(f Frame) {
 		d.serialIn(f.Payload)
 	case CmdACK:
 	case CmdNAK:
-		cmd, err := ParseAck(f)
+		_, err := ParseAck(f)
 		if err != nil {
 			d.log.Debug("mmdvm: NAK", "err", err)
-			d.countNAK(cmd, err)
+			d.countNAK(err)
 		}
 	default:
 		d.log.Debug("mmdvm: unexpected frame", "frame", f.String())
@@ -1225,8 +1128,8 @@ func (d *Driver) onFrame(f Frame) {
 // playout sends the abort sequence, starts or stops the duplex downlink and
 // writes queued bursts as the modem's free space allows.
 func (d *Driver) playout(w *writer) error {
-	d.checkRXTimeout(time.Now())
-	now := d.s.Now()
+	now := time.Now()
+	d.checkRXTimeout(now)
 
 	var out [][]byte
 	d.mu.Lock()
@@ -1234,7 +1137,6 @@ func (d *Driver) playout(w *writer) error {
 	if d.abort {
 		d.abort = false
 		d.slotAb = [2]bool{}
-		d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
 		for i := range d.tx {
 			d.dropSlotLocked(i, "aborted")
 			d.tx[i] = txSlot{}
@@ -1243,7 +1145,6 @@ func (d *Driver) playout(w *writer) error {
 			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
 			if d.started {
 				d.log.Info("mmdvm: duplex tx off", "reason", "abort")
-				d.txOff = now
 			}
 		}
 		out = append(out, SetMode(ModeIdle))
@@ -1295,39 +1196,7 @@ func (d *Driver) playout(w *writer) error {
 		if st := t.own[0]; st != nil && (!st.seen || d.space[i] < st.minSpace) {
 			st.minSpace, st.seen = d.space[i], true
 		}
-		if st := t.own[0]; st != nil && st.written == 0 {
-			// The first burst of a call: hold it until the previous call on
-			// the slot has been off the air for CallGuard, and until the hat
-			// has been unkeyed for CallGuard (a radio misses a call that
-			// starts just after an unkey). Everything behind it waits too,
-			// nothing is dropped. The hat is keyed above at once, so the
-			// carrier is up before the header.
-			var until time.Time
-			if !d.airEnd[i].IsZero() {
-				until = d.airEnd[i].Add(CallGuard)
-			}
-			if !d.txOff.IsZero() {
-				if u := d.txOff.Add(CallGuard); u.After(until) {
-					until = u
-				}
-			}
-			if now.Before(until) {
-				if st.holdFrom.IsZero() {
-					st.holdFrom = now
-				}
-				// The wait is not a stall, and the modem stays keyed.
-				t.since, d.lastAct = now, now
-				continue
-			}
-			d.airEnd[i] = time.Time{}
-		}
 		if d.space[i] <= 1 {
-			continue
-		}
-		if d.s.MaxLead > 0 && d.fifoEnd[i].Sub(now)+BurstDuration > d.s.MaxLead {
-			// Written far enough ahead: the rest waits in the queue until
-			// the bursts before it have gone on the air. Not a stall.
-			t.since, d.lastAct = now, now
 			continue
 		}
 		b, st := t.queue[0], t.own[0]
@@ -1335,22 +1204,11 @@ func (d *Driver) playout(w *writer) error {
 		t.since = now
 		d.space[i]--
 		d.written[i]++
-		d.fifoEnd[i] = later(d.fifoEnd[i], now).Add(BurstDuration)
 		out = append(out, DMRData(i+1, 0, &b))
 		d.lastAct = now
 		if st != nil {
-			d.lastStat[i] = st
-			if st.written == 0 && !st.holdFrom.IsZero() {
-				st.waitMs = now.Sub(st.holdFrom).Milliseconds()
-			}
 			st.written++
 			st.last = now
-			if st.closed && st.written == st.bursts {
-				// The terminator is out; the FIFO still holds the bursts
-				// the modem has not sent (depth less free space).
-				fifo := max(d.depth[i]-d.space[i], 0)
-				d.airEnd[i] = now.Add(time.Duration(fifo) * BurstDuration)
-			}
 			if st.closed {
 				d.finishStatLocked(st, st.reason, false)
 			}
@@ -1367,7 +1225,6 @@ func (d *Driver) playout(w *writer) error {
 			reason = "stall"
 		}
 		d.stallOff = false
-		d.txOff = now
 		d.log.Info("mmdvm: duplex tx off", "reason", reason)
 	}
 	if f := d.serialFrameLocked(now); f != nil {
@@ -1597,41 +1454,4 @@ func (d *Driver) endAllRX() {
 	for i := range d.rx {
 		d.endRXLocked(i)
 	}
-}
-
-// cleanCall keeps what a callsign can hold (letters, digits, "/" and "-"), at
-// most 16 characters, in upper case, so a log line holds nothing else.
-func cleanCall(s string) string {
-	var b []rune
-	for _, r := range strings.ToUpper(strings.TrimSpace(s)) {
-		if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '/' || r == '-' {
-			b = append(b, r)
-		}
-		if len(b) == 16 {
-			break
-		}
-	}
-	return string(b)
-}
-
-// later is the later of two times.
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
-}
-
-// callsign is the caller's callsign for the tx done line: the one the network
-// sent, else the one the DMR ID resolves to; empty when neither is known (the
-// Homebrew-style networks send the ID's digits as the "callsign", which is
-// not one).
-func (d *Driver) callsign(h network.CallHeader) string {
-	if c := cleanCall(h.Callsign()); c != "" {
-		return c
-	}
-	if d.s.Caller != nil && h.SrcID != 0 {
-		return cleanCall(d.s.Caller(h.SrcID))
-	}
-	return ""
 }

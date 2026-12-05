@@ -243,7 +243,6 @@ const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => (
 // The station memory: station.radio.mmdvm.levelerMemoryOn false turns it off; "Clear memory" empties it (12 stations to begin with).
 let hatMemory = 12;
 const memoryOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerMemoryOn ?? true) !== false;
-const holdOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerHoldOn ?? true) !== false;
 const outLevel = () => Number((station.radio.mmdvm as Record<string, any> | undefined)?.outLevelDb ?? 0);
 const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
@@ -289,7 +288,7 @@ const inputLevel = () => {
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { recorder: recorderJSON(), targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), outLevelDb: outLevel(), ownDb: -42.5, outSuggestDb: 4.5, memoryOn: memoryOn(), memoryStations: hatMemory, holdOn: holdOn(), okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats, medianGapStats: hatMedianGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { recorder: recorderJSON(), targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), outLevelDb: outLevel(), ownDb: -42.5, outSuggestDb: 4.5, memoryOn: memoryOn(), memoryStations: hatMemory, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet', others: hatOthers(), gapStats: hatGapStats, medianGapStats: hatMedianGapStats } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;

@@ -463,7 +463,6 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.OutLevelDb, b.OutLevelDb = 0, 0
 	a.LevelerOn, b.LevelerOn = false, false
 	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
-	a.LevelerHoldOn, b.LevelerHoldOn = false, false
 	a.RecordCalls, b.RecordCalls = false, false
 	a.RecordMaxMB, b.RecordMaxMB = 0, 0
 	a.RecordDays, b.RecordDays = 0, 0

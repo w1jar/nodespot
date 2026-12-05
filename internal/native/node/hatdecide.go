@@ -164,7 +164,6 @@ const (
 	StartMemory   = "memory"   // the station's remembered level
 	StartHeld     = "held"     // a new station, held until its decoded level was known
 	StartFallback = "fallback" // the gain index estimate (no vocoder, or it failed)
-	StartOpen     = "open"     // a new station that was not held (the hold is off)
 	StartNone     = "none"     // a new station that ended or timed out with no reading
 )
 

@@ -168,7 +168,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	if rinfo.Interface.Preset == radio.PresetMMDVM {
 		ms := cfg.Station.Radio.MMDVM.Resolved()
 		mctx, cancelModem := context.WithCancel(ctx)
-		mr := startModem(mctx, cfg, ms, look, log)
+		mr := startModem(mctx, cfg, ms, log)
 		defer func() {
 			cancelModem()
 			mr.stop()
