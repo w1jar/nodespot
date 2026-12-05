@@ -68,7 +68,7 @@ import (
 // gradually and never in a jump. With less than half a second of speech in
 // the window it keeps the correction the call started at. When the vocoder
 // fails during a call, or the meter fell behind and lost frames of the call,
-// the same loop follows the gain index estimate (below) instead.
+// the leveler stops for that call and changes nothing (see failure below).
 //
 // A fast limiter, in the endpoint, with no latency: each frame about to be
 // written is compared with the call's own running gain index speech level (the
@@ -90,20 +90,26 @@ import (
 // has been decoded, with no time limit, and then goes out at the follower's
 // correction, paced at the real-time rate. A call that ends first plays at
 // the level decoded so far, else at 0 dB; a call with no speech at all never
-// keys the radio and is listed as heard with no audio. If the vocoder fails
-// on the call, the hold ends on the estimate.
+// keys the radio and is listed as heard with no audio.
+//
+// No fallback. The gain index is a speech gate only (a yes or no per frame,
+// above dmr.SpeechFloorDb) and never sets a level. If the vocoder fails on a
+// call, or the meter falls behind and loses frames of it, the leveler stops for
+// that call: a held call is released at 0 dB, a known station keeps its
+// remembered level, nothing is saved to the memory, the call is logged at Warn
+// and the last such failure is shown in HatLevel.LevelerError until the next
+// call is leveled (or hatErrorKeep passes).
 //
 // A Bridge call (NetTapEvent.Measure: AllStar, EchoLink, P25, M17) is never
 // leveled here: the Bridge's AGC levels it before it is encoded. It is only
 // measured and logged ("hat level"), never limited, and never uses the
 // station memory or the reference.
 //
-// The estimate is the median level of the speech frames plus the mean gap
-// (P.56 minus median) of the radio's own calls, once HatMedianGapMin of them
-// have one; until then it is the power mean plus the power gap
-// (HatDefaultGapDb by default), so a fresh node is never miscalibrated. It is
-// the follower's input when the decoded level is not there, and the limiter's
-// reference before it has seen a call's speech.
+// The gain index readings of a call also feed the limiter's reference before
+// it has seen speech (the power gap, HatDefaultGapDb by default) and the
+// information shown beside the check (the gap statistics, the level of the
+// radio's own calls, the log line of a Bridge call). They never set the
+// leveler's correction.
 
 // The verdicts of a transmission against the target.
 const (
@@ -335,6 +341,18 @@ type HatResult struct {
 	*HatGain
 }
 
+// HatLevelError is a call the leveler did not level.
+type HatLevelError struct {
+	// At is when the call ended.
+	At time.Time `json:"at"`
+	// Slot is the slot the call was on and Src who sent it (a DMR ID, an NXDN ID
+	// or a YSF callsign, "" when unknown).
+	Slot int    `json:"slot"`
+	Src  string `json:"src,omitempty"`
+	// Reason says why, in words.
+	Reason string `json:"reason"`
+}
+
 // HatLevel is the level check's state for GET /api/radio/input.
 type HatLevel struct {
 	// TargetDb is the fixed P.56 level (dBov) the radio is judged against
@@ -352,6 +370,11 @@ type HatLevel struct {
 	// answering at the last check: the leveler is then off whatever the
 	// setting, and calls go to the radio untouched.
 	VocoderMissing bool `json:"vocoderMissing,omitempty"`
+	// LevelerError is the last call the leveler could not level because the
+	// vocoder failed or the meter fell behind (the call played at the gain it
+	// had, and nothing was remembered). It clears when a later call is leveled,
+	// or hatErrorKeep (10 minutes) passes.
+	LevelerError *HatLevelError `json:"levelerError,omitempty"`
 	// OutLevelDb is the outgoing level now (mmdvm.outLevelDb), dB.
 	OutLevelDb float64 `json:"outLevelDb"`
 	// MemoryOn is whether the leveler remembers each station's level
@@ -462,9 +485,13 @@ type hatCall struct {
 type hatFollow struct {
 	call   uint64
 	lostAt uint64 // netLost at the header: a frame lost after it means the meter is behind
-	// start is where the call's first correction came from (Start*), input
-	// what it followed ("decoded", or "estimate" once the estimate stood in).
-	start, input string
+	// start is where the call's first correction came from (Start*).
+	start string
+	// failed is set, and stays set for the call, once the vocoder failed on it,
+	// the meter fell behind, or the vocoder was known to be down at its header;
+	// failReason says which (hatFail*). The call is then not leveled.
+	failed     bool
+	failReason string
 	// memLevel is the remembered level the call started from (start memory).
 	memLevel float64
 	st       followState
@@ -500,6 +527,9 @@ type hatMeter struct {
 	// fol is the followed call of each slot (see followBegin): the worker
 	// publishes what it decoded, the endpoint's loop polls it.
 	fol map[int]*hatFollow
+	// lastErr is the last call the leveler could not level (see
+	// noteLevelResult), nil once a call is leveled again.
+	lastErr *HatLevelError
 
 	// Worker state (only the worker goroutine touches these).
 	calls     map[int]*hatCall
@@ -796,6 +826,7 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 		m.logMeasured(c)
 		return
 	}
+	m.noteLevelResult(c, now)
 	m.logLevel(c, sum.P56Db, ok)
 	if c.frames == 0 {
 		return
@@ -826,11 +857,10 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 }
 
 // logLevel writes the one Info line of a followed call, at its end: where it
-// started (start: memory, held, fallback or none), how long it was held,
+// started (start: memory, held or none), how long it was held,
 // the gain it carried (the first frame's, and the mean, lowest and highest
 // over its speech, extra cut included), how long and how far the limiter cut,
-// and what it followed (input: decoded, or estimate when the gain index
-// estimate stood in). callDbov is the whole call's P.56 level as the audio
+// callDbov is the whole call's P.56 level as the audio
 // arrived (before any correction), given with hasCall; outDbov is that level
 // plus the mean gain over the speech. With too little speech both are left
 // out. A call the leveler did not follow (it was off, or the call is the node's
@@ -857,7 +887,6 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	if hasCall {
 		args = append(args, "callDbov", round1(callDb), "outDbov", round1(callDb+st.AvgDb))
 	}
-	args = append(args, "input", fc.input)
 	m.e.log.Info("hat leveler", args...)
 	return true
 }
@@ -866,7 +895,8 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 const hatFrameSec = 0.02
 
 // logMeasured writes the one Info line of a Bridge call at its end: the
-// estimate of its level (the gain index reading plus the radio's own gaps),
+// estimate of its level (the gain index reading plus the radio's own gaps,
+// for the log only),
 // when the call had at least rf.LevelSpeechFrames of speech. Nothing is
 // leveled, remembered or shown in the history: the Bridge's AGC levels its
 // calls before they are encoded.
@@ -989,15 +1019,14 @@ func (m *hatMeter) forget() int {
 
 // remember adds the level a finished call settled at to its station's
 // remembered level, with the leveler and the memory on: the window level
-// averaged over the call's speech, or, when the decoder gave none (it failed,
-// or the call was short), the gain index estimate. A call of less than
-// HatHoldSpeech of speech is not remembered. The memory is in memory only,
+// averaged over the call's speech. A call whose decode failed, or of less than
+// HatHoldSpeech of speech, is not remembered. The memory is in memory only,
 // and a station's entry is averaged with each call heard.
 func (m *hatMeter) remember(c *hatCall) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	f := m.fol[c.slot]
-	if !m.levelerActiveLocked() || !m.memOn || c.key == "" || f == nil || f.call != c.call || c.frames < int(HatHoldSpeech/audio.FrameDuration) {
+	if !m.levelerActiveLocked() || !m.memOn || c.key == "" || f == nil || f.call != c.call || f.failed || c.frames < int(HatHoldSpeech/audio.FrameDuration) {
 		return
 	}
 	if lv, ok := f.st.settled(); ok {
@@ -1009,8 +1038,8 @@ func (m *hatMeter) remember(c *hatCall) {
 // network call. A call the leveler follows (it is on, and not the node's own)
 // gets the follower's numbers; a station the memory knows starts at the
 // correction of its remembered level; any other is held for its decoded level
-// unless the vocoder is known to be down or missing (then the estimate
-// stands in at once). It runs in the endpoint's loop and must never block.
+// unless the vocoder is known to be down or missing (then the call is not
+// leveled: no hold, no change). It runs in the endpoint's loop and must never block.
 func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1021,14 +1050,14 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	}
 	pow, _, _ := m.ownGapsLocked()
 	b := rf.FollowBegin{Follow: true, Params: m.par.follow(pow)}
-	f := &hatFollow{call: l.Call, lostAt: m.netLost.Load(), start: StartNone, input: "decoded"}
+	f := &hatFollow{call: l.Call, lostAt: m.netLost.Load(), start: StartNone}
 	key := hatStationKey(l.Mode, l.Src, l.SrcID)
 	switch lv, known := m.mem.get(key); {
 	case m.memOn && m.par.MemoryOn && key != "" && known:
 		f.start, f.memLevel = StartMemory, lv
 		b.Known, b.Db = true, m.par.desired(lv)
 	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load():
-		f.start = StartFallback
+		f.failed, f.failReason = true, hatFailUnavailable
 	default:
 		b.Hold = true
 	}
@@ -1039,22 +1068,19 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 
 // followPoll is rf.LevelFollow.Poll: the correction the call's level asks for
 // now (see LevelParams.poll), from what the worker last published. A call the
-// meter has no record of is released on the estimate's (nothing). Runs in the
+// meter has no record of is released and left alone (Stop). Runs in the
 // endpoint's loop and must never block.
 func (m *hatMeter) followPoll(slot int, call uint64, last bool) rf.FollowPoll {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	f := m.fol[slot]
 	if f == nil || f.call != call {
-		return rf.FollowPoll{Release: true, Estimate: true}
+		return rf.FollowPoll{Release: true, Stop: true}
 	}
 	st := f.st
-	st.Failed = st.Failed || m.netLost.Load() > f.lostAt
+	f.markFailed(&st, m.netLost.Load() > f.lostAt)
 	p := m.par.poll(st, last)
 	f.start = startLabel(f.start, p, last)
-	if p.Estimate {
-		f.input = "estimate"
-	}
 	return p
 }
 
@@ -1078,8 +1104,7 @@ func (m *hatMeter) dropFollow(c *hatCall) {
 }
 
 // publish records what the worker has decoded of a network call after one more
-// frame, for the endpoint's poll, and every followEstEvery frames takes the
-// gain index estimate (the reading is O(frames), so never per frame).
+// frame, for the endpoint's poll.
 func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
 	if c.measure || c.trk == nil {
 		return
@@ -1090,15 +1115,73 @@ func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
 	if f == nil || f.call != c.call {
 		return
 	}
-	if c.frames%followEstEvery == 0 {
-		pow, med, hasMed := m.ownGapsLocked()
-		c.trk.estimate(c.gm.Result(), pow, med, hasMed)
-	}
-	f.st = c.trk.state(c.frames, c.fail, m.netLost.Load() > f.lostAt)
+	f.st = c.trk.state(c.frames, c.fail, false)
+	f.markFailed(&f.st, m.netLost.Load() > f.lostAt)
 }
 
-// levelEstimateLocked is the leveler's estimate of a call's P.56 level (dBov)
-// from the readings so far, and which estimator gave it: "median" (the median
+// Why a call was not leveled (HatLevelError.Reason).
+const (
+	hatFailDecode      = "the vocoder did not decode its frames"
+	hatFailBehind      = "the meter fell behind and lost frames of it"
+	hatFailUnavailable = "the vocoder was not answering when it began"
+)
+
+// markFailed makes st carry the call's failure, once it has one: a failure
+// stays for the rest of the call (a call that came back from it is not
+// leveled halfway), and the first one gives the reason. lost is whether the
+// meter lost frames of the call.
+func (f *hatFollow) markFailed(st *followState, lost bool) {
+	if st.Failed || lost {
+		if !f.failed {
+			f.failed, f.failReason = true, hatFailDecode
+			if lost {
+				f.failReason = hatFailBehind
+			}
+		}
+	}
+	st.Failed = f.failed
+}
+
+// hatErrorKeep is how long the last failure to level a call stays in the
+// status when no later call is leveled.
+const hatErrorKeep = 10 * time.Minute
+
+// noteLevelResult is called when a followed call of another station ends: a
+// call the leveler could not level sets the status error and logs it at Warn;
+// a leveled one (it kept its speech on a working decoder) clears it.
+func (m *hatMeter) noteLevelResult(c *hatCall, now time.Time) {
+	m.mu.Lock()
+	f := m.fol[c.slot]
+	if f == nil || f.call != c.call {
+		m.mu.Unlock()
+		return
+	}
+	caller := c.key
+	if i := strings.IndexByte(caller, ':'); i >= 0 {
+		caller = caller[i+1:]
+	}
+	var failed bool
+	switch {
+	case f.failed:
+		failed = true
+		m.lastErr = &HatLevelError{At: now, Slot: c.slot, Src: caller, Reason: f.failReason}
+	case f.done && f.stats.SpeechFrames > 0:
+		m.lastErr = nil
+	default:
+		m.mu.Unlock()
+		return
+	}
+	reason := f.failReason
+	m.mu.Unlock()
+	if failed {
+		m.e.log.Warn("hat leveler: vocoder failed, call not leveled", "slot", c.slot, "src", caller, "reason", reason)
+	}
+	m.e.hub.publish(Event{Kind: EventLevel, At: now})
+}
+
+// levelEstimateLocked is an estimate of a call's P.56 level (dBov) from its
+// gain index readings, for the log line of a Bridge call, and which estimator
+// gave it: "median" (the median
 // reading plus the mean median gap of the radio's own calls) once
 // HatMedianGapMin of them have one, else "power" (the power reading plus
 // their mean power gap, HatDefaultGapDb with fewer than HatOwnGapMin).
@@ -1109,8 +1192,8 @@ func (m *hatMeter) levelEstimateLocked(r rf.LevelRequest) (estDb float64, by str
 }
 
 // ownGapsLocked is what the estimate takes from the radio's own calls: the
-// power gap, the median gap and whether there are enough median readings to
-// use it. Called with mu.
+// power gap (also the limiter's reference), the median gap and whether there
+// are enough median readings to use it. Called with mu.
 func (m *hatMeter) ownGapsLocked() (pow, med float64, hasMed bool) {
 	var powGaps, medGaps []float64
 	for _, o := range m.raw {
@@ -1129,18 +1212,9 @@ func (m *hatMeter) ownGapsLocked() (pow, med float64, hasMed bool) {
 	return pow, 0, false
 }
 
-// levelEstimate is the estimate from a request and the gaps of the radio's own
-// calls (see levelEstimateLocked).
-func levelEstimate(r rf.LevelRequest, powGaps, medGaps []float64) (float64, string) {
-	if len(medGaps) >= HatMedianGapMin {
-		return levelEstimateGap(r, 0, gapStats(medGaps).MeanDb, true)
-	}
-	return levelEstimateGap(r, levelGap(powGaps), 0, false)
-}
-
 // levelEstimateGap is the estimate from a request, the mean power gap and,
-// with hasMed, the mean median gap of the radio's own calls. The live leveler
-// and the replay of a recorded call both estimate this way.
+// with hasMed, the mean median gap of the radio's own calls. Only the log line
+// of a Bridge call uses it.
 func levelEstimateGap(r rf.LevelRequest, powGap, medGap float64, hasMed bool) (float64, string) {
 	if hasMed {
 		return r.MedianDb + medGap, "median"
@@ -1207,12 +1281,17 @@ func (m *hatMeter) snapshot() HatLevel {
 	all, voc, refs, others, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others), m.lvlOn
 	outDb := m.outDb
 	memOn, memN := m.memOn, m.mem.len()
+	var lerr *HatLevelError
+	if e := m.lastErr; e != nil && m.e.now().Sub(e.At) < hatErrorKeep {
+		c := *e
+		lerr = &c
+	}
 	m.mu.Unlock()
 	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb := HatDefaultRefDb
 	othersDb, calls := othersMedian(refs)
 	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, VocoderMissing: m.vocMissing.Load(), OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
-		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
+		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(), LevelerError: lerr,
 		Recorder: m.rec.status(),
 		Vocoder:  voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
 	verdicts := make([]string, 0, len(raw))
@@ -1406,12 +1485,12 @@ func (m *hatMeter) recEnd(c *hatCall, callDb float64, hasCall bool) {
 	if p := m.fol[c.slot]; p != nil && p.call == c.call && p.done {
 		f = *p
 	}
-	pow, med, hasMed := m.ownGapsLocked()
+	pow, _, _ := m.ownGapsLocked()
 	m.mu.Unlock()
-	h := &RecHeader{Decoded: c.frames - c.fail, DecodeFail: c.fail, GapPowDb: pow, GapMedDb: med, HasMedGap: hasMed}
+	h := &RecHeader{Decoded: c.frames - c.fail, DecodeFail: c.fail, GapPowDb: pow}
 	if f.done {
 		st := f.stats
-		l := RecLive{Decided: true, Start: f.start, Input: f.input, HeldMs: f.held.Milliseconds(), StartDb: round1(st.StartDb),
+		l := RecLive{Decided: true, Start: f.start, Failed: f.failReason, HeldMs: f.held.Milliseconds(), StartDb: round1(st.StartDb),
 			AvgGainDb: round1(st.AvgDb), MinGainDb: round1(st.MinDb), MaxGainDb: round1(st.MaxDb),
 			LimitedMs: int64(st.LimitedFrames) * audio.FrameDuration.Milliseconds(), LimitMaxDb: round1(st.LimitMaxDb)}
 		if hasCall {

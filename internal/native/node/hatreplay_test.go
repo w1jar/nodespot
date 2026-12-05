@@ -97,7 +97,9 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 	why, holdAt, spoke := "", -1, false
 	write := func(j int) { out[j] = float32(fol.Frame(q[j].lv, q[j].speech)) }
 	want := func(p rf.FollowPoll) {
-		if p.Have {
+		if p.Stop {
+			fol.Freeze()
+		} else if p.Have {
 			fol.Want(p.Db)
 		}
 	}
@@ -144,8 +146,8 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 			p := m.followPoll(slot, in.call, false)
 			want(p)
 			switch {
-			case p.Release && p.Estimate:
-				end(i, true, "fallback")
+			case p.Release && p.Stop:
+				end(i, true, "failed")
 			case p.Release:
 				end(i, true, "decoded")
 			}
@@ -167,15 +169,16 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 
 // replayCase is a synthetic call the replay and the live code both run.
 type replayCase struct {
-	name   string
-	in     replayIn
-	mem    *float64 // a remembered station's level
-	noDec  bool     // no frame decodes (the vocoder fails)
-	hold   string
-	start  string
-	input  string
-	limit  bool // the limiter cuts
-	settle bool // the level is near the target at the end
+	name  string
+	in    replayIn
+	mem   *float64 // a remembered station's level
+	noDec bool     // no frame decodes (the vocoder fails)
+	hold  string
+	start string
+	// unleveled: the call keeps 0 dB all through (nothing changes its gain).
+	unleveled bool
+	limit     bool // the limiter cuts
+	settle    bool // the level is near the target at the end
 }
 
 // The replay runs the live code: its per-frame gain is the one the endpoint
@@ -183,14 +186,15 @@ type replayCase struct {
 func TestReplayEqualsLive(t *testing.T) {
 	word := func(first, rest synthSeg) replayIn { return synthIn(first, rest) }
 	for _, c := range []replayCase{
-		{name: "steady", in: synthIn(synthSeg{300, 31, 8000}), hold: "decoded", start: StartHeld, input: "decoded", settle: true},
-		{name: "quiet", in: synthIn(synthSeg{300, 12, 300}), hold: "decoded", start: StartHeld, input: "decoded"},
-		{name: "loud first word", in: word(synthSeg{8, 31, 20000}, synthSeg{292, 22, 2000}), hold: "decoded", start: StartHeld, input: "decoded", limit: true, settle: true},
-		{name: "getting louder", in: synthIn(synthSeg{150, 20, 1500}, synthSeg{150, 31, 8000}), hold: "decoded", start: StartHeld, input: "decoded"},
-		{name: "getting quieter", in: synthIn(synthSeg{150, 31, 8000}, synthSeg{150, 20, 1500}), hold: "decoded", start: StartHeld, input: "decoded"},
-		{name: "remembered station", in: synthIn(synthSeg{300, 31, 8000}), mem: ptr(-20.0), start: StartMemory, input: "decoded"},
-		{name: "held new station, leading silence", in: synthIn(silenceSeg(75), synthSeg{300, 31, 8000}), hold: "decoded", start: StartHeld, input: "decoded"},
-		{name: "vocoder fallback", in: synthIn(synthSeg{300, 31, 8000}), noDec: true, hold: "fallback", start: StartFallback, input: "estimate"},
+		{name: "steady", in: synthIn(synthSeg{300, 31, 8000}), hold: "decoded", start: StartHeld, settle: true},
+		{name: "quiet", in: synthIn(synthSeg{300, 12, 300}), hold: "decoded", start: StartHeld},
+		{name: "loud first word", in: word(synthSeg{8, 31, 20000}, synthSeg{292, 22, 2000}), hold: "decoded", start: StartHeld, limit: true, settle: true},
+		{name: "getting louder", in: synthIn(synthSeg{150, 20, 1500}, synthSeg{150, 31, 8000}), hold: "decoded", start: StartHeld},
+		{name: "getting quieter", in: synthIn(synthSeg{150, 31, 8000}, synthSeg{150, 20, 1500}), hold: "decoded", start: StartHeld},
+		{name: "remembered station", in: synthIn(synthSeg{300, 31, 8000}), mem: ptr(-20.0), start: StartMemory},
+		{name: "held new station, leading silence", in: synthIn(silenceSeg(75), synthSeg{300, 31, 8000}), hold: "decoded", start: StartHeld},
+		{name: "vocoder fails, new station", in: synthIn(synthSeg{300, 31, 8000}), noDec: true, hold: "failed", start: StartNone, unleveled: true},
+		{name: "vocoder fails, remembered station", in: synthIn(synthSeg{300, 31, 8000}), noDec: true, mem: ptr(-20.0), start: StartMemory},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m := followMeter(t)
@@ -215,17 +219,25 @@ func TestReplayEqualsLive(t *testing.T) {
 				}
 				moved = moved || want[i] != 0
 			}
-			if !moved {
-				t.Error("the call was never leveled: the test proves nothing")
+			if moved == c.unleveled {
+				t.Errorf("moved %v, want %v: the test proves nothing", moved, !c.unleveled)
 			}
-			if got.Hold != why || got.Hold != c.hold || got.Start != c.start || got.Input != c.input {
-				t.Errorf("replay hold %q start %q input %q; live hold %q; want %q %q %q", got.Hold, got.Start, got.Input, why, c.hold, c.start, c.input)
+			if got.Hold != why || got.Hold != c.hold || got.Start != c.start || got.Failed != c.noDec {
+				t.Errorf("replay hold %q start %q failed %v; live hold %q; want %q %q failed %v", got.Hold, got.Start, got.Failed, why, c.hold, c.start, c.noDec)
 			}
 			m.mu.Lock()
 			f := m.fol[1]
 			m.mu.Unlock()
-			if f == nil || f.start != got.Start || f.input != got.Input {
-				t.Errorf("live start/input %+v, replay %q %q", f, got.Start, got.Input)
+			if f == nil || f.start != got.Start || f.failed != got.Failed {
+				t.Errorf("live start/failed %+v, replay %q %v", f, got.Start, got.Failed)
+			}
+			if c.noDec {
+				// Whatever the start, the gain never moves after it.
+				for i := range got.GainDb {
+					if got.GainDb[i] != got.GainDb[0] && got.GainDb[i] != 0 {
+						t.Fatalf("frame %d: gain %v moved from %v after the decode failed", i, got.GainDb[i], got.GainDb[0])
+					}
+				}
 			}
 			if c.limit && got.LimitedMs == 0 {
 				t.Errorf("the limiter did not catch the loud word: %+v", got)
@@ -254,8 +266,8 @@ func replayDefault(in replayIn) ReplayResult {
 // of its speech.
 func TestReplayHoldDecidedByDecodedAudio(t *testing.T) {
 	r := replayDefault(synthIn(synthSeg{300, 31, 8000}))
-	if r.Hold != "decoded" || r.Start != StartHeld || r.Input != "decoded" {
-		t.Fatalf("hold %q start %q input %q", r.Hold, r.Start, r.Input)
+	if r.Hold != "decoded" || r.Start != StartHeld || r.Failed {
+		t.Fatalf("hold %q start %q failed %v", r.Hold, r.Start, r.Failed)
 	}
 	if want := DefaultLevelParams().holdSpeech().Milliseconds(); r.HeldMs < want-40 || r.HeldMs > want+400 {
 		t.Errorf("held %d ms, want about %d", r.HeldMs, want)
@@ -302,7 +314,7 @@ func TestReplayHoldStartsAtFirstSpeech(t *testing.T) {
 	}
 }
 
-func TestReplayHoldNoCapAndFallback(t *testing.T) {
+func TestReplayHoldNoCapAndFailure(t *testing.T) {
 	// No cap: the hold asks for more speech than the call has, so it holds to
 	// the end and the call plays at the level decoded so far.
 	p := DefaultLevelParams()
@@ -310,17 +322,17 @@ func TestReplayHoldNoCapAndFallback(t *testing.T) {
 	in := synthIn(synthSeg{300, 31, 8000})
 	in.canDecode = true
 	r, _ := replayCall(p, in)
-	if r.Hold != "ended" || r.HeldMs < 5900 || r.Input != "decoded" {
-		t.Errorf("hold %q for %d ms, start %q input %q", r.Hold, r.HeldMs, r.Start, r.Input)
+	if r.Hold != "ended" || r.HeldMs < 5900 || r.Failed {
+		t.Errorf("hold %q for %d ms, start %q failed %v", r.Hold, r.HeldMs, r.Start, r.Failed)
 	}
-	// Fallback: a frame did not decode, and the estimate stands in.
+	// A frame did not decode: the leveler stops for the call, which plays at 0 dB.
 	in = synthIn(synthSeg{300, 31, 8000})
 	in.canDecode = true
 	for i := 2; i < 20; i++ {
 		in.ok[i] = false
 	}
-	if r, _ := replayCall(DefaultLevelParams(), in); r.Hold != "fallback" || r.Input != "estimate" || r.Start != StartFallback {
-		t.Errorf("hold %q input %q start %q", r.Hold, r.Input, r.Start)
+	if r, _ := replayCall(DefaultLevelParams(), in); r.Hold != "failed" || !r.Failed || r.Start != StartNone || r.AvgGainDb != 0 || r.Settled != nil {
+		t.Errorf("hold %q failed %v start %q avg %v settled %v", r.Hold, r.Failed, r.Start, r.AvgGainDb, r.Settled)
 	}
 	// A call that ends before the hold decides.
 	short := synthIn(synthSeg{5, 31, 8000})
@@ -330,8 +342,8 @@ func TestReplayHoldNoCapAndFallback(t *testing.T) {
 	}
 	// No vocoder: not held at all.
 	noDec := synthIn(synthSeg{300, 31, 8000})
-	if r, _ := replayCall(DefaultLevelParams(), noDec); r.Hold != "" || r.Start != StartFallback {
-		t.Errorf("hold %q start %q without a vocoder", r.Hold, r.Start)
+	if r, _ := replayCall(DefaultLevelParams(), noDec); r.Hold != "" || r.Start != StartNone || !r.Failed || r.AvgGainDb != 0 {
+		t.Errorf("hold %q start %q failed %v without a vocoder", r.Hold, r.Start, r.Failed)
 	}
 }
 

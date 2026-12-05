@@ -127,7 +127,11 @@ export interface HatLevel {
   /** EXPERIMENTAL: the same statistics for the median reading (P.56 minus medianDb). */
   medianGapStats?: HatGapSummary;
   /** The call recorder (mmdvm.recordCalls). Absent on an older node. */
-  recorder?: RecorderStatus }
+  recorder?: RecorderStatus;
+  /** The last call the leveler did not level because the vocoder failed or the meter fell behind. Absent until one happens, after the next leveled call, and 10 minutes after it. */
+  levelerError?: HatLevelError }
+/** A call the leveler did not level: when it ended, its slot, who sent it (a DMR ID, an NXDN ID or a YSF callsign; may be empty) and why. */
+export interface HatLevelError { at: string; slot: number; src?: string; reason: string }
 /** The recorder of network calls for the level review: the setting and what is kept on the node. */
 export interface RecorderStatus { available: boolean; on: boolean; calls: number; bytes: number; maxMb: number; days: number; written: number; dropped: number; queueLen: number; error?: string; oldest?: string }
 /** The leveler's settings as the level review replays them (the live ones are the defaults). */
@@ -138,15 +142,15 @@ export interface LevelParams {
 /** What the leveler did with a recorded call, as the node logged it live. A recording made before the follower carries the old fields (by, estimateDbov, targetDb, correctionDb, refined, capped, early, memoryDb, memoryEstDbov) and none of the new ones. */
 export interface ReviewLive {
   decided: boolean; heldMs: number;
-  /** How the call began: "memory", "held", "fallback" or "none". */
-  start?: string; /** What the follower followed: "decoded" or "estimate". */ input?: string;
+  /** How the call began: "memory", "held" or "none". */
+  start?: string; /** Why the leveler stopped on the call (the vocoder failed or the meter fell behind). Absent when it did not. */ failed?: string;
   startDb?: number; avgGainDb?: number; minGainDb?: number; maxGainDb?: number; limitedMs?: number; limitMaxDb?: number;
   callDbov?: number; outDbov?: number; levelDbov?: number; memoryDbov?: number;
   by?: string; estimateDbov?: number; targetDb?: number; correctionDb?: number; refined?: boolean; capped?: boolean; early?: boolean; memoryDb?: number; memoryEstDbov?: number;
 }
 /** A recorded call replayed at some settings. */
 export interface ReviewReplay {
-  start: string; input: string; hold?: string; heldMs: number;
+  start: string; failed?: boolean; hold?: string; heldMs: number;
   startDb: number; avgGainDb: number; minGainDb: number; maxGainDb: number; limitedMs: number; limitMaxDb: number;
   outDbov?: number; callDbov?: number; leveledDbov?: number; settledDbov?: number; memoryDbov?: number;
 }

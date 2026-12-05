@@ -39,6 +39,7 @@ test('what the leveler did, in one line', () => {
   assert.equal(didText({ decided: true, start: 'held', avgGainDb: -6, heldMs: 800, limitedMs: 300, outDbov: -38 }), 'mean -6 dB, held for its level, held 0.8 s, limited 0.3 s, out -38 dBov');
   assert.equal(didText({ decided: true, start: 'memory', avgGainDb: 3, heldMs: 0 }), 'mean +3 dB, from memory, out n/a');
   assert.equal(didText({ decided: false, heldMs: 0, outDbov: -40 }), 'left alone, out -40 dBov');
+  assert.equal(didText({ decided: true, failed: 'the vocoder did not decode its frames', start: 'none', heldMs: 0, outDbov: -40 }), 'not leveled (the vocoder failed), out -40 dBov');
   // A recording of the older leveler keeps its numbers.
   assert.equal(didText({ decided: true, by: 'decoded', correctionDb: -6, heldMs: 800, outDbov: -38 }), '-6 dB, decoded audio, held 0.8 s, out -38 dBov');
 });

@@ -91,6 +91,7 @@ type Follower struct {
 	sorted           []float64 // scratch for the median
 	extra, peak      float64   // the limiter's extra cut now, and where its release started
 	started          bool
+	frozen           bool // not leveled any more: Freeze
 	st               FollowStats
 	gainSum          float64
 }
@@ -124,6 +125,14 @@ func (f *Follower) Want(db float64) { f.desired = clampDb(db) }
 // played yet (a hold that ends).
 func (f *Follower) Jump() { f.applied = f.desired }
 
+// Freeze stops the leveling of the call: the gain stays where it is now (the
+// limiter's cut included) for the rest of the call, with no further follower
+// step and no limiter. Used when the decoder failed or fell behind.
+func (f *Follower) Freeze() {
+	f.applied = clampDb(f.applied - f.extra)
+	f.desired, f.extra, f.frozen = f.applied, 0, true
+}
+
 // Applied and Desired are the applied and the wanted correction.
 func (f *Follower) Applied() float64 { return f.applied }
 func (f *Follower) Desired() float64 { return f.desired }
@@ -148,6 +157,9 @@ func (f *Follower) Reference() float64 {
 // the running level, at once, and releases over ReleaseFrames. The result is
 // clamped to FollowMinDb..FollowMaxDb.
 func (f *Follower) Frame(levelDb float64, speech bool) float64 {
+	if f.frozen {
+		return f.record(f.applied, speech)
+	}
 	if d := f.desired - f.applied; math.Abs(d) <= f.p.RateDb {
 		f.applied = f.desired
 	} else {
@@ -170,7 +182,11 @@ func (f *Follower) Frame(levelDb float64, speech bool) float64 {
 	} else {
 		f.extra = need
 	}
-	g := clampDb(f.applied - f.extra)
+	return f.record(clampDb(f.applied-f.extra), speech)
+}
+
+// record counts the gain g of the frame just written and returns it.
+func (f *Follower) record(g float64, speech bool) float64 {
 	if !f.started {
 		f.started, f.st.StartDb = true, g
 	}

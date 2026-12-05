@@ -349,7 +349,7 @@ func recSet(l []int) map[int]bool {
 func mkIn(h RecHeader, a *reviewAudio, memLevel float64, hasMem bool) replayIn {
 	n := len(a.frames)
 	in := replayIn{call: 1, mode: h.Mode, frames: a.frames, noData: make([]bool, n), meterLost: make([]bool, n), pcm: a.pcm, ok: a.ok,
-		powGap: h.GapPowDb, medGap: h.GapMedDb, hasMed: h.HasMedGap, memLevel: memLevel, hasMem: hasMem}
+		powGap: h.GapPowDb, memLevel: memLevel, hasMem: hasMem}
 	for _, ok := range a.ok {
 		in.canDecode = in.canDecode || ok
 	}
@@ -397,8 +397,8 @@ func replayMemory(p LevelParams, calls []RecHeader) map[string]float64 {
 			mem.update(key, *h.Live.MemoryEstDbov)
 			out[h.ID] = *h.Live.MemoryEstDbov
 		}
-		if !h.Live.Decided {
-			continue
+		if !h.Live.Decided || h.Live.Failed != "" {
+			continue // a call the leveler stopped on is never remembered
 		}
 		lost := len(h.Lost)
 		good := (h.DecodeFail+lost)*10 <= h.Frames+lost

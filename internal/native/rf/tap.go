@@ -431,14 +431,16 @@ type FollowBegin struct {
 
 // FollowPoll is the answer of LevelFollow.Poll.
 type FollowPoll struct {
-	// Have is set when Db is a correction to follow: from the decoded audio, or,
-	// with Estimate, from the gain index estimate. Without it the follower
-	// holds the correction it has.
-	Have     bool
-	Db       float64
-	Estimate bool
+	// Have is set when Db is a correction to follow, from the decoded audio.
+	// Without it the follower holds the correction it has.
+	Have bool
+	Db   float64
+	// Stop is set when the decoder failed or fell behind: the call is not
+	// leveled, and the follower stays at the correction it has now (a
+	// remembered station's, else 0 dB). It comes with Release.
+	Stop bool
 	// Release ends a hold: the call has enough decoded speech, or the decoder
-	// will not decide (it failed, or fell behind).
+	// will not decide (it failed, or fell behind: Stop).
 	Release bool
 }
 
@@ -462,7 +464,7 @@ type FollowDone struct {
 //     gradually;
 //   - a fast limiter: a frame whose gain index level is more than LimitThreshDb
 //     above the call's running level (the power mean of its last LimitRefFrames
-//     speech frames, on the same scale, so the estimate's bias cancels) is cut
+//     speech frames, on the same scale, so the gain index bias cancels) is cut
 //     by the excess, at once, and the cut releases over LimitReleaseFrames. The
 //     limiter works on the frames released from a hold too.
 //
@@ -485,8 +487,8 @@ type FollowDone struct {
 // A new station's speech is held from its first speech frame (all its frames
 // queued in order, nothing on the air) until Poll says Release, with no time
 // limit, or the call ends or stalls; the call then starts at the correction
-// Poll gave (the estimate's if the decoder failed or fell behind; at the end,
-// the decoded level so far, or 0 with nothing) and its queue is handed to the
+// Poll gave (0 if the decoder failed or fell behind; at the end, the decoded
+// level so far, or 0 with nothing) and its queue is handed to the
 // radio, which paces it onto the air at the real-time rate. A remembered
 // station is not held: it keys on its first speech frame at its remembered
 // correction.
@@ -546,7 +548,10 @@ func (e *Endpoint) followPoll(s *slot, last bool) FollowPoll {
 	} else {
 		p.Release = true
 	}
-	if p.Have && !math.IsNaN(p.Db) && !math.IsInf(p.Db, 0) {
+	switch {
+	case p.Stop:
+		s.fol.Freeze() // not leveled: the gain stays where it is
+	case p.Have && !math.IsNaN(p.Db) && !math.IsInf(p.Db, 0):
 		s.fol.Want(p.Db)
 	}
 	return p
@@ -564,7 +569,7 @@ func (e *Endpoint) followDone(s *slot) {
 }
 
 // holdCheck polls the held call and ends the hold when the meter says Release
-// (it has HatHoldSpeech of decoded speech, or it failed or fell behind), or
+// (it has HatHoldSpeech of decoded speech, or it failed or fell behind: Stop), or
 // force is set (the call ends or stalls). There is no time limit: a new
 // station is held until its level is known.
 func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
@@ -574,8 +579,8 @@ func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 	p := e.followPoll(s, false)
 	why := ""
 	switch {
-	case p.Release && p.Estimate:
-		why = "fallback"
+	case p.Release && p.Stop:
+		why = "failed"
 	case p.Release:
 		why = "decoded"
 	case force:

@@ -35,9 +35,9 @@ type replayIn struct {
 	// pcm holds the decoded audio of each frame, ok whether it decoded.
 	pcm []audio.Frame
 	ok  []bool
-	// The estimate's inputs at the time of the call (RecHeader).
-	powGap, medGap float64
-	hasMed         bool
+	// The radio's own mean power gap at the time of the call (RecHeader): the
+	// limiter's reference before it has seen speech.
+	powGap float64
 	// memLevel is the remembered level (dBov) of the call's station, with hasMem.
 	memLevel float64
 	hasMem   bool
@@ -48,12 +48,12 @@ type replayIn struct {
 
 // ReplayResult is what the leveler does with a call at some settings.
 type ReplayResult struct {
-	// Start is how the call began: memory, held, fallback or none, and Input
-	// what the follower followed (decoded or estimate): the live log line's
-	// start and input.
-	Start string `json:"start"`
-	Input string `json:"input"`
-	// Hold is how a new station's hold ended: "decoded", "fallback" or
+	// Start is how the call began: memory, held or none: the live log line's
+	// start. Failed is set when the vocoder failed or the meter fell behind:
+	// the leveler stopped for the call (see LevelParams.poll).
+	Start  string `json:"start"`
+	Failed bool   `json:"failed,omitempty"`
+	// Hold is how a new station's hold ended: "decoded", "failed" or
 	// "ended", "" when the call was not held (a remembered
 	// station, or no vocoder). HeldMs is how long it lasted.
 	Hold   string `json:"hold,omitempty"`
@@ -94,10 +94,9 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 	res.GainDb = make([]float32, n)
 	fol := rf.NewFollower(p.follow(in.powGap))
 	trk := newLevelTrack(p)
-	var gm dmr.GainMeter
 	var egm dmr.GainMeter // the endpoint's own gain index meter
 
-	res.Start, res.Input = StartNone, "decoded"
+	res.Start = StartNone
 	held := false
 	switch {
 	case p.MemoryOn && in.hasMem:
@@ -107,8 +106,6 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 		res.MemoryDbov = &m
 	case in.canDecode:
 		held = true
-	default:
-		res.Start = StartFallback
 	}
 	// The speech gate: the frames before the first speech frame are dropped
 	// (never written, GainDb 0). A held call's hold starts at that frame,
@@ -122,16 +119,19 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 	q := make([]qf, n)
 	frames, fail := 0, 0
 	lostSeen := false
-	var prev followState
+	// failed is the call's failure, sticky as live (hatFollow.markFailed). With
+	// no vocoder every frame failed live.
+	failed := !in.canDecode
+	prev := followState{Failed: failed}
 	poll := func(st followState, last bool) rf.FollowPoll {
 		fp := p.poll(st, last)
-		if fp.Have && !math.IsNaN(fp.Db) && !math.IsInf(fp.Db, 0) {
+		switch {
+		case fp.Stop:
+			fol.Freeze() // not leveled: the gain stays where it is
+		case fp.Have && !math.IsNaN(fp.Db) && !math.IsInf(fp.Db, 0):
 			fol.Want(fp.Db)
 		}
 		res.Start = startLabel(res.Start, fp, last)
-		if fp.Estimate {
-			res.Input = "estimate"
-		}
 		return fp
 	}
 	write := func(j int) { res.GainDb[j] = float32(fol.Frame(q[j].lv, q[j].speech)) }
@@ -157,8 +157,8 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 	check := func(i int, force bool) {
 		fp := poll(cur, false)
 		switch {
-		case fp.Release && fp.Estimate:
-			end(i, cur, true, "fallback")
+		case fp.Release && fp.Stop:
+			end(i, cur, true, "failed")
 		case fp.Release:
 			end(i, cur, true, "decoded")
 		case force:
@@ -180,7 +180,6 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 			lostSeen = true
 		} else {
 			frames++
-			gm.Add(dmr.AMBE(in.frames[i]))
 			if in.ok[i] && !in.noData[i] {
 				f := in.pcm[i]
 				trk.add(&f)
@@ -188,10 +187,9 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 				fail++
 				trk.add(nil)
 			}
-			if frames%followEstEvery == 0 {
-				trk.estimate(gm.Result(), in.powGap, in.medGap, in.hasMed)
-			}
 			prev = trk.state(frames, fail, lostSeen)
+			failed = failed || prev.Failed // a failure stays for the rest of the call
+			prev.Failed = failed
 		}
 		cur = prev
 		// 3. The gate drops the leading silence; the endpoint looks at the held
@@ -213,6 +211,7 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 			res.Hold = "ended"
 		}
 	}
+	res.Failed = cur.Failed
 	st := fol.Stats()
 	res.StartDb = round1(st.StartDb)
 	res.AvgGainDb, res.MinGainDb, res.MaxGainDb = round1(st.AvgDb), round1(st.MinDb), round1(st.MaxDb)

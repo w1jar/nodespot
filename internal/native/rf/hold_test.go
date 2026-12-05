@@ -157,19 +157,19 @@ func TestHoldDecisionPolledInHousekeeping(t *testing.T) {
 }
 
 // A decision that will not come (the decoder failed or fell behind) plays the
-// call at once, on the estimate the meter gives.
-func TestHoldFallbackPlaysAtOnce(t *testing.T) {
+// call at once, at the gain it has (0 dB for a new station): it is not leveled.
+func TestHoldStopPlaysAtOnceUnleveled(t *testing.T) {
 	h, f := holdRig(t, Config{})
 	h.holdHeader(75)
 	h.holdFrames(75, 0, 2, fLoud)
 	h.sync()
 	none(t, h.r.starts, "StartTX")
-	f.set(FollowPoll{Release: true, Estimate: true, Have: true, Db: -2})
+	f.set(FollowPoll{Release: true, Stop: true})
 	h.holdFrames(75, 2, 1, fLoud)
 	recv(t, h.r.starts, "StartTX")
 	for _, w := range h.gotWrites(3) {
-		if w.GainDb != -2 {
-			t.Errorf("GainDb %v, want the estimate's -2", w.GainDb)
+		if w.GainDb != 0 {
+			t.Errorf("GainDb %v, want 0 (not leveled)", w.GainDb)
 		}
 	}
 }

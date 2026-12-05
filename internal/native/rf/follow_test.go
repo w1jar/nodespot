@@ -261,3 +261,29 @@ func TestFollowNotOnBridge(t *testing.T) {
 		t.Errorf("Begin asked for a Bridge call")
 	}
 }
+
+// Freeze stops the leveling: the gain stays where it was (the limiter's cut
+// included), a later Want changes nothing, and a loud frame is not cut.
+func TestFollowerFreeze(t *testing.T) {
+	f := NewFollower(DefaultFollowParams(-38, -76.5))
+	f.Start(-6)
+	var g float64
+	for range 20 {
+		g = f.Frame(30, true)
+	}
+	f.Want(3)
+	f.Freeze()
+	for i := range 50 {
+		lv := 30.0
+		if i == 10 {
+			lv = 60 // a loud word the limiter would cut
+		}
+		if got := f.Frame(lv, true); got != g {
+			t.Fatalf("frame %d: gain %v, want the frozen %v", i, got, g)
+		}
+	}
+	f.Want(-20)
+	if got := f.Frame(30, true); got != g {
+		t.Errorf("after Want: %v, want %v", got, g)
+	}
+}

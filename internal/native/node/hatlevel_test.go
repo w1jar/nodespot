@@ -687,9 +687,9 @@ func TestHatGainJSON(t *testing.T) {
 	}
 }
 
-// The estimate uses the median reading with at least HatMedianGapMin own
-// calls that have a median gap, and the power reading plus the power gap
-// (HatDefaultGapDb below HatOwnGapMin calls) before.
+// The log estimate of a Bridge call uses the median reading with at least
+// HatMedianGapMin own calls that have a median gap, and the power reading plus
+// the power gap (HatDefaultGapDb below HatOwnGapMin calls) before.
 func TestLevelEstimator(t *testing.T) {
 	r := rf.LevelRequest{ActivePowDb: 40, MedianDb: 30, SpeechFrames: 50}
 	pow := func(est float64, by string, e float64, b string, what string) {
@@ -698,14 +698,12 @@ func TestLevelEstimator(t *testing.T) {
 			t.Errorf("%s: %v by %s, want %v by %s", what, est, by, e, b)
 		}
 	}
-	est, by := levelEstimate(r, nil, nil)
+	est, by := levelEstimateGap(r, levelGap(nil), 0, false)
 	pow(est, by, 40+HatDefaultGapDb, "power", "fresh node")
-	est, by = levelEstimate(r, []float64{-70, -72, -74}, []float64{-60, -62})
-	pow(est, by, 40-72, "power", "two median gaps, three power gaps")
-	est, by = levelEstimate(r, []float64{-70, -72}, []float64{-60, -62, -64})
+	est, by = levelEstimateGap(r, levelGap([]float64{-70, -72, -74}), 0, false)
+	pow(est, by, 40-72, "power", "three power gaps")
+	est, by = levelEstimateGap(r, 0, gapStats([]float64{-60, -62, -64}).MeanDb, true)
 	pow(est, by, 30-62, "median", "three median gaps")
-	est, by = levelEstimate(r, nil, []float64{-60, -62, -64})
-	pow(est, by, 30-62, "median", "median gaps only")
 }
 
 // The meter takes the gaps from the radio's own calls: the median gap only

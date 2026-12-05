@@ -1,7 +1,7 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
 import { outLevelLabel } from './mmdvm.ts';
-import type { HatGain, HatGapStats, HatLevel, HatOther, HatOutResult, HatOutTake, HatOutTune, HatResult, RxSummary } from './types';
+import type { HatGain, HatGapStats, HatLevel, HatLevelError, HatOther, HatOutResult, HatOutTake, HatOutTune, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
@@ -15,6 +15,12 @@ export const HAT_MEMORY_HELP = 'A station heard before is leveled from its first
 export const HAT_OUT_LABEL = 'Outgoing level';
 export const HAT_OUT_HELP = 'Shifts your own DMR, YSF and NXDN transmissions by a fixed amount. Transcoded modes are not changed.';
 export const HAT_VOCODER_DOWN = 'The software AMBE vocoder is not answering, so the level check is paused. It tries again in a little while.';
+/** The status when the vocoder failed or fell behind on a call: it played at the gain it had, and nothing was remembered. */
+export const HAT_LEVELER_FAILED = 'Leveler: the vocoder failed, the last call was not leveled';
+/** "Leveler: the vocoder failed, the last call was not leveled (3 min ago, 1234567)". The caller is left out when unknown; `reason` is the node's wording. */
+export function levelerErrorText(e: HatLevelError, ago: string): string {
+  return `${HAT_LEVELER_FAILED} (${[ago, e.src].filter(Boolean).join(', ')})`;
+}
 export const HAT_TREND_TEXT: Record<string, string> = {
   hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',
   quiet: 'Your radio has been quieter than the target on the last few transmissions. Raise its mic gain one step.',
@@ -66,7 +72,7 @@ export function saveDismissed(trend: string): void { try { localStorage.setItem(
 export function nextDismissed(trend: string | undefined, dismissed: string): string { return trend ? dismissed : ''; }
 
 // EXPERIMENT: the loudness read from the AMBE frames' gain index, with no decoding, next to the decoded P.56 level.
-export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame readings are free (no decoding). The leveler uses the median one, once your own calls have calibrated it, to estimate each incoming call.';
+export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame readings are free (no decoding). The leveler never sets a level from them: it levels from the decoded audio, and only uses a frame reading to tell speech from silence.';
 export const HAT_OTHERS_TITLE = 'Other stations';
 
 /** A signed one-decimal number: "+3.0", "-1.2", "0.0". */

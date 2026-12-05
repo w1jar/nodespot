@@ -2,7 +2,7 @@
   // The radio level check on the Audio tab, under the live meter, for a DMR radio on a hat (there is no guided test then: it records from a
   // sound card, and a hat has none). The node decodes the radio's frames only to measure them (nothing is changed or forwarded), so the
   // advice is about the radio's own mic gain. The leveler, the outgoing level and the details are on the Audio tab itself.
-  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, levelsText, resultText, shortText, targetText, otherText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, levelerErrorText, levelsText, resultText, shortText, targetText, otherText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import type { HatLevel, RxSummary } from '../../lib/types';
 
@@ -16,6 +16,7 @@
 <div class="space-y-3" data-testid="hat-card" aria-label="Radio level check">
   <p class="text-sm text-muted" data-testid="hat-prompt">{HAT_PROMPT}</p>
   {#if hat.vocoder === 'down'}<p class="text-sm text-warn" role="status" data-testid="hat-down">{HAT_VOCODER_DOWN}</p>{/if}
+  {#if hat.levelerError}<p class="text-sm text-warn" role="alert" data-testid="hat-leveler-error" title={hat.levelerError.reason}>{levelerErrorText(hat.levelerError, ago(hat.levelerError.at))}</p>{/if}
   {#if receiving}<p class="text-sm font-semibold text-ok" role="status">Receiving now</p>{/if}
   {#if short}
     <p class="text-sm text-muted" role="status" data-testid="hat-short">{shortText(hat)}</p>

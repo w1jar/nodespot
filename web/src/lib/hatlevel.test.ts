@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
+import { HAT_LEVELER_FAILED, levelerErrorText, adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -125,4 +125,10 @@ test('leveler help describes the real behavior', () => {
   assert.match(HAT_LEVELER_HELP, /AllStar, EchoLink, P25 and M17/);
   assert.match(HAT_LEVELER_HELP, /at most 6 dB/);
   assert.doesNotMatch(HAT_LEVELER_HELP, /refines|three seconds|half a second/);
+});
+test('the leveler error names the last call it did not level', () => {
+  assert.equal(HAT_LEVELER_FAILED, 'Leveler: the vocoder failed, the last call was not leveled');
+  const e = { at: '2026-12-05T10:00:00Z', slot: 2, src: '1234567', reason: 'the vocoder did not decode its frames' };
+  assert.equal(levelerErrorText(e, '3 min ago'), 'Leveler: the vocoder failed, the last call was not leveled (3 min ago, 1234567)');
+  assert.equal(levelerErrorText({ ...e, src: '' }, 'just now'), 'Leveler: the vocoder failed, the last call was not leveled (just now)');
 });

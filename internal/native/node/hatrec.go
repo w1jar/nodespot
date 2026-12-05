@@ -80,11 +80,11 @@ func ValidRecID(id string) bool { return recIDRe.MatchString(id) }
 type RecLive struct {
 	// Decided is whether the leveler followed the call; the rest is then set.
 	Decided bool `json:"decided"`
-	// Start is how the call began (memory, held, fallback or none), Input
-	// what the follower followed (decoded or estimate), and HeldMs how long
-	// the call was held at its start.
+	// Start is how the call began (memory, held or none), Failed why the
+	// leveler stopped on it (the vocoder failed or the meter fell behind; ""
+	// when it did not), and HeldMs how long the call was held at its start.
 	Start  string `json:"start,omitempty"`
-	Input  string `json:"input,omitempty"`
+	Failed string `json:"failed,omitempty"`
 	HeldMs int64  `json:"heldMs"`
 	// StartDb is the correction the call started at, AvgGainDb, MinGainDb and
 	// MaxGainDb the gain over its speech (the limiter's cut included), and
@@ -148,12 +148,10 @@ type RecHeader struct {
 	// those that failed.
 	Decoded    int `json:"decoded"`
 	DecodeFail int `json:"decodeFail"`
-	// GapPowDb and GapMedDb are the radio's own mean gaps the estimate used
-	// at the call's end (HasMedGap: GapMedDb is set).
-	GapPowDb  float64 `json:"gapPowDb"`
-	GapMedDb  float64 `json:"gapMedDb"`
-	HasMedGap bool    `json:"hasMedGap"`
-	Live      RecLive `json:"live"`
+	// GapPowDb is the radio's own mean power gap at the call's end (the
+	// limiter's reference before it has seen speech).
+	GapPowDb float64 `json:"gapPowDb"`
+	Live     RecLive `json:"live"`
 }
 
 // recJob is a frame or the end of a call, for the recorder's worker.

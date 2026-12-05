@@ -4,7 +4,6 @@ import (
 	"math"
 	"time"
 
-	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
@@ -100,13 +99,6 @@ func (p LevelParams) desired(levelDb float64) float64 {
 	return d
 }
 
-// followEstFrames is how many speech frames of the gain index reading the
-// estimate needs (0.5 s), and followEstEvery how often the worker takes it.
-const (
-	followEstFrames = 25
-	followEstEvery  = 25
-)
-
 // followState is the decoder side's reading of a call so far, which the
 // endpoint polls (see LevelParams.poll).
 type followState struct {
@@ -121,18 +113,14 @@ type followState struct {
 	Avg  float64
 	NAvg int
 	// Failed is set when the decoder is not giving the level: frames fail to
-	// decode, or the meter lost frames of the call. The estimate stands in.
+	// decode, or the meter lost frames of the call. The call is not leveled.
 	Failed bool
-	// Est is the gain index reading's estimate of the call's P.56 level, HaveEst
-	// once it has followEstFrames of speech.
-	Est     float64
-	HaveEst bool
 }
 
 // poll is the answer to the endpoint's poll: the level the follower follows
-// and whether a hold may end. The decoded window level is the input when it
-// is there, the gain index estimate when the decoder failed or fell behind.
-// last is the poll of a hold that is ending without a release (the call
+// and whether a hold may end. The decoded window level is the only input.
+// When the decoder failed or fell behind the answer is Stop: the call is not
+// leveled and the correction stays where it is. last is the poll of a hold that is ending without a release (the call
 // ended or stalled before HatHoldSpeech): the decoded level so far, or
 // nothing (the call plays at 0 dB).
 func (p LevelParams) poll(s followState, last bool) rf.FollowPoll {
@@ -142,19 +130,14 @@ func (p LevelParams) poll(s followState, last bool) rf.FollowPoll {
 		}
 		return rf.FollowPoll{}
 	}
-	out := rf.FollowPoll{Release: true, Estimate: true}
-	if s.HaveEst {
-		out.Have, out.Db = true, p.desired(s.Est)
-	}
-	return out
+	return rf.FollowPoll{Release: true, Stop: true}
 }
 
 // Start labels of a call: where its first correction came from.
 const (
-	StartMemory   = "memory"   // the station's remembered level
-	StartHeld     = "held"     // a new station, held until its decoded level was known
-	StartFallback = "fallback" // the gain index estimate (no vocoder, or it failed)
-	StartNone     = "none"     // a new station that ended before any reading
+	StartMemory = "memory" // the station's remembered level
+	StartHeld   = "held"   // a new station, held until its decoded level was known
+	StartNone   = "none"   // a new station that ended before any reading, or whose decode failed (it plays at 0 dB)
 )
 
 // startLabel is the start of a held call at its release or last poll fp, cur
@@ -164,26 +147,21 @@ func startLabel(cur string, fp rf.FollowPoll, last bool) string {
 	if cur != StartNone || !fp.Release && !last {
 		return cur
 	}
-	switch {
-	case fp.Estimate && (fp.Have || fp.Release):
-		return StartFallback
-	case fp.Have:
+	if fp.Have {
 		return StartHeld
 	}
 	return StartNone
 }
 
-// levelTrack is the decoder side of one call: its speech window, what it has
-// averaged to, and the gain index estimate. The live worker and the replay
-// both feed it the same decoded frames.
+// levelTrack is the decoder side of one call: its speech window and what it
+// has averaged to. The live worker and the replay both feed it the same
+// decoded frames.
 type levelTrack struct {
-	win     *audio.SpeechWindow
-	sum     float64
-	n       int
-	level   float64
-	have    bool
-	est     float64
-	haveEst bool
+	win   *audio.SpeechWindow
+	sum   float64
+	n     int
+	level float64
+	have  bool
 }
 
 func newLevelTrack(p LevelParams) *levelTrack {
@@ -202,20 +180,10 @@ func (t *levelTrack) add(f *audio.Frame) {
 	}
 }
 
-// estimate takes the gain index estimate from the call's reading r, with the
-// radio's own gaps (see levelEstimateGap). Called every followEstEvery frames.
-func (t *levelTrack) estimate(r dmr.GainReading, pow, med float64, hasMed bool) {
-	if r.MedianFrames < followEstFrames {
-		return
-	}
-	t.est, _ = levelEstimateGap(rf.LevelRequest{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb}, pow, med, hasMed)
-	t.haveEst = true
-}
-
 // state is the follow state after frames frames, fail of them failed, and lost
 // whether the meter lost any.
 func (t *levelTrack) state(frames, fail int, lost bool) followState {
-	s := followState{Speech: t.win.Speech(), Level: t.level, HaveLevel: t.have, NAvg: t.n, Est: t.est, HaveEst: t.haveEst,
+	s := followState{Speech: t.win.Speech(), Level: t.level, HaveLevel: t.have, NAvg: t.n,
 		Failed: lost || fail*10 > frames}
 	if t.n > 0 {
 		s.Avg = t.sum / float64(t.n)
@@ -224,13 +192,10 @@ func (t *levelTrack) state(frames, fail int, lost bool) followState {
 }
 
 // settled is the level (dBov) the station is remembered at after a call: the
-// window level averaged over its speech, else the estimate.
+// window level averaged over its speech. A call whose decode failed has none.
 func (s followState) settled() (float64, bool) {
-	switch {
-	case !s.Failed && s.NAvg > 0 && s.Speech >= HatHoldSpeech:
+	if !s.Failed && s.NAvg > 0 && s.Speech >= HatHoldSpeech {
 		return s.Avg, true
-	case s.HaveEst:
-		return s.Est, true
 	}
 	return 0, false
 }

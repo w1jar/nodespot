@@ -70,12 +70,11 @@ export function corrText(v: number): string {
   return `${r > 0 ? '+' : ''}${Object.is(r, -0) ? 0 : r} dB`;
 }
 
-/** How a call began, in words: "memory", "held", "fallback" (the estimate) or "none". A recording of the older leveler names what decided it instead. */
+/** How a call began, in words: "memory", "held" or "none". A recording of the older leveler names what decided it instead. */
 export function startText(start: string | undefined): string {
   switch (start) {
     case 'memory': return 'from memory';
     case 'held': return 'held for its level';
-    case 'fallback': return 'from the estimate';
     case 'none': return 'no start';
     case 'decoded': return 'decoded audio';
     case 'median': return 'frame median';
@@ -91,8 +90,9 @@ export function heldText(ms: number): string { return ms > 0 ? `held ${(ms / 100
 export function limitedText(ms: number | undefined): string { return ms && ms > 0 ? `limited ${(ms / 1000).toFixed(1)} s` : ''; }
 
 /** What the leveler did to a call, in one line: "mean -6 dB, held for its level, held 0.8 s, limited 0.3 s, out -38 dBov". A recording of the older leveler shows its final correction. */
-export function didText(r: { decided?: boolean; start?: string; by?: string; avgGainDb?: number; correctionDb?: number; heldMs: number; limitedMs?: number; outDbov?: number }): string {
+export function didText(r: { decided?: boolean; failed?: string | boolean; start?: string; by?: string; avgGainDb?: number; correctionDb?: number; heldMs: number; limitedMs?: number; outDbov?: number }): string {
   if (r.decided === false) return `left alone, out ${dbovText(r.outDbov)}`;
+  if (r.failed) return `not leveled (the vocoder failed), out ${dbovText(r.outDbov)}`;
   const gain = r.avgGainDb ?? r.correctionDb;
   return [gain === undefined ? '' : `${r.avgGainDb === undefined ? '' : 'mean '}${corrText(gain)}`, startText(r.start ?? r.by), heldText(r.heldMs), limitedText(r.limitedMs), `out ${dbovText(r.outDbov)}`].filter(Boolean).join(', ');
 }
