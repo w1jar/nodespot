@@ -246,6 +246,15 @@ func (v *airView) netEnd(m string, slot int, t mode.Talker, at time.Time) bool {
 			return true
 		}
 	}
+	// A call the air report announced and the network's start never
+	// claimed: still on the air, so the end waits for AirOff and is not
+	// passed on to end the talker early.
+	for _, c := range v.calls {
+		if c.fromAir && c.aired && !c.done && c.mode == m && matchHdr(c.t, t) && (slot < 0 || c.slot < 0 || c.slot == slot) {
+			c.ended = at
+			return true
+		}
+	}
 	return false
 }
 
@@ -380,14 +389,21 @@ func (v *airView) publishTalk(k mode.EventKind, c *airCall, at time.Time) {
 
 // ptt is the sound-chip radio's PTT: keyed, the network calls of the active
 // mode that are sending (or just ended) are on the air; unkeyed, none is.
-// Called with the engine's mu (gov is airGovLocked).
+// It governs the air only when the sound chip does (gov is airPTT): on a
+// hat node the engine's own PTT follows the network's audio and unkeys when
+// the network ends the call, while the hat still plays it out; there only
+// the hat's AirOff ends a call. Called with the engine's mu (gov is
+// airGovLocked).
 func (v *airView) ptt(on bool, gov airGov, now time.Time) {
+	if gov != airPTT {
+		return
+	}
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	for _, c := range v.calls {
 		switch {
 		case c.done:
-		case on && gov == airPTT && !c.aired && (c.ended.IsZero() || now.Sub(c.ended) < airPTTLate):
+		case on && !c.aired && (c.ended.IsZero() || now.Sub(c.ended) < airPTTLate):
 			v.start(c, now)
 		case !on && c.aired:
 			v.end(c, now)

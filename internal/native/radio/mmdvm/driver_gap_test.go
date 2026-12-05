@@ -52,16 +52,17 @@ func TestCallGapWhenQueued(t *testing.T) {
 	}
 }
 
-// A call that finds its slot idle (the previous call played out long ago)
-// is not held for the gap.
+// A call that finds its slot idle (the previous call played out more than
+// the gap ago) is not held for the gap.
 func TestCallGapNotWhenIdle(t *testing.T) {
-	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.CallGap = 500 * time.Millisecond })
+	const gap = 300 * time.Millisecond
+	h := start(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) { s.CallGap = gap })
 	al := &airLog{}
 	h.d.SetAirFunc(al.add)
 	h.waitOpen()
 	sendCall(t, h.d, 1, testSrc, 1, 6, time.Time{})
 	al.wait(t, radio.AirOff, 1)
-	time.Sleep(100 * time.Millisecond) // the hat has reported the slot empty by now
+	time.Sleep(gap + 100*time.Millisecond) // the hat has reported the slot empty by now
 	t0 := time.Now()
 	sendCall(t, h.d, 2, testSrc, 1, 6, time.Time{})
 	if on := al.wait(t, radio.AirOn, 2); on.At.Sub(t0) > 150*time.Millisecond {
@@ -82,6 +83,12 @@ func TestCallGapWaitsForHatDrain(t *testing.T) {
 	nA := len(voiceCall(a, false))
 	sendCall(t, h.d, 1, testSrc, 2, len(a), time.Time{})
 	sendCall(t, h.d, 2, testSrc+1, 2, 6, time.Time{})
+	// The hat plays the first call until all of it is written (writes are
+	// paced on its fill), then stops reporting progress.
+	for end := time.Now().Add(5 * time.Second); len(h.m.Sent(2)) < nA && time.Now().Before(end); {
+		time.Sleep(mmdvm.BurstDuration)
+		h.m.Drain(2, 1)
+	}
 	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) >= nA })
 	time.Sleep(time.Duration(nA)*mmdvm.BurstDuration + 200*time.Millisecond) // the model has played it out
 	if n := len(h.m.Sent(2)); n != nA {

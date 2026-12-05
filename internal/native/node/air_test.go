@@ -227,6 +227,53 @@ func TestAirTickFlushes(t *testing.T) {
 	talkEvent(t, r.next(), mode.EventTalkEnd)
 }
 
+// On a hat node the network's end comes well before the hat has played the
+// call out (the drift), and the engine's own PTT, which follows the
+// network's audio, unkeys with it. Neither ends the talker: it stays shown,
+// in the status and the talk events, until the hat's AirOff.
+func TestAirNetEndBeforeAirOff(t *testing.T) {
+	r := newAirRig(t)
+	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "91", Slot: 1, Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.BM, 1, a, 0)
+	r.e.air.ptt(true, airHat, r.at(20))
+	r.none()
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 1, Mode: mode.BM, Hdr: hdr(9, 1234567, 1), At: r.at(900), Drift: 900 * time.Millisecond})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	if !r.talk(mode.EventTalkEnd, mode.BM, 1, a, 4000) {
+		t.Fatal("the network's end was passed on: it would end the talker early")
+	}
+	r.e.air.ptt(false, airHat, r.at(4010)) // the engine's PTT drops with the network
+	r.e.air.tick(r.at(4500))
+	r.none()
+	st := mode.Status{Talker: &a, Slots: []mode.SlotStatus{{Slot: 1, Talker: &a}, {Slot: 2}}}
+	r.e.air.apply(mode.BM, airHat, &st)
+	if st.Talker == nil || st.Slots[0].Talker == nil {
+		t.Fatalf("not talking after the network's end, before AirOff: %+v", st)
+	}
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Slot: 1, Mode: mode.BM, Hdr: hdr(9, 1234567, 1), At: r.at(4900)})
+	if end := talkEvent(t, r.next(), mode.EventTalkEnd); !end.Since.Equal(r.at(900)) {
+		t.Errorf("talk end %+v", end)
+	}
+	if h := r.e.Heard(1); len(h) != 1 || !h[0].End.Equal(r.at(4900)) {
+		t.Fatalf("heard %+v, want the end at AirOff", h)
+	}
+}
+
+// A call the air report announced before the network's start (which then
+// never claims it) keeps its talker until AirOff too.
+func TestAirNetEndOfAirAnnouncedCall(t *testing.T) {
+	r := newAirRig(t)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 2, Mode: mode.BM, Hdr: hdr(3, 1234567, 2), At: r.at(0)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Slot: 2, Since: r.at(0)}
+	if !r.e.air.take(mode.BM, 2, mode.Event{Kind: mode.EventTalkEnd, Mode: mode.BM, At: r.at(3000), Talker: &a}, airNone, false, r.at(3000)) {
+		t.Fatal("the network's end was passed on while the call is on the air")
+	}
+	r.none()
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Slot: 2, Mode: mode.BM, Hdr: hdr(3, 1234567, 2), At: r.at(3800)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+}
+
 // A sound-chip radio follows its PTT: a network talker shows while the
 // transmitter is keyed.
 func TestAirFollowsPTT(t *testing.T) {
