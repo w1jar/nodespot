@@ -36,6 +36,7 @@ Release notes are taken from the section of the tag being released
 - A group call to the talk-through talkgroup (7 by default, set in the dial plan) talks on whatever is linked now without relinking, so you can link from the web app and talk from any radio.
 - The dial prefix setting is removed from the dial plan, the web app and the API. A saved plan with `prefixes` loads and the prefixes are dropped at the next save; a radio that dialed 712345 now dials 12345. On an analog radio the DTMF numbers lose the prefix too (`*12345#`, `*1997#`, `*91#`).
 - Known issues: M17 reflectors whose names give the same keypad digits cannot be told apart from a radio; link them from the web app (docs/KNOWN_ISSUES.md).
+- Phone app logins are confirmed with AllStarLink's new App Authentication service (`api.allstarlink.org`), as AllStarLink is retiring the Web Transceiver check. Updated apps send a one-time token and their callsign, and the callsign must match the one AllStarLink confirms; apps that still send a legacy token keep working until AllStarLink stops them (2027-06-03). Nodes that do not use the new service stop accepting apps on 2027-12-06, so keep your apps up to date.
 
 ### Fixed
 - Network calls no longer go silent on the radio after a short internet hiccup while the caller is still talking: the node rides out pauses of up to 1.5 seconds and puts the call back on the air if it was cut.
