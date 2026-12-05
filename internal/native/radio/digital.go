@@ -38,6 +38,46 @@ type DigitalRadio interface {
 	Close() error
 }
 
+// AirKind says what an AirEvent reports.
+type AirKind int
+
+// Air event kinds.
+const (
+	// AirOn: the transmission's first burst is on the air (it was written to
+	// the modem, and the modem's buffer ahead of it has played).
+	AirOn AirKind = iota + 1
+	// AirOff: the transmission's terminator has played: the modem's buffer is
+	// empty of it.
+	AirOff
+	// AirDrift: a voice burst was written; Drift is how far it plays behind
+	// its frames' arrival from the network.
+	AirDrift
+)
+
+// AirEvent is what a radio that knows its own playout reports about one
+// transmission (the Call of its StartTX header).
+type AirEvent struct {
+	Kind AirKind
+	Slot int
+	Call uint64
+	At   time.Time
+	// Drift is how far the audio plays behind the network: from the arrival of
+	// a voice frame (network.VoiceFrame.At) to its time on the air. 0 when
+	// unknown. Set on AirOn and AirDrift.
+	Drift time.Duration
+}
+
+// AirReporter is a digital radio that knows when its audio is on the air
+// (the MMDVM driver on a DMR hat). SetAirFunc sets f to receive its
+// AirEvents; f is called from the radio's own goroutine, never while one of
+// the radio's methods runs, and must return quickly. ReportsAir is false when
+// this radio cannot tell (a hat mode with no per-call bookkeeping): the caller
+// then reports from what it sends.
+type AirReporter interface {
+	SetAirFunc(f func(AirEvent))
+	ReportsAir() bool
+}
+
 // ModemStatus is what a digital radio reports about its modem.
 type ModemStatus struct {
 	// Open is true while the modem is open and answering.

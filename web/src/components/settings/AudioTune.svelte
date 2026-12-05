@@ -17,7 +17,7 @@
   import { BRIDGE_GROUPS, DIRECTIONS, LEVEL_MAX, LEVEL_MIN, LEVEL_STEP, PASS_GROUPS, fixedLevelText, groupsLabel, levelSnapshot, levelsAreDefault, levelsNow, linkedNotice, offsetText, offsetWord, offsetsDirty, offsetsOf, overrideTarget, parrotAvailable, resetLevels, restoreLevels, signedText, speechLevelText, targetText, totalText, totalWithVolume, transmissionDetail, transmissionText, tunedAtText, withOffsets } from '../../lib/audiolevels';
   import type { Direction, LevelSnapshot, Offsets } from '../../lib/audiolevels';
   import { autosetRunning, autosetText, barPercent, dbText, fractionStep, hasSteps, isHot, levelAvailable, levelFraction, levelPercent, levelText, reportSummary, rxDetails, rxVerdict, stepFraction, stepText, targetBand } from '../../lib/levels';
-  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
+  import { HAT_LEVELER_HELP, HAT_LEVELER_LABEL, HAT_LEVELER_NO_VOCODER, HAT_OUT_HELP, HAT_OUT_LABEL } from '../../lib/hatlevel';
   import { HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVEL_HELP, OUT_LEVEL_MAX, RADIO_VOLUME_LABEL, OUT_LEVEL_MIN, OUT_LEVEL_STEP, VOICE_STOP_MAX, isMMDVM, levelerBody, outLevelBody, outLevelLabel, voiceLevelBody, voiceLevelLabel, voiceStopDb, voiceStopOf } from '../../lib/mmdvm';
   import { linkedTargets, modeTitle, targetLine } from '../../lib/modes';
   import { stationBody } from '../../lib/station';
@@ -318,7 +318,8 @@
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
                 <div class="space-y-1">
-                  <label class="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" class={chk} checked={hat.levelerOn} disabled={hatBusy} onchange={toggleLeveler} data-testid="hat-leveler-toggle" />{HAT_LEVELER_LABEL}</label>
+                  <label class="flex items-center gap-2 text-sm"><input type="checkbox" role="switch" class={chk} checked={hat.levelerOn && !hat.vocoderMissing} disabled={hatBusy || hat.vocoderMissing} onchange={toggleLeveler} data-testid="hat-leveler-toggle" />{HAT_LEVELER_LABEL}</label>
+                  {#if hat.vocoderMissing}<p class="text-xs text-warn" data-testid="hat-leveler-novoc">{HAT_LEVELER_NO_VOCODER}</p>{/if}
                   <p class="text-xs text-muted">{HAT_LEVELER_HELP}</p>
                 </div>
               {/if}

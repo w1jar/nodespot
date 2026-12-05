@@ -8,7 +8,7 @@ import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '.
   import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
-  import { agoText, noModeNote, who } from '../lib/nowcalling';
+  import { agoText, airDriftText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
@@ -180,7 +180,7 @@ import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '.
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
           {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
         </div>
-        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', slotsOn, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', slotsOn, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{#if airDriftText(t.driftMs)}{' · '}<span class="text-xs text-muted" data-testid="talker-drift">{airDriftText(t.driftMs)}</span>{/if}{/snippet}
         {#each views as v (v.slot)}
         {@const r = v.linked}
         {@const ln = known ? lineFor(v.slot, r?.target, v.last, node.mode?.state) : undefined}

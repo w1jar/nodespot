@@ -98,8 +98,13 @@ func TestFollowPoll(t *testing.T) {
 	if fp := p.poll(followState{Failed: true}, false); !fp.Release || !fp.Estimate || fp.Have {
 		t.Errorf("failed, nothing: %+v", fp)
 	}
-	if fp := p.poll(followState{HaveEst: true, Est: -30}, true); !fp.Have || !fp.Estimate {
+	// A call that ends before the hold decides plays at the level decoded so
+	// far, else at 0 dB (never from the estimate).
+	if fp := p.poll(followState{HaveEst: true, Est: -30}, true); fp.Have || fp.Release {
 		t.Errorf("last poll, estimate only: %+v", fp)
+	}
+	if fp := p.poll(followState{HaveLevel: true, Level: -20, Speech: 300 * time.Millisecond, HaveEst: true, Est: -30}, true); !fp.Have || fp.Estimate || math.Abs(fp.Db+18) > 1e-9 {
+		t.Errorf("last poll, decoded so far: %+v", fp)
 	}
 }
 

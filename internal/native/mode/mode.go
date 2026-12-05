@@ -92,6 +92,9 @@ type Talker struct {
 	// shown, but not passed on.
 	NoMode bool      `json:"noMode,omitempty"`
 	Since  time.Time `json:"since"`
+	// DriftMs (a test readout) is how far the call's audio on the hat's air
+	// is behind the network, in milliseconds; 0 when not known.
+	DriftMs int64 `json:"driftMs,omitempty"`
 }
 
 // EventKind says what an Event reports.
@@ -246,6 +249,8 @@ type Heard struct {
 	Start    time.Time     `json:"start"`
 	End      time.Time     `json:"end,omitempty"`
 	Duration time.Duration `json:"durationNs,omitempty"`
+	// NoAudio: a network call with no speech, never sent to the radio.
+	NoAudio bool `json:"noAudio,omitempty"`
 }
 
 // Mode is one network. The node builds it from its settings (Spec.New),

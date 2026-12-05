@@ -356,3 +356,41 @@ func TestDMRD(t *testing.T) {
 		}
 	}
 }
+
+// Rewound bursts give their place in the superframe back: the next burst
+// takes the sequence letter of the first one taken back.
+func TestTXRewind(t *testing.T) {
+	tx := NewTX(TXConfig{Src: 1234567, Dst: 91})
+	tx.Start()
+	var seqs []uint8
+	for range 4 * 3 { // bursts A, B, C, D
+		for _, f := range tx.Write(SilenceAMBE) {
+			seqs = append(seqs, f.DTypeVSeq)
+		}
+	}
+	tx.Write(SilenceAMBE) // a partial burst
+	if tx.Partial() != 1 {
+		t.Fatalf("partial %d, want 1", tx.Partial())
+	}
+	tx.Rewind(2, true) // C and D are dropped, and the partial burst
+	if tx.Partial() != 0 {
+		t.Fatalf("partial %d after the drop, want 0", tx.Partial())
+	}
+	var next []TXFrame
+	for range 3 {
+		next = append(next, tx.Write(SilenceAMBE)...)
+	}
+	if len(next) != 1 || next[0].DTypeVSeq != 2 {
+		t.Fatalf("next burst %+v, want sequence 2 (C)", next)
+	}
+	tx.Rewind(3, false) // C, B, A back: wraps to A
+	next = tx.Write(SilenceAMBE)
+	next = append(next, tx.Write(SilenceAMBE)...)
+	next = append(next, tx.Write(SilenceAMBE)...)
+	if len(next) != 1 || next[0].DTypeVSeq != 0 || next[0].FrameType != FrameVoiceSync {
+		t.Fatalf("burst after rewinding past A: %+v", next)
+	}
+	tx.End()
+	tx.Rewind(1, true) // after End: nothing
+	_ = seqs
+}

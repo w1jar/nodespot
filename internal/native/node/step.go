@@ -175,6 +175,8 @@ const maxCatchUp = 3
 // Run steps the engine on clock until ctx ends. It drops PTT before it
 // returns.
 func (e *Engine) Run(ctx context.Context, clock audio.Clock) {
+	e.running.Store(true) // the PTT carries the network: "Now calling" follows it
+	defer e.running.Store(false)
 	defer e.dropPTT()
 	for {
 		select {
@@ -637,6 +639,7 @@ func (e *Engine) setPTT(on bool, now time.Time) {
 		e.sx.netStart = time.Time{}
 	}
 	e.publishOn(EventPTT, on, now)
+	e.air.ptt(on, e.airGovLocked(), now)
 }
 
 // retryUnkey tries again to unkey a transmitter that failed to unkey.
@@ -662,6 +665,7 @@ func (e *Engine) dropPTT() {
 	if e.sx.ptt {
 		e.sx.ptt = false
 		e.publishOn(EventPTT, false, e.now())
+		e.air.ptt(false, e.airGovLocked(), e.now())
 	}
 	e.sx.id, e.sx.ann, e.sx.tp = nil, nil, nil
 	if e.sx.tone != nil {

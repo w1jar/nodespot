@@ -94,7 +94,7 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 		speech bool
 	}
 	q := make([]qf, len(in.frames))
-	why, holdAt := "", -1
+	why, holdAt, spoke := "", -1, false
 	write := func(j int) { out[j] = float32(fol.Frame(q[j].lv, q[j].speech)) }
 	want := func(p rf.FollowPoll) {
 		if p.Have {
@@ -135,6 +135,11 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 			c.trk.add(nil)
 		}
 		m.publish(c, time.Time{}, in.ok[i])
+		// The endpoint's speech gate drops the leading silence.
+		if !spoke && !q[i].speech {
+			continue
+		}
+		spoke = true
 		if held && holdAt >= 0 {
 			p := m.followPoll(slot, in.call, false)
 			want(p)
@@ -143,8 +148,6 @@ func liveGains(m *hatMeter, in replayIn) ([]float32, string) {
 				end(i, true, "fallback")
 			case p.Release:
 				end(i, true, "decoded")
-			case time.Duration(i-holdAt)*audio.FrameDuration >= m.par.holdMax():
-				end(i, false, "timeout")
 			}
 			continue
 		}
@@ -284,13 +287,14 @@ func TestReplayHoldStartsAtFirstSpeech(t *testing.T) {
 	if g := r.GainDb[lead]; g > -10 {
 		t.Fatalf("the first word has gain %v: the test call must be cut", g)
 	}
-	// The limit counts from the first word, not from the first frame.
+	// The hold has no time limit: asking for 3 s of speech holds 3 s from the
+	// first word.
 	p := DefaultLevelParams()
-	p.HoldSpeechSec, p.HoldMaxSec = 3, 1.5
+	p.HoldSpeechSec = 3
 	in := synthIn(silenceSeg(lead), synthSeg{300, 31, 8000})
 	in.canDecode = true
-	if r, _ := replayCall(p, in); r.Hold != "timeout" || r.HeldMs != 1500 {
-		t.Errorf("hold %q for %d ms, want a timeout at 1500 from the first word", r.Hold, r.HeldMs)
+	if r, _ := replayCall(p, in); r.Hold != "decoded" || r.HeldMs < 3000-40 || r.HeldMs > 3400 {
+		t.Errorf("hold %q for %d ms, want decoded after about 3000 from the first word", r.Hold, r.HeldMs)
 	}
 	// A call that is only silence ends with nothing held.
 	if r := replayDefault(synthIn(silenceSeg(50))); r.Hold != "ended" || r.HeldMs != 0 || r.Start != StartNone {
@@ -298,15 +302,15 @@ func TestReplayHoldStartsAtFirstSpeech(t *testing.T) {
 	}
 }
 
-func TestReplayHoldTimeoutAndFallback(t *testing.T) {
-	// Timeout: the hold asks for more speech than the call has by the hold's end.
-	// The window level is there (0.5 s), so the call starts from decoded audio.
+func TestReplayHoldNoCapAndFallback(t *testing.T) {
+	// No cap: the hold asks for more speech than the call has, so it holds to
+	// the end and the call plays at the level decoded so far.
 	p := DefaultLevelParams()
-	p.HoldSpeechSec, p.HoldMaxSec = 3, 0.8
+	p.HoldSpeechSec = 10
 	in := synthIn(synthSeg{300, 31, 8000})
 	in.canDecode = true
 	r, _ := replayCall(p, in)
-	if r.Hold != "timeout" || r.HeldMs != 800 || r.Start != StartHeld || r.Input != "decoded" {
+	if r.Hold != "ended" || r.HeldMs < 5900 || r.Input != "decoded" {
 		t.Errorf("hold %q for %d ms, start %q input %q", r.Hold, r.HeldMs, r.Start, r.Input)
 	}
 	// Fallback: a frame did not decode, and the estimate stands in.
@@ -328,14 +332,6 @@ func TestReplayHoldTimeoutAndFallback(t *testing.T) {
 	noDec := synthIn(synthSeg{300, 31, 8000})
 	if r, _ := replayCall(DefaultLevelParams(), noDec); r.Hold != "" || r.Start != StartFallback {
 		t.Errorf("hold %q start %q without a vocoder", r.Hold, r.Start)
-	}
-	// The hold off (0 s) is the same.
-	p = DefaultLevelParams()
-	p.HoldMaxSec = 0
-	in = synthIn(synthSeg{300, 31, 8000})
-	in.canDecode = true
-	if r, _ := replayCall(p, in); r.Hold != "" {
-		t.Errorf("hold %q with the hold off", r.Hold)
 	}
 }
 

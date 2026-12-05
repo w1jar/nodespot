@@ -48,7 +48,12 @@ import (
 // drives nothing: hot radios bias it, so the target stays fixed.
 //
 // The leveler (an option, MMDVMConfig.LevelerOn) evens out those same calls
-// on their way to the hat, as one loop (rf.Follower) with three parts.
+// on their way to the hat, as one loop (rf.Follower) with three parts. It
+// needs the software vocoder: the worker probes it at startup, at every
+// config change and every hatProbeEvery while it is missing, and without it
+// the leveler is off (HatLevel.VocoderMissing, the web disables the
+// checkbox). Off, a call goes to the radio untouched: no gate, hold, limiter
+// or silence dropping.
 //
 // A slow follower. The meter decodes the call's frames and measures the level
 // of its active speech over a sliding window of about HatLevelWindow of it
@@ -61,8 +66,8 @@ import (
 // for every frame it writes and moves the correction it applies toward it at
 // rf.FollowRateDb per frame (6 dB per second), so the volume changes
 // gradually and never in a jump. With less than half a second of speech in
-// the window it keeps the correction the call started at. When the vocoder is
-// missing or failing, or the meter fell behind and lost frames of the call,
+// the window it keeps the correction the call started at. When the vocoder
+// fails during a call, or the meter fell behind and lost frames of the call,
 // the same loop follows the gain index estimate (below) instead.
 //
 // A fast limiter, in the endpoint, with no latency: each frame about to be
@@ -73,27 +78,25 @@ import (
 // single loud word is pulled down on its own, and the rest of the call is
 // left at the follower's level.
 //
-// A starting point. A station the memory knows starts at the correction of its
+// A starting point, behind a speech gate. Every leveled call loses its
+// leading silence in the endpoint: frames before the first one whose gain
+// index level is over dmr.SpeechFloorDb are dropped, so the radio keys on the
+// first word (the gate reads a frame's own bits, so it adds no delay). A
+// station the memory knows starts at once at the correction of its
 // remembered level (the level its last calls settled at: the window level
 // averaged over their speech, an exponential average per station, in memory
 // only, at most HatMemoryMax stations; MMDVMConfig.LevelerMemoryOn). A new
-// station is held: the radio keys on the call's leading silence as usual, and
-// from its first speech frame the speech waits until HatHoldSpeech of it has
-// been decoded, at most rf.DefaultLevelHoldMax after that frame, and then goes
-// out at the follower's correction. Without a vocoder there is no hold: the
-// call starts on the estimate.
+// station is held from its first speech frame until HatHoldSpeech of speech
+// has been decoded, with no time limit, and then goes out at the follower's
+// correction, paced at the real-time rate. A call that ends first plays at
+// the level decoded so far, else at 0 dB; a call with no speech at all never
+// keys the radio and is listed as heard with no audio. If the vocoder fails
+// on the call, the hold ends on the estimate.
 //
-// A Bridge call (NetTapEvent.Measure, LevelRequest.Bridge) is never decoded
-// nor limited: it keeps the estimate and trim decision (hatbridge.go), with
-// the same estimator and limits, aiming at HatDefaultRefDb plus the trim
-// (hatMeter.trimDb), the user's "Network on your radio" slider for the
-// transcoded modes (advanced.txLevelDb, or the fixed level in Advanced). The
-// trim is applied once, to the target: the Bridge's AGC already aims at -25
-// dBFS plus the trim, and its fixed makeup (hatOffsetLocked, 13 dB) takes the
-// encoded level to about HatDefaultRefDb plus the trim minus a dB, so the
-// leveler only trims that residual and keeps the slider's effect rather than
-// undoing it. It has no talker, so it never uses the station memory. With the
-// leveler off a Bridge call is only measured and logged ("hat level").
+// A Bridge call (NetTapEvent.Measure: AllStar, EchoLink, P25, M17) is never
+// leveled here: the Bridge's AGC levels it before it is encoded. It is only
+// measured and logged ("hat level"), never limited, and never uses the
+// station memory or the reference.
 //
 // The estimate is the median level of the speech frames plus the mean gap
 // (P.56 minus median) of the radio's own calls, once HatMedianGapMin of them
@@ -132,27 +135,13 @@ const (
 	// HatOwnCallsMin is how many calibrated own calls (each with a median
 	// reading) the outgoing level suggestion needs.
 	HatOwnCallsMin = HatMedianGapMin
-	// HatLevelDeadbandDb is how far from the target an estimate may be and
-	// the Bridge's leveler still leaves the call alone.
-	HatLevelDeadbandDb = 3.0
 	// HatLevelMinDb and HatLevelMaxDb limit the leveler's correction.
 	HatLevelMinDb = -24.0
 	HatLevelMaxDb = 6.0
-	// HatLevelBoostFrames is how many speech frames (about 2 s) a Bridge call
-	// needs before the leveler may raise it; fewer count as no correction.
-	HatLevelBoostFrames = 100
 	// HatLevelBoostFloorDb is the level below which the leveler never raises a
 	// call: a kerchunk, an open mic or noise reads around -60 to -70 dBov and
 	// must not be boosted.
 	HatLevelBoostFloorDb = -50.0
-	// HatLevelStepDb is the least a new Bridge target must differ from the
-	// current correction for the refinement to move at all, and the most a
-	// refinement may raise it (a cut is taken in full).
-	HatLevelStepDb = 3.0
-	// HatLevelEarlyDb is how far over the target a Bridge call's estimate at the
-	// early mark (rf.LevelEarlyFrames, about half a second) must be for the
-	// leveler to cut then.
-	HatLevelEarlyDb = 10.0
 	// HatLevelWindow is how much of a call's recent active speech its level is
 	// measured over.
 	HatLevelWindow = 2 * time.Second
@@ -160,8 +149,8 @@ const (
 	// station's call needs before the follower has its level and the held
 	// speech goes on the air (1 s). Silence does not count: the hold starts at
 	// the call's first speech frame, so a station that keys up and waits is not
-	// cut short. With less, the call waits for it, up to rf.Config.LevelHoldMax
-	// (1.5 s after its first speech frame).
+	// cut short. With less, the call waits for it with no time limit; a call
+	// that ends first plays at the level decoded so far, else at 0 dB.
 	HatHoldSpeech = time.Second
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
@@ -357,8 +346,12 @@ type HatLevel struct {
 	OthersDb float64 `json:"othersDb"`
 	// OthersCalls is how many calls the median covers (at most HatRefN).
 	OthersCalls int `json:"othersCalls"`
-	// LevelerOn is whether the leveler is on.
+	// LevelerOn is whether the leveler is on (the setting).
 	LevelerOn bool `json:"levelerOn"`
+	// VocoderMissing is set when the software vocoder was missing or not
+	// answering at the last check: the leveler is then off whatever the
+	// setting, and calls go to the radio untouched.
+	VocoderMissing bool `json:"vocoderMissing,omitempty"`
 	// OutLevelDb is the outgoing level now (mmdvm.outLevelDb), dB.
 	OutLevelDb float64 `json:"outLevelDb"`
 	// MemoryOn is whether the leveler remembers each station's level
@@ -494,18 +487,16 @@ type hatMeter struct {
 	others  []hatOtherRaw // oldest first, at most HatGapN
 	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
-	rec     *hatRecorder        // the call recorder of the level review
-	rev     *reviewer           // the level review's audio cache and ratings
-	par     LevelParams         // the live settings: always the defaults
-	lvlOn   bool                // the leveler is on
-	outDb   float64             // the outgoing level, dB (shown only)
-	memOn   bool                // the leveler remembers stations
-	mem     *hatMemory          // the stations' remembered levels
-	ownCall string              // the station's own callsign (StationCall), "" unset
-	ownNXDN uint32              // the station's own NXDN ID, 0 unset
-	lvl     map[int]hatLevelRec // the last correction given to a Bridge call, by slot
-	baseDb  float64             // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
-	trimDb  float64             // the transcoded modes' trim, dB, added to HatDefaultRefDb for a Bridge call
+	rec     *hatRecorder // the call recorder of the level review
+	rev     *reviewer    // the level review's audio cache and ratings
+	par     LevelParams  // the live settings: always the defaults
+	lvlOn   bool         // the leveler is on
+	outDb   float64      // the outgoing level, dB (shown only)
+	memOn   bool         // the leveler remembers stations
+	mem     *hatMemory   // the stations' remembered levels
+	ownCall string       // the station's own callsign (StationCall), "" unset
+	ownNXDN uint32       // the station's own NXDN ID, 0 unset
+	baseDb  float64      // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 	// fol is the followed call of each slot (see followBegin): the worker
 	// publishes what it decoded, the endpoint's loop polls it.
 	fol map[int]*hatFollow
@@ -516,13 +507,21 @@ type hatMeter struct {
 	fails     int
 	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, followBegin reads it)
 	noVoc     atomic.Bool  // the last decode found no vocoder
-	once      sync.Once
+	// vocMissing is set when the vocoder was missing or did not answer at the
+	// last probe (at startup, at a config change, and every hatProbeEvery while
+	// it is missing): the leveler is then off (levelerActive), whatever the
+	// setting. probe asks the worker for a probe.
+	vocMissing atomic.Bool
+	probeAt    time.Time // worker: the last probe
+	probed     bool      // worker: a probe has run
+	probe      chan struct{}
+	once       sync.Once
 }
 
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
-		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax),
-		fol: map[int]*hatFollow{}, par: DefaultLevelParams(),
+		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
+		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1),
 		rec: newHatRecorder(e.o.StateDir, e.log), rev: newReviewer()}
 }
 
@@ -554,6 +553,7 @@ func (m *hatMeter) tap(ev rf.TapEvent) {
 func (m *hatMeter) run(ctx context.Context) {
 	tick := time.NewTicker(hatCallIdle / 4)
 	defer tick.Stop()
+	m.probeVocoder(ctx, m.e.now())
 	for {
 		select {
 		case <-ctx.Done():
@@ -562,11 +562,66 @@ func (m *hatMeter) run(ctx context.Context) {
 			m.handle(ctx, ev, m.e.now())
 		case ev := <-m.netJobs:
 			m.handleNet(ctx, ev, m.e.now())
+		case <-m.probe:
+			m.probeVocoder(ctx, m.e.now())
 		case <-tick.C:
-			m.expire(m.e.now())
+			now := m.e.now()
+			if m.vocMissing.Load() && now.Sub(m.probeAt) >= hatProbeEvery {
+				m.probeVocoder(ctx, now)
+			}
+			m.expire(now)
 		}
 	}
 }
+
+// hatProbeEvery is how often the worker looks again for a vocoder that was
+// missing, and hatProbeTimeout how long a probe waits for its answer.
+const (
+	hatProbeEvery   = time.Minute
+	hatProbeTimeout = time.Second
+)
+
+// probeVocoder decodes one silence frame to see whether the software vocoder
+// is there and answering, and sets vocMissing. Only the worker calls it.
+func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
+	m.probeAt = now
+	ok := false
+	if voc := m.e.ambeVocoder(); voc != nil {
+		pctx, cancel := context.WithTimeout(ctx, hatProbeTimeout)
+		_, err := voc.Decode(pctx, [vocoder.AMBEBytes]byte(dmr.SilenceAMBE))
+		cancel()
+		ok = err == nil
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	defer func() { m.probed = true }()
+	if was := m.vocMissing.Swap(!ok); was != !ok || !ok && !m.probed {
+		if ok {
+			m.e.log.Info("hat leveler: the software vocoder answers")
+		} else {
+			m.e.log.Warn("hat leveler: off, the software vocoder is missing or not answering")
+		}
+		m.e.hub.publish(Event{Kind: EventLevel, At: now})
+	}
+	if ok {
+		m.setVocoder("ok")
+	} else {
+		m.setVocoder("down")
+	}
+}
+
+// reprobe asks the worker to probe the vocoder again (a config change).
+func (m *hatMeter) reprobe() {
+	select {
+	case m.probe <- struct{}{}:
+	default:
+	}
+}
+
+// levelerActive reports whether the leveler levels calls now: it is on, and
+// the vocoder was there at the last probe. Called with mu.
+func (m *hatMeter) levelerActiveLocked() bool { return m.lvlOn && !m.vocMissing.Load() }
 
 // handle takes one event.
 func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
@@ -736,11 +791,9 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	sum, ok := c.acc.Summary(now)
 	ok = ok && c.acc.SpeechDuration() >= HatMinSpeech && sum.P56Db > audio.FloorDb
 	if c.measure {
-		// Leveled (the leveler was asked and logs its one line), or, with the
-		// leveler off, measured only. Never remembered, never in the history.
-		if !m.logBridge(c) {
-			m.logMeasured(c)
-		}
+		// Measured only: the hat leveler never touches a Bridge call (its AGC
+		// already leveled it). Never remembered, never in the history.
+		m.logMeasured(c)
 		return
 	}
 	m.logLevel(c, sum.P56Db, ok)
@@ -809,31 +862,14 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	return true
 }
 
-// logBridge writes the one Info line of a leveled Bridge call at its end: how
-// it was decided and the final correction. A call the leveler was never asked
-// about (it ended before the first decision, or the leveler was off) logs
-// nothing and gives false.
-func (m *hatMeter) logBridge(c *hatCall) bool {
-	m.mu.Lock()
-	r, ok := m.lvl[c.slot]
-	base := m.baseDb
-	m.mu.Unlock()
-	if !ok || r.call != c.call || r.by == "" {
-		return false
-	}
-	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "by", r.by, "estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb),
-		"correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb, "early", r.early)
-	return true
-}
-
 // hatFrameSec is the length of one AMBE+2 voice frame, seconds.
 const hatFrameSec = 0.02
 
-// logMeasured writes the one Info line of a Bridge call at its end when the
-// leveler was off: the same estimate the leveler would decide on (the gain
-// index reading plus the radio's own gaps, on frames before the hat's level
-// shift), when the call had as much speech as the leveler's first decision
-// needs. Nothing is leveled, remembered or shown in the history.
+// logMeasured writes the one Info line of a Bridge call at its end: the
+// estimate of its level (the gain index reading plus the radio's own gaps),
+// when the call had at least rf.LevelSpeechFrames of speech. Nothing is
+// leveled, remembered or shown in the history: the Bridge's AGC levels its
+// calls before they are encoded.
 func (m *hatMeter) logMeasured(c *hatCall) {
 	r := c.gm.Result()
 	if r.MedianFrames < rf.LevelSpeechFrames {
@@ -888,25 +924,6 @@ func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Lock()
 	m.lvlOn = on
 	m.mu.Unlock()
-}
-
-// setTrim sets the transcoded modes' trim (dB): what a Bridge call's target
-// sits above HatDefaultRefDb. It applies at the call's next decision.
-func (m *hatMeter) setTrim(db float64) {
-	if math.IsNaN(db) || math.IsInf(db, 0) {
-		db = 0
-	}
-	m.mu.Lock()
-	m.trimDb = db
-	m.mu.Unlock()
-}
-
-// hatTrim is the trim of the transcoded modes in a: the network to radio AGC
-// target (advanced.txLevelDb, or the fixed level) above its default. The
-// Bridge's AGC aims at that target, so a leveler aiming at HatDefaultRefDb
-// plus the same number keeps the slider's effect instead of undoing it.
-func hatTrim(a Advanced) float64 {
-	return a.Levels(PathVocoder).TxTargetDb - TargetToRadioDb
 }
 
 // setOut sets the outgoing level the snapshot shows (the RF endpoint applies it).
@@ -980,7 +997,7 @@ func (m *hatMeter) remember(c *hatCall) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	f := m.fol[c.slot]
-	if !m.lvlOn || !m.memOn || c.key == "" || f == nil || f.call != c.call || c.frames < int(HatHoldSpeech/audio.FrameDuration) {
+	if !m.levelerActiveLocked() || !m.memOn || c.key == "" || f == nil || f.call != c.call || c.frames < int(HatHoldSpeech/audio.FrameDuration) {
 		return
 	}
 	if lv, ok := f.st.settled(); ok {
@@ -997,7 +1014,9 @@ func (m *hatMeter) remember(c *hatCall) {
 func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.lvlOn || m.ownLocked(l.Mode, l.Src, l.SrcID) {
+	if !m.levelerActiveLocked() || m.ownLocked(l.Mode, l.Src, l.SrcID) {
+		// Off (or no vocoder): the call goes to the radio untouched, with no
+		// gate, hold, limiter or silence dropping.
 		return rf.FollowBegin{}
 	}
 	pow, _, _ := m.ownGapsLocked()
@@ -1008,7 +1027,7 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	case m.memOn && m.par.MemoryOn && key != "" && known:
 		f.start, f.memLevel = StartMemory, lv
 		b.Known, b.Db = true, m.par.desired(lv)
-	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load() || m.par.holdMax() <= 0:
+	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load():
 		f.start = StartFallback
 	default:
 		b.Hold = true
@@ -1138,30 +1157,6 @@ func levelGap(own []float64) float64 {
 	return gapStats(own).MeanDb
 }
 
-// level is the RF endpoint's Bridge leveler (rf.Endpoint.SetLeveler): the
-// correction in dB for a Bridge call, 0 with the leveler off. Network calls
-// are not decided here: the follower (followBegin, followPoll) levels them.
-// It is asked at speech frame marks (first and settle, and early for a call
-// that is already very hot), aims at HatDefaultRefDb plus the trim (read now,
-// so a slider change applies at the next question) and never takes a
-// remembered level. It runs in the endpoint's loop and must never block.
-func (m *hatMeter) level(r rf.LevelRequest) float64 {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if !m.lvlOn || !r.Bridge {
-		return 0
-	}
-	est, by := m.levelEstimateLocked(r)
-	rec, has := m.lvl[r.Slot]
-	corr, rec, decision := decideLevel(levelAsk{req: r, est: est, by: by, trimDb: m.trimDb, rec: rec, hasRec: has})
-	if !decision {
-		return corr
-	}
-	m.e.log.Debug("hat leveler: bridge decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", rec.by, "estimateDbov", round1(est), "targetDb", round1(rec.targetDb), "correctionDb", round1(corr), "refined", rec.refined)
-	m.lvl[r.Slot] = rec
-	return corr
-}
-
 // finish turns a finished call into the last transmission (any with half a
 // second of speech) and, with HatMinSpeech of it, a history result. A call
 // that lost too many frames is dropped: its level would read too low.
@@ -1216,7 +1211,7 @@ func (m *hatMeter) snapshot() HatLevel {
 	raw := all[max(0, len(all)-HatHistoryN):]
 	targetDb := HatDefaultRefDb
 	othersDb, calls := othersMedian(refs)
-	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
+	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, VocoderMissing: m.vocMissing.Load(), OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(),
 		Recorder: m.rec.status(),
 		Vocoder:  voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
@@ -1279,15 +1274,11 @@ func (e *Engine) initHatMeter() {
 	mc := e.cfg.Station.Radio.MMDVM.Resolved()
 	e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
-	e.hatLvl.setTrim(hatTrim(e.cfg.Station.Advanced))
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
+		// Bridge calls are only measured: no leveler is set for them
+		// (rf.Endpoint.SetLeveler), their AGC already levels them.
 		n.SetNetTap(e.hatLvl.netTap)
-		if l, ok := e.o.RF.(interface {
-			SetLeveler(func(rf.LevelRequest) float64)
-		}); ok {
-			l.SetLeveler(e.hatLvl.level)
-		}
 		if l, ok := e.o.RF.(interface{ SetLevelFollow(*rf.LevelFollow) }); ok {
 			l.SetLevelFollow(&rf.LevelFollow{Begin: e.hatLvl.followBegin, Poll: e.hatLvl.followPoll, Done: e.hatLvl.followDone})
 		}

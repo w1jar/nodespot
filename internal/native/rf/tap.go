@@ -422,7 +422,7 @@ type FollowBegin struct {
 	Known bool
 	Db    float64
 	// Hold holds the call's speech, from its first speech frame, until Poll says
-	// Release or Config.LevelHoldMax has passed.
+	// Release (no time limit) or the call ends.
 	Hold bool
 	// Params are the follower's numbers for the call (the limiter's reference
 	// needs the call's target and gap).
@@ -473,21 +473,30 @@ type FollowDone struct {
 // the endpoint's loop with its lock held: they must return at once, never
 // block and never call the endpoint.
 //
-// The call's leading silence (key-up before the first word) is never held: it
-// keys the radio and plays as usual. A new station's speech is held from its
-// first speech frame (all its frames queued in order, the radio fed silence
-// while it is keyed) until Poll says Release, or Config.LevelHoldMax has passed
-// since that frame, or the call ends or stalls; the call then starts at the
-// correction Poll gave (the estimate's if the decoder fell behind, 0 with
-// nothing). A remembered station is not held: it starts at its remembered
+// The speech gate: a followed call's leading silence (key-up, breath, every
+// frame before its first speech frame, a voice frame above dmr.SpeechFloorDb on
+// the gain index scale) is dropped, and the radio is not keyed until that
+// frame. A call with no speech frame never keys the radio (an AirSilent event
+// reports it). From the first speech frame on nothing is dropped: pauses
+// between words play as they came. Frames that carry no speech are marked
+// (network.VoiceFrame.Silent), so the radio can drop the ones still queued when
+// the call ends.
+//
+// A new station's speech is held from its first speech frame (all its frames
+// queued in order, nothing on the air) until Poll says Release, with no time
+// limit, or the call ends or stalls; the call then starts at the correction
+// Poll gave (the estimate's if the decoder failed or fell behind; at the end,
+// the decoded level so far, or 0 with nothing) and its queue is handed to the
+// radio, which paces it onto the air at the real-time rate. A remembered
+// station is not held: it keys on its first speech frame at its remembered
 // correction.
 type LevelFollow struct {
 	// Begin is asked at the header of a tapped network call (never a Bridge call,
 	// nor the radio's own, echo or parrot call).
 	Begin func(LevelStart) FollowBegin
 	// Poll gives the meter's latest word on the call. last is set when the hold is
-	// ending without a Release (the limit passed, or the call ended): the best
-	// correction there is, the estimate's if the decoded one is not ready.
+	// ending without a Release (the call ended or stalled): the best correction
+	// there is, from the decoded speech so far (none: 0).
 	Poll func(slot int, call uint64, last bool) FollowPoll
 	// Done, if set, is told once when the call's tap ends, before the tap's end
 	// event, with what the call's follower did.
@@ -509,6 +518,12 @@ type qframe struct {
 	d      []byte
 	lv     float64 // the gain index level (dmr.GainMeter), dB
 	speech bool
+	// read is set for a frame the follower read (followFrame): only then does
+	// speech say anything (a frame that is not speech is silent).
+	read bool
+	// at is when the frame came from the network (zero for the node's own
+	// silence).
+	at time.Time
 }
 
 // followFrame reads one frame of a followed call (its gain index level, whether
@@ -519,7 +534,7 @@ func (e *Endpoint) followFrame(s *slot, data []byte) qframe {
 	if !s.hold {
 		e.followPoll(s, false)
 	}
-	return qframe{d: data, lv: lv, speech: voice && lv > dmr.SpeechFloorDb}
+	return qframe{d: data, lv: lv, speech: voice && lv > dmr.SpeechFloorDb, read: true}
 }
 
 // followPoll asks the meter for the call's wanted correction and passes it to
@@ -548,11 +563,13 @@ func (e *Endpoint) followDone(s *slot) {
 	}
 }
 
-// holdCheck polls the held call and ends the hold when the meter says Release,
-// the limit has passed, or force is set (the call ends or stalls).
+// holdCheck polls the held call and ends the hold when the meter says Release
+// (it has HatHoldSpeech of decoded speech, or it failed or fell behind), or
+// force is set (the call ends or stalls). There is no time limit: a new
+// station is held until its level is known.
 func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 	if !s.hold || s.holdStart.IsZero() && !force {
-		return // not held, or no speech yet: the call plays its leading silence
+		return // not held, or no speech yet: nothing is queued
 	}
 	p := e.followPoll(s, false)
 	why := ""
@@ -563,8 +580,6 @@ func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 		why = "decoded"
 	case force:
 		why = "ended"
-	case !s.holdStart.IsZero() && now.Sub(s.holdStart) >= e.cfg.LevelHoldMax:
-		why = "timeout"
 	default:
 		return
 	}
@@ -573,24 +588,11 @@ func (e *Endpoint) holdCheck(s *slot, now time.Time, force bool) {
 	}
 	e.holdEnd(s, now, why)
 	s.fol.Jump() // nothing has played yet: the call starts at the correction
-	if s.state == StateNet {
-		e.playHeld(s)
-	}
 }
 
 // holding reports whether the call's speech is being held: its first speech
 // frame has come and the hold has not ended.
 func (s *slot) holding() bool { return s.hold && !s.holdStart.IsZero() }
-
-// playHeld writes the speech queued during a hold on a keyed call, in order.
-// (An unkeyed call's queue is its prebuffer, written by startNetTX.)
-func (e *Endpoint) playHeld(s *slot) {
-	q := s.held
-	s.held = nil
-	for _, f := range q {
-		e.write(s, f)
-	}
-}
 
 // holdEnd ends the hold of the call.
 func (e *Endpoint) holdEnd(s *slot, now time.Time, why string) {

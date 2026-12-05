@@ -32,7 +32,8 @@ export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connecte
 export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean;
   /** An incoming phone app or Web Transceiver connection; id and name are its callsign. */
   app?: boolean }
-export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number }
+export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number;
+  /** TEST readout: how far the call's audio on the hat's air is behind the network (ms); absent when not known. */ driftMs?: number }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
   lastAttempt?: string; lastSuccess?: string; since?: string; lastError?: string; httpStatus?: number;
@@ -112,6 +113,8 @@ export interface HatLevel {
   othersDb: number; othersCalls: number;
   /** The DMR leveler is on (mmdvm.levelerOn). */
   levelerOn: boolean;
+  /** The software vocoder was missing or not answering at the last check: the leveler is off whatever levelerOn says. */
+  vocoderMissing?: boolean;
   /** The outgoing level now (mmdvm.outLevelDb), dB. Absent on an older node (0). */
   outLevelDb?: number;
   /** The level of your own transmissions on the target scale (dBov, as your radio sends them, before the outgoing level), and the outgoing level that would bring it to the target (-12 to +6 dB, 0.5 steps). Both absent until three of your calls are calibrated. */
@@ -130,7 +133,7 @@ export interface RecorderStatus { available: boolean; on: boolean; calls: number
 /** The leveler's settings as the level review replays them (the live ones are the defaults). */
 export interface LevelParams {
   targetDb: number; followDbPerSec: number; windowSec: number; limitDb: number; limitReleaseSec: number; maxCutDb: number;
-  holdSpeechSec: number; holdMaxSec: number; memoryOn: boolean;
+  holdSpeechSec: number; memoryOn: boolean;
 }
 /** What the leveler did with a recorded call, as the node logged it live. A recording made before the follower carries the old fields (by, estimateDbov, targetDb, correctionDb, refined, capped, early, memoryDb, memoryEstDbov) and none of the new ones. */
 export interface ReviewLive {
@@ -539,6 +542,7 @@ export interface Heard {
   mode: string; callsign?: string; name?: string; place?: string; id?: number; target?: string;
   /** "rf" when the call came in over the radio (the MMDVM hat), "local" for a station on an analog radio, absent when it came from the network. */ via?: string; slot?: number;
   start: string; end?: string; durationNs?: number;
+  /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
 }
 
 /** A reflector or master of GET /api/hostlists. */
@@ -667,6 +671,7 @@ export interface NowCall {
   /** Where the name and place came from when not the radioid.net list ("hamdb.org"). */ source?: string;
   /** "rf" when the call came in over the radio (the MMDVM hat); slot is the DMR time slot. */ via?: string; slot?: number;
   /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
+  /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
   start: string; end?: string; active: boolean;
 }
 export interface NowCalling { current: NowCall | null; recent: NowCall[];

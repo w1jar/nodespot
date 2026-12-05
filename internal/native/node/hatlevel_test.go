@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -446,8 +447,8 @@ func TestHatNoVocoder(t *testing.T) {
 	v.mu.Lock()
 	calls := v.calls
 	v.mu.Unlock()
-	if calls != hatFailLimit {
-		t.Errorf("the vocoder was asked %d times, want %d (then back off)", calls, hatFailLimit)
+	if calls != hatFailLimit+1 { // the startup probe, then the calls
+		t.Errorf("the vocoder was asked %d times, want %d (the probe, then back off)", calls, hatFailLimit+1)
 	}
 	if lx := e.InputLevel().LastRx; lx != nil || hatHistoryLen(e) != 0 {
 		t.Errorf("lastRx %+v history %d", lx, hatHistoryLen(e))
@@ -1030,30 +1031,23 @@ func bridgeLoudFrame() [7]byte {
 
 // bridgePlayer returns a function that plays one Bridge call of n loud frames
 // through the net tap (as the endpoint does) and waits until the worker has
-// taken it. When ask is set it also asks the leveler once, at the first
-// decision, as the endpoint would, for a call estimated at est dBov (by
-// power, from the default gap), and returns that answer.
-func bridgePlayer(t *testing.T, m *hatMeter, r *tapRF) func(call uint64, n int, ask bool, est float64) float64 {
+// taken it.
+func bridgePlayer(t *testing.T, m *hatMeter, r *tapRF) func(call uint64, n int) {
 	t.Helper()
 	r.mu.Lock()
 	f := r.ntap
 	r.mu.Unlock()
 	loud := bridgeLoudFrame()
-	return func(call uint64, n int, ask bool, est float64) float64 {
-		var corr float64
+	return func(call uint64, n int) {
 		for range n {
 			for len(m.netJobs) > hatQueue/2 {
 				time.Sleep(time.Millisecond)
 			}
 			f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, Frame: loud})
 		}
-		if ask {
-			corr = m.level(rf.LevelRequest{Slot: 2, Call: call, Mode: mode.AllStar, ActivePowDb: est - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames, Bridge: true})
-		}
 		f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, End: true})
 		hatWait(t, "the worker to take every event", func() bool { return len(m.netJobs) == 0 })
 		time.Sleep(100 * time.Millisecond)
-		return corr
 	}
 }
 
@@ -1067,24 +1061,33 @@ func infoLines(buf *lockedBuf) []string {
 	return lines
 }
 
-// With the leveler off a Bridge call is only measured and logged once ("hat
-// level") when it had enough speech for the leveler's first decision, and
-// nothing else changes: no leveling, no memory, no reference, no history. A
-// shorter call logs nothing.
+// A Bridge call (the Bridge's own AGC levels it) is only measured and logged
+// once ("hat level") when it had enough speech for the leveler's first
+// decision, with the leveler on or off, and nothing else changes: no
+// leveling, no memory, no reference, no history. A shorter call logs nothing.
 func TestBridgeCallMeasuredOnly(t *testing.T) {
+	for _, on := range []bool{false, true} {
+		t.Run(fmt.Sprintf("leveler=%v", on), func(t *testing.T) { testBridgeMeasured(t, on) })
+	}
+}
+
+func testBridgeMeasured(t *testing.T, on bool) {
 	buf := &lockedBuf{}
 	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	t.Cleanup(func() { hatTestLog = nil })
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	m := r.meter
-	m.setLeveler(false)
+	m.setLeveler(on)
 	m.setMemory(true)
-	m.setTrim(4)
-	play := bridgePlayer(t, m, r)
-	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1, false, 0) // one speech frame short
-	if corr := play(2, 100, true, -30); corr != 0 {
-		t.Errorf("the leveler is off but answered %v dB", corr)
+	r.mu.Lock()
+	installed := r.lvl != nil
+	r.mu.Unlock()
+	if installed {
+		t.Error("a Bridge leveler is installed on the endpoint")
 	}
+	play := bridgePlayer(t, m, r)
+	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1) // one speech frame short
+	play(2, 100)
 	lines := infoLines(buf)
 	if len(lines) != 1 {
 		t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
@@ -1108,10 +1111,10 @@ func TestBridgeCallMeasuredOnly(t *testing.T) {
 		t.Errorf("a bridge call changed the state: %+v", h)
 	}
 	m.mu.Lock()
-	n, refs := len(m.lvl), len(m.refs)
+	refs := len(m.refs)
 	m.mu.Unlock()
-	if n != 0 || refs != 0 {
-		t.Errorf("leveler state %d, references %d", n, refs)
+	if refs != 0 {
+		t.Errorf("references %d", refs)
 	}
 	if strings.Contains(buf.String(), `msg="hat leveler"`) || strings.Contains(buf.String(), "decision") {
 		t.Errorf("the leveler ran:\n%s", buf.String())
@@ -1122,69 +1125,6 @@ func TestBridgeCallMeasuredOnly(t *testing.T) {
 // trim (applied once, to the target): the same estimate, the same limits. It
 // logs the normal "hat leveler" line with its mode and target, and never uses
 // or writes the station memory or the reference.
-func TestBridgeCallLeveledTowardTrim(t *testing.T) {
-	const est = -34.0 // the call's estimate, dBov: 4 dB over the target at trim 0, on it at +4
-	for _, c := range []struct {
-		name       string
-		trim, corr float64
-	}{{"trim 0", 0, -4}, {"trim +4", 4, 0}, {"trim -3", -3, -7}} {
-		t.Run(c.name, func(t *testing.T) {
-			buf := &lockedBuf{}
-			hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-			t.Cleanup(func() { hatTestLog = nil })
-			e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-			m := r.meter
-			m.setLeveler(true)
-			m.setMemory(true)
-			m.setTrim(c.trim)
-			play := bridgePlayer(t, m, r)
-			target := HatDefaultRefDb + c.trim
-			want := c.corr
-			if got := play(1, 100, true, est); got != want {
-				t.Errorf("correction %v, want %v (estimate %.1f toward %.1f)", got, want, est, target)
-			}
-			lines := infoLines(buf)
-			if len(lines) != 1 {
-				t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
-			}
-			if strings.Contains(lines[0], "callDbov=") || strings.Contains(lines[0], "outDbov=") || !strings.Contains(lines[0], "early=false") {
-				t.Errorf("a bridge call is never decoded, so it has no level fields: %s", lines[0])
-			}
-			for _, w := range []string{`msg="hat leveler"`, "slot=2", "mode=allstar", "by=power", fmt.Sprintf("targetDb=%v", round1(target)), fmt.Sprintf("correctionDb=%v", round1(want))} {
-				if !strings.Contains(lines[0], w) {
-					t.Errorf("line lacks %q: %s", w, lines[0])
-				}
-			}
-			h := e.HatLevelNow()
-			if h.OthersCalls != 0 || len(h.Others) != 0 || len(h.History) != 0 || h.MemoryStations != 0 {
-				t.Errorf("a bridge call changed the state: %+v", h)
-			}
-			m.mu.Lock()
-			rec, refs, mem := m.lvl[2], len(m.refs), m.mem.len()
-			m.mu.Unlock()
-			if rec.targetDb != target || refs != 0 || mem != 0 {
-				t.Errorf("rec %+v, references %d, memory %d", rec, refs, mem)
-			}
-		})
-	}
-	// The trim moves the target once: the same estimate gets a correction that
-	// differs by the trim, not by twice it.
-	m := newHatMeter(&Engine{log: slog.New(slog.DiscardHandler)})
-	m.lvlOn = true
-	req := rf.LevelRequest{Slot: 1, Call: 1, ActivePowDb: -30 - HatDefaultGapDb, SpeechFrames: rf.LevelSpeechFrames, Bridge: true}
-	c0 := m.level(req)
-	m.trimDb = 4
-	req.Call = 2
-	c4 := m.level(req)
-	if c0 != -8 || c4 != -4 {
-		t.Errorf("an estimate of -30 got %v at trim 0 and %v at +4, want -8 and -4", c0, c4)
-	}
-	// A network call is not decided here: the follower levels it.
-	req.Call, req.Bridge = 3, false
-	if c := m.level(req); c != 0 {
-		t.Errorf("a network call got %v from the Bridge leveler, want 0", c)
-	}
-}
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
@@ -1208,4 +1148,42 @@ func (r *tapRF) send2end(id uint64, src uint32) {
 	f := r.ntap
 	r.mu.Unlock()
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: 999, End: true})
+}
+
+// flipAMBE is a vocoder that can go missing and come back.
+type flipAMBE struct {
+	toneAMBE
+	down atomic.Bool
+}
+
+func (v *flipAMBE) Decode(ctx context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	if v.down.Load() {
+		return [vocoder.PCMSamples]int16{}, errors.New("no vocoder")
+	}
+	return v.toneAMBE.Decode(ctx, b)
+}
+
+// No software vocoder at the probe turns the leveler off: the status says so
+// (the web disables the checkbox), and calls go to the radio untouched (no
+// follow, so no gate, hold or limiter). A later probe that finds it turns the
+// leveler back on.
+func TestHatLevelerOffWithoutVocoder(t *testing.T) {
+	v := &flipAMBE{}
+	v.down.Store(true)
+	e, r := hatMeterEngine(t, v, nil)
+	m := r.meter
+	m.setLeveler(true)
+	hatWait(t, "the vocoder missing", func() bool { return e.HatLevelNow().VocoderMissing })
+	if h := e.HatLevelNow(); !h.LevelerOn {
+		t.Errorf("the setting changed: %+v", h)
+	}
+	if b := m.followBegin(rf.LevelStart{Slot: 1, Call: 1, Mode: mode.BM, SrcID: 1234567}); b.Follow || b.Hold {
+		t.Errorf("followed without a vocoder: %+v", b)
+	}
+	v.down.Store(false)
+	m.reprobe()
+	hatWait(t, "the vocoder back", func() bool { return !e.HatLevelNow().VocoderMissing })
+	if b := m.followBegin(rf.LevelStart{Slot: 1, Call: 2, Mode: mode.BM, SrcID: 1234567}); !b.Follow || !b.Hold {
+		t.Errorf("a new station with the vocoder back: %+v", b)
+	}
 }

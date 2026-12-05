@@ -4,7 +4,7 @@ import { PARAM_FIELDS, REC_HELP, REVIEW_EXPORT_NOTE, REVIEW_PRIVACY, cleanNote, 
 import { mmdvmConfig, mmdvmForm, recorderBody, withRecorder } from './mmdvm.ts';
 import type { LevelParams, RecorderStatus, Station } from './types.ts';
 
-const live: LevelParams = { targetDb: -38, followDbPerSec: 6, windowSec: 2, limitDb: 6, limitReleaseSec: 0.3, maxCutDb: 18, holdSpeechSec: 1, holdMaxSec: 1.5, memoryOn: true };
+const live: LevelParams = { targetDb: -38, followDbPerSec: 6, windowSec: 2, limitDb: 6, limitReleaseSec: 0.3, maxCutDb: 18, holdSpeechSec: 1, memoryOn: true };
 const rec = (o: Partial<RecorderStatus> = {}): RecorderStatus => ({ available: true, on: true, calls: 42, bytes: 12_400_000, maxMb: 200, days: 7, written: 50, dropped: 0, queueLen: 0, ...o });
 
 test('the caller and the talkgroup', () => {

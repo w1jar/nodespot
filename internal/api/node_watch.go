@@ -380,7 +380,13 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.refreshModes(ctx)
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
-	case node.EventLevel:
+	case node.EventLevel, node.EventAir:
+		s.nodeChanged()
+	case node.EventHeard:
+		// A network call that never reached the radio (busy, or no audio).
+		if ev.Heard != nil {
+			s.nc.tr.Heard(*ev.Heard)
+		}
 		s.nodeChanged()
 	case node.EventID, node.EventLog:
 		s.nodeChanged()

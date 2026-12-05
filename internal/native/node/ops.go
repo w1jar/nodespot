@@ -241,10 +241,12 @@ func (e *Engine) Status() Status {
 	if in != nil {
 		st.Active, st.Since = in.name, e.since
 	}
+	gov := e.airGovLocked()
 	e.mu.Unlock()
 	if in != nil {
 		ms := in.m.Status()
 		ms.Active = true
+		e.air.apply(in.name, gov, &ms)
 		st.Mode = &ms
 	}
 	if as != nil {
@@ -394,6 +396,12 @@ func (e *Engine) Modes() []ModeInfo {
 			ms := in.m.Status()
 			mi.Active = in == active
 			ms.Active = mi.Active
+			if mi.Active {
+				e.mu.Lock()
+				gov := e.airGovLocked()
+				e.mu.Unlock()
+				e.air.apply(in.name, gov, &ms)
+			}
 			mi.Status = &ms
 		}
 		out = append(out, mi)

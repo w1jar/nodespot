@@ -175,3 +175,25 @@ func TestTwoSlots(t *testing.T) {
 		t.Fatalf("snapshot %+v", s)
 	}
 }
+
+// A call the node lists as heard after it played (or never keyed, "no
+// audio") goes into the recent list once, with its flag.
+func TestHeardAdds(t *testing.T) {
+	tr, c, n := newT()
+	st := c.t.Add(-10 * time.Second)
+	h := mode.Heard{Mode: mode.DMR, Callsign: "N0CALL", ID: 1234567, Target: "91", Start: st, End: st.Add(3 * time.Second), NoAudio: true}
+	tr.Heard(h)
+	tr.Heard(h) // the same call again: ignored
+	s := tr.Snapshot()
+	if len(s.Recent) != 1 || !s.Recent[0].NoAudio || s.Current != nil {
+		t.Fatalf("recent %+v", s.Recent)
+	}
+	if *n != 1 {
+		t.Fatalf("changes %d, want 1", *n)
+	}
+	tr.Heard(mode.Heard{Mode: mode.DMR, Callsign: "N1CALL", Start: c.t, End: c.t.Add(time.Second)})
+	s = tr.Snapshot()
+	if len(s.Recent) != 2 || s.Recent[0].NoAudio {
+		t.Fatalf("recent %+v", s.Recent)
+	}
+}

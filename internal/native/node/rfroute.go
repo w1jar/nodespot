@@ -252,6 +252,7 @@ func (e *Engine) syncRF(in *instance) {
 	// slots is split into one view per slot; any other gets its Timeslot
 	// (default 2; the only slot of a simplex modem) and the rest stay unlinked.
 	have := fm != nil || bridge || parrot // a mode is linked to the radio
+	e.airLinked.Store(e.airRF && have)    // "Now calling" follows the hat's air
 	both := (parrot || fm != nil && !bridge && in != nil && in.env.RFBothSlots) && len(slots) == 2
 	refl := fm != nil && in != nil && e.reflectorRadio(in.name)
 	key := ""

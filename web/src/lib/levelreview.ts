@@ -32,7 +32,6 @@ export const PARAM_FIELDS: ParamField[] = [
   { key: 'limitReleaseSec', label: 'Limiter release', unit: 's', min: 0.02, max: 3, step: 0.02, help: 'How long a limiter cut takes to let go.' },
   { key: 'maxCutDb', label: 'Max cut', unit: 'dB', min: 0, max: 24, step: 1, help: 'The most the limiter cuts.' },
   { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0.5, max: 3, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is let go (the silence after key-up does not count).' },
-  { key: 'holdMaxSec', label: 'Hold max', unit: 's', min: 0, max: 5, step: 0.1, help: 'The longest a new station\'s speech is held, counted from its first speech frame.' },
 ];
 export const PARAM_TOGGLES: { key: 'memoryOn'; label: string; help: string }[] = [
   { key: 'memoryOn', label: 'Station memory', help: "Starts a station heard before at its remembered level, from the levels it settled at in these recordings, oldest first." },

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 )
@@ -34,6 +35,16 @@ type VoiceFrame struct {
 	// the frame's level by this many dB on top of its own receive level:
 	// positive raises, negative lowers, 0 leaves it. Others ignore it.
 	GainDb float64
+	// At is when the frame arrived from the network (zero when unknown, or for
+	// a frame the node made itself). A radio that knows when its audio is on
+	// the air (radio.AirReporter) measures how far the air is behind the
+	// network from it. Networks leave it unset.
+	At time.Time
+	// Silent marks a frame the node found to carry no speech (only set for a
+	// network call the hat leveler follows). A radio may drop the silent frames
+	// at the end of a call that are still queued when the call ends; it never
+	// drops any other frame.
+	Silent bool
 }
 
 // CallHeader starts a call.

@@ -274,3 +274,6 @@ export function callerLinks(c: Caller): { label: string; href: string }[] {
   if (r) out.push({ label: 'radioid.net', href: r });
   return out;
 }
+
+/** TEST readout (easy to remove): how far a call's audio on the hat's air is behind the network, e.g. "Audio 2.1 s behind network (test)"; '' when not known. */
+export const airDriftText = (ms: number | undefined): string => (ms && ms > 0 ? `Audio ${(ms / 1000).toFixed(1)} s behind network (test)` : '');

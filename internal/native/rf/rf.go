@@ -72,10 +72,7 @@ const (
 	DefaultNetFrameTimeout = 1500 * time.Millisecond
 	DefaultLoopGuard       = 2 * time.Second
 	DefaultPrebuffer       = 3 // AMBE frames, one burst
-	// DefaultLevelHoldMax is the longest a new station's network call is held
-	// off the air for the leveler's decision (see SetLevelFollow).
-	DefaultLevelHoldMax = 1500 * time.Millisecond
-	DefaultSimplexSlot  = 2
+	DefaultSimplexSlot     = 2
 )
 
 // Errors.
@@ -98,11 +95,6 @@ type Config struct {
 	// Prebuffer is how many network frames are held before the radio
 	// starts transmitting a network call.
 	Prebuffer int
-	// LevelHoldMax is the longest a network call's speech is held back, after
-	// its first speech frame, while the leveler decides its level from decoded
-	// audio (SetLevelFollow); default 1.5 s. Only calls the leveler asks to hold
-	// wait at all.
-	LevelHoldMax time.Duration
 	// SimplexSlot is the slot number of a one-slot radio (default 2).
 	SimplexSlot int
 	// Codec is the codec of the frames the radio carries: network.CodecAMBE
@@ -132,7 +124,6 @@ func (c *Config) defaults() {
 	def(&c.FrameTimeout, DefaultFrameTimeout)
 	def(&c.NetFrameTimeout, DefaultNetFrameTimeout)
 	def(&c.LoopGuard, DefaultLoopGuard)
-	def(&c.LevelHoldMax, DefaultLevelHoldMax)
 	def(&c.Tick, audio.FrameDuration)
 	if c.Prebuffer <= 0 {
 		c.Prebuffer = DefaultPrebuffer
@@ -267,14 +258,19 @@ type slot struct {
 	gm      *dmr.GainMeter
 	folDone bool
 	heldFor time.Duration
-	// hold is set for a network call the leveler holds (see SetLevelFollow).
-	// The call plays as usual, its leading silence included, until its first
-	// speech frame; holdStart is the time of that frame (zero before it), and
-	// from it the call is held (holding): frames are queued (the unkeyed
-	// call's in pre, a keyed call's in held) until the leveler decides.
+	// spoke is set once a followed call has had its first speech frame: its
+	// frames before it (the leading silence) are dropped, and the radio is not
+	// keyed until it (the speech gate, see SetLevelFollow). A call that is not
+	// followed, or resumed after a stall, is not gated.
+	spoke bool
+	// hold is set for a network call the leveler holds (see SetLevelFollow):
+	// from its first speech frame (holdStart; zero before it) the call is held
+	// (holding), its frames queued in pre, until the leveler decides.
 	hold      bool
 	holdStart time.Time
-	held      []qframe
+	// aired is set once the call's transmission was started on the radio (the
+	// "no audio" report is for a call that never was).
+	aired bool
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -324,6 +320,8 @@ type Endpoint struct {
 	leveler func(LevelRequest) float64
 	// levelFollow levels the other tapped network calls (see SetLevelFollow).
 	levelFollow *LevelFollow
+	// air reports when the network calls are on the air (see SetAirHandler).
+	air airState
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -410,6 +408,7 @@ func New(r radio.DigitalRadio, cfg Config) *Endpoint {
 		s.state, s.since = StateIdle, now
 		s.st.Slot = s.n
 	}
+	e.initAir()
 	return e
 }
 
@@ -913,10 +912,12 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	case s.state != StateIdle && s.state != StateHang, s.annCall != 0:
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
+		e.airSkip(s, h, now)
 		return
 	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard && !loopExempt(s.m) && !h.LoopExempt:
 		s.st.Loops++
 		e.log.Info("rf: dropped a network call from the RF talker", "slot", s.n, "src", src)
+		e.airSkip(s, h, now)
 		return
 	}
 	s.holdUntil = time.Time{}
@@ -931,7 +932,7 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
 	s.marks = LevelMarks{}
-	s.hold, s.holdStart, s.held, s.heldFor = false, time.Time{}, nil, 0
+	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
 	s.fol, s.gm, s.folDone = nil, nil, false
 	s.setLevel(0)
 	// A call of another station is followed: it starts at its remembered
@@ -994,27 +995,34 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			e.levelFrame(s, data)
 		}
 	}
+	q.at = now
 	switch s.state {
 	case StatePending:
 		if s.netCut {
 			return
 		}
-		s.pre = append(s.pre, q)
-		if s.hold {
-			// A new station: its speech is held until the leveler decides (or
-			// gives up). Leading silence is not held: it keys the radio as
-			// usual below. A call that opens with speech is held before it
-			// keys (nothing has gone out, so the hold is just the queue).
-			if s.holdStart.IsZero() && q.speech {
+		if s.fol != nil && !s.spoke {
+			// The speech gate: a followed call's leading silence (key-up,
+			// breath, frames below the speech floor) is dropped, and the radio
+			// is not keyed until the first speech frame. A new station's hold
+			// starts on that frame too.
+			if !q.speech {
+				return
+			}
+			s.spoke = true
+			if s.hold {
 				s.holdStart = now
 			}
+		}
+		s.pre = append(s.pre, q)
+		if s.holding() {
+			// A new station: its speech is held, all of it queued in order with
+			// nothing on the air, until the leveler decides (or gives up).
 			e.holdCheck(s, now, false)
 			if s.holding() {
 				return
 			}
 		}
-		// While held, all frames stay buffered (not capped) and go out
-		// together when the hold ends.
 		if len(s.pre) >= e.cfg.Prebuffer && !now.Before(s.holdUntil) {
 			e.startNetTX(s, now)
 		}
@@ -1026,26 +1034,8 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			s.netCut = true
 			s.st.Timeouts++
 			e.log.Info("rf: network call cut by the TX timeout", "slot", s.n, "src", s.netHdr.SrcID)
-			if s.hold {
-				e.holdEnd(s, now, "cut")
-				s.held = nil
-			}
 			e.stopTX(s, false)
 			return
-		}
-		if s.hold {
-			// Keyed on the call's leading silence. At its first speech frame
-			// the hold starts: the radio stays keyed (housekeeping feeds it
-			// silence, see fill) and the speech is queued, in order, until the
-			// leveler decides.
-			if s.holdStart.IsZero() && q.speech {
-				s.holdStart = now
-			}
-			if s.holding() {
-				s.held = append(s.held, q)
-				e.holdCheck(s, now, false)
-				return
-			}
 		}
 		e.write(s, q)
 	}
@@ -1062,7 +1052,9 @@ func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	s.holdUntil = time.Time{}
 	s.state, s.since = StatePending, now
 	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
-	s.hold, s.held = false, nil // a resumed call is never held again
+	// A resumed call is never held again, and not gated: its frames are no
+	// longer read (the tap is off).
+	s.hold, s.spoke = false, true
 	e.snap(s)
 }
 
@@ -1082,12 +1074,17 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		s.txCall = 0
 		s.state, s.since = StatePending, now
 		s.netCut = true
+		e.airSkip(s, s.netHdr, now)
+		s.aired = true // reported
 		return
 	}
 	s.state, s.since = StateNet, now
 	s.txStart, s.txFrames = now, 0
+	s.aired = true
+	e.airStart(s, now)
 	// Nothing has been played yet: the frames start at the correction as it
-	// is now, with no ramp.
+	// is now, with no ramp. The radio paces a long queue (a held call) onto
+	// the air at the real-time rate.
 	s.ramp.Release()
 	for _, f := range s.pre {
 		e.write(s, f)
@@ -1108,7 +1105,10 @@ func (e *Endpoint) write(s *slot, q qframe) {
 		s.stepGain()
 		gain = s.ramp.Gain()
 	}
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: q.d, GainDb: gain}); err != nil {
+	// Only a followed call's measured frames say whether they carry speech:
+	// the radio may drop the silent ones still queued at the call's end.
+	silent := s.fol != nil && q.read && !q.speech
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: q.d, GainDb: gain, At: q.at, Silent: silent}); err != nil {
 		s.st.Errors++
 	}
 }
@@ -1116,16 +1116,6 @@ func (e *Endpoint) write(s *slot, q qframe) {
 // endNet ends the slot's network call on the radio.
 func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	tapped := s.state == StatePending || s.state == StateNet
-	if s.state == StateNet && s.hold {
-		// Held on the air: decide with what there is. A call that was cut
-		// (the mode unlinked) drops its queue with the rest of what is queued.
-		if hang && !s.netCut {
-			e.holdCheck(s, now, true)
-		} else {
-			e.holdEnd(s, now, "cut")
-			s.held = nil
-		}
-	}
 	switch s.state {
 	case StatePending:
 		// A call shorter than the prebuffer still goes out when it ended
@@ -1149,11 +1139,20 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 	if s.state == StateNet && !s.netCut {
 		e.stopTX(s, !hang)
 	}
+	if !s.aired {
+		if s.fol != nil && !s.spoke && hang {
+			// A followed call with no speech never keys the radio.
+			e.log.Info("rf: network call had no audio, not sent to the radio", "slot", s.n, "src", s.netHdr.SrcID)
+			e.airEmit(AirEvent{Kind: AirSilent, Slot: s.n, Mode: s.modeName(), Hdr: s.netHdr, At: now})
+		} else {
+			e.airSkip(s, s.netHdr, now)
+		}
+	}
 	if !loopExempt(s.m) && !s.netHdr.LoopExempt {
 		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	}
-	s.pre, s.held, s.txCall = nil, nil, 0
-	s.hold = false
+	s.pre, s.txCall = nil, 0
+	s.hold, s.aired = false, true // reported once
 	e.toHang(s, now, false, hang)
 }
 
@@ -1174,14 +1173,18 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 	if err != nil {
 		s.st.Errors++
 	}
+	e.airStop(s, e.cfg.Now())
 }
 
 // dropNet forgets the pending network call: its frames are ignored.
 func (e *Endpoint) dropNet(s *slot) {
 	e.netTapEnd(s)
+	if !s.aired {
+		e.airSkip(s, s.netHdr, e.cfg.Now())
+	}
 	s.holdUntil = time.Time{}
-	s.hold = false
-	s.pre, s.held = nil, nil
+	s.hold, s.aired = false, true
+	s.pre = nil
 	s.txCall = 0
 	s.state = StateIdle
 }
@@ -1213,8 +1216,8 @@ func (e *Endpoint) housekeeping() {
 			}
 			released := false
 			if s.state == StatePending && !s.netCut && s.holding() {
-				// Enforced here too, so a call whose frames stopped does not
-				// wait past its limit.
+				// Polled here too, so a held call whose frames paused is
+				// released as soon as the leveler decides.
 				e.holdCheck(s, now, false)
 				released = !s.hold
 			}
@@ -1223,9 +1226,6 @@ func (e *Endpoint) housekeeping() {
 				e.startNetTX(s, now)
 			}
 			if s.state == StateNet && !s.netCut {
-				if s.holding() {
-					e.holdCheck(s, now, false) // plays the queue when it releases
-				}
 				e.fill(s, now)
 			}
 		case StateHang:
@@ -1241,24 +1241,12 @@ func (e *Endpoint) housekeeping() {
 }
 
 // fill sends silence when the network has fallen behind the air by more
-// than the prebuffer, so the radio does not run dry mid-call.
-//
-// While the call's speech is held on the air (holding) no network frame is
-// written, so the radio is fed silence at the air rate instead, from the
-// frame count alone: it stays as far ahead of the air as a call that just
-// keyed (Prebuffer-1 frames). Every frame written counts in txFrames, so when
-// the queue is released the speech goes straight out behind the silence and
-// fill adds nothing: the call plays later by the hold time, and the radio
-// holds that much more audio ahead of the air from then on. This silence is
-// the hold's, not a lagging network's, so it is not counted in Filled.
+// than the prebuffer, so the radio does not run dry mid-call. Every frame
+// written counts in txFrames, so a call released from a hold (its whole
+// queue written at once, see startNetTX) gets no fill until the network
+// falls behind that queue: the call plays later by the hold time.
 func (e *Endpoint) fill(s *slot, now time.Time) {
 	due := int(now.Sub(s.txStart)/audio.FrameDuration) + 1
-	if s.holding() {
-		for s.txFrames < due+e.cfg.Prebuffer-1 {
-			e.write(s, qframe{d: e.silence(), lv: math.NaN()})
-		}
-		return
-	}
 	for s.txFrames+e.cfg.Prebuffer < due {
 		e.write(s, qframe{d: e.silence(), lv: math.NaN()})
 		s.st.Filled++

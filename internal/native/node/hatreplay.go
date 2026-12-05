@@ -53,8 +53,8 @@ type ReplayResult struct {
 	// start and input.
 	Start string `json:"start"`
 	Input string `json:"input"`
-	// Hold is how a new station's hold ended: "decoded", "timeout",
-	// "fallback" or "ended", "" when the call was not held (a remembered
+	// Hold is how a new station's hold ended: "decoded", "fallback" or
+	// "ended", "" when the call was not held (a remembered
 	// station, or no vocoder). HeldMs is how long it lasted.
 	Hold   string `json:"hold,omitempty"`
 	HeldMs int64  `json:"heldMs"`
@@ -105,14 +105,16 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 		fol.Start(p.desired(in.memLevel))
 		m := in.memLevel
 		res.MemoryDbov = &m
-	case in.canDecode && p.holdMax() > 0:
+	case in.canDecode:
 		held = true
 	default:
 		res.Start = StartFallback
 	}
-	// A held call plays its leading silence as it comes; the hold starts at
-	// its first speech frame, frame holdAt, and the limit counts from it.
+	// The speech gate: the frames before the first speech frame are dropped
+	// (never written, GainDb 0). A held call's hold starts at that frame,
+	// holdAt, and has no time limit.
 	holdAt := -1
+	spoke := false
 	type qf struct {
 		lv     float64
 		speech bool
@@ -151,7 +153,7 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 	}
 	var cur followState
 	// check is the endpoint's holdCheck: poll the held call and end the hold on
-	// a release, the limit, or force (the call ended).
+	// a release, or force (the call ended).
 	check := func(i int, force bool) {
 		fp := poll(cur, false)
 		switch {
@@ -161,8 +163,6 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 			end(i, cur, true, "decoded")
 		case force:
 			end(i, cur, false, "ended")
-		case time.Duration(i-holdAt)*audio.FrameDuration >= p.holdMax():
-			end(i, cur, false, "timeout")
 		}
 	}
 	for i := 0; i < n; i++ {
@@ -194,8 +194,12 @@ func replayCall(p LevelParams, in replayIn) (res ReplayResult, settled followSta
 			prev = trk.state(frames, fail, lostSeen)
 		}
 		cur = prev
-		// 3. The endpoint looks at the held call (holdCheck), once its speech
-		// has started.
+		// 3. The gate drops the leading silence; the endpoint looks at the held
+		// call (holdCheck) once its speech has started.
+		if !spoke && !q[i].speech {
+			continue
+		}
+		spoke = true
 		if held && holdAt >= 0 {
 			check(i, false)
 			continue

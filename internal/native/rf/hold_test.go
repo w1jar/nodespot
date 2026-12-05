@@ -156,73 +156,6 @@ func TestHoldDecisionPolledInHousekeeping(t *testing.T) {
 	}
 }
 
-// With no decision the call plays after LevelHoldMax from its first speech
-// frame, at the best correction the meter has then (the gain index estimate's
-// if the decoded one is not ready), frames or not.
-func TestHoldTimeoutFallsBackToTheEstimate(t *testing.T) {
-	h, f := holdRig(t, Config{})
-	f.last = FollowPoll{Have: true, Db: -6, Estimate: true}
-	h.holdHeader(72)
-	h.holdFrames(72, 0, 30, fLoud)
-	h.sync()
-	h.clk.add(DefaultLevelHoldMax - time.Millisecond)
-	h.tick()
-	none(t, h.r.starts, "StartTX before the limit")
-	h.clk.add(time.Millisecond)
-	h.tick()
-	recv(t, h.r.starts, "StartTX")
-	for i, w := range h.gotWrites(30) {
-		if w.GainDb != -6 {
-			t.Fatalf("frame %d: GainDb %v, want the estimate's -6", i, w.GainDb)
-		}
-	}
-	if f.doneN() != 0 {
-		t.Errorf("Done before the call ended: %v", f.done)
-	}
-	// The call carries on as any other: a later frame goes straight out.
-	h.holdFrames(72, 30, 1, fLoud)
-	if w := recv(t, h.r.writes, "WriteVoice"); w.GainDb != -6 {
-		t.Errorf("GainDb %v", w.GainDb)
-	}
-	h.m[1].end(72)
-	h.sync()
-	if f.doneN() != 1 || f.done[0] != DefaultLevelHoldMax {
-		t.Errorf("Done %v, want one at %v", f.done, DefaultLevelHoldMax)
-	}
-}
-
-// A call the estimate has no answer for yet plays at 0 on the timeout.
-func TestHoldTimeoutWithoutEstimatePlaysUncorrected(t *testing.T) {
-	h, _ := holdRig(t, Config{LevelHoldMax: 400 * time.Millisecond})
-	h.holdHeader(73)
-	h.holdFrames(73, 0, 5, fLoud)
-	h.sync()
-	h.clk.add(400 * time.Millisecond)
-	h.tick()
-	recv(t, h.r.starts, "StartTX")
-	for _, w := range h.gotWrites(5) {
-		if w.GainDb != 0 {
-			t.Errorf("GainDb %v, want 0", w.GainDb)
-		}
-	}
-}
-
-// The timeout counts from the first voice frame, not from the header.
-func TestHoldTimeoutCountsFromFirstVoiceFrame(t *testing.T) {
-	h, _ := holdRig(t, Config{})
-	h.holdHeader(74)
-	h.sync()
-	h.clk.add(500 * time.Millisecond)
-	h.holdFrames(74, 0, 4, fLoud)
-	h.sync()
-	h.clk.add(DefaultLevelHoldMax - 100*time.Millisecond)
-	h.tick()
-	none(t, h.r.starts, "StartTX")
-	h.clk.add(100 * time.Millisecond)
-	h.tick()
-	recv(t, h.r.starts, "StartTX")
-}
-
 // A decision that will not come (the decoder failed or fell behind) plays the
 // call at once, on the estimate the meter gives.
 func TestHoldFallbackPlaysAtOnce(t *testing.T) {
@@ -285,7 +218,7 @@ func TestHoldEndDuringHoldFlushes(t *testing.T) {
 // stalled call, counting the stall from the last received frame, and it
 // resumes when its voice does, at the correction it had.
 func TestHoldStallDuringHoldFlushesAndResumes(t *testing.T) {
-	h, f := holdRig(t, Config{LevelHoldMax: 10 * time.Second})
+	h, f := holdRig(t, Config{})
 	h.holdHeader(77)
 	h.holdFrames(77, 0, 4, fLoud)
 	h.sync()

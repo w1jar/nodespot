@@ -91,6 +91,24 @@ func (t *TX) End() []TXFrame {
 		Burst: lcBurst(t.lc, DataTerminatorWithLC, t.cfg.CC, t.data)})
 }
 
+// Rewind takes back the last n voice bursts Write returned, which the caller
+// has not sent and drops: the next burst reuses their place in the
+// superframe, so the bursts that do go out keep their A to F order. It also
+// drops the frames of a partial burst with drop set. It does nothing after
+// End.
+func (t *TX) Rewind(n int, drop bool) {
+	if t.ended || n < 0 {
+		return
+	}
+	t.seq = ((t.seq-n)%6 + 6) % 6
+	if drop {
+		t.n = 0
+	}
+}
+
+// Partial is how many frames wait in a partial burst (0 to 2).
+func (t *TX) Partial() int { return t.n }
+
 // flush emits the buffered three frames as voice burst t.seq.
 func (t *TX) flush() TXFrame {
 	var b Burst

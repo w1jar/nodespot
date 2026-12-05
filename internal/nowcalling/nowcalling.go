@@ -60,6 +60,8 @@ type Call struct {
 	// NoMode is true for an RF call heard while no mode is selected: it is
 	// shown, but not passed on.
 	NoMode bool `json:"noMode,omitempty"`
+	// NoAudio: a network call with no speech, never sent to the radio.
+	NoAudio bool `json:"noAudio,omitempty"`
 	// Start is RFC 3339 UTC. End is empty while talking.
 	Start  string `json:"start"`
 	End    string `json:"end,omitempty"`
@@ -187,6 +189,30 @@ func (t *Tracker) TalkEndSlot(m string, slot int) {
 	t.emit(s)
 }
 
+// Heard lists a finished call that was never talking on the air (a network
+// call that never reached the radio; h.NoAudio when it had no speech) in the
+// recent list.
+func (t *Tracker) Heard(h mode.Heard) {
+	c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target, Via: h.Via, Slot: h.Slot}, h.Start)
+	c.End = h.End.UTC().Format(time.RFC3339)
+	c.NoAudio = h.NoAudio
+	if t.Resolve != nil {
+		t.Resolve(&c)
+	}
+	t.mu.Lock()
+	for _, r := range t.recent {
+		if r.ID == c.ID {
+			t.mu.Unlock()
+			return
+		}
+	}
+	t.recent = append(t.recent, c)
+	t.sortLocked()
+	s := t.snapshotLocked()
+	t.mu.Unlock()
+	t.emit(s)
+}
+
 // Seed fills the recent list from the node's last heard list (newest
 // first), keeping what the tracker already holds.
 func (t *Tracker) Seed(heard []mode.Heard) {
@@ -197,6 +223,7 @@ func (t *Tracker) Seed(heard []mode.Heard) {
 		}
 		c := fromTalker(h.Mode, mode.Talker{Callsign: h.Callsign, Name: h.Name, Place: h.Place, ID: h.ID, Target: h.Target, Via: h.Via, Slot: h.Slot}, h.Start)
 		c.End = h.End.UTC().Format(time.RFC3339)
+		c.NoAudio = h.NoAudio
 		if t.Resolve != nil {
 			t.Resolve(&c)
 		}

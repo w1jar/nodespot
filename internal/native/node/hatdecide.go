@@ -34,10 +34,8 @@ type LevelParams struct {
 	LimitReleaseSec float64 `json:"limitReleaseSec"`
 	MaxCutDb        float64 `json:"maxCutDb"`
 	// HoldSpeechSec is how much decoded active speech a new station's call
-	// needs before it is let go; HoldMaxSec is how long after its first speech
-	// frame the call is held at most.
+	// needs before it is let go (there is no time limit).
 	HoldSpeechSec float64 `json:"holdSpeechSec"`
-	HoldMaxSec    float64 `json:"holdMaxSec"`
 	// MemoryOn starts a station heard before at its remembered level.
 	MemoryOn bool `json:"memoryOn"`
 }
@@ -46,7 +44,7 @@ type LevelParams struct {
 func DefaultLevelParams() LevelParams {
 	return LevelParams{TargetDb: HatDefaultRefDb, FollowDbPerSec: rf.FollowRateDb / audio.FrameDuration.Seconds(), WindowSec: HatLevelWindow.Seconds(),
 		LimitDb: rf.LimitThreshDb, LimitReleaseSec: float64(rf.LimitReleaseFrames) * audio.FrameDuration.Seconds(), MaxCutDb: rf.LimitMaxCutDb,
-		HoldSpeechSec: HatHoldSpeech.Seconds(), HoldMaxSec: rf.DefaultLevelHoldMax.Seconds(), MemoryOn: true}
+		HoldSpeechSec: HatHoldSpeech.Seconds(), MemoryOn: true}
 }
 
 // Clamped is p with every number brought into a sane range (and NaN to the
@@ -66,18 +64,12 @@ func (p LevelParams) Clamped() LevelParams {
 	p.LimitReleaseSec = f(p.LimitReleaseSec, 0.02, 3, d.LimitReleaseSec)
 	p.MaxCutDb = f(p.MaxCutDb, 0, 24, d.MaxCutDb)
 	p.HoldSpeechSec = f(p.HoldSpeechSec, 0.5, 3, d.HoldSpeechSec)
-	p.HoldMaxSec = f(p.HoldMaxSec, 0, 5, d.HoldMaxSec)
 	return p
 }
 
 // holdSpeech is HoldSpeechSec as a duration.
 func (p LevelParams) holdSpeech() time.Duration {
 	return time.Duration(p.HoldSpeechSec * float64(time.Second))
-}
-
-// holdMax is HoldMaxSec as a duration.
-func (p LevelParams) holdMax() time.Duration {
-	return time.Duration(p.HoldMaxSec * float64(time.Second))
 }
 
 // windowFrames is the level window in frames (at least the 0.5 s it needs).
@@ -139,16 +131,14 @@ type followState struct {
 
 // poll is the answer to the endpoint's poll: the level the follower follows
 // and whether a hold may end. The decoded window level is the input when it
-// is there, the gain index estimate when the decoder failed (and, at the end
-// of a hold, when the decoder has nothing yet but the estimate does). last is
-// the poll of a hold that is ending without a release.
+// is there, the gain index estimate when the decoder failed or fell behind.
+// last is the poll of a hold that is ending without a release (the call
+// ended or stalled before HatHoldSpeech): the decoded level so far, or
+// nothing (the call plays at 0 dB).
 func (p LevelParams) poll(s followState, last bool) rf.FollowPoll {
 	if !s.Failed {
-		switch {
-		case s.HaveLevel:
+		if s.HaveLevel {
 			return rf.FollowPoll{Have: true, Db: p.desired(s.Level), Release: s.Speech >= p.holdSpeech()}
-		case last && s.HaveEst:
-			return rf.FollowPoll{Have: true, Db: p.desired(s.Est), Estimate: true}
 		}
 		return rf.FollowPoll{}
 	}
@@ -164,7 +154,7 @@ const (
 	StartMemory   = "memory"   // the station's remembered level
 	StartHeld     = "held"     // a new station, held until its decoded level was known
 	StartFallback = "fallback" // the gain index estimate (no vocoder, or it failed)
-	StartNone     = "none"     // a new station that ended or timed out with no reading
+	StartNone     = "none"     // a new station that ended before any reading
 )
 
 // startLabel is the start of a held call at its release or last poll fp, cur

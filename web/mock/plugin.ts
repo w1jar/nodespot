@@ -247,7 +247,7 @@ const outLevel = () => Number((station.radio.mmdvm as Record<string, any> | unde
 const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
 const levelFor = (p56Db: number) => { const d = HAT_REF - p56Db; return Math.abs(d) < 3 ? 0 : +Math.min(6, Math.max(-24, d)).toFixed(1); };
 // The level review: a few recorded calls (made-up callers and talkgroups). A replay moves each call to the chosen target.
-const REVIEW_DEFAULTS = { targetDb: HAT_REF, holdSpeechSec: 1, holdMaxSec: 1.5, deadbandDb: 3, stepDb: 3, rampFrames: 25, maxBoostDb: 6, maxCutDb: 24, boostFrames: 100, boostFloorDb: -60, earlyOn: true, earlyDb: 6, memoryOn: true };
+const REVIEW_DEFAULTS = { targetDb: HAT_REF, holdSpeechSec: 1, deadbandDb: 3, stepDb: 3, rampFrames: 25, maxBoostDb: 6, maxCutDb: 24, boostFrames: 100, boostFloorDb: -60, earlyOn: true, earlyDb: 6, memoryOn: true };
 let reviewCalls = [-47, -31, -38.5, -26, -42, -36].map((callDbov, i) => ({
   id: `20261204T0${i}0000Z-${(i + 1).toString(16).padStart(8, '0')}`, start: iso(Date.now() - (i + 1) * 600e3), mode: ['dmr', 'dmr', 'ysf', 'dmr', 'nxdn', 'dmr'][i], network: ['bm', 'tgif', 'ysf', 'bm', 'nxdn', 'dmrplus'][i],
   slot: 2, caller: ['N0CALL', 'N1CALL', 'N1CALL', '1234569', 'N0CALL', 'N1CALL'][i], callerId: [1234567, 1234568, 0, 1234569, 1234567, 1234568][i] || undefined, tg: [91, 3100, 0, 91, 3100, 91][i], durationMs: [6200, 4800, 7400, 3900, 5200, 8100][i], frames: [310, 240, 370, 195, 260, 405][i], lostFrames: [0, 2, 0, 0, 5, 0][i],

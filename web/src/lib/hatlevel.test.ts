@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, ownText } from './hatlevel.ts';
+import { adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -116,7 +116,10 @@ test('leveler help describes the real behavior', () => {
   assert.doesNotMatch(HAT_LEVELER_HELP, /keeps adjusting/);
   assert.match(HAT_LEVELER_HELP, /follows each call's level from its decoded audio and moves the volume gradually toward the same point/);
   assert.match(HAT_LEVELER_HELP, /a single loud word is pulled down on its own/);
-  assert.match(HAT_LEVELER_HELP, /new stations are held for about a second after they start talking/);
+  assert.match(HAT_LEVELER_HELP, /new stations are held until about a second of their speech is decoded/);
+  assert.match(HAT_LEVELER_HELP, /the silence before the first word is dropped/);
+  assert.match(HAT_LEVELER_HELP, /leveled by the bridge's own automatic gain/);
+  assert.equal(HAT_LEVELER_NO_VOCODER, 'Needs the software vocoder.');
   assert.match(HAT_LEVELER_HELP, /known stations start at their remembered level/);
   assert.match(HAT_LEVELER_HELP, /24 dB/);
   assert.match(HAT_LEVELER_HELP, /AllStar, EchoLink, P25 and M17/);

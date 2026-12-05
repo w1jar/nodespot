@@ -1,6 +1,7 @@
 package node
 
 import (
+	"slices"
 	"sync"
 	"time"
 
@@ -38,6 +39,45 @@ func (h *heardLog) startSlot(m string, slot int, t mode.Talker) {
 		Mode: m, Callsign: t.Callsign, Name: t.Name, Place: t.Place,
 		ID: t.ID, Target: t.Target, Via: t.Via, Slot: t.Slot, Start: t.Since,
 	})
+	if len(h.calls) > HeardMax {
+		h.calls = append([]mode.Heard(nil), h.calls[len(h.calls)-HeardMax:]...)
+	}
+}
+
+// update replaces the details of m's call that started at start.
+func (h *heardLog) update(m string, start time.Time, t mode.Talker) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := len(h.calls) - 1; i >= 0; i-- {
+		c := &h.calls[i]
+		if c.Mode == m && c.Start.Equal(start) {
+			c.Callsign, c.Name, c.Place, c.Target, c.ID = t.Callsign, t.Name, t.Place, t.Target, t.ID
+			return
+		}
+	}
+}
+
+// endAt closes m's open call that started at start.
+func (h *heardLog) endAt(m string, start, at time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := len(h.calls) - 1; i >= 0; i-- {
+		if c := h.calls[i]; c.Mode == m && c.End.IsZero() && c.Start.Equal(start) {
+			h.finish(i, at)
+			return
+		}
+	}
+}
+
+// add lists a finished call, in start order.
+func (h *heardLog) add(c mode.Heard) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	i := len(h.calls)
+	for i > 0 && h.calls[i-1].Start.After(c.Start) {
+		i--
+	}
+	h.calls = slices.Insert(h.calls, i, c)
 	if len(h.calls) > HeardMax {
 		h.calls = append([]mode.Heard(nil), h.calls[len(h.calls)-HeardMax:]...)
 	}
@@ -114,6 +154,13 @@ const (
 	// EventLevel: a DMR radio on a hat finished a transmission that was
 	// measured (Status.Radio.LastRx, HatTrend); the status is worth re-reading.
 	EventLevel EventKind = "level"
+	// EventHeard: Heard is a network call that never reached the radio (the
+	// slot was busy, or it had no audio: Heard.NoAudio), now in the last-heard
+	// list.
+	EventHeard EventKind = "heard"
+	// EventAir: the air of the calls on the radio changed (the drift readout
+	// of Status); the status is worth re-reading.
+	EventAir EventKind = "air"
 )
 
 // Event is what a control subscriber receives.
@@ -122,7 +169,9 @@ type Event struct {
 	At   time.Time   `json:"at"`
 	Mode *mode.Event `json:"mode,omitempty"`
 	On   *bool       `json:"on,omitempty"`
-	Text string      `json:"text,omitempty"`
+	// Heard is the call of EventHeard.
+	Heard *mode.Heard `json:"heard,omitempty"`
+	Text  string      `json:"text,omitempty"`
 }
 
 // hub fans events out to subscribers. A slow subscriber loses events
