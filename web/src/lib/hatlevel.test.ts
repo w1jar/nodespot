@@ -69,19 +69,12 @@ test('own level text for the details', () => {
   assert.equal(ownText({}), 'Your own level is worked out after three of your calls.');
 });
 
-test('leveler help describes the real behavior', () => {
-  assert.doesNotMatch(HAT_LEVELER_HELP, /keeps adjusting/);
-  assert.match(HAT_LEVELER_HELP, /follows each call's level from its decoded audio and moves the volume gradually toward the same point/);
-  assert.match(HAT_LEVELER_HELP, /a single loud word is pulled down on its own/);
-  assert.match(HAT_LEVELER_HELP, /new stations are held until about a second of their speech is decoded/);
-  assert.match(HAT_LEVELER_HELP, /the silence before the first word is dropped/);
-  assert.match(HAT_LEVELER_HELP, /leveled by the bridge's own automatic gain/);
+test('leveler help is short and plain', () => {
+  assert.ok(HAT_LEVELER_HELP.length < 260);
+  assert.match(HAT_LEVELER_HELP, /BrandMeister, TGIF, DMR\+, YSF and NXDN/);
+  assert.match(HAT_LEVELER_HELP, /limits sudden loud words/);
+  assert.match(HAT_LEVELER_HELP, /Your own calls, parrots and the echo talkgroup are skipped/);
   assert.equal(HAT_LEVELER_NO_VOCODER, 'Needs the software vocoder.');
-  assert.match(HAT_LEVELER_HELP, /known stations start at their remembered level/);
-  assert.match(HAT_LEVELER_HELP, /24 dB/);
-  assert.match(HAT_LEVELER_HELP, /AllStar, EchoLink, P25 and M17/);
-  assert.match(HAT_LEVELER_HELP, /at most 6 dB/);
-  assert.doesNotMatch(HAT_LEVELER_HELP, /refines|three seconds|half a second/);
 });
 test('the leveler error names the last call it did not level', () => {
   assert.equal(HAT_LEVELER_FAILED, 'Leveler: the vocoder failed, the last call was not leveled');

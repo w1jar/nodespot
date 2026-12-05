@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.2.2] - 2026-12-05
+
+### Fixed
+- The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
+- The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.
+
 ## [1.2.1] - 2026-12-05
 
 ### Added
