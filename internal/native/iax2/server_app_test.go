@@ -58,7 +58,7 @@ func startAppServer(t *testing.T, a *appCheck, mod func(*ServerConfig)) *testSer
 	t.Helper()
 	return startServer(t, func(c *ServerConfig) {
 		c.Apps = true
-		c.AppCheckURL = a.URL + "/cgi-bin/authwebphone.pl"
+		c.AppCheckURL = a.URL + "/v1/appauth/validate"
 		c.HTTPClient = a.Client()
 		if mod != nil {
 			mod(c)
@@ -96,7 +96,7 @@ func TestServerAppAccepted(t *testing.T) {
 			if !c.App || c.Callsign != "N0CALL" || c.Node != "" || in.RemoteNode() != "N0CALL" || in.RemoteName() != "N0CALL" {
 				t.Fatalf("caller %+v node %q name %q", c, in.RemoteNode(), in.RemoteName())
 			}
-			if q := a.asked(); len(q) != 1 || q[0] != testToken {
+			if q := a.asked(); len(q) != 1 || q[0] != "t="+testToken+"&u=" {
 				t.Fatalf("app check queries %q", q)
 			}
 			// The call works like a node link.
@@ -289,11 +289,11 @@ func TestServerAppBusy(t *testing.T) {
 func TestServerAppTokenEscaped(t *testing.T) {
 	a := newAppCheck(t, "OHYES N0CALL")
 	s := startAppServer(t, a, nil)
-	if _, err := dialApp(t, s, "2000", "ab%41#x+/=&", AppSecret); err != nil {
+	if _, err := dialApp(t, s, "2000", "ab%41#x+=&", AppSecret); err != nil {
 		t.Fatalf("dial: %v", err)
 	}
 	s.nextCall(t)
-	if q := a.asked(); len(q) != 1 || q[0] != "ab%2541%23x+/=&" {
+	if q := a.asked(); len(q) != 1 || q[0] != "t=ab%2541%23x%2B%3D%26&u=" {
 		t.Fatalf("queries %q", q)
 	}
 }
@@ -530,19 +530,6 @@ func TestParseAppAnswer(t *testing.T) {
 	}
 }
 
-func TestEscapeQuery(t *testing.T) {
-	for in, want := range map[string]string{
-		"abcXYZ019-._~":   "abcXYZ019-._~",
-		"a+b/c=d&e?f:g@h": "a+b/c=d&e?f:g@h",
-		"%41#x":           "%2541%23x",
-		"a\"<>\\^`{|}":    "a%22%3C%3E%5C%5E%60%7B%7C%7D",
-	} {
-		if got := escapeQuery(in); got != want {
-			t.Errorf("escapeQuery(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestNewChallenge(t *testing.T) {
 	seen := map[string]bool{}
 	for range 200 {
@@ -575,5 +562,81 @@ func TestPolicyCheckCallsigns(t *testing.T) {
 	}
 	if ok, _ := a.Check(Caller{App: true, Callsign: "2000"}); !ok {
 		t.Fatal("exact match refused")
+	}
+}
+
+// newFormatToken is a 64-character SHA-256 hex digest as an updated app
+// sends it.
+var newFormatToken = strings.Repeat("0123456789abcdef", 4)
+
+func TestServerAppNewFormat(t *testing.T) {
+	for _, tc := range []struct {
+		name, send, answer, wantQuery, wantCall string
+	}{
+		{"new format", newFormatToken + "/N0CALL", "OHYESN0CALL", "t=" + newFormatToken + "&u=N0CALL", "N0CALL"},
+		{"lowercase callsign", newFormatToken + "/n0call", "OHYESN0CALL", "t=" + newFormatToken + "&u=N0CALL", "N0CALL"},
+		{"legacy token", newFormatToken, "OHYESN1CALL", "t=" + newFormatToken + "&u=", "N1CALL"},
+		{"empty callsign field", newFormatToken + "/", "OHYESN1CALL", "t=" + newFormatToken + "&u=", "N1CALL"},
+		{"third field ignored", newFormatToken + "/N0CALL/X", "OHYESN0CALL", "t=" + newFormatToken + "&u=N0CALL", "N0CALL"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAppCheck(t, tc.answer)
+			s := startAppServer(t, a, nil)
+			if _, err := dialApp(t, s, "2000", tc.send, AppSecret); err != nil {
+				t.Fatalf("dial: %v", err)
+			}
+			in := s.nextCall(t)
+			if c := in.Caller(); !c.App || c.Callsign != tc.wantCall {
+				t.Fatalf("caller %+v", c)
+			}
+			if q := a.asked(); len(q) != 1 || q[0] != tc.wantQuery {
+				t.Fatalf("queries %q, want %q", q, tc.wantQuery)
+			}
+		})
+	}
+}
+
+func TestServerAppNewFormatRefused(t *testing.T) {
+	const notConfirmed = "AllStarLink did not confirm the app caller"
+	for _, tc := range []struct {
+		name, send, answer string
+		status             int
+		want               string
+	}{
+		{"callsign mismatch", newFormatToken + "/N0CALL", "OHYESN1CALL", 0, notConfirmed},
+		{"legacy question mark", newFormatToken, "?", 0, notConfirmed},
+		{"new question mark", newFormatToken + "/N0CALL", "?", 0, notConfirmed},
+		{"empty", newFormatToken + "/N0CALL", "", 0, notConfirmed},
+		{"garbage", newFormatToken + "/N0CALL", "<html>busy</html>", 0, notConfirmed},
+		{"too many requests", newFormatToken + "/N0CALL", "OHYESN0CALL", http.StatusTooManyRequests, "app check failed: HTTP status 429"},
+		{"empty token", "/N0CALL", "OHYESN0CALL", 0, notConfirmed},
+		{"over-long name", newFormatToken + "/" + strings.Repeat("N", maxAppToken), "OHYESN0CALL", 0, "app token too long"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a := newAppCheck(t, tc.answer)
+			if tc.status != 0 {
+				a.status = tc.status
+			}
+			s := startAppServer(t, a, nil)
+			r := refusedApp(t, s, "2000", tc.send, AppSecret, tc.want)
+			if strings.Contains(r.Reason, newFormatToken) || strings.Contains(r.Reason, a.URL) {
+				t.Fatalf("reason %q leaks the token or URL", r.Reason)
+			}
+		})
+	}
+}
+
+func TestSplitAppName(t *testing.T) {
+	for in, want := range map[string][2]string{
+		"tok":        {"tok", ""},
+		"tok/n0call": {"tok", "N0CALL"},
+		"tok/":       {"tok", ""},
+		"tok/a/b":    {"tok", "A"},
+		"/a":         {"", "A"},
+		"":           {"", ""},
+	} {
+		if tk, cs := splitAppName(in); tk != want[0] || cs != want[1] {
+			t.Errorf("splitAppName(%q) = %q, %q, want %q", in, tk, cs, want)
+		}
 	}
 }

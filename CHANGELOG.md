@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.5] - 2026-12-04
+
+### Changed
+- Phone app logins are confirmed with AllStarLink's new App Authentication service (`api.allstarlink.org`), as AllStarLink is retiring the Web Transceiver check. Updated apps send a one-time token and their callsign, and the callsign must match the one AllStarLink confirms; apps that still send a legacy token keep working until AllStarLink stops them (2027-06-03). Nodes that do not use the new service stop accepting apps on 2027-12-06, so keep your apps up to date.
+
 ## [1.1.3] - 2026-12-02
 
 ### Changed

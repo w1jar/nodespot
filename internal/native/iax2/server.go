@@ -61,13 +61,16 @@ const (
 	// real check is AllStarLink's confirmation of the caller.
 	AppSecret = "allstar"
 	// DefaultAppCheckURL is where an app caller's token is confirmed
-	// (stock ASL3: CURL of this URL with the token as the query).
-	DefaultAppCheckURL = "https://register.allstarlink.org/cgi-bin/authwebphone.pl"
+	// (AllStarLink App Authentication, as the standard node dialplan
+	// does: CURL of this URL with the query t=<token>&u=<callsign>).
+	DefaultAppCheckURL = "https://api.allstarlink.org/v1/appauth/validate"
 	// DefaultAuthTimeout is how long an app caller has to answer the
 	// password challenge.
 	DefaultAuthTimeout = 10 * time.Second
 
-	// maxAppToken bounds the token an app sends as its calling name.
+	// maxAppToken bounds the calling name an app sends: a token (a
+	// 64-character SHA-256 digest) and, after a slash, its callsign
+	// ("TOKEN/CALLSIGN"), or a legacy token alone.
 	maxAppToken = 128
 	// maxAppAnswer bounds the AllStarLink answer that is read.
 	maxAppAnswer = 1024
@@ -221,7 +224,7 @@ type ServerConfig struct {
 	// allstar-public), each confirmed with AllStarLink's server.
 	Apps bool
 	// AppCheckURL is where app callers are confirmed
-	// (DefaultAppCheckURL); the token is its query.
+	// (DefaultAppCheckURL); the token and callsign are its query.
 	AppCheckURL string
 	// HTTPClient makes the app check (default: a plain client).
 	HTTPClient *http.Client
@@ -958,11 +961,30 @@ func (s *Server) confirmApp(ctx context.Context, st *setup) (reason string, canc
 	return "", false
 }
 
+// splitAppName splits an app's calling name like the node dialplan does
+// (CUT(name,/,1) and CUT(name,/,2)): the token is the text before the first
+// slash, the callsign the text between the first and second slash, in upper
+// case. A legacy token has no slash, so its callsign is empty.
+func splitAppName(name string) (token, callsign string) {
+	parts := strings.SplitN(name, "/", 3)
+	token = parts[0]
+	if len(parts) > 1 {
+		callsign = strings.ToUpper(parts[1])
+	}
+	return token, callsign
+}
+
 // checkApp makes the HTTPS request of the app check and returns the
-// confirmed callsign. Its errors never contain the token (or the URL that
+// confirmed callsign. name is the app's calling name ("TOKEN/CALLSIGN" or a
+// legacy token). Its errors never contain the token (or the URL that
 // carries it).
-func (s *Server) checkApp(ctx context.Context, token string) (string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.AppCheckURL+"?"+escapeQuery(token), nil)
+func (s *Server) checkApp(ctx context.Context, name string) (string, error) {
+	token, callsign := splitAppName(name)
+	if token == "" {
+		return "", errNotConfirmed
+	}
+	q := url.Values{"t": {token}, "u": {callsign}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.AppCheckURL+"?"+q, nil)
 	if err != nil {
 		return "", errors.New("app check failed: bad check URL")
 	}
@@ -978,7 +1000,16 @@ func (s *Server) checkApp(ctx context.Context, token string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("app check failed: %v", stripURL(err))
 	}
-	return parseAppAnswer(string(body))
+	confirmed, err := parseAppAnswer(string(body))
+	if err != nil {
+		return "", err
+	}
+	// The callsign the app gave must be the confirmed one; an app that
+	// gave none (a legacy token) takes the confirmed one.
+	if callsign != "" && callsign != confirmed {
+		return "", errNotConfirmed
+	}
+	return confirmed, nil
 }
 
 // stripURL drops the URL (with the token in it) from an HTTP client error.
@@ -1016,25 +1047,6 @@ func validCallsign(s string) bool {
 		}
 	}
 	return true
-}
-
-// escapeQuery percent-encodes the bytes that may not appear in a URL
-// query. Everything else is sent as is, as the stock dialplan sends the
-// token, so the server sees the same query.
-func escapeQuery(q string) string {
-	const hexDigits = "0123456789ABCDEF"
-	var b strings.Builder
-	for i := 0; i < len(q); i++ {
-		c := q[i]
-		if c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.IndexByte("-._~!$&'()*+,;=:@/?", c) >= 0 {
-			b.WriteByte(c)
-			continue
-		}
-		b.WriteByte('%')
-		b.WriteByte(hexDigits[c>>4])
-		b.WriteByte(hexDigits[c&15])
-	}
-	return b.String()
 }
 
 // accept creates the call and starts it: its loop sends ACCEPT, ANSWER and
