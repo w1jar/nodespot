@@ -63,7 +63,7 @@ const (
 	// recOpenMax bounds the calls the recorder holds in memory at once.
 	recOpenMax = 8
 	// recHeaderVersion is RecHeader.Version.
-	recHeaderVersion = 1
+	recHeaderVersion = 2
 	// recFrameLen is the size of one frame in the file.
 	recFrameLen = vocoder.AMBEBytes
 )
@@ -76,29 +76,48 @@ var recIDRe = regexp.MustCompile(`^[0-9]{8}T[0-9]{6}-[0-9a-f]{4}$`)
 func ValidRecID(id string) bool { return recIDRe.MatchString(id) }
 
 // RecLive is what the live leveler did with a call (the numbers of its one
-// log line, see hatMeter.logLevel).
+// log line, see hatMeter.logLevel). Recordings made before the follower carry
+// the fields of the old decision stack (Decided through Early, MemoryDb and
+// MemoryEstDbov); they are still read and shown, and are left out of new ones.
 type RecLive struct {
-	// Decided is whether the leveler was asked about the call (it has a
-	// decision); the rest is then set.
-	Decided      bool    `json:"decided"`
-	By           string  `json:"by,omitempty"` // "memory", "decoded", "median" or "power"
-	EstimateDbov float64 `json:"estimateDbov"`
-	TargetDb     float64 `json:"targetDb"`
-	CorrectionDb float64 `json:"correctionDb"`
-	Refined      bool    `json:"refined"`
-	Capped       bool    `json:"capped"`
-	Early        bool    `json:"early"`
+	// Decided is whether the leveler followed the call; the rest is then set.
+	Decided bool `json:"decided"`
+	// Start is how the call began (memory, held, fallback or none), Input
+	// what the follower followed (decoded or estimate), and HeldMs how long
+	// the call was held at its start.
+	Start  string `json:"start,omitempty"`
+	Input  string `json:"input,omitempty"`
+	HeldMs int64  `json:"heldMs"`
+	// StartDb is the correction the call started at, AvgGainDb, MinGainDb and
+	// MaxGainDb the gain over its speech (the limiter's cut included), and
+	// LimitedMs and LimitMaxDb how long and how far the limiter cut.
+	StartDb    float64 `json:"startDb"`
+	AvgGainDb  float64 `json:"avgGainDb"`
+	MinGainDb  float64 `json:"minGainDb"`
+	MaxGainDb  float64 `json:"maxGainDb"`
+	LimitedMs  int64   `json:"limitedMs"`
+	LimitMaxDb float64 `json:"limitMaxDb"`
 	// CallDbov is the whole call's decoded P.56 level before any correction
 	// (absent when the call had too little speech or was not decoded), and
-	// OutDbov that level plus the final correction.
+	// OutDbov that level plus the mean gain.
 	CallDbov *float64 `json:"callDbov,omitempty"`
 	OutDbov  *float64 `json:"outDbov,omitempty"`
-	// MemoryDb is the correction the station memory gave at the header, and
-	// MemoryEstDbov the estimate it rests on (a remembered station only).
+	// LevelDbov is the level the call settled at, which the station memory
+	// took, and MemoryDbov the remembered level the call started from (a
+	// remembered station only).
+	LevelDbov  *float64 `json:"levelDbov,omitempty"`
+	MemoryDbov *float64 `json:"memoryDbov,omitempty"`
+
+	// The old decision stack's fields (recordings before version 2).
+	By            string   `json:"by,omitempty"` // "memory", "decoded", "median" or "power"
+	EstimateDbov  float64  `json:"estimateDbov,omitempty"`
+	TargetDb      float64  `json:"targetDb,omitempty"`
+	CorrectionDb  float64  `json:"correctionDb,omitempty"`
+	Refined       bool     `json:"refined,omitempty"`
+	Capped        bool     `json:"capped,omitempty"`
+	Early         bool     `json:"early,omitempty"`
 	MemoryDb      *float64 `json:"memoryDb,omitempty"`
 	MemoryEstDbov *float64 `json:"memoryEstDbov,omitempty"`
-	// HeldMs is how long the call was held for a decision (0 for none).
-	HeldMs int64 `json:"heldMs"`
 }
 
 // RecHeader is the JSON header of a recording.

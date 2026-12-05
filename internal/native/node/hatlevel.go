@@ -47,52 +47,60 @@ import (
 // of those calls (othersDb) is other people's radios only. It is shown for comparison and
 // drives nothing: hot radios bias it, so the target stays fixed.
 //
-// The leveler (an option, MMDVMConfig.LevelerOn) evens out those same
-// calls on their way to the hat: DMR, YSF and NXDN calls alike, and the
-// Bridge's (AllStar, EchoLink, P25, M17, see below). The RF endpoint reads the gain index level of
-// each call's speech frames (not erasure, tone or silence frames, nor frames
-// below dmr.SpeechFloorDb; rf.Endpoint.SetLeveler). After rf.LevelSpeechFrames
-// of them (about 1 s) it asks hatMeter.level for a correction, and applies it
-// to the frames that follow through the modem driver's single gain adjuster
-// (network.VoiceFrame.GainDb, added to the DMR receive level; a YSF or NXDN
-// hat has its own adjuster with no receive level). It asks once
-// more after rf.LevelSettleFrames (about 3 s), and the answer then holds for
-// the rest of the call, so the level does not drift. An early question at
-// rf.LevelEarlyFrames (about 0.5 s) cuts a call already HatLevelEarlyDb over
-// the target. The first decision may cut but not raise; a raise needs
-// HatLevelBoostFrames speech frames. The refinement moves only when the new
-// target differs by HatLevelStepDb: a cut in full, a raise by at most
-// HatLevelStepDb.
+// The leveler (an option, MMDVMConfig.LevelerOn) evens out those same calls
+// on their way to the hat, as one loop (rf.Follower) with three parts.
 //
-// With the station memory on (MMDVMConfig.LevelerMemoryOn, the default) the
-// node also remembers each station's estimated level by its DMR ID, its YSF
-// callsign or its NXDN ID, each under the mode's own prefix (an exponential
-// average over its calls, in memory only, at most HatMemoryMax stations in
-// all). A call from a remembered station is leveled from its very first
-// frame, from the header, and keeps that correction unless the live reading
-// (at about 1 s and 3 s, or early) wants HatLevelStepDb or more more cut, when
-// it switches to that; it is never raised above the remembered one. The
-// call is still measured and its estimate joins the memory when it ends.
-// Unknown stations decide, refine and lock as above.
+// A slow follower. The meter decodes the call's frames and measures the level
+// of its active speech over a sliding window of about HatLevelWindow of it
+// (audio.SpeechWindow: the P.56 activity gate leaves out silence and pauses,
+// so the level holds between words, and one loud word counts for a fraction
+// of its excess). The correction it asks for is the target minus that level,
+// limited to HatLevelMinDb..HatLevelMaxDb, and no boost for a level under
+// HatLevelBoostFloorDb. The RF endpoint polls it (hatMeter.followPoll: a
+// non-blocking read of what the worker published, under the meter's lock)
+// for every frame it writes and moves the correction it applies toward it at
+// rf.FollowRateDb per frame (6 dB per second), so the volume changes
+// gradually and never in a jump. With less than half a second of speech in
+// the window it keeps the correction the call started at. When the vocoder is
+// missing or failing, or the meter fell behind and lost frames of the call,
+// the same loop follows the gain index estimate (below) instead.
 //
-// A Bridge call (NetTapEvent.Measure, LevelRequest.Bridge) is leveled the same
-// way, with the same estimator, limits and per-frame gain, so every mode lands
-// at the same level at the radio. It has no talker, so it never uses or writes
-// the station memory: it decides by power or median like a new station. Its
-// target is HatDefaultRefDb plus the trim (hatMeter.trimDb), the user's "Network
-// on your radio" slider for the transcoded modes (advanced.txLevelDb, or the
-// fixed level in Advanced), so at trim 0 it ends at HatDefaultRefDb like
-// DMR and YSF. The trim is applied once, to the target: the Bridge's AGC already
-// aims at -25 dBFS plus the trim, and its fixed makeup (hatOffsetLocked, 13 dB)
-// takes the encoded level to about HatDefaultRefDb plus the trim minus a dB,
-// so the leveler only trims that residual and keeps the slider's effect rather
-// than undoing it. With the leveler off a Bridge call is only measured and
-// logged ("hat level"), as before.
+// A fast limiter, in the endpoint, with no latency: each frame about to be
+// written is compared with the call's own running gain index speech level (the
+// same scale, so the estimator's bias cancels), and one more than
+// rf.LimitThreshDb louder is cut to that threshold at once, the extra cut
+// released over rf.LimitReleaseFrames (0.3 s), at most rf.LimitMaxCutDb. A
+// single loud word is pulled down on its own, and the rest of the call is
+// left at the follower's level.
+//
+// A starting point. A station the memory knows starts at the correction of its
+// remembered level (the level its last calls settled at: the window level
+// averaged over their speech, an exponential average per station, in memory
+// only, at most HatMemoryMax stations; MMDVMConfig.LevelerMemoryOn). A new
+// station is held: the radio keys on the call's leading silence as usual, and
+// from its first speech frame the speech waits until HatHoldSpeech of it has
+// been decoded, at most rf.DefaultLevelHoldMax after that frame, and then goes
+// out at the follower's correction. Without a vocoder there is no hold: the
+// call starts on the estimate.
+//
+// A Bridge call (NetTapEvent.Measure, LevelRequest.Bridge) is never decoded
+// nor limited: it keeps the estimate and trim decision (hatbridge.go), with
+// the same estimator and limits, aiming at HatDefaultRefDb plus the trim
+// (hatMeter.trimDb), the user's "Network on your radio" slider for the
+// transcoded modes (advanced.txLevelDb, or the fixed level in Advanced). The
+// trim is applied once, to the target: the Bridge's AGC already aims at -25
+// dBFS plus the trim, and its fixed makeup (hatOffsetLocked, 13 dB) takes the
+// encoded level to about HatDefaultRefDb plus the trim minus a dB, so the
+// leveler only trims that residual and keeps the slider's effect rather than
+// undoing it. It has no talker, so it never uses the station memory. With the
+// leveler off a Bridge call is only measured and logged ("hat level").
 //
 // The estimate is the median level of the speech frames plus the mean gap
 // (P.56 minus median) of the radio's own calls, once HatMedianGapMin of them
 // have one; until then it is the power mean plus the power gap
-// (HatDefaultGapDb by default), so a fresh node is never miscalibrated.
+// (HatDefaultGapDb by default), so a fresh node is never miscalibrated. It is
+// the follower's input when the decoded level is not there, and the limiter's
+// reference before it has seen a call's speech.
 
 // The verdicts of a transmission against the target.
 const (
@@ -125,34 +133,35 @@ const (
 	// reading) the outgoing level suggestion needs.
 	HatOwnCallsMin = HatMedianGapMin
 	// HatLevelDeadbandDb is how far from the target an estimate may be and
-	// the leveler still leaves the call alone.
+	// the Bridge's leveler still leaves the call alone.
 	HatLevelDeadbandDb = 3.0
 	// HatLevelMinDb and HatLevelMaxDb limit the leveler's correction.
 	HatLevelMinDb = -24.0
 	HatLevelMaxDb = 6.0
-	// HatLevelBoostFrames is how many speech frames (about 2 s) a call needs
-	// before the leveler may raise it; fewer count as no correction.
+	// HatLevelBoostFrames is how many speech frames (about 2 s) a Bridge call
+	// needs before the leveler may raise it; fewer count as no correction.
 	HatLevelBoostFrames = 100
-	// HatLevelBoostFloorDb is the estimated level below which the leveler
-	// never raises a call: a kerchunk, an open mic or noise reads around -60
-	// to -70 dBov and must not be boosted.
+	// HatLevelBoostFloorDb is the level below which the leveler never raises a
+	// call: a kerchunk, an open mic or noise reads around -60 to -70 dBov and
+	// must not be boosted.
 	HatLevelBoostFloorDb = -50.0
-	// HatLevelStepDb is the least a new target must differ from the current
-	// correction for the refinement to move at all, and the most a refinement
-	// may raise it (a cut is taken in full).
+	// HatLevelStepDb is the least a new Bridge target must differ from the
+	// current correction for the refinement to move at all, and the most a
+	// refinement may raise it (a cut is taken in full).
 	HatLevelStepDb = 3.0
-	// HatLevelEarlyDb is how far over the target the estimate at the early
-	// mark (rf.LevelEarlyFrames, about half a second) must be for the leveler
-	// to cut then. Early readings tend to read low (the decoder's gain
-	// recursion starts at 0 at key-up), so one that is already this hot can be
-	// trusted; anything less waits for the first decision.
+	// HatLevelEarlyDb is how far over the target a Bridge call's estimate at the
+	// early mark (rf.LevelEarlyFrames, about half a second) must be for the
+	// leveler to cut then.
 	HatLevelEarlyDb = 10.0
+	// HatLevelWindow is how much of a call's recent active speech its level is
+	// measured over.
+	HatLevelWindow = 2 * time.Second
 	// HatHoldSpeech is how much active speech (decoded, P.56 gate open) a new
-	// station's call needs before the leveler decides its level from the decoded
-	// audio and lets the held speech go on the air (1 s). Silence does not
-	// count: the hold starts at the call's first speech frame, so a station that
-	// keys up and waits is not cut short. With less, the call waits for it, up
-	// to rf.Config.LevelHoldMax (1.5 s after its first speech frame).
+	// station's call needs before the follower has its level and the held
+	// speech goes on the air (1 s). Silence does not count: the hold starts at
+	// the call's first speech frame, so a station that keys up and waits is not
+	// cut short. With less, the call waits for it, up to rf.Config.LevelHoldMax
+	// (1.5 s after its first speech frame).
 	HatHoldSpeech = time.Second
 	// HatRefN is how many calls of other stations the median keeps.
 	HatRefN = 20
@@ -237,11 +246,10 @@ type HatOther struct {
 	TG        uint32  `json:"tg"`
 	P56Db     float64 `json:"p56Db"`
 	SpeechSec float64 `json:"speechSec"`
-	// LevelDb is the correction the leveler applied to the call, dB (0
-	// when it was off, the call was within the deadband, or it was too short).
+	// LevelDb is the correction the leveler applied to the call's speech on
+	// average, dB (0 when it was off or the call was not followed).
 	LevelDb float64 `json:"levelDb"`
-	// FromMemory is set when the correction came from the station memory
-	// at the call's first frame and was held for the whole call.
+	// FromMemory is set when the call started at the station memory's level.
 	FromMemory bool `json:"fromMemory,omitempty"`
 	*HatGain
 }
@@ -436,29 +444,6 @@ type hatOtherRaw struct {
 	gain            *HatGain
 }
 
-// hatLevelRec is the correction the leveler gave a call of a slot.
-type hatLevelRec struct {
-	call uint64
-	db   float64 // the latest correction: the call's final one when it ends
-	est  float64 // the latest estimate of the call's P.56 level, dBov
-	// targetDb is the level the correction aims at (HatDefaultRefDb, plus the
-	// trim for a Bridge call).
-	targetDb float64
-	has      bool // est is set (the leveler was asked)
-	mem      bool // the correction came from the station memory
-	// What the call's log line (finishNet) reports: the estimate and
-	// estimator the final correction rests on, and whether it was refined.
-	by      string
-	estUsed float64
-	refined bool
-	// early is set when the call was cut at the early mark.
-	early bool
-	// memDb and memEst are what the station memory gave at the call header
-	// (mem set): its correction, which the call is never raised above, and
-	// the estimate it rests on.
-	memDb, memEst float64
-}
-
 type hatCall struct {
 	call         uint64
 	acc          *audio.RxAccum
@@ -475,6 +460,24 @@ type hatCall struct {
 	started      time.Time     // the first frame's time (the recorder's)
 	measure      bool          // a Bridge call: leveled with no memory, or only measured and logged when the leveler is off
 	gm           dmr.GainMeter // the experimental gain index reading
+	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
+}
+
+// hatFollow is a followed call of a slot (rf.LevelFollow): what the endpoint
+// asked at its header, what the worker has decoded since (st, published for
+// the endpoint's poll), and what the endpoint reported at its end.
+type hatFollow struct {
+	call   uint64
+	lostAt uint64 // netLost at the header: a frame lost after it means the meter is behind
+	// start is where the call's first correction came from (Start*), input
+	// what it followed ("decoded", or "estimate" once the estimate stood in).
+	start, input string
+	// memLevel is the remembered level the call started from (start memory).
+	memLevel float64
+	st       followState
+	done     bool
+	held     time.Duration
+	stats    rf.FollowStats
 }
 
 // hatMeter decodes copies of the radio's frames and keeps the results.
@@ -500,20 +503,18 @@ type hatMeter struct {
 	mem     *hatMemory          // the stations' remembered levels
 	ownCall string              // the station's own callsign (StationCall), "" unset
 	ownNXDN uint32              // the station's own NXDN ID, 0 unset
-	lvl     map[int]hatLevelRec // the last correction given to a call, by slot
+	lvl     map[int]hatLevelRec // the last correction given to a Bridge call, by slot
 	baseDb  float64             // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 	trimDb  float64             // the transcoded modes' trim, dB, added to HatDefaultRefDb for a Bridge call
-	// hold and dec are the decoder's side of a new station's hold (see
-	// holdBegin), by slot: written by the worker as it decodes, read by the
-	// endpoint's loop.
-	hold map[int]*hatHold
-	dec  map[int]hatDec
+	// fol is the followed call of each slot (see followBegin): the worker
+	// publishes what it decoded, the endpoint's loop polls it.
+	fol map[int]*hatFollow
 
 	// Worker state (only the worker goroutine touches these).
 	calls     map[int]*hatCall
 	netCalls  map[int]*hatCall
 	fails     int
-	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, holdBegin reads it)
+	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, followBegin reads it)
 	noVoc     atomic.Bool  // the last decode found no vocoder
 	once      sync.Once
 }
@@ -521,7 +522,7 @@ type hatMeter struct {
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, lvl: map[int]hatLevelRec{}, mem: newHatMemory(HatMemoryMax),
-		hold: map[int]*hatHold{}, dec: map[int]hatDec{}, par: DefaultLevelParams(),
+		fol: map[int]*hatFollow{}, par: DefaultLevelParams(),
 		rec: newHatRecorder(e.o.StateDir, e.log), rev: newReviewer()}
 }
 
@@ -600,10 +601,16 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	pcm, ok := m.decode(ctx, b, now)
 	if !ok {
 		c.fail++
+		if c.trk != nil {
+			c.trk.add(nil)
+		}
 		return false
 	}
 	f := audio.Frame(pcm)
 	c.acc.Add(&f, &f, 0, 0, false)
+	if c.trk != nil {
+		c.trk.add(&f)
+	}
 	return true
 }
 
@@ -629,6 +636,9 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 			skip: !ev.Measure && (ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID)),
 			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID),
 			network: ev.Mode, lostSeen: m.netLost.Load(), started: now}
+		if !c.measure && !c.skip {
+			c.trk = newLevelTrack(m.par)
+		}
 		if c.measure {
 			// The Bridge's mode is named after the linked mode ("allstar"), "bridge" when unknown; it has no station memory key (no reliable talker).
 			c.mode, c.key = ev.Mode, ""
@@ -716,7 +726,7 @@ func (m *hatMeter) expire(now time.Time) {
 // finishNet turns a finished call of another station into one reference
 // level, when it has HatMinSpeech of speech and did not lose too many frames.
 func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
-	defer m.dropHold(c)
+	defer m.dropFollow(c)
 	if c.skip {
 		return
 	}
@@ -728,7 +738,7 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if c.measure {
 		// Leveled (the leveler was asked and logs its one line), or, with the
 		// leveler off, measured only. Never remembered, never in the history.
-		if !m.logLevel(c, sum.P56Db, ok) {
+		if !m.logBridge(c) {
 			m.logMeasured(c)
 		}
 		return
@@ -741,15 +751,17 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	lost := int(m.netLost.Load() - c.lost0)
 	good := (c.fail+lost)*10 <= c.frames+lost
 	// The memory takes the real level when the decoded audio is good.
-	m.remember(c, sum.P56Db, ok && good)
+	if good {
+		m.remember(c)
+	}
 	if !good || !ok {
 		return
 	}
 	m.mu.Lock()
 	var levelDb float64
 	var fromMem bool
-	if r := m.lvl[c.slot]; r.call == c.call {
-		levelDb, fromMem = r.db, r.mem
+	if f := m.fol[c.slot]; f != nil && f.call == c.call && f.done {
+		levelDb, fromMem = f.stats.AvgDb, f.start == StartMemory
 	}
 	m.mu.Unlock()
 	m.addOther(hatOtherRaw{at: now, mode: c.mode, call: c.from, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
@@ -760,47 +772,57 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
 }
 
-// logLevel writes the one Info line of a leveled call, at its end: who, how
-// it was decided, the final correction and whether the total cut hit the
-// limit. A call the leveler was never asked about (it ended before the first
-// decision, or the leveler was off) logs nothing and gives false.
-//
-// callDbov is the whole call's P.56 level as the audio arrived (before any
-// correction), given with hasCall; with too little speech, or for a call that
-// was not decoded, both it and outDbov are left out. outDbov is the call's
-// level after the final correction: callDbov plus r.db. It is approximate
-// when the correction changed during the call (the early, first and settle
-// answers each applied to the frames after them), since it takes the last
-// correction for the whole call. early is whether the call was cut at the
-// early mark; for a remembered station memoryDb is the correction the memory
-// gave at the header, and by is "memory" while the call kept it, else the
-// estimator of the live reading that overrode it.
+// logLevel writes the one Info line of a followed call, at its end: where it
+// started (start: memory, held, fallback or none), how long it was held,
+// the gain it carried (the first frame's, and the mean, lowest and highest
+// over its speech, extra cut included), how long and how far the limiter cut,
+// and what it followed (input: decoded, or estimate when the gain index
+// estimate stood in). callDbov is the whole call's P.56 level as the audio
+// arrived (before any correction), given with hasCall; outDbov is that level
+// plus the mean gain over the speech. With too little speech both are left
+// out. A call the leveler did not follow (it was off, or the call is the node's
+// own) logs nothing and gives false.
 func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	m.mu.Lock()
-	r, ok := m.lvl[c.slot]
-	base := m.baseDb
-	var heldMs int64
-	if h := m.hold[c.slot]; h != nil && h.call == c.call {
-		heldMs = h.held.Milliseconds()
+	f := m.fol[c.slot]
+	var fc hatFollow
+	if f != nil && f.call == c.call && f.done {
+		fc = *f
 	}
 	m.mu.Unlock()
-	if !ok || r.call != c.call || r.by == "" {
+	if fc.call != c.call || !fc.done {
 		return false
 	}
 	caller := c.key
 	if i := strings.IndexByte(caller, ':'); i >= 0 {
 		caller = caller[i+1:]
 	}
-	args := []any{"slot", c.slot, "mode", c.mode, "caller", caller, "by", r.by,
-		"estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb), "correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb}
+	st := fc.stats
+	args := []any{"slot", c.slot, "mode", c.mode, "caller", caller, "start", fc.start, "heldMs", fc.held.Milliseconds(),
+		"startDb", round1(st.StartDb), "avgGainDb", round1(st.AvgDb), "minGainDb", round1(st.MinDb), "maxGainDb", round1(st.MaxDb),
+		"limitedMs", int64(st.LimitedFrames) * audio.FrameDuration.Milliseconds(), "limitMaxDb", round1(st.LimitMaxDb)}
 	if hasCall {
-		args = append(args, "callDbov", round1(callDb), "outDbov", round1(callDb+r.db))
+		args = append(args, "callDbov", round1(callDb), "outDbov", round1(callDb+st.AvgDb))
 	}
-	args = append(args, "early", r.early, "heldMs", heldMs)
-	if r.mem {
-		args = append(args, "memoryDb", round1(r.memDb))
-	}
+	args = append(args, "input", fc.input)
 	m.e.log.Info("hat leveler", args...)
+	return true
+}
+
+// logBridge writes the one Info line of a leveled Bridge call at its end: how
+// it was decided and the final correction. A call the leveler was never asked
+// about (it ended before the first decision, or the leveler was off) logs
+// nothing and gives false.
+func (m *hatMeter) logBridge(c *hatCall) bool {
+	m.mu.Lock()
+	r, ok := m.lvl[c.slot]
+	base := m.baseDb
+	m.mu.Unlock()
+	if !ok || r.call != c.call || r.by == "" {
+		return false
+	}
+	m.e.log.Info("hat leveler", "slot", c.slot, "mode", c.mode, "by", r.by, "estimateDbov", round1(r.estUsed), "targetDb", round1(r.targetDb),
+		"correctionDb", round1(r.db), "refined", r.refined, "capped", base+r.db < HatLevelMinDb, "early", r.early)
 	return true
 }
 
@@ -948,182 +970,112 @@ func (m *hatMeter) forget() int {
 	return n
 }
 
-// remember adds the level of a finished call to its station's remembered
-// level, with the leveler and the memory on: the call's decoded P.56 level
-// (p56Db, when decoded is set: the call had enough speech and decoded well),
-// which is the real level, else the leveler's last estimate when it was asked
-// about the call (at least rf.LevelSpeechFrames speech frames, or a decision
-// from decoded audio). The memory is in memory only, so there is nothing to
-// migrate: an earlier build's entries were estimates, but they are gone at a
-// restart, and a station's entry is averaged with each call heard.
-func (m *hatMeter) remember(c *hatCall, p56Db float64, decoded bool) {
+// remember adds the level a finished call settled at to its station's
+// remembered level, with the leveler and the memory on: the window level
+// averaged over the call's speech, or, when the decoder gave none (it failed,
+// or the call was short), the gain index estimate. A call of less than
+// HatHoldSpeech of speech is not remembered. The memory is in memory only,
+// and a station's entry is averaged with each call heard.
+func (m *hatMeter) remember(c *hatCall) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	r := m.lvl[c.slot]
-	if !m.lvlOn || !m.memOn || c.key == "" || r.call != c.call {
+	f := m.fol[c.slot]
+	if !m.lvlOn || !m.memOn || c.key == "" || f == nil || f.call != c.call || c.frames < int(HatHoldSpeech/audio.FrameDuration) {
 		return
 	}
-	switch {
-	case decoded:
-		m.mem.update(c.key, p56Db)
-	case r.has:
-		m.mem.update(c.key, r.est)
+	if lv, ok := f.st.settled(); ok {
+		m.mem.update(c.key, lv)
 	}
 }
 
-// levelStart is the RF endpoint's header hook (rf.Endpoint.SetLevelStart):
-// the correction of a call from a remembered station, from its remembered
-// estimate (the same rules as any decision: deadband, -24 to +6, never
-// raised below the floor, a raise allowed at once), and true; false for an
-// unknown station, with the leveler or the memory off. It runs in the
-// endpoint's loop and must never block.
-func (m *hatMeter) levelStart(l rf.LevelStart) (float64, bool) {
+// followBegin is rf.LevelFollow.Begin, the endpoint's header hook for a
+// network call. A call the leveler follows (it is on, and not the node's own)
+// gets the follower's numbers; a station the memory knows starts at the
+// correction of its remembered level; any other is held for its decoded level
+// unless the vocoder is known to be down or missing (then the estimate
+// stands in at once). It runs in the endpoint's loop and must never block.
+func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.lvlOn || m.ownLocked(l.Mode, l.Src, l.SrcID) {
+		return rf.FollowBegin{}
+	}
+	pow, _, _ := m.ownGapsLocked()
+	b := rf.FollowBegin{Follow: true, Params: m.par.follow(pow)}
+	f := &hatFollow{call: l.Call, lostAt: m.netLost.Load(), start: StartNone, input: "decoded"}
 	key := hatStationKey(l.Mode, l.Src, l.SrcID)
-	if !m.lvlOn || !m.memOn || key == "" || m.ownLocked(l.Mode, l.Src, l.SrcID) {
-		return 0, false
-	}
-	est, ok := m.mem.get(key)
-	if !ok {
-		return 0, false
-	}
-	corr, rec := memoryStart(m.par, l.Call, est)
-	m.lvl[l.Slot] = rec
-	m.e.log.Debug("hat leveler: decision", "slot", l.Slot, "mode", hatModeOf(l.Mode), "by", "memory", "estimateDbov", round1(est), "correctionDb", round1(corr))
-	return corr, true
-}
-
-// hatHold is a new station's call that the endpoint holds off the air for a
-// decision from decoded audio (rf.LevelHold). The endpoint's loop starts it
-// (holdBegin) and polls it (holdPoll); the worker, as it decodes the call's
-// frames, fills in the decision (publish). Both sides go through the meter's
-// lock only for a few assignments, so neither ever waits on the other.
-type hatHold struct {
-	call   uint64
-	lostAt uint64 // netLost at the header: a frame lost after it means the meter is behind
-	// ready is set with the decision: the correction toward the target at the
-	// decoded P.56 level p56 (boost allowed, see publish). failed is set when
-	// a frame did not decode (no vocoder, a timeout), so the endpoint falls
-	// back to the estimate at once.
-	ready, failed bool
-	db, p56       float64
-	held          time.Duration // how long the endpoint held the call (holdDone)
-}
-
-// hatDec is the worker's latest reading of a network call decoded so far, by
-// slot, for the questions at the 1 s and 3 s marks (see decodedLocked).
-type hatDec struct {
-	call   uint64
-	p56    float64
-	speech time.Duration // decoded active speech
-	usable bool          // enough decoded well, with no frame lost to the queue
-	lostAt uint64        // netLost the call counts from
-}
-
-// holdBegin is rf.LevelHold.Begin: the call of a station with no remembered
-// level is held for a decoded decision, unless the leveler is off, it is the
-// node's own call, or the vocoder is known to be down or missing (then the
-// estimate decides at once). Runs in the endpoint's loop: must not block.
-func (m *hatMeter) holdBegin(l rf.LevelStart) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if !m.lvlOn || m.ownLocked(l.Mode, l.Src, l.SrcID) || m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load() {
-		return false
-	}
-	m.hold[l.Slot] = &hatHold{call: l.Call, lostAt: m.netLost.Load()}
-	delete(m.dec, l.Slot)
-	return true
-}
-
-// holdPoll is rf.LevelHold.Poll: the decision once the worker has made it
-// (it then becomes the call's correction, "decoded"), or a fallback when the
-// decoder failed or the queue dropped a frame of the call. Runs in the
-// endpoint's loop: must not block.
-func (m *hatMeter) holdPoll(slot int, call uint64) rf.HoldPoll {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	h := m.hold[slot]
-	switch {
-	case h == nil || h.call != call:
-		return rf.HoldPoll{Fallback: true}
-	case h.ready:
-		m.lvl[slot] = decodedStart(m.par, call, h.db, h.p56)
-		m.e.log.Debug("hat leveler: decision", "slot", slot, "by", "decoded", "estimateDbov", round1(h.p56), "targetDb", round1(HatDefaultRefDb), "correctionDb", round1(h.db))
-		return rf.HoldPoll{Ready: true, Db: h.db}
-	case h.failed || m.netLost.Load() > h.lostAt:
-		return rf.HoldPoll{Fallback: true}
-	}
-	return rf.HoldPoll{}
-}
-
-// holdDone is rf.LevelHold.Done: how long the call was held, for its log line.
-func (m *hatMeter) holdDone(slot int, call uint64, held time.Duration) {
-	m.mu.Lock()
-	if h := m.hold[slot]; h != nil && h.call == call {
-		h.held = held
-	}
-	m.mu.Unlock()
-}
-
-// dropHold forgets the decoder-side state of a finished call.
-func (m *hatMeter) dropHold(c *hatCall) {
-	m.mu.Lock()
-	if h := m.hold[c.slot]; h != nil && h.call == c.call {
-		delete(m.hold, c.slot)
-	}
-	if d, ok := m.dec[c.slot]; ok && d.call == c.call {
-		delete(m.dec, c.slot)
-	}
-	m.mu.Unlock()
-}
-
-// publish records what the worker has decoded of a network call after one
-// more frame (ok: it decoded), for the hold's decision and for the later
-// marks. A held call is decided once it has HatHoldSpeech of decoded speech:
-// the correction toward HatDefaultRefDb at its P.56 so far, allowed to raise
-// up to HatLevelMaxDb (the level is decoded, so no HatLevelBoostFrames wait;
-// the floor still applies). A frame that did not decode fails the hold.
-func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
-	if c.measure {
-		return
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	h := m.hold[c.slot]
-	if h != nil && h.call != c.call {
-		h = nil
-	}
-	lostAt := c.lost0
-	if h != nil {
-		lostAt = h.lostAt
-	}
-	d := readDec(c.acc, now, c.call, lostAt, c.frames, c.fail, m.netLost.Load() == lostAt)
-	m.dec[c.slot] = d
-	if h == nil || h.ready || h.failed {
-		return
-	}
-	switch {
-	case !ok || m.netLost.Load() > h.lostAt:
-		h.failed = true
+	switch lv, known := m.mem.get(key); {
+	case m.memOn && m.par.MemoryOn && key != "" && known:
+		f.start, f.memLevel = StartMemory, lv
+		b.Known, b.Db = true, m.par.desired(lv)
+	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load() || m.par.holdMax() <= 0:
+		f.start = StartFallback
 	default:
-		if ready, db := m.par.holdDecision(d); ready {
-			h.ready, h.p56, h.db = true, d.p56, db
-		}
+		b.Hold = true
 	}
+	m.fol[l.Slot] = f
+	m.e.log.Debug("hat leveler: follow", "slot", l.Slot, "mode", hatModeOf(l.Mode), "start", f.start, "startDb", round1(b.Db))
+	return b
 }
 
-// decodedLocked is the decoded P.56 level (dBov) of the call a question r is
-// about, when the worker has enough of it: at least HatHoldSpeech and half of
-// the speech the question's mark stands for, decoded well, and no frame of the
-// call lost to the queue (the meter is not behind). Not for an early question
-// or a Bridge call (never decoded). Called with mu.
-func (m *hatMeter) decodedLocked(r rf.LevelRequest) (float64, bool) {
-	d, ok := m.dec[r.Slot]
-	if !ok {
-		return 0, false
+// followPoll is rf.LevelFollow.Poll: the correction the call's level asks for
+// now (see LevelParams.poll), from what the worker last published. A call the
+// meter has no record of is released on the estimate's (nothing). Runs in the
+// endpoint's loop and must never block.
+func (m *hatMeter) followPoll(slot int, call uint64, last bool) rf.FollowPoll {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f := m.fol[slot]
+	if f == nil || f.call != call {
+		return rf.FollowPoll{Release: true, Estimate: true}
 	}
-	return m.par.readFor(d, r, m.netLost.Load() == d.lostAt)
+	st := f.st
+	st.Failed = st.Failed || m.netLost.Load() > f.lostAt
+	p := m.par.poll(st, last)
+	f.start = startLabel(f.start, p, last)
+	if p.Estimate {
+		f.input = "estimate"
+	}
+	return p
+}
+
+// followDone is rf.LevelFollow.Done: what the endpoint did with the call, for
+// its log line. It comes before the call's end reaches the worker.
+func (m *hatMeter) followDone(slot int, call uint64, d rf.FollowDone) {
+	m.mu.Lock()
+	if f := m.fol[slot]; f != nil && f.call == call {
+		f.done, f.held, f.stats = true, d.Held, d.Stats
+	}
+	m.mu.Unlock()
+}
+
+// dropFollow forgets the decoder-side state of a finished call.
+func (m *hatMeter) dropFollow(c *hatCall) {
+	m.mu.Lock()
+	if f := m.fol[c.slot]; f != nil && f.call == c.call {
+		delete(m.fol, c.slot)
+	}
+	m.mu.Unlock()
+}
+
+// publish records what the worker has decoded of a network call after one more
+// frame, for the endpoint's poll, and every followEstEvery frames takes the
+// gain index estimate (the reading is O(frames), so never per frame).
+func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
+	if c.measure || c.trk == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	f := m.fol[c.slot]
+	if f == nil || f.call != c.call {
+		return
+	}
+	if c.frames%followEstEvery == 0 {
+		pow, med, hasMed := m.ownGapsLocked()
+		c.trk.estimate(c.gm.Result(), pow, med, hasMed)
+	}
+	f.st = c.trk.state(c.frames, c.fail, m.netLost.Load() > f.lostAt)
 }
 
 // levelEstimateLocked is the leveler's estimate of a call's P.56 level (dBov)
@@ -1186,74 +1138,26 @@ func levelGap(own []float64) float64 {
 	return gapStats(own).MeanDb
 }
 
-// levelCorrection is the correction toward HatDefaultRefDb (see
-// levelCorrectionTo).
-func levelCorrection(estDb float64, speechFrames int) float64 {
-	return levelCorrectionTo(HatDefaultRefDb, estDb, speechFrames)
-}
-
-// levelCorrectionTo is the correction toward targetDb at the default
-// settings (see LevelParams.correctionTo).
-func levelCorrectionTo(targetDb, estDb float64, speechFrames int) float64 {
-	return DefaultLevelParams().correctionTo(targetDb, estDb, speechFrames)
-}
-
-// levelRefine is the refinement at the default settings (see LevelParams.refine).
-func levelRefine(first, target float64) float64 {
-	return DefaultLevelParams().refine(first, target)
-}
-
-// level is the RF endpoint's leveler (rf.Endpoint.SetLeveler): the
-// correction in dB for a network call, 0 with the leveler off. It is asked
-// three times per call, at speech frame marks:
-//
-//   - Early (r.Early, rf.LevelEarlyFrames, about 0.5 s): it cuts only a call
-//     whose estimate is at least HatLevelEarlyDb over the target (a call from
-//     memory: and that wants at least HatLevelStepDb more cut than the
-//     memory gave), by the full correction. Otherwise it returns the current
-//     correction (0, or the memory's) and does not count as a decision. Early
-//     readings tend to read low, so one that is already very hot is trusted.
-//   - First (rf.LevelSpeechFrames, about 1 s): the first decision, when any
-//     correction may apply (a boost only with HatLevelBoostFrames speech
-//     frames). After an early cut it decides fresh, but may ease that cut by
-//     at most HatLevelStepDb (see levelRefine).
-//   - Settle (rf.LevelSettleFrames, about 3 s): a refinement by levelRefine
-//     (a cut of HatLevelStepDb or more in full, a raise by at most
-//     HatLevelStepDb, nothing for less than HatLevelStepDb). The endpoint then
-//     holds that correction.
-//
-// A call from memory (rec.mem, the correction of the station at the header)
-// follows the same two rules at the first and settle marks: a live correction
-// at least HatLevelStepDb lower than the remembered one replaces it (by is
-// then the live estimator, refined is set, and the log line keeps memoryDb);
-// otherwise the remembered correction stays, and a call is never raised above
-// it. Its estimate is kept either way, for the memory when the call ends. A
-// Bridge call (r.Bridge) aims at HatDefaultRefDb plus the trim (read now, so a
-// slider change applies at the next question), and never takes a remembered
-// level; with the leveler off it gets 0 and is only measured. It runs in the
-// endpoint's loop and must never block.
+// level is the RF endpoint's Bridge leveler (rf.Endpoint.SetLeveler): the
+// correction in dB for a Bridge call, 0 with the leveler off. Network calls
+// are not decided here: the follower (followBegin, followPoll) levels them.
+// It is asked at speech frame marks (first and settle, and early for a call
+// that is already very hot), aims at HatDefaultRefDb plus the trim (read now,
+// so a slider change applies at the next question) and never takes a
+// remembered level. It runs in the endpoint's loop and must never block.
 func (m *hatMeter) level(r rf.LevelRequest) float64 {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.lvlOn || !r.Bridge && m.ownLocked(r.Mode, r.Src, r.SrcID) {
-		m.e.log.Debug("hat leveler: call skipped", "slot", r.Slot, "mode", hatModeOf(r.Mode), "reason", map[bool]string{true: "own call", false: "leveler off"}[m.lvlOn])
+	if !m.lvlOn || !r.Bridge {
 		return 0
 	}
 	est, by := m.levelEstimateLocked(r)
-	if p56, ok := m.decodedLocked(r); ok {
-		// The decoded audio's own level, which the gain index only estimates.
-		est, by = p56, "decoded"
-	}
 	rec, has := m.lvl[r.Slot]
-	corr, rec, decision := decideLevel(m.par, levelAsk{req: r, est: est, by: by, trimDb: m.trimDb, rec: rec, hasRec: has})
+	corr, rec, decision := decideLevel(levelAsk{req: r, est: est, by: by, trimDb: m.trimDb, rec: rec, hasRec: has})
 	if !decision {
 		return corr
 	}
-	if r.Early {
-		m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", by, "estimateDbov", round1(est), "targetDb", round1(rec.targetDb), "correctionDb", round1(corr), "early", true)
-	} else {
-		m.e.log.Debug("hat leveler: decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", rec.by, "estimateDbov", round1(est), "targetDb", round1(rec.targetDb), "correctionDb", round1(corr), "refined", rec.refined)
-	}
+	m.e.log.Debug("hat leveler: bridge decision", "slot", r.Slot, "mode", hatModeOf(r.Mode), "speechFrames", r.SpeechFrames, "by", rec.by, "estimateDbov", round1(est), "targetDb", round1(rec.targetDb), "correctionDb", round1(corr), "refined", rec.refined)
 	m.lvl[r.Slot] = rec
 	return corr
 }
@@ -1384,13 +1288,8 @@ func (e *Engine) initHatMeter() {
 		}); ok {
 			l.SetLeveler(e.hatLvl.level)
 		}
-		if l, ok := e.o.RF.(interface {
-			SetLevelStart(func(rf.LevelStart) (float64, bool))
-		}); ok {
-			l.SetLevelStart(e.hatLvl.levelStart)
-		}
-		if l, ok := e.o.RF.(interface{ SetLevelHold(*rf.LevelHold) }); ok {
-			l.SetLevelHold(&rf.LevelHold{Begin: e.hatLvl.holdBegin, Poll: e.hatLvl.holdPoll, Done: e.hatLvl.holdDone})
+		if l, ok := e.o.RF.(interface{ SetLevelFollow(*rf.LevelFollow) }); ok {
+			l.SetLevelFollow(&rf.LevelFollow{Begin: e.hatLvl.followBegin, Poll: e.hatLvl.followPoll, Done: e.hatLvl.followDone})
 		}
 	}
 }
@@ -1512,25 +1411,29 @@ func (m *hatMeter) recEnd(c *hatCall, callDb float64, hasCall bool) {
 		return
 	}
 	m.mu.Lock()
-	r, ok := m.lvl[c.slot]
-	base := m.baseDb
-	var heldMs int64
-	if h := m.hold[c.slot]; h != nil && h.call == c.call {
-		heldMs = h.held.Milliseconds()
+	var f hatFollow
+	if p := m.fol[c.slot]; p != nil && p.call == c.call && p.done {
+		f = *p
 	}
 	pow, med, hasMed := m.ownGapsLocked()
 	m.mu.Unlock()
 	h := &RecHeader{Decoded: c.frames - c.fail, DecodeFail: c.fail, GapPowDb: pow, GapMedDb: med, HasMedGap: hasMed}
-	if ok && r.call == c.call && r.by != "" {
-		l := RecLive{Decided: true, By: r.by, EstimateDbov: round1(r.estUsed), TargetDb: round1(r.targetDb), CorrectionDb: round1(r.db), Refined: r.refined,
-			Capped: base+r.db < HatLevelMinDb, Early: r.early, HeldMs: heldMs}
+	if f.done {
+		st := f.stats
+		l := RecLive{Decided: true, Start: f.start, Input: f.input, HeldMs: f.held.Milliseconds(), StartDb: round1(st.StartDb),
+			AvgGainDb: round1(st.AvgDb), MinGainDb: round1(st.MinDb), MaxGainDb: round1(st.MaxDb),
+			LimitedMs: int64(st.LimitedFrames) * audio.FrameDuration.Milliseconds(), LimitMaxDb: round1(st.LimitMaxDb)}
 		if hasCall {
-			cd, od := round1(callDb), round1(callDb+r.db)
+			cd, od := round1(callDb), round1(callDb+st.AvgDb)
 			l.CallDbov, l.OutDbov = &cd, &od
 		}
-		if r.mem {
-			md, me := round1(r.memDb), round1(r.memEst)
-			l.MemoryDb, l.MemoryEstDbov = &md, &me
+		if lv, ok := f.st.settled(); ok {
+			v := round1(lv)
+			l.LevelDbov = &v
+		}
+		if f.start == StartMemory {
+			v := round1(f.memLevel)
+			l.MemoryDbov = &v
 		}
 		h.Live = l
 	}

@@ -31,7 +31,7 @@ type leadRig struct {
 }
 
 func newLeadRig(t *testing.T, cfg Config, call uint64) *leadRig {
-	h, f := holdRig(t, cfg, nil)
+	h, f := holdRig(t, cfg)
 	r := &leadRig{harness: h, f: f, call: call}
 	h.holdHeader(call)
 	return r
@@ -154,7 +154,7 @@ func TestLeadSilenceKeysThenHoldsFromFirstWord(t *testing.T) {
 	}
 	// The decision releases the queue, in order, at the correction, from the
 	// first word.
-	r.f.set(HoldPoll{Ready: true, Db: -9})
+	r.f.set(FollowPoll{Release: true, Have: true, Db: -9})
 	got := r.tickOnly()
 	if len(got) != words {
 		t.Fatalf("%d frames released, want the %d held ones", len(got), words)
@@ -163,9 +163,6 @@ func TestLeadSilenceKeysThenHoldsFromFirstWord(t *testing.T) {
 		if !bytes.Equal(w.Data, word(i)) || w.GainDb != -9 {
 			t.Fatalf("released frame %d: %x gain %v, want word %d at -9", i, w.Data, w.GainDb, i)
 		}
-	}
-	if r.f.doneN() != 1 || r.f.done[0] != (words-1)*20*time.Millisecond+20*time.Millisecond {
-		t.Errorf("Done %v, want the time the speech was held", r.f.done)
 	}
 	// The call carries on: each frame goes straight out, and fill adds no
 	// silence on top of what the hold already put out.
@@ -180,22 +177,21 @@ func TestLeadSilenceKeysThenHoldsFromFirstWord(t *testing.T) {
 	if got := r.tickOnly(); len(got) != 0 {
 		t.Errorf("fill inserted %d frames over a short gap that the radio's queue covers", len(got))
 	}
-	r.f.set(HoldPoll{})
+	r.f.set(FollowPoll{})
 	r.m[1].end(r.call)
 	r.sync()
 	recv(t, r.r.ends, "EndTX")
+	if r.f.doneN() != 1 || r.f.done[0] != time.Duration(words)*20*time.Millisecond {
+		t.Errorf("Done %v, want the time the speech was held", r.f.done)
+	}
 }
 
 // The limit counts from the first speech frame: with no decision, the queue
 // plays after LevelHoldMax of speech, at the estimate from the speech frames
-// (here -6, the leveler's answer to the first marks), never earlier because of the silence.
+// (here -6, the meter's estimate), never earlier because of the silence.
 func TestLeadSilenceLimitCountsFromFirstWord(t *testing.T) {
-	var asked []LevelRequest
 	r := newLeadRig(t, Config{}, 101)
-	r.e.SetLeveler(func(q LevelRequest) float64 {
-		asked = append(asked, q)
-		return -6
-	})
+	r.f.last = FollowPoll{Have: true, Db: -6, Estimate: true}
 	r.keyedOnSilence(100) // 2 s of silence
 	max := int(DefaultLevelHoldMax / (20 * time.Millisecond))
 	for i := range max {
@@ -206,13 +202,7 @@ func TestLeadSilenceLimitCountsFromFirstWord(t *testing.T) {
 		}
 	}
 	// max frames fed over max-1 frame times: the last tick is one frame short.
-	if r.f.doneN() != 0 {
-		t.Fatalf("released at %v of speech: %v", time.Duration(max-1)*20*time.Millisecond, r.f.done)
-	}
 	got := r.step(word(max))
-	if r.f.doneN() != 1 || r.f.done[0] != DefaultLevelHoldMax {
-		t.Fatalf("Done %v, want one at %v", r.f.done, DefaultLevelHoldMax)
-	}
 	var words int
 	for _, w := range got {
 		if isFill(w) {
@@ -226,8 +216,10 @@ func TestLeadSilenceLimitCountsFromFirstWord(t *testing.T) {
 	if words != max+1 {
 		t.Errorf("%d frames released, want %d", words, max+1)
 	}
-	if len(asked) == 0 || !asked[0].Early {
-		t.Errorf("the leveler was not asked from the speech frames: %+v", asked)
+	r.m[1].end(r.call)
+	r.sync()
+	if r.f.doneN() != 1 || r.f.done[0] != DefaultLevelHoldMax {
+		t.Errorf("Done %v, want one at %v", r.f.done, DefaultLevelHoldMax)
 	}
 }
 
@@ -243,7 +235,7 @@ func TestLeadNoSilenceHoldsBeforeKeying(t *testing.T) {
 		}
 	}
 	none(t, r.r.starts, "StartTX before the decision")
-	r.f.set(HoldPoll{Ready: true, Db: -4})
+	r.f.set(FollowPoll{Release: true, Have: true, Db: -4})
 	got := r.tickOnly()
 	recv(t, r.r.starts, "StartTX on the decision")
 	if len(got) != 11 || !bytes.Equal(got[0].Data, fLead) || got[0].GainDb != -4 {
@@ -264,7 +256,7 @@ func TestLeadEndDuringHoldFlushes(t *testing.T) {
 	for i := range 8 {
 		r.step(word(i))
 	}
-	r.f.set(HoldPoll{Ready: true, Db: -7})
+	r.f.set(FollowPoll{Release: true, Have: true, Db: -7})
 	r.m[1].end(r.call)
 	r.sync()
 	got := r.drain()

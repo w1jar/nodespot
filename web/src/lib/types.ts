@@ -87,7 +87,7 @@ export interface HatResult extends HatGain { at: string; p56Db: number; speechSe
 /** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
 export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number; /** The median of the speech frames' levels (dB) and P.56 minus it. Absent when the call had no frame above the speech floor. */ medianDb?: number; medianGapDb?: number }
 /** EXPERIMENTAL: one measured call of another station on a DMR network, YSF or NXDN. */
-export interface HatOther extends HatGain { at: string; /** The call's mode: "dmr", "ysf" or "nxdn". Absent on an older node (DMR). */ mode?: 'dmr' | 'ysf' | 'nxdn'; /** The talker's callsign, on YSF (srcId is 0 there). */ src?: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the leveler applied to the call, dB (its final correction: 0 when off, within the deadband, or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
+export interface HatOther extends HatGain { at: string; /** The call's mode: "dmr", "ysf" or "nxdn". Absent on an older node (DMR). */ mode?: 'dmr' | 'ysf' | 'nxdn'; /** The talker's callsign, on YSF (srcId is 0 there). */ src?: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the leveler applied to the call, dB (its mean correction over the call's speech: 0 when off or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
 /** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
 export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
 export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }
@@ -129,22 +129,27 @@ export interface HatLevel {
 export interface RecorderStatus { available: boolean; on: boolean; calls: number; bytes: number; maxMb: number; days: number; written: number; dropped: number; queueLen: number; error?: string; oldest?: string }
 /** The leveler's settings as the level review replays them (the live ones are the defaults). */
 export interface LevelParams {
-  targetDb: number; holdSpeechSec: number; holdMaxSec: number; deadbandDb: number; stepDb: number; rampFrames: number;
-  maxBoostDb: number; maxCutDb: number; boostFrames: number; boostFloorDb: number; earlyOn: boolean; earlyDb: number; memoryOn: boolean;
+  targetDb: number; followDbPerSec: number; windowSec: number; limitDb: number; limitReleaseSec: number; maxCutDb: number;
+  holdSpeechSec: number; holdMaxSec: number; memoryOn: boolean;
 }
-/** What the leveler did with a recorded call, as the node logged it live. */
+/** What the leveler did with a recorded call, as the node logged it live. A recording made before the follower carries the old fields (by, estimateDbov, targetDb, correctionDb, refined, capped, early, memoryDb, memoryEstDbov) and none of the new ones. */
 export interface ReviewLive {
-  decided: boolean; by?: string; estimateDbov: number; targetDb: number; correctionDb: number; refined: boolean; capped: boolean; early: boolean;
-  callDbov?: number; outDbov?: number; memoryDb?: number; memoryEstDbov?: number; heldMs: number;
+  decided: boolean; heldMs: number;
+  /** How the call began: "memory", "held", "fallback" or "none". */
+  start?: string; /** What the follower followed: "decoded" or "estimate". */ input?: string;
+  startDb?: number; avgGainDb?: number; minGainDb?: number; maxGainDb?: number; limitedMs?: number; limitMaxDb?: number;
+  callDbov?: number; outDbov?: number; levelDbov?: number; memoryDbov?: number;
+  by?: string; estimateDbov?: number; targetDb?: number; correctionDb?: number; refined?: boolean; capped?: boolean; early?: boolean; memoryDb?: number; memoryEstDbov?: number;
 }
 /** A recorded call replayed at some settings. */
 export interface ReviewReplay {
-  decided: boolean; by?: string; estimateDbov: number; targetDb: number; correctionDb: number; refined: boolean; early: boolean;
-  hold?: string; heldMs: number; outDbov?: number; callDbov?: number; leveledDbov?: number; maxGainDb: number; minGainDb: number; memoryEstDbov?: number;
+  start: string; input: string; hold?: string; heldMs: number;
+  startDb: number; avgGainDb: number; minGainDb: number; maxGainDb: number; limitedMs: number; limitMaxDb: number;
+  outDbov?: number; callDbov?: number; leveledDbov?: number; settledDbov?: number; memoryDbov?: number;
 }
 export interface ReviewRating {
   id: string; callId: string; at: string; verdict: 'good' | 'quiet' | 'loud'; note?: string; params: LevelParams; mode: string; station: number;
-  result: { by?: string; estimateDbov: number; correctionDb: number; heldMs: number; callDbov?: number; outDbov?: number };
+  result: { start?: string; heldMs: number; avgGainDb: number; callDbov?: number; outDbov?: number };
 }
 /** A recorded call. A station is an anonymous number ("Station 17"): the node never sends a callsign or an ID. */
 export interface ReviewCall {

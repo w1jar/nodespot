@@ -66,10 +66,10 @@ func TestReviewListReplayAndAnonymity(t *testing.T) {
 
 	r := review[ReviewList](t, e, ReviewArgs{Action: "replay"})
 	quiet, loud := r.Calls[0], r.Calls[1]
-	if loud.Replay == nil || loud.Replay.By != "decoded" || loud.Replay.CorrectionDb > -8 || loud.Replay.CallDbov == nil || loud.Replay.OutDbov == nil || loud.Replay.Hold != "decoded" {
+	if loud.Replay == nil || loud.Replay.Start != StartHeld || loud.Replay.AvgGainDb > -8 || loud.Replay.CallDbov == nil || loud.Replay.OutDbov == nil || loud.Replay.Hold != "decoded" {
 		t.Errorf("loud %+v", loud.Replay)
 	}
-	if quiet.Replay == nil || quiet.Replay.CorrectionDb <= 0 {
+	if quiet.Replay == nil || quiet.Replay.AvgGainDb <= 0 {
 		t.Errorf("quiet %+v", quiet.Replay)
 	}
 	if got := *loud.Replay.OutDbov; math.Abs(got-DefaultLevelParams().TargetDb) > 5 {
@@ -84,7 +84,7 @@ func TestReviewListReplayAndAnonymity(t *testing.T) {
 	p := DefaultLevelParams()
 	p.TargetDb = -30
 	r2 := review[ReviewList](t, e, ReviewArgs{Action: "replay", Params: &p})
-	if r2.Params.TargetDb != -30 || r2.Calls[1].Replay.CorrectionDb <= loud.Replay.CorrectionDb {
+	if r2.Params.TargetDb != -30 || r2.Calls[1].Replay.AvgGainDb <= loud.Replay.AvgGainDb {
 		t.Errorf("target -30: %+v", r2.Calls[1].Replay)
 	}
 	// The real key is on the node, in the header only.
@@ -133,7 +133,7 @@ func TestReviewRatingsExportAndDelete(t *testing.T) {
 	r1 := review[Rating](t, e, ReviewArgs{Action: "rate", ID: id0, Verdict: "good", Note: " fine ", Params: &p})
 	review[Rating](t, e, ReviewArgs{Action: "rate", ID: id0, Verdict: "loud", Note: long})
 	review[Rating](t, e, ReviewArgs{Action: "rate", ID: id1, Verdict: "quiet"})
-	if r1.Note != "fine" || r1.Params.TargetDb != -35 || r1.CallID != id0 || r1.Station != 1 || r1.At.IsZero() || r1.Result.By == "" {
+	if r1.Note != "fine" || r1.Params.TargetDb != -35 || r1.CallID != id0 || r1.Station != 1 || r1.At.IsZero() || r1.Result.Start == "" {
 		t.Errorf("rating %+v", r1)
 	}
 	l := review[ReviewList](t, e, ReviewArgs{Action: "list"})
@@ -149,7 +149,7 @@ func TestReviewRatingsExportAndDelete(t *testing.T) {
 	}
 
 	x := review[ReviewExport](t, e, ReviewArgs{Action: "export"})
-	if x.Format != "nodespot-level-review" || x.Version != 1 || x.NodeVersion == "" || len(x.Calls) != 2 || x.Live.Defaults != DefaultLevelParams() {
+	if x.Format != "nodespot-level-review" || x.Version != 2 || x.NodeVersion == "" || len(x.Calls) != 2 || x.Live.Defaults != DefaultLevelParams() {
 		t.Fatalf("export %+v", x)
 	}
 	ec := x.Calls[0] // the export is oldest first

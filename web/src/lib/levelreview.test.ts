@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PARAM_FIELDS, REC_HELP, REVIEW_EXPORT_NOTE, REVIEW_PRIVACY, byText, cleanNote, clampRecord, corrText, countsText, dbovText, didText, durationText, emptyText, groupText, heldText, lastRating, recorderText, sameParams, setParam, sizeText, stationText, statsText } from './levelreview.ts';
+import { PARAM_FIELDS, REC_HELP, REVIEW_EXPORT_NOTE, REVIEW_PRIVACY, cleanNote, clampRecord, corrText, countsText, dbovText, didText, durationText, emptyText, groupText, heldText, limitedText, lastRating, recorderText, sameParams, setParam, sizeText, startText, stationText, statsText } from './levelreview.ts';
 import { mmdvmConfig, mmdvmForm, recorderBody, withRecorder } from './mmdvm.ts';
 import type { LevelParams, RecorderStatus, Station } from './types.ts';
 
-const live: LevelParams = { targetDb: -38, holdSpeechSec: 1, holdMaxSec: 1.5, deadbandDb: 3, stepDb: 3, rampFrames: 25, maxBoostDb: 6, maxCutDb: 24, boostFrames: 100, boostFloorDb: -60, earlyOn: true, earlyDb: 6, memoryOn: true };
+const live: LevelParams = { targetDb: -38, followDbPerSec: 6, windowSec: 2, limitDb: 6, limitReleaseSec: 0.3, maxCutDb: 18, holdSpeechSec: 1, holdMaxSec: 1.5, memoryOn: true };
 const rec = (o: Partial<RecorderStatus> = {}): RecorderStatus => ({ available: true, on: true, calls: 42, bytes: 12_400_000, maxMb: 200, days: 7, written: 50, dropped: 0, queueLen: 0, ...o });
 
 test('anonymous station and group numbers', () => {
@@ -23,17 +23,21 @@ test('numbers read as the page shows them', () => {
   assert.equal(corrText(-0.01), '0 dB');
   assert.equal(heldText(0), '');
   assert.equal(heldText(800), 'held 0.8 s');
-  assert.equal(byText('decoded'), 'decoded audio');
-  assert.equal(byText(undefined, false), 'none');
+  assert.equal(limitedText(0), '');
+  assert.equal(limitedText(300), 'limited 0.3 s');
+  assert.equal(startText('held'), 'held for its level');
+  assert.equal(startText('decoded'), 'decoded audio'); // an old recording
   assert.equal(sizeText(12_400_000), '12.4 MB');
   assert.equal(sizeText(830_000), '830 KB');
   assert.equal(sizeText(0), '0 B');
 });
 
 test('what the leveler did, in one line', () => {
+  assert.equal(didText({ decided: true, start: 'held', avgGainDb: -6, heldMs: 800, limitedMs: 300, outDbov: -38 }), 'mean -6 dB, held for its level, held 0.8 s, limited 0.3 s, out -38 dBov');
+  assert.equal(didText({ decided: true, start: 'memory', avgGainDb: 3, heldMs: 0 }), 'mean +3 dB, from memory, out n/a');
+  assert.equal(didText({ decided: false, heldMs: 0, outDbov: -40 }), 'left alone, out -40 dBov');
+  // A recording of the older leveler keeps its numbers.
   assert.equal(didText({ decided: true, by: 'decoded', correctionDb: -6, heldMs: 800, outDbov: -38 }), '-6 dB, decoded audio, held 0.8 s, out -38 dBov');
-  assert.equal(didText({ decided: true, by: 'memory', correctionDb: 3, heldMs: 0 }), '+3 dB, memory, out n/a');
-  assert.equal(didText({ decided: false, correctionDb: 0, heldMs: 0, outDbov: -40 }), 'left alone, out -40 dBov');
 });
 
 test('summary lines', () => {
@@ -53,10 +57,10 @@ test('the recorder line and the empty texts', () => {
 
 test('settings: same as live, clamped entries', () => {
   assert.equal(sameParams(live, { ...live }), true);
-  assert.equal(sameParams(live, { ...live, stepDb: 2 }), false);
+  assert.equal(sameParams(live, { ...live, limitDb: 8 }), false);
   assert.equal(setParam(live, 'targetDb', '-30').targetDb, -30);
   assert.equal(setParam(live, 'targetDb', '5').targetDb, -10);
-  assert.equal(setParam(live, 'rampFrames', 0).rampFrames, 1);
+  assert.equal(setParam(live, 'followDbPerSec', 0).followDbPerSec, 0.5);
   assert.equal(setParam(live, 'targetDb', '').targetDb, -38);
   assert.equal(setParam(live, 'targetDb', 'abc').targetDb, -38);
   assert.equal(live.targetDb, -38); // the input is not changed
@@ -73,7 +77,7 @@ test('size and retention entries are clamped', () => {
 
 test('ratings and notes', () => {
   assert.equal(lastRating({ ratings: [] }), '');
-  const r = (verdict: 'good' | 'quiet' | 'loud') => ({ id: 'a', callId: 'c', at: '', verdict, params: live, mode: 'dmr', station: 1, result: { estimateDbov: 0, correctionDb: 0, heldMs: 0 } });
+  const r = (verdict: 'good' | 'quiet' | 'loud') => ({ id: 'a', callId: 'c', at: '', verdict, params: live, mode: 'dmr', station: 1, result: { avgGainDb: 0, heldMs: 0 } });
   assert.equal(lastRating({ ratings: [r('good'), r('loud')] }), 'Loud');
   assert.equal(cleanNote('  hi  '), 'hi');
   assert.equal(cleanNote('x'.repeat(500)).length, 200);

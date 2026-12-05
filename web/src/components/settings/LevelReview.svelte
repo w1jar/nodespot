@@ -129,7 +129,7 @@
                 <span>{stationText(c.station)}{#if groupText(c.group)} · {groupText(c.group)}{/if} · {durationText(c.durationMs)}</span>
               </span>
               <span class="flex flex-wrap justify-between gap-x-3 text-xs text-muted tabular-nums">
-                <span>estimate {dbovText(c.live.estimateDbov)} · decoded {dbovText(c.live.callDbov)}</span>
+                <span>{#if c.live.estimateDbov !== undefined}estimate {dbovText(c.live.estimateDbov)} · {/if}decoded {dbovText(c.live.callDbov)}</span>
                 <span data-testid="lr-did">{didText(c.live)}</span>
               </span>
               {#if c.replay && !live}
@@ -140,7 +140,7 @@
             {#if open === c.id}
               <div class="mt-2 space-y-2 border-t border-line pt-2" data-testid="lr-detail">
                 {#if c.replay}
-                  <p class="text-xs text-muted tabular-nums">Replay: correction {corrText(c.replay.correctionDb)}, gain {corrText(c.replay.minGainDb)} to {corrText(c.replay.maxGainDb)}, leveled {dbovText(c.replay.leveledDbov)}</p>
+                  <p class="text-xs text-muted tabular-nums">Replay: started at {corrText(c.replay.startDb)}, mean {corrText(c.replay.avgGainDb)}, gain {corrText(c.replay.minGainDb)} to {corrText(c.replay.maxGainDb)}, leveled {dbovText(c.replay.leveledDbov)}</p>
                 {/if}
                 <div class="flex flex-wrap gap-2">
                   <button type="button" class="btn btn-sm" onclick={() => listen(c)} data-testid="lr-listen">Play here</button>

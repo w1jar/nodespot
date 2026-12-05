@@ -4,14 +4,16 @@ import (
 	"math"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // The leveler's decisions as pure functions of their inputs. The live meter
-// (hatMeter.level, publish, levelStart) and the replay of a recorded call
-// (hatreplay.go) both call these, so a replay at the default settings makes
-// the decisions the node made. Nothing here reads a clock, a lock or a queue.
+// (hatMeter.followBegin, followPoll, publish) and the replay of a recorded
+// call (hatreplay.go) both call these, together with rf.Follower, so a replay
+// at the default settings makes the decisions the node made. Nothing here
+// reads a clock, a lock or a queue.
 
 // LevelParams are the leveler's tunable numbers. The defaults are the live
 // constants (DefaultLevelParams); the live meter always runs on the defaults,
@@ -19,39 +21,32 @@ import (
 type LevelParams struct {
 	// TargetDb is the P.56 level (dBov) a call is leveled to.
 	TargetDb float64 `json:"targetDb"`
+	// FollowDbPerSec is how fast the applied correction moves toward the one
+	// the call's level asks for, dB per second.
+	FollowDbPerSec float64 `json:"followDbPerSec"`
+	// WindowSec is how much of the call's recent active speech the level is
+	// measured over, seconds.
+	WindowSec float64 `json:"windowSec"`
+	// LimitDb is how far above the call's running level a frame may be before
+	// the limiter cuts it, LimitReleaseSec how long the cut takes to release,
+	// and MaxCutDb the most it adds.
+	LimitDb         float64 `json:"limitDb"`
+	LimitReleaseSec float64 `json:"limitReleaseSec"`
+	MaxCutDb        float64 `json:"maxCutDb"`
 	// HoldSpeechSec is how much decoded active speech a new station's call
-	// needs before it is decided; HoldMaxSec is how long after its first voice
+	// needs before it is let go; HoldMaxSec is how long after its first speech
 	// frame the call is held at most.
 	HoldSpeechSec float64 `json:"holdSpeechSec"`
 	HoldMaxSec    float64 `json:"holdMaxSec"`
-	// DeadbandDb is how far from the target a call may be and be left alone.
-	DeadbandDb float64 `json:"deadbandDb"`
-	// StepDb is the least a new target must differ from the current
-	// correction for the refinement to move, and the most it may raise it.
-	StepDb float64 `json:"stepDb"`
-	// RampFrames is how many frames a change on the air takes to arrive.
-	RampFrames int `json:"rampFrames"`
-	// MaxBoostDb and MaxCutDb limit the correction (up and down, both 0 or more).
-	MaxBoostDb float64 `json:"maxBoostDb"`
-	MaxCutDb   float64 `json:"maxCutDb"`
-	// BoostFrames is how many speech frames a call needs before a decision
-	// not decoded may raise it, and BoostFloorDb the estimate below which a call
-	// is never raised.
-	BoostFrames  int     `json:"boostFrames"`
-	BoostFloorDb float64 `json:"boostFloorDb"`
-	// EarlyOn lets the early mark cut a call that is already EarlyDb over the
-	// target.
-	EarlyOn bool    `json:"earlyOn"`
-	EarlyDb float64 `json:"earlyDb"`
-	// MemoryOn levels a station heard before from its first frame.
+	// MemoryOn starts a station heard before at its remembered level.
 	MemoryOn bool `json:"memoryOn"`
 }
 
 // DefaultLevelParams are the live constants.
 func DefaultLevelParams() LevelParams {
-	return LevelParams{TargetDb: HatDefaultRefDb, HoldSpeechSec: HatHoldSpeech.Seconds(), HoldMaxSec: rf.DefaultLevelHoldMax.Seconds(),
-		DeadbandDb: HatLevelDeadbandDb, StepDb: HatLevelStepDb, RampFrames: rf.LevelRampFrames, MaxBoostDb: HatLevelMaxDb, MaxCutDb: -HatLevelMinDb,
-		BoostFrames: HatLevelBoostFrames, BoostFloorDb: HatLevelBoostFloorDb, EarlyOn: true, EarlyDb: HatLevelEarlyDb, MemoryOn: true}
+	return LevelParams{TargetDb: HatDefaultRefDb, FollowDbPerSec: rf.FollowRateDb / audio.FrameDuration.Seconds(), WindowSec: HatLevelWindow.Seconds(),
+		LimitDb: rf.LimitThreshDb, LimitReleaseSec: float64(rf.LimitReleaseFrames) * audio.FrameDuration.Seconds(), MaxCutDb: rf.LimitMaxCutDb,
+		HoldSpeechSec: HatHoldSpeech.Seconds(), HoldMaxSec: rf.DefaultLevelHoldMax.Seconds(), MemoryOn: true}
 }
 
 // Clamped is p with every number brought into a sane range (and NaN to the
@@ -65,16 +60,13 @@ func (p LevelParams) Clamped() LevelParams {
 		return min(max(v, lo), hi)
 	}
 	p.TargetDb = f(p.TargetDb, -60, -10, d.TargetDb)
-	p.HoldSpeechSec = f(p.HoldSpeechSec, 0.1, 3, d.HoldSpeechSec)
+	p.FollowDbPerSec = f(p.FollowDbPerSec, 0.5, 60, d.FollowDbPerSec)
+	p.WindowSec = f(p.WindowSec, 0.5, 5, d.WindowSec)
+	p.LimitDb = f(p.LimitDb, 1, 24, d.LimitDb)
+	p.LimitReleaseSec = f(p.LimitReleaseSec, 0.02, 3, d.LimitReleaseSec)
+	p.MaxCutDb = f(p.MaxCutDb, 0, 24, d.MaxCutDb)
+	p.HoldSpeechSec = f(p.HoldSpeechSec, 0.5, 3, d.HoldSpeechSec)
 	p.HoldMaxSec = f(p.HoldMaxSec, 0, 5, d.HoldMaxSec)
-	p.DeadbandDb = f(p.DeadbandDb, 0, 12, d.DeadbandDb)
-	p.StepDb = f(p.StepDb, 0.5, 12, d.StepDb)
-	p.MaxBoostDb = f(p.MaxBoostDb, 0, 20, d.MaxBoostDb)
-	p.MaxCutDb = f(p.MaxCutDb, 0, 40, d.MaxCutDb)
-	p.BoostFloorDb = f(p.BoostFloorDb, -80, -20, d.BoostFloorDb)
-	p.EarlyDb = f(p.EarlyDb, 0, 30, d.EarlyDb)
-	p.RampFrames = min(max(p.RampFrames, 0), 150)
-	p.BoostFrames = min(max(p.BoostFrames, 0), 400)
 	return p
 }
 
@@ -88,133 +80,167 @@ func (p LevelParams) holdMax() time.Duration {
 	return time.Duration(p.HoldMaxSec * float64(time.Second))
 }
 
-// correctionTo is the correction toward targetDb for a call whose estimated
-// P.56 level is estDb, limited to -MaxCutDb..MaxBoostDb, 0 inside the
-// deadband. A raise needs BoostFrames speech frames; with fewer, a positive
-// result is 0 (a cut may apply from the first decision). An estimate below
-// BoostFloorDb is never raised either.
-func (p LevelParams) correctionTo(targetDb, estDb float64, speechFrames int) float64 {
-	d := targetDb - estDb
-	if math.Abs(d) < p.DeadbandDb || (d > 0 && (speechFrames < p.BoostFrames || estDb < p.BoostFloorDb)) {
-		return 0
-	}
-	return min(max(d, -p.MaxCutDb), p.MaxBoostDb)
+// windowFrames is the level window in frames (at least the 0.5 s it needs).
+func (p LevelParams) windowFrames() int {
+	return max(int(math.Round(p.WindowSec/audio.FrameDuration.Seconds())), int(audio.SpeechWindowMin/audio.FrameDuration))
 }
 
-// refine is the correction after a later reading of a call whose current
-// correction is first, when the reading asks for target: first when target is
-// within StepDb of it; a cut (target at least StepDb lower) in full, so a call
-// that started quiet and turns out loud is not left blasting; a raise (at least
-// StepDb higher) by at most StepDb, so the level never jumps up.
-func (p LevelParams) refine(first, target float64) float64 {
-	if math.Abs(target-first) < p.StepDb {
-		return first
-	}
-	return min(target, first+p.StepDb)
+// follow is the rf follower's numbers at p for a call whose gain index to P.56
+// gap is gapDb.
+func (p LevelParams) follow(gapDb float64) rf.FollowParams {
+	fp := rf.DefaultFollowParams(p.TargetDb, gapDb)
+	fp.RateDb = p.FollowDbPerSec * audio.FrameDuration.Seconds()
+	fp.ThreshDb = p.LimitDb
+	fp.ReleaseFrames = max(int(math.Round(p.LimitReleaseSec/audio.FrameDuration.Seconds())), 1)
+	fp.MaxCutDb = p.MaxCutDb
+	return fp
 }
 
-// holdDecision is whether a held call can be decided from what has been
-// decoded of it (d), and the correction: the decoded P.56 so far toward the
-// target, a raise allowed (the level is decoded, so no BoostFrames wait; the
-// floor still applies).
-func (p LevelParams) holdDecision(d hatDec) (ready bool, db float64) {
-	if !d.usable || d.speech < p.holdSpeech() {
-		return false, 0
-	}
-	return true, p.correctionTo(p.TargetDb, d.p56, p.BoostFrames)
-}
-
-// readDec is the worker's reading of a call from what it has decoded so far
-// (acc, frames counted and failed), usable when there is speech, it decoded
-// well and no frame was lost to the queue (lostOK).
-func readDec(acc *audio.RxAccum, now time.Time, call, lostAt uint64, frames, fail int, lostOK bool) hatDec {
-	sum, sok := acc.Summary(now)
-	d := hatDec{call: call, speech: acc.SpeechDuration(), lostAt: lostAt}
-	d.usable = sok && sum.P56Db > audio.FloorDb && fail*10 <= frames && lostOK
-	if d.usable {
-		d.p56 = sum.P56Db
+// desired is the correction a call whose active speech reads levelDb (P.56,
+// dBov) asks for: the target minus the level, limited to HatLevelMinDb..
+// HatLevelMaxDb, and never a boost for a level under HatLevelBoostFloorDb
+// (a kerchunk, an open mic or noise).
+func (p LevelParams) desired(levelDb float64) float64 {
+	d := min(max(p.TargetDb-levelDb, HatLevelMinDb), HatLevelMaxDb)
+	if levelDb < HatLevelBoostFloorDb {
+		d = min(d, 0)
 	}
 	return d
 }
 
-// readFor is the decoded P.56 level (dBov) of the call a question r is about,
-// when d has enough of it: at least the hold's speech and half of the speech
-// the question's mark stands for. Not for an early question or a Bridge call
-// (never decoded). lostOK is whether no frame of the call was lost to the queue.
-func (p LevelParams) readFor(d hatDec, r rf.LevelRequest, lostOK bool) (float64, bool) {
-	if r.Bridge || r.Early || d.call != r.Call || !d.usable || !lostOK {
-		return 0, false
-	}
-	need := max(p.holdSpeech(), time.Duration(r.SpeechFrames)*audio.FrameDuration/2)
-	return d.p56, d.speech >= need
+// followEstFrames is how many speech frames of the gain index reading the
+// estimate needs (0.5 s), and followEstEvery how often the worker takes it.
+const (
+	followEstFrames = 25
+	followEstEvery  = 25
+)
+
+// followState is the decoder side's reading of a call so far, which the
+// endpoint polls (see LevelParams.poll).
+type followState struct {
+	// Speech is how much active speech has been decoded; Level is the level of
+	// the window of the last of it (dBov), HaveLevel once the window holds
+	// audio.SpeechWindowMin.
+	Speech    time.Duration
+	Level     float64
+	HaveLevel bool
+	// Avg is the window level averaged over the call's speech so far (the
+	// level the call settled at), over NAvg frames.
+	Avg  float64
+	NAvg int
+	// Failed is set when the decoder is not giving the level: frames fail to
+	// decode, or the meter lost frames of the call. The estimate stands in.
+	Failed bool
+	// Est is the gain index reading's estimate of the call's P.56 level, HaveEst
+	// once it has followEstFrames of speech.
+	Est     float64
+	HaveEst bool
 }
 
-// levelAsk is one question to the leveler with what it is decided from.
-type levelAsk struct {
-	req     rf.LevelRequest
-	est     float64     // the estimate (decoded P.56 when there is one)
-	by      string      // how it was estimated: "decoded", "median" or "power"
-	trimDb  float64     // a Bridge call's trim above the target
-	rec     hatLevelRec // the call's record so far (zero for none)
-	hasRec  bool        // rec is this call's
-	decided bool        // false: a no-op (the early question that cut nothing)
-}
-
-// decideLevel is the leveler's answer to one question (hatMeter.level's
-// rules): the correction, the call's new record, and whether it is a decision
-// (false for an early question that changed nothing: the record is then not
-// stored). The early question cuts only a call at least EarlyDb over the
-// target; the first decides; the settle refines (see hatMeter.level).
-func decideLevel(p LevelParams, a levelAsk) (corr float64, rec hatLevelRec, decision bool) {
-	r, est, by := a.req, a.est, a.by
-	target := p.TargetDb
-	if r.Bridge {
-		target += a.trimDb
-	}
-	again := a.hasRec && a.rec.call == r.Call
-	rec = a.rec
-	if !again {
-		rec = hatLevelRec{}
-	}
-	live := p.correctionTo(target, est, r.SpeechFrames)
-	if r.Early {
-		// Not a decision: it only cuts a call that is already very hot, and
-		// leaves the rest (and the estimate kept for the memory) to the first.
-		if !p.EarlyOn || est-target < p.EarlyDb || live >= rec.db || rec.mem && live > rec.memDb-p.StepDb {
-			return rec.db, rec, false
+// poll is the answer to the endpoint's poll: the level the follower follows
+// and whether a hold may end. The decoded window level is the input when it
+// is there, the gain index estimate when the decoder failed (and, at the end
+// of a hold, when the decoder has nothing yet but the estimate does). last is
+// the poll of a hold that is ending without a release.
+func (p LevelParams) poll(s followState, last bool) rf.FollowPoll {
+	if !s.Failed {
+		switch {
+		case s.HaveLevel:
+			return rf.FollowPoll{Have: true, Db: p.desired(s.Level), Release: s.Speech >= p.holdSpeech()}
+		case last && s.HaveEst:
+			return rf.FollowPoll{Have: true, Db: p.desired(s.Est), Estimate: true}
 		}
-		rec.call, rec.db, rec.targetDb, rec.early = r.Call, live, target, true
-		rec.by, rec.estUsed, rec.refined = by, est, rec.mem
-		return live, rec, true
+		return rf.FollowPoll{}
 	}
-	prev := rec.db
-	corr = live
-	if rec.mem {
-		// Leveled from memory: the live reading may only cut further.
-		if live > rec.memDb-p.StepDb {
-			live = rec.memDb
-		}
-		corr = p.refine(prev, live)
-	} else if again {
-		corr = p.refine(prev, live) // after an early cut, or the first decision
+	out := rf.FollowPoll{Release: true, Estimate: true}
+	if s.HaveEst {
+		out.Have, out.Db = true, p.desired(s.Est)
 	}
-	rec.call, rec.db, rec.est, rec.has, rec.targetDb = r.Call, corr, est, true, target
-	if rec.mem && corr == rec.memDb {
-		rec.by, rec.estUsed, rec.refined = "memory", rec.memEst, false
-	} else {
-		rec.by, rec.estUsed, rec.refined = by, est, rec.refined || again && corr != prev
-	}
-	return corr, rec, true
+	return out
 }
 
-// memoryStart is the correction and record of a call from a remembered
-// station at its header, from the remembered estimate est.
-func memoryStart(p LevelParams, call uint64, est float64) (float64, hatLevelRec) {
-	corr := p.correctionTo(p.TargetDb, est, p.BoostFrames)
-	return corr, hatLevelRec{call: call, db: corr, mem: true, by: "memory", estUsed: est, targetDb: p.TargetDb, memDb: corr, memEst: est}
+// Start labels of a call: where its first correction came from.
+const (
+	StartMemory   = "memory"   // the station's remembered level
+	StartHeld     = "held"     // a new station, held until its decoded level was known
+	StartFallback = "fallback" // the gain index estimate (no vocoder, or it failed)
+	StartNone     = "none"     // a new station that ended or timed out with no reading
+)
+
+// startLabel is the start of a held call at its release or last poll fp, cur
+// being what it was (StartNone while the hold is open): a poll that releases
+// or is the last decides it.
+func startLabel(cur string, fp rf.FollowPoll, last bool) string {
+	if cur != StartNone || !fp.Release && !last {
+		return cur
+	}
+	switch {
+	case fp.Estimate && (fp.Have || fp.Release):
+		return StartFallback
+	case fp.Have:
+		return StartHeld
+	}
+	return StartNone
 }
 
-// decodedStart is the record of a held call decided from its decoded audio.
-func decodedStart(p LevelParams, call uint64, db, p56 float64) hatLevelRec {
-	return hatLevelRec{call: call, db: db, est: p56, has: true, targetDb: p.TargetDb, by: "decoded", estUsed: p56}
+// levelTrack is the decoder side of one call: its speech window, what it has
+// averaged to, and the gain index estimate. The live worker and the replay
+// both feed it the same decoded frames.
+type levelTrack struct {
+	win     *audio.SpeechWindow
+	sum     float64
+	n       int
+	level   float64
+	have    bool
+	est     float64
+	haveEst bool
+}
+
+func newLevelTrack(p LevelParams) *levelTrack {
+	return &levelTrack{win: audio.NewSpeechWindow(p.windowFrames())}
+}
+
+// add counts one decoded frame (nil for one that failed to decode).
+func (t *levelTrack) add(f *audio.Frame) {
+	if f == nil || !t.win.Add(f) {
+		return
+	}
+	if db, ok := t.win.LevelDb(); ok {
+		t.level, t.have = db, true
+		t.sum += db
+		t.n++
+	}
+}
+
+// estimate takes the gain index estimate from the call's reading r, with the
+// radio's own gaps (see levelEstimateGap). Called every followEstEvery frames.
+func (t *levelTrack) estimate(r dmr.GainReading, pow, med float64, hasMed bool) {
+	if r.MedianFrames < followEstFrames {
+		return
+	}
+	t.est, _ = levelEstimateGap(rf.LevelRequest{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb}, pow, med, hasMed)
+	t.haveEst = true
+}
+
+// state is the follow state after frames frames, fail of them failed, and lost
+// whether the meter lost any.
+func (t *levelTrack) state(frames, fail int, lost bool) followState {
+	s := followState{Speech: t.win.Speech(), Level: t.level, HaveLevel: t.have, NAvg: t.n, Est: t.est, HaveEst: t.haveEst,
+		Failed: lost || fail*10 > frames}
+	if t.n > 0 {
+		s.Avg = t.sum / float64(t.n)
+	}
+	return s
+}
+
+// settled is the level (dBov) the station is remembered at after a call: the
+// window level averaged over its speech, else the estimate.
+func (s followState) settled() (float64, bool) {
+	switch {
+	case !s.Failed && s.NAvg > 0 && s.Speech >= HatHoldSpeech:
+		return s.Avg, true
+	case s.HaveEst:
+		return s.Est, true
+	}
+	return 0, false
 }

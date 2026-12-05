@@ -67,12 +67,11 @@ type Rating struct {
 
 // RatingResult is the replayed result a rating was given on.
 type RatingResult struct {
-	By           string   `json:"by,omitempty"`
-	EstimateDbov float64  `json:"estimateDbov"`
-	CorrectionDb float64  `json:"correctionDb"`
-	HeldMs       int64    `json:"heldMs"`
-	CallDbov     *float64 `json:"callDbov,omitempty"`
-	OutDbov      *float64 `json:"outDbov,omitempty"`
+	Start     string   `json:"start,omitempty"`
+	HeldMs    int64    `json:"heldMs"`
+	AvgGainDb float64  `json:"avgGainDb"`
+	CallDbov  *float64 `json:"callDbov,omitempty"`
+	OutDbov   *float64 `json:"outDbov,omitempty"`
 }
 
 // ReviewCall is one recorded call as the web app sees it: no station ID, no
@@ -344,10 +343,10 @@ func recSet(l []int) map[int]bool {
 }
 
 // mkIn builds the replay input of a recording.
-func mkIn(h RecHeader, a *reviewAudio, memEst float64, hasMem bool) replayIn {
+func mkIn(h RecHeader, a *reviewAudio, memLevel float64, hasMem bool) replayIn {
 	n := len(a.frames)
 	in := replayIn{call: 1, mode: h.Mode, frames: a.frames, noData: make([]bool, n), meterLost: make([]bool, n), pcm: a.pcm, ok: a.ok,
-		powGap: h.GapPowDb, medGap: h.GapMedDb, hasMed: h.HasMedGap, memEst: memEst, hasMem: hasMem}
+		powGap: h.GapPowDb, medGap: h.GapMedDb, hasMed: h.HasMedGap, memLevel: memLevel, hasMem: hasMem}
 	for _, ok := range a.ok {
 		in.canDecode = in.canDecode || ok
 	}
@@ -368,10 +367,11 @@ func mkIn(h RecHeader, a *reviewAudio, memEst float64, hasMem bool) replayIn {
 
 // replayMemory is the station memory at the start of each call of calls
 // (oldest first) at p, as the live memory would have been: a station's
-// estimate is the average over its earlier calls (hatMemory.update) of the
-// decoded level of each, or the leveler's estimate when it was not decoded.
-// A station already known when the recording began is seeded from what the
-// live memory gave its first recorded call. The calls' own levels are the
+// level is the average over its earlier calls (hatMemory.update) of the
+// level each settled at (RecLive.LevelDbov), or, for a recording of the old
+// leveler, its decoded or estimated level. A station already known when the
+// recording began is seeded from the level the live memory gave its first
+// recorded call. The calls' own levels are the
 // live ones (the replay's memory does not depend on the settings, except its
 // being on).
 func replayMemory(p LevelParams, calls []RecHeader) map[string]float64 {
@@ -385,8 +385,11 @@ func replayMemory(p LevelParams, calls []RecHeader) map[string]float64 {
 		if key == "" {
 			continue
 		}
-		if est, ok := mem.get(key); ok {
-			out[h.ID] = est
+		if lv, ok := mem.get(key); ok {
+			out[h.ID] = lv
+		} else if h.Live.MemoryDbov != nil {
+			mem.update(key, *h.Live.MemoryDbov)
+			out[h.ID] = *h.Live.MemoryDbov
 		} else if h.Live.MemoryEstDbov != nil {
 			mem.update(key, *h.Live.MemoryEstDbov)
 			out[h.ID] = *h.Live.MemoryEstDbov
@@ -397,9 +400,11 @@ func replayMemory(p LevelParams, calls []RecHeader) map[string]float64 {
 		lost := len(h.Lost)
 		good := (h.DecodeFail+lost)*10 <= h.Frames+lost
 		switch {
+		case h.Live.LevelDbov != nil:
+			mem.update(key, *h.Live.LevelDbov)
 		case h.Live.CallDbov != nil && good:
 			mem.update(key, *h.Live.CallDbov)
-		default:
+		case h.Live.Start == "" && h.Live.By != "":
 			mem.update(key, h.Live.EstimateDbov)
 		}
 	}
@@ -525,8 +530,8 @@ func (e *Engine) reviewList(ctx context.Context, m *hatMeter, p LevelParams, a R
 				out.Skipped++
 				continue
 			}
-			est, has := mem[h.ID]
-			res := e.replayOne(p, h, au, est, has)
+			lv, has := mem[h.ID]
+			res := e.replayOne(p, h, au, lv, has)
 			c.Replay = &res
 		}
 		out.Calls = append(out.Calls, c)
@@ -538,15 +543,13 @@ func (e *Engine) reviewList(ctx context.Context, m *hatMeter, p LevelParams, a R
 }
 
 // replayOne replays a recording at p and fills in its levels.
-func (e *Engine) replayOne(p LevelParams, h RecHeader, au *reviewAudio, memEst float64, hasMem bool) ReplayResult {
-	res, _, _ := replayCall(p, mkIn(h, au, memEst, hasMem))
+func (e *Engine) replayOne(p LevelParams, h RecHeader, au *reviewAudio, memLevel float64, hasMem bool) ReplayResult {
+	res, _ := replayCall(p, mkIn(h, au, memLevel, hasMem))
 	if db, ok := callP56(au.pcm, au.ok, nil); ok {
 		c := round1(db)
 		res.CallDbov = &c
-		if res.Decided {
-			out := round1(db + res.CorrectionDb)
-			res.OutDbov = &out
-		}
+		out := round1(db + res.AvgGainDb)
+		res.OutDbov = &out
 	}
 	if db, ok := callP56(au.pcm, au.ok, res.GainDb); ok {
 		v := round1(db)
@@ -631,8 +634,8 @@ func (e *Engine) replayByID(ctx context.Context, m *hatMeter, p LevelParams, id 
 		return h, nil, ReplayResult{}, err
 	}
 	mem := replayMemory(p, m.rec.calls())
-	est, has := mem[id]
-	return h, au, e.replayOne(p, h, au, est, has), nil
+	lv, has := mem[id]
+	return h, au, e.replayOne(p, h, au, lv, has), nil
 }
 
 // leveledFrames is the call's frames with the replayed gains applied in the
@@ -760,7 +763,7 @@ func (e *Engine) reviewRate(ctx context.Context, m *hatMeter, p LevelParams, a R
 	_, _ = rand.Read(idb[:])
 	r := Rating{ID: fmt.Sprintf("%x", idb), CallID: h.ID, At: e.now().UTC(), Verdict: a.Verdict, Note: note, Params: p, Mode: h.Mode,
 		Station: m.rec.anon("station", h.StationKey),
-		Result:  RatingResult{By: res.By, EstimateDbov: res.EstimateDbov, CorrectionDb: res.CorrectionDb, HeldMs: res.HeldMs, CallDbov: res.CallDbov, OutDbov: res.OutDbov}}
+		Result:  RatingResult{Start: res.Start, HeldMs: res.HeldMs, AvgGainDb: res.AvgGainDb, CallDbov: res.CallDbov, OutDbov: res.OutDbov}}
 	if err := m.rev.addRating(m.rec, r); err != nil {
 		return nil, err
 	}
@@ -790,7 +793,7 @@ func (e *Engine) reviewExport(ctx context.Context, m *hatMeter, p LevelParams, a
 	sel := m.selected(a)
 	mem := replayMemory(p, m.rec.calls())
 	mc := e.cfg.Station.Radio.MMDVM.Resolved()
-	exp := &ReviewExport{Format: "nodespot-level-review", Version: 1, ExportedAt: e.now().UTC(), NodeVersion: ctl.Version, Params: p, Calls: []ExportCall{},
+	exp := &ReviewExport{Format: "nodespot-level-review", Version: 2, ExportedAt: e.now().UTC(), NodeVersion: ctl.Version, Params: p, Calls: []ExportCall{},
 		Live: ReviewLive{Defaults: DefaultLevelParams(), LevelerOn: mc.LevelerOn, MemoryOn: mc.LevelerMemoryOn, OutLevelDb: mc.OutLevelDb, HatMode: mc.HatMode,
 			RecordMaxMB: mc.RecordMaxMB, RecordDays: mc.RecordDays}}
 	var calls []ReviewCall
@@ -867,8 +870,8 @@ func (r *reviewer) addRating(rec *hatRecorder, x Rating) error {
 func ReviewCSV(x *ReviewExport) []byte {
 	var b bytes.Buffer
 	b.WriteString("id,start,mode,network,station,group,duration_ms,lost_frames," +
-		"live_by,live_estimate_dbov,live_correction_db,live_held_ms,live_call_dbov,live_out_dbov," +
-		"replay_by,replay_estimate_dbov,replay_correction_db,replay_held_ms,replay_hold,replay_call_dbov,replay_out_dbov,replay_leveled_dbov,ratings\n")
+		"live_start,live_held_ms,live_avg_gain_db,live_min_gain_db,live_max_gain_db,live_limited_ms,live_call_dbov,live_out_dbov," +
+		"replay_start,replay_held_ms,replay_avg_gain_db,replay_min_gain_db,replay_max_gain_db,replay_limited_ms,replay_hold,replay_call_dbov,replay_out_dbov,replay_leveled_dbov,ratings\n")
 	f := func(p *float64) string {
 		if p == nil {
 			return ""
@@ -884,9 +887,18 @@ func ReviewCSV(x *ReviewExport) []byte {
 		if rp == nil {
 			rp = &ReplayResult{}
 		}
-		fmt.Fprintf(&b, "%s,%s,%s,%s,%d,%d,%d,%d,%s,%v,%v,%d,%s,%s,%s,%v,%v,%d,%s,%s,%s,%s,%s\n", c.ID, c.Start.UTC().Format(time.RFC3339), c.Mode, c.Network, c.Station, c.Group,
-			c.DurationMs, c.LostFrames, c.Live.By, c.Live.EstimateDbov, c.Live.CorrectionDb, c.Live.HeldMs, f(c.Live.CallDbov), f(c.Live.OutDbov),
-			rp.By, rp.EstimateDbov, rp.CorrectionDb, rp.HeldMs, rp.Hold, f(rp.CallDbov), f(rp.OutDbov), f(rp.LeveledDbov), strings.Join(rr, " "))
+		fmt.Fprintf(&b, "%s,%s,%s,%s,%d,%d,%d,%d,%s,%d,%v,%v,%v,%d,%s,%s,%s,%d,%v,%v,%v,%d,%s,%s,%s,%s,%s\n", c.ID, c.Start.UTC().Format(time.RFC3339), c.Mode, c.Network, c.Station, c.Group,
+			c.DurationMs, c.LostFrames, liveStart(c.Live), c.Live.HeldMs, c.Live.AvgGainDb, c.Live.MinGainDb, c.Live.MaxGainDb, c.Live.LimitedMs, f(c.Live.CallDbov), f(c.Live.OutDbov),
+			rp.Start, rp.HeldMs, rp.AvgGainDb, rp.MinGainDb, rp.MaxGainDb, rp.LimitedMs, rp.Hold, f(rp.CallDbov), f(rp.OutDbov), f(rp.LeveledDbov), strings.Join(rr, " "))
 	}
 	return b.Bytes()
+}
+
+// liveStart is how a recorded call began: its start, or, for a recording of
+// the old leveler, the estimator that decided it (by).
+func liveStart(l RecLive) string {
+	if l.Start != "" {
+		return l.Start
+	}
+	return l.By
 }

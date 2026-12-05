@@ -26,17 +26,16 @@ export const NOTE_MAX = 200;
 export interface ParamField { key: keyof LevelParams; label: string; unit: string; min: number; max: number; step: number; help: string }
 export const PARAM_FIELDS: ParamField[] = [
   { key: 'targetDb', label: 'Target', unit: 'dBov', min: -60, max: -10, step: 1, help: 'The level a call is leveled to.' },
-  { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0, max: 5, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is decided (the silence after key-up does not count).' },
+  { key: 'followDbPerSec', label: 'Follow rate', unit: 'dB/s', min: 0.5, max: 60, step: 0.5, help: 'How fast the volume moves toward the level the call asks for.' },
+  { key: 'windowSec', label: 'Window', unit: 's', min: 0.5, max: 5, step: 0.5, help: 'How much of the call\'s latest speech its level is measured over (silence does not count).' },
+  { key: 'limitDb', label: 'Limiter threshold', unit: 'dB', min: 1, max: 24, step: 1, help: 'How far above the call\'s own level a frame may be before it is cut at once.' },
+  { key: 'limitReleaseSec', label: 'Limiter release', unit: 's', min: 0.02, max: 3, step: 0.02, help: 'How long a limiter cut takes to let go.' },
+  { key: 'maxCutDb', label: 'Max cut', unit: 'dB', min: 0, max: 24, step: 1, help: 'The most the limiter cuts.' },
+  { key: 'holdSpeechSec', label: 'Hold speech', unit: 's', min: 0.5, max: 3, step: 0.1, help: 'How much speech of a station not heard before is decoded before its call is let go (the silence after key-up does not count).' },
   { key: 'holdMaxSec', label: 'Hold max', unit: 's', min: 0, max: 5, step: 0.1, help: 'The longest a new station\'s speech is held, counted from its first speech frame.' },
-  { key: 'deadbandDb', label: 'Deadband', unit: 'dB', min: 0, max: 12, step: 0.5, help: 'A call this close to the target is left alone.' },
-  { key: 'stepDb', label: 'Step', unit: 'dB', min: 0.5, max: 12, step: 0.5, help: 'The least the refinement moves, and the most it raises.' },
-  { key: 'rampFrames', label: 'Ramp', unit: 'frames', min: 1, max: 100, step: 1, help: 'How many 20 ms frames a change takes to arrive.' },
-  { key: 'maxBoostDb', label: 'Boost limit', unit: 'dB', min: 0, max: 24, step: 1, help: 'The most a call is raised.' },
-  { key: 'maxCutDb', label: 'Cut limit', unit: 'dB', min: 0, max: 48, step: 1, help: 'The most a call is cut.' },
 ];
-export const PARAM_TOGGLES: { key: 'earlyOn' | 'memoryOn'; label: string; help: string }[] = [
-  { key: 'earlyOn', label: 'Early cut', help: 'Cuts a very loud start at about half a second.' },
-  { key: 'memoryOn', label: 'Station memory', help: "Levels a station heard before from its first frame, from the level remembered in these recordings, oldest first." },
+export const PARAM_TOGGLES: { key: 'memoryOn'; label: string; help: string }[] = [
+  { key: 'memoryOn', label: 'Station memory', help: "Starts a station heard before at its remembered level, from the levels it settled at in these recordings, oldest first." },
 ];
 
 /** Whether the replay settings are the live ones. */
@@ -69,25 +68,31 @@ export function corrText(v: number): string {
   return `${r > 0 ? '+' : ''}${Object.is(r, -0) ? 0 : r} dB`;
 }
 
-/** What decided the call: "memory", "decoded", "median", "power" in words; "none" when the leveler did not decide. */
-export function byText(by: string | undefined, decided = true): string {
-  if (!decided) return 'none';
-  switch (by) {
-    case 'memory': return 'memory';
+/** How a call began, in words: "memory", "held", "fallback" (the estimate) or "none". A recording of the older leveler names what decided it instead. */
+export function startText(start: string | undefined): string {
+  switch (start) {
+    case 'memory': return 'from memory';
+    case 'held': return 'held for its level';
+    case 'fallback': return 'from the estimate';
+    case 'none': return 'no start';
     case 'decoded': return 'decoded audio';
     case 'median': return 'frame median';
     case 'power': return 'frame power';
-    default: return by || 'none';
+    default: return start || 'none';
   }
 }
 
 /** "held 0.8 s", "" when it was not held. */
 export function heldText(ms: number): string { return ms > 0 ? `held ${(ms / 1000).toFixed(1)} s` : ''; }
 
-/** What the leveler did to a call, in one line: "-6 dB, decoded audio, held 0.8 s, out -38 dBov". */
-export function didText(r: { decided: boolean; by?: string; correctionDb: number; heldMs: number; outDbov?: number }): string {
-  if (!r.decided) return `left alone, out ${dbovText(r.outDbov)}`;
-  return [corrText(r.correctionDb), byText(r.by), heldText(r.heldMs), `out ${dbovText(r.outDbov)}`].filter(Boolean).join(', ');
+/** "limited 0.3 s", "" when the limiter did not cut. */
+export function limitedText(ms: number | undefined): string { return ms && ms > 0 ? `limited ${(ms / 1000).toFixed(1)} s` : ''; }
+
+/** What the leveler did to a call, in one line: "mean -6 dB, held for its level, held 0.8 s, limited 0.3 s, out -38 dBov". A recording of the older leveler shows its final correction. */
+export function didText(r: { decided?: boolean; start?: string; by?: string; avgGainDb?: number; correctionDb?: number; heldMs: number; limitedMs?: number; outDbov?: number }): string {
+  if (r.decided === false) return `left alone, out ${dbovText(r.outDbov)}`;
+  const gain = r.avgGainDb ?? r.correctionDb;
+  return [gain === undefined ? '' : `${r.avgGainDb === undefined ? '' : 'mean '}${corrText(gain)}`, startText(r.start ?? r.by), heldText(r.heldMs), limitedText(r.limitedMs), `out ${dbovText(r.outDbov)}`].filter(Boolean).join(', ');
 }
 
 /** "Mean -38.2 dBov, std 2.1 dB, -44 to -33 (12 calls)", per mode in the summary. */

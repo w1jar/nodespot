@@ -242,6 +242,12 @@ func (m *GainMeter) Add(f AMBE) {
 // for the first word of a call, from the gain index alone, with no decoding.
 func (m *GainMeter) LastSpeech() bool { return m.lastVoice && m.last > SpeechFloorDb }
 
+// LastLevel is the level (dB, gain scale) of the frame just added and whether
+// it was a voice frame (not silence, erasure or tone). It is the per-frame
+// reading a limiter compares with the call's running level; unlike Result it
+// is O(1).
+func (m *GainMeter) LastLevel() (db float64, voice bool) { return m.last, m.lastVoice }
+
 // VoiceFrames is how many voice frames (not silence) count toward the active
 // reading so far, SkipVoice excluded. It is cheap, unlike Result.
 func (m *GainMeter) VoiceFrames() int {
