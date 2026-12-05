@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.1.5] - 2026-12-05
+## [1.2.0] - 2026-12-05
 
 ### Added
 - The hat leveler no longer falls back to a level estimated from the radio's gain index readings. When the vocoder fails or falls behind during a call, the leveler stops for that call and changes nothing: the call keeps the gain it had (a remembered station's level, else 0 dB), the limiter stops too, and nothing from the call is saved to the station memory. The node logs `hat leveler: vocoder failed, call not leveled` at Warn with `slot`, `src` and `reason`, and `hat.levelerError` (`{at,slot,src,reason}`) in `GET /api/radio/input` shows the last such call; the Radio level check card shows "Leveler: the vocoder failed, the last call was not leveled". It clears when a later call is leveled, or after 10 minutes. The gain index stays as the speech gate (it never sets a level) and as the limiter's reference. The `hat leveler` log line loses `input` and the `fallback` start. See docs/MMDVM.md and docs/API.md.
