@@ -81,11 +81,17 @@ type RadioStatus struct {
 	// receive level control and the audio has not been tuned (or the reminder
 	// dismissed) for this hardware: the page shows "tune your audio".
 	NeedsTuning bool `json:"needsTuning"`
+	// TuneRunning: a guided audio test is open (until it is applied,
+	// cancelled or ended). The Dashboard shows a notice with Cancel.
+	TuneRunning bool `json:"tuneRunning,omitempty"`
 	// Level is the receive level over the last 100 ms (see InputLevel).
 	Level InputLevel `json:"level"`
 	// LastRx summarizes the last local transmission long enough to judge
 	// (at least half a second of speech); it stays until the next one.
 	LastRx *audio.RxSummary `json:"lastRx,omitempty"`
+	// HatTrend is HatHot or HatQuiet when a DMR radio on the hat was that
+	// way for its last three transmissions (see HatLevel.Trend), else empty.
+	HatTrend string `json:"hatTrend,omitempty"`
 	// RxActive: a local station is transmitting into the receiver and its
 	// audio is being sent to the active mode.
 	RxActive bool `json:"rxActive,omitempty"`
@@ -115,6 +121,12 @@ type InputLevel struct {
 	// status's radio.lastRx; only the live level endpoint carries it here,
 	// so the tuning page needs one poll.
 	LastRx *audio.RxSummary `json:"lastRx,omitempty"`
+	// Hat is the DMR radio level check of a node with a DMR hat (nil
+	// without); only the live level endpoint carries it, as with LastRx.
+	Hat *HatLevel `json:"hat,omitempty"`
+	// Levels are the AGC targets in effect for the active mode's path (see
+	// Levels); only the live level endpoint carries them, as with LastRx.
+	Levels *Levels `json:"levels,omitempty"`
 }
 
 // IDStatus is the station ID.
@@ -208,7 +220,7 @@ func (e *Engine) Status() Status {
 			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
-			NeedsTuning: needsTuning,
+			NeedsTuning: needsTuning, HatTrend: e.hatTrendLocked(), TuneRunning: e.tuneOn(),
 		},
 		ID: IDStatus{
 			Enabled: e.params.id.on, Owed: e.sx.idT.owed,
@@ -229,10 +241,12 @@ func (e *Engine) Status() Status {
 	if in != nil {
 		st.Active, st.Since = in.name, e.since
 	}
+	gov := e.airGovLocked()
 	e.mu.Unlock()
 	if in != nil {
 		ms := in.m.Status()
 		ms.Active = true
+		e.air.apply(in.name, gov, &ms)
 		st.Mode = &ms
 	}
 	if as != nil {
@@ -382,6 +396,12 @@ func (e *Engine) Modes() []ModeInfo {
 			ms := in.m.Status()
 			mi.Active = in == active
 			ms.Active = mi.Active
+			if mi.Active {
+				e.mu.Lock()
+				gov := e.airGovLocked()
+				e.mu.Unlock()
+				e.air.apply(in.name, gov, &ms)
+			}
 			mi.Status = &ms
 		}
 		out = append(out, mi)
@@ -444,10 +464,16 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
 }
 
-// sameWiring is Equal without the DMR receive level, which is applied to the
-// running modem and needs no reopen.
+// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
+// timing (the gap between calls, the radio delay), which
+// are applied to the running modem and need no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
+	a.OutLevelDb, b.OutLevelDb = 0, 0
+	a.LevelerOn, b.LevelerOn = false, false
+	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
+	a.CallGapMs, b.CallGapMs = 0, 0
+	a.RadioDelayMs, b.RadioDelayMs = 0, 0
 	return a.Equal(b)
 }
 
@@ -873,6 +899,9 @@ func (e *Engine) InputLevel() InputLevel {
 	defer e.mu.Unlock()
 	l := e.inputLevelLocked()
 	l.LastRx = e.sx.lastRx
+	lv := e.cfg.Station.Advanced.LevelsFor(e.levelPathLocked(), e.levelCodecLocked())
+	l.Levels = &lv
+	l.Hat = e.hatLevelLocked()
 	return l
 }
 

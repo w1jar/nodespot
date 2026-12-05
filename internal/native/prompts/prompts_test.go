@@ -114,3 +114,28 @@ func TestEmptyOrBadOverrideFallsBack(t *testing.T) {
 		t.Errorf("unreadable override: %d frames", len(got))
 	}
 }
+
+func TestLevelCheckIsAnOverrideOnly(t *testing.T) {
+	old := Dir
+	t.Cleanup(func() { Dir = old })
+	Dir = t.TempDir()
+	if LevelCheck() != nil {
+		t.Fatal("no file, no clip: nothing is embedded under this name")
+	}
+	if err := os.WriteFile(filepath.Join(Dir, LevelCheckName+".pcm"), make([]byte, 2*audio.FrameSamples+4), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := LevelCheck(); len(got) != 2 {
+		t.Errorf("%d frames, want 2 (the odd tail sample is padded into a second frame)", len(got))
+	}
+	if err := os.WriteFile(filepath.Join(Dir, LevelCheckName+".pcm"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if LevelCheck() != nil {
+		t.Error("an empty file counts as none")
+	}
+	Dir = ""
+	if LevelCheck() != nil {
+		t.Error("no Dir, no clip")
+	}
+}

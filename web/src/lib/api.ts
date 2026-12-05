@@ -1,10 +1,11 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, HatOutTune, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { WebPortStatus } from './svcweb';
+import { tuneLeaveRequest } from './tuning';
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string, public body?: Record<string, unknown>) { super(message); }
@@ -142,9 +143,24 @@ export const api = {
   radioAutoset: () => req<AutosetStatus>('GET', '/radio/autoset'),
   startAutoset: () => req<AutosetStatus>('POST', '/radio/autoset'),
   cancelAutoset: () => req<AutosetStatus>('DELETE', '/radio/autoset'),
+  /** The guided Audio Tune test. Admin. */
+  tuneStatus: () => req<TuneStatus>('GET', '/radio/tune'),
+  tuneStart: () => req<TuneStatus>('POST', '/radio/tune'),
+  tuneCancel: () => req<TuneStatus>('DELETE', '/radio/tune'),
+  /** Cancels the test as the page goes away: fire and forget, kept alive past the unload. */
+  tuneLeave: () => { const r = tuneLeaveRequest(); try { void fetch(r.url, r.init).catch(() => {}); } catch { /* the page is going away */ } },
+  tuneStep: (a: TuneAction) => req<TuneStatus>('POST', '/radio/tune/step', a),
+  tuneApply: () => req<TuneStatus>('POST', '/radio/tune/apply'),
   /** Dismisses the "tune your audio" reminder for the radio in use. */
   dismissTuning: () => req<NodeJSON>('POST', '/radio/tuning/dismiss'),
   radioInput: () => req<InputLevel>('GET', '/radio/input'),
+  /** Empties the DMR leveler's station memory; answers the radio level check's new state. */
+  hatForget: () => req<HatLevel>('POST', '/radio/hat/leveler/forget'),
+  /** The guided test of the hat's outgoing level: its state, Start (the node switches to the Parrot), Apply (saves the level) and End (Cancel or Done: the previous mode comes back). */
+  hatOutTune: () => req<HatOutTune>('GET', '/radio/hat/outtune'),
+  hatOutStart: () => req<HatOutTune>('POST', '/radio/hat/outtune'),
+  hatOutApply: () => req<HatOutTune>('POST', '/radio/hat/outtune/apply'),
+  hatOutEnd: () => req<HatOutTune>('DELETE', '/radio/hat/outtune'),
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
   radioProgram: () => req<NodeJSON>('POST', '/radio/program'),
   /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */

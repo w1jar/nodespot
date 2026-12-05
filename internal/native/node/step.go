@@ -15,14 +15,17 @@ import (
 type stepParams struct {
 	hang      time.Duration
 	txTimeout time.Duration
-	rxAGC     audio.AGCParams // radio to network
-	txAGC     audio.AGCParams // network to radio
-	modeAGC   bool
-	radioAGC  bool
-	id        idParams
-	callsign  string
-	cw        audio.CWOptions
-	voice     string
+	// rxAGC and txAGC are the AGC settings with no mode active; the step
+	// takes them from agcFor with the active mode's path.
+	rxAGC    audio.AGCParams // radio to network
+	txAGC    audio.AGCParams // network to radio
+	advanced Advanced
+	modeAGC  bool
+	radioAGC bool
+	id       idParams
+	callsign string
+	cw       audio.CWOptions
+	voice    string
 
 	rxGainDb, txGainDb float64
 	flatAudio          bool // software pre- and de-emphasis
@@ -55,8 +58,15 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 			endQuiet: st.ID.EndQuiet(),
 		},
 	}
-	p.rxAGC, p.txAGC, p.modeAGC, p.radioAGC = st.Advanced.AGC()
+	p.advanced = st.Advanced
+	p.rxAGC, p.txAGC, p.modeAGC, p.radioAGC = st.Advanced.AGC(PathFor("", ""))
 	return p
+}
+
+// agcFor is the AGC settings of both directions on path.
+func (p stepParams) agcFor(path LevelPath, codec string) (rx, tx audio.AGCParams) {
+	rx, tx, _, _ = p.advanced.AGCFor(path, codec)
+	return rx, tx
 }
 
 // simplex is the radio-side state the step keeps. Guarded by Engine.mu.
@@ -127,6 +137,12 @@ type simplex struct {
 	lastRx *audio.RxSummary
 	// auto is the receive auto-set in progress (see autoset.go).
 	auto *autoRun
+	// tune is the guided audio test (see audiotune.go); tp is what it plays
+	// on the radio (nil: nothing) and tpLimit when that is dropped
+	// whatever happens.
+	tune    *tuneSession
+	tp      audio.Source
+	tpLimit time.Time
 	// Station audio conditioning: PL high-pass and de-emphasis on the way
 	// from the radio, pre-emphasis on the way to it.
 	rxPL     *audio.HighPass
@@ -159,6 +175,8 @@ const maxCatchUp = 3
 // Run steps the engine on clock until ctx ends. It drops PTT before it
 // returns.
 func (e *Engine) Run(ctx context.Context, clock audio.Clock) {
+	e.running.Store(true) // the PTT carries the network: "Now calling" follows it
+	defer e.running.Store(false)
 	defer e.dropPTT()
 	for {
 		select {
@@ -193,7 +211,7 @@ func (e *Engine) Step(now time.Time) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	s := &e.sx
-	p := e.params
+	p := e.stepParamsLocked()
 	var m mode.Mode
 	if e.active != nil && !e.bridged.Load() {
 		m = e.active.m // a bridged mode's audio goes to the DMR radio, not the analog one
@@ -203,6 +221,7 @@ func (e *Engine) Step(now time.Time) {
 	}
 
 	e.autosetTick(now)
+	e.tuneTick(now, m)
 	// Radio side: a local station transmitting into our receiver. While
 	// we transmit the receiver hears nothing of use (simplex).
 	carrier := e.o.Radio.Carrier()
@@ -224,8 +243,14 @@ func (e *Engine) Step(now time.Time) {
 	if !carrier {
 		s.rfLocked = false
 	}
-	e.stepRF(now, m, rfActive)
-	if on := rfActive && !s.rfLocked && m != nil; on != s.rfOn {
+	// While the guided test waits for a take or plays on the radio, what the
+	// radio hears is measured, not sent on.
+	mRF := m
+	if e.tuneBlocksRF() {
+		mRF = nil
+	}
+	e.stepRF(now, mRF, rfActive)
+	if on := rfActive && !s.rfLocked && mRF != nil; on != s.rfOn {
 		s.rfOn = on
 		e.publishOn(EventRx, on, now)
 		e.localTalker(on, now)
@@ -305,10 +330,33 @@ func (e *Engine) Step(now time.Time) {
 			toneOn = true // keying up
 		}
 	}
+	// The guided test's playback: it gives way to a local station, and a call
+	// from the network ends the test.
+	tpOn := false
+	if s.tp != nil {
+		switch {
+		case rfActive:
+			e.tunePlayEnd(now, "the guided test's playback stopped: the radio started receiving")
+		case netTalking:
+			e.tuneAbortLocked("A call came in from the network during the test, so it was stopped. Your settings were not changed.")
+		case now.After(s.tpLimit):
+			e.tunePlayEnd(now, "")
+		case s.ptt && now.Sub(s.pttAt) >= p.txOnDelay:
+			var f audio.Frame
+			if s.tp.Next(&f) {
+				mix(&out, &f)
+				tpOn = true
+			} else {
+				e.tunePlayEnd(now, "")
+			}
+		default:
+			tpOn = true // keying up
+		}
+	}
 	// The spoken mode name waits for a quiet channel and never cuts into a call.
 	annOn := false
 	if s.ann != nil {
-		busy := rfActive || netTalking || toneOn || s.id != nil
+		busy := rfActive || netTalking || toneOn || tpOn || s.id != nil
 		switch {
 		case !s.annGo && busy && now.After(s.annLimit):
 			e.log.Info("announce: skipped: the channel is busy", "mode", s.annMode)
@@ -332,13 +380,13 @@ func (e *Engine) Step(now time.Time) {
 			annOn = true // keying up
 		}
 	}
-	if wantNet || toneOn || annOn {
+	if wantNet || toneOn || annOn || tpOn {
 		s.idT.transmitted(now, p.id)
 	}
 
 	// The station ID: RF only.
 	if s.id == nil {
-		inTail := s.ptt && !wantNet && !toneOn && !annOn
+		inTail := s.ptt && !wantNet && !toneOn && !annOn && !tpOn
 		if why := s.idT.due(now, p.id, s.ptt, inTail, rfActive); why != idNone {
 			if src := e.idSource(now); src != nil {
 				if !s.ptt {
@@ -362,7 +410,7 @@ func (e *Engine) Step(now time.Time) {
 	}
 
 	// PTT.
-	content := wantNet || idPlaying || toneOn || annOn
+	content := wantNet || idPlaying || toneOn || annOn || tpOn
 	if content {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
@@ -397,7 +445,7 @@ func (e *Engine) prebuffer(now time.Time, m mode.Mode) {
 // station transmits, and ends the transmission when it unkeys.
 func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	s := &e.sx
-	p := e.params
+	p := e.stepParamsLocked()
 	capt := e.o.Radio.Capture()
 	if !rfActive || s.rfLocked {
 		e.drainRX(capt, now)
@@ -443,6 +491,10 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		s.rx.Add(&f)
 		s.rxAt = now
 		e.autosetFrame(&f)
+		rawClip := 0
+		if s.tune != nil {
+			rawClip = clipCount(&f)
+		}
 		// Keypad tones are read from the audio as it comes in, before the
 		// filters; a command in progress is not sent on.
 		muted := e.dtmfFrame(&f)
@@ -454,6 +506,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		if p.flatAudio {
 			s.rxDeemph.Process(&f)
 		}
+		e.tuneFrame(&f, rawClip)
 		audio.ApplyGain(&f, p.rxGainDb)
 		pre := f
 		if p.radioAGC {
@@ -537,6 +590,7 @@ func (e *Engine) endRF(now time.Time, m mode.Mode) {
 	s.rfHeld = 0
 	e.dtmfEnd()
 	e.autosetRFEnd()
+	e.tuneRFEnd()
 	if sum, ok := s.rxAcc.Summary(now); ok {
 		s.lastRx = &sum
 	}
@@ -585,6 +639,7 @@ func (e *Engine) setPTT(on bool, now time.Time) {
 		e.sx.netStart = time.Time{}
 	}
 	e.publishOn(EventPTT, on, now)
+	e.air.ptt(on, e.airGovLocked(), now)
 }
 
 // retryUnkey tries again to unkey a transmitter that failed to unkey.
@@ -610,8 +665,9 @@ func (e *Engine) dropPTT() {
 	if e.sx.ptt {
 		e.sx.ptt = false
 		e.publishOn(EventPTT, false, e.now())
+		e.air.ptt(false, e.airGovLocked(), e.now())
 	}
-	e.sx.id, e.sx.ann = nil, nil
+	e.sx.id, e.sx.ann, e.sx.tp = nil, nil, nil
 	if e.sx.tone != nil {
 		e.endTone(e.now(), "")
 	}

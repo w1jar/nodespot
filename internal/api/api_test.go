@@ -23,6 +23,7 @@ import (
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/favstats"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -55,6 +56,11 @@ type env struct {
 	eng  *schedules.Engine // with opts.schedules
 	// modem is the node's MMDVM modem (opts.modem).
 	modem node.Modem
+	// rf and ambe give the node a hat's RF endpoint and vocoder.
+	rf   node.RFLink
+	ambe vocoder.AMBE
+	// state is the node's state directory (opts.state).
+	state string
 	// display is the node's display (opts.display).
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (opts.bm).
@@ -94,8 +100,13 @@ type opts struct {
 	nodeCfg *node.Config
 	// radioid is the radioid.net list (nil: none).
 	radioid *radioid.Manager
-	// modem gives the node an MMDVM modem.
+	// modem gives the node an MMDVM modem; rf and ambe a hat's RF endpoint
+	// and software AMBE vocoder.
 	modem node.Modem
+	rf    node.RFLink
+	ambe  vocoder.AMBE
+	// state gives the node a state directory (call recordings).
+	state string
 	// display gives the node a display.
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
@@ -126,7 +137,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, Display: e.display, BMAPI: e.bm})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -201,7 +212,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, display: o.display, bm: o.bm}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)
@@ -1081,6 +1092,7 @@ func TestSecurityHeadersAndNoStore(t *testing.T) {
 	e := newEnv(t, opts{})
 	_, _, h := e.raw("GET", "/api/setup", nil, "", nil)
 	if !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'self'") ||
+		!strings.Contains(h.Get("Content-Security-Policy"), "media-src 'self' blob:") ||
 		!strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") ||
 		h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") == "" || h.Get("Cache-Control") != "no-store" {
 		t.Fatalf("headers: %v", h)
@@ -1315,12 +1327,20 @@ func TestRadioInputLevel(t *testing.T) {
 	var l struct {
 		PeakDb, RMSDb *float64
 		COS           *bool
+		Levels        *struct {
+			Path                   string
+			RxTargetDb, TxTargetDb float64
+			RxOverride, TxOverride bool
+		}
 	}
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &l); c != 200 {
 		t.Fatal(c)
 	}
 	if l.PeakDb == nil || l.RMSDb == nil || l.COS == nil || *l.PeakDb != -90 {
 		t.Fatalf("%+v", l)
+	}
+	if lv := l.Levels; lv == nil || lv.Path != "analog" || lv.RxTargetDb != -22 || lv.TxTargetDb != -25 || lv.RxOverride || lv.TxOverride {
+		t.Fatalf("levels %+v", lv)
 	}
 	// The level is in the node status too.
 	var n struct {
@@ -1490,5 +1510,77 @@ func TestFavoriteSlot(t *testing.T) {
 	e.do("admin", "DELETE", fmt.Sprintf("/api/favorites/%d", b.ID), nil, nil)
 	if c := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", a.ID), map[string]any{"slot": 2}, &up); c != 200 || up.Slot != 2 {
 		t.Fatalf("%d %+v", c, up)
+	}
+}
+
+func TestRadioTuneGuided(t *testing.T) {
+	cfg := testNodeConfig()
+	cfg.Modes[mode.EchoTest] = mode.Settings{}
+	e := newEnv(t, opts{nodeCfg: cfg})
+	var st node.TuneStatus
+	var out struct{ Code, Error string }
+
+	// Roles: an admin only.
+	expectErr(t, e, "", "GET", "/api/radio/tune", nil, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune", nil, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune/step", map[string]string{"action": "stop"}, 401, "unauthorized")
+	expectErr(t, e, "", "POST", "/api/radio/tune/apply", nil, 401, "unauthorized")
+
+	// No mode: refused with the reason, and the status says why too.
+	if c := e.do("admin", "GET", "/api/radio/tune", nil, &st); c != 200 || st.State != "idle" || st.Blocker == nil || st.Blocker.Code != "no-mode" {
+		t.Fatalf("idle: %d %+v", c, st)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 || out.Code != "node_refused" || !strings.Contains(out.Error, "Parrot") {
+		t.Fatalf("no mode: %d %+v", c, out)
+	}
+
+	// Linked to a talkgroup: refused.
+	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select bm: %d", c)
+	}
+	e.fake("bm")
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 || out.Code != "node_refused" {
+		t.Fatalf("linked: %d %+v", c, out)
+	}
+	if c := e.do("admin", "GET", "/api/radio/tune", nil, &st); c != 200 || st.Blocker == nil {
+		t.Fatalf("linked status: %d %+v", c, st)
+	}
+
+	// On the Parrot it starts, and a second start is refused.
+	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "echotest"}, nil); c != 200 {
+		t.Fatalf("select echotest: %d", c)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &st); c != 200 || st.State != "taking" || st.Take != 1 || st.TakesNeeded != 2 {
+		t.Fatalf("start: %d %+v", c, st)
+	}
+	// The node status says a test is running, for the Dashboard notice.
+	e.waitNode("test running", func(n api.NodeJSON) bool { return n.Radio.TuneRunning })
+	if c := e.do("admin", "POST", "/api/radio/tune", nil, &out); c != 409 {
+		t.Fatalf("second start: %d", c)
+	}
+	// A step that does not fit the state, and an unknown one.
+	if c := e.do("admin", "POST", "/api/radio/tune/step", map[string]string{"action": "play", "codec": "ambe"}, &out); c != 409 {
+		t.Fatalf("play too early: %d %+v", c, out)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune/step", map[string]string{"action": "bogus"}, &out); c != 409 {
+		t.Fatalf("unknown action: %d %+v", c, out)
+	}
+	if c := e.do("admin", "POST", "/api/radio/tune/apply", nil, &out); c != 409 {
+		t.Fatalf("apply too early: %d %+v", c, out)
+	}
+	// Cancel; none running is not an error.
+	for i := 0; i < 2; i++ {
+		if c := e.do("admin", "DELETE", "/api/radio/tune", nil, &st); c != 200 || st.State != "idle" {
+			t.Fatalf("cancel: %d %+v", c, st)
+		}
+	}
+	e.waitNode("test ended", func(n api.NodeJSON) bool { return !n.Radio.TuneRunning })
+	aud, _ := e.st.ListAudit(30)
+	found := false
+	for _, a := range aud {
+		found = found || a.Action == "radio.tune.start"
+	}
+	if !found {
+		t.Errorf("start not audited: %v", aud)
 	}
 }

@@ -107,3 +107,29 @@ func toFrames(b []byte) []audio.Frame {
 	}
 	return out
 }
+
+// LevelCheckName is the base name of the optional level check clip used by
+// the guided audio test (Settings > Audio Tuning).
+const LevelCheckName = "levelcheck"
+
+// LevelCheck returns the operator's level check clip (<Dir>/levelcheck.pcm,
+// the same raw format as the others) as frames, or nil when there is none.
+// There is no embedded clip of this name: the node then builds the check from
+// the mode name clips. An unreadable or empty file is logged (once) and counts
+// as none.
+func LevelCheck() []audio.Frame {
+	if Dir == "" {
+		return nil
+	}
+	p := filepath.Join(Dir, LevelCheckName+".pcm")
+	b, err := os.ReadFile(p)
+	switch {
+	case err == nil && len(b) >= 2:
+		return toFrames(b)
+	case err == nil:
+		warn(p, "the file is empty or shorter than a sample", nil)
+	case !os.IsNotExist(err):
+		warn(p, "the file cannot be read", err)
+	}
+	return nil
+}

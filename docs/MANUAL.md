@@ -161,7 +161,7 @@ The next page is **Set up your station**. Only the callsign is required. You can
 2. **Frequency (MHz)**, **CTCSS / DCS** and **Squelch (0 to 8):** the channel for the radio board. These show only for a board with a built-in radio module (SHARI). For a URI-type interface you set the frequency on the radio itself.
 3. **Narrow channel (12.5 kHz):** tick it for a narrow-band channel.
 4. **Identify the station:** keep it on if the node should send your callsign. You, the license holder, are responsible for station identification.
-5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**.
+5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**. **ID for callers without a DMR ID** is the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**; some radios show 0 or a blank, so test it on your radio.
 6. **Radio interface:** leave it on **Automatic** unless the page picked the wrong board. See [Radio setup](#radio-setup).
 7. Press **Finish setup**.
 
@@ -241,9 +241,12 @@ The **Channel** card sets the radio module:
 
 #### Tuning the audio and levels
 
-Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
+Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (analog radios only), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
-**1. Receive**
+
+The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
+
+**Sound chip, receive**
 
 1. Take a handheld radio and talk on the node's frequency.
 2. Press **Auto-set** and keep talking in a normal voice. The meter shows your level.
@@ -251,12 +254,16 @@ Go to **Settings, Station, Audio**. The **Tuning** card has two steps. If your r
 
 ![Audio tuning, receive](images/manual/audio-tuning-receive.png)
 
-**2. Transmit**
+**Sound chip, transmit**
 
-1. Press **Next: transmit**, then **Send test tone**. The node sends a 1 kHz tone for 5 seconds.
+1. Under **Transmit**, press **Send test tone**. The node sends a 1 kHz tone for 5 seconds.
 2. Listen on a handheld. Move the **Transmit level (sound chip)** slider until the tone is clear and not distorted, about as loud as other stations. There is no Auto-set here, because the node cannot hear what it sends.
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
+
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio page has no guided test or sound chip then; it shows the **Radio level check** under **Last transmission** instead. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise its mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). The leveler needs the software vocoder; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. Each leveled call starts on the caller's first word: the silence before it, and the silence after the last word, is not sent, and a call with no speech at all never keys your radio (Last heard lists it as "no audio"). Pauses between words are kept. A station the node has not heard before is held until about a second of its speech has been decoded, so its first words already play at the right level; the call then plays that much later, at its normal pace. A station the node knows starts at once at its remembered level. A change in the middle of a call is eased in, and a sudden loud word is cut at once. A call that arrives on a time slot while another is playing waits until the first has finished, and "Now calling" shows each call while you actually hear it. At the top of **Network on your radio**, **Radio volume (all modes)** is the one knob: set your radio's own volume to about half, then set this once so it sounds right. The row of ASL, EchoLink, P25 and M17 below it is only a small adjustment, 0 by default, which sounds even with DMR and YSF. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check needs the software AMBE vocoder.
+
+To fix a radio that is always too quiet or too loud on the networks without touching its mic gain, press **Set my outgoing level** under **Your radio on the network**. The node switches to the Parrot, asks for three takes of about 5 seconds in your normal voice (a take with less than 2 seconds of speech does not count), and shows how far you are from the target and the outgoing level that fixes it. **Apply** saves it; **Done** (or **Cancel** at any step) puts back the mode you were on. If you are more than 6 dB off, it suggests changing the radio's mic gain one step and testing again. The slider is still there for manual changes.
 
 #### Checking with Parrot
 
@@ -281,20 +288,20 @@ The node reads the digits in this order:
 
 1. **A mode's code** switches to that mode.
 2. **The unlink code** (4000 by default) unlinks the active mode's link or target.
-3. **The dial prefix** (7 by default) followed by a number tunes that target in the **active** mode. The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node padded to 6 digits, a YSF or NXDN reflector or a P25 talkgroup with 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ the prefix and a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
+3. **A number** tunes that target in the **active** mode (there is no dial prefix). The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node of up to 6 digits, a YSF or NXDN reflector or a P25 talkgroup of up to 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
 
 | You key | What happens |
 |---|---|
 | `*9004#` | Switches to YSF |
-| `*7001997#` | Links ASL node 1997 (in ASL) |
-| `*791#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
-| `*712345#` | Links YSF reflector 12345 (in YSF) |
-| `*796702#` | Links M17-XOR module B (in M17) |
+| `*1997#` | Links ASL node 1997 (in ASL) |
+| `*91#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
+| `*12345#` | Links YSF reflector 12345 (in YSF) |
+| `*96702#` | Links M17-XOR module B (in M17) |
 | `*4000#` | Unlinks the active mode |
 
 A wrong code, a number the active mode does not dial (an ASL node with too few digits, for instance), a number in the Parrot or with no mode active, or an unfinished command does nothing. A new `*` starts over, and the digits are cleared when you unkey.
 
-The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The dial prefix and the unlink code are the dial plan's too (the default 7 and 4000 apply to an analog radio, since their fields show with a hat only). A mode code wins over a dial prefix that begins the same way.
+The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
 
 After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the mode card. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
 
@@ -330,6 +337,9 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 - **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
 - **Duplex (both DMR time slots):** on by default. Keep it for a dual hat, which has two radio chips and two time slots. Clear it for a simplex hat, which has one frequency and one slot. A duplex hat takes UHF only. A duplex hat hears a handheld only while it is transmitting, so with **Allow transmit** off the node listens in simplex on slot 2; turn **Allow transmit** on for real duplex.
 - **Allow transmit:** off by default, so a new hat only listens. When it is on, calls from the network are sent over the hat. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
+  - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. Gap between back-to-back calls. Some radios keep the previous caller on screen without it.
+  - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.
 
 #### Timeslot, color code and frequencies
 
@@ -382,20 +392,24 @@ You can change a code in the card. A mode that is already active is left alone.
 
 **Who may switch.** The station's own DMR ID may always switch. To allow other radios, type their DMR IDs in **Also allowed to switch**, separated by commas or spaces. A private call from any other ID is ignored. To stop switching from the radio altogether, clear **Switch modes from the radio** and press **Save**.
 
-**Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the **dial prefix** (default **7**) followed by the number. The hint under each prefix shows an example. For instance:
+**Dial a reflector or node.** For YSF, NXDN, P25, M17, ASL and EchoLink, make a normal **group call** to the number itself. The hint on each mode's row shows an example. For instance:
 
-| You want | Call talkgroup |
+| You want | Group call to |
 | --- | --- |
-| ASL node 1997 | `7001997` (7, then the node number padded to 6 digits) |
-| EchoLink node 123456 | `7123456` |
-| A YSF or NXDN reflector, number 12345 | `712345` |
-| A P25 talkgroup, number 10100 | `710100` |
-| M17 reflector M17-123, module B | `712302` (123, then the module as two digits: 01 is A, 02 is B) |
-| M17 reflector M17-XOR, module B | `796702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
+| ASL node 1997 | `1997` |
+| EchoLink node 123456 | `123456` |
+| A YSF or NXDN reflector, number 12345 | `12345` |
+| A P25 talkgroup, number 10100 | `10100` |
+| M17 reflector M17-123, module B | `12302` (123, then the module as two digits: 01 is A, 02 is B) |
+| M17 reflector M17-XOR, module B | `96702` (letters dial as on a phone keypad: X is 9, O is 6, R is 7) |
 
-A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node with seven digits cannot be dialed; link it in the web app. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so and links neither.
+There is no dial prefix. A group call to a number links that target (unless it is already linked) and talks on it. The one exception is the **Talk-through talkgroup** (7 by default, set in the dial plan card, 0 turns it off): a group call to it talks on whatever is linked now, whether you linked it from the radio or the web app, and never relinks. Link a target in the web app, then key up on any channel set to TG 7 and talk. With nothing linked the call is not passed on and the log says so. With it off, TG 7 is an ordinary number. A group call to 4000 links reflector, node or talkgroup 4000 like any other number. A YSF or NXDN reflector must be in the mode's list (see **Host lists**). An ASL node of seven digits cannot be dialed; link it in the web app. M17 has no number 4000 (the module would be 00), so it is refused. A number the mode cannot dial is refused and the log says why; the call is not passed on. An M17 code with letters is matched against the known reflector names; if two share a code (M17-ABC and M17-BAC are both 222), the node says so, links neither, and you link that one from the web app (see [Known issues](KNOWN_ISSUES.md)).
 
-**Unlink.** A group call to the **Unlink talkgroup** (default **4000**) drops the current link. One number serves every mode.
+**Calls from the network.** Whatever is linked, whether you linked it from the radio or the web app, its calls reach your radio as group calls on the linked number: YSF or NXDN reflector 12345 arrives on TG 12345, ASL node 1997 on TG 1997, and M17-123 module B on TG 12302. This holds from the first call after linking. Set your radio's receive group list to the numbers you use. A target with no number of its own (a name-only reflector) or one that does not fit in 24 bits is heard on TG 99, and the log says so.
+
+**Talk-through.** In YSF, NXDN, P25, M17, ASL and EchoLink, a group call to the **Talk-through talkgroup** (default **7**) talks on whatever is linked now without relinking. It cannot be the same number as the unlink talkgroup. In BrandMeister, TGIF and DMR+ it has no special meaning: TG 7 tunes talkgroup 7 there.
+
+**Unlink.** In YSF, NXDN, P25, M17, ASL and EchoLink only a **private call** to the **Unlink talkgroup** (default **4000**) drops the current link; a group call to it is an ordinary number. In BrandMeister, TGIF and DMR+ both a group call and a private call to it unlink. One number serves every mode.
 
 Saving the card takes effect at once; you do not restart the node.
 
@@ -442,7 +456,7 @@ You need an AllStarLink account with a node number and a node password.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** on the link line or on the linked node's row to leave the node.
 
-> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by dialing the prefix and the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
+> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 
 ![ASL](images/manual/mode-asl.png)
 
@@ -460,7 +474,7 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
 7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
-> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, dial the prefix and a node number to link it.
+> **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
 
 If the EchoLink directory refuses the login, the mode shows a message such as "EchoLink refused the login for N0CALL-L" with the callsign it used, and what to check: that the callsign is validated at echolink.org and that the password belongs to that callsign.
 
@@ -493,7 +507,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 ![YSF](images/manual/mode-ysf.png)
 
-> **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with the prefix and its number.
+> **On an MMDVM hat.** From a DMR radio, YSF uses the same voice data as DMR, so it works through the hat. Dial the YSF code (9004), then reach a reflector with a group call to its number.
 
 If the list of reflectors is empty, it has not downloaded yet. Open **Settings, Station, Host lists** and press **Refresh**.
 

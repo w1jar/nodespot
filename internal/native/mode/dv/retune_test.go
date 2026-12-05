@@ -150,6 +150,25 @@ func TestRFUnlink(t *testing.T) {
 	}
 }
 
+// A private call to TG 4000 unlinks like a group call to it; a private call to
+// any other number retunes nothing.
+func TestRFPrivateUnlink(t *testing.T) {
+	for _, name := range dmrModes {
+		t.Run(name, func(t *testing.T) {
+			m, n, _ := startFrames(t, name, mode.Target{ID: "91"}, network.CodecAMBE)
+			err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000, Private: true})
+			if !errors.Is(err, mode.ErrCallConsumed) {
+				t.Fatalf("SendHeader: %v", err)
+			}
+			recvT(t, n.unl, "Unlink")
+			if got := targetID(m); got != "" {
+				t.Errorf("target %q after unlink", got)
+			}
+			quiet(t, n.starts, "StartTX")
+		})
+	}
+}
+
 // A network call that is playing is not cut into a retune: the call keeps the
 // old behavior (it goes out with its own talkgroup, the target stays).
 func TestRFCallDuringNetworkRXDoesNotRetune(t *testing.T) {
@@ -225,5 +244,24 @@ func TestRFRetuneWaitsForSettlingNetwork(t *testing.T) {
 	close(n.release)
 	if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
 		t.Errorf("StartTX %+v", h)
+	}
+}
+
+// The talk-through talkgroup has no meaning on a DMR network: a group call to
+// TG 7 tunes the mode to TG 7 like any other.
+func TestRFTalkThroughTalkgroupIsAnOrdinaryTG(t *testing.T) {
+	for _, name := range dmrModes {
+		t.Run(name, func(t *testing.T) {
+			m, n, _ := startFrames(t, name, mode.Target{ID: "91"}, network.CodecAMBE)
+			if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: mode.DefaultTalkTG, Slot: 2}); err != nil {
+				t.Fatal(err)
+			}
+			if tu := recvT(t, n.tunes, "retune"); tu.TG != mode.DefaultTalkTG {
+				t.Errorf("retune %+v", tu)
+			}
+			if got := targetID(m); got != "7" {
+				t.Errorf("target %q", got)
+			}
+		})
 	}
 }

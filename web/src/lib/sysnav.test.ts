@@ -9,6 +9,8 @@ test('movedPath redirects every legacy route', () => {
   assert.equal(movedPath('/backup'), '/settings/maintenance/backup');
   assert.equal(movedPath('/system'), '/settings/system/overview');
   assert.equal(movedPath('/system/'), '/settings/system/overview');
+  assert.equal(movedPath('/settings/station/audio-tuning'), '/settings/station/audio');
+  assert.equal(movedPath('/settings/station/audio-tuning/'), '/settings/station/audio');
 });
 
 test('movedPath maps each old System section to its tab', () => {

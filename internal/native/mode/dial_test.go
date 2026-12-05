@@ -11,98 +11,72 @@ func TestDialDigits(t *testing.T) {
 	}
 }
 
-func TestMaxDialPrefix(t *testing.T) {
-	if got := MaxDialPrefix(5); got != 166 {
-		t.Errorf("5 digits: %d", got)
-	}
-	if got := MaxDialPrefix(6); got != 15 {
-		t.Errorf("6 digits: %d", got)
-	}
-	// The largest prefix and number still fit in 24 bits; one more does not.
-	for _, d := range []int{5, 6} {
-		hi := MaxDialPrefix(d)
-		if _, ok := DialTG(hi, d, uint64(pow10(d)-1)); !ok {
-			t.Errorf("%d digits: prefix %d does not fit", d, hi)
-		}
-		if _, ok := DialTG(hi+1, d, uint64(pow10(d)-1)); ok {
-			t.Errorf("%d digits: prefix %d fits", d, hi+1)
-		}
-	}
-}
-
-func TestDialTGAndDialedNumber(t *testing.T) {
-	cases := []struct {
-		prefix uint32
-		digits int
-		n      uint64
-		tg     uint32
-		ok     bool
-	}{
-		{7, 5, 12345, 712345, true},
-		{7, 5, 10, 700010, true},
-		{7, 6, 1999, 7001999, true},
-		{7, 6, 123456, 7123456, true},
-		{7, 5, 123456, 0, false}, // too many digits
-		{7, 5, 0, 0, false},
-		{0, 5, 1, 0, false},
-		{200, 5, 1, 0, false}, // beyond 24 bits
-	}
-	for _, c := range cases {
-		tg, ok := DialTG(c.prefix, c.digits, c.n)
-		if ok != c.ok || (ok && tg != c.tg) {
-			t.Errorf("DialTG(%d,%d,%d) = %d,%v", c.prefix, c.digits, c.n, tg, ok)
-			continue
-		}
-		if ok {
-			if got := DialedNumber(c.prefix, c.digits, tg); uint64(got) != c.n {
-				t.Errorf("DialedNumber(%d,%d,%d) = %d, want %d", c.prefix, c.digits, tg, got, c.n)
-			}
-		}
-	}
-	if got := DialedNumber(7, 5, 91); got != 0 {
-		t.Errorf("TG 91 dials %d", got)
-	}
-	if got := DialedNumber(7, 5, 4000); got != 0 {
-		t.Errorf("TG 4000 dials %d", got)
-	}
-	if got := DialedNumber(7, 5, 800010); got != 0 {
-		t.Errorf("another prefix dials %d", got)
-	}
-}
-
-func TestParseDialPrefixPerMode(t *testing.T) {
-	if p, err := ParseDialPrefix("", 5); err != nil || p != 0 {
-		t.Errorf("empty: %d %v", p, err)
-	}
-	if p, err := ParseDialPrefix(" 9 ", 6); err != nil || p != 9 {
-		t.Errorf("9: %d %v", p, err)
-	}
-	for _, c := range []struct {
-		v string
-		d int
-	}{{"0", 5}, {"167", 5}, {"16", 6}, {"x", 5}, {"-1", 6}} {
-		if _, err := ParseDialPrefix(c.v, c.d); err == nil {
-			t.Errorf("%q with %d digits accepted", c.v, c.d)
-		}
-	}
-}
-
 func TestParseUnlinkTG(t *testing.T) {
-	if u, err := ParseUnlinkTG("4000", 7, 5); err != nil || u != 4000 {
+	if u, err := ParseUnlinkTG("4000"); err != nil || u != 4000 {
 		t.Errorf("4000: %d %v", u, err)
 	}
-	for _, c := range []struct {
-		v      string
-		prefix uint32
-		d      int
-	}{{"0", 7, 5}, {"16777216", 7, 5}, {"9990", 7, 5}, {"700123", 7, 5}, {"7001999", 7, 6}, {"abc", 7, 5}} {
-		if _, err := ParseUnlinkTG(c.v, c.prefix, c.d); err == nil {
-			t.Errorf("%q (prefix %d, %d digits) accepted", c.v, c.prefix, c.d)
+	if u, err := ParseUnlinkTG(" "); err != nil || u != 0 {
+		t.Errorf("empty: %d %v", u, err)
+	}
+	// With no prefix, a number in the old 7xxxxx range is a fine unlink TG.
+	if u, err := ParseUnlinkTG("712345"); err != nil || u != 712345 {
+		t.Errorf("712345: %d %v", u, err)
+	}
+	for _, v := range []string{"0", "16777216", "9990", "abc", "-1"} {
+		if _, err := ParseUnlinkTG(v); err == nil {
+			t.Errorf("%q accepted", v)
 		}
 	}
-	// 700123 is outside the 6-digit range of prefix 7 (7000000 and up).
-	if _, err := ParseUnlinkTG("700123", 7, 6); err != nil {
-		t.Errorf("700123 with 6 digits: %v", err)
+}
+
+func TestTargetTG(t *testing.T) {
+	ok := []struct {
+		name, id string
+		tg       uint32
+	}{
+		{YSF, "12345", 12345},
+		{YSF, "00012", 12},
+		{NXDN, "10100", 10100},
+		{P25, "10100", 10100},
+		{AllStar, "1999", 1999},
+		{EchoLink, " 123456 ", 123456},
+		{M17, "M17-123 B", 12302},
+		{M17, "M17-XOR C", 96703},
+		{M17, "m17-xor z", 96726},
+		{M17, "M17-000 A", 1},
+	}
+	for _, c := range ok {
+		if tg, got := TargetTG(c.name, c.id); !got || tg != c.tg {
+			t.Errorf("%s %q: %d %v, want %d", c.name, c.id, tg, got, c.tg)
+		}
+		if tg := ReceiveTG(c.name, c.id); tg != c.tg {
+			t.Errorf("ReceiveTG %s %q = %d", c.name, c.id, tg)
+		}
+	}
+	// A dialed number maps to the same TG it was dialed on.
+	for _, c := range []struct {
+		name string
+		n    uint32
+	}{{AllStar, 1999}, {EchoLink, 123456}, {P25, 10100}, {M17, 12302}} {
+		tg, err := DialTarget(c.name, c.n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, ok := TargetTG(c.name, tg.ID); !ok || got != c.n {
+			t.Errorf("%s %d: round trip %d %v", c.name, c.n, got, ok)
+		}
+	}
+	bad := []struct{ name, id string }{
+		{AllStar, "n/a"}, {AllStar, "0"}, {AllStar, "16777216"}, {EchoLink, ""}, {YSF, "abc"},
+		{M17, "M17-XOR"}, {M17, "M17-A_B C"}, {M17, "M17-XOR 1"}, {M17, "M17-LONG C"}, {BM, "91"}, {EchoTest, "1"},
+	}
+	for _, c := range bad {
+		if tg, ok := TargetTG(c.name, c.id); ok {
+			t.Errorf("%s %q: %d accepted", c.name, c.id, tg)
+		}
+		if tg := ReceiveTG(c.name, c.id); tg != FallbackTG {
+			t.Errorf("%s %q: receive TG %d, want the fallback %d", c.name, c.id, tg, FallbackTG)
+		}
 	}
 }
 
@@ -132,8 +106,8 @@ func TestDialTargetPerMode(t *testing.T) {
 		name string
 		n    uint32
 	}{
-		{AllStar, 12}, {AllStar, 999}, {EchoLink, 0}, {P25, 0}, {P25, 65536}, {P25, 99999},
-		{M17, 12300}, {M17, 12327}, {BM, 91}, {EchoTest, 1},
+		{AllStar, 12}, {AllStar, 999}, {AllStar, 1000000}, {EchoLink, 0}, {EchoLink, 1000000}, {P25, 0}, {P25, 65536}, {P25, 99999}, {P25, 100000},
+		{M17, 12300}, {M17, 12327}, {M17, 100001}, {BM, 91}, {EchoTest, 1},
 	}
 	for _, c := range bad {
 		if tg, err := DialTarget(c.name, c.n); err == nil {

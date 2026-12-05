@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVELS, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -41,8 +41,8 @@ test('DMR receive level', () => {
   assert.equal(mmdvmForm({ voiceLevelDb: -12 }).voiceLevelDb, -12);
   assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: -12 })), { voiceLevelDb: -12 });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ voiceLevelDb: 0 })), {});
-  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /receive level/);
-  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /receive level/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -25 }), /radio volume/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: 3 }), /radio volume/);
   assert.equal(mmdvmError({ ...mmdvmForm(undefined), voiceLevelDb: -24 }), '');
 });
 
@@ -152,4 +152,103 @@ test('hat modes: saved experimental settings round-trip', () => {
   assert.match(mmdvmError({ ...f, p25Nac: 4096 }), /NAC/);
   assert.match(mmdvmError({ ...f, nxdnRan: 64 }), /RAN/);
   assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
+});
+
+test('saving only the DMR leveler', () => {
+  // On is the default: a saved config without the field reads as on, and an explicit false is off.
+  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false };
+  const on = withLeveler(stored, true);
+  assert.equal('levelerOn' in on, false);
+  assert.deepEqual(on, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  assert.deepEqual(withLeveler(stored, false), stored);
+  assert.deepEqual(withLeveler(undefined, true), {});
+  assert.deepEqual(withLeveler(undefined, false), { levelerOn: false });
+  assert.equal(stored.levelerOn, false); // the input is not changed
+  const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: { ...stored, levelerOn: undefined } }, advanced: {}, id: {} } as unknown as Station;
+  assert.deepEqual(levelerBody(st, false).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
+  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  // The settings form keeps it.
+  assert.equal(mmdvmForm(undefined).levelerOn, true);
+  assert.equal(mmdvmForm({}).levelerOn, true);
+  assert.equal(mmdvmForm({ levelerOn: false }).levelerOn, false);
+  assert.equal(mmdvmForm({}).levelerMemoryOn, true);
+  assert.equal(mmdvmForm({ levelerMemoryOn: false }).levelerMemoryOn, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: false })), { levelerMemoryOn: false });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: true })), {});
+  assert.deepEqual(withLevelerMemory({ device: '/dev/ttyAMA0', levelerOn: false }, false), { device: '/dev/ttyAMA0', levelerOn: false, levelerMemoryOn: false });
+  assert.deepEqual(withLevelerMemory({ levelerMemoryOn: false, allowTx: true }, true), { allowTx: true });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), {});
+  assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
+});
+
+test('the outgoing level', () => {
+  assert.equal(outLevelLabel(0), 'Unchanged');
+  assert.equal(outLevelLabel(3.5), '+3.5 dB');
+  assert.equal(outLevelLabel(-6), '\u22126 dB');
+  assert.equal(clampOutLevel(2.3), 2.5);
+  assert.equal(clampOutLevel(-20), -12);
+  assert.equal(clampOutLevel(20), 6);
+  assert.equal(clampOutLevel(Number.NaN), 0);
+  assert.equal(Object.is(clampOutLevel(-0.2), 0), true);
+  assert.equal(validOutLevel(-12), true);
+  assert.equal(validOutLevel(6), true);
+  assert.equal(validOutLevel(-0.5), true);
+  assert.equal(validOutLevel(6.5), false);
+  assert.equal(validOutLevel(-12.5), false);
+  assert.equal(validOutLevel(1.25), false);
+  assert.equal(mmdvmForm(undefined).outLevelDb, 0);
+  assert.equal(mmdvmForm({ outLevelDb: -4.5 }).outLevelDb, -4.5);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ outLevelDb: -4.5 })), { outLevelDb: -4.5 });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ outLevelDb: 0 })), {});
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 7 }), /outgoing level/);
+  assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 1.25 }), /outgoing level/);
+  assert.equal(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: -12 }), '');
+  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false, outLevelDb: 2 };
+  assert.deepEqual(withOutLevel(stored, -3), { ...stored, outLevelDb: -3 });
+  assert.equal('outLevelDb' in withOutLevel(stored, 0), false); // 0 is the default and is left out
+  assert.deepEqual(withOutLevel(undefined, 4), { outLevelDb: 4 });
+  assert.deepEqual(withOutLevel(undefined, 0), {});
+  assert.deepEqual(withOutLevel({}, 40), { outLevelDb: 6 });
+  assert.equal(stored.outLevelDb, 2); // the input is not changed
+  const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: stored }, advanced: {}, id: {} } as unknown as Station;
+  assert.deepEqual(outLevelBody(st, 1.5).radio.mmdvm, { ...stored, outLevelDb: 1.5 });
+  assert.deepEqual(outLevelBody(st, 0).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
+});
+
+test('the voice level slider runs from the quietest stop to as received', () => {
+  assert.equal(VOICE_STOP_MAX, MMDVM_VOICE_LEVELS.length - 1);
+  assert.equal(voiceStopDb(0), -24);
+  assert.equal(voiceStopDb(VOICE_STOP_MAX), 0);
+  assert.equal(voiceStopOf(0), VOICE_STOP_MAX);
+  assert.equal(voiceStopOf(-24), 0);
+  for (const db of MMDVM_VOICE_LEVELS) assert.equal(voiceStopDb(voiceStopOf(db)), db);
+  assert.equal(voiceStopDb(voiceStopOf(-10)), -9); // not on the list: the nearest stop
+  assert.equal(voiceStopDb(99), 0);
+});
+
+test('the radio volume is the one knob and the transcoded slider a small trim', () => {
+  assert.match(MMDVM_VOICE_LEVEL_HELP, /about half/);
+  assert.match(MMDVM_VOICE_LEVEL_HELP, /Every mode is leveled to the same point/);
+  assert.match(HAT_BRIDGE_TRIM_HELP, /small trim/);
+  assert.match(HAT_BRIDGE_TRIM_HELP, /even with DMR and YSF/);
+});
+
+test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {
+  const f = mmdvmForm(undefined);
+  assert.equal(f.callGapMs, 300);
+  assert.equal(f.radioDelayMs, 500);
+  assert.deepEqual(mmdvmConfig(f), {});
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ callGapMs: 0, radioDelayMs: 1250 })), { callGapMs: 0, radioDelayMs: 1250 });
+  assert.deepEqual(mmdvmConfig({ ...f, callGapMs: '', radioDelayMs: null }), {}); // an empty field is the default
+  assert.equal(mmdvmError({ ...f, callGapMs: 2000, radioDelayMs: 3000 }), '');
+  assert.match(mmdvmError({ ...f, callGapMs: 2050 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, callGapMs: 125 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, callGapMs: -50 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, radioDelayMs: 3050 }), /radio delay/);
+  assert.match(mmdvmError({ ...f, radioDelayMs: 520 }), /radio delay/);
+  assert.equal(validAirMs(0, 2000), true);
+  assert.equal(validAirMs(Number.NaN, 2000), false);
+  assert.equal(CALL_GAP_HELP, 'Gap between back-to-back calls. Some radios keep the previous caller on screen without it.');
+  assert.equal(RADIO_DELAY_HELP, 'How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.');
 });

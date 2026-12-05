@@ -20,23 +20,23 @@ func TestDialPlanAPI(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {
 		t.Fatalf("get: %d", c)
 	}
-	if !info.DMR || info.Analog || !info.ModeSwitch || info.Unlink != 4000 || info.StationID != 1234567 || len(info.Modes) != 10 {
+	if !info.DMR || info.Analog || !info.ModeSwitch || info.Unlink != 4000 || info.Talk != 7 || info.StationID != 1234567 || len(info.Modes) != 10 {
 		t.Fatalf("defaults %+v", info)
 	}
-	if r := info.Modes[3]; r.Mode != mode.YSF || r.Code != 9004 || r.Digits != 5 || r.Prefix != 7 {
+	if r := info.Modes[3]; r.Mode != mode.YSF || r.Code != 9004 || r.Digits != 5 {
 		t.Errorf("ysf row %+v", r)
 	}
-	if r := info.Modes[0]; r.Mode != mode.BM || r.Digits != 0 || r.Prefix != 0 {
+	if r := info.Modes[0]; r.Mode != mode.BM || r.Digits != 0 {
 		t.Errorf("bm row %+v", r)
 	}
 
 	off := false
 	good := mode.DialPlan{ModeSwitch: &off, SwitchIDs: []uint32{7654321}, UnlinkTG: 4100,
-		Codes: map[string]uint32{mode.YSF: 9100}, Prefixes: map[string]uint32{mode.AllStar: 8}}
+		Codes: map[string]uint32{mode.YSF: 9100}}
 	if c := e.do("admin", "PUT", "/api/dialplan", good, &info); c != 200 {
 		t.Fatalf("put: %d", c)
 	}
-	if info.ModeSwitch || info.Unlink != 4100 || info.Modes[3].Code != 9100 || info.Modes[7].Prefix != 8 {
+	if info.ModeSwitch || info.Unlink != 4100 || info.Modes[3].Code != 9100 {
 		t.Errorf("saved %+v", info)
 	}
 
@@ -47,6 +47,10 @@ func TestDialPlanAPI(t *testing.T) {
 	c := e.do("admin", "PUT", "/api/dialplan", mode.DialPlan{UnlinkTG: 9990, Codes: map[string]uint32{mode.BM: 9002}}, &bad)
 	if c != 400 || bad.Code != "invalid" || bad.Fields["unlinkTg"] == "" || bad.Fields["codes."+mode.BM] == "" {
 		t.Fatalf("bad plan: %d %+v", c, bad)
+	}
+	c = e.do("admin", "PUT", "/api/dialplan", map[string]any{"unlinkTg": 4100, "talkTg": 4100}, &bad)
+	if c != 400 || bad.Fields["talkTg"] == "" {
+		t.Fatalf("talk-through equal to unlink: %d %+v", c, bad)
 	}
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 || info.Unlink != 4100 {
 		t.Errorf("a refused plan changed the saved one: %d %+v", c, info)

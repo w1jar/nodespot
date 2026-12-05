@@ -259,6 +259,22 @@ func (c *Client) RadioLevels(ctx context.Context) (radio.Levels, error) {
 	return out, err
 }
 
+// HatForget empties the DMR leveler's station memory and returns the radio
+// level check's new state.
+func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {
+	var out HatLevel
+	err := c.Call(ctx, OpHatForget, nil, &out)
+	return out, err
+}
+
+// HatOutTune does one thing in the guided test of the hat's outgoing level
+// (status, start, apply or end) and returns its state.
+func (c *Client) HatOutTune(ctx context.Context, action string) (HatOutTune, error) {
+	var out HatOutTune
+	err := c.Call(ctx, OpHatOutTune, map[string]any{"action": action}, &out)
+	return out, err
+}
+
 // InputLevel returns the radio's current receive level and carrier.
 func (c *Client) InputLevel(ctx context.Context) (InputLevel, error) {
 	var out InputLevel
@@ -285,6 +301,41 @@ func (c *Client) AutosetRx(ctx context.Context, cancel bool) (AutosetStatus, err
 func (c *Client) AutosetStatus(ctx context.Context) (AutosetStatus, error) {
 	var out AutosetStatus
 	err := c.Call(ctx, OpAutosetStat, nil, &out)
+	return out, err
+}
+
+// TuneStatus returns the state of the guided audio test.
+func (c *Client) TuneStatus(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "status", nil)
+}
+
+// TuneStart starts the guided audio test.
+func (c *Client) TuneStart(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "start", nil)
+}
+
+// TuneCancel ends the guided audio test; the settings stay as they are.
+func (c *Client) TuneCancel(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "cancel", nil)
+}
+
+// TuneApply saves the levels and trims the test suggests.
+func (c *Client) TuneApply(ctx context.Context) (TuneStatus, error) {
+	return c.tune(ctx, "apply", nil)
+}
+
+// TuneStep does one thing in the guided audio test.
+func (c *Client) TuneStep(ctx context.Context, a TuneAction) (TuneStatus, error) {
+	return c.tune(ctx, "step", &a)
+}
+
+func (c *Client) tune(ctx context.Context, action string, a *TuneAction) (TuneStatus, error) {
+	var out TuneStatus
+	args := map[string]any{"action": action}
+	if a != nil {
+		args["step"] = a
+	}
+	err := c.Call(ctx, OpTune, args, &out)
 	return out, err
 }
 

@@ -7,12 +7,27 @@ export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
 
-/** The DMR receive level choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
+/** The radio volume choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
 export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
-export const MMDVM_VOICE_LEVEL_HELP = 'Lowers network calls sent to your radio, for radios that are too loud even at the lowest volume. Only the hat\'s audio changes; your other channels stay as they are.';
+export const RADIO_VOLUME_LABEL = 'Radio volume (all modes)';
+export const MMDVM_VOICE_LEVEL_HELP = "Set your radio's own volume to about half, then set this once so it sounds right. Every mode is leveled to the same point, so this is the only adjustment you need.";
+/** The help under the slider of the transcoded modes on a DMR hat: a trim around "even with DMR and YSF". */
+export const HAT_BRIDGE_TRIM_HELP = 'A small trim. 0 sounds even with DMR and YSF; move it only if these modes sound a little loud or quiet next to them.';
 
-/** The label of a DMR receive level: "0 dB (as received)" or "−6 dB". */
+/** The label of a radio volume: "0 dB (as received)" or "−6 dB". */
 export const voiceLevelLabel = (db: number): string => (db === 0 ? '0 dB (as received)' : `\u2212${Math.abs(db)} dB`);
+
+/** The voice level slider has one stop for each level, the quietest first (-24 dB) and "as received" (0 dB) last. */
+const VOICE_STOPS = [...MMDVM_VOICE_LEVELS].reverse();
+export const VOICE_STOP_MAX = VOICE_STOPS.length - 1;
+/** The stop of a saved level; one that is not on the list takes the nearest stop. */
+export function voiceStopOf(db: number): number {
+  let best = VOICE_STOP_MAX;
+  VOICE_STOPS.forEach((v, i) => { if (Math.abs(v - db) < Math.abs(VOICE_STOPS[best]! - db)) best = i; });
+  return best;
+}
+/** The level of a stop (limited to the list). */
+export const voiceStopDb = (stop: number): number => VOICE_STOPS[Math.min(VOICE_STOP_MAX, Math.max(0, Math.round(stop)))]! + 0;
 
 /** The modes a hat can run. YSF, NXDN and P25 are implemented but not tested on the air: they show NOT_TESTED, cannot be selected and are refused on save. */
 export const MMDVM_HAT_MODES: { value: string; label: string; tested: boolean }[] = [
@@ -44,7 +59,27 @@ export interface MMDVMForm {
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
+  /** The DMR leveler (set on the Audio tab; the form keeps it). */
+  levelerOn: boolean;
+  /** The leveler's station memory (set on the same card; the form keeps it). */
+  levelerMemoryOn: boolean;
+  /** The outgoing level in dB, -12 to +6 in 0.5 steps (set on the Audio tab; the form keeps it). */
+  outLevelDb: number;
+  /** The gap between back-to-back calls on a slot, in ms (0 to 2000 in steps of 50; empty is the default). */
+  callGapMs: Num;
+  /** How long the radio takes to play the audio it receives, in ms (0 to 3000 in steps of 50; empty is the default). */
+  radioDelayMs: Num;
 }
+
+export const CALL_GAP_DEFAULT = 300;
+export const CALL_GAP_MAX = 2000;
+export const RADIO_DELAY_DEFAULT = 500;
+export const RADIO_DELAY_MAX = 3000;
+export const AIR_STEP_MS = 50;
+export const CALL_GAP_HELP = 'Gap between back-to-back calls. Some radios keep the previous caller on screen without it.';
+export const RADIO_DELAY_HELP = 'How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.';
+/** True when ms is 0 to max in steps of 50. */
+export const validAirMs = (ms: number, max: number): boolean => Number.isInteger(ms) && ms >= 0 && ms <= max && ms % AIR_STEP_MS === 0;
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
 
@@ -56,6 +91,8 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
+    levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
+    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT,
   };
 }
 
@@ -105,7 +142,10 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!hatSelectable(f.hatMode, f.experimental)) return `${MMDVM_HAT_MODES.find((h) => h.value === f.hatMode)!.label} is ${MMDVM_HAT_NOT_TESTED.toLowerCase()} and cannot be saved`;
   if (!blank(f.p25Nac) && (!Number.isInteger(+f.p25Nac) || +f.p25Nac < 0 || +f.p25Nac > 4095)) return 'The P25 NAC must be 0 to 4095';
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
-  if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The DMR receive level must be -24 to 0 dB';
+  if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
+  if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
+  if (!blank(f.callGapMs) && !validAirMs(+f.callGapMs, CALL_GAP_MAX)) return `The gap between calls must be 0 to ${CALL_GAP_MAX} ms in steps of ${AIR_STEP_MS}`;
+  if (!blank(f.radioDelayMs) && !validAirMs(+f.radioDelayMs, RADIO_DELAY_MAX)) return `The radio delay must be 0 to ${RADIO_DELAY_MAX} ms in steps of ${AIR_STEP_MS}`;
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -131,6 +171,11 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.p25Nac) && +f.p25Nac !== MMDVM_DEFAULT_P25_NAC) c.p25Nac = +f.p25Nac;
   if (!blank(f.nxdnRan) && +f.nxdnRan) c.nxdnRan = +f.nxdnRan;
   if (+f.voiceLevelDb) c.voiceLevelDb = +f.voiceLevelDb;
+  if (!f.levelerOn) c.levelerOn = false; // on is the default and is left out
+  if (!f.levelerMemoryOn) c.levelerMemoryOn = false;
+  if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
+  if (!blank(f.callGapMs) && +f.callGapMs !== CALL_GAP_DEFAULT) c.callGapMs = +f.callGapMs;
+  if (!blank(f.radioDelayMs) && +f.radioDelayMs !== RADIO_DELAY_DEFAULT) c.radioDelayMs = +f.radioDelayMs;
   return c;
 }
 
@@ -158,6 +203,60 @@ export function withVoiceLevel(c: MMDVMConfig | undefined, db: number): MMDVMCon
 /** The station to save for a new DMR receive level: the station as stored, with only radio.mmdvm.voiceLevelDb changed. */
 export function voiceLevelBody(st: Station, db: number): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withVoiceLevel(st.radio.mmdvm, db) } };
+}
+
+/** The stored modem settings with only the DMR leveler changed: on (the default) leaves the field out, off stores false, every other field stays as stored. */
+export function withLeveler(c: MMDVMConfig | undefined, on: boolean): MMDVMConfig {
+  const { levelerOn: _old, ...rest } = c ?? {};
+  return on ? rest : { ...rest, levelerOn: false };
+}
+
+/** The station to save for the DMR leveler on or off: the station as stored, with only radio.mmdvm.levelerOn changed. */
+export function levelerBody(st: Station, on: boolean): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withLeveler(st.radio.mmdvm, on) } };
+}
+
+/** The outgoing level's range and step, dB. */
+export const OUT_LEVEL_MIN = -12;
+export const OUT_LEVEL_MAX = 6;
+export const OUT_LEVEL_STEP = 0.5;
+
+/** An outgoing level the node accepts: -12 to +6 dB in 0.5 steps. */
+export const validOutLevel = (db: number): boolean => Number.isFinite(db) && db >= OUT_LEVEL_MIN && db <= OUT_LEVEL_MAX && Number.isInteger(db / OUT_LEVEL_STEP);
+
+/** db limited to -12..+6 and rounded to 0.5 dB (NaN is 0, and -0 is 0). */
+export function clampOutLevel(db: number): number {
+  if (!Number.isFinite(db)) return 0;
+  return Math.min(OUT_LEVEL_MAX, Math.max(OUT_LEVEL_MIN, Math.round(db / OUT_LEVEL_STEP) * OUT_LEVEL_STEP)) + 0;
+}
+
+/** "Unchanged" at 0, else "+3.5 dB" or "\u22126 dB". */
+export function outLevelLabel(db: number): string {
+  if (!db) return 'Unchanged';
+  return `${db > 0 ? '+' : '\u2212'}${Math.abs(db)} dB`;
+}
+
+/** The stored modem settings with only the outgoing level changed: 0 (the default) leaves the field out, every other field stays as stored. */
+export function withOutLevel(c: MMDVMConfig | undefined, db: number): MMDVMConfig {
+  const { outLevelDb: _old, ...rest } = c ?? {};
+  const v = clampOutLevel(db);
+  return v ? { ...rest, outLevelDb: v } : rest;
+}
+
+/** The station to save for a new outgoing level: the station as stored, with only radio.mmdvm.outLevelDb changed. */
+export function outLevelBody(st: Station, db: number): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withOutLevel(st.radio.mmdvm, db) } };
+}
+
+/** The stored modem settings with only the leveler's station memory changed: on (the default) leaves the field out, off stores false. */
+export function withLevelerMemory(c: MMDVMConfig | undefined, on: boolean): MMDVMConfig {
+  const { levelerMemoryOn: _old, ...rest } = c ?? {};
+  return on ? rest : { ...rest, levelerMemoryOn: false };
+}
+
+/** The station to save for the station memory on or off: the station as stored, with only radio.mmdvm.levelerMemoryOn changed. */
+export function levelerMemoryBody(st: Station, on: boolean): Station {
+  return { ...st, radio: { ...st.radio, mmdvm: withLevelerMemory(st.radio.mmdvm, on) } };
 }
 
 /** The status line of the modem card. */

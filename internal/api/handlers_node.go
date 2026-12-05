@@ -41,12 +41,22 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/heard", s.authed(s.handleHeard))
 	m.HandleFunc("GET /api/radio", s.authed(s.handleRadioGet))
 	m.HandleFunc("GET /api/radio/input", s.authed(s.handleRadioInput))
+	m.HandleFunc("POST /api/radio/hat/leveler/forget", s.authed(s.handleHatForget))
+	m.HandleFunc("GET /api/radio/hat/outtune", s.authed(s.handleHatOutGet))
+	m.HandleFunc("POST /api/radio/hat/outtune", s.authed(s.handleHatOutStart))
+	m.HandleFunc("POST /api/radio/hat/outtune/apply", s.authed(s.handleHatOutApply))
+	m.HandleFunc("DELETE /api/radio/hat/outtune", s.authed(s.handleHatOutEnd))
 	m.HandleFunc("PUT /api/radio", s.authed(s.handleRadioPut))
 	m.HandleFunc("GET /api/radio/info", s.authed(s.handleRadioInfo))
 	m.HandleFunc("POST /api/radio/program", s.authed(s.handleRadioProgram))
 	m.HandleFunc("GET /api/radio/autoset", s.authed(s.handleAutosetGet))
 	m.HandleFunc("POST /api/radio/autoset", s.authed(s.handleAutosetStart))
 	m.HandleFunc("DELETE /api/radio/autoset", s.authed(s.handleAutosetCancel))
+	m.HandleFunc("GET /api/radio/tune", s.authed(s.handleTuneGet))
+	m.HandleFunc("POST /api/radio/tune", s.authed(s.handleTuneStart))
+	m.HandleFunc("DELETE /api/radio/tune", s.authed(s.handleTuneCancel))
+	m.HandleFunc("POST /api/radio/tune/step", s.authed(s.handleTuneStep))
+	m.HandleFunc("POST /api/radio/tune/apply", s.authed(s.handleTuneApply))
 	s.modemRoutes()
 	s.bmRoutes()
 	s.dmrRoutes()
@@ -497,6 +507,67 @@ func (s *Server) handleRadioInput(w http.ResponseWriter, r *http.Request, _ stor
 	writeJSON(w, 200, l)
 }
 
+// handleHatForget empties the DMR leveler's station memory and answers the
+// radio level check's new state ({memoryStations: 0, ...}).
+func (s *Server) handleHatForget(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	h, err := s.d.Node.HatForget(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "radio.hat.leveler.forget", nil)
+	writeJSON(w, 200, h)
+}
+
+// hatOut runs one action of the guided test of the hat's outgoing level and
+// answers its state; audit is the audit action ("" for none).
+func (s *Server) hatOut(w http.ResponseWriter, r *http.Request, u store.User, action, audit string) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.HatOutTune(ctx, action)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	if audit != "" {
+		detail := map[string]any(nil)
+		if action == "apply" && st.Result != nil {
+			detail = map[string]any{"outLevelDb": st.OutLevelDb, "levelDb": st.Result.LevelDb}
+		}
+		s.audit(u, audit, detail)
+		s.nodeChanged()
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleHatOutGet answers the state of the guided test of the outgoing level.
+func (s *Server) handleHatOutGet(w http.ResponseWriter, r *http.Request, u store.User) {
+	s.hatOut(w, r, u, "status", "")
+}
+
+// handleHatOutStart starts the test (the node switches to the Parrot).
+func (s *Server) handleHatOutStart(w http.ResponseWriter, r *http.Request, u store.User) {
+	s.hatOut(w, r, u, "start", "radio.hat.outtune.start")
+}
+
+// handleHatOutApply saves the suggested outgoing level.
+func (s *Server) handleHatOutApply(w http.ResponseWriter, r *http.Request, u store.User) {
+	s.hatOut(w, r, u, "apply", "radio.hat.outtune.apply")
+}
+
+// handleHatOutEnd cancels the test, or ends it after Apply; the previous mode comes back.
+func (s *Server) handleHatOutEnd(w http.ResponseWriter, r *http.Request, u store.User) {
+	s.hatOut(w, r, u, "end", "radio.hat.outtune.end")
+}
+
 // handleRadioPut sets the sound chip's levels {rxVolume, txVolume} (0 to 1)
 // and receive boost {rxBoost} (an absent one is kept); the node saves them.
 func (s *Server) handleRadioPut(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -631,6 +702,102 @@ func (s *Server) handleAutosetCancel(w http.ResponseWriter, r *http.Request, _ s
 		s.nodeErr(w, err)
 		return
 	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneGet answers the state of the guided audio test. Before one
+// starts, blocker says why it cannot (a link, no mode, no radio).
+func (s *Server) handleTuneGet(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStatus(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneStart starts the guided audio test. The node refuses (409) while
+// linked, with no mode or radio, or with a test already running.
+func (s *Server) handleTuneStart(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStart(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.audit(u, "radio.tune.start", nil)
+	s.nodeChanged() // the status says a test is running (the Dashboard shows it)
+	writeJSON(w, 200, st)
+}
+
+// handleTuneCancel ends the guided audio test (none is not an error).
+func (s *Server) handleTuneCancel(w http.ResponseWriter, r *http.Request, _ store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneCancel(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	s.nodeChanged()
+	writeJSON(w, 200, st)
+}
+
+// handleTuneStep does one thing in the test: {action: play|stop|next|redo|
+// reference|answer|undo, codec?, verdict?}. Undo is audited as it changes
+// the settings.
+func (s *Server) handleTuneStep(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	var in node.TuneAction
+	if !decode(w, r, &in, false) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneStep(ctx, in)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	if in.Action == node.TuneActUndo {
+		s.audit(u, "radio.tune.undo", nil)
+	}
+	writeJSON(w, 200, st)
+}
+
+// handleTuneApply saves the levels and trims the test suggests in one config
+// write. The answer is the status with previous, the old values for Undo.
+func (s *Server) handleTuneApply(w http.ResponseWriter, r *http.Request, u store.User) {
+	if !s.nodeReady(w) {
+		return
+	}
+	ctx, cancel := nodeCtx(r)
+	defer cancel()
+	st, err := s.d.Node.TuneApply(ctx)
+	if err != nil {
+		s.nodeErr(w, err)
+		return
+	}
+	detail := map[string]any{}
+	if st.Current != nil {
+		detail["rxLevelDb"], detail["txLevelDb"], detail["levelTrimDb"] = st.Current.RxLevelDb, st.Current.TxLevelDb, st.Current.LevelTrimDb
+	}
+	s.audit(u, "radio.tune.apply", detail)
+	s.nodeChanged()
 	writeJSON(w, 200, st)
 }
 
@@ -794,7 +961,7 @@ func (s *Server) handleDialPlanGet(w http.ResponseWriter, r *http.Request, _ sto
 
 // handleDialPlanPut checks and saves the dial plan. A plan with problems is
 // refused with 400 and a "fields" map from the field ("unlinkTg",
-// "switchIds", "codes.<mode>", "prefixes.<mode>") to its message, so the card
+// "switchIds", "codes.<mode>") to its message, so the card
 // can show each one on its row.
 func (s *Server) handleDialPlanPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.nodeReady(w) {

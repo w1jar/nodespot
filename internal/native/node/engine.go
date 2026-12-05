@@ -27,6 +27,10 @@ var sprintf = fmt.Sprintf
 
 // Options configures an Engine.
 type Options struct {
+	// StateDir is a directory the node may write its own state to. The node
+	// keeps nothing there now; at start it deletes the folder the level
+	// review's call recordings used (cleanOldRecordings). "" does nothing.
+	StateDir string
 	// Radio is the radio. Required; a node with no radio passes a
 	// radio.Fake and RadioAbsent.
 	Radio       radio.Radio
@@ -118,19 +122,25 @@ type Engine struct {
 	hatMu sync.Mutex
 	hat   struct{ ptt, cos, rx bool }
 
-	mu       sync.Mutex
-	cfg      *Config
-	params   stepParams
-	modes    map[string]*instance
-	buildErr map[string]string
-	tunes    map[string]Tune // what each mode reconnects to (see Tune)
-	autoStat AutosetStatus   // the last receive auto-set outcome
-	active   *instance
-	rfNote   string                    // why RF calls are not passed to the active mode ("" when they are)
-	rfKey    string                    // how the RF endpoint slots are linked now (see syncRF)
-	bridged  atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
-	bridgeRF atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
-	dial     atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
+	mu        sync.Mutex
+	cfg       *Config
+	params    stepParams
+	modes     map[string]*instance
+	buildErr  map[string]string
+	tunes     map[string]Tune // what each mode reconnects to (see Tune)
+	autoStat  AutosetStatus   // the last receive auto-set outcome
+	active    *instance
+	rfNote    string                    // why RF calls are not passed to the active mode ("" when they are)
+	rfKey     string                    // how the RF endpoint slots are linked now (see syncRF)
+	bridged   atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	bridgeRF  atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
+	air       *airView                  // when the network calls are on the air (air.go)
+	airRF     bool                      // the RF endpoint reports its air
+	airLinked atomic.Bool               // airRF, and the active mode is linked to the endpoint
+	running   atomic.Bool               // Run steps the audio (the sound-chip radio's PTT is live)
+	hatOut    *hatOutTune               // the guided test of the outgoing level (hatouttune.go), nil with hatLvl
+	hatLvl    *hatMeter                 // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
+	dial      atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
@@ -202,6 +212,8 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		// calling and Last heard, though nothing is passed on.
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
+	e.initHatMeter()
+	e.initAir()
 	e.publishDial(cfg)
 	if t, ok := o.RF.(interface {
 		SetModeSwitch(func(network.CallHeader) bool)
@@ -234,7 +246,10 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.applyVolumes(cfg.Station.Radio); err != nil {
 		e.logf(e.now(), "%v", err)
 	}
+	cleanOldRecordings(e.o.StateDir, e.log)
 	e.migrate()
+	e.startHatMeter()
+	e.startAir()
 	e.mu.Lock()
 	cfg = e.cfg
 	e.mu.Unlock()
@@ -253,7 +268,6 @@ func (e *Engine) Start(ctx context.Context) error {
 func (e *Engine) Close() error {
 	e.dropPTT()
 	e.opMu.Lock()
-	defer e.opMu.Unlock()
 	e.mu.Lock()
 	all := make([]*instance, 0, len(e.modes))
 	for _, in := range e.modes {
@@ -268,6 +282,9 @@ func (e *Engine) Close() error {
 	}
 	e.closeAMBE()
 	e.stop()
+	// A DTMF command that was started before Close takes opMu itself and finds
+	// no active mode, so it must not be waited for while opMu is held.
+	e.opMu.Unlock()
 	e.wg.Wait()
 	e.dropPTT()
 	return nil
@@ -457,12 +474,19 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 		case ev := <-evs:
 			e.mu.Lock()
 			active := e.active == in
+			gov, keyed := e.airGovLocked(), e.sx.ptt
 			e.mu.Unlock()
 			if active {
 				// A mode with a talkgroup per slot has a call per slot.
 				slot := -1
 				if _, per := perSlot(in); per && ev.Talker != nil && (ev.Talker.Slot == 1 || ev.Talker.Slot == 2) {
 					slot = ev.Talker.Slot
+				}
+				if ev.Mode == "" {
+					ev.Mode = in.name
+				}
+				if e.air.take(in.name, slot, ev, gov, keyed, e.now()) {
+					continue // shown when it is on the air
 				}
 				switch ev.Kind {
 				case mode.EventTalkStart:
@@ -785,6 +809,10 @@ func (e *Engine) NowCalling() *Calling {
 		return nil
 	}
 	st := in.m.Status()
+	e.mu.Lock()
+	gov := e.airGovLocked()
+	e.mu.Unlock()
+	e.air.apply(in.name, gov, &st)
 	if st.Talker == nil {
 		return nil
 	}
@@ -845,12 +873,29 @@ func (e *Engine) applyModemTimers(c *Config) {
 	if t, ok := e.o.Modem.(interface{ SetVoiceLevelDb(int) }); ok {
 		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
 	}
-	if b := e.bridgeRF.Load(); b != nil {
-		e.mu.Lock()
-		l := bridgeLevels(e.params)
-		e.mu.Unlock()
-		b.SetLevels(l)
+	if t, ok := e.o.Modem.(interface {
+		SetAirTiming(callGap, radioDelay time.Duration)
+	}); ok {
+		mc := c.Station.Radio.MMDVM.Resolved()
+		t.SetAirTiming(time.Duration(mc.CallGapMs)*time.Millisecond, time.Duration(mc.RadioDelayMs)*time.Millisecond)
 	}
+	if t, ok := e.o.RF.(interface{ SetOutLevel(float64) }); ok {
+		t.SetOutLevel(c.Station.Radio.MMDVM.Resolved().OutLevelDb)
+	}
+	if e.hatLvl != nil {
+		mc := c.Station.Radio.MMDVM.Resolved()
+		e.hatLvl.setLeveler(mc.LevelerOn)
+		e.hatLvl.reprobe() // the vocoder's address may have changed
+		e.hatLvl.setMemory(mc.LevelerMemoryOn)
+		e.hatLvl.setOut(mc.OutLevelDb)
+		base := 0.0
+		if mc.HatMode == HatDMR {
+			base = float64(mc.VoiceLevelDb)
+		}
+		e.hatLvl.setBase(base)
+		e.hatLvl.setOwn(c.Station.Callsign, c.Station.NXDNID)
+	}
+	e.refreshBridgeLevels()
 }
 
 // rfOnlyEvent folds a talk event of an RF call into the last-heard list and

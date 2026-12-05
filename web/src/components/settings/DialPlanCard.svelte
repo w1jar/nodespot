@@ -1,15 +1,15 @@
 <script lang="ts">
   // The dial plan: how a radio reaches the modes, node-wide. On a DMR hat a private call to a mode's code switches the node
-  // to that mode, and a group call to a prefix plus a number links a reflector or node. On a sound-chip radio the same codes
+  // to that mode, and a group call to a number links that reflector or node. On a sound-chip radio the same codes
   // are keyed as DTMF (* then the code), and only the switch, the codes and the announcement show.
   import { api, ApiError } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_PREFIX, DEFAULT_UNLINK } from '../../lib/dialplan';
+  import { dialHint, dialPlanBody, dialPlanDmrFields, dialPlanErrors, dialPlanForm, dialPlanTitle, dialPlanVisible, switchHint, analogDialHelp, fieldErrors, DEFAULT_UNLINK, DEFAULT_TALK, TALK_HELP } from '../../lib/dialplan';
   import type { FieldErrors } from '../../lib/dialplan';
   import type { DialPlanInfo } from '../../lib/types';
 
   let info = $state<DialPlanInfo | null>(null);
-  let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, stationId: 0, dmr: false, analog: false, modes: [] }));
+  let f = $state(dialPlanForm({ plan: {}, modeSwitch: true, announce: true, unlinkTg: DEFAULT_UNLINK, talkTg: DEFAULT_TALK, stationId: 0, dmr: false, analog: false, modes: [] }));
   let errs = $state<FieldErrors>({}), busy = $state(false);
 
   async function load() {
@@ -20,7 +20,7 @@
   const show = $derived(dialPlanVisible(info));
   const dmr = $derived(dialPlanDmrFields(info));
   const analogHelp = $derived(analogDialHelp(info));
-  const hintFor = (mode: string, digits: number) => dialHint(mode, f.prefixes[mode]?.trim() || DEFAULT_PREFIX, digits);
+  const hintFor = (mode: string, digits: number) => dialHint(mode, digits);
 
   async function save(ev: Event) {
     ev.preventDefault();
@@ -42,7 +42,7 @@
   <section class="card mt-4 space-y-4 p-4" aria-label={dialPlanTitle(info)} data-testid="dialplan-card">
     <h2 class="text-base font-semibold">{dialPlanTitle(info)}</h2>
     {#if analogHelp}<p class="text-xs text-muted" data-testid="dialplan-analog-help">{analogHelp}</p>{/if}
-    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a dial prefix plus a number links a reflector or node, and the unlink talkgroup drops the link. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
+    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a reflector or node number links it and talks on it, and network audio comes back on that number. Only a private call to the unlink talkgroup drops the link in those modes; in BrandMeister, TGIF and DMR+ a group or private call to it does. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset class="space-y-4">
         <label class="flex cursor-pointer items-start gap-2 text-sm">
@@ -67,14 +67,22 @@
           <label class="label" for="dp-unlink">Unlink talkgroup</label>
           <input id="dp-unlink" class="input tabular-nums sm:max-w-40" bind:value={f.unlinkTg} placeholder={String(DEFAULT_UNLINK)} inputmode="numeric" autocomplete="off"
             aria-invalid={errs.unlinkTg ? 'true' : undefined} aria-describedby={errs.unlinkTg ? 'dp-unlink-err' : undefined} />
-          <p class="mt-1 text-xs text-muted">One for every mode. A group call to it drops the link.</p>
+          <p class="mt-1 text-xs text-muted">One for every mode. A private call to it drops the link (in BrandMeister, TGIF and DMR+ a group call does too).</p>
           {#if errs.unlinkTg}<p id="dp-unlink-err" class="mt-1 text-xs text-danger" role="alert">{errs.unlinkTg}</p>{/if}
+        </div>
+
+        <div>
+          <label class="label" for="dp-talk">Talk-through talkgroup</label>
+          <input id="dp-talk" class="input tabular-nums sm:max-w-40" bind:value={f.talkTg} placeholder={String(DEFAULT_TALK)} inputmode="numeric" autocomplete="off"
+            aria-invalid={errs.talkTg ? 'true' : undefined} aria-describedby={errs.talkTg ? 'dp-talk-err' : 'dp-talk-help'} />
+          <p id="dp-talk-help" class="mt-1 text-xs text-muted">{TALK_HELP}</p>
+          {#if errs.talkTg}<p id="dp-talk-err" class="mt-1 text-xs text-danger" role="alert">{errs.talkTg}</p>{/if}
         </div>
         {/if}
 
-        <div role="table" aria-label={dmr ? 'Mode codes and dial prefixes' : 'Mode codes'} class="space-y-2">
+        <div role="table" aria-label={dmr ? 'Mode codes and dialing' : 'Mode codes'} class="space-y-2">
           <div role="row" class="hidden gap-3 text-xs font-medium text-muted sm:grid {dmr ? 'grid-cols-[8rem_7rem_1fr]' : 'grid-cols-[8rem_7rem]'}">
-            <span role="columnheader">Mode</span><span role="columnheader">Mode code</span>{#if dmr}<span role="columnheader">Dial prefix</span>{/if}
+            <span role="columnheader">Mode</span><span role="columnheader">Mode code</span>{#if dmr}<span role="columnheader">Dialing</span>{/if}
           </div>
           {#each info.modes as r (r.mode)}
             <div role="row" class="grid gap-2 rounded border border-line p-2 {dmr ? 'sm:grid-cols-[8rem_7rem_1fr]' : 'sm:grid-cols-[8rem_7rem]'} sm:items-start sm:gap-3 sm:border-0 sm:p-0" data-testid={'dialplan-row-' + r.mode}>
@@ -88,12 +96,9 @@
               {#if dmr}
               <div role="cell">
                 {#if r.digits}
-                  <label class="label sm:sr-only" for={'dp-prefix-' + r.mode}>{r.title} dial prefix</label>
-                  <input id={'dp-prefix-' + r.mode} class="input tabular-nums sm:max-w-28" bind:value={f.prefixes[r.mode]} placeholder={String(DEFAULT_PREFIX)} inputmode="numeric" autocomplete="off"
-                    aria-invalid={errs['prefixes.' + r.mode] ? 'true' : undefined} aria-describedby={'dp-prefix-hint-' + r.mode} />
-                  <p id={'dp-prefix-hint-' + r.mode} class="mt-1 text-xs" class:text-muted={!errs['prefixes.' + r.mode]} class:text-danger={!!errs['prefixes.' + r.mode]} role={errs['prefixes.' + r.mode] ? 'alert' : undefined}>{errs['prefixes.' + r.mode] || hintFor(r.mode, r.digits)}</p>
+                  <p class="text-xs text-muted">{hintFor(r.mode, r.digits)}</p>
                 {:else}
-                  <span class="text-sm text-muted sm:pt-1.5" aria-label="No dial prefix">—</span>
+                  <span class="text-sm text-muted sm:pt-1.5" aria-label="Not dialed">—</span>
                 {/if}
               </div>
               {/if}

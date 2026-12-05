@@ -3,7 +3,6 @@ package node
 import (
 	"fmt"
 	"strconv"
-	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/dtmf"
@@ -23,18 +22,18 @@ import (
 // the hold and the leading-silence skip still apply (they do no harm).
 //
 // The digits are read in this order (dtmfParse): a mode's code switches to it;
-// the unlink code unlinks the active mode; the dial prefix and a number tune
-// the active mode, with the numbers of the DMR radio's dial plan (ASL and
-// EchoLink nodes 6 digits, YSF, NXDN and P25 5, M17 3 and a 2-digit module),
-// and on a DMR network the prefix and a talkgroup (`*791#` is TG 91). Anything
+// the unlink code unlinks the active mode; any other number tunes the active
+// mode, with the numbers of the DMR radio's dial plan (ASL and EchoLink nodes
+// up to 6 digits, YSF, NXDN and P25 up to 5, M17 a 3-digit code and a 2-digit
+// module), and on a DMR network the talkgroup (`*91#` is TG 91). Anything
 // else is logged and does nothing.
 //
 // The setting is the dial plan's: ModeSwitch turns it all on and off, and the
 // codes are its codes. The analog link carries no ID, so anyone who can key
 // the receiver can switch modes.
 
-// dtmfMaxDigits bounds a command (a 2-digit prefix and a 8-digit talkgroup).
-const dtmfMaxDigits = 10
+// dtmfMaxDigits bounds a command (an 8-digit talkgroup).
+const dtmfMaxDigits = 8
 
 // dtmfState is what the step keeps of a command in progress. Guarded by
 // Engine.mu, used from the audio step.
@@ -101,15 +100,16 @@ const (
 	dtmfNone   dtmfKind = iota // not a command
 	dtmfSwitch                 // a mode's code: make that mode active
 	dtmfUnlink                 // the unlink code: unlink the active mode
-	dtmfLink                   // the dial prefix and a number: tune the active mode
+	dtmfLink                   // a number: tune the active mode
 )
 
 // dtmfParse reads the digits after the `*` against the dial plan p, with
 // active the active mode ("" for none). The order is: a mode's code, the
-// unlink code, then the dial prefix and a number. The numbers are the DMR
-// radio's (see mode.DialDigits and mode.DialedNumber): a fixed width after the
-// prefix for a mode with a numbering (ASL 6 digits, YSF 5, ...), and on a DMR
-// network the talkgroup itself, as long as it is. Pure.
+// unlink code, then a number. The numbers are the DMR
+// radio's (see mode.DialDigits): the digits are the number itself, with no
+// prefix (up to 6 digits for ASL, 5 for YSF, ...), and on a DMR network the
+// talkgroup itself. A mode's code or the unlink code wins over a number that
+// is the same. Pure.
 func dtmfParse(p mode.DialPlan, active, digits string) dtmfCmd {
 	v, err := strconv.ParseUint(digits, 10, 32)
 	if err != nil || digits == "" {
@@ -124,27 +124,21 @@ func dtmfParse(p mode.DialPlan, active, digits string) dtmfCmd {
 	if active == "" {
 		return dtmfCmd{}
 	}
-	prefix, _ := p.Radio(active)
-	rest, ok := strings.CutPrefix(digits, strconv.FormatUint(uint64(prefix), 10))
-	if !ok || rest == "" {
-		return dtmfCmd{}
-	}
 	if d := mode.DialDigits(active); d > 0 {
-		if len(rest) != d {
+		if len(digits) > d {
 			return dtmfCmd{}
 		}
-		n, err := strconv.ParseUint(rest, 10, 32)
+		n, err := strconv.ParseUint(digits, 10, 32)
 		if err != nil || n == 0 {
 			return dtmfCmd{}
 		}
 		return dtmfCmd{kind: dtmfLink, n: uint32(n)}
 	}
 	if IsDMRNet(active) {
-		tg, err := strconv.ParseUint(rest, 10, 32)
-		if err != nil || tg == 0 || tg > mode.DialTGMax {
+		if v == 0 || v > mode.DialTGMax {
 			return dtmfCmd{}
 		}
-		return dtmfCmd{kind: dtmfLink, n: uint32(tg)}
+		return dtmfCmd{kind: dtmfLink, n: uint32(v)}
 	}
 	return dtmfCmd{}
 }
@@ -184,8 +178,7 @@ func (e *Engine) dtmfRun() {
 	}()
 }
 
-// dialResolve maps a number dialed on the radio (the digits after the
-// prefix) to a target of mode in: the reflector list for YSF and NXDN, else
+// dialResolve maps a number dialed on the radio to a target of mode in: the reflector list for YSF and NXDN, else
 // dialTarget. A DMR radio on the hat and a DTMF dial on an analog one use it
 // alike.
 func (e *Engine) dialResolve(in *instance, n uint32) (mode.Target, error) {

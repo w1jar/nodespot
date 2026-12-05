@@ -40,6 +40,8 @@ func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 		Freq:         mmdvm.Freq{RX: rx, TX: tx, Power: 0},
 		Hat:          m.HatByte(),
 		VoiceLevelDb: m.VoiceLevelDb,
+		CallGap:      time.Duration(m.CallGapMs) * time.Millisecond,
+		RadioDelay:   time.Duration(m.RadioDelayMs) * time.Millisecond,
 		MarkSlot:     mode.DefaultRadioSlot, // simplex: direct mode TS2 until a mode sets its slot
 		P25NAC:       uint16(m.P25NAC),
 		NXDNRAN:      m.NXDNRAN,
@@ -75,6 +77,7 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 		codec = network.CodecIMBE
 	}
 	ep := rf.New(d, rf.Config{Hang: adv.Hang(), TXTimeout: adv.TxTimeout(), ReceiveOnly: !ms.AllowTX, Codec: codec, Logger: log})
+	ep.SetOutLevel(m.OutLevelDb)
 	r := &modemRunner{d: d, ep: ep}
 	r.wg.Add(1)
 	go func() {

@@ -36,7 +36,8 @@ func ip(v int) *int { return &v }
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
-		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC}
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true,
+		CallGapMs: 300, RadioDelayMs: 500}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
@@ -45,6 +46,9 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	}
 	if got := (&MMDVMConfig{VoiceLevelDb: ip(-12)}).Resolved(); got.VoiceLevelDb != -12 {
 		t.Errorf("voice level %d", got.VoiceLevelDb)
+	}
+	if got := (&MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(1200)}).Resolved(); got.CallGapMs != 0 || got.RadioDelayMs != 1200 {
+		t.Errorf("air timing %d %d", got.CallGapMs, got.RadioDelayMs)
 	}
 	off := false
 	got := (&MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 460800, Duplex: &off, ColorCode: ip(0), RFPower: ip(50),
@@ -109,6 +113,13 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"unknown hat", MMDVMConfig{HatMode: "dstar", ExperimentalModes: true}, "hat mode"},
 		{"nac", MMDVMConfig{P25NAC: ip(4096)}, "NAC"},
 		{"ran", MMDVMConfig{NXDNRAN: ip(64)}, "RAN"},
+		{"call gap set", MMDVMConfig{CallGapMs: ip(0), RadioDelayMs: ip(3000)}, ""},
+		{"call gap max", MMDVMConfig{CallGapMs: ip(2000), RadioDelayMs: ip(0)}, ""},
+		{"call gap too long", MMDVMConfig{CallGapMs: ip(2050)}, "gap between calls"},
+		{"call gap negative", MMDVMConfig{CallGapMs: ip(-50)}, "gap between calls"},
+		{"call gap step", MMDVMConfig{CallGapMs: ip(310)}, "gap between calls"},
+		{"radio delay too long", MMDVMConfig{RadioDelayMs: ip(3050)}, "radio delay"},
+		{"radio delay step", MMDVMConfig{RadioDelayMs: ip(125)}, "radio delay"},
 	}
 	for _, tc := range cases {
 		m := tc.m
@@ -128,7 +139,8 @@ func TestMMDVMConfigValidate(t *testing.T) {
 func TestMMDVMConfigLoads(t *testing.T) {
 	var c Config
 	raw := `{"version":1,"station":{"radio":{"preset":"mmdvm","mmdvm":{"device":"/dev/serial0","baud":115200,
-		"duplex":true,"rxFreqHz":441000000,"txFreqHz":446000000,"colorCode":1,"allowTx":false,"resetGpio":20}}}}`
+		"duplex":true,"rxFreqHz":441000000,"txFreqHz":446000000,"colorCode":1,"allowTx":false,"resetGpio":20,
+		"callGapMs":250,"radioDelayMs":700}}}}`
 	dec := json.NewDecoder(strings.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {

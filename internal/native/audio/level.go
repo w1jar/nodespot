@@ -40,11 +40,16 @@ type Report struct {
 	DurationMs int       `json:"durationMs"`
 	// PeakDb is the highest sample, RMSDb the RMS over the voiced frames,
 	// both in dBFS (FloorDb for silence).
-	PeakDb       float64  `json:"peakDb"`
-	RMSDb        float64  `json:"rmsDb"`
-	VoicedFrames int      `json:"voicedFrames"`
-	Clipped      int      `json:"clipped"` // samples at full scale
-	Warnings     []string `json:"warnings,omitempty"`
+	PeakDb       float64 `json:"peakDb"`
+	RMSDb        float64 `json:"rmsDb"`
+	VoicedFrames int     `json:"voicedFrames"`
+	Clipped      int     `json:"clipped"` // samples at full scale
+	// P56Db is the ITU-T P.56 active speech level in dBov (FloorDb when
+	// there was no speech) and P56Activity the share of the recording that
+	// was active speech, 0 to 1 (see P56).
+	P56Db       float64  `json:"p56Db"`
+	P56Activity float64  `json:"p56Activity"`
+	Warnings    []string `json:"warnings,omitempty"`
 }
 
 // Analyzer accumulates the statistics of a recording frame by frame.
@@ -52,6 +57,7 @@ type Analyzer struct {
 	frames, voiced, clipped int
 	peak                    int32
 	sumSq                   float64 // over voiced frames
+	p56                     *P56
 }
 
 // Add counts one frame.
@@ -71,6 +77,10 @@ func (a *Analyzer) Add(f *Frame) {
 		}
 		sq += float64(s) * float64(s)
 	}
+	if a.p56 == nil {
+		a.p56 = NewP56()
+	}
+	a.p56.Add(f)
 	a.frames++
 	if pk > a.peak {
 		a.peak = pk
@@ -87,6 +97,12 @@ func (a *Analyzer) Report(at time.Time) Report {
 		At: at, Frames: a.frames, DurationMs: a.frames * int(FrameDuration/time.Millisecond),
 		PeakDb: linToDb(float64(a.peak) / 32768), RMSDb: silenceDb,
 		VoicedFrames: a.voiced, Clipped: a.clipped,
+	}
+	r.P56Db = FloorDb
+	if a.p56 != nil {
+		if lvl, act, ok := a.p56.Level(); ok {
+			r.P56Db, r.P56Activity = lvl, act
+		}
 	}
 	if a.voiced > 0 {
 		r.RMSDb = linToDb(math.Sqrt(a.sumSq/float64(a.voiced*FrameSamples)) / 32768)

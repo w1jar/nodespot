@@ -191,7 +191,7 @@ func (e *Engine) AutosetRx() (AutosetStatus, error) {
 	if e.sx.auto != nil {
 		return AutosetStatus{}, ErrAutosetBusy
 	}
-	p := e.params
+	p := e.stepParamsLocked()
 	e.sx.auto = &autoRun{
 		acc: audio.NewRxAccum(), deadline: e.now().Add(autosetWait),
 		step0: lv.CaptureStep, steps: lv.CaptureSteps, dbs: dbs,

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 )
@@ -30,6 +31,20 @@ type VoiceFrame struct {
 	// the bridge sets it to the network's Codec().
 	Codec Codec
 	Data  []byte // 7 (AMBE), 11 (IMBE) or 8 (Codec2) bytes, as Codec says
+	// GainDb asks a radio that can (the MMDVM driver, AMBE+2 only) to change
+	// the frame's level by this many dB on top of its own receive level:
+	// positive raises, negative lowers, 0 leaves it. Others ignore it.
+	GainDb float64
+	// At is when the frame arrived from the network (zero when unknown, or for
+	// a frame the node made itself). A radio that knows when its audio is on
+	// the air (radio.AirReporter) measures how far the air is behind the
+	// network from it. Networks leave it unset.
+	At time.Time
+	// Silent marks a frame the node found to carry no speech (only set for a
+	// network call the hat leveler follows). A radio may drop the silent frames
+	// at the end of a call that are still queued when the call ends; it never
+	// drops any other frame.
+	Silent bool
 }
 
 // CallHeader starts a call.
@@ -45,6 +60,11 @@ type CallHeader struct {
 	// talker's own echo, though its SrcID equals the talker's (a bridged
 	// call that carries the node's ID because the talker had none).
 	LoopExempt bool
+	// OrigID is the caller's ID on the YSF or NXDN side of a reflector call
+	// passed to a DMR radio (xmode.FromReflector): SrcID is then a DMR ID, or
+	// the node's own when the caller has none. 0 when there is none (YSF has
+	// no IDs) or for any other call.
+	OrigID uint32
 }
 
 // Callsign is the callsign of the caller to show: h.Src, or "" when Src is

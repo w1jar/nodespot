@@ -55,6 +55,7 @@ const stationVal = (f: Field) => (f.stationDefault && station[f.stationDefault] 
 const missingOf = (m: ModeDef) => m.fields.filter((f) => f.required && !(f.secret ? secrets[m.name]?.[f.key] : (values[m.name]?.[f.key] ?? f.default ?? '') !== '') && !stationVal(f));
 const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
+let dialPlan: Record<string, any> = {};
 const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
 // MOCK_HAT=1: a duplex MMDVM hat on BrandMeister (Homebrew), the scenario for the README shot of both timeslots. BrandMeister is the
 // active mode, TG 91 is static on TS1 and TG 93 dynamic on TS2, favorites are TGs 91-98, and N1CALL is talking on TS2 all the time.
@@ -186,6 +187,8 @@ const enrich = <T extends { callsign: string; name: string; place: string; id?: 
 // MOCK_TALKER=remote keeps a talker on the active mode (the ID-only one on BrandMeister); MOCK_TALKER=local keys the
 // local station (radio.rxActive). Unset: a talker for 8 s of every 30 s.
 const mockTalker = process.env.MOCK_TALKER ?? '';
+/** MOCK_RX=1: the radio is receiving all the time (the live level bars move and cos is set). */
+const mockRx = process.env.MOCK_RX === '1';
 
 // The EchoLink directory: loaded while EchoLink is the active mode (it logs in then), or always with MOCK_ECHO_DIR=1.
 const ECHO_DIR = [
@@ -213,12 +216,38 @@ const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, cal
 const now = () => Date.now();
 const iso = (t: number) => new Date(t).toISOString();
 
+// The AGC targets by the active mode's path, as the node picks them: -25 for vocoder modes and to the radio, -22 for ASL and EchoLink;
+// a fixed level set in Advanced (the AGC target) applies as it is in every mode, and the level offsets (-6 to 6) move the pick.
+const levelsNow = () => {
+  const path = ['bm', 'dmr', 'tgif', 'ysf', 'nxdn', 'p25', 'm17'].includes(active) ? 'vocoder' : active === 'echolink' ? 'echolink' : 'analog';
+  const clamp = (v: number) => Math.min(-6, Math.max(-40, v));
+  const oldRx = Number(station.advanced.rxAgcTargetDb ?? 0), oldTx = Number(station.advanced.txAgcTargetDb ?? 0);
+  return {
+    path,
+    rxTargetDb: oldRx !== 0 ? clamp(oldRx) : clamp((path === 'vocoder' ? -25 : -22) + Number(station.advanced.rxLevelDb ?? 0)),
+    txTargetDb: oldTx !== 0 ? clamp(oldTx) : clamp(-25 + Number(station.advanced.txLevelDb ?? 0)),
+    rxOverride: oldRx !== 0, txOverride: oldTx !== 0,
+  };
+};
+// MOCK_HAT: a quiet DMR radio on a hat. The node judges each transmission against the fixed target (-38 dBov), 3 dB either way is fine.
+// Other stations' median (here -37.9 dBov from 7 calls) is only shown for comparison.
+const HAT_REF = -38;
+const hatHistory = () => [-42.4, -43.1, -41.8, -37.2, -42.9].map((p56Db, i) => ({
+  at: iso(now() - [20e3, 75e3, 140e3, 300e3, 520e3][i]), p56Db, speechSec: [4.6, 3.2, 5.1, 2.8, 6.0][i], deltaDb: +(p56Db - HAT_REF).toFixed(1),
+  verdict: p56Db - HAT_REF > 3 ? 'hot' : p56Db - HAT_REF < -3 ? 'quiet' : 'ok',
+}));
+// The station memory: station.radio.mmdvm.levelerMemoryOn false turns it off; "Clear memory" empties it (12 stations to begin with).
+let hatMemory = 12;
+const memoryOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerMemoryOn ?? true) !== false;
+const outLevel = () => Number((station.radio.mmdvm as Record<string, any> | undefined)?.outLevelDb ?? 0);
+const levelerOn = () => ((station.radio.mmdvm as Record<string, any> | undefined)?.levelerOn ?? true) !== false;
+const hatLastRx = () => ({ at: hatHistory()[0].at, durationMs: 5200, peakDb: -14.1, speechDb: -43, agcGainDb: 0, outDb: -43, agcAtMax: false, clipped: 0, p56Db: -42.4, p56Activity: 0.8, p56OutDb: -42.4, source: 'dmr' });
 const inputLevel = () => {
-  const t = Date.now() / 1000, on = cos || Math.sin(t / 3) > 0.2;
+  const t = Date.now() / 1000, rx = cos || mockRx, on = rx || Math.sin(t / 3) > 0.2;
   // The receive level and gain move the meter, as on a real radio.
   const gain = 20 * Math.log10(Math.max(0.05, Number(station.radio.rxVolume ?? 0.6)) / 0.6) + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = on ? Math.min(0, -14 + gain + 4 * Math.sin(t * 2.3) + Math.random() * 2) : -90;
-  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos, ...(radioPresent ? { lastRx: lastRx() } : {}) };
+  return { peakDb, rmsDb: on ? peakDb - 9 : -90, cos: rx, ...(hat ? { lastRx: hatLastRx(), hat: { targetDb: HAT_REF, othersDb: -37.9, othersCalls: 7, levelerOn: levelerOn(), outLevelDb: outLevel(), ownDb: -42.5, outSuggestDb: 4.5, memoryOn: memoryOn(), memoryStations: hatMemory, okDb: 3, minSpeechSec: 2, vocoder: 'ok', history: hatHistory(), trend: 'quiet' } } : radioPresent ? { lastRx: lastRx() } : {}), levels: levelsNow() };
 };
 // The mock sound chip: capture has 36 positions with a 1 dB scale, playback 152 positions in 0.5 dB steps (like a CM108's controls).
 const CAP_STEPS = 35, PLAY_STEPS = 151;
@@ -233,7 +262,7 @@ const lastRx = () => {
   const speechDb = -52 + capStep() + Number(station.advanced.rxGainDb ?? 0);
   const peakDb = Math.min(0, speechDb + 16);
   const gain = agcOn ? Math.max(-20, Math.min(max, -22 - speechDb)) : 0;
-  return { at: iso(now() - 12e3), durationMs: 4200, peakDb, speechDb, agcGainDb: gain, outDb: Math.min(speechDb + gain, -3), agcAtMax: agcOn && gain >= max - 0.5, clipped: peakDb >= -1 ? 37 : 0 };
+  return { at: iso(now() - 12e3), durationMs: 4200, peakDb, speechDb, agcGainDb: gain, outDb: Math.min(speechDb + gain, -3), agcAtMax: agcOn && gain >= max - 0.5, clipped: peakDb >= -1 ? 37 : 0, p56Db: Math.round((speechDb - 1) * 10) / 10, p56Activity: 0.62, p56OutDb: Math.round(Math.min(speechDb - 1 + gain, -3) * 10) / 10 };
 };
 // Receive auto-set: waits 3 s for a transmission, measures 3 s, then picks the lowest step whose speech reaches the AGC's floor.
 let auto: { t0: number; applied?: boolean; result?: Record<string, unknown> } | null = null;
@@ -250,10 +279,67 @@ const autoStatus = () => {
   }
   return { state: 'done', result: auto.result };
 };
+// The guided Audio Tune test: a clickable stand-in for the node's. Listen first, then Talk: take 1 is too short (to show a retry); takes 2 and 3 are good (MOCK_TUNE_OFFMIC=1 makes the last one far off).
+type MockTune = { state: string; reason?: string; t0: number; take: number; takes: Record<string, unknown>[]; playing?: string; playback?: string; refAnswers: number; refComfortable: boolean; sugTx: number; previous?: Record<string, unknown>; undone?: boolean; mt?: number };
+let tune: MockTune | null = null;
+const TUNE_ROWS = [
+  { codec: 'ambe', modes: ['BrandMeister', 'DMR', 'TGIF', 'YSF', 'NXDN'], path: 'vocoder', shift: 2.4 },
+  { codec: 'imbe', modes: ['P25'], path: 'vocoder', shift: 1.1 },
+  { codec: 'codec2', modes: ['M17'], path: 'vocoder', shift: -0.8 },
+  { codec: 'gsm', modes: ['EchoLink'], path: 'echolink', shift: 0.3 },
+  { codec: 'ulaw', modes: ['AllStarLink'], path: 'analog', shift: 0.1 },
+];
+const tuneSettings = () => {
+  const a = station.advanced;
+return { rxLevelDb: Number(a.rxLevelDb ?? 0), txLevelDb: Number(a.txLevelDb ?? 0), ...(a.levelTrimDb ? { levelTrimDb: { ...a.levelTrimDb } } : {}), rxAgcTargetDb: Number(a.rxAgcTargetDb ?? 0), txAgcTargetDb: Number(a.txAgcTargetDb ?? 0), ...(a.levelTunedAt ? { levelTunedAt: String(a.levelTunedAt) } : {}) };
+};
+const tuneBlocker = () => hat ? { code: 'hat', message: 'The radio level check is used instead: key up on the Parrot and talk.' } : !radioPresent ? { code: 'no-radio', message: 'This node has no radio to test.' }
+  : !active ? { code: 'no-mode', message: 'Pick a mode first. The test needs a mode to measure.' }
+  : ['connected', 'connecting'].includes(state) && target ? { code: 'linked', message: 'Disconnect from the network first: the test would be heard on it.' } : undefined;
+const REF_PATHS = TUNE_ROWS.map((r) => ({ codec: r.codec, modes: r.modes }));
+const tuneStatus = () => {
+  const adv0 = station.advanced, agc0 = adv0.modeAgc !== false;
+  const base = { takesNeeded: 2, minSpeechSec: 2, speechSec: 0, refPaths: REF_PATHS, refNextStepDb: 3 };
+  if (!tune) { const b = tuneBlocker(); return { ...base, state: 'idle', take: 0, recording: false, takes: [], inDb: 0, inPeakDb: 0, refAgc: agc0, refAnswers: 0, refComfortable: false, ...(b ? { blocker: b } : {}) }; }
+  const t = tune, dt = now() - t.t0;
+  // The takes arrive by themselves: listening from 1.5 s, done at 4.5 s. Two good ones end the talk step.
+  if (t.state === 'taking' && dt > 4.5e3) {
+    const n = t.takes.length + 1, short = n === 1, off = process.env.MOCK_TUNE_OFFMIC === '1' && n === 3;
+    t.takes.push(short ? { n, usable: false, reason: 'short', message: 'Too short: I heard 0.9 seconds of speech and need 2.', p56Db: -31, peakDb: -22, speechSec: 0.9 }
+      : { n, usable: true, message: 'Good: 4.2 seconds of speech.', p56Db: off ? -35 : n === 2 ? -27.4 : -26.9, peakDb: -9, speechSec: 4.2 });
+    t.t0 = now();
+    if (t.takes.filter((k) => k.usable).length >= 2) { t.state = 'measuring'; t.mt = now(); }
+  }
+  if (t.state === 'measuring' && now() - (t.mt ?? 0) > 2e3) t.state = 'results';
+  const adv = station.advanced, agc = adv.modeAgc !== false;
+  const usable = t.takes.filter((k) => k.usable);
+  const inDb = usable.length ? Math.round(usable.reduce((s, k) => s + Number(k.p56Db), 0) / usable.length * 10) / 10 : 0;
+  const spread = usable.length >= 2 ? Math.abs(Number(usable[0].p56Db) - Number(usable[1].p56Db)) : 0;
+  const rows = ['results', 'summary', 'applied'].includes(t.state) ? TUNE_ROWS.map((r) => {
+    const trim = agc ? Math.max(-6, Math.min(6, Math.round(-r.shift * 2) / 2)) : 0;
+    return { codec: r.codec, modes: r.modes, path: r.path, available: true, agc, targetDb: -25, sentDb: Math.round((-25 + r.shift) * 10) / 10, sentPeakDb: -7.5, diffDb: Math.round(r.shift * 10) / 10, codecShiftDb: r.shift, trimDb: trim, expectedDb: Math.round((-25 + r.shift + trim) * 10) / 10 };
+  }) : undefined;
+  const trims: Record<string, number> = {};
+  for (const r of rows ?? []) if (r.trimDb) trims[r.codec] = r.trimDb;
+  const cur = t.state === 'applied' && t.previous ? t.previous : tuneSettings();
+  const sug = { ...tuneSettings(), txLevelDb: t.sugTx, levelTrimDb: Object.keys(trims).length ? trims : undefined, rxAgcTargetDb: 0, txAgcTargetDb: 0 };
+  if (t.playing && now() - (t.mt ?? 0) > 4e3) { t.playing = undefined; t.playback = undefined; }
+  const recording = t.state === 'taking' && dt > 1.5e3;
+  return {
+    ...base, state: t.state, ...(t.reason ? { reason: t.reason } : {}), take: Math.min(usable.length + 1, 2),
+    recording, speechSec: recording ? Math.round(Math.min(4.2, (dt - 1.5e3) / 1e3 * 1.4) * 10) / 10 : 0, takes: t.takes, inDb, inPeakDb: -9,
+    ...(usable.length >= 2 && ['results', 'summary'].includes(t.state) && spread > 6 ? { offMic: true, spreadDb: Math.round(spread * 10) / 10 } : {}),
+    ...(rows ? { rows } : {}), ...(t.playing ? { playing: t.playing, playback: t.playback } : {}),
+    refAgc: agc, refAnswers: t.refAnswers, refComfortable: t.refComfortable, refNextStepDb: t.refAnswers === 0 ? 3 : 1.5,
+    current: cur, suggested: t.state === 'applied' ? tuneSettings() : sug,
+    ...(Number(adv.txAgcTargetDb ?? 0) !== 0 ? { clearsTxOverride: true } : {}), ...(Number(adv.rxAgcTargetDb ?? 0) !== 0 ? { clearsRxOverride: true } : {}),
+    ...(t.previous ? { previous: t.previous } : {}), ...(t.undone ? { undone: true } : {}),
+  };
+};
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
-  echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0 },
-  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, ...l }) => l)(inputLevel() as any), ...(radioPresent ? { lastRx: lastRx() } : {}), ptt, cos, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
+  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   id: { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
@@ -368,6 +454,42 @@ export function mockApi(): Plugin {
   restartClients = () => { clients.forEach((c) => c.res.end()); clients.clear(); };
   const broadcast = (ev: string, f: () => unknown) => clients.forEach((c) => { const d = f(); if (d !== undefined) sse(c, ev, d); });
   const pushNode = () => broadcast('node', () => nodeJSON());
+  // The guided test of the hat's outgoing level: the takes arrive on a timer (every 2.5 s: a good one, a short one, then two more good ones).
+  const OUT_TAKES: { sec: number; db: number }[] = [{ sec: 4.8, db: -42.4 }, { sec: 1.4, db: -41 }, { sec: 5.1, db: -41.6 }, { sec: 4.4, db: -43.1 }];
+  let outTune: { state: 'idle' | 'running' | 'result' | 'done'; takes: { ok: boolean; levelDb?: number; speechSec: number; message: string }[]; levels: number[]; result?: Record<string, unknown> & { suggestDb: number }; applied: boolean; prev: string; prevTarget: string; timer: ReturnType<typeof setTimeout> | null } = { state: 'idle', takes: [], levels: [], applied: false, prev: '', prevTarget: '', timer: null };
+  const hatOutNeeded = () => (outTune.levels.length >= 3 && Math.max(...outTune.levels) - Math.min(...outTune.levels) > 6 ? Math.min(outTune.levels.length + 1, 5) : 3);
+  const hatOutJSON = () => ({
+    state: outTune.state, takes: outTune.takes, usable: outTune.levels.length, needed: hatOutNeeded(), minSpeechSec: 2, targetDb: HAT_REF, parrot: outTune.state !== 'idle', applied: outTune.applied, outLevelDb: outLevel(),
+    ...(outTune.result ? { result: outTune.result } : {}),
+    message: outTune.state === 'running' ? 'Talk for about 5 seconds in your normal voice.' : outTune.state === 'result' ? String(outTune.result?.message) : outTune.state === 'done' ? 'Talk on the Parrot to hear it.' : '',
+  });
+  const hatOutNext = () => {
+    outTune.timer = null;
+    if (outTune.state !== 'running') return;
+    const t = OUT_TAKES[outTune.takes.length % OUT_TAKES.length];
+    if (t.sec < 2) outTune.takes.push({ ok: false, speechSec: t.sec, message: `Too short: I heard ${t.sec} s of speech and need 2.` });
+    else { outTune.levels.push(t.db); outTune.takes.push({ ok: true, levelDb: t.db, speechSec: t.sec, message: `Heard ${t.sec} s at ${t.db.toFixed(1)} dBov.` }); }
+    if (outTune.levels.length >= 3 && outTune.levels.length >= hatOutNeeded()) {
+      const level = Math.round((outTune.levels.reduce((a, b) => a + b, 0) / outTune.levels.length) * 10) / 10, diff = Math.round((level - HAT_REF) * 10) / 10;
+      const suggestDb = Math.min(6, Math.max(-12, Math.round((HAT_REF - level) * 2) / 2)), n = Math.round(Math.abs(diff));
+      outTune.result = { levelDb: level, diffDb: diff, suggestDb, tooFar: Math.abs(diff) > 6, message: Math.abs(diff) < 1 ? "You're on target." : `You're ${n} dB ${diff < 0 ? 'quieter' : 'louder'} than the target.${Math.abs(diff) > 6 ? " Change your radio's mic gain one step and run the test again." : ''}` };
+      outTune.state = 'result';
+    } else outTune.timer = setTimeout(hatOutNext, 2500);
+    pushNode();
+  };
+  const hatOutStart = () => {
+    if (outTune.state === 'running') return;
+    if (outTune.state === 'idle') { outTune.prev = active; outTune.prevTarget = target; if (active !== 'echotest') selectMode('echotest'); }
+    Object.assign(outTune, { state: 'running', takes: [], levels: [], result: undefined, applied: false });
+    if (outTune.timer) clearTimeout(outTune.timer);
+    outTune.timer = setTimeout(hatOutNext, 2500);
+  };
+  const hatOutEnd = () => {
+    if (outTune.timer) clearTimeout(outTune.timer);
+    const was = outTune.state, prev = outTune.prev, prevTarget = outTune.prevTarget;
+    Object.assign(outTune, { state: 'idle', takes: [], levels: [], result: undefined, applied: false, timer: null, prev: '', prevTarget: '' });
+    if (was !== 'idle' && active === 'echotest' && prev !== 'echotest') selectMode(prev, prevTarget || undefined);
+  };
   const stopTone = () => { if (testTone) { clearTimeout(testTone); testTone = null; ptt = false; pushNode(); } };
   const event = (kind: string, extra: Record<string, unknown> = {}) => broadcast('nodeevent', () => ({ kind, mode: active, at: iso(now()), ...extra }));
 
@@ -508,7 +630,7 @@ export function mockApi(): Plugin {
               if (before !== after && resolved().sa818 && station.radio.frequencyMHz) programSA818();
             }
             // Like the node: the sent id and advanced replace the saved ones, and the limits are the node's.
-            const lim: Record<string, [number, number]> = { hangMs: [1, 10000], txTimeoutS: [1, 1800], rxAgcTargetDb: [-40, -6], txAgcTargetDb: [-40, -6], agcMaxDb: [1, 30], rxGainDb: [-20, 20], txGainDb: [-20, 20], rxOnDelayMs: [0, 1000], txOnDelayMs: [0, 1000], txOffDelayMs: [0, 2000], intervalS: [1, 600], tailWindowS: [1, 600], endQuietS: [1, 600], wpm: [5, 60], pitchHz: [200, 2000], levelDb: [-60, -1] };
+            const lim: Record<string, [number, number]> = { hangMs: [1, 10000], txTimeoutS: [1, 1800], rxAgcTargetDb: [-40, -6], txAgcTargetDb: [-40, -6], agcMaxDb: [1, 30], rxGainDb: [-20, 20], txGainDb: [-20, 20], rxLevelDb: [-6, 6], txLevelDb: [-6, 6], rxOnDelayMs: [0, 1000], txOnDelayMs: [0, 1000], txOffDelayMs: [0, 2000], intervalS: [1, 600], tailWindowS: [1, 600], endQuietS: [1, 600], wpm: [5, 60], pitchHz: [200, 2000], levelDb: [-60, -1] };
             for (const o of [body.advanced, body.id]) for (const [k, [lo, hi]] of Object.entries(lim)) {
               const v = o?.[k];
               if (v !== undefined && (typeof v !== 'number' || v < lo || v > hi)) return err(res, 400, `${k} must be ${lo} to ${hi}`, 'bad_request');
@@ -544,8 +666,71 @@ export function mockApi(): Plugin {
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
           return json(res, 200, radioLevels());
         }
+        if (p === '/radio/hat/leveler/forget' && m === 'POST') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          hatMemory = 0; pushNode(); return json(res, 200, (inputLevel() as { hat?: unknown }).hat);
+        }
+        if (p === '/radio/hat/outtune') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (m === 'POST') hatOutStart();
+          if (m === 'DELETE') hatOutEnd();
+          if (m === 'GET' || m === 'POST' || m === 'DELETE') return json(res, 200, hatOutJSON());
+        }
+        if (p === '/radio/hat/outtune/apply' && m === 'POST') {
+          if (!hat) return err(res, 404, 'this node has no DMR hat', 'node_error');
+          if (!outTune.result) return err(res, 409, 'the test has no result to apply yet', 'node_refused');
+          (station.radio.mmdvm as Record<string, unknown> | undefined) ??= {};
+          if (outTune.result.suggestDb) (station.radio.mmdvm as Record<string, unknown>).outLevelDb = outTune.result.suggestDb; else delete (station.radio.mmdvm as Record<string, unknown>).outLevelDb;
+          outTune.state = 'done'; outTune.applied = true; pushNode(); return json(res, 200, hatOutJSON());
+        }
         if (p === '/radio/tuning/dismiss' && m === 'POST') {
           audioTuned = true; pushNode(); return json(res, 200, nodeJSON());
+        }
+        if (p === '/radio/tune' && (m === 'GET' || m === 'POST' || m === 'DELETE')) {
+          if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
+          if (m === 'POST') {
+            if (tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state)) return err(res, 409, 'a guided test is already running', 'node_refused');
+            const b = tuneBlocker(); if (b) return err(res, 409, `node: ${b.message}`, 'node_refused');
+tune = { state: station.advanced.modeAgc !== false ? 'reference' : 'taking', t0: now(), take: 1, takes: [], refAnswers: 0, refComfortable: false, sugTx: Number(station.advanced.txLevelDb ?? 0) };
+          }
+if (m === 'DELETE') tune = null;
+          pushNode(); return json(res, 200, tuneStatus());
+        }
+        if (p === '/radio/tune/step' && m === 'POST') {
+          if (!tune) return err(res, 409, 'node: no guided test is running', 'node_refused');
+          const t = tune, a = String(body.action ?? '');
+          tuneStatus();
+          if (a === 'play' || a === 'reference') { if (t.state !== (a === 'play' ? 'results' : 'reference')) return err(res, 409, 'node: that is not possible at this step of the test', 'node_refused'); t.playing = String(body.codec); t.playback = a === 'play' ? 'hear' : 'reference'; t.mt = now(); }
+          else if (a === 'stop') t.playing = undefined;
+          else if (a === 'next') { t.playing = undefined;t.state = t.state === 'results' ? 'summary' : t.state === 'reference' ? 'taking' : t.state; if (t.state === 'taking') t.t0 = now(); }
+else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return err(res, 409, 'node: that is not possible at this step of the test', 'node_refused'); Object.assign(t, { state: 'taking', t0: now(), take: 1, takes: [], playing: undefined }); }
+          else if (a === 'answer') {
+            if (t.state !== 'reference') return err(res, 409, 'node: that is not possible at this step of the test', 'node_refused');
+            t.playing = undefined;
+            const v = String(body.verdict);
+            if (v === 'comfortable') t.refComfortable = true;
+            else if (v === 'quiet' || v === 'loud') { t.sugTx = Math.max(-6, Math.min(6, t.sugTx + (v === 'quiet' ? 1 : -1) * (t.refAnswers === 0 ? 3 : 1.5))); t.refAnswers++; t.refComfortable = false; }
+            else return err(res, 400, 'node: the answer must be comfortable, quiet or loud', 'node_refused');
+          }
+          else if (a === 'undo') {
+            if (t.state !== 'applied' || !t.previous) return err(res, 409, 'node: there is nothing to undo', 'node_refused');
+            const prev = t.previous as Record<string, any>;
+            station.advanced = { ...station.advanced, rxLevelDb: prev.rxLevelDb || undefined, txLevelDb: prev.txLevelDb || undefined, levelTrimDb: prev.levelTrimDb, levelTunedAt: prev.levelTunedAt, rxAgcTargetDb: prev.rxAgcTargetDb || undefined, txAgcTargetDb: prev.txAgcTargetDb || undefined };
+            for (const k of Object.keys(station.advanced)) if (station.advanced[k] === undefined) delete station.advanced[k];
+            t.undone = true; pushNode();
+          }
+          else return err(res, 409, `node: unknown action "${a}"`, 'node_refused');
+          return json(res, 200, tuneStatus());
+        }
+        if (p === '/radio/tune/apply' && m === 'POST') {
+          if (!tune || tune.state !== 'summary') return err(res, 409, 'node: that is not possible at this step of the test', 'node_refused');
+          const sug = (tuneStatus() as Record<string, any>).suggested as Record<string, any>;
+          tune.previous = tuneSettings();
+          const adv: Record<string, any> = { ...station.advanced, rxLevelDb: sug.rxLevelDb || undefined, txLevelDb: sug.txLevelDb || undefined, levelTrimDb: sug.levelTrimDb, levelTunedAt: new Date(now()).toISOString().slice(0, 19) + 'Z' };
+          delete adv.rxAgcTargetDb; delete adv.txAgcTargetDb;
+          for (const k of Object.keys(adv)) if (adv[k] === undefined) delete adv[k];
+          station.advanced = adv; tune.state = 'applied'; audioTuned = true; pushNode();
+          return json(res, 200, tuneStatus());
         }
         if (p === '/radio/autoset' && (m === 'GET' || m === 'POST' || m === 'DELETE')) {
           if (!radioPresent) return err(res, 404, 'this node has no radio', 'no_radio');
@@ -662,6 +847,27 @@ export function mockApi(): Plugin {
           const lim = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 50;
           if (!Number.isInteger(lim) || lim < 1) return err(res, 400, 'limit: a positive whole number is required', 'bad_request');
           return json(res, 200, echoSearch(url.searchParams.get('q') ?? '', Math.min(lim, 200)));
+        }
+        if (p === '/dialplan') {
+          // Like the node: the saved plan with defaults omitted, and the effective numbers. A saved plan without talkTg has 7; 0 is off.
+          if (m === 'PUT') {
+            const unlink = body.unlinkTg ?? 4000, talk = body.talkTg ?? 7;
+            const fields: Record<string, string> = {};
+            if (!Number.isInteger(unlink) || unlink < 1 || unlink > 16777215) fields.unlinkTg = 'Unlink talkgroup is not valid: use a number from 1 to 16777215';
+            if (talk !== 0 && (!Number.isInteger(talk) || talk < 1 || talk > 16777215)) fields.talkTg = 'Talk-through talkgroup is not valid: use a number from 1 to 16777215, or 0 to turn it off';
+            else if (talk !== 0 && talk === unlink) fields.talkTg = `Talk-through talkgroup ${talk} is the unlink talkgroup: use another number`;
+            if (Object.keys(fields).length) return json(res, 400, { error: Object.values(fields)[0], code: 'invalid', fields });
+            dialPlan = { ...body };
+            if (dialPlan.talkTg === 7) delete dialPlan.talkTg;
+            if (dialPlan.unlinkTg === 4000) delete dialPlan.unlinkTg;
+          }
+          if (m === 'GET' || m === 'PUT') {
+            const codes = ['bm', 'tgif', 'dmr', 'ysf', 'nxdn', 'p25', 'm17', 'allstar', 'echolink', 'echotest'];
+            const titles = ['BrandMeister', 'TGIF', 'DMR+', 'YSF', 'NXDN', 'P25', 'M17', 'ASL', 'EchoLink', 'Parrot'];
+            const digits = [0, 0, 0, 5, 5, 5, 5, 6, 6, 0];
+            return json(res, 200, { plan: dialPlan, modeSwitch: dialPlan.modeSwitch !== false, announce: dialPlan.announce !== false, unlinkTg: dialPlan.unlinkTg ?? 4000, talkTg: dialPlan.talkTg ?? 7, stationId: station.dmrId, dmr: station.radio.preset === 'mmdvm', analog: station.radio.preset !== 'mmdvm',
+              modes: codes.map((c, i) => ({ mode: c, title: titles[i], code: dialPlan.codes?.[c] ?? 9001 + i, defaultCode: 9001 + i, digits: digits[i] })) });
+          }
         }
         if (p === '/updates' || p.startsWith('/updates/')) {
           if (p === '/updates' && m === 'GET') return json(res, 200, updInfo());

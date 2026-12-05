@@ -4,10 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,9 +34,9 @@ type Config struct {
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
 	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
-	// that switch modes, dial prefixes and the unlink talkgroup. Empty is the
-	// default plan. Saved dial prefixes and unlink talkgroups of the older
-	// per-mode settings are moved here when the config is loaded.
+	// that switch modes and the unlink talkgroup. Empty is the default plan.
+	// Saved unlink talkgroups of the older per-mode settings are moved here
+	// when the config is loaded; dial prefixes are dropped.
 	DialPlan mode.DialPlan `json:"dialPlan,omitzero"`
 }
 
@@ -44,10 +47,14 @@ type Station struct {
 	// DMRID and NXDNID are the optional station digital IDs (0 = unset).
 	// A DMR, BM, TGIF or P25 mode uses DMRID, and NXDN uses NXDNID, when
 	// its own ID setting is empty.
-	DMRID  uint32      `json:"dmrId,omitempty"`
-	NXDNID uint32      `json:"nxdnId,omitempty"`
-	Radio  RadioConfig `json:"radio"`
-	ID     IDConfig    `json:"id"`
+	DMRID  uint32 `json:"dmrId,omitempty"`
+	NXDNID uint32 `json:"nxdnId,omitempty"`
+	// FallbackID is the source ID a bridged or cross-mode caller with no DMR
+	// ID of their own carries to a DMR radio: "" or "station" (the node's
+	// DMRID) or "zero" (0).
+	FallbackID string      `json:"fallbackId,omitempty"`
+	Radio      RadioConfig `json:"radio"`
+	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
 	// configs only (it seeds the mode's remembered tune); see Tune.
 	Active   *Selection `json:"active,omitempty"`
@@ -110,6 +117,10 @@ func (s Station) legacyTuned() bool {
 
 // Largest station digital IDs: DMR IDs are 24 bits, NXDN unit IDs 16 bits.
 const (
+	// FallbackIDStation and FallbackIDZero are the values of Station.FallbackID.
+	FallbackIDStation = "station"
+	FallbackIDZero    = "zero"
+
 	MaxDMRID  = 0xFFFFFF
 	MaxNXDNID = 0xFFFF
 )
@@ -259,6 +270,22 @@ type Advanced struct {
 	RxAGCTarget float64 `json:"rxAgcTargetDb,omitempty"` // radio to network, dBFS (default -22)
 	TxAGCTarget float64 `json:"txAgcTargetDb,omitempty"` // network to radio, dBFS (default -22)
 	AGCMax      float64 `json:"agcMaxDb,omitempty"`      // dB (default 18)
+	// RxLevelDB (your radio on the network) and TxLevelDB (the network on
+	// your radio) move the AGC target the node picks by mode (see
+	// LevelPath), -6 to 6 dB. A set rxAgcTargetDb or txAgcTargetDb
+	// overrides the pick and its offset.
+	RxLevelDB float64 `json:"rxLevelDb,omitempty"`
+	TxLevelDB float64 `json:"txLevelDb,omitempty"`
+	// LevelTrimDB is the per-codec correction the guided audio test finds
+	// (Audio Tuning): dB added to the radio to network AGC target of the
+	// paths that use the codec (ambe, imbe, codec2, gsm, ulaw), -6 to 6, so
+	// that what is sent after the codec reaches the path's target. Not set
+	// by hand; empty when the test was not run. Ignored in a direction whose
+	// target is set on the Audio tab (rxAgcTargetDb).
+	LevelTrimDB map[string]float64 `json:"levelTrimDb,omitempty"`
+	// LevelTunedAt is when the guided audio test last applied its levels
+	// (RFC 3339); empty when it never did, or after the levels were reset.
+	LevelTunedAt string `json:"levelTunedAt,omitempty"`
 	// RxGainDB (radio to network) and TxGainDB (network to radio) are static
 	// gains, -20 to 20 dB, applied before the AGC.
 	RxGainDB float64 `json:"rxGainDb,omitempty"`
@@ -300,7 +327,7 @@ const (
 	DefaultIDWPM       = 25
 	DefaultIDPitchHz   = 800
 	DefaultIDLevelDb   = -24
-	DefaultAGCTargetDb = -22
+	DefaultAGCTargetDb = -22 // the AGC's own default; the node picks by mode (see LevelPath)
 	DefaultAGCMaxDb    = 18
 	DefaultSquelch     = 4
 
@@ -420,21 +447,22 @@ func (a *Advanced) UnmarshalJSON(b []byte) error {
 	return json.Unmarshal(nb, (*plain)(a))
 }
 
-// AGC returns the AGC parameters of each direction and which AGCs are on:
-// rx is radio to network (RadioAGC), tx network to radio (ModeAGC).
-func (a Advanced) AGC() (rx, tx audio.AGCParams, modeOn, radioOn bool) {
+// AGC returns the AGC parameters of each direction on path and which AGCs
+// are on: rx is radio to network (RadioAGC), tx network to radio (ModeAGC).
+func (a Advanced) AGC(path LevelPath) (rx, tx audio.AGCParams, modeOn, radioOn bool) {
+	return a.AGCFor(path, "")
+}
+
+// AGCFor is AGC for the path of a mode that uses codec ("" for none): the
+// radio to network target also takes the codec's level trim.
+func (a Advanced) AGCFor(path LevelPath, codec string) (rx, tx audio.AGCParams, modeOn, radioOn bool) {
 	max := a.AGCMax
 	if max == 0 {
 		max = DefaultAGCMaxDb
 	}
-	target := func(v float64) float64 {
-		if v == 0 {
-			return DefaultAGCTargetDb
-		}
-		return v
-	}
-	rx = audio.AGCParams{TargetDb: target(a.RxAGCTarget), MaxGainDb: max}.Clamp()
-	tx = audio.AGCParams{TargetDb: target(a.TxAGCTarget), MaxGainDb: max}.Clamp()
+	l := a.LevelsFor(path, codec)
+	rx = audio.AGCParams{TargetDb: l.RxTargetDb, MaxGainDb: max}.Clamp()
+	tx = audio.AGCParams{TargetDb: l.TxTargetDb, MaxGainDb: max}.Clamp()
 	return rx, tx, on(a.ModeAGC, true), on(a.RadioAGC, true)
 }
 
@@ -543,6 +571,7 @@ func (c *Config) Normalize() {
 		r.MMDVM.LegacySlot1, r.MMDVM.LegacySlot2 = nil, nil
 	}
 	c.Station.Display.normalize()
+	c.Station.Advanced.normalizeTrim()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
 	// an older nodespot can still load the file.
 	r.SA818Port = sa818.NormalizePortChoice(r.SA818Port)
@@ -558,8 +587,8 @@ func (c *Config) Normalize() {
 			c.Modes[nk] = s
 		}
 	}
-	// The per-mode DMR dial prefix and unlink talkgroup of earlier builds are
-	// node-wide now: carried over once, so nothing changes on the air.
+	// The per-mode DMR unlink talkgroup of earlier builds is (the dial prefix is dropped)
+	// node-wide now: carried over once.
 	c.DialPlan.MigrateLegacy(c.Modes)
 	c.DialPlan = c.DialPlan.Compact()
 }
@@ -573,6 +602,9 @@ func (c *Config) Validate() error {
 	}
 	if st.DMRID > MaxDMRID {
 		errs = append(errs, fmt.Errorf("station DMR ID %d must be 1 to %d", st.DMRID, MaxDMRID))
+	}
+	if st.FallbackID != "" && st.FallbackID != FallbackIDStation && st.FallbackID != FallbackIDZero {
+		errs = append(errs, fmt.Errorf("station ID for callers without a DMR ID %q must be %q or %q", st.FallbackID, FallbackIDStation, FallbackIDZero))
 	}
 	if st.NXDNID > MaxNXDNID {
 		errs = append(errs, fmt.Errorf("station NXDN ID %d must be 1 to %d", st.NXDNID, MaxNXDNID))
@@ -635,6 +667,25 @@ func (c *Config) Validate() error {
 	for name, v := range map[string]float64{"radio to network": a.RxAGCTarget, "network to radio": a.TxAGCTarget} {
 		if v != 0 && (math.IsNaN(v) || v < audio.MinTargetDb || v > audio.MaxTargetDb) {
 			errs = append(errs, fmt.Errorf("AGC: %s target must be %d to %d dBFS", name, audio.MinTargetDb, audio.MaxTargetDb))
+		}
+	}
+	for name, v := range map[string]float64{"your radio on the network": a.RxLevelDB, "the network on your radio": a.TxLevelDB} {
+		if math.IsNaN(v) || v < -MaxLevelOffsetDb || v > MaxLevelOffsetDb {
+			errs = append(errs, fmt.Errorf("audio: level of %s must be -%d to %d dB", name, MaxLevelOffsetDb, MaxLevelOffsetDb))
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(a.LevelTrimDB)) {
+		v := a.LevelTrimDB[k]
+		switch {
+		case !slices.Contains(TrimCodecs, k):
+			errs = append(errs, fmt.Errorf("audio: level trim for %q: the codec must be one of %s", k, strings.Join(TrimCodecs, ", ")))
+		case math.IsNaN(v) || v < -MaxTrimDb || v > MaxTrimDb:
+			errs = append(errs, fmt.Errorf("audio: level trim for %s must be -%d to %d dB", k, MaxTrimDb, MaxTrimDb))
+		}
+	}
+	if a.LevelTunedAt != "" {
+		if _, err := time.Parse(time.RFC3339, a.LevelTunedAt); err != nil {
+			errs = append(errs, errors.New("audio: levelTunedAt must be a time in RFC 3339 format"))
 		}
 	}
 	if a.AGCMax < 0 || a.AGCMax > audio.MaxGainLimitDb {
@@ -717,6 +768,12 @@ func LoadConfig(path string) (*Config, error) {
 	}
 	if c.Modes == nil {
 		c.Modes = map[string]mode.Settings{}
+	}
+	if c.DialPlan.TalkTG == nil && c.DialPlan.UnlinkTG == mode.DefaultTalkTG {
+		// A plan saved before talk-through existed: its unlink talkgroup
+		// is the new default talk-through one, so talk-through stays off.
+		c.DialPlan.TalkTG = ptrTo(uint32(0))
+		slog.Info("dial plan: the unlink talkgroup is "+strconv.Itoa(mode.DefaultTalkTG)+", so talk-through is off (set a talk-through talkgroup in the dial plan to turn it on)", "unlinkTg", c.DialPlan.UnlinkTG)
 	}
 	c.Normalize()
 	if err := c.Validate(); err != nil {

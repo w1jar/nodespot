@@ -74,6 +74,26 @@ func TestRxSummaryAGCOff(t *testing.T) {
 		t.Errorf("summary %+v", s)
 	}
 	near(t, "out == speech", s.OutDb, s.SpeechDb, 0.01)
+	near(t, "p56 out == p56", s.P56OutDb, s.P56Db, 0.01)
+}
+
+// The after-AGC P.56 level follows the AGC: a quiet input is lifted toward
+// the target, so it reads higher than the input's own.
+func TestRxSummaryP56Out(t *testing.T) {
+	acc, p := runRx(400, 0.03, true) // 8 s, RMS about -34 dBFS
+	s, ok := acc.Summary(time.Time{})
+	if !ok {
+		t.Fatal("no summary")
+	}
+	if s.P56OutDb <= s.P56Db+5 {
+		t.Errorf("after the AGC %.1f dBov, before %.1f: not lifted", s.P56OutDb, s.P56Db)
+	}
+	near(t, "p56 out near the target", s.P56OutDb, p.TargetDb-1, 4)
+	acc.Reset()
+	acc.Add(&Frame{}, &Frame{}, 0, 0, false)
+	if _, ok := acc.Summary(time.Time{}); ok {
+		t.Error("silence has no summary")
+	}
 }
 
 func TestRxSummaryKerchunkAndSilence(t *testing.T) {

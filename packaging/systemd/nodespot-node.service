@@ -25,6 +25,10 @@ RuntimeDirectory=nodespot-node
 RuntimeDirectoryMode=0750
 # node.json and sa818.json are written here (0600, owned by nodespot-node).
 ReadWritePaths=/etc/nodespot
+# The call recordings of the level review (off by default), the node's own
+# state. systemd creates it owned by nodespot-node, mode 0700.
+StateDirectory=nodespot-node
+StateDirectoryMode=0700
 UMask=0007
 Nice=-5
 NoNewPrivileges=yes

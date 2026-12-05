@@ -28,7 +28,11 @@
 //     short with the radio's AbortSlot when it has one (the queued frames
 //     are dropped and the call ends at once), otherwise ended behind its
 //     queued frames; a call still prebuffering is dropped.
-//   - Frame timeout: a call with no frame for FrameTimeout ends.
+//   - Frame timeout: an RF call with no frame for FrameTimeout ends. A
+//     network call is given NetFrameTimeout, as internet links pause longer
+//     (the radio is fed silence meanwhile). A network call that ends that way
+//     is remembered: if its voice resumes while the slot still hangs for it,
+//     it goes back on the air with the same header.
 //   - Loop guard: a network call whose source ID is that of the slot's RF
 //     call that ended within LoopGuard is dropped, and so is an RF call
 //     whose source ID is that of the network call the slot sent to RF
@@ -44,6 +48,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"strconv"
 	"sync"
 	"time"
@@ -62,9 +67,12 @@ const (
 	DefaultHang         = 500 * time.Millisecond // advanced.hangMs
 	DefaultTXTimeout    = 180 * time.Second      // advanced.txTimeoutS
 	DefaultFrameTimeout = 300 * time.Millisecond // the DV DefaultTxTimeout
-	DefaultLoopGuard    = 2 * time.Second
-	DefaultPrebuffer    = 3 // AMBE frames, one burst
-	DefaultSimplexSlot  = 2
+	// DefaultNetFrameTimeout is how long a network call may pause before it
+	// ends on the air: internet links stall longer than DefaultFrameTimeout.
+	DefaultNetFrameTimeout = 1500 * time.Millisecond
+	DefaultLoopGuard       = 2 * time.Second
+	DefaultPrebuffer       = 3 // AMBE frames, one burst
+	DefaultSimplexSlot     = 2
 )
 
 // Errors.
@@ -80,7 +88,10 @@ type Config struct {
 	Hang         time.Duration
 	TXTimeout    time.Duration
 	FrameTimeout time.Duration
-	LoopGuard    time.Duration
+	// NetFrameTimeout ends a network call with no frame for this long
+	// (default 1.5 s); FrameTimeout applies to RF calls.
+	NetFrameTimeout time.Duration
+	LoopGuard       time.Duration
 	// Prebuffer is how many network frames are held before the radio
 	// starts transmitting a network call.
 	Prebuffer int
@@ -111,6 +122,7 @@ func (c *Config) defaults() {
 	def(&c.Hang, DefaultHang)
 	def(&c.TXTimeout, DefaultTXTimeout)
 	def(&c.FrameTimeout, DefaultFrameTimeout)
+	def(&c.NetFrameTimeout, DefaultNetFrameTimeout)
 	def(&c.LoopGuard, DefaultLoopGuard)
 	def(&c.Tick, audio.FrameDuration)
 	if c.Prebuffer <= 0 {
@@ -154,6 +166,7 @@ type SlotStatus struct {
 	Loops    uint64 `json:"loops"`    // calls dropped by the loop guard
 	Timeouts uint64 `json:"timeouts"` // calls cut by the TX timeout
 	Filled   uint64 `json:"filled"`   // silence frames sent for missing network frames
+	Stalls   uint64 `json:"stalls"`   // network calls ended on the air because no frame arrived for NetFrameTimeout
 	Errors   uint64 `json:"errors"`   // radio or mode calls that failed
 	// NoMode counts RF calls heard while no mode is linked to the slot:
 	// shown when no mode is selected, dropped when the selected mode cannot
@@ -199,6 +212,9 @@ type slot struct {
 	rfCut   bool // TX timeout: the rest is dropped
 	rfGone  uint64
 	rfBare  bool // no mode is selected: the call is shown, not passed on
+	// rfGain shifts the level of the RF call's AMBE+2 frames on their way to
+	// the mode by the fixed outgoing level (see SetOutLevel); nil: unchanged.
+	rfGain *dmr.GainAdjuster
 
 	// Network call.
 	netCall  uint64 // the mode's call id
@@ -206,15 +222,43 @@ type slot struct {
 	netStart time.Time
 	netLast  time.Time
 	netCut   bool // TX timeout: held until the network call ends
-	pre      [][]byte
-	foreign  uint64 // network frames of the wrong codec this call
-	txCall   uint64 // our call id on the radio
-	txStart  time.Time
-	txFrames int
+	// netStalled is set when the network call ended on the air for lack of
+	// frames (netCall and netHdr are kept): a late voice frame of the same
+	// call puts it back on the air while the slot still hangs for it.
+	netStalled bool
+	pre        []qframe
+	foreign    uint64 // network frames of the wrong codec this call
+	txCall     uint64 // our call id on the radio
+	txStart    time.Time
+	txFrames   int
 
 	// annCall is the id of the node's own announcement on the air (see
 	// Announce), 0 when none: the slot is its until it ends.
 	annCall uint64
+
+	// netTapOn is set for a network call whose frames are copied to the
+	// net tap (see SetNetTap).
+	netTapOn bool
+	// fol is the follower and limiter of a network call that SetLevelFollow
+	// levels (nil for any other call), gm its gain index meter, folDone whether
+	// Done was told, heldFor how long the call was held.
+	fol     *Follower
+	gm      *dmr.GainMeter
+	folDone bool
+	heldFor time.Duration
+	// spoke is set once a followed call has had its first speech frame: its
+	// frames before it (the leading silence) are dropped, and the radio is not
+	// keyed until it (the speech gate, see SetLevelFollow). A call that is not
+	// followed, or resumed after a stall, is not gated.
+	spoke bool
+	// hold is set for a network call the leveler holds (see SetLevelFollow):
+	// from its first speech frame (holdStart; zero before it) the call is held
+	// (holding), its frames queued in pre, until the leveler decides.
+	hold      bool
+	holdStart time.Time
+	// aired is set once the call's transmission was started on the radio (the
+	// "no audio" report is for a call that never was).
+	aired bool
 
 	// Loop guard.
 	lastRFSrc  uint32
@@ -248,6 +292,21 @@ type Endpoint struct {
 	onTalk       func(mode.Event)
 	// modeSwitch sees the header of every RF call first (see SetModeSwitch).
 	modeSwitch func(network.CallHeader) bool
+	// tap sees a copy of the RF voice frames (see SetTap).
+	tap func(TapEvent)
+	// outDb is the outgoing level of the radio's own calls (see SetOutLevel).
+	outDb float64
+	// netTap sees a copy of the DMR network's frames to the radio (see
+	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
+	netTap   func(NetTapEvent)
+	radioSrc uint32
+	// radioCall is the StationCall of the radio's last RF call's callsign
+	// ("" when none yet), the radioSrc of YSF.
+	radioCall string
+	// levelFollow levels the other tapped network calls (see SetLevelFollow).
+	levelFollow *LevelFollow
+	// air reports when the network calls are on the air (see SetAirHandler).
+	air airState
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -334,6 +393,7 @@ func New(r radio.DigitalRadio, cfg Config) *Endpoint {
 		s.state, s.since = StateIdle, now
 		s.st.Slot = s.n
 	}
+	e.initAir()
 	return e
 }
 
@@ -687,6 +747,13 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 	s.state, s.since = StateRF, now
 	s.rfCall, s.rfHdr, s.rfStart, s.rfLast = h.Call, h, now, now
 	s.rfCut = false
+	s.netStalled = false
+	if src != 0 {
+		e.radioSrc = src
+	}
+	if c := StationCall(h.Src); c != "" {
+		e.radioCall = c
+	}
 	if s.m == nil {
 		// No mode is selected: show the talker, send nothing.
 		s.rfNet, s.rfBare = false, true
@@ -701,6 +768,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		return
 	}
 	s.rfNet = true
+	s.rfGain = e.outShift(s.m)
 	hh := h
 	hh.Slot = s.n
 	if err := s.m.SendHeader(hh); errors.Is(err, mode.ErrCallConsumed) {
@@ -731,10 +799,20 @@ func (e *Endpoint) rfVoice(s *slot, f network.VoiceFrame, now time.Time) {
 		}
 		return
 	}
+	if e.tap != nil && len(f.Data) == dmr.AMBELen {
+		ev := TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID}
+		copy(ev.Frame[:], f.Data)
+		e.tap(ev)
+	}
 	if s.m == nil {
 		return
 	}
 	f.Codec = e.cfg.Codec
+	if s.rfGain != nil && len(f.Data) == dmr.AMBELen {
+		// The tap above has already seen the frame as the radio sent it. The
+		// frame is copied: its bytes are the caller's.
+		f.Data = e.shiftOut(s.rfGain, f.Data)
+	}
 	if err := s.m.SendFrame(f); err != nil {
 		s.st.Errors++
 	}
@@ -751,6 +829,9 @@ func (e *Endpoint) endRF(s *slot, now time.Time, hang bool) {
 	if s.rfBare {
 		s.rfBare = false
 		e.bareTalk(s, false, now)
+	}
+	if e.tap != nil {
+		e.tap(TapEvent{Slot: s.n, Call: s.rfCall, SrcID: s.rfHdr.SrcID, End: true})
 	}
 	s.lastRFSrc, s.lastRFEnd = s.rfHdr.SrcID, now
 	s.rfGone = s.rfCall
@@ -782,6 +863,9 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 	case mode.FrameHeader:
 		e.netHeader(s, ev.Call, ev.Header, now)
 	case mode.FrameVoice:
+		if s.netStalled && s.netCall == ev.Call && s.state == StateHang && !s.hangRF && s.annCall == 0 && !e.cfg.ReceiveOnly {
+			e.resumeNet(s, now)
+		}
 		if s.netCall != ev.Call || (s.state != StatePending && s.state != StateNet) {
 			return
 		}
@@ -791,6 +875,7 @@ func (e *Endpoint) onNet(i int, from <-chan mode.FrameEvent, ev mode.FrameEvent)
 		if s.netCall != ev.Call {
 			return
 		}
+		s.netStalled = false
 		switch s.state {
 		case StatePending, StateNet:
 			e.endNet(s, now, true)
@@ -812,10 +897,12 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	case s.state != StateIdle && s.state != StateHang, s.annCall != 0:
 		s.st.Busy++
 		e.log.Info("rf: network call busy", "slot", s.n, "state", s.state, "src", src)
+		e.airSkip(s, h, now)
 		return
 	case src != 0 && src == s.lastRFSrc && now.Sub(s.lastRFEnd) < e.cfg.LoopGuard && !loopExempt(s.m) && !h.LoopExempt:
 		s.st.Loops++
 		e.log.Info("rf: dropped a network call from the RF talker", "slot", s.n, "src", src)
+		e.airSkip(s, h, now)
 		return
 	}
 	s.holdUntil = time.Time{}
@@ -826,7 +913,26 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	}
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
-	s.netCut, s.pre, s.txCall, s.txFrames, s.foreign = false, nil, 0, 0, 0
+	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
+	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
+	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
+	s.fol, s.gm, s.folDone = nil, nil, false
+	// A call of another station is followed: it starts at its remembered
+	// correction, or, a new station, is held off the air until its level is
+	// known from decoded audio. A Bridge call (leveled by SetLeveler) has no
+	// talker and is never followed.
+	if s.netTapOn && e.levelFollow != nil && e.levelFollow.Begin != nil && e.cfg.Codec == network.CodecAMBE &&
+		!e.radioHeardBack(s.m, h) {
+		b := e.levelFollow.Begin(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG})
+		if b.Follow {
+			s.fol, s.gm = NewFollower(b.Params), &dmr.GainMeter{}
+			if b.Known && !math.IsNaN(b.Db) && !math.IsInf(b.Db, 0) {
+				s.fol.Start(b.Db)
+			} else {
+				s.hold = b.Hold
+			}
+		}
+	}
 	e.snap(s)
 }
 
@@ -859,14 +965,44 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	if len(data) != frameLen(e.cfg.Codec) {
 		return
 	}
+	q := qframe{d: data, lv: math.NaN()}
+	if s.netTapOn && !s.netCut && e.netTap != nil {
+		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
+			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m, s.netHdr)}
+		copy(ev.Frame[:], data)
+		e.netTap(ev)
+		if s.fol != nil {
+			q = e.followFrame(s, data)
+		}
+	}
+	q.at = now
 	switch s.state {
 	case StatePending:
 		if s.netCut {
 			return
 		}
-		s.pre = append(s.pre, data)
-		// While held, all frames stay buffered (not capped) and go out
-		// together when the hold ends.
+		if s.fol != nil && !s.spoke {
+			// The speech gate: a followed call's leading silence (key-up,
+			// breath, frames below the speech floor) is dropped, and the radio
+			// is not keyed until the first speech frame. A new station's hold
+			// starts on that frame too.
+			if !q.speech {
+				return
+			}
+			s.spoke = true
+			if s.hold {
+				s.holdStart = now
+			}
+		}
+		s.pre = append(s.pre, q)
+		if s.holding() {
+			// A new station: its speech is held, all of it queued in order with
+			// nothing on the air, until the leveler decides (or gives up).
+			e.holdCheck(s, now, false)
+			if s.holding() {
+				return
+			}
+		}
 		if len(s.pre) >= e.cfg.Prebuffer && !now.Before(s.holdUntil) {
 			e.startNetTX(s, now)
 		}
@@ -881,8 +1017,25 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			e.stopTX(s, false)
 			return
 		}
-		e.write(s, data)
+		e.write(s, q)
 	}
+}
+
+// resumeNet puts a network call that ended on a stall back on the air: it
+// restarts as a pending call with the same header, so the prebuffer and
+// StartTX happen as for a new call. The net tap stays off for the rest of the
+// call (netTapEnd already ran); the correction the call has (s.fol) is kept.
+func (e *Endpoint) resumeNet(s *slot, now time.Time) {
+	gap := now.Sub(s.netLast).Round(time.Millisecond)
+	e.log.Info("rf: network call resumed after a stall", "slot", s.n, "src", s.netHdr.SrcID, "gap", gap)
+	s.netStalled = false
+	s.holdUntil = time.Time{}
+	s.state, s.since = StatePending, now
+	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
+	// A resumed call is never held again, and not gated: its frames are no
+	// longer read (the tap is off).
+	s.hold, s.spoke = false, true
+	e.snap(s)
 }
 
 // startNetTX puts the pending network call on the air with its prebuffer.
@@ -901,26 +1054,42 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		s.txCall = 0
 		s.state, s.since = StatePending, now
 		s.netCut = true
+		e.airSkip(s, s.netHdr, now)
+		s.aired = true // reported
 		return
 	}
 	s.state, s.since = StateNet, now
 	s.txStart, s.txFrames = now, 0
-	for _, d := range s.pre {
-		e.write(s, d)
+	s.aired = true
+	e.airStart(s, now)
+	// The radio paces a long queue (a held call) onto the air at the
+	// real-time rate.
+	for _, f := range s.pre {
+		e.write(s, f)
 	}
 	s.pre = nil
 	e.snap(s)
 }
 
-func (e *Endpoint) write(s *slot, data []byte) {
+// write sends one frame of the network call to the radio with the gain the
+// call carries now: the follower's and limiter's for a followed call, else 0.
+func (e *Endpoint) write(s *slot, q qframe) {
 	s.txFrames++
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: data}); err != nil {
+	var gain float64
+	if s.fol != nil {
+		gain = s.fol.Frame(q.lv, q.speech)
+	}
+	// Only a followed call's measured frames say whether they carry speech:
+	// the radio may drop the silent ones still queued at the call's end.
+	silent := s.fol != nil && q.read && !q.speech
+	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: q.d, GainDb: gain, At: q.at, Silent: silent}); err != nil {
 		s.st.Errors++
 	}
 }
 
 // endNet ends the slot's network call on the radio.
 func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
+	tapped := s.state == StatePending || s.state == StateNet
 	switch s.state {
 	case StatePending:
 		// A call shorter than the prebuffer still goes out when it ended
@@ -928,19 +1097,36 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 		// not start on the air now. A call that ends while still held for
 		// the RF hang also goes out now: the hang is nearly over.
 		if hang && len(s.pre) > 0 && !s.netCut {
+			// Held for the leveler: decide with what is there, and play.
+			e.holdCheck(s, now, true)
 			e.startNetTX(s, now)
 		}
 	case StateNet:
 	default:
 		return
 	}
+	if tapped {
+		// After the last frame is written: the tap's end carries what the
+		// follower did.
+		e.netTapEnd(s)
+	}
 	if s.state == StateNet && !s.netCut {
 		e.stopTX(s, !hang)
+	}
+	if !s.aired {
+		if s.fol != nil && !s.spoke && hang {
+			// A followed call with no speech never keys the radio.
+			e.log.Info("rf: network call had no audio, not sent to the radio", "slot", s.n, "src", s.netHdr.SrcID)
+			e.airEmit(AirEvent{Kind: AirSilent, Slot: s.n, Mode: s.modeName(), Hdr: s.netHdr, At: now})
+		} else {
+			e.airSkip(s, s.netHdr, now)
+		}
 	}
 	if !loopExempt(s.m) && !s.netHdr.LoopExempt {
 		s.lastNetSrc, s.lastNetEnd = s.netHdr.SrcID, now
 	}
 	s.pre, s.txCall = nil, 0
+	s.hold, s.aired = false, true // reported once
 	e.toHang(s, now, false, hang)
 }
 
@@ -961,11 +1147,17 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 	if err != nil {
 		s.st.Errors++
 	}
+	e.airStop(s, e.cfg.Now())
 }
 
 // dropNet forgets the pending network call: its frames are ignored.
 func (e *Endpoint) dropNet(s *slot) {
+	e.netTapEnd(s)
+	if !s.aired {
+		e.airSkip(s, s.netHdr, e.cfg.Now())
+	}
 	s.holdUntil = time.Time{}
+	s.hold, s.aired = false, true
 	s.pre = nil
 	s.txCall = 0
 	s.state = StateIdle
@@ -983,12 +1175,27 @@ func (e *Endpoint) housekeeping() {
 				e.endRF(s, now, true)
 			}
 		case StatePending, StateNet:
-			if now.Sub(s.netLast) > e.cfg.FrameTimeout {
+			if now.Sub(s.netLast) > e.cfg.NetFrameTimeout {
+				stalled := !s.netCut
 				e.endNet(s, now, true)
-				s.netCall = 0
+				if stalled {
+					// Keep netCall and netHdr: the call may resume.
+					s.netStalled = true
+					s.st.Stalls++
+					e.log.Info("rf: network call stalled, ended on the air", "slot", s.n, "src", s.netHdr.SrcID, "gap", now.Sub(s.netLast).Round(time.Millisecond))
+				} else {
+					s.netCall = 0
+				}
 				break
 			}
-			if s.state == StatePending && !s.netCut && !s.holdUntil.IsZero() &&
+			released := false
+			if s.state == StatePending && !s.netCut && s.holding() {
+				// Polled here too, so a held call whose frames paused is
+				// released as soon as the leveler decides.
+				e.holdCheck(s, now, false)
+				released = !s.hold
+			}
+			if s.state == StatePending && !s.netCut && !s.holding() && (released || !s.holdUntil.IsZero()) &&
 				!now.Before(s.holdUntil) && len(s.pre) >= e.cfg.Prebuffer {
 				e.startNetTX(s, now)
 			}
@@ -997,6 +1204,7 @@ func (e *Endpoint) housekeeping() {
 			}
 		case StateHang:
 			if !now.Before(s.until) && s.annCall == 0 {
+				s.netStalled = false
 				s.state, s.since = StateIdle, now
 			}
 		}
@@ -1007,17 +1215,24 @@ func (e *Endpoint) housekeeping() {
 }
 
 // fill sends silence when the network has fallen behind the air by more
-// than the prebuffer, so the radio does not run dry mid-call.
+// than the prebuffer, so the radio does not run dry mid-call. Every frame
+// written counts in txFrames, so a call released from a hold (its whole
+// queue written at once, see startNetTX) gets no fill until the network
+// falls behind that queue: the call plays later by the hold time.
 func (e *Endpoint) fill(s *slot, now time.Time) {
 	due := int(now.Sub(s.txStart)/audio.FrameDuration) + 1
 	for s.txFrames+e.cfg.Prebuffer < due {
-		silence := dmr.SilenceAMBE[:]
-		if e.cfg.Codec == network.CodecIMBE {
-			silence = p25.IMBESilence[:]
-		}
-		e.write(s, silence)
+		e.write(s, qframe{d: e.silence(), lv: math.NaN()})
 		s.st.Filled++
 	}
+}
+
+// silence is the codec's silence frame.
+func (e *Endpoint) silence() []byte {
+	if e.cfg.Codec == network.CodecIMBE {
+		return p25.IMBESilence[:]
+	}
+	return dmr.SilenceAMBE[:]
 }
 
 // LoopGuardExempt is implemented by a frame mode whose network calls are

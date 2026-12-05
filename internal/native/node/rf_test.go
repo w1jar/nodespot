@@ -235,7 +235,7 @@ func TestAdvancedTimersReachModem(t *testing.T) {
 func TestBridgeLevelsFromParams(t *testing.T) {
 	c := &Config{}
 	c.Station.Advanced = Advanced{RxAGCTarget: -30, TxAGCTarget: -25, AGCMax: 12, RxGainDB: 2, TxGainDB: -3, ModeAGC: bp(false)}
-	l := bridgeLevels(paramsFor(c, false))
+	l := bridgeLevels(paramsFor(c, false), PathVocoder, "")
 	if l.ToRadioAGC || !l.FromRadioAGC || l.ToRadioParams.TargetDb != -25 || l.FromRadioParams.TargetDb != -30 ||
 		l.ToRadioParams.MaxGainDb != 12 || l.ToRadioGainDb != -3 || l.FromRadioGainDb != 2 {
 		t.Errorf("levels %+v", l)

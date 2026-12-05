@@ -21,6 +21,8 @@ export interface HeardItem {
   count?: number;
   /** "via RF" when the call came in over the radio (the MMDVM hat), "local radio" for a station on an analog radio; '' for a network call. */
   via: string;
+  /** A network call with no speech, never sent to the radio: the row says "no audio". */
+  noAudio?: boolean;
   /** The caller's name and place for the muted second line under the callsign ("Pat Example · Springfield, XX"); '' when not known. */
   person: string;
   /** Tooltip for the row. */
@@ -63,6 +65,7 @@ export function heardItems(heard: Heard[] | undefined, slotsOf: SlotsOf = () => 
       at: parseAt(h.end || h.start),
       start: parseAt(h.start),
       via: viaTag(h.via),
+      ...(h.noAudio ? { noAudio: true } : {}),
       person: personLine(h.name, h.place),
       title: h.id ? `ID ${h.id}` : undefined,
       qrz: lookupCall(call),
@@ -84,6 +87,7 @@ export function callItems(recent: NowCall[] | undefined, slotsOf: SlotsOf = () =
       at: parseAt(c.end || c.start),
       start: parseAt(c.start),
       via: viaTag(c.via),
+      ...(c.noAudio ? { noAudio: true } : {}),
       person: c.kind === 'allstar' ? (c.desc ?? '').trim() : personLine(c.first || c.name, placeText(c)),
       title: (c.targetName ?? '').trim() || undefined,
       qrz: lookupCall(call),
@@ -105,7 +109,11 @@ export function dedupeHeard(rows: HeardItem[]): HeardItem[] {
     const t = r.start || r.at;
     const i = t ? out.findIndex((o) => o.mode === r.mode && o.target === r.target && Math.abs((o.start || o.at) - t) <= SAME_TX_MS) : -1;
     if (i < 0) out.push(r);
-    else if (richness(r) > richness(out[i])) out[i] = r;
+    else {
+      const noAudio = r.noAudio || out[i].noAudio;
+      if (richness(r) > richness(out[i])) out[i] = r;
+      if (noAudio) out[i] = { ...out[i], noAudio: true };
+    }
   }
   return out;
 }
@@ -115,7 +123,7 @@ export function collapseHeard(rows: HeardItem[]): HeardItem[] {
   const out: HeardItem[] = [];
   for (const r of rows) {
     const p = out[out.length - 1];
-    if (p && p.mode === r.mode && p.target === r.target && p.call === r.call) p.count = (p.count ?? 1) + 1;
+    if (p && p.mode === r.mode && p.target === r.target && p.call === r.call && !p.noAudio === !r.noAudio) p.count = (p.count ?? 1) + 1;
     else out.push({ ...r });
   }
   return out;

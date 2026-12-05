@@ -32,6 +32,8 @@ export const MOVED: Readonly<Record<string, string>> = {
   '/digital': route(OLD_IDS['dv-engine']),
   '/backup': route(OLD_IDS['backup']),
   '/system': route(OLD_IDS['overview']),
+  // The Audio Tuning tab was merged into the Audio tab.
+  '/settings/station/audio-tuning': route(OLD_IDS['audio-levels']),
   ...Object.fromEntries(['overview', 'updates', 'network', 'wifi', 'web-port', 'terminal', 'logs', 'diagnostics', 'audit'].map((id) => ['/system/' + id, route(OLD_IDS[id])])),
   ...Object.fromEntries(Object.entries(OLD_IDS).map(([id, to]) => ['/settings/' + id, route(to)])),
 };

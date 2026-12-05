@@ -3,7 +3,7 @@
   // pinned favorites, schedules and one Last heard list across all modes.
   import { api } from '../lib/api';
   import { app, clock, refreshNode } from '../lib/store.svelte';
-  import { TUNE_HREF, showTuneBanner } from '../lib/tuning';
+import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
   import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
@@ -17,6 +17,7 @@
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import LastHeardTable from './LastHeardTable.svelte';
   import SchedulesCard from './SchedulesCard.svelte';
+  import HatHint from './HatHint.svelte';
   import Footer from './Footer.svelte';
   import RadioTower from '@lucide/svelte/icons/radio-tower';
   import Mic from '@lucide/svelte/icons/mic';
@@ -55,6 +56,13 @@
     if (busy) return;
     busy = 'tune';
     try { await api.dismissTuning(); await refreshNode(); } catch (e) { toastError(e); } finally { busy = ''; }
+  }
+
+  const tuneRunning = $derived(showTuneRunning(node));
+  async function cancelTune() {
+    if (busy) return;
+    busy = 'tunecancel';
+    try { await api.tuneCancel(); await refreshNode(); } catch (e) { toastError(e); } finally { busy = ''; }
   }
 
   let busy = $state('');
@@ -115,6 +123,16 @@
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
     <SchedulesCard />
+    {#if tuneRunning}
+      <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm" aria-label="Guided audio test" role="status" data-testid="tune-running">
+        <SlidersHorizontal size={15} class="shrink-0 text-warn" aria-hidden="true" />
+        <p class="min-w-0 flex-1 basis-48">{TUNE_RUNNING_TEXT}</p>
+        <div class="flex shrink-0 items-center gap-2">
+          <a class="btn btn-sm" href={TUNE_HREF} data-testid="tune-running-open">Open</a>
+          <button type="button" class="btn btn-primary btn-sm" disabled={!!busy} data-testid="tune-running-cancel" onclick={cancelTune}>{busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>
+        </div>
+      </section>
+    {/if}
     {#if tuneBanner}
       <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm" aria-label="Tune your audio" data-testid="tune-banner">
         <SlidersHorizontal size={15} class="shrink-0 text-warn" aria-hidden="true" />
@@ -125,6 +143,7 @@
         </div>
       </section>
     {/if}
+    <HatHint />
     {#if alerts.length}
       <section class="space-y-1" aria-label="Alerts" data-testid="alerts">
         {#each alerts as a (a.key)}

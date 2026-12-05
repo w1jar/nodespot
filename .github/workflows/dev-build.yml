@@ -107,16 +107,16 @@ jobs:
         run: |
           echo "::error::run this workflow on a branch; tags are released by release.yml"
           exit 1
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: false
       # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale).
       - name: Go build and module cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: |
             ~/.cache/go-build
@@ -125,7 +125,7 @@ jobs:
           restore-keys: |
             go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
             go-${{ runner.os }}-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -133,7 +133,7 @@ jobs:
       - run: go vet ./... && go test -race ./...
       - name: Build web and debs
         run: make debs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: debs
           path: dist/*.deb
@@ -151,13 +151,13 @@ jobs:
       group: publish-apt
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: code
           fetch-depth: 0
       - name: Download the debs of the CI run
         if: needs.find.outputs.need_build != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           run-id: ${{ needs.find.outputs.run_id }}
           github-token: ${{ github.token }}
@@ -165,7 +165,7 @@ jobs:
           path: debs
       - name: Download the debs built here
         if: needs.find.outputs.need_build == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: debs
           path: debs

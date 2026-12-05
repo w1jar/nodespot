@@ -1,10 +1,13 @@
 package node
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -101,6 +104,9 @@ func TestValidate(t *testing.T) {
 		}, want: "node"},
 		{name: "dmr id max", mod: func(c *Config) { c.Station.DMRID = 16777215 }},
 		{name: "dmr id", mod: func(c *Config) { c.Station.DMRID = 16777216 }, want: "DMR ID"},
+		{name: "fallback id station", mod: func(c *Config) { c.Station.FallbackID = "station" }},
+		{name: "fallback id zero", mod: func(c *Config) { c.Station.FallbackID = "zero" }},
+		{name: "fallback id bad", mod: func(c *Config) { c.Station.FallbackID = "none" }, want: "without a DMR ID"},
 		{name: "nxdn id max", mod: func(c *Config) { c.Station.NXDNID = 65535 }},
 		{name: "nxdn id", mod: func(c *Config) { c.Station.NXDNID = 65536 }, want: "NXDN ID"},
 		{name: "mode without id", mod: func(c *Config) {
@@ -217,10 +223,14 @@ func TestDefaults(t *testing.T) {
 	if p.id.on {
 		t.Fatal("ID on with no callsign")
 	}
+	// With no mode: the analog radio to network target, -25 to the radio.
 	for _, a := range []audio.AGCParams{p.rxAGC, p.txAGC} {
-		if a.TargetDb != DefaultAGCTargetDb || a.MaxGainDb != DefaultAGCMaxDb {
+		if a.MaxGainDb != DefaultAGCMaxDb {
 			t.Fatalf("AGC = %+v", a)
 		}
+	}
+	if p.rxAGC.TargetDb != TargetAnalogDb || p.txAGC.TargetDb != TargetToRadioDb {
+		t.Fatalf("targets rx %+v tx %+v", p.rxAGC, p.txAGC)
 	}
 	// Each direction has its own target; the maximum gain is shared.
 	c.Station.Advanced = Advanced{RxAGCTarget: -30, TxAGCTarget: -12, AGCMax: 10, RadioAGC: bp(false)}
@@ -483,8 +493,41 @@ func TestFlatDefault(t *testing.T) {
 
 // Both AGCs are on by default.
 func TestAGCDefaultsBothOn(t *testing.T) {
-	rx, tx, modeOn, radioOn := Advanced{}.AGC()
-	if !modeOn || !radioOn || rx.TargetDb != -22 || tx.TargetDb != -22 {
+	rx, tx, modeOn, radioOn := Advanced{}.AGC(PathAnalog)
+	if !modeOn || !radioOn || rx.TargetDb != -22 || tx.TargetDb != -25 {
 		t.Fatalf("rx %+v tx %+v mode %v radio %v", rx, tx, modeOn, radioOn)
+	}
+}
+
+// A saved plan with unlinkTg 7 and no talkTg loads with talk-through off, and
+// says so once; an explicit talkTg equal to unlinkTg is still rejected.
+func TestLoadConfigUnlink7(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+
+	write := func(plan string) string {
+		p := filepath.Join(t.TempDir(), "node.json")
+		if err := os.WriteFile(p, []byte(`{"version":`+strconv.Itoa(ConfigVersion)+`,"dialPlan":`+plan+`}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	c, err := LoadConfig(write(`{"unlinkTg":7}`))
+	if err != nil {
+		t.Fatalf("unlink 7: %v", err)
+	}
+	if c.DialPlan.Unlink() != 7 || c.DialPlan.Talk() != 0 {
+		t.Errorf("unlink %d talk %d, want 7 and off", c.DialPlan.Unlink(), c.DialPlan.Talk())
+	}
+	if n := strings.Count(buf.String(), "talk-through is off"); n != 1 {
+		t.Errorf("logged %d times: %q", n, buf.String())
+	}
+	if _, err := LoadConfig(write(`{"unlinkTg":7,"talkTg":7}`)); err == nil {
+		t.Error("explicit talkTg equal to unlinkTg loaded")
+	}
+	if c, err := LoadConfig(write(`{"unlinkTg":4100}`)); err != nil || c.DialPlan.Talk() != 7 {
+		t.Errorf("other unlink: %v %+v", err, c)
 	}
 }

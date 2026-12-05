@@ -2,7 +2,6 @@ package rf
 
 import (
 	"context"
-	"errors"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -21,10 +20,6 @@ import (
 // vocoder is not answering): no DMR call is keyed, rather than keying the
 // radio on silence. A failure later in a call is filled with silence.
 const StartFailLimit = 5
-
-// ErrNoTarget is returned for an RF call while the mode is not linked and
-// the call does not link it.
-var ErrNoTarget = errors.New("rf: nothing is linked")
 
 // Pacing of the audio and the end of a call from the mode. A call from the
 // mode ends when no audio has come for QuietGap and the mode no longer says
@@ -45,13 +40,16 @@ type BridgeConfig struct {
 	AMBE vocoder.AMBE
 	// Slot is the DMR slot the mode's calls reach the radio on.
 	Slot int
-	// DialPrefix and UnlinkTG are the reserved talkgroups (0 takes the
-	// defaults DefaultDialPrefix and DefaultUnlinkTG). DialDigits is how
-	// many digits of a dialed talkgroup are the target number
-	// (mode.DialDigits of the mode).
-	DialPrefix, UnlinkTG uint32
-	DialDigits           int
-	// Target maps a dialed number to the target to link (mode.DialTarget,
+	// UnlinkTG is the talkgroup a private call to unlinks the mode (0 takes
+	// DefaultUnlinkTG). A group call to it links the target of that number
+	// like any other.
+	UnlinkTG uint32
+	// TalkTG is the talk-through talkgroup (0: none): a group call to it
+	// talks on what the mode is linked to now and never links (see
+	// mode.DialPlan.TalkTG).
+	TalkTG uint32
+	// Target maps a dialed number (the talkgroup of a group call) to the
+	// target to link (mode.DialTarget,
 	// with a reflector list's address when the mode needs one).
 	Target func(n uint32) (mode.Target, error)
 	// Link links Mode to a target, Unlink drops the link. Both are needed.
@@ -64,6 +62,9 @@ type BridgeConfig struct {
 	CallOf    func(id uint32) string
 	IDOf      func(call string) uint32
 	StationID uint32
+	// ZeroFallback makes a caller with no ID of their own carry source ID 0
+	// instead of StationID (LoopExempt is set either way).
+	ZeroFallback bool
 	// Pace is the time between audio frames sent to the mode (default 20 ms,
 	// the frame length: the radio's frames come in bursts of three).
 	Pace time.Duration
@@ -86,13 +87,15 @@ type BridgeConfig struct {
 // the RF endpoint links it to a slot like any DMR network; the mode itself is
 // not touched.
 //
-// The radio's calls are DMR group calls, whatever talkgroup they are to:
-// each goes to what the mode is linked to. A call to the dial prefix and a
-// number links that target first, and a call to the unlink talkgroup unlinks
-// it. Private calls and the echo test are not passed on.
+// A DMR group call to talkgroup N dials the target numbered N (no prefix):
+// the mode is linked to it first, unless it already is, and the call talks on
+// it. A private call to the unlink talkgroup unlinks the mode. Other private
+// calls and the echo test are not passed on.
 //
 // The other way, the mode's audio reaches the radio as a DMR group call on
-// Slot, to the talkgroup the radio last keyed. A call from the mode starts
+// Slot, to the talkgroup of the target the mode is linked to (the number
+// dialed to link it; see mode.ReceiveTG), whether it was linked from the
+// radio or elsewhere. A call from the mode starts
 // with its first audio frame and ends after a short gap, as the mode has no
 // call boundaries of its own for audio.
 //
@@ -107,18 +110,17 @@ type Bridge struct {
 	log *slog.Logger
 	out chan mode.FrameEvent
 
-	mu       sync.Mutex
-	on       bool
-	cancel   context.CancelFunc
-	done     chan struct{}
-	jobs     chan bridgeJob
-	listenTG uint32
-	ids      uint64
-	lost     uint64
-	voc      uint64       // vocoder failures
-	txCall   bool         // an RF call is passing to the mode
-	talker   *mode.Talker // the RF call shown as a talker, nil when none
-	lv       Levels
+	mu     sync.Mutex
+	on     bool
+	cancel context.CancelFunc
+	done   chan struct{}
+	jobs   chan bridgeJob
+	ids    uint64
+	lost   uint64
+	voc    uint64       // vocoder failures
+	txCall bool         // an RF call is passing to the mode
+	talker *mode.Talker // the RF call shown as a talker, nil when none
+	lv     Levels
 }
 
 // Levels are the audio levels of a Bridge, the node's analog audio settings
@@ -134,6 +136,26 @@ type Levels struct {
 	FromRadioAGC    bool
 	FromRadioParams audio.AGCParams
 	FromRadioGainDb float64
+	// HatOffsetDb is the makeup gain of a DMR radio on a hat: real radios put
+	// less level into their AMBE than the node's vocoder path expects. The
+	// radio's audio gets +HatOffsetDb before FromRadioGainDb and the AGC, and
+	// the mode's audio gets -HatOffsetDb just before it is encoded (after the
+	// AGC), so it reaches the radio at the level real DMR stations have. It
+	// is clamped to 0..MaxHatOffsetDb, and a call keeps the value it started
+	// with: a change applies from the next call. The hat leveler trims what
+	// is left after this fixed makeup, so it only has to be close.
+	HatOffsetDb float64
+}
+
+// MaxHatOffsetDb is the largest Levels.HatOffsetDb.
+const MaxHatOffsetDb = 24
+
+// ClampHatOffset limits a hat makeup gain to 0..MaxHatOffsetDb.
+func ClampHatOffset(db float64) float64 {
+	if db != db { // NaN
+		return 0
+	}
+	return min(max(db, 0), MaxHatOffsetDb)
 }
 
 func (l Levels) normal() Levels {
@@ -147,6 +169,7 @@ func (l Levels) normal() Levels {
 		return p.Clamp()
 	}
 	l.ToRadioParams, l.FromRadioParams = fix(l.ToRadioParams), fix(l.FromRadioParams)
+	l.HatOffsetDb = ClampHatOffset(l.HatOffsetDb)
 	return l
 }
 
@@ -157,14 +180,8 @@ type bridgeJob struct {
 
 // NewBridge returns the Bridge of c.
 func NewBridge(c BridgeConfig) *Bridge {
-	if c.DialPrefix == 0 {
-		c.DialPrefix = DefaultDialPrefix
-	}
 	if c.UnlinkTG == 0 {
 		c.UnlinkTG = DefaultUnlinkTG
-	}
-	if c.DialDigits == 0 {
-		c.DialDigits = DialDigits
 	}
 	if c.Pace <= 0 {
 		c.Pace = audio.FrameDuration
@@ -274,6 +291,8 @@ func (b *Bridge) vocoderFailed(op string, err error) {
 func (b *Bridge) txPump(ctx context.Context) {
 	var next time.Time
 	agc := audio.NewAGC() // levels the radio's audio; reset at the end of each call
+	var offset float64    // the hat makeup gain of the call under way
+	newCall := true       // the next frame starts a call
 	for {
 		var j bridgeJob
 		select {
@@ -285,6 +304,7 @@ func (b *Bridge) txPump(ctx context.Context) {
 			b.c.Mode.EndTx()
 			next = time.Time{}
 			agc.Reset()
+			newCall = true
 			continue
 		}
 		var f [vocoder.AMBEBytes]byte
@@ -309,6 +329,10 @@ func (b *Bridge) txPump(ctx context.Context) {
 		next = next.Add(b.c.Pace)
 		out := audio.Frame(pcm)
 		lv := b.levels()
+		if newCall {
+			offset, newCall = lv.HatOffsetDb, false
+		}
+		audio.ApplyGain(&out, offset)
 		audio.ApplyGain(&out, lv.FromRadioGainDb)
 		if lv.FromRadioAGC {
 			agc.Process(&out, lv.FromRadioParams)
@@ -329,6 +353,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 	var firstErr error    // the first of them
 	var pending [][]byte  // the frames of those, to send as silence if the vocoder recovers
 	var abandoned bool    // the vocoder never answered at the start: no DMR call
+	var offset float64    // the hat makeup gain of the call under way
 	agc := audio.NewAGC() // levels the mode's audio; reset for each call
 	end := func() {
 		if call != 0 {
@@ -354,6 +379,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			if !active {
 				active = true
 				agc.Reset()
+				offset = b.levels().HatOffsetDb
 			}
 			if abandoned {
 				continue
@@ -363,6 +389,7 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			if lv.ToRadioAGC {
 				agc.Process(&f, lv.ToRadioParams)
 			}
+			audio.ApplyGain(&f, -offset)
 			pcm := [vocoder.PCMSamples]int16(f)
 			ambe, err := b.c.AMBE.Encode(ctx, &pcm)
 			if err != nil {
@@ -422,11 +449,8 @@ func (b *Bridge) startCall() uint64 {
 	b.mu.Lock()
 	b.ids++
 	id := b.ids
-	tg := b.listenTG
 	b.mu.Unlock()
-	if tg == 0 {
-		tg = DefaultListenTG
-	}
+	tg := mode.ReceiveTG(b.c.Mode.Name(), b.Linked())
 	src := t.ID
 	if src == 0 && b.c.IDOf != nil && t.Callsign != "" {
 		src = b.c.IDOf(t.Callsign)
@@ -437,6 +461,9 @@ func (b *Bridge) startCall() uint64 {
 	fallback := src == 0
 	if fallback {
 		src = b.c.StationID
+		if b.c.ZeroFallback {
+			src = 0
+		}
 	}
 	b.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: network.CallHeader{
 		Call: id, Src: t.Callsign, SrcID: src, TG: tg, Slot: b.c.Slot, LoopExempt: fallback}})
@@ -457,36 +484,46 @@ func (b *Bridge) push(ev mode.FrameEvent) {
 	}
 }
 
-// SendHeader starts an RF call: a DMR group call on any talkgroup goes to
-// what the mode is linked to. A call to the dial prefix and a number links
-// that target first, and a call to the unlink talkgroup unlinks it and is
-// consumed (mode.ErrCallConsumed). A private call and the echo test are
-// logged and consumed too. With nothing linked the call is refused with
-// ErrNoTarget.
+// SendHeader starts an RF call. A group call to talkgroup N links the target
+// numbered N (b.c.Target) unless it is linked already, and talks on it; a
+// group call to the talk-through talkgroup (b.c.TalkTG) talks on what is
+// linked now and links nothing (with nothing linked it is not passed on). A
+// private call to the unlink talkgroup unlinks the mode and is consumed
+// (mode.ErrCallConsumed), as is any other private call and the echo test
+// (logged). A number that is no target of the mode (b.c.Target fails) is
+// logged and its error returned: the call is not passed on.
 func (b *Bridge) SendHeader(h network.CallHeader) error {
 	name := b.c.Mode.Name()
-	if h.Private || h.TG == EchoTG {
-		b.log.Info("rf: RF call not passed to "+name+": private calls and the echo test stay on a DMR network",
-			"src", h.SrcID, "tg", h.TG, "private", h.Private)
-		return mode.ErrCallConsumed
-	}
 	linked := b.Linked()
-	if h.TG == b.c.UnlinkTG {
+	if h.Private {
+		if h.TG != b.c.UnlinkTG {
+			b.log.Info("rf: RF call not passed to "+name+": private calls other than the unlink call stay on a DMR network",
+				"src", h.SrcID, "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
 		if linked != "" {
-			b.log.Info("rf: "+name+" unlinked from RF (TG "+strconv.Itoa(int(h.TG))+")", "target", linked)
+			b.log.Info("rf: "+name+" unlinked from RF (private call to "+strconv.Itoa(int(h.TG))+")", "target", linked)
 			if err := b.c.Unlink(); err != nil {
 				return err
 			}
 		}
-		b.mu.Lock()
-		b.listenTG = 0
-		b.mu.Unlock()
 		return mode.ErrCallConsumed
 	}
-	if n := mode.DialedNumber(b.c.DialPrefix, b.c.DialDigits, h.TG); n != 0 {
+	if h.TG == EchoTG {
+		b.log.Info("rf: RF call not passed to "+name+": the echo test stays on a DMR network", "src", h.SrcID, "tg", h.TG)
+		return mode.ErrCallConsumed
+	}
+	if b.c.TalkTG != 0 && h.TG == b.c.TalkTG {
+		// The talk-through talkgroup talks on what is linked now (from the
+		// radio or the web app) and never relinks.
+		if linked == "" {
+			b.log.Info("rf: RF call not passed to "+name+": nothing is linked (TG "+strconv.Itoa(int(h.TG))+" talks on what is linked; link a target in the web app or dial its number)", "tg", h.TG)
+			return mode.ErrCallConsumed
+		}
+	} else {
 		// What is linked now decides, not what was dialed last: the target
 		// may have been changed in the web app since.
-		t, err := b.c.Target(n)
+		t, err := b.c.Target(h.TG)
 		if err != nil {
 			b.log.Warn("rf: RF call not passed on: could not link "+name, "tg", h.TG, "err", err)
 			return err
@@ -498,13 +535,8 @@ func (b *Bridge) SendHeader(h network.CallHeader) error {
 				return err
 			}
 		}
-	} else if linked == "" {
-		b.log.Info("rf: RF call not passed on: nothing is linked in "+name+" (link a target in the web app, or dial "+
-			strconv.Itoa(int(b.c.DialPrefix))+" and its number)", "tg", h.TG)
-		return ErrNoTarget
 	}
 	b.mu.Lock()
-	b.listenTG = h.TG
 	b.txCall = true
 	b.mu.Unlock()
 	b.talkStart(h)

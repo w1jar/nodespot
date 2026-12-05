@@ -63,6 +63,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
+	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {
@@ -131,7 +132,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	// engine keeps the radioless PCM path.
 	opts := node.Options{
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
-		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged,
+		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged, StateDir: *stateDir,
 	}
 	// Callers are named from the web app's radioid.net list when this process
 	// can read it; the list is indexed in the background, never on the render path.

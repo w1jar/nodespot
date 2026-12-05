@@ -5,11 +5,13 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/network/p25"
 	air "github.com/w1jar/nodespot/internal/dv/nxdn"
@@ -46,7 +48,7 @@ func hatStart(t *testing.T, hat byte, rxOnly bool) (*harness, *logBuf) {
 		s.Freq = rxFreq
 		s.RXOnly = rxOnly
 		s.AllowTX = !rxOnly
-		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), nil))
+		s.Logger = slog.New(slog.NewTextHandler(io.Writer(lb), &slog.HandlerOptions{Level: slog.LevelDebug}))
 	})
 	h.waitOpen()
 	h.waitModem(func(s fake.State) bool { return s.Mode == hat })
@@ -482,5 +484,150 @@ func TestP25TX(t *testing.T) {
 	}
 	if len(fs[2]) != p25air.TDULen {
 		t.Errorf("TDU is %d bytes", len(fs[2]))
+	}
+}
+
+// ---- level (network.VoiceFrame.GainDb) ----
+
+// levelFrame is a voice frame with pitch index 40 and a mid-scale gain index (a steady
+// loud frame), the other bits 0.
+func levelFrame() dmr.AMBE {
+	var f dmr.AMBE
+	for _, p := range []int{8, 11} { // a mid-scale gain index, with room to boost
+		f[p>>3] |= 0x80 >> (p & 7)
+	}
+	for _, p := range []int{2, 4} { // pitch 40 (0101000, MSB first)
+		f[p>>3] |= 0x80 >> (p & 7)
+	}
+	return f
+}
+
+// callDb is the level of a call, dB on the gain scale (dmr.GainMeter median).
+func callDb(frames []dmr.AMBE) float64 {
+	var m dmr.GainMeter
+	for _, f := range frames {
+		m.Add(f)
+	}
+	return m.Result().MedianDb
+}
+
+// hatLevelCall transmits 20 loud frames with GainDb gain on a hat, and returns
+// the frames that reached the modem, in order.
+func hatLevelCall(t *testing.T, hat byte, gain float64) (sent []dmr.AMBE, lb *logBuf) {
+	t.Helper()
+	h, lb := hatStart(t, hat, false)
+	hdr := network.CallHeader{Call: 1, Slot: 2, Src: "N0CALL", SrcID: 1234, TG: 2002}
+	if err := h.d.StartTX(hdr); err != nil {
+		t.Fatal(err)
+	}
+	f := levelFrame()
+	const n = 20
+	for i := 0; i < n; i++ {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Seq: uint32(i), Codec: network.CodecAMBE, Data: f[:], GainDb: gain}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	switch hat {
+	case mmdvm.ModeYSF:
+		h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdYSFData)) == n/5+2 })
+		for _, fr := range h.m.HatSent(mmdvm.CmdYSFData) {
+			if f, ok := ysf.DecodeFICH(fr); !ok || f.FI != ysf.FICommunications {
+				continue
+			}
+			for j := 0; j < 5; j++ {
+				a, _ := ysf.ReadVCH(fr, j)
+				sent = append(sent, dmr.AMBE(a))
+			}
+		}
+	case mmdvm.ModeNXDN:
+		h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdNXDNData)) == n/4+2 })
+		for _, fr := range h.m.HatSent(mmdvm.CmdNXDNData) {
+			p, ok := mmdvm.RFToPayload(fr)
+			if !ok {
+				t.Fatal("a transmitted frame does not decode")
+			}
+			pr, err := air.ParsePayload(p[:])
+			if err != nil {
+				t.Fatal(err)
+			}
+			if pr.Kind == air.KindVoice {
+				for _, a := range pr.Frames {
+					sent = append(sent, dmr.AMBE(a))
+				}
+			}
+		}
+	}
+	if len(sent) != n {
+		t.Fatalf("%d voice frames reached the modem, want %d", len(sent), n)
+	}
+	return sent, lb
+}
+
+// A YSF or NXDN hat applies network.VoiceFrame.GainDb to the AMBE+2 frames it
+// transmits, as DMR does: GainDb 0 leaves the frames as they are, and a cut
+// or a boost moves the call's level by about that much.
+func TestHatAppliesGainDb(t *testing.T) {
+	for _, hat := range []struct {
+		name string
+		mode byte
+	}{{"YSF", mmdvm.ModeYSF}, {"NXDN", mmdvm.ModeNXDN}} {
+		plain, _ := hatLevelCall(t, hat.mode, 0)
+		f := levelFrame()
+		for i, a := range plain {
+			if a != f && !(hat.mode == mmdvm.ModeNXDN && a[6] != f[6]) {
+				t.Fatalf("%s: GainDb 0 changed frame %d", hat.name, i)
+			}
+		}
+		base := callDb(plain)
+		for _, gain := range []float64{-12, -6, 3} {
+			got, _ := hatLevelCall(t, hat.mode, gain)
+			if d := callDb(got) - base; math.Abs(d-gain) > 2 {
+				t.Errorf("%s: GainDb %v moved the level by %.1f dB", hat.name, gain, d)
+			}
+		}
+	}
+}
+
+// The total cut is limited to -24 dB on a YSF or NXDN hat, logged once (at debug level).
+func TestHatGainDbCutIsCapped(t *testing.T) {
+	for _, hat := range []byte{mmdvm.ModeYSF, mmdvm.ModeNXDN} {
+		plain, _ := hatLevelCall(t, hat, 0)
+		got, lb := hatLevelCall(t, hat, -40)
+		if d := callDb(got) - callDb(plain); d < -26 || d > -21 {
+			t.Errorf("hat %d: a -40 dB request moved the level by %.1f dB, want about -24", hat, d)
+		}
+		if n := strings.Count(lb.String(), "level cut limited"); n != 1 {
+			t.Errorf("hat %d: the cap was logged %d times, want once", hat, n)
+		}
+	}
+}
+
+// P25 carries IMBE, which the gain rewrite cannot touch: a GainDb is ignored
+// and the frames go out as they came.
+func TestHatGainDbIgnoredOnP25(t *testing.T) {
+	h, _ := hatStart(t, mmdvm.ModeP25, false)
+	if err := h.d.StartTX(network.CallHeader{Call: 1, Slot: 2, SrcID: 1234567, TG: 2002}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 9; i++ {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 1, Seq: uint32(i), Codec: network.CodecIMBE, Data: imbeN(i), GainDb: -12}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := h.d.EndTX(2); err != nil {
+		t.Fatal(err)
+	}
+	h.waitModem(func(fake.State) bool { return len(h.m.HatSent(mmdvm.CmdP25LDU)) >= 1 })
+	l, ok := p25air.DecodeLDU(h.m.HatSent(mmdvm.CmdP25LDU)[0])
+	if !ok {
+		t.Fatal("LDU does not decode")
+	}
+	for j, v := range l.Voice {
+		if !bytes.Equal(v[:], imbeN(j)) {
+			t.Errorf("voice %d was changed", j)
+		}
 	}
 }

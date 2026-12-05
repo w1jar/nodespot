@@ -1,15 +1,18 @@
 package node
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // MMDVM defaults.
@@ -36,6 +39,15 @@ const (
 	// MaxGPIO is the largest Linux GPIO line number accepted for the
 	// modem reset pin.
 	MaxGPIO = 1023
+	// DefaultCallGapMs is the idle gap left on a slot between back-to-back
+	// network calls (callGapMs), 0 to MaxCallGapMs in AirStepMs steps.
+	DefaultCallGapMs = 300
+	MaxCallGapMs     = 2000
+	// DefaultRadioDelayMs is how long a radio takes to play the audio it
+	// receives (radioDelayMs), 0 to MaxRadioDelayMs in AirStepMs steps.
+	DefaultRadioDelayMs = 500
+	MaxRadioDelayMs     = 3000
+	AirStepMs           = 50
 )
 
 // Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN
@@ -84,6 +96,32 @@ type MMDVMConfig struct {
 	// VoiceLevelDb lowers the DMR calls the hat transmits, in dB, -24 to 0
 	// (default 0: as received). It is applied live, from the next call.
 	VoiceLevelDb *int `json:"voiceLevelDb,omitempty"`
+	// OutLevelDb shifts the radio's own AMBE+2 voice on its way to a DMR
+	// network, YSF, NXDN or the Parrot by a fixed amount, in dB, -12 to +6 in
+	// 0.5 steps (default 0: frames untouched). The Bridge and the transcoded
+	// modes are not changed. It is applied live, from the next transmission.
+	OutLevelDb *float64 `json:"outLevelDb,omitempty"`
+	// LevelerOn evens out the incoming DMR network calls sent to the hat:
+	// each is measured over its first second of speech, then raised
+	// (at most 6 dB, after about two seconds) or lowered toward the fixed
+	// target of the level check, and kept adjusting during the call (unset:
+	// on; a call that reads below -50 dBov is never raised). It is applied
+	// live, from the next call.
+	LevelerOn *bool `json:"levelerOn,omitempty"`
+	// LevelerMemoryOn makes the leveler remember each station's level (by
+	// its DMR ID, in memory only) and level a station heard before from its
+	// first frame (unset: on). It only matters with the leveler on, and is
+	// applied live, from the next call.
+	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
+	// CallGapMs is the idle gap, in ms, the hat leaves on a slot between a
+	// network call and the next one queued directly behind it, 0 to 2000 in
+	// steps of 50 (unset: 300). Some radios keep the previous caller on
+	// screen without it. RadioDelayMs is how long the radio takes to play
+	// the audio it receives, 0 to 3000 in steps of 50 (unset: 500): "now
+	// calling" clears that long after the hat's buffer has played out. Both
+	// are applied live, without reopening the modem.
+	CallGapMs    *int `json:"callGapMs,omitempty"`
+	RadioDelayMs *int `json:"radioDelayMs,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -123,7 +161,18 @@ type MMDVMSettings struct {
 	RXLevel    int    `json:"rxLevel"`
 	TXLevel    int    `json:"txLevel"`
 	// VoiceLevelDb is the DMR receive level of the hat, -24 to 0 dB.
-	VoiceLevelDb int  `json:"voiceLevelDb"`
+	VoiceLevelDb int `json:"voiceLevelDb"`
+	// OutLevelDb is the outgoing level of the radio's own calls, -12 to +6 dB
+	// in 0.5 steps (see MMDVMConfig).
+	OutLevelDb float64 `json:"outLevelDb"`
+	// LevelerOn is the DMR leveler of the level check (see MMDVMConfig).
+	LevelerOn bool `json:"levelerOn"`
+	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
+	LevelerMemoryOn bool `json:"levelerMemoryOn"`
+	// CallGapMs and RadioDelayMs are the gap between back-to-back calls and
+	// the radio's playout delay (see MMDVMConfig).
+	CallGapMs    int  `json:"callGapMs"`
+	RadioDelayMs int  `json:"radioDelayMs"`
 	ResetGPIO    *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
@@ -142,11 +191,34 @@ func defaultMMDVMDevice() string {
 	return DefaultMMDVMDevice
 }
 
+// UnmarshalJSON reads the MMDVM settings strictly (an unknown key is an
+// error, as everywhere in the config), except for the three keys of the
+// removed call recorder (recordCalls, recordMaxMb, recordDays): a node.json
+// or a saved station that still has them loads, and they are dropped at the
+// next save.
+func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
+	type plain MMDVMConfig // no methods: no recursion
+	var v struct {
+		plain
+		RecordCalls json.RawMessage `json:"recordCalls"` // removed
+		RecordMaxMB json.RawMessage `json:"recordMaxMb"` // removed
+		RecordDays  json.RawMessage `json:"recordDays"`  // removed
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	*m = MMDVMConfig(v.plain)
+	return nil
+}
+
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
-		HatMode: HatDMR, P25NAC: DefaultP25NAC}
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		HatMode: HatDMR, P25NAC: DefaultP25NAC,
+		CallGapMs: DefaultCallGapMs, RadioDelayMs: DefaultRadioDelayMs}
 	if m == nil {
 		return s
 	}
@@ -175,6 +247,17 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.VoiceLevelDb != nil {
 		s.VoiceLevelDb = *m.VoiceLevelDb
+	}
+	if m.OutLevelDb != nil {
+		s.OutLevelDb = rf.ClampOutLevel(*m.OutLevelDb)
+	}
+	s.LevelerOn = on(m.LevelerOn, true)
+	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
+	if m.CallGapMs != nil {
+		s.CallGapMs = min(max(*m.CallGapMs, 0), MaxCallGapMs)
+	}
+	if m.RadioDelayMs != nil {
+		s.RadioDelayMs = min(max(*m.RadioDelayMs, 0), MaxRadioDelayMs)
 	}
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
@@ -325,6 +408,15 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.VoiceLevelDb != nil && (*m.VoiceLevelDb < MinVoiceLevelDb || *m.VoiceLevelDb > 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: DMR receive level must be %d to 0 dB", MinVoiceLevelDb))
+	}
+	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
+		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))
+	}
+	if v := m.CallGapMs; v != nil && (*v < 0 || *v > MaxCallGapMs || *v%AirStepMs != 0) {
+		errs = append(errs, fmt.Errorf("MMDVM: gap between calls must be 0 to %d ms in steps of %d", MaxCallGapMs, AirStepMs))
+	}
+	if v := m.RadioDelayMs; v != nil && (*v < 0 || *v > MaxRadioDelayMs || *v%AirStepMs != 0) {
+		errs = append(errs, fmt.Errorf("MMDVM: radio delay must be 0 to %d ms in steps of %d", MaxRadioDelayMs, AirStepMs))
 	}
 	if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))

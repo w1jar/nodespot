@@ -99,3 +99,20 @@ test('rows carry the caller for the details sheet, with the slot only where slot
   assert.equal(callItems([c({ kind: 'bm', slot: 2 })], () => true)[0].caller.slots, true);
   assert.equal(mergeHeard(undefined, [h({ callsign: '' })], 12)[0].caller.call, '');
 });
+
+test('a call with no audio says so, from either source, and is not collapsed with calls that had audio', () => {
+  const start = '2026-12-05T12:00:00Z', end = '2026-12-05T12:00:02Z';
+  const h: Heard[] = [{ mode: 'bm', callsign: 'N0CALL', id: 1234567, target: '91', start, end, noAudio: true }];
+  assert.equal(heardItems(h)[0].noAudio, true);
+  const c: NowCall[] = [{ id: 'bm:x:N0CALL', kind: 'bm', call: 'N0CALL', dmrId: '1234567', target: '91', start, end, active: false, noAudio: true }];
+  assert.equal(callItems(c)[0].noAudio, true);
+  const plain: NowCall[] = [{ id: 'bm:y:N0CALL', kind: 'bm', call: 'N0CALL', dmrId: '1234567', first: 'Pat', target: '91', start, end, active: false }];
+  const rows = mergeHeard(plain, h);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].noAudio, true); // the richer row, still flagged
+  const later: Heard[] = [{ mode: 'bm', callsign: 'N0CALL', id: 1234567, target: '91', start: '2026-12-05T12:01:00Z', end: '2026-12-05T12:01:05Z' }, ...h];
+  const two = mergeHeard([], later);
+  assert.equal(two.length, 2);
+  assert.equal(two[0].noAudio, undefined);
+  assert.equal(two[1].noAudio, true);
+});

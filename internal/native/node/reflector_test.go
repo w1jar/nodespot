@@ -81,17 +81,25 @@ func TestReflectorDialFromRadio(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := rfl.at(2)
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 754321}); err != nil {
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 54321}); err != nil {
 		t.Fatalf("dial: %v", err)
 	}
 	cs := fakes[mode.YSF].Connects()
 	if len(cs) == 0 || cs[len(cs)-1].ID != "54321" {
 		t.Fatalf("connects %+v", cs)
 	}
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 799999}); err == nil {
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 99999}); err == nil {
 		t.Fatal("unknown reflector linked")
 	}
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000}); !errors.Is(err, mode.ErrCallConsumed) {
+	// A group call to 4000 is a reflector number (not in this list, so
+	// refused); only a private call unlinks.
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000}); err == nil {
+		t.Fatal("group call to 4000 passed for an unlisted reflector")
+	}
+	if _, _, d, _ := fakes[mode.YSF].Counts(); d != 0 {
+		t.Error("a group call unlinked")
+	}
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000, Private: true}); !errors.Is(err, mode.ErrCallConsumed) {
 		t.Fatalf("unlink: %v", err)
 	}
 	if _, _, d, _ := fakes[mode.YSF].Counts(); d == 0 {
@@ -99,13 +107,13 @@ func TestReflectorDialFromRadio(t *testing.T) {
 	}
 }
 
-// The reflector's dial prefix and unlink talkgroup come from the dial plan.
+// The reflector's unlink talkgroup comes from the dial plan.
 func TestReflectorConfiguredNumbers(t *testing.T) {
-	if rf.DefaultDialPrefix != mode.DefaultDialPrefix || rf.MaxDialPrefix != 166 || rf.EchoTG != 9990 || rf.DefaultUnlinkTG != mode.DefaultUnlinkTG {
+	if rf.EchoTG != 9990 || rf.DefaultUnlinkTG != mode.DefaultUnlinkTG {
 		t.Error("rf defaults differ from mode")
 	}
 	e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
-	e.cfg.DialPlan = mode.DialPlan{UnlinkTG: 5000, Prefixes: map[string]uint32{mode.YSF: 9}}
+	e.cfg.DialPlan = mode.DialPlan{UnlinkTG: 5000}
 	e.o.Reflectors = func(m, ref string) (mode.Target, bool) {
 		return mode.Target{ID: ref, Name: "Example"}, true
 	}
@@ -113,17 +121,43 @@ func TestReflectorConfiguredNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := rfl.at(2)
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 954321}); err != nil {
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 54321}); err != nil {
 		t.Fatalf("dial: %v", err)
 	}
 	cs := fakes[mode.YSF].Connects()
 	if len(cs) == 0 || cs[len(cs)-1].ID != "54321" {
 		t.Fatalf("connects %+v", cs)
 	}
-	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 5000}); !errors.Is(err, mode.ErrCallConsumed) {
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 5000, Private: true}); !errors.Is(err, mode.ErrCallConsumed) {
 		t.Fatalf("unlink: %v", err)
 	}
 	if _, _, d, _ := fakes[mode.YSF].Counts(); d == 0 {
 		t.Error("not disconnected")
+	}
+}
+
+// A group call to the talk-through talkgroup talks on the reflector linked
+// now (in the web app or from the radio) and never relinks; with nothing
+// linked it is not passed on.
+func TestReflectorTalkThrough(t *testing.T) {
+	for _, name := range []string{mode.YSF, mode.NXDN} {
+		e, rfl, fakes := slotEngine(t, []int{2}, &MMDVMConfig{}, nil)
+		if err := e.Select(context.Background(), name, nil); err != nil {
+			t.Fatal(err)
+		}
+		m := rfl.at(2)
+		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); !errors.Is(err, mode.ErrCallConsumed) || len(fakes[name].Connects()) != 0 {
+			t.Fatalf("%s: unlinked: %v %v", name, err, fakes[name].Connects())
+		}
+		if err := e.Select(context.Background(), name, &mode.Target{ID: "12345"}); err != nil {
+			t.Fatal(err)
+		}
+		n := len(fakes[name].Connects())
+		if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 7}); err != nil {
+			t.Fatalf("%s: talk-through: %v", name, err)
+		}
+		if got := fakes[name].Connects(); len(got) != n || fakes[name].Status().Target.ID != "12345" {
+			t.Fatalf("%s: relinked: %v", name, got)
+		}
 	}
 }

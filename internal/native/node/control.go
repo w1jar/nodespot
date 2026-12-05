@@ -58,6 +58,8 @@ const (
 	OpNowCalling    = "now_calling"  // -> *Calling (null when nobody is talking)
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
 	OpInputLevel    = "input_level"  // -> InputLevel
+	OpHatForget     = "hat_forget"   // -> HatLevel (empties the DMR leveler's station memory)
+	OpHatOutTune    = "hat_outtune"  // {action: status|start|apply|end} -> HatOutTune (the guided test of the outgoing level)
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
@@ -68,6 +70,7 @@ const (
 	OpTestTone      = "test_tone"            // {seconds?, stop?} -> Status (seconds 0: 5, at most 10)
 	OpAutosetRx     = "autoset_rx"           // {cancel?} -> AutosetStatus (starts, or cancels, the receive auto-set)
 	OpAutosetStat   = "autoset_status"       // -> AutosetStatus
+	OpTune          = "tune"                 // {action: status|start|cancel|apply|step, step?: TuneAction} -> TuneStatus (the guided audio test)
 	OpTuningDismiss = "radio_tuning_dismiss" // -> Status (dismisses the "tune your audio" reminder)
 	OpConfig        = "config"               // -> the station settings (no mode passwords)
 	OpReload        = "reload"               // read the config file again
@@ -364,6 +367,33 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Levels(), nil
 	case OpInputLevel:
 		return e.InputLevel(), nil
+	case OpHatForget:
+		h := e.HatForget()
+		if h == nil {
+			return nil, errors.New("this node has no DMR hat")
+		}
+		return *h, nil
+	case OpHatOutTune:
+		var a struct {
+			Action string `json:"action"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if e.hatOut == nil {
+			return nil, errors.New("this node has no DMR hat")
+		}
+		switch a.Action {
+		case "status", "":
+			return e.HatOutStatus(), nil
+		case "start":
+			return e.HatOutStart(ctx)
+		case "apply":
+			return e.HatOutApply(ctx)
+		case "end":
+			return e.HatOutEnd(ctx)
+		}
+		return nil, fmt.Errorf("unknown outgoing level test action %q", a.Action)
 	case OpRadioTune:
 		var a struct {
 			RxVolume *float64 `json:"rxVolume"`
@@ -432,6 +462,27 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpTune:
+		var a struct {
+			Action string     `json:"action"`
+			Step   TuneAction `json:"step"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		switch a.Action {
+		case "status", "":
+			return e.TuneStatus(), nil
+		case "start":
+			return e.TuneStart()
+		case "cancel":
+			return e.TuneCancel(), nil
+		case "apply":
+			return e.TuneApply()
+		case "step":
+			return e.TuneStep(a.Step)
+		}
+		return nil, fmt.Errorf("unknown tune action %q", a.Action)
 	case OpAutosetStat:
 		return e.AutosetStatus(), nil
 	case OpAutosetRx:

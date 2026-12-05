@@ -246,6 +246,8 @@ type Heard struct {
 	Start    time.Time     `json:"start"`
 	End      time.Time     `json:"end,omitempty"`
 	Duration time.Duration `json:"durationNs,omitempty"`
+	// NoAudio: a network call with no speech, never sent to the radio.
+	NoAudio bool `json:"noAudio,omitempty"`
 }
 
 // Mode is one network. The node builds it from its settings (Spec.New),

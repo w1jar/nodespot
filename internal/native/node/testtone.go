@@ -58,7 +58,7 @@ func (e *Engine) TestTone(d time.Duration) error {
 	defer e.mu.Unlock()
 	s := &e.sx
 	switch {
-	case s.ptt || s.pttStuck:
+	case s.ptt || s.pttStuck || s.tp != nil:
 		return ErrToneTransmitting
 	case s.cos || e.o.Radio.Carrier():
 		return ErrToneReceiving

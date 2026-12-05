@@ -32,13 +32,13 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -53,7 +53,7 @@ jobs:
             [ "$n" -eq 1 ] || { echo "::error::expected exactly one $a deb in dist/, found $n"; exit 1; }
             [ "$(dpkg-deb -f dist/nodespot_*_"$a".deb Architecture)" = "$a" ] || { echo "::error::the $a deb has the wrong Architecture"; exit 1; }
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: debs
           path: dist/*.deb
@@ -71,13 +71,13 @@ jobs:
     steps:
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y apt-utils
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           path: code
           fetch-depth: 0
       - name: Make sure the tag annotation is available
         run: git -C code fetch --force --tags
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: debs
           path: debs

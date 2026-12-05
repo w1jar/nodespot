@@ -68,12 +68,61 @@ export interface SlotStatus { slot: number; target?: Target; state: ModeState; d
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
 export interface EchoReport {
   at: string; frames: number; durationMs: number; peakDb: number; rmsDb: number; voicedFrames: number; clipped: number; warnings?: string[];
+  /** ITU-T P.56 active speech level, dBov (-90 for none), and the share of the recording that was speech (0 to 1). */
+  p56Db?: number; p56Activity?: number;
+}
+/** The AGC targets in effect for the active mode's audio path (levels of GET /api/radio/input). */
+export interface AudioLevels {
+  /** "vocoder" (DMR networks, YSF, NXDN, P25, M17), "analog" (AllStar, no mode) or "echolink". */
+  path: 'vocoder' | 'analog' | 'echolink';
+  /** Radio to network and network to radio, dBFS. */
+  rxTargetDb: number; txTargetDb: number;
+  /** The target is the old one set on the Audio tab, used in every mode; the level offset is not applied. */
+  rxOverride: boolean; txOverride: boolean;
 }
 /** The live radio RX input level (GET /api/radio/input; also radio.level of the node status). */
-export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary }
+export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary; levels?: AudioLevels; hat?: HatLevel }
+/** One judged DMR transmission on a hat (at least minSpeechSec of speech): P.56 level, and how far from the target (positive is louder). */
+export interface HatResult { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
+/** The radio level check of a hat (input level, hat). History is newest first; vocoder is "down" while the software AMBE vocoder is not answering. */
+/** One transmission of the radio in the guided test of the outgoing level. */
+export interface HatOutTake { ok: boolean; levelDb?: number; speechSec: number; message: string }
+/** What the takes came to: the radio's level (dBov, before the outgoing level), its difference to the target, and the outgoing level that fixes it. */
+export interface HatOutResult { levelDb: number; diffDb: number; suggestDb: number; tooFar: boolean; message: string }
+/** GET /api/radio/hat/outtune: the guided test of the hat's outgoing level (it lives in the node, so it survives a page reload). */
+export interface HatOutTune {
+  state: 'idle' | 'running' | 'result' | 'done';
+  takes: HatOutTake[]; usable: number; needed: number; minSpeechSec: number; targetDb: number;
+  /** The node is on the Parrot for the test; notice says why not, when it is not. */
+  parrot: boolean; notice?: string;
+  result?: HatOutResult; applied: boolean; outLevelDb: number; message: string;
+}
+
+export interface HatLevel {
+  /** The fixed P.56 level (dBov, -38) the radio is judged against and the leveler aims at. */
+  targetDb: number;
+  /** For comparison only: the median P.56 level (dBov) of the last calls from other stations on DMR networks, and how many calls it covers (0 calls: no median). It drives no advice or gain. */
+  othersDb: number; othersCalls: number;
+  /** The DMR leveler is on (mmdvm.levelerOn). */
+  levelerOn: boolean;
+  /** The software vocoder was missing or not answering at the last check: the leveler is off whatever levelerOn says. */
+  vocoderMissing?: boolean;
+  /** The outgoing level now (mmdvm.outLevelDb), dB. Absent on an older node (0). */
+  outLevelDb?: number;
+  /** The level of your own transmissions on the target scale (dBov, as your radio sends them, before the outgoing level), and the outgoing level that would bring it to the target (-12 to +6 dB, 0.5 steps). Both absent until three of your calls are calibrated. */
+  ownDb?: number; outSuggestDb?: number;
+  /** The leveler remembers each station's level (mmdvm.levelerMemoryOn) and how many stations it remembers now. Absent on an older node. */
+  memoryOn?: boolean; memoryStations?: number;
+  okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
+  /** The last call the leveler did not level because the vocoder failed or the meter fell behind. Absent until one happens, after the next leveled call, and 10 minutes after it. */
+  levelerError?: HatLevelError }
+/** A call the leveler did not level: when it ended, its slot, who sent it (a DMR ID, an NXDN ID or a YSF callsign; may be empty) and why. */
+export interface HatLevelError { at: string; slot: number; src?: string; reason: string }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
+  /** Where the transmission came from: "dmr" for a radio on a hat (empty for the analog input). */
+  source?: string;
   /** Loudest input sample, dBFS. */
   peakDb: number;
   /** Input speech RMS (gate open), dBFS. */
@@ -86,7 +135,32 @@ export interface RxSummary {
   agcAtMax: boolean;
   /** Input samples at full scale. */
   clipped: number;
+  /** ITU-T P.56 active speech level of the input, dBov (-90 for none), and the share of the transmission that was speech (0 to 1). */
+  p56Db?: number; p56Activity?: number;
+  /** The P.56 level after the AGC (what is sent on), dBov. */
+  p56OutDb?: number;
 }
+/** The guided Audio Tune test (GET/POST/DELETE /api/radio/tune, POST /api/radio/tune/step and /apply). */
+export type TuneState = 'idle' | 'taking' | 'measuring' | 'results' | 'reference' | 'summary' | 'applied' | 'aborted' | 'failed';
+export interface TuneBlocker { code: 'no-radio' | 'no-mode' | 'linked' | 'busy' | string; message: string }
+export interface TuneTake { n: number; usable: boolean; reason?: 'short' | 'clipped' | 'quiet'; message: string; p56Db: number; peakDb: number; speechSec: number }
+export interface TuneRow {
+  codec: string; modes: string[]; path: string; available: boolean; note?: string; agc: boolean;
+  targetDb: number; sentDb: number; sentPeakDb: number; diffDb: number; codecShiftDb: number; trimDb: number; expectedDb: number;
+}
+export interface TuneSettings { rxLevelDb: number; txLevelDb: number; levelTrimDb?: Record<string, number>; rxAgcTargetDb: number; txAgcTargetDb: number; levelTunedAt?: string }
+export interface TunePath { codec: string; modes: string[] }
+export interface TuneStatus {
+  state: TuneState; reason?: string; blocker?: TuneBlocker;
+  take: number; takesNeeded: number; recording: boolean; speechSec: number; minSpeechSec: number; takes: TuneTake[] | null;
+  offMic?: boolean; spreadDb?: number; inDb: number; inPeakDb: number;
+  rows?: TuneRow[];
+  playing?: string; playback?: 'hear' | 'reference';
+  refAgc: boolean; refPaths?: TunePath[]; refAnswers: number; refComfortable: boolean; refNextStepDb: number;
+  current?: TuneSettings; suggested?: TuneSettings; clearsRxOverride?: boolean; clearsTxOverride?: boolean;
+  previous?: TuneSettings; undone?: boolean;
+}
+export interface TuneAction { action: 'play' | 'stop' | 'next' | 'redo' | 'reference' | 'answer' | 'undo'; codec?: string; verdict?: 'comfortable' | 'quiet' | 'loud' }
 /** GET/POST/DELETE /api/radio/autoset: the receive auto-set. */
 export interface AutosetStatus {
   state: 'idle' | 'waiting' | 'measuring' | 'done' | 'failed';
@@ -108,12 +182,16 @@ export interface NodeJSON {
      * network call goes out over it and cos while it receives an RF call. */
     kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
+    /** A guided audio test is running (transmissions are not passed on). */
+    tuneRunning?: boolean;
     /** The summary of the last local transmission, kept until the next. */
     lastRx?: RxSummary;
     /** True while the test tone (POST /api/radio/tone) is keyed. */
     testTone?: boolean;
     /** True when a radio with a receive level control has not been tuned (or the reminder dismissed) for this hardware. */
     needsTuning?: boolean;
+    /** "hot" or "quiet" when the last few DMR transmissions on a hat were all off by more than 3 dB. */
+    hatTrend?: string;
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
@@ -210,10 +288,14 @@ export interface StationId {
 /** station.advanced: timers and AGC. Unset or 0 is the node's default. Unknown keys (such as `md380`, and others) survive a save. */
 export interface StationAdvanced {
   hangMs?: number; txTimeoutS?: number;
-  /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS (unset -22). */
+  /** AGC: radioAgc is radio to network, modeAgc network to radio; both on by default. Targets -40 to -6 dBFS; when set, used in every mode, unset the node picks by mode. */
   modeAgc?: boolean; radioAgc?: boolean; rxAgcTargetDb?: number; txAgcTargetDb?: number; agcMaxDb?: number;
   /** Static gain, -20 to 20 dB: radio to network and network to radio. 0 or unset is none. */
   rxGainDb?: number; txGainDb?: number;
+  /** Level offsets, -6 to 6 dB: your radio on the network and the network on your radio. 0 or unset is none. */
+  rxLevelDb?: number; txLevelDb?: number;
+  /** Per-codec corrections, -6 to 6 dB, keyed ambe, imbe, codec2, gsm, ulaw; and when the guided test last applied (RFC 3339). */
+  levelTrimDb?: Record<string, number>; levelTunedAt?: string;
   /** flatAudio: software pre- and de-emphasis, the two-way radio curve (6 dB per octave); use it when the radio's own
    * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
    * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */
@@ -228,6 +310,8 @@ export interface Station {
   callsign?: string;
   /** Optional digital IDs of the station (DMR 1 to 16777215, NXDN 1 to 65535); unset or 0 is none. Modes use them when their own ID is empty. */
   dmrId?: number; nxdnId?: number;
+  /** Source ID of a bridged caller with no DMR ID: "station" (the station DMR ID) or "zero" (0). */
+  fallbackId?: 'station' | 'zero';
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
@@ -263,8 +347,18 @@ export interface MMDVMConfig {
   hatMode?: string; experimentalModes?: boolean;
   /** P25 network access code (0 to 4095, default 659) and NXDN radio access number (0 to 63, default 0). */
   p25Nac?: number; nxdnRan?: number;
-  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, from the next call. */
+  /** DMR receive level of the hat in dB, -24 to 0 (default 0: network calls are sent as received). Applied live, at once, mid-call included. */
   voiceLevelDb?: number;
+  /** The DMR leveler: evens out the network calls sent to the hat (unset: on; false turns it off). Applied live, from the next call. */
+  levelerOn?: boolean;
+  /** The leveler remembers each station's level and levels a known station from its first frame (unset: on; false turns it off). Applied live, from the next call. */
+  levelerMemoryOn?: boolean;
+  /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
+  outLevelDb?: number;
+  /** The gap between back-to-back calls on a slot in ms, 0 to 2000 in steps of 50 (unset: 300). Applied live. */
+  callGapMs?: number;
+  /** How long the radio takes to play the audio it receives in ms, 0 to 3000 in steps of 50 (unset: 500): Now calling follows the air by this much. Applied live. */
+  radioDelayMs?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */
@@ -399,6 +493,7 @@ export interface Heard {
   mode: string; callsign?: string; name?: string; place?: string; id?: number; target?: string;
   /** "rf" when the call came in over the radio (the MMDVM hat), "local" for a station on an analog radio, absent when it came from the network. */ via?: string; slot?: number;
   start: string; end?: string; durationNs?: number;
+  /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
 }
 
 /** A reflector or master of GET /api/hostlists. */
@@ -527,6 +622,7 @@ export interface NowCall {
   /** Where the name and place came from when not the radioid.net list ("hamdb.org"). */ source?: string;
   /** "rf" when the call came in over the radio (the MMDVM hat); slot is the DMR time slot. */ via?: string; slot?: number;
   /** An RF call heard while no mode is selected (kind "rf"): shown, not passed on. */ noMode?: boolean;
+  /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
   start: string; end?: string; active: boolean;
 }
 export interface NowCalling { current: NowCall | null; recent: NowCall[];
@@ -552,18 +648,20 @@ export interface BMState {
   keySet: boolean; fetchedAt?: string; error?: string;
 }
 
-/** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes and prefixes are mode names. */
+/** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes are mode names. */
 export interface DialPlan {
   modeSwitch?: boolean; /** Say the new mode's name on the air after a switch; omitted is on. */ announce?: boolean; switchIds?: number[]; unlinkTg?: number;
-  codes?: Record<string, number>; prefixes?: Record<string, number>;
+  /** The talk-through talkgroup: a group call to it talks on whatever is linked. Omitted is 7, 0 is off. */ talkTg?: number;
+  codes?: Record<string, number>;
 }
-/** One row of the dial plan with the effective numbers. digits is the width of the number dialed after the prefix, 0 for a mode that is not dialed. */
-export interface DialPlanRow { mode: string; title: string; code: number; defaultCode: number; digits: number; prefix: number }
+/** One row of the dial plan with the effective numbers. digits is the most digits the mode dials, 0 for a mode that is not dialed. */
+export interface DialPlanRow { mode: string; title: string; code: number; defaultCode: number; digits: number }
 export interface DialPlanInfo {
   plan: DialPlan; modeSwitch: boolean; /** The effective "Announce mode changes" setting. */ announce: boolean; unlinkTg: number;
+  /** The effective talk-through talkgroup (0: off). */ talkTg: number;
   /** The station's own DMR ID, always allowed to switch (0: not set). */
   stationId: number;
-  /** True when an MMDVM hat runs DMR: the allowed IDs, unlink talkgroup and dial prefixes have an effect only then. */
+  /** True when an MMDVM hat runs DMR: the allowed IDs, unlink talkgroup have an effect only then. */
   dmr: boolean;
   /** True for a sound-chip (analog) radio: the codes are keyed as DTMF, and only the switch, the codes and the announcement apply. */
   analog?: boolean;

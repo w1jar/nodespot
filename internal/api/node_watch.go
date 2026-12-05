@@ -35,9 +35,16 @@ type Node interface {
 	LastHeard(ctx context.Context, limit int) ([]mode.Heard, error)
 	RadioLevels(ctx context.Context) (radio.Levels, error)
 	InputLevel(ctx context.Context) (node.InputLevel, error)
+	HatForget(ctx context.Context) (node.HatLevel, error)
+	HatOutTune(ctx context.Context, action string) (node.HatOutTune, error)
 	RadioTune(ctx context.Context, rx, tx *float64, boost *bool) (radio.Levels, error)
 	AutosetRx(ctx context.Context, cancel bool) (node.AutosetStatus, error)
 	AutosetStatus(ctx context.Context) (node.AutosetStatus, error)
+	TuneStatus(ctx context.Context) (node.TuneStatus, error)
+	TuneStart(ctx context.Context) (node.TuneStatus, error)
+	TuneCancel(ctx context.Context) (node.TuneStatus, error)
+	TuneApply(ctx context.Context) (node.TuneStatus, error)
+	TuneStep(ctx context.Context, a node.TuneAction) (node.TuneStatus, error)
 	RadioInfo(ctx context.Context) (node.RadioDetail, error)
 	RadioProgram(ctx context.Context) (node.Status, error)
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
@@ -372,6 +379,14 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.refreshModes(ctx)
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
+	case node.EventLevel:
+		s.nodeChanged()
+	case node.EventHeard:
+		// A network call that never reached the radio (busy, or no audio).
+		if ev.Heard != nil {
+			s.nc.tr.Heard(*ev.Heard)
+		}
+		s.nodeChanged()
 	case node.EventID, node.EventLog:
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
