@@ -267,13 +267,6 @@ func (c *Client) HatForget(ctx context.Context) (HatLevel, error) {
 	return out, err
 }
 
-// HatReview does one action of the level review (see ReviewArgs) and decodes
-// the answer into out: a ReviewList (list, replay), ReviewWAV, ReviewPlay,
-// Rating, ReviewExport or the delete count.
-func (c *Client) HatReview(ctx context.Context, a ReviewArgs, out any) error {
-	return c.Call(ctx, OpHatReview, a, out)
-}
-
 // HatOutTune does one thing in the guided test of the hat's outgoing level
 // (status, start, apply or end) and returns its state.
 func (c *Client) HatOutTune(ctx context.Context, action string) (HatOutTune, error) {

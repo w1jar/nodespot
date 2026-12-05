@@ -57,8 +57,6 @@ const (
 	// airClaim is how long an entry made from an air report waits for the
 	// network's own talk event of the same call (its name and place).
 	airClaim = 30 * time.Second
-	// airDriftEvery limits the status refreshes of the drift readout.
-	airDriftEvery = time.Second
 )
 
 // airSource is the RF endpoint's air reporting (*rf.Endpoint).
@@ -79,18 +77,16 @@ type airCall struct {
 	done    bool        // finished: listed, nothing more to do
 	doneAt  time.Time   //
 	hdr     uint64      // the network call id, from the air report (0 until one)
-	drift   time.Duration
-	fromAir bool // made from an air report before the network's talk event
+	fromAir bool        // made from an air report before the network's talk event
 }
 
 // airView holds the active mode's network calls until they are on the air.
 type airView struct {
-	e        *Engine
-	mu       sync.Mutex
-	calls    []*airCall
-	perSlot  map[string]bool // modes whose talk events carry a slot key
-	driftPub time.Time
-	once     sync.Once
+	e       *Engine
+	mu      sync.Mutex
+	calls   []*airCall
+	perSlot map[string]bool // modes whose talk events carry a slot key
+	once    sync.Once
 }
 
 func (e *Engine) initAir() {
@@ -115,7 +111,6 @@ func (e *Engine) startAir() {
 					return
 				case <-t.C:
 					e.air.tick(e.now())
-					e.lagTick() // test readout (airlag.go)
 				}
 			}
 		}()
@@ -265,23 +260,13 @@ func (v *airView) onAir(ev rf.AirEvent) {
 	switch ev.Kind {
 	case rf.AirOn:
 		c := v.match(ev)
-		c.hdr, c.drift = ev.Hdr.Call, ev.Drift
+		c.hdr = ev.Hdr.Call
 		v.endSlotLocked(c.mode, c.slot, c, ev.At)
 		v.start(c, ev.At)
 	case rf.AirOff:
 		for _, c := range v.calls {
 			if c.aired && !c.done && c.hdr == ev.Hdr.Call && c.mode == ev.Mode {
 				v.end(c, ev.At)
-			}
-		}
-	case rf.AirDrift:
-		for _, c := range v.calls {
-			if c.aired && !c.done && c.hdr == ev.Hdr.Call && c.mode == ev.Mode {
-				c.drift = ev.Drift
-				if ev.At.Sub(v.driftPub) >= airDriftEvery {
-					v.driftPub = ev.At
-					v.e.hub.publish(Event{Kind: EventAir, At: ev.At})
-				}
 			}
 		}
 	case rf.AirSilent, rf.AirSkip:
@@ -440,8 +425,7 @@ func (v *airView) tick(now time.Time) {
 	})
 }
 
-// onAirTalkers is who of mode m is on the air now, ordered by slot, with the
-// drift readout.
+// onAirTalkers is who of mode m is on the air now, ordered by slot.
 func (v *airView) onAirTalkers(m string) []mode.Talker {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -450,7 +434,6 @@ func (v *airView) onAirTalkers(m string) []mode.Talker {
 		if c.mode == m && c.aired && !c.done {
 			t := c.t
 			t.Since = c.airAt
-			t.DriftMs = c.drift.Milliseconds()
 			out = append(out, t)
 		}
 	}

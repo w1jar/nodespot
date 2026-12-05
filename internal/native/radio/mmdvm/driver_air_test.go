@@ -85,9 +85,10 @@ func TestMaxLeadPaces(t *testing.T) {
 }
 
 // The air events follow the hat: on when the first burst is written, off once
-// the terminator has played out, with the drift from the frames' arrival.
+// the terminator has played out.
 func TestAirEvents(t *testing.T) {
-	h, lb := startLogged(t, fake.Options{AutoDrain: true}, nil)
+	h := start(t, fake.Options{AutoDrain: true}, nil)
+	h.waitOpen()
 	al := &airLog{}
 	h.d.SetAirFunc(al.add)
 	if !h.d.ReportsAir() {
@@ -96,9 +97,8 @@ func TestAirEvents(t *testing.T) {
 	if err := h.d.StartTX(network.CallHeader{Call: 7, SrcID: testSrc, TG: testTG, Slot: 1}); err != nil {
 		t.Fatal(err)
 	}
-	arrived := time.Now().Add(-2 * time.Second) // the network was 2 s ahead
 	for _, a := range testAMBE(9) {
-		if err := h.d.WriteVoice(network.VoiceFrame{Call: 7, Data: a[:], At: arrived}); err != nil {
+		if err := h.d.WriteVoice(network.VoiceFrame{Call: 7, Data: a[:]}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -113,14 +113,6 @@ func TestAirEvents(t *testing.T) {
 	want := len(voiceCall(testAMBE(9), false))
 	if el := off.At.Sub(on.At); el < time.Duration(want-1)*mmdvm.BurstDuration {
 		t.Errorf("on air for %v, want about %v", el, time.Duration(want)*mmdvm.BurstDuration)
-	}
-	d := al.wait(t, radio.AirDrift, 7)
-	if d.Drift < 2*time.Second || d.Drift > 4*time.Second {
-		t.Errorf("drift %v, want about 2 s", d.Drift)
-	}
-	waitLog(t, lb, "mmdvm: tx done")
-	if log := lb.String(); strings.Contains(log, "drift_ms_start=-1") || !strings.Contains(log, "drift_ms_max=") {
-		t.Errorf("tx done has no drift:\n%s", log)
 	}
 }
 

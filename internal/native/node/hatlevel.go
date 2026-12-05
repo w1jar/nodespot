@@ -100,16 +100,13 @@ import (
 // and the last such failure is shown in HatLevel.LevelerError until the next
 // call is leveled (or hatErrorKeep passes).
 //
-// A Bridge call (NetTapEvent.Measure: AllStar, EchoLink, P25, M17) is never
-// leveled here: the Bridge's AGC levels it before it is encoded. It is only
-// measured and logged ("hat level"), never limited, and never uses the
-// station memory or the reference.
+// A Bridge call (AllStar, EchoLink, P25, M17) is never leveled here: the
+// Bridge's AGC levels it before it is encoded.
 //
-// The gain index readings of a call also feed the limiter's reference before
-// it has seen speech (the power gap, HatDefaultGapDb by default) and the
-// information shown beside the check (the gap statistics, the level of the
-// radio's own calls, the log line of a Bridge call). They never set the
-// leveler's correction.
+// The gain index readings of the radio's own calls feed the limiter's
+// reference before it has seen speech (the power gap, HatDefaultGapDb by
+// default) and the level of the radio's own calls shown beside the check.
+// They never set the leveler's correction.
 
 // The verdicts of a transmission against the target.
 const (
@@ -134,9 +131,8 @@ const (
 	// HatOwnGapMin is how many of the radio's own calls the leveler needs to
 	// use their mean gap instead of HatDefaultGapDb.
 	HatOwnGapMin = 3
-	// HatMedianGapMin is how many of the radio's own calls the leveler needs
-	// to estimate from the median reading plus their mean median gap instead
-	// of from the power reading.
+	// HatMedianGapMin is how many of the radio's own calls need a median
+	// reading for the own level.
 	HatMedianGapMin = 3
 	// HatOwnCallsMin is how many calibrated own calls (each with a median
 	// reading) the outgoing level suggestion needs.
@@ -168,10 +164,8 @@ const (
 	HatTrendN = 3
 	// HatHistoryN is how many results the history keeps.
 	HatHistoryN = 5
-	// HatOthersN is how many calls of other stations the "others" list shows.
-	HatOthersN = 10
-	// HatGapN is how many results of each kind the gap statistics cover (and
-	// how many of each the meter keeps).
+	// HatGapN is how many of the radio's own results the meter keeps (the
+	// limiter's reference and the own level are taken from them).
 	HatGapN = 20
 
 	hatQueue         = 128 // frames: about 2.5 s of one call
@@ -205,125 +199,45 @@ func HatTrend(verdicts []string) string {
 	return ""
 }
 
-// HatGain is the experimental gain index reading of a call: the loudness
-// read from the AMBE+2 frames' gain field without decoding (dmr.GainMeter),
-// next to the decoded P.56 level. The scale is the decoder's log2 amplitude,
-// not dBov, so GapDb has a constant offset; what matters is how steady it is.
-type HatGain struct {
-	// FramesDb is the mean frame level over every counted frame, silence
-	// included, dB.
-	FramesDb float64 `json:"framesDb"`
-	// ActiveDb is the mean over the voice frames within 20 dB of the loudest,
-	// dB (an approximation of speech only).
-	ActiveDb float64 `json:"activeDb"`
-	// ActivePowDb is the power-domain mean over the same frames, dB.
-	ActivePowDb float64 `json:"activePowDb"`
-	// GapDb is P56Db minus ActivePowDb.
-	GapDb float64 `json:"gapDb"`
+// hatGain is the gain index reading of a call: the loudness read from the
+// AMBE+2 frames' gain field without decoding (dmr.GainMeter), against the
+// decoded P.56 level. The scale is the decoder's log2 amplitude, not dBov, so
+// the gaps have a constant offset; what matters is how steady it is.
+type hatGain struct {
+	// GapDb is P56Db minus the power-domain mean of the active frames, dB.
+	GapDb float64
 	// MedianDb is the median level of the voice frames above
-	// dmr.SpeechFloorDb, dB (absent, 0, when there were none).
-	MedianDb float64 `json:"medianDb,omitempty"`
-	// MedianGapDb is P56Db minus MedianDb (absent with MedianDb).
-	MedianGapDb float64 `json:"medianGapDb,omitempty"`
-
-	median bool // MedianDb is a reading
+	// dmr.SpeechFloorDb, dB, and MedianGapDb is P56Db minus it; both are
+	// readings only when median is set.
+	MedianDb, MedianGapDb float64
+	median                bool
 }
 
-// HatOther is one call of another station that was measured.
-type HatOther struct {
-	At time.Time `json:"at"`
-	// Mode is HatModeDMR, HatModeYSF or HatModeNXDN, the mode of the call.
-	Mode string `json:"mode"`
-	// Src is the talker's callsign as the network sent it, on YSF (where
-	// SrcID is 0).
-	Src       string  `json:"src,omitempty"`
-	SrcID     uint32  `json:"srcId"`
-	TG        uint32  `json:"tg"`
-	P56Db     float64 `json:"p56Db"`
-	SpeechSec float64 `json:"speechSec"`
-	// LevelDb is the correction the leveler applied to the call's speech on
-	// average, dB (0 when it was off or the call was not followed).
-	LevelDb float64 `json:"levelDb"`
-	// FromMemory is set when the call started at the station memory's level.
-	FromMemory bool `json:"fromMemory,omitempty"`
-	*HatGain
-}
-
-// HatGapStats summarizes gaps: count, mean, sample standard deviation (0 for
-// fewer than two), smallest and largest, dB.
-type HatGapStats struct {
-	N      int     `json:"n"`
-	MeanDb float64 `json:"meanDb"`
-	SdDb   float64 `json:"sdDb"`
-	MinDb  float64 `json:"minDb"`
-	MaxDb  float64 `json:"maxDb"`
-}
-
-// HatGapSummary is the gap statistics over the last HatGapN results of the
-// radio's own transmissions, of other stations' calls, and both.
-type HatGapSummary struct {
-	Own    HatGapStats `json:"own"`
-	Others HatGapStats `json:"others"`
-	All    HatGapStats `json:"all"`
-}
-
-// gapStats computes HatGapStats of gaps (not changed).
-func gapStats(gaps []float64) HatGapStats {
-	n := len(gaps)
-	if n == 0 {
-		return HatGapStats{}
+// meanOf is the mean of xs, 0 for none.
+func meanOf(xs []float64) float64 {
+	if len(xs) == 0 {
+		return 0
 	}
 	var sum float64
-	lo, hi := gaps[0], gaps[0]
-	for _, g := range gaps {
-		sum += g
-		lo, hi = math.Min(lo, g), math.Max(hi, g)
+	for _, x := range xs {
+		sum += x
 	}
-	mean := sum / float64(n)
-	var sd float64
-	if n > 1 {
-		var ss float64
-		for _, g := range gaps {
-			ss += (g - mean) * (g - mean)
-		}
-		sd = math.Sqrt(ss / float64(n-1))
-	}
-	return HatGapStats{N: n, MeanDb: mean, SdDb: sd, MinDb: lo, MaxDb: hi}
+	return sum / float64(len(xs))
 }
 
 func round1(x float64) float64 { return math.Round(x*10) / 10 }
 
-func (s HatGapStats) rounded() HatGapStats {
-	return HatGapStats{N: s.N, MeanDb: round1(s.MeanDb), SdDb: round1(s.SdDb), MinDb: round1(s.MinDb), MaxDb: round1(s.MaxDb)}
-}
-
-// gapSummary is the statistics of the radio's own gaps, other stations' gaps
-// and both, rounded for the API.
-func gapSummary(own, others []float64) HatGapSummary {
-	return HatGapSummary{Own: gapStats(own).rounded(), Others: gapStats(others).rounded(),
-		All: gapStats(append(slices.Clone(own), others...)).rounded()}
-}
-
 // hatGainOf is the gain reading of a finished call against its P.56 level,
 // nil when the call had no active voice frame.
-func hatGainOf(r dmr.GainReading, p56Db float64) *HatGain {
+func hatGainOf(r dmr.GainReading, p56Db float64) *hatGain {
 	if r.ActiveFrames == 0 {
 		return nil
 	}
-	g := &HatGain{FramesDb: r.FramesDb, ActiveDb: r.ActiveDb, ActivePowDb: r.FramesPowDb, GapDb: p56Db - r.FramesPowDb}
+	g := &hatGain{GapDb: p56Db - r.FramesPowDb}
 	if r.MedianFrames > 0 {
 		g.MedianDb, g.MedianGapDb, g.median = r.MedianDb, p56Db-r.MedianDb, true
 	}
 	return g
-}
-
-// rounded is the reading for the API: 0.1 dB.
-func (g *HatGain) rounded() *HatGain {
-	if g == nil {
-		return nil
-	}
-	return &HatGain{FramesDb: round1(g.FramesDb), ActiveDb: round1(g.ActiveDb), ActivePowDb: round1(g.ActivePowDb), GapDb: round1(g.GapDb),
-		MedianDb: round1(g.MedianDb), MedianGapDb: round1(g.MedianGapDb), median: g.median}
 }
 
 // HatResult is one judged transmission.
@@ -337,8 +251,6 @@ type HatResult struct {
 	DeltaDb float64 `json:"deltaDb"`
 	// Verdict is HatOK, HatHot or HatQuiet (HatVerdict of DeltaDb).
 	Verdict string `json:"verdict"`
-	// The experimental gain index reading (absent without active frames).
-	*HatGain
 }
 
 // HatLevelError is a call the leveler did not level.
@@ -391,15 +303,6 @@ type HatLevel struct {
 	History []HatResult `json:"history"`
 	// Trend is HatHot or HatQuiet when the last three results agree.
 	Trend string `json:"trend,omitempty"`
-	// Others is the last HatOthersN measured calls of other stations, newest
-	// first (EXPERIMENTAL, with GapStats).
-	Others []HatOther `json:"others"`
-	// GapStats is the gap between P.56 and the gain index reading over the
-	// last HatGapN results (EXPERIMENTAL).
-	GapStats HatGapSummary `json:"gapStats"`
-	// MedianGapStats is the same for the median reading (P.56 minus
-	// MedianDb), over the calls that have one (EXPERIMENTAL).
-	MedianGapStats HatGapSummary `json:"medianGapStats"`
 	// OwnDb is the level of the radio's own transmissions on the target scale
 	// (P.56 dBov, as the radio sent them, before any outgoing level): the mean
 	// of its calibrated calls. Absent with fewer than HatOwnCallsMin of them.
@@ -408,8 +311,6 @@ type HatLevel struct {
 	// OwnDb to TargetDb: TargetDb minus OwnDb, rounded to 0.5 dB and limited to
 	// rf.MinOutLevelDb..rf.MaxOutLevelDb. Absent with OwnDb.
 	OutSuggestDb *float64 `json:"outSuggestDb,omitempty"`
-	// Recorder is the call recorder of the level review (mmdvm.recordCalls).
-	Recorder RecorderStatus `json:"recorder"`
 }
 
 // ownLevel is the level of the radio's own transmissions on the target scale
@@ -432,7 +333,7 @@ func ownLevel(raw []hatRaw) (db float64, n int, ok bool) {
 	if len(med) < HatOwnCallsMin {
 		return 0, len(med), false
 	}
-	return gapStats(med).MeanDb + gapStats(gap).MeanDb, len(med), true
+	return meanOf(med) + meanOf(gap), len(med), true
 }
 
 // outSuggest is the outgoing level that brings an own level of ownDb to
@@ -446,18 +347,7 @@ func outSuggest(ownDb float64) float64 {
 type hatRaw struct {
 	at              time.Time
 	p56Db, speechSc float64
-	gain            *HatGain
-}
-
-// hatOtherRaw is a measured call of another station.
-type hatOtherRaw struct {
-	at              time.Time
-	mode, call      string
-	src, tg         uint32
-	p56Db, speechSc float64
-	levelDb         float64
-	fromMemory      bool
-	gain            *HatGain
+	gain            *hatGain
 }
 
 type hatCall struct {
@@ -471,11 +361,7 @@ type hatCall struct {
 	src, tg      uint32
 	mode, from   string        // the leveler's mode (HatMode*) and the YSF callsign as sent
 	key          string        // the station's memory key ("" for none)
-	network      string        // the mode name the call came through (the recorder's)
-	lostSeen     uint64        // netLost at the last frame (the recorder's)
-	started      time.Time     // the first frame's time (the recorder's)
-	measure      bool          // a Bridge call: leveled with no memory, or only measured and logged when the leveler is off
-	gm           dmr.GainMeter // the experimental gain index reading
+	gm           dmr.GainMeter // the gain index reading of the radio's own call
 	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
 }
 
@@ -510,20 +396,17 @@ type hatMeter struct {
 	netLost atomic.Uint64
 
 	mu      sync.Mutex
-	raw     []hatRaw      // oldest first, at most HatGapN (the history shows HatHistoryN)
-	others  []hatOtherRaw // oldest first, at most HatGapN
-	refs    []float64     // P.56 of the last other-station calls, oldest first, at most HatRefN
+	raw     []hatRaw  // oldest first, at most HatGapN (the history shows HatHistoryN)
+	refs    []float64 // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
-	rec     *hatRecorder // the call recorder of the level review
-	rev     *reviewer    // the level review's audio cache and ratings
-	par     LevelParams  // the live settings: always the defaults
-	lvlOn   bool         // the leveler is on
-	outDb   float64      // the outgoing level, dB (shown only)
-	memOn   bool         // the leveler remembers stations
-	mem     *hatMemory   // the stations' remembered levels
-	ownCall string       // the station's own callsign (StationCall), "" unset
-	ownNXDN uint32       // the station's own NXDN ID, 0 unset
-	baseDb  float64      // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
+	par     LevelParams // the live settings: always the defaults
+	lvlOn   bool        // the leveler is on
+	outDb   float64     // the outgoing level, dB (shown only)
+	memOn   bool        // the leveler remembers stations
+	mem     *hatMemory  // the stations' remembered levels
+	ownCall string      // the station's own callsign (StationCall), "" unset
+	ownNXDN uint32      // the station's own NXDN ID, 0 unset
+	baseDb  float64     // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 	// fol is the followed call of each slot (see followBegin): the worker
 	// publishes what it decoded, the endpoint's loop polls it.
 	fol map[int]*hatFollow
@@ -551,8 +434,7 @@ type hatMeter struct {
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
-		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1),
-		rec: newHatRecorder(e.o.StateDir, e.log), rev: newReviewer()}
+		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1)}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
@@ -670,6 +552,9 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.lost.Load()}
 		m.calls[ev.Slot] = c
 	}
+	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
+	// adjuster takes, so they convert directly.
+	c.gm.Add(dmr.AMBE(ev.Frame))
 	m.add(ctx, c, ev.Frame, now)
 }
 
@@ -677,12 +562,6 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) (decoded bool) {
 	c.last = now
 	c.frames++
-	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
-	// adjuster takes, so they convert directly.
-	c.gm.Add(dmr.AMBE(b))
-	if c.measure {
-		return true // read from the gain index alone: no decoding
-	}
 	pcm, ok := m.decode(ctx, b, now)
 	if !ok {
 		c.fail++
@@ -717,20 +596,11 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// echo): not another station.
 		// A call from the node itself (its callsign or NXDN ID) is not another
 		// station either.
-		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(), measure: ev.Measure,
-			skip: !ev.Measure && (ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID)),
-			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID),
-			network: ev.Mode, lostSeen: m.netLost.Load(), started: now}
-		if !c.measure && !c.skip {
+		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
+			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID),
+			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
+		if !c.skip {
 			c.trk = newLevelTrack(m.par)
-		}
-		if c.measure {
-			// The Bridge's mode is named after the linked mode ("allstar"), "bridge" when unknown; it has no station memory key (no reliable talker).
-			c.mode, c.key = ev.Mode, ""
-			if c.mode == "" {
-				c.mode = "bridge"
-			}
-			c.gm.SkipVoice = rf.LevelSkipFrames // as the leveler reads a call
 		}
 		m.netCalls[ev.Slot] = c
 		if c.skip {
@@ -747,7 +617,6 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 	}
 	ok := m.add(ctx, c, ev.Frame, now)
 	m.publish(c, now, ok)
-	m.recFrame(c, ev.Frame)
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff
@@ -816,22 +685,14 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 		return
 	}
 	// The call's P.56 level as the audio arrived, for the log line and the
-	// reference. A Bridge call is read from the gain index alone and never
-	// decoded, so it has none.
+	// reference.
 	sum, ok := c.acc.Summary(now)
 	ok = ok && c.acc.SpeechDuration() >= HatMinSpeech && sum.P56Db > audio.FloorDb
-	if c.measure {
-		// Measured only: the hat leveler never touches a Bridge call (its AGC
-		// already leveled it). Never remembered, never in the history.
-		m.logMeasured(c)
-		return
-	}
 	m.noteLevelResult(c, now)
 	m.logLevel(c, sum.P56Db, ok)
 	if c.frames == 0 {
 		return
 	}
-	m.recEnd(c, sum.P56Db, ok)
 	lost := int(m.netLost.Load() - c.lost0)
 	good := (c.fail+lost)*10 <= c.frames+lost
 	// The memory takes the real level when the decoded audio is good.
@@ -841,15 +702,6 @@ func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	if !good || !ok {
 		return
 	}
-	m.mu.Lock()
-	var levelDb float64
-	var fromMem bool
-	if f := m.fol[c.slot]; f != nil && f.call == c.call && f.done {
-		levelDb, fromMem = f.stats.AvgDb, f.start == StartMemory
-	}
-	m.mu.Unlock()
-	m.addOther(hatOtherRaw{at: now, mode: c.mode, call: c.from, src: c.src, tg: c.tg, p56Db: sum.P56Db, speechSc: c.acc.SpeechDuration().Seconds(),
-		levelDb: levelDb, fromMemory: fromMem, gain: hatGainOf(c.gm.Result(), sum.P56Db)})
 	// The others' median counts the call last, so a reader that sees it also
 	// sees the call in the list.
 	m.addRef(sum.P56Db)
@@ -891,43 +743,12 @@ func (m *hatMeter) logLevel(c *hatCall, callDb float64, hasCall bool) bool {
 	return true
 }
 
-// hatFrameSec is the length of one AMBE+2 voice frame, seconds.
-const hatFrameSec = 0.02
-
-// logMeasured writes the one Info line of a Bridge call at its end: the
-// estimate of its level (the gain index reading plus the radio's own gaps,
-// for the log only),
-// when the call had at least rf.LevelSpeechFrames of speech. Nothing is
-// leveled, remembered or shown in the history: the Bridge's AGC levels its
-// calls before they are encoded.
-func (m *hatMeter) logMeasured(c *hatCall) {
-	r := c.gm.Result()
-	if r.MedianFrames < rf.LevelSpeechFrames {
-		return
-	}
-	m.mu.Lock()
-	est, by := m.levelEstimateLocked(rf.LevelRequest{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames})
-	m.mu.Unlock()
-	m.e.log.Info("hat level", "slot", c.slot, "mode", c.mode, "estimateDbov", round1(est), "by", by,
-		"speechSec", round1(float64(r.MedianFrames)*hatFrameSec))
-}
-
 // addRef keeps the level of one more call of another station.
 func (m *hatMeter) addRef(p56 float64) {
 	m.mu.Lock()
 	m.refs = append(m.refs, p56)
 	if len(m.refs) > HatRefN {
 		m.refs = m.refs[len(m.refs)-HatRefN:]
-	}
-	m.mu.Unlock()
-}
-
-// addOther keeps one measured call of another station.
-func (m *hatMeter) addOther(o hatOtherRaw) {
-	m.mu.Lock()
-	m.others = append(m.others, o)
-	if len(m.others) > HatGapN {
-		m.others = m.others[len(m.others)-HatGapN:]
 	}
 	m.mu.Unlock()
 }
@@ -1048,7 +869,7 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 		// gate, hold, limiter or silence dropping.
 		return rf.FollowBegin{}
 	}
-	pow, _, _ := m.ownGapsLocked()
+	pow := m.ownGapLocked()
 	b := rf.FollowBegin{Follow: true, Params: m.par.follow(pow)}
 	f := &hatFollow{call: l.Call, lostAt: m.netLost.Load(), start: StartNone}
 	key := hatStationKey(l.Mode, l.Src, l.SrcID)
@@ -1106,7 +927,7 @@ func (m *hatMeter) dropFollow(c *hatCall) {
 // publish records what the worker has decoded of a network call after one more
 // frame, for the endpoint's poll.
 func (m *hatMeter) publish(c *hatCall, now time.Time, ok bool) {
-	if c.measure || c.trk == nil {
+	if c.trk == nil {
 		return
 	}
 	m.mu.Lock()
@@ -1179,47 +1000,17 @@ func (m *hatMeter) noteLevelResult(c *hatCall, now time.Time) {
 	m.e.hub.publish(Event{Kind: EventLevel, At: now})
 }
 
-// levelEstimateLocked is an estimate of a call's P.56 level (dBov) from its
-// gain index readings, for the log line of a Bridge call, and which estimator
-// gave it: "median" (the median
-// reading plus the mean median gap of the radio's own calls) once
-// HatMedianGapMin of them have one, else "power" (the power reading plus
-// their mean power gap, HatDefaultGapDb with fewer than HatOwnGapMin).
-// Called with mu.
-func (m *hatMeter) levelEstimateLocked(r rf.LevelRequest) (estDb float64, by string) {
-	pow, med, hasMed := m.ownGapsLocked()
-	return levelEstimateGap(r, pow, med, hasMed)
-}
-
-// ownGapsLocked is what the estimate takes from the radio's own calls: the
-// power gap (also the limiter's reference), the median gap and whether there
-// are enough median readings to use it. Called with mu.
-func (m *hatMeter) ownGapsLocked() (pow, med float64, hasMed bool) {
-	var powGaps, medGaps []float64
+// ownGapLocked is the mean power gap of the radio's own calls, the limiter's
+// reference (HatDefaultGapDb with fewer than HatOwnGapMin of them). Called
+// with mu.
+func (m *hatMeter) ownGapLocked() float64 {
+	var gaps []float64
 	for _, o := range m.raw {
-		if o.gain == nil {
-			continue
-		}
-		powGaps = append(powGaps, o.gain.GapDb)
-		if o.gain.median {
-			medGaps = append(medGaps, o.gain.MedianGapDb)
+		if o.gain != nil {
+			gaps = append(gaps, o.gain.GapDb)
 		}
 	}
-	pow = levelGap(powGaps)
-	if len(medGaps) >= HatMedianGapMin {
-		return pow, gapStats(medGaps).MeanDb, true
-	}
-	return pow, 0, false
-}
-
-// levelEstimateGap is the estimate from a request, the mean power gap and,
-// with hasMed, the mean median gap of the radio's own calls. Only the log line
-// of a Bridge call uses it.
-func levelEstimateGap(r rf.LevelRequest, powGap, medGap float64, hasMed bool) (float64, string) {
-	if hasMed {
-		return r.MedianDb + medGap, "median"
-	}
-	return r.ActivePowDb + powGap, "power"
+	return levelGap(gaps)
 }
 
 // levelGap is the mean of the radio's own gaps, or HatDefaultGapDb with fewer
@@ -1228,7 +1019,7 @@ func levelGap(own []float64) float64 {
 	if len(own) < HatOwnGapMin {
 		return HatDefaultGapDb
 	}
-	return gapStats(own).MeanDb
+	return meanOf(own)
 }
 
 // finish turns a finished call into the last transmission (any with half a
@@ -1278,7 +1069,7 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 // snapshot is the check's state judged against the reference.
 func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
-	all, voc, refs, others, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), slices.Clone(m.others), m.lvlOn
+	all, voc, refs, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), m.lvlOn
 	outDb := m.outDb
 	memOn, memN := m.memOn, m.mem.len()
 	var lerr *HatLevelError
@@ -1292,44 +1083,20 @@ func (m *hatMeter) snapshot() HatLevel {
 	othersDb, calls := othersMedian(refs)
 	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, VocoderMissing: m.vocMissing.Load(), OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(), LevelerError: lerr,
-		Recorder: m.rec.status(),
-		Vocoder:  voc, History: make([]HatResult, 0, len(raw)), Others: make([]HatOther, 0, min(len(others), HatOthersN))}
+		Vocoder: voc, History: make([]HatResult, 0, len(raw))}
 	verdicts := make([]string, 0, len(raw))
 	for _, r := range raw {
 		d := math.Round((r.p56Db-targetDb)*10) / 10
 		v := HatVerdict(d)
 		verdicts = append(verdicts, v)
-		h.History = append(h.History, HatResult{At: r.at, P56Db: r.p56Db, SpeechSec: r.speechSc, DeltaDb: d, Verdict: v, HatGain: r.gain.rounded()})
+		h.History = append(h.History, HatResult{At: r.at, P56Db: r.p56Db, SpeechSec: r.speechSc, DeltaDb: d, Verdict: v})
 	}
 	h.Trend = HatTrend(verdicts)
 	slices.Reverse(h.History)
-	var ownGaps, otherGaps, ownMed, otherMed []float64
-	for _, r := range all {
-		if r.gain != nil {
-			ownGaps = append(ownGaps, r.gain.GapDb)
-			if r.gain.median {
-				ownMed = append(ownMed, r.gain.MedianGapDb)
-			}
-		}
-	}
-	for _, o := range others {
-		if o.gain != nil {
-			otherGaps = append(otherGaps, o.gain.GapDb)
-			if o.gain.median {
-				otherMed = append(otherMed, o.gain.MedianGapDb)
-			}
-		}
-	}
-	h.GapStats = gapSummary(ownGaps, otherGaps)
-	h.MedianGapStats = gapSummary(ownMed, otherMed)
 	if own, _, ok := ownLevel(all); ok {
 		sug := outSuggest(own)
 		own = round1(own)
 		h.OwnDb, h.OutSuggestDb = &own, &sug
-	}
-	for i := len(others) - 1; i >= 0 && len(h.Others) < HatOthersN; i-- {
-		o := others[i]
-		h.Others = append(h.Others, HatOther{At: o.at, Mode: o.mode, Src: o.call, SrcID: o.src, TG: o.tg, P56Db: o.p56Db, SpeechSec: o.speechSc, LevelDb: round1(o.levelDb), FromMemory: o.fromMemory, HatGain: o.gain.rounded()})
 	}
 	return h
 }
@@ -1350,13 +1117,9 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
-	mc := e.cfg.Station.Radio.MMDVM.Resolved()
-	e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
-		// Bridge calls are only measured: no leveler is set for them
-		// (rf.Endpoint.SetLeveler), their AGC already levels them.
 		n.SetNetTap(e.hatLvl.netTap)
 		if l, ok := e.o.RF.(interface{ SetLevelFollow(*rf.LevelFollow) }); ok {
 			l.SetLevelFollow(&rf.LevelFollow{Begin: e.hatLvl.followBegin, Poll: e.hatLvl.followPoll, Done: e.hatLvl.followDone})
@@ -1375,10 +1138,6 @@ func (e *Engine) startHatMeter() {
 	m := e.hatLvl
 	if m == nil {
 		return
-	}
-	if m.rec.available() {
-		e.wg.Add(1)
-		go func() { defer e.wg.Done(); m.rec.run(e.ctx) }()
 	}
 	m.once.Do(func() {
 		e.wg.Add(1)
@@ -1457,55 +1216,4 @@ func (e *Engine) HatLevelNow() *HatLevel {
 	}
 	h := e.hatLvl.snapshot()
 	return &h
-}
-
-// setRecording applies the call recorder's settings.
-func (m *hatMeter) setRecording(on bool, maxMB, days int) { m.rec.set(on, maxMB, days) }
-
-// recFrame offers one frame of a network call to the recorder (never
-// blocks), with the frames the meter's queue lost just before it.
-func (m *hatMeter) recFrame(c *hatCall, f [vocoder.AMBEBytes]byte) {
-	if !m.rec.recording() || c.measure || c.skip {
-		return
-	}
-	lost := m.netLost.Load()
-	miss := int(lost - c.lostSeen)
-	c.lostSeen = lost
-	m.rec.frame(recJob{slot: c.slot, call: c.call, start: c.started, mode: c.mode, network: c.network, key: c.key, src: c.from, srcID: c.src, tg: c.tg, frame: f, meterMiss: miss})
-}
-
-// recEnd hands the finished call, with what the leveler did, to the recorder.
-// callDb is the call's decoded P.56 level, valid with hasCall.
-func (m *hatMeter) recEnd(c *hatCall, callDb float64, hasCall bool) {
-	if !m.rec.recording() || c.measure || c.skip {
-		return
-	}
-	m.mu.Lock()
-	var f hatFollow
-	if p := m.fol[c.slot]; p != nil && p.call == c.call && p.done {
-		f = *p
-	}
-	pow, _, _ := m.ownGapsLocked()
-	m.mu.Unlock()
-	h := &RecHeader{Decoded: c.frames - c.fail, DecodeFail: c.fail, GapPowDb: pow}
-	if f.done {
-		st := f.stats
-		l := RecLive{Decided: true, Start: f.start, Failed: f.failReason, HeldMs: f.held.Milliseconds(), StartDb: round1(st.StartDb),
-			AvgGainDb: round1(st.AvgDb), MinGainDb: round1(st.MinDb), MaxGainDb: round1(st.MaxDb),
-			LimitedMs: int64(st.LimitedFrames) * audio.FrameDuration.Milliseconds(), LimitMaxDb: round1(st.LimitMaxDb)}
-		if hasCall {
-			cd, od := round1(callDb), round1(callDb+st.AvgDb)
-			l.CallDbov, l.OutDbov = &cd, &od
-		}
-		if lv, ok := f.st.settled(); ok {
-			v := round1(lv)
-			l.LevelDbov = &v
-		}
-		if f.start == StartMemory {
-			v := round1(f.memLevel)
-			l.MemoryDbov = &v
-		}
-		h.Live = l
-	}
-	m.rec.end(c.slot, c.call, h)
 }

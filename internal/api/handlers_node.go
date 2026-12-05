@@ -42,7 +42,6 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("GET /api/radio", s.authed(s.handleRadioGet))
 	m.HandleFunc("GET /api/radio/input", s.authed(s.handleRadioInput))
 	m.HandleFunc("POST /api/radio/hat/leveler/forget", s.authed(s.handleHatForget))
-	s.reviewRoutes()
 	m.HandleFunc("GET /api/radio/hat/outtune", s.authed(s.handleHatOutGet))
 	m.HandleFunc("POST /api/radio/hat/outtune", s.authed(s.handleHatOutStart))
 	m.HandleFunc("POST /api/radio/hat/outtune/apply", s.authed(s.handleHatOutApply))

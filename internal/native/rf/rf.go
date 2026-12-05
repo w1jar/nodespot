@@ -239,18 +239,6 @@ type slot struct {
 	// netTapOn is set for a network call whose frames are copied to the
 	// net tap (see SetNetTap).
 	netTapOn bool
-	// netMeasure is set with netTapOn for a Bridge call: leveled by the
-	// leveler but never from the station memory.
-	netMeasure bool
-	// A Bridge call's leveler state (see SetLeveler): the meter, the
-	// speech-frame count that triggers the next question, the voice-frame
-	// count at which the meter is next read, and whether the last question was
-	// asked.
-	marks LevelMarks
-	// ramp holds the correction the leveler wants now for a Bridge call and what
-	// the frames carry (GainDb), which follows it once the call is on the air
-	// (see setLevel).
-	ramp LevelRamp
 	// fol is the follower and limiter of a network call that SetLevelFollow
 	// levels (nil for any other call), gm its gain index meter, folDone whether
 	// Done was told, heldFor how long the call was held.
@@ -315,9 +303,6 @@ type Endpoint struct {
 	// radioCall is the StationCall of the radio's last RF call's callsign
 	// ("" when none yet), the radioSrc of YSF.
 	radioCall string
-	// leveler decides the level correction of the Bridge's calls (see
-	// SetLeveler).
-	leveler func(LevelRequest) float64
 	// levelFollow levels the other tapped network calls (see SetLevelFollow).
 	levelFollow *LevelFollow
 	// air reports when the network calls are on the air (see SetAirHandler).
@@ -930,16 +915,13 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
 	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
-	s.netMeasure = s.netTapOn && isMeasureOnly(s.m)
-	s.marks = LevelMarks{}
 	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
 	s.fol, s.gm, s.folDone = nil, nil, false
-	s.setLevel(0)
 	// A call of another station is followed: it starts at its remembered
 	// correction, or, a new station, is held off the air until its level is
 	// known from decoded audio. A Bridge call (leveled by SetLeveler) has no
 	// talker and is never followed.
-	if s.netTapOn && !s.netMeasure && e.levelFollow != nil && e.levelFollow.Begin != nil && e.cfg.Codec == network.CodecAMBE &&
+	if s.netTapOn && e.levelFollow != nil && e.levelFollow.Begin != nil && e.cfg.Codec == network.CodecAMBE &&
 		!e.radioHeardBack(s.m, h) {
 		b := e.levelFollow.Begin(LevelStart{Slot: s.n, Call: call, Mode: s.m.Name(), Src: h.Src, SrcID: stationHdr(s.m, h).SrcID, TG: h.TG})
 		if b.Follow {
@@ -986,13 +968,11 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 	q := qframe{d: data, lv: math.NaN()}
 	if s.netTapOn && !s.netCut && e.netTap != nil {
 		ev := NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-			RadioID: e.radioSrc, Echo: !s.netMeasure && e.radioHeardBack(s.m, s.netHdr), Measure: s.netMeasure}
+			RadioID: e.radioSrc, Echo: e.radioHeardBack(s.m, s.netHdr)}
 		copy(ev.Frame[:], data)
 		e.netTap(ev)
 		if s.fol != nil {
 			q = e.followFrame(s, data)
-		} else {
-			e.levelFrame(s, data)
 		}
 	}
 	q.at = now
@@ -1044,7 +1024,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 // resumeNet puts a network call that ended on a stall back on the air: it
 // restarts as a pending call with the same header, so the prebuffer and
 // StartTX happen as for a new call. The net tap stays off for the rest of the
-// call (netTapEnd already ran); the correction the call has (s.fol, s.ramp) is kept.
+// call (netTapEnd already ran); the correction the call has (s.fol) is kept.
 func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	gap := now.Sub(s.netLast).Round(time.Millisecond)
 	e.log.Info("rf: network call resumed after a stall", "slot", s.n, "src", s.netHdr.SrcID, "gap", gap)
@@ -1082,10 +1062,8 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 	s.txStart, s.txFrames = now, 0
 	s.aired = true
 	e.airStart(s, now)
-	// Nothing has been played yet: the frames start at the correction as it
-	// is now, with no ramp. The radio paces a long queue (a held call) onto
-	// the air at the real-time rate.
-	s.ramp.Release()
+	// The radio paces a long queue (a held call) onto the air at the
+	// real-time rate.
 	for _, f := range s.pre {
 		e.write(s, f)
 	}
@@ -1094,16 +1072,12 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 }
 
 // write sends one frame of the network call to the radio with the gain the
-// call carries now: the follower's and limiter's for a followed call, else the
-// leveler's ramp.
+// call carries now: the follower's and limiter's for a followed call, else 0.
 func (e *Endpoint) write(s *slot, q qframe) {
 	s.txFrames++
 	var gain float64
 	if s.fol != nil {
 		gain = s.fol.Frame(q.lv, q.speech)
-	} else {
-		s.stepGain()
-		gain = s.ramp.Gain()
 	}
 	// Only a followed call's measured frames say whether they carry speech:
 	// the radio may drop the silent ones still queued at the call's end.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HAT_LEVELER_FAILED, levelerErrorText, adviceText, hintVisible, leveledText, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, HAT_EXPERIMENT_NOTE, framesText, gapSummaryText, medianGapText, memoryText, otherWho, signed, outTuneStep, outTakeTitle, outTakeText, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
+import { HAT_LEVELER_FAILED, levelerErrorText, adviceText, hintVisible, levelsText, otherText, targetText, nextDismissed, shortText, tooShort, trendText, verdictLabel, resultText, HAT_NOTE, memoryText, outTuneStep, outTakeTitle, outResultLine, outApplyText, outAppliedText, OUT_TUNE_STEPS, HAT_OUT_HELP, HAT_LEVELER_HELP, HAT_LEVELER_NO_VOCODER, ownText } from './hatlevel.ts';
 import type { HatLevel, RxSummary } from './types.ts';
 
 test('advice words', () => {
@@ -49,45 +49,15 @@ test('the target and the other stations line', () => {
   assert.equal(otherText(some), 'Other stations: median -30 dBov (for comparison)');
   assert.equal(levelsText({ p56Db: -42.3 }, some), 'You: -42 dBov \u00b7 Target: -38 dBov \u00b7 Other stations: median -30 dBov (for comparison)');
 });
-test('what the leveler did to a call', () => {
-  assert.equal(leveledText({ levelDb: 6 }), 'leveled +6 dB');
-  assert.equal(leveledText({ levelDb: -11.6 }), 'leveled -12 dB');
-  assert.equal(leveledText({ levelDb: 0 }), '');
-  assert.equal(leveledText({ levelDb: 0.3 }), '');
-  assert.equal(leveledText({}), '');
-  assert.equal(leveledText({ levelDb: -10, fromMemory: true }), 'leveled -10 dB (remembered)');
-  assert.equal(leveledText({ levelDb: 0, fromMemory: true }), '');
-  assert.equal(leveledText({ levelDb: 6, fromMemory: false }), 'leveled +6 dB');
-});
 test('the trend hint compares with the target', () => {
   assert.match(trendText('hot'), /louder than the target/);
   assert.match(trendText('quiet'), /quieter than the target/);
 });
-test('the experiment texts', () => {
-  assert.equal(signed(3), '+3.0');
-  assert.equal(signed(-1.24), '-1.2');
-  assert.equal(signed(-0.04), '0.0');
-  assert.equal(signed(0), '0.0');
-  assert.equal(framesText({ activePowDb: -35.4, gapDb: 3.04 }), 'frames -35 dB · gap +3.0');
-  assert.equal(framesText({ activePowDb: -35.4, gapDb: -2.26 }), 'frames -35 dB · gap -2.3');
-  assert.equal(framesText({}), '');
-  assert.equal(otherWho({ srcId: 1234567, tg: 91 }), 'ID 1234567 · TG 91');
-  assert.equal(otherWho({ mode: 'dmr', srcId: 1234567, tg: 91 }), 'DMR · ID 1234567 · TG 91');
-  assert.equal(otherWho({ mode: 'nxdn', srcId: 1234, tg: 10 }), 'NXDN · ID 1234 · TG 10');
-  assert.equal(otherWho({ mode: 'ysf', src: 'N0CALL', srcId: 0, tg: 0 }), 'YSF · N0CALL');
-  assert.equal(gapSummaryText({ n: 20, meanDb: 3.04, sdDb: 0.96, minDb: 1, maxDb: 5 }), 'Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)');
-  assert.equal(gapSummaryText({ n: 1, meanDb: -1.5, sdDb: 0, minDb: -1.5, maxDb: -1.5 }), 'Frame reading vs P.56: gap -1.5 dB (1 call)');
-  assert.equal(gapSummaryText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');
-  assert.equal(gapSummaryText(undefined), '');
-  assert.equal(medianGapText({ n: 20, meanDb: -71.04, sdDb: 0.96, minDb: -73, maxDb: -69 }), 'Median reading vs P.56: gap -71.0 dB on average, ±1.0 (20 calls)');
-  assert.equal(medianGapText({ n: 1, meanDb: -71.5, sdDb: 0, minDb: -71.5, maxDb: -71.5 }), 'Median reading vs P.56: gap -71.5 dB (1 call)');
-  assert.equal(medianGapText({ n: 0, meanDb: 0, sdDb: 0, minDb: 0, maxDb: 0 }), '');
-  assert.equal(medianGapText(undefined), '');
+test('the memory text', () => {
   assert.equal(memoryText(12), '12 stations remembered');
   assert.equal(memoryText(1), '1 station remembered');
   assert.equal(memoryText(0), 'No stations remembered');
   assert.equal(memoryText(undefined), 'No stations remembered');
-  assert.match(HAT_EXPERIMENT_NOTE, /^Experiment: the frame readings are free \(no decoding\)\./);
 });
 test('the outgoing level test wording', () => {
   assert.equal(outTuneStep(undefined), 0);
@@ -96,7 +66,6 @@ test('the outgoing level test wording', () => {
   assert.equal(outTakeTitle({ usable: 1, needed: 3 }), 'Take 2 of 3');
   assert.equal(outTakeTitle({ usable: 3, needed: 4 }), 'Take 4 of 4');
   assert.equal(outTakeTitle({ usable: 4, needed: 5 }), 'Take 5 of 5');
-  assert.equal(outTakeText({ message: 'Too short: I heard 1.5 s of speech and need 2.' }), 'Too short: I heard 1.5 s of speech and need 2.');
   assert.equal(outResultLine({ levelDb: -42.4 }, { targetDb: -38 }), 'You: -42 dBov \u00b7 Target -38');
   assert.equal(outApplyText({ suggestDb: 4.5 }), 'Apply +4.5 dB');
   assert.equal(outApplyText({ suggestDb: -6 }), 'Apply \u22126 dB');

@@ -478,8 +478,7 @@ func writeCall(t *testing.T, d *mmdvm.Driver, call uint64, n int, gap time.Durat
 
 // A modem that takes no bursts (its space stays at 1) gets the slot's
 // transmission dropped after the stall timeout, with DMR_ABORT, a warning
-// and a "tx done" line with reason stall. min_space is not checked: the slot
-// can be seen before the modem's first status (space 0).
+// and a "tx done" line with reason stall.
 func TestStallDropsTransmission(t *testing.T) {
 	h, lb := startLogged(t, fake.Options{Space: 1}, func(s *mmdvm.Settings) { s.StallTimeout = 100 * time.Millisecond })
 	writeCall(t, h.d, 1, 6, 0)

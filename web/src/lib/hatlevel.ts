@@ -1,7 +1,7 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
 import { outLevelLabel } from './mmdvm.ts';
-import type { HatGain, HatGapStats, HatLevel, HatLevelError, HatOther, HatOutResult, HatOutTake, HatOutTune, HatResult, RxSummary } from './types';
+import type { HatLevel, HatLevelError, HatOutResult, HatOutTune, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
@@ -71,50 +71,10 @@ export function saveDismissed(trend: string): void { try { localStorage.setItem(
 /** A good result clears the dismissal, so the next trend is shown. */
 export function nextDismissed(trend: string | undefined, dismissed: string): string { return trend ? dismissed : ''; }
 
-// EXPERIMENT: the loudness read from the AMBE frames' gain index, with no decoding, next to the decoded P.56 level.
-export const HAT_EXPERIMENT_NOTE = 'Experiment: the frame readings are free (no decoding). The leveler never sets a level from them: it levels from the decoded audio, and only uses a frame reading to tell speech from silence.';
-export const HAT_OTHERS_TITLE = 'Other stations';
-
-/** A signed one-decimal number: "+3.0", "-1.2", "0.0". */
-export function signed(n: number): string {
-  const r = Math.round(n * 10) / 10;
-  return (r > 0 ? '+' : '') + (Object.is(r, -0) ? 0 : r).toFixed(1);
-}
-
-/** "frames -35 dB · gap +3.0", or "" when the call has no frame reading. */
-export function framesText(r: HatGain): string {
-  if (r.activePowDb === undefined || r.gapDb === undefined) return '';
-  return `frames ${Math.round(r.activePowDb)} dB · gap ${signed(r.gapDb)}`;
-}
-
-/** "leveled +6 dB" or "leveled -12 dB (remembered)" for a call the leveler changed (the second when the correction came from the node's memory of the station), "" for one it left alone. */
-export function leveledText(o: Pick<HatOther, 'levelDb' | 'fromMemory'>): string {
-  const n = Math.round(o.levelDb ?? 0);
-  return n === 0 ? '' : `leveled ${n > 0 ? '+' : '-'}${Math.abs(n)} dB${o.fromMemory ? ' (remembered)' : ''}`;
-}
-
 /** "12 stations remembered", "1 station remembered", "No stations remembered". */
 export function memoryText(n: number | undefined): string {
   return !n ? 'No stations remembered' : `${n} ${n === 1 ? 'station' : 'stations'} remembered`;
 }
-
-/** "DMR · ID 1234567 · TG 91", "NXDN · ID 1234 · TG 10", "YSF · N0CALL" (an older node sends no mode: "ID 1234567 · TG 91"). */
-export function otherWho(o: Pick<HatOther, 'srcId' | 'tg' | 'mode' | 'src'>): string {
-  if (o.mode === 'ysf') return `YSF \u00b7 ${o.src ?? ''}`.trim();
-  const who = `ID ${o.srcId} \u00b7 TG ${o.tg}`;
-  return o.mode ? `${o.mode.toUpperCase()} \u00b7 ${who}` : who;
-}
-
-/** "Frame reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call yet. */
-export function gapSummaryText(s: HatGapStats | undefined, what = 'Frame reading'): string {
-  if (!s || s.n < 1) return '';
-  const calls = `${s.n} ${s.n === 1 ? 'call' : 'calls'}`;
-  if (s.n < 2) return `${what} vs P.56: gap ${signed(s.meanDb)} dB (${calls})`;
-  return `${what} vs P.56: gap ${signed(s.meanDb)} dB on average, ±${(Math.round(s.sdDb * 10) / 10).toFixed(1)} (${calls})`;
-}
-
-/** "Median reading vs P.56: gap +3.0 dB on average, ±1.0 (20 calls)", or "" with no call that has a median. */
-export function medianGapText(s: HatGapStats | undefined): string { return gapSummaryText(s, 'Median reading'); }
 
 /** Where your own calls stand on the target scale, for the details: "Your own calls: -42 dBov on the target scale, before the outgoing level", or what is missing. */
 export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
@@ -142,9 +102,6 @@ export function outTuneStep(st: Pick<HatOutTune, 'state'> | null | undefined): n
 
 /** "Take 2 of 3": the take the node waits for, out of the usable takes it wants now. */
 export function outTakeTitle(st: Pick<HatOutTune, 'usable' | 'needed'>): string { return `Take ${Math.min(st.usable + 1, st.needed)} of ${st.needed}`; }
-
-/** "Heard 4.2 s at -42.3 dBov." or why the take was rejected: the node's message. */
-export function outTakeText(t: Pick<HatOutTake, 'message'>): string { return t.message; }
 
 /** "You: -42 dBov \u00b7 Target -38" for the result. */
 export function outResultLine(r: Pick<HatOutResult, 'levelDb'>, st: Pick<HatOutTune, 'targetDb'>): string {

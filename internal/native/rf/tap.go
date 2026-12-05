@@ -42,9 +42,7 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 // reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
 // YSF: never the DMR ID the Reflector maps it to). Never audio the node
 // encoded itself (the Bridge, announcements, test tones), the Parrot's
-// replay, nor a call to an echo or parrot target. The one exception is a
-// Bridge call, copied with Measure set: its audio is the node's own, so the
-// station memory never knows it (see LevelRequest.Bridge).
+// replay, nor a call to an echo or parrot target.
 type NetTapEvent struct {
 	Slot int
 	Call uint64 // the mode's call id
@@ -60,12 +58,6 @@ type NetTapEvent struct {
 	// Echo is set when the call is the radio heard back: from the radio's
 	// own ID, or on YSF from its own callsign.
 	Echo bool
-	// Measure is set for a call that came through the Bridge (AllStar,
-	// EchoLink, P25, M17, analog): audio the node encoded itself. The leveler
-	// levels it like any call, but it has no talker, so it is not kept as
-	// another station's (Mode is then the linked mode's name, the IDs are the
-	// node's own and Echo is never set).
-	Measure bool
 	// End marks the end of the call (Frame is then unset).
 	End   bool
 	Frame [dmr.AMBELen]byte
@@ -92,15 +84,6 @@ func StationCall(call string) string {
 	return call
 }
 
-// levelKnown reports whether the call header h names a station for mode m:
-// a callsign on YSF, an ID on the others.
-func levelKnown(name string, h network.CallHeader) bool {
-	if name == mode.YSF {
-		return StationCall(h.Src) != ""
-	}
-	return h.SrcID != 0
-}
-
 // radioHeardBack reports whether the network call h on mode m
 // is from the radio itself (its last RF call's ID, or on YSF its callsign),
 // an echo and not another station.
@@ -115,18 +98,6 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 	return h.SrcID != 0 && h.SrcID == e.radioSrc
 }
 
-// measureOnly is implemented by the Bridge: the audio of its calls is the
-// node's own, so the net tap marks it (NetTapEvent.Measure, LevelRequest.Bridge)
-// and the node levels it without a station memory.
-type measureOnly interface{ MeasureOnly() bool }
-
-// isMeasureOnly reports whether m is a mode whose network calls come from the
-// node's own vocoder path (the Bridge): leveled with no talker identity.
-func isMeasureOnly(m mode.FrameMode) bool {
-	b, ok := m.(measureOnly)
-	return ok && b.MeasureOnly()
-}
-
 // stationHdr is the header h of a call on m as the leveler names its talker:
 // as it is, but for a Reflector call, whose SrcID is a DMR ID (or the node's
 // own when the caller has none), it is the caller's ID on the YSF or NXDN side
@@ -139,8 +110,7 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 }
 
 // netTapped reports whether the network call h on mode m is copied to the net
-// tap: a Bridge call (see isMeasureOnly), or a real station's
-// call passed through as it is: m is a DMR network on a DMR hat, the YSF or
+// tap: a real station's call passed through as it is: m is a DMR network on a DMR hat, the YSF or
 // NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
 // reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge or
 // Parrot, which carry the node's own audio), and the call is not to the DMR
@@ -150,10 +120,6 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
-	}
-	if isMeasureOnly(m) {
-		// The Bridge's own audio; not a call to a parrot.
-		return !IsParrotTarget(m.Name(), m.Status().Target)
 	}
 	switch m.Name() {
 	case mode.BM, mode.DMR, mode.TGIF:
@@ -176,241 +142,20 @@ func (e *Endpoint) netTapEnd(s *slot) {
 	e.followDone(s)
 	if e.netTap != nil {
 		e.netTap(NetTapEvent{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-			RadioID: e.radioSrc, Measure: s.netMeasure, End: true})
+			RadioID: e.radioSrc, End: true})
 	}
-}
-
-// A Bridge call's leveler decides on speech, not on time: the first moments of
-// a call are often key-up silence and breath, and the decoder's gain recursion
-// starts at 0, so the first frames read far too low. It may cut a call that is
-// already very hot early, decides once, refines once and then holds the level
-// for the rest of the call. (Other network calls are followed instead, see
-// SetLevelFollow and Follower.)
-const (
-	// LevelSkipFrames is how many of a call's first voice frames the reading
-	// leaves out while the gain recursion settles (0.1 s).
-	LevelSkipFrames = 5
-	// LevelEarlyFrames is how many speech frames the early look waits for
-	// (about 0.5 s, 0.6 s into the call with LevelSkipFrames): a call that
-	// already reads very hot is cut then, see LevelRequest.Early. It counts
-	// speech frames the same way as the other marks (GainReading.MedianFrames,
-	// after the skipped ones) and is well below LevelSpeechFrames.
-	LevelEarlyFrames = 25
-	// LevelSpeechFrames is how many speech frames (voice frames above
-	// dmr.SpeechFloorDb, after the skipped ones) the first decision waits for
-	// (about 1 s).
-	LevelSpeechFrames = 50
-	// LevelSettleFrames is how many speech frames the one refinement waits for
-	// (about 3 s). After it the correction is locked: the leveler is not
-	// asked again in that call.
-	LevelSettleFrames = 150
-)
-
-// LevelRequest asks the leveler for the correction of one network call, from
-// what the endpoint read of the call so far.
-type LevelRequest struct {
-	Slot int
-	Call uint64 // the mode's call id
-	// Mode is the mode's name (mode.BM, mode.DMR, mode.TGIF, mode.YSF or
-	// mode.NXDN), Src the callsign the network sent (YSF).
-	Mode  string
-	Src   string
-	SrcID uint32
-	TG    uint32
-	// ActivePowDb is the power mean of the call's loudest-window frames so far
-	// on the gain index scale (dmr.GainReading.FramesPowDb), dB.
-	ActivePowDb float64
-	// MedianDb is the median level of the call's speech frames so far on the
-	// same scale (dmr.GainReading.MedianDb), dB.
-	MedianDb float64
-	// SpeechFrames is how many speech frames MedianDb covers
-	// (LevelEarlyFrames at the early question, LevelSpeechFrames at the first,
-	// LevelSettleFrames at the last).
-	SpeechFrames int
-	// Early is set for the early question (LevelEarlyFrames): not a decision.
-	// The answer is the call's correction so far (a cut only for a call that
-	// is already very hot), and the first decision still follows at
-	// LevelSpeechFrames.
-	Early bool
-	// Bridge is set for a call that came through the Bridge: Mode is the
-	// linked mode's name, Src, SrcID and TG are the node's own and mean no
-	// talker.
-	Bridge bool
-}
-
-// SetLeveler sets f to decide the level correction of the Bridge's calls
-// (AllStar, EchoLink, P25, M17, analog: NetTapEvent.Measure, LevelRequest.Bridge).
-// Frames go out as they are until the call has LevelEarlyFrames speech frames;
-// f then gets the readings over the call so far and returns a correction in dB
-// (positive raises, 0 leaves the call), which applies to the frames that follow
-// through network.VoiceFrame.GainDb. f is asked an early question first, at
-// LevelEarlyFrames speech frames (LevelRequest.Early), and once more at
-// LevelSettleFrames speech frames, and its answer then stands for the rest of
-// the call. A call with no speech is never asked. Every other network call is
-// leveled by SetLevelFollow. f runs in the endpoint's loop with its lock held:
-// it must return at once, never block and never call the endpoint. A nil f
-// removes the leveler.
-func (e *Endpoint) SetLeveler(f func(LevelRequest) float64) {
-	e.mu.Lock()
-	e.leveler = f
-	e.mu.Unlock()
 }
 
 // LevelStart names a tapped network call at its header, for SetLevelFollow.
 type LevelStart struct {
 	Slot int
 	Call uint64 // the mode's call id
-	Mode string // the mode's name (see LevelRequest)
+	Mode string // the mode's name
 	Src  string // the talker's callsign (YSF)
 	// SrcID is the talker's DMR or NXDN ID.
 	SrcID uint32
 	TG    uint32
 }
-
-// levelFrame feeds one frame of the slot's tapped Bridge call to its level
-// meter and asks the leveler at the early, the first and the settle mark.
-// Erasure, tone and silence frames, and frames below dmr.SpeechFloorDb, are not
-// speech (dmr.GainMeter). Once the leveler has answered the second time the
-// call is no longer measured. Other calls are followed (followFrame).
-func (e *Endpoint) levelFrame(s *slot, data []byte) {
-	if e.leveler == nil || !s.netTapOn || !s.netMeasure || s.marks.Done() || e.cfg.Codec != network.CodecAMBE {
-		return
-	}
-	q, ask := s.marks.Add(data)
-	if !ask {
-		return
-	}
-	db := e.leveler(LevelRequest{Slot: s.n, Call: s.netCall, Mode: s.m.Name(), Src: s.netHdr.Src, SrcID: stationHdr(s.m, s.netHdr).SrcID, TG: s.netHdr.TG,
-		ActivePowDb: q.ActivePowDb, MedianDb: q.MedianDb, SpeechFrames: q.SpeechFrames, Bridge: true, Early: q.Early})
-	if !math.IsNaN(db) && !math.IsInf(db, 0) {
-		s.setLevel(db)
-	}
-}
-
-// LevelQuestion is what a call's marks (LevelMarks) read when one is reached:
-// the readings of a LevelRequest.
-type LevelQuestion struct {
-	ActivePowDb, MedianDb float64
-	SpeechFrames          int
-	Early                 bool
-}
-
-// LevelMarks decides when the leveler is asked about one call: it reads the
-// call's frames through a gain meter and says, at the early, the first and
-// the settle mark, that a question is due (the early mark is not a decision,
-// see LevelRequest.Early). It is the endpoint's own bookkeeping and also what
-// a replay of a recorded call runs, so both ask at the same frames. The zero
-// value is ready; a new call needs a new one.
-type LevelMarks struct {
-	meter *dmr.GainMeter
-	next  int // the speech-frame count that triggers the next question
-	check int // the voice-frame count at which the meter is next read
-	done  bool
-}
-
-func (m *LevelMarks) start() {
-	if m.meter == nil {
-		m.meter = &dmr.GainMeter{SkipVoice: LevelSkipFrames}
-		m.next, m.check = LevelEarlyFrames, LevelEarlyFrames
-	}
-}
-
-// Done reports whether the last question (the settle mark) was asked: the
-// correction is locked.
-func (m *LevelMarks) Done() bool { return m.done }
-
-// Add feeds one AMBE+2 frame of the call and returns the question the frame
-// makes due, if any. Erasure, tone and silence frames, and frames below
-// dmr.SpeechFloorDb, are not speech (dmr.GainMeter).
-func (m *LevelMarks) Add(data []byte) (LevelQuestion, bool) {
-	if m.done {
-		return LevelQuestion{}, false
-	}
-	m.start()
-	m.meter.Add(dmr.AMBE(data))
-	// Reading the meter is O(call length): only look when the voice frames
-	// could have reached the next mark.
-	if m.meter.VoiceFrames() < m.check {
-		return LevelQuestion{}, false
-	}
-	r := m.meter.Result()
-	if r.MedianFrames < m.next {
-		// At least that many more voice frames are needed.
-		m.check = m.meter.VoiceFrames() + m.next - r.MedianFrames
-		return LevelQuestion{}, false
-	}
-	early := m.next == LevelEarlyFrames
-	switch m.next {
-	case LevelEarlyFrames:
-		m.next = LevelSpeechFrames
-		m.check = m.meter.VoiceFrames() + LevelSpeechFrames - r.MedianFrames
-	case LevelSpeechFrames:
-		m.next = LevelSettleFrames
-		m.check = m.meter.VoiceFrames() + LevelSettleFrames - r.MedianFrames
-	default:
-		m.done = true
-	}
-	return LevelQuestion{ActivePowDb: r.FramesPowDb, MedianDb: r.MedianDb, SpeechFrames: r.MedianFrames, Early: early}, true
-}
-
-// LevelRampFrames is how many frames (about 0.5 s) a change of the correction
-// takes to reach its new value once the call is on the air: the gain moves in
-// equal steps in dB instead of jumping. The first correction of a call that
-// was held apply at once: nothing has played yet.
-const LevelRampFrames = 25
-
-// LevelRamp is the gain a call carries on its way to the radio: it follows
-// the correction the leveler wants (Set) in equal steps of dB, one per frame
-// written (Step), so a change once the call is on the air is eased in. The
-// endpoint's slots use it for a Bridge call (any other call has a Follower).
-type LevelRamp struct {
-	levelDb  float64 // the correction wanted now
-	gainDb   float64 // what the frames carry (network.VoiceFrame.GainDb)
-	rampStep float64 // dB per frame while gainDb is moving to levelDb
-}
-
-// Want is the correction the leveler wants now, Gain what the frames carry.
-func (r *LevelRamp) Want() float64 { return r.levelDb }
-func (r *LevelRamp) Gain() float64 { return r.gainDb }
-
-// Set sets the correction the call wants. Before the call is on the air
-// (onAir false) the frames carry it at once; once frames have gone out it is
-// reached in frames steps (Step), also when a change comes while the last one
-// is still under way.
-func (r *LevelRamp) Set(db float64, onAir bool, frames int) {
-	r.levelDb = db
-	if !onAir || frames <= 0 {
-		r.gainDb, r.rampStep = db, 0
-		return
-	}
-	r.rampStep = math.Abs(db-r.gainDb) / float64(frames)
-}
-
-// Release puts the call on the air: nothing has been played yet, so the
-// frames start at the correction as it is now, with no ramp.
-func (r *LevelRamp) Release() { r.gainDb, r.rampStep = r.levelDb, 0 }
-
-// Step moves the gain one frame toward the correction.
-func (r *LevelRamp) Step() {
-	d := r.levelDb - r.gainDb
-	if d == 0 {
-		return
-	}
-	if r.rampStep <= 0 || math.Abs(d) <= r.rampStep {
-		r.gainDb = r.levelDb
-		return
-	}
-	r.gainDb += math.Copysign(r.rampStep, d)
-}
-
-// setLevel sets the correction the call wants (see LevelRamp.Set): the
-// frames carry it at once while the call is not on the air.
-func (s *slot) setLevel(db float64) {
-	s.ramp.Set(db, s.state == StateNet && s.txFrames > 0, LevelRampFrames)
-}
-
-// stepGain moves the gain one frame toward the correction.
-func (s *slot) stepGain() { s.ramp.Step() }
 
 // FollowBegin is the answer of LevelFollow.Begin.
 type FollowBegin struct {

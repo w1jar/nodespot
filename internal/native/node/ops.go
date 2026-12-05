@@ -107,10 +107,6 @@ type RadioStatus struct {
 	PTTStuck bool `json:"pttStuck,omitempty"`
 	// TestTone: the transmit test tone is playing or waiting to key up.
 	TestTone bool `json:"testTone,omitempty"`
-	// AirLag (TEST READOUT, see airlag.go) is, per hat slot with a lag or a
-	// peak, how far the audio on the air is behind the network now and its
-	// peak over the last ten minutes.
-	AirLag []radio.SlotLag `json:"airLag,omitempty"`
 }
 
 // InputLevel is the radio's receive level as the node hears it from the sound
@@ -235,7 +231,6 @@ func (e *Engine) Status() Status {
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
-		st.Radio.AirLag = e.airLag() // test readout (airlag.go)
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline
@@ -469,7 +464,7 @@ func (e *Engine) wiringChanged(r RadioConfig) bool {
 	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
 }
 
-// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler, the call recorder and the air
+// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
 // timing (the gap between calls, the radio delay), which
 // are applied to the running modem and need no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
@@ -477,9 +472,6 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.OutLevelDb, b.OutLevelDb = 0, 0
 	a.LevelerOn, b.LevelerOn = false, false
 	a.LevelerMemoryOn, b.LevelerMemoryOn = false, false
-	a.RecordCalls, b.RecordCalls = false, false
-	a.RecordMaxMB, b.RecordMaxMB = 0, 0
-	a.RecordDays, b.RecordDays = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
 	return a.Equal(b)

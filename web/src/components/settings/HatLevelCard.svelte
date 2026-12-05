@@ -2,7 +2,7 @@
   // The radio level check on the Audio tab, under the live meter, for a DMR radio on a hat (there is no guided test then: it records from a
   // sound card, and a hat has none). The node decodes the radio's frames only to measure them (nothing is changed or forwarded), so the
   // advice is about the radio's own mic gain. The leveler, the outgoing level and the details are on the Audio tab itself.
-  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, framesText, levelerErrorText, levelsText, resultText, shortText, targetText, otherText, tooShort, verdictLabel } from '../../lib/hatlevel';
+  import { HAT_NOTE, HAT_PROMPT, HAT_VOCODER_DOWN, adviceText, levelerErrorText, levelsText, resultText, shortText, targetText, otherText, tooShort, verdictLabel } from '../../lib/hatlevel';
   import { agoText } from '../../lib/nowcalling';
   import type { HatLevel, RxSummary } from '../../lib/types';
 
@@ -37,7 +37,6 @@
         {#each hat.history as r (r.at)}
           <li class="tabular-nums">
             <div class="grid grid-cols-3 gap-3"><span class="text-muted">{ago(r.at)}</span><span class="text-center">{Math.round(r.p56Db)} dBov</span><span class="text-right {tone(r.verdict)}">{verdictLabel(r.verdict)}</span></div>
-            {#if framesText(r)}<div class="text-xs text-muted" data-testid="hat-frames">{framesText(r)}</div>{/if}
           </li>
         {/each}
       </ul>

@@ -2,7 +2,6 @@ package rf
 
 import (
 	"bytes"
-	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -215,34 +214,6 @@ func (h *harness) netLevelFramesFrom(hdr network.CallHeader, frames [][]byte) []
 // netLevelCall plays n loud voice frames to slot 2 and returns their GainDb.
 func (h *harness) netLevelCall(call uint64, tg uint32, n int) []float64 {
 	return h.netLevelFrames(call, tg, rep(n, fLoud))
-}
-
-// gainChange is a new correction asked for at frame at.
-type gainChange struct {
-	at int
-	db float64
-}
-
-// rampedGains is the GainDb of n frames that start at start and move, from
-// every change's frame on, to its correction in LevelRampFrames equal steps
-// (a change during a ramp starts from where the ramp is).
-func rampedGains(n int, start float64, changes ...gainChange) []float64 {
-	out := make([]float64, n)
-	gain, target, step := start, start, 0.0
-	for i := range out {
-		for _, c := range changes {
-			if c.at == i {
-				target, step = c.db, math.Abs(c.db-gain)/LevelRampFrames
-			}
-		}
-		if d := target - gain; math.Abs(d) <= step {
-			gain = target
-		} else {
-			gain += math.Copysign(step, d)
-		}
-		out[i] = gain
-	}
-	return out
 }
 
 // followRig is a harness with a BM call on slot 2 whose level follower
@@ -505,17 +476,13 @@ func TestStationCall(t *testing.T) {
 	}
 }
 
-// bridgeMode is a fake mode that the net tap treats as the Bridge: leveled
-// like any call, but with no talker for the station memory.
+// bridgeMode is a fake mode that stands for the Bridge: the node's own
+// audio, not a station's call.
 type bridgeMode struct{ *fakeMode }
 
-func (bridgeMode) MeasureOnly() bool { return true }
-
-// A Bridge call is copied to the net tap with Measure set (and never as an
-// echo), and is leveled like any call: the leveler is asked (with Bridge set)
-// at the first and the settle mark, and its answer is the GainDb of the frames
-// that follow. The follower is never asked about it.
-func TestNetTapLevelsBridgeCalls(t *testing.T) {
+// A Bridge call is not copied to the net tap and not followed: its frames go
+// out as they are (GainDb 0), and the follower is never asked about it.
+func TestNetTapSkipsBridgeCalls(t *testing.T) {
 	h := start(t, 2, Config{})
 	fm := h.m[1]
 	fm.name = mode.AllStar
@@ -524,94 +491,16 @@ func TestNetTapLevelsBridgeCalls(t *testing.T) {
 	}
 	recv(t, fm.frames, "SetFrames")
 	var got []NetTapEvent
-	var asked []LevelRequest
 	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
-	h.e.SetLeveler(func(r LevelRequest) float64 {
-		if r.Early {
-			return 0
-		}
-		asked = append(asked, r)
-		return -5
-	})
 	f := &fakeHold{known: true, knownD: -9}
 	h.e.SetLevelFollow(f.hold())
-	n := LevelSkipFrames + LevelSettleFrames + 10
-	gains := h.netLevelFrames(40, 91, rep(n, fLoud))
-	if len(got) != n+1 {
-		t.Fatalf("net tap saw %d events, want %d frames and the end", len(got), n)
+	gains := h.netLevelFrames(40, 91, rep(60, fLoud))
+	if len(got) != 0 || len(f.began) != 0 {
+		t.Fatalf("net tap saw %d events, follow begin %d; want 0 and 0", len(got), len(f.began))
 	}
-	for i, ev := range got {
-		if !ev.Measure || ev.Echo || ev.Mode != mode.AllStar || ev.End != (i == n) {
-			t.Fatalf("event %d: %+v", i, ev)
-		}
-	}
-	if len(asked) != 2 || len(f.began) != 0 {
-		t.Fatalf("leveler asked %d times, follow begin %d; want 2 and 0", len(asked), len(f.began))
-	}
-	for _, r := range asked {
-		if !r.Bridge || r.Mode != mode.AllStar {
-			t.Errorf("request %+v", r)
-		}
-	}
-	// The first frames go out as they are; the answer applies to the rest.
-	if gains[0] != 0 || gains[n-1] != -5 {
-		t.Errorf("first GainDb %v, last %v; want 0 and -5", gains[0], gains[n-1])
-	}
-	// The call to a parrot target through a bridge is not copied.
-	got = nil
-	fm.target = &mode.Target{ID: "x", Name: "Parrot"}
-	h.clk.add(5 * time.Second)
-	h.tick()
-	h.netLevelFrames(41, 91, rep(10, fLoud))
-	if len(got) != 0 {
-		t.Errorf("a parrot call was copied: %d events", len(got))
-	}
-}
-
-// The leveler is asked three times: an early question at LevelEarlyFrames
-// speech frames (LevelRequest.Early), then the first decision and the settle
-// question. The early answer applies from the next frame, and a call too short
-// for it is never asked.
-func TestLevelerAsksEarly(t *testing.T) {
-	h := start(t, 2, Config{})
-	h.m[1].name = mode.AllStar
-	if err := h.e.Link(2, bridgeMode{h.m[1]}); err != nil {
-		t.Fatal(err)
-	}
-	recv(t, h.m[1].frames, "SetFrames")
-	var asked []LevelRequest
-	h.e.SetNetTap(func(NetTapEvent) {})
-	h.e.SetLeveler(func(r LevelRequest) float64 { asked = append(asked, r); return float64(-4 * len(asked)) })
-	early := LevelSkipFrames + LevelEarlyFrames
-	first := LevelSkipFrames + LevelSpeechFrames
-	settle := LevelSkipFrames + LevelSettleFrames
-	gains := h.netLevelCall(90, 91, settle+10)
-	if len(asked) != 3 {
-		t.Fatalf("asked %d times: %+v", len(asked), asked)
-	}
-	for i, want := range []struct {
-		frames int
-		early  bool
-	}{{LevelEarlyFrames, true}, {LevelSpeechFrames, false}, {LevelSettleFrames, false}} {
-		if asked[i].SpeechFrames != want.frames || asked[i].Early != want.early {
-			t.Errorf("request %d: %+v, want %d speech frames, early %v", i, asked[i], want.frames, want.early)
-		}
-	}
-	if LevelEarlyFrames >= LevelSpeechFrames {
-		t.Fatal("the early mark must come before the first decision")
-	}
-	want := rampedGains(len(gains), 0, gainChange{early - 1, -4}, gainChange{first - 1, -8}, gainChange{settle - 1, -12})
 	for i, g := range gains {
-		if math.Abs(g-want[i]) > 1e-9 {
-			t.Errorf("frame %d: GainDb %v, want %v", i, g, want[i])
+		if g != 0 {
+			t.Fatalf("frame %d: GainDb %v, want 0", i, g)
 		}
-	}
-	// A call that ends before the early mark is never asked.
-	h.clk.add(5 * time.Second)
-	h.tick()
-	n := len(asked)
-	h.netLevelCall(91, 91, early-2)
-	if len(asked) != n {
-		t.Errorf("a short call was asked: %+v", asked[n:])
 	}
 }

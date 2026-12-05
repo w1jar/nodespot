@@ -18,9 +18,6 @@ const (
 	// AirOff: the call has finished playing on the air (its terminator has
 	// played out of the radio's buffer).
 	AirOff
-	// AirDrift: Drift is how far the call's audio plays behind the network
-	// now (a test readout; only from a radio that reports its air).
-	AirDrift
 	// AirSilent: a followed call ended with no speech frame: it never keyed
 	// the radio (shown as "no audio").
 	AirSilent
@@ -38,9 +35,6 @@ type AirEvent struct {
 	Mode string
 	Hdr  network.CallHeader
 	At   time.Time
-	// Drift is how far the audio plays behind the network (AirOn, AirDrift;
-	// 0 when unknown).
-	Drift time.Duration
 }
 
 // airCall is a transmission the radio reports on, by its call id.
@@ -65,9 +59,8 @@ type airState struct {
 // on the air and when they have finished playing (see AirEvent). With a radio
 // that knows its own playout (radio.AirReporter, the MMDVM driver on DMR)
 // the events follow what it plays: AirOn when the first burst goes on the air
-// behind what the radio's buffer already holds, AirOff when the terminator has
-// played out, and AirDrift with how far the air is behind the network. With
-// any other radio AirOn is when the transmission starts and AirOff when it
+// behind what the radio's buffer already holds, and AirOff when the terminator
+// has played out. With any other radio AirOn is when the transmission starts and AirOff when it
 // ends. f may be called from the endpoint's loop with its lock held, or from
 // the radio's goroutine: it must return at once and never call the endpoint.
 // A nil f removes it.
@@ -152,14 +145,12 @@ func (e *Endpoint) onRadioAir(ev radio.AirEvent) {
 	if !ok || f == nil {
 		return
 	}
-	out := AirEvent{Slot: c.slot, Mode: c.mode, Hdr: c.hdr, At: ev.At, Drift: ev.Drift}
+	out := AirEvent{Slot: c.slot, Mode: c.mode, Hdr: c.hdr, At: ev.At}
 	switch ev.Kind {
 	case radio.AirOn:
 		out.Kind = AirOn
 	case radio.AirOff:
 		out.Kind = AirOff
-	case radio.AirDrift:
-		out.Kind = AirDrift
 	default:
 		return
 	}

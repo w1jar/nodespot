@@ -59,8 +59,7 @@ type Options struct {
 	// BMAPI is the BrandMeister API client of the node (default: one aimed at
 	// a closed local port, so nothing reaches the real BrandMeister).
 	BMAPI *bmapi.Client
-	// StateDir is the node's state directory (the level review's recordings);
-	// "" keeps none, so the recorder is not available.
+	// StateDir is the node's state directory (see node.Options.StateDir).
 	StateDir string
 }
 

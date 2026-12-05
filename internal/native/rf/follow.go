@@ -9,8 +9,7 @@ import (
 // parts, both run per frame written (Follower): a slow follower that moves the
 // call's correction toward the level the meter wants (SetLevelFollow), at a
 // limited rate, and a fast limiter that cuts a frame much louder than the
-// call's own running level, with no latency. The endpoint and a replay of a
-// recorded call both use Follower, so a replay makes the live decisions.
+// call's own running level, with no latency.
 const (
 	// FollowRateDb is how far the applied correction may move toward the
 	// wanted one per frame written: 0.12 dB per 20 ms frame, 6 dB per second.
@@ -81,8 +80,7 @@ type FollowStats struct {
 
 // Follower is the gain of one network call: the applied correction, the
 // limiter and the running level. The zero value is not usable; use
-// NewFollower. It is the endpoint's own bookkeeping and also what a replay of
-// a recorded call runs. Not safe for concurrent use.
+// NewFollower. It is the endpoint's own bookkeeping. Not safe for concurrent use.
 type Follower struct {
 	p                FollowParams
 	applied, desired float64

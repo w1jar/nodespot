@@ -21,7 +21,7 @@ func speechFrame() []byte {
 }
 
 func medianDb(frames [][]byte) float64 {
-	m := dmr.GainMeter{SkipVoice: LevelSkipFrames}
+	m := dmr.GainMeter{SkipVoice: 5}
 	for _, f := range frames {
 		m.Add(dmr.AMBE(f))
 	}

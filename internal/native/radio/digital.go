@@ -49,9 +49,6 @@ const (
 	// AirOff: the transmission's terminator has played: the modem's buffer is
 	// empty of it.
 	AirOff
-	// AirDrift: a voice burst was written; Drift is how far it plays behind
-	// its frames' arrival from the network.
-	AirDrift
 )
 
 // AirEvent is what a radio that knows its own playout reports about one
@@ -61,10 +58,6 @@ type AirEvent struct {
 	Slot int
 	Call uint64
 	At   time.Time
-	// Drift is how far the audio plays behind the network: from the arrival of
-	// a voice frame (network.VoiceFrame.At) to its time on the air. 0 when
-	// unknown. Set on AirOn and AirDrift.
-	Drift time.Duration
 }
 
 // AirReporter is a digital radio that knows when its audio is on the air
@@ -76,15 +69,6 @@ type AirEvent struct {
 type AirReporter interface {
 	SetAirFunc(f func(AirEvent))
 	ReportsAir() bool
-}
-
-// SlotLag (TEST READOUT) is how far the audio on a slot's air is behind the
-// network (LagMs, 0 when the slot is caught up or idle) and the most it was
-// over the last ten minutes (PeakMs), in milliseconds.
-type SlotLag struct {
-	Slot   int   `json:"slot"`
-	LagMs  int64 `json:"lagMs"`
-	PeakMs int64 `json:"peakMs"`
 }
 
 // ModemStatus is what a digital radio reports about its modem.
@@ -147,10 +131,6 @@ type ModemStatus struct {
 	Receive bool `json:"receive,omitempty"`
 	// RXCall is the call being received from RF, nil when none.
 	RXCall *RXCall `json:"rxCall,omitempty"`
-	// Lag (TEST READOUT, to be removed with the mmdvm driver's lag.go) is,
-	// per slot with a lag or a peak, how far the audio on the air is behind
-	// the network now and its peak over the last ten minutes.
-	Lag []SlotLag `json:"lag,omitempty"`
 	// Error is the last problem (open failure, no answer, a NAK).
 	Error string `json:"error,omitempty"`
 }

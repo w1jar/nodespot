@@ -63,7 +63,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
-	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: the call recordings of the level review (\"\": none are kept)")
+	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
 	debug := fs.Bool("debug", false, "log debug messages")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -112,18 +113,6 @@ type MMDVMConfig struct {
 	// first frame (unset: on). It only matters with the leveler on, and is
 	// applied live, from the next call.
 	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
-	// RecordCalls saves every network call the leveler meters (DMR, YSF and
-	// NXDN, not the Bridge) on the node for the level review: its AMBE+2
-	// frames and what the leveler did, so the owner can replay it at other
-	// settings and rate it by ear (unset: off). The recordings hold other
-	// stations' voices and never leave the node. It is applied live, from the
-	// next call.
-	RecordCalls *bool `json:"recordCalls,omitempty"`
-	// RecordMaxMB caps the recordings' size on disk, 10 to 2000 MB (unset:
-	// 200); the oldest calls are deleted first. RecordDays is how long a call
-	// is kept, 1 to 90 days (unset: 7).
-	RecordMaxMB *int `json:"recordMaxMb,omitempty"`
-	RecordDays  *int `json:"recordDays,omitempty"`
 	// CallGapMs is the idle gap, in ms, the hat leaves on a slot between a
 	// network call and the next one queued directly behind it, 0 to 2000 in
 	// steps of 50 (unset: 300). Some radios keep the previous caller on
@@ -180,11 +169,6 @@ type MMDVMSettings struct {
 	LevelerOn bool `json:"levelerOn"`
 	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
 	LevelerMemoryOn bool `json:"levelerMemoryOn"`
-	// RecordCalls, RecordMaxMB and RecordDays are the call recorder of the
-	// level review (see MMDVMConfig).
-	RecordCalls bool `json:"recordCalls"`
-	RecordMaxMB int  `json:"recordMaxMb"`
-	RecordDays  int  `json:"recordDays"`
 	// CallGapMs and RadioDelayMs are the gap between back-to-back calls and
 	// the radio's playout delay (see MMDVMConfig).
 	CallGapMs    int  `json:"callGapMs"`
@@ -207,11 +191,33 @@ func defaultMMDVMDevice() string {
 	return DefaultMMDVMDevice
 }
 
+// UnmarshalJSON reads the MMDVM settings strictly (an unknown key is an
+// error, as everywhere in the config), except for the three keys of the
+// removed call recorder (recordCalls, recordMaxMb, recordDays): a node.json
+// or a saved station that still has them loads, and they are dropped at the
+// next save.
+func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
+	type plain MMDVMConfig // no methods: no recursion
+	var v struct {
+		plain
+		RecordCalls json.RawMessage `json:"recordCalls"` // removed
+		RecordMaxMB json.RawMessage `json:"recordMaxMb"` // removed
+		RecordDays  json.RawMessage `json:"recordDays"`  // removed
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return err
+	}
+	*m = MMDVMConfig(v.plain)
+	return nil
+}
+
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
 		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
-		HatMode: HatDMR, P25NAC: DefaultP25NAC, RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays,
+		HatMode: HatDMR, P25NAC: DefaultP25NAC,
 		CallGapMs: DefaultCallGapMs, RadioDelayMs: DefaultRadioDelayMs}
 	if m == nil {
 		return s
@@ -247,13 +253,6 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
 	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
-	s.RecordCalls = on(m.RecordCalls, false)
-	if m.RecordMaxMB != nil {
-		s.RecordMaxMB = min(max(*m.RecordMaxMB, MinRecordMaxMB), MaxRecordMaxMB)
-	}
-	if m.RecordDays != nil {
-		s.RecordDays = min(max(*m.RecordDays, 1), MaxRecordDays)
-	}
 	if m.CallGapMs != nil {
 		s.CallGapMs = min(max(*m.CallGapMs, 0), MaxCallGapMs)
 	}

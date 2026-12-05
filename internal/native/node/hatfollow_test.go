@@ -372,3 +372,12 @@ func TestFollowVocoderFailureIsAnError(t *testing.T) {
 		t.Error("an error of 11 minutes ago is still shown")
 	}
 }
+
+// followMeter is a meter with the leveler and the memory on.
+func followMeter(t *testing.T) *hatMeter {
+	t.Helper()
+	_, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.meter.setLeveler(true)
+	r.meter.setMemory(true)
+	return r.meter
+}

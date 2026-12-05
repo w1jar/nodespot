@@ -243,7 +243,6 @@ The **Channel** card sets the radio module:
 
 Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (analog radios only), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
-**Level review (MMDVM hat).** If the leveler sounds too quiet or too loud on some stations, you can tune it on real calls. Under Settings, Station, Audio, switch on "Record network calls for level review" (off by default; it keeps up to 200 MB and 7 days). Then open Settings, Station, Level review: each recorded call is listed with its caller (callsign and ID where the mode has one), its talkgroup, how it started (remembered, held or none), the gain it used and the level you would get. The leveler is a slow follower that moves a call toward the target by 6 dB per second, plus a fast limiter that cuts a sudden loud word; the panel has their numbers (target, follow rate, window, limiter threshold, release and max cut, hold, memory). Change the settings in the panel, press Replay to see the numbers at those settings, listen with Play here (in the browser) or Play on radio (on your own radio, when the channel is free), and rate the call Good, Quiet or Loud with an optional note. Export gives a JSON or CSV file for sharing: the numbers, the callers and talkgroups, and your ratings, but no audio. Recordings contain the voices of other stations and stay on your node. Delete one recording or all of them on the same page.
 
 The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
 
@@ -341,8 +340,6 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. Gap between back-to-back calls. Some radios keep the previous caller on screen without it.
   - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.
-
-While testing, the Dashboard's station card can show a line per slot such as "TS1: audio 3.2 s behind network · peak 8.6 s (test)": how far the hat's audio is behind the network now, and the most it was in the last 10 minutes. It is a test readout and will be removed.
 
 #### Timeslot, color code and frequencies
 

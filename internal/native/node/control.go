@@ -59,7 +59,6 @@ const (
 	OpRadioLevels   = "radio_levels" // -> radio.Levels
 	OpInputLevel    = "input_level"  // -> InputLevel
 	OpHatForget     = "hat_forget"   // -> HatLevel (empties the DMR leveler's station memory)
-	OpHatReview     = "hat_review"   // {action, ...} -> the level review (see ReviewArgs): list, replay, wav, play, rate, delete, export
 	OpHatOutTune    = "hat_outtune"  // {action: status|start|apply|end} -> HatOutTune (the guided test of the outgoing level)
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
@@ -374,12 +373,6 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, errors.New("this node has no DMR hat")
 		}
 		return *h, nil
-	case OpHatReview:
-		var a ReviewArgs
-		if err := args(req.Args, &a); err != nil {
-			return nil, err
-		}
-		return e.HatReview(ctx, a)
 	case OpHatOutTune:
 		var a struct {
 			Action string `json:"action"`

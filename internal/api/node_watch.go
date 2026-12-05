@@ -37,7 +37,6 @@ type Node interface {
 	InputLevel(ctx context.Context) (node.InputLevel, error)
 	HatForget(ctx context.Context) (node.HatLevel, error)
 	HatOutTune(ctx context.Context, action string) (node.HatOutTune, error)
-	HatReview(ctx context.Context, a node.ReviewArgs, out any) error
 	RadioTune(ctx context.Context, rx, tx *float64, boost *bool) (radio.Levels, error)
 	AutosetRx(ctx context.Context, cancel bool) (node.AutosetStatus, error)
 	AutosetStatus(ctx context.Context) (node.AutosetStatus, error)
@@ -380,7 +379,7 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.refreshModes(ctx)
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
-	case node.EventLevel, node.EventAir:
+	case node.EventLevel:
 		s.nodeChanged()
 	case node.EventHeard:
 		// A network call that never reached the radio (busy, or no audio).

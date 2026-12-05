@@ -32,8 +32,7 @@ export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connecte
 export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean;
   /** An incoming phone app or Web Transceiver connection; id and name are its callsign. */
   app?: boolean }
-export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number;
-  /** TEST readout: how far the call's audio on the hat's air is behind the network (ms); absent when not known. */ driftMs?: number }
+export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
   lastAttempt?: string; lastSuccess?: string; since?: string; lastError?: string; httpStatus?: number;
@@ -84,14 +83,7 @@ export interface AudioLevels {
 /** The live radio RX input level (GET /api/radio/input; also radio.level of the node status). */
 export interface InputLevel { peakDb: number; rmsDb: number; cos: boolean; lastRx?: RxSummary; levels?: AudioLevels; hat?: HatLevel }
 /** One judged DMR transmission on a hat (at least minSpeechSec of speech): P.56 level, and how far from the target (positive is louder). */
-export interface HatResult extends HatGain { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
-/** EXPERIMENTAL: the loudness read from the AMBE frames' gain index without decoding (dB, not calibrated to dBov), next to the decoded level. gapDb is p56Db minus activePowDb. All absent when a call had no active voice frame. */
-export interface HatGain { framesDb?: number; activeDb?: number; activePowDb?: number; gapDb?: number; /** The median of the speech frames' levels (dB) and P.56 minus it. Absent when the call had no frame above the speech floor. */ medianDb?: number; medianGapDb?: number }
-/** EXPERIMENTAL: one measured call of another station on a DMR network, YSF or NXDN. */
-export interface HatOther extends HatGain { at: string; /** The call's mode: "dmr", "ysf" or "nxdn". Absent on an older node (DMR). */ mode?: 'dmr' | 'ysf' | 'nxdn'; /** The talker's callsign, on YSF (srcId is 0 there). */ src?: string; srcId: number; tg: number; p56Db: number; speechSec: number; /** The correction the leveler applied to the call, dB (its mean correction over the call's speech: 0 when off or too short). */ levelDb?: number; /** The correction came from the node's memory of this station and was held from the first frame. */ fromMemory?: boolean }
-/** EXPERIMENTAL: the gap statistics of the last 20 results of one kind (sample standard deviation). */
-export interface HatGapStats { n: number; meanDb: number; sdDb: number; minDb: number; maxDb: number }
-export interface HatGapSummary { own: HatGapStats; others: HatGapStats; all: HatGapStats }
+export interface HatResult { at: string; p56Db: number; speechSec: number; deltaDb: number; verdict: 'ok' | 'hot' | 'quiet' | string }
 /** The radio level check of a hat (input level, hat). History is newest first; vocoder is "down" while the software AMBE vocoder is not answering. */
 /** One transmission of the radio in the guided test of the outgoing level. */
 export interface HatOutTake { ok: boolean; levelDb?: number; speechSec: number; message: string }
@@ -122,55 +114,10 @@ export interface HatLevel {
   /** The leveler remembers each station's level (mmdvm.levelerMemoryOn) and how many stations it remembers now. Absent on an older node. */
   memoryOn?: boolean; memoryStations?: number;
   okDb: number; minSpeechSec: number; vocoder?: string; history: HatResult[]; trend?: string;
-  /** EXPERIMENTAL: the last 10 calls of other stations, newest first, and the gap statistics. Absent on an older node. */
-  others?: HatOther[]; gapStats?: HatGapSummary;
-  /** EXPERIMENTAL: the same statistics for the median reading (P.56 minus medianDb). */
-  medianGapStats?: HatGapSummary;
-  /** The call recorder (mmdvm.recordCalls). Absent on an older node. */
-  recorder?: RecorderStatus;
   /** The last call the leveler did not level because the vocoder failed or the meter fell behind. Absent until one happens, after the next leveled call, and 10 minutes after it. */
   levelerError?: HatLevelError }
 /** A call the leveler did not level: when it ended, its slot, who sent it (a DMR ID, an NXDN ID or a YSF callsign; may be empty) and why. */
 export interface HatLevelError { at: string; slot: number; src?: string; reason: string }
-/** The recorder of network calls for the level review: the setting and what is kept on the node. */
-export interface RecorderStatus { available: boolean; on: boolean; calls: number; bytes: number; maxMb: number; days: number; written: number; dropped: number; queueLen: number; error?: string; oldest?: string }
-/** The leveler's settings as the level review replays them (the live ones are the defaults). */
-export interface LevelParams {
-  targetDb: number; followDbPerSec: number; windowSec: number; limitDb: number; limitReleaseSec: number; maxCutDb: number;
-  holdSpeechSec: number; memoryOn: boolean;
-}
-/** What the leveler did with a recorded call, as the node logged it live. A recording made before the follower carries the old fields (by, estimateDbov, targetDb, correctionDb, refined, capped, early, memoryDb, memoryEstDbov) and none of the new ones. */
-export interface ReviewLive {
-  decided: boolean; heldMs: number;
-  /** How the call began: "memory", "held" or "none". */
-  start?: string; /** Why the leveler stopped on the call (the vocoder failed or the meter fell behind). Absent when it did not. */ failed?: string;
-  startDb?: number; avgGainDb?: number; minGainDb?: number; maxGainDb?: number; limitedMs?: number; limitMaxDb?: number;
-  callDbov?: number; outDbov?: number; levelDbov?: number; memoryDbov?: number;
-  by?: string; estimateDbov?: number; targetDb?: number; correctionDb?: number; refined?: boolean; capped?: boolean; early?: boolean; memoryDb?: number; memoryEstDbov?: number;
-}
-/** A recorded call replayed at some settings. */
-export interface ReviewReplay {
-  start: string; failed?: boolean; hold?: string; heldMs: number;
-  startDb: number; avgGainDb: number; minGainDb: number; maxGainDb: number; limitedMs: number; limitMaxDb: number;
-  outDbov?: number; callDbov?: number; leveledDbov?: number; settledDbov?: number; memoryDbov?: number;
-}
-export interface ReviewRating {
-  id: string; callId: string; at: string; verdict: 'good' | 'quiet' | 'loud'; note?: string; params: LevelParams; mode: string; caller?: string;
-  result: { start?: string; heldMs: number; avgGainDb: number; callDbov?: number; outDbov?: number };
-}
-/** A recorded call: the caller (callsign, or the ID's digits), its DMR or NXDN ID where there is one, and the talkgroup (0: none). */
-export interface ReviewCall {
-  id: string; start: string; mode: string; network: string; slot: number; caller: string; callerId?: number; tg: number;
-  durationMs: number; frames: number; lostFrames: number; live: ReviewLive; replay?: ReviewReplay; ratings: ReviewRating[];
-}
-export interface ReviewModeStats { mode: string; calls: number; meanDbov: number; stdDb: number; minDbov: number; maxDbov: number }
-export interface ReviewCounts { good: number; quiet: number; loud: number }
-export interface ReviewList {
-  recorder: RecorderStatus; defaults: LevelParams; params: LevelParams; calls: ReviewCall[];
-  summary: { calls: number; replay: ReviewModeStats[]; live: ReviewModeStats[]; ratings: ReviewCounts; ratingsHere: ReviewCounts };
-  skipped?: number;
-}
-export interface ReviewPlay { id: string; seconds: number; started: boolean }
 /** The level summary of the last local transmission (at least half a second of speech), as the node measured it before the AGC. */
 export interface RxSummary {
   at: string; durationMs: number;
@@ -220,8 +167,6 @@ export interface AutosetStatus {
   error?: string;
   result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean };
 }
-/** A slot's lag readout (a test readout): ms behind the network now and the 10-minute peak. */
-export interface SlotLag { slot: number; lagMs: number; peakMs: number }
 export interface NodeJSON {
   callsign?: string; started: string;
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
@@ -247,8 +192,6 @@ export interface NodeJSON {
     needsTuning?: boolean;
     /** "hot" or "quiet" when the last few DMR transmissions on a hat were all off by more than 3 dB. */
     hatTrend?: string;
-    /** Test readout: per slot of a DMR hat with transmit on, how far the audio on the air is behind the network (lagMs) and its 10-minute peak (peakMs). */
-    airLag?: SlotLag[];
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
@@ -412,10 +355,6 @@ export interface MMDVMConfig {
   levelerMemoryOn?: boolean;
   /** Shifts your own DMR, YSF and NXDN transmissions by a fixed amount, in dB, -12 to +6 in 0.5 steps (default 0: untouched). Transcoded modes are not changed. Applied live, from the next transmission. */
   outLevelDb?: number;
-  /** Saves every network call the leveler meters, for the level review (unset: off). The recordings stay on the node. */
-  recordCalls?: boolean;
-  /** The recordings' size cap in MB (10 to 2000, unset: 200; the oldest go first) and how many days they are kept (1 to 90, unset: 7). */
-  recordMaxMb?: number; recordDays?: number;
   /** The gap between back-to-back calls on a slot in ms, 0 to 2000 in steps of 50 (unset: 300). Applied live. */
   callGapMs?: number;
   /** How long the radio takes to play the audio it receives in ms, 0 to 3000 in steps of 50 (unset: 500): Now calling follows the air by this much. Applied live. */

@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { airDriftText, slotLagText, callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -222,18 +222,4 @@ test('title, clickable and links', () => {
   assert.deepEqual(callerLinks({ kind: 'allstar', call: 'N0CALL', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['QRZ lookup']);
   assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false }), []);
   assert.equal(lookupCall('Private call'), '');
-});
-
-test('air drift readout (test)', () => {
-  assert.equal(airDriftText(2100), 'Audio 2.1 s behind network (test)');
-  assert.equal(airDriftText(0), '');
-  assert.equal(airDriftText(undefined), '');
-});
-
-test('slot lag readout (test)', () => {
-  assert.equal(slotLagText({ slot: 1, lagMs: 3200, peakMs: 8600 }), 'TS1: audio 3.2 s behind network · peak 8.6 s (test)');
-  assert.equal(slotLagText({ slot: 2, lagMs: 0, peakMs: 8600 }), 'TS2: audio on time · peak 8.6 s (test)');
-  assert.equal(slotLagText({ slot: 2, lagMs: 1500, peakMs: 0 }), 'TS2: audio 1.5 s behind network (test)');
-  assert.equal(slotLagText({ slot: 1, lagMs: 0, peakMs: 0 }), '');
-  assert.equal(slotLagText(undefined), '');
 });

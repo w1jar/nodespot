@@ -92,9 +92,6 @@ type Talker struct {
 	// shown, but not passed on.
 	NoMode bool      `json:"noMode,omitempty"`
 	Since  time.Time `json:"since"`
-	// DriftMs (a test readout) is how far the call's audio on the hat's air
-	// is behind the network, in milliseconds; 0 when not known.
-	DriftMs int64 `json:"driftMs,omitempty"`
 }
 
 // EventKind says what an Event reports.

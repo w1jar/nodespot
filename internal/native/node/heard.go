@@ -158,9 +158,6 @@ const (
 	// slot was busy, or it had no audio: Heard.NoAudio), now in the last-heard
 	// list.
 	EventHeard EventKind = "heard"
-	// EventAir: the air of the calls on the radio changed (the drift readout
-	// of Status); the status is worth re-reading.
-	EventAir EventKind = "air"
 )
 
 // Event is what a control subscriber receives.

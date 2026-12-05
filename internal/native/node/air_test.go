@@ -67,7 +67,7 @@ func talkEvent(t *testing.T, ev Event, kind mode.EventKind) mode.Talker {
 
 // A network call shows as talking from its first burst on the hat's air
 // until its terminator has played out, not while the network sends it; the
-// last-heard list and the status follow, with the drift readout.
+// last-heard list and the status follow.
 func TestAirFollowsTheHat(t *testing.T) {
 	r := newAirRig(t)
 	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "91", Slot: 2, Name: "Pat", Since: r.at(0)}
@@ -80,20 +80,14 @@ func TestAirFollowsTheHat(t *testing.T) {
 	if st.Talker != nil || st.Slots[1].Talker != nil {
 		t.Fatalf("talking before the air: %+v", st)
 	}
-	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(2100), Drift: 2100 * time.Millisecond})
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(2100)})
 	got := talkEvent(t, r.next(), mode.EventTalkStart)
 	if got.Callsign != "N0CALL" || got.Name != "Pat" || !got.Since.Equal(r.at(2100)) {
 		t.Errorf("talk start %+v", got)
 	}
-	r.e.air.onAir(rf.AirEvent{Kind: rf.AirDrift, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(3200), Drift: 2300 * time.Millisecond})
-	if ev := r.next(); ev.Kind != EventAir {
-		t.Errorf("drift event %+v", ev)
-	}
-	r.e.air.onAir(rf.AirEvent{Kind: rf.AirDrift, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(3260), Drift: 2400 * time.Millisecond})
-	r.none() // at most one a second
 	st = mode.Status{Talker: &a, Slots: []mode.SlotStatus{{Slot: 1}, {Slot: 2, Talker: &a}}}
 	r.e.air.apply(mode.BM, airHat, &st)
-	if st.Talker == nil || st.Talker.DriftMs != 2400 || !st.Talker.Since.Equal(r.at(2100)) || st.Slots[1].Talker == nil || st.Slots[0].Talker != nil {
+	if st.Talker == nil || !st.Talker.Since.Equal(r.at(2100)) || st.Slots[1].Talker == nil || st.Slots[0].Talker != nil {
 		t.Fatalf("on the air: %+v", st)
 	}
 	if !r.talk(mode.EventTalkEnd, mode.BM, 2, a, 5000) {
@@ -228,7 +222,7 @@ func TestAirTickFlushes(t *testing.T) {
 }
 
 // On a hat node the network's end comes well before the hat has played the
-// call out (the drift), and the engine's own PTT, which follows the
+// call out, and the engine's own PTT, which follows the
 // network's audio, unkeys with it. Neither ends the talker: it stays shown,
 // in the status and the talk events, until the hat's AirOff.
 func TestAirNetEndBeforeAirOff(t *testing.T) {
@@ -237,7 +231,7 @@ func TestAirNetEndBeforeAirOff(t *testing.T) {
 	r.talk(mode.EventTalkStart, mode.BM, 1, a, 0)
 	r.e.air.ptt(true, airHat, r.at(20))
 	r.none()
-	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 1, Mode: mode.BM, Hdr: hdr(9, 1234567, 1), At: r.at(900), Drift: 900 * time.Millisecond})
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 1, Mode: mode.BM, Hdr: hdr(9, 1234567, 1), At: r.at(900)})
 	talkEvent(t, r.next(), mode.EventTalkStart)
 	if !r.talk(mode.EventTalkEnd, mode.BM, 1, a, 4000) {
 		t.Fatal("the network's end was passed on: it would end the talker early")

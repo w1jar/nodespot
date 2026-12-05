@@ -1,7 +1,6 @@
 package mmdvm_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -54,10 +53,10 @@ func TestMaxLeadPacesOnHatFill(t *testing.T) {
 
 // A hat that starts playing late holds the call longer than the writes say;
 // with no empty report, the AirOff falls back to the end its fill shows,
-// not to the end by the writes alone. "tx done" says so.
+// not to the end by the writes alone.
 func TestAirOffFallbackFollowsHatFill(t *testing.T) {
 	const late = 600 * time.Millisecond
-	h, lb := startLogged(t, fake.Options{Space: 40}, func(s *mmdvm.Settings) { s.DrainWait = 300 * time.Millisecond })
+	h := start(t, fake.Options{Space: 40}, func(s *mmdvm.Settings) { s.DrainWait = 300 * time.Millisecond })
 	al := &airLog{}
 	h.d.SetAirFunc(al.add)
 	h.waitOpen()
@@ -70,24 +69,13 @@ func TestAirOffFallbackFollowsHatFill(t *testing.T) {
 	if el := off.At.Sub(t0); el < want-150*time.Millisecond || el > want+400*time.Millisecond {
 		t.Errorf("AirOff %v after the call was sent, want about %v (the hat's fill)", el, want)
 	}
-	waitLog(t, lb, "mmdvm: tx done")
-	log := lb.String()
-	for _, w := range []string{"off_src=model", "space_cap=40", "behind=false", "gap_ms=-1", "off_vs_model_ms="} {
-		if !strings.Contains(log, w) {
-			t.Errorf("tx done has no %q:\n%s", w, log)
-		}
-	}
-	if strings.Contains(log, "off_vs_model_ms=0 ") || strings.Contains(log, "off_vs_model_ms=-") {
-		t.Errorf("the hat held more than the writes say, off_vs_model_ms should be above 0:\n%s", log)
-	}
 }
 
 // A call started after the previous one's bursts were all written, while
-// the hat still plays them, waits for the gap after the hat drains, and
-// "tx done" logs it as behind with the gap.
+// the hat still plays them, waits for the gap after the hat drains.
 func TestCallGapWhenStartedWhilePlaying(t *testing.T) {
 	const gap = 200 * time.Millisecond
-	h, lb := startLogged(t, fake.Options{Space: 40}, func(s *mmdvm.Settings) {
+	h := start(t, fake.Options{Space: 40}, func(s *mmdvm.Settings) {
 		s.CallGap, s.DrainWait = gap, time.Minute
 	})
 	h.waitOpen()
@@ -112,18 +100,6 @@ func TestCallGapWhenStartedWhilePlaying(t *testing.T) {
 	}
 	h.m.Drain(2, 100)
 	play(h, 2, 0, 0)
-	for end := time.Now().Add(5 * time.Second); strings.Count(lb.String(), "mmdvm: tx done") < 2 && time.Now().Before(end); {
-		time.Sleep(10 * time.Millisecond)
-	}
-	var second string
-	for _, l := range strings.Split(lb.String(), "\n") {
-		if strings.Contains(l, "mmdvm: tx done") && strings.Contains(l, "src=1234568") {
-			second = l
-		}
-	}
-	if !strings.Contains(second, "behind=true") || strings.Contains(second, "gap_ms=-1") || strings.Contains(second, "gap_ms=0 ") {
-		t.Errorf("tx done of the second call: %q, want behind with the gap", second)
-	}
 }
 
 // A call that follows within the gap of the previous one's end (it found
@@ -139,16 +115,5 @@ func TestCallGapRightAfterDrain(t *testing.T) {
 	sendCall(t, h.d, 2, testSrc, 1, 6, time.Time{})
 	if onB := al.wait(t, radio.AirOn, 2); onB.At.Sub(offA.At) < gap {
 		t.Errorf("B on %v after A off, want the gap %v", onB.At.Sub(offA.At), gap)
-	}
-}
-
-// Each AirOn and AirOff is logged.
-func TestAirLogLines(t *testing.T) {
-	h, lb := startLogged(t, fake.Options{AutoDrain: true}, nil)
-	h.waitOpen()
-	sendCall(t, h.d, 3, testSrc, 2, 6, time.Time{})
-	waitLog(t, lb, `msg="mmdvm: air" on=false slot=2 call=3`)
-	if !strings.Contains(lb.String(), `msg="mmdvm: air" on=true slot=2 call=3`) {
-		t.Errorf("no AirOn line:\n%s", lb.String())
 	}
 }

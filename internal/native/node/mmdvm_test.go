@@ -37,7 +37,7 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
 		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true,
-		RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays, CallGapMs: 300, RadioDelayMs: 500}
+		CallGapMs: 300, RadioDelayMs: 500}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}

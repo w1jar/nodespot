@@ -9,34 +9,31 @@ import (
 )
 
 // The leveler's decisions as pure functions of their inputs. The live meter
-// (hatMeter.followBegin, followPoll, publish) and the replay of a recorded
-// call (hatreplay.go) both call these, together with rf.Follower, so a replay
-// at the default settings makes the decisions the node made. Nothing here
-// reads a clock, a lock or a queue.
+// (hatMeter.followBegin, followPoll, publish) calls these, together with
+// rf.Follower. Nothing here reads a clock, a lock or a queue.
 
 // LevelParams are the leveler's tunable numbers. The defaults are the live
-// constants (DefaultLevelParams); the live meter always runs on the defaults,
-// and the Level review page replays recorded calls on other values.
+// constants (DefaultLevelParams); the live meter always runs on the defaults.
 type LevelParams struct {
 	// TargetDb is the P.56 level (dBov) a call is leveled to.
-	TargetDb float64 `json:"targetDb"`
+	TargetDb float64
 	// FollowDbPerSec is how fast the applied correction moves toward the one
 	// the call's level asks for, dB per second.
-	FollowDbPerSec float64 `json:"followDbPerSec"`
+	FollowDbPerSec float64
 	// WindowSec is how much of the call's recent active speech the level is
 	// measured over, seconds.
-	WindowSec float64 `json:"windowSec"`
+	WindowSec float64
 	// LimitDb is how far above the call's running level a frame may be before
 	// the limiter cuts it, LimitReleaseSec how long the cut takes to release,
 	// and MaxCutDb the most it adds.
-	LimitDb         float64 `json:"limitDb"`
-	LimitReleaseSec float64 `json:"limitReleaseSec"`
-	MaxCutDb        float64 `json:"maxCutDb"`
+	LimitDb         float64
+	LimitReleaseSec float64
+	MaxCutDb        float64
 	// HoldSpeechSec is how much decoded active speech a new station's call
 	// needs before it is let go (there is no time limit).
-	HoldSpeechSec float64 `json:"holdSpeechSec"`
+	HoldSpeechSec float64
 	// MemoryOn starts a station heard before at its remembered level.
-	MemoryOn bool `json:"memoryOn"`
+	MemoryOn bool
 }
 
 // DefaultLevelParams are the live constants.
@@ -44,26 +41,6 @@ func DefaultLevelParams() LevelParams {
 	return LevelParams{TargetDb: HatDefaultRefDb, FollowDbPerSec: rf.FollowRateDb / audio.FrameDuration.Seconds(), WindowSec: HatLevelWindow.Seconds(),
 		LimitDb: rf.LimitThreshDb, LimitReleaseSec: float64(rf.LimitReleaseFrames) * audio.FrameDuration.Seconds(), MaxCutDb: rf.LimitMaxCutDb,
 		HoldSpeechSec: HatHoldSpeech.Seconds(), MemoryOn: true}
-}
-
-// Clamped is p with every number brought into a sane range (and NaN to the
-// default), so a replay request can never ask for nonsense.
-func (p LevelParams) Clamped() LevelParams {
-	d := DefaultLevelParams()
-	f := func(v, lo, hi, def float64) float64 {
-		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return def
-		}
-		return min(max(v, lo), hi)
-	}
-	p.TargetDb = f(p.TargetDb, -60, -10, d.TargetDb)
-	p.FollowDbPerSec = f(p.FollowDbPerSec, 0.5, 60, d.FollowDbPerSec)
-	p.WindowSec = f(p.WindowSec, 0.5, 5, d.WindowSec)
-	p.LimitDb = f(p.LimitDb, 1, 24, d.LimitDb)
-	p.LimitReleaseSec = f(p.LimitReleaseSec, 0.02, 3, d.LimitReleaseSec)
-	p.MaxCutDb = f(p.MaxCutDb, 0, 24, d.MaxCutDb)
-	p.HoldSpeechSec = f(p.HoldSpeechSec, 0.5, 3, d.HoldSpeechSec)
-	return p
 }
 
 // holdSpeech is HoldSpeechSec as a duration.
@@ -154,8 +131,7 @@ func startLabel(cur string, fp rf.FollowPoll, last bool) string {
 }
 
 // levelTrack is the decoder side of one call: its speech window and what it
-// has averaged to. The live worker and the replay both feed it the same
-// decoded frames.
+// has averaged to, fed with the decoded frames.
 type levelTrack struct {
 	win   *audio.SpeechWindow
 	sum   float64

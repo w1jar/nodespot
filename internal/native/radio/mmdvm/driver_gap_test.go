@@ -1,7 +1,6 @@
 package mmdvm_test
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -148,40 +147,4 @@ func TestAirOffFallsBackToModel(t *testing.T) {
 	if el := off.At.Sub(on.At); el < want-mmdvm.BurstDuration || el > want+100*time.Millisecond {
 		t.Errorf("on the air %v by the model, want about %v", el, want)
 	}
-}
-
-// The slot lag readout: audio queued behind the network shows as the slot's
-// lag and peak in the status, and "tx done" logs lag_ms.
-func TestSlotLagReadout(t *testing.T) {
-	h, lb := startLogged(t, fake.Options{Space: 4}, nil) // little drains: the call stays queued
-	h.waitOpen()
-	if lag := h.d.Status().Lag; len(lag) != 0 {
-		t.Fatalf("lag %+v on an idle hat", lag)
-	}
-	sendCall(t, h.d, 6, testSrc, 1, 30, time.Now().Add(-3*time.Second))
-	var got radio.SlotLag
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if lag := h.d.Status().Lag; len(lag) == 1 {
-			got = lag[0]
-			break
-		}
-	}
-	if got.Slot != 1 || got.LagMs < 3000 || got.LagMs > 6000 || got.PeakMs < got.LagMs {
-		t.Fatalf("lag %+v, want slot 1 about 3 s behind", got)
-	}
-	h.d.AbortSlot(1)
-	waitLog(t, lb, "mmdvm: tx done")
-	if !strings.Contains(lb.String(), "lag_ms=") {
-		t.Errorf("tx done has no lag_ms:\n%s", lb.String())
-	}
-	// Idle again: no lag, the peak stays for the window.
-	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
-		if lag := h.d.Status().Lag; len(lag) == 1 && lag[0].LagMs == 0 {
-			if lag[0].PeakMs < 3000 {
-				t.Errorf("peak %d ms, want the 3 s seen", lag[0].PeakMs)
-			}
-			return
-		}
-	}
-	t.Errorf("lag %+v after the call was dropped, want 0 with the peak", h.d.Status().Lag)
 }

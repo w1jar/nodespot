@@ -27,9 +27,9 @@ var sprintf = fmt.Sprintf
 
 // Options configures an Engine.
 type Options struct {
-	// StateDir is a directory the node may write its own state to (the call
-	// recordings of the level review live in a folder under it). "" keeps no
-	// state: the recorder is then not available.
+	// StateDir is a directory the node may write its own state to. The node
+	// keeps nothing there now; at start it deletes the folder the level
+	// review's call recordings used (cleanOldRecordings). "" does nothing.
 	StateDir string
 	// Radio is the radio. Required; a node with no radio passes a
 	// radio.Fake and RadioAbsent.
@@ -121,9 +121,6 @@ type Engine struct {
 	// published (see stepHat).
 	hatMu sync.Mutex
 	hat   struct{ ptt, cos, rx bool }
-	// lagShown is the slot lag readout last published (airlag.go, test
-	// readout), under hatMu.
-	lagShown []radio.SlotLag
 
 	mu        sync.Mutex
 	cfg       *Config
@@ -249,6 +246,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	if err := e.applyVolumes(cfg.Station.Radio); err != nil {
 		e.logf(e.now(), "%v", err)
 	}
+	cleanOldRecordings(e.o.StateDir, e.log)
 	e.migrate()
 	e.startHatMeter()
 	e.startAir()
@@ -889,7 +887,6 @@ func (e *Engine) applyModemTimers(c *Config) {
 		e.hatLvl.setLeveler(mc.LevelerOn)
 		e.hatLvl.reprobe() // the vocoder's address may have changed
 		e.hatLvl.setMemory(mc.LevelerMemoryOn)
-		e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)
 		e.hatLvl.setOut(mc.OutLevelDb)
 		base := 0.0
 		if mc.HatMode == HatDMR {

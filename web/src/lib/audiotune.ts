@@ -110,9 +110,6 @@ export function referenceHelp(st: TuneStatus): string {
 /** The names the user knows each codec setting by. */
 export const GROUP_NAMES: Record<string, string> = { ambe: 'AMBE modes', imbe: 'P25', codec2: 'M17', gsm: 'EchoLink', ulaw: 'AllStarLink' };
 
-/** Codec names, for Details. */
-export const CODEC_NAMES: Record<string, string> = { ambe: 'AMBE', imbe: 'IMBE', codec2: 'Codec 2', gsm: 'GSM', ulaw: 'μ-law' };
-
 /** The settings that change, one per line: "Your radio on the network: 0 dB to +1 dB". Unchanged ones are left out. */
 export function changeLines(cur: TuneSettings | undefined, sug: TuneSettings | undefined, clearsRx = false, clearsTx = false): string[] {
   if (!cur || !sug) return [];

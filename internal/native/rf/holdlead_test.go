@@ -43,9 +43,7 @@ func (a *airRec) kinds() []AirKind {
 	defer a.mu.Unlock()
 	var out []AirKind
 	for _, e := range a.evs {
-		if e.Kind != AirDrift {
-			out = append(out, e.Kind)
-		}
+		out = append(out, e.Kind)
 	}
 	return out
 }
@@ -346,20 +344,16 @@ func TestAirFromTheRadio(t *testing.T) {
 		t.Fatalf("events %v before the radio reported", k)
 	}
 	at := time.Now()
-	r.fn(radio.AirEvent{Kind: radio.AirOn, Slot: 2, Call: 42, At: at, Drift: time.Second})
-	r.fn(radio.AirEvent{Kind: radio.AirDrift, Slot: 2, Call: 42, Drift: 2 * time.Second})
+	r.fn(radio.AirEvent{Kind: radio.AirOn, Slot: 2, Call: 42, At: at})
 	r.fn(radio.AirEvent{Kind: radio.AirOn, Slot: 2, Call: 7}) // an announcement
 	r.fn(radio.AirEvent{Kind: radio.AirOff, Slot: 2, Call: 42})
 	r.fn(radio.AirEvent{Kind: radio.AirOff, Slot: 2, Call: 42}) // once only
 	rec.mu.Lock()
 	defer rec.mu.Unlock()
-	if len(rec.evs) != 3 || rec.evs[0].Kind != AirOn || rec.evs[1].Kind != AirDrift || rec.evs[2].Kind != AirOff {
+	if len(rec.evs) != 2 || rec.evs[0].Kind != AirOn || rec.evs[1].Kind != AirOff {
 		t.Fatalf("events %+v", rec.evs)
 	}
-	if ev := rec.evs[0]; ev.Slot != 2 || ev.Hdr.SrcID != src || !ev.At.Equal(at) || ev.Drift != time.Second {
+	if ev := rec.evs[0]; ev.Slot != 2 || ev.Hdr.SrcID != src || !ev.At.Equal(at) {
 		t.Errorf("on %+v", ev)
-	}
-	if rec.evs[1].Drift != 2*time.Second {
-		t.Errorf("drift %+v", rec.evs[1])
 	}
 }

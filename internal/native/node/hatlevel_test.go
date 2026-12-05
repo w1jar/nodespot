@@ -5,17 +5,14 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log/slog"
 	"math"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -74,15 +71,12 @@ type tapRF struct {
 	mu    sync.Mutex
 	tap   func(rf.TapEvent)
 	ntap  func(rf.NetTapEvent)
-	lvl   func(rf.LevelRequest) float64
 	meter *hatMeter
 	out   float64 // the outgoing level last set (SetOutLevel)
 	b4    byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
 	hi    byte    // or-ed into byte 1 of every frame sent (its high nibble is the gain index's upper bits)
 	tg    uint32
 }
-
-func (r *tapRF) SetLeveler(f func(rf.LevelRequest) float64) { r.mu.Lock(); r.lvl = f; r.mu.Unlock() }
 
 func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
 
@@ -101,14 +95,12 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
 
-// othersCallsN waits until the others' median covers n calls and the list
-// shows them (the two are kept apart, so a test that reads Others[0] must wait
-// for the list too).
+// othersCallsN waits until the others' median covers n calls.
 func othersCallsN(t *testing.T, e *Engine, n int) {
 	t.Helper()
 	hatWait(t, "other stations' calls", func() bool {
 		h := e.HatLevelNow()
-		return h.OthersCalls == n && len(h.Others) == min(n, HatOthersN)
+		return h.OthersCalls == n
 	})
 }
 
@@ -533,203 +525,6 @@ func TestHatJSON(t *testing.T) {
 	}
 }
 
-// gainOf is what a GainMeter reads from n frames like the test calls send.
-func gainOf(n int, amp, b4 byte) dmr.GainReading {
-	var m dmr.GainMeter
-	for i := range n {
-		m.Add(dmr.AMBE{amp, byte(i >> 8), byte(i), 0, b4})
-	}
-	return m.Result()
-}
-
-func TestGapStats(t *testing.T) {
-	if got := gapStats(nil); got != (HatGapStats{}) {
-		t.Errorf("empty: %+v", got)
-	}
-	if got := gapStats([]float64{3}); got != (HatGapStats{N: 1, MeanDb: 3, MinDb: 3, MaxDb: 3}) {
-		t.Errorf("one: %+v", got)
-	}
-	got := gapStats([]float64{2, 4, 4, 4, 5, 5, 7, 9})
-	// mean 5, sum of squares 32, sample sd sqrt(32/7)
-	if got.N != 8 || got.MeanDb != 5 || got.MinDb != 2 || got.MaxDb != 9 || math.Abs(got.SdDb-math.Sqrt(32.0/7)) > 1e-12 {
-		t.Errorf("%+v", got)
-	}
-	if r := (HatGapStats{N: 2, MeanDb: 1.04, SdDb: 0.96, MinDb: -0.04, MaxDb: 2.06}).rounded(); r != (HatGapStats{N: 2, MeanDb: 1, SdDb: 1, MinDb: -0, MaxDb: 2.1}) {
-		t.Errorf("rounded %+v", r)
-	}
-}
-
-// Every own call gets the gain reading beside the decoded level, and the
-// statistics follow.
-func TestHatGainOwn(t *testing.T) {
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	for i := range 3 {
-		r.call(uint64(i+1), 150, 40, true) // b2 0 throughout
-	}
-	hatWait(t, "three results", func() bool { return hatHistoryLen(e) == 3 })
-	g := gainOf(150, 40, 0)
-	h := e.HatLevelNow()
-	res := h.History[0]
-	if res.HatGain == nil {
-		t.Fatalf("no gain in %+v", res)
-	}
-	if math.Abs(res.FramesDb-g.FramesDb) > 0.06 || math.Abs(res.ActiveDb-g.ActiveDb) > 0.06 || math.Abs(res.ActivePowDb-g.FramesPowDb) > 0.06 {
-		t.Errorf("gain %+v, want %+v", res.HatGain, g)
-	}
-	if math.Abs(res.GapDb-(res.P56Db-g.FramesPowDb)) > 0.06 {
-		t.Errorf("gap %v, p56 %v, active pow %v", res.GapDb, res.P56Db, g.FramesPowDb)
-	}
-	s := h.GapStats
-	if s.Own.N != 3 || s.Others.N != 0 || s.All.N != 3 || s.Own.SdDb > 0.3 || math.Abs(s.Own.MeanDb-res.GapDb) > 0.3 {
-		t.Errorf("stats %+v", s)
-	}
-	if len(h.Others) != 0 {
-		t.Errorf("others %+v", h.Others)
-	}
-}
-
-// Calls of other stations carry the same reading, with the talker and the
-// talkgroup, newest first, at most HatOthersN; the statistics cover the last
-// HatGapN of each kind and combine them.
-func TestHatGainOthers(t *testing.T) {
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	r.b4, r.tg = 0x08, 93 // b2 = 1
-	for i := range HatOthersN + 2 {
-		r.netCall(uint64(i+1), uint32(1234500+i), 999, 100, 20)
-	}
-	othersCallsN(t, e, HatOthersN+2)
-	r.b4 = 0
-	r.call(100, 150, 40, true)
-	hatWait(t, "own result", func() bool { return hatHistoryLen(e) == 1 })
-	h := e.HatLevelNow()
-	if len(h.Others) != HatOthersN {
-		t.Fatalf("%d others", len(h.Others))
-	}
-	o := h.Others[0]
-	if o.SrcID != 1234500+HatOthersN+1 || o.TG != 93 || o.HatGain == nil || o.SpeechSec < 1.9 || math.Abs(o.P56Db-toneDb(2000)) > 1 {
-		t.Errorf("newest other %+v", o)
-	}
-	if h.Others[1].SrcID != o.SrcID-1 {
-		t.Errorf("order: %d then %d", o.SrcID, h.Others[1].SrcID)
-	}
-	g := gainOf(100, 20, 0x08)
-	if math.Abs(o.FramesDb-g.FramesDb) > 0.06 || math.Abs(o.ActivePowDb-g.FramesPowDb) > 0.06 || math.Abs(o.GapDb-(o.P56Db-g.FramesPowDb)) > 0.06 {
-		t.Errorf("other gain %+v, want %+v", o.HatGain, g)
-	}
-	// The own call has a different gap (other b2), so the kinds differ.
-	s := h.GapStats
-	if s.Others.N != HatOthersN+2 || s.Own.N != 1 || s.All.N != HatOthersN+3 || s.Others.SdDb > 0.3 {
-		t.Errorf("stats %+v", s)
-	}
-	if lo, hi := math.Min(s.Own.MeanDb, s.Others.MeanDb), math.Max(s.Own.MeanDb, s.Others.MeanDb); s.All.MinDb > lo+0.06 || s.All.MaxDb < hi-0.06 || s.All.MeanDb < lo || s.All.MeanDb > hi {
-		t.Errorf("combined %+v", s)
-	}
-	// The own call of 3 s is not in the others list, and a call from the
-	// radio's own ID is in neither.
-	r.netCall(50, 999, 999, 100, 20)
-	time.Sleep(50 * time.Millisecond)
-	if n := e.HatLevelNow().GapStats.Others.N; n != HatOthersN+2 {
-		t.Errorf("own-ID call counted: %d", n)
-	}
-}
-
-// The gain fields reach the JSON of GET /api/radio/input.
-func TestHatGainJSON(t *testing.T) {
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	r.tg = 91
-	r.netCall(1, 1234567, 999, 100, 20)
-	othersCallsN(t, e, 1)
-	r.call(2, 150, 40, true)
-	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
-	b, err := json.Marshal(e.InputLevel())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var m struct {
-		Hat struct {
-			History  []map[string]any
-			Others   []map[string]any
-			GapStats map[string]map[string]float64
-		}
-	}
-	if err := json.Unmarshal(b, &m); err != nil {
-		t.Fatal(err)
-	}
-	for _, k := range []string{"framesDb", "activeDb", "activePowDb", "gapDb", "p56Db"} {
-		if _, ok := m.Hat.History[0][k]; !ok {
-			t.Errorf("history entry lacks %s: %s", k, b)
-		}
-		if _, ok := m.Hat.Others[0][k]; !ok {
-			t.Errorf("others entry lacks %s: %s", k, b)
-		}
-	}
-	for _, k := range []string{"at", "srcId", "tg", "speechSec"} {
-		if _, ok := m.Hat.Others[0][k]; !ok {
-			t.Errorf("others entry lacks %s", k)
-		}
-	}
-	if m.Hat.Others[0]["tg"] != float64(91) || m.Hat.Others[0]["srcId"] != float64(1234567) {
-		t.Errorf("others %+v", m.Hat.Others[0])
-	}
-	for _, kind := range []string{"own", "others", "all"} {
-		st, ok := m.Hat.GapStats[kind]
-		if !ok {
-			t.Fatalf("gapStats lacks %s: %s", kind, b)
-		}
-		for _, k := range []string{"n", "meanDb", "sdDb", "minDb", "maxDb"} {
-			if _, ok := st[k]; !ok {
-				t.Errorf("gapStats.%s lacks %s", kind, k)
-			}
-		}
-	}
-	if m.Hat.GapStats["all"]["n"] != 2 {
-		t.Errorf("all %+v", m.Hat.GapStats["all"])
-	}
-}
-
-// The log estimate of a Bridge call uses the median reading with at least
-// HatMedianGapMin own calls that have a median gap, and the power reading plus
-// the power gap (HatDefaultGapDb below HatOwnGapMin calls) before.
-func TestLevelEstimator(t *testing.T) {
-	r := rf.LevelRequest{ActivePowDb: 40, MedianDb: 30, SpeechFrames: 50}
-	pow := func(est float64, by string, e float64, b string, what string) {
-		t.Helper()
-		if math.Abs(est-e) > 1e-9 || by != b {
-			t.Errorf("%s: %v by %s, want %v by %s", what, est, by, e, b)
-		}
-	}
-	est, by := levelEstimateGap(r, levelGap(nil), 0, false)
-	pow(est, by, 40+HatDefaultGapDb, "power", "fresh node")
-	est, by = levelEstimateGap(r, levelGap([]float64{-70, -72, -74}), 0, false)
-	pow(est, by, 40-72, "power", "three power gaps")
-	est, by = levelEstimateGap(r, 0, gapStats([]float64{-60, -62, -64}).MeanDb, true)
-	pow(est, by, 30-62, "median", "three median gaps")
-}
-
-// The meter takes the gaps from the radio's own calls: the median gap only
-// from calls that have a median reading.
-func TestLevelEstimateLocked(t *testing.T) {
-	m := newHatMeter(&Engine{})
-	r := rf.LevelRequest{ActivePowDb: 40, MedianDb: 30}
-	for i := range 3 {
-		m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: -70 - float64(i), MedianGapDb: -60 - float64(i), median: i > 0}})
-	}
-	m.raw = append(m.raw, hatRaw{}) // a call with no frame reading
-	m.mu.Lock()
-	est, by := m.levelEstimateLocked(r)
-	m.mu.Unlock()
-	if by != "power" || math.Abs(est-(40-71)) > 1e-9 {
-		t.Errorf("two median calls: %v by %s", est, by)
-	}
-	m.raw = append(m.raw, hatRaw{gain: &HatGain{GapDb: -70, MedianGapDb: -64, median: true}})
-	m.mu.Lock()
-	est, by = m.levelEstimateLocked(r)
-	m.mu.Unlock()
-	if by != "median" || math.Abs(est-(30-62.333333333)) > 1e-6 {
-		t.Errorf("three median calls: %v by %s", est, by)
-	}
-}
-
 // The gap is the mean of the radio's own calls with three or more of them,
 // the default constant otherwise.
 func TestLevelGap(t *testing.T) {
@@ -788,61 +583,6 @@ func TestHatLevelerOnByDefault(t *testing.T) {
 	t.Cleanup(func() { e.Close() })
 	if !e.HatLevelNow().LevelerOn {
 		t.Error("a fresh node starts with the leveler off")
-	}
-}
-
-// The gain reading's median reaches the history, the others list, the
-// statistics and the JSON, from the calls that have one.
-func TestHatMedianGap(t *testing.T) {
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	m := r.meter
-	now := time.Now()
-	m.mu.Lock()
-	for i := range 3 {
-		m.raw = append(m.raw, hatRaw{at: now, p56Db: -40, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 35, MedianFrames: 9, MedianDb: 30 + float64(i)}, -40)})
-	}
-	m.raw = append(m.raw, hatRaw{at: now, p56Db: -40, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 35}, -40)}) // no median
-	m.others = append(m.others, hatOtherRaw{at: now, src: 5, tg: 91, p56Db: -30, speechSc: 3, gain: hatGainOf(dmr.GainReading{ActiveFrames: 9, FramesPowDb: 45, MedianFrames: 9, MedianDb: 40}, -30)})
-	m.mu.Unlock()
-	h := e.HatLevelNow()
-	s := h.MedianGapStats
-	if s.Own.N != 3 || math.Abs(s.Own.MeanDb+71) > 1e-9 || s.Others.N != 1 || s.Others.MeanDb != -70 || s.All.N != 4 {
-		t.Errorf("median gap stats %+v", s)
-	}
-	if h.GapStats.Own.N != 4 {
-		t.Errorf("power gap stats %+v", h.GapStats)
-	}
-	if o := h.Others[0]; o.MedianDb != 40 || o.MedianGapDb != -70 {
-		t.Errorf("other %+v", o.HatGain)
-	}
-	if res := h.History[0]; res.MedianDb != 0 || res.MedianGapDb != 0 {
-		t.Errorf("call without a median: %+v", res.HatGain) // newest first
-	}
-	if res := h.History[1]; res.MedianDb != 32 || res.MedianGapDb != -72 {
-		t.Errorf("history %+v", res.HatGain)
-	}
-	b, err := json.Marshal(e.InputLevel())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var j struct {
-		Hat struct {
-			History        []map[string]any
-			Others         []map[string]any
-			MedianGapStats map[string]map[string]float64
-		}
-	}
-	if err := json.Unmarshal(b, &j); err != nil {
-		t.Fatal(err)
-	}
-	if j.Hat.Others[0]["medianDb"] != float64(40) || j.Hat.Others[0]["medianGapDb"] != float64(-70) {
-		t.Errorf("others entry %+v", j.Hat.Others[0])
-	}
-	if _, ok := j.Hat.History[0]["medianDb"]; ok {
-		t.Errorf("a call without a median has one: %+v", j.Hat.History[0])
-	}
-	if j.Hat.MedianGapStats["own"]["n"] != 3 || j.Hat.MedianGapStats["all"]["n"] != 4 {
-		t.Errorf("medianGapStats %+v", j.Hat.MedianGapStats)
 	}
 }
 
@@ -1011,118 +751,6 @@ func TestLevelerSkipsOwnYSFCallsignAndNXDNID(t *testing.T) {
 		t.Errorf("%d calls, %d stations: own calls were measured", h.OthersCalls, h.MemoryStations)
 	}
 }
-
-// bridgeLoudFrame is a loud voice frame on the gain scale (pitch index 40,
-// gain index 31).
-func bridgeLoudFrame() [7]byte {
-	var f [7]byte
-	for k, p := range []int{0, 1, 2, 3, 37, 38, 39} {
-		if 40&(1<<(6-k)) != 0 {
-			f[p>>3] |= 0x80 >> (p & 7)
-		}
-	}
-	for _, p := range []int{8, 9, 10, 11, 36} {
-		f[p>>3] |= 0x80 >> (p & 7)
-	}
-	return f
-}
-
-// bridgePlayer returns a function that plays one Bridge call of n loud frames
-// through the net tap (as the endpoint does) and waits until the worker has
-// taken it.
-func bridgePlayer(t *testing.T, m *hatMeter, r *tapRF) func(call uint64, n int) {
-	t.Helper()
-	r.mu.Lock()
-	f := r.ntap
-	r.mu.Unlock()
-	loud := bridgeLoudFrame()
-	return func(call uint64, n int) {
-		for range n {
-			for len(m.netJobs) > hatQueue/2 {
-				time.Sleep(time.Millisecond)
-			}
-			f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, Frame: loud})
-		}
-		f(rf.NetTapEvent{Slot: 2, Call: call, Mode: mode.AllStar, SrcID: 999, RadioID: 999, Measure: true, End: true})
-		hatWait(t, "the worker to take every event", func() bool { return len(m.netJobs) == 0 })
-		time.Sleep(100 * time.Millisecond)
-	}
-}
-
-func infoLines(buf *lockedBuf) []string {
-	var lines []string
-	for _, l := range strings.Split(buf.String(), "\n") {
-		if strings.Contains(l, "level=INFO") {
-			lines = append(lines, l)
-		}
-	}
-	return lines
-}
-
-// A Bridge call (the Bridge's own AGC levels it) is only measured and logged
-// once ("hat level") when it had enough speech for the leveler's first
-// decision, with the leveler on or off, and nothing else changes: no
-// leveling, no memory, no reference, no history. A shorter call logs nothing.
-func TestBridgeCallMeasuredOnly(t *testing.T) {
-	for _, on := range []bool{false, true} {
-		t.Run(fmt.Sprintf("leveler=%v", on), func(t *testing.T) { testBridgeMeasured(t, on) })
-	}
-}
-
-func testBridgeMeasured(t *testing.T, on bool) {
-	buf := &lockedBuf{}
-	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	t.Cleanup(func() { hatTestLog = nil })
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
-	m := r.meter
-	m.setLeveler(on)
-	m.setMemory(true)
-	r.mu.Lock()
-	installed := r.lvl != nil
-	r.mu.Unlock()
-	if installed {
-		t.Error("a Bridge leveler is installed on the endpoint")
-	}
-	play := bridgePlayer(t, m, r)
-	play(1, rf.LevelSkipFrames+rf.LevelSpeechFrames-1) // one speech frame short
-	play(2, 100)
-	lines := infoLines(buf)
-	if len(lines) != 1 {
-		t.Fatalf("%d Info lines, want 1:\n%s", len(lines), buf.String())
-	}
-	var gm dmr.GainMeter
-	gm.SkipVoice = rf.LevelSkipFrames
-	for range 100 {
-		gm.Add(dmr.AMBE(bridgeLoudFrame()))
-	}
-	g := gm.Result()
-	for _, want := range []string{`msg="hat level"`, "slot=2", "mode=allstar", "by=power", "speechSec=1.9"} {
-		if !strings.Contains(lines[0], want) {
-			t.Errorf("line lacks %q: %s", want, lines[0])
-		}
-	}
-	if est := fmt.Sprintf("estimateDbov=%v", round1(g.FramesPowDb+HatDefaultGapDb)); !strings.Contains(lines[0], est) {
-		t.Errorf("line lacks %q: %s", est, lines[0])
-	}
-	h := e.HatLevelNow()
-	if h.OthersCalls != 0 || len(h.Others) != 0 || len(h.History) != 0 || h.MemoryStations != 0 {
-		t.Errorf("a bridge call changed the state: %+v", h)
-	}
-	m.mu.Lock()
-	refs := len(m.refs)
-	m.mu.Unlock()
-	if refs != 0 {
-		t.Errorf("references %d", refs)
-	}
-	if strings.Contains(buf.String(), `msg="hat leveler"`) || strings.Contains(buf.String(), "decision") {
-		t.Errorf("the leveler ran:\n%s", buf.String())
-	}
-}
-
-// A Bridge call is leveled like any call, toward HatDefaultRefDb plus the
-// trim (applied once, to the target): the same estimate, the same limits. It
-// logs the normal "hat leveler" line with its mode and target, and never uses
-// or writes the station memory or the reference.
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
