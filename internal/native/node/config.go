@@ -47,10 +47,14 @@ type Station struct {
 	// DMRID and NXDNID are the optional station digital IDs (0 = unset).
 	// A DMR, BM, TGIF or P25 mode uses DMRID, and NXDN uses NXDNID, when
 	// its own ID setting is empty.
-	DMRID  uint32      `json:"dmrId,omitempty"`
-	NXDNID uint32      `json:"nxdnId,omitempty"`
-	Radio  RadioConfig `json:"radio"`
-	ID     IDConfig    `json:"id"`
+	DMRID  uint32 `json:"dmrId,omitempty"`
+	NXDNID uint32 `json:"nxdnId,omitempty"`
+	// FallbackID is the source ID a bridged or cross-mode caller with no DMR
+	// ID of their own carries to a DMR radio: "" or "station" (the node's
+	// DMRID) or "zero" (0).
+	FallbackID string      `json:"fallbackId,omitempty"`
+	Radio      RadioConfig `json:"radio"`
+	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
 	// configs only (it seeds the mode's remembered tune); see Tune.
 	Active   *Selection `json:"active,omitempty"`
@@ -113,6 +117,10 @@ func (s Station) legacyTuned() bool {
 
 // Largest station digital IDs: DMR IDs are 24 bits, NXDN unit IDs 16 bits.
 const (
+	// FallbackIDStation and FallbackIDZero are the values of Station.FallbackID.
+	FallbackIDStation = "station"
+	FallbackIDZero    = "zero"
+
 	MaxDMRID  = 0xFFFFFF
 	MaxNXDNID = 0xFFFF
 )
@@ -594,6 +602,9 @@ func (c *Config) Validate() error {
 	}
 	if st.DMRID > MaxDMRID {
 		errs = append(errs, fmt.Errorf("station DMR ID %d must be 1 to %d", st.DMRID, MaxDMRID))
+	}
+	if st.FallbackID != "" && st.FallbackID != FallbackIDStation && st.FallbackID != FallbackIDZero {
+		errs = append(errs, fmt.Errorf("station ID for callers without a DMR ID %q must be %q or %q", st.FallbackID, FallbackIDStation, FallbackIDZero))
 	}
 	if st.NXDNID > MaxNXDNID {
 		errs = append(errs, fmt.Errorf("station NXDN ID %d must be 1 to %d", st.NXDNID, MaxNXDNID))

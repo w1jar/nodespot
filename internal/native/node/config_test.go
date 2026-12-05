@@ -104,6 +104,9 @@ func TestValidate(t *testing.T) {
 		}, want: "node"},
 		{name: "dmr id max", mod: func(c *Config) { c.Station.DMRID = 16777215 }},
 		{name: "dmr id", mod: func(c *Config) { c.Station.DMRID = 16777216 }, want: "DMR ID"},
+		{name: "fallback id station", mod: func(c *Config) { c.Station.FallbackID = "station" }},
+		{name: "fallback id zero", mod: func(c *Config) { c.Station.FallbackID = "zero" }},
+		{name: "fallback id bad", mod: func(c *Config) { c.Station.FallbackID = "none" }, want: "without a DMR ID"},
 		{name: "nxdn id max", mod: func(c *Config) { c.Station.NXDNID = 65535 }},
 		{name: "nxdn id", mod: func(c *Config) { c.Station.NXDNID = 65536 }, want: "NXDN ID"},
 		{name: "mode without id", mod: func(c *Config) {

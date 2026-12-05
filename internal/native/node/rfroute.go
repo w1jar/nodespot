@@ -348,6 +348,7 @@ func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.Frame
 		IDOf: e.o.CallerID, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
+	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
 	e.mu.Unlock()
 	if look := e.o.Callers; look != nil {
 		c.CallOf = func(id uint32) string {
@@ -370,6 +371,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
+	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
 	e.mu.Unlock()
 	if look := e.o.Callers; look != nil {
 		c.CallOf = func(id uint32) string {

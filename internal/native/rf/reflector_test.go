@@ -239,6 +239,23 @@ func TestReflectorToRadio(t *testing.T) {
 	}
 }
 
+// With ZeroFallback an unknown reflector caller carries source ID 0, and a
+// known one keeps their ID.
+func TestReflectorZeroFallback(t *testing.T) {
+	r, m := newReflector(t)
+	r.c.ZeroFallback = true
+	m.call(5, "N9CALL", network.CodecAMBE, ambe(3), 1)
+	if h := recv(t, r.RecvFrames(), "header"); h.Header.SrcID != 0 {
+		t.Fatalf("header %+v", h)
+	}
+	recv(t, r.RecvFrames(), "voice")
+	recv(t, r.RecvFrames(), "end")
+	m.call(6, "N1CALL", network.CodecAMBE, ambe(3), 1)
+	if h := recv(t, r.RecvFrames(), "header"); h.Header.SrcID != 2345678 {
+		t.Fatalf("header %+v", h)
+	}
+}
+
 // A frame that is not AMBE+2 (YSF Voice FR is IMBE) is skipped; a call of
 // only such frames never reaches the radio, and in a mixed call the AMBE+2
 // frames still pass.

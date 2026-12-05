@@ -19,3 +19,11 @@
     <p class="mt-1 text-xs text-muted">Used by NXDN.</p>
   </div>
 </div>
+<div class="mt-3">
+  <label class="label" for={id('fallbackid')}>ID for callers without a DMR ID</label>
+  <select id={id('fallbackid')} class="input" bind:value={st.fallbackId}>
+    <option value="station">My station ID</option>
+    <option value="zero">0 (none)</option>
+  </select>
+  <p class="mt-1 text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
+</div>

@@ -347,6 +347,48 @@ func TestBridgeLoopExemptOnlyForStationFallback(t *testing.T) {
 	}
 }
 
+// With ZeroFallback a caller with no ID carries source ID 0, still LoopExempt;
+// a caller with an ID of their own is unchanged.
+func TestBridgeZeroFallback(t *testing.T) {
+	r := newBridgeRig(t, mode.EchoLink)
+	r.b.c.ZeroFallback = true
+	if err := r.m.Connect(context.Background(), mode.Target{ID: "123456"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.b.SendHeader(network.CallHeader{TG: 91}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		t      mode.Talker
+		exempt bool
+		id     uint32
+	}{{mode.Talker{Callsign: "N0CALL"}, true, 0}, {mode.Talker{Callsign: "N0CALL", ID: 7654321}, false, 7654321}} {
+		r.m.KeyTalker(c.t)
+		r.m.Deliver(audio.Frame{})
+		select {
+		case ev := <-r.b.RecvFrames():
+			if ev.Kind != mode.FrameHeader || ev.Header.LoopExempt != c.exempt || ev.Header.SrcID != c.id {
+				t.Fatalf("%+v: header %+v", c.t, ev.Header)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("no call")
+		}
+		r.m.Unkey()
+		waitFor(t, "end", func() bool {
+			for {
+				select {
+				case ev := <-r.b.RecvFrames():
+					if ev.Kind == mode.FrameEnd {
+						return true
+					}
+				default:
+					return false
+				}
+			}
+		})
+	}
+}
+
 // With the vocoder down from the start of a call from the mode, no DMR call
 // is keyed. A failure in the middle of a call is filled with silence.
 func TestBridgeNoCallWithoutVocoder(t *testing.T) {

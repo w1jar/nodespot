@@ -62,6 +62,9 @@ type BridgeConfig struct {
 	CallOf    func(id uint32) string
 	IDOf      func(call string) uint32
 	StationID uint32
+	// ZeroFallback makes a caller with no ID of their own carry source ID 0
+	// instead of StationID (LoopExempt is set either way).
+	ZeroFallback bool
 	// Pace is the time between audio frames sent to the mode (default 20 ms,
 	// the frame length: the radio's frames come in bursts of three).
 	Pace time.Duration
@@ -464,6 +467,9 @@ func (b *Bridge) startCall() uint64 {
 	fallback := src == 0
 	if fallback {
 		src = b.c.StationID
+		if b.c.ZeroFallback {
+			src = 0
+		}
 	}
 	b.push(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: network.CallHeader{
 		Call: id, Src: t.Callsign, SrcID: src, TG: tg, Slot: b.c.Slot, LoopExempt: fallback}})

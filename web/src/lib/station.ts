@@ -48,11 +48,12 @@ export function validateStation(st: Station, radio: boolean): string {
 /** The body to save: the callsign upper-cased and trimmed, empty numbers and unset IDs left out. */
 export function stationBody(st: Station, radio: boolean): Station {
   const r = { ...st.radio };
-  const { dmrId: _d, nxdnId: _n, ...rest } = st;
-  const ids: Pick<Station, 'dmrId' | 'nxdnId'> = {};
+  const { dmrId: _d, nxdnId: _n, fallbackId: _f, ...rest } = st;
+  const ids: Pick<Station, 'dmrId' | 'nxdnId' | 'fallbackId'> = {};
   const d = digitalIdValue(st.dmrId), n = digitalIdValue(st.nxdnId);
   if (d) ids.dmrId = d;
   if (n) ids.nxdnId = n;
+  if (st.fallbackId === 'zero') ids.fallbackId = 'zero';
   st = { ...rest, ...ids };
   if (!radio) return { ...st, callsign: (st.callsign ?? '').trim().toUpperCase() };
   r.tone = (r.tone ?? '').trim();
