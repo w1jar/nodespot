@@ -607,6 +607,7 @@ func guardHarness(t *testing.T) (h *harness, lb *logBuf, clk *guardClock, first 
 	h, lb = startLogged(t, fake.Options{Space: guardFIFO}, func(s *mmdvm.Settings) {
 		s.Now = clk.Now
 		s.TXHang = mmdvm.DefaultTXHang
+		s.MaxLead = -1 // the clock is frozen: the lead cap has its own test
 	})
 	// The idle FIFO depth is known from the first status replies.
 	h.waitModem(func(fake.State) bool { return h.d.Status().Space[1] >= guardFIFO })
@@ -883,5 +884,93 @@ func TestTXDoneHasCall(t *testing.T) {
 	}
 	if !strings.Contains(done[1], " call=N0CALLX ") {
 		t.Errorf("second line: %s", done[1])
+	}
+}
+
+// A network that sends the DMR ID's digits as the callsign (Homebrew style)
+// gets the callsign from the ID lookup; an unknown ID leaves call= out rather
+// than repeating the ID.
+func TestTXDoneCallFromID(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{AutoDrain: true}, func(s *mmdvm.Settings) {
+		s.Caller = func(id uint32) string {
+			if id == testSrc {
+				return "N0CALL"
+			}
+			return ""
+		}
+	})
+	for i, src := range []uint32{testSrc, 7654321} {
+		call := uint64(i + 1)
+		if err := h.d.StartTX(network.CallHeader{Call: call, Src: itoa(int(src)), SrcID: src, TG: testTG, Slot: 2}); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range testAMBE(6) {
+			if err := h.d.WriteVoice(network.VoiceFrame{Call: call, Data: a[:]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := h.d.EndTX(2); err != nil {
+			t.Fatal(err)
+		}
+		waitDone(t, lb, i+1)
+	}
+	var done []string
+	for _, l := range strings.Split(lb.String(), "\n") {
+		if strings.Contains(l, "mmdvm: tx done") {
+			done = append(done, l)
+		}
+	}
+	if !strings.Contains(done[0], " src="+itoa(int(testSrc))+" call=N0CALL dst=") {
+		t.Errorf("known ID: %s", done[0])
+	}
+	if !strings.Contains(done[1], " src=7654321 dst=") || strings.Contains(done[1], "call=") {
+		t.Errorf("unknown ID: %s", done[1])
+	}
+}
+
+// A call queued all at once (a held call let go) is not dumped into the
+// modem: the driver stays at most MaxLead ahead of the on-air position, keeps
+// the rest queued, and writes every burst in order as the FIFO drains.
+func TestLeadCapPacesBurst(t *testing.T) {
+	clk := newGuardClock()
+	h, lb := startLogged(t, fake.Options{Space: guardFIFO}, func(s *mmdvm.Settings) {
+		s.Now = clk.Now
+		s.QueueLen = 200
+	})
+	h.waitModem(func(fake.State) bool { return h.d.Status().Space[1] >= guardFIFO })
+	const frames = 40
+	want := len(voiceCall(testAMBE(frames), false))
+	callOn(t, h.d, 2, 1, frames)
+	maxFIFO := func() int { return h.m.State().FIFO[1] }
+	capBursts := int(mmdvm.MaxLead / mmdvm.BurstDuration)
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) >= capBursts })
+	time.Sleep(100 * time.Millisecond) // the clock is frozen: nothing more may go
+	if n := len(h.m.Sent(2)); n != capBursts {
+		t.Fatalf("%d bursts written ahead with the clock still, want %d", n, capBursts)
+	}
+	peak := maxFIFO()
+	for step := 0; len(h.m.Sent(2)) < want && step < 500; step++ {
+		clk.add(mmdvm.BurstDuration)
+		h.m.Drain(2, 1) // one burst went on the air
+		time.Sleep(25 * time.Millisecond)
+		peak = max(peak, maxFIFO())
+	}
+	if peak > capBursts {
+		t.Errorf("the modem held %d bursts at once, want at most %d", peak, capBursts)
+	}
+	sent := h.m.Sent(2)
+	if len(sent) != want {
+		t.Fatalf("%d bursts written, want %d", len(sent), want)
+	}
+	lc, voice, ended := decodeBursts(sent[3:])
+	if lc.Src != testSrc || !ended || len(voice) < frames {
+		t.Errorf("call after its header: LC %+v, %d voice frames, ended %v", lc, len(voice), ended)
+	}
+	waitDone(t, lb, 1)
+	line := tailLine(lb.String(), "mmdvm: tx done")
+	for _, f := range []string{"dropped", "naks"} {
+		if n := logInt(t, line, f); n != 0 {
+			t.Errorf("%s %d: %s", f, n, line)
+		}
 	}
 }

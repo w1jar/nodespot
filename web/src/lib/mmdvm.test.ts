@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withLevelerHold, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -175,6 +175,12 @@ test('saving only the DMR leveler', () => {
   assert.equal(mmdvmForm({ levelerMemoryOn: false }).levelerMemoryOn, false);
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: false })), { levelerMemoryOn: false });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: true })), {});
+  assert.equal(mmdvmForm({}).levelerHoldOn, true);
+  assert.equal(mmdvmForm({ levelerHoldOn: false }).levelerHoldOn, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerHoldOn: false })), { levelerHoldOn: false });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerHoldOn: true })), {});
+  assert.deepEqual(withLevelerHold({ device: '/dev/ttyAMA0', levelerOn: false }, false), { device: '/dev/ttyAMA0', levelerOn: false, levelerHoldOn: false });
+  assert.deepEqual(withLevelerHold({ levelerHoldOn: false, allowTx: true }, true), { allowTx: true });
   assert.deepEqual(withLevelerMemory({ device: '/dev/ttyAMA0', levelerOn: false }, false), { device: '/dev/ttyAMA0', levelerOn: false, levelerMemoryOn: false });
   assert.deepEqual(withLevelerMemory({ levelerMemoryOn: false, allowTx: true }, true), { allowTx: true });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });

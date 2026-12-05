@@ -1,6 +1,7 @@
 package node
 
 import (
+	"encoding/json"
 	"log/slog"
 	"math"
 	"strings"
@@ -172,6 +173,55 @@ func TestFollowStartsFromMemory(t *testing.T) {
 	m.setMemory(false)
 	if b := m.followBegin(rf.LevelStart{Slot: 1, Call: 2, Mode: mode.BM, SrcID: 1234567}); b.Known || !b.Hold {
 		t.Errorf("memory off: %+v", b)
+	}
+}
+
+// With the hold off a new station is never held: it starts open at 0 dB. The
+// memory still applies, and turning the hold back on holds again.
+func TestFollowBeginHoldOff(t *testing.T) {
+	_, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	m := r.meter
+	m.setLeveler(true)
+	m.setMemory(true)
+	start := rf.LevelStart{Slot: 1, Call: 1, Mode: mode.BM, SrcID: 1234567}
+	if b := m.followBegin(start); !b.Follow || !b.Hold {
+		t.Fatalf("hold on by default: %+v", b)
+	}
+	m.setHold(false)
+	start.Call = 2
+	b := m.followBegin(start)
+	if !b.Follow || b.Hold || b.Known || b.Db != 0 {
+		t.Errorf("hold off: %+v", b)
+	}
+	m.mu.Lock()
+	f := m.fol[1]
+	m.mu.Unlock()
+	if f.start != StartOpen {
+		t.Errorf("start %q", f.start)
+	}
+	m.mem.update(hatStationKey(mode.BM, "", 1234567), -26)
+	start.Call = 3
+	if b := m.followBegin(start); !b.Known {
+		t.Errorf("a remembered station still starts at its level: %+v", b)
+	}
+	m.setHold(true)
+	start.Call, start.SrcID = 4, 7654321
+	if b := m.followBegin(start); !b.Hold {
+		t.Errorf("hold back on: %+v", b)
+	}
+}
+
+// levelerHoldOn defaults to on and is applied live (no modem reopen).
+func TestHatLevelerHoldSetting(t *testing.T) {
+	if !(&MMDVMConfig{}).Resolved().LevelerHoldOn || !(*MMDVMConfig)(nil).Resolved().LevelerHoldOn || (&MMDVMConfig{LevelerHoldOn: bp(false)}).Resolved().LevelerHoldOn {
+		t.Error("levelerHoldOn defaults to on, and an explicit false is off")
+	}
+	var saved MMDVMConfig
+	if err := json.Unmarshal([]byte(`{"levelerHoldOn":false}`), &saved); err != nil || saved.Resolved().LevelerHoldOn {
+		t.Errorf("saved false: %+v %v", saved, err)
+	}
+	if !sameWiring((&MMDVMConfig{LevelerHoldOn: bp(false)}).Resolved(), (&MMDVMConfig{}).Resolved()) {
+		t.Error("the hold setting needs no modem reopen")
 	}
 }
 

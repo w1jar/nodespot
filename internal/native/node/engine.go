@@ -862,6 +862,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 		mc := c.Station.Radio.MMDVM.Resolved()
 		e.hatLvl.setLeveler(mc.LevelerOn)
 		e.hatLvl.setMemory(mc.LevelerMemoryOn)
+		e.hatLvl.setHold(mc.LevelerHoldOn)
 		e.hatLvl.setRecording(mc.RecordCalls, mc.RecordMaxMB, mc.RecordDays)
 		e.hatLvl.setOut(mc.OutLevelDb)
 		base := 0.0

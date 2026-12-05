@@ -57,6 +57,13 @@ const (
 	// that follows another waits for the previous one's estimated on-air end
 	// plus this. It matches the node's rf.NoticeGuard.
 	CallGuard = 1 * time.Second
+	// MaxLead is how far ahead of the on-air position (the burst being sent
+	// now) the driver writes a slot: 6 bursts, 360 ms. Bursts that would go
+	// further ahead stay in the node's queue and are written as the ones
+	// before them go on the air, so a burst of frames queued at once (a held
+	// call let go) never fills the modem's FIFO; the call just plays that
+	// much later. Nothing is dropped.
+	MaxLead = 6 * BurstDuration
 )
 
 // Errors from the transmit methods.
@@ -151,6 +158,15 @@ type Settings struct {
 	RXTimeout   time.Duration // a received call with no burst this long ends
 	QueueLen    int
 
+	// Caller resolves a DMR ID to its callsign for the "tx done" log line
+	// (nil: only a callsign the network sent is shown). It must answer from
+	// memory and never block.
+	Caller func(id uint32) string
+
+	// MaxLead is the furthest ahead of real time a slot is written (default
+	// the constant MaxLead; negative: no limit).
+	MaxLead time.Duration
+
 	// Now is the clock of the transmit path (default time.Now); tests set
 	// it to control the guard between calls.
 	Now func() time.Time
@@ -175,6 +191,9 @@ func (s *Settings) defaults() {
 	def(&s.TXTimeout, DefaultTXTimeout)
 	def(&s.ReopenDelay, DefaultReopenDelay)
 	def(&s.RXTimeout, DefaultRXTimeout)
+	if s.MaxLead == 0 {
+		s.MaxLead = MaxLead
+	}
 	if s.Now == nil {
 		s.Now = time.Now
 	}
@@ -263,6 +282,7 @@ type Driver struct {
 	space    [2]int
 	depth    [2]int       // the largest free space reported: the idle FIFO depth
 	airEnd   [2]time.Time // estimated on-air end of the last call written (zero: none)
+	fifoEnd  [2]time.Time // when the bursts written to the slot so far have all gone on the air
 	txOff    time.Time    // when the duplex hat was last unkeyed (zero: not this session)
 	lastStat [2]*txStat   // the call of the last burst written to the slot
 	written  [2]uint64    // bursts written per slot, this session
@@ -490,6 +510,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 	if !ok {
 		return ErrBadSlot
 	}
+	call := d.callsign(h)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.open {
@@ -517,7 +538,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
 	t.call, t.cut, t.capped, t.start = h.Call, false, false, d.s.Now()
-	t.stat = &txStat{slot: i, src: h.SrcID, call: cleanCall(h.Src), dst: h.TG, private: h.Private, start: t.start}
+	t.stat = &txStat{slot: i, src: h.SrcID, call: call, dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	// One adjuster per call carries the receive level and any per-frame
@@ -643,6 +664,7 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 	d.dropSlotLocked(i, reason)
 	*t = txSlot{}
 	d.airEnd[i] = time.Time{} // the modem's FIFO for the slot is emptied
+	d.fifoEnd[i] = time.Time{}
 	if had && d.open && !d.s.DetectOnly {
 		d.slotAb[i] = d.duplex
 		d.queueLocked(i, nil, end)
@@ -681,9 +703,14 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 	if st.seen {
 		space = st.minSpace
 	}
-	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "call", st.call, "dst", st.dst,
+	args := []any{"slot", d.slotNumber(st.slot), "src", st.src}
+	if st.call != "" {
+		args = append(args, "call", st.call)
+	}
+	args = append(args, "dst", st.dst,
 		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
 		"min_space", space, "waitMs", st.waitMs, "dropped", st.dropped, "naks", st.naks, "reason", st.reason)
+	d.log.Info("mmdvm: tx done", args...)
 }
 
 // Abort drops every queued burst and stops the transmitter: DMR_ABORT for
@@ -695,7 +722,7 @@ func (d *Driver) Abort() {
 		d.tx[i] = txSlot{}
 	}
 	d.slotAb = [2]bool{}
-	d.airEnd = [2]time.Time{}
+	d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
 	d.hq, d.hatCall = nil, 0
 	d.abort = d.open && !d.s.DetectOnly
 	d.mu.Unlock()
@@ -825,7 +852,7 @@ func (d *Driver) session(ctx context.Context) error {
 		d.slotAb = [2]bool{}
 		d.space = [2]int{}
 		d.depth = [2]int{}
-		d.airEnd = [2]time.Time{}
+		d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
 		d.txOff = time.Time{}
 		d.lastStat = [2]*txStat{}
 		d.written = [2]uint64{}
@@ -1207,7 +1234,7 @@ func (d *Driver) playout(w *writer) error {
 	if d.abort {
 		d.abort = false
 		d.slotAb = [2]bool{}
-		d.airEnd = [2]time.Time{}
+		d.airEnd, d.fifoEnd = [2]time.Time{}, [2]time.Time{}
 		for i := range d.tx {
 			d.dropSlotLocked(i, "aborted")
 			d.tx[i] = txSlot{}
@@ -1297,11 +1324,18 @@ func (d *Driver) playout(w *writer) error {
 		if d.space[i] <= 1 {
 			continue
 		}
+		if d.s.MaxLead > 0 && d.fifoEnd[i].Sub(now)+BurstDuration > d.s.MaxLead {
+			// Written far enough ahead: the rest waits in the queue until
+			// the bursts before it have gone on the air. Not a stall.
+			t.since, d.lastAct = now, now
+			continue
+		}
 		b, st := t.queue[0], t.own[0]
 		t.queue, t.own = t.queue[1:], t.own[1:]
 		t.since = now
 		d.space[i]--
 		d.written[i]++
+		d.fifoEnd[i] = later(d.fifoEnd[i], now).Add(BurstDuration)
 		out = append(out, DMRData(i+1, 0, &b))
 		d.lastAct = now
 		if st != nil {
@@ -1578,4 +1612,26 @@ func cleanCall(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// later is the later of two times.
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
+// callsign is the caller's callsign for the tx done line: the one the network
+// sent, else the one the DMR ID resolves to; empty when neither is known (the
+// Homebrew-style networks send the ID's digits as the "callsign", which is
+// not one).
+func (d *Driver) callsign(h network.CallHeader) string {
+	if c := cleanCall(h.Callsign()); c != "" {
+		return c
+	}
+	if d.s.Caller != nil && h.SrcID != 0 {
+		return cleanCall(d.s.Caller(h.SrcID))
+	}
+	return ""
 }

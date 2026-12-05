@@ -103,6 +103,13 @@ type MMDVMConfig struct {
 	// first frame (unset: on). It only matters with the leveler on, and is
 	// applied live, from the next call.
 	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
+	// LevelerHoldOn holds a new station's call (one the memory does not
+	// know) from its first speech frame, for up to 1.5 s, while the leveler
+	// decides its level from decoded audio (unset: on). Off, a new station
+	// is never held: it starts at 0 dB and the follower moves it to its level
+	// as it is decoded. It only matters with the leveler on, and is applied
+	// live, from the next call.
+	LevelerHoldOn *bool `json:"levelerHoldOn,omitempty"`
 	// RecordCalls saves every network call the leveler meters (DMR, YSF and
 	// NXDN, not the Bridge) on the node for the level review: its AMBE+2
 	// frames and what the leveler did, so the owner can replay it at other
@@ -162,6 +169,8 @@ type MMDVMSettings struct {
 	LevelerOn bool `json:"levelerOn"`
 	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
 	LevelerMemoryOn bool `json:"levelerMemoryOn"`
+	// LevelerHoldOn is the new-station hold (see MMDVMConfig).
+	LevelerHoldOn bool `json:"levelerHoldOn"`
 	// RecordCalls, RecordMaxMB and RecordDays are the call recorder of the
 	// level review (see MMDVMConfig).
 	RecordCalls bool `json:"recordCalls"`
@@ -188,7 +197,7 @@ func defaultMMDVMDevice() string {
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, LevelerHoldOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC, RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays}
 	if m == nil {
 		return s
@@ -224,6 +233,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
 	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
+	s.LevelerHoldOn = on(m.LevelerHoldOn, true)
 	s.RecordCalls = on(m.RecordCalls, false)
 	if m.RecordMaxMB != nil {
 		s.RecordMaxMB = min(max(*m.RecordMaxMB, MinRecordMaxMB), MaxRecordMaxMB)

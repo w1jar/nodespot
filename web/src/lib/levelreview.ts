@@ -71,11 +71,12 @@ export function corrText(v: number): string {
   return `${r > 0 ? '+' : ''}${Object.is(r, -0) ? 0 : r} dB`;
 }
 
-/** How a call began, in words: "memory", "held", "fallback" (the estimate) or "none". A recording of the older leveler names what decided it instead. */
+/** How a call began, in words: "memory", "held", "open" (the hold is off), "fallback" (the estimate) or "none". A recording of the older leveler names what decided it instead. */
 export function startText(start: string | undefined): string {
   switch (start) {
     case 'memory': return 'from memory';
     case 'held': return 'held for its level';
+    case 'open': return 'not held';
     case 'fallback': return 'from the estimate';
     case 'none': return 'no start';
     case 'decoded': return 'decoded audio';
