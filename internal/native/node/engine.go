@@ -138,7 +138,7 @@ type Engine struct {
 	airRF        bool                      // the RF endpoint reports its air
 	airLinked    atomic.Bool               // airRF, and the active mode is linked to the endpoint
 	running      atomic.Bool               // Run steps the audio (the sound-chip radio's PTT is live)
-	hatOut       *hatOutTune               // the guided test of the outgoing level (hatouttune.go), nil with hatLvl
+	hatOut       *hatOutTune               // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
 	hatLvl       *hatMeter                 // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
 	hatPlay      *hatSample                // the Play sample on the air (hatsample.go), nil when none
 	hatClip      *hatSampleClip            // the last sample encoded

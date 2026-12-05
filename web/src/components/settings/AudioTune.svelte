@@ -26,7 +26,6 @@
   import GuidedTune from './GuidedTune.svelte';
   import HatLevelCard from './HatLevelCard.svelte';
   import HatDetails from './HatDetails.svelte';
-  import HatOutTune from './HatOutTune.svelte';
   import Confirm from '../Confirm.svelte';
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
@@ -361,9 +360,7 @@
               <h3 class="text-sm font-semibold">{passLabel}</h3>
               {#if hat}
                 <LevelSlider id="hat-out-level" label={HAT_OUT_LABEL} testid="hat-out" sliderTestid="hat-out-slider" min={OUT_LEVEL_MIN} max={OUT_LEVEL_MAX} step={OUT_LEVEL_STEP} bind:value={out} disabled={hatBusy}
-                  valueText={outLevelLabel(out)} ends={['Quieter', 'Louder']} help={HAT_OUT_HELP} onchange={saveOut}>
-                  <HatOutTune onchange={() => { refreshNode(); load(); poll(); }} />
-                </LevelSlider>
+                  valueText={outLevelLabel(out)} ends={['Quieter', 'Louder']} help={HAT_OUT_HELP} onchange={saveOut} />
               {/if}
             </div>
           {/if}

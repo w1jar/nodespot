@@ -1,7 +1,7 @@
 <script lang="ts">
   // The guided test at the top of the Audio tab. On a sound chip the node runs set volume, listen, talk, results and summary (it measures
-  // every path); on a DMR hat (hat) it runs set volume, listen and summary: the sample plays on the radio as a DMR call and the answers set
-  // the leveler's target loudness and the Radio volume. This card shows the node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
+  // every path); on a DMR hat (hat) it runs the same steps: the sample plays on the radio as a DMR call and the answers set
+  // the leveler's target loudness and the Radio volume, and the takes of Talk are measured by the hat and set the outgoing level. This card shows the node's status and sends the user's choices. Polled only while a test runs and the tab is visible. Leaving the page cancels
   // the test, because the node does not pass on transmissions while it runs.
   import { onDestroy, untrack } from 'svelte';
   import { api } from '../../lib/api';
@@ -11,7 +11,7 @@
   import StepList from './StepList.svelte';
   import SampleButton from './SampleButton.svelte';
   import ListenAnswers from './ListenAnswers.svelte';
-  import { appliedText, edgeText, hatTrialText, introText, redoLabel, stepsFor, summaryLines, blockerText, endedText, modesText, needsPolling, offMicNote, playLabel, pollMs, referenceHelp, rowDetail, rowText, running, speechSoFar, stepOf, takeLine, takeTitle, takesHint, takesOf, talkHeadline } from '../../lib/audiotune';
+  import { appliedText, edgeText, hatOutLines, hatTrialText, introText, summaryLines, TUNE_STEPS, blockerText, endedText, modesText, needsPolling, offMicNote, playLabel, pollMs, referenceHelp, rowDetail, rowText, running, speechSoFar, stepOf, takeLine, takeTitle, takesHint, takesOf, talkHeadline } from '../../lib/audiotune';
   import type { TuneAction, TuneStatus } from '../../lib/types';
 
   let { peakDb = -90, receiving = false, hat = false, onchange }: { peakDb?: number; receiving?: boolean; hat?: boolean; onchange?: () => void } = $props();
@@ -62,7 +62,7 @@
 <section class="space-y-3 rounded border border-line p-3" aria-label="Guided test" data-testid="gt">
   <div class="space-y-1">
     <h3 class="text-sm font-semibold">Guided test</h3>
-    <StepList steps={stepsFor(isHat)} {step} testid="gt-steps" />
+    <StepList steps={TUNE_STEPS} {step} testid="gt-steps" />
   </div>
 
   {#if !on && st?.state !== 'applied'}
@@ -100,7 +100,8 @@
     <div class="space-y-2" data-testid="gt-talk">
       {#if st.state === 'taking'}<p class="text-sm font-semibold" data-testid="gt-take">{takeTitle(st)}</p>{/if}
       <p class="text-sm" role="status" data-testid="gt-headline">{talkHeadline(st)}</p>
-      {#if st.state === 'taking'}
+      {#if st.hat && st.notice}<p class="text-xs text-warn" role="status" data-testid="gt-notice">{st.notice}</p>{/if}
+      {#if st.state === 'taking' && !st.hat}
         <div class="relative h-4 overflow-hidden rounded bg-black/10 dark:bg-white/10" role="meter" aria-label="Radio receive level" aria-valuemin={-60} aria-valuemax={0} aria-valuenow={Math.round(peakDb)} data-testid="gt-meter">
           <div class="absolute inset-y-0 left-0 {isHot(peakDb) ? 'bg-red-500' : 'bg-accent'}" style="width: {receiving || st.recording ? barPercent(peakDb) : 0}%"></div>
         </div>
@@ -118,7 +119,11 @@
     </div>
   {:else if st?.state === 'results'}
     <div class="space-y-2" data-testid="gt-results">
-      <p class="text-sm">This is how you sound on each kind of network. Press Play to hear yourself on your radio, as the network would send you.</p>
+      {#if st.hat}
+        <p class="text-sm">This is how your radio sounds to the node. Your voice was played back on your radio by the Parrot while you talked.</p>
+      {:else}
+        <p class="text-sm">This is how you sound on each kind of network. Press Play to hear yourself on your radio, as the network would send you.</p>
+      {/if}
       {#if takes.length}
         <ul class="space-y-0.5 text-xs" data-testid="gt-takes">
           {#each takes as t (t.n)}
@@ -126,12 +131,26 @@
           {/each}
         </ul>
       {/if}
+      {#if st.hat && st.hatOut}
+        <div class="space-y-1" data-testid="gt-hat-out">
+          {#each hatOutLines(st) as l, i (l)}<p class="text-sm tabular-nums {i === 0 ? 'text-muted' : ''}" data-testid={i === 0 ? 'gt-hat-level' : 'gt-hat-outlevel'}>{l}</p>{/each}
+          {#if st.hatOut.tooFar}
+            <div class="space-y-1.5 rounded border border-warn p-2" data-testid="gt-hat-advice">
+              <p class="text-sm text-warn" role="status">{st.hatOut.message}</p>
+              <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })} data-testid="gt-talk-again">Talk again</button>
+            </div>
+          {:else}
+            <p class="text-sm font-semibold" role="status" data-testid="gt-hat-message">{st.hatOut.message}</p>
+          {/if}
+        </div>
+      {/if}
       {#if offMic}
         <div class="space-y-1.5 rounded border border-warn p-2" data-testid="gt-offmic">
           <p class="text-sm text-warn" role="status">{offMic}</p>
           <button type="button" class="btn btn-sm btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })} data-testid="gt-talk-again">Talk again</button>
         </div>
       {/if}
+      {#if !st.hat}
       <ul class="divide-y divide-[var(--line)] rounded border border-line">
         {#each st.rows ?? [] as r (r.codec)}
           <li class="flex flex-wrap items-center gap-2 p-2" data-testid="gt-row-{r.codec}">
@@ -150,9 +169,10 @@
           {#each st.rows ?? [] as r (r.codec)}{#if rowDetail(r)}<li>{rowDetail(r)}</li>{/if}{/each}
         </ul>
       </details>
+      {/if}
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" disabled={busy} onclick={() => send({ action: 'next' })} data-testid="gt-next">Continue</button>
-        {#if !offMic}<button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })}>Talk again</button>{/if}
+        {#if !offMic && !(st.hat && st.hatOut?.tooFar)}<button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })}>Talk again</button>{/if}
         <button type="button" class="btn" disabled={busy} onclick={cancel}>Cancel</button>
       </div>
     </div>
@@ -167,7 +187,7 @@
       {/if}
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn btn-primary" disabled={busy} onclick={apply} data-testid="gt-apply">{busy ? 'Applying…' : 'Apply'}</button>
-        <button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })} data-testid="gt-redo">{redoLabel(st)}</button>
+        <button type="button" class="btn btn-accent-outline" disabled={busy} onclick={() => send({ action: 'redo' })} data-testid="gt-redo">Talk again</button>
         <button type="button" class="btn" disabled={busy} onclick={cancel} data-testid="gt-cancel">Cancel</button>
       </div>
     </div>

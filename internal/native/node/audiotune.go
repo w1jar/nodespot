@@ -215,17 +215,23 @@ type TuneStatus struct {
 	// Previous: the settings Apply replaced, for Undo.
 	Previous *TuneSettings `json:"previous,omitempty"`
 	Undone   bool          `json:"undone,omitempty"`
-	// Hat says the test is the guided Listen test of an MMDVM hat: Listen
-	// and the summary only, with HatCurrent, HatSuggested and HatPrevious in
-	// place of Current, Suggested and Previous. RefEdge is HatTuneLoudest or
-	// HatTuneQuietest when the last answer could not move the setting, and
-	// PlayError why the last sample did not play.
-	Hat          bool             `json:"hat,omitempty"`
-	RefEdge      string           `json:"refEdge,omitempty"`
-	PlayError    string           `json:"playError,omitempty"`
-	HatCurrent   *HatTuneSettings `json:"hatCurrent,omitempty"`
-	HatSuggested *HatTuneSettings `json:"hatSuggested,omitempty"`
-	HatPrevious  *HatTuneSettings `json:"hatPrevious,omitempty"`
+	// Hat says the test is the guided test of an MMDVM hat: the same steps,
+	// with HatCurrent, HatSuggested and HatPrevious in place of Current,
+	// Suggested and Previous, and HatOut (from Results on) in place of Rows.
+	// Its takes are the radio's calls measured by the hat. RefEdge is
+	// HatTuneLoudest or HatTuneQuietest when the last answer could not move
+	// the setting, and PlayError why the last sample did not play. Parrot is
+	// set while the node is on the Parrot for Talk, and Notice says what the
+	// person should know about it.
+	Hat          bool              `json:"hat,omitempty"`
+	RefEdge      string            `json:"refEdge,omitempty"`
+	PlayError    string            `json:"playError,omitempty"`
+	HatCurrent   *HatTuneSettings  `json:"hatCurrent,omitempty"`
+	HatSuggested *HatTuneSettings  `json:"hatSuggested,omitempty"`
+	HatPrevious  *HatTuneSettings  `json:"hatPrevious,omitempty"`
+	HatOut       *HatOutResultInfo `json:"hatOut,omitempty"`
+	Parrot       bool              `json:"parrot,omitempty"`
+	Notice       string            `json:"notice,omitempty"`
 }
 
 // TunePath is a codec the reference clip can be played through, with the
@@ -711,13 +717,19 @@ func (e *Engine) TuneStart() (TuneStatus, error) {
 }
 
 // TuneCancel ends the test (the settings are unchanged; one that was
-// applied stays applied).
+// applied stays applied). On a hat the mode that was active before Talk comes
+// back.
 func (e *Engine) TuneCancel() TuneStatus {
 	e.mu.Lock()
-	defer e.mu.Unlock()
+	hat := e.hatLvl != nil
 	e.tuneEndLocked()
 	e.sx.tune = nil
-	return e.tuneStatusLocked()
+	st := e.tuneStatusLocked()
+	e.mu.Unlock()
+	if hat {
+		e.hatTalkEnd()
+	}
+	return st
 }
 
 // tuneEndLocked stops what the test plays and measures. Called with mu.
@@ -754,6 +766,10 @@ func (e *Engine) tuneAbortLocked(reason string) {
 	t.state, t.reason = TuneAborted, reason
 	t.cur, t.frames, t.rows, t.combined = nil, nil, nil, nil
 	e.logf(e.now(), "guided audio test stopped: %s", reason)
+	if t.hat != nil {
+		e.wg.Add(1)
+		go func() { defer e.wg.Done(); e.hatTalkEnd() }()
+	}
 }
 
 func tuneRunning(t *tuneSession) bool {

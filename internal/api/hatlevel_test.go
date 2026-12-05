@@ -170,86 +170,26 @@ func TestHatLevelerForget(t *testing.T) {
 	}
 }
 
-// The guided test of the outgoing level: every route needs a login, a take is
-// a call of the radio, Apply saves outLevelDb and Done ends the test; start,
-// apply and end are audited.
-func TestHatOutTuneRoutes(t *testing.T) {
+// The outgoing level test is part of the guided test now: its own routes are
+// gone, and the guided test's status says it is the hat's.
+func TestHatOutTuneRoutesGone(t *testing.T) {
 	cfg := mmdvmNodeConfig()
 	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
-	r := &hatRF{}
-	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: r, ambe: loudAMBE{}})
+	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})
 	for _, c := range []struct{ m, p string }{
 		{"GET", "/api/radio/hat/outtune"}, {"POST", "/api/radio/hat/outtune"},
 		{"POST", "/api/radio/hat/outtune/apply"}, {"DELETE", "/api/radio/hat/outtune"},
 	} {
-		expectErr(t, e, "", c.m, c.p, nil, 401, "unauthorized")
-	}
-	type tune struct {
-		State  string
-		Parrot bool
-		Needed int
-		Takes  []struct {
-			OK      bool
-			Message string
-		}
-		Result *struct {
-			LevelDb   float64
-			SuggestDb float64
-		}
-		Applied    bool
-		OutLevelDb float64
-	}
-	var st tune
-	if c := e.do("admin", "GET", "/api/radio/hat/outtune", nil, &st); c != 200 || st.State != "idle" || st.Takes == nil {
-		t.Fatalf("idle: %d %+v", c, st)
-	}
-	var plain map[string]any
-	if c := e.do("admin", "POST", "/api/radio/hat/outtune/apply", nil, &plain); c != 409 {
-		t.Errorf("apply with no result: %d", c)
-	}
-	if c := e.do("admin", "POST", "/api/radio/hat/outtune", nil, &st); c != 200 || st.State != "running" || st.Needed != 3 {
-		t.Fatalf("start: %d %+v", c, st)
-	}
-	for call := uint64(1); call <= 3; call++ {
-		for i := range 150 {
-			r.send(rf.TapEvent{Slot: 2, Call: call, Frame: [7]byte{byte(i >> 8), byte(i)}})
-			if i%40 == 39 {
-				time.Sleep(60 * time.Millisecond)
-			}
-		}
-		r.send(rf.TapEvent{Slot: 2, Call: call, End: true})
-	}
-	for end := time.Now().Add(10 * time.Second); st.State != "result" && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
-		e.do("admin", "GET", "/api/radio/hat/outtune", nil, &st)
-	}
-	if st.State != "result" || st.Result == nil || len(st.Takes) != 3 || math.Abs(st.Result.LevelDb+21.2) > 1.5 || st.Result.SuggestDb != -12 {
-		t.Fatalf("result: %+v", st)
-	}
-	if c := e.do("admin", "POST", "/api/radio/hat/outtune/apply", nil, &st); c != 200 || st.State != "done" || !st.Applied || st.OutLevelDb != -12 {
-		t.Fatalf("apply: %d %+v", c, st)
-	}
-	if c := e.do("admin", "DELETE", "/api/radio/hat/outtune", nil, &st); c != 200 || st.State != "idle" {
-		t.Fatalf("end: %d %+v", c, st)
-	}
-	got := map[string]bool{}
-	aud, _ := e.st.ListAudit(30)
-	for _, a := range aud {
-		got[a.Action] = true
-	}
-	for _, k := range []string{"radio.hat.outtune.start", "radio.hat.outtune.apply", "radio.hat.outtune.end"} {
-		if !got[k] {
-			t.Errorf("%s not audited: %v", k, aud)
+		if code := e.do("admin", c.m, c.p, nil, nil); code != 404 && code != 405 {
+			t.Errorf("%s %s: %d", c.m, c.p, code)
 		}
 	}
-}
-
-// Without a hat the routes are refused by the node.
-func TestHatOutTuneNoHat(t *testing.T) {
-	e := newEnv(t, opts{})
-	for _, m := range []string{"GET", "POST", "DELETE"} {
-		if c := e.do("admin", m, "/api/radio/hat/outtune", nil, nil); c != 409 {
-			t.Errorf("%s: %d", m, c)
-		}
+	var st struct {
+		State   string
+		Blocker *struct{ Code string }
+	}
+	if c := e.do("admin", "GET", "/api/radio/tune", nil, &st); c != 200 || st.State != "idle" || st.Blocker == nil {
+		t.Errorf("tune status: %d %+v", c, st)
 	}
 }
 

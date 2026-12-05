@@ -44,10 +44,6 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("POST /api/radio/hat/leveler/forget", s.authed(s.handleHatForget))
 	m.HandleFunc("POST /api/radio/hat/sample", s.authed(s.handleHatSamplePlay))
 	m.HandleFunc("DELETE /api/radio/hat/sample", s.authed(s.handleHatSampleStop))
-	m.HandleFunc("GET /api/radio/hat/outtune", s.authed(s.handleHatOutGet))
-	m.HandleFunc("POST /api/radio/hat/outtune", s.authed(s.handleHatOutStart))
-	m.HandleFunc("POST /api/radio/hat/outtune/apply", s.authed(s.handleHatOutApply))
-	m.HandleFunc("DELETE /api/radio/hat/outtune", s.authed(s.handleHatOutEnd))
 	m.HandleFunc("PUT /api/radio", s.authed(s.handleRadioPut))
 	m.HandleFunc("GET /api/radio/info", s.authed(s.handleRadioInfo))
 	m.HandleFunc("POST /api/radio/program", s.authed(s.handleRadioProgram))
@@ -553,50 +549,6 @@ func (s *Server) hatSample(w http.ResponseWriter, r *http.Request, u store.User,
 		s.audit(u, "radio.hat.sample", nil)
 	}
 	writeJSON(w, 200, h)
-}
-
-// hatOut runs one action of the guided test of the hat's outgoing level and
-// answers its state; audit is the audit action ("" for none).
-func (s *Server) hatOut(w http.ResponseWriter, r *http.Request, u store.User, action, audit string) {
-	if !s.nodeReady(w) {
-		return
-	}
-	ctx, cancel := nodeCtx(r)
-	defer cancel()
-	st, err := s.d.Node.HatOutTune(ctx, action)
-	if err != nil {
-		s.nodeErr(w, err)
-		return
-	}
-	if audit != "" {
-		detail := map[string]any(nil)
-		if action == "apply" && st.Result != nil {
-			detail = map[string]any{"outLevelDb": st.OutLevelDb, "levelDb": st.Result.LevelDb}
-		}
-		s.audit(u, audit, detail)
-		s.nodeChanged()
-	}
-	writeJSON(w, 200, st)
-}
-
-// handleHatOutGet answers the state of the guided test of the outgoing level.
-func (s *Server) handleHatOutGet(w http.ResponseWriter, r *http.Request, u store.User) {
-	s.hatOut(w, r, u, "status", "")
-}
-
-// handleHatOutStart starts the test (the node switches to the Parrot).
-func (s *Server) handleHatOutStart(w http.ResponseWriter, r *http.Request, u store.User) {
-	s.hatOut(w, r, u, "start", "radio.hat.outtune.start")
-}
-
-// handleHatOutApply saves the suggested outgoing level.
-func (s *Server) handleHatOutApply(w http.ResponseWriter, r *http.Request, u store.User) {
-	s.hatOut(w, r, u, "apply", "radio.hat.outtune.apply")
-}
-
-// handleHatOutEnd cancels the test, or ends it after Apply; the previous mode comes back.
-func (s *Server) handleHatOutEnd(w http.ResponseWriter, r *http.Request, u store.User) {
-	s.hatOut(w, r, u, "end", "radio.hat.outtune.end")
 }
 
 // handleRadioPut sets the sound chip's levels {rxVolume, txVolume} (0 to 1)

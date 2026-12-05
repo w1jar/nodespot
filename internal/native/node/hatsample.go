@@ -23,12 +23,15 @@ import (
 // the slot has a call, and a network call that starts on the slot while it
 // plays is held back from the radio (counted as busy).
 //
-// The guided Listen test of a hat is the sound chip's guided test with its
-// Listen step only: Set volume (on the page), Listen, Summary, then Apply with
-// Undo. Each Too quiet or Too loud answer moves the trial setting by
-// hatTuneStepBig dB the first time and hatTuneStepSmall dB after, and the
-// sample plays again at once (hatTuneNext has the rules). Apply saves
-// mmdvm.levelerTargetDb and mmdvm.voiceLevelDb in one config write.
+// The guided test of a hat has the sound chip's steps: Set volume (on the
+// page), Listen, Talk, Results, Summary, then Apply with Undo. Each Too quiet
+// or Too loud answer in Listen moves the trial setting by hatTuneStepBig dB
+// the first time and hatTuneStepSmall dB after, and the sample plays again at
+// once (hatTuneNext has the rules). Talk and Results are the takes of
+// hatouttune.go: the radio talks, the node measures what the hat received
+// and works out the outgoing level. Apply saves mmdvm.levelerTargetDb,
+// mmdvm.voiceLevelDb and mmdvm.outLevelDb in one config write, and Undo puts
+// all three back.
 
 // Codes of a Play sample blocker (TuneBlocker.Code), also used by the guided
 // Listen test of a hat.
@@ -70,12 +73,14 @@ const hatSampleWait = 3 * time.Second
 // ErrHatSampleNone is the answer to Stop with no sample playing.
 var ErrHatSampleNone = errors.New("no sample is playing")
 
-// HatTuneSettings are the settings the guided Listen test of a hat changes.
+// HatTuneSettings are the settings the guided test of a hat changes.
 type HatTuneSettings struct {
 	// LevelerTargetDb is mmdvm.levelerTargetDb (dBov), VoiceLevelDb
-	// mmdvm.voiceLevelDb, the Radio volume (dB, 0 or less).
-	LevelerTargetDb int `json:"levelerTargetDb"`
-	VoiceLevelDb    int `json:"voiceLevelDb"`
+	// mmdvm.voiceLevelDb, the Radio volume (dB, 0 or less), and OutLevelDb
+	// mmdvm.outLevelDb, the outgoing level (dB).
+	LevelerTargetDb int     `json:"levelerTargetDb"`
+	VoiceLevelDb    int     `json:"voiceLevelDb"`
+	OutLevelDb      float64 `json:"outLevelDb"`
 }
 
 // hatSample is a sample on the air. Guarded by Engine.mu.
@@ -358,7 +363,7 @@ func (e *Engine) hatTuneBlockerLocked() *TuneBlocker {
 // hatSavedLocked is the hat's settings as saved. Called with mu.
 func (e *Engine) hatSavedLocked() HatTuneSettings {
 	mc := e.cfg.Station.Radio.MMDVM.Resolved()
-	return HatTuneSettings{LevelerTargetDb: mc.LevelerTargetDb, VoiceLevelDb: mc.VoiceLevelDb}
+	return HatTuneSettings{LevelerTargetDb: mc.LevelerTargetDb, VoiceLevelDb: mc.VoiceLevelDb, OutLevelDb: mc.OutLevelDb}
 }
 
 // hatTrialLevelLocked is the level the sample is encoded at for the trial: the
@@ -372,7 +377,7 @@ func (e *Engine) hatTrialLevelLocked(h *hatTune) float64 {
 func (e *Engine) hatTuneStatusLocked(t *tuneSession, st *TuneStatus) {
 	h := t.hat
 	st.Hat = true
-	st.Takes, st.TakesNeeded, st.MinSpeechSec = []TuneTake{}, 0, 0
+	st.Takes, st.TakesNeeded, st.MinSpeechSec = []TuneTake{}, HatOutTakesMin, HatMinSpeech.Seconds()
 	st.RefAGC = true
 	st.RefAnswers, st.RefComfort, st.RefEdge = h.answers, h.comfort, h.edge
 	st.RefStepDb = hatTuneStepBig
@@ -383,9 +388,21 @@ func (e *Engine) hatTuneStatusLocked(t *tuneSession, st *TuneStatus) {
 	if p := e.hatPlay; p != nil && p.tune {
 		st.Playing, st.Playback = CodecAMBE, "reference"
 	}
+	if o := e.hatOut; o != nil && (t.state == TuneTaking || t.state == TuneResults || t.state == TuneSummary) {
+		o.mu.Lock()
+		ot := o.status()
+		o.mu.Unlock()
+		st.Parrot, st.Notice = ot.Parrot, ot.Notice
+		st.TakesNeeded = ot.Needed
+		st.Take = min(ot.Usable+1, ot.Needed)
+		for i, k := range ot.Takes {
+			st.Takes = append(st.Takes, TuneTake{N: i + 1, Usable: k.OK, Message: k.Message, P56Db: k.LevelDb, SpeechSec: k.SpeechSec})
+		}
+		st.HatOut = ot.Result
+	}
 	cur := e.hatSavedLocked()
 	switch t.state {
-	case TuneReference, TuneSummary:
+	case TuneReference, TuneTaking, TuneResults, TuneSummary:
 		trial := h.trial
 		st.HatCurrent, st.HatSuggested = &cur, &trial
 	case TuneApplied:
@@ -393,10 +410,10 @@ func (e *Engine) hatTuneStatusLocked(t *tuneSession, st *TuneStatus) {
 	}
 }
 
-// hatTuneStep does one thing in the guided Listen test of a hat: reference
-// (play the sample), stop, answer, next (to the summary) or redo (back to
-// Listen from the summary). An answer that moves the setting plays the sample
-// again.
+// hatTuneStep does one thing in the guided test of a hat: reference (play the
+// sample), stop, answer, next (Listen to Talk, Results to the summary) or
+// redo (talk again, from the results or the summary). An answer that moves
+// the setting plays the sample again.
 func (e *Engine) hatTuneStep(a TuneAction) (TuneStatus, error) {
 	e.mu.Lock()
 	t := e.sx.tune
@@ -412,7 +429,7 @@ func (e *Engine) hatTuneStep(a TuneAction) (TuneStatus, error) {
 		e.mu.Unlock()
 		return st, err
 	}
-	play := false
+	play, talk := false, false
 	switch a.Action {
 	case TuneActStop:
 		e.hatStopLocked(true)
@@ -447,16 +464,23 @@ func (e *Engine) hatTuneStep(a TuneAction) (TuneStatus, error) {
 			return fail(fmt.Errorf("the answer must be %s, %s or %s", VerdictComfortable, VerdictQuiet, VerdictLoud))
 		}
 	case TuneActNext:
-		if t.state != TuneReference {
+		switch t.state {
+		case TuneReference:
+			e.hatStopLocked(true)
+			t.state = TuneTaking
+			talk = true
+		case TuneResults:
+			t.state = TuneSummary
+		default:
 			return fail(ErrTuneStep)
 		}
-		e.hatStopLocked(true)
-		t.state = TuneSummary
 	case TuneActRedo:
-		if t.state != TuneSummary {
+		if t.state != TuneResults && t.state != TuneSummary {
 			return fail(ErrTuneStep)
 		}
-		t.state = TuneReference
+		h.trial.OutLevelDb = e.hatSavedLocked().OutLevelDb
+		t.state = TuneTaking
+		talk = true
 	case TuneActPlay:
 		return fail(ErrTuneStep)
 	default:
@@ -467,6 +491,9 @@ func (e *Engine) hatTuneStep(a TuneAction) (TuneStatus, error) {
 		h.playErr = ""
 	}
 	e.mu.Unlock()
+	if talk {
+		e.hatTalkStart()
+	}
 	if play {
 		if err := e.hatSamplePlay(level, true); err != nil {
 			e.mu.Lock()
@@ -528,7 +555,7 @@ func (e *Engine) hatTuneUndoLocked(t *tuneSession) (TuneStatus, error) {
 	return e.tuneStatusLocked(), nil
 }
 
-// hatTuneSave writes s into c and commits it; both apply live. Called with opMu.
+// hatTuneSave writes s into c and commits it; all apply live. Called with opMu.
 func (e *Engine) hatTuneSave(c *Config, s HatTuneSettings) error {
 	r := &c.Station.Radio
 	if r.MMDVM == nil {
@@ -536,6 +563,11 @@ func (e *Engine) hatTuneSave(c *Config, s HatTuneSettings) error {
 	}
 	target := s.LevelerTargetDb
 	r.MMDVM.LevelerTargetDb = &target
+	r.MMDVM.OutLevelDb = nil // the default is left out
+	if s.OutLevelDb != 0 {
+		o := s.OutLevelDb
+		r.MMDVM.OutLevelDb = &o
+	}
 	r.MMDVM.VoiceLevelDb = nil
 	if s.VoiceLevelDb != 0 {
 		v := s.VoiceLevelDb
@@ -548,7 +580,46 @@ func (e *Engine) hatTuneSave(c *Config, s HatTuneSettings) error {
 	return e.commit(c, false)
 }
 
-// hatTuneStartLocked starts the guided Listen test of a hat. Called with mu.
+// hatTuneStartLocked starts the guided test of a hat, at Listen. Called with mu.
 func (e *Engine) hatTuneStartLocked() {
 	e.sx.tune = &tuneSession{state: TuneReference, lastAct: e.now(), hat: &hatTune{trial: e.hatSavedLocked()}}
+}
+
+// hatTalkStart starts the takes of Talk (or starts them again): the node goes
+// to the Parrot. Called without mu or opMu.
+func (e *Engine) hatTalkStart() {
+	if _, err := e.HatOutStart(e.ctx); err != nil {
+		e.log.Warn("guided test: the takes did not start: " + err.Error())
+	}
+}
+
+// hatTalkEnd ends the takes and puts the previous mode back. Called without
+// mu or opMu.
+func (e *Engine) hatTalkEnd() {
+	if e.hatOut == nil {
+		return
+	}
+	if _, err := e.HatOutEnd(e.ctx); err != nil {
+		e.log.Warn("guided test: the previous mode did not come back: " + err.Error())
+	}
+}
+
+// hatTuneTaken is called after the takes counted one: a take is activity, and
+// the takes that came to a result move the test from Talk to Results with
+// the outgoing level they suggest. Called without mu.
+func (e *Engine) hatTuneTaken() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	t := e.sx.tune
+	if t == nil || t.hat == nil || t.state != TuneTaking || e.hatOut == nil {
+		return
+	}
+	t.lastAct = e.now()
+	e.hatOut.mu.Lock()
+	r := e.hatOut.result
+	e.hatOut.mu.Unlock()
+	if r != nil {
+		t.state = TuneResults
+		t.hat.trial.OutLevelDb = r.SuggestDb
+	}
 }

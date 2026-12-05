@@ -1,7 +1,6 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
-import { outLevelLabel } from './mmdvm.ts';
-import type { HatLevel, HatLevelError, HatOutResult, HatOutTune, HatResult, RxSummary } from './types';
+import type { HatLevel, HatLevelError, HatOutResult, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
@@ -102,35 +101,9 @@ export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
   return `Your own calls: ${Math.round(v)} dBov on the target scale, before the outgoing level.`;
 }
 
-// ---- The guided test of the outgoing level ("Set my outgoing level"). The node runs it (internal/native/node/hatouttune.go); the words are here.
-
-export const OUT_TUNE_BUTTON = 'Set my outgoing level';
-export const OUT_TUNE_INTRO = "The node switches to the Parrot, which plays back what you say, so nobody on a network hears the test. Key up and talk three times, about 5 seconds each, in your normal voice. Then it works out how much to raise or lower your outgoing level, and puts your mode back when you finish.";
-export const OUT_TUNE_TALK = 'Talk for about 5 seconds in your normal voice.';
-export const OUT_TUNE_STEPS = ['Start', 'Talk', 'Result', 'Done'] as const;
-
-/** Which step of OUT_TUNE_STEPS the test is on (0 when it is not running). */
-export function outTuneStep(st: Pick<HatOutTune, 'state'> | null | undefined): number {
-  switch (st?.state) {
-    case 'running': return 1;
-    case 'result': return 2;
-    case 'done': return 3;
-    default: return 0;
-  }
-}
-
-/** "Take 2 of 3": the take the node waits for, out of the usable takes it wants now. */
-export function outTakeTitle(st: Pick<HatOutTune, 'usable' | 'needed'>): string { return `Take ${Math.min(st.usable + 1, st.needed)} of ${st.needed}`; }
+// ---- The Results step of the hat's guided test: the Talk takes measured by the node (internal/native/node/hatouttune.go); the words are here.
 
 /** "You: -42 dBov \u00b7 Target -38" for the result. */
-export function outResultLine(r: Pick<HatOutResult, 'levelDb'>, st: Pick<HatOutTune, 'targetDb'>): string {
-  return `You: ${Math.round(r.levelDb)} dBov \u00b7 Target ${Math.round(st.targetDb)}`;
+export function outResultLine(r: Pick<HatOutResult, 'levelDb' | 'targetDb'>): string {
+  return `You: ${Math.round(r.levelDb)} dBov \u00b7 Target ${Math.round(r.targetDb)}`;
 }
-
-/** "Apply +4.5 dB" (the clamped value is what the node saves), "Apply 0 dB" at 0. */
-export function outApplyText(r: Pick<HatOutResult, 'suggestDb'>): string {
-  return r.suggestDb ? `Apply ${outLevelLabel(r.suggestDb)}` : 'Apply 0 dB';
-}
-
-/** "Outgoing level set to +4.5 dB." (or "Outgoing level set to 0 dB."). */
-export function outAppliedText(db: number): string { return `Outgoing level set to ${db ? outLevelLabel(db) : '0 dB'}.`; }

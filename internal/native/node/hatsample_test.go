@@ -151,21 +151,21 @@ func TestHatTuneNext(t *testing.T) {
 		want    s
 		moved   bool
 	}{
-		{s{-38, 0}, VerdictQuiet, 0, s{-35, 0}, true},
-		{s{-35, 0}, VerdictQuiet, 1, s{-34, 0}, true},
-		{s{-31, 0}, VerdictQuiet, 0, s{-30, 0}, true},  // at most -30
-		{s{-30, 0}, VerdictQuiet, 2, s{-30, 0}, false}, // the loudest
-		{s{-30, -6}, VerdictQuiet, 0, s{-30, -3}, true},
-		{s{-31, -6}, VerdictQuiet, 0, s{-30, -4}, true}, // the rest of the step takes back volume
-		{s{-38, -2}, VerdictQuiet, 0, s{-35, -2}, true}, // the target first
-		{s{-35, 0}, VerdictLoud, 0, s{-38, 0}, true},
-		{s{-36, 0}, VerdictLoud, 0, s{-38, -1}, true}, // to -38, then the volume
-		{s{-38, 0}, VerdictLoud, 0, s{-38, -3}, true},
-		{s{-38, -3}, VerdictLoud, 1, s{-38, -4}, true},
-		{s{-38, -24}, VerdictLoud, 1, s{-38, -24}, false}, // the quietest
-		{s{-38, -23}, VerdictLoud, 0, s{-38, -24}, true},
-		{s{-42, 0}, VerdictLoud, 0, s{-42, -3}, true}, // a lower target set by hand stays
-		{s{-38, 0}, VerdictComfortable, 0, s{-38, 0}, false},
+		{s{-38, 0, 0}, VerdictQuiet, 0, s{-35, 0, 0}, true},
+		{s{-35, 0, 0}, VerdictQuiet, 1, s{-34, 0, 0}, true},
+		{s{-31, 0, 0}, VerdictQuiet, 0, s{-30, 0, 0}, true},  // at most -30
+		{s{-30, 0, 0}, VerdictQuiet, 2, s{-30, 0, 0}, false}, // the loudest
+		{s{-30, -6, 0}, VerdictQuiet, 0, s{-30, -3, 0}, true},
+		{s{-31, -6, 0}, VerdictQuiet, 0, s{-30, -4, 0}, true}, // the rest of the step takes back volume
+		{s{-38, -2, 0}, VerdictQuiet, 0, s{-35, -2, 0}, true}, // the target first
+		{s{-35, 0, 0}, VerdictLoud, 0, s{-38, 0, 0}, true},
+		{s{-36, 0, 0}, VerdictLoud, 0, s{-38, -1, 0}, true}, // to -38, then the volume
+		{s{-38, 0, 0}, VerdictLoud, 0, s{-38, -3, 0}, true},
+		{s{-38, -3, 0}, VerdictLoud, 1, s{-38, -4, 0}, true},
+		{s{-38, -24, 0}, VerdictLoud, 1, s{-38, -24, 0}, false}, // the quietest
+		{s{-38, -23, 0}, VerdictLoud, 0, s{-38, -24, 0}, true},
+		{s{-42, 0, 0}, VerdictLoud, 0, s{-42, -3, 0}, true}, // a lower target set by hand stays
+		{s{-38, 0, 0}, VerdictComfortable, 0, s{-38, 0, 0}, false},
 	} {
 		got, moved := hatTuneNext(c.cur, c.verdict, c.answers)
 		if got != c.want || moved != c.moved {
@@ -269,16 +269,17 @@ func TestHatSamplePlays(t *testing.T) {
 	}
 }
 
-// The guided Listen test of a hat: Too quiet raises the target (3 dB, then
+// The guided test of a hat: in Listen Too quiet raises the target (3 dB, then
 // 1 dB) and plays the sample again, Too loud lowers it to -38 and then the
-// Radio volume, Apply saves both live, Undo puts them back.
+// Radio volume; Talk and Results measure the radio and suggest the outgoing
+// level; Apply saves all three in one write, Undo puts them back.
 func TestHatGuidedListen(t *testing.T) {
 	e, r := hatSampleEngine(t, &sampleAMBE{}, nil, nil)
 	if b := e.TuneStatus().Blocker; b != nil {
 		t.Fatalf("blocker %+v", b)
 	}
 	st, err := e.TuneStart()
-	if err != nil || !st.Hat || st.State != TuneReference || st.HatSuggested == nil || *st.HatSuggested != (HatTuneSettings{-38, 0}) {
+	if err != nil || !st.Hat || st.State != TuneReference || st.HatSuggested == nil || *st.HatSuggested != (HatTuneSettings{-38, 0, 0}) {
 		t.Fatalf("start: %v %+v", err, st)
 	}
 	if !e.Status().Radio.TuneRunning {
@@ -295,17 +296,17 @@ func TestHatGuidedListen(t *testing.T) {
 	answer := func(v string) TuneStatus { return step(TuneAction{Action: TuneActAnswer, Verdict: v}) }
 	step(TuneAction{Action: TuneActReference})
 	hatWait(t, "the sample", func() bool { return len(r.played()) == 1 })
-	if st := answer(VerdictQuiet); *st.HatSuggested != (HatTuneSettings{-35, 0}) || st.RefStepDb != 1 {
+	if st := answer(VerdictQuiet); *st.HatSuggested != (HatTuneSettings{-35, 0, 0}) || st.RefStepDb != 1 {
 		t.Errorf("quiet: %+v", st.HatSuggested)
 	}
 	hatWait(t, "the sample again", func() bool { return len(r.played()) == 2 })
-	if st := answer(VerdictQuiet); *st.HatSuggested != (HatTuneSettings{-34, 0}) {
+	if st := answer(VerdictQuiet); *st.HatSuggested != (HatTuneSettings{-34, 0, 0}) {
 		t.Errorf("quiet again: %+v", st.HatSuggested)
 	}
 	for range 4 {
 		answer(VerdictLoud)
 	}
-	if st := answer(VerdictLoud); *st.HatSuggested != (HatTuneSettings{-38, -1}) {
+	if st := answer(VerdictLoud); *st.HatSuggested != (HatTuneSettings{-38, -1, 0}) {
 		t.Errorf("loud past -38: %+v", st.HatSuggested)
 	}
 	st = answer(VerdictComfortable)
@@ -315,22 +316,55 @@ func TestHatGuidedListen(t *testing.T) {
 	if _, err := e.TuneApply(); !errors.Is(err, ErrTuneStep) {
 		t.Errorf("apply before the summary: %v", err)
 	}
-	if st := step(TuneAction{Action: TuneActNext}); st.State != TuneSummary {
-		t.Errorf("state %s", st.State)
+	if st := step(TuneAction{Action: TuneActNext}); st.State != TuneTaking || st.TakesNeeded != HatOutTakesMin || len(st.Takes) != 0 {
+		t.Errorf("talk: %+v", st)
+	}
+	if _, err := e.TuneApply(); !errors.Is(err, ErrTuneStep) {
+		t.Errorf("apply during Talk: %v", err)
+	}
+	if _, err := e.TuneStep(TuneAction{Action: TuneActNext}); !errors.Is(err, ErrTuneStep) {
+		t.Errorf("next during Talk: %v", err)
+	}
+	// Three takes of the radio at about -41.4 dBov: Results, with the outgoing level.
+	for i := range 3 {
+		before := len(e.TuneStatus().Takes)
+		r.call(uint64(i+1), 150, 4, true)
+		hatWait(t, "a take", func() bool { return len(e.TuneStatus().Takes) == before+1 })
+	}
+	st = e.TuneStatus()
+	if st.State != TuneResults || st.HatOut == nil || st.HatOut.SuggestDb <= 0 || st.HatSuggested.OutLevelDb != st.HatOut.SuggestDb || !st.Parrot && st.Notice == "" {
+		t.Fatalf("results: %+v", st)
+	}
+	out := st.HatOut.SuggestDb
+	if st.Takes[0].N != 1 || !st.Takes[0].Usable {
+		t.Errorf("takes %+v", st.Takes)
+	}
+	// Talk again clears the takes and the suggestion.
+	st = step(TuneAction{Action: TuneActRedo})
+	if st.State != TuneTaking || len(st.Takes) != 0 || st.HatSuggested.OutLevelDb != 0 {
+		t.Fatalf("talk again: %+v", st)
+	}
+	for i := range 3 {
+		before := len(e.TuneStatus().Takes)
+		r.call(uint64(10+i), 150, 4, true)
+		hatWait(t, "a take", func() bool { return len(e.TuneStatus().Takes) == before+1 })
+	}
+	if st := step(TuneAction{Action: TuneActNext}); st.State != TuneSummary || *st.HatSuggested != (HatTuneSettings{-38, -1, out}) {
+		t.Fatalf("summary: %+v", st)
 	}
 	st, err = e.TuneApply()
-	if err != nil || st.State != TuneApplied || *st.HatCurrent != (HatTuneSettings{-38, -1}) || *st.HatPrevious != (HatTuneSettings{-38, 0}) {
+	if err != nil || st.State != TuneApplied || *st.HatCurrent != (HatTuneSettings{-38, -1, out}) || *st.HatPrevious != (HatTuneSettings{-38, 0, 0}) {
 		t.Fatalf("apply: %v %+v", err, st)
 	}
-	if mc := e.Config().Station.Radio.MMDVM; mc.LevelerTargetDb != nil || mc.VoiceLevelDb == nil || *mc.VoiceLevelDb != -1 {
+	if mc := e.Config().Station.Radio.MMDVM; mc.LevelerTargetDb != nil || mc.VoiceLevelDb == nil || *mc.VoiceLevelDb != -1 || mc.OutLevelDb == nil || *mc.OutLevelDb != out {
 		t.Errorf("saved %+v", mc)
 	}
 	st = step(TuneAction{Action: TuneActUndo})
-	if !st.Undone || *st.HatCurrent != (HatTuneSettings{-38, 0}) {
+	if !st.Undone || *st.HatCurrent != (HatTuneSettings{-38, 0, 0}) {
 		t.Errorf("undo: %+v", st)
 	}
-	if e.Config().Station.Radio.MMDVM.VoiceLevelDb != nil {
-		t.Error("undo kept the volume")
+	if mc := e.Config().Station.Radio.MMDVM; mc.VoiceLevelDb != nil || mc.OutLevelDb != nil {
+		t.Errorf("undo kept the volume or outgoing level: %+v", mc)
 	}
 	if st := e.TuneCancel(); st.State != TuneIdle || e.Status().Radio.TuneRunning {
 		t.Errorf("cancel: %+v", st)
@@ -344,7 +378,7 @@ func TestHatGuidedListenTopAndApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	st, _ := e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictQuiet})
-	if *st.HatSuggested != (HatTuneSettings{-30, 0}) || st.RefEdge != "" {
+	if *st.HatSuggested != (HatTuneSettings{-30, 0, 0}) || st.RefEdge != "" {
 		t.Errorf("quiet: %+v %q", st.HatSuggested, st.RefEdge)
 	}
 	st, _ = e.TuneStep(TuneAction{Action: TuneActAnswer, Verdict: VerdictQuiet})
@@ -352,6 +386,12 @@ func TestHatGuidedListenTopAndApply(t *testing.T) {
 		t.Errorf("edge %q", st.RefEdge)
 	}
 	hatWait(t, "the sample", func() bool { return len(r.played()) >= 1 })
+	e.TuneStep(TuneAction{Action: TuneActNext})
+	for i := range 3 {
+		r.call(uint64(i+1), 150, 4, true)
+		hatWait(t, "a take", func() bool { return len(e.TuneStatus().Takes) == i+1 || e.TuneStatus().State == TuneResults })
+	}
+	hatWait(t, "the results", func() bool { return e.TuneStatus().State == TuneResults })
 	e.TuneStep(TuneAction{Action: TuneActNext})
 	if _, err := e.TuneApply(); err != nil {
 		t.Fatal(err)
@@ -385,5 +425,36 @@ func TestHatGuidedListenBlockedAndIdle(t *testing.T) {
 	e3.mu.Unlock()
 	if st.State != TuneAborted || !strings.Contains(st.Reason, "5 minutes") {
 		t.Errorf("idle: %+v", st)
+	}
+}
+
+// Cancel and an abandoned test put the mode back that was active before Talk.
+func TestHatGuidedTalkRestoresMode(t *testing.T) {
+	e, _, _ := outTuneEngine(t, mode.AllStar, nil)
+	// Talk is started directly: this engine's RF endpoint cannot play the sample.
+	e.mu.Lock()
+	e.hatTuneStartLocked()
+	e.sx.tune.state = TuneTaking
+	e.mu.Unlock()
+	e.hatTalkStart()
+	if outActive(e) != mode.EchoTest || !e.TuneStatus().Parrot {
+		t.Fatalf("active %q parrot %v", outActive(e), e.TuneStatus().Parrot)
+	}
+	e.TuneCancel()
+	if outActive(e) != mode.AllStar {
+		t.Errorf("after Cancel: %q", outActive(e))
+	}
+	e.mu.Lock()
+	e.hatTuneStartLocked()
+	e.sx.tune.state = TuneTaking
+	e.mu.Unlock()
+	e.hatTalkStart()
+	e.mu.Lock()
+	e.sx.tune.lastAct = time.Now().Add(-tuneIdleLimit - time.Second)
+	e.tuneTick(time.Now(), nil)
+	e.mu.Unlock()
+	hatWait(t, "the mode back", func() bool { return outActive(e) == mode.AllStar })
+	if st := e.TuneStatus(); st.State != TuneAborted {
+		t.Errorf("state %s", st.State)
 	}
 }

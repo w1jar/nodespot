@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The numbered steps of a guided test (the sound chip's and the hat's guided test, and "Set my outgoing level"): done steps get a
+  // The numbered steps of a guided test (the sound chip's and the hat's guided test): done steps get a
   // check mark, the current one is highlighted.
   let { steps, step, testid }: { steps: readonly string[]; step: number; testid?: string } = $props();
 </script>

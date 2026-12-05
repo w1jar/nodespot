@@ -160,55 +160,15 @@ func TestHatOutResultMessages(t *testing.T) {
 		{-38.5, 0.5, false, "You're on target."},
 		{-42, 4, false, "You're 4 dB quieter than the target."},
 		{-34.2, -4, false, "You're 4 dB louder than the target."},
-		{-46, 8 - 2, true, "You're 8 dB quieter than the target. Change your radio's mic gain one step and run the test again."},
-		{-30, -8, true, "You're 8 dB louder than the target. Change your radio's mic gain one step and run the test again."},
-		{-60, 6, true, "You're 22 dB quieter than the target. Change your radio's mic gain one step and run the test again."}, // clamped to +6
-		{-10, -12, true, "You're 28 dB louder than the target. Change your radio's mic gain one step and run the test again."},
+		{-46, 8 - 2, true, "You're 8 dB quieter than the target. Change your radio's mic gain one step, then talk again."},
+		{-30, -8, true, "You're 8 dB louder than the target. Change your radio's mic gain one step, then talk again."},
+		{-60, 6, true, "You're 22 dB quieter than the target. Change your radio's mic gain one step, then talk again."}, // clamped to +6
+		{-10, -12, true, "You're 28 dB louder than the target. Change your radio's mic gain one step, then talk again."},
 	} {
 		r := hatOutResult(c.level)
 		if r.Message != c.message || r.TooFar != c.far || r.SuggestDb != c.sug {
 			t.Errorf("level %v: %+v, want %v %v %q", c.level, r, c.sug, c.far, c.message)
 		}
-	}
-}
-
-func TestHatOutApplySavesAndDoneRestores(t *testing.T) {
-	e, r, path := outTuneEngine(t, mode.AllStar, nil)
-	ctx := context.Background()
-	if _, err := e.HatOutApply(ctx); err == nil {
-		t.Error("apply with no result")
-	}
-	e.HatOutStart(ctx)
-	for i := range 3 {
-		outTake(t, e, r, uint64(i+1), 150, 4)
-	}
-	res := e.HatOutStatus().Result
-	st, err := e.HatOutApply(ctx)
-	if err != nil || st.State != HatOutDone || !st.Applied || st.Message != "Talk on the Parrot to hear it." || st.OutLevelDb != res.SuggestDb {
-		t.Fatalf("apply: %+v %v", st, err)
-	}
-	if got := e.Config().Station.Radio.MMDVM.Resolved().OutLevelDb; got != res.SuggestDb {
-		t.Errorf("config %v, want %v", got, res.SuggestDb)
-	}
-	saved, err := LoadConfig(path)
-	if err != nil || saved.Station.Radio.MMDVM.Resolved().OutLevelDb != res.SuggestDb {
-		t.Errorf("saved config: %v %+v", err, saved.Station.Radio.MMDVM)
-	}
-	r.mu.Lock()
-	live := r.out
-	r.mu.Unlock()
-	if live != res.SuggestDb || e.HatLevelNow().OutLevelDb != res.SuggestDb {
-		t.Errorf("live level %v", live)
-	}
-	if outActive(e) != mode.EchoTest {
-		t.Errorf("active %q before Done", outActive(e))
-	}
-	st, err = e.HatOutEnd(ctx)
-	if err != nil || st.State != HatOutIdle || outActive(e) != mode.AllStar {
-		t.Errorf("done: %+v %v active %q", st, err, outActive(e))
-	}
-	if e.Config().Station.Active == nil || e.Config().Station.Active.Mode != mode.AllStar {
-		t.Errorf("the saved active mode %+v", e.Config().Station.Active)
 	}
 }
 
@@ -220,7 +180,7 @@ func TestHatOutCancelRestoresAndChangesNothing(t *testing.T) {
 		outTake(t, e, r, uint64(i+1), 150, 4)
 	}
 	st, err := e.HatOutEnd(ctx)
-	if err != nil || st.State != HatOutIdle || len(st.Takes) != 0 || st.Applied || st.Result != nil {
+	if err != nil || st.State != HatOutIdle || len(st.Takes) != 0 || st.Result != nil {
 		t.Fatalf("cancel: %+v %v", st, err)
 	}
 	if outActive(e) != mode.AllStar || e.Config().Station.Radio.MMDVM.Resolved().OutLevelDb != 2 {
@@ -297,17 +257,18 @@ func TestHatOutSuggestionIgnoresCurrentLevel(t *testing.T) {
 		return e.HatOutStatus().Result.SuggestDb
 	}
 	first := run(1)
-	e.HatOutApply(ctx)
 	e.HatOutEnd(ctx)
-	if e.Config().Station.Radio.MMDVM.Resolved().OutLevelDb != first {
-		t.Fatal("not applied")
+	c := e.Config()
+	c.Station.Radio.MMDVM.OutLevelDb = &first
+	if err := e.commit(c, false); err != nil {
+		t.Fatal(err)
 	}
 	if second := run(100); second != first {
 		t.Errorf("the suggestion moved from %v to %v with the level set", first, second)
 	}
 }
 
-func TestHatOutStartAgainAndStale(t *testing.T) {
+func TestHatOutStartAgain(t *testing.T) {
 	e, r, _ := outTuneEngine(t, mode.AllStar, nil)
 	ctx := context.Background()
 	e.HatOutStart(ctx)
@@ -318,15 +279,9 @@ func TestHatOutStartAgainAndStale(t *testing.T) {
 	if st.State != HatOutRunning || len(st.Takes) != 0 || st.Result != nil {
 		t.Fatalf("again: %+v", st)
 	}
-	if e.hatOutStale(time.Now()) || !e.hatOutStale(time.Now().Add(HatOutIdleMax)) {
-		t.Error("stale check")
-	}
 	e.HatOutEnd(ctx)
 	if outActive(e) != mode.AllStar {
 		t.Errorf("active %q", outActive(e))
-	}
-	if e.hatOutStale(time.Now().Add(time.Hour)) {
-		t.Error("an idle test is stale")
 	}
 }
 

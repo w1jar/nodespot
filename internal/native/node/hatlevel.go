@@ -675,10 +675,6 @@ func (m *hatMeter) setVocoder(s string) {
 
 // expire ends the calls that have gone quiet (their end was lost).
 func (m *hatMeter) expire(now time.Time) {
-	if m.e.hatOutStale(now) {
-		m.e.wg.Add(1)
-		go func() { defer m.e.wg.Done(); m.e.HatOutEnd(m.e.ctx) }()
-	}
 	for n, c := range m.calls {
 		if now.Sub(c.last) >= hatCallIdle {
 			m.finish(c, now)
@@ -1082,7 +1078,7 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 	e.sx.lastRx = &sum
 	e.mu.Unlock()
 	defer e.hub.publish(Event{Kind: EventLevel, At: now})
-	// The guided test of the outgoing level takes this call's level, as the
+	// The Talk step of the guided test takes this call's level, as the
 	// check measured it (before the outgoing level), whatever its length.
 	e.hatOutTake(sum.P56Db, c.acc.SpeechDuration(), false)
 	if c.acc.SpeechDuration() < HatMinSpeech || sum.P56Db <= audio.FloorDb {
@@ -1138,7 +1134,7 @@ func (m *hatMeter) snapshot() HatLevel {
 
 // ---- Engine ----
 
-// HatTuneMessage is why the guided Listen test does not run on a YSF or NXDN
+// HatTuneMessage is why the guided test does not run on a YSF or NXDN
 // hat: its sample is a DMR call.
 const HatTuneMessage = "The guided test plays its sample as a DMR call, so it needs a DMR hat. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
 
