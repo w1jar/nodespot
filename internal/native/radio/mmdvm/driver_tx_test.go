@@ -604,7 +604,10 @@ const (
 func guardHarness(t *testing.T) (h *harness, lb *logBuf, clk *guardClock, first int) {
 	t.Helper()
 	clk = newGuardClock()
-	h, lb = startLogged(t, fake.Options{Space: guardFIFO}, func(s *mmdvm.Settings) { s.Now = clk.Now })
+	h, lb = startLogged(t, fake.Options{Space: guardFIFO}, func(s *mmdvm.Settings) {
+		s.Now = clk.Now
+		s.TXHang = mmdvm.DefaultTXHang
+	})
 	// The idle FIFO depth is known from the first status replies.
 	h.waitModem(func(fake.State) bool { return h.d.Status().Space[1] >= guardFIFO })
 	first = len(voiceCall(testAMBE(guardFrames), false))
@@ -763,4 +766,122 @@ func logInt(t *testing.T, line, key string) int {
 		t.Fatalf("%s=%q in %q", key, v, line)
 	}
 	return n
+}
+
+// idleOff moves the fake clock until the driver unkeys the hat for being
+// idle, and returns the clock at that moment.
+func idleOff(t *testing.T, lb *logBuf, clk *guardClock) time.Time {
+	t.Helper()
+	clk.add(mmdvm.DefaultTXHang + 100*time.Millisecond)
+	waitLog(t, lb, "mmdvm: duplex tx off")
+	return clk.Now()
+}
+
+// The duplex hat stays keyed for 10 s after the last activity, so a call
+// that follows within seconds finds the carrier up.
+func TestIdleHangIsTenSeconds(t *testing.T) {
+	if mmdvm.DefaultTXHang != 10*time.Second {
+		t.Fatalf("DefaultTXHang %v, want 10s", mmdvm.DefaultTXHang)
+	}
+	_, lb, clk, _ := guardHarness(t)
+	clk.add(4*time.Second + 500*time.Millisecond)
+	time.Sleep(80 * time.Millisecond)
+	if strings.Contains(lb.String(), "duplex tx off") {
+		t.Fatalf("hat unkeyed after 4.5 s:\n%s", lb.String())
+	}
+	clk.add(5*time.Second + 600*time.Millisecond) // 10.1 s since the last write
+	waitLog(t, lb, "mmdvm: duplex tx off")
+	if l := firstLine(lb.String(), "duplex tx off"); !strings.Contains(l, "reason=idle") {
+		t.Errorf("unkey line: %s", l)
+	}
+}
+
+// A call that starts shortly after the idle unkey is keyed up at once, but
+// its first burst waits for the unkey time plus the guard. Nothing is lost.
+func TestRekeyGuardHoldsCall(t *testing.T) {
+	h, lb, clk, first := guardHarness(t)
+	off := idleOff(t, lb, clk)
+	clk.add(300 * time.Millisecond)
+	h.m.Drain(2, first)
+	const frames = 18
+	callOn(t, h.d, 2, 2, frames)
+	second := len(voiceCall(testAMBE(frames), false))
+	waitLog(t, lb, "mmdvm: duplex tx on")
+	time.Sleep(80 * time.Millisecond)
+	if n := len(h.m.Sent(2)); n != first {
+		t.Fatalf("%d bursts on the modem inside the rekey guard, want %d", n, first)
+	}
+	clk.add(mmdvm.CallGuard - 300*time.Millisecond - time.Millisecond)
+	time.Sleep(80 * time.Millisecond)
+	if n := len(h.m.Sent(2)); n != first {
+		t.Fatalf("%d bursts 1 ms before txOff+guard, want %d", n, first)
+	}
+	clk.add(2 * time.Millisecond)
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) == first+second })
+	sent := h.m.Sent(2)
+	for i := first; i < first+3; i++ {
+		st, ok := sent[i].SlotType()
+		if !ok || st.DataType != dmr.DataVoiceLCHeader {
+			t.Errorf("burst %d of call 2: slot type %+v, want a voice LC header", i-first, st)
+		}
+	}
+	if st := h.d.Status(); st.Dropped != 0 {
+		t.Errorf("%d bursts dropped", st.Dropped)
+	}
+	waitDone(t, lb, 2)
+	line := tailLine(lb.String(), "mmdvm: tx done")
+	if w := logInt(t, line, "waitMs"); w <= 0 || time.Duration(w)*time.Millisecond > clk.Now().Sub(off) {
+		t.Errorf("waitMs %d: %s", w, line)
+	}
+	if !strings.Contains(line, "written="+itoa(second)) {
+		t.Errorf("not every burst was written: %s", line)
+	}
+}
+
+// A call long after the unkey is not held.
+func TestRekeyGuardPassed(t *testing.T) {
+	h, lb, clk, first := guardHarness(t)
+	idleOff(t, lb, clk)
+	clk.add(mmdvm.CallGuard + 500*time.Millisecond)
+	h.m.Drain(2, first)
+	callOn(t, h.d, 2, 2, 12)
+	second := len(voiceCall(testAMBE(12), false))
+	h.waitModem(func(fake.State) bool { return len(h.m.Sent(2)) == first+second })
+	waitDone(t, lb, 2)
+	if w := logInt(t, tailLine(lb.String(), "mmdvm: tx done"), "waitMs"); w != 0 {
+		t.Errorf("waitMs %d, want 0", w)
+	}
+}
+
+// The tx done line names the caller, cleaned for the log.
+func TestTXDoneHasCall(t *testing.T) {
+	h, lb := startLogged(t, fake.Options{AutoDrain: true}, nil)
+	for i, src := range []string{"N0CALL", "n0 call\n\"x\""} {
+		call := uint64(i + 1)
+		if err := h.d.StartTX(network.CallHeader{Call: call, Src: src, SrcID: testSrc, TG: testTG, Slot: 2}); err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range testAMBE(6) {
+			if err := h.d.WriteVoice(network.VoiceFrame{Call: call, Data: a[:]}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := h.d.EndTX(2); err != nil {
+			t.Fatal(err)
+		}
+		waitDone(t, lb, i+1)
+	}
+	lines := strings.Split(strings.TrimSpace(lb.String()), "\n")
+	var done []string
+	for _, l := range lines {
+		if strings.Contains(l, "mmdvm: tx done") {
+			done = append(done, l)
+		}
+	}
+	if !strings.Contains(done[0], " src="+itoa(int(testSrc))+" call=N0CALL dst=") {
+		t.Errorf("first line: %s", done[0])
+	}
+	if !strings.Contains(done[1], " call=N0CALLX ") {
+		t.Errorf("second line: %s", done[1])
+	}
 }

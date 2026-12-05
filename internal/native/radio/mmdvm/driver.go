@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -29,7 +30,12 @@ const (
 	DefaultVersionRetry    = 1500 * time.Millisecond
 	DefaultReplyTimeout    = 300 * time.Millisecond // 30 reads of 10 ms
 	DefaultPlayout         = 10 * time.Millisecond
-	DefaultTXHang          = 4 * time.Second
+	// DefaultTXHang is how long the duplex hat stays keyed after the last
+	// activity. On a busy net the calls follow each other within seconds, and
+	// a radio misses a call that starts just after the hat unkeys (it shows
+	// no caller and no receive light), so the hat stays keyed between overs.
+	// It governs the duplex downlink only; a simplex hat is not keyed this way.
+	DefaultTXHang = 10 * time.Second
 	// StallTimeout is how long a slot may hold queued bursts without the
 	// modem taking one before its transmission is dropped; with TXHang it
 	// also bounds a transmission left open with nothing to send.
@@ -257,6 +263,7 @@ type Driver struct {
 	space    [2]int
 	depth    [2]int       // the largest free space reported: the idle FIFO depth
 	airEnd   [2]time.Time // estimated on-air end of the last call written (zero: none)
+	txOff    time.Time    // when the duplex hat was last unkeyed (zero: not this session)
 	lastStat [2]*txStat   // the call of the last burst written to the slot
 	written  [2]uint64    // bursts written per slot, this session
 	polls    [][2]uint64  // written at each GET_STATUS still unanswered
@@ -336,6 +343,7 @@ type txStat struct {
 	slot     int
 	src, dst uint32
 	private  bool
+	call     string // the caller's callsign, cleaned
 	start    time.Time
 	last     time.Time // the last burst written
 	holdFrom time.Time // the first burst was first held by the guard
@@ -509,7 +517,7 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
 	t.call, t.cut, t.capped, t.start = h.Call, false, false, d.s.Now()
-	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start}
+	t.stat = &txStat{slot: i, src: h.SrcID, call: cleanCall(h.Src), dst: h.TG, private: h.Private, start: t.start}
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
 	// One adjuster per call carries the receive level and any per-frame
@@ -673,7 +681,7 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 	if st.seen {
 		space = st.minSpace
 	}
-	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
+	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "call", st.call, "dst", st.dst,
 		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
 		"min_space", space, "waitMs", st.waitMs, "dropped", st.dropped, "naks", st.naks, "reason", st.reason)
 }
@@ -818,6 +826,7 @@ func (d *Driver) session(ctx context.Context) error {
 		d.space = [2]int{}
 		d.depth = [2]int{}
 		d.airEnd = [2]time.Time{}
+		d.txOff = time.Time{}
 		d.lastStat = [2]*txStat{}
 		d.written = [2]uint64{}
 		d.polls = nil
@@ -1207,6 +1216,7 @@ func (d *Driver) playout(w *writer) error {
 			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
 			if d.started {
 				d.log.Info("mmdvm: duplex tx off", "reason", "abort")
+				d.txOff = now
 			}
 		}
 		out = append(out, SetMode(ModeIdle))
@@ -1258,11 +1268,23 @@ func (d *Driver) playout(w *writer) error {
 		if st := t.own[0]; st != nil && (!st.seen || d.space[i] < st.minSpace) {
 			st.minSpace, st.seen = d.space[i], true
 		}
-		if st := t.own[0]; st != nil && st.written == 0 && !d.airEnd[i].IsZero() {
-			// The first burst of a call that follows another on the slot:
-			// hold it until the previous call has been off the air for
-			// CallGuard. Everything behind it waits too, nothing is dropped.
-			if until := d.airEnd[i].Add(CallGuard); now.Before(until) {
+		if st := t.own[0]; st != nil && st.written == 0 {
+			// The first burst of a call: hold it until the previous call on
+			// the slot has been off the air for CallGuard, and until the hat
+			// has been unkeyed for CallGuard (a radio misses a call that
+			// starts just after an unkey). Everything behind it waits too,
+			// nothing is dropped. The hat is keyed above at once, so the
+			// carrier is up before the header.
+			var until time.Time
+			if !d.airEnd[i].IsZero() {
+				until = d.airEnd[i].Add(CallGuard)
+			}
+			if !d.txOff.IsZero() {
+				if u := d.txOff.Add(CallGuard); u.After(until) {
+					until = u
+				}
+			}
+			if now.Before(until) {
 				if st.holdFrom.IsZero() {
 					st.holdFrom = now
 				}
@@ -1311,6 +1333,7 @@ func (d *Driver) playout(w *writer) error {
 			reason = "stall"
 		}
 		d.stallOff = false
+		d.txOff = now
 		d.log.Info("mmdvm: duplex tx off", "reason", reason)
 	}
 	if f := d.serialFrameLocked(now); f != nil {
@@ -1540,4 +1563,19 @@ func (d *Driver) endAllRX() {
 	for i := range d.rx {
 		d.endRXLocked(i)
 	}
+}
+
+// cleanCall keeps what a callsign can hold (letters, digits, "/" and "-"), at
+// most 16 characters, in upper case, so a log line holds nothing else.
+func cleanCall(s string) string {
+	var b []rune
+	for _, r := range strings.ToUpper(strings.TrimSpace(s)) {
+		if r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '/' || r == '-' {
+			b = append(b, r)
+		}
+		if len(b) == 16 {
+			break
+		}
+	}
+	return string(b)
 }
