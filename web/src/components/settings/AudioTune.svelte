@@ -273,8 +273,8 @@
   {#if saved && now}
     {@const fixed = fixedLevelText(saved.advanced, dir)}
     <LevelSlider id="au-{dir}-range" label="Level" testid="au-{dir}" min={LEVEL_MIN} max={LEVEL_MAX} step={LEVEL_STEP} bind:value={edit[dir]} disabled={!!fixed || offBusy}
-      valueText={fixed ? 'Fixed' : `${offsetWord(edit[dir])}, ${offsetText(edit[dir])}`} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']}
-      note={fixed} help={fixed ? '' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceDb) : totalText(now[dir])} onchange={(v) => saveOffset(dir, v)} />
+      valueText={fixed ? 'Fixed' : dir === 'tx' && hat && dmrHat ? totalWithVolume(totalText(now[dir]), voiceDb) : totalText(now[dir])} valuetext="{offsetWord(edit[dir])}, {offsetText(edit[dir])}" ends={['Quieter', 'Normal', 'Louder']}
+      note={fixed} onchange={(v) => saveOffset(dir, v)} />
   {/if}
 {/snippet}
 
