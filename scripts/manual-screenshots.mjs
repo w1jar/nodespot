@@ -149,13 +149,13 @@ try {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.1.0', candidate: '1.1.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.2.1', candidate: '1.2.1', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.1.0', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.2.1', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -235,6 +235,28 @@ try {
   await page.screenshot({ path: readme });
   optimize(readme);
   made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
+
+  // ---- The same hat on the Audio page: the leveler (Target loudness, Play sample) and the hat's guided test at Listen, Talk
+  // and Results. The mock's tune simulation answers the steps; its Talk step produces takes every few seconds.
+  await go(page, duplex.url, '/settings/station/audio', 2500);
+  await save(page.locator('[data-testid=au-box-in]'), 'audio-hat-leveler');
+  const gt = section(page, 'Guided test');
+  await page.check('text=My volume is about half');
+  await page.click('[data-testid=gt-start]');
+  await sleep(1200);
+  await page.click('[data-testid=gt-ref-sample]');
+  await sleep(600);
+  await page.click('button:has-text("Too quiet")');
+  await sleep(4800); // the mock's sample plays for 4 s
+  await save(gt, 'audio-hat-test-listen');
+  await page.click('button:has-text("Comfortable")');
+  await sleep(600);
+  await page.click('[data-testid=gt-next]');
+  await sleep(5500); // take 3 of 3 (the mock delivers a take every 2.5 s)
+  await save(gt, 'audio-hat-test-talk');
+  await page.waitForSelector('[data-testid=gt-results]', { timeout: 20000 });
+  await sleep(600);
+  await save(gt, 'audio-hat-test-results');
   await page.context().close();
 } finally {
   await browser.close();
