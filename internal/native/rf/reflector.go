@@ -52,7 +52,10 @@ type ReflectorConfig struct {
 	CallOf    func(id uint32) string
 	IDOf      func(call string) uint32
 	StationID uint32
-	Logger    *slog.Logger
+	// ZeroFallback makes a caller with no DMR ID carry source ID 0 instead
+	// of StationID.
+	ZeroFallback bool
+	Logger       *slog.Logger
 }
 
 // Reflector makes a YSF or NXDN mode usable from a DMR radio, with no
@@ -217,7 +220,7 @@ func (r *Reflector) fromReflector(c *rxCall, ev mode.FrameEvent) {
 			if r.c.IDOf != nil {
 				id = r.c.IDOf(c.hdr.Src)
 			}
-			if id == 0 {
+			if id == 0 && !r.c.ZeroFallback {
 				id = r.c.StationID
 			}
 			h := xmode.FromReflector(c.hdr, id, tg, r.c.Slot)

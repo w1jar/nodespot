@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.1.5] - 2026-12-05
+
+### Added
+- A new Station setting, **ID for callers without a DMR ID**, picks the source ID a bridged or cross-mode caller with no DMR ID of their own carries to a DMR radio: **My station ID** (the default, as before) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. The config key is `station.fallbackId` (`station` or `zero`).
+
 ## [1.1.4] - 2026-12-02
 
 ### Changed

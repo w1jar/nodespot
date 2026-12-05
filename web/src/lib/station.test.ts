@@ -68,3 +68,9 @@ test('body leaves out unset digital IDs', () => {
   assert.equal('nxdnId' in b, false);
   assert.equal('dmrId' in stationBody({ ...st(), dmrId: 0 }, false), false);
 });
+
+test('stationBody keeps only the zero fallback ID', () => {
+  assert.equal(stationBody({ ...st(), fallbackId: 'zero' }, false).fallbackId, 'zero');
+  assert.equal('fallbackId' in stationBody({ ...st(), fallbackId: 'station' }, false), false);
+  assert.equal('fallbackId' in stationBody({ ...st() }, false), false);
+});

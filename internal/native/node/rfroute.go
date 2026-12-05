@@ -350,6 +350,7 @@ func (e *Engine) reflector(in *instance, fm mode.FrameMode, slot int) mode.Frame
 	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
+	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
 	e.mu.Unlock()
 	if look := e.o.Callers; look != nil {
 		c.CallOf = func(id uint32) string {
@@ -374,6 +375,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	c.DialPrefix, c.UnlinkTG = e.dialFor(in.name)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
+	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
 	e.mu.Unlock()
 	if look := e.o.Callers; look != nil {
 		c.CallOf = func(id uint32) string {
