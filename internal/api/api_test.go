@@ -1092,6 +1092,7 @@ func TestSecurityHeadersAndNoStore(t *testing.T) {
 	e := newEnv(t, opts{})
 	_, _, h := e.raw("GET", "/api/setup", nil, "", nil)
 	if !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'self'") ||
+		!strings.Contains(h.Get("Content-Security-Policy"), "media-src 'self' blob:") ||
 		!strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") ||
 		h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") == "" || h.Get("Cache-Control") != "no-store" {
 		t.Fatalf("headers: %v", h)
