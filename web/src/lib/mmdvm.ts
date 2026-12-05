@@ -67,7 +67,21 @@ export interface MMDVMForm {
   outLevelDb: number;
   /** The call recorder for the level review (set on the Audio tab; the form keeps it). */
   recordCalls: boolean; recordMaxMb: number; recordDays: number;
+  /** The gap between back-to-back calls on a slot, in ms (0 to 2000 in steps of 50; empty is the default). */
+  callGapMs: Num;
+  /** How long the radio takes to play the audio it receives, in ms (0 to 3000 in steps of 50; empty is the default). */
+  radioDelayMs: Num;
 }
+
+export const CALL_GAP_DEFAULT = 300;
+export const CALL_GAP_MAX = 2000;
+export const RADIO_DELAY_DEFAULT = 500;
+export const RADIO_DELAY_MAX = 3000;
+export const AIR_STEP_MS = 50;
+export const CALL_GAP_HELP = 'Gap between back-to-back calls. Some radios keep the previous caller on screen without it.';
+export const RADIO_DELAY_HELP = 'How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.';
+/** True when ms is 0 to max in steps of 50. */
+export const validAirMs = (ms: number, max: number): boolean => Number.isInteger(ms) && ms >= 0 && ms <= max && ms % AIR_STEP_MS === 0;
 
 export const RECORD_MAX_MB_DEFAULT = 200;
 export const RECORD_DAYS_DEFAULT = 7;
@@ -84,6 +98,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, outLevelDb: c?.outLevelDb ?? 0,
     recordCalls: !!c?.recordCalls, recordMaxMb: c?.recordMaxMb ?? RECORD_MAX_MB_DEFAULT, recordDays: c?.recordDays ?? RECORD_DAYS_DEFAULT,
+    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT,
   };
 }
 
@@ -135,6 +150,8 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!blank(f.nxdnRan) && (!Number.isInteger(+f.nxdnRan) || +f.nxdnRan < 0 || +f.nxdnRan > 63)) return 'The NXDN RAN must be 0 to 63';
   if (!Number.isInteger(+f.voiceLevelDb) || +f.voiceLevelDb < -24 || +f.voiceLevelDb > 0) return 'The radio volume must be -24 to 0 dB';
   if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
+  if (!blank(f.callGapMs) && !validAirMs(+f.callGapMs, CALL_GAP_MAX)) return `The gap between calls must be 0 to ${CALL_GAP_MAX} ms in steps of ${AIR_STEP_MS}`;
+  if (!blank(f.radioDelayMs) && !validAirMs(+f.radioDelayMs, RADIO_DELAY_MAX)) return `The radio delay must be 0 to ${RADIO_DELAY_MAX} ms in steps of ${AIR_STEP_MS}`;
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -166,6 +183,8 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (f.recordCalls) c.recordCalls = true;
   if (f.recordMaxMb !== RECORD_MAX_MB_DEFAULT) c.recordMaxMb = f.recordMaxMb;
   if (f.recordDays !== RECORD_DAYS_DEFAULT) c.recordDays = f.recordDays;
+  if (!blank(f.callGapMs) && +f.callGapMs !== CALL_GAP_DEFAULT) c.callGapMs = +f.callGapMs;
+  if (!blank(f.radioDelayMs) && +f.radioDelayMs !== RADIO_DELAY_DEFAULT) c.radioDelayMs = +f.radioDelayMs;
   return c;
 }
 

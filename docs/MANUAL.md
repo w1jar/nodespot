@@ -338,6 +338,11 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 - **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
 - **Duplex (both DMR time slots):** on by default. Keep it for a dual hat, which has two radio chips and two time slots. Clear it for a simplex hat, which has one frequency and one slot. A duplex hat takes UHF only. A duplex hat hears a handheld only while it is transmitting, so with **Allow transmit** off the node listens in simplex on slot 2; turn **Allow transmit** on for real duplex.
 - **Allow transmit:** off by default, so a new hat only listens. When it is on, calls from the network are sent over the hat. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
+  - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. Gap between back-to-back calls. Some radios keep the previous caller on screen without it.
+  - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.
+
+While testing, the Dashboard's station card can show a line per slot such as "TS1: audio 3.2 s behind network · peak 8.6 s (test)": how far the hat's audio is behind the network now, and the most it was in the last 10 minutes. It is a test readout and will be removed.
 
 #### Timeslot, color code and frequencies
 

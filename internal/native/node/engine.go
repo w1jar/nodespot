@@ -121,6 +121,9 @@ type Engine struct {
 	// published (see stepHat).
 	hatMu sync.Mutex
 	hat   struct{ ptt, cos, rx bool }
+	// lagShown is the slot lag readout last published (airlag.go, test
+	// readout), under hatMu.
+	lagShown []radio.SlotLag
 
 	mu        sync.Mutex
 	cfg       *Config
@@ -871,6 +874,12 @@ func (e *Engine) applyModemTimers(c *Config) {
 	}
 	if t, ok := e.o.Modem.(interface{ SetVoiceLevelDb(int) }); ok {
 		t.SetVoiceLevelDb(c.Station.Radio.MMDVM.Resolved().VoiceLevelDb)
+	}
+	if t, ok := e.o.Modem.(interface {
+		SetAirTiming(callGap, radioDelay time.Duration)
+	}); ok {
+		mc := c.Station.Radio.MMDVM.Resolved()
+		t.SetAirTiming(time.Duration(mc.CallGapMs)*time.Millisecond, time.Duration(mc.RadioDelayMs)*time.Millisecond)
 	}
 	if t, ok := e.o.RF.(interface{ SetOutLevel(float64) }); ok {
 		t.SetOutLevel(c.Station.Radio.MMDVM.Resolved().OutLevelDb)

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
+import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -232,4 +232,23 @@ test('the radio volume is the one knob and the transcoded slider a small trim', 
   assert.match(MMDVM_VOICE_LEVEL_HELP, /Every mode is leveled to the same point/);
   assert.match(HAT_BRIDGE_TRIM_HELP, /small trim/);
   assert.match(HAT_BRIDGE_TRIM_HELP, /even with DMR and YSF/);
+});
+
+test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {
+  const f = mmdvmForm(undefined);
+  assert.equal(f.callGapMs, 300);
+  assert.equal(f.radioDelayMs, 500);
+  assert.deepEqual(mmdvmConfig(f), {});
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ callGapMs: 0, radioDelayMs: 1250 })), { callGapMs: 0, radioDelayMs: 1250 });
+  assert.deepEqual(mmdvmConfig({ ...f, callGapMs: '', radioDelayMs: null }), {}); // an empty field is the default
+  assert.equal(mmdvmError({ ...f, callGapMs: 2000, radioDelayMs: 3000 }), '');
+  assert.match(mmdvmError({ ...f, callGapMs: 2050 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, callGapMs: 125 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, callGapMs: -50 }), /gap between calls/);
+  assert.match(mmdvmError({ ...f, radioDelayMs: 3050 }), /radio delay/);
+  assert.match(mmdvmError({ ...f, radioDelayMs: 520 }), /radio delay/);
+  assert.equal(validAirMs(0, 2000), true);
+  assert.equal(validAirMs(Number.NaN, 2000), false);
+  assert.equal(CALL_GAP_HELP, 'Gap between back-to-back calls. Some radios keep the previous caller on screen without it.');
+  assert.equal(RADIO_DELAY_HELP, 'How long your radio takes to play audio it receives. Raise it if Now calling clears before the audio ends.');
 });

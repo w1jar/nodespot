@@ -115,6 +115,7 @@ func (e *Engine) startAir() {
 					return
 				case <-t.C:
 					e.air.tick(e.now())
+					e.lagTick() // test readout (airlag.go)
 				}
 			}
 		}()

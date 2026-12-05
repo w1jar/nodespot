@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -123,7 +123,23 @@
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. When on, calls from the network are sent over the hat, on their slot (DMR hat only; YSF, NXDN and P25 stay receive only) (a transmitter on the air: use a dummy load and low power to test).</span></span></label>
-  <p class="text-xs text-muted">Saving a change here restarts the node to reopen the modem.</p>
+  <details class="text-sm" data-testid="mm-advanced">
+    <summary class="cursor-pointer">Advanced timing</summary>
+    <div class="mt-2 grid gap-3 sm:grid-cols-2">
+      <div>
+        <label class="label" for="rt-mm-gap">Gap between calls (ms)</label>
+        <input id="rt-mm-gap" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={CALL_GAP_MAX} step={AIR_STEP_MS} bind:value={mf.callGapMs} placeholder={String(CALL_GAP_DEFAULT)} data-testid="mm-call-gap" />
+        <p class="mt-1 text-xs text-muted">{CALL_GAP_HELP} Default {CALL_GAP_DEFAULT} ms.</p>
+      </div>
+      <div>
+        <label class="label" for="rt-mm-delay">Radio delay (ms)</label>
+        <input id="rt-mm-delay" class="input tabular-nums" type="number" inputmode="numeric" min="0" max={RADIO_DELAY_MAX} step={AIR_STEP_MS} bind:value={mf.radioDelayMs} placeholder={String(RADIO_DELAY_DEFAULT)} data-testid="mm-radio-delay" />
+        <p class="mt-1 text-xs text-muted">{RADIO_DELAY_HELP} Default {RADIO_DELAY_DEFAULT} ms.</p>
+      </div>
+    </div>
+    <p class="mt-1 text-xs text-muted">These two apply at once, without a restart.</p>
+  </details>
+  <p class="text-xs text-muted">Saving any other change here restarts the node to reopen the modem.</p>
 {/snippet}
 
 {#if st && info}

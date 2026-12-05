@@ -8,7 +8,7 @@ import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '.
   import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
-  import { agoText, airDriftText, noModeNote, who } from '../lib/nowcalling';
+  import { agoText, airDriftText, noModeNote, slotLagText, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
@@ -165,6 +165,7 @@ import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '.
           <span class="badge {node.radio.cos ? 'border-ok text-ok' : ''}" data-testid="cos">COS {node.radio.cos ? 'active' : 'idle'}</span>
           <span class="badge" data-testid="id-state" title="Station ID. The licensee is responsible for IDing.">ID {idText}</span>
         </div>
+        {#each node.radio.airLag ?? [] as l (l.slot)}{#if slotLagText(l)}<p class="text-xs text-muted tabular-nums" data-testid="slot-lag">{slotLagText(l)}</p>{/if}{/each}
         {#if lv}
           <dl class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
             <dt class="text-muted">RX level</dt><dd class="tabular-nums">{db(lv.Rx)}</dd>

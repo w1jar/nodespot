@@ -38,6 +38,15 @@ const (
 	// MaxGPIO is the largest Linux GPIO line number accepted for the
 	// modem reset pin.
 	MaxGPIO = 1023
+	// DefaultCallGapMs is the idle gap left on a slot between back-to-back
+	// network calls (callGapMs), 0 to MaxCallGapMs in AirStepMs steps.
+	DefaultCallGapMs = 300
+	MaxCallGapMs     = 2000
+	// DefaultRadioDelayMs is how long a radio takes to play the audio it
+	// receives (radioDelayMs), 0 to MaxRadioDelayMs in AirStepMs steps.
+	DefaultRadioDelayMs = 500
+	MaxRadioDelayMs     = 3000
+	AirStepMs           = 50
 )
 
 // Hat modes: the mode the modem runs besides (instead of) DMR. YSF, NXDN
@@ -115,6 +124,15 @@ type MMDVMConfig struct {
 	// is kept, 1 to 90 days (unset: 7).
 	RecordMaxMB *int `json:"recordMaxMb,omitempty"`
 	RecordDays  *int `json:"recordDays,omitempty"`
+	// CallGapMs is the idle gap, in ms, the hat leaves on a slot between a
+	// network call and the next one queued directly behind it, 0 to 2000 in
+	// steps of 50 (unset: 300). Some radios keep the previous caller on
+	// screen without it. RadioDelayMs is how long the radio takes to play
+	// the audio it receives, 0 to 3000 in steps of 50 (unset: 500): "now
+	// calling" clears that long after the hat's buffer has played out. Both
+	// are applied live, without reopening the modem.
+	CallGapMs    *int `json:"callGapMs,omitempty"`
+	RadioDelayMs *int `json:"radioDelayMs,omitempty"`
 	// AllowTX lets the node transmit. Off by default, and forced off when
 	// a backup is restored.
 	AllowTX bool `json:"allowTx,omitempty"`
@@ -167,7 +185,11 @@ type MMDVMSettings struct {
 	RecordCalls bool `json:"recordCalls"`
 	RecordMaxMB int  `json:"recordMaxMb"`
 	RecordDays  int  `json:"recordDays"`
-	ResetGPIO   *int `json:"resetGpio,omitempty"`
+	// CallGapMs and RadioDelayMs are the gap between back-to-back calls and
+	// the radio's playout delay (see MMDVMConfig).
+	CallGapMs    int  `json:"callGapMs"`
+	RadioDelayMs int  `json:"radioDelayMs"`
+	ResetGPIO    *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -189,7 +211,8 @@ func defaultMMDVMDevice() string {
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
 		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
-		HatMode: HatDMR, P25NAC: DefaultP25NAC, RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays}
+		HatMode: HatDMR, P25NAC: DefaultP25NAC, RecordMaxMB: DefaultRecordMaxMB, RecordDays: DefaultRecordDays,
+		CallGapMs: DefaultCallGapMs, RadioDelayMs: DefaultRadioDelayMs}
 	if m == nil {
 		return s
 	}
@@ -230,6 +253,12 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.RecordDays != nil {
 		s.RecordDays = min(max(*m.RecordDays, 1), MaxRecordDays)
+	}
+	if m.CallGapMs != nil {
+		s.CallGapMs = min(max(*m.CallGapMs, 0), MaxCallGapMs)
+	}
+	if m.RadioDelayMs != nil {
+		s.RadioDelayMs = min(max(*m.RadioDelayMs, 0), MaxRadioDelayMs)
 	}
 	s.ExperimentalModes = m.ExperimentalModes
 	if m.P25NAC != nil {
@@ -383,6 +412,12 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
 		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))
+	}
+	if v := m.CallGapMs; v != nil && (*v < 0 || *v > MaxCallGapMs || *v%AirStepMs != 0) {
+		errs = append(errs, fmt.Errorf("MMDVM: gap between calls must be 0 to %d ms in steps of %d", MaxCallGapMs, AirStepMs))
+	}
+	if v := m.RadioDelayMs; v != nil && (*v < 0 || *v > MaxRadioDelayMs || *v%AirStepMs != 0) {
+		errs = append(errs, fmt.Errorf("MMDVM: radio delay must be 0 to %d ms in steps of %d", MaxRadioDelayMs, AirStepMs))
 	}
 	if !validHat(m.HatMode) {
 		errs = append(errs, fmt.Errorf("MMDVM: hat mode %q is not one of %v", m.HatMode, HatModes))

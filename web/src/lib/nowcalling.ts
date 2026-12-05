@@ -1,5 +1,5 @@
 // Text helpers for the Now Calling strip and its details sheet. Pure functions, tested in nowcalling.test.ts.
-import type { Heard, NowCall, NowCalling, Talker } from './types';
+import type { Heard, NowCall, NowCalling, SlotLag, Talker } from './types';
 import { modeTitle } from './modes.ts';
 
 const US: Record<string, string> = {
@@ -277,3 +277,14 @@ export function callerLinks(c: Caller): { label: string; href: string }[] {
 
 /** TEST readout (easy to remove): how far a call's audio on the hat's air is behind the network, e.g. "Audio 2.1 s behind network (test)"; '' when not known. */
 export const airDriftText = (ms: number | undefined): string => (ms && ms > 0 ? `Audio ${(ms / 1000).toFixed(1)} s behind network (test)` : '');
+
+/**
+ * TEST readout (easy to remove, with the airLag field and its line on the dashboard): a slot's overall lag on the hat's air, e.g.
+ * "TS1: audio 3.2 s behind network · peak 8.6 s (test)", or "TS1: audio on time · peak 8.6 s (test)" between calls; '' with no lag and no peak.
+ */
+export function slotLagText(l: SlotLag | undefined): string {
+  if (!l || (!(l.lagMs > 0) && !(l.peakMs > 0))) return '';
+  const s = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+  const now = l.lagMs > 0 ? `audio ${s(l.lagMs)} behind network` : 'audio on time';
+  return `TS${l.slot}: ${now}${l.peakMs > 0 ? ` · peak ${s(l.peakMs)}` : ''} (test)`;
+}

@@ -50,6 +50,10 @@ const (
 	// so a backlog is paced out at the air rate instead of filling the
 	// modem's buffer, and the time a burst goes on the air is known.
 	DefaultMaxLead = 6 * BurstDuration
+	// DefaultDrainWait is how long after the modeled end of a slot's
+	// buffer the driver waits for a status reply that reports the buffer
+	// empty before it goes by the model alone (see Settings.DrainWait).
+	DefaultDrainWait = time.Second
 )
 
 // Errors from the transmit methods.
@@ -146,6 +150,22 @@ type Settings struct {
 	// MaxLead bounds how much audio of a slot the modem holds ahead of the
 	// air (default DefaultMaxLead). DMR only.
 	MaxLead time.Duration
+	// CallGap is the idle time left on a slot between a call and the next
+	// one queued directly behind it (0: none). The next call's header waits
+	// until the slot's buffer has been reported empty (or the model says it
+	// has played out) for CallGap; the modem fills the slot with idle bursts
+	// meanwhile, so the radios see the channel go idle between callers. A
+	// call that finds the slot idle is not held. SetAirTiming changes it.
+	CallGap time.Duration
+	// RadioDelay is added to the air events (AirOn, AirOff): how long a
+	// radio takes to play the audio it receives (0: none). SetAirTiming
+	// changes it.
+	RadioDelay time.Duration
+	// DrainWait bounds the wait for a status reply that reports a slot's
+	// buffer empty after a call's terminator (default DefaultDrainWait,
+	// counted from the modeled end): past it the model is used for the
+	// call's AirOff and the gap to the next call.
+	DrainWait time.Duration
 
 	Logger *slog.Logger
 }
@@ -168,6 +188,8 @@ func (s *Settings) defaults() {
 	def(&s.ReopenDelay, DefaultReopenDelay)
 	def(&s.RXTimeout, DefaultRXTimeout)
 	def(&s.MaxLead, DefaultMaxLead)
+	def(&s.DrainWait, DefaultDrainWait)
+	s.CallGap, s.RadioDelay = max(s.CallGap, 0), max(s.RadioDelay, 0)
 	if s.VersionAttempts <= 0 {
 		s.VersionAttempts = DefaultVersionAttempts
 	}
@@ -262,6 +284,18 @@ type Driver struct {
 	// airFn receives them (see SetAirFunc).
 	airQ  []*txStat
 	airFn func(radio.AirEvent)
+	// spaceCap is the most free space a status reply reported for each
+	// slot this session: the size of its empty buffer. drainAt is when a
+	// status reply, asked after the slot's last write, reported the slot's
+	// buffer empty (zero until one has since that write). They time the
+	// AirOff of a call from the hat's own playout and the gap to the next
+	// call (Settings.CallGap). lastOwn is the transmission of the last burst
+	// written per slot.
+	spaceCap [2]int
+	drainAt  [2]time.Time
+	lastOwn  [2]*txStat
+	// lag is the slot lag test readout (lag.go).
+	lag [2]slotLag
 
 	rxMu sync.Mutex // RX state and every Sink call
 	rx   [2]rxSlot
@@ -364,6 +398,16 @@ type txStat struct {
 	onAt, offAt     time.Time
 	onSent, offSent bool
 	offDue          bool
+	// offPend: the terminator has been written and the AirOff waits for a
+	// status reply that reports the slot's buffer empty; offModel is when
+	// the model says the terminator has played and offW the slot's write
+	// count after it (a later write means the next call followed at once).
+	offPend  bool
+	offModel time.Time
+	offW     uint64
+	// behind: the transmission was queued while the slot's previous one
+	// was still queued or playing, so it waits for Settings.CallGap.
+	behind bool
 	// drift is how far its voice plays behind the network: at the first voice
 	// burst with an arrival time, and the most (driftSeen once set).
 	driftStart, driftMax time.Duration
@@ -449,6 +493,7 @@ func (d *Driver) slotNumber(i int) int {
 func (d *Driver) Status() radio.ModemStatus {
 	d.mu.Lock()
 	st := d.st
+	st.Lag = d.lagStatusLocked(time.Now()) // test readout (lag.go)
 	d.mu.Unlock()
 	d.rxMu.Lock()
 	if d.rxCall != nil {
@@ -528,7 +573,8 @@ func (d *Driver) StartTX(h network.CallHeader) error {
 		d.finishStatLocked(t.stat, "replaced", false)
 	}
 	t.call, t.cut, t.capped, t.start = h.Call, false, false, time.Now()
-	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start, call: h.Call}
+	t.stat = &txStat{slot: i, src: h.SrcID, dst: h.TG, private: h.Private, start: t.start, call: h.Call,
+		behind: d.slotBusyLocked(i, t.start)}
 	t.partAt, t.partSilent = time.Time{}, false
 	t.tx = dmr.NewTX(dmr.TXConfig{Src: h.SrcID, Dst: h.TG, Private: h.Private,
 		CC: d.s.Modem.ColorCode, MSSync: !d.duplex, DirectSlot: d.directSlot()})
@@ -700,6 +746,7 @@ func (d *Driver) abortSlotLocked(i int, reason string) {
 		if d.duplex {
 			d.fifoEnd[i] = time.Time{} // DMR_ABORT empties the modem's buffer
 		}
+		d.lastOwn[i] = nil
 		d.queueLocked(i, nil, end)
 	}
 }
@@ -743,9 +790,12 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 	if st.driftSeen {
 		driftStart, driftMax = st.driftStart.Milliseconds(), st.driftMax.Milliseconds()
 	}
+	// lag_ms (test readout, lag.go): the slot's lag behind the network
+	// when the call ended.
+	lagMs := d.lagLocked(st.slot, time.Now()).Milliseconds()
 	d.log.Info("mmdvm: tx done", "slot", d.slotNumber(st.slot), "src", st.src, "dst", st.dst,
 		"private", st.private, "bursts", st.bursts, "written", st.written, "dur", dur,
-		"min_space", space, "drift_ms_start", driftStart, "drift_ms_max", driftMax, "reason", st.reason)
+		"min_space", space, "drift_ms_start", driftStart, "drift_ms_max", driftMax, "lag_ms", lagMs, "reason", st.reason)
 }
 
 // ---- air events ----
@@ -753,10 +803,14 @@ func (d *Driver) finishStatLocked(st *txStat, reason string, force bool) {
 // SetAirFunc sets f to receive the air events of the DMR transmissions (see
 // radio.AirReporter): AirOn when a transmission's first burst is on the air,
 // AirDrift for each voice burst written, AirOff when its terminator has
-// played (or at once when it is dropped). Times come from the bursts written
-// and BurstDuration per burst, so they hold while the modem plays at the air
-// rate. f is called from the session's goroutine without the driver's locks
-// held. A nil f stops the events. Hat modes report none (ReportsAir).
+// played (or at once when it is dropped). AirOn comes from the bursts written
+// and BurstDuration per burst. AirOff waits for the hat: once the terminator
+// is written, for a status reply that reports the slot's buffer empty (never
+// before the model's end); when none does within DrainWait of the model's
+// end, or the next call follows on the slot at once, the model's end is used.
+// Both are delayed by RadioDelay, the radio's own playout. f is called from
+// the session's goroutine without the driver's locks held. A nil f stops the
+// events. Hat modes report none (ReportsAir).
 func (d *Driver) SetAirFunc(f func(radio.AirEvent)) {
 	d.mu.Lock()
 	d.airFn = f
@@ -765,6 +819,41 @@ func (d *Driver) SetAirFunc(f func(radio.AirEvent)) {
 
 // ReportsAir is true for a DMR hat: only its transmissions are timed.
 func (d *Driver) ReportsAir() bool { return d.hat == nil }
+
+// SetAirTiming changes Settings.CallGap and Settings.RadioDelay (below 0 is
+// 0). It applies at once: to the next call's gap and the air events not
+// reported yet.
+func (d *Driver) SetAirTiming(callGap, radioDelay time.Duration) {
+	d.mu.Lock()
+	d.s.CallGap, d.s.RadioDelay = max(callGap, 0), max(radioDelay, 0)
+	d.mu.Unlock()
+	d.poke()
+}
+
+// slotBusyLocked reports whether slot i still has a transmission queued or
+// playing at now: bursts in the driver's queue, a modeled buffer that has not
+// played out, or writes the hat has not reported played yet.
+func (d *Driver) slotBusyLocked(i int, now time.Time) bool {
+	return len(d.tx[i].queue) > 0 || now.Before(d.fifoEnd[i]) || d.spaceCap[i] > 0 && d.drainAt[i].IsZero()
+}
+
+// gapWaitLocked reports whether the first burst of st, queued directly
+// behind the slot's previous transmission, must still wait on slot i for
+// Settings.CallGap: until the slot's buffer has been empty that long, by the
+// hat's status (or by the model when the hat does not report it).
+func (d *Driver) gapWaitLocked(i int, st *txStat, now time.Time) bool {
+	if st == nil || !st.behind || st == d.lastOwn[i] || d.s.CallGap <= 0 {
+		return false
+	}
+	end := d.fifoEnd[i]
+	switch {
+	case !d.drainAt[i].IsZero():
+		end = later(d.drainAt[i], end)
+	case d.spaceCap[i] > 0 && now.Before(end.Add(d.s.DrainWait)):
+		return true // the hat has not reported the slot empty yet
+	}
+	return now.Before(end.Add(d.s.CallGap))
+}
 
 // airEndLocked schedules the AirOff of st, which has written its last burst
 // (force false: it plays out with the modem's buffer) or was dropped (force:
@@ -779,6 +868,7 @@ func (d *Driver) airEndLocked(st *txStat, force bool) {
 	}
 	st.offDue = true
 	if force {
+		st.offPend = false
 		st.offAt = time.Now()
 		if !st.onSent {
 			st.onSent, st.offSent = true, true // dropped before it played: nothing to report
@@ -786,7 +876,29 @@ func (d *Driver) airEndLocked(st *txStat, force bool) {
 		}
 		return
 	}
-	st.offAt = later(d.fifoEnd[st.slot], st.onAt)
+	st.offModel = later(d.fifoEnd[st.slot], st.onAt)
+	st.offW = d.written[st.slot]
+	st.offPend = true
+}
+
+// airOffLocked settles the AirOff time of st, whose terminator has been
+// written, once the hat says its buffer is empty: the status reply's time
+// (never before the model's end), or the model's end when the next call
+// was written behind it at once, the hat never said so within DrainWait, or
+// the hat reports no space at all. RadioDelay is added. Called with d.mu.
+func (d *Driver) airOffLocked(st *txStat, now time.Time) {
+	i := st.slot
+	var at time.Time
+	switch {
+	case d.written[i] != st.offW, d.spaceCap[i] <= 0, !now.Before(st.offModel.Add(d.s.DrainWait)) && d.drainAt[i].IsZero():
+		at = st.offModel
+	case !d.drainAt[i].IsZero():
+		at = later(d.drainAt[i], st.offModel)
+	default:
+		return // waiting for the hat
+	}
+	st.offPend = false
+	st.offAt = at.Add(d.s.RadioDelay)
 }
 
 // airDueLocked moves the air events due by now from airQ to evs.
@@ -796,11 +908,14 @@ func (d *Driver) airDueLocked(now time.Time, evs []radio.AirEvent) []radio.AirEv
 	}
 	keep := d.airQ[:0]
 	for _, st := range d.airQ {
-		if !st.onSent && !st.onAt.IsZero() && !now.Before(st.onAt) {
+		if on := st.onAt.Add(d.s.RadioDelay); !st.onSent && !st.onAt.IsZero() && !now.Before(on) {
 			st.onSent = true
-			evs = append(evs, radio.AirEvent{Kind: radio.AirOn, Slot: d.slotNumber(st.slot), Call: st.call, At: st.onAt, Drift: st.driftStart})
+			evs = append(evs, radio.AirEvent{Kind: radio.AirOn, Slot: d.slotNumber(st.slot), Call: st.call, At: on, Drift: st.driftStart})
 		}
-		if st.offDue && st.onSent && !st.offSent && !now.Before(st.offAt) {
+		if st.offPend {
+			d.airOffLocked(st, now)
+		}
+		if st.offDue && !st.offPend && st.onSent && !st.offSent && !now.Before(st.offAt) {
 			st.offSent = true
 			evs = append(evs, radio.AirEvent{Kind: radio.AirOff, Slot: d.slotNumber(st.slot), Call: st.call, At: st.offAt})
 		}
@@ -986,6 +1101,7 @@ func (d *Driver) session(ctx context.Context) error {
 			d.tx[i] = txSlot{}
 		}
 		d.fifoEnd = [2]time.Time{}
+		d.spaceCap, d.drainAt, d.lastOwn = [2]int{}, [2]time.Time{}, [2]*txStat{}
 		d.hq, d.hatCall = nil, 0
 		d.st.Open, d.st.TX = false, false
 		evs := d.airDueLocked(time.Now(), nil)
@@ -1294,6 +1410,8 @@ func (d *Driver) onFrame(f Frame) {
 		d.space = [2]int{s.DMRSpace1 - int(d.written[0]-since[0]), s.DMRSpace2 - int(d.written[1]-since[1])}
 		if d.hat != nil {
 			d.space[1] = d.hat.space(s) - int(d.written[1]-since[1])
+		} else {
+			d.noteDrainLocked([2]int{s.DMRSpace1, s.DMRSpace2}, since, time.Now())
 		}
 		d.st.Mode = int(s.Mode)
 		d.st.State = ModeName(s.Mode)
@@ -1330,6 +1448,20 @@ func (d *Driver) onFrame(f Frame) {
 	}
 }
 
+// noteDrainLocked learns each slot's empty buffer size from the free space a
+// status reply reports (raw) and notes when a slot's buffer is reported
+// empty: the reply's GET_STATUS went out after the slot's last write
+// (written then, since, is still the count) and it reports the most space
+// seen. Called with d.mu.
+func (d *Driver) noteDrainLocked(raw [2]int, since [2]uint64, now time.Time) {
+	for i := range raw {
+		d.spaceCap[i] = max(d.spaceCap[i], raw[i])
+		if d.spaceCap[i] > 0 && raw[i] >= d.spaceCap[i] && d.written[i] == since[i] && d.drainAt[i].IsZero() {
+			d.drainAt[i] = now
+		}
+	}
+}
+
 // playout sends the abort sequence, starts or stops the duplex downlink and
 // writes queued bursts as the modem's free space allows.
 func (d *Driver) playout(w *writer) error {
@@ -1348,6 +1480,7 @@ func (d *Driver) playout(w *writer) error {
 			d.tx[i] = txSlot{}
 		}
 		d.fifoEnd = [2]time.Time{}
+		d.lastOwn = [2]*txStat{}
 		if d.duplex {
 			out = append(out, DMRAbort(1), DMRAbort(2), DMRStart(false))
 			if d.started {
@@ -1395,6 +1528,13 @@ func (d *Driver) playout(w *writer) error {
 			out = append(out, DMRAbort(i+1))
 		}
 	}
+	// A call whose AirOff the hat's last status reply settles is settled
+	// before the next call's bursts are written behind it.
+	for _, st := range d.airQ {
+		if st.offPend {
+			d.airOffLocked(st, now)
+		}
+	}
 	for i := range d.tx {
 		t := &d.tx[i]
 		if len(t.queue) == 0 {
@@ -1406,8 +1546,9 @@ func (d *Driver) playout(w *writer) error {
 		if d.space[i] <= 1 {
 			continue
 		}
-		if d.fifoEnd[i].Sub(now)+BurstDuration > d.s.MaxLead {
-			// The modem holds MaxLead ahead of the air already: the burst
+		if d.fifoEnd[i].Sub(now)+BurstDuration > d.s.MaxLead || d.gapWaitLocked(i, t.own[0], now) {
+			// The modem holds MaxLead ahead of the air already, or the
+			// call waits for the gap behind the previous one: the burst
 			// waits, and the slot counts as moving (it is not stuck).
 			t.since, d.lastAct = now, now
 			continue
@@ -1417,10 +1558,14 @@ func (d *Driver) playout(w *writer) error {
 		t.since = now
 		d.space[i]--
 		d.written[i]++
+		d.drainAt[i], d.lastOwn[i] = time.Time{}, st
 		out = append(out, DMRData(i+1, 0, &b))
 		d.lastAct = now
 		onAir := later(d.fifoEnd[i], now) // when this burst starts to play
 		d.fifoEnd[i] = onAir.Add(BurstDuration)
+		if m.voice && !m.at.IsZero() {
+			d.lag[i].aired(onAir, m.at) // test readout (lag.go)
+		}
 		if st != nil {
 			if st.onAt.IsZero() {
 				st.onAt = onAir
@@ -1442,6 +1587,9 @@ func (d *Driver) playout(w *writer) error {
 		}
 	}
 	evs = d.airDueLocked(now, evs)
+	if d.hat == nil && d.s.AllowTX {
+		d.lagTickLocked(now) // test readout (lag.go)
+	}
 	if d.duplex && d.started && !queued && d.txDoneLocked(0) && d.txDoneLocked(1) && now.Sub(d.lastAct) > d.s.TXHang {
 		// Back to idle as well: the modem only reports the radio's wake-up
 		// call while it is idle, and it switches to DMR by itself when the

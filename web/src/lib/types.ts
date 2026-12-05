@@ -216,6 +216,8 @@ export interface AutosetStatus {
   error?: string;
   result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean };
 }
+/** A slot's lag readout (a test readout): ms behind the network now and the 10-minute peak. */
+export interface SlotLag { slot: number; lagMs: number; peakMs: number }
 export interface NodeJSON {
   callsign?: string; started: string;
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
@@ -241,6 +243,8 @@ export interface NodeJSON {
     needsTuning?: boolean;
     /** "hot" or "quiet" when the last few DMR transmissions on a hat were all off by more than 3 dB. */
     hatTrend?: string;
+    /** Test readout: per slot of a DMR hat with transmit on, how far the audio on the air is behind the network (lagMs) and its 10-minute peak (peakMs). */
+    airLag?: SlotLag[];
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
@@ -408,6 +412,10 @@ export interface MMDVMConfig {
   recordCalls?: boolean;
   /** The recordings' size cap in MB (10 to 2000, unset: 200; the oldest go first) and how many days they are kept (1 to 90, unset: 7). */
   recordMaxMb?: number; recordDays?: number;
+  /** The gap between back-to-back calls on a slot in ms, 0 to 2000 in steps of 50 (unset: 300). Applied live. */
+  callGapMs?: number;
+  /** How long the radio takes to play the audio it receives in ms, 0 to 3000 in steps of 50 (unset: 500): Now calling follows the air by this much. Applied live. */
+  radioDelayMs?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */
