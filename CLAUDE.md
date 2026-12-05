@@ -11,4 +11,4 @@ Before starting any task the user gives, ask: "Is that it, or do you have more f
 
 ## private data worry
 
-stop worrying about call signs, dmr ids etc - this is all public data and is transmitted on the air. 
+stop worrying about call signs, dmr ids etc - this is all public data and is transmitted on the air. documentation, screenshots should still use made up data
