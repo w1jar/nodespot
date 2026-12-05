@@ -25,6 +25,14 @@ const (
 	DefaultMMDVMColorCode = 1
 	// MinVoiceLevelDb is the lowest DMR receive level (voiceLevelDb).
 	MinVoiceLevelDb = -24
+	// MinLevelerTargetDb, MaxLevelerTargetDb and DefaultLevelerTargetDb
+	// bound the hat leveler's target loudness (levelerTargetDb), in dBov,
+	// in 1 dB steps. The default is the level the DMR radio level check
+	// judges the radio's own transmissions against (HatCheckTargetDb), but
+	// the two are separate settings: the check's target never moves.
+	MinLevelerTargetDb     = -44
+	MaxLevelerTargetDb     = -30
+	DefaultLevelerTargetDb = -38
 	// DefaultMMDVMRFPower, DefaultMMDVMLevel and the TX invert default are
 	// what a typical hotspot setup uses (RFLevel 100, RX and TX levels 50,
 	// TXInvert on). They apply only where the setting is unset.
@@ -113,6 +121,14 @@ type MMDVMConfig struct {
 	// first frame (unset: on). It only matters with the leveler on, and is
 	// applied live, from the next call.
 	LevelerMemoryOn *bool `json:"levelerMemoryOn,omitempty"`
+	// LevelerTargetDb is the leveler's target loudness, in dBov, -44 to -30
+	// in 1 dB steps (unset: -38, omitted from node.json at the default). A
+	// higher target makes every network call louder on the radio: quiet
+	// stations get more boost (still at most +6 dB) and loud ones are
+	// limited harder. It is applied live, from the next poll of the call
+	// on the air. It does not change the DMR radio level check, which
+	// always judges the radio's own transmissions against -38 dBov.
+	LevelerTargetDb *int `json:"levelerTargetDb,omitempty"`
 	// CallGapMs is the idle gap, in ms, the hat leaves on a slot between a
 	// network call and the next one queued directly behind it, 0 to 2000 in
 	// steps of 50 (unset: 300). Some radios keep the previous caller on
@@ -169,6 +185,9 @@ type MMDVMSettings struct {
 	LevelerOn bool `json:"levelerOn"`
 	// LevelerMemoryOn is the leveler's station memory (see MMDVMConfig).
 	LevelerMemoryOn bool `json:"levelerMemoryOn"`
+	// LevelerTargetDb is the leveler's target loudness, -44 to -30 dBov
+	// (see MMDVMConfig).
+	LevelerTargetDb int `json:"levelerTargetDb"`
 	// CallGapMs and RadioDelayMs are the gap between back-to-back calls and
 	// the radio's playout delay (see MMDVMConfig).
 	CallGapMs    int  `json:"callGapMs"`
@@ -216,7 +235,7 @@ func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: DefaultLevelerTargetDb, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC,
 		CallGapMs: DefaultCallGapMs, RadioDelayMs: DefaultRadioDelayMs}
 	if m == nil {
@@ -253,6 +272,9 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	s.LevelerOn = on(m.LevelerOn, true)
 	s.LevelerMemoryOn = on(m.LevelerMemoryOn, true)
+	if m.LevelerTargetDb != nil {
+		s.LevelerTargetDb = min(max(*m.LevelerTargetDb, MinLevelerTargetDb), MaxLevelerTargetDb)
+	}
 	if m.CallGapMs != nil {
 		s.CallGapMs = min(max(*m.CallGapMs, 0), MaxCallGapMs)
 	}
@@ -411,6 +433,9 @@ func (m *MMDVMConfig) validate() []error {
 	}
 	if m.OutLevelDb != nil && (math.IsNaN(*m.OutLevelDb) || *m.OutLevelDb < rf.MinOutLevelDb || *m.OutLevelDb > rf.MaxOutLevelDb) {
 		errs = append(errs, fmt.Errorf("MMDVM: outgoing level must be %g to +%g dB", rf.MinOutLevelDb, rf.MaxOutLevelDb))
+	}
+	if v := m.LevelerTargetDb; v != nil && (*v < MinLevelerTargetDb || *v > MaxLevelerTargetDb) {
+		errs = append(errs, fmt.Errorf("MMDVM: leveler target loudness must be %d to %d dBov", MinLevelerTargetDb, MaxLevelerTargetDb))
 	}
 	if v := m.CallGapMs; v != nil && (*v < 0 || *v > MaxCallGapMs || *v%AirStepMs != 0) {
 		errs = append(errs, fmt.Errorf("MMDVM: gap between calls must be 0 to %d ms in steps of %d", MaxCallGapMs, AirStepMs))

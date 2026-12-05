@@ -23,7 +23,7 @@ import (
 // whose AGC levels the audio before it is encoded). To tell the user whether the
 // radio's mic gain is right, the node decodes a copy of every RF frame with
 // the software AMBE vocoder, purely to measure the ITU-T P.56 speech level,
-// and compares it with a fixed target (HatDefaultRefDb). The copy is never
+// and compares it with a fixed target (HatCheckTargetDb). The copy is never
 // forwarded.
 //
 // The measurement is off the hot path. The RF endpoint hands a copy of each
@@ -119,11 +119,16 @@ const (
 const (
 	// HatOKDb is how far from the target a level may be and still be good.
 	HatOKDb = 3.0
-	// HatDefaultRefDb is the fixed target (P.56, dBov) of the check and the
-	// leveler. PROVISIONAL: it is the field reading of one radio that sounds
+	// HatCheckTargetDb is the fixed target (P.56, dBov) the radio level check
+	// judges the radio's OWN transmissions against (and the outgoing level
+	// suggestion, the outgoing level test and the Bridge offset aim at). It
+	// is also the default of the leveler's target loudness
+	// (DefaultLevelerTargetDb), but it never follows that setting: the
+	// leveler's target is how loud other stations play on the radio, this is
+	// how loud the radio should sound to them. PROVISIONAL: it is the field reading of one radio that sounds
 	// clean and normal on the network (decoded by the software AMBE
 	// vocoder), not a survey.
-	HatDefaultRefDb = -38.0
+	HatCheckTargetDb = -38.0
 	// HatDefaultGapDb is the offset P.56 minus the gain index reading
 	// (GainReading.FramesPowDb) used by the leveler until the radio's own
 	// calls give a mean: -76.5 dB over 7 calls, standard deviation 2.8.
@@ -267,9 +272,14 @@ type HatLevelError struct {
 
 // HatLevel is the level check's state for GET /api/radio/input.
 type HatLevel struct {
-	// TargetDb is the fixed P.56 level (dBov) the radio is judged against
-	// (HatDefaultRefDb), and the leveler's target.
+	// TargetDb is the fixed P.56 level (dBov) the radio's own transmissions
+	// are judged against (HatCheckTargetDb). It never follows
+	// LevelerTargetDb.
 	TargetDb float64 `json:"targetDb"`
+	// LevelerTargetDb is the leveler's target loudness now
+	// (mmdvm.levelerTargetDb), dBov: what other stations' calls are leveled
+	// to on their way to the radio.
+	LevelerTargetDb float64 `json:"levelerTargetDb"`
 	// OthersDb is the median P.56 level (dBov) of the last calls from other
 	// stations, for comparison only (0 with OthersCalls 0); it changes no
 	// advice, target or gain.
@@ -311,6 +321,12 @@ type HatLevel struct {
 	// OwnDb to TargetDb: TargetDb minus OwnDb, rounded to 0.5 dB and limited to
 	// rf.MinOutLevelDb..rf.MaxOutLevelDb. Absent with OwnDb.
 	OutSuggestDb *float64 `json:"outSuggestDb,omitempty"`
+	// SamplePlaying is set while Play sample is on the air. SampleBlocker is
+	// why it cannot play now (code no-hat, vocoder, tx, busy or no-call), nil
+	// when it can; SampleError why the last one did not play.
+	SamplePlaying bool         `json:"samplePlaying,omitempty"`
+	SampleBlocker *TuneBlocker `json:"sampleBlocker,omitempty"`
+	SampleError   string       `json:"sampleError,omitempty"`
 }
 
 // ownLevel is the level of the radio's own transmissions on the target scale
@@ -337,10 +353,10 @@ func ownLevel(raw []hatRaw) (db float64, n int, ok bool) {
 }
 
 // outSuggest is the outgoing level that brings an own level of ownDb to
-// HatDefaultRefDb: the difference rounded to 0.5 dB and limited to the range
+// HatCheckTargetDb: the difference rounded to 0.5 dB and limited to the range
 // of the setting.
 func outSuggest(ownDb float64) float64 {
-	return rf.ClampOutLevel(HatDefaultRefDb - ownDb)
+	return rf.ClampOutLevel(HatCheckTargetDb - ownDb)
 }
 
 // hatRaw is a judged transmission before it is compared with the target.
@@ -399,7 +415,7 @@ type hatMeter struct {
 	raw     []hatRaw  // oldest first, at most HatGapN (the history shows HatHistoryN)
 	refs    []float64 // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
-	par     LevelParams // the live settings: always the defaults
+	par     LevelParams // the live settings: the defaults with the configured target (setTarget)
 	lvlOn   bool        // the leveler is on
 	outDb   float64     // the outgoing level, dB (shown only)
 	memOn   bool        // the leveler remembers stations
@@ -659,10 +675,6 @@ func (m *hatMeter) setVocoder(s string) {
 
 // expire ends the calls that have gone quiet (their end was lost).
 func (m *hatMeter) expire(now time.Time) {
-	if m.e.hatOutStale(now) {
-		m.e.wg.Add(1)
-		go func() { defer m.e.wg.Done(); m.e.HatOutEnd(m.e.ctx) }()
-	}
 	for n, c := range m.calls {
 		if now.Sub(c.last) >= hatCallIdle {
 			m.finish(c, now)
@@ -774,6 +786,25 @@ func othersMedian(refs []float64) (float64, int) {
 func (m *hatMeter) setLeveler(on bool) {
 	m.mu.Lock()
 	m.lvlOn = on
+	m.mu.Unlock()
+}
+
+// setTarget sets the leveler's target loudness (dBov). It applies live: the
+// next poll of a call on the air asks for the correction toward the new
+// target (the follower moves there at its usual rate), and the next call's
+// limiter reference and start use it.
+//
+// The station memory needs no change: it keeps each station's estimated
+// absolute level (P.56, dBov), not the correction it was given, and the
+// correction is worked out from it with the target at the start of each call
+// (LevelParams.desired). A new target therefore moves every remembered
+// station by the same amount, as it moves stations heard for the first time,
+// and nothing is forgotten or relearned. Only the HatLevelMinDb..
+// HatLevelMaxDb limits and the boost floor can make a station's correction
+// move less than the target did.
+func (m *hatMeter) setTarget(db float64) {
+	m.mu.Lock()
+	m.par.TargetDb = db
 	m.mu.Unlock()
 }
 
@@ -1047,7 +1078,7 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 	e.sx.lastRx = &sum
 	e.mu.Unlock()
 	defer e.hub.publish(Event{Kind: EventLevel, At: now})
-	// The guided test of the outgoing level takes this call's level, as the
+	// The Talk step of the guided test takes this call's level, as the
 	// check measured it (before the outgoing level), whatever its length.
 	e.hatOutTake(sum.P56Db, c.acc.SpeechDuration(), false)
 	if c.acc.SpeechDuration() < HatMinSpeech || sum.P56Db <= audio.FloorDb {
@@ -1070,7 +1101,7 @@ func (m *hatMeter) finish(c *hatCall, now time.Time) {
 func (m *hatMeter) snapshot() HatLevel {
 	m.mu.Lock()
 	all, voc, refs, lvlOn := slices.Clone(m.raw), m.vocoder, slices.Clone(m.refs), m.lvlOn
-	outDb := m.outDb
+	outDb, lvlTarget := m.outDb, m.par.TargetDb
 	memOn, memN := m.memOn, m.mem.len()
 	var lerr *HatLevelError
 	if e := m.lastErr; e != nil && m.e.now().Sub(e.At) < hatErrorKeep {
@@ -1079,9 +1110,9 @@ func (m *hatMeter) snapshot() HatLevel {
 	}
 	m.mu.Unlock()
 	raw := all[max(0, len(all)-HatHistoryN):]
-	targetDb := HatDefaultRefDb
+	targetDb := HatCheckTargetDb // the check's own target, never the leveler's
 	othersDb, calls := othersMedian(refs)
-	h := HatLevel{TargetDb: targetDb, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, VocoderMissing: m.vocMissing.Load(), OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
+	h := HatLevel{TargetDb: targetDb, LevelerTargetDb: lvlTarget, OthersDb: othersDb, OthersCalls: calls, LevelerOn: lvlOn, VocoderMissing: m.vocMissing.Load(), OutLevelDb: outDb, MemoryOn: memOn, MemoryStations: memN,
 		OKDb: HatOKDb, MinSpeechSec: HatMinSpeech.Seconds(), LevelerError: lerr,
 		Vocoder: voc, History: make([]HatResult, 0, len(raw))}
 	verdicts := make([]string, 0, len(raw))
@@ -1103,8 +1134,9 @@ func (m *hatMeter) snapshot() HatLevel {
 
 // ---- Engine ----
 
-// HatTuneMessage is why the guided test does not run on a hat.
-const HatTuneMessage = "The guided test records from a sound card, and a hat has none. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
+// HatTuneMessage is why the guided test does not run on a YSF or NXDN
+// hat: its sample is a DMR call.
+const HatTuneMessage = "The guided test plays its sample as a DMR call, so it needs a DMR hat. Use the radio level check instead: key up and talk, and the node tells you whether to change your radio's mic gain."
 
 // initHatMeter links the meter to the RF endpoint. Called from New.
 func (e *Engine) initHatMeter() {
@@ -1117,6 +1149,7 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl.lvlOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerOn
 	e.hatLvl.memOn = e.cfg.Station.Radio.MMDVM.Resolved().LevelerMemoryOn
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
+	e.hatLvl.par.TargetDb = float64(e.cfg.Station.Radio.MMDVM.Resolved().LevelerTargetDb)
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
@@ -1148,14 +1181,14 @@ func (e *Engine) startHatMeter() {
 // hatOffsetLocked is the makeup gain (dB, 0 to rf.MaxHatOffsetDb) of a DMR
 // radio on a hat for the Bridge: the vocoder path's RX target (the AGC target
 // the node levels to, -25 by default) minus the fixed target of the check
-// (HatDefaultRefDb), so a radio at the target reaches the mode at the RX
+// (HatCheckTargetDb), so a radio at the target reaches the mode at the RX
 // target and the mode's audio reaches the radio at the target. 0 without a
 // hat level check. Called with mu.
 func (e *Engine) hatOffsetLocked() float64 {
 	if e.hatLvl == nil {
 		return 0
 	}
-	return hatOffset(e.cfg.Station.Advanced.LevelsFor(PathVocoder, "").RxTargetDb, HatDefaultRefDb)
+	return hatOffset(e.cfg.Station.Advanced.LevelsFor(PathVocoder, "").RxTargetDb, HatCheckTargetDb)
 }
 
 // hatOffset is target minus ref (dB), clamped to 0..rf.MaxHatOffsetDb.
@@ -1206,7 +1239,15 @@ func (e *Engine) HatForget() *HatLevel {
 		return nil
 	}
 	e.hatLvl.forget()
-	return e.HatLevelNow()
+	return e.HatLevelFull()
+}
+
+// HatLevelFull is HatLevelNow with the Play sample state, which reads the RF
+// endpoint (GET /api/radio/input). Called without mu.
+func (e *Engine) HatLevelFull() *HatLevel {
+	h := e.HatLevelNow()
+	e.hatSampleState(h)
+	return h
 }
 
 // HatLevelNow is the level check's state, nil when the node has no DMR, YSF or NXDN hat.

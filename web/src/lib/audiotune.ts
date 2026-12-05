@@ -1,11 +1,12 @@
 // The guided audio test on the Audio tab. Pure functions, tested in audiotune.test.ts.
 // The node runs the test (internal/native/node/audiotune.go); this file turns its status into plain words and decides what to show.
-import type { TunePath, TuneRow, TuneSettings, TuneStatus, TuneTake } from './types';
+import { outResultLine } from './hatlevel.ts';
+import type { HatTuneSettings, TunePath, TuneRow, TuneSettings, TuneStatus, TuneTake } from './types';
 
 /** The five steps of the card: 0 set the volume, 1 listen to the reference clip, 2 talk, 3 results, 4 summary. */
 export const TUNE_STEPS = ['Set volume', 'Listen', 'Talk', 'Results', 'Summary'] as const;
 
-/** The step a status belongs to (the volume step, 0, is shown before the test starts). */
+/** The step a status belongs to (the volume step, 0, is shown before the test starts). A sound chip and a hat have the same steps. */
 export function stepOf(st: TuneStatus | null | undefined): number {
   switch (st?.state) {
     case 'reference': return 1;
@@ -101,8 +102,65 @@ export function rowDetail(row: TuneRow): string {
 /** The label of a row's Play button, and the one while it plays. */
 export const playLabel = (row: Pick<TuneRow, 'codec'>, playing: string | undefined): string => (playing === row.codec ? 'Stop' : 'Play');
 
+/** The first step's text: what the test does, then the volume. */
+export function introText(hat: boolean): [string, string] {
+  return hat
+    ? ['This takes a few minutes. The node plays a sample voice on your radio as a DMR call and you say how loud it sounds, then you talk a few times, and the node sets the leveler\'s target loudness, the Radio volume and your outgoing level.',
+      'First, turn your radio\'s volume to about half. While the sample plays, network calls on that slot are held back. When you talk, the node is on the Parrot, so nothing you say is passed on to a network.']
+    : ['This takes a few minutes. You listen to a sample voice, then talk twice, and the node sets your levels.',
+      'First, turn your handheld\'s volume to about half. While the test runs, nothing you say is passed on to a network.'];
+}
+
+/** The note when the last answer could not move the setting ('' otherwise). */
+export function edgeText(st: Pick<TuneStatus, 'refEdge'>): string {
+  if (st.refEdge === 'loudest') return 'This is as loud as the node makes it. Turn up your radio\'s own volume a little.';
+  if (st.refEdge === 'quietest') return 'This is as quiet as the node makes it. Turn down your radio\'s own volume a little.';
+  return '';
+}
+
+/** The Results step of a hat: the level the takes came to and the outgoing level the test would set, then the node's advice. */
+export function hatOutLines(st: Pick<TuneStatus, 'hatOut' | 'hatCurrent'>): string[] {
+  const r = st.hatOut;
+  if (!r) return [];
+  const out = [outResultLine(r)];
+  const cur = st.hatCurrent?.outLevelDb ?? 0;
+  out.push(r.suggestDb === cur ? `Outgoing level: stays ${dbText(cur)}` : `Outgoing level: ${dbText(cur)} to ${dbText(r.suggestDb)}`);
+  return out;
+}
+
+/** What the hat's sample plays at now: "Target loudness -35 dBov, Radio volume 0 dB". */
+export function hatTrialText(s: HatTuneSettings | undefined): string {
+  if (!s) return '';
+  return `Target loudness ${s.levelerTargetDb} dBov, Radio volume ${dbText(s.voiceLevelDb)}`;
+}
+
+/** The hat settings that change, one per line: "Target loudness: -38 dBov to -35 dBov". Unchanged ones are left out. */
+export function hatChangeLines(cur: HatTuneSettings | undefined, sug: HatTuneSettings | undefined): string[] {
+  if (!cur || !sug) return [];
+  const out: string[] = [];
+  if (cur.levelerTargetDb !== sug.levelerTargetDb) out.push(`Target loudness: ${cur.levelerTargetDb} dBov to ${sug.levelerTargetDb} dBov`);
+  if (cur.voiceLevelDb !== sug.voiceLevelDb) out.push(`Radio volume: ${dbText(cur.voiceLevelDb)} to ${dbText(sug.voiceLevelDb)}`);
+  if ((cur.outLevelDb ?? 0) !== (sug.outLevelDb ?? 0)) out.push(`Outgoing level: ${dbText(cur.outLevelDb ?? 0)} to ${dbText(sug.outLevelDb ?? 0)}`);
+  return out;
+}
+
+/** The lines of the summary for either kind. */
+export const summaryLines = (st: TuneStatus): string[] =>
+  st.hat ? hatChangeLines(st.hatCurrent, st.hatSuggested) : changeLines(st.current, st.suggested, st.clearsRxOverride, st.clearsTxOverride);
+
+/** The line after Apply (or Undo). */
+export function appliedText(st: Pick<TuneStatus, 'hat' | 'undone' | 'parrot'>): string {
+  if (st.undone) return 'Your earlier levels are back.';
+  if (!st.hat) return 'Applied. The new levels are used from the next transmission.';
+  return `Applied. The new levels are used from the next call.${st.parrot ? ' Talk on the Parrot to hear your new outgoing level, then press Done to go back to your mode.' : ''}`;
+}
+
 /** The explanation of the listen step. */
 export function referenceHelp(st: TuneStatus): string {
+  if (st.hat) {
+    const h = 'Keep your radio\'s volume at half. Play the sample and say how loud it sounds. Too loud or too quiet changes the level a step and plays it again, until it sounds comfortable.';
+    return st.refAnswers > 0 && st.refNextStepDb > 0 ? `${h} The next change will be about ${st.refNextStepDb} dB.` : h;
+  }
   const base = 'Keep your radio\'s volume at half. Play a clip and say how loud it sounds: one answer covers all the clips. Too loud or too quiet changes the level a step; play it again until it sounds comfortable.';
   return st.refAnswers > 0 && st.refNextStepDb > 0 ? `${base} The next change will be about ${st.refNextStepDb} dB.` : base;
 }

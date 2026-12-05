@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.2.1] - 2026-12-05
+
+### Added
+- A Target loudness setting for the hat leveler (`levelerTargetDb` in the MMDVM settings, -44 to -30 dBov in 1 dB steps, -38 by default and left out at the default). It is the level the leveler brings every network call to, and it applies live, from the next call. A higher target means more boost and harder limiting. The station memory keeps levels, not corrections, so a new target applies to every remembered station at once. The radio level check still judges your own transmissions against its fixed -38 dBov.
+- Play sample next to the Target loudness slider: the guided test's sample voice, sent to your radio as a DMR call through the hat at the current target and Radio volume (`POST` and `DELETE /api/radio/hat/sample`). It is disabled, with the reason, when the software vocoder is missing, transmit is not allowed or the slot is busy.
+- A guided test for a DMR radio on an MMDVM hat, with the same steps as the sound chip's: Set volume, Listen, Talk, Results and Summary. In Listen you play the sample and answer Too quiet, Comfortable or Too loud until it is comfortable (Too quiet raises the target loudness up to -30 dBov; Too loud lowers it to -38 dBov, then lowers the Radio volume; network calls are held back while the sample plays). In Talk you talk three times on the Parrot and the node measures your radio. Results show your level, the Outgoing level the test would set and, when you are more than 6 dB off, advice to change the mic gain, with Talk again. Apply saves the target loudness, the Radio volume and the outgoing level in one write, and one Undo puts all three back. YSF, NXDN and P25 hats are blocked for now.
+
+### Changed
+- The Audio page looks and works the same for a sound chip and a hat: the guided test comes first for both, with the same steps, answers, summary and wording, the sliders and switches are the same controls, and Level details in Advanced describes the hat leveler too.
+- The Radio level check card says "Check target" for its fixed -38 dBov, so it is not mistaken for the leveler's Target loudness.
+- The MANUAL explains how to use your own recording as the listening sample.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added
@@ -16,7 +28,7 @@ Release notes are taken from the section of the tag being released
 - A per-codec level correction (`advanced.levelTrimDb`, -6 to +6 dB for AMBE, IMBE, Codec 2, GSM and u-law) that makes up for what each codec does to the level. The guided test sets it.
 - Last transmission says "You went out at -25 dB" (the level after the AGC, `p56OutDb`); the technical line ("Into the node: X dBov · Sent to the network: Y dBov") is under Details.
 - Settings > Audio Tuning, a page being tried out, with one manual level control per direction ("Your radio on the network" and "Network on your radio", -6 to +6 dB in half-dB steps). It shows a live level bar while you transmit, warns when you are linked, and "Use per-mode levels" explains what replaces your Audio tab target and can be undone. The Audio tab is unchanged.
-- An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount, with a short guided test (talk three times on the Parrot) that sets it.
+- An outgoing level on the hat card shifts your own DMR, YSF and NXDN transmissions by a fixed amount. The guided test (Talk and Results) sets it; the slider stays for manual changes.
 - The hat leveler logs one line per call: `hat leveler` with `slot`, `mode`, `caller`, `start`, `heldMs`, `startDb`, `avgGainDb`, `minGainDb`, `maxGainDb`, `limitedMs`, `limitMaxDb`, `callDbov`, `outDbov` and `input`.
 - Audio Tuning shows "Your levels now" in plain words, per direction and grouped like the results (AMBE modes, P25, M17, EchoLink, AllStarLink): the target, your change, the fix for the network and the total, with the date the guided test was last applied (`advanced.levelTunedAt`).
 - "Reset to defaults" on Audio Tuning clears your changes, the fixes and the test date in one save, after a confirmation, and offers Undo. Fixed levels set on the Audio tab are kept.

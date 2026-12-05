@@ -3,7 +3,7 @@
   // pinned favorites, schedules and one Last heard list across all modes.
   import { api } from '../lib/api';
   import { app, clock, refreshNode } from '../lib/store.svelte';
-import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '../lib/tuning';
+import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
   import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
@@ -126,7 +126,7 @@ import { TUNE_HREF, TUNE_RUNNING_TEXT, showTuneBanner, showTuneRunning } from '.
     {#if tuneRunning}
       <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm" aria-label="Guided audio test" role="status" data-testid="tune-running">
         <SlidersHorizontal size={15} class="shrink-0 text-warn" aria-hidden="true" />
-        <p class="min-w-0 flex-1 basis-48">{TUNE_RUNNING_TEXT}</p>
+        <p class="min-w-0 flex-1 basis-48">{tuneRunningText(node.radio)}</p>
         <div class="flex shrink-0 items-center gap-2">
           <a class="btn btn-sm" href={TUNE_HREF} data-testid="tune-running-open">Open</a>
           <button type="button" class="btn btn-primary btn-sm" disabled={!!busy} data-testid="tune-running-cancel" onclick={cancelTune}>{busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>

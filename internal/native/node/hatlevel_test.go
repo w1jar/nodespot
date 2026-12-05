@@ -245,7 +245,7 @@ func TestHatMeasureHot(t *testing.T) {
 		t.Errorf("status lastRx %+v", st.Radio.LastRx)
 	}
 	h := e.HatLevelNow()
-	if h.TargetDb != HatDefaultRefDb || h.OthersDb != 0 || h.OthersCalls != 0 || h.LevelerOn || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
+	if h.TargetDb != HatCheckTargetDb || h.OthersDb != 0 || h.OthersCalls != 0 || h.LevelerOn || h.OKDb != 3 || h.MinSpeechSec != 2 || h.Vocoder != "ok" {
 		t.Errorf("hat %+v", h)
 	}
 	res := h.History[0]
@@ -299,7 +299,7 @@ func TestHatShortCall(t *testing.T) {
 	}
 }
 
-// The target is fixed at HatDefaultRefDb: the median of other stations (and
+// The target is fixed at HatCheckTargetDb: the median of other stations (and
 // the Audio tab's target) is shown for comparison and judges nothing, even
 // with hot radios in it.
 func TestHatFixedTarget(t *testing.T) {

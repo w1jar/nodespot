@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNE_STEPS, referenceHelp, blockerText, changeLines, offMicNote, rowDetail, speechSoFar, takeTitle, dbText, endedText, modesText, needsPolling, playLabel, pollMs, rowText, running, stepOf, takeLine, takesHint, takesOf, talkHeadline } from './audiotune.ts';
+import { TUNE_STEPS, referenceHelp, blockerText, changeLines, offMicNote, rowDetail, speechSoFar, takeTitle, dbText, endedText, modesText, needsPolling, playLabel, pollMs, rowText, running, stepOf, takeLine, takesHint, takesOf, talkHeadline, introText, edgeText, hatTrialText, hatChangeLines, summaryLines, hatOutLines, appliedText } from './audiotune.ts';
 import type { TuneRow, TuneStatus } from './types.ts';
 
 const st = (o: Partial<TuneStatus> = {}): TuneStatus => ({ state: 'taking', take: 1, takesNeeded: 2, recording: false, speechSec: 0, minSpeechSec: 2, takes: [], inDb: 0, inPeakDb: 0, refAgc: true, refAnswers: 0, refComfortable: false, refNextStepDb: 3, ...o });
@@ -114,4 +114,36 @@ test('ended and blocked texts', () => {
   assert.equal(endedText(st({ state: 'results' })), '');
   assert.equal(blockerText(st({ blocker: { code: 'linked', message: 'Disconnect first.' } })), 'Disconnect first.');
   assert.equal(blockerText(null), '');
+});
+
+test('the guided test of a hat: steps, words and the summary', () => {
+  assert.equal(stepOf(st({ hat: true, state: 'idle' })), 0);
+  assert.equal(stepOf(st({ hat: true, state: 'reference' })), 1);
+  assert.equal(stepOf(st({ hat: true, state: 'taking' })), 2);
+  assert.equal(stepOf(st({ hat: true, state: 'results' })), 3);
+  assert.equal(stepOf(st({ hat: true, state: 'summary' })), 4);
+  assert.equal(stepOf(st({ hat: true, state: 'applied' })), 4);
+  assert.match(introText(true)[0], /DMR call/); assert.match(introText(true)[1], /held back/);
+  assert.match(introText(false)[0], /talk twice/);
+  assert.equal(edgeText({}), '');
+  assert.match(edgeText({ refEdge: 'loudest' }), /Turn up your radio/);
+  assert.match(edgeText({ refEdge: 'quietest' }), /Turn down your radio/);
+  assert.equal(hatTrialText(undefined), '');
+  assert.equal(hatTrialText({ levelerTargetDb: -35, voiceLevelDb: 0, outLevelDb: 0 }), 'Target loudness -35 dBov, Radio volume 0 dB');
+  const cur = { levelerTargetDb: -38, voiceLevelDb: 0, outLevelDb: 0 };
+  assert.deepEqual(hatChangeLines(cur, { ...cur, levelerTargetDb: -35 }), ['Target loudness: -38 dBov to -35 dBov']);
+  assert.deepEqual(hatChangeLines(cur, { ...cur, voiceLevelDb: -4 }), ['Radio volume: 0 dB to -4 dB']);
+  assert.deepEqual(hatChangeLines(cur, { ...cur, outLevelDb: 4.5 }), ['Outgoing level: 0 dB to +4.5 dB']);
+  assert.deepEqual(hatChangeLines(cur, cur), []);
+  assert.deepEqual(hatChangeLines(undefined, cur), []);
+  assert.deepEqual(summaryLines(st({ hat: true, state: 'summary', hatCurrent: cur, hatSuggested: { ...cur, levelerTargetDb: -32, outLevelDb: 3 } })), ['Target loudness: -38 dBov to -32 dBov', 'Outgoing level: 0 dB to +3 dB']);
+  const hatOut = { diffDb: 4.4, levelDb: -42.4, targetDb: -38, suggestDb: 4.5, tooFar: false, message: 'ok' };
+  assert.deepEqual(hatOutLines({ hatOut, hatCurrent: cur }), ['You: -42 dBov \u00b7 Target -38', 'Outgoing level: 0 dB to +4.5 dB']);
+  assert.deepEqual(hatOutLines({ hatOut: { ...hatOut, suggestDb: 0 }, hatCurrent: cur }), ['You: -42 dBov \u00b7 Target -38', 'Outgoing level: stays 0 dB']);
+  assert.deepEqual(hatOutLines({}), []);
+  assert.match(appliedText({ hat: true }), /next call/);
+  assert.match(appliedText({ hat: true, parrot: true }), /Parrot/);
+  assert.match(appliedText({}), /next transmission/);
+  assert.equal(appliedText({ hat: true, undone: true }), 'Your earlier levels are back.');
+  assert.match(referenceHelp(st({ hat: true, state: 'reference', refAnswers: 1, refNextStepDb: 1 })), /about 1 dB/);
 });

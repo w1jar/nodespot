@@ -1,15 +1,33 @@
 // The radio level check for a DMR radio on a hat: wording and small helpers. The node measures and judges (internal/native/node/hatlevel.go);
 // the words live here. Pure functions, tested in hatlevel.test.ts.
-import { outLevelLabel } from './mmdvm.ts';
-import type { HatLevel, HatLevelError, HatOutResult, HatOutTune, HatResult, RxSummary } from './types';
+import type { HatLevel, HatLevelError, HatOutResult, HatResult, RxSummary } from './types';
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
-export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the fixed target, not against them. On BrandMeister, TGIF, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the check's fixed target (-38 dBov), not against them; it does not follow the leveler's target loudness. On BrandMeister, TGIF, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
 export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF, DMR+, YSF and NXDN. On the hat it follows each call's level from its decoded audio and moves the volume gradually toward the same point; a single loud word is pulled down on its own; the silence before the first word is dropped, so your radio keys on the first word; new stations are held until about a second of their speech is decoded; known stations start at their remembered level at once. It cuts by up to 24 dB and raises by at most 6 dB. AllStar, EchoLink, P25 and M17 calls are leveled by the bridge's own automatic gain instead. The echo talkgroup, parrots and your own calls are skipped.";
 /** Under the leveler switch when the node has no software vocoder: the leveler is off. */
 export const HAT_LEVELER_NO_VOCODER = 'Needs the software vocoder.';
+/** The leveler's target loudness (mmdvm.levelerTargetDb): how loud incoming network calls are made. Not the check's target. */
+export const HAT_TARGET_LABEL = 'Target loudness';
+export const HAT_TARGET_HELP = 'Louder makes the radio louder, but loud stations get limited harder.';
+/** Under the target slider when the leveler is on but cannot level. */
+export const HAT_TARGET_LEVELER_OFF = 'Turn the leveler on to set it.';
+/** Why the target slider is disabled ('' when it is not): no vocoder, or the leveler off. */
+export function targetDisabledReason(hat: Pick<HatLevel, 'levelerOn' | 'vocoderMissing'>): string {
+  if (hat.vocoderMissing) return HAT_LEVELER_NO_VOCODER;
+  return hat.levelerOn ? '' : HAT_TARGET_LEVELER_OFF;
+}
+/** The target loudness now (-38 on an older node that does not send it). */
+export const levelerTargetOf = (hat: Pick<HatLevel, 'levelerTargetDb'> | undefined): number => Math.round(hat?.levelerTargetDb ?? -38);
+export const HAT_SAMPLE_LABEL = 'Play sample';
+export const HAT_SAMPLE_HELP = 'Sends the sample voice of the guided test to your radio as a DMR call, at this target loudness and the Radio volume.';
+/** Why Play sample is disabled ('' when it can play): the node's reason (no vocoder, transmit not allowed, the slot busy). */
+export function sampleDisabledReason(hat: Pick<HatLevel, 'sampleBlocker' | 'samplePlaying'> | undefined): string {
+  if (!hat || hat.samplePlaying) return '';
+  return hat.sampleBlocker?.message ?? '';
+}
 export const HAT_MEMORY_LABEL = "Remember each station's level";
 export const HAT_MEMORY_HELP = 'A station heard before is leveled from its first frame, and holds that level for the call. What it keeps is the level measured from the decoded audio. It is kept in memory only (up to 500 stations) and forgotten at a restart.';
 export const HAT_OUT_LABEL = 'Outgoing level';
@@ -34,8 +52,8 @@ export function adviceText(r: Pick<HatResult, 'verdict' | 'deltaDb'>): string {
   return "Your radio's level is good.";
 }
 
-/** "Target: -38 dBov". */
-export function targetText(hat: Pick<HatLevel, 'targetDb'>): string { return `Target: ${Math.round(hat.targetDb)} dBov`; }
+/** "Check target: -38 dBov": the check's fixed target for your own transmissions (never the leveler's target loudness). */
+export function targetText(hat: Pick<HatLevel, 'targetDb'>): string { return `Check target: ${Math.round(hat.targetDb)} dBov`; }
 
 /** "Other stations: median -30 dBov (for comparison)", or "" before any call of another station. */
 export function otherText(hat: Pick<HatLevel, 'othersDb' | 'othersCalls'>): string {
@@ -83,35 +101,9 @@ export function ownText(hat: Pick<HatLevel, 'ownDb'>): string {
   return `Your own calls: ${Math.round(v)} dBov on the target scale, before the outgoing level.`;
 }
 
-// ---- The guided test of the outgoing level ("Set my outgoing level"). The node runs it (internal/native/node/hatouttune.go); the words are here.
-
-export const OUT_TUNE_BUTTON = 'Set my outgoing level';
-export const OUT_TUNE_INTRO = "The node switches to the Parrot, which plays back what you say, so nobody on a network hears the test. Key up and talk three times, about 5 seconds each, in your normal voice. Then it works out how much to raise or lower your outgoing level, and puts your mode back when you finish.";
-export const OUT_TUNE_TALK = 'Talk for about 5 seconds in your normal voice.';
-export const OUT_TUNE_STEPS = ['Start', 'Talk', 'Result', 'Done'] as const;
-
-/** Which step of OUT_TUNE_STEPS the test is on (0 when it is not running). */
-export function outTuneStep(st: Pick<HatOutTune, 'state'> | null | undefined): number {
-  switch (st?.state) {
-    case 'running': return 1;
-    case 'result': return 2;
-    case 'done': return 3;
-    default: return 0;
-  }
-}
-
-/** "Take 2 of 3": the take the node waits for, out of the usable takes it wants now. */
-export function outTakeTitle(st: Pick<HatOutTune, 'usable' | 'needed'>): string { return `Take ${Math.min(st.usable + 1, st.needed)} of ${st.needed}`; }
+// ---- The Results step of the hat's guided test: the Talk takes measured by the node (internal/native/node/hatouttune.go); the words are here.
 
 /** "You: -42 dBov \u00b7 Target -38" for the result. */
-export function outResultLine(r: Pick<HatOutResult, 'levelDb'>, st: Pick<HatOutTune, 'targetDb'>): string {
-  return `You: ${Math.round(r.levelDb)} dBov \u00b7 Target ${Math.round(st.targetDb)}`;
+export function outResultLine(r: Pick<HatOutResult, 'levelDb' | 'targetDb'>): string {
+  return `You: ${Math.round(r.levelDb)} dBov \u00b7 Target ${Math.round(r.targetDb)}`;
 }
-
-/** "Apply +4.5 dB" (the clamped value is what the node saves), "Apply 0 dB" at 0. */
-export function outApplyText(r: Pick<HatOutResult, 'suggestDb'>): string {
-  return r.suggestDb ? `Apply ${outLevelLabel(r.suggestDb)}` : 'Apply 0 dB';
-}
-
-/** "Outgoing level set to +4.5 dB." (or "Outgoing level set to 0 dB."). */
-export function outAppliedText(db: number): string { return `Outgoing level set to ${db ? outLevelLabel(db) : '0 dB'}.`; }

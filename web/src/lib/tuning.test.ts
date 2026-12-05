@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNE_HREF,TUNE_RUNNING_TEXT, showTuneBanner, tuneLeaveRequest, showTuneRunning, wantsAutosetFocus } from './tuning.ts';
+import { TUNE_HREF,TUNE_RUNNING_TEXT, TUNE_RUNNING_HAT_TEXT, tuneRunningText, showTuneBanner, tuneLeaveRequest, showTuneRunning, wantsAutosetFocus } from './tuning.ts';
 
 const node = (o: { running?: boolean; present?: boolean; needsTuning?: boolean | undefined } = {}) => ({
   running: o.running ?? true,
@@ -36,6 +36,9 @@ test('the running notice shows only while the node says a test runs', () => {
   assert.equal(showTuneRunning({ running: false, radio: { tuneRunning: true } }), false);
   assert.equal(showTuneRunning(null), false);
   assert.equal(TUNE_RUNNING_TEXT, 'Guided audio test running: transmissions are not passed on');
+  assert.equal(tuneRunningText({}), TUNE_RUNNING_TEXT);
+  assert.equal(tuneRunningText({ hatMode: 'dmr' }), TUNE_RUNNING_HAT_TEXT);
+  assert.match(TUNE_RUNNING_HAT_TEXT, /held back while the sample plays/);
 });
 
 test('leaving the page cancels the test with a keepalive DELETE that carries the header and the cookie', () => {
