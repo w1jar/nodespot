@@ -16,6 +16,7 @@ func mmdvmNodeConfig() *node.Config {
 }
 
 func TestModemStatusAndReset(t *testing.T) {
+	t.Parallel()
 	m := &nodetest.DemoModem{}
 	e := newEnv(t, opts{modem: m, nodeCfg: mmdvmNodeConfig()})
 	var mi node.ModemInfo
@@ -41,6 +42,7 @@ func TestModemStatusAndReset(t *testing.T) {
 
 // Without the mmdvm preset there is no modem to reset.
 func TestModemNone(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var mi node.ModemInfo
 	if c := e.do("admin", "GET", "/api/radio/modem", nil, &mi); c != 200 || mi.Configured || mi.Running {
@@ -52,6 +54,7 @@ func TestModemNone(t *testing.T) {
 }
 
 func TestRFPrepareRoutes(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var res helper.RFPrepareResult

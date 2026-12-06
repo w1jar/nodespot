@@ -308,6 +308,7 @@ func (e *env) termSessions() int {
 }
 
 func TestTerminalDefaultOffAndRequiresLogin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newTermSys()})
 	var st struct {
 		Enabled, Available bool
@@ -337,6 +338,7 @@ func TestTerminalDefaultOffAndRequiresLogin(t *testing.T) {
 }
 
 func TestTerminalNoHelperSupport(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newFakeSys()}) // no OpenTerminal
 	e.termOn()
 	if c, code := e.errCode("admin", "POST", "/api/system/terminal/ticket", nil); c != 503 || code != "system_unavailable" {
@@ -349,6 +351,7 @@ func TestTerminalNoHelperSupport(t *testing.T) {
 }
 
 func TestTerminalTicketNeedsCSRFHeader(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newTermSys()})
 	e.termOn()
 	c, _, _ := e.raw("POST", "/api/system/terminal/ticket", nil, e.ck["admin"], map[string]string{"X-nodespot": ""})
@@ -358,6 +361,7 @@ func TestTerminalTicketNeedsCSRFHeader(t *testing.T) {
 }
 
 func TestTerminalRelayEndToEnd(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -412,6 +416,7 @@ func TestTerminalRelayEndToEnd(t *testing.T) {
 }
 
 func TestTerminalExplicitEndOverWebSocket(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -441,6 +446,7 @@ func TestTerminalExplicitEndOverWebSocket(t *testing.T) {
 }
 
 func TestTerminalReattach(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -491,6 +497,7 @@ func TestTerminalReattach(t *testing.T) {
 }
 
 func TestTerminalSessionLimitCountsDetached(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -523,6 +530,7 @@ func TestTerminalSessionLimitCountsDetached(t *testing.T) {
 }
 
 func TestTerminalAdminEndsAttachedAndRefusals(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -555,6 +563,7 @@ func TestTerminalAdminEndsAttachedAndRefusals(t *testing.T) {
 // Sessions that ended on their own while detached are audited once, from the
 // helper's records.
 func TestTerminalReconcileAuditsHostEnds(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	fs.ended = []helper.TerminalEnded{
 		{ID: "00000000000000aa", Owner: 1, Started: 100, Ended: 400, Reason: helper.EndGrace, Detached: true, LinuxUser: "alice"},
@@ -588,6 +597,7 @@ func TestTerminalReconcileAuditsHostEnds(t *testing.T) {
 }
 
 func TestTerminalTicketRules(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -621,6 +631,7 @@ func TestTerminalTicketRules(t *testing.T) {
 }
 
 func TestTerminalOriginChecked(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs, dev: true})
 	e.termOn()
@@ -641,6 +652,7 @@ func TestTerminalOriginChecked(t *testing.T) {
 }
 
 func TestTerminalSessionLimit(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -667,6 +679,7 @@ func TestTerminalSessionLimit(t *testing.T) {
 }
 
 func TestTerminalDisableEndsSessions(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
@@ -695,6 +708,7 @@ func TestTerminalDisableEndsSessions(t *testing.T) {
 }
 
 func TestTerminalIdleTimeout(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var mu sync.Mutex
@@ -733,9 +747,11 @@ func TestTerminalIdleTimeout(t *testing.T) {
 }
 
 func TestTerminalLoginSessionEnds(t *testing.T) {
+	t.Parallel()
 	fs := newTermSys()
 	e := newEnv(t, opts{sysHost: fs})
 	e.termOn()
+	e.srv.SetTerminalWatch(20*time.Millisecond, 50*time.Millisecond) // 1 s and 5 s by default
 	c, _, err := e.dialWS("admin", "?ticket="+e.ticket("admin"), "")
 	if err != nil {
 		t.Fatal(err)
@@ -753,6 +769,7 @@ func TestTerminalLoginSessionEnds(t *testing.T) {
 }
 
 func TestTerminalCSPAllowsWebSocket(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	_, _, h := e.raw("GET", "/api/health", nil, "", nil)
 	csp := h.Get("Content-Security-Policy")

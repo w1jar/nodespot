@@ -129,6 +129,7 @@ func waitOS(t *testing.T, e *env, pred func(osInfoResp) bool) osInfoResp {
 }
 
 func TestOSCheckApplyRebootAudit(t *testing.T) {
+	t.Parallel()
 	fo := &fakeOS{st: sampleOS()}
 	e := osEnv(t, fo)
 	var in osInfoResp
@@ -184,6 +185,7 @@ func TestOSCheckApplyRebootAudit(t *testing.T) {
 }
 
 func TestOSCheckErrors(t *testing.T) {
+	t.Parallel()
 	fo := &fakeOS{st: sampleOS(), checkErr: helper.ErrAptBusy}
 	e := osEnv(t, fo)
 	if c := e.do("admin", "POST", "/api/updates/os/check", nil, nil); c != 202 {
@@ -196,6 +198,7 @@ func TestOSCheckErrors(t *testing.T) {
 }
 
 func TestPowerUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "POST", "/api/system/reboot", nil, 503, "updates_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/system/restart-nodespot", nil, 503, "updates_unavailable")
@@ -203,6 +206,7 @@ func TestPowerUnavailable(t *testing.T) {
 }
 
 func TestSSEUpdatesBadge(t *testing.T) {
+	t.Parallel()
 	fo := &fakeOS{st: sampleOS()}
 	e, om := osEnvOM(t, fo)
 	// the check result is in place before the streams open

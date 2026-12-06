@@ -247,7 +247,7 @@ func TestDiagBundleToolsMissing(t *testing.T) {
 
 func TestDiagBundleSizeCapAndTruncation(t *testing.T) {
 	fx := newDiagFixture(t)
-	big := strings.Repeat("2026-11-20T12:00:00+0000 node2001 nodespot-node[1]: a long log line to fill the cap\n", 10000) // ~720 KiB
+	big := strings.Repeat("2026-11-20T12:00:00+0000 node2001 nodespot-node[1]: a long log line to fill the cap\n", 4000) // ~288 KB, just over the 256 KiB cap
 	fx.f.rules["journalctl"] = resp{out: big}
 	delete(fx.f.rules, "journalctl -u nodespot-node")
 	names, files := collect(t, fx, DiagRequest{})
@@ -268,8 +268,8 @@ func TestDiagBundleSizeCapAndTruncation(t *testing.T) {
 
 	// Total cap: many big journals; the rest is skipped and listed.
 	b := &diagBuilder{dir: t.TempDir(), now: time.Now()}
-	chunk := strings.Repeat(strings.Repeat("x", 199)+"\n", 1200) // 240 KB
-	b.total = DiagMaxTotal - 1000                                // nearly full
+	chunk := strings.Repeat(strings.Repeat("x", 199)+"\n", 10) // 2 KB: more than the 1000 left
+	b.total = DiagMaxTotal - 1000                              // nearly full
 	b.add("journal/small.txt", "d", "tiny\n", 0, diagMaxFile)
 	b.add("journal/big.txt", "d", chunk, 0, diagMaxFile)
 	b.add("journal/after.txt", "d", chunk, 0, diagMaxFile)

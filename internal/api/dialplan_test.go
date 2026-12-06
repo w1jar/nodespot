@@ -11,6 +11,7 @@ import (
 // The dial plan over the API: defaults, a saved change that comes back, field
 // errors on a bad plan (400, nothing saved), and admin only.
 func TestDialPlanAPI(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Station.DMRID = 1234567
 	cfg.Station.Radio = node.RadioConfig{Preset: "mmdvm", MMDVM: &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
@@ -60,6 +61,7 @@ func TestDialPlanAPI(t *testing.T) {
 // A sound-chip node (no MMDVM hat) has a dial plan too: it reads and saves
 // without any DMR data, and a plan that is fine for DTMF validates.
 func TestDialPlanAPISoundChip(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{nodeCfg: testNodeConfig()})
 	var info node.DialPlanInfo
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {

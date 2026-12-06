@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { autoOnlyTgs, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
+import { autoOnlyTgs, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -274,5 +274,30 @@ describe('staticsAnalogWarning', () => {
     assert.equal(staticsAnalogWarning(bm, subs, true), ANALOG_STATICS_WARNING);
     assert.equal(staticsAnalogWarning(bm, null, true), '');
     assert.equal(staticsAnalogWarning({ name: 'tgif' }, subs, true), '');
+  });
+});
+
+describe('compactBadge and targetParts', () => {
+  it('shortens the countdown', () => {
+    assert.equal(compactBadge('Dynamic, drops in 14 min'), 'Dynamic · 14 min');
+    assert.equal(compactBadge('Dynamic, may have dropped'), 'Dynamic · may have dropped');
+    assert.equal(compactBadge('Dynamic'), 'Dynamic');
+    assert.equal(compactBadge('Auto-static'), 'Auto-static');
+  });
+  it('splits a tuned talkgroup into head, name and badge', () => {
+    const t = { id: '91' };
+    const line = slotLine({ slot: 0, statics: [93], tuned: t, state: 'connected' });
+    const p = targetParts(t, { line, detail: 'Dynamic, drops in 14 min', label: 'Worldwide' });
+    assert.deepEqual(p, { head: 'TG 91', name: 'Worldwide', badge: 'Dynamic · 14 min', others: 'Static TG 93' });
+  });
+  it('tells Static and Auto-static', () => {
+    const t = { id: '91' };
+    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' }) }).badge, 'Static');
+    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], auto: [91], tuned: t, state: 'connected' }), auto: [91] }).badge, 'Auto-static');
+  });
+  it('keeps the id of other modes and never repeats it as the name', () => {
+    assert.deepEqual(targetParts({ id: 'US-KCWide', name: '32453' }, {}), { head: 'US-KCWide', name: '32453', badge: '', others: '' });
+    assert.equal(targetParts({ id: 'YSF-TEST', name: 'YSF-TEST' }, { label: 'YSF-TEST' }).name, '');
+    assert.equal(targetParts({ id: '5', incoming: true, name: 'N0CALL' }, {}).head, 'Incoming from node 5 (N0CALL)');
   });
 });

@@ -397,7 +397,7 @@ With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has
 - **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
 - **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
 
-In Duplex the **Dashboard** shows the same two cards as Split (the **Modes** page shows them in Split only), one for each timeslot (stacked on a phone), and both name the one mode and its state. Each card shows its own slot: its talkgroup (for example "TG 91 Static" or "Not connected"), its own talker, a Disconnect button that drops only that slot, and the favorites stored on that slot. There is no mode picker in Duplex: you change or stop the mode on the **Modes** page, and with no mode running the cards say "No mode" and link to it. A mode that uses only one slot, such as YSF, shows "YSF uses TS2" on the card of the other slot, which has no talker and no favorites.
+In Duplex the **Dashboard** shows the same two cards as Split (the **Modes** page shows them in Split only), one for each timeslot (stacked on a phone), and both name the one mode and its state. Each card shows its own slot: a small colored dot for the mode state (green connected, amber connecting, gray otherwise; hover it for the text), the talkgroup with its name and a badge (for example "TG 91 Worldwide" with "Static", or "Dynamic · 14 min"; or "Not connected"), its own talker (or "Nobody is talking" and the last call heard on the slot), an X button that disconnects only that slot (tooltip "Disconnect TG 91"), and the favorites stored on that slot, with the one that is linked now highlighted. There is no mode picker in Duplex: you change or stop the mode on the **Modes** page, and with no mode running the cards say "No mode" and link to it. A mode that uses only one slot, such as YSF, shows "YSF uses TS2" on the card of the other slot, which has no talker and no favorites.
 
 When the node finds a hat with one radio chip, the choice starts on **Simplex** (unless you saved another one), and **Duplex** and **Split** are greyed out with the note "This hat has one radio chip: simplex only."
 
@@ -407,7 +407,7 @@ Switching disconnects every mode, so Save asks you to confirm. Then pick the mod
 
 In Split:
 
-- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and a Disconnect button.
+- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and, for a dynamic talkgroup, a Disconnect (X) button. The mode name on each card is a dropdown that changes the mode of that slot.
 - Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
 - A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Make active** on the Modes page ask the same way.
 - **Last heard** shows the network of each call.

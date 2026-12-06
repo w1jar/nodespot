@@ -117,6 +117,7 @@ func (e *bkEnv) backupBytes(role string) []byte {
 }
 
 func TestBackupAuthMatrix(t *testing.T) {
+	t.Parallel()
 	e := newBk(t, opts{}, "1.0.0", true)
 	for _, c := range []struct{ m, p string }{
 		{"GET", "/api/backup/info"}, {"POST", "/api/backup"}, {"POST", "/api/restore/upload"},
@@ -146,6 +147,7 @@ func TestBackupAuthMatrix(t *testing.T) {
 }
 
 func TestBackupRoundTripDemo(t *testing.T) {
+	t.Parallel()
 	e := newBk(t, opts{}, "1.0.0", true)
 	arc := e.backupBytes("admin")
 
@@ -253,6 +255,7 @@ func TestBackupRoundTripDemo(t *testing.T) {
 }
 
 func TestRestoreResultThirtyMinuteRule(t *testing.T) {
+	t.Parallel()
 	e := newBk(t, opts{}, "1.0.0", true)
 	old := map[string]any{"at": time.Now().Add(-31 * time.Minute).UTC(), "backupCreated": time.Now().UTC(), "steps": []any{},
 		"health": map[string]any{"ok": true, "pending": false, "checks": []any{}}, "checklist": []any{}}
@@ -275,6 +278,7 @@ func TestRestoreResultThirtyMinuteRule(t *testing.T) {
 }
 
 func TestRestoreSetupCodePath(t *testing.T) {
+	t.Parallel()
 	// a source node makes the backup
 	src := newBk(t, opts{}, "1.0.0", true)
 	arc := src.backupBytes("admin")
@@ -316,6 +320,7 @@ func TestRestoreSetupCodePath(t *testing.T) {
 }
 
 func TestRestoreTooLargeAndTooNew(t *testing.T) {
+	t.Parallel()
 	newer := newBk(t, opts{}, "9.0.0", true)
 	arc := newer.backupBytes("admin")
 
@@ -352,6 +357,7 @@ func (v *archRunner) Run(ctx context.Context, argv ...string) (string, int, erro
 }
 
 func TestRestoreVersionWarnings(t *testing.T) {
+	t.Parallel()
 	src := newBk(t, opts{}, "1.0.0", true)
 	arc := src.backupBytes("admin")
 	e := newBk(t, opts{}, "1.0.0", true)

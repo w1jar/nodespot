@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -262,4 +262,12 @@ test('duplex: halves link by the call, the last call or the active mode, as befo
   assert.equal(halfLink(h[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
   assert.equal(halfLink(h[1], null, 'bm').href, '#/modes?mode=bm&slot=2');
   assert.equal(halfLink(slotHalves(null)[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
+});
+
+test('the last call of a slot, for the slot card', () => {
+  const end = '2026-11-21T10:00:04Z', now = Date.parse(end) + 180e3;
+  const h = slotHalves({ current: null as never, recent: [{ ...base, slot: 1, active: false, end }] });
+  assert.equal(slotLastText(h[0], now), 'last N0CALL 3 min ago');
+  assert.equal(slotLastText(h[1], now), '');
+  assert.equal(slotLastText(undefined, now), '');
 });

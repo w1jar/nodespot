@@ -172,6 +172,32 @@ export function slotLine(i: SlotLineIn): SlotLine {
   return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
 }
 
+/** The pieces of a slot card's target line. `head` is "TG 91" (or the target id), `name` the favorite or network name, `badge` the state ("Dynamic · 14 min"), `others` the other statics. */
+export interface TargetParts { head: string; name: string; badge: string; others: string }
+
+/** The compact badge of a keepText value: "Dynamic, drops in 14 min" is "Dynamic · 14 min", "Dynamic, may have dropped" is "Dynamic · may have dropped". */
+export function compactBadge(keep: string): string {
+  return keep.replace(/^Dynamic, drops in (\d+) min$/, 'Dynamic · $1 min').replace(/^Dynamic, /, 'Dynamic · ');
+}
+
+/**
+ * What a tuned slot says on its card, split into parts. `name` is the label of a matching favorite, else the name the target carries (never the id itself).
+ * With a slot line of kind "tuned" the head is "TG 91", the badge is Static, Auto-static or the Dynamic countdown of `detail`, and the other statics follow in `others`;
+ * without one (other modes) the head is the target id and there is no badge. An incoming link keeps its whole text as the head.
+ */
+export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?: string; auto?: readonly number[]; label?: string }): TargetParts {
+  if (!t) return { head: '', name: '', badge: '', others: '' };
+  if (t.incoming) return { head: targetText(t), name: '', badge: '', others: '' };
+  const own = t.name && t.name !== t.id ? t.name : '';
+  const label = o.label && o.label !== t.id ? o.label : '';
+  const g = rowGroup(t), ln = o.line;
+  if (ln?.kind === 'tuned' && g) {
+    const badge = ln.tunedStatic ? ((o.auto ?? []).includes(g) ? 'Auto-static' : 'Static') : compactBadge(keepText(o.detail, false));
+    return { head: `TG ${g}`, name: label || own, badge, others: ln.text.split(' · ').slice(1).join(' · ') };
+  }
+  return { head: t.id, name: label || own, badge: '', others: '' };
+}
+
 // ---- The action button of a list row.
 
 /** What a row's button does: Connect, Disconnect (a linked dynamic or auto-static row), or no button (a static row, or an auto-static one not linked). */

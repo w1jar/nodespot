@@ -541,6 +541,7 @@ func TestIDTiming(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
 			g := newRig(t, idConfig())
 			g.sel(mode.BM, nil)
 			bm := g.fake(mode.BM)
@@ -634,6 +635,7 @@ func TestTailIDKeepsCarrier(t *testing.T) {
 }
 
 func TestIDNeverDuringLocalTransmission(t *testing.T) {
+	t.Parallel()
 	g := newRig(t, idConfig())
 	g.sel(mode.BM, nil)
 	bm := g.fake(mode.BM)

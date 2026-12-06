@@ -398,38 +398,122 @@ func TestBMKeyUpReread(t *testing.T) {
 	}
 }
 
-// A tune to a talkgroup (another one, or one after not being connected)
-// schedules one profile re-read 20 s later, like a key-up; a burst of tunes
-// shares it, and the login's own baseline does not.
+// A tune to a talkgroup (another one, or one after not being connected) is
+// read at once past the 60 s cache, on a duplex hat, a simplex hat and Split
+// alike; a newer tune replaces the follow-up.
 func TestBMTuneReread(t *testing.T) {
-	r := newExpRig(t, true, 2, "")
+	for _, duplex := range []bool{true, false} {
+		r := newExpRig(t, duplex, 2, "")
+		if !duplex {
+			r = newExpRig(t, false, 0, "")
+		}
+		var k bmKeeper
+		r.step(&k) // login; the baseline
+		r.advance(5 * time.Second)
+		base := r.fetches()
+		r.step(&k)
+		if r.fetches() != base {
+			t.Fatalf("duplex %v: fetched without a tune: %d, want %d", duplex, r.fetches(), base)
+		}
+		slot := 2
+		if !duplex {
+			slot = 0
+		}
+		// A tune 5 s after the last fetch: the cache is fresh, yet it is read.
+		r.fake.set(dv.Expiry{TG: 92, Slot: slot, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+		r.step(&k)
+		if r.fetches() != base+1 {
+			t.Fatalf("duplex %v: fetches %d, want %d", duplex, r.fetches(), base+1)
+		}
+		// The cache serves /api/bm from that read.
+		if st := r.e.BMCard(context.Background()); st.FetchedAt != r.now {
+			t.Fatalf("duplex %v: card not refreshed: %v", duplex, st.FetchedAt)
+		}
+		if r.fetches() != base+1 {
+			t.Fatalf("duplex %v: the card fetched again", duplex)
+		}
+		// A newer tune replaces the follow-up: its 2 minutes count from there.
+		r.advance(5 * time.Second)
+		r.fake.set(dv.Expiry{TG: 93, Slot: slot, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+		r.step(&k)
+		if r.fetches() != base+2 {
+			t.Fatalf("duplex %v: second tune: fetches %d, want %d", duplex, r.fetches(), base+2)
+		}
+		if f := k.follow[slot]; f == nil || f.tg != 93 {
+			t.Fatalf("duplex %v: follow-up %+v", duplex, f)
+		}
+	}
+}
+
+const tuneListed = `{"autoStatic":{"talkgroup":3100,"repeaterid":316442901},"dynamicSubscriptions":[{"talkgroup":3100,"repeaterid":316442901,"slot":0,"timeout":1796534011}]}`
+
+// The follow-up reads every 10 s until the profile lists the talkgroup, then
+// stops; a key-up still schedules its own re-read.
+func TestBMTuneFollowStops(t *testing.T) {
+	r := newExpRig(t, false, 0, "")
 	var k bmKeeper
-	r.step(&k) // login fetch; the baseline
-	r.advance(2 * time.Minute)
-	base := r.fetches()
-	r.step(&k)
-	if r.fetches() != base {
-		t.Fatalf("fetched without a tune: %d, want %d", r.fetches(), base)
-	}
-	// A tune to another talkgroup, and another a moment later.
-	r.fake.set(dv.Expiry{TG: 92, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
-	r.step(&k)
-	r.advance(5 * time.Second)
-	r.fake.set(dv.Expiry{TG: 93, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
-	r.step(&k)
-	r.advance(10 * time.Second)
-	r.step(&k)
-	if r.fetches() != base {
-		t.Fatalf("fetched early: %d, want %d", r.fetches(), base)
-	}
-	r.advance(10 * time.Second)
-	r.step(&k)
-	if r.fetches() != base+1 {
-		t.Fatalf("fetches %d, want %d", r.fetches(), base+1)
-	}
+	r.step(&k) // login
 	r.advance(time.Minute)
+	base := r.fetches()
+	r.fake.set(dv.Expiry{TG: 3100, Slot: 0, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
 	r.step(&k)
 	if r.fetches() != base+1 {
-		t.Fatalf("re-read again without a tune: %d", r.fetches())
+		t.Fatalf("no immediate read: %d", r.fetches()-base)
+	}
+	r.advance(9 * time.Second)
+	r.step(&k)
+	if r.fetches() != base+1 {
+		t.Fatalf("followed up early: %d", r.fetches()-base)
+	}
+	r.advance(time.Second)
+	r.step(&k)
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if r.fetches() != base+3 {
+		t.Fatalf("follow-ups %d, want 2 more", r.fetches()-base-1)
+	}
+	r.setProfile(tuneListed, false)
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if r.fetches() != base+4 {
+		t.Fatalf("fetches %d", r.fetches()-base)
+	}
+	for i := 0; i < 6; i++ {
+		r.advance(10 * time.Second)
+		r.step(&k)
+	}
+	if r.fetches() != base+4 {
+		t.Fatalf("kept reading after the talkgroup was listed: %d", r.fetches()-base)
+	}
+	if len(k.follow) != 0 {
+		t.Fatalf("follow-up left: %+v", k.follow)
+	}
+}
+
+// With the talkgroup never listed the follow-ups stop after two minutes.
+func TestBMTuneFollowCap(t *testing.T) {
+	r := newExpRig(t, false, 0, "")
+	var k bmKeeper
+	r.step(&k)
+	r.advance(time.Minute)
+	base := r.fetches()
+	r.fake.set(dv.Expiry{TG: 3100, Slot: 0, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	r.step(&k)
+	for i := 0; i < 11; i++ {
+		r.advance(10 * time.Second)
+		r.step(&k)
+	}
+	if got := r.fetches() - base; got != 12 {
+		t.Fatalf("reads in the first 110 s: %d, want 12", got)
+	}
+	r.advance(10 * time.Second) // 2 minutes
+	r.step(&k)
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if got := r.fetches() - base; got != 12 {
+		t.Fatalf("read after the cap: %d", got)
+	}
+	if len(k.follow) != 0 {
+		t.Fatalf("follow-up left: %+v", k.follow)
 	}
 }

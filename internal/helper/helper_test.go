@@ -560,6 +560,7 @@ func TestServerPeerCheck(t *testing.T) {
 }
 
 func TestIdleExit(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	ln, err := ListenUnix(filepath.Join(dir, "s"))
 	if err != nil {
@@ -611,6 +612,7 @@ func TestListenerFromSystemdNotActivated(t *testing.T) {
 // keeps polling it. A request in flight when the helper is told to stop must
 // still be answered, not dropped ("unexpected end of JSON input").
 func TestShutdownFinishesRequestsInFlight(t *testing.T) {
+	t.Parallel()
 	started := make(chan struct{}, 1)
 	f := &fakeRunner{rules: upgradableRules()}
 	f.hook = func(cmd string) {

@@ -22,7 +22,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - Split timeslots: the BrandMeister profile is now read in the background on a login and every 5 minutes, as in Duplex, so the status line and the badge on the Modes page show BrandMeister's facts (for example "Auto-static") instead of the key-up guess ("Dynamic, drops in 15 min").
-- BrandMeister: the profile is now read again about 20 seconds after a tune (Connect, a favorite, a schedule, Reconnect), as after an RF key-up, in Duplex and Split. The status line and the Modes badge now show "Auto-static" a little after the tune instead of "Dynamic, drops in 15 min" until the 5 minute read.
+- BrandMeister: on a tune (Connect, a favorite, a schedule, Reconnect) the node now reads the profile at once, past the 1 minute cache, and again every 10 seconds until BrandMeister lists the talkgroup (static, dynamic, timed or auto-static), for at most 2 minutes, on a simplex hat, Split and duplex alike. BrandMeister can take a minute to list it. The read also refreshes the Talkgroups card, and the Modes page reads it as soon as the status line changes, so the status line and the badge show "Auto-static" as soon as it is known instead of "Dynamic, drops in 15 min" until the 5 minute read. An RF key-up still schedules one read about 20 seconds later.
 - A Play sample you stopped no longer goes out after you press Stop.
 - The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
 - The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.

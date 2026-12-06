@@ -43,3 +43,8 @@ export function keepText(detail: string | undefined, pinned: boolean): string {
   if (d.includes('may have dropped') || d.includes('dropped;')) return 'Dynamic, may have dropped';
   return 'Dynamic';
 }
+
+/** What of the status details tells the node has new profile facts: the details with the countdown ("in 12 min") left out, so only a real change ("(auto-static)" arriving, a talkgroup dropped, a new talkgroup) differs. */
+export function bmDetailKey(details: (string | undefined)[]): string {
+  return details.map((d) => (d ?? '').replace(/\d+ min/g, 'N min')).join('|');
+}

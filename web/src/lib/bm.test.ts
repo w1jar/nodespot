@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { keepText, rowGroup, parseGroup, slotsOf } from './bm.ts';
+import { bmDetailKey, keepText, rowGroup, parseGroup, slotsOf } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -65,5 +65,13 @@ describe('keepText', () => {
     expect(keepText('', false)).toBe('Dynamic');
     expect(keepText('TG 91 · TS1', false)).toBe('Dynamic');
     expect(keepText('TG 91 · TS1 (static in SelfCare)', false)).toBe('Dynamic');
+  });
+});
+
+describe('bmDetailKey', () => {
+  it('ignores the countdown but sees the facts arrive', () => {
+    expect(bmDetailKey(['TG 3100 (dynamic, drops in 15 min unless you key up)'])).toBe(bmDetailKey(['TG 3100 (dynamic, drops in 14 min unless you key up)']));
+    expect(bmDetailKey(['TG 3100 (dynamic, drops in 15 min)'])).not.toBe(bmDetailKey(['TG 3100 (auto-static)']));
+    expect(bmDetailKey([undefined, 'TG 91'])).toBe('|TG 91');
   });
 });

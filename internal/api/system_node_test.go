@@ -8,6 +8,7 @@ import (
 )
 
 func TestNodeServiceGet(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newFakeSys()})
 	var got struct {
 		Available bool
@@ -22,6 +23,7 @@ func TestNodeServiceGet(t *testing.T) {
 }
 
 func TestNodeServiceRestart(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name     string
 		err      error
@@ -54,6 +56,7 @@ func TestNodeServiceRestart(t *testing.T) {
 }
 
 func TestNodeServiceUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/system/node-service", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/system/node-service/restart", nil, 503, "system_unavailable")

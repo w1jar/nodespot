@@ -59,6 +59,7 @@ func (f *fakeSys) Network(context.Context) (helper.NetStatus, error) {
 }
 
 func TestSystemRequireLogin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newFakeSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/host"}, {"PUT", "/api/system/host"}, {"GET", "/api/system/timezones"}, {"POST", "/api/system/poweroff"},
@@ -69,6 +70,7 @@ func TestSystemRequireLogin(t *testing.T) {
 }
 
 func TestSystemUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/system/host", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "GET", "/api/system/network", nil, 503, "system_unavailable")
@@ -76,6 +78,7 @@ func TestSystemUnavailable(t *testing.T) {
 }
 
 func TestSystemHostPut(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var st helper.HostStatus
@@ -120,6 +123,7 @@ func TestSystemHostPut(t *testing.T) {
 }
 
 func TestSystemPoweroff(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	if c := e.do("admin", "POST", "/api/system/poweroff", nil, nil); c != 202 {
@@ -134,6 +138,7 @@ func TestSystemPoweroff(t *testing.T) {
 }
 
 func TestSystemLogsServicesNetwork(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	for _, q := range []string{"unit=sshd", "unit=asterisk%3Bls", "unit=asterisk&since=forever", "unit=asterisk&lines=abc", "unit=--help"} {
@@ -165,6 +170,7 @@ func TestSystemLogsServicesNetwork(t *testing.T) {
 }
 
 func TestAuditEndpoint(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	for i := 1; i <= 7; i++ {
 		who := "admin"

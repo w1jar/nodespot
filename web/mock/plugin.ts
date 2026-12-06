@@ -414,7 +414,7 @@ const nodeJSON = () => ({
 });
 function slotStatus(n: number) {
   const x = sp[n], d = defOf(x.mode)!;
-  return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), since,
+  return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), ...(x.target && x.mode === 'bm' ? { detail: 'Dynamic, drops in 14 min' } : {}), since,
     ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}) };
 }
 function modeStatus(name: string) {

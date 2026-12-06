@@ -19,7 +19,7 @@
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
-  import { parseGroup, slotsOf } from '../lib/bm';
+  import { bmDetailKey, parseGroup, slotsOf } from '../lib/bm';
   import { AUTO_STATIC_TIP, autoOnlyTgs, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
@@ -187,6 +187,14 @@
     if (!bmTrack) return;
     bmKey.version; // the key was saved or removed in the settings
     return trackBM();
+  });
+  // The node reads the BrandMeister profile right after a tune and then every few seconds until it lists the talkgroup, and refreshes its cache; the
+  // status detail changes when those facts arrive ("(auto-static)"), so read the state then instead of waiting for the poll. It answers from the cache.
+  let bmDetailSeen: string | null = null;
+  $effect(() => {
+    const key = bmTrack ? bmDetailKey([st?.detail, ...(st?.slots?.map((x) => x.detail) ?? [])]) : null;
+    if (key !== null && bmDetailSeen !== null && key !== bmDetailSeen) void loadBM();
+    bmDetailSeen = key;
   });
   const bmSt = $derived(bmTrack ? bmShared.st : null);
   const statics = $derived(modeStatics(info, bmSt));

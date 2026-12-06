@@ -169,6 +169,11 @@ export function halfLink(h: SlotHalf, modeOn: string | null, active?: string): {
   return kind ? { href: modeHref(kind, h.slot), none: '' } : { href: '', none: `Nothing runs on TS${h.slot}.` };
 }
 
+/** The tail of a slot card's idle talker line: "last N1CALL 3 min ago" for the slot's last finished call, '' when none is known. */
+export function slotLastText(h: Pick<SlotHalf, 'last'> | undefined, now: number): string {
+  return h?.last ? `last ${who(h.last)} ${agoText(sinceSec(h.last, now))}` : '';
+}
+
 /** "Last: N0CALL · AllStar · 5 min ago". */
 export function idleLine(c: NowCall, now: number): string {
   return `Last: ${who(c)} · ${sourceShort(c)} · ${agoText(sinceSec(c, now))}`;

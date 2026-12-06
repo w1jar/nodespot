@@ -57,6 +57,7 @@ func (loudAMBE) Decode(_ context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.P
 // On a DMR hat GET /api/radio/input carries the radio's last transmission
 // (marked dmr) and the level check, and the status the trend.
 func TestRadioInputHat(t *testing.T) {
+	t.Parallel()
 	cfg := mmdvmNodeConfig()
 	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
 	r := &hatRF{}
@@ -142,6 +143,7 @@ func TestRadioInputHat(t *testing.T) {
 
 // Without a hat there is no level check in the answer.
 func TestRadioInputNoHat(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var m map[string]any
 	if c := e.do("admin", "GET", "/api/radio/input", nil, &m); c != 200 {
@@ -157,6 +159,7 @@ var _ node.RFLink = (*hatRF)(nil)
 // POST /api/radio/hat/leveler/forget needs a login and answers the level
 // check's state with the memory empty; GET shows the memory setting.
 func TestHatLevelerForget(t *testing.T) {
+	t.Parallel()
 	cfg := mmdvmNodeConfig()
 	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})
@@ -173,6 +176,7 @@ func TestHatLevelerForget(t *testing.T) {
 // The outgoing level test is part of the guided test now: its own routes are
 // gone, and the guided test's status says it is the hat's.
 func TestHatOutTuneRoutesGone(t *testing.T) {
+	t.Parallel()
 	cfg := mmdvmNodeConfig()
 	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})
@@ -196,6 +200,7 @@ func TestHatOutTuneRoutesGone(t *testing.T) {
 // POST and DELETE /api/radio/hat/sample need a login; a refusal is 409 with
 // the reason, and the level check carries why Play sample is disabled.
 func TestHatSampleRoutes(t *testing.T) {
+	t.Parallel()
 	cfg := mmdvmNodeConfig()
 	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 441000000}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, rf: &hatRF{}, ambe: loudAMBE{}})

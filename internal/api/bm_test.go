@@ -104,6 +104,7 @@ func bmEnv(t *testing.T) (*env, *fakeBM, *bmapi.Client) {
 }
 
 func TestBMCardReadOnlyWithoutKey(t *testing.T) {
+	t.Parallel()
 	e, f, _ := bmEnv(t)
 	var st node.BMState
 	if c := e.do("admin", "GET", "/api/bm", nil, &st); c != 200 {
@@ -127,6 +128,7 @@ func TestBMCardReadOnlyWithoutKey(t *testing.T) {
 }
 
 func TestBMCardCache(t *testing.T) {
+	t.Parallel()
 	e, f, _ := bmEnv(t)
 	var st node.BMState
 	for i := 0; i < 3; i++ {
@@ -167,6 +169,7 @@ func TestBMCardCache(t *testing.T) {
 }
 
 func TestBMCardMutations(t *testing.T) {
+	t.Parallel()
 	e, f, _ := bmEnv(t)
 	var st node.BMState
 	if c := e.do("admin", "PUT", "/api/bm/key", map[string]string{"key": bmFakeKey}, &st); c != 200 || !st.KeySet {
@@ -227,6 +230,7 @@ func TestBMCardMutations(t *testing.T) {
 }
 
 func TestBMCardValidation(t *testing.T) {
+	t.Parallel()
 	e, f, _ := bmEnv(t)
 	var st node.BMState
 	e.do("admin", "PUT", "/api/bm/key", map[string]string{"key": bmFakeKey}, &st)
@@ -261,6 +265,7 @@ func TestBMCardValidation(t *testing.T) {
 
 // A request cannot name another device; the card is for the mode's own one.
 func TestBMCardNeedsHomebrew(t *testing.T) {
+	t.Parallel()
 	e, _, _ := bmEnv(t)
 	cfg := testNodeConfig() // no hat: Rewind
 	e.stopNode()
@@ -274,6 +279,7 @@ func TestBMCardNeedsHomebrew(t *testing.T) {
 
 // The API key is stored on the node and is in no answer of the API.
 func TestBMKeyNeverReturned(t *testing.T) {
+	t.Parallel()
 	e, _, cl := bmEnv(t)
 	_ = cl
 	var st node.BMState

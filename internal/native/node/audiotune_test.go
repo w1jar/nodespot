@@ -154,6 +154,7 @@ func (v *lossyAMBE) Decode(_ context.Context, _ [vocoder.AMBEBytes]byte) ([vocod
 }
 
 func TestMeasureRows(t *testing.T) {
+	t.Parallel()
 	adv := Advanced{RadioAGC: bp(true), RxGainDB: 0}
 	take := speechFrames(8*time.Second, 400) // quiet: the AGC has work to do
 	rows := measureRows(context.Background(), take, tuneMeasureCfg{Adv: adv, AMBE: &lossyAMBE{db: -4}})
@@ -194,6 +195,7 @@ func TestMeasureRows(t *testing.T) {
 }
 
 func TestMeasureRowsUseTheLevelOffsetNotTheAudioTabOverride(t *testing.T) {
+	t.Parallel()
 	take := speechFrames(6*time.Second, 3000)
 	adv := Advanced{RadioAGC: bp(true), RxLevelDB: 2, RxAGCTarget: -10, LevelTrimDB: map[string]float64{CodecULaw: 5}}
 	for _, r := range measureRows(context.Background(), take, tuneMeasureCfg{Adv: adv, AMBE: &lossyAMBE{}}) {
@@ -204,6 +206,7 @@ func TestMeasureRowsUseTheLevelOffsetNotTheAudioTabOverride(t *testing.T) {
 }
 
 func TestMeasureRowsNoVocoder(t *testing.T) {
+	t.Parallel()
 	take := speechFrames(6*time.Second, 3000)
 	rows := measureRows(context.Background(), take, tuneMeasureCfg{Adv: Advanced{RadioAGC: bp(true)}, AMBE: &lossyAMBE{fail: true}})
 	for _, r := range rows {
@@ -221,6 +224,7 @@ func TestMeasureRowsNoVocoder(t *testing.T) {
 }
 
 func TestMeasureRowsAGCOff(t *testing.T) {
+	t.Parallel()
 	take := speechFrames(6*time.Second, 3000)
 	rows := measureRows(context.Background(), take, tuneMeasureCfg{Adv: Advanced{RadioAGC: bp(false)}, AMBE: &lossyAMBE{db: -3}})
 	for _, r := range rows {
@@ -231,6 +235,7 @@ func TestMeasureRowsAGCOff(t *testing.T) {
 }
 
 func TestMeasureRowsTrimClamped(t *testing.T) {
+	t.Parallel()
 	take := speechFrames(6*time.Second, 3000)
 	rows := measureRows(context.Background(), take, tuneMeasureCfg{Adv: Advanced{RadioAGC: bp(true)}, AMBE: &lossyAMBE{db: -12}})
 	if r := rows[0]; r.TrimDb != MaxTrimDb {
@@ -363,6 +368,7 @@ func TestTuneRefusedWithNoMode(t *testing.T) {
 }
 
 func TestTuneTakesNeedTwoUsableAndAreAveraged(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	if _, err := g.e.TuneStart(); err != nil {
 		t.Fatal(err)
@@ -422,6 +428,7 @@ func TestTuneTakesNeedTwoUsableAndAreAveraged(t *testing.T) {
 }
 
 func TestTuneTwoCloseTakesAreNotOffMic(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	g.tuneToTalk()
 	g.say(4*time.Second, 4000)
@@ -479,6 +486,7 @@ func TestTuneTakeIsCappedAndClippedRetried(t *testing.T) {
 }
 
 func TestTuneHearYourselfAndApply(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, func(c *Config) {
 		c.Station.Advanced.TxAGCTarget = -15 // an Audio tab target: Apply clears it
 		c.Station.Advanced.RxLevelDB = 1
@@ -571,6 +579,7 @@ func TestTuneHearYourselfAndApply(t *testing.T) {
 }
 
 func TestTuneApplyNeedsTheSummary(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	g.tuneToResults()
 	if _, err := g.e.TuneApply(); !errors.Is(err, ErrTuneStep) {
@@ -604,6 +613,7 @@ func (g *rig) playedLevel(act TuneAction) float64 {
 }
 
 func TestTuneListenComesFirstAndPlaysAtTheSuggestedLevel(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	if st, err := g.e.TuneStart(); err != nil || st.State != TuneReference || len(st.RefPaths) != len(tuneCodecs) {
 		t.Fatalf("start: %+v %v", st, err)
@@ -643,6 +653,7 @@ func TestTuneListenComesFirstAndPlaysAtTheSuggestedLevel(t *testing.T) {
 }
 
 func TestTuneResultsPlayUsesTheListenLevelNotTheSavedOne(t *testing.T) {
+	t.Parallel()
 	// The saved txLevelDb is 0 and an Audio tab target is set: Play must
 	// follow what Apply will leave (the Listen choice, no Audio tab target).
 	g := guidedRig(t, func(c *Config) { c.Station.Advanced.TxAGCTarget = -10 })
@@ -659,6 +670,7 @@ func TestTuneResultsPlayUsesTheListenLevelNotTheSavedOne(t *testing.T) {
 }
 
 func TestTuneAbortsWhenLinkedMidSession(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	g.tuneToResults()
 	if _, err := g.e.TuneStep(TuneAction{Action: TuneActPlay, Codec: CodecULaw}); err != nil {
@@ -708,6 +720,7 @@ func TestTuneAbortsOnInboundCall(t *testing.T) {
 }
 
 func TestTuneCancel(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	g.tuneToResults()
 	g.e.TuneStep(TuneAction{Action: TuneActPlay, Codec: CodecULaw})
@@ -766,6 +779,7 @@ func TestTuneIdleLimitIsFiveMinutes(t *testing.T) {
 // What the radio hears is held back from the mode only while a take is waited
 // for or recorded, and while the test plays on the radio.
 func TestTuneForwardsToTheModeExceptWhileTakingOrPlaying(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, nil)
 	sent := func() int { return len(g.fake(mode.EchoTest).Sent()) }
 
@@ -844,6 +858,7 @@ func TestTuneTakesAreNotSentToTheModeAndAfterCancelTheyAre(t *testing.T) {
 }
 
 func TestTuneNoAGCSkipsListen(t *testing.T) {
+	t.Parallel()
 	g := guidedRig(t, func(c *Config) { c.Station.Advanced.ModeAGC = bp(false) })
 	st, err := g.e.TuneStart()
 	if err != nil || st.State != TuneTaking || st.RefAGC {
