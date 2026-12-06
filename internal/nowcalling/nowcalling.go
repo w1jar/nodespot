@@ -133,10 +133,11 @@ func isDigits(s string) bool {
 }
 
 // TalkStart reports that t started talking on mode m. A new talker
-// replaces the one shown (the older call is finished), except that a DMR
-// call on slot 1 or 2 replaces only a call of the same mode on the same slot
-// (or with no slot): calls on the two slots of a mode with a talkgroup per
-// slot go on at once.
+// replaces the one shown (the older call is finished), except that a call
+// on slot 1 or 2 replaces only a call on the same slot (or with no slot),
+// whatever its mode: calls on the two slots go on at once, whether one mode
+// has a talkgroup per slot (duplex) or each slot runs its own mode (Split
+// timeslots).
 func (t *Tracker) TalkStart(m string, tk mode.Talker) {
 	now := t.Now()
 	start := tk.Since
@@ -156,7 +157,7 @@ func (t *Tracker) TalkStart(m string, tk mode.Talker) {
 		}
 	}
 	t.finishLocked(now, func(o *Call) bool {
-		return o.Kind != m || c.Slot == 0 || o.Slot == 0 || o.Slot == c.Slot
+		return c.Slot == 0 || o.Slot == 0 || o.Slot == c.Slot
 	})
 	t.cur = append(t.cur, &c)
 	s := t.snapshotLocked()

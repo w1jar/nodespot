@@ -176,6 +176,40 @@ func TestTwoSlots(t *testing.T) {
 	}
 }
 
+// Split timeslots: each slot runs its own mode. A call starting on one slot
+// does not end the other slot's call, and ending one clears only its slot.
+func TestSplitSlotsDifferentModes(t *testing.T) {
+	tr, c, _ := newT()
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "91", Slot: 1})
+	c.add(time.Second)
+	tr.TalkStart(mode.AllStar, mode.Talker{Callsign: "50241", Slot: 2})
+	s := tr.Snapshot()
+	if len(s.Calls) != 2 || s.Calls[0].Kind != mode.BM || s.Calls[1].Kind != mode.AllStar {
+		t.Fatalf("both calls should be active: %+v", s)
+	}
+	c.add(time.Second)
+	tr.TalkEndSlot(mode.AllStar, 2)
+	s = tr.Snapshot()
+	if s.Current == nil || s.Current.Kind != mode.BM || !s.Current.Active || s.Current.Slot != 1 || len(s.Recent) != 1 || s.Recent[0].Kind != mode.AllStar {
+		t.Fatalf("TS1 must stay active after TS2 ends: %+v", s)
+	}
+	// And the other way round.
+	tr.TalkStart(mode.AllStar, mode.Talker{Callsign: "50241", Slot: 2})
+	c.add(time.Second)
+	tr.TalkEndSlot(mode.BM, 1)
+	s = tr.Snapshot()
+	if s.Current == nil || s.Current.Kind != mode.AllStar || s.Current.Slot != 2 || len(s.Calls) != 0 {
+		t.Fatalf("TS2 must stay active after TS1 ends: %+v", s)
+	}
+	// A new call on a slot replaces that slot's call only.
+	tr.TalkStart(mode.BM, mode.Talker{Callsign: "N2CALL", ID: 3456789, Target: "91", Slot: 1})
+	c.add(time.Second)
+	tr.TalkStart(mode.YSF, mode.Talker{Callsign: "N3CALL", Slot: 2})
+	if s = tr.Snapshot(); len(s.Calls) != 2 || s.Calls[0].Call != "N2CALL" || s.Calls[1].Call != "N3CALL" {
+		t.Fatalf("snapshot %+v", s)
+	}
+}
+
 // A call the node lists as heard after it played (or never keyed, "no
 // audio") goes into the recent list once, with its flag.
 func TestHeardAdds(t *testing.T) {

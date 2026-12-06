@@ -236,6 +236,16 @@ test('split: a call of any mode lands in its slot half', () => {
   assert.deepEqual(one.map((x) => x.call?.kind ?? null), [null, 'ysf']);
 });
 
+test('split: one call ends, the other slot stays lit', () => {
+  // The server now sends only the remaining call as current (no calls list); it must stay in its own half.
+  const ended: NowCall = { ...ysf2, active: false, end: '2026-11-21T10:01:00Z' };
+  const h = slotHalves({ current: bm1, recent: [ended] });
+  assert.equal(h[0].call?.kind, 'bm');
+  assert.equal(h[1].call, null);
+  assert.equal(h[1].last?.kind, 'ysf');
+  assert.equal(stripState({ current: bm1, recent: [ended] }).mode, 'talking');
+});
+
 test('split: the source names mode and network, the slot is the half', () => {
   assert.equal(sourceLabel(bm1, false), 'BrandMeister · TG 91');
   assert.equal(sourceLabel(ysf2, false), 'YSF · US-WolfDen');
