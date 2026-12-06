@@ -1,6 +1,6 @@
 # Plan: two networks on a DMR hat (split timeslots)
 
-Status: **design, not built.** Nothing here is in the code. The open questions at the end are for the owner.
+Status: **design, not built.** Nothing here is in the code. The owner has answered the earlier questions (section 2.5). A few points stay open in section 5.
 
 ## 1. Background
 
@@ -10,7 +10,7 @@ Today one mode owns the hat. On a duplex hat a DMR network gets both slots (see 
 
 ### 2.1 Two hat setups
 
-A setting on the hat chooses the setup. The wording is to be decided.
+A setting in Settings > Radio chooses the setup (see 2.5). The wording is to be decided.
 
 - **Duplex** (the default, and today's behavior). One mode runs on both slots and logs in as a duplex hotspot exactly as today. Nothing changes.
 - **Split.** TS1 runs one mode and TS2 runs another. Both are active at once. Each network sees a simplex hotspot (one frequency).
@@ -56,6 +56,47 @@ Ports:
 - The check runs at every start (when split is turned on and at boot), not only at install.
 - If no port is free, fall back to one shared copy and log a warning.
 - Nothing about this appears in the UI.
+
+### 2.5 Owner decisions
+
+Setup and networks:
+
+- **Where.** The Duplex/Split choice lives in Settings > Radio. Switching either way disconnects every mode. The user picks modes again.
+- **Same network twice: not allowed.** One slot, one mode. The two slots always run different modes. One DMR network on both slots is Duplex.
+- **Login IDs.** One login per network, with the station's DMR ID as today.
+- **Slot translation.** Always automatic. The network always sees TS2, the usual simplex hotspot convention. There is no per-network override. In Split, DMR is essentially simplex: everything goes to network TS2, and the UI shows whichever radio slot runs the mode.
+- **BrandMeister statics, expiry checks, profile reads.** The plan: the slot running BrandMeister uses the existing simplex logic (all on TS2 at the network side). To confirm while building.
+- **Leveler, memory, speech gate.** No changes. They already work per call and slot.
+- **Backup and restore.** A backup restores the setup it was taken with. Older backups have no split setting and load as Duplex.
+
+Dial plan, announcements, API and schedules:
+
+- **Dial plan.** A mode code changes only the slot it was dialed on. Allowed IDs are shared by both slots. Unlink and talk-through talkgroups: one value each, acting per slot.
+- **Announcements.** On the caller's slot. A schedule switch is announced on the slot it changes.
+- **API.** `slot` in `/api/select` and `/api/connect` has one meaning: the radio slot. In Duplex it picks the talkgroup slot. In Split it picks the slot and therefore its mode. No API change.
+- **Schedules.** A window names a slot. Old windows saved without a slot keep working in Duplex. In Split they apply to TS2. The user can edit them.
+
+Dashboard, Modes page and favorites (good for now, to refine when building):
+
+- Duplex keeps today's single card unchanged.
+- Split shows two separate cards, one per slot, headed TS1 and TS2. Each is like today's single-slot mode card.
+- Last heard and Now calling get a small network tag only in Split.
+- Favorites are stored per mode with a slot field (1 or 2, default 2), used only for a DMR mode on both slots.
+  - Each split card shows the favorites of the mode on that slot. A mode is never on both slots, so a favorite never shows on both cards.
+  - In Split the stored slot is ignored, because the mode has one slot. It is kept, so switching back to Duplex restores each favorite's TS1/TS2.
+  - Adding or editing a favorite on a split card doesn't show the slot field.
+  - No storage, API or backup change.
+- Tapping a favorite whose mode isn't running:
+  1. The mode is already on a slot: connect there.
+  2. A slot is empty: use it, no question.
+  3. Both slots are busy with other modes: ask once with a small picker, for example "Run YSF on: TS1 (now BrandMeister) / TS2 (now NXDN) / Cancel". Picking replaces that slot's mode. The other slot keeps running.
+  4. A slot with a call in progress is labeled so in the picker but can still be picked.
+- Only the UI asks. Dial plan mode codes and schedule windows already name their slot.
+- Favorites of modes not running stay where they are today (Modes page) and follow the tap rules.
+
+### 2.6 Later, not built now
+
+Every current DMR network takes a duplex login. A future network that doesn't could only run in Split, on one slot. That is a per-network "simplex only" case.
 
 ## 3. Rejected, with reasons
 
@@ -149,24 +190,15 @@ What uses the vocoder:
 
 The Pi 3B+ is the lowest board we test on. The measurement ran on a Pi 3B, which is slightly slower. Boards below the Pi 3B+ don't get the software vocoder anyway. The Pi Zero 2 W is expected to handle split mode but was not measured. We don't block it.
 
-## 5. Open questions (for the owner)
+## 5. Still open
 
-1. **Where the choice lives.** Settings > Radio or the Modes page? What happens to the active mode when switching (for example the old mode stays on TS2 and TS1 starts empty), and when switching back?
-2. **Same network on both slots.** For example two BrandMeister logins in split mode: refuse and point to Duplex?
-3. **Login IDs.** For two simultaneous logins, the station's DMR ID for both, or an ID suffix for one?
-4. **Slot translation.** Always automatic, or a per-network override for a master that wants TS1?
-5. **BrandMeister statics, expiry checks and profile reads.** Run once per slot's network using the existing simplex logic?
-6. **Dial plan.** A mode code keyed on a slot changes only that slot? The same allowed IDs for both slots? Unlink and talk-through talkgroups: one value each, acting per slot?
-7. **Announcements.** On the caller's slot? A schedule switch announced on the slot it changes?
-8. **Active mode per slot.** The remembered tune, Make active and Reconnect per slot. What does `slot` mean in `/api/select` and `/api/connect` (the talkgroup slot or the slot whose mode is meant)?
-9. **Schedules.** Does a window name a slot? What do old schedules do in split mode?
-10. **Dashboard and Modes page.** Two mode cards, or the existing two-half TS1/TS2 card with a mode name per half? A network tag in Last heard and Now calling?
-11. **Leveler, memory, speech gate.** Already per call and slot. Anything to change?
-12. **Backup, restore and config migration.** How is split mode stored? Older backups load as Duplex.
+1. **Simplex-only DMR network.** The per-network "simplex only" case from 2.6. Decide when such a network exists.
+2. **BrandMeister logic.** Confirm while building that the existing simplex logic (statics, expiry checks, profile reads) works for the slot running BrandMeister.
+3. **Split cards and favorites UI.** The design in 2.5 is good for now. Refine it when building.
 
 ## 6. Next steps
 
-After the owner answers section 5, split the work in this order:
+Section 5 can be settled during the build. Split the work in this order:
 
 1. The hat setting and the Duplex/Split storage, with migration.
 2. Two mode hosts on one modem with slot translation (test with fake modems and fake networks first).
