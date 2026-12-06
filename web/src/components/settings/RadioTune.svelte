@@ -168,6 +168,11 @@
       </div>
     {/if}
     {#if info.restartRequired}<p class="text-sm text-muted">The node restarts to use the saved interface settings.</p>{/if}
+    {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
+    <div class="flex flex-wrap gap-2">
+      <button class="btn btn-primary" type="button" disabled={busy} onclick={save} data-testid="iface-save">{busy ? 'Saving…' : 'Save'}</button>
+    </div>
+    <p class="text-xs text-muted">Saves this card and the Channel card together.</p>
   </section>
 {/if}
 
@@ -210,6 +215,7 @@
         <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         {#if sa818}<button class="btn" type="button" onclick={program} disabled={prog}>{prog ? 'Programming…' : 'Program the SA818'}</button>{/if}
       </div>
+      <p class="text-xs text-muted">Saves this card and the Interface card together.</p>
       {#if sa818}<p class="text-xs text-muted">{#if info?.sa818Device}SA818 serial port in use: <span data-testid="sa818-device">{portName(info.sa818Device)}</span>{iface?.sa818Port && !iface.sa818Port.startsWith('/dev/') ? ` (${portLabel(iface.sa818Port)})` : ''}.{:else if info?.sa818DeviceError}<span class="text-warn">SA818 serial port: {info.sa818DeviceError}.</span>{:else if st.radio.sa818Port}SA818 on <span class="font-mono">{portLabel(st.radio.sa818Port)}</span>.{:else}The node finds the SA818's serial port itself.{/if} Saving programs the radio when a module value changed.</p>{/if}
     </form>
   </section>
