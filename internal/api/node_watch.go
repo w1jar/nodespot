@@ -57,6 +57,10 @@ type Node interface {
 	BMAction(ctx context.Context, action string, slot, group int) (node.BMState, error)
 	BMKey(ctx context.Context, key string, clear bool) (node.BMState, error)
 	DMRStatic(ctx context.Context, action string, slot, group int) (node.DMRStatics, error)
+	DMRStaticOn(ctx context.Context, id, action string, slot, group int) (node.DMRStatics, error)
+	AddConnection(ctx context.Context, preset, name string) (mode.Connection, error)
+	RenameConnection(ctx context.Context, id, name string) (mode.Connection, error)
+	DeleteConnection(ctx context.Context, id string) error
 	DisplayStatus(ctx context.Context) (display.Status, error)
 	DisplayTest(ctx context.Context) (display.Status, error)
 	TestTone(ctx context.Context, seconds float64, stop bool) (node.Status, error)

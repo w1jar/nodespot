@@ -22,7 +22,7 @@ import (
 // heard list and the radio. Everything goes to the node's control socket;
 // the status is served from the copy node_watch.go keeps.
 
-var reModeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,23}$`)
+var reModeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_:-]{0,31}$`)
 
 func (s *Server) nodeRoutes() {
 	m := s.mux
@@ -58,6 +58,7 @@ func (s *Server) nodeRoutes() {
 	s.modemRoutes()
 	s.bmRoutes()
 	s.dmrRoutes()
+	s.connectionRoutes()
 	s.displayRoutes()
 	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(s.handleTuningDismiss))
 	m.HandleFunc("POST /api/radio/tone", s.authed(s.handleTestTone))

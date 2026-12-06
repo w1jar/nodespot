@@ -26,14 +26,21 @@ import (
 // DefaultConfigPath is where the daemon keeps its config.
 const DefaultConfigPath = "/etc/nodespot/node.json"
 
-// ConfigVersion is the version written to new files.
-const ConfigVersion = 1
+// ConfigVersion is the version written to new files. Version 2 added
+// Connections; an older build refuses such a file (back up before going
+// back), and Normalize turns a version 1 config into version 2 (see
+// migrateConnections).
+const ConfigVersion = 2
 
 // Config is the node config file: the station and each mode's settings.
 type Config struct {
 	Version int                      `json:"version"`
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
+	// Connections are the user-defined DMR+ connections, in display order.
+	// Each is a mode of its own whose settings are Modes[ID]; the first one
+	// of a node that ran before connections existed has the ID "dmr".
+	Connections []mode.Connection `json:"connections,omitempty"`
 	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
 	// that switch modes and the unlink talkgroup. Empty is the default plan.
 	// Saved unlink talkgroups of the older per-mode settings are moved here
@@ -573,6 +580,7 @@ func (r RadioConfig) SA818() (sa818.Settings, error) {
 
 // Normalize cleans up what the operator typed.
 func (c *Config) Normalize() {
+	c.migrateConnections()
 	if c.Version == 0 {
 		c.Version = ConfigVersion
 	}
@@ -618,6 +626,7 @@ func (c *Config) Normalize() {
 	// node-wide now: carried over once.
 	c.DialPlan.MigrateLegacy(c.Modes)
 	c.DialPlan = c.DialPlan.Compact()
+	c.syncConnectionCodes()
 }
 
 // Validate checks the config and reports every problem in plain words.
@@ -735,19 +744,20 @@ func (c *Config) Validate() error {
 	if a.TxOnDelayMS != nil && (*a.TxOnDelayMS < 0 || *a.TxOnDelayMS > MaxTxOnDelayMS) {
 		errs = append(errs, fmt.Errorf("audio: key-up delay must be 0 to %d ms", MaxTxOnDelayMS))
 	}
+	errs = append(errs, c.checkConnections()...)
 	if st.Active != nil {
-		if _, ok := mode.Lookup(st.Active.Mode); !ok {
+		if _, ok := c.Spec(st.Active.Mode); !ok {
 			errs = append(errs, fmt.Errorf("active mode %q is not a known mode", st.Active.Mode))
 		}
 	}
 	if a := st.ActiveTS1; a != nil {
-		if _, ok := mode.Lookup(a.Mode); !ok {
+		if _, ok := c.Spec(a.Mode); !ok {
 			errs = append(errs, fmt.Errorf("TS1 mode %q is not a known mode", a.Mode))
 		} else if st.Active != nil && st.Active.Mode == a.Mode {
 			errs = append(errs, fmt.Errorf("%s cannot run on both timeslots", a.Mode))
 		}
 	}
-	for _, e := range c.DialPlan.Validate() {
+	for _, e := range c.DialPlan.ValidateFor(c.Connections) {
 		errs = append(errs, fmt.Errorf("dial plan: %w", e))
 	}
 	names := make([]string, 0, len(c.Modes))
@@ -756,7 +766,7 @@ func (c *Config) Validate() error {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		sp, ok := mode.Lookup(n)
+		sp, ok := c.Spec(n)
 		if !ok {
 			errs = append(errs, fmt.Errorf("mode %q is not a known mode", n))
 			continue

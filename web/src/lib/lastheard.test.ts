@@ -8,6 +8,7 @@ const c = (o: Partial<NowCall> = {}): NowCall => ({ id: 'a', kind: 'allstar', ca
 
 test('targetCell formats by mode', () => {
   assert.equal(targetCell('bm', '91'), 'TG 91');
+  assert.equal(targetCell('dmr:k3x9a2', '91'), 'TG 91');
   assert.equal(targetCell('allstar', '1000'), 'Node 1000');
   assert.equal(targetCell('ysf', 'YSF-TEST'), 'YSF-TEST');
   assert.equal(targetCell('bm', undefined), '');

@@ -222,6 +222,9 @@ type Env struct {
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat
+	// Title is the name the operator gave a DMR+ connection, for the mode
+	// built from it (empty for any other mode, which has a fixed title).
+	Title string
 	// IsBMMaster tells whether a master address (host name or IP, as typed)
 	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
 	// master counts as BrandMeister.
@@ -572,7 +575,21 @@ func (sp Spec) Secrets(s Settings) []string {
 var (
 	regMu sync.RWMutex
 	reg   = map[string]Spec{}
+	fams  = map[string]Family{}
 )
+
+// Family is a mode kind with any number of user-defined instances (the DMR+
+// connections): it registers no Spec of its own, but builds one for each ID
+// of the family.
+type Family struct {
+	// Base is the mode ID of the first instance (DMR).
+	Base string
+	// Title is the title of the instance with the Base ID when no better
+	// one is given.
+	Title string
+	// Make builds the spec of instance id titled title.
+	Make func(id, title string) Spec
+}
 
 // Register adds a mode. Mode packages call it from init. It panics on a
 // duplicate or incomplete spec.
@@ -588,19 +605,60 @@ func Register(sp Spec) {
 	reg[sp.Name] = sp
 }
 
-// Lookup returns the spec of a registered mode.
+// RegisterFamily adds a mode family (see Family). It panics on a duplicate or
+// incomplete family.
+func RegisterFamily(f Family) {
+	if f.Base == "" || f.Make == nil {
+		panic("mode: RegisterFamily needs a Base and Make")
+	}
+	regMu.Lock()
+	defer regMu.Unlock()
+	if _, dup := fams[f.Base]; dup {
+		panic("mode: duplicate family " + f.Base)
+	}
+	fams[f.Base] = f
+}
+
+// Lookup returns the spec of a registered mode, or of a DMR+ connection ID
+// ("dmr" or "dmr:<slug>"). A connection's spec is titled by its ID ("DMR+" for
+// the first one), since the registry does not know the names the operator
+// gave: use LookupNamed where the name is at hand. The settings, checks and
+// secrets are the same for every connection.
 func Lookup(name string) (Spec, bool) {
+	return LookupNamed(name, "")
+}
+
+// LookupNamed is Lookup with the title of a connection (its name). The title
+// is ignored for a mode that is not a connection.
+func LookupNamed(name, title string) (Spec, bool) {
 	regMu.RLock()
 	defer regMu.RUnlock()
-	sp, ok := reg[name]
-	return sp, ok
+	if sp, ok := reg[name]; ok {
+		return sp, true
+	}
+	f, ok := fams[BaseOf(name)]
+	if !ok || !IsDMRPlus(name) {
+		return Spec{}, false
+	}
+	if title == "" {
+		title = name
+		if name == f.Base {
+			title = f.Title
+		}
+	}
+	return f.Make(name, title), true
 }
 
 // order is the display order; unknown names sort after it by name.
 var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, EchoTest}
 
-// Specs returns every registered mode in display order.
-func Specs() []Spec {
+// Specs returns every registered mode in display order. The members of a
+// family (the DMR+ connections) are not part of it: see SpecsFor.
+func Specs() []Spec { return SpecsFor(nil) }
+
+// SpecsFor returns every registered mode in display order, with one spec for
+// each of conns (titled by its name) where the family goes, after TGIF.
+func SpecsFor(conns []Connection) []Spec {
 	regMu.RLock()
 	defer regMu.RUnlock()
 	rank := func(n string) int {
@@ -611,7 +669,7 @@ func Specs() []Spec {
 		}
 		return len(order)
 	}
-	out := make([]Spec, 0, len(reg))
+	out := make([]Spec, 0, len(reg)+len(conns))
 	for _, sp := range reg {
 		out = append(out, sp)
 	}
@@ -622,12 +680,28 @@ func Specs() []Spec {
 		}
 		return out[i].Name < out[j].Name
 	})
-	return out
+	var fam []Spec
+	for _, c := range conns {
+		if f, ok := fams[BaseOf(c.ID)]; ok && IsDMRPlus(c.ID) {
+			fam = append(fam, f.Make(c.ID, c.Name))
+		}
+	}
+	if len(fam) == 0 {
+		return out
+	}
+	at := len(out)
+	for i, sp := range out {
+		if rank(sp.Name) > rank(DMR) {
+			at = i
+			break
+		}
+	}
+	return append(out[:at], append(fam, out[at:]...)...)
 }
 
 // Build checks s and builds the named mode.
 func Build(name string, env Env, s Settings) (Mode, error) {
-	sp, ok := Lookup(name)
+	sp, ok := LookupNamed(name, env.Title)
 	if !ok {
 		return nil, fmt.Errorf("mode %q is not available", name)
 	}

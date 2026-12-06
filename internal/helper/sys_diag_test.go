@@ -18,14 +18,17 @@ import (
 var diagPlanted = []string{
 	"example-pass-iax", "example-pass-echo", "example-pass-bm",
 	"example-pass-nodespot", "example-pass-wifi", "example-pass-req",
-	"example-pass-journal", "example-pass-url", "example-pass-bearer",
+	"example-pass-journal", "example-pass-url", "example-pass-bearer", "example-pass-dmr1", "example-pass-dmr2",
 }
 
 const (
 	diagNode = `{
-  "version": 1,
+  "version": 2,
   "station": {"callsign": "N0CALL", "radio": {"frequencyMHz": 446.1}},
+  "connections": [{"id": "dmr", "name": "DMR+ IPSC2"}, {"id": "dmr:k3x9a2", "name": "FreeSTAR"}],
   "modes": {
+    "dmr": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr1", "address": "ipsc2.example.net"}},
+    "dmr:k3x9a2": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr2", "address": "freestar.example.net"}},
     "allstar": {"values": {"node": "1999", "password": "example-pass-iax"}},
     "echolink": {"values": {"callsign": "N0CALL-L", "password": "example-pass-echo", "location": "Example Town"}},
     "bm": {"values": {"dmr_id": "1234567", "password": "example-pass-bm", "address": "master.example.net"}}

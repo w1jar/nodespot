@@ -82,7 +82,10 @@ const (
 	OpDirSearch     = "directory_search"     // {mode, q, limit?} -> mode.DirResult (EchoLink's station list)
 	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
 	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
-	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpDMRStatic     = "dmr_static"           // {action, slot, group, mode?} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpAddConnection = "add_connection"       // {preset, name?} -> mode.Connection (a new DMR+ connection with the preset's settings)
+	OpRenameConn    = "rename_connection"    // {id, name} -> mode.Connection
+	OpDeleteConn    = "delete_connection"    // {id} (stops it and removes its settings, tune and dial code)
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
@@ -447,11 +450,41 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			Action string `json:"action"`
 			Slot   int    `json:"slot"`
 			Group  int    `json:"group"`
+			Mode   string `json:"mode"`
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return e.DMRStatic(ctx, a.Action, a.Slot, a.Group)
+		if a.Mode == "" {
+			a.Mode = mode.DMR
+		}
+		return e.DMRStaticOn(ctx, a.Mode, a.Action, a.Slot, a.Group)
+	case OpAddConnection:
+		var a struct {
+			Preset string `json:"preset"`
+			Name   string `json:"name"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.AddConnection(a.Preset, a.Name)
+	case OpRenameConn:
+		var a struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.RenameConnection(a.ID, a.Name)
+	case OpDeleteConn:
+		var a struct {
+			ID string `json:"id"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return nil, e.DeleteConnection(ctx, a.ID)
 	case OpBMKey:
 		var a struct {
 			Key   string `json:"key"`

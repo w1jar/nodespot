@@ -283,6 +283,12 @@ type ModeInfo struct {
 	NeedsHost   bool         `json:"needsHost,omitempty"`
 	NeedsAmbe   bool         `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
 	Fields      []mode.Field `json:"fields"`
+	// Base is the kind of mode: the name itself, except for a DMR+
+	// connection, whose base is "dmr" (see mode.BaseOf).
+	Base string `json:"base"`
+	// Conn is set for a DMR+ connection: the user-defined mode (name and
+	// preset). Title is its name. Absent for every built-in mode.
+	Conn *ConnInfo `json:"conn,omitempty"`
 	// Settings are the saved settings with every secret blank; SecretsSet
 	// says which secrets have a value.
 	Settings   mode.Settings   `json:"settings"`
@@ -368,12 +374,16 @@ func (e *Engine) Modes() []ModeInfo {
 	}
 	env := e.env(cfg)
 	e.mu.Unlock()
-	var out []ModeInfo
-	for _, sp := range mode.Specs() {
+	out := []ModeInfo{}
+	for _, sp := range mode.SpecsFor(cfg.Connections) {
 		s, ok := cfg.Modes[sp.Name]
-		red, set := sp.Redact(s)
+		shown := s
+		if !ok && mode.IsDMRPlus(sp.Name) {
+			shown = presetDefaults(cfg, sp.Name)
+		}
+		red, set := sp.Redact(shown)
 		mi := ModeInfo{
-			Name: sp.Name, Title: sp.Title, TargetLabel: sp.TargetLabel,
+			Name: sp.Name, Title: sp.Title, Base: mode.BaseOf(sp.Name), Conn: connInfo(cfg, sp.Name), TargetLabel: sp.TargetLabel,
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
 			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
@@ -406,7 +416,7 @@ func (e *Engine) Modes() []ModeInfo {
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)
 		}
-		if sp.Name == mode.DMR {
+		if mode.IsDMRPlus(sp.Name) {
 			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
 			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
@@ -572,15 +582,15 @@ func equalTail(a, b *bool) bool {
 // restarted on its target when its settings changed.
 func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	n = strings.ToLower(strings.TrimSpace(n))
-	sp, ok := mode.Lookup(n)
-	if !ok {
-		return fmt.Errorf("mode %q is not a known mode", n)
-	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	c := e.cfg.Clone()
 	e.mu.Unlock()
+	sp, ok := c.Spec(n)
+	if !ok {
+		return fmt.Errorf("mode %q is not a known mode", n)
+	}
 	if err := sp.CheckClear(upd); err != nil {
 		return err
 	}
@@ -594,8 +604,38 @@ func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	if err := sp.CheckEnv(e.env(c), chk); err != nil {
 		return err
 	}
+	if err := e.checkSameNetworkOnSave(c, n, s); err != nil {
+		return err
+	}
 	c.Modes[n] = s
 	return e.commit(c, true)
+}
+
+// checkSameNetworkOnSave refuses new settings s of mode n when n runs on a
+// timeslot in Split and they would log it in to the network the mode on the
+// other slot uses (a master host that was edited).
+func (e *Engine) checkSameNetworkOnSave(c *Config, n string, s mode.Settings) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.splitFor(e.cfg) {
+		return nil
+	}
+	in := e.modes[n]
+	if in == nil || !e.isHostLocked(in) {
+		return nil
+	}
+	slot := int(in.slot.Load())
+	if slot != 1 && slot != 2 {
+		return nil
+	}
+	other := *e.hostRef(3 - slot)
+	if other == nil || other == in {
+		return nil
+	}
+	if network, same := dv.SameLoginNetwork(e.env(c), n, s, other.name, other.settings); same {
+		return sameNetworkError{dv.SameLoginNetworkMessage(other.name, 3-slot, n, network, c.ModeTitle)}
+	}
+	return nil
 }
 
 // DeleteMode forgets mode n's settings. An active mode is dropped first.

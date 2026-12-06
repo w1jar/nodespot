@@ -44,6 +44,9 @@ const (
 	KeyBMAPIKey = "bm_api_key"
 	// KeyTimeslots limits a DMR network on both slots of a duplex hat to one.
 	KeyTimeslots = "timeslots"
+	// KeyOptionsFormat is the format of the static talkgroups in the login OPTIONS of a DMR+ connection
+	// (OptionsDMRPlus, OptionsFreeDMR).
+	KeyOptionsFormat = "options_format"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -186,6 +189,7 @@ var defs = []def{
 				Help: "A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given)."},
 			timeslotsField,
 			dmrSlotField,
+			optionsFormatField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Talkgroups list on the Modes page when you save."),
@@ -243,18 +247,32 @@ var defs = []def{
 
 func init() {
 	for _, d := range defs {
+		if d.name == mode.DMR {
+			// DMR+ is a family: one mode per connection (see mode.Connection).
+			mode.RegisterFamily(mode.Family{Base: mode.DMR, Title: d.title, Make: d.specAs})
+			continue
+		}
 		mode.Register(d.spec())
 	}
 }
 
-func (d def) spec() mode.Spec {
+func (d def) spec() mode.Spec { return d.specAs(d.name, d.title) }
+
+// specAs is the spec of the instance of d named id (d.name, or a DMR+
+// connection ID) and titled title.
+func (d def) specAs(id, title string) mode.Spec {
+	fam := id != d.name
+	d.name = id
 	return mode.Spec{
-		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
+		Name: id, Title: title, TargetLabel: d.label, TargetHelp: d.help,
 		Fields: d.fields, Legacy: d.legacies(), NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
 		Compat:   d.compat(), Needs: d.needs, Warn: d.warn, Normalize: d.normalize(),
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
-			return New(d.name, env, s, Options{})
+			if fam || mode.IsDMRPlus(id) {
+				env.Title = title
+			}
+			return New(id, env, s, Options{})
 		},
 	}
 }
@@ -326,7 +344,7 @@ func (d def) legacies() []string {
 }
 
 // hasStatics is true for DMR+, whose static talkgroups travel in the login OPTIONS.
-func (d def) hasStatics() bool { return d.name == mode.DMR }
+func (d def) hasStatics() bool { return mode.IsDMRPlus(d.name) }
 
 // normalize is the step of a settings save: DMR+ moves hand-typed TS1_n and
 // TS2_n options into its static talkgroup list.
@@ -422,9 +440,13 @@ func TakeLegacyESSID(s mode.Settings, stationDMRID uint32) (out mode.Settings, e
 
 var warnedRepeater sync.Map // mode name -> struct{}: the old repeater_id was logged once
 
+// lookupDef returns the def of mode name: a DMR+ connection ID gets the DMR+
+// def, with the ID as its name.
 func lookupDef(name string) (def, bool) {
+	base := mode.BaseOf(name)
 	for _, d := range defs {
-		if d.name == name {
+		if d.name == base {
+			d.name = name
 			return d, true
 		}
 	}
@@ -563,7 +585,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTimeslots:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTimeslots, KeyOptionsFormat:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)

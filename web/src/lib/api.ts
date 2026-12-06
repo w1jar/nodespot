@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, Connection, ConnectionPreset, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -174,8 +174,13 @@ export const api = {
   bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
   bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
   /** DMR+ static talkgroups. The node saves the list and logs in again, so the link drops for a moment. */
-  dmrAddStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', '/dmr/static', { slot, group }),
-  dmrRemoveStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('DELETE', `/dmr/static/${slot}/${group}`),
+  dmrAddStatic: (mode: string, slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', `/modes/${encodeURIComponent(mode)}/statics`, { slot, group }),
+  dmrRemoveStatic: (mode: string, slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('DELETE', `/modes/${encodeURIComponent(mode)}/statics/${slot}/${group}`),
+  /** DMR+ connections: the presets to start from, add one, rename it, remove it (its favorites go with it; its schedules are switched off). */
+  connectionPresets: () => req<ConnectionPreset[]>('GET', '/connections/presets'),
+  addConnection: (preset: string, name: string) => req<Connection>('POST', '/connections', { preset, name }),
+  renameConnection: (id: string, name: string) => req<Connection>('PATCH', `/connections/${encodeURIComponent(id)}`, { name }),
+  deleteConnection: (id: string) => req<void>('DELETE', `/connections/${encodeURIComponent(id)}`),
   /** Frees the Pi's UART for an MMDVM hat; says whether a reboot is needed. Admin. */
   radioPrepare: () => req<RFPrepareResult>('POST', '/radio/prepare'),
   radioDeviceCheck: () => req<RFDeviceCheck>('GET', '/radio/device-check'),

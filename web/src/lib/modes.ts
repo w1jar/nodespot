@@ -2,8 +2,15 @@
 import { isMMDVM } from './mmdvm.ts';
 import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, SlotStatus, Station, Target, Vocoder } from './types';
 
-/** The modes in the order the UI lists them. */
+/** The kinds of mode in the order the UI lists them. The DMR+ connections ("dmr", "dmr:k3x9a2", ...) all take the place of "dmr",
+ * after TGIF, in the order the node lists them (see sortModes). */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
+
+/** True for a DMR+ connection: the first one is "dmr", the others "dmr:" and a short ID. */
+export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' || /^dmr:[a-z0-9-]+$/.test(name ?? '');
+
+/** The kind of a mode: "dmr" for every DMR+ connection, else the name itself. */
+export const baseMode = (name: string | undefined): string => (isDMRPlus(name) ? 'dmr' : (name ?? ''));
 
 const TITLES: Record<string, string> = {
   allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
@@ -11,13 +18,13 @@ const TITLES: Record<string, string> = {
 
 /** The display name of a mode; the server's title wins when the list is loaded. */
 export function modeTitle(name: string, list?: ModeInfo[]): string {
-  return list?.find((m) => m.name === name)?.title || TITLES[name] || name.toUpperCase();
+  return list?.find((m) => m.name === name)?.title || TITLES[baseMode(name)] || name.toUpperCase();
 }
 
-/** Sort modes into the fixed order; unknown names go last, alphabetically. */
+/** Sort modes into the fixed order; unknown names go last, alphabetically. The DMR+ connections keep the order they came in. */
 export function sortModes<T extends { name: string }>(l: T[]): T[] {
-  const rank = (n: string) => { const i = (MODE_ORDER as readonly string[]).indexOf(n); return i < 0 ? 99 : i; };
-  return [...l].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+  const rank = (n: string) => { const i = (MODE_ORDER as readonly string[]).indexOf(baseMode(n)); return i < 0 ? 99 : i; };
+  return [...l].sort((a, b) => rank(a.name) - rank(b.name) || (isDMRPlus(a.name) && isDMRPlus(b.name) ? 0 : a.name.localeCompare(b.name)));
 }
 
 /** "Target" label of a mode: the server's targetLabel, else a generic one. */
@@ -174,7 +181,7 @@ export function fieldShown(f: ModeField, draft: Record<string, string>): boolean
  * payload. DMR+ is the exception: its master takes a talkgroup only on the right slot, so the field stays. Every other field applies. */
 export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined, split = false): boolean {
   if (split && SPLIT_SLOT_KEYS.includes(f.key)) return false;
-  return !(f.key === 'slot' && m?.name !== 'dmr' && (m?.slots?.length ?? 0) > 0);
+  return !(f.key === 'slot' && !isDMRPlus(m?.name) && (m?.slots?.length ?? 0) > 0);
 }
 
 /** The fields that pick a DMR network's timeslot. In Split the network always sees TS2, so the form hides them. */
@@ -199,7 +206,7 @@ export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
 /** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister
  * and DMR modes carry one, and only while the mode is active and connected. */
 export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
-  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && name !== 'dmr')) return '';
+  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && !isDMRPlus(name))) return '';
   const d = st.detail ?? '';
   return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
@@ -347,14 +354,14 @@ export function mmdvmVocoderModes(hat?: string): readonly string[] {
 }
 
 /** True when RF calls of the hat need the vocoder to reach this mode. */
-export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(name ?? '');
+export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(baseMode(name));
 
 /**
  * The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, a mode that takes the hat's frames,
  * or one the node says the radio reaches: ModeInfo.radio is set).
  */
 export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: string): string {
-  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(m.name)) return '';
+  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(baseMode(m.name))) return '';
   return 'RF calls not passed in this preview';
 }
 

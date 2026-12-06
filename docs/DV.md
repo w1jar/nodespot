@@ -198,6 +198,16 @@ On the dashboard, choose TGIF, type a talkgroup and press Tune, or pick a favori
 
 DMR - Other connects to any Homebrew (MMDVM) master, for example a FreeDMR, DMR+ or hblink3 server. It has the same settings as TGIF plus the *Master options* string (sent to the master after login) and the *Timeslot* (default 2), but there is no default master. Pick one from the *Master* list (the DMR host list, without the BrandMeister and TGIF entries, which have their own cards); the address and port are filled in, and so is the list's password when the password field is empty and none is stored. Choose *Other...* to type the address and port (default 62031) yourself. The dashboard card names the master in its status line ("Logged in to <name>", or "Master <name>" before the login succeeds): the host list name when the saved address is on the list, else the address as typed; BrandMeister shows its master the same way, TGIF has a single master and shows none. On Homebrew masters the caller's DMR ID is not a callsign: *Now calling* and *Last heard* take the callsign from the radioid.net list and show the DMR ID when the list has no entry. A master address you saved earlier selects its list entry, or *Other...* when it is not in the list. When no password is set, `passw0rd` is used to log in (the field shows it as a hint); a password you type always wins. *Enable* needs the address and the identity. TGIF and DMR - Other can be enabled at the same time; each has its own login.
 
+### DMR+ connections
+
+DMR+ is a list of named connections, each a mode of its own with its own master, password, options, static talkgroups and favorites. **Add connection** on the Modes page offers presets (a preset fills the master and the options format; for FreeSTAR no API key is needed). IDs: the first is `dmr`, others `dmr:<random>` (for example `dmr:k3x9q2`); an ID never changes when the connection is renamed. BrandMeister and TGIF stay single modes.
+
+- **Options format** (advanced): `dmrplus` writes `TS1_1=11;TS2_1=21`; `freedmr` writes `TS1=91,3100;TS2=23426,2350` (a slot without statics is left out, RelinkTime becomes TIMER). Use `freedmr` for FreeDMR and SystemX masters.
+- **Dial plan:** `dmr` keeps 9003, the next connections take the next free code from 9011.
+- **Same network twice:** in Split, two connections on the same master host are refused with a message naming both connections.
+- **Statics:** `POST /api/modes/{id}/statics` and `DELETE /api/modes/{id}/statics/{slot}/{group}` (the older `/api/dmr/static*` is an alias for `dmr`).
+- **Remove:** deletes the connection's favorites, disables its schedules and removes it from the hidden modes. The config version is 2; back up before going back to an older build.
+
 ### Hotspot details sent at login (TGIF and DMR - Other)
 
 After the password, a Homebrew client sends the master a config packet (RPTC) that describes the hotspot. Some masters, BrandMeister among them, refuse a login whose packet is empty.

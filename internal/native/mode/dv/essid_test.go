@@ -162,7 +162,7 @@ func TestSameLoginNetwork(t *testing.T) {
 			t.Errorf("%s: not symmetric", tc.name)
 		}
 	}
-	msg := SameLoginNetworkMessage(mode.BM, 1, mode.DMR, "BrandMeister")
+	msg := SameLoginNetworkMessage(mode.BM, 1, mode.DMR, "BrandMeister", nil)
 	if !strings.Contains(msg, "BrandMeister already uses this hotspot ID on TS1") || !strings.Contains(msg, "DMR+ to a BrandMeister master can't log in") {
 		t.Errorf("message %q", msg)
 	}

@@ -34,7 +34,9 @@ type DialPlan struct {
 	// now and never relinks (see DialPlan.Talk). On BrandMeister, TGIF and
 	// DMR+ it has no special meaning.
 	TalkTG *uint32 `json:"talkTg,omitempty"`
-	// Codes are the private-call codes by mode name (see PlanModes).
+	// Codes are the private-call codes by mode name (see PlanModes). A DMR+
+	// connection (see Connection) has no built-in code: its code is always
+	// stored here, under its ID, and removed with the connection.
 	Codes map[string]uint32 `json:"codes,omitempty"`
 }
 
@@ -72,12 +74,20 @@ type PlanMode struct {
 	DefaultCode uint32
 }
 
-// PlanModes are the modes a DMR radio can switch to, in the order of the
-// dial plan table, with the default codes.
+// DefaultDMRCode is the code the first DMR+ connection ("dmr") had before
+// connections were user-defined; the config migration stores it.
+const DefaultDMRCode = 9003
+
+// FirstConnectionCode is the lowest code a new DMR+ connection can get (the
+// built-in modes use 9001 to 9010).
+const FirstConnectionCode = 9011
+
+// PlanModes are the fixed modes a DMR radio can switch to, in the order of
+// the dial plan table, with the default codes. The DMR+ connections come
+// after TGIF (see PlanModesFor) and have no default code.
 var PlanModes = []PlanMode{
 	{BM, "BrandMeister", 9001},
 	{TGIF, "TGIF", 9002},
-	{DMR, "DMR+", 9003},
 	{YSF, "YSF", 9004},
 	{NXDN, "NXDN", 9005},
 	{P25, "P25", 9006},
@@ -87,7 +97,65 @@ var PlanModes = []PlanMode{
 	{EchoTest, "Parrot", 9010},
 }
 
-// PlanModeOf finds a dial plan mode by name.
+// PlanModesFor is the dial plan table for the connections conns: PlanModes
+// with a row for each connection after TGIF.
+func PlanModesFor(conns []Connection) []PlanMode {
+	out := make([]PlanMode, 0, len(PlanModes)+len(conns))
+	for _, m := range PlanModes {
+		out = append(out, m)
+		if m.Name == TGIF {
+			for _, c := range conns {
+				out = append(out, PlanMode{Name: c.ID, Title: c.Name})
+			}
+		}
+	}
+	return out
+}
+
+// codeConnections are the connections a plan with no config at hand knows of:
+// the DMR+ IDs that have a code, "dmr" first, titled by ID.
+func (p DialPlan) codeConnections() []Connection {
+	var ids []string
+	for k := range p.Codes {
+		if IsDMRPlus(k) {
+			ids = append(ids, k)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool {
+		if (ids[i] == DMR) != (ids[j] == DMR) {
+			return ids[i] == DMR
+		}
+		return ids[i] < ids[j]
+	})
+	out := make([]Connection, len(ids))
+	for i, id := range ids {
+		out[i] = Connection{ID: id, Name: id}
+		if id == DMR {
+			out[i].Name = "DMR+"
+		}
+	}
+	return out
+}
+
+// NextConnectionCode is the lowest code from FirstConnectionCode up that no
+// mode of the plan uses and that is not the unlink or echo talkgroup.
+func (p DialPlan) NextConnectionCode() uint32 {
+	used := map[uint32]bool{p.Unlink(): true, EchoTG: true}
+	for _, m := range PlanModes {
+		used[p.Code(m.Name)] = true
+	}
+	for _, v := range p.Codes {
+		used[v] = true
+	}
+	for c := uint32(FirstConnectionCode); c <= DialTGMax; c++ {
+		if !used[c] {
+			return c
+		}
+	}
+	return 0
+}
+
+// PlanModeOf finds a fixed dial plan mode by name.
 func PlanModeOf(name string) (PlanMode, bool) {
 	for _, m := range PlanModes {
 		if m.Name == name {
@@ -147,6 +215,11 @@ func (p DialPlan) ModeOfCode(code uint32) (string, bool) {
 			return m.Name, true
 		}
 	}
+	for _, c := range p.codeConnections() {
+		if p.Codes[c.ID] == code {
+			return c.ID, true
+		}
+	}
 	return "", false
 }
 
@@ -199,13 +272,19 @@ func (p DialPlan) Compact() DialPlan {
 // Validate checks the plan and returns every problem, each on its field, in
 // the order of the dial plan table. The values are the effective ones: a
 // default counts like one that was typed.
-func (p DialPlan) Validate() []DialPlanError {
+func (p DialPlan) Validate() []DialPlanError { return p.ValidateFor(p.codeConnections()) }
+
+// ValidateFor is Validate for a node that has the DMR+ connections conns:
+// each is a row of the table with its name, and a code kept for another
+// connection ID is a problem.
+func (p DialPlan) ValidateFor(conns []Connection) []DialPlanError {
+	rows := PlanModesFor(conns)
 	var errs []DialPlanError
 	add := func(field, format string, a ...any) {
 		errs = append(errs, DialPlanError{Field: field, Msg: fmt.Sprintf(format, a...)})
 	}
 	known := map[string]bool{}
-	for _, m := range PlanModes {
+	for _, m := range rows {
 		known[m.Name] = true
 	}
 	for _, k := range sortedKeys(p.Codes) {
@@ -244,7 +323,7 @@ func (p DialPlan) Validate() []DialPlanError {
 	// The codes: valid, not the echo test, not the unlink talkgroup, and each
 	// once.
 	byCode := map[uint32][]string{}
-	for _, m := range PlanModes {
+	for _, m := range rows {
 		c := p.Code(m.Name)
 		switch {
 		case c < 1 || c > DialTGMax:
@@ -257,7 +336,15 @@ func (p DialPlan) Validate() []DialPlanError {
 		}
 		byCode[c] = append(byCode[c], m.Name)
 	}
-	for _, m := range PlanModes {
+	titleOf := func(name string) string {
+		for _, m := range rows {
+			if m.Name == name {
+				return m.Title
+			}
+		}
+		return name
+	}
+	for _, m := range rows {
 		c := p.Code(m.Name)
 		if names := byCode[c]; len(names) > 1 {
 			var others []string
@@ -275,11 +362,11 @@ func (p DialPlan) Validate() []DialPlanError {
 		}
 	}
 	// Report in the order of the table: unlink first, then rows.
-	sort.SliceStable(errs, func(i, j int) bool { return fieldRank(errs[i].Field) < fieldRank(errs[j].Field) })
+	sort.SliceStable(errs, func(i, j int) bool { return fieldRank(rows, errs[i].Field) < fieldRank(rows, errs[j].Field) })
 	return errs
 }
 
-func fieldRank(f string) int {
+func fieldRank(rows []PlanMode, f string) int {
 	switch {
 	case f == "switchIds":
 		return 0
@@ -289,19 +376,12 @@ func fieldRank(f string) int {
 		return 2
 	}
 	name := f[strings.IndexByte(f, '.')+1:]
-	for i, m := range PlanModes {
+	for i, m := range rows {
 		if m.Name == name {
 			return 10 + i
 		}
 	}
 	return 1000
-}
-
-func titleOf(name string) string {
-	if m, ok := PlanModeOf(name); ok {
-		return m.Title
-	}
-	return name
 }
 
 func sortedKeys(m map[string]uint32) []string {

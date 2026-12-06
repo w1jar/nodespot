@@ -93,7 +93,7 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 		// Like the real builder: an unknown mode or settings that fail
 		// the spec's check are refused.
 		Build: func(n string, env mode.Env, s mode.Settings) (mode.Mode, error) {
-			sp, ok := mode.Lookup(n)
+			sp, ok := mode.LookupNamed(n, env.Title)
 			if !ok {
 				return nil, fmt.Errorf("unknown mode %q", n)
 			}

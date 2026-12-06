@@ -1,6 +1,6 @@
 // Text helpers for the Now Calling strip and its details sheet. Pure functions, tested in nowcalling.test.ts.
 import type { Heard, NowCall, NowCalling, Talker } from './types';
-import { modeTitle } from './modes.ts';
+import { isDMRPlus, modeTitle } from './modes.ts';
 
 const US: Record<string, string> = {
   alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
@@ -53,7 +53,7 @@ export function mainLine(c: NowCall): string {
 function targetPart(c: Pick<NowCall, 'kind' | 'target' | 'slot'>, slots = false): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
-  if (c.kind === 'bm' || c.kind === 'dmr' || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
+  if (c.kind === 'bm' || isDMRPlus(c.kind) || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
   return t;
 }
 

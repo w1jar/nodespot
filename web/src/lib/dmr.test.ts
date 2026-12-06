@@ -5,6 +5,7 @@ import { dmrDuplex, dmrSlot, dmrStaticAvailable } from './dmr.ts';
 describe('DMR+ static helpers', () => {
   it('shows on DMR+ only', () => {
     assert.equal(dmrStaticAvailable({ name: 'dmr' }), true);
+    assert.equal(dmrStaticAvailable({ name: 'dmr:k3x9a2' }), true);
     assert.equal(dmrStaticAvailable({ name: 'bm' }), false);
     assert.equal(dmrStaticAvailable(undefined), false);
   });

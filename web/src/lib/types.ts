@@ -244,6 +244,10 @@ export interface ModeInfo {
   needsAmbe?: boolean;
   /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
   connection?: string;
+  /** The kind of mode: "dmr" for every DMR+ connection, else the name itself. */
+  base?: string;
+  /** Set for a DMR+ connection (title is its name). Absent for every built-in mode. */
+  conn?: { name: string; preset?: string; hosts?: string[] };
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
@@ -277,6 +281,11 @@ export interface ModeInfo {
   onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;
 }
+
+/** A user-defined DMR+ connection: id is "dmr" (the first) or "dmr:" and a short ID; it never changes with the name. */
+export interface Connection { id: string; name: string; preset?: string }
+/** GET /api/connections/presets: a starting point for a new connection. */
+export interface ConnectionPreset { id: string; name: string; hosts?: string[]; hostList?: string; port?: number }
 
 /** GET /api/vocoder and POST /api/vocoder/install. */
 export interface Vocoder {

@@ -1,5 +1,6 @@
 // The Audio tab (Settings, Station): one level control per direction. Pure functions, tested in audiolevels.test.ts.
 // The limits match Validate in internal/native/node/config.go: -6 to 6 dB, 0 or unset is none.
+import { baseMode } from './modes.ts';
 import type { AudioLevels, ModeInfo, ModeState, RxSummary, StationAdvanced } from './types';
 
 export type Direction = 'rx' | 'tx';
@@ -218,6 +219,6 @@ export const BRIDGE_GROUPS: { label: string; names: string[] }[] = [
 
 /** The row's title, from the groups that have a mode set up: "DMR, YSF, NXDN", or less. '' when none has one. Before the node has listed its modes every group counts, so the row is not hidden by a slow load. */
 export function groupsLabel(groups: { label: string; names: string[] }[], modes: Pick<ModeInfo, 'name' | 'configured'>[] | undefined): string {
-  const set = !modes?.length ? null : new Set(modes.filter((m) => m.configured).map((m) => m.name));
+  const set = !modes?.length ? null : new Set(modes.filter((m) => m.configured).map((m) => baseMode(m.name)));
   return groups.filter((g) => !set || g.names.some((n) => set.has(n))).map((g) => g.label).join(', ');
 }

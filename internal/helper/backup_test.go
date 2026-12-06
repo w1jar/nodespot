@@ -205,6 +205,35 @@ func TestBackupCreateSecrets(t *testing.T) {
 	}
 }
 
+// Two DMR+ connections: the list goes into the backup, and without the
+// passwords option neither connection's password does.
+func TestBackupTwoConnections(t *testing.T) {
+	const js = `{"version": 2, "station": {"callsign": "N0CALL"},
+  "connections": [{"id": "dmr", "name": "DMR+ IPSC2"}, {"id": "dmr:k3x9a2", "name": "FreeSTAR"}],
+  "modes": {
+    "dmr": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr1", "address": "ipsc2.example.net"}},
+    "dmr:k3x9a2": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr2", "address": "freestar.example.net"}}
+  }}`
+	for _, secrets := range []bool{false, true} {
+		n := newBkNode(t, js)
+		_, files := n.create(BackupRequest{Secrets: secrets})
+		nj := string(files[backup.PathNodeConfig])
+		for _, want := range []string{"DMR+ IPSC2", "FreeSTAR", "dmr:k3x9a2", "freestar.example.net"} {
+			if !strings.Contains(nj, want) {
+				t.Errorf("secrets=%v: %q lost:\n%s", secrets, want, nj)
+			}
+		}
+		for _, p := range []string{"example-pass-dmr1", "example-pass-dmr2"} {
+			if strings.Contains(nj, p) != secrets {
+				t.Errorf("secrets=%v: %s present=%v", secrets, p, !secrets)
+			}
+		}
+		if info, _ := n.o.BackupInfo(context.Background()); !info.Secrets {
+			t.Error("BackupInfo does not see the connections' passwords")
+		}
+	}
+}
+
 func TestBackupCreateEmptyNode(t *testing.T) {
 	n := newBkNode(t, "")
 	hdr, files := n.create(BackupRequest{})

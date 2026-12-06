@@ -6,6 +6,13 @@ Release notes are taken from the section of the tag being released
 ## [1.3.0] - 2026-12-06
 
 ### Added
+- Named DMR+ connections. The single DMR+ mode is now a list of connections you name yourself ("Home DMR+", "FreeSTAR"), added with **Add connection** on the Modes page (a preset fills the master and options; there is no FreeSTAR API key). Each connection has its own master, password, options, Options format, static talkgroups and favorites, and shows up everywhere as its own mode: Dashboard, Modes, mode switching, the dial plan and the Split timeslot cards. BrandMeister and TGIF stay as they are.
+  - Connection IDs are `dmr` for the first one and `dmr:<random>` for the others; they never change when you rename. Rename and Remove are in the connection's settings; even `dmr` can be removed. Removing a connection deletes its favorites, disables (does not delete) its schedules and drops it from the hidden modes.
+  - Dial plan: `dmr` keeps code 9003; new connections get the next free code from 9011. Edit them on Settings > Station > Radio.
+  - **Options format** (advanced, per connection): `dmrplus` (default, `TS1_1=11;TS2_1=21`) or `freedmr` (`TS1=91,3100;TS2=23426`, for FreeDMR and SystemX masters such as FreeSTAR).
+  - Split: two connections on the same master host are refused, naming both connections.
+  - API: `GET /api/connections/presets`, `POST /api/connections`, `PATCH /api/connections/{id}`, `DELETE /api/connections/{id}`, `POST /api/modes/{mode}/statics` and `DELETE /api/modes/{mode}/statics/{slot}/{group}`; `GET /api/modes` entries have `base` and `conn`. `/api/dmr/static*` still works for `dmr`. Encode the `:` of an ID as `%3A` in paths.
+  - The config version is now 2 and an older build cannot load it: take a backup before downgrading.
 - Split timeslots. With an MMDVM hat in DMR mode, the Interface card in Settings > Radio has one **Timeslots** choice: **Simplex**, **Duplex** or **Split** (it replaces the Duplex checkbox). The choice starts on Simplex for a hat the node finds has one radio chip. In Split each timeslot runs its own mode, and each network sees a simplex hotspot. Switching disconnects every mode.
   - The Dashboard shows the radio as a compact strip on top and a card per timeslot below it. A card running BrandMeister shows its static talkgroups.
   - A favorite goes to the timeslot its mode is on. Otherwise it always asks which timeslot to use ("TS1 (empty)", "TS2 (now BrandMeister)"). Connect and Make active on the Modes page ask the same way.
