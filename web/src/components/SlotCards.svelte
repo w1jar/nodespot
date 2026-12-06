@@ -6,7 +6,7 @@
   import { app, clock } from '../lib/store.svelte';
   import { effectiveSlot, modeTitle, perSlotActive, pickerModes, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { autoOnlyTgs, canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
+  import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
   import { duplexFavorites, isDuplexHat, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { settings } from '../lib/settings.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
@@ -56,7 +56,7 @@
     const fs = app.favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, mode === 'm17'));
     return (fs.find((f) => effectiveSlot(f.slot) === slot) ?? fs[0])?.label ?? '';
   };
-  const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined, auto: readonly number[]) => targetParts(t, { line, detail, auto, label: favLabel(mode, t, slot) });
+  const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined) => targetParts(t, { line, detail, bm: mode === 'bm', label: favLabel(mode, t, slot) });
   const halves = $derived(slotHalves(app.nowcalling));
 
   const models = $derived.by((): Model[] => {
@@ -66,10 +66,10 @@
         const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
         const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew';
         const bmStatics = bmCard ? [...new Set(modeStatics(c.info, bmShared.st).map((x) => x.tg))].sort((a, b) => a - b) : [];
-        const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, auto: autoOnlyTgs(modeStatics(c.info, bmShared.st)), tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
+        const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
         const ours = [st?.talker, ...(st?.talkers ?? [])];
         const showLine = bmLine && bmLine.kind !== 'idle';
-        const p = showLine && bmLine.kind === 'statics' ? { head: bmLine.text, name: '', badge: '', others: '' } : parts(c.mode, c.slot, st?.target, bmLine, st?.detail, bmCard ? autoOnlyTgs(modeStatics(c.info, bmShared.st)) : []);
+        const p = showLine && bmLine.kind === 'statics' ? { head: bmLine.text, name: '', badge: '', others: '' } : parts(c.mode, c.slot, st?.target, bmLine, st?.detail);
         return {
           slot: c.slot, mode: c.mode, state: st?.state, info: c.info,
           head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, mono: !!p.head, listening: !!showLine && bmLine.listening, cur: linked ? st?.target?.id : undefined,
@@ -94,11 +94,11 @@
       if (perSlot) {
         const v = views[slot - 1];
         const r = v.linked;
-        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), auto: autoOnlyTgs(statics, slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
+        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
         const sr = r ?? st?.slots?.find((x) => x.slot === slot);
         const shown = !!r || ln?.kind === 'statics';
         const reTarget = ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
-        const p = shown ? (ln?.kind === 'statics' ? { head: ln.text, name: '', badge: '', others: '' } : parts(active, slot, r?.target, ln, r?.detail, autoOnlyTgs(statics, slot))) : { head: 'Not connected', name: v.last ? `Last: ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(v.last)}` : '', badge: '', others: '' };
+        const p = shown ? (ln?.kind === 'statics' ? { head: ln.text, name: '', badge: '', others: '' } : parts(active, slot, r?.target, ln, r?.detail)) : { head: 'Not connected', name: v.last ? `Last: ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(v.last)}` : '', badge: '', others: '' };
         return {
           ...base, favs, head: p.head, name: p.name, badge: p.badge, others: p.others, cur: r?.target?.id,
           mono: shown, listening: !!ln?.listening,
@@ -110,10 +110,10 @@
       }
       if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, app.modes), only) };
       const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), auto: autoOnlyTgs(statics), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
-      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, slot, st?.target, single, st?.detail, autoOnlyTgs(statics));
+      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, slot, st?.target, single, st?.detail);
       return {
         ...base, favs, head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, cur: linked ? st?.target?.id : undefined,
         mono: !!p.head, listening: !!single?.listening,

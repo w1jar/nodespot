@@ -327,7 +327,7 @@ On a mode that runs on both slots, a target (a talkgroup) has a timeslot, TS1 or
 - `POST /api/select` and `POST /api/connect` take an optional `slot` (1 or 2). With none, the default slot above is used. A single-slot connection (a simplex hat, BrandMeister over Rewind, no hat) ignores `slot`, and the target keeps none.
 - The slot is part of the remembered tune, so a restart and "Reconnect" come back to the same talkgroup on the same slot.
 - The BrandMeister dynamic timer and its facts (docs/DV.md) are kept per talkgroup and slot, and count from the current target's slot.
-- The status line names the slot when both slots are in use ("TG 91 · TS1 (dynamic, ...)"), and so do the talker line and Now calling.
+- The status line names the slot when both slots are in use ("TG 91 · TS1"), and so do the talker line and Now calling.
 - A talkgroup keyed on the radio retunes the mode to that talkgroup on the slot it was keyed on, as before (see "Talkgroup changes from the radio"). On a mode that runs on both slots it retunes only that slot.
 
 ### One talkgroup per slot

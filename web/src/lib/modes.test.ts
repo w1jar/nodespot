@@ -498,7 +498,7 @@ test('hat-only fields show only with an MMDVM hat', () => {
 });
 
 test('the detail line shows for an active, connected BrandMeister or DMR mode, unless it repeats the target', () => {
-  const dyn = 'Homebrew · TG 91 (dynamic, drops in 12 min unless you key up or it is static in SelfCare)';
+  const dyn = 'Homebrew · TG 91';
   const st = { mode: 'bm', title: 'BrandMeister', active: true, state: 'connected' as const, target: { id: '91' }, detail: dyn };
   assert.equal(detailLine('bm', st, true), dyn);
   assert.equal(detailLine('bm', st, false), '');

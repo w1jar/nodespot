@@ -49,16 +49,13 @@ describe('keepText', () => {
     expect(keepText('TG 91 · TS1 (static in SelfCare)', true)).toBe('Static');
     expect(keepText(undefined, true)).toBe('Static');
   });
-  it('parses the dynamic countdown forms', () => {
-    expect(keepText('TG 91 · TS1 (dynamic, BrandMeister drops it in 12 min)', false)).toBe('Dynamic, drops in 12 min');
-    expect(keepText('Homebrew · TG 91 · TS2 (dynamic, drops in 5 min unless you key up or it is static in SelfCare)', false)).toBe('Dynamic, drops in 5 min');
-  });
   it('parses the may-have-dropped forms', () => {
     expect(keepText('TG 91 · TS1 (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)', false)).toBe('Dynamic, may have dropped');
     expect(keepText('TG 91 · TS1 (dropped; key up to bring it back)', false)).toBe('Dynamic, may have dropped');
   });
-  it('parses auto-static', () => {
-    expect(keepText('TG 3100 · TS1 (auto-static)', false)).toBe('Auto-static');
+  it('no longer shows Auto-static or a countdown', () => {
+    expect(keepText('TG 3100 · TS1 (auto-static)', false)).toBe('Dynamic');
+    expect(keepText('TG 91 (dynamic, drops in 12 min)', false)).toBe('Dynamic');
   });
   it('falls back to Dynamic', () => {
     expect(keepText(undefined, false)).toBe('Dynamic');
@@ -69,9 +66,9 @@ describe('keepText', () => {
 });
 
 describe('bmDetailKey', () => {
-  it('ignores the countdown but sees the facts arrive', () => {
-    expect(bmDetailKey(['TG 3100 (dynamic, drops in 15 min unless you key up)'])).toBe(bmDetailKey(['TG 3100 (dynamic, drops in 14 min unless you key up)']));
-    expect(bmDetailKey(['TG 3100 (dynamic, drops in 15 min)'])).not.toBe(bmDetailKey(['TG 3100 (auto-static)']));
+  it('ignores any minute count but sees the facts arrive', () => {
+    expect(bmDetailKey(['TG 3100 (x, 15 min)'])).toBe(bmDetailKey(['TG 3100 (x, 14 min)']));
+    expect(bmDetailKey(['TG 3100'])).not.toBe(bmDetailKey(['TG 3100 (static in SelfCare)']));
     expect(bmDetailKey([undefined, 'TG 91'])).toBe('|TG 91');
   });
 });

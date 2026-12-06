@@ -20,7 +20,7 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf } from '../lib/bm';
-  import { AUTO_STATIC_TIP, autoOnlyTgs, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
+  import { BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
@@ -189,7 +189,7 @@
     return trackBM();
   });
   // The node reads the BrandMeister profile right after a tune and then every few seconds until it lists the talkgroup, and refreshes its cache; the
-  // status detail changes when those facts arrive ("(auto-static)"), so read the state then instead of waiting for the poll. It answers from the cache.
+  // status detail changes when those facts arrive ("(static in SelfCare)"), so read the state then instead of waiting for the poll. It answers from the cache.
   let bmDetailSeen: string | null = null;
   $effect(() => {
     const key = bmTrack ? bmDetailKey([st?.detail, ...(st?.slots?.map((x) => x.detail) ?? [])]) : null;
@@ -221,12 +221,11 @@
   const rowName = (r: ListRow) => (r.fav?.label && r.fav.label !== r.fav.target ? r.fav.label : r.name || (kind === 'talkgroups' ? tgName(tgs, r.target) : ''));
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
   const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', detail: rowDetail(r), state: st?.state });
-  const BADGE = { static: 'border-accent text-accent', auto: 'border-warn text-warn' } as const;
+  const BADGE = { static: 'border-accent text-accent' } as const;
   /** Why the lock of a row is off, or '' when it can be pressed. */
   function lockOff(r: ListRow): string {
     if (!r.tg) return 'Only a talkgroup number can be static';
     if (sel === 'bm') {
-      if (r.kind === 'auto') return AUTO_STATIC_TIP;
       if (!bmSt?.keySet) return BM_NO_KEY;
       if (r.kind !== 'static' && parseGroup(String(r.tg)).error) return parseGroup(String(r.tg)).error;
     }
@@ -341,7 +340,7 @@
   // ---- Slot lines: what a slot listens to. A mode with statics reads "TS1 · Static TG 91" (Listening) or "TS2 · TG 92 Dynamic · Static TG 93", never "Not connected" while logged in.
   const lineOn = $derived(isActive && sel !== 'echotest' && known);
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
-  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), auto: autoOnlyTgs(statics, slot), tuned, last, state });
+  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
   const sline = $derived(lineOn && !views.length ? lineFor(0, linked ? st?.target : undefined, info?.last, st?.state) : undefined);
   // Reconnect is never offered for a talkgroup known to be static, active or not (unknown statics: it is).
   const lastOk = $derived(canReconnect(info?.last, statics, rowsSlot ? (info?.last?.slot ?? 0) : 0));
@@ -590,7 +589,7 @@
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
                                 <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
-                                {#if badge}<span class="badge {r.kind !== 'dynamic' ? BADGE[r.kind] : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
+                                {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
                                 {#if lockShown && r.tg}
                                   <button type="button" class="btn btn-sm btn-icon {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
                                 {/if}

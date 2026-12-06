@@ -164,26 +164,8 @@ func TestDMRBrandMeisterNoHatWarning(t *testing.T) {
 	}
 }
 
-func TestDynamicText(t *testing.T) {
-	t0 := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
-	for _, c := range []struct {
-		ago  time.Duration
-		want string
-	}{
-		{0, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
-		{3*time.Minute + 10*time.Second, "TG 91 (dynamic, drops in 12 min unless you key up or it is static in SelfCare)"},
-		{14*time.Minute + 59*time.Second, "TG 91 (dynamic, drops in 1 min unless you key up or it is static in SelfCare)"},
-		{15 * time.Minute, "TG 91 (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)"},
-		{time.Hour, "TG 91 (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)"},
-	} {
-		if got := DynamicText(91, t0, t0.Add(c.ago)); got != c.want {
-			t.Errorf("%v: %q", c.ago, got)
-		}
-	}
-}
-
-// The status shows the connection and the dynamic timer, counted from the
-// tune and from each RF key-up, on a fake clock.
+// The status shows the connection and the plain talkgroup: no dynamic text and
+// no countdown, however long since the tune or the last RF key-up.
 func TestBMHomebrewStatusTimer(t *testing.T) {
 	var mu sync.Mutex
 	now := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
@@ -220,17 +202,16 @@ func TestBMHomebrewStatusTimer(t *testing.T) {
 		}
 		t.Fatalf("detail %q, want %q", got, want)
 	}
-	const tail = " unless you key up or it is static in SelfCare)"
-	wait("Homebrew · TG 91 (dynamic, drops in 15 min" + tail)
+	wait("Homebrew · TG 91")
 	advance(3 * time.Minute)
-	wait("Homebrew · TG 91 (dynamic, drops in 12 min" + tail)
+	wait("Homebrew · TG 91")
 	advance(13 * time.Minute)
-	wait("Homebrew · TG 91 (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)")
+	wait("Homebrew · TG 91")
 	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 91, Slot: 2}); err != nil {
 		t.Fatal(err)
 	}
 	recvT(t, n.starts, "StartTX")
-	wait("Homebrew · TG 91 (dynamic, drops in 15 min" + tail)
+	wait("Homebrew · TG 91")
 
 	// Rewind shows its name and no timer; with no hat the detail is the plain one.
 	d, _ := lookupDef(mode.BM)
@@ -286,7 +267,7 @@ func TestBMHomebrewStatusNamesSlot(t *testing.T) {
 	}
 	var got string
 	for i := 0; i < 200; i++ {
-		if got = m.Status().Detail; strings.Contains(got, "TG 91 · TS1 (dynamic") {
+		if got = m.Status().Detail; got == "Homebrew · TG 91 · TS1" {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
