@@ -1,6 +1,6 @@
 // Split timeslots: each slot of a duplex DMR hat runs its own mode (Settings > Radio > Timeslots). Pure helpers, tested in hatsplit.test.ts.
 // Named "hat split" on purpose: splitpref.ts is the unrelated "Split by timeslot" talkgroup-list option.
-import { favoriteActive } from './modes.ts';
+import { effectiveSlot, favoriteActive, hasSlots } from './modes.ts';
 import type { Favorite, HatSlot, ModeInfo, ModeStatus, NodeJSON, NowCall } from './types';
 
 /** The status fields the helpers read. */
@@ -88,3 +88,19 @@ export interface SlotCard { slot: SlotNumber; mode: string; status?: ModeStatus;
 export function slotCards(st: SplitStatus, modes: ModeInfo[]): SlotCard[] {
   return hatSlots(st).map((s) => ({ slot: s.slot as SlotNumber, mode: s.active ?? '', status: s.mode, info: s.active ? modes.find((m) => m.name === s.active) : undefined }));
 }
+
+// ---- Duplex: one mode on both slots of a duplex DMR hat, shown as the same two cards as Split.
+
+/** A duplex DMR hat in Duplex (not Split): some mode runs on both slots (`slots` [1, 2] on the mode list, only ever set with a hat). */
+export const isDuplexHat = (st: SplitStatus, modes: Pick<ModeInfo, 'slots'>[]): boolean => !isSplit(st) && modes.some(hasSlots);
+
+/** The one slot a mode uses in Duplex when it is not a per-slot mode: the slot a Timeslots limit names (`slots` [n]), else TS2. */
+export const singleModeSlot = (info: Pick<ModeInfo, 'slots'> | undefined): SlotNumber => (info?.slots?.length === 1 && info.slots[0] === 1 ? 1 : 2);
+
+/** The favorites on a Duplex card: those of the mode stored on that slot; a mode with no slot of its own puts them all on the slot it uses. */
+export function duplexFavorites(all: Favorite[], mode: string, info: Pick<ModeInfo, 'slots'> | undefined, slot: number): Favorite[] {
+  return all.filter((f) => f.mode === mode && (hasSlots(info) ? effectiveSlot(f.slot) : singleModeSlot(info)) === slot);
+}
+
+/** The note on the card of the slot a single-slot mode does not use. */
+export const usesSlotText = (modeTitle: string, slot: number): string => `${modeTitle} uses ${tsName(slot)}`;

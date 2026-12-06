@@ -1,7 +1,7 @@
 // Split timeslots helpers. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callInProgress, hatSplitShown, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
+import { callInProgress, duplexFavorites, hatSplitShown, isDuplexHat, singleModeSlot, usesSlotText, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
 import { defaultDuplex, mmdvmConfig, mmdvmForm, setTimeslotMode, simplexBoard, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown } from './mmdvm.ts';
 import { fieldApplies, splitSlotNote, visibleModes } from './modes.ts';
 import { findConflicts, schedSlot, slotFieldLabel, splitSlot, emptyInput } from './schedules.ts';
@@ -207,4 +207,23 @@ test('Timeslots no longer depend on a transmit switch; the form never sends the 
   const f = setTimeslotMode(mmdvmForm({ txHold: true }), 'split');
   assert.equal('allowTx' in f, false);
   assert.deepEqual(mmdvmConfig(f), { split: true }); // txHold is not in the form: a Channel Save drops it
+});
+test('Duplex: detection, the slot of a single-slot mode, favorites per slot', () => {
+  const both = { slots: [1, 2] }, one = { slots: [1] }, none = {};
+  assert.equal(isDuplexHat({}, [none, both]), true);
+  assert.equal(isDuplexHat({}, [none, one]), false); // limited to one slot: not a per-slot hat
+  assert.equal(isDuplexHat({}, [none]), false); // no hat
+  assert.equal(isDuplexHat({ split: true }, [both]), false); // Split has its own cards
+  assert.equal(singleModeSlot(none), 2);
+  assert.equal(singleModeSlot(undefined), 2);
+  assert.equal(singleModeSlot(one), 1);
+  assert.equal(singleModeSlot({ slots: [2] }), 2);
+  const fav = (id: number, mode: string, slot?: number): Favorite => ({ id, mode, target: `T${id}`, label: '', group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+  const all = [fav(1, 'bm', 1), fav(2, 'bm', 2), fav(3, 'bm'), fav(4, 'tgif', 1), fav(5, 'ysf'), fav(6, 'ysf', 1)];
+  assert.deepEqual(duplexFavorites(all, 'bm', both, 1).map((f) => f.id), [1]);
+  assert.deepEqual(duplexFavorites(all, 'bm', both, 2).map((f) => f.id), [2, 3]); // no stored slot: TS2
+  assert.deepEqual(duplexFavorites(all, 'ysf', none, 2).map((f) => f.id), [5, 6]); // a mode with no slots: all on the slot it uses
+  assert.deepEqual(duplexFavorites(all, 'ysf', none, 1), []);
+  assert.deepEqual(duplexFavorites(all, 'ysf', one, 1).map((f) => f.id), [5, 6]);
+  assert.equal(usesSlotText('YSF', 2), 'YSF uses TS2');
 });

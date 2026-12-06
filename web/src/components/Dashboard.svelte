@@ -10,8 +10,8 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
-  import { isSplit, splitFavoriteActive } from '../lib/hatsplit';
-  import SplitSlots from './SplitSlots.svelte';
+  import { isDuplexHat, isSplit, splitFavoriteActive } from '../lib/hatsplit';
+  import SlotCards from './SlotCards.svelte';
   import { slotUi, tap, unlinkSlot } from '../lib/slotactions.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
@@ -32,8 +32,9 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const node = $derived(app.node);
   const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k))));
   const pins = $derived(pinnedFavorites(app.favorites));
-  // Split timeslots: one card per slot, each with its own mode. Duplex keeps the single card.
+  // Split timeslots: one card per slot, each with its own mode. Duplex (a duplex DMR hat, one mode on both slots) shows the same two cards, both with the mode.
   const hatSplit = $derived(isSplit(node));
+  const slotCards = $derived(hatSplit || isDuplexHat(node, app.modes));
 
   // The sound chip's levels, polled while the page is open.
   let lv = $state<RadioLevels | null>(null);
@@ -149,8 +150,8 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
       </section>
     {/if}
 
-    <section class="grid grid-cols-1 gap-2 {hatSplit ? '' : 'md:grid-cols-2'}" aria-label="Status">
-      <div class="card px-3 py-2 {hatSplit ? 'flex flex-wrap items-center gap-x-4 gap-y-1' : 'space-y-2'}" data-testid="station-card">
+    <section class="grid grid-cols-1 gap-2 {slotCards ? '' : 'md:grid-cols-2'}" aria-label="Status">
+      <div class="card px-3 py-2 {slotCards ? 'flex flex-wrap items-center gap-x-4 gap-y-1' : 'space-y-2'}" data-testid="station-card">
         <div class="flex items-baseline gap-2">
           <span class="inline-flex items-center gap-1 text-base font-semibold"><RadioTower size={14} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
           <span class="text-xs text-muted" data-testid="radio-kind">{node.radio.kind === 'mmdvm' ? `MMDVM hat · ${node.radio.modem ?? 'not found'}` : node.radio.present ? 'Radio' : 'No radio'}</span>
@@ -161,7 +162,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
           <span class="badge" data-testid="id-state" title="Station ID. The licensee is responsible for IDing.">ID {idText}</span>
         </div>
         {#if lv}
-          <dl class="grid {hatSplit ? 'grid-cols-[auto_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_1fr]'} gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
+          <dl class="grid {slotCards ? 'grid-cols-[auto_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_1fr]'} gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
             <dt class="text-muted">RX level</dt><dd class="tabular-nums">{db(lv.Rx)}</dd>
             <dt class="text-muted">TX level</dt><dd class="tabular-nums">{db(lv.Tx)}</dd>
           </dl>
@@ -169,8 +170,8 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
       </div>
 
       <VocoderBanner />
-      {#if hatSplit}
-        <SplitSlots />
+      {#if slotCards}
+        <SlotCards />
       {:else}
       <div class="card space-y-1 px-3 py-2 {live === 'local' ? 'talk-live talk-local' : live ? 'talk-live' : ''}" data-testid="mode-card" data-live={live}>
         <div class="flex items-baseline gap-2">

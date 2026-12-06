@@ -397,6 +397,8 @@ With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has
 - **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
 - **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
 
+In Duplex the **Dashboard** and the top of the **Modes** page show the same two cards as Split, one for each timeslot (stacked on a phone), and both name the one mode and its state. Each card shows its own slot: its talkgroup (for example "TG 91 Static" or "Not connected"), its own talker, a Disconnect button that drops only that slot, and the favorites stored on that slot. The mode picker on either card changes the mode for both slots, which the note "(both slots)" next to it says; **None** stops the mode. A mode that uses only one slot, such as YSF, shows "YSF uses TS2" on the card of the other slot, which has no talker and no favorites.
+
 When the node finds a hat with one radio chip, the choice starts on **Simplex** (unless you saved another one), and **Duplex** and **Split** are greyed out with the note "This hat has one radio chip: simplex only."
 
 A duplex hat hears a handheld only while it transmits. While the hat does not transmit (**RF power** 0, or after a restore until you press **Save**), the node listens in simplex on slot 2, whatever the choice.
@@ -405,7 +407,7 @@ Switching disconnects every mode, so Save asks you to confirm. Then pick the mod
 
 In Split:
 
-- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and a Disconnect button, as in Duplex.
+- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and a Disconnect button.
 - Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
 - A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Make active** on the Modes page ask the same way.
 - **Last heard** shows the network of each call.

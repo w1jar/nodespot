@@ -7,7 +7,7 @@ import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
 import { isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
-import type { Favorite } from './types';
+import type { Favorite, Target } from './types';
 
 export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickOptions: [] });
 
@@ -47,4 +47,25 @@ export async function pickMode(slot: SlotNumber, name: string, el: HTMLSelectEle
   if (slotUi.busy || name === was) return;
   slotUi.busy = `pick${slot}`;
   try { await api.select(name, { slot }); toast(name ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${tsName(slot)} stopped`); } catch (e) { toastError(e); el.value = was; } finally { slotUi.busy = ''; }
+}
+
+/** Duplex: disconnect the mode's one target (a mode that does not hold a talkgroup per slot). */
+export async function unlinkMode() {
+  if (slotUi.busy) return;
+  slotUi.busy = 'unlink';
+  try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+}
+
+/** Duplex: the mode picker of either card. The mode changes for both slots; an empty value stops it. */
+export async function pickModeBoth(name: string, el: HTMLSelectElement, was: string) {
+  if (slotUi.busy || name === was) return;
+  slotUi.busy = 'pick';
+  try { await api.select(name); toast(name ? `${modeTitle(name, app.modes)} is active` : 'No mode is active'); } catch (e) { toastError(e); el.value = was; } finally { slotUi.busy = ''; }
+}
+
+/** Duplex: connect a slot to its last talkgroup again. */
+export async function reconnectSlot(mode: string, t: Target, slot: number) {
+  if (slotUi.busy || !mode) return;
+  slotUi.busy = `re${slot}`;
+  try { await api.select(mode, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(mode, app.modes)}: connecting to ${t.id} on ${tsName(slot)}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
