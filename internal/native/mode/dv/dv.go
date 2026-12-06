@@ -257,7 +257,11 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 		frameC: make(chan mode.FrameEvent, 256)}
 	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
 	m.perSlot = env.RFBothSlots && env.RFSlot == 0 && d.login && d.target == targetTG
-	m.Init(d.name, d.title, env.Clock())
+	title := d.title
+	if env.Title != "" && mode.IsDMRPlus(name) {
+		title = env.Title
+	}
+	m.Init(d.name, title, env.Clock())
 	m.SetSlotTalkers(m.perSlot)
 	return m, nil
 }
@@ -1063,10 +1067,13 @@ func (m *Mode) housekeeping() {
 // loginHint is appended to the "not logged in yet" message of the DMR
 // networks: the usual cause of a login that never completes.
 func (m *Mode) loginHint() string {
+	if mode.IsDMRPlus(m.Name()) {
+		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
+	}
 	switch m.Name() {
 	case mode.BM:
 		return " (is another device logged in with the same DMR ID? BrandMeister keeps the first login)"
-	case mode.TGIF, mode.DMR:
+	case mode.TGIF:
 		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
 	}
 	return ""

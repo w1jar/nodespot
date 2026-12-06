@@ -121,7 +121,7 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
 	}
-	switch m.Name() {
+	switch mode.BaseOf(m.Name()) {
 	case mode.BM, mode.DMR, mode.TGIF:
 		if h.TG == EchoTG {
 			return false

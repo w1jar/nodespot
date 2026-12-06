@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -43,8 +44,18 @@ func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
 	c := e.cfg.Clone()
 	in := e.active
 	e.mu.Unlock()
+	old := c.DialPlan
 	c.DialPlan = p.Compact()
-	if errs := c.DialPlan.Validate(); len(errs) > 0 {
+	for _, cn := range c.Connections {
+		// A plan sent without a connection's code keeps the code it has.
+		if _, set := c.DialPlan.Codes[cn.ID]; !set && old.Codes[cn.ID] != 0 {
+			if c.DialPlan.Codes == nil {
+				c.DialPlan.Codes = map[string]uint32{}
+			}
+			c.DialPlan.Codes[cn.ID] = old.Codes[cn.ID]
+		}
+	}
+	if errs := c.DialPlan.ValidateFor(c.Connections); len(errs) > 0 {
 		out := make([]error, len(errs))
 		for i, er := range errs {
 			out[i] = er
@@ -234,14 +245,23 @@ func (e *Engine) DialPlanInfo() DialPlanInfo {
 	p := e.cfg.DialPlan
 	id := e.cfg.Station.DMRID
 	hat := radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM
+	conns := slices.Clone(e.cfg.Connections)
 	e.mu.Unlock()
-	return dialPlanInfo(p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
+	return dialPlanInfoFor(conns, p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
 }
 
 func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
+	return dialPlanInfoFor(nil, p, id, dmr, analog)
+}
+
+func dialPlanInfoFor(conns []mode.Connection, p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
 	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), Talk: p.Talk(), StationID: id, DMR: dmr, Analog: analog}
-	for _, m := range mode.PlanModes {
+	for _, m := range mode.PlanModesFor(conns) {
 		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
+		if r.DefaultCode == 0 {
+			// A connection has no default code: its own is what a blank box means.
+			r.DefaultCode = r.Code
+		}
 		out.Modes = append(out.Modes, r)
 	}
 	return out

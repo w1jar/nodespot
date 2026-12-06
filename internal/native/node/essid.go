@@ -95,7 +95,7 @@ func (e *Engine) sameNetworkLocked(slot int, in *instance) error {
 		return nil
 	}
 	if network, same := dv.SameLoginNetwork(in.env, in.name, in.settings, other.name, other.settings); same {
-		return sameNetworkError{dv.SameLoginNetworkMessage(other.name, 3-slot, in.name, network)}
+		return sameNetworkError{dv.SameLoginNetworkMessage(other.name, 3-slot, in.name, network, e.cfg.ModeTitle)}
 	}
 	return nil
 }

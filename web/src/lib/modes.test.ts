@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
-import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
+import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
   name: 'bm', title: 'BrandMeister', configured: true, active: false,
@@ -122,6 +122,25 @@ test('state text', () => {
   assert.equal(stateText('idle', 'x'), 'Idle');
   assert.equal(stateText('connected', '', 'login refused'), 'login refused');
   assert.equal(stateText(undefined), '');
+});
+
+test('DMR+ connections: kind, order, titles and the checks that follow the kind', () => {
+  assert.equal(isDMRPlus('dmr'), true);
+  assert.equal(isDMRPlus('dmr:k3x9a2'), true);
+  for (const n of ['bm', 'dmr-other', 'dmr:', 'dmr:A B', 'dmrx', '', undefined]) assert.equal(isDMRPlus(n), false, String(n));
+  assert.equal(baseMode('dmr:k3x9a2'), 'dmr');
+  assert.equal(baseMode('ysf'), 'ysf');
+  assert.equal(baseMode(undefined), '');
+  // The connections sit after TGIF, in the order the node listed them (not by name).
+  const names = sortModes([{ name: 'ysf' }, { name: 'dmr:zzzzzz' }, { name: 'echotest' }, { name: 'tgif' }, { name: 'dmr' }, { name: 'dmr:aaaaaa' }, { name: 'bm' }]).map((m) => m.name);
+  assert.deepEqual(names, ['bm', 'tgif', 'dmr:zzzzzz', 'dmr', 'dmr:aaaaaa', 'ysf', 'echotest']);
+  assert.equal(modeTitle('dmr:k3x9a2'), 'DMR+');
+  assert.equal(modeTitle('dmr:k3x9a2', [{ ...bm, name: 'dmr:k3x9a2', title: 'FreeSTAR' }]), 'FreeSTAR');
+  assert.equal(detailLine('dmr:k3x9a2', { state: 'connected', detail: 'TS2' } as ModeStatus, true), 'TS2');
+  const slotField = { key: 'slot', label: 'Slot', kind: 'text' } as ModeField;
+  assert.equal(fieldApplies(slotField, { name: 'dmr:k3x9a2', slots: [1, 2] }), true);
+  assert.equal(fieldApplies(slotField, { name: 'tgif', slots: [1, 2] }), false);
+  assert.equal(mmdvmWouldNeedVocoder('dmr:k3x9a2', 'p25'), true);
 });
 
 test('mode order and titles', () => {

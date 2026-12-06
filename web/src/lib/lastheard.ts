@@ -1,6 +1,6 @@
 // The rows of the Last heard table (LastHeardTable.svelte).
 // A call of any mode ends up in the same shape: callsign, mode, target, when, and the lookup links the callsign opens.
-import { modeTitle } from './modes.ts';
+import { isDMRPlus, modeTitle } from './modes.ts';
 import { callerFromHeard, callerFromNow, lookupCall, placeText, radioidUrl, viaTag } from './nowcalling.ts';
 import type { Caller } from './nowcalling.ts';
 import type { Heard, NowCall } from './types';
@@ -48,7 +48,7 @@ const parseAt = (s: string | undefined): number => { const t = s ? Date.parse(s.
 export function targetCell(mode: string, target: string | undefined): string {
   const t = (target ?? '').trim();
   if (!t) return '';
-  if (mode === 'bm' || mode === 'dmr' || mode === 'tgif') return `TG ${t}`;
+  if (mode === 'bm' || isDMRPlus(mode) || mode === 'tgif') return `TG ${t}`;
   if (mode === 'allstar' && /^\d+$/.test(t)) return `Node ${t}`;
   return t;
 }

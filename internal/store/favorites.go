@@ -159,6 +159,17 @@ func (s *Store) DeleteFavorite(id int64) error {
 	return nil
 }
 
+// DeleteFavoritesOf removes every favorite of mode and returns how many (a
+// removed DMR+ connection takes its favorites with it).
+func (s *Store) DeleteFavoritesOf(mode string) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM favorites WHERE mode=?`, mode)
+	if err != nil {
+		return 0, fmt.Errorf("delete favorites: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
 // ReorderFavorites sets the positions of mode's favorites to the order of
 // ids. ids must list exactly the favorites of that mode.
 func (s *Store) ReorderFavorites(mode string, ids []int64) error {

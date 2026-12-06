@@ -82,6 +82,7 @@ describe('rowBadge', () => {
 describe('statics of a mode', () => {
   it('knows which modes have them', () => {
     assert.equal(hasStatics({ name: 'dmr' }), true);
+    assert.equal(hasStatics({ name: 'dmr:k3x9a2' }), true);
     assert.equal(hasStatics({ name: 'bm', connection: 'homebrew' }), true);
     assert.equal(hasStatics({ name: 'bm', connection: 'rewind' }), false);
     assert.equal(hasStatics({ name: 'tgif' }), false);

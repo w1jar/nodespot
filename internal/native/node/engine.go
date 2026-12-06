@@ -211,6 +211,8 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		o.StopTimeout = 10 * time.Second
 	}
 	cfg = cfg.Clone()
+	cfg.migrateConnections() // a config built in code, with DMR+ settings and no connection list
+	cfg.syncConnectionCodes()
 	info := o.RadioInfo
 	if info.Interface.Preset == "" {
 		info.Present, info.SHARI = !o.RadioAbsent, !o.RadioAbsent
@@ -368,6 +370,9 @@ func (e *Engine) applyModes(c *Config) {
 		s, ok := c.Modes[name]
 		env := e.envFor(c, name)
 		if ok && reflect.DeepEqual(norm(s), norm(in.settings)) && sameEnv(env, in.env) {
+			if r, can := in.m.(mode.Retitler); can && env.Title != "" {
+				r.SetTitle(env.Title) // a renamed connection keeps running
+			}
 			continue
 		}
 		if !ok && reflect.DeepEqual(norm(in.settings), mode.Settings{}) && sameEnv(env, in.env) {

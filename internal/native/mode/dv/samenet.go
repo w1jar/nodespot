@@ -66,16 +66,22 @@ func SameLoginNetwork(env mode.Env, a string, sa mode.Settings, b string, sb mod
 }
 
 // SameLoginNetworkMessage is the refusal text: other already uses the hotspot ID on slot, and mode can't log in
-// to the same network with it. network is SameLoginNetwork's name.
-func SameLoginNetworkMessage(other string, slot int, name, network string) string {
+// to the same network with it. network is SameLoginNetwork's name. names gives the title of a mode (the name of a
+// DMR+ connection); nil or an empty answer means the built-in title.
+func SameLoginNetworkMessage(other string, slot int, name, network string, names func(id string) string) string {
 	title := func(n string) string {
+		if names != nil {
+			if t := names(n); t != "" {
+				return t
+			}
+		}
 		if d, ok := lookupDef(n); ok {
 			return d.title
 		}
 		return n
 	}
 	via := ""
-	if d, ok := lookupDef(name); ok && d.name == mode.DMR && network == "BrandMeister" {
+	if mode.IsDMRPlus(name) && network == "BrandMeister" {
 		via = " to a BrandMeister master"
 	}
 	return fmt.Sprintf("%s already uses this hotspot ID on TS%d; %s%s can't log in to %s with the same ID. Stop %s first.",

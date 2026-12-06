@@ -8,7 +8,7 @@
   import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
+    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
@@ -34,6 +34,7 @@
   import type { BMState, EchoStation, Favorite, HostItem, HostList, ModeState, NodeInfo, Talker, Target } from '../lib/types';
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
+  import AddConnection from './AddConnection.svelte';
   import Footer from './Footer.svelte';
   import Menu from './Menu.svelte';
   import ModeSettings from './ModeSettings.svelte';
@@ -217,7 +218,7 @@
   const statics = $derived(modeStatics(info, bmSt, tgifSt));
   const known = $derived(staticsKnown(info, bmSt, tgifSt));
   const rowsSlot = $derived(rowsSlotted(info));
-  const singleSlot = $derived(sel === 'dmr' ? 2 : sel === 'tgif' ? (info?.slots?.[0] ?? 2) : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
+  const singleSlot = $derived(isDMRPlus(sel) ? 2 : sel === 'tgif' ? (info?.slots?.[0] ?? 2) : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
   const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info));
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
@@ -252,7 +253,7 @@
     }
     return lockBusy ? 'Working…' : '';
   }
-  const lockTip = (r: ListRow) => lockOff(r) || lockLabel(rowsSlot, r.slot, r.tg, r.kind === 'static') + (sel === 'dmr' ? `. ${DMR_LOCK_TIP}` : '');
+  const lockTip = (r: ListRow) => lockOff(r) || lockLabel(rowsSlot, r.slot, r.tg, r.kind === 'static') + (isDMRPlus(sel) ? `. ${DMR_LOCK_TIP}` : '');
   let lockBusy = $state(false), lockErr = $state('');
   async function toggleLock(r: ListRow) {
     if (lockBusy || lockOff(r)) return;
@@ -262,7 +263,7 @@
     try {
       if (sel === 'bm') setBM(await (on ? api.bmRemoveStatic(r.apiSlot, r.tg) : api.bmAddStatic(r.apiSlot, r.tg)));
       else if (sel === 'tgif') setTGIF(await (on ? api.tgifRemoveStatic(r.apiSlot, r.tg) : api.tgifAddStatic(r.apiSlot, r.tg)));
-      else { await (on ? api.dmrRemoveStatic(r.apiSlot, r.tg) : api.dmrAddStatic(r.apiSlot, r.tg)); await refreshModes(); }
+      else { await (on ? api.dmrRemoveStatic(sel, r.apiSlot, r.tg) : api.dmrAddStatic(sel, r.apiSlot, r.tg)); await refreshModes(); }
       toast(on ? `TG ${r.tg} is no longer static${at}` : `TG ${r.tg} is static${at}`);
     } catch (e) { lockErr = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { lockBusy = false; }
   }
@@ -405,6 +406,7 @@
           </button>
           {/if}
         {/each}
+        {#if !editRow}<AddConnection onadded={(id) => (picked = id)} />{/if}
         {#if !editRow && hiddenList.length}
           <Menu label="{hiddenList.length} hidden {hiddenList.length === 1 ? 'mode' : 'modes'}" align="auto" btnClass="btn !min-h-10 gap-1 !px-2.5 text-xs text-muted" items={hiddenMenu}>
             {#snippet trigger()}<EyeOff size={13} aria-hidden="true" /><span data-testid="hidden-chip">+{hiddenList.length} hidden</span>{/snippet}
@@ -686,7 +688,7 @@
               {:else}
                 {@render rowTable(rows, 'favorites', `${listTitle} for ${title}`)}
                 {#if staticsWarn}<p class="mt-1 text-xs text-warn" role="status" data-testid="statics-analog-warning">{staticsWarn}</p>{/if}
-                {#if sel === 'dmr' && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
+                {#if isDMRPlus(sel) && lockShown}<p class="mt-1 text-xs text-muted">Locking or unlocking logs in to the master again; the link drops for a few seconds.</p>{/if}
               {/if}
             </section>
             {#if recent.length}

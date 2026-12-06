@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/store"
 )
@@ -17,6 +18,9 @@ const dmrMaxGroup = 16777215
 
 func (s *Server) dmrRoutes() {
 	m := s.mux
+	m.HandleFunc("POST /api/modes/{mode}/statics", s.authed(s.handleDMRAddStatic))
+	m.HandleFunc("DELETE /api/modes/{mode}/statics/{slot}/{group}", s.authed(s.handleDMRRemoveStatic))
+	// The first DMR+ connection's older address.
 	m.HandleFunc("POST /api/dmr/static", s.authed(s.handleDMRAddStatic))
 	m.HandleFunc("DELETE /api/dmr/static/{slot}/{group}", s.authed(s.handleDMRRemoveStatic))
 }
@@ -33,18 +37,33 @@ func checkDMRStatic(w http.ResponseWriter, slot, group int) bool {
 	return true
 }
 
+// dmrConn is the DMR+ connection of the request: the {mode} of the path, or
+// "dmr" on the older /api/dmr/static routes.
+func (s *Server) dmrConn(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if r.PathValue("mode") == "" {
+		return mode.DMR, true
+	}
+	id, ok := s.pathMode(w, r)
+	if ok && !mode.IsDMRPlus(id) {
+		writeErr(w, 400, "bad_mode", "only a DMR+ connection has static talkgroups")
+		return "", false
+	}
+	return id, ok
+}
+
 func (s *Server) dmrAct(w http.ResponseWriter, r *http.Request, u store.User, action string, slot, group int) {
-	if !s.nodeReady(w) {
+	id, ok := s.dmrConn(w, r)
+	if !ok || !s.nodeReady(w) {
 		return
 	}
 	ctx, cancel := nodeCtx(r)
 	defer cancel()
-	st, err := s.d.Node.DMRStatic(ctx, action, slot, group)
+	st, err := s.d.Node.DMRStaticOn(ctx, id, action, slot, group)
 	if err != nil {
 		s.nodeErr(w, err)
 		return
 	}
-	s.audit(u, "dmr."+action, map[string]any{"slot": slot, "group": group})
+	s.audit(u, "dmr."+action, map[string]any{"mode": id, "slot": slot, "group": group})
 	writeJSON(w, 200, st)
 }
 

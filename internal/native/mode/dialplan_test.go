@@ -23,7 +23,7 @@ func TestDialPlanDefaults(t *testing.T) {
 	if !p.IsZero() || !p.SwitchOn() || p.Unlink() != 4000 {
 		t.Fatalf("zero plan: %+v", p)
 	}
-	want := map[string]uint32{BM: 9001, TGIF: 9002, DMR: 9003, YSF: 9004, NXDN: 9005, P25: 9006, M17: 9007, AllStar: 9008, EchoLink: 9009, EchoTest: 9010}
+	want := map[string]uint32{BM: 9001, TGIF: 9002, YSF: 9004, NXDN: 9005, P25: 9006, M17: 9007, AllStar: 9008, EchoLink: 9009, EchoTest: 9010}
 	for n, c := range want {
 		if got := p.Code(n); got != c {
 			t.Errorf("%s code %d, want %d", n, got, c)

@@ -4,7 +4,7 @@
 // while the mode is logged in.
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
-import { effectiveSlot, hasSlots, targetText } from './modes.ts';
+import { effectiveSlot, hasSlots, isDMRPlus, targetText } from './modes.ts';
 import type { BMState, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
@@ -15,15 +15,15 @@ export type TGIFLike = Pick<TGIFState, 'tokenSet' | 'known' | 'statics'>;
 
 /** BrandMeister over Homebrew and DMR+ keep statics; TGIF does when a TGIF API token is set; no other mode does. */
 export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, tgif?: Pick<TGIFState, 'tokenSet'> | null): boolean =>
-  info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew') || (info?.name === 'tgif' && !!tgif?.tokenSet);
+  isDMRPlus(info?.name) || (info?.name === 'bm' && info.connection === 'homebrew') || (info?.name === 'tgif' && !!tgif?.tokenSet);
 
 /** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded; TGIF's after its login read. */
 export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): boolean =>
-  info?.name === 'dmr' || (info?.name === 'tgif' ? !!tgif?.tokenSet && !!tgif.known : hasStatics(info) && !!bm);
+  isDMRPlus(info?.name) || (info?.name === 'tgif' ? !!tgif?.tokenSet && !!tgif.known : hasStatics(info) && !!bm);
 
 /** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (real statics only; an auto-static entry is just BrandMeister's last-used talkgroup, shown like any linked talkgroup), TGIF from its static talkgroups API. */
 export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): StaticEntry[] {
-  if (info?.name === 'dmr') return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
+  if (info && isDMRPlus(info.name)) return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
   if (info?.name === 'tgif') return tgif?.tokenSet && tgif.known ? (tgif.statics ?? []).map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const })) : [];
   if (hasStatics(info) && bm) {
     return (bm.subscriptions ?? []).filter((s) => s.kind === 'static').map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const }));
@@ -32,7 +32,7 @@ export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'static
 }
 
 /** The rows show a slot (TS1/TS2) when the mode runs on both slots, or DMR+ keeps each static on its own slot. */
-export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDuplex'> | undefined): boolean => hasSlots(info) || (info?.name === 'dmr' && dmrDuplex(info));
+export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDuplex'> | undefined): boolean => hasSlots(info) || (isDMRPlus(info?.name) && dmrDuplex(info));
 
 export type RowKind = 'static' | 'dynamic';
 /** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */

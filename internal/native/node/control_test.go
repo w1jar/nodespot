@@ -73,7 +73,7 @@ func TestControlOps(t *testing.T) {
 			}
 		}
 	}
-	if !found || len(mods) != 10 {
+	if !found || len(mods) != 9 {
 		t.Fatalf("%d modes listed", len(mods))
 	}
 	// A blank password keeps the saved one.

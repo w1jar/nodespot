@@ -38,8 +38,8 @@ func TestEveryPlanModeHasAClip(t *testing.T) {
 			t.Errorf("%s: no clip name", m.Name)
 		}
 	}
-	if len(names) != len(mode.PlanModes) {
-		t.Errorf("%d clips for %d modes", len(names), len(mode.PlanModes))
+	if len(names) != len(mode.PlanModes)+1 { // the DMR+ connections share one clip
+		t.Errorf("%d clips for %d modes", len(names), len(mode.PlanModes)+1)
 	}
 }
 

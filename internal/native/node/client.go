@@ -434,6 +434,32 @@ func (c *Client) DMRStatic(ctx context.Context, action string, slot, group int) 
 	return out, err
 }
 
+// DMRStaticOn is DMRStatic for the DMR+ connection id.
+func (c *Client) DMRStaticOn(ctx context.Context, id, action string, slot, group int) (DMRStatics, error) {
+	var out DMRStatics
+	err := c.Call(ctx, OpDMRStatic, map[string]any{"mode": id, "action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
+// AddConnection adds a DMR+ connection from a preset (name may be empty).
+func (c *Client) AddConnection(ctx context.Context, preset, name string) (mode.Connection, error) {
+	var out mode.Connection
+	err := c.Call(ctx, OpAddConnection, map[string]any{"preset": preset, "name": name}, &out)
+	return out, err
+}
+
+// RenameConnection renames a DMR+ connection.
+func (c *Client) RenameConnection(ctx context.Context, id, name string) (mode.Connection, error) {
+	var out mode.Connection
+	err := c.Call(ctx, OpRenameConn, map[string]any{"id": id, "name": name}, &out)
+	return out, err
+}
+
+// DeleteConnection stops and removes a DMR+ connection.
+func (c *Client) DeleteConnection(ctx context.Context, id string) error {
+	return c.Call(ctx, OpDeleteConn, map[string]any{"id": id}, nil)
+}
+
 // BMKey saves the BrandMeister API key, or removes it with clear.
 func (c *Client) BMKey(ctx context.Context, key string, clear bool) (BMState, error) {
 	var out BMState

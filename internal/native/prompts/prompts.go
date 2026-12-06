@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 //go:embed *.pcm words/*.pcm
@@ -29,7 +30,7 @@ var Dir = "/etc/nodespot/prompts"
 var Log = slog.Default()
 
 // names maps a mode name (as the dial plan and the node know it) to the base
-// name of its clip. DMR+ and the other Homebrew masters share one clip.
+// name of its clip. Every DMR+ connection ("dmr", "dmr:<slug>") shares the DMR+ clip.
 var names = map[string]string{
 	"bm":       "brandmeister",
 	"tgif":     "tgif",
@@ -45,7 +46,7 @@ var names = map[string]string{
 
 // Name is the clip's file name (without .pcm) for a mode, "" for a mode with
 // no clip.
-func Name(mode string) string { return names[mode] }
+func Name(name string) string { return names[mode.BaseOf(name)] }
 
 var warned sync.Map // override path -> true: logged once
 
@@ -53,8 +54,8 @@ var warned sync.Map // override path -> true: logged once
 // the mode has none. An override file in Dir wins; an unreadable or empty one
 // is logged (once) and the embedded clip is used. The audio is padded with
 // silence or trimmed to whole frames.
-func Frames(mode string) []audio.Frame {
-	base, ok := names[mode]
+func Frames(name string) []audio.Frame {
+	base, ok := names[mode.BaseOf(name)]
 	if !ok {
 		return nil
 	}
