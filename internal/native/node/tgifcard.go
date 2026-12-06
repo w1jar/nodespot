@@ -221,6 +221,9 @@ func (e *Engine) tgifFetch(ctx context.Context, t tgifTarget) {
 	if c.id != t.id || c.token != t.token {
 		return // changed while asking
 	}
+	// Whatever the answer, the card changed (the list, or the error): tell the
+	// web app, which cannot know when this read, made without it, is over.
+	defer e.hub.publish(Event{Kind: EventTGIF, At: e.now()})
 	if err != nil {
 		c.err = err.Error()
 		var te *tgifapi.Error
@@ -292,6 +295,7 @@ func (e *Engine) TGIFAction(ctx context.Context, action string, slot, group int)
 		c.have, c.at, c.err, c.attempted, c.fails, c.retryAt = true, e.o.Now(), "", true, 0, time.Time{}
 	}
 	c.mu.Unlock()
+	e.hub.publish(Event{Kind: EventTGIF, At: e.now()})
 	return e.tgifState(t, nil), nil
 }
 

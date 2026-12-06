@@ -430,3 +430,34 @@ func TestTGIFTokenSavedWhileLoggedIn(t *testing.T) {
 		t.Error("not known")
 	}
 }
+
+// A finished read, and a lock or unlock, tell the subscribers that the card changed.
+func TestTGIFCardChangePublishesEvent(t *testing.T) {
+	r := newTGIFRig(t, tgifTestToken)
+	evs, stop := r.e.Subscribe()
+	defer stop()
+	gotTGIF := func() bool {
+		for {
+			select {
+			case ev := <-evs:
+				if ev.Kind == EventTGIF {
+					return true
+				}
+			case <-time.After(200 * time.Millisecond):
+				return false
+			}
+		}
+	}
+	r.login()
+	var k tgifKeeper
+	r.step(&k)
+	if !gotTGIF() {
+		t.Error("no tgif event after the read")
+	}
+	if _, err := r.e.TGIFAction(context.Background(), TGIFAddStatic, 2, 31665); err != nil {
+		t.Fatal(err)
+	}
+	if !gotTGIF() {
+		t.Error("no tgif event after the lock")
+	}
+}

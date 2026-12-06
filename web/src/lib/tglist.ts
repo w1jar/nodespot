@@ -101,10 +101,13 @@ export function emptyListText(label: string | undefined, withLock: boolean): str
   return `No ${noun} yet. Type one above, then star${withLock ? ' or lock' : ''} it.`;
 }
 
-/** The badge of a row. Modes with statics: Static, or Dynamic (none on BrandMeister: its talkgroup shows plain, like TGIF's). Others: only the linked row has one. */
-export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; detail?: string; state?: ModeState }): string {
+/** TGIF keeps the last linked talkgroup of a slot until it is changed or unlinked (4000), with no timeout, so it is "Linked", not "Dynamic". */
+export const TGIF_LINKED = 'Linked';
+
+/** The badge of a row. Modes with statics: Static, or Dynamic (Linked on TGIF; none on BrandMeister, whose talkgroup shows plain). Others: only the linked row has one. */
+export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; tgif?: boolean; detail?: string; state?: ModeState }): string {
   if (kind === 'static') return 'Static';
-  if (o.statics) return o.bm ? '' : 'Dynamic';
+  if (o.statics) return o.bm ? '' : o.tgif ? TGIF_LINKED : 'Dynamic';
   return o.linked ? (o.state === 'connecting' ? 'Connecting' : 'Connected') : '';
 }
 
@@ -153,6 +156,8 @@ export interface SlotLineIn {
   /** The last talkgroup of the slot. */
   last?: Target;
   state: ModeState | undefined;
+  /** TGIF: a tuned talkgroup that is not static reads "Linked" (TGIF never drops it), not "Dynamic". */
+  tgif?: boolean;
 }
 export interface SlotLine {
   text: string;
@@ -178,7 +183,7 @@ export function slotLine(i: SlotLineIn): SlotLine {
     const tunedStatic = !!group && i.statics.includes(group);
     const name = group ? `TG ${group}` : targetText(i.tuned);
     const others = staticsText(i.statics.filter((t) => t !== group));
-    const text = `${lead}${name} ${tunedStatic ? 'Static' : 'Dynamic'}${others ? ` · ${others}` : ''}`;
+    const text = `${lead}${name} ${tunedStatic ? 'Static' : i.tgif ? TGIF_LINKED : 'Dynamic'}${others ? ` · ${others}` : ''}`;
     return { text, kind: 'tuned', tunedStatic, listening: false, ...(group && i.statics.includes(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
   }
   if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };

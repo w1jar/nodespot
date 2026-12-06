@@ -475,6 +475,9 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		s.refreshModes(ctx)
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
+	case node.EventTGIF:
+		// The TGIF statics card changed (a read finished): clients re-read it.
+		s.broadcastNodeEvent(ev)
 	case node.EventLevel:
 		s.nodeChanged()
 	case node.EventHeard:

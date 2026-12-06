@@ -5,6 +5,7 @@ import { navigate } from './router.svelte';
 import { applySettings } from './settings.svelte';
 import { toast, toastError } from './toast.svelte';
 import type { Settings } from './types';
+import { loadTGIF, tgifShared } from './tgifstate.svelte';
 import { RELOADED_KEY, shouldReloadForVersion } from './reload';
 
 export const app = $state<{
@@ -124,6 +125,8 @@ export function startEvents() {
   });
   es.addEventListener('nodeevent', (e) => {
     const ev = parse<NodeEvent>(e);
+    // The TGIF card changed (a read finished) or the config was saved (a token set or removed): read the card again once the Modes page has loaded it.
+    if (ev.kind === 'tgif' || ev.kind === 'config') { if (tgifShared.st) void loadTGIF(); if (ev.kind === 'tgif') return; }
     app.events = [ev, ...app.events].slice(0, 50);
     if (ev.kind === 'talk_end') refreshHeard();
   });

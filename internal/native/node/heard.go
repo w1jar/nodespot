@@ -158,6 +158,9 @@ const (
 	// slot was busy, or it had no audio: Heard.NoAudio), now in the last-heard
 	// list.
 	EventHeard EventKind = "heard"
+	// EventTGIF: the TGIF statics card changed (a read finished, or a lock or
+	// unlock answered); the card is worth reading again.
+	EventTGIF EventKind = "tgif"
 )
 
 // Event is what a control subscriber receives.

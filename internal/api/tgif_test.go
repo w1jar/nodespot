@@ -196,3 +196,19 @@ func TestTGIFTokenNeverReturned(t *testing.T) {
 		t.Errorf("bad token saved: %d", c)
 	}
 }
+
+// A change of the TGIF card (here a read after the login) reaches the web app
+// as the SSE event "nodeevent" of kind "tgif", so it can read the card again.
+func TestTGIFCardChangeIsBroadcast(t *testing.T) {
+	t.Parallel()
+	e, _ := tgifEnv(t, tgifFakeToken)
+	s := e.stream("admin")
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "tgif", "target": "91"}, nil); c != 200 {
+		t.Fatalf("select %d", c)
+	}
+	var st node.TGIFState
+	if c := e.do("admin", "GET", "/api/tgif?refresh=1", nil, &st); c != 200 || !st.Known {
+		t.Fatalf("refresh %d %+v", c, st)
+	}
+	s.wait(func(ev sseEvent) bool { return ev.name == "nodeevent" && strings.Contains(ev.data, `"kind":"tgif"`) })
+}

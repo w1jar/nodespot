@@ -667,7 +667,7 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {
-  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text'; mode: string; at: string;
+  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
 }
 

@@ -71,6 +71,16 @@ describe('rowBadge', () => {
     // DMR+ keeps Dynamic.
     assert.equal(rowBadge('dynamic', { ...o, bm: false }), 'Dynamic');
   });
+  it('calls a TGIF talkgroup Linked, never Dynamic (TGIF keeps it until changed or 4000)', () => {
+    const o = { statics: true, linked: false, bm: false, tgif: true };
+    assert.equal(rowBadge('dynamic', o), 'Linked');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true }), 'Linked');
+    assert.equal(rowBadge('static', o), 'Static');
+  });
+  it('reads Linked in a TGIF slot line', () => {
+    assert.equal(slotLine({ slot: 2, statics: [93], tuned: tg('92'), state: 'connected', tgif: true }).text, 'TS2 · TG 92 Linked · Static TG 93');
+    assert.equal(slotLine({ slot: 2, statics: [92], tuned: tg('92'), state: 'connected', tgif: true }).text, 'TS2 · TG 92 Static');
+  });
   it('gives a mode without statics a badge only on the linked row', () => {
     const o = { statics: false, linked: false, bm: false };
     assert.equal(rowBadge('dynamic', o), '');
