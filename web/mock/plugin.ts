@@ -59,7 +59,9 @@ let dialPlan: Record<string, any> = {};
 const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
 // MOCK_HAT=1: a duplex MMDVM hat on BrandMeister (Homebrew), the scenario for the README shot of both timeslots. BrandMeister is the
 // active mode, TG 91 is static on TS1 and TG 93 dynamic on TS2, favorites are TGs 91-98, and N1CALL is talking on TS2 all the time.
-const hat = process.env.MOCK_HAT === '1';
+// MOCK_SPLIT=1: the same hat in Split timeslots: each slot runs its own mode (TS1 empty, TS2 BrandMeister on TG 93; the legacy fields mirror TS2).
+const split = process.env.MOCK_SPLIT === '1';
+const hat = process.env.MOCK_HAT === '1' || split;
 const hatSlots = [{ slot: 1, tg: '91', kind: 'static' as const }, { slot: 2, tg: '93', kind: 'dynamic' as const }];
 if (hat) tunes.bm = { target: '93', slot: 2 };
 // How the hat's DMR radio reaches the other modes (ModeInfo.radio); with it the mode buttons carry no "RF calls not passed" chip.
@@ -91,7 +93,7 @@ const hostListsStatus = () => {
 };
 
 // ---- Station and node state.
-const station: Record<string, any> & { callsign: string; radio: Record<string, any>; id: Record<string, any>; advanced: Record<string, any> } = { callsign: 'N0CALL', dmrId: 1234567, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, narrow: false, rxVolume: 0.6, txVolume: 0.55, preset: process.env.MOCK_HAT === '1' ? 'mmdvm' : '', sa818Port: '/dev/ttyUSB0' }, id: { enabled: true, intervalS: 600, wpm: 20, pitchHz: 800, levelDb: -12 }, advanced: { hangMs: 600, modeAgc: true } };
+const station: Record<string, any> & { callsign: string; radio: Record<string, any>; id: Record<string, any>; advanced: Record<string, any> } = { callsign: 'N0CALL', dmrId: 1234567, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, narrow: false, rxVolume: 0.6, txVolume: 0.55, preset: hat ? 'mmdvm' : '', sa818Port: '/dev/ttyUSB0' }, id: { enabled: true, intervalS: 600, wpm: 20, pitchHz: 800, levelDb: -12 }, advanced: { hangMs: 600, modeAgc: true } };
 // What the SA818 was last programmed with; unknown until the Program button is used or a module value is saved.
 type ProgFilters = { emphasis: boolean; highPass: boolean; lowPass: boolean; at: string };
 let programmedFilters = null as ProgFilters | null;
@@ -164,6 +166,8 @@ let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '1000', state: 'idle'
 let nodeRunning = true, ptt = false, cos = false;
 // The test tone (POST /api/radio/tone): keyed until the timer ends it or DELETE stops it.
 let testTone: ReturnType<typeof setTimeout> | null = null;
+// Split: what runs on each slot (TS2 is also the legacy active/target/state above).
+const sp: Record<number, { mode: string; target: string; state: 'connecting' | 'connected' }> = { 1: { mode: '', target: '', state: 'connected' }, 2: { mode: 'bm', target: '93', state: 'connected' } };
 let talker: { callsign: string; name: string; place: string; id?: number; since: string } | null = null;
 
 interface Call { callsign: string; name: string; place: string; id?: number; mode: string; target: string; node?: string; desc?: string }
@@ -171,7 +175,7 @@ const CALLERS: Call[] = [
   { callsign: 'TEST01', name: 'Pat Example', place: 'Exampleton, ST', mode: 'allstar', target: '1000', node: '1000', desc: 'Hub (fake)' },
   { callsign: 'TEST02', name: 'Sam Example', place: 'Sampleburg, ST', mode: 'allstar', target: '1037', node: '1037', desc: 'Repeater (fake)' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', id: 1234567, mode: 'bm', target: '91' },
-  { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: 1234568, mode: 'bm', target: process.env.MOCK_HAT === '1' ? '94' : '3100' },
+  { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: 1234568, mode: 'bm', target: hat ? '94' : '3100' },
   { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: 'YSF-TEST' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', mode: 'm17', target: 'M17-XXX C' },
   { callsign: 'N1CALL-L', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'echolink', target: 'N1CALL-L' },
@@ -400,16 +404,22 @@ const nodeJSON = () => ({
   radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
+  ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
   id: { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
   configured: stationSet, running: nodeRunning, ...(nodeRunning ? {} : { error: 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
   setupNeeded: !stationSet,
 });
+function slotStatus(n: number) {
+  const x = sp[n], d = defOf(x.mode)!;
+  return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), since,
+    ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}) };
+}
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
   return {
     mode: name, title: d.title, active: on, state: !on ? 'idle' : state === 'idle' ? 'ready' : state,
     ...(on && target ? { target: { id: target, ...(name === 'allstar' ? { name: allstarInfo(target)?.callsign } : {}), ...(bothSlots(name) ? { slot: tunes[name]?.slot ?? 2 } : {}) } } : {}), ...(on ? { since } : {}),
-    ...(on && hat && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, target: { id: h.tg, slot: h.slot }, state: state === 'idle' ? 'ready' : state, ...(talker && h.slot === 2 ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}) })) } : {}),
+    ...(on && hat && !split && name === 'bm' ? { slots: hatSlots.map((h) => ({ slot: h.slot, target: { id: h.tg, slot: h.slot }, state: state === 'idle' ? 'ready' : state, ...(talker && h.slot === 2 ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}) })) } : {}),
     ...(on && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, name) } : {}),
     ...(on && name === 'allstar' && target ? { link: { rxVoiceFull: 4, rxVoiceMini: 1250, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 } } : {}),
     ...(name === 'allstar' || name === 'echolink' ? { registration: { registered: isConfigured(d), ready: isConfigured(d), dnsOk: true, publicIp: '203.0.113.7', lastSuccess: iso(now() - 600e3) } } : {}),
@@ -421,7 +431,7 @@ const modeList = () => MODES.map((d) => ({
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
-  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: d.name === active, status: modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -489,7 +499,7 @@ const osAll = [
   { name: 'tzdata', from: '2024a-0+deb12u1', to: '2024b-0+deb12u1', security: false },
 ];
 let osChecked: string | null = new Date().toISOString(), osChecking = false, osJob: 'idle' | 'running' | 'succeeded' = 'idle', osApplied = false, osReboot = false;
-const osPkgs = () => (osApplied || process.env.MOCK_HAT === '1' ? [] : osAll);
+const osPkgs = () => (osApplied || hat ? [] : osAll);
 const osInfo = () => ({
   available: true, reason: null, checkedAt: osChecked, checking: osChecking, error: null, packages: osPkgs(), keptBack: osApplied ? [] : ['raspi-firmware'],
   rebootRequired: osReboot, rebootPkgs: osReboot ? ['linux-image-rpi-v8'] : [], job: osJob,
@@ -668,6 +678,16 @@ export function mockApi(): Plugin {
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
           sched.manual(`manual select ${mode || 'idle'} by ${user.username}`);
+          if (split && (+body.slot === 1 || +body.slot === 2)) {
+            const n = +body.slot, other = sp[n === 1 ? 2 : 1].mode;
+            if (mode && mode === other) return err(res, 409, 'on the other slot', 'on_other_slot');
+            const t = body.target ? String(body.target) : mode && mode === sp[n].mode ? sp[n].target : mode && tunes[mode]?.target && !tunes[mode]?.unlinked ? tunes[mode].target : '';
+            sp[n] = { mode, target: mode ? t : '', state: t ? 'connecting' : 'connected' };
+            if (mode && t) tunes[mode] = { target: t, slot: n };
+            if (n === 2) selectMode(mode, t || undefined, 2); else pushNode();
+            if (mode && t) setTimeout(() => { if (sp[n].mode === mode) { sp[n].state = 'connected'; pushNode(); } }, 1200);
+            return json(res, 200, nodeJSON());
+          }
           selectMode(mode, body.target ? String(body.target) : undefined, +body.slot || undefined); return json(res, 200, nodeJSON());
         }
         if (p === '/connect' && m === 'POST') {
@@ -678,6 +698,10 @@ export function mockApi(): Plugin {
         }
         if (p === '/disconnect' && m === 'POST') {
           sched.manual(`manual disconnect by ${user.username}`);
+          if (split && (+body.slot === 1 || +body.slot === 2)) {
+            const n = +body.slot; if (sp[n].mode) tunes[sp[n].mode] = { unlinked: true }; sp[n].target = '';
+            if (n === 2) { target = ''; state = 'idle'; talker = null; } pushNode(); return json(res, 200, nodeJSON());
+          }
           if (active) tunes[active] = { unlinked: true };
           target = ''; state = 'idle'; talker = null; pushNode(); return json(res, 200, nodeJSON());
         }

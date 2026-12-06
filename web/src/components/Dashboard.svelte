@@ -5,20 +5,19 @@
   import { app, clock, refreshNode } from '../lib/store.svelte';
 import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotFor, slotLocal, slotsLive, slotSuffix, modeTitle, needsVocoder, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
+  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotLocal, slotsLive, slotSuffix, modeTitle, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
-  import { isSplit, slotCards, slotChoice, splitFavorites, splitFavoriteActive, modeOnSlot, tsName, type SlotCard, type SlotNumber, type SlotOption } from '../lib/hatsplit';
-  import { pickerModes } from '../lib/modes';
-  import { settings } from '../lib/settings.svelte';
-  import SlotPickDialog from './SlotPickDialog.svelte';
+  import { isSplit, splitFavoriteActive } from '../lib/hatsplit';
+  import SplitSlots from './SplitSlots.svelte';
+  import { slotUi, tap, unlinkSlot } from '../lib/slotactions.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
-  import type { ModeState, Favorite, RadioLevels, Reading, Talker, Target } from '../lib/types';
+  import type { ModeState, RadioLevels, Reading, Talker, Target } from '../lib/types';
   import VocoderBanner from './VocoderBanner.svelte';
-  import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { trackVocoder } from '../lib/vocoder.svelte';
   import LastHeardTable from './LastHeardTable.svelte';
   import SchedulesCard from './SchedulesCard.svelte';
   import HatHint from './HatHint.svelte';
@@ -35,9 +34,6 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const pins = $derived(pinnedFavorites(app.favorites));
   // Split timeslots: one card per slot, each with its own mode. Duplex keeps the single card.
   const hatSplit = $derived(isSplit(node));
-  const cards = $derived(hatSplit ? slotCards(node, app.modes) : []);
-  const callsNow = $derived(app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []));
-  const FAV_CAP = 8;
 
   // The sound chip's levels, polled while the page is open.
   let lv = $state<RadioLevels | null>(null);
@@ -63,58 +59,27 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
 
   const tuneBanner = $derived(showTuneBanner(node));
   async function dismissTune() {
-    if (busy) return;
-    busy = 'tune';
-    try { await api.dismissTuning(); await refreshNode(); } catch (e) { toastError(e); } finally { busy = ''; }
+    if (slotUi.busy) return;
+    slotUi.busy = 'tune';
+    try { await api.dismissTuning(); await refreshNode(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
 
   const tuneRunning = $derived(showTuneRunning(node));
   async function cancelTune() {
-    if (busy) return;
-    busy = 'tunecancel';
-    try { await api.tuneCancel(); await refreshNode(); } catch (e) { toastError(e); } finally { busy = ''; }
+    if (slotUi.busy) return;
+    slotUi.busy = 'tunecancel';
+    try { await api.tuneCancel(); await refreshNode(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
 
-  let busy = $state('');
   async function unlink() {
-    if (busy) return;
-    busy = 'unlink';
-    try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { busy = ''; }
-  }
-  async function unlinkSlot(n: number) {
-    if (busy) return;
-    busy = `unlink${n}`;
-    try { await api.disconnect(n); toast(`Disconnected TS${n}`); } catch (e) { toastError(e); } finally { busy = ''; }
+    if (slotUi.busy) return;
+    slotUi.busy = 'unlink';
+    try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
   async function reconnect(t: Target, slot: number) {
-    if (busy || !node?.active) return;
-    busy = `re${slot}`;
-    try { await api.select(node.active, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(node.active, app.modes)}: connecting to ${t.id} on TS${slot}`); } catch (e) { toastError(e); } finally { busy = ''; }
-  }
-  // Split: a favorite whose mode is not running on a slot always asks which slot to run it on (a mode already on a slot just changes its talkgroup).
-  let pickOpen = $state(false), pickFav = $state<Favorite | null>(null), pickOptions = $state<SlotOption[]>([]);
-  async function tap(f: Favorite) {
-    if (busy) return;
-    if (hatSplit) {
-      const ch = slotChoice(node, f.mode, callsNow);
-      if (ch.kind === 'ask') { pickFav = f; pickOptions = ch.options; pickOpen = true; return; }
-      return doTap(f, ch.slot);
-    }
-    return doTap(f);
-  }
-  /** `radioSlot`: Split, the slot the mode goes on (the stored favorite slot is ignored). */
-  async function doTap(f: Favorite, radioSlot?: SlotNumber) {
-    if (busy) return;
-    busy = String(f.id);
-    const sl = radioSlot ?? slotFor(app.modes.find((m) => m.name === f.mode), f.slot);
-    try { await api.select(f.mode, targetBody(f.target, { ...(f.label && f.label !== f.target ? { name: f.label } : {}), ...(sl ? { slot: sl } : {}) })); toast(`${modeTitle(f.mode, app.modes)}: connecting to ${f.label || f.target}${radioSlot ? ` on ${tsName(radioSlot)}` : ''}`);
-      if (needsVocoder(app.modes.find((m) => m.name === f.mode), vocoder.status, node?.radio.preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); } catch (e) { toastError(e); } finally { busy = ''; }
-  }
-  // Split: the mode picker of a slot card. An empty value stops the slot's mode; the other slot keeps running.
-  async function pickMode(slot: SlotNumber, name: string, el: HTMLSelectElement, was: string) {
-    if (busy || name === was) return;
-    busy = `pick${slot}`;
-    try { await api.select(name, { slot }); toast(name ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${tsName(slot)} stopped`); } catch (e) { toastError(e); el.value = was; } finally { busy = ''; }
+    if (slotUi.busy || !node?.active) return;
+    slotUi.busy = `re${slot}`;
+    try { await api.select(node.active, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(node.active, app.modes)}: connecting to ${t.id} on TS${slot}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
   const talker = $derived(node?.mode?.talker);
   // A talker line opens the caller details sheet; it stays on the clicked talker and says "ended" when that one stops.
@@ -129,9 +94,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const views = $derived(!hatSplit && node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
   // BrandMeister's statics and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
   const bmWatch = $derived(node?.active === 'bm' && modeInfo?.connection === 'homebrew');
-  // Split: BrandMeister on a slot shows its statics on that slot's card too.
-  const bmSplit = $derived(hatSplit && cards.some((c) => c.mode === 'bm' && c.info?.connection === 'homebrew'));
-  $effect(() => { if (bmWatch || bmSplit) return trackBM(); });
+  $effect(() => { if (bmWatch) return trackBM(); });
   const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
   const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
@@ -149,60 +112,6 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   });
 </script>
 
-{#snippet splitCard(c: SlotCard)}
-  {@const st = c.status}
-  {@const ours = [st?.talker, ...(st?.talkers ?? [])]}
-  {@const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting')}
-  {@const favs = c.mode ? splitFavorites(app.favorites, c.mode) : []}
-  {@const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew'}
-  {@const bmStatics = bmCard ? [...new Set(modeStatics(c.info, bmShared.st).map((x) => x.tg))].sort((a, b) => a - b) : []}
-  {@const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined}
-  {@const choices = pickerModes(app.modes, settings.hiddenModes, c.mode ? [c.mode] : [])}
-  <div class="card space-y-1 px-3 py-2 {st?.talker ? (st.talker.via === 'rf' ? 'talk-live talk-local' : 'talk-live') : ''}" data-testid="slot-card" data-slot={c.slot} data-live={st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined}>
-    <div class="flex items-baseline gap-2">
-      <span class="text-xs font-semibold uppercase tracking-wide text-muted">{tsName(c.slot)}</span>
-      {#if c.mode}
-        <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes?mode={c.mode}">{modeTitle(c.mode, app.modes)}</a>
-        <span class="badge {st?.state === 'connected' ? 'text-ok' : st?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(st?.state)}</span>
-      {:else}
-        <span class="min-w-0 flex-1 truncate text-base font-semibold text-muted" data-testid="slot-empty">No mode</span>
-      {/if}
-    </div>
-    {#if c.mode}
-      <div class="flex items-center gap-2">
-        {#if bmLine && bmLine.kind !== 'idle'}
-          <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-card-target">{bmLine.text}{#if bmLine.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-        {:else}
-          <div class="min-w-0 flex-1 truncate text-sm {st?.target ? 'font-mono' : 'text-muted'}" data-testid="slot-card-target">{st?.target ? targetText(st.target) : 'No target'}</div>
-        {/if}
-        {#if linked && (!bmLine || bmLine.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label="Disconnect {tsName(c.slot)}" onclick={() => unlinkSlot(c.slot)}><Unplug size={12} aria-hidden="true" />{bmLine?.disconnect ?? 'Disconnect'}</button>{/if}
-      </div>
-      <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="slot-talker" aria-live="polite">
-        <Mic size={14} class="shrink-0 {st?.talker ? (st.talker.via === 'rf' ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
-        {#if st?.talker}{@const t = st.talker}<span class="min-w-0 truncate"><CallerButton get={followTalker(t, c.mode, false, () => ours)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}</span>
-        {:else}<span class="text-muted">Nobody is talking</span>{/if}
-      </div>
-    {:else}
-      <p class="text-sm text-muted">Nothing runs on {tsName(c.slot)}.</p>
-    {/if}
-    <label class="sr-only" for="slot-pick-{c.slot}">Mode on {tsName(c.slot)}</label>
-    <select id="slot-pick-{c.slot}" class="input !min-h-9 py-1" disabled={!!busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
-      {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
-      {#each choices as m (m.name)}
-        {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
-        <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
-      {/each}
-    </select>
-    {#if favs.length}
-      <div class="flex flex-wrap gap-1.5 pt-1" data-testid="slot-favorites">
-        {#each favs.slice(0, FAV_CAP) as f (f.id)}
-          <button type="button" class="btn btn-sm max-w-full truncate" disabled={!!busy} title="Connect {modeTitle(f.mode, app.modes)} to {f.target}" onclick={() => tap(f)}>{f.label || f.target}</button>
-        {/each}
-        {#if favs.length > FAV_CAP}<a class="btn btn-sm" href="#/modes?mode={c.mode}">+{favs.length - FAV_CAP} more</a>{/if}
-      </div>
-    {/if}
-  </div>
-{/snippet}
 
 <div class="space-y-3">
   {#if !node}
@@ -215,7 +124,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
         <p class="min-w-0 flex-1 basis-48">{tuneRunningText(node.radio)}</p>
         <div class="flex shrink-0 items-center gap-2">
           <a class="btn btn-sm" href={TUNE_HREF} data-testid="tune-running-open">Open</a>
-          <button type="button" class="btn btn-primary btn-sm" disabled={!!busy} data-testid="tune-running-cancel" onclick={cancelTune}>{busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>
+          <button type="button" class="btn btn-primary btn-sm" disabled={!!slotUi.busy} data-testid="tune-running-cancel" onclick={cancelTune}>{slotUi.busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>
         </div>
       </section>
     {/if}
@@ -225,7 +134,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
         <p class="min-w-0 flex-1 basis-48">Your radio audio hasn't been tuned yet.</p>
         <div class="flex shrink-0 items-center gap-2">
           <a class="btn btn-primary btn-sm" href={TUNE_HREF} data-testid="tune-now">Tune now</a>
-          <button type="button" class="btn btn-sm" disabled={!!busy} data-testid="tune-dismiss" onclick={dismissTune}>Dismiss</button>
+          <button type="button" class="btn btn-sm" disabled={!!slotUi.busy} data-testid="tune-dismiss" onclick={dismissTune}>Dismiss</button>
         </div>
       </section>
     {/if}
@@ -261,9 +170,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
 
       <VocoderBanner />
       {#if hatSplit}
-        <div class="grid grid-cols-1 gap-2 md:grid-cols-2" data-testid="slot-cards">
-          {#each cards as c (c.slot)}{@render splitCard(c)}{/each}
-        </div>
+        <SplitSlots />
       {:else}
       <div class="card space-y-1 px-3 py-2 {live === 'local' ? 'talk-live talk-local' : live ? 'talk-live' : ''}" data-testid="mode-card" data-live={live}>
         <div class="flex items-baseline gap-2">
@@ -280,8 +187,8 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
           <div class="space-y-0.5" data-testid="slot-row" data-slot={v.slot}>
             <div class="flex items-center gap-2">
               <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{ln ? ln.text : `${targetText(r?.target)} · TS${v.slot}`}{#if ln?.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-              {#if r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label={ln?.disconnect ? `${ln.disconnect} on TS${v.slot}` : `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
-              {#if ln?.reconnect}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" onclick={() => reconnect(lt, v.slot)}>Reconnect</button>{/if}
+              {#if r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="slot-unlink" aria-label={ln?.disconnect ? `${ln.disconnect} on TS${v.slot}` : `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
+              {#if ln?.reconnect}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={!!slotUi.busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" onclick={() => reconnect(lt, v.slot)}>Reconnect</button>{/if}
             </div>
             <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined} aria-live="polite">
               <Mic size={14} class="shrink-0 {sr?.talker ? (slotLocal(sr) ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
@@ -291,18 +198,18 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
         {:else}
           <div class="flex items-center gap-2 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
             <div class="min-w-0 flex-1 truncate text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}{#if v.last}{' · '}Last: <span class="font-mono">{targetTag(modeInfo) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span>{/if}</div>
-            {#if v.last && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm shrink-0" disabled={!!busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
+            {#if v.last && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm shrink-0" disabled={!!slotUi.busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
           </div>
         {/if}
         {:else}
         <div class="flex items-center gap-2">
           {#if single && single.kind !== 'idle'}
             <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="mode-target">{single.text}{#if single.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-            {#if single.disconnect}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" aria-label={single.disconnect} onclick={unlink}><Unplug size={12} aria-hidden="true" />{single.disconnect}</button>{/if}
+            {#if single.disconnect}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="tile-unlink" aria-label={single.disconnect} onclick={unlink}><Unplug size={12} aria-hidden="true" />{single.disconnect}</button>{/if}
           {:else}
           <div class="min-w-0 flex-1 truncate text-sm {node.mode?.target ? 'font-mono' : 'text-muted'}" data-testid="mode-target">{node.mode?.target ? targetText(node.mode.target) : node.active ? 'No target' : 'Pick a mode on the Modes page.'}</div>
           {#if node.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting')}
-            <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
+            <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
           {/if}
           {/if}
         </div>
@@ -325,7 +232,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
         <div class="flex flex-wrap gap-2" data-testid="pins">
           {#each pins as p (p.id)}
             {@const here = hatSplit ? splitFavoriteActive(node, p) : favoriteActiveAny(p, node.active, linkedTargets(node.mode))}
-            <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!!busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}{hatSplit ? '' : slotSuffix(p.slot)}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {hatSplit ? p.target : favoriteTargetText(p)}" data-pin={p.id} onclick={() => tap(p)}>
+            <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!!slotUi.busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}{hatSplit ? '' : slotSuffix(p.slot)}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {hatSplit ? p.target : favoriteTargetText(p)}" data-pin={p.id} onclick={() => tap(p)}>
               <PinFace active={here} dotId="pin-active" tag={modeTitle(p.mode, app.modes)} label={p.label || p.target} sub={favoriteSub(hatSplit ? { ...p, slot: undefined } : p)} />
             </button>
           {/each}
@@ -346,4 +253,4 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   {/if}
   <Footer />
 </div>
-<SlotPickDialog bind:open={pickOpen} mode={pickFav?.mode ?? ''} options={pickOptions} onpick={(n) => pickFav && doTap(pickFav, n)} />
+

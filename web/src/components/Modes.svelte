@@ -15,6 +15,7 @@
   import { settings } from '../lib/settings.svelte';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
   import SlotPickDialog from './SlotPickDialog.svelte';
+  import SplitSlots from './SplitSlots.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
@@ -343,6 +344,7 @@
   {#if !app.node}
     <p class="py-10 text-center text-sm text-muted" role="status">Loading…</p>
   {:else}
+    {#if hatSplit}<SplitSlots />{/if}
     <section class="card space-y-3 p-3" aria-label="Modes" data-testid="modes">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h2 class="text-base font-semibold">Modes</h2>
