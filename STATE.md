@@ -4,11 +4,32 @@ Working notes between sessions. Not release notes; nothing here ships.
 
 Updated 2026-12-06.
 
+## How the owner installs test builds
+
+- Push the branch. CI (ci.yml) builds a zip artifact with all the debs. The owner downloads it from the CI run and installs the arm64 deb on the Pi with apt, by hand.
+- Do NOT run "Publish dev build" (dev-build.yml) unless the owner asks. Claude's job ends at the push: give the commit hash and the CI run link.
+
 ## Split timeslots (1.3.0, branch try/slot-split)
 
-- Latest commit: fc1cbaa "Log every RF call with its slot and talkgroup". Installed on the test node as 1.3.0~dev.22.gfc1cbaa.
+- Latest commit: 020ffb3 "BrandMeister: drop Auto-static and the dynamic countdown", on top of ac5e518 (Now calling fix below). CI run: https://github.com/w1jar/nodespot/actions/runs/47672166852. Test node still runs 1.3.0~dev.22.gfc1cbaa until the owner installs the new deb.
 - Not merged, no PR. Owner tests on the air tomorrow.
 - The node log now has `rf: RF call slot=… src=… tg=… private=…` for every RF call passed to a mode (refused calls keep their "not passed on" line).
+
+### Now calling bar went dark on both slots: fixed (ac5e518)
+
+- With calls on both slots (TS1 BrandMeister, TS2 ASL), one ending cleared both halves of the Now calling bar while the slot cards stayed lit.
+- Cause: `internal/nowcalling` TalkStart finished every active call of a different mode, whatever its slot. Now a call on slot 1 or 2 replaces only a call on the same slot (or with no slot).
+
+### BrandMeister Auto-static and countdown dropped (020ffb3)
+
+- The Auto-static badge came a minute or more late (BM profile lag, one re-read 20 s after a keyup, 60 s cache). Owner: drop it altogether.
+- BM now shows the linked talkgroup with no badge, like TGIF. Real statics keep the Static badge, the lock and "(static in SelfCare)". Profile reads and the expiry check stay. DMR+ unchanged.
+
+### Open: Duplex statics after switching to Split
+
+- Switching Duplex to Split leaves BM statics untouched. In Split the node logs in to BM as a simplex hotspot (network slot 2), and can only add or remove statics on the simplex slot. A static on TS1 can only be removed in SelfCare or back in Duplex.
+- Unknown (BM server side): is a static on TS1 still delivered to a simplex hotspot? `bmapi.SimplexSlot = 0` is also unverified.
+- Owner tests tomorrow: TG 91 static in Duplex, switch to Split, check whether TG 91 traffic arrives. If BM ignores it, add a warning on the Talkgroups list ("set on TS1 in Duplex, may not work in Split"). Don't move statics automatically without asking.
 
 ### "TS1 reply went to TS2": resolved, not a node bug
 
@@ -22,5 +43,5 @@ Updated 2026-12-06.
 
 ## Next
 
-- Tomorrow: on-air test of try/slot-split.
+- Tomorrow: owner installs 020ffb3 and tests try/slot-split on the air, including the Duplex-static-to-Split check above.
 - Then: the QSO log (owner: "the next big thing").
