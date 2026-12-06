@@ -19,6 +19,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - The Allow transmit switch is gone. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set; RF power 0 keeps it listen only ("0 makes the hat listen only. It never transmits."). YSF, NXDN and P25 hat modes still never transmit. After a backup restore the hat waits, with the modem card saying "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card.", until you press Save in Settings > Radio. When you upgrade, a hat that already has frequencies set starts transmitting, whatever the old switch said, so check the RF power and the antenna first.
+- The node log has a line for every RF call it passes on, with its timeslot, talkgroup and ID ("rf: RF call"), not only for the calls it refuses.
 
 ### Fixed
 - Split timeslots: the BrandMeister profile is now read in the background on a login and every 5 minutes, as in Duplex, so the status line and the badge on the Modes page show BrandMeister's facts (for example "Auto-static") instead of the key-up guess ("Dynamic, drops in 15 min").
