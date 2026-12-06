@@ -1,7 +1,7 @@
 <script lang="ts">
   // The slot cards of a duplex DMR hat: one card per slot (TS1, TS2) with its mode, state, target (or BrandMeister statics), talker, mode picker and favorites.
   // Split: each slot runs its own mode and the picker changes one slot. Duplex: one mode on both slots; both cards show it, each with its own talkgroup,
-  // talker and Disconnect, and the picker changes the mode for both slots. Used by the Dashboard and the top of the Modes page.
+  // talker and Disconnect, and no picker (the mode is changed on the Modes page). Used by the Dashboard and the top of the Modes page.
   // Actions, busy and the slot picker dialog live in lib/slotactions.svelte.ts.
   import { app } from '../lib/store.svelte';
   import { modeTitle, perSlotActive, pickerModes, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
@@ -11,7 +11,7 @@
   import { settings } from '../lib/settings.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import { who, noModeNote } from '../lib/nowcalling';
-  import { pickMode, pickModeBoth, reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
+  import { pickMode, reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Mic from '@lucide/svelte/icons/mic';
@@ -142,28 +142,20 @@
     {:else if split}
       <p class="text-sm text-muted">Nothing runs on {tsName(c.slot)}.</p>
     {:else}
-      <p class="text-sm text-muted">Pick a mode to start.</p>
+      <p class="text-sm text-muted">Pick a mode on the <a class="underline" href="#/modes">Modes page</a>.</p>
     {/if}
+    {#if split}
     <div class="flex items-center gap-2">
-      <label class="sr-only" for="slot-pick-{c.slot}">Mode{split ? ` on ${tsName(c.slot)}` : ''}</label>
-      {#if split}
-        <select id="slot-pick-{c.slot}" class="input !min-h-9 py-1" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
-          {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
-          {#each choices as m (m.name)}
-            {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
-            <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
-          {/each}
-        </select>
-      {:else}
-        <select id="slot-pick-{c.slot}" class="input !min-h-9 min-w-0 flex-1 py-1" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickModeBoth(e.currentTarget.value, e.currentTarget, c.mode)}>
-          {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop the mode)</option>{/if}
-          {#each choices as m (m.name)}
-            <option value={m.name}>{m.title || modeTitle(m.name)}</option>
-          {/each}
-        </select>
-        <span class="shrink-0 text-xs text-muted" data-testid="slot-both">(both slots)</span>
-      {/if}
+      <label class="sr-only" for="slot-pick-{c.slot}">Mode on {tsName(c.slot)}</label>
+      <select id="slot-pick-{c.slot}" class="input !min-h-9 py-1" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
+        {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
+        {#each choices as m (m.name)}
+          {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
+          <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
+        {/each}
+      </select>
     </div>
+    {/if}
     {#if c.favs.length}
       <div class="flex flex-wrap gap-1.5 pt-1" data-testid="slot-favorites">
         {#each c.favs.slice(0, FAV_CAP) as f (f.id)}

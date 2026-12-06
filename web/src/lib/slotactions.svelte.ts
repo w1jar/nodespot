@@ -56,13 +56,6 @@ export async function unlinkMode() {
   try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 
-/** Duplex: the mode picker of either card. The mode changes for both slots; an empty value stops it. */
-export async function pickModeBoth(name: string, el: HTMLSelectElement, was: string) {
-  if (slotUi.busy || name === was) return;
-  slotUi.busy = 'pick';
-  try { await api.select(name); toast(name ? `${modeTitle(name, app.modes)} is active` : 'No mode is active'); } catch (e) { toastError(e); el.value = was; } finally { slotUi.busy = ''; }
-}
-
 /** Duplex: connect a slot to its last talkgroup again. */
 export async function reconnectSlot(mode: string, t: Target, slot: number) {
   if (slotUi.busy || !mode) return;

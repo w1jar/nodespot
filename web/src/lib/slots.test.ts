@@ -1,7 +1,7 @@
 // Timeslots of the DMR modes that run on both slots of the hat. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { favoriteActiveAny, linkedTargets, linkedSlots, slotLocal, slotsLive, dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
+import { favoriteActiveAny, linkedTargets, linkedSlots, slotLocal, dedupeFavorites, defaultSlot, effectiveSlot, favoriteActive, favoriteBlock, favoriteSub, favoriteTargetText, findFavorite, hasSlots, sameFavorite, slotFor, slotName, slotSuffix, targetBody, targetLine } from './modes.ts';
 import { sourceDetail, sourceLabel, sourceShort } from './nowcalling.ts';
 import { findConflicts, emptyInput, schedSlot } from './schedules.ts';
 import type { Favorite, ModeInfo, ModeStatus, NowCall, Schedule, SlotStatus } from './types';
@@ -128,11 +128,8 @@ test('linkedSlots: only linked slots, TS1 then TS2; none for a single-target mod
   assert.deepEqual(linkedSlots(undefined), []);
 });
 
-test('slotsLive: remote, local (RF) or none', () => {
-  const idle = { slot: 1 } as SlotStatus, remote = { slot: 2, talker: tk() } as SlotStatus, rf = { slot: 1, talker: tk({ via: 'rf' }) } as SlotStatus;
-  assert.equal(slotsLive([idle, idle]), undefined);
-  assert.equal(slotsLive([idle, remote]), 'remote');
-  assert.equal(slotsLive([rf, remote]), 'local');
+test('slotLocal: a talker on RF is local', () => {
+  const remote = { slot: 2, talker: tk() } as SlotStatus, rf = { slot: 1, talker: tk({ via: 'rf' }) } as SlotStatus;
   assert.equal(slotLocal(rf), true);
   assert.equal(slotLocal(remote), false);
 });

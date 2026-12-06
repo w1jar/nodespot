@@ -121,8 +121,6 @@ export function slotViews(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined
 /** A slot's talker came in over the radio (the hat): shown in the local station's color. */
 export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
 
-/** What lights a card of a mode with per-slot rows: local when a talker on a slot is on RF, remote when any slot has a talker, else none. */
-export const slotsLive = (rows: Pick<SlotStatus, 'talker'>[]): 'local' | 'remote' | undefined => (rows.some(slotLocal) ? 'local' : rows.some((r) => r.talker) ? 'remote' : undefined);
 
 /** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
 export function inboundText(i: Inbound | undefined): string {

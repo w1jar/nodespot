@@ -5,14 +5,14 @@
   import { app, clock, refreshNode } from '../lib/store.svelte';
 import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedSlots, linkedTargets, perSlotActive, slotViews, slotLocal, slotsLive, slotSuffix, modeTitle, pinnedFavorites, stateText, targetBody, targetTag, targetText } from '../lib/modes';
+  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedTargets, slotSuffix, modeTitle, pinnedFavorites, stateText, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
+  import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import { isDuplexHat, isSplit, splitFavoriteActive } from '../lib/hatsplit';
   import SlotCards from './SlotCards.svelte';
-  import { slotUi, tap, unlinkSlot } from '../lib/slotactions.svelte';
+  import { slotUi, tap } from '../lib/slotactions.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
   import type { ModeState, RadioLevels, Reading, Talker, Target } from '../lib/types';
@@ -77,22 +77,12 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
     slotUi.busy = 'unlink';
     try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
-  async function reconnect(t: Target, slot: number) {
-    if (slotUi.busy || !node?.active) return;
-    slotUi.busy = `re${slot}`;
-    try { await api.select(node.active, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(node.active, app.modes)}: connecting to ${t.id} on TS${slot}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
-  }
   const talker = $derived(node?.mode?.talker);
   // A talker line opens the caller details sheet; it stays on the clicked talker and says "ended" when that one stops.
   const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
-  // A mode that holds a talkgroup per slot: a line per linked slot; the card lights up when any slot has a talker.
-  const slotRows = $derived(linkedSlots(node?.mode));
-  // On a per-slot mode that is active, both slots always have a row: linked, or not connected with the remembered talkgroup.
   const modeInfo = $derived(app.modes.find((m) => m.name === node?.active));
   /** On a sound-chip radio: where a key-up goes (the active mode's tuned target). */
   const tx = $derived(txLine(modeInfo, node?.mode, !!node?.active, isAnalogRadio(node?.radio)));
-  const slotsOn = $derived(perSlotActive(modeInfo, node?.mode));
-  const views = $derived(!hatSplit && node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
   // BrandMeister's statics and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
   const bmWatch = $derived(node?.active === 'bm' && modeInfo?.connection === 'homebrew');
   $effect(() => { if (bmWatch) return trackBM(); });
@@ -100,10 +90,10 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
   const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
-  const single = $derived(known && !views.length ? lineFor(0, node?.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting') ? node.mode.target : undefined, modeInfo?.last, node?.mode?.state) : undefined);
+  const single = $derived(known ? lineFor(0, node?.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting') ? node.mode.target : undefined, modeInfo?.last, node?.mode?.state) : undefined);
   /** A local station is transmitting into the receiver and its audio goes to the active mode. */
   const localTx = $derived(!!node?.radio.rxActive && !!node?.active);
-  const live = $derived(localTx && node?.active ? 'local' : slotRows.length ? slotsLive(slotRows) : talker || app.nowcalling?.current ? 'remote' : undefined);
+  const live = $derived(localTx && node?.active ? 'local' : talker || app.nowcalling?.current ? 'remote' : undefined);
   const idText = $derived.by(() => {
     const i = node?.id;
     if (!i) return '';
@@ -179,30 +169,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
           {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
         </div>
-        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', slotsOn, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
-        {#each views as v (v.slot)}
-        {@const r = v.linked}
-        {@const ln = known ? lineFor(v.slot, r?.target, v.last, node.mode?.state) : undefined}
-        {@const sr = r ?? node.mode?.slots?.find((x) => x.slot === v.slot)}
-        {#if r || ln?.kind === 'statics'}
-          <div class="space-y-0.5" data-testid="slot-row" data-slot={v.slot}>
-            <div class="flex items-center gap-2">
-              <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-target">{ln ? ln.text : `${targetText(r?.target)} · TS${v.slot}`}{#if ln?.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-              {#if r && (!ln || ln.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="slot-unlink" aria-label={ln?.disconnect ? `${ln.disconnect} on TS${v.slot}` : `Disconnect TS${v.slot}`} onclick={() => unlinkSlot(v.slot)}><Unplug size={12} aria-hidden="true" />{ln?.disconnect ?? 'Disconnect'}</button>{/if}
-              {#if ln?.reconnect}{@const lt = ln.reconnect}<button type="button" class="btn btn-sm shrink-0" disabled={!!slotUi.busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {lt.id}" onclick={() => reconnect(lt, v.slot)}>Reconnect</button>{/if}
-            </div>
-            <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined} aria-live="polite">
-              <Mic size={14} class="shrink-0 {sr?.talker ? (slotLocal(sr) ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
-              {#if sr?.talker}<span class="min-w-0 truncate">{@render talkerName(sr.talker)}</span>{:else}<span class="text-muted">Nobody is talking</span>{/if}
-            </div>
-          </div>
-        {:else}
-          <div class="flex items-center gap-2 text-sm" data-testid="slot-row" data-slot={v.slot} data-linked="false">
-            <div class="min-w-0 flex-1 truncate text-muted" data-testid="slot-unlinked">Not connected · TS{v.slot}{#if v.last}{' · '}Last: <span class="font-mono">{targetTag(modeInfo) === 'TG' ? 'TG ' : ''}{targetText(v.last)}</span>{/if}</div>
-            {#if v.last && (ln ? ln.reconnect : canReconnect(v.last, statics, v.slot))}<button type="button" class="btn btn-sm shrink-0" disabled={!!slotUi.busy} data-testid="slot-reconnect" aria-label="Reconnect TS{v.slot} to {v.last.id}" onclick={() => v.last && reconnect(v.last, v.slot)}>Reconnect</button>{/if}
-          </div>
-        {/if}
-        {:else}
+        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', false, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
         <div class="flex items-center gap-2">
           {#if single && single.kind !== 'idle'}
             <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="mode-target">{single.text}{#if single.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
@@ -218,10 +185,9 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
           <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
           {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
           {:else if talker}<span class="min-w-0 truncate">{@render talkerName(talker)}</span>
-          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><CallerButton get={followNow(app.nowcalling.current, slotsOn)}><b class="font-mono">{who(app.nowcalling.current)}</b></CallerButton>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
+          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><CallerButton get={followNow(app.nowcalling.current, false)}><b class="font-mono">{who(app.nowcalling.current)}</b></CallerButton>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
           {:else}<span class="text-muted">Nobody is talking</span>{/if}
         </div>
-        {/each}
         {#if tx}<p class="break-words text-xs {tx.warn ? 'text-warn' : 'text-muted'}" data-testid="tx-target" data-warn={tx.warn}>{tx.text}</p>{/if}
       </div>
       {/if}

@@ -13,7 +13,7 @@
     vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
-  import { hostSlot, isDuplexHat, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
+  import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import SlotCards from './SlotCards.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
@@ -344,7 +344,7 @@
   {#if !app.node}
     <p class="py-10 text-center text-sm text-muted" role="status">Loading…</p>
   {:else}
-    {#if hatSplit || isDuplexHat(app.node, app.modes)}<SlotCards />{/if}
+    {#if hatSplit}<SlotCards />{/if}
     <section class="card space-y-3 p-3" aria-label="Modes" data-testid="modes">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h2 class="text-base font-semibold">Modes</h2>

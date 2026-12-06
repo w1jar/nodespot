@@ -13,7 +13,7 @@ Release notes are taken from the section of the tag being released
   - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action follows your Manual action setting as in Duplex: pause is global, and only cancel is limited to the windows of its own timeslot.
   - A dial plan mode code changes only the timeslot it was dialed on. A mode already running on the other timeslot moves to it.
   - A configuration saved in Split can't be loaded by older versions.
-- Duplex hat dashboard: the same TS1 and TS2 cards as Split, both showing the mode, each with its own talkgroup, talker, Disconnect and favorites. The mode picker changes both slots. The Modes page shows the cards too.
+- Duplex hat dashboard: the same TS1 and TS2 cards as Split, both showing the mode, each with its own talkgroup, talker, Disconnect and favorites. There is no mode picker in Duplex: you change the mode on the Modes page. The cards show on the Dashboard only.
 
 ### Changed
 - The Allow transmit switch is gone. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set; RF power 0 keeps it listen only ("0 makes the hat listen only. It never transmits."). YSF, NXDN and P25 hat modes still never transmit. After a backup restore the hat waits, with the modem card saying "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card.", until you press Save in Settings > Radio. When you upgrade, a hat that already has frequencies set starts transmitting, whatever the old switch said, so check the RF power and the antenna first.
