@@ -56,6 +56,7 @@ type bmKeeper struct {
 	// The re-read after a key-up: the last key-up seen per BrandMeister slot,
 	// and when the one pending re-read is due (zero: none).
 	keyed  map[int]time.Time
+	tgs    map[int]int // the talkgroup of each keyed entry
 	reread time.Time
 }
 
@@ -111,9 +112,9 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	k.logged = logged
 	if logged {
 		e.bmExpiryStep(ctx, in, k)
-		e.bmKeyStep(ctx, in, k)
+		e.bmKeyStep(ctx, in, k, login)
 	} else {
-		k.exp, k.keyed, k.reread = nil, nil, time.Time{}
+		k.exp, k.keyed, k.tgs, k.reread = nil, nil, nil, time.Time{}
 	}
 	// Both slots of a duplex hat, or Split: there the mode logs in as a
 	// simplex hotspot (one talkgroup on BrandMeister's SimplexSlot), so the
@@ -303,20 +304,45 @@ func (e *Engine) bmUnlinkLocked(ctx context.Context, in *instance) error {
 
 // bmKeyStep schedules one background profile re-read bmKeyReread after a new
 // RF key-up on the connected talkgroup (the key-ups of one burst share the
-// pending one), and does it when due. The read goes through the card's cache,
+// pending one), and does it when due. A tune to a talkgroup (a new one, or
+// one the mode was not on) schedules the same re-read, on a duplex hat or
+// Split, where BrandMeister may turn the tuned talkgroup into an auto-static
+// a few seconds later; a login's own baseline does not. The read goes through the card's cache,
 // so it never comes within the cache lifetime of the last fetch: when the
 // cache is too fresh the re-read waits until it has run out.
-func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper) {
+func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper, login bool) {
 	now := e.o.Now()
-	for _, se := range e.bmExpiriesOf(in) {
+	xs := e.bmExpiriesOf(in)
+	// A slot that is not connected to a dynamic talkgroup any more is
+	// forgotten, so the next tune on it is seen as one.
+	for bs := range k.keyed {
+		found := false
+		for _, se := range xs {
+			found = found || se.bslot == bs
+		}
+		if !found {
+			delete(k.keyed, bs)
+			delete(k.tgs, bs)
+		}
+	}
+	profiled := in.env.RFBothSlots || in.env.RFSplit
+	for _, se := range xs {
 		prev, seen := k.keyed[se.bslot]
+		prevTG := k.tgs[se.bslot]
 		if !se.x.Keyed.After(prev) {
 			continue
 		}
 		if k.keyed == nil {
-			k.keyed = map[int]time.Time{}
+			k.keyed, k.tgs = map[int]time.Time{}, map[int]int{}
 		}
-		k.keyed[se.bslot] = se.x.Keyed
+		k.keyed[se.bslot], k.tgs[se.bslot] = se.x.Keyed, se.x.TG
+		// A tune after the login, to another talkgroup or from not being
+		// connected, is not a key-up, but BrandMeister changes the profile
+		// after it just the same.
+		if profiled && !login && (!seen || prevTG != se.x.TG) && k.reread.IsZero() {
+			k.reread = now.Add(bmKeyReread)
+			continue
+		}
 		// The first one seen on a slot is the tune or login's own, the
 		// baseline; later ones are key-ups.
 		if seen && k.reread.IsZero() {

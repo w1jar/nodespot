@@ -397,3 +397,39 @@ func TestBMKeyUpReread(t *testing.T) {
 		t.Fatalf("deferred re-read lost: %d, want %d", r.fetches(), fetched+1)
 	}
 }
+
+// A tune to a talkgroup (another one, or one after not being connected)
+// schedules one profile re-read 20 s later, like a key-up; a burst of tunes
+// shares it, and the login's own baseline does not.
+func TestBMTuneReread(t *testing.T) {
+	r := newExpRig(t, true, 2, "")
+	var k bmKeeper
+	r.step(&k) // login fetch; the baseline
+	r.advance(2 * time.Minute)
+	base := r.fetches()
+	r.step(&k)
+	if r.fetches() != base {
+		t.Fatalf("fetched without a tune: %d, want %d", r.fetches(), base)
+	}
+	// A tune to another talkgroup, and another a moment later.
+	r.fake.set(dv.Expiry{TG: 92, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	r.step(&k)
+	r.advance(5 * time.Second)
+	r.fake.set(dv.Expiry{TG: 93, Slot: 2, At: r.now.Add(15 * time.Minute), Keyed: r.now}, true)
+	r.step(&k)
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if r.fetches() != base {
+		t.Fatalf("fetched early: %d, want %d", r.fetches(), base)
+	}
+	r.advance(10 * time.Second)
+	r.step(&k)
+	if r.fetches() != base+1 {
+		t.Fatalf("fetches %d, want %d", r.fetches(), base+1)
+	}
+	r.advance(time.Minute)
+	r.step(&k)
+	if r.fetches() != base+1 {
+		t.Fatalf("re-read again without a tune: %d", r.fetches())
+	}
+}

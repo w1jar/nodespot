@@ -115,9 +115,19 @@
   {#each models as c (c.slot)}
   {@const choices = pickerModes(app.modes, settings.hiddenModes, c.keep)}
   <div class="card space-y-1 px-3 py-2 {c.live === 'local' ? 'talk-live talk-local' : c.live ? 'talk-live' : ''}" data-testid="slot-card" data-slot={c.slot} data-live={c.live}>
-    <div class="flex items-baseline gap-2">
+    <div class="flex items-center gap-2 {split ? 'min-h-9' : ''}">
       <span class="text-xs font-semibold uppercase tracking-wide text-muted">{tsName(c.slot)}</span>
-      {#if c.mode}
+      {#if split}
+        <label class="sr-only" for="slot-pick-{c.slot}">Mode on {tsName(c.slot)}</label>
+        <select id="slot-pick-{c.slot}" class="input !min-h-9 min-w-0 flex-1 py-1" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
+          {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
+          {#each choices as m (m.name)}
+            {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
+            <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
+          {/each}
+        </select>
+        {#if c.mode}<span class="badge shrink-0 {c.state === 'connected' ? 'text-ok' : c.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(c.state)}</span>{/if}
+      {:else if c.mode}
         <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes?mode={c.mode}">{modeTitle(c.mode, app.modes)}</a>
         <span class="badge {c.state === 'connected' ? 'text-ok' : c.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(c.state)}</span>
       {:else}
@@ -143,18 +153,6 @@
       <p class="text-sm text-muted">Nothing runs on {tsName(c.slot)}.</p>
     {:else}
       <p class="text-sm text-muted">Pick a mode on the <a class="underline" href="#/modes">Modes page</a>.</p>
-    {/if}
-    {#if split}
-    <div class="flex items-center gap-2">
-      <label class="sr-only" for="slot-pick-{c.slot}">Mode on {tsName(c.slot)}</label>
-      <select id="slot-pick-{c.slot}" class="input !min-h-9 py-1" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
-        {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
-        {#each choices as m (m.name)}
-          {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
-          <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
-        {/each}
-      </select>
-    </div>
     {/if}
     {#if c.favs.length}
       <div class="flex flex-wrap gap-1.5 pt-1" data-testid="slot-favorites">
