@@ -2,7 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText } from './nowcalling.ts';
-import type { NowCall } from './types';
+import { setModeTitles } from './modes.ts';
+import type { ModeInfo, NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
 
@@ -280,4 +281,14 @@ test('the last call of a slot, for the slot card', () => {
   assert.equal(slotLastText(h[0], now), 'last N0CALL 3 min ago');
   assert.equal(slotLastText(h[1], now), '');
   assert.equal(slotLastText(undefined, now), '');
+});
+
+test('the source label names the DMR+ connection', () => {
+  try {
+    setModeTitles([{ name: 'dmr:k3x9a2', title: 'FreeSTAR' } as ModeInfo]);
+    const c: NowCall = { id: 'x', kind: 'dmr:k3x9a2', call: 'N0CALL', target: '320', slot: 2, start: '2026-01-01T00:00:00Z', active: true };
+    assert.equal(sourceLabel(c, true), 'FreeSTAR · TG 320 · TS2');
+    assert.equal(sourceShort(c, true), 'FreeSTAR TG 320 · TS2');
+    assert.equal(sourceLabel({ ...c, kind: 'dmr:zzzzzz' }, true), 'DMR+ · TG 320 · TS2');
+  } finally { setModeTitles([]); }
 });

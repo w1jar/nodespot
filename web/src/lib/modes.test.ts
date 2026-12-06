@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -141,6 +141,21 @@ test('DMR+ connections: kind, order, titles and the checks that follow the kind'
   assert.equal(fieldApplies(slotField, { name: 'dmr:k3x9a2', slots: [1, 2] }), true);
   assert.equal(fieldApplies(slotField, { name: 'tgif', slots: [1, 2] }), false);
   assert.equal(mmdvmWouldNeedVocoder('dmr:k3x9a2', 'p25'), true);
+});
+
+test('modeTitle resolves a connection name from the registry', () => {
+  try {
+    setModeTitles([{ ...bm, name: 'dmr:k3x9a2', title: 'FreeSTAR' }, { ...bm, name: 'dmr', title: 'DMR+ IPSC2' }, { ...bm, name: 'ysf', title: '' }]);
+    assert.equal(modeTitle('dmr:k3x9a2'), 'FreeSTAR');
+    assert.equal(modeTitle('dmr'), 'DMR+ IPSC2');
+    assert.equal(modeTitle('dmr:zzzzzz'), 'DMR+', 'an unknown connection falls back to DMR+');
+    assert.equal(modeTitle('ysf'), 'YSF');
+    assert.equal(modeTitle('bm'), 'BrandMeister');
+    assert.equal(modeTitle('dmr:k3x9a2', [{ ...bm, name: 'dmr:k3x9a2', title: 'Other' }]), 'Other', 'a given list wins');
+    assert.equal(modeTitle('dmr:k3x9a2', undefined, { 'dmr:k3x9a2': 'Injected' }), 'Injected', 'an injected map replaces the registry');
+    setModeTitles([]);
+    assert.equal(modeTitle('dmr:k3x9a2'), 'DMR+');
+  } finally { setModeTitles([]); }
 });
 
 test('mode order and titles', () => {

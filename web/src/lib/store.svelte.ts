@@ -1,4 +1,4 @@
-import { needsModesRefresh } from './modes';
+import { needsModesRefresh, setModeTitles, trackModeTitles } from './modes';
 import { api, probeServer, setUnauthorizedHandler } from './api';
 import type { NowCalling, ManualAction, SchedulesSnapshot, UpdatesBadge, Favorite, Heard, ModeInfo, NodeJSON, NodeEvent, SystemInfo, User } from './types';
 import { navigate } from './router.svelte';
@@ -50,7 +50,8 @@ export function refreshHeard(now = false) {
   if (now) go(); else heardTimer = setTimeout(go, 800);
 }
 /** The mode list with its settings. */
-export async function refreshModes() { app.modes = (await api.modes()) ?? []; }
+export async function refreshModes() { const l = (await api.modes()) ?? []; setModeTitles(l); app.modes = l; }
+trackModeTitles(() => { void app.modes; });
 export async function refreshNode() { setNode(await api.node()); }
 
 /**
@@ -164,7 +165,7 @@ export async function refreshFavorites() { app.favorites = (await api.favorites(
 
 export async function logout() {
   try { await api.logout(); } catch { /* ignore */ }
-  stopEvents(); app.user = null; app.node = null; app.modes = []; app.heard = []; app.events = []; app.favorites = []; app.schedules = null; app.nowcalling = null; app.haveFavorites = false;
+  stopEvents(); app.user = null; app.node = null; setModeTitles([]); app.modes = []; app.heard = []; app.events = []; app.favorites = []; app.schedules = null; app.nowcalling = null; app.haveFavorites = false;
   navigate('/login');
 }
 

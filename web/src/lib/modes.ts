@@ -16,9 +16,24 @@ const TITLES: Record<string, string> = {
   allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
 };
 
-/** The display name of a mode; the server's title wins when the list is loaded. */
-export function modeTitle(name: string, list?: ModeInfo[]): string {
-  return list?.find((m) => m.name === name)?.title || TITLES[baseMode(name)] || name.toUpperCase();
+/** The titles of the modes the node listed (GET /api/modes), by mode name: a DMR+ connection's own name ("dmr:k3x9a2" -> "FreeSTAR").
+ * The store fills it whenever the list is loaded, so modeTitle can name a connection without every caller passing the list. */
+let registry: Record<string, string> = {};
+let track: () => void = () => {};
+
+/** Replace the registry with the titles of the loaded mode list. */
+export function setModeTitles(list: readonly ModeInfo[] | undefined): void {
+  registry = {};
+  for (const m of list ?? []) if (m.title) registry[m.name] = m.title;
+}
+
+/** Make modeTitle reactive: the store passes a function that reads the state holding the mode list, so a view that shows a title redraws when it changes. */
+export function trackModeTitles(read: () => void): void { track = read; }
+
+/** The display name of a mode; the server's title wins: the list given, else the registry of the last loaded list (`titles` replaces it in tests). */
+export function modeTitle(name: string, list?: ModeInfo[], titles?: Record<string, string>): string {
+  track();
+  return list?.find((m) => m.name === name)?.title || (titles ?? registry)[name] || TITLES[baseMode(name)] || name.toUpperCase();
 }
 
 /** Sort modes into the fixed order; unknown names go last, alphabetically. The DMR+ connections keep the order they came in. */
