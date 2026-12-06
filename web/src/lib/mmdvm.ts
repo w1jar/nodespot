@@ -1,4 +1,5 @@
 // The MMDVM modem (the mmdvm radio preset): the settings form and the status card's texts. Pure functions, tested in mmdvm.test.ts.
+import { hatSplitShown } from './hatsplit.ts';
 import type { MMDVMConfig, ModemFlags, ModemInfo, RFPrepareResult, Station } from './types';
 
 export const MMDVM_PRESET = 'mmdvm';
@@ -6,6 +7,15 @@ export const MMDVM_DEFAULT_DEVICE = '/dev/serial0';
 export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
+
+/** The Timeslots choice of a duplex DMR hat (Settings > Radio). */
+export const TIMESLOT_CHOICES = [{ value: false, label: 'Duplex' }, { value: true, label: 'Split' }] as const;
+export const TIMESLOTS_HELP = 'Split runs a different mode on each timeslot. Each network sees a simplex hotspot.';
+export const TIMESLOTS_CONFIRM_TITLE = 'Switch timeslots?';
+export const TIMESLOTS_CONFIRM = 'Switching disconnects every mode.';
+/** Saving changes the Timeslots choice: the node disconnects every mode, so the form asks first. */
+export const timeslotsChanged = (form: { split: boolean; duplex: boolean; hatMode: string }, saved: MMDVMConfig | undefined): boolean =>
+  (form.split && hatSplitShown(form)) !== (!!saved?.split && (saved?.duplex ?? true) && (saved?.hatMode || 'dmr') === 'dmr');
 
 /** The radio volume choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
 export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
@@ -54,6 +64,8 @@ type Num = number | '' | null | undefined;
 /** The settings form: frequencies in MHz (the node keeps Hz). */
 export interface MMDVMForm {
   device: string; baud: number; duplex: boolean;
+  /** Timeslots on a duplex DMR hat: false is Duplex (one mode on both slots), true is Split (a mode on each). */
+  split: boolean;
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
   rfPower: Num; colorCode: Num; allowTx: boolean; resetGpio: Num;
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
@@ -89,7 +101,7 @@ const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || 
 export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
   const mhz = (hz?: number) => (hz ? +(hz / 1e6).toFixed(6) : '');
   return {
-    device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: c?.duplex ?? true,
+    device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: c?.duplex ?? true, split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
@@ -160,6 +172,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (dev && dev !== MMDVM_DEFAULT_DEVICE) c.device = dev;
   if (+f.baud && +f.baud !== MMDVM_DEFAULT_BAUD) c.baud = +f.baud;
   if (!f.duplex) c.duplex = false;
+  if (f.split && hatSplitShown(f)) c.split = true; // Split needs a duplex DMR hat; left out otherwise
   if (!blank(f.rxMHz) && +f.rxMHz) c.rxFreqHz = Math.round(+f.rxMHz * 1e6);
   if (!blank(f.txMHz) && +f.txMHz) c.txFreqHz = Math.round(+f.txMHz * 1e6);
   if (!blank(f.rxOffsetHz) && +f.rxOffsetHz) c.rxOffsetHz = +f.rxOffsetHz;

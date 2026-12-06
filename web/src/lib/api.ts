@@ -132,8 +132,8 @@ export const api = {
   saveStation: (s: Station) => req<NodeJSON>('PUT', '/station', s),
   dialPlan: () => req<DialPlanInfo>('GET', '/dialplan'),
   saveDialPlan: (p: DialPlan) => req<DialPlanInfo>('PUT', '/dialplan', p),
-  /** Makes `mode` the active one (and connects `t` when given); an empty mode makes the node idle. */
-  select: (mode: string, t?: TargetBody) => req<NodeJSON>('POST', '/select', { mode, ...(t ?? {}) }),
+  /** Makes `mode` the active one (and connects `t` when given); an empty mode makes the node idle. In Split `slot` is the radio slot (1 or 2) the mode goes on, and an empty mode idles only that slot. */
+  select: (mode: string, t?: TargetBody | { slot: number }) => req<NodeJSON>('POST', '/select', { mode, ...(t ?? {}) }),
   connect: (t: TargetBody) => req<NodeJSON>('POST', '/connect', t),
   /** Drops every link, or only `slot` (1 or 2) of a mode that holds a talkgroup per slot. */
   disconnect: (slot?: number) => req<NodeJSON>('POST', '/disconnect', slot === 1 || slot === 2 ? { slot } : undefined),

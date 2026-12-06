@@ -3,9 +3,19 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.2.2] - 2026-12-05
+## [1.2.2] - 2026-12-06
+
+### Added
+- Split timeslots. On a duplex DMR hat, Settings > Radio has a **Timeslots** choice, **Duplex** or **Split**. In Split each timeslot runs its own mode, and each network sees a simplex hotspot. Switching disconnects every mode.
+  - The Dashboard shows two cards, one per timeslot.
+  - A favorite goes to the timeslot its mode is on. When both timeslots are busy, it asks which one to use.
+  - Last heard shows the network of each call.
+  - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action cancels only the schedule windows of its own timeslot.
+  - A dial plan mode code changes only the timeslot it was dialed on.
+  - A configuration saved in Split can't be loaded by older versions.
 
 ### Fixed
+- A Play sample you stopped no longer goes out after you press Stop.
 - The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
 - The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.
 

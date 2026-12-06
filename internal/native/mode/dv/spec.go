@@ -580,6 +580,11 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options["slot"] = strconv.Itoa(env.RFSlot)
 		}
 	}
+	if env.RFSplit && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
+		// Split: a simplex hotspot on the network's TS2, whatever the
+		// Timeslot setting says. The node carries it to its radio slot.
+		cfg.Options["slot"] = "2"
+	}
 	if (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.
 		h := env.Hat

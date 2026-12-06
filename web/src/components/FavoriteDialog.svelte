@@ -4,6 +4,7 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import { effectiveSlot, hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
+  import { isSplit } from '../lib/hatsplit';
   import type { Favorite } from '../lib/types';
   import Dialog from './Dialog.svelte';
 
@@ -13,7 +14,8 @@
   const usable = $derived(pickerModes(app.modes, settings.hiddenModes, [fav?.mode ?? '', ...[initialMode, app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean)));
   const info = $derived(app.modes.find((m) => m.name === mode));
   // A mode that runs on both slots of the hat gives a favorite a timeslot; others have none.
-  const slotted = $derived(hasSlots(info) || (!!fav?.slot && (fav.mode === mode)));
+  // Split timeslots: the mode has one slot, so the stored slot is ignored and the field is hidden (it is kept for Duplex).
+  const slotted = $derived(!isSplit(app.node) && (hasSlots(info) || (!!fav?.slot && (fav.mode === mode))));
   const groups = $derived([...new Set(app.favorites.filter((f) => f.mode === mode).map((f) => f.group).filter(Boolean))]);
   let wasOpen = false;
   $effect(() => {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"math/rand/v2"
+	"os"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/demo"
@@ -13,14 +14,24 @@ import (
 )
 
 // demoNodeConfig is the demo station: every mode set up with placeholder
-// values, AllStar active.
+// values, AllStar active. With NODESPOT_DEMO_HAT=1 the radio is a duplex
+// MMDVM hat running DMR, so the Timeslots (Split) controls can be tried.
 func demoNodeConfig() *node.Config {
 	off := false
+	cfg := demoStation(&off)
+	if os.Getenv("NODESPOT_DEMO_HAT") == "1" {
+		cfg.Station.Radio.Preset = "mmdvm"
+		cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 439_000_000, TXFreqHz: 434_000_000}
+	}
+	return cfg
+}
+
+func demoStation(off *bool) *node.Config {
 	return &node.Config{
 		Version: node.ConfigVersion,
 		Station: node.Station{
 			Callsign: "N0CALL",
-			ID:       node.IDConfig{Enabled: &off},
+			ID:       node.IDConfig{Enabled: off},
 			Active:   &node.Selection{Mode: mode.AllStar},
 		},
 		Modes: map[string]mode.Settings{
@@ -35,7 +46,11 @@ func demoNodeConfig() *node.Config {
 
 // startDemoNode runs a fake node (no network, no radio) on a socket in dir.
 func startDemoNode(dir string) (*nodetest.Rig, error) {
-	return nodetest.Start(demoNodeConfig(), nodetest.Options{Dir: dir, Modem: &nodetest.DemoModem{}})
+	o := nodetest.Options{Dir: dir, Modem: &nodetest.DemoModem{}}
+	if os.Getenv("NODESPOT_DEMO_HAT") == "1" {
+		o.RF = nodetest.DemoRF{}
+	}
+	return nodetest.Start(demoNodeConfig(), o)
 }
 
 // demoCallers are the made-up stations that talk on the demo node.

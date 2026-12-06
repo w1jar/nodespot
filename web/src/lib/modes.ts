@@ -174,9 +174,16 @@ export function fieldShown(f: ModeField, draft: Record<string, string>): boolean
 /** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots
  * (the server then reports slots, [1, 2] or the one slot). The field is hidden then; its saved value stays in the draft and the
  * payload. DMR+ is the exception: its master takes a talkgroup only on the right slot, so the field stays. Every other field applies. */
-export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined): boolean {
+export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined, split = false): boolean {
+  if (split && SPLIT_SLOT_KEYS.includes(f.key)) return false;
   return !(f.key === 'slot' && m?.name !== 'dmr' && (m?.slots?.length ?? 0) > 0);
 }
+
+/** The fields that pick a DMR network's timeslot. In Split the network always sees TS2, so the form hides them. */
+const SPLIT_SLOT_KEYS = ['slot', 'timeslots'];
+export const SPLIT_SLOT_NOTE = 'Split: always network TS2';
+/** The note under the settings of a DMR network in Split (it has a slot field the form hides); '' otherwise. */
+export const splitSlotNote = (fields: ModeField[], split: boolean): string => (split && fields.some((f) => SPLIT_SLOT_KEYS.includes(f.key)) ? SPLIT_SLOT_NOTE : '');
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
 export function draftOf(m: ModeInfo): Record<string, string> {
@@ -596,15 +603,15 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
 // favorites or schedules.
 
 /** The modes the Modes row shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
-export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string): T[] {
-  const h = new Set(hidden ?? []);
-  return list.filter((m) => !h.has(m.name) || m.name === active);
+export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
+  const h = new Set(hidden ?? []), on = new Set([active].flat());
+  return list.filter((m) => !h.has(m.name) || on.has(m.name));
 }
 
 /** The hidden modes the "+N hidden" chip lists: hidden and not shown anyway because they are active. */
-export function hiddenModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string): T[] {
-  const h = new Set(hidden ?? []);
-  return list.filter((m) => h.has(m.name) && m.name !== active);
+export function hiddenModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
+  const h = new Set(hidden ?? []), on = new Set([active].flat());
+  return list.filter((m) => h.has(m.name) && !on.has(m.name));
 }
 
 /**
@@ -683,8 +690,14 @@ export function vocoderStartMs(v: Vocoder | null, firstSeen: number): number {
 export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJSON, haveModes: boolean): boolean {
   if (!haveModes || !prev) return true;
   if ((prev.active ?? '') !== (next.active ?? '')) return true;
-  const a = prev.mode, b = next.mode;
-  if ((a?.state === 'connected') !== (b?.state === 'connected')) return true;
   const key = (t?: Target) => (t ? [t.id, t.host ?? '', t.port ?? '', t.slot ?? '', t.private ? 1 : 0].join('|') : '');
-  return key(a?.target) !== key(b?.target);
+  const differs = (a?: ModeStatus, b?: ModeStatus) => (a?.state === 'connected') !== (b?.state === 'connected') || key(a?.target) !== key(b?.target);
+  if (differs(prev.mode, next.mode)) return true;
+  // Split: the legacy fields mirror TS2, so TS1 (and a mode that moved between slots) is read from the slots.
+  if (!!prev.split !== !!next.split) return true;
+  for (const n of [1, 2]) {
+    const a = prev.slots?.find((x) => x.slot === n), b = next.slots?.find((x) => x.slot === n);
+    if ((a?.active ?? '') !== (b?.active ?? '') || differs(a?.mode, b?.mode)) return true;
+  }
+  return false;
 }

@@ -574,6 +574,33 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. Allow transmit stays off after import.
 
+## Split timeslots
+
+Split runs one mode per timeslot on a duplex DMR hat. The design and the owner's decisions are in docs/PLAN-slot-split.md; this section describes what is built.
+
+### How it works
+
+- **Config.** `MMDVMConfig.Split` (`split`) is set in Settings > Radio. `Resolved().Split` is true only on a duplex DMR hat. `Station.ActiveTS1` (`activeTs1`) remembers the mode on TS1.
+- **Two hosts.** The engine keeps `active` (TS2, and the only host in Duplex) and `active1` (TS1). A mode cannot be on both slots: asking for it on the other slot fails with `ErrOtherSlot`. Through the control socket that is `Code: "on_other_slot"`, and the API answers `409 on_other_slot`.
+- **Simplex per mode.** Each host builds its mode with a simplex environment (`RFSplit`), so every network sees a simplex hotspot. Slot 0 means "the slot the mode is on, else TS2". `Select("")` with slot 0 idles both slots.
+- **Slot translation.** The network side is always slot 2. The rf link translates between the radio slot and network slot 2, in both directions. There are no rewrite rules.
+- **Control socket.** `select`, `connect` and `disconnect` take an optional `slot` (1 or 2, Split only; `node.Client.SelectSlot` and `ConnectSlot`).
+- **Status.** `Status.split` is true in Split. `Status.slots` is `[{slot, active, since, mode}, ...]` for slots 1 and 2. The legacy `active`, `since` and `mode` mirror TS2. `ModeInfo.onSlot` is 1 or 2 in Split and 0 otherwise. `NowCalling.calls` holds one call per slot; the call's `mode` is the network tag. `Talker.Slot` is the radio slot.
+- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2 or the shared copy. A dial plan code for a mode that is on the other slot is refused and logged, with no voice reply.
+- **Schedules.** A window's slot is the radio slot, and 0 counts as TS2. Two windows on different slots do not conflict when their modes differ (`ConflictsSplit`); the same mode on both clashes. A manual action cancels only the windows of its slot (`ManualActionSlot`) and does not pause all schedules.
+- **Switching.** Turning Split on or off disconnects every mode. The confirm dialog appears at Save.
+
+### The second vocoder copy
+
+Each slot gets its own software vocoder copy, so each slot has its own CPU core. Nothing about it is shown to the user. Logs only.
+
+- **Helper ops.** `vocoder2-start` picks the first free UDP port in 2471-2479 (never 2470, which is the package's own copy), writes `nodespot-vocoder2.service`, starts it and waits up to about 5 s for an answer. `vocoder2-stop` stops the unit and removes the runtime file, and is idempotent. Both return `{ok, reason?, addr?}`.
+- **Unit.** `/etc/systemd/system/nodespot-vocoder2.service` runs the package's files with `-S <port>`, with the same localhost-only restriction as the package's drop-in. It is not enabled at boot.
+- **Runtime file.** `/run/nodespot/vocoder2` holds `127.0.0.1:<port>`. The node only reads it, every 3 s while Split is on. A copy that comes up late is used within 3 s.
+- **Use.** TS1 calls use the second copy (`vocoderFor(slot)`); TS2 and everything else use the shared copy.
+- **Fallback.** If the file is missing, TS1 shares the main copy and the node logs `second vocoder copy is not running, TS1 shares the main copy` once per Split session.
+- **Sync.** The API starts or stops the copy whenever it sees the Split state change in the node status, and at boot when the config is Split.
+
 ## Regulatory and safety
 
 - **TX inhibit until configured.** The modem is configured with TX off until the callsign, DMR ID, frequencies and the Allow transmit switch are all set. Allow transmit is a separate switch, off on a new install and forced off after restore, backup import and any upgrade that changes the RF settings format.
@@ -722,7 +749,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 - **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), hotspot backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
-- **Two networks on one hat (split timeslots):** one mode per slot, with automatic slot translation and no rewrite rules. Design only, see docs/PLAN-slot-split.md.
+- **Two networks on one hat (split timeslots):** one mode per slot, with automatic slot translation and no rewrite rules. Built on branch try/slot-split, not yet released; see "Split timeslots" below and docs/PLAN-slot-split.md.
 - **Leveler tools on YSF and NXDN hats (with M9):** Play sample and the guided test (Listen and Talk) work on a DMR hat only, because the sample goes out through the announcement call, which sends DMR only (the same reason YSF and NXDN hats get no mode announcements). Both radios use AMBE, and the hat already sends network calls in YSF and NXDN frames, so send the sample (and announcements) as a YSF or NXDN call, with no DMR ID needed, when those modes leave experimental. The guided test stays blocked on those hats until then; the radio level check works on them.
 
 ## Test plan

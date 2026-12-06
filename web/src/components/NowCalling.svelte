@@ -4,12 +4,15 @@
   import { followNow as follow } from '../lib/callsheet.svelte';
   import { ariaLabel, halvesLabel, slotHalves, durationSec, idleLine, modeHref, mainLine, mmss, noModeNote, sourceLabel, stripState } from '../lib/nowcalling';
   import { hasSlots, perSlotActive } from '../lib/modes';
+  import { isSplit } from '../lib/hatsplit';
   import type { NowCall } from '../lib/types';
   import NowCallingStrip from './NowCallingStrip.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
 
   // Both slots of the hat in use: the source names the slot of a call (TG 91 · TS1).
-  const slots = (c: NowCall) => hasSlots(app.modes.find((m) => m.name === c.kind));
+  // In Split timeslots the slot is the hat's: every call names it, next to its network (the source line starts with the mode).
+  const hatSplit = $derived(isSplit(app.node));
+  const slots = (c: NowCall) => hatSplit || hasSlots(app.modes.find((m) => m.name === c.kind));
   const st = $derived(stripState(app.nowcalling));
   const now = $derived(clock.now);
   // The active mode keeps a talkgroup per slot: the bar is two fixed halves, TS1 and TS2, whatever is talking.

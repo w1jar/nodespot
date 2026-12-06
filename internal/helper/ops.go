@@ -90,6 +90,16 @@ type Ops struct {
 	VocoderSourceList string
 	VocoderDropin     string
 
+	// Vocoder2Unit and Vocoder2File are the unit and runtime file of the
+	// second vocoder copy (vocoder2.go). Vocoder2Ports lists the candidate
+	// ports (default 2471..2479), Vocoder2Probe checks that a copy answers
+	// and Vocoder2Timeout bounds that wait; all injectable for tests.
+	Vocoder2Unit    string
+	Vocoder2File    string
+	Vocoder2Ports   []int
+	Vocoder2Probe   func(ctx context.Context, addr string) bool
+	Vocoder2Timeout time.Duration
+
 	// HTTPGet fetches the keyring (tests inject; default: fixed-URL client,
 	// redirects refused, 1 MiB cap). Now is the clock check's time source.
 	HTTPGet func(ctx context.Context, url string) ([]byte, error)

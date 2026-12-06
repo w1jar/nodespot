@@ -55,3 +55,33 @@ func TestSlotConflicts(t *testing.T) {
 		}
 	}
 }
+
+// In Split a window's slot is the radio slot (none is TS2): windows on
+// different slots run side by side unless they are the same mode (it cannot
+// run on both slots); the same slot clashes.
+func TestSplitConflicts(t *testing.T) {
+	w := func(id int64, m string, slot int) Schedule {
+		return Schedule{ID: id, Enabled: true, Mode: m, Target: "91", Slot: slot, Action: ActionConnect, Days: []int{2}, Start: "19:00", End: "20:00"}
+	}
+	tests := []struct {
+		name string
+		a, b Schedule
+		want bool
+	}{
+		{"two slots, two modes", w(1, "bm", 1), w(2, "ysf", 2), false},
+		{"same mode on two slots", w(1, "bm", 1), w(2, "bm", 2), true},
+		{"same mode, slot 1 and none", w(1, "bm", 1), w(2, "bm", 0), true},
+		{"slot 1 and none", w(1, "bm", 1), w(2, "ysf", 0), false},
+		{"none counts as TS2", w(1, "bm", 0), w(2, "ysf", 2), true},
+		{"both none", w(1, "bm", 0), w(2, "ysf", 0), true},
+		{"same slot 1", w(1, "bm", 1), w(2, "tgif", 1), true},
+	}
+	for _, tt := range tests {
+		if got := len(ConflictsSplit(tt.a, []Schedule{tt.b}, nil, true)) > 0; got != tt.want {
+			t.Errorf("%s: clash %v, want %v", tt.name, got, tt.want)
+		}
+		if len(ConflictsSplit(tt.a, []Schedule{tt.b}, nil, false)) == 0 {
+			t.Errorf("%s: no clash in Duplex", tt.name)
+		}
+	}
+}

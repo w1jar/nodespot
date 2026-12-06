@@ -57,8 +57,11 @@ type Station struct {
 	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
 	// configs only (it seeds the mode's remembered tune); see Tune.
-	Active   *Selection `json:"active,omitempty"`
-	Advanced Advanced   `json:"advanced"`
+	Active *Selection `json:"active,omitempty"`
+	// ActiveTS1 is the mode restored at boot on TS1 when the hat runs Split
+	// (MMDVMConfig.Split); Active is then the mode on TS2. Unused otherwise.
+	ActiveTS1 *Selection `json:"activeTs1,omitempty"`
+	Advanced  Advanced   `json:"advanced"`
 	// AudioTuned records that the receive audio was tuned (or the reminder
 	// dismissed) for one radio interface. The node sets it; see AudioTuned.
 	AudioTuned *AudioTuned `json:"audioTuned,omitempty"`
@@ -584,6 +587,12 @@ func (c *Config) Normalize() {
 			c.Station.Active = nil
 		}
 	}
+	if a := c.Station.ActiveTS1; a != nil {
+		a.Mode = strings.ToLower(strings.TrimSpace(a.Mode))
+		if a.Mode == "" || !r.splitSet() {
+			c.Station.ActiveTS1 = nil
+		}
+	}
 	for k, s := range c.Modes {
 		if nk := strings.ToLower(strings.TrimSpace(k)); nk != k {
 			delete(c.Modes, k)
@@ -711,6 +720,13 @@ func (c *Config) Validate() error {
 	if st.Active != nil {
 		if _, ok := mode.Lookup(st.Active.Mode); !ok {
 			errs = append(errs, fmt.Errorf("active mode %q is not a known mode", st.Active.Mode))
+		}
+	}
+	if a := st.ActiveTS1; a != nil {
+		if _, ok := mode.Lookup(a.Mode); !ok {
+			errs = append(errs, fmt.Errorf("TS1 mode %q is not a known mode", a.Mode))
+		} else if st.Active != nil && st.Active.Mode == a.Mode {
+			errs = append(errs, fmt.Errorf("%s cannot run on both timeslots", a.Mode))
 		}
 	}
 	for _, e := range c.DialPlan.Validate() {

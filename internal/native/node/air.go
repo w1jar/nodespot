@@ -121,7 +121,7 @@ func (e *Engine) startAir() {
 // Called with mu.
 func (e *Engine) airGovLocked() airGov {
 	switch {
-	case e.active == nil:
+	case e.active == nil && e.active1 == nil:
 		return airNone
 	case e.airLinked.Load():
 		return airHat

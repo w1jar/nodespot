@@ -22,9 +22,17 @@ var ErrUnavailable = errors.New("the node is not running")
 
 // RemoteError is an error the node answered a request with. Its text is
 // meant for the operator.
-type RemoteError struct{ Msg string }
+type RemoteError struct {
+	Msg  string
+	Code string // Response.Code, if any
+}
 
 func (e *RemoteError) Error() string { return e.Msg }
+
+// Is matches ErrOtherSlot for a refusal with CodeOtherSlot.
+func (e *RemoteError) Is(target error) bool {
+	return target == ErrOtherSlot && e.Code == CodeOtherSlot
+}
 
 // Client talks to the node's control socket. Each call opens its own
 // connection, so a Client is safe for concurrent use and survives a node
@@ -107,6 +115,7 @@ type reply struct {
 	ID    uint64          `json:"id"`
 	OK    bool            `json:"ok"`
 	Error string          `json:"error"`
+	Code  string          `json:"code"`
 	Data  json.RawMessage `json:"data"`
 }
 
@@ -120,7 +129,7 @@ func decodeReply(op string, line []byte, out any) error {
 		if msg == "" {
 			msg = "the node refused the request"
 		}
-		return &RemoteError{Msg: msg}
+		return &RemoteError{Msg: msg, Code: r.Code}
 	}
 	if out == nil || len(r.Data) == 0 || string(r.Data) == "null" {
 		return nil
@@ -199,6 +208,29 @@ func (c *Client) Select(ctx context.Context, name string, t *mode.Target) (Statu
 func (c *Client) SelectAnnounced(ctx context.Context, name string, t *mode.Target) (Status, error) {
 	var out Status
 	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "announce": true}, &out)
+	return out, err
+}
+
+// SelectSlot is Select on one timeslot in Split (1 or 2; 0: the mode's own,
+// else TS2). It fails with ErrOtherSlot when the mode runs on the other slot.
+func (c *Client) SelectSlot(ctx context.Context, slot int, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "slot": slot}, &out)
+	return out, err
+}
+
+// SelectSlotAnnounced is SelectSlot for a switch the node announces by voice
+// (a schedule's).
+func (c *Client) SelectSlotAnnounced(ctx context.Context, slot int, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "slot": slot, "announce": true}, &out)
+	return out, err
+}
+
+// ConnectSlot links the mode on slot (Split; 0: as Connect) to t.
+func (c *Client) ConnectSlot(ctx context.Context, slot int, t mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpConnect, map[string]any{"target": t, "slot": slot}, &out)
 	return out, err
 }
 

@@ -102,7 +102,7 @@ func (e *Engine) bmKeepLoop(ctx context.Context, in *instance) {
 // bmKeepStep fetches the profile when one is due.
 func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	e.mu.Lock()
-	active := e.active == in
+	active := e.isHostLocked(in)
 	e.mu.Unlock()
 	st := in.m.Status().State
 	logged := active && (st == mode.StateReady || st == mode.StateConnected)

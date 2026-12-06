@@ -450,6 +450,17 @@ test('needsModesRefresh: active mode, target and link changes refresh', () => {
   assert.equal(needsModesRefresh(nj('ysf', 'idle'), nj('ysf', 'connected', 'A'), true), true);
 });
 
+test('needsModesRefresh: a change on TS1 or a slot swap refreshes in Split', () => {
+  const sp = (a1: string, a2: string, id1?: string): NodeJSON => ({ started: '', active: a2, split: true, mode: a2 ? { mode: a2, state: 'idle' } : undefined,
+    slots: [{ slot: 1, active: a1 || undefined, mode: a1 ? { mode: a1, state: id1 ? 'connected' : 'idle', target: id1 ? { id: id1 } : undefined } : undefined }, { slot: 2, active: a2 || undefined }] }) as unknown as NodeJSON;
+  assert.equal(needsModesRefresh(sp('allstar', 'echolink'), sp('allstar', 'echolink'), true), false);
+  assert.equal(needsModesRefresh(sp('allstar', 'echolink'), sp('ysf', 'echolink'), true), true); // TS2 and legacy fields unchanged
+  assert.equal(needsModesRefresh(sp('', 'echolink'), sp('ysf', 'echolink'), true), true);
+  assert.equal(needsModesRefresh(sp('ysf', 'echolink', 'A'), sp('ysf', 'echolink', 'B'), true), true);
+  assert.equal(needsModesRefresh(sp('ysf', 'echolink', 'A'), sp('ysf', 'echolink'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf'), { ...nj('ysf'), split: true } as NodeJSON, true), true);
+});
+
 // A number input may hand a JS number to the draft; nothing may call string methods on it.
 import { asText } from './modes.ts';
 test('asText turns numbers, null and undefined into text', () => {

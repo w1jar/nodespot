@@ -209,6 +209,11 @@ type Env struct {
 	// other slot is not passed on in either direction, and every target
 	// gets this slot.
 	RFSlot int
+	// RFSplit is set when the node's duplex MMDVM hat runs a different mode
+	// on each timeslot (Split). The mode gets one slot and logs in as a
+	// simplex hotspot; a DMR network always uses its own TS2, whichever
+	// radio slot it runs on (the node translates the slot).
+	RFSplit bool
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat

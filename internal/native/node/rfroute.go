@@ -46,7 +46,8 @@ func (e *Engine) hatFor(c *Config) mode.Hat {
 		return mode.Hat{}
 	}
 	h := mode.Hat{Set: true, RXHz: s.RXFreqHz, TXHz: s.TXFreqHz, ColorCode: s.ColorCode, PowerPct: -1}
-	if !s.Duplex || h.TXHz == 0 {
+	// In Split each network sees a simplex hotspot, so the login says so.
+	if !s.Duplex || s.Split || h.TXHz == 0 {
 		h.TXHz = h.RXHz
 	}
 	if r.MMDVM != nil && r.MMDVM.RFPower != nil {
@@ -62,7 +63,7 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 	if e.o.RF == nil || !IsDMRNet(name) || !e.dmrHat() || len(e.o.RF.Slots()) != 2 {
 		return false
 	}
-	return true
+	return !env.RFSplit // in Split each mode has one slot
 }
 
 // IsDMRNet reports whether a mode is a DMR network (one that carries a
@@ -187,11 +188,14 @@ func (e *Engine) ambeVocoder() vocoder.AMBE {
 // closeAMBE closes the vocoder client the engine made.
 func (e *Engine) closeAMBE() {
 	e.ambeMu.Lock()
-	own := e.ambeOwn
-	e.ambeOwn = nil
+	own, own2 := e.ambeOwn, e.voc2.own
+	e.ambeOwn, e.voc2.own = nil, nil
 	e.ambeMu.Unlock()
 	if own != nil {
 		_ = own.Close()
+	}
+	if own2 != nil {
+		_ = own2.Close()
 	}
 }
 
@@ -219,6 +223,14 @@ func (e *Engine) syncRF(in *instance) {
 	slots := e.o.RF.Slots()
 	if len(slots) == 0 {
 		return
+	}
+	if e.splitOn() {
+		e.syncSplit() // each slot follows its own mode
+		return
+	}
+	if e.rfSplit {
+		e.rfSplit = false
+		e.rfKey = "" // from Split: relink every slot
 	}
 	want := e.radioSlot(in)
 	if m, ok := e.o.Modem.(interface{ SetMarkSlot(int) }); ok {
@@ -322,6 +334,9 @@ func (e *Engine) radioSlot(in *instance) int {
 	if in == nil {
 		return mode.DefaultRadioSlot
 	}
+	if s := in.slot.Load(); s != 0 {
+		return int(s) // Split: the slot the mode is selected on
+	}
 	return mode.RadioSlot(in.settings)
 }
 
@@ -367,7 +382,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	e.mu.Lock()
 	lv := e.bridgeLevelsLocked(e.levelPathOf(in.name), e.levelCodecOf(in.name))
 	e.mu.Unlock()
-	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.ambeVocoder(), Slot: slot,
+	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.vocoderFor(slot), Slot: slot,
 		Target: e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
 	e.mu.Lock()
@@ -383,7 +398,11 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 		}
 	}
 	b := rf.NewBridge(c)
-	e.bridgeRF.Store(b)
+	if in.slot.Load() == 1 {
+		e.bridgeRF1.Store(b) // Split: the bridge on TS1
+	} else {
+		e.bridgeRF.Store(b)
+	}
 	return b
 }
 
@@ -400,7 +419,7 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 	codec := echotest.CodecOf(in.settings)
 	var ambe vocoder.AMBE
 	if codec != echotest.CodecPlain {
-		ambe = e.ambeVocoder() // a transcoding test; plain needs none
+		ambe = e.vocoderFor(e.radioSlot(in)) // a transcoding test; plain needs none
 	}
 	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: codec, AMBE: ambe,
 		Delay: time.Duration(delay) * time.Millisecond, StationID: id, Callsign: echotest.Callsign, Logger: e.log})

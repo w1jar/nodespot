@@ -4,6 +4,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
@@ -41,3 +42,13 @@ func (m *DemoModem) Reopens() int {
 	defer m.mu.Unlock()
 	return m.reopens
 }
+
+// DemoRF is a stand-in RF endpoint for the demo: both DMR slots of a duplex
+// hat, and nothing on the air. Link accepts every mode and drops its audio.
+type DemoRF struct{}
+
+// Slots is both timeslots.
+func (DemoRF) Slots() []int { return []int{1, 2} }
+
+// Link accepts the mode.
+func (DemoRF) Link(int, mode.FrameMode) error { return nil }

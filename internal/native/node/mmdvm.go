@@ -83,6 +83,11 @@ type MMDVMConfig struct {
 	Baud   int    `json:"baud,omitempty"`
 	// Duplex runs both DMR slots (default on, for a dual hat).
 	Duplex *bool `json:"duplex,omitempty"`
+	// Split runs a different mode on each timeslot of a duplex DMR hat: TS1
+	// one mode, TS2 another, each network logged in as a simplex hotspot
+	// (default off: one mode on both slots). It has no effect unless the
+	// hat is duplex and runs DMR.
+	Split bool `json:"split,omitempty"`
 	// RXFreqHz and TXFreqHz are the receive and transmit frequencies;
 	// RXOffsetHz and TXOffsetHz trim them for the board.
 	RXFreqHz   uint32 `json:"rxFreqHz,omitempty"`
@@ -163,9 +168,11 @@ type MMDVMConfig struct {
 
 // MMDVMSettings is an MMDVMConfig with the defaults filled in.
 type MMDVMSettings struct {
-	Device     string `json:"device"`
-	Baud       int    `json:"baud"`
-	Duplex     bool   `json:"duplex"`
+	Device string `json:"device"`
+	Baud   int    `json:"baud"`
+	Duplex bool   `json:"duplex"`
+	// Split is MMDVMConfig.Split, set only on a duplex DMR hat.
+	Split      bool   `json:"split,omitempty"`
 	RXFreqHz   uint32 `json:"rxFreqHz"`
 	TXFreqHz   uint32 `json:"txFreqHz"`
 	RXOffsetHz int    `json:"rxOffsetHz"`
@@ -295,6 +302,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		v := *m.ResetGPIO
 		s.ResetGPIO = &v
 	}
+	s.Split = m.Split && s.Duplex && s.HatMode == HatDMR
 	return s
 }
 
@@ -606,4 +614,11 @@ func (e *Engine) ResetModem() error {
 	}
 	e.o.Modem.Reopen()
 	return nil
+}
+
+// splitSet reports whether r asks for Split: the mmdvm preset with
+// MMDVMConfig.Split on a duplex DMR hat. Whether the modem has two slots is
+// the engine's to check (see Engine.splitFor).
+func (r RadioConfig) splitSet() bool {
+	return radio.Canonical(radio.Preset(r.Preset)) == radio.PresetMMDVM && r.MMDVM.Resolved().Split
 }

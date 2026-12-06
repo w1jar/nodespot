@@ -28,7 +28,10 @@ type Node interface {
 	DeleteMode(ctx context.Context, name string) error
 	Select(ctx context.Context, name string, t *mode.Target) (node.Status, error)
 	SelectAnnounced(ctx context.Context, name string, t *mode.Target) (node.Status, error)
+	SelectSlot(ctx context.Context, slot int, name string, t *mode.Target) (node.Status, error)
+	SelectSlotAnnounced(ctx context.Context, slot int, name string, t *mode.Target) (node.Status, error)
 	Connect(ctx context.Context, t mode.Target) (node.Status, error)
+	ConnectSlot(ctx context.Context, slot int, t mode.Target) (node.Status, error)
 	Disconnect(ctx context.Context) (node.Status, error)
 	DisconnectSlot(ctx context.Context, slot int) (node.Status, error)
 	DisconnectSlotAnnounced(ctx context.Context, slot int) (node.Status, error)
@@ -156,6 +159,12 @@ func (n *nodeWatch) slotMode(m string) bool {
 	return n.perSlot[m]
 }
 
+// splitOn reports whether the node runs in Split (a mode per timeslot).
+func (n *nodeWatch) splitOn() bool {
+	st, _ := n.status()
+	return st.Split
+}
+
 func (n *nodeWatch) modeNames() []string {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -166,6 +175,65 @@ func (n *nodeWatch) allStarNode() string {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
 	return n.allstar
+}
+
+// splitHost is the mode on radio slot (1 or 2) in Split. Slot 0 is the
+// node's default: TS2's mode, else TS1's.
+func splitHost(st node.Status, slot int) string {
+	for _, ss := range st.Slots {
+		if ss.Slot == slot {
+			return ss.Active
+		}
+	}
+	if slot == 0 {
+		if st.Active != "" {
+			return st.Active
+		}
+		for _, ss := range st.Slots {
+			if ss.Active != "" {
+				return ss.Active
+			}
+		}
+	}
+	return ""
+}
+
+// splitSlotFor is the radio slot a command for mode m with slot goes to in
+// Split: 1 or 2 as given, else the slot m already runs on, else TS2 (the
+// node's own rule).
+func splitSlotFor(st node.Status, m string, slot int) int {
+	if slot == 1 || slot == 2 {
+		return slot
+	}
+	for _, ss := range st.Slots {
+		if m != "" && ss.Active == m {
+			return ss.Slot
+		}
+	}
+	return 2
+}
+
+// splitLinked is linkedOn for the mode on radio slot in Split: m runs on
+// that slot and is linked to target (any when empty).
+func splitLinked(st node.Status, m, target string, slot int) bool {
+	if slot != 1 {
+		slot = 2 // a window with no slot is TS2's
+	}
+	for _, ss := range st.Slots {
+		if ss.Slot != slot {
+			continue
+		}
+		if ss.Active != m || ss.Mode == nil || ss.Mode.Target == nil {
+			return false
+		}
+		switch ss.Mode.State {
+		case mode.StateConnected, mode.StateConnecting:
+		default:
+			return false
+		}
+		return target == "" || strings.EqualFold(ss.Mode.Target.ID, target)
+	}
+	return false
 }
 
 // linkedOn is linkedTo for slot (1 or 2) of a mode with a talkgroup per
@@ -248,6 +316,7 @@ func (s *Server) nodeChanged() {
 
 // adopt caches a status a command returned.
 func (s *Server) adopt(st node.Status) {
+	s.trackSplit(st.Split)
 	s.nw.set(st)
 	s.broadcastNodeStatus()
 }
@@ -276,6 +345,7 @@ func (s *Server) watchNode(ctx context.Context) {
 			continue
 		}
 		wait = s.NodeRetry
+		s.trackSplit(st.Split) // the panel starts with Split on: bring the second copy up
 		// Modes first: once the status says running, the mode names
 		// (for validating favorites and schedules) are known.
 		s.refreshModes(ctx)

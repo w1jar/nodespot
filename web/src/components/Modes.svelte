@@ -13,6 +13,8 @@
     vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
+  import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
+  import SlotPickDialog from './SlotPickDialog.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
@@ -59,10 +61,14 @@
 
   const list = $derived(sortModes(app.modes));
   const active = $derived(app.node?.active ?? '');
+  // Split timeslots: a mode on either slot is active (`active` mirrors TS2 only), and "on TS1" / "on TS2" says where.
+  const hatSplit = $derived(isSplit(app.node));
+  const onHat = (name: string) => (hatSplit ? hostSlot(app.node, name) > 0 : !!name && name === active);
+  const activeAll = $derived(hatSplit ? (app.node?.slots ?? []).map((x) => x.active ?? '').filter(Boolean) : active);
   // Hidden modes (Settings.hiddenModes) leave the row unless active; "Edit" shows them all with a show/hide checkbox.
   const hidden = $derived(settings.hiddenModes ?? []);
-  const shown = $derived(visibleModes(list, hidden, active));
-  const hiddenList = $derived(hiddenModes(list, hidden, active));
+  const shown = $derived(visibleModes(list, hidden, activeAll));
+  const hiddenList = $derived(hiddenModes(list, hidden, activeAll));
   let editRow = $state(false), hideBusy = $state(false);
   async function setHidden(name: string, hide: boolean) {
     if (hideBusy) return;
@@ -79,8 +85,12 @@
   $effect(() => { const m = new URLSearchParams(router.query).get('mode'); if (m && router.path === '/modes') picked = m; });
   const sel = $derived(picked && list.some((m) => m.name === picked) ? picked : active || shown.find((m) => m.configured)?.name || shown[0]?.name || list[0]?.name || '');
   const info = $derived(list.find((m) => m.name === sel));
-  const isActive = $derived(!!sel && sel === active);
-  const st = $derived(isActive ? app.node?.mode : info?.status);
+  const isActive = $derived(!!sel && onHat(sel));
+  const st = $derived(isActive && !hatSplit ? app.node?.mode : info?.status);
+  const selSlot = $derived(hostSlot(app.node, sel));
+  // Split: stopping needs the slot the mode is on; on neither there is nothing to stop.
+  const stopOn = $derived(hatSplit ? stopSlot(app.node, sel, info?.onSlot) : 0);
+  const canStop = $derived(!hatSplit || stopOn !== 0);
   const linked = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') && !!st?.target);
   const kind = $derived(pickerKind(info));
   const title = $derived(info?.title || modeTitle(sel));
@@ -101,7 +111,7 @@
   async function run(fn: () => Promise<unknown>, ok: string, expected?: string) {
     if (busy) return;
     busy = true;
-    if (expected !== undefined && expected !== active) expect(expected);
+    if (expected !== undefined && expected !== active && !hatSplit) expect(expected);
     try { await fn(); toast(ok); } catch (e) { pending = null; toastError(e); } finally { busy = false; }
   }
 
@@ -136,21 +146,29 @@
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
   function noVoiceWarning() { if (needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
+  // Split: a mode not running goes on a slot by the favorites rules (its own slot, an empty one, else ask which to replace).
+  let pickOpen = $state(false), pickOptions = $state<SlotOption[]>([]), pickThen = $state<((n: SlotNumber) => unknown) | null>(null);
+  function inSlot(then: (n: SlotNumber) => unknown) {
+    const ch = slotChoice(app.node, sel, app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []));
+    if (ch.kind === 'slot') return then(ch.slot);
+    pickOptions = ch.options; pickThen = then; pickOpen = true;
+  }
   const connect = (t = value, name = pickedName, sl: number | undefined = slot) => {
     if (!t) { toast(sel === 'm17' ? 'Enter a reflector such as M17-XXX' : 'Enter a target', 'error'); return; }
+    if (hatSplit) return inSlot((n) => run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), slot: n })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t} on ${tsName(n)}`, sel));
     const s = slotFor(info, sl); // a single-slot connection sends none
     return run(async () => { await api.select(sel, targetBody(t, { ...(name ? { name } : {}), ...(s ? { slot: s } : {}) })); text = ''; noVoiceWarning(); }, `${title}: connecting to ${t}${s ? ` on TS${s}` : ''}`, sel);
   };
-  const activate = () => run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel);
-  const startStop = () => (isActive ? run(() => api.select(''), 'Parrot stopped', '') : activate());
-  const stop = () => run(() => api.select(''), 'No mode is active', '');
+  const activate = () => (hatSplit ? inSlot((n) => run(async () => { await api.select(sel, { slot: n }); noVoiceWarning(); }, `${title} is active on ${tsName(n)}`, sel)) : run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel));
+  const startStop = () => (isActive ? (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), 'Parrot stopped', '') : undefined) : activate());
+  const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : 'No mode is active', '') : undefined);
   // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
   async function disconnectCall(slot?: number) {
     const r = await api.disconnect(slot);
     if (r.notice) toast(r.notice, 'error', 9000);
     if (bmTrack) void loadBM();
   }
-  const disconnect = () => run(() => disconnectCall(), 'Disconnected');
+  const disconnect = () => run(() => disconnectCall(hatSplit ? selSlot : undefined), 'Disconnected');
   const disconnectSlot = (n: number) => run(() => disconnectCall(n), `Disconnected TS${n}`);
   async function tap(f: Favorite) { await connect(f.target, f.label !== f.target ? f.label : '', effectiveSlot(f.slot)); }
 
@@ -328,7 +346,7 @@
     <section class="card space-y-3 p-3" aria-label="Modes" data-testid="modes">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h2 class="text-base font-semibold">Modes</h2>
-        <span class="min-w-0 text-xs text-muted" data-testid="active-line">{active ? `Active: ${modeTitle(active, app.modes)}` : 'No mode is active. The radio is idle.'}</span>
+        <span class="min-w-0 text-xs text-muted" data-testid="active-line">{hatSplit ? ((app.node?.slots ?? []).filter((x) => x.active).map((x) => `${tsName(x.slot)}: ${modeTitle(x.active ?? '', app.modes)}`).join(' · ') || 'No mode is active. The radio is idle.') : active ? `Active: ${modeTitle(active, app.modes)}` : 'No mode is active. The radio is idle.'}</span>
         
           <button type="button" class="btn btn-sm ml-auto {editRow ? 'btn-accent-outline' : ''}" aria-pressed={editRow} data-testid="modes-edit" title="Show or hide modes in this row" onclick={() => (editRow = !editRow)}>{editRow ? 'Done' : 'Edit'}</button>
         
@@ -336,7 +354,7 @@
       {#if editRow}<p class="text-xs text-muted" data-testid="modes-edit-help">Untick a mode to hide it from this row and the favorite and schedule pickers. Its settings, favorites and schedules stay.</p>{/if}
       <div class="flex flex-wrap gap-1.5" role="group" aria-label="Choose a mode" data-testid="mode-buttons">
         {#each rowModes as m (m.name)}
-          {@const c = modeChip(m, active, app.node.mode?.state)}
+          {@const c = hatSplit ? modeChip(m, m.active ? m.name : '', m.status?.state) : modeChip(m, active, app.node.mode?.state)}
           {@const on = m.name === sel}
           {#if editRow}
             {@const vis = !hidden.includes(m.name)}
@@ -346,9 +364,9 @@
               {#if !vis}<span class="text-xs text-muted">Hidden</span>{/if}
             </label>
           {:else}
-          <button type="button" class="btn !min-h-10 min-w-0 grow gap-1.5 !px-2.5 sm:grow-0 {on ? 'border-accent bg-accent/10 ring-1 ring-accent' : ''}" aria-pressed={on} data-mode={m.name} data-active={m.name === active}
+          <button type="button" class="btn !min-h-10 min-w-0 grow gap-1.5 !px-2.5 sm:grow-0 {on ? 'border-accent bg-accent/10 ring-1 ring-accent' : ''}" aria-pressed={on} data-mode={m.name} data-active={onHat(m.name)}
             title={m.configured ? '' : notReadyShort(m)} onclick={() => (picked = m.name)}>
-            {#if m.name === active}<Check size={14} strokeWidth={3} class="shrink-0 text-ok" aria-hidden="true" />{/if}
+            {#if onHat(m.name)}<Check size={14} strokeWidth={3} class="shrink-0 text-ok" aria-hidden="true" />{/if}{#if hatSplit && hostSlot(app.node, m.name)}<span class="badge !px-1.5 !py-0 text-[11px]" data-testid="mode-slot-badge">on {tsName(hostSlot(app.node, m.name))}</span>{/if}
             <span class="size-2 shrink-0 rounded-full {DOT[c.tone]}" aria-hidden="true"></span>
             <span class="font-medium">{m.title || modeTitle(m.name)}</span>
             <span class="text-xs {TXT[c.tone]}">{c.text}</span>
@@ -382,14 +400,14 @@
       <section class="card space-y-3 p-3" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-base font-semibold">{title}</h2>
-          {#if isActive}<span class="badge border-accent text-accent">Active</span>{/if}
+          {#if isActive}<span class="badge border-accent text-accent">Active</span>{#if hatSplit && selSlot}<span class="badge" data-testid="panel-slot-badge">on {tsName(selSlot)}</span>{/if}{/if}
           {#if isActive && st}<span class="badge {st.state === 'connected' ? 'text-ok' : st.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(st.state)}</span>{/if}
           {#if info.configured}
             <span class="ml-auto flex flex-wrap gap-2">
               {#if sel === 'echotest'}
-                <button class="btn btn-sm {isActive ? 'btn-bad-outline' : 'btn-primary'}" disabled={busy} onclick={startStop}><Power size={13} aria-hidden="true" />{isActive ? 'Stop parrot' : 'Start parrot'}</button>
+                <button class="btn btn-sm {isActive ? 'btn-bad-outline' : 'btn-primary'}" disabled={busy || (isActive && !canStop)} onclick={startStop}><Power size={13} aria-hidden="true" />{isActive ? 'Stop parrot' : 'Start parrot'}</button>
               {:else if isActive}
-                <button class="btn btn-sm" disabled={busy} onclick={stop} title="Make no mode active: the radio goes idle"><Unplug size={13} aria-hidden="true" />Stop {title}</button>
+                <button class="btn btn-sm" disabled={busy || !canStop} onclick={stop} title="Make no mode active: the radio goes idle"><Unplug size={13} aria-hidden="true" />Stop {title}</button>
               {:else}
                 <button class="btn btn-sm btn-accent-outline" disabled={busy} onclick={activate} title="Make {title} the node's active mode without connecting" data-testid="make-active">Make active</button>
               {/if}
@@ -672,3 +690,4 @@
 
 <FavoriteDialog bind:open={dlg} fav={editing} initialMode={sel} initialTarget={value} />
 <Confirm bind:open={delOpen} title="Remove favorite" message="Remove {delFav?.label || delFav?.target || ''} from the favorites?" confirmLabel="Remove" onconfirm={remove} />
+<SlotPickDialog bind:open={pickOpen} mode={sel} options={pickOptions} onpick={(n) => pickThen?.(n)} />

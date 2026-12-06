@@ -295,7 +295,7 @@ func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb f
 	c := e.hatClip
 	e.mu.Unlock()
 	if c == nil || c.levelDb != levelDb {
-		frames, _, err := e.hatEncode(ctx, normalizeP56(referenceClip(), levelDb))
+		frames, _, err := e.hatEncode(ctx, a.Slot, normalizeP56(referenceClip(), levelDb))
 		if err != nil {
 			if errors.Is(err, errVocoderSilent) {
 				return err
@@ -311,6 +311,9 @@ func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb f
 	ann := e.o.RF.(announcer)
 	deadline := time.Now().Add(hatSampleWait)
 	for {
+		if ctx.Err() != nil { // stopped while encoding
+			return nil
+		}
 		err := ann.Announce(ctx, a)
 		if !errors.Is(err, rf.ErrNoticeBusy) {
 			if err == nil {

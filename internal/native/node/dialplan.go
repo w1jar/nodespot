@@ -111,25 +111,34 @@ func (e *Engine) modeSwitchRequest(h network.CallHeader) bool {
 // left as it is and only confirmed.
 func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 	e.opMu.Lock()
+	on := 0 // the slot whose mode changes: in Split the caller's
+	if e.splitOn() {
+		on = slot
+	}
 	cur := ""
-	if a := e.activeInstance(); a != nil {
+	if a := e.hostFor(on); a != nil {
 		cur = a.name
 	}
 	var err error
 	if cur != name {
-		err = e.selectLocked(e.ctx, name, nil, true)
+		err = e.selectOnLocked(e.ctx, on, name, nil, true)
 	}
 	e.opMu.Unlock()
+	if errors.Is(err, ErrOtherSlot) {
+		// Like a switch from an ID that may not switch: no reply.
+		e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d refused: %v", name, id, err), "slot", slot, "code", code)
+		return
+	}
 	if err != nil {
 		e.log.Warn(fmt.Sprintf("rf: mode switch to %s by %d failed: %v", name, id, err))
-		if cur != name && e.activeInstance() == nil {
+		if cur != name && e.hostFor(on) == nil {
 			return
 		}
 	}
 	e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d", name, id), "slot", slot, "code", code)
 	// A switch that changed the mode is answered by the spoken name of the
 	// mode; one that did not, or when it cannot be spoken, by the silent notice.
-	if in := e.activeInstance(); cur != name && in != nil && in.name == name && e.announceLinked(in, true, &radioReply{slot: slot, code: code, id: id}) {
+	if in := e.hostFor(on); cur != name && in != nil && in.name == name && e.announceLinked(in, true, &radioReply{slot: slot, code: code, id: id}) {
 		return
 	}
 	e.confirmSwitch(slot, code, id)

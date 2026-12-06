@@ -45,6 +45,10 @@ type Status struct {
 	// that BrandMeister would not remove a static talkgroup). Status() never
 	// sets it; it is not part of the node's state.
 	Notice string `json:"notice,omitempty"`
+	// Split is true when each timeslot runs its own mode. Slots then holds
+	// both slots, TS1 first; Active, Since and Mode mirror TS2.
+	Split bool         `json:"split,omitempty"`
+	Slots []SlotStatus `json:"slots,omitempty"`
 }
 
 // RadioStatus is the radio side.
@@ -241,6 +245,7 @@ func (e *Engine) Status() Status {
 	if in != nil {
 		st.Active, st.Since = in.name, e.since
 	}
+	split, in1, since1 := e.splitFor(e.cfg), e.active1, e.since1
 	gov := e.airGovLocked()
 	e.mu.Unlock()
 	if in != nil {
@@ -248,6 +253,17 @@ func (e *Engine) Status() Status {
 		ms.Active = true
 		e.air.apply(in.name, gov, &ms)
 		st.Mode = &ms
+	}
+	if split {
+		st.Split = true
+		ts1 := SlotStatus{Slot: 1}
+		if in1 != nil {
+			ms := in1.m.Status()
+			ms.Active = true
+			e.air.apply(in1.name, gov, &ms)
+			ts1.Active, ts1.Since, ts1.Mode = in1.name, since1, &ms
+		}
+		st.Slots = []SlotStatus{ts1, {Slot: 2, Active: st.Active, Since: st.Since, Mode: st.Mode}}
 	}
 	if as != nil {
 		st.Registration = as.m.Status().Registration
@@ -318,6 +334,9 @@ type ModeInfo struct {
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
+	// OnSlot is the timeslot the mode is selected on in Split (1 or 2), 0
+	// otherwise.
+	OnSlot int `json:"onSlot,omitempty"`
 	// Last is the last target, shown with Reconnect; the mode reconnects to
 	// it when activated unless the operator disconnected (nil when it never
 	// connected).
@@ -338,7 +357,7 @@ func (e *Engine) Modes() []ModeInfo {
 	for k, v := range e.modes {
 		built[k] = v
 	}
-	active := e.active
+	active, active1 := e.active, e.active1
 	tunes := make(map[string]Tune, len(e.tunes))
 	for k, v := range e.tunes {
 		tunes[k] = v
@@ -394,7 +413,8 @@ func (e *Engine) Modes() []ModeInfo {
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
 			ms := in.m.Status()
-			mi.Active = in == active
+			mi.Active = in == active || in == active1 && active1 != nil
+			mi.OnSlot = int(in.slot.Load())
 			ms.Active = mi.Active
 			if mi.Active {
 				e.mu.Lock()
@@ -419,7 +439,9 @@ func (e *Engine) SaveStation(st Station) error {
 	c := e.cfg.Clone()
 	e.mu.Unlock()
 	old := c.Station
+	wasSplit := e.splitFor(c)
 	st.Active = old.Active
+	st.ActiveTS1 = old.ActiveTS1
 	st.AudioTuned = old.AudioTuned
 	c.Station = st
 	if r := st.Radio.RxVolume; r != nil && (old.Radio.RxVolume == nil || *old.Radio.RxVolume != *r) {
@@ -432,7 +454,38 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
 		return fmt.Errorf("radio: %w", err)
 	}
-	if err := e.commit(c, true); err != nil {
+	if wasSplit != e.splitFor(c) {
+		// Duplex and Split link the networks differently: every mode stops
+		// and the operator selects again.
+		// The saved selections are cleared too. If the save fails the
+		// config stays as it was, so the modes are selected again.
+		type sel struct {
+			slot int
+			name string
+		}
+		var was []sel
+		e.mu.Lock()
+		if e.active1 != nil {
+			was = append(was, sel{1, e.active1.name})
+		}
+		if e.active != nil {
+			was = append(was, sel{2, e.active.name})
+		}
+		e.mu.Unlock()
+		e.quietDropBM()
+		e.stopAllLocked()
+		e.resetVocoder2()
+		c.Station.Active, c.Station.ActiveTS1 = nil, nil
+		e.hub.publish(Event{Kind: EventSelect, At: e.now()})
+		if err := e.commit(c, true); err != nil {
+			for _, w := range was {
+				if rerr := e.selectOnLocked(e.ctx, w.slot, w.name, nil, false); rerr != nil {
+					e.logf(e.now(), "restoring %s: %v", w.name, rerr)
+				}
+			}
+			return err
+		}
+	} else if err := e.commit(c, true); err != nil {
 		return err
 	}
 	var errs []error
@@ -475,6 +528,7 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.LevelerTargetDb, b.LevelerTargetDb = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
+	a.Split, b.Split = false, false // switched live (see SaveStation)
 	return a.Equal(b)
 }
 
@@ -550,13 +604,19 @@ func (e *Engine) DeleteMode(ctx context.Context, n string) error {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	act := e.active != nil && e.active.name == n
+	act1 := e.active1 != nil && e.active1.name == n
 	_, had := e.cfg.Modes[n]
 	e.mu.Unlock()
 	if !had {
 		return fmt.Errorf("mode %q has no saved settings", n)
 	}
 	if act {
-		if err := e.selectLocked(ctx, "", nil, true); err != nil {
+		if err := e.selectOnLocked(ctx, 2, "", nil, true); err != nil {
+			return err
+		}
+	}
+	if act1 {
+		if err := e.selectOnLocked(ctx, 1, "", nil, true); err != nil {
 			return err
 		}
 	}
@@ -582,9 +642,22 @@ func (e *Engine) Reload(ctx context.Context) error {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	same := reflect.DeepEqual(c, e.cfg)
-	cur := ""
+	e.mu.Unlock()
+	if !same && e.splitFor(c) != e.splitOn() {
+		// Duplex and Split link the networks differently: stop every mode
+		// while the old config is still current (so each one is found on
+		// the slot it ran on), then select the new config's modes below.
+		e.quietDropBM()
+		e.stopAllLocked()
+		e.resetVocoder2()
+	}
+	e.mu.Lock()
+	cur, cur1 := "", ""
 	if e.active != nil {
 		cur = e.active.name
+	}
+	if e.active1 != nil {
+		cur1 = e.active1.name
 	}
 	oldRadio := e.cfg.Station.Radio
 	e.cfg = c.Clone()
@@ -606,8 +679,18 @@ func (e *Engine) Reload(ctx context.Context) error {
 	if a := c.Station.Active; a != nil {
 		want, t = a.Mode, a.Target
 	}
+	want1 := ""
+	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) {
+		want1 = a.Mode
+	}
+	if want1 != cur1 && want1 == "" {
+		errs = append(errs, e.selectOnLocked(ctx, 1, "", nil, false))
+	}
 	if want != cur {
-		errs = append(errs, e.selectLocked(ctx, want, t, false))
+		errs = append(errs, e.selectOnLocked(ctx, 2, want, t, false))
+	}
+	if want1 != cur1 && want1 != "" {
+		errs = append(errs, e.selectOnLocked(ctx, 1, want1, nil, false))
 	}
 	e.hub.publish(Event{Kind: EventConfig, At: e.now(), Text: "reloaded"})
 	return errors.Join(errs...)

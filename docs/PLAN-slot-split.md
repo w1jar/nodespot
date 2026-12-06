@@ -1,6 +1,6 @@
 # Plan: two networks on a DMR hat (split timeslots)
 
-Status: **design, not built.** Nothing here is in the code. The owner has answered the earlier questions (section 2.5). A few points stay open in section 5.
+Status: **built on branch try/slot-split, not yet released.** The owner has answered the earlier questions (section 2.5). A few points stay open in section 5.
 
 ## 1. Background
 
@@ -205,3 +205,12 @@ Section 5 can be settled during the build. Split the work in this order:
 3. The second vocoder copy (helper unit, port choice, node client pick by slot, fallback and log).
 4. UI, dial plan and schedule changes.
 5. An on-air test with a handheld.
+
+## Built deviations
+
+- Step-mode audio is off in Split.
+- Whole-hat tools (audio tune, hat out-tune, Play sample, test tone) stay on TS2 or the shared vocoder copy.
+- A dial plan code for a mode that is on the other slot is refused: it is logged and there is no voice reply.
+- In Split a manual action cancels only that slot's schedule windows, instead of pausing all schedules.
+- With both slots empty, a favorite goes to TS2.
+- The Duplex/Split confirm appears at Save.

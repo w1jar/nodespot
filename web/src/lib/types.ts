@@ -52,6 +52,8 @@ export interface LinkStats {
 export interface Refused { node: string; name?: string; app?: boolean; callsign?: string; addr?: string; at: string; reason: string; busy?: boolean }
 /** The listener for incoming ASL links (only when "Accept incoming connections" is on). */
 export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
+/** One timeslot of the hat in Split: the mode running on it (absent: empty). Not to be confused with SlotStatus, a talkgroup slot of one mode. */
+export interface HatSlot { slot: number; active?: string; since?: string; mode?: ModeStatus }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
@@ -198,6 +200,8 @@ export interface NodeJSON {
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
+  /** True when each timeslot of the hat runs its own mode (Settings > Radio, Timeslots: Split). `slots` then holds TS1 and TS2; `active`, `since` and `mode` above mirror TS2. */
+  split?: boolean; slots?: HatSlot[];
   /** The last echo test report, when one was recorded. */
   echoTest?: EchoReport;
   id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string };
@@ -269,6 +273,8 @@ export interface ModeInfo {
   last?: Target;
   /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
   lastSlots?: Target[];
+  /** In Split: the timeslot (1 or 2) the mode runs on; absent when it is on neither. */
+  onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;
 }
 
@@ -339,10 +345,14 @@ export interface Station {
   /** The I2C display, see DisplayConfig. */
   display?: DisplayConfig;
   active?: { mode: string; target?: Target };
+  /** In Split: the mode saved for TS1 (`active` is TS2). */
+  activeTs1?: { mode: string; target?: Target };
 }
 /** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, RF power 100, color code 1, TX invert on, levels 50, transmit off. Frequencies in Hz. txInvert, rxLevel and txLevel are set in node.json only; the form keeps them. */
 export interface MMDVMConfig {
   device?: string; baud?: number; duplex?: boolean;
+  /** Split timeslots on a duplex DMR hat: a different mode on each slot. Unset: Duplex (one mode on both). */
+  split?: boolean;
   rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
   rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;

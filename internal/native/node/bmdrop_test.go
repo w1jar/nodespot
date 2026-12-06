@@ -58,6 +58,16 @@ func (r *dropRig) drops() (n []string) {
 
 func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	t.Helper()
+	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
+	if !duplex {
+		mc = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000}
+	}
+	return newDropRigMC(t, duplex, mc, key)
+}
+
+// newDropRigMC is newDropRig with the MMDVM settings given (duplex: the hat has two RF slots).
+func newDropRigMC(t *testing.T, duplex bool, mc *MMDVMConfig, key string) *dropRig {
+	t.Helper()
 	r := &dropRig{subs: `{"staticSubscriptions":[],"dynamicSubscriptions":{},"timedSubscriptions":{},"autoStatic":null}`}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
@@ -83,10 +93,6 @@ func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	cl := bmapi.New("test")
 	cl.BaseURL = srv.URL + "/v2/"
 
-	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
-	if !duplex {
-		mc = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000}
-	}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret",

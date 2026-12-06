@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/nodelist"
 )
 
@@ -52,5 +53,22 @@ func TestEnrichAllStarNode(t *testing.T) {
 	}
 	if s.enrichTalker(mode.AllStar, &mode.Talker{Callsign: "2002"}).Callsign != "2002" {
 		t.Fatal("unlisted talker changed")
+	}
+}
+
+// In Split the talker of each slot's mode is filled in too, without writing to
+// the cached status.
+func TestNodeJSONEnrichesSlots(t *testing.T) {
+	nl := nodelist.New(nodelist.Options{Logger: log.New(io.Discard, "", 0)})
+	nl.Set([]nodelist.Info{{Node: "1997", Callsign: "N1CALL Hub", Description: "Example Hub"}}, "test", time.Now())
+	s := &Server{d: Deps{Nodelist: nl}, nw: newNodeWatch()}
+	ms := &mode.Status{Mode: mode.AllStar, Talker: &mode.Talker{Callsign: "1997", Target: "1997"}}
+	s.nw.set(node.Status{Split: true, Slots: []node.SlotStatus{{Slot: 1, Active: mode.AllStar, Mode: ms}, {Slot: 2}}})
+	out := s.nodeJSON()
+	if g := out.Slots[0].Mode.Talker; g.Callsign != "N1CALL" || g.Name != "Example Hub" {
+		t.Errorf("slot talker %+v", g)
+	}
+	if ms.Talker.Callsign != "1997" {
+		t.Errorf("cached status changed: %+v", ms.Talker)
 	}
 }

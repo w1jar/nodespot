@@ -389,6 +389,26 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
   - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives; **Now calling** waits that long after the hat's audio ends. Raise it if Now calling clears before the audio ends.
 
+#### Timeslots: Duplex or Split
+
+On a duplex DMR hat, **Settings, Station, Radio** has a **Timeslots** choice.
+
+- **Duplex** is the default. One mode runs on both timeslots, as before.
+- **Split** runs a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
+
+Switching disconnects every mode, so Save asks you to confirm. Then pick the modes again. A configuration saved in Split can't be loaded by older versions.
+
+In Split:
+
+- The **Dashboard** shows two cards, one for each timeslot.
+- Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
+- A favorite goes to the timeslot its mode is on. When both timeslots are busy, it asks which one to use.
+- **Last heard** shows the network of each call.
+- A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect cancels only the schedule windows of its own timeslot.
+- A dial plan mode code changes only the timeslot you dialed it on.
+
+No screenshots were added for this section yet.
+
 #### Timeslot, color code and frequencies
 
 - **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. nodespot refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.

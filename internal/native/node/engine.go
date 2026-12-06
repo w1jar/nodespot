@@ -79,6 +79,9 @@ type Options struct {
 	// AMBE is the software AMBE vocoder a DMR radio on the hat uses to reach
 	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE
+	// Vocoder2File is the runtime file the root helper writes the second
+	// vocoder copy's address to in Split (default DefaultVocoder2File).
+	Vocoder2File string
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
 	// ConfigPath is the config file; "" keeps changes in memory only.
@@ -106,8 +109,11 @@ type instance struct {
 	settings mode.Settings
 	env      mode.Env
 	running  bool // Start succeeded and Stop has not been called
-	cancel   context.CancelFunc
-	done     chan struct{} // closed when the event pump and background work end
+	// slot is the radio slot the mode runs on in Split (1 or 2), 0 in
+	// Duplex and while it is not selected. Read without locks.
+	slot   atomic.Int32
+	cancel context.CancelFunc
+	done   chan struct{} // closed when the event pump and background work end
 }
 
 // Engine is the node: the radio, the modes and the one active mode.
@@ -127,13 +133,18 @@ type Engine struct {
 	params       stepParams
 	modes        map[string]*instance
 	buildErr     map[string]string
-	tunes        map[string]Tune // what each mode reconnects to (see Tune)
-	autoStat     AutosetStatus   // the last receive auto-set outcome
-	active       *instance
+	tunes        map[string]Tune           // what each mode reconnects to (see Tune)
+	autoStat     AutosetStatus             // the last receive auto-set outcome
+	active       *instance                 // the selected mode; in Split the mode on TS2
+	active1      *instance                 // in Split the mode on TS1, else nil
+	since1       time.Time                 // when active1 was selected
 	rfNote       string                    // why RF calls are not passed to the active mode ("" when they are)
 	rfKey        string                    // how the RF endpoint slots are linked now (see syncRF)
 	bridged      atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
 	bridgeRF     atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
+	rfKey1       string                    // in Split, rfKey of TS1 (rfKey is TS2's)
+	rfSplit      bool                      // the RF endpoint is linked for Split (opMu)
+	bridgeRF1    atomic.Pointer[rf.Bridge] // in Split, the bridge on TS1 (bridgeRF is TS2's)
 	air          *airView                  // when the network calls are on the air (air.go)
 	airRF        bool                      // the RF endpoint reports its air
 	airLinked    atomic.Bool               // airRF, and the active mode is linked to the endpoint
@@ -150,6 +161,7 @@ type Engine struct {
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
 	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
+	voc2        voc2State      // the second copy's client in Split (vocoder2.go), under ambeMu
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
@@ -180,6 +192,9 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
+	}
+	if o.Vocoder2File == "" {
+		o.Vocoder2File = DefaultVocoder2File
 	}
 	if o.Log == nil {
 		o.Log = slog.New(slog.DiscardHandler)
@@ -263,6 +278,12 @@ func (e *Engine) Start(ctx context.Context) error {
 			return err
 		}
 	}
+	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) {
+		if err := e.selectOnLocked(ctx, 1, a.Mode, nil, false); err != nil {
+			e.logf(e.now(), "restoring %s on TS1: %v", a.Mode, err)
+			return err
+		}
+	}
 	return nil
 }
 
@@ -277,7 +298,7 @@ func (e *Engine) Close() error {
 		all = append(all, in)
 	}
 	e.modes = map[string]*instance{}
-	e.active = nil
+	e.active, e.active1 = nil, nil
 	e.mu.Unlock()
 	e.syncRF(nil)
 	for _, in := range all {
@@ -298,6 +319,7 @@ func (e *Engine) env(c *Config) mode.Env {
 	a := c.Station.Advanced
 	md := a.MD380
 	return mode.Env{
+		RFSplit:      e.splitFor(c),
 		Hat:          e.hatFor(c),
 		IsBMMaster:   e.o.IsBMMaster,
 		TGName:       e.o.TGName,
@@ -313,7 +335,7 @@ func (e *Engine) env(c *Config) mode.Env {
 
 func sameEnv(a, b mode.Env) bool {
 	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
-		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.Hat == b.Hat
+		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.Hat == b.Hat
 }
 
 // applyModes makes the built modes match c: a mode whose settings or
@@ -322,8 +344,12 @@ func sameEnv(a, b mode.Env) bool {
 func (e *Engine) applyModes(c *Config) {
 	e.mu.Lock()
 	var stale []*instance
-	restart := ""
-	var restartTarget *mode.Target
+	type restartOn struct {
+		slot   int
+		name   string
+		target *mode.Target
+	}
+	var restart []restartOn
 	for name, in := range e.modes {
 		s, ok := c.Modes[name]
 		env := e.envFor(c, name)
@@ -333,14 +359,16 @@ func (e *Engine) applyModes(c *Config) {
 		if !ok && reflect.DeepEqual(norm(in.settings), mode.Settings{}) && sameEnv(env, in.env) {
 			continue // built on demand with no settings (the echo test)
 		}
-		if e.active == in {
-			restart = name
+		if e.isHostLocked(in) {
+			r := restartOn{slot: int(in.slot.Load()), name: name}
 			// An incoming link is the far node's call, not ours to redial.
 			if t := in.m.Status().Target; t != nil && !t.Incoming {
 				c := *t
-				restartTarget = &c
+				r.target = &c
 			}
-			e.active = nil
+			restart = append(restart, r)
+			*e.hostRef(r.slot) = nil
+			in.slot.Store(0)
 			e.resetRadioLocked()
 		}
 		delete(e.modes, name)
@@ -370,9 +398,9 @@ func (e *Engine) applyModes(c *Config) {
 			}
 		}
 	}
-	if restart != "" {
-		if err := e.selectLocked(e.ctx, restart, restartTarget, false); err != nil {
-			e.logf(e.now(), "restarting %s: %v", restart, err)
+	for _, r := range restart {
+		if err := e.selectOnLocked(e.ctx, r.slot, r.name, r.target, false); err != nil {
+			e.logf(e.now(), "restarting %s: %v", r.name, err)
 		}
 	}
 }
@@ -476,9 +504,16 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 			return
 		case ev := <-evs:
 			e.mu.Lock()
-			active := e.active == in
+			active := e.isHostLocked(in)
 			gov, keyed := e.airGovLocked(), e.sx.ptt
 			e.mu.Unlock()
+			if s := in.slot.Load(); active && s != 0 && ev.Talker != nil {
+				// Split: the call is on the mode's radio slot, whatever
+				// slot the network carries it on.
+				t := *ev.Talker
+				t.Slot = int(s)
+				ev.Talker = &t
+			}
 			if active {
 				// A mode with a talkgroup per slot has a call per slot.
 				slot := -1
@@ -530,26 +565,43 @@ func (e *Engine) instanceFor(n string) (*instance, error) {
 // (the last one connected), unless the operator disconnected it on
 // purpose; an explicit t is remembered once the mode accepts it.
 func (e *Engine) Select(ctx context.Context, n string, t *mode.Target) error {
-	return e.selectWith(ctx, n, t, false)
+	return e.selectWith(ctx, 0, n, t, false)
 }
 
 // SelectAnnounced is Select for a switch the node announces by voice (a
 // schedule's): when the mode changes, it says the new mode's name on the air
 // (see announceSwitch). Select, which the web app and the API use, never does.
 func (e *Engine) SelectAnnounced(ctx context.Context, n string, t *mode.Target) error {
-	return e.selectWith(ctx, n, t, true)
+	return e.selectWith(ctx, 0, n, t, true)
 }
 
-func (e *Engine) selectWith(ctx context.Context, n string, t *mode.Target, announce bool) error {
+// SelectSlotAnnounced is SelectAnnounced on one timeslot in Split (see
+// SelectSlot); in Duplex the slot is ignored.
+func (e *Engine) SelectSlotAnnounced(ctx context.Context, slot int, n string, t *mode.Target) error {
+	return e.selectWith(ctx, slot, n, t, true)
+}
+
+func (e *Engine) selectWith(ctx context.Context, want int, n string, t *mode.Target, announce bool) error {
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
-	before := e.activeInstance()
+	slot := 0
+	if e.splitOn() && (want == 1 || want == 2) {
+		slot = want // Split: announce on the slot asked for
+	}
+	if in := e.modeNamed(n); in != nil {
+		e.mu.Lock()
+		if hs := e.hostSlotLocked(in.name); hs != 0 {
+			slot = hs // Split: announce on the mode's own slot
+		}
+		e.mu.Unlock()
+	}
+	before := e.hostFor(slot)
 	var was *mode.Target
 	if before != nil {
 		was = before.m.Status().Target
 	}
-	err := e.selectLocked(ctx, n, t, true)
-	if after := e.activeInstance(); announce && after != nil {
+	err := e.selectOnLocked(ctx, want, n, t, true)
+	if after := e.hostFor(slot); announce && after != nil {
 		// Never blocks: the clip plays elsewhere.
 		switch {
 		case after != before:
@@ -562,6 +614,20 @@ func (e *Engine) selectWith(ctx context.Context, n string, t *mode.Target, annou
 }
 
 func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, persist bool) error {
+	return e.selectOnLocked(ctx, 0, n, t, persist)
+}
+
+// modeNamed is the built mode n, or nil.
+func (e *Engine) modeNamed(n string) *instance {
+	n = strings.ToLower(strings.TrimSpace(n))
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.modes[n]
+}
+
+// selectOnLocked is selectLocked on a timeslot in Split (see SelectSlot). In
+// Duplex slot is ignored. In Split an empty n on slot 0 idles both slots.
+func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode.Target, persist bool) error {
 	n = strings.ToLower(strings.TrimSpace(n))
 	if n == "none" {
 		n = ""
@@ -574,13 +640,27 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 		}
 	}
 	e.mu.Lock()
-	old := e.active
+	split := e.splitFor(e.cfg)
+	if split && in == nil && slot != 1 && slot != 2 {
+		e.mu.Unlock()
+		return errors.Join(e.selectOnLocked(ctx, 1, "", nil, persist), e.selectOnLocked(ctx, 2, "", nil, persist))
+	}
+	slot, err := e.pickSlotLocked(slot, in)
+	if err != nil {
+		e.mu.Unlock()
+		return err
+	}
+	ref := e.hostRef(slot)
+	old := *ref
 	if old != in {
-		e.active = nil
+		*ref = nil
 		e.resetRadioLocked()
 	}
 	e.mu.Unlock()
 	if old != in {
+		if old != nil {
+			old.slot.Store(0)
+		}
 		e.syncRF(nil)
 	}
 
@@ -590,11 +670,11 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 	}
 	if in == nil {
 		e.mu.Lock()
-		e.since = e.now()
+		e.setSinceLocked(slot)
 		e.mu.Unlock()
 		e.hub.publish(Event{Kind: EventSelect, At: e.now()})
 		if persist {
-			return e.persistActive(nil)
+			return e.persistOn(slot, nil)
 		}
 		return nil
 	}
@@ -605,11 +685,12 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 		in.running = true
 	}
 	e.mu.Lock()
-	if e.active != in {
-		e.active = in
-		e.since = e.now()
+	if *ref != in {
+		*ref = in
+		e.setSinceLocked(slot)
 	}
 	e.mu.Unlock()
+	in.slot.Store(int32(slot)) // before syncRF: it links the mode to its slot
 	e.syncRF(in)
 	if old != in {
 		e.hub.publish(Event{Kind: EventSelect, At: e.now(), Text: n})
@@ -655,9 +736,19 @@ func (e *Engine) selectLocked(ctx context.Context, n string, t *mode.Target, per
 			}
 			saveErr = e.setTune(n, tu)
 		}
-		saveErr = errors.Join(saveErr, e.persistActive(&Selection{Mode: n}))
+		saveErr = errors.Join(saveErr, e.persistOn(slot, &Selection{Mode: n}))
 	}
 	return errors.Join(connErr, saveErr)
+}
+
+// setSinceLocked marks now as when the selection of slot changed.
+// Called with mu.
+func (e *Engine) setSinceLocked(slot int) {
+	if slot == 1 {
+		e.since1 = e.now()
+	} else {
+		e.since = e.now()
+	}
 }
 
 // connectOtherSlots connects, on activation, the remembered targets of the
@@ -721,15 +812,9 @@ func (e *Engine) resetRadioLocked() {
 	e.sx.modeAGC.Reset()
 }
 
-// Connect connects the active mode to t.
+// Connect connects the active mode to t (in Split the mode on TS2).
 func (e *Engine) Connect(ctx context.Context, t mode.Target) error {
-	e.mu.Lock()
-	in := e.active
-	e.mu.Unlock()
-	if in == nil {
-		return errors.New("no mode is active: select one first")
-	}
-	return e.Select(ctx, in.name, &t)
+	return e.ConnectSlot(ctx, 0, t)
 }
 
 // ErrNoDirectory is returned by SearchDirectory for a mode without a
@@ -806,8 +891,28 @@ func (e *Engine) Heard(n int) []mode.Heard { return e.heard.list(n) }
 // NowCalling returns who is talking on the active mode, or nil.
 func (e *Engine) NowCalling() *Calling {
 	e.mu.Lock()
-	in := e.active
+	in, in1, split := e.active, e.active1, e.splitFor(e.cfg)
 	e.mu.Unlock()
+	if !split {
+		return e.callingOn(in)
+	}
+	// Split: the call on TS2, else the one on TS1; Calls has both.
+	var calls []Calling
+	for _, h := range []*instance{in, in1} {
+		if c := e.callingOn(h); c != nil {
+			calls = append(calls, *c)
+		}
+	}
+	if len(calls) == 0 {
+		return nil
+	}
+	c := calls[0]
+	c.Calls = calls
+	return &c
+}
+
+// callingOn is NowCalling of mode in alone.
+func (e *Engine) callingOn(in *instance) *Calling {
 	if in == nil {
 		return nil
 	}
@@ -820,6 +925,9 @@ func (e *Engine) NowCalling() *Calling {
 		return nil
 	}
 	c := &Calling{Mode: in.name, Talker: *st.Talker, Target: st.Target}
+	if s := in.slot.Load(); s != 0 {
+		c.Talker.Slot = int(s) // Split: the radio slot, not the network's
+	}
 	if len(st.Talkers) > 1 {
 		c.Talkers = st.Talkers
 	}
@@ -834,6 +942,8 @@ type Calling struct {
 	Talker  mode.Talker   `json:"talker"`
 	Talkers []mode.Talker `json:"talkers,omitempty"`
 	Target  *mode.Target  `json:"target,omitempty"`
+	// Calls is every call in progress in Split, one per timeslot.
+	Calls []Calling `json:"calls,omitempty"`
 }
 
 // Subscribe returns a channel of node events and a function to stop.

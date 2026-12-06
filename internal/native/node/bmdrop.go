@@ -59,7 +59,7 @@ func (e *Engine) bmGroupFor(in *instance, pick func(mode.Status) *mode.Target) (
 		return
 	}
 	e.mu.Lock()
-	active := e.active == in
+	active := e.isHostLocked(in)
 	e.mu.Unlock()
 	if !active {
 		return
@@ -155,4 +155,24 @@ func (e *Engine) bmQuietDisconnect(ctx context.Context, in *instance) (bool, err
 		return false, nil
 	}
 	return true, err
+}
+
+// quietDropBM drops the BrandMeister dynamics of every selected mode through
+// the API, quietly (see bmQuietDisconnect), before a Duplex/Split switch
+// stops them. Best effort: it does nothing without an API key. Called with
+// opMu.
+func (e *Engine) quietDropBM() {
+	e.mu.Lock()
+	hosts := []*instance{e.active, e.active1}
+	e.mu.Unlock()
+	for _, in := range hosts {
+		if in == nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), bmDropTimeout)
+		if _, err := e.bmQuietDisconnect(ctx, in); err != nil {
+			e.log.Warn("BrandMeister: quiet disconnect before the Split switch failed", "err", err)
+		}
+		cancel()
+	}
 }

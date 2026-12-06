@@ -7,7 +7,8 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOT_CHOICES, timeslotsChanged, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { hatSplitShown } from '../../lib/hatsplit';
   import type { RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -15,6 +16,7 @@
   import DisplayCard from './DisplayCard.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
+  import Confirm from '../Confirm.svelte';
 
   let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), prog = $state(false);
@@ -35,6 +37,13 @@
     if (!st) return;
     err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '');
     if (err) return;
+    // Switching Duplex and Split disconnects every mode: ask first.
+    if (mmdvm && timeslotsChanged(mf, st.radio.mmdvm)) { askSplit = true; return; }
+    await commit();
+  }
+  let askSplit = $state(false);
+  async function commit() {
+    if (!st) return;
     busy = true;
     try { const body = stationBody(st, sa818);
       if (sa818) body.radio = sa818Body(body.radio);
@@ -122,6 +131,17 @@
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. With Allow transmit off the node only receives: it sends the hat the frequency with the transmit power at 0, so it never transmits. With it on (DMR hat only; YSF, NXDN and P25 never transmit), the RF power below is what the hat transmits at; test into a dummy load at a low power first.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.duplex} /><span>Duplex (both DMR time slots)<span class="block text-xs text-muted">For a dual hat. On by default. A duplex hat hears a handheld only while it transmits, so with Allow transmit off the node listens in simplex on slot 2; turn Allow transmit on for duplex. A duplex hat takes UHF only.</span></span></label>
+  {#if hatSplitShown(mf)}
+    <div data-testid="mm-timeslots">
+      <span class="label" id="rt-mm-ts-l">Timeslots</span>
+      <div class="inline-flex overflow-hidden rounded border border-line" role="group" aria-labelledby="rt-mm-ts-l">
+        {#each TIMESLOT_CHOICES as c (c.label)}
+          <button type="button" class="min-h-10 px-4 text-sm font-medium {mf.split === c.value ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface-2'}" aria-pressed={mf.split === c.value} data-split={c.value} onclick={() => (mf.split = c.value)}>{c.label}</button>
+        {/each}
+      </div>
+      <p class="mt-1 text-xs text-muted">{TIMESLOTS_HELP}</p>
+    </div>
+  {/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.allowTx} data-testid="mm-allow-tx" /><span>Allow transmit<span class="block text-xs text-muted">Off by default, and turned off when a backup is restored. When on, calls from the network are sent over the hat, on their slot (DMR hat only; YSF, NXDN and P25 stay receive only) (a transmitter on the air: use a dummy load and low power to test).</span></span></label>
   <details class="text-sm" data-testid="mm-advanced">
     <summary class="cursor-pointer">Advanced timing</summary>
@@ -196,6 +216,7 @@
 
 {#if st && mmdvm}<ModemCard /><DialPlanCard />{:else if st && info}<DialPlanCard />{/if}
 
+<Confirm bind:open={askSplit} title={TIMESLOTS_CONFIRM_TITLE} message={TIMESLOTS_CONFIRM} confirmLabel="Switch" onconfirm={commit} />
 <RadioTimers onsaved={load} />
 <DisplayCard onsaved={load} />
 
