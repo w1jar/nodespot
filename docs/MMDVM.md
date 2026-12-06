@@ -722,6 +722,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 - **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), hotspot backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
+- **Two networks on one hat (split timeslots):** one mode per slot, with automatic slot translation and no rewrite rules. Design only, see docs/PLAN-slot-split.md.
 - **Leveler tools on YSF and NXDN hats (with M9):** Play sample and the guided test (Listen and Talk) work on a DMR hat only, because the sample goes out through the announcement call, which sends DMR only (the same reason YSF and NXDN hats get no mode announcements). Both radios use AMBE, and the hat already sends network calls in YSF and NXDN frames, so send the sample (and announcements) as a YSF or NXDN call, with no DMR ID needed, when those modes leave experimental. The guided test stays blocked on those hats until then; the radio level check works on them.
 
 ## Test plan
