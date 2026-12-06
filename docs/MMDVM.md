@@ -481,7 +481,7 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | Color code | 0 to 15, default 1 |
 | Timeslot of a mode | The mode's own `slot` setting (default 2); see "Timeslot of a mode on the hat" below |
 | Slots | Default slot for simplex use and mode selection |
-| DMR ID and ESSID | DMR ID from Station; ESSID (two digits, 01 to 99) makes the repeater ID |
+| DMR ID and ESSID | DMR ID from Station; the station ESSID (two digits, 01 to 99) makes the hotspot ID, with a separate ESSID (Duplex) while Timeslots is Duplex; both are in Settings > Radio, Interface card |
 | Network per slot | M5: which mode and target each slot links to |
 | Transmit | No switch: a DMR hat transmits once callsign, DMR ID and frequencies are set and `rfPower` is above 0; `txHold` pauses it after a restore; see Regulatory |
 | Radio volume | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
@@ -551,7 +551,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 ### Pages
 
-- **Settings > Station > Station:** callsign, DMR ID (already there), plus the ESSID.
+- **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is in Settings > Radio, at the Timeslots choice.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
 - **Modes page:** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
 - **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
@@ -562,7 +562,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - `GET /api/radio/modem`: board, firmware, protocol version, state, flags, buffer space.
 - `POST /api/radio/modem/reset` and `POST /api/radio/prepare`: through the helper.
 - `GET /api/display`, `POST /api/display/test` and `POST /api/display/prepare`: the status display, see [DISPLAY.md](DISPLAY.md).
-- `/api/station` and `/api/modes/{mode}` gain the RF fields (ESSID, slot per mode). Document them in `docs/API.md` when built.
+- `/api/station` gains the ESSIDs (`essid`, `essidDuplex`) and `/api/modes/{mode}` the slot per mode; `/api/modes/{mode}` has no ESSID. Document them in `docs/API.md` when built.
 
 ### Backup and restore
 
@@ -639,7 +639,7 @@ Each milestone ends with a test on the owner's gear (Pi 3B+, the dual-slot hat, 
   - **Packaging.** `60-nodespot-node.rules` gives `ttyAMA0` group `nodespot-node`, mode 0660 (with `:=`, since Raspberry Pi OS's `99-com.rules` sets `dialout` later); `nodespot-node.service` adds `DeviceAllow=char-ttyAMA rw`. `char-ttyACM` is not added yet.
   - **UI.** Settings > Station > Radio with the preset: the Channel card has the modem settings (frequencies in MHz, saved as Hz) and the modem card shows the state, board, firmware, protocol, modes, flags, overflow counts, reopens and the last error, polled every 3 s, plus the Pi's serial setup; admins get "Prepare the Pi" and "Reset modem".
   - **Backup.** The settings are in `node.json`; a restore sets `txHold` to true.
-  - **Not yet:** `rf-reset` (the GPIO pulse; `resetGpio` is stored only), a reboot button, RF receive (M3) and transmit (M4), the band table for frequencies, ESSID and slot settings.
+  - **Not yet:** `rf-reset` (the GPIO pulse; `resetGpio` is stored only), a reboot button, RF receive (M3) and transmit (M4), the band table for frequencies and slot settings.
 
 ### M3: DMR RX on one slot, in simplex (receive only)
 

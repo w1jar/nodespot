@@ -18,6 +18,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
@@ -49,6 +50,17 @@ type Station struct {
 	// its own ID setting is empty.
 	DMRID  uint32 `json:"dmrId,omitempty"`
 	NXDNID uint32 `json:"nxdnId,omitempty"`
+	// ESSID is the station's ESSID, shared by every DMR network (BrandMeister
+	// on its Homebrew connection, TGIF, DMR+): "" or two digits, 01 to 99.
+	// The login (repeater) ID is the DMR ID * 100 + ESSID, the plain DMR ID
+	// when it is empty. ESSIDDuplex replaces it while the MMDVM hat's
+	// Timeslots is Duplex: a network sees a duplex and a simplex hotspot as
+	// different devices, so the two must differ there (SaveStation checks).
+	// Per-mode ESSIDs of older configs are moved here when the config is
+	// loaded (see migrateESSID); a config with these can't be loaded by an
+	// older version.
+	ESSID       string `json:"essid,omitempty"`
+	ESSIDDuplex string `json:"essidDuplex,omitempty"`
 	// FallbackID is the source ID a bridged or cross-mode caller with no DMR
 	// ID of their own carries to a DMR radio: "" or "station" (the node's
 	// DMRID) or "zero" (0).
@@ -576,6 +588,9 @@ func (c *Config) Normalize() {
 			r.MMDVM.LevelerTargetDb = nil // the default is not written
 		}
 	}
+	c.Station.ESSID = dv.NormalizeESSID(c.Station.ESSID)
+	c.Station.ESSIDDuplex = dv.NormalizeESSID(c.Station.ESSIDDuplex)
+	c.migrateESSID()
 	c.Station.Display.normalize()
 	c.Station.Advanced.normalizeTrim()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
@@ -614,6 +629,12 @@ func (c *Config) Validate() error {
 	}
 	if st.DMRID > MaxDMRID {
 		errs = append(errs, fmt.Errorf("station DMR ID %d must be 1 to %d", st.DMRID, MaxDMRID))
+	}
+	if _, err := dv.ParseESSID(st.ESSID); err != nil {
+		errs = append(errs, fmt.Errorf("station %w", err))
+	}
+	if _, err := dv.ParseESSID(st.ESSIDDuplex); err != nil {
+		errs = append(errs, fmt.Errorf("station Duplex %w", err))
 	}
 	if st.FallbackID != "" && st.FallbackID != FallbackIDStation && st.FallbackID != FallbackIDZero {
 		errs = append(errs, fmt.Errorf("station ID for callers without a DMR ID %q must be %q or %q", st.FallbackID, FallbackIDStation, FallbackIDZero))

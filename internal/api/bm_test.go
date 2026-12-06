@@ -98,7 +98,8 @@ func bmEnv(t *testing.T) (*env, *fakeBM, *bmapi.Client) {
 	cl.BaseURL = srv.URL + "/v2/"
 	cfg := testNodeConfig()
 	cfg.Station.Radio = node.RadioConfig{Preset: "mmdvm", MMDVM: &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
-	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret", "address": "master.example.net", "connection": "homebrew"}}
+	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
+	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "test-bm-secret", "address": "master.example.net", "connection": "homebrew"}}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, bm: cl})
 	return e, f, cl
 }
@@ -317,7 +318,7 @@ func TestBMKeyNeverReturned(t *testing.T) {
 		}
 	}
 	// Saving the mode's other settings keeps the key.
-	if c := e.do("admin", "PUT", "/api/modes/"+mode.BM, mode.Settings{Values: map[string]string{"dmr_id": "1234567", "essid": "01", "address": "master.example.net", "connection": "homebrew"}}, nil); c != 200 {
+	if c := e.do("admin", "PUT", "/api/modes/"+mode.BM, mode.Settings{Values: map[string]string{"dmr_id": "1234567", "address": "master.example.net", "connection": "homebrew"}}, nil); c != 200 {
 		t.Fatalf("save mode %d", c)
 	}
 	if c := e.do("admin", "GET", "/api/bm", nil, &st); c != 200 || !st.KeySet {

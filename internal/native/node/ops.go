@@ -451,6 +451,9 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
+	if err := checkESSIDs(old, c.Station); err != nil {
+		return err
+	}
 	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
 		return fmt.Errorf("radio: %w", err)
 	}

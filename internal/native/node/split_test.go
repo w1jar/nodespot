@@ -127,6 +127,7 @@ func TestSplitSwitchDisconnects(t *testing.T) {
 	m = *st.Radio.MMDVM
 	m.Split = false
 	st.Radio.MMDVM = &m
+	st.ESSIDDuplex = "02" // Duplex needs an ESSID of its own
 	if err := e.SaveStation(st); err != nil {
 		t.Fatal(err)
 	}
@@ -242,6 +243,7 @@ func reloadDMR(c *Config) {
 		return mode.Settings{Values: map[string]string{dv.KeyDMRID: "1234567", dv.KeyPassword: "x", dv.KeyAddress: "master.example.net"}}
 	}
 	c.Modes[mode.BM], c.Modes[mode.TGIF] = v(), v()
+	c.Modes[mode.TGIF].Values[dv.KeyAddress] = "tgif.example.net" // another network than BrandMeister's (see dv.SameLoginNetwork)
 }
 
 // A Split toggle whose save fails leaves the config as it was and the modes

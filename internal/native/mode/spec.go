@@ -214,6 +214,10 @@ type Env struct {
 	// simplex hotspot; a DMR network always uses its own TS2, whichever
 	// radio slot it runs on (the node translates the slot).
 	RFSplit bool
+	// ESSID is the station ESSID the DMR networks log in with: "" (none) or two digits, 01 to 99. The login
+	// (repeater) ID is the DMR ID * 100 + ESSID, or the plain DMR ID with none. The node sets the station's
+	// Duplex ESSID here instead while the hat's Timeslots is Duplex. BrandMeister over Rewind ignores it.
+	ESSID string
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat

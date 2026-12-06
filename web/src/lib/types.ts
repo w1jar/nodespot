@@ -321,6 +321,8 @@ export interface Station {
   dmrId?: number; nxdnId?: number;
   /** Source ID of a bridged caller with no DMR ID: "station" (the station DMR ID) or "zero" (0). */
   fallbackId?: 'station' | 'zero';
+  /** The station ESSID shared by every DMR mode ("01" to "99"; empty is the plain DMR ID), and the one used while the hat's Timeslots is Duplex. */
+  essid?: string; essidDuplex?: string;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */

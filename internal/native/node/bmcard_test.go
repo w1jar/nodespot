@@ -69,7 +69,8 @@ func TestBMCardTellsTheMode(t *testing.T) {
 
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
-	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret",
+	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
+	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
 		"address": "master.example.net", "connection": "homebrew", dv.KeyBMAPIKey: "eyJ0ZXN0IjoxfQ.e30.c2ln"}}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	var fake *bmHookFake

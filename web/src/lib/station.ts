@@ -31,12 +31,51 @@ export function digitalIdValue(v: unknown): number | undefined {
   return Number.isInteger(n) && n > 0 ? n : undefined;
 }
 
+/** The ESSID as the node keeps it: two digits ("1" is "01"); anything else is returned trimmed. */
+export function normalizeEssid(v: unknown): string {
+  const s = String(v ?? '').trim();
+  return /^\d$/.test(s) ? '0' + s : s;
+}
+
+/** An ESSID as the node accepts it: empty (the plain DMR ID) or 01 to 99. Returns an error text or ''. */
+export function essidError(label: string, v: unknown): string {
+  const s = String(v ?? '').trim();
+  if (s === '') return '';
+  if (!/^\d{1,2}$/.test(s) || Number(s) < 1) return `${label} must be 01 to 99, or empty`;
+  return '';
+}
+
+export const DUPLEX_ESSID_WARNING = 'Use different ESSIDs for Duplex and Simplex/Split. The network sees them as different hotspots, and mixing them on one ID gives unpredictable results.';
+
+/** The saved station's Timeslots as the node resolves it: an MMDVM hat on a DMR hat mode, Duplex on and Split off. */
+function savedDuplex(saved: Station | null | undefined): { hat: boolean; duplex: boolean } {
+  if (!saved || (saved.radio.preset ?? '').trim().toLowerCase() !== 'mmdvm') return { hat: false, duplex: false };
+  const m = saved.radio.mmdvm;
+  return { hat: true, duplex: (m?.duplex ?? true) && !m?.split && (m?.hatMode || 'dmr') === 'dmr' };
+}
+
+/**
+ * The Duplex rule: while Timeslots is Duplex the two ESSIDs must differ (empty counts as a value). Returns an error text or ''.
+ * Like the node, it refuses only a save that moves a hat to Duplex or changes an ESSID: a station already saved that way,
+ * and a radio that was no MMDVM hat before, can save the rest of its settings.
+ */
+export function duplexEssidError(duplexNow: boolean, st: Pick<Station, 'essid' | 'essidDuplex'>, saved: Station | null | undefined): string {
+  if (!duplexNow) return '';
+  const a = normalizeEssid(st.essid), b = normalizeEssid(st.essidDuplex);
+  if (a !== b) return '';
+  const was = savedDuplex(saved);
+  if (!was.hat || (was.duplex && normalizeEssid(saved?.essid) === a && normalizeEssid(saved?.essidDuplex) === b)) return '';
+  return DUPLEX_ESSID_WARNING;
+}
+
 /** Validation of the station form; returns an error text or ''. `radio` false skips the radio fields. */
 export function validateStation(st: Station, radio: boolean): string {
   const call = (st.callsign ?? '').trim();
   if (!/^[A-Za-z0-9/]{3,12}$/.test(call) || !/\d/.test(call) || !/[A-Za-z]/.test(call)) return 'Enter the station callsign, for example N0CALL';
   const idErr = digitalIdError('DMR ID', st.dmrId, MAX_DMR_ID) || digitalIdError('NXDN ID', st.nxdnId, MAX_NXDN_ID);
   if (idErr) return idErr;
+  const eErr = essidError('ESSID', st.essid) || essidError('ESSID (Duplex)', st.essidDuplex);
+  if (eErr) return eErr;
   if (!radio) return '';
   const f = st.radio.frequencyMHz;
   if (f != null && f !== 0 && (!Number.isFinite(f) || f < 100 || f > 500)) return 'Enter the frequency in MHz, for example 146.520';
@@ -54,7 +93,11 @@ export function stationBody(st: Station, radio: boolean): Station {
   if (d) ids.dmrId = d;
   if (n) ids.nxdnId = n;
   if (st.fallbackId === 'zero') ids.fallbackId = 'zero';
-  st = { ...rest, ...ids };
+  const { essid: _e, essidDuplex: _ed, ...rest2 } = rest;
+  const ess: Pick<Station, 'essid' | 'essidDuplex'> = {};
+  if (normalizeEssid(st.essid)) ess.essid = normalizeEssid(st.essid);
+  if (normalizeEssid(st.essidDuplex)) ess.essidDuplex = normalizeEssid(st.essidDuplex);
+  st = { ...rest2, ...ids, ...ess };
   if (!radio) return { ...st, callsign: (st.callsign ?? '').trim().toUpperCase() };
   r.tone = (r.tone ?? '').trim();
   if (r.frequencyMHz == null || (r.frequencyMHz as unknown) === '') delete r.frequencyMHz;

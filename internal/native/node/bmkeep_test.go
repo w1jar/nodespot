@@ -86,11 +86,12 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
 	conn := o.conn
 	if conn == "" {
 		conn = "homebrew"
 	}
-	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret", "address": "master.example.net", "connection": conn}
+	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret", "address": "master.example.net", "connection": conn}
 	if o.timeslots != "" {
 		vals["timeslots"] = o.timeslots
 	}

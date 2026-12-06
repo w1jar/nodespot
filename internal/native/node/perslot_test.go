@@ -200,7 +200,8 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
-	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret",
+	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
+	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
 		"address": "master.example.net", "connection": "homebrew"}
 	if key != "" {
 		vals["bm_api_key"] = key

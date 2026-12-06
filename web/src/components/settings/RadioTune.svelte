@@ -4,7 +4,7 @@
   import { api } from '../../lib/api';
   import { refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { stationBody, validateStation } from '../../lib/station';
+  import { DUPLEX_ESSID_WARNING, duplexEssidError, stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import { AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
@@ -17,7 +17,7 @@
   import DialPlanCard from './DialPlanCard.svelte';
   import Confirm from '../Confirm.svelte';
 
-  let st = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
+  let st = $state<Station | null>(null), saved = $state<Station | null>(null), info = $state<RadioInfo | null>(null);
   let err = $state(''), busy = $state(false), prog = $state(false);
   const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   // Without the info (an old node) the SA818 port decides, as before presets existed.
@@ -28,7 +28,7 @@
   // What the node says about the board (admin; an old node, a failure or no modem leaves it unknown).
   let modem = $state<ModemInfo | null>(null);
   async function load() {
-    try { const s = await api.station(); st = { ...s, radio: { ...s.radio }, id: { ...s.id } }; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
+    try { const s = await api.station(); st = { ...s, radio: { ...s.radio }, id: { ...s.id } }; saved = s; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
     try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
   }
   $effect(() => { load(); });
@@ -36,7 +36,7 @@
   async function save(ev: Event) {
     ev.preventDefault();
     if (!st) return;
-    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '');
+    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '') || duplexEssidError(duplexNow, st, saved);
     if (err) return;
     // Switching Duplex and Split disconnects every mode: ask first.
     if (mmdvm && timeslotsChanged(mf, st.radio.mmdvm)) { askSplit = true; return; }
@@ -54,6 +54,9 @@
   }
   // The frequency rules as a live message (the node checks the same rules); nothing else changes while it shows.
   const mmFreqMsg = $derived.by(() => { const hz = mmdvm ? mmdvmModemFreq(mf) : null; return hz ? mmdvmFreqError(hz.rx, hz.tx, mf.duplex) : ''; });
+  // Timeslots is Duplex: the node logs in with the Duplex ESSID, which must differ from the other one.
+  const duplexNow = $derived(mmdvm && timeslotsShown(mf) && timeslotMode(mf) === 'duplex');
+  const essidMsg = $derived(st ? duplexEssidError(duplexNow, st, saved) : '');
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const FLAG_LABELS = { emphasis: 'Pre/de-emphasis', highPass: 'High-pass (removes PL tone)', lowPass: 'Low-pass' } as const;
   const FLAG_HELP = { emphasis: 'Off by default.', highPass: 'On by default.', lowPass: 'On by default.' } as const;
@@ -167,6 +170,22 @@
         {#if simplexBoard(modem)}<p class="mt-1 text-xs text-muted" data-testid="mm-ts-simplex-only">{TIMESLOTS_SIMPLEX_ONLY}</p>{/if}
       </div>
     {/if}
+    <div class="grid gap-3 sm:grid-cols-2" data-testid="essid-fields">
+      <div>
+        <label class="label" for="rt-essid">ESSID</label>
+        <input id="rt-essid" class="input tabular-nums" inputmode="numeric" maxlength="2" placeholder="Empty: the plain DMR ID" bind:value={st.essid} autocomplete="off" data-testid="essid" />
+        <p class="mt-1 text-xs text-muted">01 to 99, added to your DMR ID to make the hotspot ID every DMR network sees. Empty logs in with the plain DMR ID.</p>
+      </div>
+      {#if duplexNow}
+        <div>
+          <label class="label" for="rt-essid-duplex">ESSID (Duplex)</label>
+          <input id="rt-essid-duplex" class="input tabular-nums" inputmode="numeric" maxlength="2" placeholder="Empty: the plain DMR ID" bind:value={st.essidDuplex} autocomplete="off" data-testid="essid-duplex" />
+          <p class="mt-1 text-xs text-muted">Used while Timeslots is Duplex.</p>
+        </div>
+      {/if}
+    </div>
+    {#if duplexNow && !essidMsg}<p class="text-xs text-warn" data-testid="essid-warning">{DUPLEX_ESSID_WARNING}</p>{/if}
+    {#if essidMsg}<p class="text-sm text-danger" role="alert" data-testid="essid-error">{essidMsg}</p>{/if}
     {#if info.restartRequired}<p class="text-sm text-muted">The node restarts to use the saved interface settings.</p>{/if}
     {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
     <div class="flex flex-wrap gap-2">

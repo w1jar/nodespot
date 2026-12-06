@@ -69,9 +69,8 @@ func TestBMConnectionDefaults(t *testing.T) {
 // 62031 with the hat's details; with Rewind (or no hat) nothing changes.
 func TestBMHomebrewNetConfig(t *testing.T) {
 	d, _ := lookupDef(mode.BM)
-	env := mode.Env{Callsign: "N0CALL", Hat: duplexHat, RFBothSlots: true}
+	env := mode.Env{Callsign: "N0CALL", Hat: duplexHat, RFBothSlots: true, ESSID: "07"}
 	s := bmSettings("")
-	s.Values[KeyESSID] = "07"
 	cfg, id, err := d.netConfig(env, s)
 	if err != nil {
 		t.Fatal(err)
@@ -114,9 +113,8 @@ func TestBMHomebrewNetConfig(t *testing.T) {
 	}
 
 	// Rewind, with a hat or without: the Rewind network, no hat options.
-	for _, e := range []mode.Env{{Callsign: "N0CALL", Hat: duplexHat}, {Callsign: "N0CALL", Hat: simplexHat}, {Callsign: "N0CALL"}} {
+	for _, e := range []mode.Env{{Callsign: "N0CALL", Hat: duplexHat, ESSID: "07"}, {Callsign: "N0CALL", Hat: simplexHat, ESSID: "07"}, {Callsign: "N0CALL", ESSID: "07"}} {
 		s := bmSettings("rewind")
-		s.Values[KeyESSID] = "07"
 		cfg, id, err := d.netConfig(e, s)
 		if err != nil {
 			t.Fatal(err)

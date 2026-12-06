@@ -683,6 +683,22 @@ func (r RadioConfig) splitSet() bool {
 	return radio.Canonical(radio.Preset(r.Preset)) == radio.PresetMMDVM && r.MMDVM.Resolved().Split
 }
 
+// isMMDVM reports whether r is the MMDVM hat.
+func (r RadioConfig) isMMDVM() bool {
+	return radio.Canonical(radio.Preset(r.Preset)) == radio.PresetMMDVM
+}
+
+// duplexSet reports whether r asks for Duplex: the mmdvm preset on a DMR hat
+// whose Timeslots is Duplex (the duplex setting without Split). Whether the
+// modem has two slots is the engine's to check (see Engine.duplexFor).
+func (r RadioConfig) duplexSet() bool {
+	if !r.isMMDVM() {
+		return false
+	}
+	m := r.MMDVM.Resolved()
+	return m.Duplex && !m.Split && m.HatMode == HatDMR
+}
+
 // TXHoldNote is the modem card's text while transmit is paused after a restore.
 const TXHoldNote = "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card."
 

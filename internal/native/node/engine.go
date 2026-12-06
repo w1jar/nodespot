@@ -281,6 +281,9 @@ func (e *Engine) Start(ctx context.Context) error {
 	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) {
 		if err := e.selectOnLocked(ctx, 1, a.Mode, nil, false); err != nil {
 			e.logf(e.now(), "restoring %s on TS1: %v", a.Mode, err)
+			if errors.Is(err, ErrSameNetwork) {
+				return nil // the node runs with TS2 only; the operator picks again
+			}
 			return err
 		}
 	}
@@ -320,6 +323,7 @@ func (e *Engine) env(c *Config) mode.Env {
 	md := a.MD380
 	return mode.Env{
 		RFSplit:      e.splitFor(c),
+		ESSID:        e.essidFor(c),
 		Hat:          e.hatFor(c),
 		IsBMMaster:   e.o.IsBMMaster,
 		TGName:       e.o.TGName,
@@ -335,7 +339,7 @@ func (e *Engine) env(c *Config) mode.Env {
 
 func sameEnv(a, b mode.Env) bool {
 	return a.Callsign == b.Callsign && a.DMRID == b.DMRID && a.NXDNID == b.NXDNID && a.MD380 == b.MD380 &&
-		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.Hat == b.Hat
+		a.MD380Timeout == b.MD380Timeout && a.RFBothSlots == b.RFBothSlots && a.RFSlot == b.RFSlot && a.RFSplit == b.RFSplit && a.ESSID == b.ESSID && a.Hat == b.Hat
 }
 
 // applyModes makes the built modes match c: a mode whose settings or
@@ -649,6 +653,12 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	if err != nil {
 		e.mu.Unlock()
 		return err
+	}
+	if split && in != nil {
+		if err := e.sameNetworkLocked(slot, in); err != nil {
+			e.mu.Unlock()
+			return err
+		}
 	}
 	ref := e.hostRef(slot)
 	old := *ref

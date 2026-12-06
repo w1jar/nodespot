@@ -473,15 +473,15 @@ test('asText turns numbers, null and undefined into text', () => {
 test('savePayload, missingField, dirty and callsignWarning accept number-typed drafts', () => {
   const m = { name: 'dmr', title: 'DMR', configured: false, fields: [
     { key: 'dmr_id', label: 'DMR ID', kind: 'number', required: true },
-    { key: 'essid', label: 'ESSID', kind: 'number' },
+    { key: 'color', label: 'Color', kind: 'number' },
     { key: 'callsign', label: 'Callsign', kind: 'text', stationSuffix: '-L' },
   ], settings: { values: { dmr_id: '1234567' } } } as unknown as ModeInfo;
-  const draft = { dmr_id: 1234567, essid: 2, callsign: 'N0CALL' } as unknown as Record<string, string>;
-  assert.deepEqual(savePayload(m.fields!, draft), { dmr_id: '1234567', essid: '2', callsign: 'N0CALL' });
+  const draft = { dmr_id: 1234567, color: 2, callsign: 'N0CALL' } as unknown as Record<string, string>;
+  assert.deepEqual(savePayload(m.fields!, draft), { dmr_id: '1234567', color: '2', callsign: 'N0CALL' });
   assert.equal(missingField(m, draft), null);
   assert.equal(missingField(m, { dmr_id: 0 } as unknown as Record<string, string>), null); // 0 is typed text "0", not empty
-  assert.equal(dirty(m, draft), true); // essid typed
-  assert.equal(dirty(m, { dmr_id: 1234567, essid: '', callsign: '' } as unknown as Record<string, string>), false);
+  assert.equal(dirty(m, draft), true); // color typed
+  assert.equal(dirty(m, { dmr_id: 1234567, color: '', callsign: '' } as unknown as Record<string, string>), false);
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
