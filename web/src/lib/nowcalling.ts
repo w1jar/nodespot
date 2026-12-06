@@ -156,10 +156,17 @@ export function slotHalves(n: NowCalling | null): SlotHalf[] {
   return ([1, 2] as const).map((slot) => ({ slot, call: all.find((c) => c.active !== false && slotOf(c) === slot) ?? null, last: n?.recent?.find((c) => slotOf(c) === slot) ?? null }));
 }
 
-/** The spoken label of the split bar. */
-export function halvesLabel(h: SlotHalf[], now: number): string {
-  const part = (x: SlotHalf) => (x.call ? `TS${x.slot}: ${mainLine(x.call)}, ${sourceLabel(x.call, true)}, ${mmss(durationSec(x.call, now) ?? 0)}` : x.last ? `TS${x.slot}: last ${who(x.last)}, ${agoText(sinceSec(x.last, now))}` : `TS${x.slot}: nobody is talking`);
+/** The spoken label of the halves bar. `slots` (default) puts the slot in each source ("TG 91 · TS1"); in Split timeslots the label already starts with the slot. `idle` is the text of a slot that runs no mode, by slot. */
+export function halvesLabel(h: SlotHalf[], now: number, slots = true, idle: (slot: number) => string = () => ''): string {
+  const part = (x: SlotHalf) => (x.call ? `TS${x.slot}: ${mainLine(x.call)}, ${sourceLabel(x.call, slots)}, ${mmss(durationSec(x.call, now) ?? 0)}` : idle(x.slot) ? `TS${x.slot}: ${idle(x.slot)}` : x.last ? `TS${x.slot}: last ${who(x.last)}, ${agoText(sinceSec(x.last, now))}` : `TS${x.slot}: nobody is talking`);
   return `Now calling: ${h.map(part).join('; ')}.`;
+}
+
+/** Where a half of the bar links and what it says when its slot runs nothing. Duplex (`modeOn` null): the mode of its call, else of its last call, else the active mode. Split: the mode on that slot; a slot with no mode and no call links nowhere and says "Nothing runs on TS2." (as the Dashboard card does). */
+export function halfLink(h: SlotHalf, modeOn: string | null, active?: string): { href: string; none: string } {
+  if (modeOn === null) return { href: modeHref(h.call?.kind ?? h.last?.kind ?? active, h.slot), none: '' };
+  const kind = modeOn || h.call?.kind;
+  return kind ? { href: modeHref(kind, h.slot), none: '' } : { href: '', none: `Nothing runs on TS${h.slot}.` };
 }
 
 /** "Last: N0CALL · AllStar · 5 min ago". */

@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
   - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action follows your Manual action setting as in Duplex: pause is global, and only cancel is limited to the windows of its own timeslot.
   - A dial plan mode code changes only the timeslot it was dialed on. A mode already running on the other timeslot moves to it.
   - A configuration saved in Split can't be loaded by older versions.
+  - The Now calling bar at the top is two halves in Split too, TS1 and TS2, each with its own call ("YSF · US-WolfDen", "BrandMeister · TG 91") and a link to the Modes page of that timeslot's mode. A timeslot with no mode says "Nothing runs on TS2."
 - Disconnect for a linked auto-static BrandMeister talkgroup. Auto-static is the last talkgroup used, and it can now be dropped from nodespot: the row in the Talkgroups list and the slot lines (Dashboard and Modes) show Disconnect while it is linked, as they do for a dynamic one. A static still has no Disconnect: remove it with its lock.
 - Duplex hat dashboard: the same TS1 and TS2 cards as Split, both showing the mode, each with its own talkgroup, talker, Disconnect and favorites. There is no mode picker in Duplex: you change the mode on the Modes page. The cards show on the Dashboard only.
 

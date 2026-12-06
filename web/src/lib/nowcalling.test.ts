@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves } from './nowcalling.ts';
 import type { NowCall } from './types';
 
 const base: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', first: 'Alex', name: 'Alex Example', city: 'Springfield', state: 'Illinois', country: 'United States', dmrId: '1234567', target: '91', targetName: 'Example', start: '2026-11-21T10:00:00Z', active: true };
@@ -222,4 +222,44 @@ test('title, clickable and links', () => {
   assert.deepEqual(callerLinks({ kind: 'allstar', call: 'N0CALL', dmrId: '1234567', slots: false, active: false }).map((l) => l.label), ['QRZ lookup']);
   assert.deepEqual(callerLinks({ kind: 'bm', call: 'Echo test', slots: false, active: false }), []);
   assert.equal(lookupCall('Private call'), '');
+});
+
+// Split timeslots: the bar is two halves too, each slot with its own mode.
+const bm1: NowCall = { ...base, id: 'b', slot: 1, active: true, end: undefined };
+const ysf2: NowCall = { ...base, id: 'y', kind: 'ysf', call: 'N1CALL', dmrId: undefined, target: 'US-WolfDen', slot: 2, active: true, end: undefined };
+
+test('split: a call of any mode lands in its slot half', () => {
+  const h = slotHalves({ current: ysf2, calls: [bm1, ysf2], recent: [] });
+  assert.equal(h[0].call?.kind, 'bm');
+  assert.equal(h[1].call?.kind, 'ysf');
+  const one = slotHalves({ current: ysf2, recent: [] });
+  assert.deepEqual(one.map((x) => x.call?.kind ?? null), [null, 'ysf']);
+});
+
+test('split: the source names mode and network, the slot is the half', () => {
+  assert.equal(sourceLabel(bm1, false), 'BrandMeister · TG 91');
+  assert.equal(sourceLabel(ysf2, false), 'YSF · US-WolfDen');
+  const h = slotHalves({ current: ysf2, calls: [bm1, ysf2], recent: [] });
+  const label = halvesLabel(h, Date.parse('2026-11-21T10:00:05Z'), false);
+  assert.match(label, /TS1: N0CALL.*BrandMeister · TG 91, 00:05/);
+  assert.match(label, /TS2: N1CALL.*YSF · US-WolfDen, 00:05/);
+  assert.doesNotMatch(label, /TG 91 · TS1/);
+});
+
+test('split: a half links to its slot mode; a slot with no mode links nowhere', () => {
+  const h = slotHalves({ current: ysf2, recent: [] });
+  assert.deepEqual(halfLink(h[1], 'ysf'), { href: '#/modes?mode=ysf&slot=2', none: '' });
+  assert.deepEqual(halfLink(h[0], 'bm'), { href: '#/modes?mode=bm&slot=1', none: '' });
+  assert.deepEqual(halfLink(h[0], ''), { href: '', none: 'Nothing runs on TS1.' });
+  assert.equal(halfLink(h[1], '').none, '', 'a live call keeps its mode link');
+  assert.equal(halfLink(h[1], '').href, '#/modes?mode=ysf&slot=2');
+  const label = halvesLabel(h, Date.parse('2026-11-21T10:00:05Z'), false, (n) => (n === 1 ? 'Nothing runs on TS1.' : ''));
+  assert.match(label, /TS1: Nothing runs on TS1\./);
+});
+
+test('duplex: halves link by the call, the last call or the active mode, as before', () => {
+  const h = slotHalves({ current: { ...bm1, slot: 2 }, recent: [{ ...bm1, kind: 'bm', slot: 1, active: false }] });
+  assert.equal(halfLink(h[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
+  assert.equal(halfLink(h[1], null, 'bm').href, '#/modes?mode=bm&slot=2');
+  assert.equal(halfLink(slotHalves(null)[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
 });

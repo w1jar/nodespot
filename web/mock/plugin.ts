@@ -169,7 +169,8 @@ let nodeRunning = true, ptt = false, cos = false;
 // The test tone (POST /api/radio/tone): keyed until the timer ends it or DELETE stops it.
 let testTone: ReturnType<typeof setTimeout> | null = null;
 // Split: what runs on each slot (TS2 is also the legacy active/target/state above).
-const sp: Record<number, { mode: string; target: string; state: 'connecting' | 'connected' }> = { 1: { mode: '', target: '', state: 'connected' }, 2: { mode: 'bm', target: '93', state: 'connected' } };
+// MOCK_SPLIT_TS1=ysf: YSF runs on TS1 too, with a talker on it, so the Now calling bar shows a call on each slot.
+const sp: Record<number, { mode: string; target: string; state: 'connecting' | 'connected' }> = { 1: process.env.MOCK_SPLIT_TS1 === 'ysf' ? { mode: 'ysf', target: 'US-WolfDen', state: 'connected' } : { mode: '', target: '', state: 'connected' }, 2: { mode: 'bm', target: '93', state: 'connected' } };
 let talker: { callsign: string; name: string; place: string; id?: number; since: string } | null = null;
 
 interface Call { callsign: string; name: string; place: string; id?: number; mode: string; target: string; node?: string; desc?: string }
@@ -461,11 +462,18 @@ const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) |
 // ---- Now calling (the lookup strip).
 const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, location: c.place, ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
 const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.name, place: h.place, id: h.id, mode: h.mode, target: h.target }, h.mode);
-const nowCalling = () => ({
+// Split with MOCK_SPLIT_TS1=ysf: a YSF talker on TS1 all the time (every call in Split carries its hat slot).
+const ts1Call = () => (split && process.env.MOCK_SPLIT_TS1 === 'ysf' && sp[1].mode === 'ysf' ? { ...callOf({ callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: sp[1].target }, true, now() - 12e3), slot: 1 } : null);
+const nowCalling = () => {
+  const n = nowCalling0(), t1 = ts1Call();
+  if (!t1) return n;
+  return n.current ? { ...n, calls: [t1, n.current] } : { ...n, current: t1 };
+};
+const nowCalling0 = () => ({
   // With no mode selected an RF call (the MMDVM hat) shows as "via RF" and is not passed on.
   current: talker ? (active ? { ...callOf(enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, mode: active, target }, active), true, Date.parse(talker.since)), ...(hat && active === 'bm' ? { slot: 2 } : {}) }
     : { ...callOf({ callsign: '', name: '', place: '', id: talker.id, mode: 'rf', target: '91' }, true, Date.parse(talker.since)), via: 'rf', slot: 2, noMode: true }) : null,
-  recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => callOf(callFor(h), false, h.start, h.end)),
+  recent: heard.filter((h) => h.end).sort((a, b) => b.start - a.start).slice(0, 10).map((h) => ({ ...callOf(callFor(h), false, h.start, h.end), ...(split ? { slot: h.mode === sp[1].mode ? 1 : 2 } : {}) })),
 });
 const heardJSON = () => [...heard].sort((a, b) => b.start - a.start).map((h) => enrich(h, h.mode)).map((h) => ({ mode: h.mode, callsign: h.callsign, name: h.name, place: h.place, ...(h.id ? { id: h.id } : {}), target: h.target, start: iso(h.start), ...(h.end ? { end: iso(h.end), durationNs: (h.end - h.start) * 1e6 } : {}) }));
 
