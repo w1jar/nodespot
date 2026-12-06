@@ -22,7 +22,8 @@ import (
 // (bmKeepRetry after a failed one). A successful add-static, remove-static or
 // drop action fetches at once, in BMAction. Nothing is fetched when the
 // BrandMeister mode is not the active one, is not logged in, runs over Rewind,
-// or has no duplex hat.
+// or has no duplex hat (Split timeslots counts: the mode runs on one slot of
+// it, logged in as a simplex hotspot).
 //
 // The expiry check (bmExpiryStep) runs on the same loop, on a simplex hat too
 // (the periodic fetch above stays duplex-only).
@@ -114,11 +115,15 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	} else {
 		k.exp, k.keyed, k.reread = nil, nil, time.Time{}
 	}
-	if !logged || !in.env.RFBothSlots {
+	// Both slots of a duplex hat, or Split: there the mode logs in as a
+	// simplex hotspot (one talkgroup on BrandMeister's SimplexSlot), so the
+	// device is not duplex as BrandMeister sees it, and its facts carry no
+	// slot to match.
+	if !logged || !(in.env.RFBothSlots || in.env.RFSplit) {
 		return
 	}
 	t, err := e.bmTarget()
-	if err != nil || !t.duplex {
+	if err != nil || (!t.duplex && !in.env.RFSplit) {
 		return
 	}
 	c := &e.bm

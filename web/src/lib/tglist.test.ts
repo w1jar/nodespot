@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
+import { autoOnlyTgs, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -155,11 +155,13 @@ describe('rowAction', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
     assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
-  it('gives a static or auto-static row no button, linked or not', () => {
+  it('gives a static row no button, linked or not', () => {
     assert.equal(rowAction({ kind: 'static', linked: false }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: false }), 'none');
     assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: true }), 'none');
+  });
+  it('disconnects a linked auto-static row and gives an unlinked one no button', () => {
+    assert.equal(rowAction({ kind: 'auto', linked: true }), 'disconnect');
+    assert.equal(rowAction({ kind: 'auto', linked: false }), 'none');
   });
 });
 
@@ -204,6 +206,26 @@ describe('linkedRows', () => {
   });
 });
 
+describe('auto-static slot line', () => {
+  const up = 'connected' as const;
+  it('offers Disconnect for a tuned auto-static talkgroup, not for a true static', () => {
+    const a = slotLine({ slot: 0, statics: [91, 5], auto: [5], tuned: tg('5'), state: up });
+    assert.equal(a.disconnect, 'Disconnect TG 5');
+    assert.equal(a.tunedStatic, true);
+    assert.equal(slotLine({ slot: 0, statics: [91, 5], auto: [5], tuned: tg('91'), state: up }).disconnect, undefined);
+  });
+  it('offers Reconnect for an auto-static last talkgroup', () => {
+    assert.deepEqual(slotLine({ slot: 0, statics: [5], auto: [5], state: up, last: tg('5') }).reconnect, tg('5'));
+    assert.equal(slotLine({ slot: 0, statics: [5], state: up, last: tg('5') }).reconnect, undefined);
+  });
+  it('finds the auto-only talkgroups of a slot', () => {
+    const s = [{ slot: 1, tg: 91, kind: 'static' as const }, { slot: 2, tg: 5, kind: 'auto' as const }, { slot: 2, tg: 91, kind: 'auto' as const }, { slot: 1, tg: 7, kind: 'auto' as const }];
+    assert.deepEqual(autoOnlyTgs(s, 2).sort(), [5, 91]);
+    assert.deepEqual(autoOnlyTgs(s, 1), [7]);
+    assert.deepEqual(autoOnlyTgs(s).sort(), [5, 7]);
+  });
+});
+
 describe('canReconnect', () => {
   const st = [{ slot: 1, tg: 91, kind: 'static' as const }];
   it('refuses a talkgroup that is static, active or not', () => {
@@ -215,6 +237,9 @@ describe('canReconnect', () => {
     assert.equal(canReconnect(tg('91'), st, 2), true);
     assert.equal(canReconnect(tg('91'), []), true);
     assert.equal(canReconnect(undefined, st), false);
+  });
+  it('offers an auto-static talkgroup', () => {
+    assert.equal(canReconnect(tg('5'), [{ slot: 0, tg: 5, kind: 'auto' as const }]), true);
   });
 });
 

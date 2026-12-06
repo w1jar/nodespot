@@ -20,7 +20,7 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { parseGroup, slotsOf } from '../lib/bm';
-  import { AUTO_STATIC_TIP, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
+  import { AUTO_STATIC_TIP, autoOnlyTgs, BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
@@ -333,7 +333,7 @@
   // ---- Slot lines: what a slot listens to. A mode with statics reads "TS1 · Static TG 91" (Listening) or "TS2 · TG 92 Dynamic · Static TG 93", never "Not connected" while logged in.
   const lineOn = $derived(isActive && sel !== 'echotest' && known);
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
-  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
+  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), auto: autoOnlyTgs(statics, slot), tuned, last, state });
   const sline = $derived(lineOn && !views.length ? lineFor(0, linked ? st?.target : undefined, info?.last, st?.state) : undefined);
   // Reconnect is never offered for a talkgroup known to be static, active or not (unknown statics: it is).
   const lastOk = $derived(canReconnect(info?.last, statics, rowsSlot ? (info?.last?.slot ?? 0) : 0));

@@ -131,6 +131,8 @@ export interface SlotLineIn {
   slot: number;
   /** The statics of the slot (every static on a single line). */
   statics: readonly number[];
+  /** Of `statics`, the talkgroups that are only auto-static (BrandMeister's last-used talkgroup, which a disconnect clears): they can be disconnected. */
+  auto?: readonly number[];
   /** What is tuned on the slot, if anything. */
   tuned?: Target;
   /** The last talkgroup of the slot. */
@@ -145,7 +147,7 @@ export interface SlotLine {
   tunedStatic: boolean;
   /** "Listening": the slot has statics and nothing tuned. */
   listening: boolean;
-  /** The Disconnect button's label: only a tuned dynamic talkgroup can be disconnected (a static is removed with its lock). */
+  /** The Disconnect button's label: a tuned dynamic or auto-static talkgroup can be disconnected (a static is removed with its lock). */
   disconnect?: string;
   /** The last target to offer Reconnect for: it was dynamic (not a static) and nothing is tuned. */
   reconnect?: Target;
@@ -156,13 +158,15 @@ export function slotLine(i: SlotLineIn): SlotLine {
   const lead = i.slot ? `TS${i.slot} · ` : '';
   const up = loggedIn(i.state);
   const group = rowGroup(i.tuned), lastGroup = rowGroup(i.last);
-  const lastDynamic = i.last && !(lastGroup && i.statics.includes(lastGroup)) ? i.last : undefined;
+  const auto = i.auto ?? [];
+  const trueStatic = (g: number) => i.statics.includes(g) && !auto.includes(g);
+  const lastDynamic = i.last && !(lastGroup && trueStatic(lastGroup)) ? i.last : undefined;
   if (i.tuned) {
     const tunedStatic = !!group && i.statics.includes(group);
     const name = group ? `TG ${group}` : targetText(i.tuned);
     const others = staticsText(i.statics.filter((t) => t !== group));
     const text = `${lead}${name} ${tunedStatic ? 'Static' : 'Dynamic'}${others ? ` · ${others}` : ''}`;
-    return { text, kind: 'tuned', tunedStatic, listening: false, ...(tunedStatic ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
+    return { text, kind: 'tuned', tunedStatic, listening: false, ...(group && trueStatic(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
   }
   if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
   return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
@@ -170,12 +174,20 @@ export function slotLine(i: SlotLineIn): SlotLine {
 
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row). */
+/** What a row's button does: Connect, Disconnect (a linked dynamic or auto-static row), or no button (a static row, or an auto-static one not linked). */
 export type RowAction = 'connect' | 'disconnect' | 'none';
 
 export function rowAction(o: { kind: RowKind; linked: boolean }): RowAction {
-  if (o.kind !== 'dynamic') return 'none';
+  if (o.kind === 'static') return 'none';
+  if (o.kind === 'auto') return o.linked ? 'disconnect' : 'none';
   return o.linked ? 'disconnect' : 'connect';
+}
+
+/** The talkgroups of `statics` (those on `slot`, or any with 0) that are auto-static only: a true static of the same talkgroup makes it a static. */
+export function autoOnlyTgs(statics: readonly StaticEntry[], slot = 0): number[] {
+  const on = statics.filter((x) => !slot || x.slot === slot);
+  const real = new Set(on.filter((x) => x.kind === 'static').map((x) => x.tg));
+  return [...new Set(on.filter((x) => x.kind === 'auto' && !real.has(x.tg)).map((x) => x.tg))];
 }
 
 /** Does a row stand for the target `id`? An M17 row may carry a module after the reflector ("M17-123 B"). */
@@ -199,11 +211,11 @@ export function linkedRows<T extends { id: string; slot?: number }>(rows: readon
   return out;
 }
 
-/** May Reconnect be offered for `last`? Never for a talkgroup known to be static (on `slot` when the statics are per slot, 0 for any). Unknown statics: pass none. */
+/** May Reconnect be offered for `last`? Never for a talkgroup known to be static (an auto-static one may: disconnecting it clears it) (on `slot` when the statics are per slot, 0 for any). Unknown statics: pass none. */
 export function canReconnect(last: Target | undefined, statics: readonly StaticEntry[], slot = 0): boolean {
   if (!last) return false;
   const g = rowGroup(last);
-  return !(g && statics.some((s) => s.tg === g && (!slot || s.slot === slot)));
+  return !(g && statics.some((s) => s.kind === 'static' && s.tg === g && (!slot || s.slot === slot)));
 }
 
 /** The rows of a mode that shows slots, split into the TS1 table and the TS2 table (row order kept; a row with no slot 1 goes to TS2, the default slot). */

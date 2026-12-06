@@ -13,12 +13,14 @@ Release notes are taken from the section of the tag being released
   - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action follows your Manual action setting as in Duplex: pause is global, and only cancel is limited to the windows of its own timeslot.
   - A dial plan mode code changes only the timeslot it was dialed on. A mode already running on the other timeslot moves to it.
   - A configuration saved in Split can't be loaded by older versions.
+- Disconnect for a linked auto-static BrandMeister talkgroup. Auto-static is the last talkgroup used, and it can now be dropped from nodespot: the row in the Talkgroups list and the slot lines (Dashboard and Modes) show Disconnect while it is linked, as they do for a dynamic one. A static still has no Disconnect: remove it with its lock.
 - Duplex hat dashboard: the same TS1 and TS2 cards as Split, both showing the mode, each with its own talkgroup, talker, Disconnect and favorites. There is no mode picker in Duplex: you change the mode on the Modes page. The cards show on the Dashboard only.
 
 ### Changed
 - The Allow transmit switch is gone. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set; RF power 0 keeps it listen only ("0 makes the hat listen only. It never transmits."). YSF, NXDN and P25 hat modes still never transmit. After a backup restore the hat waits, with the modem card saying "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card.", until you press Save in Settings > Radio. When you upgrade, a hat that already has frequencies set starts transmitting, whatever the old switch said, so check the RF power and the antenna first.
 
 ### Fixed
+- Split timeslots: the BrandMeister profile is now read in the background on a login and every 5 minutes, as in Duplex, so the status line and the badge on the Modes page show BrandMeister's facts (for example "Auto-static") instead of the key-up guess ("Dynamic, drops in 15 min").
 - A Play sample you stopped no longer goes out after you press Stop.
 - The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
 - The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.

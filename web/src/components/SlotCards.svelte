@@ -6,7 +6,7 @@
   import { app } from '../lib/store.svelte';
   import { modeTitle, perSlotActive, pickerModes, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
+  import { autoOnlyTgs, canReconnect, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { duplexFavorites, isDuplexHat, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { settings } from '../lib/settings.svelte';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
@@ -53,7 +53,7 @@
         const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
         const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew';
         const bmStatics = bmCard ? [...new Set(modeStatics(c.info, bmShared.st).map((x) => x.tg))].sort((a, b) => a - b) : [];
-        const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
+        const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, auto: autoOnlyTgs(modeStatics(c.info, bmShared.st)), tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
         const ours = [st?.talker, ...(st?.talkers ?? [])];
         const showLine = bmLine && bmLine.kind !== 'idle';
         return {
@@ -80,7 +80,7 @@
       if (perSlot) {
         const v = views[slot - 1];
         const r = v.linked;
-        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
+        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), auto: autoOnlyTgs(statics, slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
         const sr = r ?? st?.slots?.find((x) => x.slot === slot);
         const shown = !!r || ln?.kind === 'statics';
         const reTarget = ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
@@ -96,7 +96,7 @@
       }
       if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, app.modes), only) };
       const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), auto: autoOnlyTgs(statics), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
       const showSingle = !!single && single.kind !== 'idle';
       const t = st?.talker;
       return {

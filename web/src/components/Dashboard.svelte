@@ -7,7 +7,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   import { toast, toastError } from '../lib/toast.svelte';
   import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedTargets, slotSuffix, modeTitle, pinnedFavorites, stateText, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
+  import { autoOnlyTgs, modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
   import { mergeHeard } from '../lib/lastheard';
   import { isDuplexHat, isSplit, splitFavoriteActive } from '../lib/hatsplit';
@@ -89,7 +89,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
   const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
-  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
+  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), auto: autoOnlyTgs(statics, slot), tuned, last, state });
   const single = $derived(known ? lineFor(0, node?.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting') ? node.mode.target : undefined, modeInfo?.last, node?.mode?.state) : undefined);
   /** A local station is transmitting into the receiver and its audio goes to the active mode. */
   const localTx = $derived(!!node?.radio.rxActive && !!node?.active);
