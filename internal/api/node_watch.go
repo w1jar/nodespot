@@ -314,8 +314,19 @@ func (s *Server) nodeChanged() {
 	}
 }
 
-// adopt caches a status a command returned.
+// adopt caches a status a command returned, then asks for a fresh read. That
+// status is from the moment of the command: the node's events may have been
+// folded in since (a refresh that ran first), and this would put the older
+// state back ("Connecting…" for good). The kick reads the node's current
+// state again, so the cache ends up there whatever the order. refreshLoop
+// adopts its own reads with setAndBroadcast, which does not kick (a loop).
 func (s *Server) adopt(st node.Status) {
+	s.setAndBroadcast(st)
+	s.nodeChanged()
+}
+
+// setAndBroadcast caches st and sends it as the SSE event "node".
+func (s *Server) setAndBroadcast(st node.Status) {
 	s.trackSplit(st.Split)
 	s.nw.set(st)
 	s.broadcastNodeStatus()
@@ -381,7 +392,7 @@ func (s *Server) refreshLoop(ctx context.Context) {
 		cancel()
 		if err == nil {
 			failed = 0
-			s.adopt(st)
+			s.setAndBroadcast(st)
 		} else if failed++; failed <= 3 {
 			// A failed read must not drop the request: with no further
 			// event the cache would keep the status from before the change

@@ -23,6 +23,7 @@ Release notes are taken from the section of the tag being released
 - The node log has a line for every RF call it passes on, with its timeslot, talkgroup and ID ("rf: RF call"), not only for the calls it refuses.
 
 ### Fixed
+- Split timeslots: a mode activated on a timeslot no longer stays on Connecting… on the Dashboard until the page is reloaded. The web server now reads the node's status again after every change it makes, so a slower reply can't put an older state back.
 - Split timeslots: the BrandMeister profile is now read in the background on a login and every 5 minutes, as in Duplex, so the status line shows BrandMeister's statics ("static in SelfCare").
 - BrandMeister: on a tune (Connect, a favorite, a schedule, Reconnect) the node now reads the profile at once, past the 1 minute cache, and again every 10 seconds until BrandMeister lists the talkgroup (static, dynamic, timed or auto-static), for at most 2 minutes, on a simplex hat, Split and duplex alike. BrandMeister can take a minute to list it. The read also refreshes the Talkgroups card, and the Modes page reads it as soon as the status line changes, so a static shows as soon as it is known instead of at the 5 minute read. An RF key-up still schedules one read about 20 seconds later.
 - A Play sample you stopped no longer goes out after you press Stop.
