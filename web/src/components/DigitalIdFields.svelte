@@ -3,7 +3,7 @@
   // ID is empty. Leave a field empty for none.
   import type { Station } from '../lib/types';
   import { MAX_DMR_ID, MAX_NXDN_ID } from '../lib/station';
-  let { st = $bindable(), idPrefix = 'st' }: { st: Station; idPrefix?: string } = $props();
+  let { st = $bindable(), idPrefix = 'st', showFallbackId = false }: { st: Station; idPrefix?: string; showFallbackId?: boolean } = $props();
   const id = (k: string) => `${idPrefix}-${k}`;
 </script>
 
@@ -19,6 +19,7 @@
     <p class="mt-1 text-xs text-muted">Used by NXDN.</p>
   </div>
 </div>
+{#if showFallbackId}
 <div class="mt-3">
   <label class="label" for={id('fallbackid')}>ID for callers without a DMR ID</label>
   <select id={id('fallbackid')} class="input" bind:value={st.fallbackId}>
@@ -27,3 +28,4 @@
   </select>
   <p class="mt-1 text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
 </div>
+{/if}
