@@ -51,6 +51,9 @@ const (
 	// KeyOptionsFormat is the format of the static talkgroups in the login OPTIONS of a DMR+ connection
 	// (OptionsDMRPlus, OptionsFreeDMR).
 	KeyOptionsFormat = "options_format"
+	// KeySelfcarePass is the optional Selfcare password of a FreeDMR / SystemX master such as FreeSTAR (a
+	// secret). In the FreeDMR format it is sent as PASS=<value>; in the login OPTIONS.
+	KeySelfcarePass = "selfcare_pass"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -200,6 +203,7 @@ var defs = []def{
 			timeslotsField,
 			dmrSlotField,
 			optionsFormatField,
+			selfcarePassField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Talkgroups list on the Modes page when you save."),
@@ -498,6 +502,12 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, err)
 		}
 	}
+	if d.hasStatics() {
+		// The Selfcare password is hidden, and ignored, in the DMR+ format.
+		if err := CheckSelfcarePass(s.Get(KeySelfcarePass, "")); err != nil && strings.EqualFold(s.Get(KeyOptionsFormat, OptionsDMRPlus), OptionsFreeDMR) {
+			errs = append(errs, err)
+		}
+	}
 	if _, ok := d.field(KeyTGIFToken); ok {
 		if v := s.Get(KeyTGIFToken, ""); v != "" {
 			if err := tgifapi.CheckToken(strings.TrimSpace(v)); err != nil {
@@ -602,7 +612,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat, KeySelfcarePass:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)

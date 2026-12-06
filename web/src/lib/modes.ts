@@ -171,9 +171,11 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
 /** A draft value as text: drafts hold strings, but a number input may hand over a number, so never call string methods on a raw value. */
 export const asText = (v: unknown): string => (v == null ? '' : String(v));
 
-/** Whether the form shows a field: one with showIf only while that bool field is on in the draft. */
+/** Whether the form shows a field: one with showIf only while that bool field is on in the draft; "key=value" while that field has that value. */
 export function fieldShown(f: ModeField, draft: Record<string, string>): boolean {
-  return !f.showIf || draft[f.showIf] === 'true';
+  if (!f.showIf) return true;
+  const i = f.showIf.indexOf('=');
+  return i < 0 ? draft[f.showIf] === 'true' : draft[f.showIf.slice(0, i)] === f.showIf.slice(i + 1);
 }
 
 /** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots

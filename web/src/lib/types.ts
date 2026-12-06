@@ -229,7 +229,7 @@ export interface ModeField {
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
   managed?: boolean;
-  /** The key of a bool field: this field is shown only while that one is on. */
+  /** The key of a bool field: this field is shown only while that one is on. "key=value": shown only while that field has that value. */
   showIf?: string;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */

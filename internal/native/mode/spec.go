@@ -71,7 +71,8 @@ type Field struct {
 	// card keeps its API key): the settings form leaves it out.
 	Managed bool `json:"managed,omitempty"`
 	// ShowIf names a FieldBool of the same mode: the UI shows this field
-	// only while that one is on. The value is kept and checked either way.
+	// only while that one is on. "key=value" instead shows it only while
+	// that field (of any kind) has that value. The value is kept and checked either way.
 	ShowIf string `json:"showIf,omitempty"`
 }
 

@@ -573,6 +573,10 @@ test('fields shown only while another is on', () => {
   assert.equal(fieldShown(f, { inbound: 'false' }), false);
   assert.equal(fieldShown(f, {}), false);
   assert.equal(fieldShown({ key: 'node', label: 'Node', kind: 'text' as const }, {}), true);
+  const p = { key: 'selfcare_pass', label: 'Selfcare password', kind: 'password' as const, showIf: 'options_format=freedmr' };
+  assert.equal(fieldShown(p, { options_format: 'freedmr' }), true);
+  assert.equal(fieldShown(p, { options_format: 'dmrplus' }), false);
+  assert.equal(fieldShown(p, {}), false);
 });
 
 test('targetTag shortens Talkgroup to TG and keeps other labels', () => {
