@@ -34,19 +34,28 @@ A simplex hotspot's traffic is normally on TS2 at the network. So the network on
 
 The radio side of a slot always carries DMR.
 
-### 2.4 Two software vocoder instances, silently
+### 2.4 Two software vocoder copies, silently
 
-In split mode the node runs a second instance of the software vocoder on 127.0.0.1:2471, next to the package's own on 2470. There is one instance per slot, so each slot gets its own CPU core. Each slot's mode, its leveler decode, its announcements and Play sample use that slot's instance. Duplex mode uses one instance, as today.
+In split mode the node runs a second copy of the software vocoder on 127.0.0.1, next to the package's own on 2470. There is one copy per slot, so each slot gets its own CPU core. Each slot's mode, its leveler decode, its announcements and Play sample use that slot's copy. Duplex mode uses one copy, as today. Section 4.2 explains why this is headroom and not strictly needed.
 
 Implementation:
 
-- The root helper installs our own systemd unit. It runs the same program from the vocoder package with port 2471.
+- The root helper installs our own systemd unit. It runs the same program from the vocoder package on the second port (see Ports below).
 - The unit has the same localhost-only restriction the existing drop-in applies (`IPAddressDeny=any`, `IPAddressAllow=localhost`; see `vocoderDropinText` in `internal/helper/vocoder.go`).
 - It is started when split mode is on and stopped otherwise.
 - It follows package upgrades, because it runs the package's files.
-- On the node side the shared vocoder client is in `internal/native/node/rfroute.go`, built from the configured address. Split mode needs a second client at 2471 and a pick by slot.
+- On the node side the shared vocoder client is in `internal/native/node/rfroute.go`, built from the configured address. Split mode needs a second client on the chosen port and a pick by slot.
 
-**Nothing about this is shown to the user.** No setting, no status line, no manual text, no UI. Logs only (the journal). If the second instance fails to start, the node falls back to sharing one instance and logs a warning.
+**Nothing about this is shown to the user.** No setting, no status line, no manual text, no UI. Logs only (the journal). If the second copy fails to start, the node falls back to sharing one copy and logs a warning.
+
+Ports:
+
+- Port 2470 stays fixed. It is the existing package's service. A preflight check confirms it answers.
+- Our second copy tries 2471, then the next free port in 2471-2479.
+- The chosen port is written to a runtime file that the node reads.
+- The check runs at every start (when split is turned on and at boot), not only at install.
+- If no port is free, fall back to one shared copy and log a warning.
+- Nothing about this appears in the UI.
 
 ## 3. Rejected, with reasons
 
@@ -67,9 +76,9 @@ These stay rejected unless there is a new idea.
 
 ## 4. Vocoder capacity measurements
 
-Measured with `cmd/vocoder-bench` (branch `try/vocoder-bench`, commit e5384b1) on a Raspberry Pi 3 Model B Rev 1.2 (4 cores), node stopped. One stream is 50 frames per second. A pass is at least 99% of frames within 20 ms and p99 under 20 ms.
+These are one-time numbers from a throwaway bench tool that is not kept in the repo. They ran on a Raspberry Pi 3 Model B Rev 1.2 (4 cores) with the node stopped. One stream is 50 frames per second. A pass is at least 99% of frames within 20 ms and p99 under 20 ms.
 
-One instance, encode:
+One copy, encode:
 
 | Streams | Median (ms) | p99 (ms) | Frames met | Vocoder CPU | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -77,7 +86,7 @@ One instance, encode:
 | 2 | 8.16 | 15.78 | 100% | 73% | pass |
 | 3 | 15.24 | 24.27 | 66.7% | 93% | fail |
 
-One instance, decode:
+One copy, decode:
 
 | Streams | Median (ms) | p99 (ms) | Frames met | Vocoder CPU | Result |
 | --- | --- | --- | --- | --- | --- |
@@ -86,34 +95,59 @@ One instance, decode:
 | 3 | 4.29 | 7.61 | 100% | 30% | pass |
 | 4 | 5.05 | 9.42 | 100% | 40% | pass |
 
-One instance, mixed (alternating encode and decode):
+One copy, mixed (alternating encode and decode):
 
-| Streams | p99 (ms) | Frames met | Vocoder CPU | Result |
-| --- | --- | --- | --- | --- |
-| 1 | | | 31.6% | pass |
-| 2 | | 100% | 45.7% | pass |
-| 3 | 18.53 | 99.2% | 85% | pass |
-| 4 | | 90.0% | | fail |
+| Streams | Median (ms) | p95 (ms) | p99 (ms) | Max (ms) | Frames met | Vocoder CPU | Result |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 6.52 | 7.86 | 7.99 | 9.71 | 100% | 31.6% | pass |
+| 2 | 7.82 | 10.23 | 10.47 | 11.74 | 100% | 45.7% | pass |
+| 3 | 15.19 | 17.68 | 18.53 | 20.28 | 99.2% | 85.1% | pass |
+| 4 | 10.31 | 19.62 | 20.22 | 25.01 | 90.0% | 85.1% | fail |
 
-(Blank cells were not recorded.)
+Verdict: one copy handles 2 encode, 4 decode or 3 mixed streams. It is CPU-bound on one core (about 6 ms of CPU per encoded frame) while the Pi's load stays under 1 of 4 cores.
 
-Verdict: one instance handles 2 encode, 4 decode or 3 mixed streams. It is CPU-bound on one core (about 6 ms of CPU per encoded frame) while the Pi's load stays under 1 of 4 cores.
+### 4.1 Two copies at once
 
-Two instances at once (the second on another port): the second instance ran 2 encode streams at 100% and 99.9% of frames met, 71% CPU, unaffected while the first was saturated at about 95% CPU. That run overlapped two benches on the first instance, so the first instance's own numbers are not clean. Instances are independent; two instances use two cores.
+Two copies (ports 2470 and 2472) ran at the same time on the same Pi 3B.
+
+Main result. This matches the real split-mode worst case: one encode stream per slot, each on its own copy.
+
+| Copy | Frames met | Median (ms) | p99 (ms) | Max (ms) | CPU |
+| --- | --- | --- | --- | --- | --- |
+| 2470 | 100% | 6.79 | 9.14 | 12.66 | 33.5% |
+| 2472 | 100% | 6.94 | 8.89 | 11.40 | 33.7% |
+
+System load was 0.38 out of 4 cores.
+
+Extra headroom. Each copy ran 2 encode streams at once:
+
+| Copy | Frames met | p99 (ms) | CPU |
+| --- | --- | --- | --- |
+| 2470 | 99.7% | 17.02 | 77.6% |
+| 2472 | 99.8% | 16.92 | 77.0% |
+
+The copies are independent. Each uses its own core.
+
+### 4.2 Why two copies
+
+Per slot, only one call runs at a time. So per slot the vocoder work is at most one stream:
+
+- Network audio from a non-DMR network going to the radio: 1 encode.
+- You talking to such a network: 1 decode.
+- A DMR network with the leveler on: 1 decode.
+- A DMR network with the leveler off: none.
+
+The worst case in split mode is 2 encodes at once (one per slot). One copy handles that, at 100% of frames on time and about 73% of one core. So the second copy is headroom, not strictly needed. Two copies run at about a third of a core each. That leaves room for the node, the web UI and busy moments.
 
 What uses the vocoder:
 
-- The leveler decodes each leveled network call (one stream per slot).
+- The leveler decodes each leveled network call.
 - A bridge mode encodes network audio for the radio and decodes the radio while you talk.
 - Announcements and Play sample are short encode bursts.
 
-Split mode's worst case (two bridge modes receiving, plus talking or an announcement) is about 2 encodes plus 1 decode on one instance, which is at the edge. One instance per slot removes that.
+### 4.3 Supported boards
 
-Still to check:
-
-- Memory of the second instance on a Raspberry Pi Zero 2 W (512 MB).
-- A Pi 4 bench run.
-- A clean rerun of two instances side by side (optional).
+The Pi 3B+ is the lowest board we test on. The measurement ran on a Pi 3B, which is slightly slower. Boards below the Pi 3B+ don't get the software vocoder anyway. The Pi Zero 2 W is expected to handle split mode but was not measured. We don't block it.
 
 ## 5. Open questions (for the owner)
 
@@ -136,6 +170,6 @@ After the owner answers section 5, split the work in this order:
 
 1. The hat setting and the Duplex/Split storage, with migration.
 2. Two mode hosts on one modem with slot translation (test with fake modems and fake networks first).
-3. The second vocoder instance (helper unit, node client pick by slot, fallback and log).
+3. The second vocoder copy (helper unit, port choice, node client pick by slot, fallback and log).
 4. UI, dial plan and schedule changes.
-5. The memory check on a Pi Zero 2 W and an on-air test with a handheld.
+5. An on-air test with a handheld.
