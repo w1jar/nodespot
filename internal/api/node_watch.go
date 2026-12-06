@@ -369,6 +369,7 @@ func (s *Server) watchNode(ctx context.Context) {
 // refreshLoop re-reads the status when nodeChanged asked, at most a few
 // times a second.
 func (s *Server) refreshLoop(ctx context.Context) {
+	failed := 0
 	for {
 		select {
 		case <-ctx.Done():
@@ -379,7 +380,15 @@ func (s *Server) refreshLoop(ctx context.Context) {
 		st, err := s.d.Node.Status(cctx)
 		cancel()
 		if err == nil {
+			failed = 0
 			s.adopt(st)
+		} else if failed++; failed <= 3 {
+			// A failed read must not drop the request: with no further
+			// event the cache would keep the status from before the change
+			// (a guided test running, say) until something else happens.
+			// Bounded, so a node that is down is not polled forever (the
+			// subscription's own retry brings the status back then).
+			s.nodeChanged()
 		}
 		select {
 		case <-ctx.Done():

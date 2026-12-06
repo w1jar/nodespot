@@ -27,6 +27,7 @@ Release notes are taken from the section of the tag being released
 - BrandMeister: on a tune (Connect, a favorite, a schedule, Reconnect) the node now reads the profile at once, past the 1 minute cache, and again every 10 seconds until BrandMeister lists the talkgroup (static, dynamic, timed or auto-static), for at most 2 minutes, on a simplex hat, Split and duplex alike. BrandMeister can take a minute to list it. The read also refreshes the Talkgroups card, and the Modes page reads it as soon as the status line changes, so a static shows as soon as it is known instead of at the 5 minute read. An RF key-up still schedules one read about 20 seconds later.
 - A Play sample you stopped no longer goes out after you press Stop.
 - The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
+- The Dashboard status no longer stays out of date when a refresh after a change (such as starting the guided audio test) fails once: the web server now tries the read again, up to 3 times.
 - The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.
 
 ## [1.2.1] - 2026-12-05
