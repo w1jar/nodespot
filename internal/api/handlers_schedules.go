@@ -29,14 +29,15 @@ func (s *Server) initSchedules() {
 // manualSchedules is called after a manual select, connect or disconnect
 // on mode (never by the scheduler's own commands): the engine applies the
 // configured manual action (pause, pause for today, or cancel the running
-// windows). slot is the radio slot the action was on in Split (1 or 2): only
-// that slot's windows are cancelled then. 0 is Duplex, or every slot.
+// windows). slot is the radio slot the action was on in Split (1 or 2): with
+// "cancel" only that slot's windows are cancelled; pause is global. 0 is
+// Duplex, or every slot.
 func (s *Server) manualSchedules(mode string, slot int, reason string) {
 	if s.d.Schedules == nil {
 		return
 	}
 	if slot == 1 || slot == 2 {
-		s.d.Logger.Printf("schedules manual action (cancel TS%d): %s", slot, reason)
+		s.d.Logger.Printf("schedules manual action (%s, TS%d): %s", s.d.Schedules.ManualActionMode(), slot, reason)
 		s.d.Schedules.ManualActionSlot(mode, slot, reason)
 		return
 	}

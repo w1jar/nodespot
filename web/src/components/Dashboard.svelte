@@ -91,7 +91,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
     busy = `re${slot}`;
     try { await api.select(node.active, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(node.active, app.modes)}: connecting to ${t.id} on TS${slot}`); } catch (e) { toastError(e); } finally { busy = ''; }
   }
-  // Split: both slots busy when a favorite of another mode is tapped asks which slot to replace.
+  // Split: a favorite whose mode is not running on a slot always asks which slot to run it on (a mode already on a slot just changes its talkgroup).
   let pickOpen = $state(false), pickFav = $state<Favorite | null>(null), pickOptions = $state<SlotOption[]>([]);
   async function tap(f: Favorite) {
     if (busy) return;
@@ -129,7 +129,9 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   const views = $derived(!hatSplit && node?.active && perSlotActive(modeInfo, node.mode) ? slotViews(modeInfo, node.mode) : []);
   // BrandMeister's statics and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
   const bmWatch = $derived(node?.active === 'bm' && modeInfo?.connection === 'homebrew');
-  $effect(() => { if (bmWatch) return trackBM(); });
+  // Split: BrandMeister on a slot shows its statics on that slot's card too.
+  const bmSplit = $derived(hatSplit && cards.some((c) => c.mode === 'bm' && c.info?.connection === 'homebrew'));
+  $effect(() => { if (bmWatch || bmSplit) return trackBM(); });
   const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
   const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
   const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
@@ -152,6 +154,9 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
   {@const ours = [st?.talker, ...(st?.talkers ?? [])]}
   {@const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting')}
   {@const favs = c.mode ? splitFavorites(app.favorites, c.mode) : []}
+  {@const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew'}
+  {@const bmStatics = bmCard ? [...new Set(modeStatics(c.info, bmShared.st).map((x) => x.tg))].sort((a, b) => a - b) : []}
+  {@const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined}
   {@const choices = pickerModes(app.modes, settings.hiddenModes, c.mode ? [c.mode] : [])}
   <div class="card space-y-1 px-3 py-2 {st?.talker ? (st.talker.via === 'rf' ? 'talk-live talk-local' : 'talk-live') : ''}" data-testid="slot-card" data-slot={c.slot} data-live={st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined}>
     <div class="flex items-baseline gap-2">
@@ -165,8 +170,12 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
     </div>
     {#if c.mode}
       <div class="flex items-center gap-2">
-        <div class="min-w-0 flex-1 truncate text-sm {st?.target ? 'font-mono' : 'text-muted'}" data-testid="slot-card-target">{st?.target ? targetText(st.target) : 'No target'}</div>
-        {#if linked}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label="Disconnect {tsName(c.slot)}" onclick={() => unlinkSlot(c.slot)}><Unplug size={12} aria-hidden="true" />Disconnect</button>{/if}
+        {#if bmLine && bmLine.kind !== 'idle'}
+          <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="slot-card-target">{bmLine.text}{#if bmLine.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
+        {:else}
+          <div class="min-w-0 flex-1 truncate text-sm {st?.target ? 'font-mono' : 'text-muted'}" data-testid="slot-card-target">{st?.target ? targetText(st.target) : 'No target'}</div>
+        {/if}
+        {#if linked && (!bmLine || bmLine.disconnect)}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!busy} data-testid="slot-unlink" aria-label="Disconnect {tsName(c.slot)}" onclick={() => unlinkSlot(c.slot)}><Unplug size={12} aria-hidden="true" />{bmLine?.disconnect ?? 'Disconnect'}</button>{/if}
       </div>
       <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="slot-talker" aria-live="polite">
         <Mic size={14} class="shrink-0 {st?.talker ? (st.talker.via === 'rf' ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
@@ -231,8 +240,8 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
       </section>
     {/if}
 
-    <section class="grid grid-cols-1 gap-2 md:grid-cols-2" aria-label="Status">
-      <div class="card space-y-2 px-3 py-2" data-testid="station-card">
+    <section class="grid grid-cols-1 gap-2 {hatSplit ? '' : 'md:grid-cols-2'}" aria-label="Status">
+      <div class="card px-3 py-2 {hatSplit ? 'flex flex-wrap items-center gap-x-4 gap-y-1' : 'space-y-2'}" data-testid="station-card">
         <div class="flex items-baseline gap-2">
           <span class="inline-flex items-center gap-1 text-base font-semibold"><RadioTower size={14} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
           <span class="text-xs text-muted" data-testid="radio-kind">{node.radio.kind === 'mmdvm' ? `MMDVM hat · ${node.radio.modem ?? 'not found'}` : node.radio.present ? 'Radio' : 'No radio'}</span>
@@ -243,7 +252,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
           <span class="badge" data-testid="id-state" title="Station ID. The licensee is responsible for IDing.">ID {idText}</span>
         </div>
         {#if lv}
-          <dl class="grid grid-cols-[auto_1fr_auto_1fr] gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
+          <dl class="grid {hatSplit ? 'grid-cols-[auto_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_1fr]'} gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
             <dt class="text-muted">RX level</dt><dd class="tabular-nums">{db(lv.Rx)}</dd>
             <dt class="text-muted">TX level</dt><dd class="tabular-nums">{db(lv.Tx)}</dd>
           </dl>
@@ -252,7 +261,9 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
 
       <VocoderBanner />
       {#if hatSplit}
-        {#each cards as c (c.slot)}{@render splitCard(c)}{/each}
+        <div class="grid grid-cols-1 gap-2 md:grid-cols-2" data-testid="slot-cards">
+          {#each cards as c (c.slot)}{@render splitCard(c)}{/each}
+        </div>
       {:else}
       <div class="card space-y-1 px-3 py-2 {live === 'local' ? 'talk-live talk-local' : live ? 'talk-live' : ''}" data-testid="mode-card" data-live={live}>
         <div class="flex items-baseline gap-2">

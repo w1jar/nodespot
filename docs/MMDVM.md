@@ -586,8 +586,9 @@ Split runs one mode per timeslot on a duplex DMR hat. The design and the owner's
 - **Slot translation.** The network side is always slot 2. The rf link translates between the radio slot and network slot 2, in both directions. There are no rewrite rules.
 - **Control socket.** `select`, `connect` and `disconnect` take an optional `slot` (1 or 2, Split only; `node.Client.SelectSlot` and `ConnectSlot`).
 - **Status.** `Status.split` is true in Split. `Status.slots` is `[{slot, active, since, mode}, ...]` for slots 1 and 2. The legacy `active`, `since` and `mode` mirror TS2. `ModeInfo.onSlot` is 1 or 2 in Split and 0 otherwise. `NowCalling.calls` holds one call per slot; the call's `mode` is the network tag. `Talker.Slot` is the radio slot.
-- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2 or the shared copy. A dial plan code for a mode that is on the other slot is refused and logged, with no voice reply.
-- **Schedules.** A window's slot is the radio slot, and 0 counts as TS2. Two windows on different slots do not conflict when their modes differ (`ConflictsSplit`); the same mode on both clashes. A manual action cancels only the windows of its slot (`ManualActionSlot`) and does not pause all schedules.
+- **Dial plan.** A mode code dialed on a slot always wins: a mode that runs on the other slot moves to the dialed slot (it is stopped on the other slot, which goes idle, then started on the dialed one), and the dialed slot gets the normal confirmation.
+- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2 or the shared copy. 
+- **Schedules.** A window's slot is the radio slot, and 0 counts as TS2. Two windows on different slots do not conflict when their modes differ (`ConflictsSplit`); the same mode on both clashes. A manual action follows the configured setting as in Duplex: "pause" and "pause today" are global; only "cancel" is limited to the windows of the slot that changed (`ManualActionSlot`).
 - **Switching.** Turning Split on or off disconnects every mode. The confirm dialog appears at Save.
 
 ### The second vocoder copy

@@ -71,7 +71,7 @@ Setup and networks:
 
 Dial plan, announcements, API and schedules:
 
-- **Dial plan.** A mode code changes only the slot it was dialed on. Allowed IDs are shared by both slots. Unlink and talk-through talkgroups: one value each, acting per slot.
+- **Dial plan.** A mode code changes only the slot it was dialed on; a mode that runs on the other slot moves to the dialed slot. Allowed IDs are shared by both slots. Unlink and talk-through talkgroups: one value each, acting per slot.
 - **Announcements.** On the caller's slot. A schedule switch is announced on the slot it changes.
 - **API.** `slot` in `/api/select` and `/api/connect` has one meaning: the radio slot. In Duplex it picks the talkgroup slot. In Split it picks the slot and therefore its mode. No API change.
 - **Schedules.** A window names a slot. Old windows saved without a slot keep working in Duplex. In Split they apply to TS2. The user can edit them.
@@ -87,10 +87,9 @@ Dashboard, Modes page and favorites (good for now, to refine when building):
   - Adding or editing a favorite on a split card doesn't show the slot field.
   - No storage, API or backup change.
 - Tapping a favorite whose mode isn't running:
-  1. The mode is already on a slot: connect there.
-  2. A slot is empty: use it, no question.
-  3. Both slots are busy with other modes: ask once with a small picker, for example "Run YSF on: TS1 (now BrandMeister) / TS2 (now NXDN) / Cancel". Picking replaces that slot's mode. The other slot keeps running.
-  4. A slot with a call in progress is labeled so in the picker but can still be picked.
+  1. The mode is already on a slot: connect there, no question (that only changes its talkgroup).
+  2. Otherwise always ask, with a small picker, for example "Run YSF on: TS1 (now BrandMeister) / TS2 (empty) / Cancel". Picking replaces that slot's mode. The other slot keeps running.
+  3. A slot with a call in progress is labeled so in the picker but can still be picked.
 - Only the UI asks. Dial plan mode codes and schedule windows already name their slot.
 - Favorites of modes not running stay where they are today (Modes page) and follow the tap rules.
 
@@ -210,7 +209,8 @@ Section 5 can be settled during the build. Split the work in this order:
 
 - Step-mode audio is off in Split.
 - Whole-hat tools (audio tune, hat out-tune, Play sample, test tone) stay on TS2 or the shared vocoder copy.
-- A dial plan code for a mode that is on the other slot is refused: it is logged and there is no voice reply.
-- In Split a manual action cancels only that slot's schedule windows, instead of pausing all schedules.
-- With both slots empty, a favorite goes to TS2.
+- A dial plan code for a mode that is running on the other slot moves it: the mode stops on the other slot (which goes idle) and starts on the dialed slot, with the normal confirmation.
+- Favorites always ask which slot (picker lines "TS1 (empty)" or "TS1 (now <Mode>)") unless the favorite's mode is already running on a slot, where it only changes the talkgroup. Connect and Make active on the Modes page follow the same rule.
+- In Split a manual action follows the configured setting as in Duplex. "Pause" and "pause today" are global and pause every schedule. Only "cancel" is limited to the windows of the slot that changed.
 - The Duplex/Split confirm appears at Save.
+- The Dashboard in Split has the radio card as a compact strip on top and the TS1 and TS2 cards side by side below it (stacked on narrow screens). A card whose slot runs BrandMeister shows its static talkgroups and the drop button, as the Duplex card does.

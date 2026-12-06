@@ -400,12 +400,12 @@ Switching disconnects every mode, so Save asks you to confirm. Then pick the mod
 
 In Split:
 
-- The **Dashboard** shows two cards, one for each timeslot.
+- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and a Disconnect button, as in Duplex.
 - Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
-- A favorite goes to the timeslot its mode is on. When both timeslots are busy, it asks which one to use.
+- A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Make active** on the Modes page ask the same way.
 - **Last heard** shows the network of each call.
-- A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect cancels only the schedule windows of its own timeslot.
-- A dial plan mode code changes only the timeslot you dialed it on.
+- A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect does what **Manual action** says in Schedules, as in Duplex: pausing is global, and **Cancel** cancels only the windows of its own timeslot.
+- A dial plan mode code changes only the timeslot you dialed it on. If that mode is already running on the other timeslot, it moves to the one you dialed and the other goes idle.
 
 No screenshots were added for this section yet.
 

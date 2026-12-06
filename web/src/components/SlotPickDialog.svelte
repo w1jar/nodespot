@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Split, both slots busy: which slot gets the mode that was tapped. Picking replaces that slot's mode; the other slot keeps running.
+  // Split: which slot gets the mode that was tapped (a mode not running on a slot). Picking replaces that slot's mode; the other slot keeps running.
   import { app } from '../lib/store.svelte';
   import { slotOptionText, slotPickTitle, type SlotOption, type SlotNumber } from '../lib/hatsplit';
   import { modeTitle } from '../lib/modes';

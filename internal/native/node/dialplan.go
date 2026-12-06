@@ -106,7 +106,8 @@ func (e *Engine) modeSwitchRequest(h network.CallHeader) bool {
 
 // switchFromRadio makes mode name the active mode as "Make active" does
 // (Select with no target: the mode reconnects to the target it remembers,
-// unless it was disconnected on purpose), then tells the radio by a short
+// unless it was disconnected on purpose; in Split a mode that runs on the
+// other slot is moved to the caller's slot), then tells the radio by a short
 // private call from the code to the caller. A mode that is already active is
 // left as it is and only confirmed.
 func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
@@ -121,7 +122,17 @@ func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 	}
 	var err error
 	if cur != name {
-		err = e.selectOnLocked(e.ctx, on, name, nil, true)
+		// In Split a mode code on a slot always wins: a mode that runs on the
+		// other slot is moved, so that slot goes idle.
+		e.mu.Lock()
+		other := e.hostSlotLocked(name)
+		e.mu.Unlock()
+		if on != 0 && other != 0 && other != on {
+			err = e.selectOnLocked(e.ctx, other, "", nil, true)
+		}
+		if err == nil {
+			err = e.selectOnLocked(e.ctx, on, name, nil, true)
+		}
 	}
 	e.opMu.Unlock()
 	if errors.Is(err, ErrOtherSlot) {

@@ -35,10 +35,19 @@ test('slotChoice rule 1: a mode already on a slot goes there', () => {
   assert.deepEqual(slotChoice(st('bm', 'ysf'), 'bm'), { kind: 'slot', slot: 1 });
   assert.deepEqual(slotChoice(st('bm', 'ysf'), 'ysf'), { kind: 'slot', slot: 2 });
 });
-test('slotChoice rule 2: an empty slot is used, no question', () => {
-  assert.deepEqual(slotChoice(st('bm'), 'ysf'), { kind: 'slot', slot: 2 });
-  assert.deepEqual(slotChoice(st(undefined, 'bm'), 'ysf'), { kind: 'slot', slot: 1 });
-  assert.deepEqual(slotChoice(st(), 'ysf'), { kind: 'slot', slot: 2 }); // both empty: TS2, the default
+test('slotChoice rule 2: a mode that is not running always asks, empty slots included', () => {
+  const c = slotChoice(st('bm'), 'ysf');
+  assert.equal(c.kind, 'ask');
+  if (c.kind !== 'ask') return;
+  assert.deepEqual(c.options.map((o) => slotOptionText(o, title)), ['TS1 (now BrandMeister)', 'TS2 (empty)']);
+  const e = slotChoice(st(), 'ysf');
+  assert.equal(e.kind, 'ask');
+  if (e.kind !== 'ask') return;
+  assert.deepEqual(e.options.map((o) => slotOptionText(o, title)), ['TS1 (empty)', 'TS2 (empty)']);
+  const one = slotChoice(st(undefined, 'bm'), 'ysf');
+  assert.equal(one.kind, 'ask');
+  if (one.kind !== 'ask') return;
+  assert.deepEqual(one.options.map((o) => slotOptionText(o, title)), ['TS1 (empty)', 'TS2 (now BrandMeister)']);
 });
 test('slotChoice rule 3: both busy asks, listing what runs now', () => {
   const c = slotChoice(st('bm', 'nxdn'), 'ysf');

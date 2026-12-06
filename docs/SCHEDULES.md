@@ -172,4 +172,4 @@ Handlers call `Engine.ManualAction(node, reason)`; the scheduler's own commands 
 
 ## Split timeslots
 
-On a duplex DMR hat with Timeslots set to Split (Settings > Radio), each timeslot runs its own mode, and a schedule's `slot` is the radio timeslot (1 or 2). A schedule with no slot, such as one saved by an earlier version, uses TS2. A mode cannot run on both timeslots, so two windows on different slots do not conflict when their modes differ, and the same mode on both slots clashes. A manual action cancels only the windows of its own timeslot; it does not pause all schedules.
+On a duplex DMR hat with Timeslots set to Split (Settings > Radio), each timeslot runs its own mode, and a schedule's `slot` is the radio timeslot (1 or 2). A schedule with no slot, such as one saved by an earlier version, uses TS2. A mode cannot run on both timeslots, so two windows on different slots do not conflict when their modes differ, and the same mode on both slots clashes. A manual action follows the configured manual action as in Duplex: `pause` and `pause_today` are global and pause every schedule; only `cancel` is limited to the windows of the timeslot that changed.

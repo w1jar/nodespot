@@ -3,15 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.2.2] - 2026-12-06
+## [1.3.0] - 2026-12-06
 
 ### Added
 - Split timeslots. On a duplex DMR hat, Settings > Radio has a **Timeslots** choice, **Duplex** or **Split**. In Split each timeslot runs its own mode, and each network sees a simplex hotspot. Switching disconnects every mode.
-  - The Dashboard shows two cards, one per timeslot.
-  - A favorite goes to the timeslot its mode is on. When both timeslots are busy, it asks which one to use.
+  - The Dashboard shows the radio as a compact strip on top and a card per timeslot below it. A card running BrandMeister shows its static talkgroups.
+  - A favorite goes to the timeslot its mode is on. Otherwise it always asks which timeslot to use ("TS1 (empty)", "TS2 (now BrandMeister)"). Connect and Make active on the Modes page ask the same way.
   - Last heard shows the network of each call.
-  - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action cancels only the schedule windows of its own timeslot.
-  - A dial plan mode code changes only the timeslot it was dialed on.
+  - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action follows your Manual action setting as in Duplex: pause is global, and only cancel is limited to the windows of its own timeslot.
+  - A dial plan mode code changes only the timeslot it was dialed on. A mode already running on the other timeslot moves to it.
   - A configuration saved in Split can't be loaded by older versions.
 
 ### Fixed

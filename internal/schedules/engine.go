@@ -357,15 +357,25 @@ func (e *Engine) ManualAction(net, reason string) {
 }
 
 // ManualActionSlot is ManualAction for a manual action on one radio slot of a
-// node in Split (1 or 2): only the windows of that slot (a window with no
-// slot is TS2's) are cancelled, so the other slot's schedules go on. The
-// pause switch is global and is not used here. With slot 0 it is ManualAction.
+// node in Split (1 or 2). It follows the configured manual action as in
+// Duplex: "pause" and "pause today" are global (they pause every schedule);
+// only "cancel" is limited to the windows of that slot (a window with no slot
+// is TS2's), so the other slot's schedules go on. With slot 0 it is
+// ManualAction.
 func (e *Engine) ManualActionSlot(net string, slot int, reason string) {
 	if slot != 1 && slot != 2 {
 		e.ManualAction(net, reason)
 		return
 	}
-	e.manualAction(net, slot, reason, ManualCancel)
+	e.mu.Lock()
+	e.init()
+	mode := e.manual
+	e.mu.Unlock()
+	if mode != ManualCancel {
+		slot = 0
+		net = ""
+	}
+	e.manualAction(net, slot, reason, mode)
 }
 
 func (e *Engine) manualAction(net string, slot int, reason, mode string) {

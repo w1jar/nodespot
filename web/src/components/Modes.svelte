@@ -146,7 +146,7 @@
   function pickEcho(e: EchoStation) { pickedName = e.location || ''; }
   /** A warning toast when an AMBE mode was just selected and the vocoder is missing or installing. */
   function noVoiceWarning() { if (needsVocoder(info, voc, preset)) toast('Connected, but no voice until the AMBE vocoder is installed.', 'info', 7000); }
-  // Split: a mode not running goes on a slot by the favorites rules (its own slot, an empty one, else ask which to replace).
+  // Split: a mode not running always asks which slot to run on; one already on a slot goes there.
   let pickOpen = $state(false), pickOptions = $state<SlotOption[]>([]), pickThen = $state<((n: SlotNumber) => unknown) | null>(null);
   function inSlot(then: (n: SlotNumber) => unknown) {
     const ch = slotChoice(app.node, sel, app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []));

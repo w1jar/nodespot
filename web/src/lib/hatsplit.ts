@@ -45,20 +45,17 @@ export interface SlotOption { slot: SlotNumber; /** The mode running there now. 
 export type SlotChoice = { kind: 'slot'; slot: SlotNumber } | { kind: 'ask'; options: SlotOption[] };
 
 /**
- * Where a mode goes when it is picked in Split without a slot (a favorite, Make active). The owner's rules, in order:
- * the mode is already on a slot, so that slot; a slot is empty, so it (TS2 when both are); both are busy, so ask.
- * The stored slot of a favorite plays no part.
+ * Where a mode goes when it is picked in Split without a slot (a favorite, Connect or Make active). The mode is already on a slot, so that slot
+ * (that is only a change of its talkgroup); otherwise always ask, whether the slots are empty or busy. The stored slot of a favorite plays no part.
  */
 export function slotChoice(st: SplitStatus, mode: string, calls: Pick<NowCall, 'kind' | 'slot' | 'active'>[] = []): SlotChoice {
   const on = hostSlot(st, mode);
   if (on) return { kind: 'slot', slot: on };
-  if (!modeOnSlot(st, 2)) return { kind: 'slot', slot: 2 };
-  if (!modeOnSlot(st, 1)) return { kind: 'slot', slot: 1 };
   return { kind: 'ask', options: ([1, 2] as const).map((slot) => ({ slot, now: modeOnSlot(st, slot), busy: callInProgress(st, slot, calls) })) };
 }
 
-/** A picker line: "TS1 (now BrandMeister)", with "(call in progress)" after it while a call runs on that slot. */
-export const slotOptionText = (o: SlotOption, title: (mode: string) => string): string => `${tsName(o.slot)} (now ${title(o.now)})${o.busy ? ' (call in progress)' : ''}`;
+/** A picker line: "TS1 (empty)" or "TS1 (now BrandMeister)", with "(call in progress)" after it while a call runs on that slot. */
+export const slotOptionText = (o: SlotOption, title: (mode: string) => string): string => `${tsName(o.slot)} (${o.now ? `now ${title(o.now)}` : 'empty'})${o.busy ? ' (call in progress)' : ''}`;
 
 /** The title of the picker. */
 export const slotPickTitle = (modeTitle: string): string => `Run ${modeTitle} on`;

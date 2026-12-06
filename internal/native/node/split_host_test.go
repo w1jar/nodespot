@@ -172,8 +172,8 @@ func TestSplitCallerSlot(t *testing.T) {
 	}
 }
 
-// A mode code dialed on a slot switches that slot; the mode on the other
-// slot is refused.
+// A mode code dialed on a slot always wins: a mode on the other slot moves to
+// the dialed slot and the other slot goes idle.
 func TestSplitDialSwitch(t *testing.T) {
 	e, _, _ := splitEngine(t, nil)
 	if err := e.SelectSlot(context.Background(), 2, mode.BM, nil); err != nil {
@@ -183,8 +183,8 @@ func TestSplitDialSwitch(t *testing.T) {
 	if st := e.Status(); st.Slots[0].Active != mode.TGIF || st.Active != mode.BM {
 		t.Fatalf("status %+v", st)
 	}
-	e.switchFromRadio(mode.BM, 1, 9, 1234567) // on TS2: refused
-	if st := e.Status(); st.Slots[0].Active != mode.TGIF || st.Active != mode.BM {
+	e.switchFromRadio(mode.BM, 1, 9, 1234567) // BM is on TS2: it moves to TS1
+	if st := e.Status(); st.Slots[0].Active != mode.BM || st.Slots[1].Active != "" || st.Active != "" {
 		t.Fatalf("status %+v", st)
 	}
 }
