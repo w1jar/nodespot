@@ -93,10 +93,6 @@ Dashboard, Modes page and favorites (good for now, to refine when building):
 - Only the UI asks. Dial plan mode codes and schedule windows already name their slot.
 - Favorites of modes not running stay where they are today (Modes page) and follow the tap rules.
 
-### 2.6 Later, not built now
-
-Every current DMR network takes a duplex login. A future network that doesn't could only run in Split, on one slot. That is a per-network "simplex only" case.
-
 ## 3. Rejected, with reasons
 
 These stay rejected unless there is a new idea.
@@ -191,9 +187,8 @@ The Pi 3B+ is the lowest board we test on. The measurement ran on a Pi 3B, which
 
 ## 5. Still open
 
-1. **Simplex-only DMR network.** The per-network "simplex only" case from 2.6. Decide when such a network exists.
-2. **BrandMeister logic.** Confirm while building that the existing simplex logic (statics, expiry checks, profile reads) works for the slot running BrandMeister.
-3. **Split cards and favorites UI.** The design in 2.5 is good for now. Refine it when building.
+1. **BrandMeister logic.** Confirm while building that the existing simplex logic (statics, expiry checks, profile reads) works for the slot running BrandMeister.
+2. **Split cards and favorites UI.** The design in 2.5 is good for now. Refine it when building.
 
 ## 6. Next steps
 
