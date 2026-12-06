@@ -295,6 +295,7 @@ func (e *Engine) Start(ctx context.Context) error {
 func (e *Engine) Close() error {
 	e.dropPTT()
 	e.opMu.Lock()
+	e.bmDropHostsOnStop()
 	e.mu.Lock()
 	all := make([]*instance, 0, len(e.modes))
 	for _, in := range e.modes {
@@ -675,6 +676,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	}
 
 	if old != nil && old != in {
+		e.bmDropOnStop(ctx, old)
 		e.stopMode(old)
 		e.heard.end(old.name, e.now())
 	}

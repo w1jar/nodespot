@@ -2,7 +2,6 @@ package node
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 
@@ -16,12 +15,21 @@ var essidModes = []string{mode.BM, mode.TGIF, mode.DMR}
 
 // migrateESSID moves the per-mode ESSIDs of older configs (and a saved
 // Hotspot ID, DMR ID * 100 + NN) into the station ESSID. BrandMeister's
-// ESSID wins, else the first of TGIF and DMR+ that has one. While the hat's
-// Timeslots is Duplex the value becomes the Duplex ESSID and the station ESSID
-// stays empty. A station ESSID that is set already is kept. The per-mode
-// keys are removed, so a second call changes nothing. Called by Normalize,
-// so a load, a restore and a backup all migrate.
+// ESSID wins, else the first of TGIF and DMR+ that has one. A station ESSID
+// that is set already is kept. The per-mode keys are removed, so a second
+// call changes nothing. It also folds in the Duplex ESSID that dev builds
+// saved: it becomes the station ESSID when that is empty, else it is
+// dropped. Called by Normalize, so a load, a restore and a backup all migrate.
 func (c *Config) migrateESSID() {
+	if d := c.Station.ESSIDDuplexLegacy; d != "" {
+		c.Station.ESSIDDuplexLegacy = ""
+		if c.Station.ESSID == "" {
+			c.Station.ESSID = d
+			slog.Info("ESSID: the saved Duplex ESSID is now the station ESSID", "essid", d)
+		} else if d != c.Station.ESSID {
+			slog.Warn("ESSID: dropping the saved Duplex ESSID; every mode uses the one station ESSID (Settings > Station)", "essid", c.Station.ESSID, "dropped", d)
+		}
+	}
 	type found struct{ mode, essid string }
 	var all []found
 	changed := false
@@ -58,62 +66,19 @@ func (c *Config) migrateESSID() {
 		}
 	}
 	if len(distinct) > 1 {
-		slog.Warn("ESSID: the DMR modes had different ESSIDs; every mode now uses one station ESSID (Settings > Radio)", "chosen", chosen, "from", from)
+		slog.Warn("ESSID: the DMR modes had different ESSIDs; every mode now uses one station ESSID (Settings > Station)", "chosen", chosen, "from", from)
 	}
-	if chosen == "" || c.Station.ESSID != "" || c.Station.ESSIDDuplex != "" {
-		return
-	}
-	if c.Station.Radio.duplexSet() {
-		c.Station.ESSIDDuplex = chosen
-		slog.Info("ESSID: the saved ESSID is now the station's ESSID (Duplex), as the hat's Timeslots is Duplex", "essid", chosen)
+	if chosen == "" || c.Station.ESSID != "" {
 		return
 	}
 	c.Station.ESSID = chosen
 	slog.Info("ESSID: the saved ESSID is now the station ESSID", "essid", chosen)
 }
 
-// duplexFor reports whether the hat's Timeslots is Duplex on this node: the
-// MMDVM settings say Duplex on a DMR hat and the RF endpoint has both slots.
-// It takes no lock.
-func (e *Engine) duplexFor(c *Config) bool {
-	return c != nil && c.Station.Radio.duplexSet() && e.o.RF != nil && len(e.o.RF.Slots()) == 2 && e.dmrHat()
-}
-
-// essidFor is the station ESSID the DMR networks log in with under c: the
-// Duplex one while Timeslots is Duplex, else the plain one (Simplex, Split,
-// a simplex-only hat, another hat mode or no hat).
+// essidFor is the station ESSID the DMR networks log in with under c, for
+// every Timeslots choice.
 func (e *Engine) essidFor(c *Config) string {
-	if e.duplexFor(c) {
-		return c.Station.ESSIDDuplex
-	}
 	return c.Station.ESSID
-}
-
-// errDuplexESSID is the refusal to save Duplex with the same ESSID as
-// Simplex and Split.
-var errDuplexESSID = errors.New("Use different ESSIDs for Duplex and Simplex/Split: the network sees them as different hotspots, and mixing them on one ID gives unpredictable results")
-
-// checkESSIDs refuses a save that leaves the hat on Duplex with the same
-// ESSID (empty counts as a value) for Duplex and for Simplex/Split, when the
-// save moves a hat to Duplex or changes either ESSID. It lets through a
-// station already saved that way when it saves its other settings, and a
-// radio that was no MMDVM hat before: nothing was ever logged in with the
-// other ID.
-func checkESSIDs(old, st Station) error {
-	if !st.Radio.duplexSet() || st.ESSID != st.ESSIDDuplex {
-		return nil
-	}
-	if !old.Radio.isMMDVM() || old.Radio.duplexSet() && old.ESSID == st.ESSID && old.ESSIDDuplex == st.ESSIDDuplex {
-		return nil
-	}
-	return fmt.Errorf("%w (both are %s)", errDuplexESSID, essidText(st.ESSID))
-}
-
-func essidText(v string) string {
-	if v == "" {
-		return "empty, the plain DMR ID"
-	}
-	return v
 }
 
 // ErrSameNetwork is returned when a mode would log in to a DMR network

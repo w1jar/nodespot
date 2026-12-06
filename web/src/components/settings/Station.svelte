@@ -25,7 +25,7 @@
   {#if st}
     <form class="space-y-3" onsubmit={save}>
       <StationFields bind:st radio={false} idToggle={false} idPrefix="stn" />
-      <DigitalIdFields bind:st idPrefix="stn" />
+      <DigitalIdFields bind:st idPrefix="stn" essid />
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
       <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>

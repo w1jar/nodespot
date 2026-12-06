@@ -44,8 +44,8 @@ func TestMigrateESSIDPicksBrandMeister(t *testing.T) {
 	logs := captureLog(t)
 	c := &Config{Version: ConfigVersion, Modes: legacyModes(map[string]string{mode.BM: "3", mode.TGIF: "5", mode.DMR: "7"})}
 	c.Normalize()
-	if c.Station.ESSID != "03" || c.Station.ESSIDDuplex != "" {
-		t.Errorf("station ESSID %q, Duplex %q", c.Station.ESSID, c.Station.ESSIDDuplex)
+	if c.Station.ESSID != "03" {
+		t.Errorf("station ESSID %q", c.Station.ESSID)
 	}
 	for n, s := range c.Modes {
 		if _, has := s.Values["essid"]; has {
@@ -86,24 +86,63 @@ func TestMigrateESSIDSameEverywhereLogsNothingAboutDifferences(t *testing.T) {
 	}
 }
 
-// A hat whose Timeslots is Duplex takes the ESSID as its Duplex one.
-func TestMigrateESSIDDuplexHat(t *testing.T) {
-	for name, tc := range map[string]struct {
-		radio  RadioConfig
-		simp   string
-		duplex string
-	}{
-		"duplex hat":      {hatConfig(&MMDVMConfig{}), "", "03"},
-		"simplex setting": {hatConfig(&MMDVMConfig{Duplex: off()}), "03", ""},
-		"split":           {hatConfig(&MMDVMConfig{Split: true}), "03", ""},
-		"no hat":          {RadioConfig{Preset: "sa818"}, "03", ""},
+// The hat's Timeslots does not matter: the ESSID is always the station ESSID.
+func TestMigrateESSIDIgnoresTimeslots(t *testing.T) {
+	for name, radio := range map[string]RadioConfig{
+		"duplex hat":      hatConfig(&MMDVMConfig{}),
+		"simplex setting": hatConfig(&MMDVMConfig{Duplex: off()}),
+		"split":           hatConfig(&MMDVMConfig{Split: true}),
+		"no hat":          {Preset: "sa818"},
 	} {
 		c := &Config{Version: ConfigVersion, Modes: legacyModes(map[string]string{mode.BM: "3"})}
-		c.Station.Radio = tc.radio
+		c.Station.Radio = radio
 		c.Normalize()
-		if c.Station.ESSID != tc.simp || c.Station.ESSIDDuplex != tc.duplex {
-			t.Errorf("%s: ESSID %q Duplex %q, want %q %q", name, c.Station.ESSID, c.Station.ESSIDDuplex, tc.simp, tc.duplex)
+		if c.Station.ESSID != "03" {
+			t.Errorf("%s: ESSID %q, want 03", name, c.Station.ESSID)
 		}
+	}
+}
+
+// A config saved by a dev build with a Duplex ESSID still loads: it becomes the station ESSID when that is empty,
+// else it is dropped (and logged); it is never written back.
+func TestMigrateESSIDDevBuildDuplex(t *testing.T) {
+	logs := captureLog(t)
+	c := &Config{Version: ConfigVersion}
+	c.Station.ESSIDDuplexLegacy = "4"
+	c.Normalize()
+	if c.Station.ESSID != "04" || c.Station.ESSIDDuplexLegacy != "" {
+		t.Errorf("ESSID %q legacy %q", c.Station.ESSID, c.Station.ESSIDDuplexLegacy)
+	}
+	logs.Reset()
+	c = &Config{Version: ConfigVersion}
+	c.Station.ESSID, c.Station.ESSIDDuplexLegacy = "02", "04"
+	c.Normalize()
+	if c.Station.ESSID != "02" || c.Station.ESSIDDuplexLegacy != "" || !strings.Contains(logs.String(), "dropping the saved Duplex ESSID") {
+		t.Errorf("ESSID %q legacy %q log %s", c.Station.ESSID, c.Station.ESSIDDuplexLegacy, logs)
+	}
+	logs.Reset()
+	c.Normalize()
+	if logs.Len() != 0 {
+		t.Errorf("a second pass logged %s", logs)
+	}
+	// Through the loader (DisallowUnknownFields): the key is accepted and not written back.
+	path := filepath.Join(t.TempDir(), "node.json")
+	raw := `{"version":1,"station":{"callsign":"N0CALL","essidDuplex":"05","radio":{},"id":{},"advanced":{}}}`
+	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Station.ESSID != "05" {
+		t.Errorf("ESSID %q", c.Station.ESSID)
+	}
+	if err := SaveConfig(path, c); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), "essidDuplex") {
+		t.Errorf("the legacy key is written:\n%s", b)
 	}
 }
 
@@ -154,18 +193,18 @@ func TestLoadConfigMigratesESSID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Station.ESSIDDuplex != "01" || c.Station.ESSID != "" {
-		t.Errorf("ESSID %q Duplex %q", c.Station.ESSID, c.Station.ESSIDDuplex)
+	if c.Station.ESSID != "01" {
+		t.Errorf("ESSID %q", c.Station.ESSID)
 	}
 	if err := SaveConfig(path, c); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(path)
-	if strings.Contains(string(b), `"essid":`) && strings.Contains(string(b), `"values"`) && strings.Count(string(b), `"essid"`) != 0 {
+	if strings.Count(string(b), `"essid"`) != 1 { // the station's only
 		t.Errorf("the per-mode ESSID is still written:\n%s", b)
 	}
-	if !strings.Contains(string(b), `"essidDuplex": "01"`) {
-		t.Errorf("the Duplex ESSID is not written:\n%s", b)
+	if !strings.Contains(string(b), `"essid": "01"`) {
+		t.Errorf("the station ESSID is not written:\n%s", b)
 	}
 	c2, err := LoadConfig(path)
 	if err != nil {
@@ -180,24 +219,18 @@ func TestLoadConfigMigratesESSID(t *testing.T) {
 
 func TestESSIDValidation(t *testing.T) {
 	for _, v := range []string{"", "1", "01", "99"} {
-		c := &Config{Version: ConfigVersion, Station: Station{ESSID: v, ESSIDDuplex: v}}
+		c := &Config{Version: ConfigVersion, Station: Station{ESSID: v}}
 		c.Normalize()
 		if err := c.Validate(); err != nil {
 			t.Errorf("ESSID %q refused: %v", v, err)
 		}
 	}
 	for _, v := range []string{"0", "00", "100", "abc", "1.5"} {
-		for _, dup := range []bool{false, true} {
-			c := &Config{Version: ConfigVersion}
-			if dup {
-				c.Station.ESSIDDuplex = v
-			} else {
-				c.Station.ESSID = v
-			}
-			c.Normalize()
-			if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "ESSID") {
-				t.Errorf("ESSID %q (duplex %v) accepted: %v", v, dup, err)
-			}
+		c := &Config{Version: ConfigVersion}
+		c.Station.ESSID = v
+		c.Normalize()
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "ESSID") {
+			t.Errorf("ESSID %q accepted: %v", v, err)
 		}
 	}
 	c := &Config{Version: ConfigVersion, Station: Station{ESSID: "7"}}
@@ -207,101 +240,54 @@ func TestESSIDValidation(t *testing.T) {
 	}
 }
 
-// SaveStation refuses Duplex with the same ESSID for both (empty counts), and takes different ones.
-func TestSaveStationDuplexESSIDsMustDiffer(t *testing.T) {
+// Duplex needs no ESSID of its own: the same one saves in every Timeslots.
+func TestSaveStationDuplexKeepsOneESSID(t *testing.T) {
 	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{Split: true}, nil, reloadDMR)
 	st := e.Config().Station
-	toDuplex := func(s Station) Station {
-		m := *s.Radio.MMDVM
-		m.Split = false
-		s.Radio.MMDVM = &m
-		return s
+	m := *st.Radio.MMDVM
+	m.Split = false
+	st.Radio.MMDVM = &m
+	if err := e.SaveStation(st); err != nil {
+		t.Fatalf("Duplex with an empty ESSID: %v", err)
 	}
-	// Split -> Duplex with both empty: refused, and nothing changed.
-	err := e.SaveStation(toDuplex(st))
-	if err == nil || !strings.Contains(err.Error(), "Use different ESSIDs for Duplex and Simplex/Split") {
-		t.Fatalf("both empty: %v", err)
-	}
-	if !e.Config().Station.Radio.MMDVM.Split {
-		t.Error("the refused save changed the config")
-	}
-	// Equal values are refused too, and different ones saved (empty is a value).
-	eq := toDuplex(st)
-	eq.ESSID, eq.ESSIDDuplex = "03", "03"
-	if err := e.SaveStation(eq); err == nil {
-		t.Error("equal ESSIDs saved")
-	}
-	ok := toDuplex(st)
-	ok.ESSIDDuplex = "03"
-	if err := e.SaveStation(ok); err != nil {
-		t.Fatalf("different ESSIDs: %v", err)
-	}
-	// Changing one of them to the other's value is refused; unrelated saves of a good state are not.
 	st = e.Config().Station
 	st.ESSID = "03"
-	if err := e.SaveStation(st); err == nil {
-		t.Error("making them equal saved")
-	}
-	st = e.Config().Station
-	st.Callsign = "N0CALL"
 	if err := e.SaveStation(st); err != nil {
-		t.Errorf("an unrelated save: %v", err)
+		t.Fatal(err)
 	}
-	// Split and Simplex do not need different ESSIDs.
-	st = e.Config().Station
-	m := *st.Radio.MMDVM
-	m.Split = true
-	st.Radio.MMDVM = &m
-	st.ESSID, st.ESSIDDuplex = "03", "03"
-	if err := e.SaveStation(st); err != nil {
-		t.Errorf("Split with equal ESSIDs: %v", err)
-	}
-	// An invalid ESSID is refused with its own message.
 	st.ESSID = "123"
 	if err := e.SaveStation(st); err == nil || !strings.Contains(err.Error(), "ESSID") {
 		t.Errorf("bad ESSID: %v", err)
 	}
 }
 
-// A station already saved as Duplex with equal ESSIDs can still save other settings.
-func TestSaveStationKeepsEqualDuplexESSIDsUntouched(t *testing.T) {
-	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil, reloadDMR)
-	st := e.Config().Station
-	st.Callsign = "N0CALL"
-	if err := e.SaveStation(st); err != nil {
-		t.Fatalf("equal and unchanged: %v", err)
-	}
-}
-
-// The ESSID the networks log in with follows the hat's Timeslots.
-func TestEnvESSIDFollowsTimeslots(t *testing.T) {
+// The ESSID the networks log in with is the station's, whatever the Timeslots.
+func TestEnvESSIDIsTheSameInEveryTimeslots(t *testing.T) {
 	for name, tc := range map[string]struct {
 		slots []int
 		mc    *MMDVMConfig
-		want  string
 	}{
-		"duplex":                  {[]int{1, 2}, &MMDVMConfig{}, "22"},
-		"split":                   {[]int{1, 2}, &MMDVMConfig{Split: true}, "11"},
-		"simplex":                 {[]int{2}, &MMDVMConfig{Duplex: off()}, "11"},
-		"simplex-only hat":        {[]int{2}, &MMDVMConfig{}, "11"},
-		"hat mode other than DMR": {[]int{1, 2}, &MMDVMConfig{ExperimentalModes: true, HatMode: HatYSF}, "11"},
+		"duplex":                  {[]int{1, 2}, &MMDVMConfig{}},
+		"split":                   {[]int{1, 2}, &MMDVMConfig{Split: true}},
+		"simplex":                 {[]int{2}, &MMDVMConfig{Duplex: off()}},
+		"simplex-only hat":        {[]int{2}, &MMDVMConfig{}},
+		"hat mode other than DMR": {[]int{1, 2}, &MMDVMConfig{ExperimentalModes: true, HatMode: HatYSF}},
 	} {
 		envs := map[string]mode.Env{}
-		e, _, _ := slotEngine(t, tc.slots, tc.mc, envs, func(c *Config) { c.Station.ESSID, c.Station.ESSIDDuplex = "11", "22" })
-		cfg := e.Config()
-		env := e.env(cfg)
-		if env.ESSID != tc.want {
-			t.Errorf("%s: env ESSID %q, want %q", name, env.ESSID, tc.want)
+		e, _, _ := slotEngine(t, tc.slots, tc.mc, envs, func(c *Config) { c.Station.ESSID = "11" })
+		env := e.env(e.Config())
+		if env.ESSID != "11" {
+			t.Errorf("%s: env ESSID %q, want 11", name, env.ESSID)
 		}
 		// The BrandMeister device ID and login ID are the plain ID with this ESSID.
 		s := mode.Settings{Values: map[string]string{dv.KeyDMRID: "1234567", dv.KeyConnection: "homebrew"}}
 		id, err := dv.BMDeviceID(env, s)
-		if want := 1234567*100 + map[string]uint32{"11": 11, "22": 22}[tc.want]; err != nil || id != want {
+		if want := uint32(1234567*100 + 11); err != nil || id != want {
 			t.Errorf("%s: BM device ID %d, %v; want %d", name, id, err, want)
 		}
 	}
-	// No hat: the plain ESSID.
-	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil, func(c *Config) { c.Station.ESSID, c.Station.ESSIDDuplex = "11", "22" })
+	// No hat: the same, and empty stays empty.
+	e, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil, func(c *Config) { c.Station.ESSID = "11" })
 	c := e.Config()
 	c.Station.Radio = RadioConfig{Preset: "sa818"}
 	if got := e.env(c).ESSID; got != "11" {

@@ -128,6 +128,16 @@ type SlotUnlinker interface {
 	ForgetSlot(ctx context.Context, slot int) error
 }
 
+// PrivateUnlinker is implemented by a network that can send a private call
+// to its unlink talkgroup (TG 4000) on a slot: a short header and terminator,
+// like a tune. TGIF keeps the last link of an ID and slot across logins, and
+// answers this call by dropping it. The frames are written to the master
+// before it returns, so a logout sent next arrives after them. It sends
+// nothing when the network is not logged in.
+type PrivateUnlinker interface {
+	UnlinkPrivate(ctx context.Context, slot int) error
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

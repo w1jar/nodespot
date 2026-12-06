@@ -481,7 +481,7 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | Color code | 0 to 15, default 1 |
 | Timeslot of a mode | The mode's own `slot` setting (default 2); see "Timeslot of a mode on the hat" below |
 | Slots | Default slot for simplex use and mode selection |
-| DMR ID and ESSID | DMR ID from Station; the station ESSID (two digits, 01 to 99) makes the hotspot ID, with a separate ESSID (Duplex) while Timeslots is Duplex; both are in Settings > Radio, Interface card |
+| DMR ID and ESSID | DMR ID from Station; the station ESSID (two digits, 01 to 99) makes the hotspot ID; it is in Settings > Station |
 | Network per slot | M5: which mode and target each slot links to |
 | Transmit | No switch: a DMR hat transmits once callsign, DMR ID and frequencies are set and `rfPower` is above 0; `txHold` pauses it after a restore; see Regulatory |
 | Radio volume | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
@@ -551,7 +551,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 ### Pages
 
-- **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is in Settings > Radio, at the Timeslots choice.
+- **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is here too, next to the DMR ID.
 - **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
 - **Modes page:** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
 - **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
@@ -562,7 +562,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - `GET /api/radio/modem`: board, firmware, protocol version, state, flags, buffer space.
 - `POST /api/radio/modem/reset` and `POST /api/radio/prepare`: through the helper.
 - `GET /api/display`, `POST /api/display/test` and `POST /api/display/prepare`: the status display, see [DISPLAY.md](DISPLAY.md).
-- `/api/station` gains the ESSIDs (`essid`, `essidDuplex`) and `/api/modes/{mode}` the slot per mode; `/api/modes/{mode}` has no ESSID. Document them in `docs/API.md` when built.
+- `/api/station` gains the ESSID (`essid`) and `/api/modes/{mode}` the slot per mode; `/api/modes/{mode}` has no ESSID. Document them in `docs/API.md` when built.
 
 ### Backup and restore
 

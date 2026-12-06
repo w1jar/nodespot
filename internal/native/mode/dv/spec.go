@@ -633,7 +633,7 @@ func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, err
 		id.DMRID = env.DMRID
 	}
 	if d.usesESSID() && (d.name != mode.BM || hb) {
-		// The station ESSID in effect (the Duplex one while the hat's Timeslots is Duplex).
+		// The station ESSID, the same in every Timeslots.
 		essid, err := ParseESSID(env.ESSID)
 		if err != nil {
 			return ctl.Identity{}, err
@@ -644,11 +644,11 @@ func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, err
 			// A saved Hotspot ID that is not DMR ID + NN: still honored.
 			n, err := strconv.ParseUint(old, 10, 32)
 			if err != nil || n == 0 {
-				return ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set the ESSID in Settings > Radio instead", old)
+				return ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set the ESSID in Settings > Station instead", old)
 			}
 			id.RepeaterID = uint32(n)
 			if _, seen := warnedRepeater.LoadOrStore(d.name, struct{}{}); !seen {
-				env.Logger().Warn(d.title+": using the old saved Hotspot ID; set the ESSID (two digits) in Settings > Radio in its place", "repeater_id", n)
+				env.Logger().Warn(d.title+": using the old saved Hotspot ID; set the ESSID (two digits) in Settings > Station in its place", "repeater_id", n)
 			}
 		}
 	}

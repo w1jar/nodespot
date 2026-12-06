@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toneError, validateStation, stationBody, digitalIdError, digitalIdValue, essidError, normalizeEssid, duplexEssidError, DUPLEX_ESSID_WARNING } from './station.ts';
+import { toneError, validateStation, stationBody, digitalIdError, digitalIdValue, essidError, normalizeEssid } from './station.ts';
 import type { Station } from './types';
 
 const st = (o: Partial<Station['radio']> = {}, callsign = 'N0CALL'): Station => ({ callsign, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, ...o }, id: {}, advanced: {} });
@@ -75,8 +75,6 @@ test('stationBody keeps only the zero fallback ID', () => {
   assert.equal('fallbackId' in stationBody({ ...st() }, false), false);
 });
 
-const hat = (mmdvm: Station['radio']['mmdvm'], essid?: string, essidDuplex?: string): Station => ({ ...st({ preset: 'mmdvm', mmdvm }), essid, essidDuplex });
-
 test('ESSID format: empty or 01 to 99', () => {
   for (const v of [undefined, '', '1', '01', '99', ' 7 ']) assert.equal(essidError('ESSID', v), '', String(v));
   for (const v of ['0', '00', '100', 'ab', '1.5', '-1']) assert.notEqual(essidError('ESSID', v), '', v);
@@ -85,35 +83,16 @@ test('ESSID format: empty or 01 to 99', () => {
   assert.equal(normalizeEssid(undefined), '');
 });
 
-test('validateStation checks both ESSIDs', () => {
-  assert.equal(validateStation({ ...st(), essid: '01', essidDuplex: '02' }, true), '');
+test('validateStation checks the ESSID', () => {
+  assert.equal(validateStation({ ...st(), essid: '01' }, true), '');
+  assert.equal(validateStation({ ...st(), essid: '' }, false), '');
   assert.match(validateStation({ ...st(), essid: '100' }, true), /^ESSID must be/);
-  assert.match(validateStation({ ...st(), essidDuplex: 'x' }, false), /^ESSID \(Duplex\) must be/);
+  assert.match(validateStation({ ...st(), essid: 'x' }, false), /^ESSID must be/);
 });
 
 test('stationBody keeps two-digit ESSIDs and leaves empty ones out', () => {
-  const b = stationBody({ ...st(), essid: '3', essidDuplex: '' }, true);
+  const b = stationBody({ ...st(), essid: '3' }, true);
   assert.equal(b.essid, '03');
-  assert.equal('essidDuplex' in b, false);
+  assert.equal('essid' in stationBody({ ...st(), essid: '' }, false), false);
   assert.equal('essid' in stationBody(st(), true), false);
-});
-
-test('Duplex needs two different ESSIDs, empty counting as a value', () => {
-  const saved = hat({ duplex: false }, '01', '02'); // an MMDVM hat on Simplex
-  assert.equal(duplexEssidError(false, { essid: '1', essidDuplex: '1' }, saved), ''); // not Duplex: no rule
-  assert.equal(duplexEssidError(true, { essid: '01', essidDuplex: '02' }, saved), '');
-  assert.equal(duplexEssidError(true, { essid: '1', essidDuplex: '01' }, saved), DUPLEX_ESSID_WARNING);
-  assert.equal(duplexEssidError(true, {}, saved), DUPLEX_ESSID_WARNING); // both empty
-  assert.equal(duplexEssidError(true, { essid: '01' }, saved), ''); // one empty, one not
-});
-
-test('an unchanged Duplex station, and a radio that was no hat, can still save', () => {
-  const same = hat({}, '01', '01'); // saved as Duplex with equal ESSIDs (an old config)
-  assert.equal(duplexEssidError(true, { essid: '01', essidDuplex: '01' }, same), '');
-  assert.equal(duplexEssidError(true, { essid: '01', essidDuplex: '' }, same), ''); // not equal
-  assert.equal(duplexEssidError(true, { essid: '02', essidDuplex: '02' }, same), DUPLEX_ESSID_WARNING); // changed
-  assert.equal(duplexEssidError(true, { essid: '', essidDuplex: '' }, st({ preset: 'sa818' })), ''); // was no hat
-  assert.equal(duplexEssidError(true, { essid: '', essidDuplex: '' }, null), '');
-  // Moving a hat from Split to Duplex with equal ESSIDs is refused.
-  assert.equal(duplexEssidError(true, { essid: '01', essidDuplex: '01' }, hat({ split: true }, '01', '01')), DUPLEX_ESSID_WARNING);
 });

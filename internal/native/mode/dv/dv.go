@@ -26,6 +26,9 @@ const (
 	DefaultTxTimeout = 300 * time.Millisecond  // a transmission with no audio this long ends
 	DefaultLoginWait = 12 * time.Second        // how long a connect shows "waiting for login" before an error
 	stopWait         = 3 * time.Second
+	// privateUnlinkWait bounds the TGIF private calls to TG 4000 (at login and
+	// before the logout), so a stuck network never holds up the loop or a stop.
+	privateUnlinkWait = 2 * time.Second
 	// settleWait bounds how long a call after an RF retune waits for the
 	// network to finish tuning (a master that is logged in to again).
 	settleWait = 3 * time.Second
@@ -558,6 +561,7 @@ func (m *Mode) Stop() error {
 	m.mu.Lock()
 	cancel, n := m.cancel, m.n
 	tx := m.tx
+	wasIn := m.loggedIn
 	m.cancel, m.n, m.tx = nil, nil, 0
 	m.target, m.pending, m.loggedIn = nil, false, false
 	m.tunes = nil
@@ -574,6 +578,10 @@ func (m *Mode) Stop() error {
 	}
 	if tx != 0 && n != nil {
 		_ = n.EndTX(tx)
+	}
+	if wasIn && n != nil {
+		// Before the logout: cancel() ends the session, which sends it.
+		m.privateUnlink(n, m.loginSlots())
 	}
 	cancel()
 	done := make(chan struct{})
@@ -907,6 +915,7 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			if first {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
+			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
 				for _, st := range m.otherTunes() {
 					_ = m.tune(ctx, n, st.t, st.nt)
@@ -1379,4 +1388,77 @@ func (m *Mode) SendFrame(f network.VoiceFrame) error {
 func (m *Mode) EndFrames() error {
 	m.EndTx()
 	return nil
+}
+
+// unlinksPrivately reports whether this mode sends a private call to TG 4000
+// at login and before the logout: TGIF only. TGIF keeps the last link of an
+// ID and slot across logins, so a talkgroup linked in an earlier session
+// would stay linked, unseen by the node (the dashboard can show nothing while
+// TGIF still has a talkgroup linked). DMR+ drops its links with the login and
+// BrandMeister has its own API for this; neither gets the call.
+func (m *Mode) unlinksPrivately() bool { return m.d.name == mode.TGIF }
+
+// loginSlots are the network slots of this mode's login: both for a duplex
+// login (the hat's two slots go to this network), else the network's TS2.
+func (m *Mode) loginSlots() []int {
+	if m.env.RFBothSlots {
+		return []int{1, 2}
+	}
+	return []int{2}
+}
+
+// privateUnlink sends a private call to TG 4000 on each of slots, bounded by
+// privateUnlinkWait: the calls are written to the master before it returns.
+// Only TGIF does; any other mode sends nothing.
+func (m *Mode) privateUnlink(n network.Network, slots []int) {
+	pu, ok := n.(network.PrivateUnlinker)
+	if !ok || !m.unlinksPrivately() || len(slots) == 0 {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for _, s := range slots {
+			if err := pu.UnlinkPrivate(context.Background(), s); err != nil {
+				m.env.Logger().Debug(m.d.name+": private call to TG 4000 failed", "slot", s, "err", err)
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(privateUnlinkWait):
+		m.env.Logger().Warn(m.d.name + ": private call to TG 4000 did not finish in time")
+	}
+}
+
+// unlinkIdleSlots is called at each login: it sends the private call to TG 4000
+// on every network slot of the login that the mode has nothing tuned on (no
+// target set, or none on that slot), before the tunes of a connect that
+// waited for the login. A slot with a target to tune gets none.
+func (m *Mode) unlinkIdleSlots(n network.Network) {
+	if !m.unlinksPrivately() {
+		return
+	}
+	m.mu.Lock()
+	tuned := map[int]bool{}
+	switch {
+	case m.perSlot:
+		for s := range m.tunes {
+			tuned[s] = true
+		}
+	case m.target != nil:
+		s := m.nt.Slot
+		if s != 1 && s != 2 {
+			s = 2
+		}
+		tuned[s] = true
+	}
+	m.mu.Unlock()
+	var idle []int
+	for _, s := range m.loginSlots() {
+		if !tuned[s] {
+			idle = append(idle, s)
+		}
+	}
+	m.privateUnlink(n, idle)
 }

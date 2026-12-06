@@ -118,7 +118,7 @@ func newExpRig(t *testing.T, duplex bool, slot int, key string) *expRig {
 	}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
-	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
+	cfg.Station.ESSID = "01" // the same device ID in every Timeslots
 	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
 		"address": "master.example.net", "connection": "homebrew"}
 	if key != "" {

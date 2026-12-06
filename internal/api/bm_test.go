@@ -98,7 +98,7 @@ func bmEnv(t *testing.T) (*env, *fakeBM, *bmapi.Client) {
 	cl.BaseURL = srv.URL + "/v2/"
 	cfg := testNodeConfig()
 	cfg.Station.Radio = node.RadioConfig{Preset: "mmdvm", MMDVM: &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
-	cfg.Station.ESSID, cfg.Station.ESSIDDuplex = "01", "01" // the same device ID, Duplex or not
+	cfg.Station.ESSID = "01" // the same device ID in every Timeslots
 	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "test-bm-secret", "address": "master.example.net", "connection": "homebrew"}}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}, bm: cl})
 	return e, f, cl

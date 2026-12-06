@@ -127,7 +127,6 @@ func TestSplitSwitchDisconnects(t *testing.T) {
 	m = *st.Radio.MMDVM
 	m.Split = false
 	st.Radio.MMDVM = &m
-	st.ESSIDDuplex = "02" // Duplex needs an ESSID of its own
 	if err := e.SaveStation(st); err != nil {
 		t.Fatal(err)
 	}
