@@ -104,7 +104,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
 </script>
 
 
-<div class="space-y-3">
+<div class="space-y-2">
   {#if !node}
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
@@ -140,7 +140,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
       </section>
     {/if}
 
-    <section class="grid grid-cols-1 gap-3 {slotCards ? '' : 'md:grid-cols-2'}" aria-label="Status">
+    <section class="grid grid-cols-1 gap-2 {slotCards ? '' : 'md:grid-cols-2'}" aria-label="Status">
       <div class="card px-3 py-2 {slotCards ? 'flex flex-wrap items-center gap-x-4 gap-y-1' : 'space-y-2'}" data-testid="station-card">
         <div class="flex items-baseline gap-2">
           <span class="inline-flex items-center gap-1 text-base font-semibold"><RadioTower size={14} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
