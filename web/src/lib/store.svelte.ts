@@ -128,6 +128,12 @@ export function startEvents() {
     const ev = parse<NodeEvent>(e);
     // The TGIF card changed (a read finished) or the config was saved (a token set or removed): read the card again once the Modes page has loaded it.
     if (ev.kind === 'tgif' || ev.kind === 'config') { if (tgifShared.st) void loadTGIF(); if (ev.kind === 'tgif') return; }
+    // A DMR+ Selfcare password update moved on: read the status again and say how it ended.
+    if (ev.kind === 'selfcare') {
+      void refreshModes().catch(() => {});
+      if (ev.error) toast(ev.error, 'error'); else if (ev.text) toast(ev.text);
+      return;
+    }
     app.events = [ev, ...app.events].slice(0, 50);
     if (ev.kind === 'talk_end') refreshHeard();
   });

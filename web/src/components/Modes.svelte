@@ -10,7 +10,7 @@
   import {
     CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
     needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
-    vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
+    vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, selfcareLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
@@ -101,6 +101,9 @@
   // ---- Activating a mode: highlighted at once, confirmed by the node status, "Not confirmed" after CONFIRM_MS.
   let busy = $state(false);
   let pending = $state<Pending | null>(null), now = $state(Date.now());
+  // The clock of the Selfcare password countdown.
+  let nowMs = $state(Date.now());
+  $effect(() => { const t = setInterval(() => { nowMs = Date.now(); }, 1000); return () => clearInterval(t); });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcome = $derived(pendingOutcome(pending, active, now));
   $effect(() => { if (outcome === 'confirmed') { pending = null; clearTimeout(timer); } });
@@ -540,6 +543,7 @@
             </div>
             {/each}
             {#if !views.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
+            {#if selfcareLine(st, isActive, nowMs)}<p class="break-words text-xs {st?.selfcare?.phase === 'failed' ? 'text-danger' : 'text-muted'}" role="status" data-testid="mode-selfcare">{selfcareLine(st, isActive, nowMs)}</p>{/if}
             {#if noteLine(st, isActive)}<p class="break-words text-xs text-warn" role="status" data-testid="mode-note">{noteLine(st, isActive)}</p>{/if}
             {#if radioLine(info)}<p class="break-words text-xs text-muted" data-testid="mode-radio">{radioLine(info)}</p>{/if}
             {#if radioWarning(info)}<p class="text-xs text-warn" data-testid="mode-radio-warning">{radioWarning(info)}</p>{/if}

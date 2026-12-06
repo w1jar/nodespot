@@ -71,6 +71,7 @@
         <input id={id(f.key)} class="input {f.kind === 'number' ? 'tabular-nums' : ''}" type={f.kind === 'number' ? 'number' : 'text'} autocomplete="off" value={asText(draft[f.key])} oninput={(e) => (draft[f.key] = e.currentTarget.value)} placeholder={f.stationDefault ? stationValue(f, st, draft) : f.default ?? ''} required={f.required && !f.stationDefault} />
       {/if}
       {#if f.help}<p class="mt-1 whitespace-pre-line text-xs text-muted" data-testid="field-help-{f.key}">{f.help}</p>{/if}
+      {#if f.key === 'selfcare_pass' && mode.loginId}<p class="mt-1 text-xs text-muted" data-testid="selfcare-login-id">Sign in to FreeSTAR Selfcare with ID {mode.loginId} and this password.</p>{/if}
       {#if f.hostList && lists[f.hostList] && !lists[f.hostList]?.length}<p class="mt-1 text-xs text-warn" data-testid="master-note">{masterListNote(f.hostList)}</p>{/if}
       {#if f.stationDefault}<p class="mt-1 text-xs text-muted">Leave empty to use the station value ({stationHint(f, st, draft)}).</p>{/if}
       {#if callsignWarning(f, draft[f.key] ?? '')}<p class="mt-1 text-xs text-warn" data-testid="callsign-warning">{callsignWarning(f, draft[f.key] ?? '')}</p>{/if}

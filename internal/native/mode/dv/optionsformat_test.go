@@ -89,18 +89,17 @@ func passSettings(format, statics, opts, pass string) mode.Settings {
 	return s
 }
 
-func TestSelfcarePassOptions(t *testing.T) {
+// A normal login never carries PASS: the Selfcare password is sent once, alone (see selfcare_test.go).
+func TestSelfcarePassNeverInLoginOptions(t *testing.T) {
 	cases := []struct {
 		name string
 		s    mode.Settings
 		want string
 	}{
-		{"freedmr, statics and pass", passSettings(OptionsFreeDMR, "1:91,2:23426", "", "example1"), "TS1=91;TS2=23426;PASS=example1;"},
-		{"freedmr, pass only", passSettings(OptionsFreeDMR, "", "", "example1"), "PASS=example1;"},
+		{"freedmr, statics and pass", passSettings(OptionsFreeDMR, "1:91,2:23426", "", "example1"), "TS1=91;TS2=23426;"},
+		{"freedmr, pass only", passSettings(OptionsFreeDMR, "", "", "example1"), ""},
 		{"freedmr, no pass", passSettings(OptionsFreeDMR, "2:9", "", ""), "TS2=9;"},
-		{"freedmr, pass and other options", passSettings(OptionsFreeDMR, "2:9", "options=RelinkTime=30", "example1"), "TS2=9;PASS=example1;TIMER=30;"},
-		{"typed PASS is replaced", passSettings(OptionsFreeDMR, "2:9", "options=PASS=typed", "example1"), "TS2=9;PASS=example1;"},
-		{"typed PASS stays without the field", passSettings(OptionsFreeDMR, "2:9", "options=PASS=typed", ""), "TS2=9;PASS=typed;"},
+		{"freedmr, pass and other options", passSettings(OptionsFreeDMR, "2:9", "options=RelinkTime=30", "example1"), "TS2=9;TIMER=30;"},
 		{"dmrplus ignores it", passSettings(OptionsDMRPlus, "2:9", "", "example1"), "TS2_1=9"},
 		{"default format ignores it", passSettings("", "", "", "example1"), ""},
 	}
@@ -109,13 +108,36 @@ func TestSelfcarePassOptions(t *testing.T) {
 		if err != nil || got != tc.want {
 			t.Errorf("%s: got %q (%v), want %q", tc.name, got, err, tc.want)
 		}
+		if strings.Contains(strings.ToUpper(got), "PASS") {
+			t.Errorf("%s: PASS in %q", tc.name, got)
+		}
+	}
+}
+
+// PASS= typed into the extra options is refused, with a pointer to the Selfcare password setting.
+func TestPassInExtraOptionsRejected(t *testing.T) {
+	sp, _ := mode.Lookup(mode.DMR)
+	for _, opts := range []string{"options=PASS=typed", "pass=typed", "PASS=typed;TS2=9", "options=TS2=9;pass=x", "timer=5, options=Pass=x"} {
+		s := passSettings(OptionsFreeDMR, "2:9", opts, "")
+		err := sp.Validate(s)
+		if err == nil || !strings.Contains(err.Error(), "Selfcare password") {
+			t.Errorf("%q: %v", opts, err)
+		}
+		if _, err := MasterOptions(true, 0, s); err == nil {
+			t.Errorf("%q: MasterOptions accepts it", opts)
+		}
 	}
 }
 
 func TestSelfcarePassValidation(t *testing.T) {
-	for _, v := range []string{"", "example1", "Pa$$w0rd!", strings.Repeat("a", MaxSelfcarePassLen)} {
+	for _, v := range []string{"", "example1", "Pa$$w0rd!", "abcdef", strings.Repeat("a", MaxSelfcarePassLen)} {
 		if err := CheckSelfcarePass(v); err != nil {
 			t.Errorf("%q: %v", v, err)
+		}
+	}
+	for _, v := range []string{"abcde", "ab", "a;bcdef", "a=bcdef", "a bcdef", "a\tbcdef", "a\nbcdef", "a\x00bcdef", "a\u00a0bcdef", strings.Repeat("a", MaxSelfcarePassLen+1)} {
+		if err := CheckSelfcarePass(v); err == nil {
+			t.Errorf("%q: no error", v)
 		}
 	}
 	for _, v := range []string{"a;b", "a=b", "a b", "a\tb", "a\nb", "a\x00b", "a\u00a0b", strings.Repeat("a", MaxSelfcarePassLen+1)} {
@@ -127,7 +149,7 @@ func TestSelfcarePassValidation(t *testing.T) {
 	if !ok {
 		t.Fatal("no DMR+ spec")
 	}
-	if err := sp.Validate(passSettings(OptionsFreeDMR, "", "", "bad;pass")); err == nil {
+	if err := sp.Validate(passSettings(OptionsFreeDMR, "", "", "bad;password")); err == nil {
 		t.Error("freedmr: a bad Selfcare password is accepted")
 	}
 	if err := sp.Validate(passSettings(OptionsDMRPlus, "", "", "bad;pass")); err != nil {

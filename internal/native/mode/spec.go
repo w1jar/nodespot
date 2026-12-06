@@ -240,6 +240,13 @@ type Env struct {
 	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
 	// list does not know it. Nil: no lists.
 	TGName func(network, tg string) string
+	// SelfcarePending tells whether a DMR+ connection owes the one-shot Selfcare password update (see
+	// dv.KeySelfcarePass). The mode asks at each start of its network. Nil: never.
+	SelfcarePending func() bool
+	// SelfcareResult is told how a Selfcare password update ended: ok when the PASS-only login was held for its full
+	// time (the node then stops asking), else errText says why not (the node asks again at the next start). It
+	// must not block. Nil: nobody is told.
+	SelfcareResult func(ok bool, errText string)
 }
 
 // Hat is what a Homebrew master is told about the node's MMDVM hat in the

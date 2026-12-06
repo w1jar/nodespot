@@ -104,6 +104,9 @@ const (
 	EventState     EventKind = "state"      // State, Target or Detail changed
 	EventError     EventKind = "error"      // Err is a problem worth showing
 	EventText      EventKind = "text"       // Text arrived (EchoLink chat, AllStar text)
+	// EventSelfcare: the Selfcare password update of a DMR+ connection moved on (Status.Selfcare). Text says what
+	// happened when it ended well (a toast), Err when it failed.
+	EventSelfcare EventKind = "selfcare"
 )
 
 // Event is something a mode reports. Events are for display: the node does
@@ -216,6 +219,26 @@ type Status struct {
 	Links []string `json:"links,omitempty"`
 	// Levels: the level report of the last recording (echo test only).
 	Levels *audio.Report `json:"levels,omitempty"`
+	// Selfcare: the one-shot Selfcare password update of a DMR+ connection, while it runs and after it ended
+	// (until the mode stops). Nil when there was none.
+	Selfcare *SelfcareStatus `json:"selfcare,omitempty"`
+}
+
+// Phases of SelfcareStatus.
+const (
+	SelfcareUpdating = "updating" // the PASS-only login is under way or held
+	SelfcareDone     = "done"
+	SelfcareFailed   = "failed"
+)
+
+// SelfcareStatus is the state of a Selfcare password update.
+type SelfcareStatus struct {
+	// Phase is SelfcareUpdating, SelfcareDone or SelfcareFailed.
+	Phase string `json:"phase"`
+	// Until is when the PASS-only login ends (updating, once it is held): the page counts down to it.
+	Until time.Time `json:"until,omitempty"`
+	// Error says why the update failed.
+	Error string `json:"error,omitempty"`
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex

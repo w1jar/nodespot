@@ -464,7 +464,8 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 			s.nodeChanged()
 		case mode.EventState:
 			s.nodeChanged()
-		case mode.EventError, mode.EventText:
+		case mode.EventError, mode.EventText, mode.EventSelfcare:
+			// A Selfcare password update moved on (progress, done or failed): the page reads the status again.
 			s.nodeChanged()
 			s.broadcastNodeEvent(ev)
 		}

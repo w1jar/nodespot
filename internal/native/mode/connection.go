@@ -68,6 +68,10 @@ type Connection struct {
 	// Preset names the preset the connection was created from ("freestar",
 	// "ipsc2", "custom"). It is informational: the settings are the truth.
 	Preset string `json:"preset,omitempty"`
+	// SelfcarePending is set when the Selfcare password was saved as a new value and the one-shot PASS-only
+	// login that applies it has not completed yet (see dv.KeySelfcarePass). It is a flag, not a copy of the
+	// password, which stays in the connection's settings only. The node clears it when the update completes.
+	SelfcarePending bool `json:"selfcarePending,omitempty"`
 }
 
 // MaxConnectionName is the longest connection name, in characters.

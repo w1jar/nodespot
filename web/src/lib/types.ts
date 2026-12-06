@@ -64,7 +64,11 @@ export interface ModeStatus {
   slots?: SlotStatus[];
   /** Every current talker, one per slot, when more than one talks at once (ordered by slot); `talker` is the one that started last. */
   talkers?: Talker[];
+  /** A DMR+ connection's Selfcare password update: phase "updating" (until = when the PASS-only login ends), "done" or "failed" (error). */
+  selfcare?: SelfcareStatus;
 }
+/** The Selfcare password update of a DMR+ connection. */
+export interface SelfcareStatus { phase: 'updating' | 'done' | 'failed'; until?: string; error?: string }
 /** One slot of a mode that holds a talkgroup per slot. No target: the slot is not linked. state is the mode's state for a linked slot, else ready (or starting). */
 export interface SlotStatus { slot: number; target?: Target; state: ModeState; detail?: string; talker?: Talker }
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
@@ -239,6 +243,8 @@ export interface ModeSettings { values?: Record<string, string>; favorites?: Tar
 export interface DMRStatic { slot: number; group: number }
 
 export interface ModeInfo {
+  /** The ID to sign in to FreeSTAR Selfcare with (DMR ID * 100 + ESSID, or the DMR ID): a DMR+ connection in the FreeDMR format. */
+  loginId?: number;
   name: string; title: string; targetLabel?: string; targetHelp?: string; needsHost?: boolean;
   /** The mode's voice is AMBE: it needs the software AMBE vocoder (see Vocoder). */
   needsAmbe?: boolean;
@@ -667,7 +673,7 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {
-  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config'; mode: string; at: string;
+  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config' | 'selfcare'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
 }
 

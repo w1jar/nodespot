@@ -146,6 +146,15 @@ func (b *Base) SetState(s State, detail, err string) {
 	}
 }
 
+// SetSelfcare records the Selfcare password update status (nil clears it) and tells the subscribers.
+func (b *Base) SetSelfcare(sc *SelfcareStatus, ev Event) {
+	b.mu.Lock()
+	b.st.Selfcare = sc
+	b.mu.Unlock()
+	ev.Kind = EventSelfcare
+	b.Emit(ev)
+}
+
 // SetNote records the status note ("" clears it) and tells the subscribers
 // when it changed.
 func (b *Base) SetNote(note string) {
@@ -423,6 +432,10 @@ func (b *Base) Status() Status {
 			in.LastRefused = &r
 		}
 		st.Inbound = &in
+	}
+	if st.Selfcare != nil {
+		sc := *st.Selfcare
+		st.Selfcare = &sc
 	}
 	st.Links = append([]string(nil), st.Links...)
 	if st.Levels != nil {

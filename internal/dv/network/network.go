@@ -87,6 +87,35 @@ type Sink interface {
 	Login(ctl.LoginState, string)
 }
 
+// SelfcarePhase is where a one-shot Selfcare password update is.
+type SelfcarePhase string
+
+// Phases of a Selfcare password update.
+const (
+	// SelfcareUpdating: the PASS-only login is under way; Until is set once it holds.
+	SelfcareUpdating SelfcarePhase = "updating"
+	// SelfcareDone: the master took the PASS-only login and it was held for the full time.
+	SelfcareDone SelfcarePhase = "done"
+	// SelfcareFailed: the update did not complete (Err says why); the network logs in normally anyway.
+	SelfcareFailed SelfcarePhase = "failed"
+)
+
+// SelfcareEvent reports the progress of a Selfcare password update.
+type SelfcareEvent struct {
+	Phase SelfcarePhase
+	// Until is when the PASS-only login ends (zero until it is held).
+	Until time.Time
+	// Err is why the update failed (SelfcareFailed).
+	Err string
+}
+
+// SelfcareSink is implemented by a Sink that wants SelfcareEvent reports (a
+// Homebrew network run with a Selfcare password to apply). Like the other
+// calls it must not block.
+type SelfcareSink interface {
+	Selfcare(SelfcareEvent)
+}
+
 // Network is one digital voice network.
 type Network interface {
 	Mode() string // ctl.Mode*
