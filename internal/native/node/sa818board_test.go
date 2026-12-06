@@ -41,7 +41,7 @@ func TestLegacySHARIPreset(t *testing.T) {
 	// A node opened as the SHARI USB from that config needs no restart.
 	info := radio.Info{Present: true, Detected: true, SHARI: true, Guess: radio.PresetSHARIUSB, Interface: iface}
 	e := newRadioEngine(t, c, info, nil)
-	if e.wiringChanged(c.Station.Radio) {
+	if e.wiringChanged(c.Station) {
 		t.Error("the legacy name counts as a wiring change")
 	}
 	b, _ := os.ReadFile(path)
@@ -59,7 +59,7 @@ func TestPiHatProgramsOverUART(t *testing.T) {
 	info := radio.Info{Present: true, Detected: true, SHARI: true, Guess: radio.PresetSHARIPiHat, Interface: iface, Chip: "CM108AH", USBID: "0d8c:013c"}
 	var ports []string
 	e := newRadioEngine(t, cfg, info, func(rc radio.Config, _ sa818.Settings) error { ports = append(ports, rc.SA818Port); return nil })
-	if e.wiringChanged(cfg.Station.Radio) {
+	if e.wiringChanged(cfg.Station) {
 		t.Error("auto resolved to the guess counts as a change")
 	}
 	if err := e.ProgramRadio(); err != nil {

@@ -51,7 +51,7 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 	var mu sync.Mutex
 	fakes := map[string]*modetest.Fake{}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: rfl, Now: time.Now,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: rfl, Now: time.Now,
 		Build: func(n string, env mode.Env, _ mode.Settings) (mode.Mode, error) {
 			mu.Lock()
 			defer mu.Unlock()

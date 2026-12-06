@@ -122,7 +122,7 @@ type ModemStatus struct {
 	// did not fit in the host queue.
 	NAKs    uint64 `json:"naks"`
 	Dropped uint64 `json:"dropped"`
-	// TXAllowed is true when the driver may transmit (Allow transmit).
+	// TXAllowed is true when the driver may transmit (the node's settings let the hat transmit).
 	TXAllowed bool `json:"txAllowed,omitempty"`
 	// TXTimeouts counts transmissions the driver cut at its TX timeout.
 	TXTimeouts uint64 `json:"txTimeouts,omitempty"`

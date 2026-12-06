@@ -103,7 +103,7 @@ func newDropRigMC(t *testing.T, duplex bool, mc *MMDVMConfig, key string) *dropR
 	cfg.Modes[mode.BM] = mode.Settings{Values: vals}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(),
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station),
 		BMKeepTick: time.Hour,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)

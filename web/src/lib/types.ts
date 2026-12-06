@@ -354,7 +354,9 @@ export interface MMDVMConfig {
   /** Split timeslots on a duplex DMR hat: a different mode on each slot. Unset: Duplex (one mode on both). */
   split?: boolean;
   rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
-  rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
+  rfPower?: number; colorCode?: number; resetGpio?: number;
+  /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
+  txHold?: boolean;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
   /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last three are not tested yet and are refused unless experimentalModes is on (set in node.json only). */
   hatMode?: string; experimentalModes?: boolean;
@@ -385,8 +387,12 @@ export interface ModemInfo {
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
   /** True when a receive frequency is set and the node listens (simplex, slot 2). */
   receive?: boolean;
-  /** True when Allow transmit is on and the node sends network calls on slot 2 over the hat. */
+  /** True when the node sends network calls over the hat (DMR hat with callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
   transmit?: boolean;
+  /** Why it does not: "hatmode", "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
+  txOff?: string;
+  /** Transmit is paused after a restore until the radio settings are saved. */
+  txHold?: boolean;
   /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
   rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
   rxCall?: ModemCall;

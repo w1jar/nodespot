@@ -116,7 +116,7 @@ const presets = [
   { name: 'shari-pihat', title: 'SHARI PiHat / Pi Zero', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
   { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
-  { name: 'mmdvm', title: 'MMDVM hat (DMR mode only)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). DMR mode only: the node receives from a handheld, and sends network calls over the hat when Allow transmit is on.', defaults: iface('mmdvm', false, {}) },
+  { name: 'mmdvm', title: 'MMDVM hat (DMR mode only)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). DMR mode only: the node receives from a handheld, and sends network calls over the hat once the callsign, DMR ID and frequencies are set.', defaults: iface('mmdvm', false, {}) },
   { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
 ];
 const usbChip = radioPresent ? { chip: 'CM108B', usbId: '0d8c:0012', product: 'USB Audio Device' } : {};
@@ -246,7 +246,7 @@ const mmdvmOf = () => (station.radio.mmdvm as Record<string, any> | undefined) ?
 const hatSettings = () => ({ levelerTargetDb: Number(mmdvmOf().levelerTargetDb ?? -38), voiceLevelDb: Number(mmdvmOf().voiceLevelDb ?? 0), outLevelDb: Number(mmdvmOf().outLevelDb ?? 0) });
 let hatSampleUntil = 0;
 const hatSamplePlaying = () => now() < hatSampleUntil;
-const hatSampleBlocker = () => mmdvmOf().allowTx === false ? { code: 'tx', message: 'Transmit is not allowed (Radio tab, Allow transmit), so the node cannot send the sample to your radio.' }
+const hatSampleBlocker = () => mmdvmOf().rfPower === 0 ? { code: 'tx', message: 'The node cannot send the sample to your radio. RF power is 0 (Settings > Radio), so the hat listens only.' }
   : hatSamplePlaying() ? { code: 'busy', message: 'The sample is already playing.' } : undefined;
 const hatLastRx = () => ({ at: hatHistory()[0].at, durationMs: 5200, peakDb: -14.1, speechDb: -43, agcGainDb: 0, outDb: -43, agcAtMax: false, clipped: 0, p56Db: -42.4, p56Activity: 0.8, p56OutDb: -42.4, source: 'dmr' });
 const inputLevel = () => {

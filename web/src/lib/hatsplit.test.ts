@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { callInProgress, hatSplitShown, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
-import { mmdvmConfig, mmdvmForm, timeslotsChanged } from './mmdvm.ts';
+import { defaultDuplex, mmdvmConfig, mmdvmForm, setTimeslotMode, simplexBoard, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown } from './mmdvm.ts';
 import { fieldApplies, splitSlotNote, visibleModes } from './modes.ts';
 import { findConflicts, schedSlot, slotFieldLabel, splitSlot, emptyInput } from './schedules.ts';
 import type { Favorite, ModeField, NodeJSON, Schedule } from './types';
@@ -152,4 +152,59 @@ test('schedule conflicts in Split: windows of different modes on different slots
   assert.equal(findConflicts(inp, [b], undefined, [], false).length, 1); // Duplex: the node has one radio
   assert.equal(findConflicts({ ...inp, slot: 2 }, [c], undefined, [], true).length, 1); // 0 is TS2
   assert.equal(findConflicts(inp, [sched(4, 2)], undefined, [], true).length, 1); // the same mode cannot be on both slots
+});
+
+test('Timeslots choice: Simplex, Duplex and Split map to the two saved flags', () => {
+  const f = mmdvmForm({});
+  assert.equal(timeslotMode(f), 'duplex');
+  assert.equal(timeslotMode({ duplex: false, split: false }), 'simplex');
+  assert.equal(timeslotMode({ duplex: true, split: true }), 'split');
+  assert.equal(timeslotMode({ duplex: false, split: true }), 'simplex');
+  assert.deepEqual({ ...setTimeslotMode(f, 'simplex') }, { ...f, duplex: false, split: false });
+  assert.equal(timeslotMode(setTimeslotMode(f, 'split')), 'split');
+  assert.equal(f.duplex, true);
+  assert.equal(timeslotMode(setTimeslotMode(f, 'duplex')), 'duplex');
+  assert.equal(f.split, false);
+  // saved config: Simplex is duplex false, Duplex saves nothing, Split saves split
+  assert.deepEqual(mmdvmConfig(setTimeslotMode(mmdvmForm({}), 'simplex')), { duplex: false });
+  assert.deepEqual(mmdvmConfig(setTimeslotMode(mmdvmForm({}), 'duplex')), {});
+  assert.deepEqual(mmdvmConfig(setTimeslotMode(mmdvmForm({}), 'split')), { split: true });
+  assert.equal(timeslotMode(mmdvmForm({ duplex: true, split: true })), 'split');
+  assert.equal(timeslotsShown({ hatMode: 'dmr' }), true);
+  assert.equal(timeslotsShown({ hatMode: 'ysf' }), false);
+  assert.equal(timeslotsChanged(setTimeslotMode(mmdvmForm({}), 'simplex'), {}), false); // Simplex to Duplex is no disconnect here
+});
+test('Timeslots default follows the board when the saved config does not say', () => {
+  const m = (o: object) => ({ connected: true, board: 'MMDVM_HS', duplexCapable: true, ...o });
+  assert.equal(defaultDuplex(undefined, m({})), true);
+  assert.equal(defaultDuplex(undefined, m({ duplexCapable: false })), false);
+  assert.equal(defaultDuplex(undefined, m({ duplexCapable: false, connected: false })), true); // not connected: unknown
+  assert.equal(defaultDuplex(undefined, m({ duplexCapable: false, board: '' })), true); // board not known
+  assert.equal(defaultDuplex(undefined, null), true);
+  assert.equal(defaultDuplex(undefined, undefined), true);
+  assert.equal(defaultDuplex(true, m({ duplexCapable: false })), true); // a saved value wins
+  assert.equal(defaultDuplex(false, m({})), false);
+  assert.equal(mmdvmForm(undefined, m({ duplexCapable: false })).duplex, false);
+  assert.equal(mmdvmForm({ duplex: true }, m({ duplexCapable: false })).duplex, true);
+  assert.equal(mmdvmForm(undefined).duplex, true);
+});
+test('Timeslots on a simplex board: Duplex and Split are disabled unless current', () => {
+  const simplex = { connected: true, board: 'ZUMspot', duplexCapable: false };
+  const dual = { ...simplex, duplexCapable: true };
+  const s = { duplex: false, split: false }, d = { duplex: true, split: false };
+  assert.equal(simplexBoard(simplex), true);
+  assert.equal(simplexBoard(dual), false);
+  assert.equal(simplexBoard(null), false);
+  assert.equal(timeslotDisabled(simplex, s, 'simplex'), false);
+  assert.equal(timeslotDisabled(simplex, s, 'duplex'), true);
+  assert.equal(timeslotDisabled(simplex, s, 'split'), true);
+  assert.equal(timeslotDisabled(simplex, d, 'duplex'), false); // current: stays enabled
+  assert.equal(timeslotDisabled(simplex, d, 'split'), true);
+  assert.equal(timeslotDisabled(dual, s, 'split'), false);
+  assert.equal(timeslotDisabled(null, s, 'split'), false);
+});
+test('Timeslots no longer depend on a transmit switch; the form never sends the restore hold', () => {
+  const f = setTimeslotMode(mmdvmForm({ txHold: true }), 'split');
+  assert.equal('allowTx' in f, false);
+  assert.deepEqual(mmdvmConfig(f), { split: true }); // txHold is not in the form: a Channel Save drops it
 });

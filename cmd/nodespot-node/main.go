@@ -166,7 +166,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
 	var hatSerial display.ModemSerial
 	if rinfo.Interface.Preset == radio.PresetMMDVM {
-		ms := cfg.Station.Radio.MMDVM.Resolved()
+		ms := cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station)
 		mctx, cancelModem := context.WithCancel(ctx)
 		mr := startModem(mctx, cfg, ms, log)
 		defer func() {

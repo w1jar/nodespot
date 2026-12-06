@@ -6,13 +6,16 @@ Release notes are taken from the section of the tag being released
 ## [1.3.0] - 2026-12-06
 
 ### Added
-- Split timeslots. On a duplex DMR hat, Settings > Radio has a **Timeslots** choice, **Duplex** or **Split**. In Split each timeslot runs its own mode, and each network sees a simplex hotspot. Switching disconnects every mode.
+- Split timeslots. With an MMDVM hat in DMR mode, the Interface card in Settings > Radio has one **Timeslots** choice: **Simplex**, **Duplex** or **Split** (it replaces the Duplex checkbox). The choice starts on Simplex for a hat the node finds has one radio chip. In Split each timeslot runs its own mode, and each network sees a simplex hotspot. Switching disconnects every mode.
   - The Dashboard shows the radio as a compact strip on top and a card per timeslot below it. A card running BrandMeister shows its static talkgroups.
   - A favorite goes to the timeslot its mode is on. Otherwise it always asks which timeslot to use ("TS1 (empty)", "TS2 (now BrandMeister)"). Connect and Make active on the Modes page ask the same way.
   - Last heard shows the network of each call.
   - A schedule names a timeslot. Schedules saved before this one use TS2. A manual action follows your Manual action setting as in Duplex: pause is global, and only cancel is limited to the windows of its own timeslot.
   - A dial plan mode code changes only the timeslot it was dialed on. A mode already running on the other timeslot moves to it.
   - A configuration saved in Split can't be loaded by older versions.
+
+### Changed
+- The Allow transmit switch is gone. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set; RF power 0 keeps it listen only ("0 makes the hat listen only. It never transmits."). YSF, NXDN and P25 hat modes still never transmit. After a backup restore the hat waits, with the modem card saying "Transmit is paused after a restore. Check the frequencies and press Save in the Channel card.", until you press Save in Settings > Radio. When you upgrade, a hat that already has frequencies set starts transmitting, whatever the old switch said, so check the RF power and the antenna first.
 
 ### Fixed
 - A Play sample you stopped no longer goes out after you press Stop.

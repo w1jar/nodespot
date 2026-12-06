@@ -8,13 +8,16 @@ import (
 	"github.com/w1jar/nodespot/internal/native/node"
 )
 
-// With a receive frequency and Allow transmit off the driver receives in
+// A station that may transmit (placeholder data).
+var stn = node.Station{Callsign: "N0CALL", DMRID: 1234567}
+
+// With a receive frequency and transmit off (no callsign here) the driver receives in
 // simplex with power 0 and the M3 levels, the offsets are applied, and
 // nothing transmits.
 func TestModemSettingsReceive(t *testing.T) {
 	pw := 80
 	m := (&node.MMDVMConfig{RXFreqHz: 441000000, TXFreqHz: 446000000,
-		RXOffsetHz: -100, TXOffsetHz: 200, RFPower: &pw}).Resolved() // duplex by default
+		RXOffsetHz: -100, TXOffsetHz: 200, RFPower: &pw}).Resolved() // duplex by default; Resolved has no callsign, so no transmit
 	s := modemSettings(m, slog.New(slog.DiscardHandler))
 	if !s.RXOnly || s.DetectOnly || s.AllowTX {
 		t.Errorf("rx only %v, detect only %v, allow TX %v", s.RXOnly, s.DetectOnly, s.AllowTX)
@@ -30,10 +33,10 @@ func TestModemSettingsReceive(t *testing.T) {
 	}
 }
 
-// With Allow transmit on, the settings and the usual hotspot defaults reach
+// With transmit on (callsign and DMR ID set), the settings and the usual hotspot defaults reach
 // the driver: duplex, TX invert, levels 50, RF power 100, TX delay 100 ms.
 func TestModemSettingsTransmit(t *testing.T) {
-	m := (&node.MMDVMConfig{AllowTX: true, RXFreqHz: 441000000}).Resolved()
+	m := (&node.MMDVMConfig{RXFreqHz: 441000000}).ResolvedFor(stn)
 	s := modemSettings(m, nil)
 	if s.RXOnly || s.DetectOnly || !s.AllowTX {
 		t.Fatalf("rx only %v, detect only %v, allow TX %v", s.RXOnly, s.DetectOnly, s.AllowTX)
@@ -47,14 +50,14 @@ func TestModemSettingsTransmit(t *testing.T) {
 	}
 	// The owner's values win over the defaults.
 	off, pw, lv := false, 5, 70
-	m = (&node.MMDVMConfig{AllowTX: true, RXFreqHz: 441000000, Duplex: &off, TXInvert: &off, RFPower: &pw,
-		TXLevel: &lv, RXLevel: &pw}).Resolved()
+	m = (&node.MMDVMConfig{RXFreqHz: 441000000, Duplex: &off, TXInvert: &off, RFPower: &pw,
+		TXLevel: &lv, RXLevel: &pw}).ResolvedFor(stn)
 	s = modemSettings(m, nil)
 	if s.Modem.Duplex || s.Modem.TXInvert || s.Freq.Power != 5 || s.Modem.DMRLevel != 70 || s.Modem.RXLevel != 5 {
 		t.Errorf("owner's values: %+v %+v", s.Modem, s.Freq)
 	}
-	// Allow transmit without a receive frequency does nothing: detect only.
-	s = modemSettings((&node.MMDVMConfig{AllowTX: true, TXFreqHz: 446000000}).Resolved(), nil)
+	// A transmit frequency without a receive frequency does nothing: detect only.
+	s = modemSettings((&node.MMDVMConfig{TXFreqHz: 446000000}).ResolvedFor(stn), nil)
 	if !s.DetectOnly || s.AllowTX {
 		t.Errorf("no receive frequency: %+v", s)
 	}
@@ -71,9 +74,39 @@ func TestModemSettingsTXDefaultsToRX(t *testing.T) {
 
 // With no receive frequency the node only detects the modem.
 func TestModemSettingsDetectOnly(t *testing.T) {
-	m := (&node.MMDVMConfig{AllowTX: true, TXFreqHz: 446000000, RXOffsetHz: 5}).Resolved()
+	m := (&node.MMDVMConfig{TXFreqHz: 446000000, RXOffsetHz: 5}).ResolvedFor(stn)
 	s := modemSettings(m, nil)
 	if !s.DetectOnly || s.RXOnly || s.AllowTX || s.Freq.RX != 0 || s.Freq.TX != 0 {
 		t.Errorf("settings %+v", s)
+	}
+}
+
+// Each condition that keeps the hat from transmitting gives the receive-only
+// setup; with all of them met it transmits. An old node.json with allowTx
+// false still loads (see node's TestMMDVMConfigLoads) and transmits.
+func TestModemSettingsTransmitConditions(t *testing.T) {
+	zero := 0
+	for _, tc := range []struct {
+		name string
+		m    node.MMDVMConfig
+		st   node.Station
+		why  string
+	}{
+		{"all set", node.MMDVMConfig{RXFreqHz: 441000000}, stn, ""},
+		{"no callsign", node.MMDVMConfig{RXFreqHz: 441000000}, node.Station{DMRID: 1234567}, node.TXOffCallsign},
+		{"no DMR ID", node.MMDVMConfig{RXFreqHz: 441000000}, node.Station{Callsign: "N0CALL"}, node.TXOffDMRID},
+		{"RF power 0", node.MMDVMConfig{RXFreqHz: 441000000, RFPower: &zero}, stn, node.TXOffPower0},
+		{"restore hold", node.MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, stn, node.TXOffHold},
+		{"hat mode", node.MMDVMConfig{RXFreqHz: 441000000, HatMode: node.HatYSF, ExperimentalModes: true}, stn, node.TXOffHatMode},
+		{"no frequency", node.MMDVMConfig{TXFreqHz: 446000000}, stn, node.TXOffNoFreq},
+	} {
+		m := tc.m.ResolvedFor(tc.st)
+		s := modemSettings(m, nil)
+		if m.TXOff != tc.why || s.AllowTX != (tc.why == "") {
+			t.Errorf("%s: why %q, allow TX %v", tc.name, m.TXOff, s.AllowTX)
+		}
+		if tc.why != "" && tc.why != node.TXOffNoFreq && (!s.RXOnly || s.Freq.Power != 0 || s.Modem.Duplex) {
+			t.Errorf("%s: not receive only: %+v", tc.name, s)
+		}
 	}
 }

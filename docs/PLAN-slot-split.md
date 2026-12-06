@@ -61,7 +61,7 @@ Ports:
 
 Setup and networks:
 
-- **Where.** The Duplex/Split choice lives in Settings > Radio. Switching either way disconnects every mode. The user picks modes again.
+- **Where.** The Duplex/Split choice lives in Settings > Radio (built: one Simplex / Duplex / Split choice in the Interface card, see Built deviations). Switching either way disconnects every mode. The user picks modes again.
 - **Same network twice: not allowed.** One slot, one mode. The two slots always run different modes. One DMR network on both slots is Duplex.
 - **Login IDs.** One login per network, with the station's DMR ID as today.
 - **Slot translation.** Always automatic. The network always sees TS2, the usual simplex hotspot convention. There is no per-network override. In Split, DMR is essentially simplex: everything goes to network TS2, and the UI shows whichever radio slot runs the mode.
@@ -202,6 +202,7 @@ Section 5 can be settled during the build. Split the work in this order:
 
 ## Built deviations
 
+- The Timeslots control is one Simplex / Duplex / Split choice in the Settings > Radio Interface card (shown for a DMR hat), replacing the Duplex checkbox and the Duplex / Split switch in the Channel card. It saves the same two fields (`duplex`, `split`). When `duplex` is unset the form starts on Simplex for a board known to be simplex, else Duplex. While the hat does not transmit (RF power 0, or after a restore) it listens in simplex on slot 2 whatever the choice.
 - Step-mode audio is off in Split.
 - Whole-hat tools (audio tune, hat out-tune, Play sample, test tone) stay on TS2 or the shared vocoder copy.
 - A dial plan code for a mode that is running on the other slot moves it: the mode stops on the other slot (which goes idle) and starts on the dialed slot, with the normal confirmation.

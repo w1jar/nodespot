@@ -61,7 +61,7 @@ func rfEngine(t *testing.T, rfl RFLink, m Modem, freq uint32) (*Engine, map[stri
 	var mu sync.Mutex
 	fakes := map[string]*modetest.Fake{}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: m, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(), RF: rfl, Now: time.Now,
+		Modem: m, ModemConfig: cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station), RF: rfl, Now: time.Now,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			mu.Lock()
 			defer mu.Unlock()
@@ -147,7 +147,7 @@ func TestModemInfoReceiveStates(t *testing.T) {
 		{"not open yet", 441000000, radio.ModemStatus{}, "configured", "simplex on slot 2"},
 		{"listening", 441000000, radio.ModemStatus{Open: true}, "listening", "hears nothing from a handheld until it transmits"},
 		{"receiving", 441000000, radio.ModemStatus{Open: true,
-			RXCall: &radio.RXCall{Slot: 2, Src: 1234567, Dst: 91, Since: now}}, "receiving", "turn Allow transmit on for duplex"},
+			RXCall: &radio.RXCall{Slot: 2, Src: 1234567, Dst: 91, Since: now}}, "receiving", "while transmit is off the modem listens in simplex"},
 	}
 	for _, c := range cases {
 		e, _ := rfEngine(t, nil, &testModem{st: c.st}, c.freq)

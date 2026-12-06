@@ -21,19 +21,20 @@ const modemTXDelay = 100 * time.Millisecond
 // With no receive frequency the driver only detects the modem: GET_VERSION
 // and status polls.
 //
-// With a receive frequency and Allow transmit off it is set up to receive DMR
-// in simplex and never transmits (RXOnly: SET_FREQ with RF power 0, simplex
-// SET_CONFIG with the levels at 0, SET_MODE DMR, and a write filter that
-// drops every transmit frame).
+// With a receive frequency but no transmit (a hat mode other than DMR, no
+// callsign or DMR ID, RF power 0, or the hold after a restore: m.TXOff says
+// which) it is set up to receive DMR in simplex and never transmits (RXOnly:
+// SET_FREQ with RF power 0, simplex SET_CONFIG with the levels at 0, SET_MODE
+// DMR, and a write filter that drops every transmit frame).
 //
-// With Allow transmit on as well, the modem is configured as the settings
-// say (duplex by default) with the invert flags, levels, TX delay and RF
-// power, and network calls are sent over the hat.
+// Otherwise the modem is configured as the settings say (duplex by default)
+// with the invert flags, levels, TX delay and RF power, and network calls are
+// sent over the hat.
 func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 	rx, tx, receive := m.ModemFreq()
 	// Only the DMR hat transmits: the YSF, NXDN and P25 hat modes keep
-	// transmit inhibited whatever Allow transmit says.
-	transmit := receive && m.AllowTX && m.HatMode == node.HatDMR
+	// transmit inhibited (TXOff says "hatmode").
+	transmit := receive && m.Transmits()
 	s := mmdvm.Settings{
 		Port: m.Device, Baud: m.Baud,
 		Modem:        mmdvm.Config{Duplex: false, ColorCode: uint8(m.ColorCode)},
@@ -87,9 +88,9 @@ func startModem(ctx context.Context, cfg *node.Config, m node.MMDVMSettings, log
 		}
 	}()
 	if ms.AllowTX {
-		log.Info("mmdvm modem (transmit allowed)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplex", m.Duplex, "rfPower", m.RFPower)
+		log.Info("mmdvm modem (transmits)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplex", m.Duplex, "rfPower", m.RFPower)
 	} else if ms.RXOnly {
-		log.Info("mmdvm modem (receive only, simplex)", "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
+		log.Info("mmdvm modem (receive only, simplex)", "txOff", m.TXOff, "mode", m.HatMode, "device", m.Device, "baud", m.Baud, "duplexConfigured", m.Duplex)
 	} else {
 		log.Info("mmdvm modem (detect only: no receive frequency set)", "device", m.Device, "baud", m.Baud)
 	}

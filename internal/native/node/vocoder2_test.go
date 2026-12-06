@@ -27,7 +27,7 @@ func vocEngine(t *testing.T, split bool, addr, file string) (*Engine, *lockedBuf
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	buf := &lockedBuf{}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: &tapRF{slotRF: slotRF{slots: []int{1, 2}}},
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: &tapRF{slotRF: slotRF{slots: []int{1, 2}}},
 		Now: time.Now, Vocoder2File: file, Log: slog.New(slog.NewTextHandler(buf, nil)),
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return nil, os.ErrNotExist }})
 	if err != nil {

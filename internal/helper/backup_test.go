@@ -484,12 +484,12 @@ func TestBackupRestoreBadParts(t *testing.T) {
 	}
 }
 
-// The mmdvm settings come back with Allow transmit off.
+// The mmdvm settings come back with transmit paused (txHold), and the removed allowTx key is gone.
 func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 	const nj = `{"version":1,"station":{"callsign":"N0CALL","radio":{"preset":"mmdvm","mmdvm":{"device":"/dev/serial0","baud":115200,"duplex":false,"rxFreqHz":441500000,"txFreqHz":441500000,"colorCode":3,"voiceLevelDb":-12,"allowTx":true,"resetGpio":20}}}}`
 	src := newBkNode(t, nj)
 	hdr, files := src.create(BackupRequest{Secrets: true})
-	if !strings.Contains(string(files[backup.PathNodeConfig]), `"allowTx": true`) {
+	if strings.Contains(string(files[backup.PathNodeConfig]), "allowTx") { // the removed key is read and dropped
 		t.Fatalf("backup node.json %s", files[backup.PathNodeConfig])
 	}
 	dst := newBkNode(t, "")
@@ -501,8 +501,11 @@ func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if raw, _ := os.ReadFile(filepath.Join(dst.dir, "node.json")); strings.Contains(string(raw), "allowTx") || !strings.Contains(string(raw), `"txHold": true`) {
+		t.Errorf("restored node.json %s", raw)
+	}
 	m := c.Station.Radio.MMDVM
-	if c.Station.Radio.Preset != "mmdvm" || m == nil || m.AllowTX || m.ColorCode == nil || *m.ColorCode != 3 ||
+	if c.Station.Radio.Preset != "mmdvm" || m == nil || !m.TXHold || m.ColorCode == nil || *m.ColorCode != 3 ||
 		m.Duplex == nil || *m.Duplex || m.ResetGPIO == nil || *m.ResetGPIO != 20 || m.RXFreqHz != 441500000 ||
 		m.VoiceLevelDb == nil || *m.VoiceLevelDb != -12 {
 		t.Errorf("restored mmdvm %+v", m)

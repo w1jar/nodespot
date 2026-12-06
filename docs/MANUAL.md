@@ -259,7 +259,7 @@ While the test runs, the Dashboard shows that a guided test is running, with a C
 
 On an analog radio, the Listen step plays one sample for each kind of network, and nothing you say is passed on to a network while the test runs.
 
-On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, **Allow transmit** on the Radio tab, the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
+On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, a hat that transmits (the callsign, DMR ID and frequencies set, **RF power** above 0, and no restore hold), the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
 
 ![Guided test on a DMR hat, Listen](images/manual/audio-hat-test-listen.png)
 
@@ -378,23 +378,28 @@ An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DM
 
 The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly every hat; leave them alone.
 
-#### Hat mode, duplex and simplex
+#### Hat mode and transmit
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
 - **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
-- **Duplex (both DMR time slots):** on by default. Keep it for a dual hat, which has two radio chips and two time slots. Clear it for a simplex hat, which has one frequency and one slot. A duplex hat takes UHF only. A duplex hat hears a handheld only while it is transmitting, so with **Allow transmit** off the node listens in simplex on slot 2; turn **Allow transmit** on for real duplex.
-- **Allow transmit:** off by default, so a new hat only listens. When it is on, calls from the network are sent over the hat. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Timeslots** (in the **Interface** card, with a DMR hat): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
+- **Transmit:** a DMR hat sends network calls over the hat once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. The YSF, NXDN and P25 hat modes never transmit. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
   - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives; **Now calling** waits that long after the hat's audio ends. Raise it if Now calling clears before the audio ends.
 
-#### Timeslots: Duplex or Split
+#### Timeslots: Simplex, Duplex or Split
 
-On a duplex DMR hat, **Settings, Station, Radio** has a **Timeslots** choice.
+With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has a **Timeslots** choice. It is saved with **Save** in the **Channel** card below it.
 
-- **Duplex** is the default. One mode runs on both timeslots, as before.
-- **Split** runs a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
+- **Simplex:** one timeslot (slot 2), any band. Use it for a hat with one radio chip.
+- **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
+- **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
+
+When the node finds a hat with one radio chip, the choice starts on **Simplex** (unless you saved another one), and **Duplex** and **Split** are greyed out with the note "This hat has one radio chip: simplex only."
+
+A duplex hat hears a handheld only while it transmits. While the hat does not transmit (**RF power** 0, or after a restore until you press **Save**), the node listens in simplex on slot 2, whatever the choice.
 
 Switching disconnects every mode, so Save asks you to confirm. Then pick the modes again. A configuration saved in Split can't be loaded by older versions.
 
@@ -764,13 +769,13 @@ The lists download once a day. Open **Settings, Station, Host lists** and press 
 Check, in order: the radio's channel uses the same **color code** as the hat (default 1); the radio's channel frequency equals the hat's **Receive frequency**; the radio uses the right slot (TS2 for a simplex hat); and the radio sends a **group call** to a talkgroup in its list. If the audio breaks up, tune the **Receive offset** (see [Calibration](#calibration)). The **MMDVM modem** card must say the hat answers; if not, press **Prepare the Pi** and then **Reset modem**.
 
 **I hear nothing from the network on my radio (MMDVM hat).**
-**Allow transmit** must be on in **Settings, Station, Radio**, or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software AMBE vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
+The hat must transmit: the callsign, DMR ID and frequencies set in **Settings, Station, Radio**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
 
 **A mode says "Needs vocoder" on my hat.**
 ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. Install it from the mode's settings. See [The software AMBE vocoder on a hat](#the-software-ambe-vocoder-on-a-hat).
 
 **My Parrot reply does not come back (MMDVM hat).**
-Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. **Allow transmit** must be on.
+Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. The hat must transmit (see Transmit above).
 
 **Switching modes from my radio does nothing.**
 Check that **Switch modes from the radio** is ticked in the dial plan card. On a hat, make a **private** call (not a group call) to the code, from your station's DMR ID or an ID listed in **Also allowed to switch**. On an analog radio, key up, wait a moment, press `*`, the code, then `#`, and hold each key a moment.

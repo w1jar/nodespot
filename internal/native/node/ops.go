@@ -231,7 +231,7 @@ func (e *Engine) Status() Status {
 			Last: e.sx.idT.lastID, Why: string(e.sx.idT.lastWhy),
 		},
 		Configured:      e.cfg.Station.Callsign != "",
-		RestartRequired: e.wiringChanged(e.cfg.Station.Radio),
+		RestartRequired: e.wiringChanged(e.cfg.Station),
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
@@ -489,7 +489,7 @@ func (e *Engine) SaveStation(st Station) error {
 		return err
 	}
 	var errs []error
-	if e.wiringChanged(c.Station.Radio) && e.o.RadioChanged != nil {
+	if e.wiringChanged(c.Station) && e.o.RadioChanged != nil {
 		go e.o.RadioChanged()
 	}
 	if !reflect.DeepEqual(old.Radio, c.Station.Radio) {
@@ -508,13 +508,14 @@ func (e *Engine) SaveStation(st Station) error {
 // wiringChanged reports whether r would open the radio differently from how
 // it is open now. The preset and overrides are resolved first, so naming the
 // preset that was already chosen automatically changes nothing.
-func (e *Engine) wiringChanged(r RadioConfig) bool {
+func (e *Engine) wiringChanged(st Station) bool {
+	r := st.Radio
 	iface, err := r.InterfaceFor(e.info.AutoPreset())
 	if err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port {
 		return true
 	}
 	// Any MMDVM setting reopens the modem with the new settings.
-	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
+	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.ResolvedFor(st), e.o.ModemConfig))
 }
 
 // sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
@@ -951,9 +952,10 @@ type ProgrammedFilters struct {
 // RadioInfo describes the radio interface.
 func (e *Engine) RadioInfo() RadioDetail {
 	e.mu.Lock()
-	r := e.cfg.Station.Radio
+	st := e.cfg.Station
+	r := st.Radio
 	e.mu.Unlock()
-	d := RadioDetail{Info: e.info, Preset: r.Preset, Presets: radio.Presets(), RestartRequired: e.wiringChanged(r)}
+	d := RadioDetail{Info: e.info, Preset: r.Preset, Presets: radio.Presets(), RestartRequired: e.wiringChanged(st)}
 	d.Info.Present = !e.o.RadioAbsent
 	if Is32Bit {
 		d.AudioUnsupported, d.AudioUnsupportedReason = true, AudioUnsupported32

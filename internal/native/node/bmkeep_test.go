@@ -95,7 +95,7 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	cfg.Modes[mode.AllStar] = mode.Settings{Values: map[string]string{"node": "1999"}}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), BMKeepTick: tick,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: tick,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
 			if n == mode.BM {
