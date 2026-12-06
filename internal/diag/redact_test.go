@@ -86,6 +86,7 @@ func TestRedactConfigLine(t *testing.T) {
 		"[ami]":                           "[ami]",
 		"username = auto":                 "username = auto",
 		"api_token = zzz":                 "api_token = <redacted>",
+		"tgif_token = zzz":                "tgif_token = <redacted>",
 		"url = https://u:p@example.org/x": "url = https://u:p@example.org/x", // masked later by Redact
 	}
 	for in, want := range cases {

@@ -83,6 +83,8 @@ const (
 	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
 	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
 	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpTGIFCard      = "tgif_card"            // {refresh?} -> TGIFState (the TGIF statics card; from the cache, TGIF is asked only with refresh)
+	OpTGIFAction    = "tgif_action"          // {action, slot, group} -> TGIFState (a change through the TGIF API; needs the API token and a TGIF login)
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
@@ -442,6 +444,30 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return bmResult(e.BMAction(ctx, a.Action, a.Slot, a.Group))
+	case OpTGIFCard:
+		var a struct {
+			Refresh bool `json:"refresh"`
+		}
+		if len(req.Args) > 0 {
+			if err := args(req.Args, &a); err != nil {
+				return nil, err
+			}
+		}
+		return e.TGIFCard(ctx, a.Refresh), nil
+	case OpTGIFAction:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		st, err := e.TGIFAction(ctx, a.Action, a.Slot, a.Group)
+		if err != nil {
+			return nil, err
+		}
+		return st, nil
 	case OpDMRStatic:
 		var a struct {
 			Action string `json:"action"`

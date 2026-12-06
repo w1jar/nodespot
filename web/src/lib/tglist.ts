@@ -5,22 +5,26 @@
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
 import { effectiveSlot, hasSlots, targetText } from './modes.ts';
-import type { BMState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+import type { BMState, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
 export interface StaticEntry { slot: number; tg: number; kind: 'static' }
 
-/** BrandMeister over Homebrew and DMR+ keep statics; no other mode does. */
-export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined): boolean =>
-  info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew');
+/** What the TGIF branch needs of its state. */
+export type TGIFLike = Pick<TGIFState, 'tokenSet' | 'known' | 'statics'>;
 
-/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded. */
-export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): boolean =>
-  info?.name === 'dmr' || (hasStatics(info) && !!bm);
+/** BrandMeister over Homebrew and DMR+ keep statics; TGIF does when a TGIF API token is set; no other mode does. */
+export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, tgif?: Pick<TGIFState, 'tokenSet'> | null): boolean =>
+  info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew') || (info?.name === 'tgif' && !!tgif?.tokenSet);
 
-/** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (real statics only; an auto-static entry is just BrandMeister's last-used talkgroup, shown like any linked talkgroup). */
-export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): StaticEntry[] {
+/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded; TGIF's after its login read. */
+export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): boolean =>
+  info?.name === 'dmr' || (info?.name === 'tgif' ? !!tgif?.tokenSet && !!tgif.known : hasStatics(info) && !!bm);
+
+/** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (real statics only; an auto-static entry is just BrandMeister's last-used talkgroup, shown like any linked talkgroup), TGIF from its static talkgroups API. */
+export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): StaticEntry[] {
   if (info?.name === 'dmr') return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
+  if (info?.name === 'tgif') return tgif?.tokenSet && tgif.known ? (tgif.statics ?? []).map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const })) : [];
   if (hasStatics(info) && bm) {
     return (bm.subscriptions ?? []).filter((s) => s.kind === 'static').map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const }));
   }
@@ -110,6 +114,21 @@ export function lockLabel(slotted: boolean, slot: number, tg: number, isStatic: 
   return isStatic ? `Remove static TG ${tg}${at}` : `Make TG ${tg} static${at}`;
 }
 export const DMR_LOCK_TIP = 'DMR+ logs in again, so the link drops briefly';
+export const TGIF_NO_TOKEN = 'Set a TGIF API token in the TGIF settings to change static talkgroups.';
+export const TGIF_NOT_LOGGED_IN = 'TGIF must be logged in to change static talkgroups.';
+/** TGIF refuses these as statics (they are service talkgroups). */
+export const TGIF_PROTECTED = [9, 777, 4000, 9990, 31000];
+/** Why a TGIF talkgroup cannot be made static on a slot, or ''. */
+export function tgifLockOff(t: Pick<TGIFState, 'tokenSet' | 'loggedIn' | 'supportsTs1' | 'supportsTs2' | 'known'> | null | undefined, slot: number, tg: number, isStatic: boolean): string {
+  if (!t?.tokenSet) return TGIF_NO_TOKEN;
+  if (!t.loggedIn) return TGIF_NOT_LOGGED_IN;
+  if (isStatic) return '';
+  if (TGIF_PROTECTED.includes(tg)) return `TG ${tg} cannot be a static talkgroup on TGIF.`;
+  if (tg > 16777215) return `TG ${tg} is not a valid talkgroup.`;
+  if (slot === 1 && !t.supportsTs1) return 'This hotspot has no TS1 on TGIF.';
+  if (slot === 2 && !t.supportsTs2) return 'This hotspot has no TS2 on TGIF.';
+  return '';
+}
 export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups.';
 
 // ---- The compact slot line.

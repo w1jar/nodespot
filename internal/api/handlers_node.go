@@ -57,6 +57,7 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("POST /api/radio/tune/apply", s.authed(s.handleTuneApply))
 	s.modemRoutes()
 	s.bmRoutes()
+	s.tgifRoutes()
 	s.dmrRoutes()
 	s.displayRoutes()
 	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(s.handleTuningDismiss))

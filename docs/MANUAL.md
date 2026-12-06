@@ -654,7 +654,7 @@ The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm
 
 ### Favorites
 
-Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
+Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock. TGIF does too once you set a **TGIF API token** in its settings (Advanced): the statics TGIF holds for your hotspot show as locked rows, and the lock adds or removes one. The node reads them once after each login (and when you press Refresh), never on a timer; the locks are off while TGIF is not logged in. Without a token the TGIF list holds favorites only. See [DV.md](DV.md).
 
 On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, side by side (stacked on a phone), each talkgroup in the table of its slot. The slot tag is left off the rows, since the table heading says it. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
 

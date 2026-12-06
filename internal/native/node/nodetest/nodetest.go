@@ -19,6 +19,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 )
 
 // Rig is a running fake node.
@@ -59,6 +60,9 @@ type Options struct {
 	// BMAPI is the BrandMeister API client of the node (default: one aimed at
 	// a closed local port, so nothing reaches the real BrandMeister).
 	BMAPI *bmapi.Client
+	// TGIFAPI is the TGIF API client of the node (default: one aimed at a
+	// closed local port, so nothing reaches the real TGIF).
+	TGIFAPI *tgifapi.Client
 	// StateDir is the node's state directory (see node.Options.StateDir).
 	StateDir string
 }
@@ -86,8 +90,11 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	if o.BMAPI == nil {
 		o.BMAPI = &bmapi.Client{BaseURL: "http://127.0.0.1:1/", Timeout: time.Second}
 	}
+	if o.TGIFAPI == nil {
+		o.TGIFAPI = &tgifapi.Client{BaseURL: "http://127.0.0.1:1/v1/", Timeout: time.Second}
+	}
 	e, err := node.New(cfg, node.Options{
-		BMAPI: o.BMAPI,
+		BMAPI: o.BMAPI, TGIFAPI: o.TGIFAPI,
 		Radio: r.Radio, ConfigPath: r.ConfigPath, Log: o.Log, StopTimeout: time.Second,
 		Modem: o.Modem, RF: o.RF, AMBE: o.AMBE, StateDir: o.StateDir, ModemConfig: cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station),
 		// Like the real builder: an unknown mode or settings that fail

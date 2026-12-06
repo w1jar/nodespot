@@ -36,6 +36,7 @@ import (
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
 	"github.com/w1jar/nodespot/internal/system"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 	"github.com/w1jar/nodespot/internal/updates"
 )
 
@@ -65,6 +66,8 @@ type env struct {
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (opts.bm).
 	bm *bmapi.Client
+	// tgif is the node's TGIF API client (nil: a closed port).
+	tgif *tgifapi.Client
 }
 
 type fakeClock struct {
@@ -111,6 +114,8 @@ type opts struct {
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
 	bm *bmapi.Client
+	// tgif is the node's TGIF API client (nil: a closed port).
+	tgif *tgifapi.Client
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -137,7 +142,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -212,7 +217,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm, tgif: o.tgif}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)
@@ -495,7 +500,7 @@ func TestSignedInIsEnough(t *testing.T) {
 	// Anonymous requests are refused, whatever the endpoint.
 	for _, r := range []struct{ m, p string }{
 		{"POST", "/api/select"}, {"GET", "/api/station"}, {"PUT", "/api/station"}, {"GET", "/api/radio"},
-		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
+		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
 		{"GET", "/api/system/terminal"}, {"POST", "/api/backup"}, {"GET", "/api/audit"},
 	} {
 		expectErr(t, e, "", r.m, r.p, sel, 401, "unauthorized")

@@ -18,9 +18,10 @@
   import SlotCards from './SlotCards.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
+  import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf } from '../lib/bm';
-  import { BM_NO_KEY, DMR_LOCK_TIP, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
+  import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
   import type { ListRow } from '../lib/tglist';
   import { followTalker } from '../lib/callsheet.svelte';
@@ -181,7 +182,6 @@
   // state is shared and polled while the page shows BrandMeister) or from the mode list (DMR+).
   const listTitle = $derived(pluralLabel(targetLabel(info)));
   const isTG = $derived(targetTag(info) === 'TG');
-  const withStatics = $derived(hasStatics(info));
   const bmTrack = $derived(sel === 'bm' && info?.connection === 'homebrew');
   $effect(() => {
     if (!bmTrack) return;
@@ -197,11 +197,28 @@
     bmDetailSeen = key;
   });
   const bmSt = $derived(bmTrack ? bmShared.st : null);
-  const statics = $derived(modeStatics(info, bmSt));
-  const known = $derived(staticsKnown(info, bmSt));
+  // TGIF (optional API token): the node reads the static talkgroups once after each login and caches them. Opening the mode asks for one paced refresh; a
+  // login (the state turning ready) reads the cache again. Nothing is polled.
+  const tgifTrack = $derived(sel === 'tgif');
+  let tgifSeen = false;
+  $effect(() => {
+    if (!tgifTrack) { tgifSeen = false; return; }
+    void loadTGIF(!tgifSeen);
+    tgifSeen = true;
+  });
+  let tgifLogin = '';
+  $effect(() => {
+    const k = tgifTrack ? st?.state ?? '' : '';
+    if (k !== tgifLogin && (k === 'ready' || k === 'connected')) void loadTGIF();
+    tgifLogin = k;
+  });
+  const tgifSt = $derived(tgifTrack ? tgifShared.st : null);
+  const withStatics = $derived(hasStatics(info, tgifSt));
+  const statics = $derived(modeStatics(info, bmSt, tgifSt));
+  const known = $derived(staticsKnown(info, bmSt, tgifSt));
   const rowsSlot = $derived(rowsSlotted(info));
-  const singleSlot = $derived(sel === 'dmr' ? 2 : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
-  const lockShown = $derived(sel === 'bm' ? bmTrack : dmrStaticAvailable(info));
+  const singleSlot = $derived(sel === 'dmr' ? 2 : sel === 'tgif' ? (info?.slots?.[0] ?? 2) : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
+  const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info));
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
   const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17' }, [
@@ -229,6 +246,10 @@
       if (!bmSt?.keySet) return BM_NO_KEY;
       if (r.kind !== 'static' && parseGroup(String(r.tg)).error) return parseGroup(String(r.tg)).error;
     }
+    if (sel === 'tgif') {
+      const w = tgifLockOff(tgifSt, r.apiSlot, r.tg, r.kind === 'static');
+      if (w) return w;
+    }
     return lockBusy ? 'Working…' : '';
   }
   const lockTip = (r: ListRow) => lockOff(r) || lockLabel(rowsSlot, r.slot, r.tg, r.kind === 'static') + (sel === 'dmr' ? `. ${DMR_LOCK_TIP}` : '');
@@ -240,6 +261,7 @@
     const on = r.kind === 'static', at = rowsSlot ? ` on TS${r.slot}` : '';
     try {
       if (sel === 'bm') setBM(await (on ? api.bmRemoveStatic(r.apiSlot, r.tg) : api.bmAddStatic(r.apiSlot, r.tg)));
+      else if (sel === 'tgif') setTGIF(await (on ? api.tgifRemoveStatic(r.apiSlot, r.tg) : api.tgifAddStatic(r.apiSlot, r.tg)));
       else { await (on ? api.dmrRemoveStatic(r.apiSlot, r.tg) : api.dmrAddStatic(r.apiSlot, r.tg)); await refreshModes(); }
       toast(on ? `TG ${r.tg} is no longer static${at}` : `TG ${r.tg} is static${at}`);
     } catch (e) { lockErr = e instanceof Error ? e.message : 'Cannot reach the server'; } finally { lockBusy = false; }
@@ -632,6 +654,16 @@
                 <p class="mb-1 text-xs text-muted" data-testid="bm-key-prompt">{BM_NO_KEY} <button type="button" class="underline hover:no-underline" onclick={revealBmKey}>Set API key</button></p>
               {/if}
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
+              {#if tgifTrack && tgifSt && !tgifSt.tokenSet}
+                <p class="mb-1 text-xs text-muted" data-testid="tgif-token-prompt">{TGIF_NO_TOKEN}</p>
+              {/if}
+              {#if tgifTrack && tgifSt?.tokenSet}
+                <p class="mb-1 flex flex-wrap items-center gap-2 text-xs text-muted" data-testid="tgif-status">
+                  <span>{!tgifSt.loggedIn ? 'TGIF statics are read after login.' : tgifSt.known ? `TGIF statics${tgifSt.limit ? `: up to ${tgifSt.limit}` : ''}.` : 'TGIF statics not read yet.'}</span>
+                  <button type="button" class="underline hover:no-underline disabled:opacity-50" disabled={!tgifSt.loggedIn} data-testid="tgif-refresh" onclick={() => loadTGIF(true)}>Refresh</button>
+                </p>
+              {/if}
+              {#if tgifTrack && (tgifShared.err || tgifSt?.error)}<p class="mb-1 text-xs {tgifShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="tgif-error">{tgifShared.err || tgifSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
               {#if splitOn}
                 <div class="@container">

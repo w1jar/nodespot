@@ -671,6 +671,12 @@ export interface BMState {
   keySet: boolean; fetchedAt?: string; error?: string;
 }
 
+/** GET /api/tgif: the TGIF static talkgroups card. The token itself is never sent, only tokenSet. known: the list was read from TGIF since the last login. */
+export interface TGIFState {
+  deviceId?: number; duplex: boolean; tokenSet: boolean; loggedIn: boolean; known: boolean; enabled: boolean; limit?: number;
+  supportsTs1: boolean; supportsTs2: boolean; statics: { slot: number; talkgroup: number }[]; fetchedAt?: string; error?: string;
+}
+
 /** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes are mode names. */
 export interface DialPlan {
   modeSwitch?: boolean; /** Say the new mode's name on the air after a switch; omitted is on. */ announce?: boolean; switchIds?: number[]; unlinkTg?: number;

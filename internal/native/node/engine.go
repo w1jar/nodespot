@@ -21,6 +21,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 	"github.com/w1jar/nodespot/internal/native/rf"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 )
 
 var sprintf = fmt.Sprintf
@@ -60,6 +61,9 @@ type Options struct {
 	// BMAPI is the BrandMeister API client of the BrandMeister card (default:
 	// the real API, with the User-Agent "nodespot/dev").
 	BMAPI *bmapi.Client
+	// TGIFAPI is the TGIF Static Talkgroups API client (default: the real
+	// API, with the User-Agent "nodespot/dev").
+	TGIFAPI *tgifapi.Client
 	// RF is the modem's RF endpoint. The engine links the active mode to
 	// it (when the mode carries AMBE frames) so RF calls reach the network
 	// as they are. Nil: no RF path.
@@ -98,6 +102,9 @@ type Options struct {
 	// BMKeepTick is how often the BrandMeister background fetch looks at
 	// whether one is due (default 5 seconds).
 	BMKeepTick time.Duration
+	// TGIFKeepTick is how often the TGIF login watch looks at the mode's
+	// state (default 3 seconds). It asks TGIF only when a read is due.
+	TGIFKeepTick time.Duration
 	// StopTimeout bounds how long a mode switch waits for the old mode.
 	StopTimeout time.Duration
 }
@@ -168,7 +175,8 @@ type Engine struct {
 	sx          simplex
 	started     time.Time
 
-	bm    bmCache // the BrandMeister card's cache (bmcard.go)
+	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
+	tgif  tgifCache // the TGIF statics card's cache (tgifcard.go)
 	heard heardLog
 	hub   hub
 	wg    sync.WaitGroup
@@ -412,12 +420,14 @@ func (e *Engine) applyModes(c *Config) {
 }
 
 func norm(s mode.Settings) mode.Settings {
-	if _, ok := s.Values[dv.KeyBMAPIKey]; ok {
-		// The BrandMeister card's API key does not touch the connection: a
-		// change must not restart the mode.
+	_, hasBM := s.Values[dv.KeyBMAPIKey]
+	_, hasTGIF := s.Values[dv.KeyTGIFToken]
+	if hasBM || hasTGIF {
+		// The BrandMeister card's API key and the TGIF API token do not touch
+		// the connection: a change must not restart the mode.
 		v := make(map[string]string, len(s.Values))
 		for k, x := range s.Values {
-			if k != dv.KeyBMAPIKey {
+			if k != dv.KeyBMAPIKey && k != dv.KeyTGIFToken {
 				v[k] = x
 			}
 		}
@@ -463,6 +473,10 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	if n == mode.BM {
 		bg.Add(1)
 		go func() { defer bg.Done(); e.bmKeepLoop(ctx, in) }()
+	}
+	if n == mode.TGIF {
+		bg.Add(1)
+		go func() { defer bg.Done(); e.tgifKeepLoop(ctx, in) }()
 	}
 	bg.Add(1)
 	go func() { defer bg.Done(); e.pump(ctx, in) }()

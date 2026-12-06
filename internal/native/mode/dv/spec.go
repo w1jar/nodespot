@@ -14,6 +14,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 
 	// The networks register themselves with internal/dv/network.
 	_ "github.com/w1jar/nodespot/internal/dv/network/bm"
@@ -42,6 +43,9 @@ const (
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
 	// card uses it, to manage the device's static talkgroups; it never reaches the network client.
 	KeyBMAPIKey = "bm_api_key"
+	// KeyTGIFToken is the optional TGIF API token of the TGIF account (a secret). Only the node's TGIF
+	// statics (internal/native/node/tgifcard.go) use it; it never reaches the network client.
+	KeyTGIFToken = "tgif_token"
 	// KeyTimeslots limits a DMR network on both slots of a duplex hat to one.
 	KeyTimeslots = "timeslots"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
@@ -100,6 +104,11 @@ var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind
 // bmAPIKeyField is edited by the BrandMeister card, not by the settings form (Managed).
 var bmAPIKeyField = mode.Field{Key: KeyBMAPIKey, Label: "BrandMeister API key", Kind: mode.FieldPassword, Secret: true, Managed: true, HatOnly: true,
 	Help: "Created in BrandMeister SelfCare, Profile settings, API keys. Used only to manage this hotspot's static talkgroups."}
+
+// tgifTokenField is the optional token of the TGIF Static Talkgroups API. Without it nothing changes; with it the
+// Talkgroups list shows the hotspot's statics as locked and can lock and unlock them.
+var tgifTokenField = mode.Field{Key: KeyTGIFToken, Label: "TGIF API token", Kind: mode.FieldPassword, Secret: true, Advanced: true,
+	Help: "Optional. An API token from your TGIF account (tgif.network, API helper). With it the Talkgroups list shows this hotspot's static talkgroups as locked, and its lock buttons add and remove them on TGIF while the hotspot is logged in. Without it TGIF works as before."}
 
 // slotField is the slot of a network that uses one slot, which is every
 // connection except a duplex hat over Homebrew. With a duplex hat each
@@ -171,6 +180,7 @@ var defs = []def{
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your TGIF profile."},
 			advanced(KeyAddress, "Master server", mode.FieldText, "", "Leave empty for the TGIF master (tgif.network, port 62031)."),
+			tgifTokenField,
 			timeslotsField,
 			slotField,
 		},
@@ -466,6 +476,13 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, err)
 		}
 	}
+	if _, ok := d.field(KeyTGIFToken); ok {
+		if v := s.Get(KeyTGIFToken, ""); v != "" {
+			if err := tgifapi.CheckToken(strings.TrimSpace(v)); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
 	for _, r := range s.Reflectors {
 		if strings.TrimSpace(r.ID) == "" || strings.TrimSpace(r.Host) == "" {
 			errs = append(errs, fmt.Errorf("reflector list entry %q needs a name and a host", r.ID))
@@ -563,7 +580,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTimeslots:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -663,6 +680,28 @@ func BMDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
 	d, ok := lookupDef(mode.BM)
 	if !ok {
 		return 0, errors.New("the BrandMeister mode is not available")
+	}
+	id, err := d.identity(env, s, true)
+	if err != nil {
+		return 0, err
+	}
+	dev := id.DMRID
+	if id.RepeaterID != 0 {
+		dev = id.RepeaterID
+	}
+	if dev == 0 {
+		return 0, errors.New("set the DMR ID first")
+	}
+	return dev, nil
+}
+
+// TGIFDeviceID is the ID TGIF knows the TGIF mode's hotspot by: exactly the ID the login sends, the DMR ID
+// times 100 plus the station ESSID, or the DMR ID when no ESSID is set. It is 0 with an error when the DMR ID
+// is missing or not valid.
+func TGIFDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
+	d, ok := lookupDef(mode.TGIF)
+	if !ok {
+		return 0, errors.New("the TGIF mode is not available")
 	}
 	id, err := d.identity(env, s, true)
 	if err != nil {

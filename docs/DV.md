@@ -124,6 +124,18 @@ BrandMeister's own profile is the truth about static talkgroups. Connecting, fav
 
 **API key.** The key is set in the BrandMeister settings, under Advanced (Homebrew connection only); it saves at once with its own button, not with the other settings. Without a key the locks are disabled and the list says to set one; the key is entered in those settings. Create a key in BrandMeister SelfCare: Profile settings, API keys, and paste it there. The key gives full access to your BrandMeister account, not only this hotspot. nodespot stores it on this node, in the same place as the mode's other secrets (the node configuration file, readable only by the node's account), and uses it only to call BrandMeister for this hotspot. It is never sent back to the browser (the page only learns that a key is set), never written to the log or the audit trail, and removed with the *Remove* button in the same place. Saving or removing the key does not restart the mode. If BrandMeister refuses the key, the list shows "API key refused": create a new one in SelfCare and save it again. Use a key you can revoke, and revoke it in SelfCare if you retire the node.
 
+
+### TGIF static talkgroups and the API token
+
+TGIF has an optional Static Talkgroups API. Set a TGIF API token (created in your TGIF account) in the TGIF settings, under Advanced, and the TGIF *Talkgroups* list works like BrandMeister's: the hotspot's statics are listed as locked rows (with the slot, TS1 or TS2, on a duplex hat or in Split), and the lock adds a talkgroup as a static ("Make TG 91 static on TS1") or removes it. Without a token nothing changes: the list holds favorites only and the statics stay a matter for the TGIF website.
+
+- The device the node asks about is the hotspot's login ID: the DMR ID times 100 plus the station ESSID, or the plain DMR ID when there is no ESSID. The calls go to `https://api.tgif.network/v1/static-talkgroups/{device}` with `Authorization: Bearer <token>`.
+- **No polling.** The node reads the list once after each TGIF login and keeps it. Opening the TGIF page, or the Refresh link, reads it again (at most every 30 seconds). A write happens only when you press a lock, and its answer replaces the list. When TGIF answers 429 or 503, or cannot be reached, the node tries again later with a growing, randomized wait (30 seconds up to 15 minutes, or what TGIF asks for); it never runs a timer against TGIF.
+- TGIF must be logged in: while it is not, the locks are off ("TGIF must be logged in to change static talkgroups."). A simplex hotspot is TS2 only, and a slot TGIF says it does not support is refused. TGIF refuses the service talkgroups 9, 777, 4000, 9990 and 31000 as statics.
+- A refusal shows in plain words on the list: the static limit reached, the hotspot offline or static talkgroups switched off in TGIF, a bad token, too many requests.
+- The token is saved with the mode's other secrets (the node configuration file, readable only by the node's account), is never sent back to the browser (the page only learns that a token is set), never written to the log or the audit trail, and is left out of diagnostic bundles. Saving or changing it does not restart the mode. The token gives access to your TGIF account's static talkgroups, so use one you can revoke.
+- The call to 4000 that TGIF gets on stop and at login is unchanged.
+
 ## Private bridge node and USRP
 
 The engine talks to Asterisk through a **bridge node**: a private node with a USRP channel in `rpt.conf` (chan_usrp loaded in `modules.conf`). The page sets it up (`PUT /api/dv/private-node`) as a plan that can be previewed with `dryRun`, then applied in this order:

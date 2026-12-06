@@ -28,6 +28,7 @@ func TestRedactConfLine(t *testing.T) {
 		{"wpa-psk", "wpa-psk example-pass", "wpa-psk example-pass", false, Counts{}}, // no "=": handled by the text rules
 		{"wep key", "wep-key0=abcdef1234", "wep-key0=<redacted>", false, Counts{Secrets: 1}},
 		{"token", "api_token = example-pass", "api_token = <redacted>", false, Counts{Secrets: 1}},
+		{"tgif token", "tgif_token = example-token", "tgif_token = <redacted>", false, Counts{Secrets: 1}},
 		{"commented out secret", ";secret=example-pass", ";secret=<redacted>", false, Counts{Secrets: 1}},
 		{"hash comment", "# password = example-pass", "# password = <redacted>", false, Counts{Secrets: 1}},
 		{"auto kept", "secret = auto", "secret = auto", false, Counts{}},

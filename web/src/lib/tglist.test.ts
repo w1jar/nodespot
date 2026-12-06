@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
+import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -299,5 +299,32 @@ describe('compactBadge and targetParts', () => {
     assert.deepEqual(targetParts({ id: 'US-KCWide', name: '32453' }, {}), { head: 'US-KCWide', name: '32453', badge: '', others: '' });
     assert.equal(targetParts({ id: 'YSF-TEST', name: 'YSF-TEST' }, { label: 'YSF-TEST' }).name, '');
     assert.equal(targetParts({ id: '5', incoming: true, name: 'N0CALL' }, {}).head, 'Incoming from node 5 (N0CALL)');
+  });
+});
+
+describe('TGIF statics', () => {
+  const info = { name: 'tgif' };
+  const st = { tokenSet: true, known: true, loggedIn: true, supportsTs1: true, supportsTs2: true, statics: [{ slot: 2, talkgroup: 31665 }, { slot: 1, talkgroup: 91 }] };
+  it('is unchanged without a token', () => {
+    const no = { ...st, tokenSet: false };
+    assert.equal(hasStatics(info), false);
+    assert.equal(hasStatics(info, no), false);
+    assert.equal(staticsKnown(info, null, no), false);
+    assert.deepEqual(modeStatics(info, null, no), []);
+  });
+  it('lists the statics once read', () => {
+    assert.equal(hasStatics(info, st), true);
+    assert.equal(staticsKnown(info, null, st), true);
+    assert.equal(staticsKnown(info, null, { ...st, known: false }), false);
+    assert.deepEqual(modeStatics(info, null, st).map((s) => `${s.slot}:${s.tg}`), ['2:31665', '1:91']);
+  });
+  it('explains why a lock is off', () => {
+    assert.match(tgifLockOff(null, 2, 91, false), /token/);
+    assert.match(tgifLockOff({ ...st, tokenSet: false }, 2, 91, false), /token/);
+    assert.match(tgifLockOff({ ...st, loggedIn: false }, 2, 91, false), /logged in/);
+    assert.match(tgifLockOff(st, 2, 4000, false), /cannot/);
+    assert.equal(tgifLockOff(st, 2, 4000, true), '');
+    assert.match(tgifLockOff({ ...st, supportsTs1: false }, 1, 91, false), /TS1/);
+    assert.equal(tgifLockOff(st, 2, 31665, false), '');
   });
 });

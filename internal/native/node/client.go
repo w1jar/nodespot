@@ -412,6 +412,21 @@ func (c *Client) BMAction(ctx context.Context, action string, slot, group int) (
 	return out, err
 }
 
+// TGIFCard returns the TGIF statics card (cached on the node); refresh asks
+// TGIF again when the node's pacing allows.
+func (c *Client) TGIFCard(ctx context.Context, refresh bool) (TGIFState, error) {
+	var out TGIFState
+	err := c.Call(ctx, OpTGIFCard, map[string]any{"refresh": refresh}, &out)
+	return out, err
+}
+
+// TGIFAction changes the TGIF hotspot's statics (TGIFAddStatic or TGIFRemoveStatic).
+func (c *Client) TGIFAction(ctx context.Context, action string, slot, group int) (TGIFState, error) {
+	var out TGIFState
+	err := c.Call(ctx, OpTGIFAction, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
 // DMRStatic makes a DMR+ talkgroup static on a slot (DMRAddStatic) or removes it.
 func (c *Client) DMRStatic(ctx context.Context, action string, slot, group int) (DMRStatics, error) {
 	var out DMRStatics

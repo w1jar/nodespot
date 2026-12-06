@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -172,6 +172,9 @@ export const api = {
   bmDropDynamic: (slot: number) => req<BMState>('POST', '/bm/drop-dynamic', { slot }),
   bmDropCallRoute: (slot: number) => req<BMState>('POST', '/bm/drop-call-route', { slot }),
   bmSetKey: (key: string) => req<BMState>('PUT', '/bm/key', { key }),
+  tgif: (refresh = false) => req<TGIFState>('GET', refresh ? '/tgif?refresh=1' : '/tgif'),
+  tgifAddStatic: (slot: number, group: number) => req<TGIFState>('POST', '/tgif/static', { slot, group }),
+  tgifRemoveStatic: (slot: number, group: number) => req<TGIFState>('DELETE', `/tgif/static/${slot}/${group}`),
   bmClearKey: () => req<BMState>('DELETE', '/bm/key'),
   /** DMR+ static talkgroups. The node saves the list and logs in again, so the link drops for a moment. */
   dmrAddStatic: (slot: number, group: number) => req<{ duplex: boolean; statics: DMRStatic[] }>('POST', '/dmr/static', { slot, group }),
