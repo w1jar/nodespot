@@ -111,7 +111,7 @@
 </script>
 
 {#if models.length}
-<div class="grid grid-cols-1 gap-2 md:grid-cols-2" data-testid="slot-cards">
+<div class="grid grid-cols-1 gap-3 md:grid-cols-2" data-testid="slot-cards">
   {#each models as c (c.slot)}
   {@const choices = pickerModes(app.modes, settings.hiddenModes, c.keep)}
   <div class="card space-y-1 px-3 py-2 {c.live === 'local' ? 'talk-live talk-local' : c.live ? 'talk-live' : ''}" data-testid="slot-card" data-slot={c.slot} data-live={c.live}>
