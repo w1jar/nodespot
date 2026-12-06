@@ -323,18 +323,19 @@ func (e *Engine) env(c *Config) mode.Env {
 	a := c.Station.Advanced
 	md := a.MD380
 	return mode.Env{
-		RFSplit:      e.splitFor(c),
-		ESSID:        e.essidFor(c),
-		Hat:          e.hatFor(c),
-		IsBMMaster:   e.o.IsBMMaster,
-		TGName:       e.o.TGName,
-		Callsign:     c.Station.Callsign,
-		DMRID:        c.Station.DMRID,
-		NXDNID:       c.Station.NXDNID,
-		Log:          e.log,
-		Now:          e.o.Now,
-		MD380:        md,
-		MD380Timeout: time.Duration(a.MD380TimeoutMS) * time.Millisecond,
+		RFSplit:        e.splitFor(c),
+		ESSID:          e.essidFor(c),
+		Hat:            e.hatFor(c),
+		IsBMMaster:     e.o.IsBMMaster,
+		BMDropDynamics: e.bmDropNetSlot,
+		TGName:         e.o.TGName,
+		Callsign:       c.Station.Callsign,
+		DMRID:          c.Station.DMRID,
+		NXDNID:         c.Station.NXDNID,
+		Log:            e.log,
+		Now:            e.o.Now,
+		MD380:          md,
+		MD380Timeout:   time.Duration(a.MD380TimeoutMS) * time.Millisecond,
 	}
 }
 

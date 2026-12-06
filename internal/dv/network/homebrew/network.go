@@ -716,17 +716,17 @@ func (n *Net) Unlink(ctx context.Context) error {
 	return err
 }
 
-// UnlinkPrivate sends a private call to unlink_tg (default 4000) on slot, a
-// short header and terminator, and forgets nothing: the target stays as it
+// UnlinkIdle sends a group call to unlink_tg (default 4000) on slot, the same
+// call Unlink and UnlinkSlot send, a short header and terminator, and forgets nothing: the target stays as it
 // is. TGIF keeps the last link of an ID and slot across logins; this call
 // clears it. The frames are written to the socket before it returns, so a
 // logout sent next follows them on the wire. With no unlink_tg or no login it
 // sends nothing.
-func (n *Net) UnlinkPrivate(_ context.Context, slot int) error {
+func (n *Net) UnlinkIdle(_ context.Context, slot int) error {
 	if n.unlinkTG == 0 || !n.isReady() || (slot != 1 && slot != 2) {
 		return nil
 	}
-	return n.kerchunkTo(n.unlinkTG, slot, true)
+	return n.kerchunkTo(n.unlinkTG, slot, false)
 }
 
 // dropSlot forgets the target of slot (dualSlot); the other slot's target,
@@ -771,6 +771,6 @@ func (n *Net) UnlinkSlot(_ context.Context, slot int) error {
 }
 
 var (
-	_ network.SlotUnlinker    = (*Net)(nil)
-	_ network.PrivateUnlinker = (*Net)(nil)
+	_ network.SlotUnlinker = (*Net)(nil)
+	_ network.IdleUnlinker = (*Net)(nil)
 )

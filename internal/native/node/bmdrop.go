@@ -15,8 +15,11 @@ import (
 // elsewhere or disconnects, on BrandMeister over Homebrew with an API key.
 // It is the card's "Drop dynamics" (BMAction), done silently through the
 // API: a TG 4000 kerchunk would also work, but BrandMeister answers it with
-// a spoken "not linked". Without a key, over Rewind, or when nothing is
-// linked, nothing of this happens and a tune or disconnect works as before.
+// a spoken "not linked". The same API drop clears an idle slot at login
+// (bmDropNetSlot). Without a key the mode sends a call to TG 4000 on
+// stop and at login instead (internal/native/mode/dv), and nothing of this
+// happens; over Rewind, or when nothing is linked, a tune or disconnect works
+// as before. Static talkgroups are not touched by the API drop or by 4000.
 
 // bmDropTimeout bounds the API call of a drop; a tune does not wait longer.
 const bmDropTimeout = 10 * time.Second
@@ -181,6 +184,23 @@ func (e *Engine) quietDropBM() {
 		}
 		cancel()
 	}
+}
+
+// bmDropNetSlot is Env.BMDropDynamics: the BrandMeister mode's login drops
+// the dynamics of an idle network slot (1 or 2) through the API. Quiet and
+// best effort; false without a key or on failure. A simplex hat has one
+// BrandMeister slot whatever the network slot.
+func (e *Engine) bmDropNetSlot(ctx context.Context, slot int) bool {
+	t, err := e.bmTarget()
+	if err != nil || t.key == "" {
+		return false
+	}
+	if !t.duplex {
+		slot = bmapi.SimplexSlot
+	} else if slot != 1 && slot != 2 {
+		return false
+	}
+	return e.bmDrop(ctx, t, slot)
 }
 
 // bmStopDropTimeout bounds the drop of a clean shutdown, which must not wait

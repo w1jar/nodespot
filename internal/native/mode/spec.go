@@ -1,6 +1,7 @@
 package mode
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -225,6 +226,12 @@ type Env struct {
 	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
 	// master counts as BrandMeister.
 	IsBMMaster func(host string) bool
+	// BMDropDynamics drops, through the BrandMeister API (the node holds the
+	// key), the dynamic talkgroups the master holds on network slot 1 or 2 of
+	// the node's device; it blocks until done or ctx ends and reports
+	// success. Only the BrandMeister mode with an API key uses it, at login on
+	// the slots it has nothing to tune on. Nil: none.
+	BMDropDynamics func(ctx context.Context, slot int) bool
 	// TGName names a talkgroup of a DMR network (network is "bm" or "tgif")
 	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
 	// list does not know it. Nil: no lists.

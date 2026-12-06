@@ -1092,23 +1092,23 @@ func TestConfigPacketHatDetails(t *testing.T) {
 	}
 }
 
-// UnlinkPrivate sends a private header and terminator to TG 4000 on the slot
+// UnlinkIdle sends a group header and terminator to TG 4000 on the slot
 // asked for, keeps the target, and the frames reach the master before the
 // logout that follows.
-func TestUnlinkPrivateBeforeLogout(t *testing.T) {
+func TestUnlinkIdleBeforeLogout(t *testing.T) {
 	m := newMaster(t)
 	n, s, cancel, done := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
-	if err := n.UnlinkPrivate(context.Background(), 1); err != nil {
+	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
 		t.Fatal(err) // not logged in: nothing is sent
 	}
 	if len(dmrdTo(m, 0)) != 0 {
 		t.Fatal("sent before the login")
 	}
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
-	if err := n.UnlinkPrivate(context.Background(), 1); err != nil {
+	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
 		t.Fatal(err)
 	}
-	if err := n.UnlinkPrivate(context.Background(), 2); err != nil {
+	if err := n.UnlinkIdle(context.Background(), 2); err != nil {
 		t.Fatal(err)
 	}
 	cancel()
@@ -1120,8 +1120,8 @@ func TestUnlinkPrivateBeforeLogout(t *testing.T) {
 	}
 	var slots []int
 	for _, d := range ds {
-		if d.Dst != 4000 || !d.Private {
-			t.Fatalf("frame %+v is not a private call to 4000", d)
+		if d.Dst != 4000 || d.Private {
+			t.Fatalf("frame %+v is not a group call to 4000", d)
 		}
 		if d.DType == dtVoiceHeader && (len(slots) == 0 || slots[len(slots)-1] != d.Slot) { // the header repeats
 			slots = append(slots, d.Slot)

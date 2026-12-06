@@ -377,3 +377,38 @@ func TestBMTimeslotsSwitchDropsOnce(t *testing.T) {
 		t.Fatalf("drops %v", d)
 	}
 }
+
+// The login drop of an idle slot (Env.BMDropDynamics): the API with a key,
+// the simplex slot on a simplex hat, nothing without a key.
+func TestBMDropNetSlotAtLogin(t *testing.T) {
+	ctx := context.Background()
+	r := newDropRig(t, true, dropKey)
+	if !r.e.bmDropNetSlot(ctx, 1) || !r.e.bmDropNetSlot(ctx, 2) {
+		t.Fatal("drop failed")
+	}
+	if d := r.drops(); !eq(d, []string{"1", "2"}) {
+		t.Fatalf("duplex drops %v", d)
+	}
+	r = newDropRig(t, false, dropKey)
+	r.e.bmDropNetSlot(ctx, 2)
+	if d := r.drops(); !eq(d, []string{"0"}) {
+		t.Fatalf("simplex drops %v", d)
+	}
+	r = newDropRig(t, true, "")
+	if r.e.bmDropNetSlot(ctx, 1) {
+		t.Fatal("dropped without a key")
+	}
+	for _, p := range r.paths() {
+		if strings.Contains(p, "/action/") {
+			t.Fatalf("API called without a key: %s", p)
+		}
+	}
+}
+
+// A mode built by the engine gets the drop for its Env.
+func TestBMEnvHasDrop(t *testing.T) {
+	r := newDropRig(t, true, dropKey)
+	if r.e.env(r.e.cfg).BMDropDynamics == nil {
+		t.Fatal("no BMDropDynamics in the mode Env")
+	}
+}
