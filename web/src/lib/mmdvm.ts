@@ -13,7 +13,7 @@ export type TimeslotMode = 'simplex' | 'duplex' | 'split';
 export const TIMESLOT_CHOICES: readonly { value: TimeslotMode; label: string }[] = [{ value: 'simplex', label: 'Simplex' }, { value: 'duplex', label: 'Duplex' }, { value: 'split', label: 'Split' }];
 export const TIMESLOTS_HELP: Record<TimeslotMode, string> = {
   simplex: 'One timeslot (slot 2), any band.',
-  duplex: 'Both slots, one mode. Needs a duplex hat; UHF only.',
+  duplex: 'Both slots, one mode. Needs a duplex hat.',
   split: 'A different mode on each slot. Each network sees a simplex hotspot.',
 };
 export const TIMESLOTS_SIMPLEX_ONLY = 'This hat has one radio chip: simplex only.';
