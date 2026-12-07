@@ -143,6 +143,16 @@ test('chipTargets: the last target, or each slot\'s own on a mode with two slots
   assert.deepEqual(chipTargets(cm({ slots: [1, 2], last: { id: '92', slot: 2 } })).map((t) => t.id), ['92']);
 });
 
+test('chipTargets: nothing to reconnect after a disconnect on purpose, though last stays', () => {
+  const m = cm({ last: { id: 'A' }, unlinked: true });
+  assert.deepEqual(chipTargets(m), []);
+  assert.deepEqual(chipAction(m, { split: false, running: false }), { kind: 'switch', targets: [] });
+  assert.equal(chipLabel('YSF', m, { running: false }), 'Switch to YSF');
+  const two = { slots: [1, 2], last: { id: '92', slot: 2 }, lastSlots: [{ id: '91', slot: 1 }, { id: '92', slot: 2 }] };
+  assert.deepEqual(chipTargets(cm({ ...two, unlinked: true })), []);
+  assert.deepEqual(chipTargets(cm({ ...two, offSlots: [2] })).map((t) => t.id), ['91']);
+});
+
 test('chipAction: setup link, nothing when running, switch at once, ask a slot in Split', () => {
   assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/connections?mode=ysf' });
   assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/connections?mode=ysf' });

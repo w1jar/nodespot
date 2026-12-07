@@ -14,13 +14,14 @@
   import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
-  import { chipOnSlot, reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
+  import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
+  import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import type { Favorite, ModeInfo, ModeState, NowCall, Talker, Target } from '../lib/types';
@@ -159,6 +160,8 @@
   const pins = $derived(pinnedFavorites(app.favorites));
   // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
   const rowPins = $derived(pins);
+  /** Split: the tile's slot only; a duplex hat's tiles share one mode, so Stop ends it on both timeslots. */
+  const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
   const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
 
   // ---- The tuner: the tile label and "Tune…" open it on the tile's mode and slot.
@@ -216,6 +219,7 @@
         aria-haspopup="dialog" disabled={!!slotUi.busy} data-testid="slot-mode-pick" aria-label="{c.mode ? title : 'No mode'}{where}. Tune: change the mode or target" onclick={() => openTuner(c.mode, c.slot)}>
         {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}<span class="truncate">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span><ChevronDown size={14} class="shrink-0" aria-hidden="true" />
       </button>
+      {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       <span class="ml-auto flex shrink-0 items-center gap-2">
         {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
         {#if c.mode && !c.uses}<span class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {CHIP[tone]}" data-testid="slot-state" data-state={c.state} role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'}><span class="size-2 rounded-full {DOT[tone]}" aria-hidden="true"></span>{timer ? '' : TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}

@@ -277,6 +277,10 @@ export interface ModeInfo {
   last?: Target;
   /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
   lastSlots?: Target[];
+  /** The operator disconnected the mode on purpose: `last`/`lastSlots` stay for display and Reconnect, but starting the mode links nothing. */
+  unlinked?: boolean;
+  /** The slots of `lastSlots` the operator unlinked while the other stayed linked: not come back to on start. */
+  offSlots?: number[];
   /** In Split: the timeslot (1 or 2) the mode runs on; absent when it is on neither. */
   onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;

@@ -437,7 +437,7 @@ const modeList = () => MODES.map((d) => ({
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
-  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -713,7 +713,7 @@ export function mockApi(): Plugin {
         if (p === '/disconnect' && m === 'POST') {
           sched.manual(`manual disconnect by ${user.username}`);
           if (split && (+body.slot === 1 || +body.slot === 2)) {
-            const n = +body.slot; if (sp[n].mode) tunes[sp[n].mode] = { unlinked: true }; sp[n].target = '';
+            const n = +body.slot; if (sp[n].mode) tunes[sp[n].mode] = { ...tunes[sp[n].mode], unlinked: true }; sp[n].target = '';
             if (n === 2) { target = ''; state = 'idle'; talker = null; } pushNode(); return json(res, 200, nodeJSON());
           }
           if (hat && !split && active === 'bm' && (+body.slot === 1 || +body.slot === 2)) {
@@ -722,7 +722,7 @@ export function mockApi(): Plugin {
             if (n === 2) { dup[2] = ''; talker = null; target = dup[1]; } pushNode();
             return json(res, 200, { ...nodeJSON(), ...(n === 1 ? { notice: 'TG 91 is static: remove it in SelfCare.' } : {}) });
           }
-          if (active) tunes[active] = { unlinked: true };
+          if (active) tunes[active] = { ...tunes[active], unlinked: true };
           if (hat && !split) { dup[2] = ''; dup[1] = '91'; }
           target = ''; state = 'idle'; talker = null; pushNode(); return json(res, 200, nodeJSON());
         }

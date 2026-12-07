@@ -360,8 +360,14 @@ type ModeInfo struct {
 	// that keeps a talkgroup per slot (empty otherwise); Last is then the
 	// one tuned last.
 	LastSlots []mode.Target `json:"lastSlots,omitempty"`
-	Status    *mode.Status  `json:"status,omitempty"`
-	Error     string        `json:"error,omitempty"` // why it could not be built
+	// Unlinked says the operator disconnected the mode on purpose: Last and
+	// LastSlots stay for display and Reconnect, but starting the mode links
+	// nothing. OffSlots is the same for single slots of a mode with a
+	// talkgroup per slot (the other slot stays linked on start).
+	Unlinked bool         `json:"unlinked,omitempty"`
+	OffSlots []int        `json:"offSlots,omitempty"`
+	Status   *mode.Status `json:"status,omitempty"`
+	Error    string       `json:"error,omitempty"` // why it could not be built
 }
 
 // Modes lists every mode with its settings. Passwords are never returned.
@@ -396,6 +402,7 @@ func (e *Engine) Modes() []ModeInfo {
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
 			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
+			Unlinked: tunes[sp.Name].Unlinked, OffSlots: append([]int(nil), tunes[sp.Name].Off...),
 		}
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)

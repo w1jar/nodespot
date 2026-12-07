@@ -6,7 +6,7 @@ import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
 import { hostSlot, isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
-import { chipAction } from './dashboard';
+import { chipAction, chipTargets } from './dashboard';
 import type { Favorite, Target } from './types';
 
 export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickMode: string; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickMode: '', pickOptions: [] });
@@ -90,6 +90,7 @@ export async function chipSwitch(mode: string) {
 
 /** Split, after the slot picker: run the mode on `slot` with its last target (or nothing linked). */
 export async function chipOnSlot(mode: string, slot: SlotNumber) {
-  const last = app.modes.find((x) => x.name === mode)?.last;
+  const m = app.modes.find((x) => x.name === mode);
+  const last = chipTargets(m)[0]; // none after a disconnect on purpose: just run the mode
   if (last?.id) await reconnectSlot(mode, last, slot); else await switchMode(slot, mode);
 }

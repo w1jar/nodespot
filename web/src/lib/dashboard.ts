@@ -50,11 +50,14 @@ export function modeChipState(m: ModeInfo, split: boolean, node: Pick<NodeJSON, 
   return split ? modeChip(m, m.active ? m.name : '', m.status?.state) : modeChip(m, node?.active ?? '', node?.mode?.state);
 }
 
-/** The targets a mode chip reconnects: the remembered talkgroup of each slot of a mode that keeps one per slot, else its one last target. */
-export function chipTargets(m: Pick<ModeInfo, 'last' | 'lastSlots' | 'slots'> | undefined): Target[] {
-  if (!m) return [];
-  if (hasSlots(m) && m.lastSlots?.length) return m.lastSlots.filter((t) => !!t?.id);
-  return m.last?.id ? [m.last] : [];
+/** The targets a mode chip reconnects: the remembered talkgroup of each slot of a mode that keeps one per slot, else its one last target.
+ * None when the operator disconnected the mode on purpose (`unlinked`): the chip then only starts it, like the node does on start. A slot unlinked
+ * on its own (`offSlots`) is left out. `last` itself stays for display and the Reconnect buttons. */
+export function chipTargets(m: Pick<ModeInfo, 'last' | 'lastSlots' | 'slots' | 'unlinked' | 'offSlots'> | undefined): Target[] {
+  if (!m || m.unlinked) return [];
+  const off = (t: Target) => !!t.slot && !!m.offSlots?.includes(t.slot);
+  if (hasSlots(m) && m.lastSlots?.length) return m.lastSlots.filter((t) => !!t?.id && !off(t));
+  return m.last?.id && !off(m.last) ? [m.last] : [];
 }
 
 const tName = (t: Target): string => t.name || t.id;
