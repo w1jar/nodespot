@@ -56,14 +56,14 @@
   {#snippet sub()}
     <div class="flex flex-wrap gap-1.5 px-3 py-2" role="tablist" aria-label="Mode" data-testid="tuner-modes">
       {#if pins.length}
-        <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded px-3.5 text-sm font-semibold {browse === PINS ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={browse === PINS} data-testid="tuner-mode" data-mode="pinned" onclick={() => (browse = PINS)}><Star size={14} class={browse === PINS ? 'fill-bg' : 'fill-accent text-accent'} aria-hidden="true" />Pinned</button>
+        <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg {browse === PINS ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}" aria-selected={browse === PINS} data-testid="tuner-mode" data-mode="pinned" onclick={() => (browse = PINS)}><Star size={14} class="fill-accent text-accent" aria-hidden="true" />Pinned</button>
       {/if}
       {#each opts.lines as o (o.m.name)}
         {@const c = split ? modeChip(o.m, o.m.active ? o.m.name : '', o.m.status?.state) : modeChip(o.m, app.node?.active ?? '', app.node?.mode?.state)}
         {@const sel = browse === o.m.name}
-        <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded px-3.5 text-sm font-semibold disabled:opacity-40 {sel ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
+        <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg disabled:opacity-40 {sel ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}" aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
           title={o.other ? `${modeTitle(o.m.name, app.modes)} runs on the other timeslot` : ''} onclick={() => (browse = o.m.name)}>
-          <span class="size-2 shrink-0 rounded-full {sel && c.tone !== 'ok' ? 'bg-bg/50' : DOT[c.tone]}" aria-hidden="true"></span>{modeTitle(o.m.name, app.modes)}{#if o.other}<span class="text-xs font-normal">· {tsName(slot === 1 ? 2 : 1)}</span>{/if}<span class="sr-only">{o.current ? ' (on this tile)' : ` (${c.text})`}</span>
+          <span class="size-2 shrink-0 rounded-full {DOT[c.tone]}" aria-hidden="true"></span>{modeTitle(o.m.name, app.modes)}{#if o.other}<span class="text-xs font-normal">· {tsName(slot === 1 ? 2 : 1)}</span>{/if}<span class="sr-only">{o.current ? ' (on this tile)' : ` (${c.text})`}</span>
         </button>
       {/each}
     </div>
