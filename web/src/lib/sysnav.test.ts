@@ -5,7 +5,7 @@ import { movedPath, MOVED, OLD_IDS, isSettingsPath, settingsRoute, clampLines, a
 test('movedPath redirects every legacy route', () => {
   assert.equal(movedPath('/updates'), '/settings/system/updates');
   assert.equal(movedPath('/tune'), '/settings/station/audio');
-  assert.equal(movedPath('/digital'), '/modes');
+  assert.equal(movedPath('/digital'), '/connections');
   assert.equal(movedPath('/backup'), '/settings/maintenance/backup');
   assert.equal(movedPath('/system'), '/settings/system/overview');
   assert.equal(movedPath('/system/'), '/settings/system/overview');
@@ -25,7 +25,7 @@ test('movedPath maps each old System section to its tab', () => {
 test('movedPath maps every flat settings id of the first Settings layout', () => {
   assert.equal(Object.keys(OLD_IDS).length, 19);
   assert.equal(movedPath('/settings/audio-levels'), '/settings/station/audio');
-  for (const id of ['dv-engine', 'dv-identity', 'dv-bridge', 'dv-audio']) assert.equal(movedPath('/settings/' + id), '/modes');
+  for (const id of ['dv-engine', 'dv-identity', 'dv-bridge', 'dv-audio']) assert.equal(movedPath('/settings/' + id), '/connections');
   assert.equal(movedPath('/settings/dv-user-list'), '/settings/station/lookup');
   assert.equal(movedPath('/settings/web-port'), '/settings/system/web-port');
   assert.equal(movedPath('/settings/backup/'), '/settings/maintenance/backup');
@@ -33,11 +33,11 @@ test('movedPath maps every flat settings id of the first Settings layout', () =>
 });
 
 test('movedPath leaves current routes alone', () => {
-  for (const p of ['/', '/settings', '/settings/about', '/settings/account', '/settings/system', '/settings/system/updates', '/modes', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
+  for (const p of ['/', '/settings', '/settings/about', '/settings/account', '/settings/system', '/settings/system/updates', '/connections', '/schedules', '/systematic']) assert.equal(movedPath(p), null);
 });
 
 test('every redirect target is a settings route', () => {
-  for (const to of Object.values(MOVED)) assert.equal(isSettingsPath(to), true);
+  for (const to of Object.values(MOVED)) assert.equal(isSettingsPath(to) || to === '/connections', true, to);
 });
 
 test('isSettingsPath', () => {
@@ -90,11 +90,17 @@ test('auditSummary', () => {
   assert.equal(auditSummary('plain'), 'plain');
 });
 
-test('the Settings -> Modes pages redirect to the Modes page, the caller lookup to Station', () => {
-  assert.equal(movedPath('/settings/modes'), '/modes');
-  assert.equal(movedPath('/settings/modes/'), '/modes');
-  assert.equal(movedPath('/settings/modes/ysf'), '/modes?mode=ysf');
-  assert.equal(movedPath('/settings/modes/echotest'), '/modes?mode=echotest');
+test('the old Modes page redirects to the Connections page (its query is kept by the router)', () => {
+  assert.equal(movedPath('/modes'), '/connections');
+  assert.equal(movedPath('/modes/'), '/connections');
+  assert.equal(movedPath('/connections'), null);
+});
+
+test('the Settings -> Modes pages redirect to the Connections page, the caller lookup to Station', () => {
+  assert.equal(movedPath('/settings/modes'), '/connections');
+  assert.equal(movedPath('/settings/modes/'), '/connections');
+  assert.equal(movedPath('/settings/modes/ysf'), '/connections?mode=ysf');
+  assert.equal(movedPath('/settings/modes/echotest'), '/connections?mode=echotest');
   assert.equal(movedPath('/settings/modes/lookup'), '/settings/station/lookup');
   assert.equal(movedPath('/settings/modesx'), null);
 });

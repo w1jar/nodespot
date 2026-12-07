@@ -555,7 +555,7 @@ export interface About {
   version: string; nodeRunning: boolean; nodeStarted: string;
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
-/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes that were hidden from the Modes row and the pickers. */
+/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes that were hidden from the mode row, the mode switch and the pickers. */
 export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).

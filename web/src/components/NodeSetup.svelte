@@ -1,6 +1,6 @@
 <script lang="ts">
   // First-run setup of the station, shown until the node has a callsign: the callsign, the radio channel,
-  // whether to ID and two optional digital IDs. The modes are set up later on the Modes page; everything else is in Settings.
+  // whether to ID and two optional digital IDs. The modes are set up later on the Connections page; everything else is in Settings.
   import { api } from '../lib/api';
   import { app, refreshNode } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
@@ -49,7 +49,7 @@
 <main class="mx-auto w-full max-w-2xl space-y-4 px-4 py-6">
   <header class="flex items-center gap-3">
     <Radio class="size-7 text-accent" aria-hidden="true" />
-    <div><h1 class="text-xl font-semibold">Set up your station</h1><p class="text-sm text-muted">The callsign is required. You set up the modes later on the Modes page. Everything here can be changed later in Settings.</p></div>
+    <div><h1 class="text-xl font-semibold">Set up your station</h1><p class="text-sm text-muted">The callsign is required. You set up the modes later on the Connections page. Everything here can be changed later in Settings.</p></div>
   </header>
   {#if !loaded && !err}
     <p class="text-sm text-muted">Loading…</p>

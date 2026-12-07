@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The Now Calling strip: a full-width bar under the header. Idle: one line linking to the Modes page of the last call's mode.
-  // Talking: the source line links to the Modes page and each caller's name is a button that opens the details sheet (a caller with nothing to look up stays text).
+  // The Now Calling strip: a full-width bar under the header. Idle: one line linking to the Dashboard's sheet of the last call's mode.
+  // Talking: the source line links to the mode's sheet on the Dashboard and each caller's name is a button that opens the details sheet (a caller with nothing to look up stays text).
   // On a per-slot mode each half has its own link and caller. Plain display props only.
   import Clock from '@lucide/svelte/icons/clock';
   import { callerAria, hasCaller } from '../lib/nowcalling';
@@ -14,8 +14,8 @@
     /** Talking, two calls at once (one per slot): both are shown side by side (stacked on a narrow screen) instead of source, main and secs. */
     calls?: Line[];
     /** A per-slot mode: two fixed halves, TS1 then TS2 (stacked rows on a narrow screen), whatever is talking; a half with no call is null. Mode and the other props are ignored. */
-    halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Modes page of this slot's mode; empty: not a link. */ href?: string; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
-    /** The Modes page of the call's mode; empty: not a link. */ href?: string;
+    halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Dashboard sheet of this slot's mode; empty: not a link. */ href?: string; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
+    /** The Dashboard sheet of the call's mode; empty: not a link. */ href?: string;
     /** Talking, one call: its caller. */ caller?: () => Caller;
   } = $props();
 </script>

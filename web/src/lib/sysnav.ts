@@ -32,18 +32,20 @@ export const MOVED: Readonly<Record<string, string>> = {
   '/digital': route(OLD_IDS['dv-engine']),
   '/backup': route(OLD_IDS['backup']),
   '/system': route(OLD_IDS['overview']),
+  // The Modes page is the Connections page (setup only; the radio is operated from the Dashboard).
+  '/modes': '/connections',
   // The Audio Tuning tab was merged into the Audio tab.
   '/settings/station/audio-tuning': route(OLD_IDS['audio-levels']),
   ...Object.fromEntries(['overview', 'updates', 'network', 'wifi', 'web-port', 'terminal', 'logs', 'diagnostics', 'audit'].map((id) => ['/system/' + id, route(OLD_IDS[id])])),
   ...Object.fromEntries(Object.entries(OLD_IDS).map(([id, to]) => ['/settings/' + id, route(to)])),
 };
 
-/** The Settings -> Modes pages are gone: the settings of a mode are on the Modes page (#/modes?mode=<mode>), and the caller lookup is under Station. */
+/** The Settings -> Modes pages are gone: the settings of a mode are on the Connections page (#/connections?mode=<mode>), and the caller lookup is under Station. */
 export function modesMoved(path: string): string | null {
   const m = /^\/settings\/modes(?:\/([a-z0-9-]+))?\/?$/.exec(path);
   if (!m) return null;
   if (m[1] === 'lookup') return '/settings/station/lookup';
-  return m[1] ? '/modes?mode=' + m[1] : '/modes';
+  return m[1] ? '/connections?mode=' + m[1] : '/connections';
 }
 
 export function movedPath(path: string): string | null {

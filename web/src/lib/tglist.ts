@@ -1,4 +1,4 @@
-// Pure helpers of the one target list on the Modes page and of the compact slot status lines (Modes and the Dashboard).
+// Pure helpers of the one target list of the mode sheet (ModePanel) and of the compact slot status lines of the Dashboard cards.
 // The list is the favorites of a mode, plus its static talkgroups on BrandMeister (Homebrew) and DMR+. A slot line says what a slot
 // listens to: the tuned talkgroup (Dynamic, or Static when it is one) and the statics, so a slot with statics is never "Not connected"
 // while the mode is logged in.

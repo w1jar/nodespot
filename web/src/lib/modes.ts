@@ -422,7 +422,7 @@ export function stateText(state: string | undefined, detail?: string, err?: stri
   return detail && state !== 'idle' ? `${s} · ${detail}` : s;
 }
 
-// ---- The Modes page: mode buttons, the tune box, favorites and the dashboard pins.
+// ---- The Connections page and the mode sheets: mode buttons, the tune box, favorites and the dashboard pins.
 
 /** How long a mode switch may wait for the node to report it before the page says "Not confirmed". */
 export const CONFIRM_MS = 5000;
@@ -624,7 +624,7 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
 // ---- Hidden modes (Settings.hiddenModes): you hide modes nobody here uses. Hiding never touches a mode's settings,
 // favorites or schedules.
 
-/** The modes the Modes row shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
+/** The modes the mode row (and the mode switch) shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
 export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
   const h = new Set(hidden ?? []), on = new Set([active].flat());
   return list.filter((m) => !h.has(m.name) || on.has(m.name));

@@ -1,5 +1,4 @@
-// Split timeslots: the actions of the slot cards, shared by the Dashboard (its pinned favorites) and the SplitSlots cards (Dashboard and
-// Modes page). One `busy` flag and one slot picker state, so two components never open two dialogs or keep a stale flag.
+// The actions of the Dashboard's mode cards (every mode, Split timeslots included), its pinned favorites and the mode switch sheet. One `busy` flag and one slot picker state, so two components never open two dialogs or keep a stale flag.
 // The node status and the mode list refresh through the store (SSE `node` events), as for every other action.
 import { api } from './api';
 import { app } from './store.svelte';
@@ -42,11 +41,17 @@ export async function doTap(f: Favorite, radioSlot?: SlotNumber) {
   } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
 }
 
-/** The mode picker of a slot card. An empty value stops the slot's mode; the other slot keeps running. */
-export async function pickMode(slot: SlotNumber, name: string, el: HTMLSelectElement, was: string) {
-  if (slotUi.busy || name === was) return;
+/** The mode switch sheet of a card: run `name` on `slot` (Split timeslots; the other slot keeps running) or make it the node's mode (slot 0).
+ * An empty name stops the slot's mode (slot 0: no mode is active). True when the node took it. */
+export async function switchMode(slot: 0 | SlotNumber, name: string): Promise<boolean> {
+  if (slotUi.busy) return false;
   slotUi.busy = `pick${slot}`;
-  try { await api.select(name, { slot }); toast(name ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${tsName(slot)} stopped`); } catch (e) { toastError(e); el.value = was; } finally { slotUi.busy = ''; }
+  try {
+    await api.select(name, slot ? { slot } : undefined);
+    toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : 'No mode is active');
+    if (name && needsVocoder(app.modes.find((m) => m.name === name), vocoder.status, app.node?.radio.preset)) toast('No voice until the AMBE vocoder is installed.', 'info', 7000);
+    return true;
+  } catch (e) { toastError(e); return false; } finally { slotUi.busy = ''; }
 }
 
 /** Duplex: disconnect the mode's one target (a mode that does not hold a talkgroup per slot). */

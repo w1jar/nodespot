@@ -16,7 +16,7 @@
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
   // The one place that sets the tab title: callsign and short host name, live. Signed out, no host name is shown.
-  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : settingsOpen ? 'Settings' : router.path === '/modes' ? 'Modes' : '');
+  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : settingsOpen ? 'Settings' : router.path === '/connections' ? 'Connections' : '');
   $effect(() => {
     if (!app.ready) return;
     document.title = app.user ? pageTitle(app.node?.callsign, app.system?.hostname, pageName) : pageTitle('');
@@ -45,7 +45,7 @@
   <main class="mx-auto max-w-[1100px] px-3 py-2 sm:px-4">
     {#if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
     {:else if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
-    {:else if router.path === '/modes'}{#await import('./components/Modes.svelte') then m}<m.default />{/await}
+    {:else if router.path === '/connections'}{#await import('./components/Connections.svelte') then m}<m.default />{/await}
     {:else}<Dashboard />{/if}
   </main>
 {/if}

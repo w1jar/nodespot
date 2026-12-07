@@ -190,10 +190,10 @@ export function ariaLabel(s: StripState, now: number): string {
 /** One row of the details sheet. */
 export interface SheetRow { label: string; value: string; cls?: string; note?: string }
 
-/** The Modes page of a mode, and the slot when the call or half is on one ("#/modes?mode=bm&slot=2"); '' without a mode. */
+/** The controls of a mode: the Dashboard opens its mode sheet, on the slot when the call or half is on one ("#/?panel=bm&slot=2"); '' without a mode. */
 export function modeHref(mode: string | undefined, slot?: number): string {
   if (!mode) return '';
-  return `#/modes?mode=${encodeURIComponent(mode)}${slot === 1 || slot === 2 ? `&slot=${slot}` : ''}`;
+  return `#/?panel=${encodeURIComponent(mode)}${slot === 1 || slot === 2 ? `&slot=${slot}` : ''}`;
 }
 
 /** Everything the one caller details sheet shows, whichever list the caller was clicked in (Now Calling, a talker line, Last Heard). Every field is optional: a row appears only when known. */

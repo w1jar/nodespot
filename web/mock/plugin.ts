@@ -415,7 +415,9 @@ const nodeJSON = () => ({
 function slotStatus(n: number) {
   const x = sp[n], d = defOf(x.mode)!;
   return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), ...(x.target && x.mode === 'bm' ? { detail: 'Dynamic' } : {}), since,
-    ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}) };
+    ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}),
+    // MOCK_SPLIT_TS1=ysf: the TS1 talker of the Now calling bar (ts1Call) is on the slot's status too, so its card shows the caller.
+    ...(n === 1 && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', since: iso(now() - 12e3) } } : {}) };
 }
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;

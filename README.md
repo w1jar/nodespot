@@ -10,7 +10,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 ![nodespot Dashboard, desktop](docs/images/dashboard-desktop.png)
 
-![nodespot Modes page in dark mode: BrandMeister on a duplex MMDVM hat with TG 91 static on timeslot 1, TG 93 dynamic on timeslot 2, talkgroup favorites, and a call in progress](docs/images/brandmeister-timeslots-dark.png)
+![nodespot Dashboard in dark mode: BrandMeister on a duplex MMDVM hat with TG 91 static on timeslot 1, TG 93 dynamic on timeslot 2, talkgroup favorites, and a call in progress](docs/images/brandmeister-timeslots-dark.png)
 
 *BrandMeister on a duplex MMDVM hat, in dark mode: one talkgroup per timeslot, favorites, and a live call.*
 
@@ -20,14 +20,15 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 - **Live dashboard** for every local node: links, keyed state (who is transmitting right now), connection time, mode, node information and the wider network, updated about once a second.
 - **Connect, disconnect, monitor and local monitor**, with permanent links and an optional "disconnect before connect" so you do not bridge two networks by accident.
-- **Modes page** (the Modes item in the top bar): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR+, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked. Pick a button to see that mode: status and who is calling, connect and disconnect with host-list or node search, the last tune, per-mode favorites (add, remove, move, connect, pin to the dashboard) and its settings in a collapsible section, with the AMBE vocoder install for the modes that need it. Making a mode active is an explicit button; connecting a target also activates it. Favorites pinned to the dashboard connect in one tap and switch the mode if needed. The old Settings > Modes routes redirect here (`/settings/modes/<mode>` opens `/modes?mode=<mode>`).
+- **Dashboard** (operating the radio): a compact status line (callsign, radio, PTT/COS/ID, schedules), then a card for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking and the call timer. Tapping the mode name switches the mode, the favorites are chips that connect in one tap, the **+** chip opens the mode's sheet (status, connect with host-list or node search, the full target list with favorites, statics and Recent) and the gear opens its settings. Pinned favorites and Last heard follow.
+- **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
 - **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
-- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are on the Modes page): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
+- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are on the Connections page): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the nodespot database are never included. Read it before posting it publicly.
 - **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
@@ -105,13 +106,13 @@ Digital modes are built into the node; there is nothing to enable. `NODESPOT_DV=
 
 ### AMBE vocoder at install (`NODESPOT_VOCODER`)
 
-The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from the Modes page. To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
+The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from the Connections page. To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh
 ```
 
-It uses the same code as the Modes page (`nodespot-helper vocoder-install --wait`) and runs after nodespot is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from the Modes page. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
+It uses the same code as the Connections page (`nodespot-helper vocoder-install --wait`) and runs after nodespot is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from the Connections page. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
 
 ### First login
 

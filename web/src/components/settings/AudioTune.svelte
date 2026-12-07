@@ -461,7 +461,7 @@
             <div class="flex flex-wrap items-center gap-2">
               {#if !echoActive}
                 <button type="button" class="btn btn-sm" disabled={sw} onclick={useEcho}>Switch to parrot</button>
-              {:else}<span class="text-xs text-muted">The parrot is active. Pick another mode on the Modes page when done.</span>{/if}
+              {:else}<span class="text-xs text-muted">The parrot is active. Pick another mode on the Dashboard when done.</span>{/if}
             </div>
             {#if app.node?.echoTest}<p class="text-xs text-muted tabular-nums" data-testid="echo-report">Last parrot: {reportSummary(app.node.echoTest)}</p>{/if}
           </div>

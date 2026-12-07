@@ -109,28 +109,25 @@ try {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // Modes
-  await go(page, main.url, '/modes?mode=allstar');
-  await save(section(page, 'Modes'), 'modes-row');
-  await save(page.locator('[data-testid=mode-panel]'), 'mode-asl');
-  await page.click('[data-testid=settings-section] button[aria-expanded]');
-  await sleep(500);
+  // Connections (setup) and the Dashboard's mode sheets (#/?panel=<mode> opens one: status, connect, the target list)
+  await go(page, main.url, '/connections?mode=allstar');
+  await save(section(page, 'Connections'), 'connections-row');
   await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
+  await go(page, main.url, '/?panel=allstar');
+  await save(page.locator('[data-testid=mode-panel]'), 'mode-asl');
 
   for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
-    await go(page, main.url, `/modes?mode=${mode}`, 1500);
-    const box = page.locator('[data-testid=settings-section]');
-    if ((await box.locator('button[aria-expanded=false]').count()) > 0) { await box.locator('button[aria-expanded]').click(); await sleep(500); }
+    await go(page, main.url, `/?panel=${mode}`, 1500);
     await save(page.locator('[data-testid=mode-panel]'), `mode-${name}`);
   }
-  await go(page, main.url, '/modes?mode=echotest');
+  await go(page, main.url, '/?panel=echotest');
   await save(page.locator('[data-testid=mode-panel]'), 'mode-parrot');
 
-  // Favorites dialog
-  await go(page, main.url, '/modes?mode=allstar');
-  await page.click('button:has-text("Add")');
+  // Favorites dialog (from the ASL sheet)
+  await go(page, main.url, '/?panel=allstar');
+  await page.click('[data-testid=mode-sheet] button:has-text("Add")');
   await sleep(600);
-  await save(page.locator('dialog[open]').first(), 'favorite-dialog');
+  await save(page.locator('dialog[open]').last(), 'favorite-dialog');
   await page.keyboard.press('Escape');
 
   // Schedules
@@ -163,13 +160,16 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard and the Modes page
+  // A phone-size view of the dashboard, its mode switch sheet and the Connections page
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
   await save(phone, 'dashboard-phone');
-  await go(phone, main.url, '/modes?mode=allstar');
-  await save(phone, 'modes-phone');
+  await phone.click('[data-testid=slot-mode-pick]');
+  await sleep(600);
+  await save(phone, 'mode-switch-phone');
+  await go(phone, main.url, '/connections?mode=allstar');
+  await save(phone, 'connections-phone');
   await phone.context().close();
   await page.context().close();
 
@@ -226,11 +226,11 @@ try {
   await page.context().close();
 
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
-  // TG 91-98, N1CALL talking), the Modes page at the README's desktop size. Written to docs/images, not the manual's folder.
+  // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.
   const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
   page = await newPage(browser, duplex.url, 1280, 900);
   await sleep(1200); await login(page);
-  await go(page, duplex.url, '/modes?mode=bm', 3500);
+  await go(page, duplex.url, '/', 3500);
   const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
   await page.screenshot({ path: readme });
   optimize(readme);
