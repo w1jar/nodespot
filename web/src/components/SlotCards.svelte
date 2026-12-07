@@ -2,9 +2,9 @@
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
   // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target large (TG number and
   // name) with a quiet × to disconnect or Reconnect, the live talker large with activity bars and TX/RX (or "Last heard …" when idle), and the
-  // channel strip: the mode's favorites and the pinned favorites of other modes as large pills, one tap connects, then "Tune…" (the tuner).
-  // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup; the pinned
-  // favorites of other modes (which switch both slots) sit in one "Jump to" row under the tiles. Actions live in lib/slotactions.svelte.ts.
+  // channel strip: the mode's favorites as large pills, one tap connects, then "Tune…" (the tuner). The pinned favorites of the other modes (not
+  // the ones on a tile) sit in one PINNED row under the tiles; a tap switches the mode (Split asks which timeslot unless the mode runs on one).
+  // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock } from '../lib/store.svelte';
   import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText, txLine } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
@@ -157,13 +157,8 @@
   const callOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.call ?? null) : strip.mode === 'talking' ? strip.call : null);
   const lastOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.last ?? null) : (app.nowcalling?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null);
   const pins = $derived(pinnedFavorites(app.favorites));
-  // The pins of other modes on a tile's strip: the one tile and each Split tile (not the mode on the other slot); Duplex has its own row.
-  const pinsOf = (c: Model): Favorite[] => (duplex ? [] : stripPins(pins, c.mode, split ? [modeOnSlot(node, c.slot === 1 ? 2 : 1)].filter(Boolean) : []));
-  const duplexPins = $derived(duplex ? stripPins(pins, active) : []);
-  function pinTap(f: Favorite, c: Model) {
-    if (split && c.slot) return doTap(f, c.slot as 1 | 2);
-    return doTap(f);
-  }
+  // The PINNED row under the tiles: the pinned favorites of the modes no tile runs.
+  const rowPins = $derived(stripPins(pins, split ? '' : active, split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : []));
 
   // ---- The tuner: the tile label and "Tune…" open it on the tile's mode and slot.
   let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
@@ -214,7 +209,6 @@
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
   {@const own = c.favs.slice(0, FAV_CAP)}
-  {@const others = pinsOf(c)}
   <article class="tile tile-{tone} rounded-md px-4 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
     <div class="flex min-h-11 items-center gap-2">
       <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
@@ -263,9 +257,6 @@
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav')}
         {/each}
-        {#each others as f (f.id)}
-          {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `Switch${where} to ${modeTitle(f.mode, app.modes)} and connect to ${f.label || f.target}`, () => pinTap(f, c), 'slot-pin')}
-        {/each}
         <span class="w-6 shrink-0" aria-hidden="true"></span><!-- room to scroll the last pill clear of the fade -->
       </div>
       <button type="button" class="flex min-h-12 shrink-0 items-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune…</button>
@@ -274,11 +265,11 @@
   </article>
   {/each}
 </div>
-{#if duplexPins.length}
-  <div class="mt-3 flex items-center gap-2" data-testid="jump-row">
-    <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Jump to</span>
+{#if rowPins.length}
+  <div class="mt-3 flex items-center gap-2" data-testid="pinned-row">
+    <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Pinned</span>
     <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites of other modes">
-      {#each duplexPins as f (f.id)}
+      {#each rowPins as f (f.id)}
         {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `Switch to ${modeTitle(f.mode, app.modes)} and connect to ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}
     </div>
