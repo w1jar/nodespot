@@ -69,15 +69,15 @@
     </span>
   </button>
   {#if snap?.schedules.length}
-    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-2 text-[11px] font-semibold uppercase tracking-wider max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-row" title={schedFull}>
+    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-2 text-[13px] font-medium max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-row" title={schedFull}>
       <Toggle tap checked={snap.enabled} disabled={schedBusy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggleSched} />
       <span class="min-w-0 truncate tabular-nums {snap.enabled ? 'text-muted' : 'text-warn'}" aria-hidden="true">{schedText}</span>
       <span class="sr-only">{schedFull}</span>
     </div>
   {:else if snap}
-    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-empty">
-      <span>No schedules ·</span>
-      <a href="#/schedules" class="rounded underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Add one</a>
+    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-3 text-[13px] font-medium text-muted max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-empty">
+      <span>No schedules</span>
+      <a href="#/schedules" class="btn btn-accent-outline px-3 text-[13px] max-sm:min-h-9 sm:h-8">Add one</a>
     </div>
   {/if}
   <span class="pointer-events-none order-2 flex shrink-0 items-center gap-2.5 max-sm:ml-auto sm:order-3">
