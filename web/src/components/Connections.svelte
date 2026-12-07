@@ -8,7 +8,7 @@
   import { router } from '../lib/router.svelte';
   import { app, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { detailLine, hiddenModes, targetTag, modeTitle, needsVocoder, rfNotPassedText, sortModes, stateText, targetText, toggleHidden, visibleModes, vocoderBusy } from '../lib/modes';
+  import { hiddenModes, modeTitle, needsVocoder, rfNotPassedText, sortModes, toggleHidden, visibleModes, vocoderBusy } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { hostSlot, isSplit, tsName } from '../lib/hatsplit';
   import { bmKey } from '../lib/bmkey.svelte';
@@ -23,7 +23,6 @@
   import EyeOff from '@lucide/svelte/icons/eye-off';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
-  import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 
   const list = $derived(sortModes(app.modes));
   const active = $derived(app.node?.active ?? '');
@@ -63,8 +62,6 @@
   const info = $derived(list.find((m) => m.name === sel));
   const title = $derived(info?.title || modeTitle(sel));
   const isActive = $derived(!!sel && onHat(sel));
-  const st = $derived(isActive && !hatSplit ? app.node?.mode : info?.status);
-  const selSlot = $derived(hostSlot(app.node, sel));
   const voc = $derived(vocoder.status);
   const preset = $derived(app.node?.radio.preset);
   const hat = $derived(app.node?.radio.hatMode);
@@ -79,15 +76,6 @@
   const settingsOpen = $derived(openFor[sel] ?? true);
   $effect(() => trackVocoder());
   $effect(() => { if (!app.modes.length) refreshModes().catch(() => {}); });
-
-  const statusText = $derived.by(() => {
-    if (!info) return '';
-    if (!info.configured) return 'Not set up yet';
-    if (!isActive) return 'Not active';
-    const where = hatSplit && selSlot ? `${tsName(selSlot)} · ` : '';
-    return `${where}${stateText(st?.state) || 'Idle'}${st?.target ? ` · ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(st.target)}` : ''}`;
-  });
-  const dot = $derived(!isActive ? 'bg-muted/60' : st?.state === 'connected' ? 'bg-ok' : st?.state === 'error' ? 'bg-danger' : 'bg-warn');
 </script>
 
 <div class="space-y-3">
@@ -134,17 +122,6 @@
 
     {#if info}
       <VocoderBanner />
-      <!-- The status, read only: connecting, the targets and Recent are on the Dashboard (its mode cards and their [+] sheet). -->
-      <section class="card flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2" aria-label="{title} status" data-testid="connection-status" data-mode={sel}>
-        <span class="size-2.5 shrink-0 rounded-full {dot}" aria-hidden="true"></span>
-        <div class="min-w-0 flex-1 basis-56">
-          <div class="text-sm"><b class="font-semibold">{title}</b> <span class="text-muted" data-testid="connection-state">{statusText}</span></div>
-          {#if isActive && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
-          {#if st?.error && isActive}<p class="break-words text-xs text-danger">{st.error}</p>{/if}
-        </div>
-        <a class="btn btn-sm ml-auto shrink-0" href="#/" data-testid="operate-link"><LayoutDashboard size={14} aria-hidden="true" />Operate on Dashboard</a>
-      </section>
-
       <section id="mode-settings-card" class="card scroll-mt-16 p-0" aria-label="{title} settings" data-testid="settings-section" data-mode={sel}>
         <button type="button" class="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm font-medium" aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'mode-settings' : undefined} data-testid="settings-toggle" onclick={() => (openFor[sel] = !settingsOpen)}>
           {#if settingsOpen}<ChevronDown size={16} aria-hidden="true" />{:else}<ChevronRight size={16} aria-hidden="true" />{/if}
