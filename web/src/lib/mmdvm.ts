@@ -356,3 +356,11 @@ export function withLevelerTarget(c: MMDVMConfig | undefined, db: number): MMDVM
 export function levelerTargetBody(st: Station, db: number): Station {
   return { ...st, radio: { ...st.radio, mmdvm: withLevelerTarget(st.radio.mmdvm, db) } };
 }
+
+/** True when the station's radio is an MMDVM hat running DMR: only then does the "ID for callers without a DMR ID" choice matter.
+ * The saved preset and hat mode decide; with the automatic preset, the hat the node found (node.radio.kind, hatMode) does. */
+export function fallbackIdShown(radio: { preset?: string; mmdvm?: { hatMode?: string } } | undefined, node?: { kind?: string; hatMode?: string }): boolean {
+  const preset = (radio?.preset ?? '').trim();
+  if (preset !== '') return isMMDVM(preset) && (radio?.mmdvm?.hatMode || 'dmr') === 'dmr';
+  return node?.kind === 'mmdvm' && (node.hatMode || 'dmr') === 'dmr';
+}
