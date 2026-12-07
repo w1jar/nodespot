@@ -198,7 +198,7 @@
 </script>
 
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
-  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 snap-start flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
+  <button type="button" class="flex min-h-12 max-w-[12rem] sm:min-h-10 shrink-0 snap-start flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     <span class="truncate text-[15px] font-semibold">{label}</span>{#if sub || on}<span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>{/if}
   </button>
 {/snippet}
@@ -213,13 +213,13 @@
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
   {@const own = c.favs.slice(0, FAV_CAP)}
-  <article class="tile tile-{tone} rounded-md px-4 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
-    <div class="flex min-h-11 items-center gap-2">
-      <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
+  <article class="tile tile-{tone} rounded-md p-3" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
+    <div class="flex min-h-11 items-center gap-2 sm:min-h-9">
+      <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 sm:min-h-9 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
         aria-haspopup="dialog" disabled={!!slotUi.busy} data-testid="slot-mode-pick" aria-label="{c.mode ? title : 'No mode'}{where}. Tune: change the mode or target" onclick={() => openTuner(c.mode, c.slot)}>
         {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}<span class="truncate">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span><ChevronDown size={14} class="shrink-0" aria-hidden="true" />
       </button>
-      {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
+      {#if c.mode}<button type="button" class="grid size-11 shrink-0 place-items-center rounded text-muted sm:size-9 hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       <span class="ml-auto flex shrink-0 items-center gap-2">
         {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
         {#if c.mode && !c.uses}<span class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {CHIP[tone]}" data-testid="slot-state" data-state={c.state} role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'}><span class="size-2 rounded-full {DOT[tone]}" aria-hidden="true"></span>{timer ? '' : TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
@@ -235,17 +235,17 @@
             <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
         </div>
-        {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
-        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
+        {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 sm:size-9 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
+        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 sm:h-9 sm:min-h-9 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
+      <div class="mt-1.5 flex min-h-14 items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
         {#if c.live}<span class="eq shrink-0 {tone === 'rx' ? 'text-accent' : 'text-danger'}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{/if}
         {#if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-2xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-2xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
           <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}Quiet: nobody heard yet{/if}</p>
         {/if}
@@ -256,7 +256,7 @@
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
     {/if}
     {#if !c.uses}
-    <div class="mt-2 flex items-center gap-2">
+    <div class="mt-1.5 flex items-center gap-2">
       <div class="strip-fade no-scrollbar flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto" role="group" aria-label="Channels{where}" data-testid="slot-favorites" use:showActive={c.cur}>
         {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
@@ -264,7 +264,7 @@
         {/each}
         <span class="w-6 shrink-0" aria-hidden="true"></span><!-- room to scroll the last pill clear of the fade -->
       </div>
-      <button type="button" class="flex min-h-12 shrink-0 items-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune…</button>
+      <button type="button" class="flex min-h-12 shrink-0 items-center gap-1.5 rounded px-3.5 sm:min-h-10 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune…</button>
     </div>
     {/if}
   </article>
