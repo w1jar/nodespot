@@ -1,5 +1,4 @@
 // Split timeslots: each slot of a duplex DMR hat runs its own mode (Settings > Radio > Timeslots). Pure helpers, tested in hatsplit.test.ts.
-// Named "hat split" on purpose: splitpref.ts is the unrelated "Split by timeslot" talkgroup-list option.
 import { effectiveSlot, favoriteActive, hasSlots } from './modes.ts';
 import type { Favorite, HatSlot, ModeInfo, ModeStatus, NodeJSON, NowCall } from './types';
 

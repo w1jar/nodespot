@@ -169,18 +169,29 @@ The next page is **Set up your station**. Only the callsign is required. You can
 
 The **Dashboard** opens. It is where you operate the radio. From the top:
 
-- A compact **status line**: the callsign, the radio ("MMDVM hat · ready"), the **PTT**, **COS** and **ID** chips and a short schedule summary ("Next 07:00", "Running: Club net until 20:30"). Press it to see the RX and TX levels and the schedule controls (pause or resume, Manage). It opens by itself while a schedule runs, when schedules are paused and when the node is not running.
-- Banners and alerts when something needs a look: the audio tune hint, a mode error, the vocoder install.
-- The **mode card**: the mode with a ▾, the call timer and a status dot, a gear, the linked target (with an X to disconnect, or **Reconnect**), who is talking, your favorites as chips and a **+** chip. On a DMR hat in Duplex or Split there are two cards, **TS1** and **TS2**.
-- Your **Pinned** favorites and the **Last heard** stations.
+- The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives), the **ID** countdown and the next schedule ("07:00", "till 20:30", "Paused"). A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. Press it for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
+- Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, the vocoder install. Press **X** to hide one until you reload the page.
+- The **radio tile**, the front panel of the radio. Its top line names the mode (**ASL ▾**, or **TS2 · BrandMeister ▾** on a hat in Split or Duplex) and the state, or the call timer during a call. Below it, in large type, the linked target and its name, with an **X** to disconnect (or **Reconnect**). During a call the tile glows: red with **TX** when your radio transmits a caller from the network, blue with **RX** when your own station is keyed up; the caller's callsign, name and place show in the tile. Between calls it shows the last station heard on that mode. A red tile means the mode has an error. At the bottom is a row of large buttons: your favorites of that mode and your pinned favorites of every mode (the linked one is highlighted; swipe for more), then **Tune…**. On a DMR hat in Duplex or Split there are two tiles, **TS1** and **TS2**.
+- **Last heard**: the stations heard, newest first, with the target, the mode and how long ago. Press a callsign for its details.
 
-Press the mode name (for example **BrandMeister ▾**) to switch the mode: a sheet lists every mode with its state, the same list as the Connections page, with **Stop** and **Add DMR+ connection**. Press a favorite chip to connect to it. Press **+** for everything else of that mode: its status, the connect box with search, the full target list with favorites, statics and **Recent**. The gear opens the mode's settings on the **Connections** page. On a phone the sheets slide up from the bottom.
+Press **Tune…** (or the mode name on the tile) to open the **tuner**. On a phone it fills the screen. At the top is a row of mode buttons, the same modes as on the Connections page, each with a status dot; **★ Pinned** lists your pinned favorites of every mode. Picking a mode button only shows that mode; nothing changes until you connect. Below that:
+
+- the mode's status, with **Start** (make the mode active without connecting), **Stop**, the linked target with **Disconnect**, and **Connection details** (the radio path, link statistics, inbound connections);
+- the search field: type a number, callsign or name. The grid button opens a dial pad for numbers. **Connect** connects to what you typed. On a DMR mode on a duplex hat, **TS1** and **TS2** pick the slot (in Split the tile fixes it);
+- **Always on** (static talkgroups), **Favorites** as large buttons, **Recent** targets and, for modes with a directory, **All** (the first 40 matches);
+- the **⋯** button on each row: **Connect** or **Disconnect**, **Favorite**, **Pin** (show it on every tile), **Edit name or group**, **Earlier** and **Later**, **Make always on** for a talkgroup, and **Delete favorite**.
+
+Connecting closes the tuner. The gear at the top opens the mode's settings on the **Connections** page; **Add DMR+ connection** and **All connections** are at the bottom.
 
 ![The Dashboard](images/manual/dashboard.png)
 
 On a phone the same page looks like this, and the menu button at the top right opens the pages:
 
 ![The Dashboard on a phone](images/manual/dashboard-phone.png)
+
+The tuner on a phone:
+
+![The tuner on a phone](images/manual/mode-switch-phone.png)
 
 The pages are **Dashboard**, **Connections**, **Schedules** and **Settings**. **Connections** is where you set up the modes (the old **Modes** page; old links still work). Settings has five groups: **Station**, **System**, **Maintenance**, **About** and **Account**. Under **Station** you find the tabs **Station**, **Radio**, **Audio**, **Caller lookup** and **Host lists**.
 
@@ -337,7 +348,7 @@ If you hear yourself clearly, the radio side is finished. Now choose a network.
 
 #### Switching modes and dialing by DTMF
 
-You can change the active mode, and tune or unlink its target, from the radio's own keypad. Key up, press `*`, then the digits, then press `#` or just unkey. For example, `*9004#` switches to YSF. A mode switch connects to the target that mode remembers (as **Make active** does) and says the mode's name on the air. Anything the node does not recognize does nothing (the log says so).
+You can change the active mode, and tune or unlink its target, from the radio's own keypad. Key up, press `*`, then the digits, then press `#` or just unkey. For example, `*9004#` switches to YSF. A mode switch connects to the target that mode remembers (as **Start** in the tuner does) and says the mode's name on the air. Anything the node does not recognize does nothing (the log says so).
 
 The node reads the digits in this order:
 
@@ -358,7 +369,7 @@ A wrong code, a number the active mode does not dial (an ASL node with too few d
 
 The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
 
-After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the mode card. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
+After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the Dashboard tile. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
 
 - **Wait before the first digit.** On a radio that uses a CTCSS tone, the node only hears you after the tone has opened its squelch. Pause about 300 ms (a third of a second) after you key up before you press `*`. Otherwise the first digit is lost.
 - **Hold each key a moment.** A very short key press can be missed. Press each key for about a tenth of a second.
@@ -368,7 +379,7 @@ After a mode switch the node says the mode's name when **Announce mode changes**
 
 #### Where your transmissions go
 
-On an analog radio the node cannot tell which talkgroup, reflector or node you mean, so a key-up always goes to the active mode's tuned target. The mode card on the Dashboard says where: "Your transmissions go to TG 91" (or the reflector, node or station). When the mode is active but nothing is tuned the card shows "Nothing tuned: your transmissions are not sent" in a warning color, because a key-up then goes nowhere. The line is not shown with an MMDVM hat (a DMR radio sends its own talkgroup) or for the Parrot. The node never replies to the last call you heard: tune the target you want to talk on, from the web page or by DTMF.
+On an analog radio the node cannot tell which talkgroup, reflector or node you mean, so a key-up always goes to the active mode's tuned target. The tile on the Dashboard says where: "Your transmissions go to TG 91" (or the reflector, node or station). When the mode is active but nothing is tuned the tile shows "Nothing tuned: your transmissions are not sent" in a warning color, because a key-up then goes nowhere. The line is not shown with an MMDVM hat (a DMR radio sends its own talkgroup) or for the Parrot. The node never replies to the last call you heard: tune the target you want to talk on, from the web page or by DTMF.
 
 ### MMDVM hat
 
@@ -416,9 +427,9 @@ Switching disconnects every mode, so Save asks you to confirm. Then pick the mod
 
 In Split:
 
-- The **Dashboard** shows the status line on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and, for a dynamic talkgroup, a Disconnect (X) button. The mode name on each card (**TS1 YSF ▾**) opens the mode switch for that slot; a mode running on the other slot is greyed out there. Each card shows its own call timer, so the red **Now calling** bar is hidden on the Dashboard (it stays on the other pages).
+- The **Dashboard** shows the status line on top and two tiles below it, one for each timeslot (stacked on a phone, side by side on a wide screen). The tile of a timeslot that runs BrandMeister shows its static talkgroups and, for a dynamic talkgroup, a Disconnect (X) button. **Tune…** and the mode name on each tile (**TS1 · YSF ▾**) open the tuner for that slot; a mode running on the other slot is greyed out there, and so are its pinned favorites. Each tile shows its own call timer, so the red **Now calling** bar is hidden on the Dashboard (it stays on the other pages).
 - Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
-- A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Make active** in a mode's **+** sheet ask the same way, unless the sheet was opened from a slot's card.
+- A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Start** in the tuner ask the same way, unless the tuner was opened from a slot's tile.
 - **Last heard** shows the network of each call.
 - A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect does what **Manual action** says in Schedules, as in Duplex: pausing is global, and **Cancel** cancels only the windows of its own timeslot.
 - A dial plan mode code changes only the timeslot you dialed it on. If that mode is already running on the other timeslot, it moves to the one you dialed and the other goes idle.
@@ -447,7 +458,7 @@ It asks to stop the node while it runs, tries a range of offsets, asks you to ke
 
 #### The software AMBE vocoder on a hat
 
-DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder). Until you do, those modes show **Needs vocoder** on the **Connections** page and in the mode switch and no voice passes.
+DMR carries voice in a format called AMBE. When the hat is on DMR and you use BrandMeister, TGIF or DMR+, the voice goes straight through and needs no vocoder. A mode that carries ordinary audio needs the **software AMBE vocoder** to turn the radio's AMBE into audio and back: **ASL**, **EchoLink**, **P25** and **M17**. With the vocoder you can reach these from a DMR radio. Install it as described in [The software AMBE vocoder](#the-software-ambe-vocoder). Until you do, those modes show **Needs vocoder** on the **Connections** page and in the tuner and no voice passes.
 
 #### The DMR dial plan
 
@@ -455,7 +466,7 @@ A DMR radio changes the node's mode and target by dialing. The numbers are in th
 
 ![The DMR dial plan card](images/manual/dialplan-card.png)
 
-**Switch mode with a private call.** Make a DMR **private call** (not a group call) from your radio to a mode's code. The node makes that mode the active one, the same as **Make active**, and connects to the target the mode remembers. The default codes are:
+**Switch mode with a private call.** Make a DMR **private call** (not a group call) from your radio to a mode's code. The node makes that mode the active one, the same as **Start** in the tuner, and connects to the target the mode remembers. The default codes are:
 
 | Mode | Code |
 | --- | --- |
@@ -501,7 +512,7 @@ Saving the card takes effect at once; you do not restart the node.
 
 nodespot has one radio and works in **one mode at a time**: ASL, EchoLink, BrandMeister, TGIF, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
 
-**DMR+ connections.** DMR+ is a list of connections you name yourself. On the **Connections** page (or in the Dashboard's mode switch) press **Add connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** or **Remove** it; removing deletes its favorites and disables its schedules. BrandMeister and TGIF stay single modes.
+**DMR+ connections.** DMR+ is a list of connections you name yourself. On the **Connections** page (or in the Dashboard's tuner) press **Add connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** or **Remove** it; removing deletes its favorites and disables its schedules. BrandMeister and TGIF stay single modes.
 
 The **Connections** page sets the modes up. It has a button for each mode. The active one has a check mark. A mode marked **Set up** still needs its settings. A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). Below the buttons are the picked mode's status (read only, with **Operate on Dashboard**) and its settings. On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk.
 
@@ -509,18 +520,14 @@ The **Connections** page sets the modes up. It has a button for each mode. The a
 
 For every mode the steps are the same:
 
-1. Open **Connections** and press the mode's button (or press the gear on its Dashboard card).
+1. Open **Connections** and press the mode's button (or press the gear in the Dashboard's tuner).
 2. In its settings (the **<mode> settings** card, open by default), fill in the fields and press **Save**.
-3. On the **Dashboard**, press the mode name on the card and pick the mode, then press **+**. Type or search for a target in the input row and press **Connect**. Connecting makes that mode the active one. **Make active** switches to the mode without connecting. Your favorites also show as chips on the card: press one to connect.
-4. To leave, press the **X** next to the target on the card, or **Disconnect** in the **+** sheet (on the link line at the top or on the linked row of the list). **Stop** in the mode switch (or **Stop <mode>** in the **+** sheet) makes no mode active and the radio goes idle.
+3. On the **Dashboard**, press **Tune…** on the tile and pick the mode at the top of the tuner. Type or search for a target and press **Connect**, or press a favorite or a row of the list. Connecting makes that mode the active one. **Start** switches to the mode without connecting. Your favorites also show as large buttons on the tile: press one to connect.
+4. To leave, press the **X** next to the target on the tile, or **Disconnect** in the tuner (next to the linked target, or in the linked row's **⋯** menu). **Stop** in the tuner makes no mode active and the radio goes idle.
 
 The node remembers the last target of each mode. After a restart it reconnects there, unless you disconnected on purpose. **Reconnect** connects to the last target again.
 
-On a phone the mode switch is a sheet from the bottom of the screen:
-
-![The mode switch on a phone](images/manual/mode-switch-phone.png)
-
-And the Connections page stacks into one column:
+On a phone the tuner fills the screen (see the picture under [First-run setup](#set-up-your-station)), and the Connections page stacks into one column:
 
 ![The Connections page on a phone](images/manual/connections-phone.png)
 
@@ -544,9 +551,9 @@ You need an AllStarLink account with a node number and a node password.
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
 3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
-5. Press **Disconnect** on the link line or on the linked node's row to leave the node.
+5. Press **Disconnect** next to the linked node, or the **X** on the Dashboard tile, to leave the node.
 
-> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the mode card says "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
+> **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so the tuner's **Connection details** say "Radio: DMR, via vocoder" and shows **Needs vocoder** until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 
 ![ASL](images/manual/mode-asl.png)
 
@@ -561,7 +568,7 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 3. **EchoLink callsign:** leave it empty to log in as your station callsign plus the suffix of the node type, for example `N0CALL-L`. The box shows that name in gray as a placeholder ("from station: N0CALL-L"), and it changes when you change the node type. If you type a callsign, it is used exactly as typed and the node type is ignored.
 4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; nodespot does not block the login.
 5. **EchoLink password:** the password of that node registration (the `-L` or `-R` one, not the phone app's).
-6. Press **Save**, then press **Make active**. nodespot logs in to EchoLink.
+6. Press **Save**, then press **Start** in the Dashboard's tuner. nodespot logs in to EchoLink.
 7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
 > **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
@@ -608,7 +615,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 1. Open **Connections, P25, P25 settings**. Check **Callsign** and **DMR ID** and press **Save**. P25 needs no vocoder.
 2. In the input row, search for a talkgroup and press **Connect**.
 
-> **On an MMDVM hat.** A DMR radio reaches P25 through two vocoders (DMR voice to audio, then audio to P25 voice, and back). It works, but the audio quality drops, and the mode card says "Radio: DMR, transcoded" with a warning. For the best audio, use a P25 radio on a hat set to P25.
+> **On an MMDVM hat.** A DMR radio reaches P25 through two vocoders (DMR voice to audio, then audio to P25 voice, and back). It works, but the audio quality drops, and the tuner says "Radio: DMR, transcoded" with a warning. For the best audio, use a P25 radio on a hat set to P25.
 
 ![P25](images/manual/mode-p25.png)
 
@@ -626,7 +633,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 1. Open **Connections, M17, M17 settings**. Check **Callsign** and the **Module** (the default is C) and press **Save**. M17 needs no vocoder.
 2. In the input row, search for a reflector, choose the module next to the box and press **Connect**.
 
-> **On an MMDVM hat.** Like P25, M17 from a DMR radio is transcoded through two vocoders and loses audio quality. The mode card warns about it.
+> **On an MMDVM hat.** Like P25, M17 from a DMR radio is transcoded through two vocoders and loses audio quality. The tuner warns about it.
 
 ![M17](images/manual/mode-m17.png)
 
@@ -634,7 +641,7 @@ If the list of reflectors is empty, it has not downloaded yet. Open **Settings, 
 
 Both radio kinds can speak the new mode's name on the air when the mode changes. This is useful when you switch by radio and cannot see the web page.
 
-**When it plays.** After a mode switch **from the radio** (a private call on an MMDVM hat, or a DTMF command on an analog radio), or after a **schedule** changes the mode. It does not play after **Make active** in the web page, when the mode did not change, when the switch failed, or at start-up.
+**When it plays.** After a mode switch **from the radio** (a private call on an MMDVM hat, or a DTMF command on an analog radio), or after a **schedule** changes the mode. It does not play after **Start** in the web page, when the mode did not change, when the switch failed, or at start-up.
 
 **Link announcements.** The same setting also makes the node say where it linked or that it unlinked, one short sentence after the link is made:
 
@@ -667,16 +674,16 @@ The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm
 
 ### Favorites
 
-Every mode has its own list under the input row of its **+** sheet on the Dashboard, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock. TGIF does too once you set a **TGIF API token** in its settings (Advanced): the statics TGIF holds for your hotspot show as locked rows, and the lock adds or removes one. The node reads them once after each login (and when you press Refresh), never on a timer; the locks are off while TGIF is not logged in. Without a token the TGIF list holds favorites only. See [DV.md](DV.md).
+Every mode has its own favorites in the Dashboard's tuner, under the search field. On BrandMeister (Homebrew) and DMR+ the tuner also lists the static talkgroups under **Always on**; **Make always on** and **Remove from always on** in a row's **⋯** menu add or remove one. TGIF does too once you set a **TGIF API token** in its settings (Advanced): the statics TGIF holds for your hotspot show under **Always on**. The node reads them once after each login (and when you press Refresh), never on a timer; the locks are off while TGIF is not logged in. Without a token the TGIF list holds favorites only. See [DV.md](DV.md).
 
-On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, side by side (stacked on a phone), each talkgroup in the table of its slot. The slot tag is left off the rows, since the table heading says it. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
+On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner lists the talkgroups of one timeslot: the tile's, or the one picked with **TS1** and **TS2** above the search field. A talkgroup you add goes to that timeslot.
 
-> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup only, never to a static one you only heard: statics are receive-only. The mode card says where your transmissions go ("Your transmissions go to TG 91", or "Nothing tuned: your transmissions are not sent"). With two or more statics the list shows a warning: "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it." Prefer at most one static, and tune a talkgroup in the web page or by DTMF (`*791#` tunes TG 91, see [Switching modes and dialing by DTMF](#switching-modes-and-dialing-by-dtmf)). A node with an MMDVM hat is not affected.
+> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup only, never to a static one you only heard: statics are receive-only. The Dashboard tile says where your transmissions go ("Your transmissions go to TG 91", or "Nothing tuned: your transmissions are not sent"). With two or more statics the list shows a warning: "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it." Prefer at most one static, and tune a talkgroup in the web page or by DTMF (`*791#` tunes TG 91, see [Switching modes and dialing by DTMF](#switching-modes-and-dialing-by-dtmf)). A node with an MMDVM hat is not affected.
 
-1. To save the target you typed, press the **star** on its row in the list (a target you typed appears there as a row). Or press **Add** in the list header to type one in. You can also put it in a group.
-2. Press a favorite to connect (in the list, or as a chip on the Dashboard card). This also switches to its mode.
-3. Press the **pin** next to a favorite to show it on the Dashboard under **Pinned**, where it connects with one tap.
-4. The **...** menu has **Edit**, **Move earlier**, **Move later** and **Remove**.
+1. To save a target, press **⋯** on its row (under **Recent** or **All**) and **Favorite**. Or press **Add** by **Favorites** to type one in. You can also put it in a group.
+2. Press a favorite to connect (in the tuner, or on the Dashboard tile). This also switches to its mode.
+3. **Pin** in a favorite's **⋯** menu shows it on the Dashboard tile whatever mode is running, and under **★ Pinned** in the tuner; one tap switches the mode and connects.
+4. The **⋯** menu also has **Edit name or group**, **Earlier**, **Later** and **Delete favorite**.
 
 ![The Add favorite dialog](images/manual/favorite-dialog.png)
 

@@ -22,8 +22,8 @@
   // Split timeslots: the same two halves, each with its own mode (the source names the mode and network, the link goes to the slot's mode).
   const twoHalves = $derived(hatSplit || split);
   const linkOf = (h: (typeof halves)[number]) => halfLink(h, hatSplit ? modeOnSlot(app.node, h.slot) : null, app.node?.active);
-  // The Dashboard's slot cards (a duplex DMR hat) show each slot's caller and call timer themselves: the strip stays away there.
-  const cardsShown = $derived(router.path === '/' && (hatSplit || isDuplexHat(app.node, app.modes)));
+  // The Dashboard's radio tiles show each slot's (or the one mode's) caller and call timer themselves: the strip stays away there while a tile has a mode.
+  const cardsShown = $derived(router.path === '/' && (hatSplit || isDuplexHat(app.node, app.modes) || !!app.node?.active));
   const noneText = (slot: number) => (hatSplit ? halfLink(halves[slot - 1], modeOnSlot(app.node, slot)).none : '');
 </script>
 

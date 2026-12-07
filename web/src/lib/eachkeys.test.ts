@@ -17,7 +17,7 @@ for (const f of ['Dashboard', 'Connections', 'ModePanel', 'NowCalling', 'Schedul
   test(f + ' exists', () => assert.ok(files(root).includes(f + '.svelte')));
 }
 
-for (const f of ['LastHeardTable', 'NowCalling', 'NowCallingSheet'].map((x) => x + '.svelte')) {
+for (const f of ['HeardList', 'NowCalling', 'NowCallingSheet'].map((x) => x + '.svelte')) {
   test(f + ' each keys include the index', () => {
     const src = readFileSync(new URL(f, root), 'utf8');
     const each = src.match(/\{#each [^}]*\([^}]*\)\}/g) ?? [];

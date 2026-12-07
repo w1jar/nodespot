@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardTimer, connectionHref, scheduleBrief, statusOpen, switchOptions } from './dashboard.ts';
-import type { ModeInfo, NowCall, SchedulesSnapshot } from './types';
+import { cardTimer, connectionHref, dialPress, dialable, filterItems, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, tunerGroups } from './dashboard.ts';
+import type { ListRow } from './tglist.ts';
+import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
   enabled: true, pausedReason: '', pausedAt: null, resumeAt: null, manualAction: null as unknown as SchedulesSnapshot['manualAction'], lastCancel: null,
@@ -50,4 +51,88 @@ test('card timer and settings link', () => {
   assert.equal(cardTimer({ active: false, start, end: start } as NowCall, at + 75_000), '');
   assert.equal(cardTimer(null, at), '');
   assert.equal(connectionHref('dmr:k3x9a2'), '#/connections?mode=dmr%3Ak3x9a2');
+});
+
+test('station ID glyph word', () => {
+  const now = Date.parse('2026-12-06T10:00:00Z');
+  assert.equal(idShort(undefined, now).text, '');
+  assert.equal(idShort({ enabled: false } as NodeJSON['id'], now).text, 'ID off');
+  assert.deepEqual(idShort({ enabled: true, owed: true, why: 'after a call' } as NodeJSON['id'], now), { text: 'ID due', owed: true, long: 'Station ID due (after a call)' });
+  assert.equal(idShort({ enabled: true } as NodeJSON['id'], now).text, 'ID on');
+  assert.equal(idShort({ enabled: true, last: '2026-12-06T09:57:00Z' } as NodeJSON['id'], now).text, 'ID 3 min');
+});
+
+test('schedule glyph word', () => {
+  assert.equal(schedShort('Running: Club net until 20:30'), 'till 20:30');
+  assert.equal(schedShort('Schedules paused'), 'Paused');
+  assert.equal(schedShort('Next 07:00'), '07:00');
+  assert.equal(schedShort('No schedule upcoming'), '');
+  assert.equal(schedShort(''), '');
+});
+
+test('status glyphs are quiet unless something is on', () => {
+  const node = (radio: Partial<NodeJSON['radio']>) => ({ radio: { present: true, ptt: false, cos: false, ...radio }, id: { enabled: false } }) as unknown as NodeJSON;
+  const g = statusGlyphs(node({}), { text: '', tone: 'muted' }, 0);
+  assert.deepEqual(g.map((x) => [x.key, x.text, x.tone]), [['radio', 'Radio', 'ok'], ['ptt', 'PTT', 'muted'], ['cos', 'COS', 'muted'], ['id', 'ID off', 'muted']]);
+  const on = statusGlyphs(node({ ptt: true, cos: true, kind: 'mmdvm', modem: 'not responding' } as Partial<NodeJSON['radio']>), { text: 'Schedules paused', tone: 'warn' }, 0);
+  assert.deepEqual(on.map((x) => x.tone), ['danger', 'danger', 'ok', 'muted', 'warn']);
+  assert.equal(on[0].label, 'MMDVM hat not responding');
+  assert.equal(on.at(-1)?.text, 'Paused');
+  assert.equal(statusGlyphs(node({ present: false }), { text: '', tone: 'muted' }, 0)[0].text, 'No radio');
+});
+
+test('tile tone', () => {
+  assert.equal(tileTone({ mode: '', linked: false }), 'off');
+  assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true, live: 'remote' }), 'tx');
+  assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true, live: 'local' }), 'rx');
+  assert.equal(tileTone({ mode: 'bm', state: 'error', linked: false }), 'error');
+  assert.equal(tileTone({ mode: 'bm', state: 'connecting', linked: true }), 'busy');
+  assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: true }), 'linked');
+  assert.equal(tileTone({ mode: 'bm', state: 'connected', linked: false }), 'idle');
+});
+
+test('strip pins leave out the tile mode and blocked modes', () => {
+  const f = (id: number, mode: string) => ({ id, mode, target: 'x', pinned: true }) as Favorite;
+  const pins = [f(1, 'allstar'), f(2, 'bm'), f(3, 'ysf')];
+  assert.deepEqual(stripPins(pins, 'bm').map((p) => p.id), [1, 3]);
+  assert.deepEqual(stripPins(pins, 'bm', ['ysf']).map((p) => p.id), [1]);
+});
+
+test('tuner groups', () => {
+  const r = (key: string, o: Partial<ListRow>) => ({ key, slot: 2, apiSlot: 2, target: key, tg: 0, kind: 'dynamic', ...o }) as ListRow;
+  const rows = [r('91', { kind: 'static', slot: 1 }), r('92', { fav: { id: 1 } as Favorite }), r('93', {}), r('94', { draft: true }), r('95', { slot: 1, fav: { id: 2 } as Favorite })];
+  const all = tunerGroups(rows);
+  assert.deepEqual([all.always, all.favorites, all.other].map((g) => g.map((x) => x.key)), [['91'], ['92', '95'], ['93']]);
+  const ts1 = tunerGroups(rows, 1);
+  assert.deepEqual([ts1.always, ts1.favorites, ts1.other].map((g) => g.map((x) => x.key)), [['91'], ['95'], []]);
+  const ts2 = tunerGroups(rows, 2);
+  assert.deepEqual([ts2.always, ts2.favorites, ts2.other].map((g) => g.map((x) => x.key)), [[], ['92'], ['93']]);
+});
+
+test('dial pad keys', () => {
+  assert.equal(dialPress('', '3'), '3');
+  assert.equal(dialPress('310', '0'), '3100');
+  assert.equal(dialPress('3100', 'back'), '310');
+  assert.equal(dialPress('3100', 'clear'), '');
+  assert.equal(dialPress('abc', '1'), '1');
+  assert.equal(dialPress('123456789', '1'), '123456789');
+  assert.equal(dialPress('12', 'x'), '12');
+});
+
+test('which modes get the dial pad', () => {
+  assert.equal(dialable(undefined), false);
+  assert.equal(dialable({ name: 'bm', targetLabel: 'Talkgroup' }), true);
+  assert.equal(dialable({ name: 'allstar', targetLabel: 'Node' }), true);
+  assert.equal(dialable({ name: 'ysf', targetLabel: 'Reflector' }), false);
+  assert.equal(dialable({ name: 'm17', targetLabel: 'Reflector' }), false);
+  assert.equal(dialable({ name: 'echotest', targetLabel: '' }), false);
+  assert.equal(dialable({ name: 'p25', targetLabel: 'Talkgroup' }), true);
+});
+
+test('list filter', () => {
+  const items = [{ value: 'YSF-TEST', name: 'Test reflector' }, { value: 'YSF-DEMO', name: 'Demo reflector' }, { value: 'US-WolfDen', name: 'Wolf den', detail: 'US' }];
+  assert.deepEqual(filterItems(items, '').total, 3);
+  assert.deepEqual(filterItems(items, 'reflector').shown.map((x) => x.value), ['YSF-TEST', 'YSF-DEMO']);
+  assert.deepEqual(filterItems(items, 'demo ysf').shown.map((x) => x.value), ['YSF-DEMO']);
+  assert.deepEqual(filterItems(items, 'reflector', 1), { shown: [items[0]], total: 2 });
 });

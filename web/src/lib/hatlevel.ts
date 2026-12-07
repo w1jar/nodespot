@@ -39,9 +39,10 @@ export const HAT_LEVELER_FAILED = 'Leveler: the vocoder failed, the last call wa
 export function levelerErrorText(e: HatLevelError, ago: string): string {
   return `${HAT_LEVELER_FAILED} (${[ago, e.src].filter(Boolean).join(', ')})`;
 }
+/** The Dashboard hint, one short line (at most two on a phone); the Audio tab ("Check it") has the measurements and the full advice. */
 export const HAT_TREND_TEXT: Record<string, string> = {
-  hot: 'Your radio has been louder than the target on the last few transmissions. Lower its mic gain one step.',
-  quiet: 'Your radio has been quieter than the target on the last few transmissions. Raise its mic gain one step.',
+  hot: 'Mic level high: lower your radio\'s mic gain one step.',
+  quiet: 'Mic level low: raise your radio\'s mic gain one step.',
 };
 
 /** The advice for one result, in the words the owner asked for. */

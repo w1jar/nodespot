@@ -109,23 +109,23 @@ try {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // Connections (setup) and the Dashboard's mode sheets (#/?panel=<mode> opens one: status, connect, the target list)
+  // Connections (setup) and the Dashboard's tuner (#/?panel=<mode> opens it on that mode: status, connect, favorites, recent, all)
   await go(page, main.url, '/connections?mode=allstar');
   await save(section(page, 'Connections'), 'connections-row');
   await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
   await go(page, main.url, '/?panel=allstar');
-  await save(page.locator('[data-testid=mode-panel]'), 'mode-asl');
+  await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
 
   for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
     await go(page, main.url, `/?panel=${mode}`, 1500);
-    await save(page.locator('[data-testid=mode-panel]'), `mode-${name}`);
+    await save(page.locator('dialog[data-testid=tuner]'), `mode-${name}`);
   }
   await go(page, main.url, '/?panel=echotest');
-  await save(page.locator('[data-testid=mode-panel]'), 'mode-parrot');
+  await save(page.locator('dialog[data-testid=tuner]'), 'mode-parrot');
 
-  // Favorites dialog (from the ASL sheet)
+  // Favorites dialog (from the tuner's ASL favorites)
   await go(page, main.url, '/?panel=allstar');
-  await page.click('[data-testid=mode-sheet] button:has-text("Add")');
+  await page.click('[data-testid=tuner] [data-testid=fav-add]');
   await sleep(600);
   await save(page.locator('dialog[open]').last(), 'favorite-dialog');
   await page.keyboard.press('Escape');
@@ -160,12 +160,12 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard, its mode switch sheet and the Connections page
+  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune… pill) and the Connections page
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
   await save(phone, 'dashboard-phone');
-  await phone.click('[data-testid=slot-mode-pick]');
+  await phone.click('[data-testid=slot-more]');
   await sleep(600);
   await save(phone, 'mode-switch-phone');
   await go(phone, main.url, '/connections?mode=allstar');

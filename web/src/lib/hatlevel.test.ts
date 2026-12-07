@@ -17,8 +17,8 @@ test('labels, result text and the note', () => {
   assert.match(HAT_NOTE, /ASL, EchoLink, P25 and M17/);
 });
 test('trend text', () => {
-  assert.match(trendText('hot'), /Lower its mic gain/);
-  assert.match(trendText('quiet'), /Raise its mic gain/);
+  assert.match(trendText('hot'), /lower your radio's mic gain/);
+  assert.match(trendText('quiet'), /raise your radio's mic gain/);
   assert.equal(trendText(''), '');
   assert.equal(trendText(undefined), '');
 });
@@ -49,9 +49,9 @@ test('the target and the other stations line', () => {
   assert.equal(otherText(some), 'Other stations: median -30 dBov (for comparison)');
   assert.equal(levelsText({ p56Db: -42.3 }, some), 'You: -42 dBov \u00b7 Check target: -38 dBov \u00b7 Other stations: median -30 dBov (for comparison)');
 });
-test('the trend hint compares with the target', () => {
-  assert.match(trendText('hot'), /louder than the target/);
-  assert.match(trendText('quiet'), /quieter than the target/);
+test('the trend hint is one short line', () => {
+  assert.match(trendText('hot'), /^Mic level high/);
+  assert.match(trendText('quiet'), /^Mic level low/);
 });
 test('the memory text', () => {
   assert.equal(memoryText(12), '12 stations remembered');

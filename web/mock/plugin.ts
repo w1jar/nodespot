@@ -69,7 +69,8 @@ const dup: Record<number, string> = { 1: '91', 2: '93' };
 // How the hat's DMR radio reaches the other modes (ModeInfo.radio); with it the mode buttons carry no "RF calls not passed" chip.
 const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolink: 'DMR, via vocoder', p25: 'DMR, transcoded', m17: 'DMR, transcoded', ysf: 'DMR, repacked', nxdn: 'DMR, repacked', echotest: 'DMR, repacked' };
 // With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
-const bothSlots = (name: string) => station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
+// As the node does: in Split each mode logs in as a simplex hotspot on its one timeslot, so no mode has both slots.
+const bothSlots = (name: string) => !split && station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
 type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
