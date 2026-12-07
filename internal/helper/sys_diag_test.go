@@ -18,14 +18,17 @@ import (
 var diagPlanted = []string{
 	"example-pass-iax", "example-pass-echo", "example-pass-bm",
 	"example-pass-nodespot", "example-pass-wifi", "example-pass-req",
-	"example-pass-journal", "example-pass-url", "example-pass-bearer",
+	"example-pass-journal", "example-pass-url", "example-pass-bearer", "example-pass-dmr1", "example-pass-dmr2",
 }
 
 const (
 	diagNode = `{
-  "version": 1,
+  "version": 2,
   "station": {"callsign": "N0CALL", "radio": {"frequencyMHz": 446.1}},
+  "connections": [{"id": "dmr", "name": "DMR+ IPSC2"}, {"id": "dmr:k3x9a2", "name": "FreeSTAR"}],
   "modes": {
+    "dmr": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr1", "address": "ipsc2.example.net"}},
+    "dmr:k3x9a2": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr2", "address": "freestar.example.net"}},
     "allstar": {"values": {"node": "1999", "password": "example-pass-iax"}},
     "echolink": {"values": {"callsign": "N0CALL-L", "password": "example-pass-echo", "location": "Example Town"}},
     "bm": {"values": {"dmr_id": "1234567", "password": "example-pass-bm", "address": "master.example.net"}}
@@ -247,7 +250,7 @@ func TestDiagBundleToolsMissing(t *testing.T) {
 
 func TestDiagBundleSizeCapAndTruncation(t *testing.T) {
 	fx := newDiagFixture(t)
-	big := strings.Repeat("2026-11-20T12:00:00+0000 node2001 nodespot-node[1]: a long log line to fill the cap\n", 10000) // ~720 KiB
+	big := strings.Repeat("2026-11-20T12:00:00+0000 node2001 nodespot-node[1]: a long log line to fill the cap\n", 4000) // ~288 KB, just over the 256 KiB cap
 	fx.f.rules["journalctl"] = resp{out: big}
 	delete(fx.f.rules, "journalctl -u nodespot-node")
 	names, files := collect(t, fx, DiagRequest{})
@@ -268,8 +271,8 @@ func TestDiagBundleSizeCapAndTruncation(t *testing.T) {
 
 	// Total cap: many big journals; the rest is skipped and listed.
 	b := &diagBuilder{dir: t.TempDir(), now: time.Now()}
-	chunk := strings.Repeat(strings.Repeat("x", 199)+"\n", 1200) // 240 KB
-	b.total = DiagMaxTotal - 1000                                // nearly full
+	chunk := strings.Repeat(strings.Repeat("x", 199)+"\n", 10) // 2 KB: more than the 1000 left
+	b.total = DiagMaxTotal - 1000                              // nearly full
 	b.add("journal/small.txt", "d", "tiny\n", 0, diagMaxFile)
 	b.add("journal/big.txt", "d", chunk, 0, diagMaxFile)
 	b.add("journal/after.txt", "d", chunk, 0, diagMaxFile)

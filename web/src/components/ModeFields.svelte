@@ -2,7 +2,9 @@
   // The settings form of one mode, drawn from the fields the server lists. A password field stays empty and shows "set"
   // when a value is saved; leave it empty to keep it.
   import { api } from '../lib/api';
-  import { asText, callsignWarning, fieldApplies, fieldShown, optionText, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
+  import { app } from '../lib/store.svelte';
+  import { isSplit } from '../lib/hatsplit';
+  import { asText, callsignWarning, fieldApplies, fieldShown, optionText, splitSlotNote, stationHint, stationValue, visibleFields, type StationValues } from '../lib/modes';
   import { masterHint, masterListNote, masterOptions, masterPick, masterSearch, type MasterOption } from '../lib/hostlists';
   import NodePicker from './NodePicker.svelte';
   import type { HostItem, ModeInfo } from '../lib/types';
@@ -10,8 +12,11 @@
   import BrandMeisterKey from './BrandMeisterKey.svelte';
   let { mode, draft = $bindable(), idPrefix = 'mf', busy = false, onclear, hat = false }: { hat?: boolean; mode: ModeInfo; draft: Record<string, string>; idPrefix?: string; busy?: boolean; onclear?: (key: string) => void } = $props();
   const fields = $derived(visibleFields(mode.fields ?? [], hat));
-  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
-  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft) && fieldApplies(f, mode)));
+  // Split timeslots: a DMR network always uses network TS2, so its slot fields are hidden and a note says why.
+  const hatSplit = $derived(isSplit(app.node));
+  const basic = $derived(fields.filter((f) => !f.advanced && fieldShown(f, draft) && fieldApplies(f, mode, hatSplit)));
+  const adv = $derived(fields.filter((f) => f.advanced && fieldShown(f, draft) && fieldApplies(f, mode, hatSplit)));
+  const slotNote = $derived(splitSlotNote(fields, hatSplit));
   // The BrandMeister API key (Homebrew connection) lives in Advanced; it saves on its own.
   const bmKeyBlock = $derived(mode.name === 'bm' && mode.connection === 'homebrew');
   const id = (k: string) => `${idPrefix}-${mode.name}-${k}`;
@@ -81,6 +86,7 @@
 <div class="grid gap-3 sm:grid-cols-2">
   {#each basic as f (f.key)}{@render field(f)}{/each}
 </div>
+{#if slotNote}<p class="mt-2 text-xs text-muted" data-testid="split-slot-note">{slotNote}</p>{/if}
 {#if adv.length || bmKeyBlock}
   <details class="mt-3 rounded border border-line">
     <summary class="cursor-pointer px-2 py-1 text-sm font-medium">Advanced</summary>

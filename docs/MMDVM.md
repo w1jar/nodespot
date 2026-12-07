@@ -327,7 +327,7 @@ On a mode that runs on both slots, a target (a talkgroup) has a timeslot, TS1 or
 - `POST /api/select` and `POST /api/connect` take an optional `slot` (1 or 2). With none, the default slot above is used. A single-slot connection (a simplex hat, BrandMeister over Rewind, no hat) ignores `slot`, and the target keeps none.
 - The slot is part of the remembered tune, so a restart and "Reconnect" come back to the same talkgroup on the same slot.
 - The BrandMeister dynamic timer and its facts (docs/DV.md) are kept per talkgroup and slot, and count from the current target's slot.
-- The status line names the slot when both slots are in use ("TG 91 · TS1 (dynamic, ...)"), and so do the talker line and Now calling.
+- The status line names the slot when both slots are in use ("TG 91 · TS1"), and so do the talker line and Now calling.
 - A talkgroup keyed on the radio retunes the mode to that talkgroup on the slot it was keyed on, as before (see "Talkgroup changes from the radio"). On a mode that runs on both slots it retunes only that slot.
 
 ### One talkgroup per slot
@@ -342,7 +342,7 @@ A DMR mode (BrandMeister over Homebrew, TGIF, DMR) on a duplex hat with Timeslot
 - **Talkers.** With a call on each slot, `status.talkers` lists both (ordered by slot) and `status.talker` is the one that started last. Last heard keeps one row per slot, and Now calling gives `calls` with both current calls.
 - **Expiry.** The BrandMeister expiry check runs per slot (see "Expiry check").
 
-In the web app the input row of such a mode has a TS1/TS2 toggle beside the target field. Favorites carry an optional slot (see docs/API.md). The mode card on the Modes page and the dashboard always shows both rows, TS1 and TS2, while the mode is active. A linked slot shows its talkgroup, its own Disconnect, expiry line and Now talking box; an unlinked slot shows "Not connected · Last: <talkgroup> · TSn" with a Reconnect that links only that slot (just "Not connected" when it has no remembered talkgroup). The Now calling bar on such a mode is always two fixed halves of equal width, TS1 left and TS2 right (stacked, TS1 on top, on a narrow screen), each showing its slot's call or "Nobody is talking", so nothing moves when a call starts or ends (each live caller's name is a button that opens the caller details sheet for that slot's call; if the talker changes while it is open the sheet keeps the clicked caller and marks it ended); and a schedule can name the slot (Timeslot in the editor).
+In the web app the input row of such a mode has a TS1/TS2 toggle beside the target field. Favorites carry an optional slot (see docs/API.md). The mode card on the Modes page and the dashboard always shows both rows, TS1 and TS2, while the mode is active. A linked slot shows its talkgroup, its own Disconnect, expiry line and Now talking box; an unlinked slot shows "Not connected · Last: <talkgroup> · TSn" with a Reconnect that links only that slot (just "Not connected" when it has no remembered talkgroup). The Now calling bar on such a mode is always two fixed halves of equal width, TS1 left and TS2 right (stacked, TS1 on top, on a narrow screen), each showing its slot's call or "Nobody is talking", so nothing moves when a call starts or ends (each live caller's name is a button that opens the caller details sheet for that slot's call; if the talker changes while it is open the sheet keeps the clicked caller and marks it ended); and a schedule can name the slot (Timeslot in the editor). In Split timeslots the bar is the same two halves, but each half has its own mode: its source line names the mode and network ("BrandMeister · TG 91", "YSF · US-WolfDen"), it links to that timeslot's mode on the Modes page, and a timeslot that runs no mode says "Nothing runs on TS2." and is not a link.
 
 ### Cross-mode
 
@@ -481,9 +481,9 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | Color code | 0 to 15, default 1 |
 | Timeslot of a mode | The mode's own `slot` setting (default 2); see "Timeslot of a mode on the hat" below |
 | Slots | Default slot for simplex use and mode selection |
-| DMR ID and ESSID | DMR ID from Station; ESSID (two digits, 01 to 99) makes the repeater ID |
+| DMR ID and ESSID | DMR ID from Station; the station ESSID (two digits, 01 to 99) makes the hotspot ID; it is in Settings > Station |
 | Network per slot | M5: which mode and target each slot links to |
-| Allow transmit | Off by default; see Regulatory |
+| Transmit | No switch: a DMR hat transmits once callsign, DMR ID and frequencies are set and `rfPower` is above 0; `txHold` pauses it after a restore; see Regulatory |
 | Radio volume | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
 | Outgoing level | `outLevelDb`, -12 to +6 dB in 0.5 steps, default 0; on the Radio level check card; set by the guided test or by hand; see below |
 | Gap between calls | `callGapMs`, 0 to 2000 ms in steps of 50, default 300; under Advanced timing; applied live; see "Pacing and order" below |
@@ -551,8 +551,8 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 ### Pages
 
-- **Settings > Station > Station:** callsign, DMR ID (already there), plus the ESSID.
-- **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; the Allow transmit switch; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
+- **Settings > Station > Station:** callsign and DMR ID (already there). The ESSID is here too, next to the DMR ID.
+- **Settings > Station > Radio:** the `mmdvm` preset; the modem card (board, firmware, protocol version, state, overflows); frequencies, offsets, power, color code, duplex and slots; "Prepare the Pi" (runs `rf-prepare`) and "Reset modem".
 - **Modes page:** the existing BrandMeister, TGIF and DMR+ settings. With a duplex hat, a slot choice per mode (M5). Modes a DMR radio reaches through the software AMBE vocoder (ASL, EchoLink, P25, M17 on a DMR hat) show "Needs vocoder" until it is installed and running, a "Radio:" line, and for P25 and M17 the transcoding quality warning.
 - **Settings > Station > Radio > Display:** an OLED or a Nextion screen on the hat; see [DISPLAY.md](DISPLAY.md).
 - **Dashboard:** per-slot status (idle, RF RX, network TX, hang), the linked network and target per slot, and Now calling and Last heard with "via RF".
@@ -562,21 +562,49 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 - `GET /api/radio/modem`: board, firmware, protocol version, state, flags, buffer space.
 - `POST /api/radio/modem/reset` and `POST /api/radio/prepare`: through the helper.
 - `GET /api/display`, `POST /api/display/test` and `POST /api/display/prepare`: the status display, see [DISPLAY.md](DISPLAY.md).
-- `/api/station` and `/api/modes/{mode}` gain the RF fields (ESSID, slot per mode). Document them in `docs/API.md` when built.
+- `/api/station` gains the ESSID (`essid`) and `/api/modes/{mode}` the slot per mode; `/api/modes/{mode}` has no ESSID. Document them in `docs/API.md` when built.
 
 ### Backup and restore
 
 - RF settings are part of `node.json`, so they are already in the backup.
-- After a restore, Allow transmit is forced off until the user turns it on again on that Pi.
+- After a restore, `txHold` is set: the hat listens only until the user checks the settings and saves them in Settings > Radio on that Pi.
 - `rf-prepare` state is not in the backup; restoring to a new Pi asks to prepare it.
 
 ### Hotspot backup import (later)
 
-Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. Allow transmit stays off after import.
+Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. `txHold` is set after an import too, so the hat transmits only after the user saves.
+
+## Split timeslots
+
+Split runs one mode per timeslot on a duplex DMR hat. The design and the owner's decisions are in docs/PLAN-slot-split.md; this section describes what is built.
+
+### How it works
+
+- **Config.** `MMDVMConfig.Split` (`split`) is set with the Timeslots choice (Simplex, Duplex, Split) in the Settings > Radio Interface card. `Resolved().Split` is true only on a duplex DMR hat. `Station.ActiveTS1` (`activeTs1`) remembers the mode on TS1.
+- **Two hosts.** The engine keeps `active` (TS2, and the only host in Duplex) and `active1` (TS1). A mode cannot be on both slots: asking for it on the other slot fails with `ErrOtherSlot`. Through the control socket that is `Code: "on_other_slot"`, and the API answers `409 on_other_slot`.
+- **Simplex per mode.** Each host builds its mode with a simplex environment (`RFSplit`), so every network sees a simplex hotspot. Slot 0 means "the slot the mode is on, else TS2". `Select("")` with slot 0 idles both slots.
+- **Slot translation.** The network side is always slot 2. The rf link translates between the radio slot and network slot 2, in both directions. There are no rewrite rules.
+- **Control socket.** `select`, `connect` and `disconnect` take an optional `slot` (1 or 2, Split only; `node.Client.SelectSlot` and `ConnectSlot`).
+- **Status.** `Status.split` is true in Split. `Status.slots` is `[{slot, active, since, mode}, ...]` for slots 1 and 2. The legacy `active`, `since` and `mode` mirror TS2. `ModeInfo.onSlot` is 1 or 2 in Split and 0 otherwise. `NowCalling.calls` holds one call per slot; the call's `mode` is the network tag. `Talker.Slot` is the radio slot.
+- **Dial plan.** A mode code dialed on a slot always wins: a mode that runs on the other slot moves to the dialed slot (it is stopped on the other slot, which goes idle, then started on the dialed one), and the dialed slot gets the normal confirmation.
+- **Whole-hat tools** (audio tune, hat out-tune, Play sample, test tone) and step-mode audio stay on TS2 or the shared copy. 
+- **Schedules.** A window's slot is the radio slot, and 0 counts as TS2. Two windows on different slots do not conflict when their modes differ (`ConflictsSplit`); the same mode on both clashes. A manual action follows the configured setting as in Duplex: "pause" and "pause today" are global; only "cancel" is limited to the windows of the slot that changed (`ManualActionSlot`).
+- **Switching.** Turning Split on or off disconnects every mode. The confirm dialog appears at Save.
+
+### The second vocoder copy
+
+Each slot gets its own software vocoder copy, so each slot has its own CPU core. Nothing about it is shown to the user. Logs only.
+
+- **Helper ops.** `vocoder2-start` picks the first free UDP port in 2471-2479 (never 2470, which is the package's own copy), writes `nodespot-vocoder2.service`, starts it and waits up to about 5 s for an answer. `vocoder2-stop` stops the unit and removes the runtime file, and is idempotent. Both return `{ok, reason?, addr?}`.
+- **Unit.** `/etc/systemd/system/nodespot-vocoder2.service` runs the package's files with `-S <port>`, with the same localhost-only restriction as the package's drop-in. It is not enabled at boot.
+- **Runtime file.** `/run/nodespot/vocoder2` holds `127.0.0.1:<port>`. The node only reads it, every 3 s while Split is on. A copy that comes up late is used within 3 s.
+- **Use.** TS1 calls use the second copy (`vocoderFor(slot)`); TS2 and everything else use the shared copy.
+- **Fallback.** If the file is missing, TS1 shares the main copy and the node logs `second vocoder copy is not running, TS1 shares the main copy` once per Split session.
+- **Sync.** The API starts or stops the copy whenever it sees the Split state change in the node status, and at boot when the config is Split.
 
 ## Regulatory and safety
 
-- **TX inhibit until configured.** The modem is configured with TX off until the callsign, DMR ID, frequencies and the Allow transmit switch are all set. Allow transmit is a separate switch, off on a new install and forced off after restore, backup import and any upgrade that changes the RF settings format.
+- **TX inhibit until configured.** The Allow transmit switch is gone. A DMR hat transmits once the station callsign and DMR ID and the receive frequency are set, the frequencies pass the modem's rules, `rfPower` is above 0 and `txHold` is off. Otherwise the modem is configured receive only (`ModemInfo.txOff` says why: `hatmode`, `nofreq`, `nocallsign`, `nodmrid`, `restore` or `power0`). `rfPower` 0 means listen only. `txHold` is set by a backup restore and a hotspot import, and cleared by the next save of the radio settings from the UI (the form never sends it; a restore writes node.json itself and is not a save). Older configs with `allowTx` still load: the key is ignored and dropped at the next save, so a hat that has frequencies set transmits on upgrade.
 - **Frequency plan checks.** A built-in band table (the amateur bands the hat can cover, typically 2 m and 70 cm) rejects frequencies outside them. A warning, not a block, for frequencies inside satellite subbands and other segments where hotspots are discouraged. Region differences are an open item; the table is a sanity check, not legal advice.
 - **Timeouts.** The TX timeout is hard: network audio stops going to RF after `advanced.txTimeoutS`. A watchdog in the RF endpoint aborts TX if no frame has arrived from the network for 300 ms.
 - **Abort on failure.** On SIGTERM, a panic, a lost network or a serial error, the driver sends DMR_ABORT for both slots and DMR_START 0, and drops to idle mode.
@@ -603,15 +631,15 @@ Each milestone ends with a test on the owner's gear (Pi 3B+, the dual-slot hat, 
 - The modem card in Settings > Station > Radio.
 - **Test:** on the Pi 3B+: prepare, reboot, see the board name, firmware 1.6.1 and its protocol version, mode and flags in the UI. Record the serial stream as a fixture. This settles which hat it is and whether it speaks protocol 1 or 2.
 - **As built:**
-  - **Preset and config.** The radio preset `mmdvm` ("MMDVM hat (DMR mode only)") has its settings in `station.radio.mmdvm` (`internal/native/node/mmdvm.go`): `device` (`/dev/serial0`), `baud` (115200; 38400 to 460800), `duplex` (on), `rxFreqHz`, `txFreqHz` (100 to 1000 MHz when set), `rxOffsetHz`, `txOffsetHz` (±100 kHz), `rfPower` (0 to 100), `colorCode` (1), `allowTx` (off) and `resetGpio` (optional, 0 to 1023). Any change to them, or to the preset, restarts the node daemon (the wiring-change path).
-  - **Detection.** With the preset, `cmd/nodespot-node` (`modem.go`) builds the mmdvm driver with `DetectOnly` and an `rf.Endpoint` on it in place of the sound-chip path; the engine keeps the fake radio for audio. `DetectOnly` sends GET_VERSION (retrying until the hat answers) and then only GET_STATUS polls: no SET_FREQ, SET_CONFIG, SET_MODE or DMR frames, transmit stays inhibited whatever `allowTx` says, and Abort sends nothing. The driver parses the description (`ParseBoard`: name, version, build date and tag, TCXO, RF chip, dual, GitID; duplex capable when dual, or a non-hotspot board with no RF chip named) and the status (state name, enabled modes, flags, rising-edge RX and TX overflow counts). `Reopen` closes the port and opens it again at once.
+  - **Preset and config.** The radio preset `mmdvm` ("MMDVM hat (DMR mode only)") has its settings in `station.radio.mmdvm` (`internal/native/node/mmdvm.go`): `device` (`/dev/serial0`), `baud` (115200; 38400 to 460800), `duplex` (on), `rxFreqHz`, `txFreqHz` (100 to 1000 MHz when set), `rxOffsetHz`, `txOffsetHz` (±100 kHz), `rfPower` (0 to 100), `colorCode` (1), `txHold` (off; set by a restore) and `resetGpio` (optional, 0 to 1023). Any change to them, or to the preset, restarts the node daemon (the wiring-change path).
+  - **Detection.** With the preset, `cmd/nodespot-node` (`modem.go`) builds the mmdvm driver with `DetectOnly` and an `rf.Endpoint` on it in place of the sound-chip path; the engine keeps the fake radio for audio. `DetectOnly` sends GET_VERSION (retrying until the hat answers) and then only GET_STATUS polls: no SET_FREQ, SET_CONFIG, SET_MODE or DMR frames, transmit stays inhibited whatever the settings say, and Abort sends nothing. The driver parses the description (`ParseBoard`: name, version, build date and tag, TCXO, RF chip, dual, GitID; duplex capable when dual, or a non-hotspot board with no RF chip named) and the status (state name, enabled modes, flags, rising-edge RX and TX overflow counts). `Reopen` closes the port and opens it again at once.
   - **Fixtures.** `internal/native/radio/mmdvm/testdata/hs-dual-v1.6.1-version.hex` (the captured GET_VERSION, author callsigns scrubbed, the unique ID replaced with zeros) and `hs-dual-v1.6.1-status.hex` (the exact GET_STATUS, idle, all modes enabled, the fixed 10 for slot 1 before any duplex config). The fake modem answers with this version and protocol 1 by default. A replay test checks that a detect-only driver on them sends nothing but GET_VERSION and GET_STATUS.
   - **Node and API.** Control ops `modem_status` and `modem_reset`; `GET /api/radio/modem`, `POST /api/radio/modem/reset`, `GET /api/radio/device-check` and `POST /api/radio/prepare` (see `docs/API.md`). The unique ID is never stored in the status, so neither the API nor the UI can show it.
   - **Helper** (`internal/helper/sys_rf.go`). `rf-prepare` refuses unless `/proc/device-tree/model` starts with "Raspberry Pi"; removes `console=serial0,…` (and `console=ttyAMA0,…`) from `/boot/firmware/cmdline.txt`; makes sure `enable_uart=1` and `dtoverlay=disable-bt` (or `pi3-disable-bt`) apply under `[all]` in `config.txt`, changing an `enable_uart=0` there in place and otherwise appending (after a new `[all]` line when the file ends in another section); writes only on change, atomically, keeping the first original as `<name>.nodespot-orig`; stops and disables `serial-getty@ttyAMA0` and `hciuart` when present and running or enabled (a missing unit, as `hciuart` on Debian 13, is skipped); and reports `rebootNeeded` with reasons (a boot file changed, the running kernel still has the serial console, or `/dev/serial0` does not point at `ttyAMA0` yet; on a Pi 5, `/dev/ttyAMA0` does not exist yet). `rf-device-check` reports the link target, whether it is a character device, owner, group, mode, whether the node's group can open it, the boot settings and problems. `bluetooth.service` is left alone: `disable-bt` already takes the radio off the UART.
   - **Packaging.** `60-nodespot-node.rules` gives `ttyAMA0` group `nodespot-node`, mode 0660 (with `:=`, since Raspberry Pi OS's `99-com.rules` sets `dialout` later); `nodespot-node.service` adds `DeviceAllow=char-ttyAMA rw`. `char-ttyACM` is not added yet.
   - **UI.** Settings > Station > Radio with the preset: the Channel card has the modem settings (frequencies in MHz, saved as Hz) and the modem card shows the state, board, firmware, protocol, modes, flags, overflow counts, reopens and the last error, polled every 3 s, plus the Pi's serial setup; admins get "Prepare the Pi" and "Reset modem".
-  - **Backup.** The settings are in `node.json`; a restore sets `allowTx` to false.
-  - **Not yet:** `rf-reset` (the GPIO pulse; `resetGpio` is stored only), a reboot button, RF receive (M3) and transmit (M4), the band table for frequencies, ESSID and slot settings.
+  - **Backup.** The settings are in `node.json`; a restore sets `txHold` to true.
+  - **Not yet:** `rf-reset` (the GPIO pulse; `resetGpio` is stored only), a reboot button, RF receive (M3) and transmit (M4), the band table for frequencies and slot settings.
 
 ### M3: DMR RX on one slot, in simplex (receive only)
 
@@ -676,7 +704,7 @@ Status: **built and tested on the owner's hat.** Everything below is also covere
 
 **Not tested yet:** a group call from the network to a talkgroup that is in the RX group list.
 
-- **Allow transmit.** The existing `allowTx` switch (off by default, forced off on restore). With it off, or with no receive frequency, the node behaves exactly as in M3: RF power 0, simplex, the write filter that drops any transmit frame, and the endpoint receives only. With it on and a receive frequency set, the driver is the full one (`Settings.AllowTX`; `RXOnly` off) and `ModemInfo.transmit` is true. Calibrate always runs receive only, whatever the switch says.
+- **Transmit.** With no transmit (`MMDVMSettings.TXOff` not empty: no callsign or DMR ID, `rfPower` 0, the restore hold, a hat mode other than DMR) or no receive frequency, the node behaves exactly as in M3: RF power 0, simplex, the write filter that drops any transmit frame, and the endpoint receives only. Otherwise the driver is the full one (`Settings.AllowTX`, set by the node from `TXOff`; `RXOnly` off) and `ModemInfo.transmit` is true. Calibrate always runs receive only.
 - **TX path.** A network call for slot 2 is written as DMR_DATA2: the header (LC and slot type), the voice bursts with the AMBE bytes unchanged, and the terminator, after SET_MODE DMR and DMR_START 1 in duplex. Each slot has a queue and a playout tick. The driver writes to the hat only while GET_STATUS reports space for that slot (more than one free, counting down, minus the frames written since the poll), so the hat's FIFO never overflows and no NAK 5 is expected. The rf endpoint's prebuffer fills gaps with silence.
 - **End of a call.** The terminator is queued after the last burst; after the hang (`TXHang`) the driver sends DMR_START 0 and SET_MODE idle, so the idle hat can report the next wake-up.
 - **TX timeout.** The endpoint stops network audio to RF after `advanced.txTimeoutS`. The driver has its own backstop, `Settings.TXTimeout` (default 180 s; the node sets it to the endpoint's timeout plus 2 s): when a call runs past it the driver queues the terminator, drops the rest of that call's audio, counts it (`txTimeouts` in the status) and logs a warning. A cut call never leaves the hat keyed.
@@ -698,12 +726,12 @@ Still to check on air:
 
 **Hardware test (owner).** Dummy load on the hat's antenna port, no antenna. Set `rfPower` to a low value (for example 5) in Settings > Station > Radio first: the default is 100. Handheld close by, on the hat's frequency and color code, slot 2, receive group list with the test talkgroups and Parrot.
 
-1. Turn Allow transmit on, save, and wait for the node to restart. The modem card should say "Transmit is on".
+1. Set the callsign, DMR ID and frequencies, press Save, and wait for the node to restart. The modem card should say "Transmit is on".
 2. Private call to Parrot 9990. Speak a few seconds, release. The Parrot reply should play on the handheld. In the log: the wake-up, DMR_START 1, the header, the bursts and the terminator, with no NAK.
 3. A group call from the network side to a talkgroup in the handheld's receive group list (key up another station or use the network's test tool). The call should be heard on the handheld, and the dashboard should show it.
 4. Long call: hold the PTT on a group call longer than the TX timeout. Network audio to RF must stop at the timeout (the log shows the timeout), the hat must unkey, and the next call must work.
 5. Stop the service (`sudo systemctl stop nodespot-node`) while a call is playing to the handheld. The hat must unkey at once (the carrier detect LED or a spectrum view goes quiet) and the log shows the abort.
-6. Turn Allow transmit off again and repeat step 2: nothing should be sent, and the node should behave as in M3.
+6. Set `rfPower` to 0, save, and repeat step 2: nothing should be sent, and the node should behave as in M3.
 
 Stop at once and check the wiring and the settings if the hat stays keyed, the handheld hears nothing, or the log shows NAKs.
 
@@ -714,7 +742,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 
 ### M6: UI, Dashboard, API and backup
 
-- Per-slot dashboard, modem card, API, backup and restore with Allow transmit forced off.
+- Per-slot dashboard, modem card, API, backup and restore with transmit paused (`txHold`).
 - **Test:** back up, restore on the same Pi, see TX off, turn it on, run the M4 Parrot test again.
 
 ### Later
@@ -722,6 +750,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 - **M7 cross-mode:** DMR RF to ASL, EchoLink, P25 and M17 through the software AMBE vocoder. Done in software (see "DMR radio to ASL, EchoLink, P25 or M17"), with fake-vocoder tests; not yet verified on air. Test: handheld to an ASL test node (placeholder node 1999). The Parrot is not bridged.
 - **M8 AMBE repack:** DMR RF to YSF and NXDN without the vocoder. Done for AMBE+2 frames (see "DMR radio to a YSF or NXDN reflector"); YSF Voice FR (IMBE) is skipped.
 - **M9 and later:** YSF, NXDN, P25 and M17 on RF (needs another radio), hotspot backup import, BrandMeister static talkgroups, DMRGateway-style rewrite rules, D-Star, then perhaps POCSAG and displays.
+- **Two networks on one hat (split timeslots):** one mode per slot, with automatic slot translation and no rewrite rules. Built on branch try/slot-split, not yet released; see "Split timeslots" below and docs/PLAN-slot-split.md.
 - **Leveler tools on YSF and NXDN hats (with M9):** Play sample and the guided test (Listen and Talk) work on a DMR hat only, because the sample goes out through the announcement call, which sends DMR only (the same reason YSF and NXDN hats get no mode announcements). Both radios use AMBE, and the hat already sends network calls in YSF and NXDN frames, so send the sample (and announcements) as a YSF or NXDN call, with no DMR ID needed, when those modes leave experimental. The guided test stays blocked on those hats until then; the radio level check works on them.
 
 ## Test plan

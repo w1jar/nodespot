@@ -58,6 +58,7 @@ type statusDoc struct {
 }
 
 func TestHostListsStatusAndRefresh(t *testing.T) {
+	t.Parallel()
 	e := hostListsEnv(t, false)
 
 	var st statusDoc
@@ -102,6 +103,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 }
 
 func TestHostListsRefreshFailureIsNotARefusal(t *testing.T) {
+	t.Parallel()
 	e := hostListsEnv(t, true)
 	var st statusDoc
 	if c := e.do("admin", "POST", "/api/hostlists/refresh", nil, &st); c != 200 {
@@ -113,11 +115,13 @@ func TestHostListsRefreshFailureIsNotARefusal(t *testing.T) {
 }
 
 func TestHostListsRequireLogin(t *testing.T) {
+	t.Parallel()
 	e := hostListsEnv(t, false)
 	expectErr(t, e, "", "GET", "/api/hostlists/status", nil, 401, "unauthorized")
 }
 
 func TestHostListsStatusWithoutManager(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var st statusDoc
 	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 || st.Lists == nil || len(st.Lists) != 0 {
@@ -129,6 +133,7 @@ func TestHostListsStatusWithoutManager(t *testing.T) {
 // A connect that needs a host list with no entries is a 409 hostlist_empty
 // that starts a background download; once it is there the connect works.
 func TestConnectWithEmptyHostList(t *testing.T) {
+	t.Parallel()
 	e := hostListsEnv(t, false)
 	var n api.NodeJSON
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "ysf"}, &n); c != 200 {

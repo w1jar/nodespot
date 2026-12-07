@@ -2,22 +2,44 @@
 import { isMMDVM } from './mmdvm.ts';
 import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, SlotStatus, Station, Target, Vocoder } from './types';
 
-/** The modes in the order the UI lists them. */
+/** The kinds of mode in the order the UI lists them. The DMR+ connections ("dmr", "dmr:k3x9a2", ...) all take the place of "dmr",
+ * after TGIF, in the order the node lists them (see sortModes). */
 export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
+
+/** True for a DMR+ connection: the first one is "dmr", the others "dmr:" and a short ID. */
+export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' || /^dmr:[a-z0-9-]+$/.test(name ?? '');
+
+/** The kind of a mode: "dmr" for every DMR+ connection, else the name itself. */
+export const baseMode = (name: string | undefined): string => (isDMRPlus(name) ? 'dmr' : (name ?? ''));
 
 const TITLES: Record<string, string> = {
   allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
 };
 
-/** The display name of a mode; the server's title wins when the list is loaded. */
-export function modeTitle(name: string, list?: ModeInfo[]): string {
-  return list?.find((m) => m.name === name)?.title || TITLES[name] || name.toUpperCase();
+/** The titles of the modes the node listed (GET /api/modes), by mode name: a DMR+ connection's own name ("dmr:k3x9a2" -> "FreeSTAR").
+ * The store fills it whenever the list is loaded, so modeTitle can name a connection without every caller passing the list. */
+let registry: Record<string, string> = {};
+let track: () => void = () => {};
+
+/** Replace the registry with the titles of the loaded mode list. */
+export function setModeTitles(list: readonly ModeInfo[] | undefined): void {
+  registry = {};
+  for (const m of list ?? []) if (m.title) registry[m.name] = m.title;
 }
 
-/** Sort modes into the fixed order; unknown names go last, alphabetically. */
+/** Make modeTitle reactive: the store passes a function that reads the state holding the mode list, so a view that shows a title redraws when it changes. */
+export function trackModeTitles(read: () => void): void { track = read; }
+
+/** The display name of a mode; the server's title wins: the list given, else the registry of the last loaded list (`titles` replaces it in tests). */
+export function modeTitle(name: string, list?: ModeInfo[], titles?: Record<string, string>): string {
+  track();
+  return list?.find((m) => m.name === name)?.title || (titles ?? registry)[name] || TITLES[baseMode(name)] || name.toUpperCase();
+}
+
+/** Sort modes into the fixed order; unknown names go last, alphabetically. The DMR+ connections keep the order they came in. */
 export function sortModes<T extends { name: string }>(l: T[]): T[] {
-  const rank = (n: string) => { const i = (MODE_ORDER as readonly string[]).indexOf(n); return i < 0 ? 99 : i; };
-  return [...l].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+  const rank = (n: string) => { const i = (MODE_ORDER as readonly string[]).indexOf(baseMode(n)); return i < 0 ? 99 : i; };
+  return [...l].sort((a, b) => rank(a.name) - rank(b.name) || (isDMRPlus(a.name) && isDMRPlus(b.name) ? 0 : a.name.localeCompare(b.name)));
 }
 
 /** "Target" label of a mode: the server's targetLabel, else a generic one. */
@@ -121,8 +143,6 @@ export function slotViews(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined
 /** A slot's talker came in over the radio (the hat): shown in the local station's color. */
 export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
 
-/** What lights a card of a mode with per-slot rows: local when a talker on a slot is on RF, remote when any slot has a talker, else none. */
-export const slotsLive = (rows: Pick<SlotStatus, 'talker'>[]): 'local' | 'remote' | undefined => (rows.some(slotLocal) ? 'local' : rows.some((r) => r.talker) ? 'remote' : undefined);
 
 /** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
 export function inboundText(i: Inbound | undefined): string {
@@ -166,17 +186,26 @@ export function recentTargets(heard: Heard[], calls: NowCall[], mode: string, li
 /** A draft value as text: drafts hold strings, but a number input may hand over a number, so never call string methods on a raw value. */
 export const asText = (v: unknown): string => (v == null ? '' : String(v));
 
-/** Whether the form shows a field: one with showIf only while that bool field is on in the draft. */
+/** Whether the form shows a field: one with showIf only while that bool field is on in the draft; "key=value" while that field has that value. */
 export function fieldShown(f: ModeField, draft: Record<string, string>): boolean {
-  return !f.showIf || draft[f.showIf] === 'true';
+  if (!f.showIf) return true;
+  const i = f.showIf.indexOf('=');
+  return i < 0 ? draft[f.showIf] === 'true' : draft[f.showIf.slice(0, i)] === f.showIf.slice(i + 1);
 }
 
 /** The Timeslot setting (key "slot") does not apply on a duplex hat over Homebrew: the hat's Timeslots setting picks the slots
  * (the server then reports slots, [1, 2] or the one slot). The field is hidden then; its saved value stays in the draft and the
  * payload. DMR+ is the exception: its master takes a talkgroup only on the right slot, so the field stays. Every other field applies. */
-export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined): boolean {
-  return !(f.key === 'slot' && m?.name !== 'dmr' && (m?.slots?.length ?? 0) > 0);
+export function fieldApplies(f: ModeField, m: Pick<ModeInfo, 'slots'> & Partial<Pick<ModeInfo, 'name'>> | undefined, split = false): boolean {
+  if (split && SPLIT_SLOT_KEYS.includes(f.key)) return false;
+  return !(f.key === 'slot' && !isDMRPlus(m?.name) && (m?.slots?.length ?? 0) > 0);
 }
+
+/** The fields that pick a DMR network's timeslot. In Split the network always sees TS2, so the form hides them. */
+const SPLIT_SLOT_KEYS = ['slot', 'timeslots'];
+export const SPLIT_SLOT_NOTE = 'Split: always network TS2';
+/** The note under the settings of a DMR network in Split (it has a slot field the form hides); '' otherwise. */
+export const splitSlotNote = (fields: ModeField[], split: boolean): string => (split && fields.some((f) => SPLIT_SLOT_KEYS.includes(f.key)) ? SPLIT_SLOT_NOTE : '');
 
 /** A form value draft of a mode: every field's current value; secrets start empty (blank keeps the saved one). */
 export function draftOf(m: ModeInfo): Record<string, string> {
@@ -185,7 +214,7 @@ export function draftOf(m: ModeInfo): Record<string, string> {
   return d;
 }
 
-/** The fields the form shows: those marked hatOnly (the BrandMeister connection, the ESSID) only when an MMDVM hat is fitted;
+/** The fields the form shows: those marked hatOnly (the BrandMeister connection) only when an MMDVM hat is fitted;
  * those marked managed (the BrandMeister API key, kept by its own card) never. */
 export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
   return fields.filter((f) => !f.managed && (!f.hatOnly || hat));
@@ -194,7 +223,7 @@ export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
 /** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister
  * and DMR modes carry one, and only while the mode is active and connected. */
 export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
-  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && name !== 'dmr')) return '';
+  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && !isDMRPlus(name))) return '';
   const d = st.detail ?? '';
   return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
@@ -342,14 +371,14 @@ export function mmdvmVocoderModes(hat?: string): readonly string[] {
 }
 
 /** True when RF calls of the hat need the vocoder to reach this mode. */
-export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(name ?? '');
+export const mmdvmWouldNeedVocoder = (name: string | undefined, hat?: string): boolean => mmdvmVocoderModes(hat).includes(baseMode(name));
 
 /**
  * The muted badge text of a mode that gets no RF calls with the MMDVM hat, or "" (not the hat, a mode that takes the hat's frames,
  * or one the node says the radio reaches: ModeInfo.radio is set).
  */
 export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: string): string {
-  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(m.name)) return '';
+  if (!m || !isMMDVM(preset) || m.radio || mmdvmDirectModes(hat).includes(baseMode(m.name))) return '';
   return 'RF calls not passed in this preview';
 }
 
@@ -596,15 +625,15 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
 // favorites or schedules.
 
 /** The modes the Modes row shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
-export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string): T[] {
-  const h = new Set(hidden ?? []);
-  return list.filter((m) => !h.has(m.name) || m.name === active);
+export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
+  const h = new Set(hidden ?? []), on = new Set([active].flat());
+  return list.filter((m) => !h.has(m.name) || on.has(m.name));
 }
 
 /** The hidden modes the "+N hidden" chip lists: hidden and not shown anyway because they are active. */
-export function hiddenModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string): T[] {
-  const h = new Set(hidden ?? []);
-  return list.filter((m) => h.has(m.name) && m.name !== active);
+export function hiddenModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
+  const h = new Set(hidden ?? []), on = new Set([active].flat());
+  return list.filter((m) => h.has(m.name) && !on.has(m.name));
 }
 
 /**
@@ -683,8 +712,14 @@ export function vocoderStartMs(v: Vocoder | null, firstSeen: number): number {
 export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJSON, haveModes: boolean): boolean {
   if (!haveModes || !prev) return true;
   if ((prev.active ?? '') !== (next.active ?? '')) return true;
-  const a = prev.mode, b = next.mode;
-  if ((a?.state === 'connected') !== (b?.state === 'connected')) return true;
   const key = (t?: Target) => (t ? [t.id, t.host ?? '', t.port ?? '', t.slot ?? '', t.private ? 1 : 0].join('|') : '');
-  return key(a?.target) !== key(b?.target);
+  const differs = (a?: ModeStatus, b?: ModeStatus) => (a?.state === 'connected') !== (b?.state === 'connected') || key(a?.target) !== key(b?.target);
+  if (differs(prev.mode, next.mode)) return true;
+  // Split: the legacy fields mirror TS2, so TS1 (and a mode that moved between slots) is read from the slots.
+  if (!!prev.split !== !!next.split) return true;
+  for (const n of [1, 2]) {
+    const a = prev.slots?.find((x) => x.slot === n), b = next.slots?.find((x) => x.slot === n);
+    if ((a?.active ?? '') !== (b?.active ?? '') || differs(a?.mode, b?.mode)) return true;
+  }
+  return false;
 }

@@ -1,6 +1,7 @@
 package dv
 
 import (
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -34,7 +35,7 @@ func TestBMDroppedText(t *testing.T) {
 	m, advance, _ := bmFactsMode(t)
 	m.noteKeyUp(91, 2, false)
 	advance(time.Minute)
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 14 min unless you key up or it is static in SelfCare)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Fatalf("before the drop: %q", got)
 	}
 	m.BMDropped(2)
@@ -44,7 +45,7 @@ func TestBMDroppedText(t *testing.T) {
 	}
 	// A key-up brings it back.
 	m.noteKeyUp(91, 2, false)
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Fatalf("after the key-up: %q", got)
 	}
 	// Simplex (slot 0) drops every slot.
@@ -101,12 +102,12 @@ func TestBMFactsText(t *testing.T) {
 		want string
 	}{
 		{"static", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindStatic}}, "TG 91 (static in SelfCare)"},
-		{"auto", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindAutoStatic}}, "TG 91 (auto-static)"},
-		{"dynamic", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &exp}}, "TG 91 (dynamic, BrandMeister drops it in 8 min)"},
-		{"timed", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindTimed, ExpiresAt: &exp}}, "TG 91 (dynamic, BrandMeister drops it in 8 min)"},
-		{"no expiry", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
-		{"other slot", []bmapi.Subscription{{Slot: 1, Talkgroup: 91, Kind: bmapi.KindStatic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
-		{"other tg", []bmapi.Subscription{{Slot: 2, Talkgroup: 92, Kind: bmapi.KindStatic}}, "TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"},
+		{"auto", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindAutoStatic}}, "TG 91"},
+		{"dynamic", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &exp}}, "TG 91"},
+		{"timed", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindTimed, ExpiresAt: &exp}}, "TG 91"},
+		{"no expiry", []bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic}}, "TG 91"},
+		{"other slot", []bmapi.Subscription{{Slot: 1, Talkgroup: 91, Kind: bmapi.KindStatic}}, "TG 91"},
+		{"other tg", []bmapi.Subscription{{Slot: 2, Talkgroup: 92, Kind: bmapi.KindStatic}}, "TG 91"},
 	}
 	for _, c := range cases {
 		m.BMFacts(c.subs, now())
@@ -115,22 +116,22 @@ func TestBMFactsText(t *testing.T) {
 		}
 	}
 
-	// A key-up after the fetch still shows the key-up guess.
+	// A key-up after the fetch shows the plain talkgroup.
 	m.BMFacts(nil, now())
 	advance(time.Second)
 	m.noteKeyUp(91, 2, false)
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Errorf("key-up after the fetch: %q", got)
 	}
 
-	// The facts go stale after BMFactsFresh: back to the key-up guess.
+	// The facts go stale after BMFactsFresh: back to the plain talkgroup.
 	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindStatic}}, now())
 	advance(BMFactsFresh - time.Second)
 	if got := detail(m); got != "Homebrew · TG 91 (static in SelfCare)" {
 		t.Errorf("still fresh: %q", got)
 	}
 	advance(time.Second)
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 13 min unless you key up or it is static in SelfCare)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Errorf("stale: %q", got)
 	}
 }
@@ -143,7 +144,7 @@ func TestBMFactsAfterDrop(t *testing.T) {
 	m.BMDropped(0)
 	advance(time.Second)
 	m.BMFacts(nil, now())
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Errorf("fetched after the drop: %q", got)
 	}
 }
@@ -202,7 +203,7 @@ func TestBMFactsKeyUpAfterFetch(t *testing.T) {
 	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &oldExp}}, now())
 	advance(5 * time.Second)
 	m.noteKeyUp(91, 2, false)
-	want := "Homebrew · TG 91 (dynamic, drops in 15 min unless you key up or it is static in SelfCare)"
+	want := "Homebrew · TG 91"
 	if got := detail(m); got != want {
 		t.Errorf("stale fetch, newer key-up: %q", got)
 	}
@@ -213,7 +214,7 @@ func TestBMFactsKeyUpAfterFetch(t *testing.T) {
 	late := now().Add(40 * time.Minute)
 	m.BMFacts(nil, now().Add(-time.Second))
 	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindTimed, ExpiresAt: &late}}, now().Add(-2*time.Second))
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, BrandMeister drops it in 40 min)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Errorf("later BM expiry: %q", got)
 	}
 	if x, ok := m.BMExpiry(); !ok || !x.At.Equal(late) {
@@ -221,7 +222,7 @@ func TestBMFactsKeyUpAfterFetch(t *testing.T) {
 	}
 	// A key-up before the fetch keeps BrandMeister's value.
 	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindDynamic, ExpiresAt: &oldExp}}, now())
-	if got := detail(m); got != "Homebrew · TG 91 (dynamic, BrandMeister drops it in 3 min)" {
+	if got := detail(m); got != "Homebrew · TG 91" {
 		t.Errorf("key-up before the fetch: %q", got)
 	}
 	// A key-up after a drop clears "dropped" even with older facts.
@@ -231,5 +232,28 @@ func TestBMFactsKeyUpAfterFetch(t *testing.T) {
 	m.noteKeyUp(91, 2, false)
 	if got := detail(m); got == "Homebrew · TG 91 (dropped; key up to bring it back)" {
 		t.Errorf("still dropped after a key-up: %q", got)
+	}
+}
+
+// The connected BrandMeister talkgroup shows plain: never "auto-static", never
+// a countdown, whatever the profile says; a real static keeps its note.
+func TestBMStatusNoAutoStaticOrCountdown(t *testing.T) {
+	m, advance, now := bmFactsMode(t)
+	m.noteKeyUp(91, 2, false)
+	m.nt.Slot = 2
+	exp := now().Add(5 * time.Minute)
+	for _, k := range []string{bmapi.KindAutoStatic, bmapi.KindDynamic, bmapi.KindTimed} {
+		m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: k, ExpiresAt: &exp}}, now())
+		for _, d := range []time.Duration{0, 10 * time.Minute, time.Hour} {
+			advance(d)
+			got := detail(m)
+			if got != "Homebrew · TG 91" || strings.Contains(got, "auto-static") || strings.Contains(got, "drops in") || strings.Contains(got, "dynamic") {
+				t.Errorf("%s after %v: %q", k, d, got)
+			}
+		}
+	}
+	m.BMFacts([]bmapi.Subscription{{Slot: 2, Talkgroup: 91, Kind: bmapi.KindStatic}}, now())
+	if got := detail(m); got != "Homebrew · TG 91 (static in SelfCare)" {
+		t.Errorf("static: %q", got)
 	}
 }

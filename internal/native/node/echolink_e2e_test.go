@@ -529,6 +529,7 @@ func (g *elRig) liveUntil(d time.Duration, cond func() bool) bool {
 // echo test server, the greeting plays, then the local station talks and
 // unkeys, and the recording comes back on the radio.
 func TestEchoLinkParrotThroughTheNode(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs in real time")
 	}
@@ -628,6 +629,7 @@ type echoCase struct {
 // sent, and all of its playback must come out of the radio, with no
 // counter showing a loss.
 func TestEchoLinkParrotCases(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs in real time")
 	}
@@ -778,6 +780,7 @@ func runEchoCase(t *testing.T, c echoCase) {
 // first word, louder than the rest, must come out of the radio whole,
 // after the default key-up delay.
 func TestEchoLinkGreetingStart(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("runs in real time")
 	}

@@ -34,6 +34,7 @@ type keepOpts struct {
 	noRF      bool
 	conn      string
 	timeslots string
+	split     bool
 }
 
 func (r *keepRig) clock() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now }
@@ -78,16 +79,19 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	cl.BaseURL = srv.URL + "/v2/"
 
 	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
-	if !o.duplex {
+	if o.split {
+		mc = &MMDVMConfig{Split: true, RXFreqHz: 438800000, TXFreqHz: 446000000}
+	} else if !o.duplex {
 		mc = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000}
 	}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+	cfg.Station.ESSID = "01" // the same device ID in every Timeslots
 	conn := o.conn
 	if conn == "" {
 		conn = "homebrew"
 	}
-	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret", "address": "master.example.net", "connection": conn}
+	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret", "address": "master.example.net", "connection": conn}
 	if o.timeslots != "" {
 		vals["timeslots"] = o.timeslots
 	}
@@ -95,7 +99,7 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	cfg.Modes[mode.AllStar] = mode.Settings{Values: map[string]string{"node": "1999"}}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), BMKeepTick: tick,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: tick,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
 			if n == mode.BM {
@@ -217,6 +221,39 @@ func TestBMKeepLogin(t *testing.T) {
 	r.step(&k)
 	if r.fetches() != 2 {
 		t.Errorf("no fetch after a login a minute later: %d", r.fetches())
+	}
+}
+
+// In Split timeslots the mode logs in as a simplex hotspot on one slot; the
+// profile is still fetched on login and every 5 minutes, and the mode is told.
+func TestBMKeepSplit(t *testing.T) {
+	r := newKeepRig(t, keepOpts{duplex: true, split: true})
+	if !r.in.env.RFSplit || r.in.env.RFBothSlots {
+		t.Fatalf("env %+v, want Split", r.in.env)
+	}
+	var k bmKeeper
+	r.step(&k)
+	if r.fetches() != 1 || r.factsTold() != 1 {
+		t.Fatalf("login: %d fetches, %d facts told", r.fetches(), r.factsTold())
+	}
+	r.advance(bmKeepEvery - time.Second)
+	r.step(&k)
+	if r.fetches() != 1 {
+		t.Errorf("fetched early: %d", r.fetches())
+	}
+	r.advance(2 * time.Second)
+	r.step(&k)
+	if r.fetches() != 2 {
+		t.Errorf("no fetch after 5 minutes: %d", r.fetches())
+	}
+	// A new login within the cache's minute tells the mode again.
+	r.advance(10 * time.Second)
+	r.fake.SetState(mode.StateStarting, "logging in", "")
+	r.step(&k)
+	r.fake.SetState(mode.StateReady, "", "")
+	r.step(&k)
+	if r.fetches() != 2 || r.factsTold() != 3 {
+		t.Errorf("re-login: %d fetches, %d facts told", r.fetches(), r.factsTold())
 	}
 }
 

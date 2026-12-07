@@ -1,6 +1,7 @@
 package mode
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -70,7 +71,8 @@ type Field struct {
 	// card keeps its API key): the settings form leaves it out.
 	Managed bool `json:"managed,omitempty"`
 	// ShowIf names a FieldBool of the same mode: the UI shows this field
-	// only while that one is on. The value is kept and checked either way.
+	// only while that one is on. "key=value" instead shows it only while
+	// that field (of any kind) has that value. The value is kept and checked either way.
 	ShowIf string `json:"showIf,omitempty"`
 }
 
@@ -209,13 +211,31 @@ type Env struct {
 	// other slot is not passed on in either direction, and every target
 	// gets this slot.
 	RFSlot int
+	// RFSplit is set when the node's duplex MMDVM hat runs a different mode
+	// on each timeslot (Split). The mode gets one slot and logs in as a
+	// simplex hotspot; a DMR network always uses its own TS2, whichever
+	// radio slot it runs on (the node translates the slot).
+	RFSplit bool
+	// ESSID is the station ESSID the DMR networks log in with: "" (none) or two digits, 01 to 99. The login
+	// (repeater) ID is the DMR ID * 100 + ESSID, or the plain DMR ID with none. It is the same whatever the
+	// Timeslots. BrandMeister over Rewind ignores it.
+	ESSID string
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat
+	// Title is the name the operator gave a DMR+ connection, for the mode
+	// built from it (empty for any other mode, which has a fixed title).
+	Title string
 	// IsBMMaster tells whether a master address (host name or IP, as typed)
 	// is a BrandMeister master of the DMR host list. Nil: unknown, so no
 	// master counts as BrandMeister.
 	IsBMMaster func(host string) bool
+	// BMDropDynamics drops, through the BrandMeister API (the node holds the
+	// key), the dynamic talkgroups the master holds on network slot 1 or 2 of
+	// the node's device; it blocks until done or ctx ends and reports
+	// success. Only the BrandMeister mode with an API key uses it, at login on
+	// the slots it has nothing to tune on. Nil: none.
+	BMDropDynamics func(ctx context.Context, slot int) bool
 	// TGName names a talkgroup of a DMR network (network is "bm" or "tgif")
 	// from the downloaded talkgroup lists: "World-wide" for 91. Empty: the
 	// list does not know it. Nil: no lists.
@@ -556,7 +576,21 @@ func (sp Spec) Secrets(s Settings) []string {
 var (
 	regMu sync.RWMutex
 	reg   = map[string]Spec{}
+	fams  = map[string]Family{}
 )
+
+// Family is a mode kind with any number of user-defined instances (the DMR+
+// connections): it registers no Spec of its own, but builds one for each ID
+// of the family.
+type Family struct {
+	// Base is the mode ID of the first instance (DMR).
+	Base string
+	// Title is the title of the instance with the Base ID when no better
+	// one is given.
+	Title string
+	// Make builds the spec of instance id titled title.
+	Make func(id, title string) Spec
+}
 
 // Register adds a mode. Mode packages call it from init. It panics on a
 // duplicate or incomplete spec.
@@ -572,19 +606,60 @@ func Register(sp Spec) {
 	reg[sp.Name] = sp
 }
 
-// Lookup returns the spec of a registered mode.
+// RegisterFamily adds a mode family (see Family). It panics on a duplicate or
+// incomplete family.
+func RegisterFamily(f Family) {
+	if f.Base == "" || f.Make == nil {
+		panic("mode: RegisterFamily needs a Base and Make")
+	}
+	regMu.Lock()
+	defer regMu.Unlock()
+	if _, dup := fams[f.Base]; dup {
+		panic("mode: duplicate family " + f.Base)
+	}
+	fams[f.Base] = f
+}
+
+// Lookup returns the spec of a registered mode, or of a DMR+ connection ID
+// ("dmr" or "dmr:<slug>"). A connection's spec is titled by its ID ("DMR+" for
+// the first one), since the registry does not know the names the operator
+// gave: use LookupNamed where the name is at hand. The settings, checks and
+// secrets are the same for every connection.
 func Lookup(name string) (Spec, bool) {
+	return LookupNamed(name, "")
+}
+
+// LookupNamed is Lookup with the title of a connection (its name). The title
+// is ignored for a mode that is not a connection.
+func LookupNamed(name, title string) (Spec, bool) {
 	regMu.RLock()
 	defer regMu.RUnlock()
-	sp, ok := reg[name]
-	return sp, ok
+	if sp, ok := reg[name]; ok {
+		return sp, true
+	}
+	f, ok := fams[BaseOf(name)]
+	if !ok || !IsDMRPlus(name) {
+		return Spec{}, false
+	}
+	if title == "" {
+		title = name
+		if name == f.Base {
+			title = f.Title
+		}
+	}
+	return f.Make(name, title), true
 }
 
 // order is the display order; unknown names sort after it by name.
 var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, EchoTest}
 
-// Specs returns every registered mode in display order.
-func Specs() []Spec {
+// Specs returns every registered mode in display order. The members of a
+// family (the DMR+ connections) are not part of it: see SpecsFor.
+func Specs() []Spec { return SpecsFor(nil) }
+
+// SpecsFor returns every registered mode in display order, with one spec for
+// each of conns (titled by its name) where the family goes, after TGIF.
+func SpecsFor(conns []Connection) []Spec {
 	regMu.RLock()
 	defer regMu.RUnlock()
 	rank := func(n string) int {
@@ -595,7 +670,7 @@ func Specs() []Spec {
 		}
 		return len(order)
 	}
-	out := make([]Spec, 0, len(reg))
+	out := make([]Spec, 0, len(reg)+len(conns))
 	for _, sp := range reg {
 		out = append(out, sp)
 	}
@@ -606,12 +681,28 @@ func Specs() []Spec {
 		}
 		return out[i].Name < out[j].Name
 	})
-	return out
+	var fam []Spec
+	for _, c := range conns {
+		if f, ok := fams[BaseOf(c.ID)]; ok && IsDMRPlus(c.ID) {
+			fam = append(fam, f.Make(c.ID, c.Name))
+		}
+	}
+	if len(fam) == 0 {
+		return out
+	}
+	at := len(out)
+	for i, sp := range out {
+		if rank(sp.Name) > rank(DMR) {
+			at = i
+			break
+		}
+	}
+	return append(out[:at], append(fam, out[at:]...)...)
 }
 
 // Build checks s and builds the named mode.
 func Build(name string, env Env, s Settings) (Mode, error) {
-	sp, ok := Lookup(name)
+	sp, ok := LookupNamed(name, env.Title)
 	if !ok {
 		return nil, fmt.Errorf("mode %q is not available", name)
 	}

@@ -67,6 +67,7 @@ func (f *fakeWifiSys) WifiHotspotSet(_ context.Context, on bool, delay int) (hel
 }
 
 func TestWifiRequireLogin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newFakeWifiSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/wifi"}, {"POST", "/api/system/wifi/scan"}, {"POST", "/api/system/wifi/networks"},
@@ -77,6 +78,7 @@ func TestWifiRequireLogin(t *testing.T) {
 }
 
 func TestWifiUnavailable(t *testing.T) {
+	t.Parallel()
 	// no helper
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/system/wifi", nil, 503, "system_unavailable")
@@ -105,6 +107,7 @@ func TestWifiUnavailable(t *testing.T) {
 }
 
 func TestWifiGetAndViaWifi(t *testing.T) {
+	t.Parallel()
 	f := newFakeWifiSys()
 	e := newEnv(t, opts{sysHost: f})
 	var v struct {
@@ -129,6 +132,7 @@ func TestWifiGetAndViaWifi(t *testing.T) {
 }
 
 func TestWifiChanges(t *testing.T) {
+	t.Parallel()
 	f := newFakeWifiSys()
 	e := newEnv(t, opts{sysHost: f})
 	var scan struct {
@@ -176,6 +180,7 @@ func TestWifiChanges(t *testing.T) {
 }
 
 func TestWifiValidation(t *testing.T) {
+	t.Parallel()
 	f := newFakeWifiSys()
 	e := newEnv(t, opts{sysHost: f})
 	bad := []map[string]any{
@@ -212,6 +217,7 @@ func TestWifiValidation(t *testing.T) {
 }
 
 func TestWifiHelperFailureHidesNothingSecret(t *testing.T) {
+	t.Parallel()
 	f := newFakeWifiSys()
 	f.connErr = errors.New("could not connect: the password may be wrong")
 	e := newEnv(t, opts{sysHost: f})
@@ -228,6 +234,7 @@ func TestWifiHelperFailureHidesNothingSecret(t *testing.T) {
 }
 
 func TestSetupReportsNoHotspotOnLoopback(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{noUsers: true})
 	var v struct {
 		Needed  bool `json:"needed"`

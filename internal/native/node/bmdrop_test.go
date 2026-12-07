@@ -58,6 +58,16 @@ func (r *dropRig) drops() (n []string) {
 
 func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	t.Helper()
+	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
+	if !duplex {
+		mc = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000}
+	}
+	return newDropRigMC(t, duplex, mc, key)
+}
+
+// newDropRigMC is newDropRig with the MMDVM settings given (duplex: the hat has two RF slots).
+func newDropRigMC(t *testing.T, duplex bool, mc *MMDVMConfig, key string) *dropRig {
+	t.Helper()
 	r := &dropRig{subs: `{"staticSubscriptions":[],"dynamicSubscriptions":{},"timedSubscriptions":{},"autoStatic":null}`}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
@@ -83,13 +93,10 @@ func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	cl := bmapi.New("test")
 	cl.BaseURL = srv.URL + "/v2/"
 
-	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
-	if !duplex {
-		mc = &MMDVMConfig{Duplex: bp(false), RXFreqHz: 438800000}
-	}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
-	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret",
+	cfg.Station.ESSID = "01" // the same device ID in every Timeslots
+	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
 		"address": "master.example.net", "connection": "homebrew"}
 	if key != "" {
 		vals["bm_api_key"] = key
@@ -97,7 +104,7 @@ func newDropRig(t *testing.T, duplex bool, key string) *dropRig {
 	cfg.Modes[mode.BM] = mode.Settings{Values: vals}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(),
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station),
 		BMKeepTick: time.Hour,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
@@ -274,4 +281,134 @@ func waitUntil(t *testing.T, f func() bool) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("timeout")
+}
+
+// Stopping the BrandMeister mode (Stop, or switching to another mode) clears
+// the linked slot through the API, quietly: no kerchunk, the plain disconnect
+// is not used.
+func TestBMStopDropsDynamics(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		to   string
+	}{{"stop", ""}, {"another mode", mode.TGIF}} {
+		r := newDropRig(t, true, dropKey)
+		r.tune(t, "91", 1)
+		if err := r.e.Select(context.Background(), tc.to, nil); err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if d := r.drops(); !eq(d, []string{"1"}) {
+			t.Errorf("%s: drops %v", tc.name, d)
+		}
+		if n := discs(r.fake); n != 0 {
+			t.Errorf("%s: plain disconnects (TG 4000) %d", tc.name, n)
+		}
+	}
+}
+
+// A simplex hat drops the simplex slot on stop; nothing linked, nothing dropped.
+func TestBMStopSimplexAndNothingLinked(t *testing.T) {
+	r := newDropRig(t, false, dropKey)
+	r.tune(t, "91", 0)
+	if err := r.e.Select(context.Background(), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.drops(); !eq(d, []string{"0"}) {
+		t.Fatalf("drops %v", d)
+	}
+	r = newDropRig(t, true, dropKey) // selected, no talkgroup
+	if err := r.e.Select(context.Background(), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.drops(); len(d) != 0 {
+		t.Fatalf("dropped with nothing linked: %v", d)
+	}
+}
+
+// Without an API key a stop calls nothing; a failed drop does not stop the stop.
+func TestBMStopNoKeyAndFailure(t *testing.T) {
+	r := newDropRig(t, true, "")
+	r.tune(t, "91", 1)
+	if err := r.e.Select(context.Background(), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range r.paths() {
+		if strings.Contains(p, "/action/") {
+			t.Fatalf("API called: %s", p)
+		}
+	}
+	r = newDropRig(t, true, dropKey)
+	r.tune(t, "91", 1)
+	r.mu.Lock()
+	r.failDrop = true
+	r.mu.Unlock()
+	if err := r.e.Select(context.Background(), "", nil); err != nil {
+		t.Fatalf("a failed drop failed the stop: %v", err)
+	}
+	if s := r.e.Status(); s.Active != "" {
+		t.Errorf("still active: %+v", s)
+	}
+}
+
+// A clean shutdown drops too, once.
+func TestBMCloseDropsDynamics(t *testing.T) {
+	r := newDropRig(t, true, dropKey)
+	r.tune(t, "91", 2)
+	if err := r.e.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.drops(); !eq(d, []string{"2"}) {
+		t.Fatalf("drops %v", d)
+	}
+}
+
+// A Timeslots switch drops once: the quiet drop before it forgets the target,
+// so stopping the mode drops nothing more.
+func TestBMTimeslotsSwitchDropsOnce(t *testing.T) {
+	r := newDropRig(t, true, dropKey)
+	r.tune(t, "91", 1)
+	st := r.e.Config().Station
+	m := *st.Radio.MMDVM
+	m.Split = true
+	st.Radio.MMDVM = &m
+	if err := r.e.SaveStation(st); err != nil {
+		t.Fatal(err)
+	}
+	if d := r.drops(); !eq(d, []string{"1"}) {
+		t.Fatalf("drops %v", d)
+	}
+}
+
+// The login drop of an idle slot (Env.BMDropDynamics): the API with a key,
+// the simplex slot on a simplex hat, nothing without a key.
+func TestBMDropNetSlotAtLogin(t *testing.T) {
+	ctx := context.Background()
+	r := newDropRig(t, true, dropKey)
+	if !r.e.bmDropNetSlot(ctx, 1) || !r.e.bmDropNetSlot(ctx, 2) {
+		t.Fatal("drop failed")
+	}
+	if d := r.drops(); !eq(d, []string{"1", "2"}) {
+		t.Fatalf("duplex drops %v", d)
+	}
+	r = newDropRig(t, false, dropKey)
+	r.e.bmDropNetSlot(ctx, 2)
+	if d := r.drops(); !eq(d, []string{"0"}) {
+		t.Fatalf("simplex drops %v", d)
+	}
+	r = newDropRig(t, true, "")
+	if r.e.bmDropNetSlot(ctx, 1) {
+		t.Fatal("dropped without a key")
+	}
+	for _, p := range r.paths() {
+		if strings.Contains(p, "/action/") {
+			t.Fatalf("API called without a key: %s", p)
+		}
+	}
+}
+
+// A mode built by the engine gets the drop for its Env.
+func TestBMEnvHasDrop(t *testing.T) {
+	r := newDropRig(t, true, dropKey)
+	if r.e.env(r.e.cfg).BMDropDynamics == nil {
+		t.Fatal("no BMDropDynamics in the mode Env")
+	}
 }

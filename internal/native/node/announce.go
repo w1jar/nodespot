@@ -128,7 +128,7 @@ func (e *Engine) play(name string, frames []audio.Frame, r *radioReply) bool {
 		e.playHat(name, frames, r, nil)
 		return true
 	}
-	in := e.activeInstance()
+	in := e.announceHost(name) // in Split, the slot of the mode it names
 	e.wg.Add(1)
 	go func() {
 		defer e.wg.Done()
@@ -219,7 +219,7 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 	ann := e.o.RF.(announcer)
 	var silent int
 	var err error
-	if a.Frames, silent, err = e.hatEncode(e.ctx, frames); err != nil {
+	if a.Frames, silent, err = e.hatEncode(e.ctx, a.Slot, frames); err != nil {
 		if e.ctx.Err() == nil {
 			if errors.Is(err, errVocoderSilent) {
 				e.log.Info("announce: not played: the software AMBE vocoder did not answer in time", "mode", name)
@@ -264,10 +264,10 @@ func (e *Engine) playHat(name string, frames []audio.Frame, r *radioReply, in *i
 var errVocoderSilent = errors.New("the software AMBE vocoder did not answer in time")
 
 // hatEncode encodes frames with the software AMBE vocoder for a call on the
-// hat, after announceLeadIn frames of silence. silent is how many voiced
+// hat on slot, after announceLeadIn frames of silence. silent is how many voiced
 // frames came back as SilenceAMBE.
-func (e *Engine) hatEncode(ctx context.Context, frames []audio.Frame) (out [][]byte, silent int, err error) {
-	voc := e.ambeVocoder()
+func (e *Engine) hatEncode(ctx context.Context, slot int, frames []audio.Frame) (out [][]byte, silent int, err error) {
+	voc := e.vocoderFor(slot)
 	out = make([][]byte, 0, announceLeadIn+len(frames))
 	for range announceLeadIn {
 		silence := vocoder.SilenceAMBE

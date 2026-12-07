@@ -37,6 +37,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/radioid"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 )
 
 var version = "dev"
@@ -149,6 +150,7 @@ func run(args []string, stderr io.Writer) (code int) {
 		}
 	}
 	opts.BMAPI = bmapi.New(version)
+	opts.TGIFAPI = tgifapi.New(version)
 	if *hlDir != "" {
 		dir := *hlDir
 		opts.IsBMMaster = func(host string) bool { return hostlists.IsBMHostFile(dir, host) }
@@ -166,7 +168,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	// (a Nextion screen on the hat's header); nil without an MMDVM radio.
 	var hatSerial display.ModemSerial
 	if rinfo.Interface.Preset == radio.PresetMMDVM {
-		ms := cfg.Station.Radio.MMDVM.Resolved()
+		ms := cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station)
 		mctx, cancelModem := context.WithCancel(ctx)
 		mr := startModem(mctx, cfg, ms, log)
 		defer func() {

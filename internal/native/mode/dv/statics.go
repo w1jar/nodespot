@@ -29,6 +29,20 @@ type Static struct {
 	TG   int `json:"group"`
 }
 
+// Values of KeyOptionsFormat: how the login OPTIONS write the static talkgroups.
+const (
+	// OptionsDMRPlus is the DMR+ format: TS1_1=11;TS1_2=12;TS2_1=21 (the default).
+	OptionsDMRPlus = "dmrplus"
+	// OptionsFreeDMR is the FreeDMR / SystemX format used by FreeSTAR: one key per slot,
+	// TS1=91,3100;TS2=23426,2350; a slot with no statics is left out.
+	OptionsFreeDMR = "freedmr"
+)
+
+var optionsFormatField = mode.Field{Key: KeyOptionsFormat, Label: "Options format", Kind: mode.FieldSelect,
+	Options: []string{OptionsDMRPlus, OptionsFreeDMR}, Default: OptionsDMRPlus, Advanced: true,
+	OptionLabels: map[string]string{OptionsDMRPlus: "DMR+ (TS1_1=...)", OptionsFreeDMR: "FreeDMR / SystemX (TS1=...)"},
+	Help:         "How static talkgroups are written in the login options. DMR+ masters read TS1_1=11;TS2_1=21. FreeDMR and SystemX masters (FreeSTAR) read TS1=11,12;TS2=21, and RelinkTime becomes TIMER."}
+
 var staticsField = mode.Field{Key: KeyStatics, Label: "Static talkgroups", Kind: mode.FieldText, Managed: true,
 	Help: `Static talkgroups as "slot:talkgroup" entries, such as "1:11,2:21". Managed by the Talkgroups list on the Modes page.`}
 
@@ -241,6 +255,9 @@ func (x *extras) fragment(f string, inMaster bool) error {
 	if !ok || k == "" {
 		return fmt.Errorf("network option %q is not key=value", f)
 	}
+	if strings.EqualFold(k, "pass") {
+		return fmt.Errorf("network option %q: PASS= is not supported: FreeSTAR Selfcare passwords cannot be set (a master reads PASS= only when it is the sole option)", k+"=...")
+	}
 	if m := tsKey.FindStringSubmatch(strings.ToUpper(k)); m != nil {
 		tg, err := strconv.Atoi(v)
 		if err != nil || tg < 1 || tg > MaxStaticTG {
@@ -296,6 +313,9 @@ func MasterOptions(duplex bool, only int, s mode.Settings) (string, error) {
 	var seen = map[Static]bool{}
 	var count = map[int]int{}
 	var parts []string
+	if strings.EqualFold(s.Get(KeyOptionsFormat, OptionsDMRPlus), OptionsFreeDMR) {
+		return freeDMROptions(all, duplex, only, x.master), nil
+	}
 	for _, st := range SortStatics(all) {
 		st.Slot = SendSlot(duplex, only, st.Slot)
 		if seen[st] {
@@ -313,4 +333,34 @@ func MasterOptions(duplex bool, only int, s mode.Settings) (string, error) {
 	}
 	parts = append(parts, x.master...)
 	return strings.Join(parts, ";"), nil
+}
+
+// freeDMROptions is MasterOptions in the FreeDMR / SystemX format: "TS1=91,3100;TS2=23426;", a slot with
+// no statics left out. RelinkTime=n becomes TIMER=n, UserLink is dropped (SystemX ignores it), the other
+// master options follow as they are.
+func freeDMROptions(all []Static, duplex bool, only int, master []string) string {
+	var slots [3][]string
+	for _, st := range OnSlotsOnly(all, duplex, only) {
+		slots[st.Slot] = append(slots[st.Slot], strconv.Itoa(st.TG))
+	}
+	var parts []string
+	for slot := 1; slot <= 2; slot++ {
+		if len(slots[slot]) > 0 {
+			parts = append(parts, fmt.Sprintf("TS%d=%s", slot, strings.Join(slots[slot], ",")))
+		}
+	}
+	for _, f := range master {
+		k, v, _ := strings.Cut(f, "=")
+		switch strings.ToLower(k) {
+		case "userlink":
+			continue
+		case "relinktime":
+			f = "TIMER=" + v
+		}
+		parts = append(parts, f)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return strings.Join(parts, ";") + ";"
 }

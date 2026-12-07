@@ -259,7 +259,7 @@ While the test runs, the Dashboard shows that a guided test is running, with a C
 
 On an analog radio, the Listen step plays one sample for each kind of network, and nothing you say is passed on to a network while the test runs.
 
-On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, **Allow transmit** on the Radio tab, the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
+On an MMDVM hat with a DMR radio, the test has the same steps: Set volume, Listen, Talk, Results and Summary. The node sends the sample to your radio as a DMR call, through the software vocoder, so it needs the software vocoder, a hat that transmits (the callsign, DMR ID and frequencies set, **RF power** above 0, and no restore hold), the station's DMR ID, a quiet slot and the leveler on; if one is missing, the card says which. While the sample plays, network calls on that slot are held back. Listen sets the leveler's **Target loudness** and the **Radio volume**. Too quiet raises the target loudness, up to -30 dBov. Too loud lowers the target loudness back to -38 dBov (the default), then lowers the Radio volume. When the node cannot go any further, the card asks you to turn your radio's own volume up or down a little.
 
 ![Guided test on a DMR hat, Listen](images/manual/audio-hat-test-listen.png)
 
@@ -378,16 +378,45 @@ An MMDVM hat is a digital radio board that plugs onto the Pi's GPIO header. A DM
 
 The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly every hat; leave them alone.
 
-#### Hat mode, duplex and simplex
+#### Hat mode and transmit
 
 ![Settings, Radio, MMDVM hat settings](images/manual/mmdvm-hat.png)
 
 - **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
-- **Duplex (both DMR time slots):** on by default. Keep it for a dual hat, which has two radio chips and two time slots. Clear it for a simplex hat, which has one frequency and one slot. A duplex hat takes UHF only. A duplex hat hears a handheld only while it is transmitting, so with **Allow transmit** off the node listens in simplex on slot 2; turn **Allow transmit** on for real duplex.
-- **Allow transmit:** off by default, so a new hat only listens. When it is on, calls from the network are sent over the hat. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Timeslots** (in the **Interface** card, with a DMR hat): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
+- **Transmit:** a DMR hat sends network calls over the hat once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. The YSF, NXDN and P25 hat modes never transmit. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
   - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives; **Now calling** waits that long after the hat's audio ends. Raise it if Now calling clears before the audio ends.
+
+#### Timeslots: Simplex, Duplex or Split
+
+With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has a **Timeslots** choice. It is saved with **Save** in the **Channel** card below it.
+
+- **Simplex:** one timeslot (slot 2), any band. Use it for a hat with one radio chip.
+- **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
+- **ESSID:** in Settings > Station, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, Nodespot unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not affected.
+- **Same network twice:** in Split two modes on the same DMR network at once (BrandMeister on TS1 and DMR+ pointed at a BrandMeister master on TS2) would share one login ID, so the second one is refused with a message naming the first. Stop it first, or use a mode on another network.
+- **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots.
+
+In Duplex the **Dashboard** shows the same two cards as Split (the **Modes** page shows them in Split only), one for each timeslot (stacked on a phone), and both name the one mode and its state. Each card shows its own slot: a small colored dot for the mode state (green connected, amber connecting, gray otherwise; hover it for the text), the talkgroup with its name and a badge (for example "TG 91 Worldwide" with "Static", or "Dynamic · 14 min"; or "Not connected"), its own talker (or "Nobody is talking" and the last call heard on the slot), an X button that disconnects only that slot (tooltip "Disconnect TG 91"), and the favorites stored on that slot, with the one that is linked now highlighted. There is no mode picker in Duplex: you change or stop the mode on the **Modes** page, and with no mode running the cards say "No mode" and link to it. A mode that uses only one slot, such as YSF, shows "YSF uses TS2" on the card of the other slot, which has no talker and no favorites.
+
+When the node finds a hat with one radio chip, the choice starts on **Simplex** (unless you saved another one), and **Duplex** and **Split** are greyed out with the note "This hat has one radio chip: simplex only."
+
+A duplex hat hears a handheld only while it transmits. While the hat does not transmit (**RF power** 0, or after a restore until you press **Save**), the node listens in simplex on slot 2, whatever the choice.
+
+Switching disconnects every mode, so Save asks you to confirm. Then pick the modes again. A configuration saved in Split can't be loaded by older versions.
+
+In Split:
+
+- The **Dashboard** shows the radio as a compact strip on top and two cards below it, one for each timeslot (stacked on a phone). The card of a timeslot that runs BrandMeister shows its static talkgroups and, for a dynamic talkgroup, a Disconnect (X) button. The mode name on each card is a dropdown that changes the mode of that slot.
+- Set your radio's channel to the timeslot of the mode you want. Turn dual watch off if you want to hear only one slot.
+- A favorite whose mode is already running goes to the timeslot it is on. Otherwise it asks which timeslot to use, for example **TS1 (empty)** or **TS2 (now BrandMeister)**; the other timeslot keeps running. **Connect** and **Make active** on the Modes page ask the same way.
+- **Last heard** shows the network of each call.
+- A schedule has a **Timeslot**. Schedules saved before Split use TS2. A manual connect or disconnect does what **Manual action** says in Schedules, as in Duplex: pausing is global, and **Cancel** cancels only the windows of its own timeslot.
+- A dial plan mode code changes only the timeslot you dialed it on. If that mode is already running on the other timeslot, it moves to the one you dialed and the other goes idle.
+
+No screenshots were added for this section yet.
 
 #### Timeslot, color code and frequencies
 
@@ -464,6 +493,8 @@ Saving the card takes effect at once; you do not restart the node.
 ## The modes
 
 nodespot has one radio and works in **one mode at a time**: ASL, EchoLink, BrandMeister, TGIF, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
+
+**DMR+ connections.** DMR+ is a list of connections you name yourself. On the **Modes** page press **Add connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** or **Remove** it; removing deletes its favorites and disables its schedules. BrandMeister and TGIF stay single modes.
 
 The **Modes** page has a button for each mode. The active one has a check mark. A mode marked **Set up** still needs its settings. A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk.
 
@@ -625,7 +656,7 @@ The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm
 
 ### Favorites
 
-Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock.
+Every mode has its own list under the input row, headed with its target label (Talkgroups, Reflectors, Nodes). The list holds your favorites; on BrandMeister (Homebrew) and DMR+ it also holds the static talkgroups, each with a badge and a lock. TGIF does too once you set a **TGIF API token** in its settings (Advanced): the statics TGIF holds for your hotspot show as locked rows, and the lock adds or removes one. The node reads them once after each login (and when you press Refresh), never on a timer; the locks are off while TGIF is not logged in. Without a token the TGIF list holds favorites only. See [DV.md](DV.md).
 
 On a DMR mode where each talkgroup has a timeslot (a duplex hat), a **Split by timeslot** checkbox by the list, on by default, shows two tables, TS1 and TS2, side by side (stacked on a phone), each talkgroup in the table of its slot. The slot tag is left off the rows, since the table heading says it. Every action works in both tables, and a talkgroup you add goes to the table of the slot chosen in the connect box. Untick it for one list. The choice is remembered per mode in this browser. Modes and setups with no per-target slot show one list and no checkbox.
 
@@ -744,13 +775,13 @@ The lists download once a day. Open **Settings, Station, Host lists** and press 
 Check, in order: the radio's channel uses the same **color code** as the hat (default 1); the radio's channel frequency equals the hat's **Receive frequency**; the radio uses the right slot (TS2 for a simplex hat); and the radio sends a **group call** to a talkgroup in its list. If the audio breaks up, tune the **Receive offset** (see [Calibration](#calibration)). The **MMDVM modem** card must say the hat answers; if not, press **Prepare the Pi** and then **Reset modem**.
 
 **I hear nothing from the network on my radio (MMDVM hat).**
-**Allow transmit** must be on in **Settings, Station, Radio**, or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software AMBE vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
+The hat must transmit: the callsign, DMR ID and frequencies set in **Settings, Station, Radio**, **RF power** above 0, and no restore hold (press **Save** after a restore), or the hat only listens. Check that a mode is active and linked, and that the radio's channel slot matches the mode's timeslot. For ASL, EchoLink, P25 and M17 you need the software vocoder. On a duplex hat the radio must be on a slot the mode is linked to.
 
 **A mode says "Needs vocoder" on my hat.**
 ASL, EchoLink, P25 and M17 need the software AMBE vocoder to reach a DMR radio. Install it from the mode's settings. See [The software AMBE vocoder on a hat](#the-software-ambe-vocoder-on-a-hat).
 
 **My Parrot reply does not come back (MMDVM hat).**
-Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. **Allow transmit** must be on.
+Make the call on a talkgroup in your radio's group list, speak for at least a second, and unkey. The reply plays after the **Playback delay (ms)** (1 second by default) on the same slot. A key-up while the reply is playing is ignored. The hat must transmit (see Transmit above).
 
 **Switching modes from my radio does nothing.**
 Check that **Switch modes from the radio** is ticked in the dial plan card. On a hat, make a **private** call (not a group call) to the code, from your station's DMR ID or an ID listed in **Also allowed to switch**. On an analog radio, key up, wait a moment, press `*`, the code, then `#`, and hold each key a moment.

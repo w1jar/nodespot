@@ -57,6 +57,7 @@ func (f *fakeSvcSys) WebPortSet(ctx context.Context, action string) (helper.WebP
 }
 
 func TestSvcRequireLogin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{sysHost: newFakeSvcSys()})
 	for _, ep := range [][2]string{
 		{"GET", "/api/system/asl-services"}, {"PUT", "/api/system/asl-services/cockpit"},
@@ -67,6 +68,7 @@ func TestSvcRequireLogin(t *testing.T) {
 }
 
 func TestSvcUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/system/asl-services", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "PUT", "/api/system/web-port", map[string]any{"action": "move"}, 503, "system_unavailable")
@@ -76,6 +78,7 @@ func TestSvcUnavailable(t *testing.T) {
 }
 
 func TestSvcPut(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSvcSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var st helper.SvcStatus
@@ -106,6 +109,7 @@ func TestSvcPut(t *testing.T) {
 }
 
 func TestWebPortPut(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSvcSys()
 	e := newEnv(t, opts{sysHost: fs})
 	expectErr(t, e, "admin", "PUT", "/api/system/web-port", map[string]any{"action": "sideways"}, 400, "bad_request")

@@ -40,6 +40,7 @@ func (e *env) snapshot(role string) schedules.Snapshot {
 }
 
 func TestSchedulesUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/schedules", nil, 503, "schedules_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/schedules", schedBody(nil), 503, "schedules_unavailable")
@@ -51,6 +52,7 @@ func TestSchedulesUnavailable(t *testing.T) {
 }
 
 func TestSchedulesCRUDAndValidation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 
 	snap := e.snapshot("admin")
@@ -138,6 +140,7 @@ func TestSchedulesCRUDAndValidation(t *testing.T) {
 }
 
 func TestSchedulesRequireLogin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	var s schedules.Schedule
 	if c := e.do("admin", "POST", "/api/schedules", schedBody(nil), &s); c != 201 {
@@ -157,6 +160,7 @@ func TestSchedulesRequireLogin(t *testing.T) {
 }
 
 func TestSchedulesEnabledSwitch(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	var snap schedules.Snapshot
 	if c := e.do("admin", "PUT", "/api/schedules/enabled", map[string]any{"enabled": false}, &snap); c != 200 || snap.Enabled {
@@ -175,6 +179,7 @@ func TestSchedulesEnabledSwitch(t *testing.T) {
 }
 
 func TestManualActionsPauseSchedules(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	cases := []struct {
 		name, path string
@@ -208,6 +213,7 @@ func TestManualActionsPauseSchedules(t *testing.T) {
 }
 
 func TestSchedulesEndToEnd(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	l := ny(t)
 	st := e.stream("admin")
@@ -260,6 +266,7 @@ func TestSchedulesEndToEnd(t *testing.T) {
 }
 
 func TestSchedulesSwitchMode(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	l := ny(t)
 	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
@@ -288,6 +295,7 @@ func TestSchedulesSwitchMode(t *testing.T) {
 }
 
 func TestSchedulesAlreadyLinkedIsSkipped(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	l := ny(t)
 	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "1999"}, nil)
@@ -311,6 +319,7 @@ func TestSchedulesAlreadyLinkedIsSkipped(t *testing.T) {
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 func TestSchedulesOverlapRefused(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	var a schedules.Schedule
 	if c := e.do("admin", "POST", "/api/schedules", schedBody(map[string]any{"start": "19:00", "end": "20:30"}), &a); c != 201 {
@@ -351,6 +360,7 @@ func TestSchedulesOverlapRefused(t *testing.T) {
 }
 
 func TestSchedulesSettingsEndpoint(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{schedules: true})
 	if s := e.snapshot("admin"); s.ManualAction != "pause" || s.ResumeAt != nil || s.LastCancel != nil {
 		t.Fatalf("%+v", s)
@@ -375,6 +385,7 @@ func TestSchedulesSettingsEndpoint(t *testing.T) {
 }
 
 func TestManualActionModesThroughAPI(t *testing.T) {
+	t.Parallel()
 	l := ny(t)
 	// pause_today: resumes at the next local midnight
 	e := newEnv(t, opts{schedules: true})

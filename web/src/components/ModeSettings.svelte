@@ -43,6 +43,29 @@
       toast('Password cleared');
     } catch (e) { toastError(e); } finally { busy = false; }
   }
+  // A DMR+ connection has a name of its own, and it can be removed with its settings and favorites.
+  let nameDraft = $state(''), nameSeen = '';
+  $effect(() => { const n = info.conn?.name ?? ''; if (nameSeen !== `${info.name}\n${n}`) { nameSeen = `${info.name}\n${n}`; nameDraft = n; } });
+  const nameDirty = $derived(!!info.conn && nameDraft.trim() !== info.conn.name);
+  async function rename(ev: Event) {
+    ev.preventDefault();
+    if (!info.conn || !nameDirty || !nameDraft.trim()) return;
+    busy = true;
+    try {
+      await api.renameConnection(mode, nameDraft.trim());
+      await refreshModes();
+      toast('Connection renamed');
+    } catch (e) { toastError(e); } finally { busy = false; }
+  }
+  let removeConn = $state(false);
+  async function removeConnection() {
+    busy = true;
+    try {
+      await api.deleteConnection(mode);
+      await refreshModes();
+      toast(`${info.title || info.name} removed`);
+    } catch (e) { toastError(e); } finally { busy = false; }
+  }
   let clearAll = $state(false);
   // The node drops an active mode before it forgets the settings (and the remembered target).
   async function clear() {
@@ -67,6 +90,13 @@
 </script>
 
 <div class="space-y-3" data-testid="mode-settings">
+  {#if info.conn}
+    <form class="flex flex-wrap items-end gap-2" onsubmit={rename} data-testid="connection-name">
+      <div class="min-w-0 flex-1"><label class="label" for="conn-name">Connection name</label>
+        <input id="conn-name" class="input" maxlength="32" bind:value={nameDraft} disabled={busy} autocomplete="off" /></div>
+      <button class="btn" type="submit" disabled={busy || !nameDirty || !nameDraft.trim()}>Rename</button>
+    </form>
+  {/if}
   {#if !info.configured}<p class="text-sm text-warn" role="status" data-testid="not-ready">{notReadyText(info)}</p>{/if}
   {#each info.warnings ?? [] as w}<p class="text-sm text-warn" role="status" data-testid="mode-warning">{w}</p>{/each}
   {#if radioWarning(info)}<p class="text-sm text-warn" role="status" data-testid="radio-warning">{radioWarning(info)}</p>{/if}
@@ -89,6 +119,12 @@
         <button class="btn btn-bad-outline" type="button" onclick={() => (clearAll = true)} disabled={busy || !hasSaved} title={hasSaved ? '' : 'Nothing is saved for this mode'} data-testid="clear-settings">Clear settings</button>
       </div>
     </form>
+  {/if}
+  {#if info.conn}
+    <div class="border-t border-line pt-3">
+      <button class="btn btn-bad-outline" type="button" onclick={() => (removeConn = true)} disabled={busy} data-testid="remove-connection">Remove connection</button>
+    </div>
+    <Confirm bind:open={removeConn} title="Remove {info.title || info.name}?" message="{info.title || info.name}{info.active ? ' is active. It disconnects first, then' : ''} its settings, passwords, remembered target and favorites are removed. Its schedules are switched off, not deleted. This cannot be undone." confirmLabel="Remove connection" onconfirm={removeConnection} />
   {/if}
   <Confirm bind:open={clearAll} title="Clear {info.title || info.name} settings?" message={info.active ? `${info.title || info.name} is active. It disconnects first, then all of its saved settings, passwords and its remembered target are removed.` : `All saved settings, passwords and the remembered target of ${info.title || info.name} are removed.`} confirmLabel="Clear settings" onconfirm={clear} />
 </div>

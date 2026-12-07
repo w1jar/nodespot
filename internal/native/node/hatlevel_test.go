@@ -177,7 +177,7 @@ func hatModeEngine(t *testing.T, voc vocoder.AMBE, hat string, set func(*Config)
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Log: hatTestLog, Now: time.Now, StateDir: hatTestState,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: r, Log: hatTestLog, Now: time.Now, StateDir: hatTestState,
 		AMBE: voc, Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
 	if err != nil {
 		t.Fatal(err)
@@ -572,7 +572,7 @@ func TestHatLevelerOnByDefault(t *testing.T) {
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: &tapRF{slotRF: slotRF{slots: []int{2}}}, Now: time.Now,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: &tapRF{slotRF: slotRF{slots: []int{2}}}, Now: time.Now,
 		AMBE: &toneAMBE{}, Build: func(string, mode.Env, mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
 	if err != nil {
 		t.Fatal(err)

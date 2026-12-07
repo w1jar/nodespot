@@ -41,6 +41,7 @@ func talkerOf(n api.NodeJSON) *mode.Talker {
 }
 
 func TestTalkerLookup(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
@@ -118,6 +119,7 @@ func TestTalkerLookup(t *testing.T) {
 // network talker, and keeps its via-RF marker and slot in the node status
 // and in the last-heard list.
 func TestTalkerViaRF(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
@@ -149,6 +151,7 @@ func TestTalkerViaRF(t *testing.T) {
 // has Callsign ""): "Now calling" and the node status get the callsign from
 // the radioid.net list instead of showing the digits.
 func TestNowCallingCallsignFromID(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{radioid: fakeRadioID(t)})
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil); c != 200 {
 		t.Fatalf("select bm: %d", c)
@@ -163,6 +166,7 @@ func TestNowCallingCallsignFromID(t *testing.T) {
 // A talkgroup is named by the downloaded list when no favorite names it; a
 // favorite wins.
 func TestNowCallingTalkgroupName(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "BM_Talkgroups.json"), []byte(`{"91":"World-wide","93":"North America","94":"Asia"}`), 0o644); err != nil {
 		t.Fatal(err)

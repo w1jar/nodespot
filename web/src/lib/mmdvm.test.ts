@@ -18,7 +18,7 @@ test('the preset name', () => {
 
 test('defaults round-trip to an empty config', () => {
   const f = mmdvmForm(undefined);
-  assert.equal(f.baud, 115200); assert.equal(f.duplex, true); assert.equal(f.allowTx, false);
+  assert.equal(f.baud, 115200); assert.equal(f.duplex, true);
   assert.equal(mmdvmError(f), '');
   assert.deepEqual(mmdvmConfig(f), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm({ device: '/dev/serial0', baud: 115200, colorCode: 1 })), {});
@@ -26,7 +26,7 @@ test('defaults round-trip to an empty config', () => {
 
 test('settings round-trip, frequencies in MHz', () => {
   const c = { device: '/dev/ttyAMA0', baud: 460800, duplex: false, rxFreqHz: 441456789, txFreqHz: 441456789,
-    rxOffsetHz: -250, txOffsetHz: 300, rfPower: 0, colorCode: 0, allowTx: true, resetGpio: 0 };
+    rxOffsetHz: -250, txOffsetHz: 300, rfPower: 0, colorCode: 0, resetGpio: 0 };
   const f = mmdvmForm(c);
   assert.equal(f.rxMHz, 441.456789);
   assert.equal(mmdvmError(f), '');
@@ -47,11 +47,11 @@ test('DMR receive level', () => {
 });
 
 test('saving only the DMR receive level', () => {
-  const stored = { device: '/dev/ttyAMA0', rxFreqHz: 441456789, allowTx: true, txInvert: false, rxLevel: 40, txLevel: 60, voiceLevelDb: -6 };
+  const stored = { device: '/dev/ttyAMA0', rxFreqHz: 441456789, txHold: true, txInvert: false, rxLevel: 40, txLevel: 60, voiceLevelDb: -6 };
   assert.deepEqual(withVoiceLevel(stored, -12), { ...stored, voiceLevelDb: -12 });
   const zero = withVoiceLevel(stored, 0);
   assert.equal('voiceLevelDb' in zero, false);
-  assert.deepEqual(zero, { device: '/dev/ttyAMA0', rxFreqHz: 441456789, allowTx: true, txInvert: false, rxLevel: 40, txLevel: 60 });
+  assert.deepEqual(zero, { device: '/dev/ttyAMA0', rxFreqHz: 441456789, txHold: true, txInvert: false, rxLevel: 40, txLevel: 60 });
   assert.deepEqual(withVoiceLevel(undefined, -3), { voiceLevelDb: -3 });
   assert.deepEqual(withVoiceLevel(undefined, 0), {});
   assert.equal(stored.voiceLevelDb, -6); // the input is not changed
@@ -156,17 +156,17 @@ test('hat modes: saved experimental settings round-trip', () => {
 
 test('saving only the DMR leveler', () => {
   // On is the default: a saved config without the field reads as on, and an explicit false is off.
-  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false };
+  const stored = { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6, levelerOn: false };
   const on = withLeveler(stored, true);
   assert.equal('levelerOn' in on, false);
-  assert.deepEqual(on, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  assert.deepEqual(on, { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6 });
   assert.deepEqual(withLeveler(stored, false), stored);
   assert.deepEqual(withLeveler(undefined, true), {});
   assert.deepEqual(withLeveler(undefined, false), { levelerOn: false });
   assert.equal(stored.levelerOn, false); // the input is not changed
   const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: { ...stored, levelerOn: undefined } }, advanced: {}, id: {} } as unknown as Station;
-  assert.deepEqual(levelerBody(st, false).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
-  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6 });
+  assert.deepEqual(levelerBody(st, false).radio.mmdvm, { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6, levelerOn: false });
+  assert.deepEqual(levelerBody(st, true).radio.mmdvm, { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6 });
   // The settings form keeps it.
   assert.equal(mmdvmForm(undefined).levelerOn, true);
   assert.equal(mmdvmForm({}).levelerOn, true);
@@ -176,7 +176,7 @@ test('saving only the DMR leveler', () => {
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: false })), { levelerMemoryOn: false });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerMemoryOn: true })), {});
   assert.deepEqual(withLevelerMemory({ device: '/dev/ttyAMA0', levelerOn: false }, false), { device: '/dev/ttyAMA0', levelerOn: false, levelerMemoryOn: false });
-  assert.deepEqual(withLevelerMemory({ levelerMemoryOn: false, allowTx: true }, true), { allowTx: true });
+  assert.deepEqual(withLevelerMemory({ levelerMemoryOn: false, txHold: true }, true), { txHold: true });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: false })), { levelerOn: false });
   assert.deepEqual(mmdvmConfig(mmdvmForm({ levelerOn: true })), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
@@ -204,7 +204,7 @@ test('the outgoing level', () => {
   assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 7 }), /outgoing level/);
   assert.match(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: 1.25 }), /outgoing level/);
   assert.equal(mmdvmError({ ...mmdvmForm(undefined), outLevelDb: -12 }), '');
-  const stored = { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false, outLevelDb: 2 };
+  const stored = { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6, levelerOn: false, outLevelDb: 2 };
   assert.deepEqual(withOutLevel(stored, -3), { ...stored, outLevelDb: -3 });
   assert.equal('outLevelDb' in withOutLevel(stored, 0), false); // 0 is the default and is left out
   assert.deepEqual(withOutLevel(undefined, 4), { outLevelDb: 4 });
@@ -213,7 +213,7 @@ test('the outgoing level', () => {
   assert.equal(stored.outLevelDb, 2); // the input is not changed
   const st = { callsign: 'N0CALL', radio: { preset: 'mmdvm', mmdvm: stored }, advanced: {}, id: {} } as unknown as Station;
   assert.deepEqual(outLevelBody(st, 1.5).radio.mmdvm, { ...stored, outLevelDb: 1.5 });
-  assert.deepEqual(outLevelBody(st, 0).radio.mmdvm, { device: '/dev/ttyAMA0', allowTx: true, voiceLevelDb: -6, levelerOn: false });
+  assert.deepEqual(outLevelBody(st, 0).radio.mmdvm, { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6, levelerOn: false });
 });
 
 test('the voice level slider runs from the quietest stop to as received', () => {

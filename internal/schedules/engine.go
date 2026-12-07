@@ -274,7 +274,7 @@ func (e *Engine) SetEnabled(on bool) {
 // only those of schedules on mode net when net is not empty. It returns the
 // cancelled windows that are still running (end in the future) and the
 // latest end among them; the caller holds mu.
-func (e *Engine) cancelRunning(net string, now time.Time) (ids []int64, until time.Time) {
+func (e *Engine) cancelRunning(net string, slot int, now time.Time) (ids []int64, until time.Time) {
 	list, err := e.Store.ListSchedules()
 	if err != nil {
 		e.logf("schedules: cancel: %v", err)
@@ -284,11 +284,11 @@ func (e *Engine) cancelRunning(net string, now time.Time) (ids []int64, until ti
 		byID[s.ID] = s
 	}
 	mine := func(id int64) bool {
-		if net == "" {
+		if net == "" && slot == 0 {
 			return true
 		}
 		s, ok := byID[id]
-		return ok && s.Mode == net
+		return ok && (net == "" || s.Mode == net) && (slot == 0 || radioSlot(s.Slot) == slot)
 	}
 	seen := map[int64]bool{}
 	note := func(id int64, end time.Time) {
@@ -319,7 +319,7 @@ func (e *Engine) cancelRunning(net string, now time.Time) (ids []int64, until ti
 			}
 		}
 	}
-	if net != "" {
+	if net != "" || slot != 0 {
 		// pending retries of single events on that net
 		for k, at := range e.pending {
 			if mine(k.id) {
@@ -343,7 +343,7 @@ func (e *Engine) cancelRunning(net string, now time.Time) (ids []int64, until ti
 // (they stay cancelled when schedules are re-enabled) and the global switch
 // goes off with the reason. An existing pause keeps its reason; a pending
 // resume time is cleared (the pause is now indefinite).
-func (e *Engine) Pause(reason string) { e.manualAction("", reason, ManualPause) }
+func (e *Engine) Pause(reason string) { e.manualAction("", 0, reason, ManualPause) }
 
 // ManualAction is called after a manual connect, disconnect or disconnect-all
 // on mode net ("" for any; never for the scheduler's own commands). It applies the
@@ -353,15 +353,37 @@ func (e *Engine) ManualAction(net, reason string) {
 	e.init()
 	mode := e.manual
 	e.mu.Unlock()
-	e.manualAction(net, reason, mode)
+	e.manualAction(net, 0, reason, mode)
 }
 
-func (e *Engine) manualAction(net, reason, mode string) {
+// ManualActionSlot is ManualAction for a manual action on one radio slot of a
+// node in Split (1 or 2). It follows the configured manual action as in
+// Duplex: "pause" and "pause today" are global (they pause every schedule);
+// only "cancel" is limited to the windows of that slot (a window with no slot
+// is TS2's), so the other slot's schedules go on. With slot 0 it is
+// ManualAction.
+func (e *Engine) ManualActionSlot(net string, slot int, reason string) {
+	if slot != 1 && slot != 2 {
+		e.ManualAction(net, reason)
+		return
+	}
+	e.mu.Lock()
+	e.init()
+	mode := e.manual
+	e.mu.Unlock()
+	if mode != ManualCancel {
+		slot = 0
+		net = ""
+	}
+	e.manualAction(net, slot, reason, mode)
+}
+
+func (e *Engine) manualAction(net string, slot int, reason, mode string) {
 	e.mu.Lock()
 	e.init()
 	now := e.now()
 	if mode == ManualCancel {
-		ids, until := e.cancelRunning(net, now)
+		ids, until := e.cancelRunning(net, slot, now)
 		if len(ids) == 0 {
 			e.mu.Unlock()
 			return
@@ -375,7 +397,7 @@ func (e *Engine) manualAction(net, reason, mode string) {
 		e.notify()
 		return
 	}
-	e.cancelRunning("", now)
+	e.cancelRunning("", 0, now)
 	e.saveState()
 	if e.enabled {
 		e.enabled, e.reason, e.pausedAt = false, reason, now.Truncate(time.Second)

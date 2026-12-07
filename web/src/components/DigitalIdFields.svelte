@@ -3,7 +3,7 @@
   // ID is empty. Leave a field empty for none.
   import type { Station } from '../lib/types';
   import { MAX_DMR_ID, MAX_NXDN_ID } from '../lib/station';
-  let { st = $bindable(), idPrefix = 'st', showFallbackId = false }: { st: Station; idPrefix?: string; showFallbackId?: boolean } = $props();
+  let { st = $bindable(), idPrefix = 'st', essid = false, showFallbackId = false }: { st: Station; idPrefix?: string; essid?: boolean; showFallbackId?: boolean } = $props();
   const id = (k: string) => `${idPrefix}-${k}`;
 </script>
 
@@ -19,6 +19,13 @@
     <p class="mt-1 text-xs text-muted">Used by NXDN.</p>
   </div>
 </div>
+{#if essid}
+  <div class="mt-3 sm:w-1/2 sm:pr-1.5">
+    <label class="label" for={id('essid')}>ESSID <span class="font-normal text-muted">(optional)</span></label>
+    <input id={id('essid')} class="input tabular-nums" inputmode="numeric" maxlength="2" placeholder="Empty: the DMR ID" bind:value={st.essid} autocomplete="off" data-testid="essid" />
+    <p class="mt-1 text-xs text-muted">Two digits, 01 to 99, added to the DMR ID to give this hotspot its own ID. Empty uses the DMR ID.</p>
+  </div>
+{/if}
 {#if showFallbackId}
 <div class="mt-3">
   <label class="label" for={id('fallbackid')}>ID for callers without a DMR ID</label>

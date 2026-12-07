@@ -52,6 +52,8 @@ export interface LinkStats {
 export interface Refused { node: string; name?: string; app?: boolean; callsign?: string; addr?: string; at: string; reason: string; busy?: boolean }
 /** The listener for incoming ASL links (only when "Accept incoming connections" is on). */
 export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
+/** One timeslot of the hat in Split: the mode running on it (absent: empty). Not to be confused with SlotStatus, a talkgroup slot of one mode. */
+export interface HatSlot { slot: number; active?: string; since?: string; mode?: ModeStatus }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
@@ -198,6 +200,8 @@ export interface NodeJSON {
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
+  /** True when each timeslot of the hat runs its own mode (Settings > Radio, Timeslots: Split). `slots` then holds TS1 and TS2; `active`, `since` and `mode` above mirror TS2. */
+  split?: boolean; slots?: HatSlot[];
   /** The last echo test report, when one was recorded. */
   echoTest?: EchoReport;
   id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string };
@@ -225,7 +229,7 @@ export interface ModeField {
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
   managed?: boolean;
-  /** The key of a bool field: this field is shown only while that one is on. */
+  /** The key of a bool field: this field is shown only while that one is on. "key=value": shown only while that field has that value. */
   showIf?: string;
 }
 /** `clear` lists secret keys to delete from the saved settings (a save with only `clear` changes nothing else). */
@@ -240,6 +244,10 @@ export interface ModeInfo {
   needsAmbe?: boolean;
   /** The BrandMeister mode's connection: "homebrew" or the other one. Only the BrandMeister mode has it. */
   connection?: string;
+  /** The kind of mode: "dmr" for every DMR+ connection, else the name itself. */
+  base?: string;
+  /** Set for a DMR+ connection (title is its name). Absent for every built-in mode. */
+  conn?: { name: string; preset?: string; hosts?: string[] };
   fields?: ModeField[]; settings?: ModeSettings; secretsSet?: Record<string, boolean>;
   /** Ready to use: every required value is set on the mode or comes from the station. The echo test is always ready. */
   configured: boolean;
@@ -269,8 +277,15 @@ export interface ModeInfo {
   last?: Target;
   /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
   lastSlots?: Target[];
+  /** In Split: the timeslot (1 or 2) the mode runs on; absent when it is on neither. */
+  onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;
 }
+
+/** A user-defined DMR+ connection: id is "dmr" (the first) or "dmr:" and a short ID; it never changes with the name. */
+export interface Connection { id: string; name: string; preset?: string }
+/** GET /api/connections/presets: a starting point for a new connection. */
+export interface ConnectionPreset { id: string; name: string; hosts?: string[]; hostList?: string; port?: number }
 
 /** GET /api/vocoder and POST /api/vocoder/install. */
 export interface Vocoder {
@@ -315,6 +330,8 @@ export interface Station {
   dmrId?: number; nxdnId?: number;
   /** Source ID of a bridged caller with no DMR ID: "station" (the station DMR ID) or "zero" (0). */
   fallbackId?: 'station' | 'zero';
+  /** The station ESSID shared by every DMR mode ("01" to "99"; empty is the plain DMR ID), whatever the Timeslots. */
+  essid?: string;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
@@ -339,12 +356,18 @@ export interface Station {
   /** The I2C display, see DisplayConfig. */
   display?: DisplayConfig;
   active?: { mode: string; target?: Target };
+  /** In Split: the mode saved for TS1 (`active` is TS2). */
+  activeTs1?: { mode: string; target?: Target };
 }
 /** The MMDVM modem settings (station.radio.mmdvm). Unset values take the defaults: /dev/serial0 at 115200, duplex on, RF power 100, color code 1, TX invert on, levels 50, transmit off. Frequencies in Hz. txInvert, rxLevel and txLevel are set in node.json only; the form keeps them. */
 export interface MMDVMConfig {
   device?: string; baud?: number; duplex?: boolean;
+  /** Split timeslots on a duplex DMR hat: a different mode on each slot. Unset: Duplex (one mode on both). */
+  split?: boolean;
   rxFreqHz?: number; txFreqHz?: number; rxOffsetHz?: number; txOffsetHz?: number;
-  rfPower?: number; colorCode?: number; allowTx?: boolean; resetGpio?: number;
+  rfPower?: number; colorCode?: number; resetGpio?: number;
+  /** Set by a restore: the hat does not transmit until the radio settings are saved. The form never sends it, so a save from the Channel card clears it. */
+  txHold?: boolean;
   txInvert?: boolean; rxLevel?: number; txLevel?: number;
   /** The mode the hat runs: "dmr" (default), "ysf", "nxdn" or "p25". The last three are not tested yet and are refused unless experimentalModes is on (set in node.json only). */
   hatMode?: string; experimentalModes?: boolean;
@@ -375,8 +398,12 @@ export interface ModemInfo {
   lastStatus?: string; reopens: number; naks: number; lastError?: string;
   /** True when a receive frequency is set and the node listens (simplex, slot 2). */
   receive?: boolean;
-  /** True when Allow transmit is on and the node sends network calls on slot 2 over the hat. */
+  /** True when the node sends network calls over the hat (DMR hat with callsign, DMR ID and frequencies set, RF power above 0, no restore hold). */
   transmit?: boolean;
+  /** Why it does not: "hatmode", "nofreq", "nocallsign", "nodmrid", "restore" or "power0". */
+  txOff?: string;
+  /** Transmit is paused after a restore until the radio settings are saved. */
+  txHold?: boolean;
   /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
   rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
   rxCall?: ModemCall;
@@ -640,7 +667,7 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {
-  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text'; mode: string; at: string;
+  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
 }
 
@@ -651,6 +678,12 @@ export interface BMInfo { id: number; callsign?: string; status?: string; master
 export interface BMState {
   deviceId?: number; duplex: boolean; simplexSlot: number; info?: BMInfo; subscriptions: BMSubscription[];
   keySet: boolean; fetchedAt?: string; error?: string;
+}
+
+/** GET /api/tgif: the TGIF static talkgroups card. The token itself is never sent, only tokenSet. known: the list was read from TGIF since the last login. */
+export interface TGIFState {
+  deviceId?: number; duplex: boolean; tokenSet: boolean; loggedIn: boolean; known: boolean; enabled: boolean; limit?: number;
+  supportsTs1: boolean; supportsTs2: boolean; statics: { slot: number; talkgroup: number }[]; fetchedAt?: string; error?: string;
 }
 
 /** The DMR dial plan as saved (defaults omitted); GET/PUT /api/dialplan. Keys of codes are mode names. */

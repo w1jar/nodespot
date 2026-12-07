@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
@@ -20,7 +21,7 @@ const (
 	DMRRemoveStatic = "remove_static"
 )
 
-// DMRStatics is the static talkgroups of the DMR+ mode.
+// DMRStatics is the static talkgroups of a DMR+ connection.
 type DMRStatics struct {
 	// Duplex is true when the hat's two slots go to DMR+: a static then has
 	// its own slot. Otherwise every static is on TS2.
@@ -41,6 +42,15 @@ func dmrStatics(duplex bool, s mode.Settings) DMRStatics {
 // the master hears of it, restarts the mode on its target. On a simplex hat
 // the slot is ignored: every static is sent as TS2.
 func (e *Engine) DMRStatic(ctx context.Context, action string, slot, group int) (DMRStatics, error) {
+	return e.DMRStaticOn(ctx, mode.DMR, action, slot, group)
+}
+
+// DMRStaticOn is DMRStatic for the DMR+ connection id.
+func (e *Engine) DMRStaticOn(ctx context.Context, id, action string, slot, group int) (DMRStatics, error) {
+	id = strings.ToLower(strings.TrimSpace(id))
+	if !mode.IsDMRPlus(id) {
+		return DMRStatics{}, fmt.Errorf("mode %q has no static talkgroups", id)
+	}
 	if action != DMRAddStatic && action != DMRRemoveStatic {
 		return DMRStatics{}, fmt.Errorf("unknown DMR+ action %q", action)
 	}
@@ -55,11 +65,15 @@ func (e *Engine) DMRStatic(ctx context.Context, action string, slot, group int) 
 	e.mu.Lock()
 	c := e.cfg.Clone()
 	e.mu.Unlock()
-	s, saved := c.Modes[mode.DMR]
-	if !saved {
-		return DMRStatics{}, errors.New("save the DMR+ settings first")
+	sp, known := c.Spec(id)
+	if !known {
+		return DMRStatics{}, fmt.Errorf("mode %q is not a known mode", id)
 	}
-	env := e.envFor(c, mode.DMR)
+	s, saved := c.Modes[id]
+	if !saved {
+		return DMRStatics{}, fmt.Errorf("save the %s settings first", sp.Title)
+	}
+	env := e.envFor(c, id)
 	// A talkgroup typed in the extra options counts as saved already.
 	s = dv.FoldStatics(s)
 	// Toggle the saved list as it is; slots collapse only when it is shown or
@@ -67,17 +81,12 @@ func (e *Engine) DMRStatic(ctx context.Context, action string, slot, group int) 
 	// mode to one) a talkgroup counts on whichever slot it is saved.
 	list := dv.ToggleStatic(dv.StaticsOf(s), env.RFBothSlots && env.RFSlot == 0, slot, group, action == DMRAddStatic)
 	s = dv.SetStatics(s, list)
-	if err := mustSpec(mode.DMR).CheckEnv(env, s); err != nil {
+	if err := sp.CheckEnv(env, s); err != nil {
 		return DMRStatics{}, err
 	}
-	c.Modes[mode.DMR] = s
+	c.Modes[id] = s
 	if err := e.commit(c, true); err != nil {
 		return DMRStatics{}, err
 	}
 	return dmrStatics(env.RFBothSlots, s), nil
-}
-
-func mustSpec(n string) mode.Spec {
-	sp, _ := mode.Lookup(n)
-	return sp
 }

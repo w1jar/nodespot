@@ -29,9 +29,16 @@ func (s *Server) initSchedules() {
 // manualSchedules is called after a manual select, connect or disconnect
 // on mode (never by the scheduler's own commands): the engine applies the
 // configured manual action (pause, pause for today, or cancel the running
-// windows).
-func (s *Server) manualSchedules(mode, reason string) {
+// windows). slot is the radio slot the action was on in Split (1 or 2): with
+// "cancel" only that slot's windows are cancelled; pause is global. 0 is
+// Duplex, or every slot.
+func (s *Server) manualSchedules(mode string, slot int, reason string) {
 	if s.d.Schedules == nil {
+		return
+	}
+	if slot == 1 || slot == 2 {
+		s.d.Logger.Printf("schedules manual action (%s, TS%d): %s", s.d.Schedules.ManualActionMode(), slot, reason)
+		s.d.Schedules.ManualActionSlot(mode, slot, reason)
 		return
 	}
 	s.d.Logger.Printf("schedules manual action (%s): %s", s.d.Schedules.ManualActionMode(), reason)
@@ -47,7 +54,7 @@ func (s *Server) schedConflict(w http.ResponseWriter, x schedules.Schedule) bool
 		s.internal(w, err)
 		return true
 	}
-	if clash := schedules.ConflictsSlots(x, list, s.nw.slotMode); len(clash) > 0 {
+	if clash := schedules.ConflictsSplit(x, list, s.nw.slotMode, s.nw.splitOn()); len(clash) > 0 {
 		writeErr(w, 409, "schedule_conflict", schedules.ConflictMessage(clash))
 		return true
 	}
@@ -67,8 +74,17 @@ func (l schedLinker) Connect(ctx context.Context, m, target string, slot int) er
 		return errNoNode
 	}
 	t := l.s.resolveTarget(m, target)
-	t.Slot = slot
-	_, err := l.s.d.Node.SelectAnnounced(ctx, m, &t)
+	var err error
+	if st, _ := l.s.nw.status(); st.Split {
+		// Split: the window's slot is the radio slot (none: TS2), and the
+		// target carries no slot.
+		t.Slot = 0
+		slot = splitSlotFor(st, m, slot)
+		_, err = l.s.d.Node.SelectSlotAnnounced(ctx, slot, m, &t)
+	} else {
+		t.Slot = slot
+		_, err = l.s.d.Node.SelectAnnounced(ctx, m, &t)
+	}
 	l.s.nodeChanged()
 	return err
 }
@@ -78,6 +94,17 @@ func (l schedLinker) Disconnect(ctx context.Context, m, target string, slot int)
 		return errNoNode
 	}
 	st, running := l.s.nw.status()
+	if running && st.Split {
+		if slot != 1 {
+			slot = 2
+		}
+		if !splitLinked(st, m, target, slot) {
+			return nil // that slot runs another mode or is not linked: nothing to drop
+		}
+		_, err := l.s.d.Node.DisconnectSlotAnnounced(ctx, slot)
+		l.s.nodeChanged()
+		return err
+	}
 	if running && st.Active != m {
 		return nil // another mode is active: nothing of this mode to drop
 	}
@@ -101,6 +128,9 @@ func (l schedLinker) Linked(m, target string, slot int) (bool, bool) {
 	st, running := l.s.nw.status()
 	if !running {
 		return false, false
+	}
+	if st.Split {
+		return splitLinked(st, m, target, slot), true
 	}
 	return linkedOn(st, m, target, slot), true
 }

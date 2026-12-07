@@ -8,6 +8,7 @@ import (
 )
 
 func TestEchoLinkSearch(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	if c := e.do("", "GET", "/api/echolink/search?q=n0", nil, nil); c != 401 {
 		t.Fatalf("anonymous: %d", c)
@@ -50,6 +51,7 @@ func TestEchoLinkSearch(t *testing.T) {
 }
 
 func TestHiddenModes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var s api.SettingsJSON
 	if c := e.do("admin", "GET", "/api/settings", nil, &s); c != 200 || s.HiddenModes == nil || len(s.HiddenModes) != 0 {

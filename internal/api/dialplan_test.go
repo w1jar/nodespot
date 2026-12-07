@@ -11,6 +11,7 @@ import (
 // The dial plan over the API: defaults, a saved change that comes back, field
 // errors on a bad plan (400, nothing saved), and admin only.
 func TestDialPlanAPI(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Station.DMRID = 1234567
 	cfg.Station.Radio = node.RadioConfig{Preset: "mmdvm", MMDVM: &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
@@ -20,10 +21,10 @@ func TestDialPlanAPI(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {
 		t.Fatalf("get: %d", c)
 	}
-	if !info.DMR || info.Analog || !info.ModeSwitch || info.Unlink != 4000 || info.Talk != 7 || info.StationID != 1234567 || len(info.Modes) != 10 {
+	if !info.DMR || info.Analog || !info.ModeSwitch || info.Unlink != 4000 || info.Talk != 7 || info.StationID != 1234567 || len(info.Modes) != 9 {
 		t.Fatalf("defaults %+v", info)
 	}
-	if r := info.Modes[3]; r.Mode != mode.YSF || r.Code != 9004 || r.Digits != 5 {
+	if r := info.Modes[2]; r.Mode != mode.YSF || r.Code != 9004 || r.Digits != 5 {
 		t.Errorf("ysf row %+v", r)
 	}
 	if r := info.Modes[0]; r.Mode != mode.BM || r.Digits != 0 {
@@ -36,7 +37,7 @@ func TestDialPlanAPI(t *testing.T) {
 	if c := e.do("admin", "PUT", "/api/dialplan", good, &info); c != 200 {
 		t.Fatalf("put: %d", c)
 	}
-	if info.ModeSwitch || info.Unlink != 4100 || info.Modes[3].Code != 9100 {
+	if info.ModeSwitch || info.Unlink != 4100 || info.Modes[2].Code != 9100 {
 		t.Errorf("saved %+v", info)
 	}
 
@@ -60,12 +61,13 @@ func TestDialPlanAPI(t *testing.T) {
 // A sound-chip node (no MMDVM hat) has a dial plan too: it reads and saves
 // without any DMR data, and a plan that is fine for DTMF validates.
 func TestDialPlanAPISoundChip(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{nodeCfg: testNodeConfig()})
 	var info node.DialPlanInfo
 	if c := e.do("admin", "GET", "/api/dialplan", nil, &info); c != 200 {
 		t.Fatalf("get: %d", c)
 	}
-	if info.DMR || !info.Analog || !info.ModeSwitch || !info.Announce || len(info.Modes) != 10 || info.Modes[3].Code != 9004 {
+	if info.DMR || !info.Analog || !info.ModeSwitch || !info.Announce || len(info.Modes) != 9 || info.Modes[2].Code != 9004 {
 		t.Fatalf("sound-chip defaults %+v", info)
 	}
 	off := false
@@ -73,7 +75,7 @@ func TestDialPlanAPISoundChip(t *testing.T) {
 	if c := e.do("admin", "PUT", "/api/dialplan", plan, &info); c != 200 {
 		t.Fatalf("put: %d", c)
 	}
-	if info.DMR || !info.Analog || info.ModeSwitch || info.Announce || info.Modes[3].Code != 9100 {
+	if info.DMR || !info.Analog || info.ModeSwitch || info.Announce || info.Modes[2].Code != 9100 {
 		t.Errorf("saved %+v", info)
 	}
 }

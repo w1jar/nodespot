@@ -32,9 +32,8 @@ type dynKey struct {
 }
 
 // dynamicTimer remembers the last local key-up per talkgroup and slot, for
-// a Homebrew connection to a BrandMeister master. nodespot cannot see the
-// static talkgroups of SelfCare, so its text only says "dynamic" and names
-// SelfCare as the way out.
+// a Homebrew connection to a BrandMeister master. It feeds the expiry check
+// (BMExpiry); the status text does not show it.
 type dynamicTimer struct {
 	last map[dynKey]time.Time
 	// dropped is when "Drop dynamics" succeeded on a slot (0: every slot).
@@ -70,53 +69,30 @@ func (t *dynamicTimer) lastDrop(slot int) time.Time {
 	return at
 }
 
-// text is the status line of tg on slot (0: the mode's own) at now. The key-up guess's input is the last key-up on tg on any slot.
+// text is the status line of tg on slot (0: the mode's own) at now: the
+// plain talkgroup, "(static in SelfCare)" while a fresh profile lists it as a
+// static on the slot, or "(dropped; ...)" after "Drop dynamics". Nothing
+// says dynamic or auto-static, and nothing counts down: the last talkgroup
+// keyed on BrandMeister is auto-static anyway.
 func (t *dynamicTimer) text(tg uint32, slot int, now time.Time) string {
 	base := fmt.Sprintf("TG %d", tg)
-	keyed, _ := t.since(tg)
 	drop := t.lastDrop(slot)
 	if !drop.IsZero() && t.lastKey(tg, slot).Before(drop) && (t.factsAt.IsZero() || t.factsAt.Before(drop)) {
 		return base + " (dropped; key up to bring it back)"
 	}
 	if t.factsAt.IsZero() || now.Sub(t.factsAt) >= BMFactsFresh {
-		return DynamicText(tg, keyed, now)
+		return base
 	}
-	var found *bmapi.Subscription
 	for i := range t.facts {
 		f := &t.facts[i]
 		if f.Talkgroup == int(tg) && slotsMatch(f.Slot, slot) {
-			found = f
+			if f.Kind == bmapi.KindStatic {
+				return base + " (static in SelfCare)"
+			}
 			break
 		}
 	}
-	if found == nil {
-		// BrandMeister's profile lags a tune or key-up by several seconds, so
-		// a talkgroup missing from it is no proof it is not subscribed.
-		return DynamicText(tg, keyed, now)
-	}
-	switch found.Kind {
-	case bmapi.KindStatic:
-		return base + " (static in SelfCare)"
-	case bmapi.KindAutoStatic:
-		return base + " (auto-static)"
-	}
-	if found.ExpiresAt != nil {
-		exp, bm := *found.ExpiresAt, true
-		if keyed.After(t.factsAt) {
-			// The profile may predate the key-up (BrandMeister lags by several
-			// seconds): the later of its expiry and the key-up's hold.
-			if hold := keyed.Add(DynamicHold); !exp.After(hold) {
-				exp, bm = hold, false
-			}
-		}
-		if left := exp.Sub(now); left > 0 {
-			if !bm {
-				return DynamicText(tg, keyed, now)
-			}
-			return fmt.Sprintf("%s (dynamic, BrandMeister drops it in %d min)", base, int((left+time.Minute-1)/time.Minute))
-		}
-	}
-	return DynamicText(tg, keyed, now)
+	return base
 }
 
 // staticElsewhere says on which slot tg is static when it is static on the
@@ -161,19 +137,6 @@ func (t *dynamicTimer) since(tg uint32) (time.Time, bool) {
 	return at, !at.IsZero()
 }
 
-// DynamicText is the status line for talkgroup tg when the last local
-// key-up was at keyed (zero: never keyed since the mode started) and it is
-// now.
-func DynamicText(tg uint32, keyed, now time.Time) string {
-	base := fmt.Sprintf("TG %d", tg)
-	left := DynamicHold - now.Sub(keyed)
-	if keyed.IsZero() || left <= 0 {
-		return base + " (dynamic, may have dropped; key up to bring it back, unless it is static in SelfCare)"
-	}
-	min := int((left + time.Minute - 1) / time.Minute)
-	return fmt.Sprintf("%s (dynamic, drops in %d min unless you key up or it is static in SelfCare)", base, min)
-}
-
 // connName is how the BrandMeister mode's connection shows in its status.
 func (m *Mode) connName() string {
 	if m.d.name != mode.BM || !m.env.Hat.Set {
@@ -196,8 +159,7 @@ func (m *Mode) noteKeyUp(tg uint32, slot int, private bool) {
 }
 
 // BMFacts gives the mode what BrandMeister's profile said at fetched. While
-// it is fresh (BMFactsFresh) the status line uses it instead of the key-up
-// guess.
+// it is fresh (BMFactsFresh) the status line shows a static from it.
 func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
 	m.mu.Lock()
 	m.dyn.facts = append([]bmapi.Subscription(nil), subs...)

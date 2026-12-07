@@ -45,6 +45,10 @@ type Status struct {
 	// that BrandMeister would not remove a static talkgroup). Status() never
 	// sets it; it is not part of the node's state.
 	Notice string `json:"notice,omitempty"`
+	// Split is true when each timeslot runs its own mode. Slots then holds
+	// both slots, TS1 first; Active, Since and Mode mirror TS2.
+	Split bool         `json:"split,omitempty"`
+	Slots []SlotStatus `json:"slots,omitempty"`
 }
 
 // RadioStatus is the radio side.
@@ -227,7 +231,7 @@ func (e *Engine) Status() Status {
 			Last: e.sx.idT.lastID, Why: string(e.sx.idT.lastWhy),
 		},
 		Configured:      e.cfg.Station.Callsign != "",
-		RestartRequired: e.wiringChanged(e.cfg.Station.Radio),
+		RestartRequired: e.wiringChanged(e.cfg.Station),
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx
@@ -241,6 +245,7 @@ func (e *Engine) Status() Status {
 	if in != nil {
 		st.Active, st.Since = in.name, e.since
 	}
+	split, in1, since1 := e.splitFor(e.cfg), e.active1, e.since1
 	gov := e.airGovLocked()
 	e.mu.Unlock()
 	if in != nil {
@@ -248,6 +253,17 @@ func (e *Engine) Status() Status {
 		ms.Active = true
 		e.air.apply(in.name, gov, &ms)
 		st.Mode = &ms
+	}
+	if split {
+		st.Split = true
+		ts1 := SlotStatus{Slot: 1}
+		if in1 != nil {
+			ms := in1.m.Status()
+			ms.Active = true
+			e.air.apply(in1.name, gov, &ms)
+			ts1.Active, ts1.Since, ts1.Mode = in1.name, since1, &ms
+		}
+		st.Slots = []SlotStatus{ts1, {Slot: 2, Active: st.Active, Since: st.Since, Mode: st.Mode}}
 	}
 	if as != nil {
 		st.Registration = as.m.Status().Registration
@@ -267,6 +283,12 @@ type ModeInfo struct {
 	NeedsHost   bool         `json:"needsHost,omitempty"`
 	NeedsAmbe   bool         `json:"needsAmbe,omitempty"` // needs the software AMBE vocoder
 	Fields      []mode.Field `json:"fields"`
+	// Base is the kind of mode: the name itself, except for a DMR+
+	// connection, whose base is "dmr" (see mode.BaseOf).
+	Base string `json:"base"`
+	// Conn is set for a DMR+ connection: the user-defined mode (name and
+	// preset). Title is its name. Absent for every built-in mode.
+	Conn *ConnInfo `json:"conn,omitempty"`
 	// Settings are the saved settings with every secret blank; SecretsSet
 	// says which secrets have a value.
 	Settings   mode.Settings   `json:"settings"`
@@ -318,6 +340,9 @@ type ModeInfo struct {
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
+	// OnSlot is the timeslot the mode is selected on in Split (1 or 2), 0
+	// otherwise.
+	OnSlot int `json:"onSlot,omitempty"`
 	// Last is the last target, shown with Reconnect; the mode reconnects to
 	// it when activated unless the operator disconnected (nil when it never
 	// connected).
@@ -338,7 +363,7 @@ func (e *Engine) Modes() []ModeInfo {
 	for k, v := range e.modes {
 		built[k] = v
 	}
-	active := e.active
+	active, active1 := e.active, e.active1
 	tunes := make(map[string]Tune, len(e.tunes))
 	for k, v := range e.tunes {
 		tunes[k] = v
@@ -349,12 +374,16 @@ func (e *Engine) Modes() []ModeInfo {
 	}
 	env := e.env(cfg)
 	e.mu.Unlock()
-	var out []ModeInfo
-	for _, sp := range mode.Specs() {
+	out := []ModeInfo{}
+	for _, sp := range mode.SpecsFor(cfg.Connections) {
 		s, ok := cfg.Modes[sp.Name]
-		red, set := sp.Redact(s)
+		shown := s
+		if !ok && mode.IsDMRPlus(sp.Name) {
+			shown = presetDefaults(cfg, sp.Name)
+		}
+		red, set := sp.Redact(shown)
 		mi := ModeInfo{
-			Name: sp.Name, Title: sp.Title, TargetLabel: sp.TargetLabel,
+			Name: sp.Name, Title: sp.Title, Base: mode.BaseOf(sp.Name), Conn: connInfo(cfg, sp.Name), TargetLabel: sp.TargetLabel,
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
 			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
@@ -387,14 +416,15 @@ func (e *Engine) Modes() []ModeInfo {
 		if sp.Name == mode.BM {
 			mi.Connection = mode.BMConnection(env, s)
 		}
-		if sp.Name == mode.DMR {
+		if mode.IsDMRPlus(sp.Name) {
 			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
 			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
 			ms := in.m.Status()
-			mi.Active = in == active
+			mi.Active = in == active || in == active1 && active1 != nil
+			mi.OnSlot = int(in.slot.Load())
 			ms.Active = mi.Active
 			if mi.Active {
 				e.mu.Lock()
@@ -419,7 +449,9 @@ func (e *Engine) SaveStation(st Station) error {
 	c := e.cfg.Clone()
 	e.mu.Unlock()
 	old := c.Station
+	wasSplit := e.splitFor(c)
 	st.Active = old.Active
+	st.ActiveTS1 = old.ActiveTS1
 	st.AudioTuned = old.AudioTuned
 	c.Station = st
 	if r := st.Radio.RxVolume; r != nil && (old.Radio.RxVolume == nil || *old.Radio.RxVolume != *r) {
@@ -432,11 +464,42 @@ func (e *Engine) SaveStation(st Station) error {
 	if err := sa818.CheckPortChoice(c.Station.Radio.SA818Port); err != nil {
 		return fmt.Errorf("radio: %w", err)
 	}
-	if err := e.commit(c, true); err != nil {
+	if wasSplit != e.splitFor(c) {
+		// Duplex and Split link the networks differently: every mode stops
+		// and the operator selects again.
+		// The saved selections are cleared too. If the save fails the
+		// config stays as it was, so the modes are selected again.
+		type sel struct {
+			slot int
+			name string
+		}
+		var was []sel
+		e.mu.Lock()
+		if e.active1 != nil {
+			was = append(was, sel{1, e.active1.name})
+		}
+		if e.active != nil {
+			was = append(was, sel{2, e.active.name})
+		}
+		e.mu.Unlock()
+		e.quietDropBM()
+		e.stopAllLocked()
+		e.resetVocoder2()
+		c.Station.Active, c.Station.ActiveTS1 = nil, nil
+		e.hub.publish(Event{Kind: EventSelect, At: e.now()})
+		if err := e.commit(c, true); err != nil {
+			for _, w := range was {
+				if rerr := e.selectOnLocked(e.ctx, w.slot, w.name, nil, false); rerr != nil {
+					e.logf(e.now(), "restoring %s: %v", w.name, rerr)
+				}
+			}
+			return err
+		}
+	} else if err := e.commit(c, true); err != nil {
 		return err
 	}
 	var errs []error
-	if e.wiringChanged(c.Station.Radio) && e.o.RadioChanged != nil {
+	if e.wiringChanged(c.Station) && e.o.RadioChanged != nil {
 		go e.o.RadioChanged()
 	}
 	if !reflect.DeepEqual(old.Radio, c.Station.Radio) {
@@ -455,13 +518,14 @@ func (e *Engine) SaveStation(st Station) error {
 // wiringChanged reports whether r would open the radio differently from how
 // it is open now. The preset and overrides are resolved first, so naming the
 // preset that was already chosen automatically changes nothing.
-func (e *Engine) wiringChanged(r RadioConfig) bool {
+func (e *Engine) wiringChanged(st Station) bool {
+	r := st.Radio
 	iface, err := r.InterfaceFor(e.info.AutoPreset())
 	if err != nil || iface != e.info.Interface || r.SA818Port != e.o.RadioConfig.SA818Port {
 		return true
 	}
 	// Any MMDVM setting reopens the modem with the new settings.
-	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.Resolved(), e.o.ModemConfig))
+	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.ResolvedFor(st), e.o.ModemConfig))
 }
 
 // sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
@@ -475,6 +539,7 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.LevelerTargetDb, b.LevelerTargetDb = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
+	a.Split, b.Split = false, false // switched live (see SaveStation)
 	return a.Equal(b)
 }
 
@@ -517,15 +582,15 @@ func equalTail(a, b *bool) bool {
 // restarted on its target when its settings changed.
 func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	n = strings.ToLower(strings.TrimSpace(n))
-	sp, ok := mode.Lookup(n)
-	if !ok {
-		return fmt.Errorf("mode %q is not a known mode", n)
-	}
 	e.opMu.Lock()
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	c := e.cfg.Clone()
 	e.mu.Unlock()
+	sp, ok := c.Spec(n)
+	if !ok {
+		return fmt.Errorf("mode %q is not a known mode", n)
+	}
 	if err := sp.CheckClear(upd); err != nil {
 		return err
 	}
@@ -534,13 +599,47 @@ func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	// ready), so the check sees a placeholder in the cleared fields.
 	chk := s.Clone()
 	for _, k := range upd.Clear {
-		chk.Values[k] = "-"
+		if f, ok := sp.Field(k); ok && f.Required {
+			chk.Values[k] = "-"
+		} else {
+			delete(chk.Values, k)
+		}
 	}
 	if err := sp.CheckEnv(e.env(c), chk); err != nil {
 		return err
 	}
+	if err := e.checkSameNetworkOnSave(c, n, s); err != nil {
+		return err
+	}
 	c.Modes[n] = s
 	return e.commit(c, true)
+}
+
+// checkSameNetworkOnSave refuses new settings s of mode n when n runs on a
+// timeslot in Split and they would log it in to the network the mode on the
+// other slot uses (a master host that was edited).
+func (e *Engine) checkSameNetworkOnSave(c *Config, n string, s mode.Settings) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.splitFor(e.cfg) {
+		return nil
+	}
+	in := e.modes[n]
+	if in == nil || !e.isHostLocked(in) {
+		return nil
+	}
+	slot := int(in.slot.Load())
+	if slot != 1 && slot != 2 {
+		return nil
+	}
+	other := *e.hostRef(3 - slot)
+	if other == nil || other == in {
+		return nil
+	}
+	if network, same := dv.SameLoginNetwork(e.env(c), n, s, other.name, other.settings); same {
+		return sameNetworkError{dv.SameLoginNetworkMessage(other.name, 3-slot, n, network, c.ModeTitle)}
+	}
+	return nil
 }
 
 // DeleteMode forgets mode n's settings. An active mode is dropped first.
@@ -550,13 +649,19 @@ func (e *Engine) DeleteMode(ctx context.Context, n string) error {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	act := e.active != nil && e.active.name == n
+	act1 := e.active1 != nil && e.active1.name == n
 	_, had := e.cfg.Modes[n]
 	e.mu.Unlock()
 	if !had {
 		return fmt.Errorf("mode %q has no saved settings", n)
 	}
 	if act {
-		if err := e.selectLocked(ctx, "", nil, true); err != nil {
+		if err := e.selectOnLocked(ctx, 2, "", nil, true); err != nil {
+			return err
+		}
+	}
+	if act1 {
+		if err := e.selectOnLocked(ctx, 1, "", nil, true); err != nil {
 			return err
 		}
 	}
@@ -582,9 +687,22 @@ func (e *Engine) Reload(ctx context.Context) error {
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	same := reflect.DeepEqual(c, e.cfg)
-	cur := ""
+	e.mu.Unlock()
+	if !same && e.splitFor(c) != e.splitOn() {
+		// Duplex and Split link the networks differently: stop every mode
+		// while the old config is still current (so each one is found on
+		// the slot it ran on), then select the new config's modes below.
+		e.quietDropBM()
+		e.stopAllLocked()
+		e.resetVocoder2()
+	}
+	e.mu.Lock()
+	cur, cur1 := "", ""
 	if e.active != nil {
 		cur = e.active.name
+	}
+	if e.active1 != nil {
+		cur1 = e.active1.name
 	}
 	oldRadio := e.cfg.Station.Radio
 	e.cfg = c.Clone()
@@ -606,8 +724,18 @@ func (e *Engine) Reload(ctx context.Context) error {
 	if a := c.Station.Active; a != nil {
 		want, t = a.Mode, a.Target
 	}
+	want1 := ""
+	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) {
+		want1 = a.Mode
+	}
+	if want1 != cur1 && want1 == "" {
+		errs = append(errs, e.selectOnLocked(ctx, 1, "", nil, false))
+	}
 	if want != cur {
-		errs = append(errs, e.selectLocked(ctx, want, t, false))
+		errs = append(errs, e.selectOnLocked(ctx, 2, want, t, false))
+	}
+	if want1 != cur1 && want1 != "" {
+		errs = append(errs, e.selectOnLocked(ctx, 1, want1, nil, false))
 	}
 	e.hub.publish(Event{Kind: EventConfig, At: e.now(), Text: "reloaded"})
 	return errors.Join(errs...)
@@ -868,9 +996,10 @@ type ProgrammedFilters struct {
 // RadioInfo describes the radio interface.
 func (e *Engine) RadioInfo() RadioDetail {
 	e.mu.Lock()
-	r := e.cfg.Station.Radio
+	st := e.cfg.Station
+	r := st.Radio
 	e.mu.Unlock()
-	d := RadioDetail{Info: e.info, Preset: r.Preset, Presets: radio.Presets(), RestartRequired: e.wiringChanged(r)}
+	d := RadioDetail{Info: e.info, Preset: r.Preset, Presets: radio.Presets(), RestartRequired: e.wiringChanged(st)}
 	d.Info.Present = !e.o.RadioAbsent
 	if Is32Bit {
 		d.AudioUnsupported, d.AudioUnsupportedReason = true, AudioUnsupported32

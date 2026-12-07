@@ -22,6 +22,8 @@ concurrency:
 permissions:
   contents: read
 
+# Two parallel jobs: "test" (checks and tests) and "build" (the debs, so they are
+# available as soon as they are built, without waiting for the slow race tests).
 jobs:
   test:
     # Own branches are covered by their push run; pull_request only for forks.
@@ -35,16 +37,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale).
+      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
       - name: Go build and module cache
         uses: actions/cache@v5
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          key: go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
           restore-keys: |
-            go-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-${{ runner.os }}-
             go-${{ runner.os }}-
       - uses: actions/setup-node@v5
         with:
@@ -55,16 +58,47 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: go vet
         run: go vet ./...
-      - name: web check and build (embedded UI)
+      - name: web check and test
         run: |
           cd web
           npm ci
           npm run check
           npm test
-      - name: Build debs (arm64, amd64, armhf; nothing is published)
-        run: make debs
       - name: go test -race
         run: go test -race ./...
+
+  build:
+    # Own branches are covered by their push run; pull_request only for forks.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history (and tags), for the package version
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      # The key changes every commit so each run saves a fresh cache and the next restores the newest (setup-go's own cache is keyed on go.sum only and goes stale). Each job has its own prefix: race and normal builds fill different build-cache entries, and two saves of one key would collide.
+      - name: Go build and module cache
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-build-${{ runner.os }}-
+            go-${{ runner.os }}-
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # "make debs" runs "npm ci" and builds the embedded web UI itself.
+      - name: Build debs (arm64, amd64, armhf; nothing is published)
+        run: make debs
       - name: Package contents
         run: |
           for f in dist/*.deb; do dpkg-deb -I "$f" | head -12; dpkg-deb -c "$f"; done

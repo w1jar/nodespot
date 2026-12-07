@@ -5,12 +5,14 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"net"
 	"runtime/debug"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
@@ -82,6 +84,10 @@ type Net struct {
 	cc   int
 	info rptcInfo
 	opts string
+
+	// log and label: where the login options are logged, and the prefix of the line.
+	log   atomic.Pointer[slog.Logger]
+	label atomic.Pointer[string]
 
 	kerchunk   bool
 	unlinkTG   uint32
@@ -507,6 +513,7 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 		return stConf, n.send(marshalRPTC(info))
 	case stConf:
 		if n.opts != "" {
+			n.logf("login options: %s", RedactOptions(n.opts))
 			return stOpts, n.send(append(n.idPkt("RPTO"), n.opts...))
 		}
 		return stReady, nil
@@ -716,6 +723,19 @@ func (n *Net) Unlink(ctx context.Context) error {
 	return err
 }
 
+// UnlinkIdle sends a group call to unlink_tg (default 4000) on slot, the same
+// call Unlink and UnlinkSlot send, a short header and terminator, and forgets nothing: the target stays as it
+// is. TGIF keeps the last link of an ID and slot across logins; this call
+// clears it. The frames are written to the socket before it returns, so a
+// logout sent next follows them on the wire. With no unlink_tg or no login it
+// sends nothing.
+func (n *Net) UnlinkIdle(_ context.Context, slot int) error {
+	if n.unlinkTG == 0 || !n.isReady() || (slot != 1 && slot != 2) {
+		return nil
+	}
+	return n.kerchunkTo(n.unlinkTG, slot, false)
+}
+
 // dropSlot forgets the target of slot (dualSlot); the other slot's target,
 // if any, becomes the current one. Without dualSlot it forgets the target.
 // It reports whether slot had a target.
@@ -757,4 +777,36 @@ func (n *Net) UnlinkSlot(_ context.Context, slot int) error {
 	return n.kerchunkTo(n.unlinkTG, slot, false)
 }
 
-var _ network.SlotUnlinker = (*Net)(nil)
+var (
+	_ network.SlotUnlinker = (*Net)(nil)
+	_ network.IdleUnlinker = (*Net)(nil)
+)
+
+// SetLogger sets the logger of the login options line (the node's logger).
+func (n *Net) SetLogger(l *slog.Logger) { n.log.Store(l) }
+
+// SetLabel sets the prefix of that line, such as the connection's mode ID.
+func (n *Net) SetLabel(s string) { n.label.Store(&s) }
+
+func (n *Net) logf(format string, a ...any) {
+	l := n.log.Load()
+	if l == nil {
+		return
+	}
+	label := n.mode
+	if p := n.label.Load(); p != nil && *p != "" {
+		label = *p
+	}
+	l.Info(label + ": " + fmt.Sprintf(format, a...))
+}
+
+// RedactOptions is the login OPTIONS string with the value of PASS hidden, for logs: "TS2=91;PASS=<redacted>".
+func RedactOptions(s string) string {
+	parts := strings.Split(s, ";")
+	for i, f := range parts {
+		if k, _, ok := strings.Cut(f, "="); ok && strings.EqualFold(strings.TrimSpace(k), "pass") {
+			parts[i] = strings.TrimSpace(k) + "=<redacted>"
+		}
+	}
+	return strings.Join(parts, ";")
+}

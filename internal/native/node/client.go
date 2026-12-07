@@ -22,9 +22,17 @@ var ErrUnavailable = errors.New("the node is not running")
 
 // RemoteError is an error the node answered a request with. Its text is
 // meant for the operator.
-type RemoteError struct{ Msg string }
+type RemoteError struct {
+	Msg  string
+	Code string // Response.Code, if any
+}
 
 func (e *RemoteError) Error() string { return e.Msg }
+
+// Is matches ErrOtherSlot for a refusal with CodeOtherSlot.
+func (e *RemoteError) Is(target error) bool {
+	return target == ErrOtherSlot && e.Code == CodeOtherSlot
+}
 
 // Client talks to the node's control socket. Each call opens its own
 // connection, so a Client is safe for concurrent use and survives a node
@@ -107,6 +115,7 @@ type reply struct {
 	ID    uint64          `json:"id"`
 	OK    bool            `json:"ok"`
 	Error string          `json:"error"`
+	Code  string          `json:"code"`
 	Data  json.RawMessage `json:"data"`
 }
 
@@ -120,7 +129,7 @@ func decodeReply(op string, line []byte, out any) error {
 		if msg == "" {
 			msg = "the node refused the request"
 		}
-		return &RemoteError{Msg: msg}
+		return &RemoteError{Msg: msg, Code: r.Code}
 	}
 	if out == nil || len(r.Data) == 0 || string(r.Data) == "null" {
 		return nil
@@ -199,6 +208,29 @@ func (c *Client) Select(ctx context.Context, name string, t *mode.Target) (Statu
 func (c *Client) SelectAnnounced(ctx context.Context, name string, t *mode.Target) (Status, error) {
 	var out Status
 	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "announce": true}, &out)
+	return out, err
+}
+
+// SelectSlot is Select on one timeslot in Split (1 or 2; 0: the mode's own,
+// else TS2). It fails with ErrOtherSlot when the mode runs on the other slot.
+func (c *Client) SelectSlot(ctx context.Context, slot int, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "slot": slot}, &out)
+	return out, err
+}
+
+// SelectSlotAnnounced is SelectSlot for a switch the node announces by voice
+// (a schedule's).
+func (c *Client) SelectSlotAnnounced(ctx context.Context, slot int, name string, t *mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpSelect, map[string]any{"mode": name, "target": t, "slot": slot, "announce": true}, &out)
+	return out, err
+}
+
+// ConnectSlot links the mode on slot (Split; 0: as Connect) to t.
+func (c *Client) ConnectSlot(ctx context.Context, slot int, t mode.Target) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpConnect, map[string]any{"target": t, "slot": slot}, &out)
 	return out, err
 }
 
@@ -380,11 +412,52 @@ func (c *Client) BMAction(ctx context.Context, action string, slot, group int) (
 	return out, err
 }
 
+// TGIFCard returns the TGIF statics card (cached on the node); refresh asks
+// TGIF again when the node's pacing allows.
+func (c *Client) TGIFCard(ctx context.Context, refresh bool) (TGIFState, error) {
+	var out TGIFState
+	err := c.Call(ctx, OpTGIFCard, map[string]any{"refresh": refresh}, &out)
+	return out, err
+}
+
+// TGIFAction changes the TGIF hotspot's statics (TGIFAddStatic or TGIFRemoveStatic).
+func (c *Client) TGIFAction(ctx context.Context, action string, slot, group int) (TGIFState, error) {
+	var out TGIFState
+	err := c.Call(ctx, OpTGIFAction, map[string]any{"action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
 // DMRStatic makes a DMR+ talkgroup static on a slot (DMRAddStatic) or removes it.
 func (c *Client) DMRStatic(ctx context.Context, action string, slot, group int) (DMRStatics, error) {
 	var out DMRStatics
 	err := c.Call(ctx, OpDMRStatic, map[string]any{"action": action, "slot": slot, "group": group}, &out)
 	return out, err
+}
+
+// DMRStaticOn is DMRStatic for the DMR+ connection id.
+func (c *Client) DMRStaticOn(ctx context.Context, id, action string, slot, group int) (DMRStatics, error) {
+	var out DMRStatics
+	err := c.Call(ctx, OpDMRStatic, map[string]any{"mode": id, "action": action, "slot": slot, "group": group}, &out)
+	return out, err
+}
+
+// AddConnection adds a DMR+ connection from a preset (name may be empty).
+func (c *Client) AddConnection(ctx context.Context, preset, name string) (mode.Connection, error) {
+	var out mode.Connection
+	err := c.Call(ctx, OpAddConnection, map[string]any{"preset": preset, "name": name}, &out)
+	return out, err
+}
+
+// RenameConnection renames a DMR+ connection.
+func (c *Client) RenameConnection(ctx context.Context, id, name string) (mode.Connection, error) {
+	var out mode.Connection
+	err := c.Call(ctx, OpRenameConn, map[string]any{"id": id, "name": name}, &out)
+	return out, err
+}
+
+// DeleteConnection stops and removes a DMR+ connection.
+func (c *Client) DeleteConnection(ctx context.Context, id string) error {
+	return c.Call(ctx, OpDeleteConn, map[string]any{"id": id}, nil)
 }
 
 // BMKey saves the BrandMeister API key, or removes it with clear.

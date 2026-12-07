@@ -265,3 +265,23 @@ func TestChecks(t *testing.T) {
 		t.Error("drop slots")
 	}
 }
+
+// The profile BrandMeister returned right after a tune: the auto-static
+// object has no slot (it counts for any slot), the dynamic one has slot 0.
+func TestNormalizeProfileLiveAutoStatic(t *testing.T) {
+	const profile = `{"autoStatic":{"talkgroup":3100,"repeaterid":316442901},"dynamicSubscriptions":[{"talkgroup":3100,"repeaterid":316442901,"slot":0,"timeout":1796534011}],"staticSubscriptions":[],"timedSubscriptions":[]}`
+	var p map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(profile), &p); err != nil {
+		t.Fatal(err)
+	}
+	got := NormalizeProfile(p, testNow)
+	if len(got) != 2 {
+		t.Fatalf("got %+v", got)
+	}
+	if a := got[0]; a.Kind != KindAutoStatic || a.Talkgroup != 3100 || a.Slot != 0 || a.ExpiresAt != nil {
+		t.Fatalf("auto-static %+v", a)
+	}
+	if d := got[1]; d.Kind != KindDynamic || d.Talkgroup != 3100 || d.Slot != 0 || d.ExpiresAt == nil || d.ExpiresAt.Unix() != 1796534011 {
+		t.Fatalf("dynamic %+v", d)
+	}
+}

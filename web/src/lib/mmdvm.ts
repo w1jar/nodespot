@@ -1,4 +1,5 @@
 // The MMDVM modem (the mmdvm radio preset): the settings form and the status card's texts. Pure functions, tested in mmdvm.test.ts.
+import { hatSplitShown } from './hatsplit.ts';
 import type { MMDVMConfig, ModemFlags, ModemInfo, RFPrepareResult, Station } from './types';
 
 export const MMDVM_PRESET = 'mmdvm';
@@ -6,6 +7,37 @@ export const MMDVM_DEFAULT_DEVICE = '/dev/serial0';
 export const MMDVM_DEFAULT_BAUD = 115200;
 export const MMDVM_BAUDS = [38400, 57600, 115200, 230400, 460800];
 export const MMDVM_DEFAULT_COLOR_CODE = 1;
+
+/** The Timeslots choice of a DMR hat (Settings > Radio > Interface): Simplex and Duplex are the saved `duplex` flag, Split is Duplex plus the saved `split` flag. */
+export type TimeslotMode = 'simplex' | 'duplex' | 'split';
+export const TIMESLOT_CHOICES: readonly { value: TimeslotMode; label: string }[] = [{ value: 'simplex', label: 'Simplex' }, { value: 'duplex', label: 'Duplex' }, { value: 'split', label: 'Split' }];
+export const TIMESLOTS_HELP: Record<TimeslotMode, string> = {
+  simplex: 'One timeslot (slot 2), any band.',
+  duplex: 'Both slots, one mode. Needs a duplex hat.',
+  split: 'A different mode on each slot. Each network sees a simplex hotspot.',
+};
+export const TIMESLOTS_SIMPLEX_ONLY = 'This hat has one radio chip: simplex only.';
+/** The Timeslots choice the form holds. */
+export const timeslotMode = (f: { duplex: boolean; split: boolean }): TimeslotMode => (!f.duplex ? 'simplex' : f.split ? 'split' : 'duplex');
+/** Sets the choice on the form (Simplex: duplex off, Duplex: on, Split: on and split). */
+export function setTimeslotMode<F extends { duplex: boolean; split: boolean }>(f: F, m: TimeslotMode): F {
+  f.duplex = m !== 'simplex'; f.split = m === 'split';
+  return f;
+}
+/** The control shows only for a DMR hat: the setting means nothing for the other hat modes (the saved value is kept). */
+export const timeslotsShown = (f: { hatMode: string }): boolean => f.hatMode === 'dmr';
+/** The board is known to be simplex: the modem answered and its board says it has one radio chip. */
+export const simplexBoard = (m: Pick<ModemInfo, 'connected' | 'board' | 'duplexCapable'> | null | undefined): boolean => !!m && m.connected && !!m.board && !m.duplexCapable;
+/** The form's duplex flag: a saved value wins; unset is Simplex on a board known to be simplex, else Duplex (the node's default). */
+export const defaultDuplex = (saved: boolean | undefined, m: Pick<ModemInfo, 'connected' | 'board' | 'duplexCapable'> | null | undefined): boolean => saved ?? !simplexBoard(m);
+/** A choice is disabled on a simplex board, unless it is the current one (so it can be seen and changed). */
+export const timeslotDisabled = (m: Pick<ModemInfo, 'connected' | 'board' | 'duplexCapable'> | null | undefined, f: { duplex: boolean; split: boolean }, choice: TimeslotMode): boolean =>
+  simplexBoard(m) && choice !== 'simplex' && timeslotMode(f) !== choice;
+export const TIMESLOTS_CONFIRM_TITLE = 'Switch timeslots?';
+export const TIMESLOTS_CONFIRM = 'Switching disconnects every mode.';
+/** Saving changes the Timeslots choice: the node disconnects every mode, so the form asks first. */
+export const timeslotsChanged = (form: { split: boolean; duplex: boolean; hatMode: string }, saved: MMDVMConfig | undefined): boolean =>
+  (form.split && hatSplitShown(form)) !== (!!saved?.split && (saved?.duplex ?? true) && (saved?.hatMode || 'dmr') === 'dmr');
 
 /** The radio volume choices in dB: 0 sends network calls to the radio as received; the node accepts -24 to 0. */
 export const MMDVM_VOICE_LEVELS = [0, -3, -6, -9, -12, -18, -24];
@@ -54,8 +86,10 @@ type Num = number | '' | null | undefined;
 /** The settings form: frequencies in MHz (the node keeps Hz). */
 export interface MMDVMForm {
   device: string; baud: number; duplex: boolean;
+  /** Timeslots on a duplex DMR hat: false is Duplex (one mode on both slots), true is Split (a mode on each). Shown with `duplex` as one choice (timeslotMode). */
+  split: boolean;
   rxMHz: Num; txMHz: Num; rxOffsetHz: Num; txOffsetHz: Num;
-  rfPower: Num; colorCode: Num; allowTx: boolean; resetGpio: Num;
+  rfPower: Num; colorCode: Num; resetGpio: Num;
   hatMode: string; experimental: boolean; p25Nac: Num; nxdnRan: Num;
   /** DMR receive level in dB, -24 to 0. */
   voiceLevelDb: number;
@@ -85,13 +119,13 @@ export const validAirMs = (ms: number, max: number): boolean => Number.isInteger
 
 const blank = (v: Num): v is '' | null | undefined => v === '' || v === null || v === undefined || Number.isNaN(v);
 
-/** The form for saved settings (unset values show the defaults or stay empty). */
-export function mmdvmForm(c: MMDVMConfig | undefined): MMDVMForm {
+/** The form for saved settings (unset values show the defaults or stay empty). `modem` is what the node reports about the board, when known. */
+export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'connected' | 'board' | 'duplexCapable'> | null): MMDVMForm {
   const mhz = (hz?: number) => (hz ? +(hz / 1e6).toFixed(6) : '');
   return {
-    device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: c?.duplex ?? true,
+    device: c?.device ?? '', baud: c?.baud || MMDVM_DEFAULT_BAUD, duplex: defaultDuplex(c?.duplex, modem), split: !!c?.split,
     rxMHz: mhz(c?.rxFreqHz), txMHz: mhz(c?.txFreqHz), rxOffsetHz: c?.rxOffsetHz ?? '', txOffsetHz: c?.txOffsetHz ?? '',
-    rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', allowTx: !!c?.allowTx, resetGpio: c?.resetGpio ?? '',
+    rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
     callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT,
@@ -160,13 +194,13 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (dev && dev !== MMDVM_DEFAULT_DEVICE) c.device = dev;
   if (+f.baud && +f.baud !== MMDVM_DEFAULT_BAUD) c.baud = +f.baud;
   if (!f.duplex) c.duplex = false;
+  if (f.split && hatSplitShown(f)) c.split = true; // Split needs a duplex DMR hat; left out otherwise
   if (!blank(f.rxMHz) && +f.rxMHz) c.rxFreqHz = Math.round(+f.rxMHz * 1e6);
   if (!blank(f.txMHz) && +f.txMHz) c.txFreqHz = Math.round(+f.txMHz * 1e6);
   if (!blank(f.rxOffsetHz) && +f.rxOffsetHz) c.rxOffsetHz = +f.rxOffsetHz;
   if (!blank(f.txOffsetHz) && +f.txOffsetHz) c.txOffsetHz = +f.txOffsetHz;
   if (!blank(f.rfPower)) c.rfPower = +f.rfPower;
   if (!blank(f.colorCode) && +f.colorCode !== MMDVM_DEFAULT_COLOR_CODE) c.colorCode = +f.colorCode;
-  if (f.allowTx) c.allowTx = true;
   if (!blank(f.resetGpio)) c.resetGpio = +f.resetGpio;
   // The hat mode and the experimental setting are kept as saved: only a tested mode (or one the saved settings already allow) is written.
   if (f.hatMode !== 'dmr' && hatSelectable(f.hatMode, f.experimental)) c.hatMode = f.hatMode;

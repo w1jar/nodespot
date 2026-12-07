@@ -37,11 +37,11 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
 		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: -38,
-		CallGapMs: 300, RadioDelayMs: 500}
+		CallGapMs: 300, RadioDelayMs: 500, TXOff: TXOffNoFreq}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
 	}
-	if got := (&MMDVMConfig{}).Resolved(); !got.Equal(want) || got.AllowTX {
+	if got := (&MMDVMConfig{}).Resolved(); !got.Equal(want) || got.TXHold {
 		t.Errorf("empty: %+v", got)
 	}
 	if got := (&MMDVMConfig{LevelerTargetDb: ip(-33)}).Resolved(); got.LevelerTargetDb != -33 {
@@ -55,9 +55,9 @@ func TestMMDVMConfigDefaults(t *testing.T) {
 	}
 	off := false
 	got := (&MMDVMConfig{Device: "/dev/ttyAMA0", Baud: 460800, Duplex: &off, ColorCode: ip(0), RFPower: ip(50),
-		ResetGPIO: ip(12), AllowTX: true}).Resolved()
+		ResetGPIO: ip(12), TXHold: true}).Resolved()
 	if got.Device != "/dev/ttyAMA0" || got.Baud != 460800 || got.Duplex || got.ColorCode != 0 ||
-		got.RFPower != 50 || got.ResetGPIO == nil || *got.ResetGPIO != 12 || !got.AllowTX {
+		got.RFPower != 50 || got.ResetGPIO == nil || *got.ResetGPIO != 12 || !got.TXHold {
 		t.Errorf("set: %+v", got)
 	}
 	a, b := got, got
@@ -182,6 +182,67 @@ func TestMMDVMConfigLoads(t *testing.T) {
 	}
 }
 
+// A node.json or backup from before the Allow transmit switch was removed still loads, whatever
+// allowTx said: the key is ignored, not written again, and the hat transmits when it is set up.
+func TestMMDVMOldAllowTxLoads(t *testing.T) {
+	for _, v := range []string{"false", "true"} {
+		var m MMDVMConfig
+		if err := json.Unmarshal([]byte(`{"rxFreqHz":441000000,"allowTx":`+v+`}`), &m); err != nil {
+			t.Fatalf("allowTx %s: %v", v, err)
+		}
+		if b, _ := json.Marshal(m); strings.Contains(string(b), "allowTx") {
+			t.Errorf("written again: %s", b)
+		}
+		if got := m.ResolvedFor(Station{Callsign: "N0CALL", DMRID: 1234567}); !got.Transmits() {
+			t.Errorf("allowTx %s: does not transmit: %q", v, got.TXOff)
+		}
+	}
+}
+
+// Each condition turns transmit off with its own reason, and the hold clears with a save that does not carry it.
+func TestMMDVMTXOff(t *testing.T) {
+	st := Station{Callsign: "N0CALL", DMRID: 1234567}
+	zero := 0
+	for _, tc := range []struct {
+		name string
+		m    MMDVMConfig
+		st   Station
+		want string
+	}{
+		{"set up", MMDVMConfig{RXFreqHz: 441000000}, st, ""},
+		{"no frequency", MMDVMConfig{}, st, TXOffNoFreq},
+		{"bad frequency", MMDVMConfig{RXFreqHz: 146520000}, st, TXOffNoFreq}, // duplex takes UHF only
+		{"no callsign", MMDVMConfig{RXFreqHz: 441000000}, Station{DMRID: 1234567}, TXOffCallsign},
+		{"no DMR ID", MMDVMConfig{RXFreqHz: 441000000}, Station{Callsign: "N0CALL"}, TXOffDMRID},
+		{"hold", MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, st, TXOffHold},
+		{"power 0", MMDVMConfig{RXFreqHz: 441000000, RFPower: &zero}, st, TXOffPower0},
+		{"hat mode", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatP25, ExperimentalModes: true}, st, TXOffHatMode},
+	} {
+		if got := tc.m.ResolvedFor(tc.st).TXOff; got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// The modem card says why the hat is not transmitting, and a Save from the
+// Channel card (a station without txHold) clears the hold and asks for a restart to transmit.
+func TestMMDVMTXHoldClearedBySave(t *testing.T) {
+	m := &testModem{st: radio.ModemStatus{Open: true, DuplexCapable: true, Duplex: true}}
+	e := mmdvmEngineWith(t, m, nil, &MMDVMConfig{RXFreqHz: 441000000, TXHold: true})
+	mi := e.ModemInfo()
+	if mi.Transmit || !mi.TXHold || mi.TXOff != TXOffHold || !strings.Contains(strings.Join(mi.Notes, "|"), TXHoldNote) {
+		t.Errorf("held: %+v", mi)
+	}
+	st := e.Config().Station
+	st.Radio.MMDVM = &MMDVMConfig{RXFreqHz: 441000000} // what the web form sends: no txHold
+	if err := e.SaveStation(st); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.Config().Station.Radio.MMDVM; got.TXHold {
+		t.Errorf("hold kept: %+v", got)
+	}
+}
+
 func mmdvmEngine(t *testing.T, m Modem, changed func()) *Engine {
 	t.Helper()
 	return mmdvmEngineWith(t, m, changed, nil)
@@ -191,10 +252,11 @@ func mmdvmEngineWith(t *testing.T, m Modem, changed func(), mm *MMDVMConfig) *En
 	t.Helper()
 	cfg := quietConfig()
 	cfg.Modes = nil
+	cfg.Station.DMRID = 1234567
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mm}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: m, ModemConfig: cfg.Station.Radio.MMDVM.Resolved(), RadioChanged: changed, Now: time.Now,
+		Modem: m, ModemConfig: cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station), RadioChanged: changed, Now: time.Now,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return modetest.New(n), nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -272,7 +334,7 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 		}, false},
 		{"device", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{Device: "/dev/ttyAMA0"} }, true},
 		{"color code", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{ColorCode: ip(2)} }, true},
-		{"allow transmit", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{AllowTX: true} }, true},
+		{"restore hold", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{TXHold: true} }, true},
 		{"preset", func(r *RadioConfig) { r.Preset = "none" }, true},
 		// The DMR receive level is applied live: no restart.
 		{"voice level", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{VoiceLevelDb: ip(-12)} }, false},
@@ -305,18 +367,19 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 	}
 }
 
-// Transmit shows in the modem info only with a receive frequency and Allow
-// transmit on; the notes say which mode the hat is in.
+// Transmit shows in the modem info only with a receive frequency, the callsign and DMR ID set,
+// RF power above 0 and no restore hold; the notes say which mode the hat is in and why not.
 func TestModemInfoTransmit(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		m    MMDVMConfig
 		want bool
 	}{
-		{"off", MMDVMConfig{RXFreqHz: 441000000}, false},
-		{"on", MMDVMConfig{RXFreqHz: 441000000, AllowTX: true}, true},
-		{"on, no frequency", MMDVMConfig{AllowTX: true}, false},
-		{"hat mode, transmit inhibited", MMDVMConfig{RXFreqHz: 441000000, AllowTX: true, HatMode: HatYSF, ExperimentalModes: true, Duplex: bp(false)}, false},
+		{"on", MMDVMConfig{RXFreqHz: 441000000}, true},
+		{"restore hold", MMDVMConfig{RXFreqHz: 441000000, TXHold: true}, false},
+		{"RF power 0", MMDVMConfig{RXFreqHz: 441000000, RFPower: ip(0)}, false},
+		{"no frequency", MMDVMConfig{}, false},
+		{"hat mode, transmit inhibited", MMDVMConfig{RXFreqHz: 441000000, HatMode: HatYSF, ExperimentalModes: true, Duplex: bp(false)}, false},
 	} {
 		m := &testModem{st: radio.ModemStatus{Open: true, DuplexCapable: true, Duplex: true}}
 		mi := mmdvmEngineWith(t, m, nil, &tc.m).ModemInfo()

@@ -17,6 +17,7 @@ import (
 // duplex hat every static is on TS2.
 func TestDMRStatic(t *testing.T) {
 	cfg := quietConfig()
+	cfg.Connections = []mode.Connection{{ID: mode.DMR, Name: "DMR+"}}
 	cfg.Modes[mode.DMR] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "address": "master.example.net", "options": "options=TS1_1=11"}}
 	var mu sync.Mutex
 	var built []mode.Settings

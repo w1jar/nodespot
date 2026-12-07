@@ -4,33 +4,37 @@
 // while the mode is logged in.
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
-import { effectiveSlot, hasSlots, targetText } from './modes.ts';
-import type { BMState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+import { effectiveSlot, hasSlots, isDMRPlus, targetText } from './modes.ts';
+import type { BMState, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
-export interface StaticEntry { slot: number; tg: number; kind: 'static' | 'auto' }
+export interface StaticEntry { slot: number; tg: number; kind: 'static' }
 
-/** BrandMeister over Homebrew and DMR+ keep statics; no other mode does. */
-export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined): boolean =>
-  info?.name === 'dmr' || (info?.name === 'bm' && info.connection === 'homebrew');
+/** What the TGIF branch needs of its state. */
+export type TGIFLike = Pick<TGIFState, 'tokenSet' | 'known' | 'statics'>;
 
-/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded. */
-export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): boolean =>
-  info?.name === 'dmr' || (hasStatics(info) && !!bm);
+/** BrandMeister over Homebrew and DMR+ keep statics; TGIF does when a TGIF API token is set; no other mode does. */
+export const hasStatics = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, tgif?: Pick<TGIFState, 'tokenSet'> | null): boolean =>
+  isDMRPlus(info?.name) || (info?.name === 'bm' && info.connection === 'homebrew') || (info?.name === 'tgif' && !!tgif?.tokenSet);
 
-/** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (static and auto-static). */
-export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined): StaticEntry[] {
-  if (info?.name === 'dmr') return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
+/** Are the statics known? DMR+ has them in the mode list; BrandMeister's come from /api/bm, so not before that is loaded; TGIF's after its login read. */
+export const staticsKnown = (info: Pick<ModeInfo, 'name' | 'connection'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): boolean =>
+  isDMRPlus(info?.name) || (info?.name === 'tgif' ? !!tgif?.tokenSet && !!tgif.known : hasStatics(info) && !!bm);
+
+/** The statics of the mode: DMR+ from the mode list, BrandMeister from its profile (real statics only; an auto-static entry is just BrandMeister's last-used talkgroup, shown like any linked talkgroup), TGIF from its static talkgroups API. */
+export function modeStatics(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, tgif?: TGIFLike | null): StaticEntry[] {
+  if (info && isDMRPlus(info.name)) return (info.statics ?? []).map((s) => ({ slot: dmrSlot(dmrDuplex(info), s.slot), tg: s.group, kind: 'static' as const }));
+  if (info?.name === 'tgif') return tgif?.tokenSet && tgif.known ? (tgif.statics ?? []).map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const })) : [];
   if (hasStatics(info) && bm) {
-    return (bm.subscriptions ?? []).filter((s) => s.kind === 'static' || s.kind === 'autostatic').map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: s.kind === 'static' ? 'static' as const : 'auto' as const }));
+    return (bm.subscriptions ?? []).filter((s) => s.kind === 'static').map((s) => ({ slot: s.slot, tg: s.talkgroup, kind: 'static' as const }));
   }
   return [];
 }
 
 /** The rows show a slot (TS1/TS2) when the mode runs on both slots, or DMR+ keeps each static on its own slot. */
-export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDuplex'> | undefined): boolean => hasSlots(info) || (info?.name === 'dmr' && dmrDuplex(info));
+export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDuplex'> | undefined): boolean => hasSlots(info) || (isDMRPlus(info?.name) && dmrDuplex(info));
 
-export type RowKind = 'static' | 'auto' | 'dynamic';
+export type RowKind = 'static' | 'dynamic';
 /** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */
 export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; draft?: boolean; name?: string }
 
@@ -52,7 +56,7 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
   for (const s of sorted) {
     const slot = show(s.slot), key = `${slot}:${s.tg}`;
     const had = rows.get(key);
-    if (had) { if (s.kind === 'static' && had.kind === 'auto') had.kind = 'static'; continue; }
+    if (had) continue;
     rows.set(key, { key, slot, apiSlot: s.slot, target: String(s.tg), tg: s.tg, kind: s.kind });
   }
   const statRows = [...rows.values()];
@@ -97,11 +101,13 @@ export function emptyListText(label: string | undefined, withLock: boolean): str
   return `No ${noun} yet. Type one above, then star${withLock ? ' or lock' : ''} it.`;
 }
 
-/** The badge of a row. Modes with statics: Static, Auto-static, or Dynamic (with the countdown of the linked BrandMeister row). Others: only the linked row has one. */
-export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; detail?: string; state?: ModeState }): string {
+/** TGIF keeps the last linked talkgroup of a slot until it is changed or unlinked (4000), with no timeout, so it is "Linked", not "Dynamic". */
+export const TGIF_LINKED = 'Linked';
+
+/** The badge of a row. Modes with statics: Static, or Dynamic (Linked on TGIF; none on BrandMeister, whose talkgroup shows plain). Others: only the linked row has one. */
+export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; bm: boolean; tgif?: boolean; detail?: string; state?: ModeState }): string {
   if (kind === 'static') return 'Static';
-  if (kind === 'auto') return 'Auto-static';
-  if (o.statics) return o.linked && o.bm ? keepText(o.detail, false) : 'Dynamic';
+  if (o.statics) return o.bm ? '' : o.tgif ? TGIF_LINKED : 'Dynamic';
   return o.linked ? (o.state === 'connecting' ? 'Connecting' : 'Connected') : '';
 }
 
@@ -110,8 +116,22 @@ export function lockLabel(slotted: boolean, slot: number, tg: number, isStatic: 
   const at = slotted ? ` ${isStatic ? 'from' : 'on'} TS${slot}` : '';
   return isStatic ? `Remove static TG ${tg}${at}` : `Make TG ${tg} static${at}`;
 }
-export const AUTO_STATIC_TIP = 'Auto-static comes from your BrandMeister profile; change it in SelfCare';
 export const DMR_LOCK_TIP = 'DMR+ logs in again, so the link drops briefly';
+export const TGIF_NO_TOKEN = 'Set a TGIF API token in the TGIF settings to change static talkgroups.';
+export const TGIF_NOT_LOGGED_IN = 'TGIF must be logged in to change static talkgroups.';
+/** TGIF refuses these as statics (they are service talkgroups). */
+export const TGIF_PROTECTED = [9, 777, 4000, 9990, 31000];
+/** Why a TGIF talkgroup cannot be made static on a slot, or ''. */
+export function tgifLockOff(t: Pick<TGIFState, 'tokenSet' | 'loggedIn' | 'supportsTs1' | 'supportsTs2' | 'known'> | null | undefined, slot: number, tg: number, isStatic: boolean): string {
+  if (!t?.tokenSet) return TGIF_NO_TOKEN;
+  if (!t.loggedIn) return TGIF_NOT_LOGGED_IN;
+  if (isStatic) return '';
+  if (TGIF_PROTECTED.includes(tg)) return `TG ${tg} cannot be a static talkgroup on TGIF.`;
+  if (tg > 16777215) return `TG ${tg} is not a valid talkgroup.`;
+  if (slot === 1 && !t.supportsTs1) return 'This hotspot has no TS1 on TGIF.';
+  if (slot === 2 && !t.supportsTs2) return 'This hotspot has no TS2 on TGIF.';
+  return '';
+}
 export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups.';
 
 // ---- The compact slot line.
@@ -136,6 +156,8 @@ export interface SlotLineIn {
   /** The last talkgroup of the slot. */
   last?: Target;
   state: ModeState | undefined;
+  /** TGIF: a tuned talkgroup that is not static reads "Linked" (TGIF never drops it), not "Dynamic". */
+  tgif?: boolean;
 }
 export interface SlotLine {
   text: string;
@@ -145,7 +167,7 @@ export interface SlotLine {
   tunedStatic: boolean;
   /** "Listening": the slot has statics and nothing tuned. */
   listening: boolean;
-  /** The Disconnect button's label: only a tuned dynamic talkgroup can be disconnected (a static is removed with its lock). */
+  /** The Disconnect button's label: a tuned dynamic talkgroup can be disconnected (a static is removed with its lock). */
   disconnect?: string;
   /** The last target to offer Reconnect for: it was dynamic (not a static) and nothing is tuned. */
   reconnect?: Target;
@@ -161,20 +183,46 @@ export function slotLine(i: SlotLineIn): SlotLine {
     const tunedStatic = !!group && i.statics.includes(group);
     const name = group ? `TG ${group}` : targetText(i.tuned);
     const others = staticsText(i.statics.filter((t) => t !== group));
-    const text = `${lead}${name} ${tunedStatic ? 'Static' : 'Dynamic'}${others ? ` · ${others}` : ''}`;
-    return { text, kind: 'tuned', tunedStatic, listening: false, ...(tunedStatic ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
+    const text = `${lead}${name} ${tunedStatic ? 'Static' : i.tgif ? TGIF_LINKED : 'Dynamic'}${others ? ` · ${others}` : ''}`;
+    return { text, kind: 'tuned', tunedStatic, listening: false, ...(group && i.statics.includes(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
   }
   if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
   return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
 }
 
+/** The pieces of a slot card's target line. `head` is "TG 91" (or the target id), `name` the favorite or network name, `badge` the state ("Dynamic · 14 min"), `others` the other statics. */
+export interface TargetParts { head: string; name: string; badge: string; others: string }
+
+/** The compact badge of a keepText value: "Dynamic, may have dropped" is "Dynamic · may have dropped". */
+export function compactBadge(keep: string): string {
+  return keep.replace(/^Dynamic, /, 'Dynamic · ');
+}
+
+/**
+ * What a tuned slot says on its card, split into parts. `name` is the label of a matching favorite, else the name the target carries (never the id itself).
+ * With a slot line of kind "tuned" the head is "TG 91", the badge is Static, or Dynamic (none with `bm`: BrandMeister's talkgroup shows plain), and the other statics follow in `others`;
+ * without one (other modes) the head is the target id and there is no badge. An incoming link keeps its whole text as the head.
+ */
+export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?: string; bm?: boolean; label?: string }): TargetParts {
+  if (!t) return { head: '', name: '', badge: '', others: '' };
+  if (t.incoming) return { head: targetText(t), name: '', badge: '', others: '' };
+  const own = t.name && t.name !== t.id ? t.name : '';
+  const label = o.label && o.label !== t.id ? o.label : '';
+  const g = rowGroup(t), ln = o.line;
+  if (ln?.kind === 'tuned' && g) {
+    const badge = ln.tunedStatic ? 'Static' : o.bm ? '' : compactBadge(keepText(o.detail, false));
+    return { head: `TG ${g}`, name: label || own, badge, others: ln.text.split(' · ').slice(1).join(' · ') };
+  }
+  return { head: t.id, name: label || own, badge: '', others: '' };
+}
+
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static or auto-static row). */
+/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static row). */
 export type RowAction = 'connect' | 'disconnect' | 'none';
 
 export function rowAction(o: { kind: RowKind; linked: boolean }): RowAction {
-  if (o.kind !== 'dynamic') return 'none';
+  if (o.kind === 'static') return 'none';
   return o.linked ? 'disconnect' : 'connect';
 }
 
@@ -203,7 +251,7 @@ export function linkedRows<T extends { id: string; slot?: number }>(rows: readon
 export function canReconnect(last: Target | undefined, statics: readonly StaticEntry[], slot = 0): boolean {
   if (!last) return false;
   const g = rowGroup(last);
-  return !(g && statics.some((s) => s.tg === g && (!slot || s.slot === slot)));
+  return !(g && statics.some((s) => s.kind === 'static' && s.tg === g && (!slot || s.slot === slot)));
 }
 
 /** The rows of a mode that shows slots, split into the TS1 table and the TS2 table (row order kept; a row with no slot 1 goes to TS2, the default slot). */

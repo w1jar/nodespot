@@ -25,6 +25,9 @@ func TestRedact(t *testing.T) {
 		{"callsign own kept", "node of W1ABC linked to N0CALL", "node of W1ABC linked to <call>"},
 		{"callsign suffix", "W1XYZ-R/P", "<call>-R/P"},
 		{"node numbers kept", "node 1999 -> 2000 ASL3 DEB12", "node 1999 -> 2000 ASL3 DEB12"},
+		{"PASS option", "RPTO options TS1=91;PASS=example1;TIMER=30;", "RPTO options TS1=91;PASS=<redacted>;TIMER=30;"},
+		{"PASS option last", "options=TS2=9;pass=example1", "options=TS2=9;pass=<redacted>"},
+		{"bypass kept", "bypass=on", "bypass=on"},
 		{"secret kv", "secret = abc123", "secret = <redacted>"},
 		{"secret colon", "Secret: abc123", "Secret: <redacted>"},
 		{"password quoted", `password="my pass"`, `password=<redacted>`},
@@ -86,6 +89,7 @@ func TestRedactConfigLine(t *testing.T) {
 		"[ami]":                           "[ami]",
 		"username = auto":                 "username = auto",
 		"api_token = zzz":                 "api_token = <redacted>",
+		"tgif_token = zzz":                "tgif_token = <redacted>",
 		"url = https://u:p@example.org/x": "url = https://u:p@example.org/x", // masked later by Redact
 	}
 	for in, want := range cases {

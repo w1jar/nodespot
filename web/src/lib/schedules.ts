@@ -75,7 +75,12 @@ export const evLabel = (e: Pick<ScheduleEvent, 'action' | 'mode' | 'target'>) =>
   [e.action === 'connect' ? 'Connect' : 'Disconnect', modeTitle(e.mode), e.target].filter(Boolean).join(' ');
 
 /** " · TS1" for a schedule with a slot (1 or 2), else "". */
-export const schedSlot = (s: Pick<Schedule, 'slot'>): string => (s.slot === 1 || s.slot === 2 ? ` · TS${s.slot}` : '');
+export const schedSlot = (s: Pick<Schedule, 'slot'>, split = false): string => (s.slot === 1 || s.slot === 2 ? ` · TS${s.slot}` : split ? ' · TS2' : '');
+
+/** In Split a schedule's slot is the radio slot: TS1 or TS2, and a stored 0 (none) is TS2. */
+export const splitSlot = (slot: number | undefined): 1 | 2 => (slot === 1 ? 1 : 2);
+/** The label of the slot field: "Timeslot" in Split (no "optional": it always has a value), else the Duplex wording. */
+export const slotFieldLabel = (split: boolean): string => (split ? 'Timeslot' : 'Timeslot (optional)');
 
 /** Color class for the last result. */
 export function resultClass(r: string): string {
@@ -142,12 +147,12 @@ function pairOverlap(a: Sched, b: Sched): boolean {
   return onDates(a, n).some((y) => overlaps(x, y));
 }
 
-/** The schedules in `others` that `s` conflicts with: both connects, both enabled, overlapping spans. The node has one radio and one active mode, so the mode does not matter. `selfId` is skipped. Two schedules of one mode in `slotModes` (modes that hold a talkgroup per slot) on different slots (1 and 2) do not conflict. */
-export function findConflicts(s: ScheduleInput, others: Schedule[], selfId?: number, slotModes: string[] = []): Schedule[] {
+/** The schedules in `others` that `s` conflicts with: both connects, both enabled, overlapping spans. The node has one radio and one active mode, so the mode does not matter. `selfId` is skipped. In Split (`split`) windows on different radio slots do not conflict unless they are the same mode, which cannot run on both slots (slot 0 is TS2). Two schedules of one mode in `slotModes` (modes that hold a talkgroup per slot) on different slots (1 and 2) do not conflict. */
+export function findConflicts(s: ScheduleInput, others: Schedule[], selfId?: number, slotModes: string[] = [], split = false): Schedule[] {
   if (s.action !== 'connect' || !s.enabled) return [];
   if (s.date ? !/^\d{4}-\d\d-\d\d$/.test(s.date) || Number.isNaN(Date.parse(s.date)) : s.days.length === 0) return [];
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s.start) || (s.end && !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.end)) || s.end === s.start) return [];
-  return others.filter((o) => o.id !== selfId && o.action === 'connect' && o.enabled && !(o.mode === s.mode && slotModes.includes(s.mode) && !!s.slot && !!o.slot && s.slot !== o.slot) && pairOverlap(s, o));
+  return others.filter((o) => o.id !== selfId && o.action === 'connect' && o.enabled && !(split && splitSlot(s.slot) !== splitSlot(o.slot) && s.mode !== o.mode) && !(o.mode === s.mode && slotModes.includes(s.mode) && !!s.slot && !!o.slot && s.slot !== o.slot) && pairOverlap(s, o));
 }
 
 /** `overlaps "Tuesday net" (Tue 19:00–20:30)` (same text as the server's). */

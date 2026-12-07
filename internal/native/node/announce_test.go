@@ -87,7 +87,7 @@ func announceEngine(t *testing.T, set func(*Config)) (*Engine, *annRF) {
 	rfl := &annRF{}
 	rfl.slots = []int{1, 2}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: rfl, Now: time.Now,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: rfl, Now: time.Now,
 		AMBE: annAMBE, Log: annLog,
 		Build: func(n string, env mode.Env, _ mode.Settings) (mode.Mode, error) {
 			if n == "nosuchmode" {

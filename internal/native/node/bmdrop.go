@@ -15,8 +15,11 @@ import (
 // elsewhere or disconnects, on BrandMeister over Homebrew with an API key.
 // It is the card's "Drop dynamics" (BMAction), done silently through the
 // API: a TG 4000 kerchunk would also work, but BrandMeister answers it with
-// a spoken "not linked". Without a key, over Rewind, or when nothing is
-// linked, nothing of this happens and a tune or disconnect works as before.
+// a spoken "not linked". The same API drop clears an idle slot at login
+// (bmDropNetSlot). Without a key the mode sends a call to TG 4000 on
+// stop and at login instead (internal/native/mode/dv), and nothing of this
+// happens; over Rewind, or when nothing is linked, a tune or disconnect works
+// as before. Static talkgroups are not touched by the API drop or by 4000.
 
 // bmDropTimeout bounds the API call of a drop; a tune does not wait longer.
 const bmDropTimeout = 10 * time.Second
@@ -59,11 +62,17 @@ func (e *Engine) bmGroupFor(in *instance, pick func(mode.Status) *mode.Target) (
 		return
 	}
 	e.mu.Lock()
-	active := e.active == in
+	active := e.isHostLocked(in)
 	e.mu.Unlock()
 	if !active {
 		return
 	}
+	return e.bmGroupStatus(in, pick)
+}
+
+// bmGroupStatus is bmGroupFor for a mode that is still running but may
+// already be off its slot (one that is being stopped).
+func (e *Engine) bmGroupStatus(in *instance, pick func(mode.Status) *mode.Target) (t bmTarget, cur mode.Target, slot int, ok bool) {
 	st := in.m.Status()
 	tg := pick(st)
 	if st.State != mode.StateConnected || tg == nil {
@@ -155,4 +164,102 @@ func (e *Engine) bmQuietDisconnect(ctx context.Context, in *instance) (bool, err
 		return false, nil
 	}
 	return true, err
+}
+
+// quietDropBM drops the BrandMeister dynamics of every selected mode through
+// the API, quietly (see bmQuietDisconnect), before a Duplex/Split switch
+// stops them. Best effort: it does nothing without an API key. Called with
+// opMu.
+func (e *Engine) quietDropBM() {
+	e.mu.Lock()
+	hosts := []*instance{e.active, e.active1}
+	e.mu.Unlock()
+	for _, in := range hosts {
+		if in == nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), bmDropTimeout)
+		if _, err := e.bmQuietDisconnect(ctx, in); err != nil {
+			e.log.Warn("BrandMeister: quiet disconnect before the Split switch failed", "err", err)
+		}
+		cancel()
+	}
+}
+
+// bmDropNetSlot is Env.BMDropDynamics: the BrandMeister mode's login drops
+// the dynamics of an idle network slot (1 or 2) through the API. Quiet and
+// best effort; false without a key or on failure. A simplex hat has one
+// BrandMeister slot whatever the network slot.
+func (e *Engine) bmDropNetSlot(ctx context.Context, slot int) bool {
+	t, err := e.bmTarget()
+	if err != nil || t.key == "" {
+		return false
+	}
+	if !t.duplex {
+		slot = bmapi.SimplexSlot
+	} else if slot != 1 && slot != 2 {
+		return false
+	}
+	return e.bmDrop(ctx, t, slot)
+}
+
+// bmStopDropTimeout bounds the drop of a clean shutdown, which must not wait
+// long for BrandMeister.
+const bmStopDropTimeout = 3 * time.Second
+
+// bmDropOnStop drops the dynamic talkgroups BrandMeister still holds for in
+// through the API, when in is the BrandMeister mode, running and linked, on
+// the Homebrew connection with an API key: stopping the mode only logs out,
+// and the master keeps the dynamics (the card would show them linked while
+// nothing is). It drops each linked slot of a mode with a talkgroup per slot,
+// else the one linked slot. Quiet: nothing is sent over the air, and a
+// failure is only logged. Called with opMu before the mode is stopped. A
+// Timeslots switch drops through quietDropBM first, which forgets the target,
+// so nothing is dropped twice.
+func (e *Engine) bmDropOnStop(ctx context.Context, in *instance) {
+	if in == nil || in.name != mode.BM || !in.running {
+		return
+	}
+	type drop struct {
+		t    bmTarget
+		slot int
+	}
+	var drops []drop
+	add := func(t bmTarget, slot int) {
+		if t.key == "" {
+			return
+		}
+		for _, d := range drops {
+			if d.slot == slot {
+				return
+			}
+		}
+		drops = append(drops, drop{t, slot})
+	}
+	if _, per := perSlot(in); per {
+		for _, tg := range tunedSlots(in.m.Status()) {
+			slot := tg.Slot
+			if t, _, bslot, ok := e.bmGroupStatus(in, func(st mode.Status) *mode.Target { return slotTarget(st, slot) }); ok {
+				add(t, bslot)
+			}
+		}
+	} else if t, _, bslot, ok := e.bmGroupStatus(in, func(st mode.Status) *mode.Target { return st.Target }); ok {
+		add(t, bslot)
+	}
+	for _, d := range drops {
+		dctx, cancel := context.WithTimeout(ctx, bmStopDropTimeout)
+		e.bmDrop(dctx, d.t, d.slot)
+		cancel()
+	}
+}
+
+// bmDropHostsOnStop is bmDropOnStop for the modes on both slots, for a clean
+// shutdown. Called with opMu.
+func (e *Engine) bmDropHostsOnStop() {
+	e.mu.Lock()
+	hosts := []*instance{e.active, e.active1}
+	e.mu.Unlock()
+	for _, in := range hosts {
+		e.bmDropOnStop(context.Background(), in)
+	}
 }

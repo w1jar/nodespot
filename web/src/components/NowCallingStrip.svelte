@@ -14,7 +14,7 @@
     /** Talking, two calls at once (one per slot): both are shown side by side (stacked on a narrow screen) instead of source, main and secs. */
     calls?: Line[];
     /** A per-slot mode: two fixed halves, TS1 then TS2 (stacked rows on a narrow screen), whatever is talking; a half with no call is null. Mode and the other props are ignored. */
-    halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Modes page of this slot's mode; empty: not a link. */ href?: string }[];
+    halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Modes page of this slot's mode; empty: not a link. */ href?: string; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
     /** The Modes page of the call's mode; empty: not a link. */ href?: string;
     /** Talking, one call: its caller. */ caller?: () => Caller;
   } = $props();
@@ -45,7 +45,7 @@
       <svelte:element this={h.href ? 'a' : 'span'} href={h.href || undefined} class="flex min-w-0 items-center gap-2 px-3 sm:px-4 {h.href ? 'text-muted hover:text-fg' : 'text-muted'}" data-testid="nc-half" data-slot={h.slot}>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
-          <span class="block truncate text-[15px] leading-tight">{h.last || 'Nobody is talking'}</span>
+          <span class="block truncate text-[15px] leading-tight">{h.none || h.last || 'Nobody is talking'}</span>
         </span>
         <span class="w-12 shrink-0"></span>
       </svelte:element>

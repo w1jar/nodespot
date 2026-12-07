@@ -1091,3 +1091,57 @@ func TestConfigPacketHatDetails(t *testing.T) {
 		t.Fatalf("software %q, want YYYYMMDD_nodespot", sw)
 	}
 }
+
+// UnlinkIdle sends a group header and terminator to TG 4000 on the slot
+// asked for, keeps the target, and the frames reach the master before the
+// logout that follows.
+func TestUnlinkIdleBeforeLogout(t *testing.T) {
+	m := newMaster(t)
+	n, s, cancel, done := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
+	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
+		t.Fatal(err) // not logged in: nothing is sent
+	}
+	if len(dmrdTo(m, 0)) != 0 {
+		t.Fatal("sent before the login")
+	}
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := n.UnlinkIdle(context.Background(), 2); err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	<-done
+	m.waitCount("RPTCL", 1)
+	ds := dmrdTo(m, 0)
+	if len(ds) < 4 {
+		t.Fatalf("frames %d", len(ds))
+	}
+	var slots []int
+	for _, d := range ds {
+		if d.Dst != 4000 || d.Private {
+			t.Fatalf("frame %+v is not a group call to 4000", d)
+		}
+		if d.DType == dtVoiceHeader && (len(slots) == 0 || slots[len(slots)-1] != d.Slot) { // the header repeats
+			slots = append(slots, d.Slot)
+		}
+	}
+	if len(slots) != 2 || slots[0] != 1 || slots[1] != 2 {
+		t.Errorf("header slots %v", slots)
+	}
+	// Every frame arrived before the logout.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	last := -1
+	for i, p := range m.pkts {
+		if hasTag(p, "DMRD") {
+			last = i
+		}
+	}
+	for i, p := range m.pkts {
+		if hasTag(p, "RPTCL") && i < last {
+			t.Errorf("RPTCL at %d, before the last frame at %d", i, last)
+		}
+	}
+}

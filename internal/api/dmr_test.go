@@ -11,8 +11,10 @@ import (
 // DMR+ static talkgroups over the API: add, list in the modes, remove, and
 // the checks before the node is asked.
 func TestDMRStatic(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Station.Radio = node.RadioConfig{Preset: "mmdvm", MMDVM: &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
+	cfg.Connections = []mode.Connection{{ID: mode.DMR, Name: "DMR+"}}
 	cfg.Modes[mode.DMR] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "address": "master.example.net"}}
 	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}})
 

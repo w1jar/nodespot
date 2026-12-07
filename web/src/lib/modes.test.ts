@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
-import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus } from './types';
+import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
   name: 'bm', title: 'BrandMeister', configured: true, active: false,
@@ -122,6 +122,40 @@ test('state text', () => {
   assert.equal(stateText('idle', 'x'), 'Idle');
   assert.equal(stateText('connected', '', 'login refused'), 'login refused');
   assert.equal(stateText(undefined), '');
+});
+
+test('DMR+ connections: kind, order, titles and the checks that follow the kind', () => {
+  assert.equal(isDMRPlus('dmr'), true);
+  assert.equal(isDMRPlus('dmr:k3x9a2'), true);
+  for (const n of ['bm', 'dmr-other', 'dmr:', 'dmr:A B', 'dmrx', '', undefined]) assert.equal(isDMRPlus(n), false, String(n));
+  assert.equal(baseMode('dmr:k3x9a2'), 'dmr');
+  assert.equal(baseMode('ysf'), 'ysf');
+  assert.equal(baseMode(undefined), '');
+  // The connections sit after TGIF, in the order the node listed them (not by name).
+  const names = sortModes([{ name: 'ysf' }, { name: 'dmr:zzzzzz' }, { name: 'echotest' }, { name: 'tgif' }, { name: 'dmr' }, { name: 'dmr:aaaaaa' }, { name: 'bm' }]).map((m) => m.name);
+  assert.deepEqual(names, ['bm', 'tgif', 'dmr:zzzzzz', 'dmr', 'dmr:aaaaaa', 'ysf', 'echotest']);
+  assert.equal(modeTitle('dmr:k3x9a2'), 'DMR+');
+  assert.equal(modeTitle('dmr:k3x9a2', [{ ...bm, name: 'dmr:k3x9a2', title: 'FreeSTAR' }]), 'FreeSTAR');
+  assert.equal(detailLine('dmr:k3x9a2', { state: 'connected', detail: 'TS2' } as ModeStatus, true), 'TS2');
+  const slotField = { key: 'slot', label: 'Slot', kind: 'text' } as ModeField;
+  assert.equal(fieldApplies(slotField, { name: 'dmr:k3x9a2', slots: [1, 2] }), true);
+  assert.equal(fieldApplies(slotField, { name: 'tgif', slots: [1, 2] }), false);
+  assert.equal(mmdvmWouldNeedVocoder('dmr:k3x9a2', 'p25'), true);
+});
+
+test('modeTitle resolves a connection name from the registry', () => {
+  try {
+    setModeTitles([{ ...bm, name: 'dmr:k3x9a2', title: 'FreeSTAR' }, { ...bm, name: 'dmr', title: 'DMR+ IPSC2' }, { ...bm, name: 'ysf', title: '' }]);
+    assert.equal(modeTitle('dmr:k3x9a2'), 'FreeSTAR');
+    assert.equal(modeTitle('dmr'), 'DMR+ IPSC2');
+    assert.equal(modeTitle('dmr:zzzzzz'), 'DMR+', 'an unknown connection falls back to DMR+');
+    assert.equal(modeTitle('ysf'), 'YSF');
+    assert.equal(modeTitle('bm'), 'BrandMeister');
+    assert.equal(modeTitle('dmr:k3x9a2', [{ ...bm, name: 'dmr:k3x9a2', title: 'Other' }]), 'Other', 'a given list wins');
+    assert.equal(modeTitle('dmr:k3x9a2', undefined, { 'dmr:k3x9a2': 'Injected' }), 'Injected', 'an injected map replaces the registry');
+    setModeTitles([]);
+    assert.equal(modeTitle('dmr:k3x9a2'), 'DMR+');
+  } finally { setModeTitles([]); }
 });
 
 test('mode order and titles', () => {
@@ -450,6 +484,17 @@ test('needsModesRefresh: active mode, target and link changes refresh', () => {
   assert.equal(needsModesRefresh(nj('ysf', 'idle'), nj('ysf', 'connected', 'A'), true), true);
 });
 
+test('needsModesRefresh: a change on TS1 or a slot swap refreshes in Split', () => {
+  const sp = (a1: string, a2: string, id1?: string): NodeJSON => ({ started: '', active: a2, split: true, mode: a2 ? { mode: a2, state: 'idle' } : undefined,
+    slots: [{ slot: 1, active: a1 || undefined, mode: a1 ? { mode: a1, state: id1 ? 'connected' : 'idle', target: id1 ? { id: id1 } : undefined } : undefined }, { slot: 2, active: a2 || undefined }] }) as unknown as NodeJSON;
+  assert.equal(needsModesRefresh(sp('allstar', 'echolink'), sp('allstar', 'echolink'), true), false);
+  assert.equal(needsModesRefresh(sp('allstar', 'echolink'), sp('ysf', 'echolink'), true), true); // TS2 and legacy fields unchanged
+  assert.equal(needsModesRefresh(sp('', 'echolink'), sp('ysf', 'echolink'), true), true);
+  assert.equal(needsModesRefresh(sp('ysf', 'echolink', 'A'), sp('ysf', 'echolink', 'B'), true), true);
+  assert.equal(needsModesRefresh(sp('ysf', 'echolink', 'A'), sp('ysf', 'echolink'), true), true);
+  assert.equal(needsModesRefresh(nj('ysf'), { ...nj('ysf'), split: true } as NodeJSON, true), true);
+});
+
 // A number input may hand a JS number to the draft; nothing may call string methods on it.
 import { asText } from './modes.ts';
 test('asText turns numbers, null and undefined into text', () => {
@@ -462,15 +507,15 @@ test('asText turns numbers, null and undefined into text', () => {
 test('savePayload, missingField, dirty and callsignWarning accept number-typed drafts', () => {
   const m = { name: 'dmr', title: 'DMR', configured: false, fields: [
     { key: 'dmr_id', label: 'DMR ID', kind: 'number', required: true },
-    { key: 'essid', label: 'ESSID', kind: 'number' },
+    { key: 'color', label: 'Color', kind: 'number' },
     { key: 'callsign', label: 'Callsign', kind: 'text', stationSuffix: '-L' },
   ], settings: { values: { dmr_id: '1234567' } } } as unknown as ModeInfo;
-  const draft = { dmr_id: 1234567, essid: 2, callsign: 'N0CALL' } as unknown as Record<string, string>;
-  assert.deepEqual(savePayload(m.fields!, draft), { dmr_id: '1234567', essid: '2', callsign: 'N0CALL' });
+  const draft = { dmr_id: 1234567, color: 2, callsign: 'N0CALL' } as unknown as Record<string, string>;
+  assert.deepEqual(savePayload(m.fields!, draft), { dmr_id: '1234567', color: '2', callsign: 'N0CALL' });
   assert.equal(missingField(m, draft), null);
   assert.equal(missingField(m, { dmr_id: 0 } as unknown as Record<string, string>), null); // 0 is typed text "0", not empty
-  assert.equal(dirty(m, draft), true); // essid typed
-  assert.equal(dirty(m, { dmr_id: 1234567, essid: '', callsign: '' } as unknown as Record<string, string>), false);
+  assert.equal(dirty(m, draft), true); // color typed
+  assert.equal(dirty(m, { dmr_id: 1234567, color: '', callsign: '' } as unknown as Record<string, string>), false);
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
@@ -487,7 +532,7 @@ test('hat-only fields show only with an MMDVM hat', () => {
 });
 
 test('the detail line shows for an active, connected BrandMeister or DMR mode, unless it repeats the target', () => {
-  const dyn = 'Homebrew · TG 91 (dynamic, drops in 12 min unless you key up or it is static in SelfCare)';
+  const dyn = 'Homebrew · TG 91';
   const st = { mode: 'bm', title: 'BrandMeister', active: true, state: 'connected' as const, target: { id: '91' }, detail: dyn };
   assert.equal(detailLine('bm', st, true), dyn);
   assert.equal(detailLine('bm', st, false), '');
@@ -543,6 +588,10 @@ test('fields shown only while another is on', () => {
   assert.equal(fieldShown(f, { inbound: 'false' }), false);
   assert.equal(fieldShown(f, {}), false);
   assert.equal(fieldShown({ key: 'node', label: 'Node', kind: 'text' as const }, {}), true);
+  const p = { key: 'timer', label: 'Timer', kind: 'text' as const, showIf: 'options_format=freedmr' };
+  assert.equal(fieldShown(p, { options_format: 'freedmr' }), true);
+  assert.equal(fieldShown(p, { options_format: 'dmrplus' }), false);
+  assert.equal(fieldShown(p, {}), false);
 });
 
 test('targetTag shortens Talkgroup to TG and keeps other labels', () => {

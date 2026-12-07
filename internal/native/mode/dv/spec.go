@@ -14,6 +14,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 
 	// The networks register themselves with internal/dv/network.
 	_ "github.com/w1jar/nodespot/internal/dv/network/bm"
@@ -31,8 +32,10 @@ const (
 	KeyDMRID    = "dmr_id"
 	KeyNXDNID   = "nxdn_id"
 	KeyPassword = "password"
-	KeyESSID    = "essid"       // two digits added to the DMR ID: the login ID is DMR ID * 100 + ESSID
-	KeyRepeater = "repeater_id" // the saved login ID of older configs (see migrateRepeaterID)
+	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
+	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
+	KeyESSID    = "essid"
+	KeyRepeater = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
 	KeyAddress  = "address"     // host or host:port of the master
 	KeyOptions  = "options"     // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
@@ -40,8 +43,14 @@ const (
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
 	// card uses it, to manage the device's static talkgroups; it never reaches the network client.
 	KeyBMAPIKey = "bm_api_key"
+	// KeyTGIFToken is the optional TGIF API token of the TGIF account (a secret). Only the node's TGIF
+	// statics (internal/native/node/tgifcard.go) use it; it never reaches the network client.
+	KeyTGIFToken = "tgif_token"
 	// KeyTimeslots limits a DMR network on both slots of a duplex hat to one.
 	KeyTimeslots = "timeslots"
+	// KeyOptionsFormat is the format of the static talkgroups in the login OPTIONS of a DMR+ connection
+	// (OptionsDMRPlus, OptionsFreeDMR).
+	KeyOptionsFormat = "options_format"
 	// Ports of a BrandMeister master: Rewind 54006, Homebrew 62031.
 	bmRewindPort   = 54006
 	bmHomebrewPort = 62031
@@ -73,18 +82,6 @@ type def struct {
 var dmrIDField = mode.Field{Key: KeyDMRID, Label: "DMR ID", Kind: mode.FieldNumber, Required: true,
 	StationDefault: mode.StationDMRID, Help: "Your 7-digit DMR radio ID."}
 
-// essidField is the optional two-digit suffix of the Homebrew login ID.
-var essidField = mode.Field{Key: KeyESSID, Label: "ESSID", Kind: mode.FieldNumber,
-	Help: "Two digits added to your DMR ID to give this hotspot its own ID (for example a second hotspot). Leave empty to use the DMR ID."}
-
-// bmESSIDField is the ESSID of the BrandMeister mode: only a Homebrew login uses it.
-var bmESSIDField = func() mode.Field {
-	f := essidField
-	f.HatOnly = true
-	f.Help += " Used by the Homebrew connection only."
-	return f
-}()
-
 // callsignField is the callsign the network is told. Empty means the station
 // callsign. needed says the network cannot run without one.
 func callsignField(needed bool) mode.Field {
@@ -110,6 +107,11 @@ var bmConnectionField = mode.Field{Key: KeyConnection, Label: "Connection", Kind
 // bmAPIKeyField is edited by the BrandMeister card, not by the settings form (Managed).
 var bmAPIKeyField = mode.Field{Key: KeyBMAPIKey, Label: "BrandMeister API key", Kind: mode.FieldPassword, Secret: true, Managed: true, HatOnly: true,
 	Help: "Created in BrandMeister SelfCare, Profile settings, API keys. Used only to manage this hotspot's static talkgroups."}
+
+// tgifTokenField is the optional token of the TGIF Static Talkgroups API. Without it nothing changes; with it the
+// Talkgroups list shows the hotspot's statics as locked and can lock and unlock them.
+var tgifTokenField = mode.Field{Key: KeyTGIFToken, Label: "TGIF API token", Kind: mode.FieldPassword, Secret: true, Advanced: true,
+	Help: "Optional. An API token from your TGIF account (tgif.network, API helper). With it the Talkgroups list shows this hotspot's static talkgroups as locked, and its lock buttons add and remove them on TGIF while the hotspot is logged in. Without it TGIF works as before."}
 
 // slotField is the slot of a network that uses one slot, which is every
 // connection except a duplex hat over Homebrew. With a duplex hat each
@@ -158,7 +160,6 @@ var defs = []def{
 		label: "Talkgroup", help: "A BrandMeister talkgroup number. 9990 is the Parrot.",
 		fields: []mode.Field{
 			dmrIDField,
-			bmESSIDField,
 			callsignField(false),
 			bmConnectionField,
 			timeslotsField,
@@ -178,11 +179,11 @@ var defs = []def{
 		label: "Talkgroup", help: "A TGIF talkgroup number.",
 		fields: []mode.Field{
 			dmrIDField,
-			essidField,
 			callsignField(false),
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your TGIF profile."},
 			advanced(KeyAddress, "Master server", mode.FieldText, "", "Leave empty for the TGIF master (tgif.network, port 62031)."),
+			tgifTokenField,
 			timeslotsField,
 			slotField,
 		},
@@ -192,13 +193,13 @@ var defs = []def{
 		label: "Talkgroup", help: "A talkgroup number on the master.",
 		fields: []mode.Field{
 			dmrIDField,
-			essidField,
 			callsignField(false),
 			{Key: KeyPassword, Label: "Master password", Kind: mode.FieldPassword, Secret: true},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListDMROther,
 				Help: "A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given)."},
 			timeslotsField,
 			dmrSlotField,
+			optionsFormatField,
 			staticsField,
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Talkgroups list on the Modes page when you save."),
@@ -256,18 +257,32 @@ var defs = []def{
 
 func init() {
 	for _, d := range defs {
+		if d.name == mode.DMR {
+			// DMR+ is a family: one mode per connection (see mode.Connection).
+			mode.RegisterFamily(mode.Family{Base: mode.DMR, Title: d.title, Make: d.specAs})
+			continue
+		}
 		mode.Register(d.spec())
 	}
 }
 
-func (d def) spec() mode.Spec {
+func (d def) spec() mode.Spec { return d.specAs(d.name, d.title) }
+
+// specAs is the spec of the instance of d named id (d.name, or a DMR+
+// connection ID) and titled title.
+func (d def) specAs(id, title string) mode.Spec {
+	fam := id != d.name
+	d.name = id
 	return mode.Spec{
-		Name: d.name, Title: d.title, TargetLabel: d.label, TargetHelp: d.help,
-		Fields: d.fields, Legacy: d.legacy, NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
+		Name: id, Title: title, TargetLabel: d.label, TargetHelp: d.help,
+		Fields: d.fields, Legacy: d.legacies(), NeedsHost: d.needsHost || d.target == targetReflector, NeedsAMBE: d.ambe,
 		Validate: func(s mode.Settings) error { return d.validate(s) },
-		Compat:   d.compat(), Migrate: d.migrate(), Needs: d.needs, Warn: d.warn, Normalize: d.normalize(),
+		Compat:   d.compat(), Needs: d.needs, Warn: d.warn, Normalize: d.normalize(),
 		New: func(env mode.Env, s mode.Settings) (mode.Mode, error) {
-			return New(d.name, env, s, Options{})
+			if fam || mode.IsDMRPlus(id) {
+				env.Title = title
+			}
+			return New(id, env, s, Options{})
 		},
 	}
 }
@@ -315,11 +330,12 @@ func (d def) warn(env mode.Env, s mode.Settings) []string {
 	return nil
 }
 
-// hasESSID is true for the Homebrew modes (TGIF, DMR), which log in as a repeater ID.
-func (d def) hasESSID() bool { _, ok := d.field(KeyESSID); return ok }
+// usesESSID is true for the DMR networks (BrandMeister, TGIF, DMR+): their Homebrew login ID is the station's
+// DMR ID with the station ESSID (Env.ESSID).
+func (d def) usesESSID() bool { return d.login }
 
-// hasRepeater is true for the modes that migrate a saved repeater_id (TGIF, DMR).
-func (d def) hasRepeater() bool { return d.hasESSID() && d.name != mode.BM }
+// hasRepeater is true for the modes that honor a saved repeater_id (TGIF, DMR).
+func (d def) hasRepeater() bool { return d.login && d.name != mode.BM }
 
 func (d def) compat() []string {
 	if d.hasRepeater() {
@@ -328,8 +344,17 @@ func (d def) compat() []string {
 	return nil
 }
 
+// legacies are the setting keys of older configs that are ignored: the def's own, and the per-mode ESSID of the
+// DMR networks (a settings save from a page loaded before the ESSID became a station setting drops it).
+func (d def) legacies() []string {
+	if !d.login {
+		return d.legacy
+	}
+	return append(append([]string(nil), d.legacy...), KeyESSID)
+}
+
 // hasStatics is true for DMR+, whose static talkgroups travel in the login OPTIONS.
-func (d def) hasStatics() bool { return d.name == mode.DMR }
+func (d def) hasStatics() bool { return mode.IsDMRPlus(d.name) }
 
 // normalize is the step of a settings save: DMR+ moves hand-typed TS1_n and
 // TS2_n options into its static talkgroup list.
@@ -340,15 +365,8 @@ func (d def) normalize() func(mode.Settings) mode.Settings {
 	return FoldStatics
 }
 
-func (d def) migrate() func(mode.Settings, uint32) (mode.Settings, bool) {
-	if !d.hasRepeater() {
-		return nil
-	}
-	return func(s mode.Settings, station uint32) (mode.Settings, bool) { return migrateRepeaterID(s, station) }
-}
-
-// parseESSID parses an ESSID: one or two digits, 1 to 99. "" is no ESSID (0, nil).
-func parseESSID(v string) (uint32, error) {
+// ParseESSID parses an ESSID: one or two digits, 1 to 99. "" is no ESSID (0, nil).
+func ParseESSID(v string) (uint32, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return 0, nil
@@ -360,6 +378,16 @@ func parseESSID(v string) (uint32, error) {
 	return uint32(n), nil
 }
 
+// NormalizeESSID is v as it is stored: two digits ("1" is "02"-style "01"), or v trimmed when it is not a valid
+// ESSID (the validation reports it).
+func NormalizeESSID(v string) string {
+	v = strings.TrimSpace(v)
+	if n, err := ParseESSID(v); err == nil && n != 0 {
+		return fmt.Sprintf("%02d", n)
+	}
+	return v
+}
+
 // loginID is the repeater ID a Homebrew login uses: DMR ID * 100 + ESSID, as
 // other hotspot software does, or the plain DMR ID with no ESSID (0).
 func loginID(dmrID, essid uint32) uint32 {
@@ -369,51 +397,66 @@ func loginID(dmrID, essid uint32) uint32 {
 	return dmrID*100 + essid
 }
 
-// migrateRepeaterID moves a saved repeater_id of older configs into the ESSID
-// field: DMR ID * 100 + NN (NN 1 to 99) becomes ESSID NN, and the plain DMR ID
-// becomes empty. Any other value stays (honored as a fallback, see netConfig).
-func migrateRepeaterID(s mode.Settings, station uint32) (mode.Settings, bool) {
-	raw, has := s.Values[KeyRepeater]
-	if !has {
-		return s, false
+// TakeLegacyESSID removes the ESSID that older configs kept in a DMR network's own settings (and turns a saved
+// repeater_id of DMR ID * 100 + NN into the ESSID NN; the plain DMR ID becomes none). It returns the settings
+// without them, the ESSID as two digits ("" for none or one that is not valid, which bad reports) and whether
+// anything changed. A saved repeater_id of any other value stays: the login still honors it (see identity).
+// stationDMRID is the station's DMR ID, for a mode with no DMR ID of its own.
+func TakeLegacyESSID(s mode.Settings, stationDMRID uint32) (out mode.Settings, essid string, bad error, changed bool) {
+	out = s
+	raw, has := s.Values[KeyESSID]
+	_, hasRID := s.Values[KeyRepeater]
+	if !has && !hasRID {
+		return s, "", nil, false
 	}
-	out := s.Clone()
-	rid, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 32)
-	if strings.TrimSpace(raw) == "" {
-		delete(out.Values, KeyRepeater)
-		return out, true
-	}
-	if err != nil {
-		return s, false
-	}
-	dmr := uint64(station)
-	if v := s.Get(KeyDMRID, ""); v != "" {
-		if n, err := strconv.ParseUint(v, 10, 32); err == nil {
-			dmr = n
+	out = s.Clone()
+	if has {
+		delete(out.Values, KeyESSID)
+		changed = true
+		n, err := ParseESSID(raw)
+		if err != nil {
+			bad = err
+		} else if n != 0 {
+			essid = fmt.Sprintf("%02d", n)
 		}
 	}
-	if dmr == 0 {
-		return s, false
-	}
-	switch {
-	case rid == dmr:
-		delete(out.Values, KeyRepeater)
-	case rid > dmr*100 && rid <= dmr*100+99:
-		if s.Get(KeyESSID, "") == "" {
-			out.Values[KeyESSID] = fmt.Sprintf("%02d", rid-dmr*100)
+	if hasRID {
+		raw := strings.TrimSpace(s.Values[KeyRepeater])
+		rid, err := strconv.ParseUint(raw, 10, 32)
+		dmr := uint64(stationDMRID)
+		if v := s.Get(KeyDMRID, ""); v != "" {
+			if n, err := strconv.ParseUint(v, 10, 32); err == nil {
+				dmr = n
+			}
 		}
-		delete(out.Values, KeyRepeater)
-	default:
-		return s, false
+		switch {
+		case raw == "":
+			delete(out.Values, KeyRepeater)
+			changed = true
+		case err != nil || dmr == 0:
+		case rid == dmr:
+			delete(out.Values, KeyRepeater)
+			changed = true
+		case rid > dmr*100 && rid <= dmr*100+99:
+			if essid == "" {
+				essid = fmt.Sprintf("%02d", rid-dmr*100)
+			}
+			delete(out.Values, KeyRepeater)
+			changed = true
+		}
 	}
-	return out, true
+	return out, essid, bad, changed
 }
 
 var warnedRepeater sync.Map // mode name -> struct{}: the old repeater_id was logged once
 
+// lookupDef returns the def of mode name: a DMR+ connection ID gets the DMR+
+// def, with the ID as its name.
 func lookupDef(name string) (def, bool) {
+	base := mode.BaseOf(name)
 	for _, d := range defs {
-		if d.name == name {
+		if d.name == base {
+			d.name = name
 			return d, true
 		}
 	}
@@ -436,11 +479,6 @@ func (d def) validate(s mode.Settings) error {
 			errs = append(errs, fmt.Errorf("DMR ID %q is not valid", v))
 		}
 	}
-	if d.hasESSID() {
-		if _, err := parseESSID(s.Get(KeyESSID, "")); err != nil {
-			errs = append(errs, err)
-		}
-	}
 	if _, ok := d.field(KeyAddress); !ok {
 		// no address setting: an old default reflector is ignored
 	} else if v := s.Get(KeyAddress, ""); v != "" {
@@ -458,6 +496,13 @@ func (d def) validate(s mode.Settings) error {
 	} else if _, ok := d.field(KeyOptions); ok {
 		if _, err := parseOptions(s.Get(KeyOptions, "")); err != nil {
 			errs = append(errs, err)
+		}
+	}
+	if _, ok := d.field(KeyTGIFToken); ok {
+		if v := s.Get(KeyTGIFToken, ""); v != "" {
+			if err := tgifapi.CheckToken(strings.TrimSpace(v)); err != nil {
+				errs = append(errs, err)
+			}
 		}
 	}
 	for _, r := range s.Reflectors {
@@ -557,7 +602,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyESSID, KeyConnection, KeyBMAPIKey, KeyTimeslots:
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -579,6 +624,11 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			// stays duplex (rptc_slots below).
 			cfg.Options["slot"] = strconv.Itoa(env.RFSlot)
 		}
+	}
+	if env.RFSplit && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
+		// Split: a simplex hotspot on the network's TS2, whatever the
+		// Timeslot setting says. The node carries it to its radio slot.
+		cfg.Options["slot"] = "2"
 	}
 	if (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.
@@ -609,7 +659,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 }
 
 // identity is who the mode logs in as: the callsign, the DMR ID and, with an
-// ESSID, the login (repeater) ID. hb says the connection is a Homebrew login.
+// ESSID (Env.ESSID), the login (repeater) ID. hb says the connection is a Homebrew login.
 func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, error) {
 	id := ctl.Identity{Callsign: strings.ToUpper(s.Get(KeyCallsign, env.Callsign))}
 	if v := s.Get(KeyDMRID, ""); v != "" {
@@ -621,8 +671,9 @@ func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, err
 	} else {
 		id.DMRID = env.DMRID
 	}
-	if d.hasESSID() && (d.name != mode.BM || hb) {
-		essid, err := parseESSID(s.Get(KeyESSID, ""))
+	if d.usesESSID() && (d.name != mode.BM || hb) {
+		// The station ESSID, the same in every Timeslots.
+		essid, err := ParseESSID(env.ESSID)
 		if err != nil {
 			return ctl.Identity{}, err
 		}
@@ -632,11 +683,11 @@ func (d def) identity(env mode.Env, s mode.Settings, hb bool) (ctl.Identity, err
 			// A saved Hotspot ID that is not DMR ID + NN: still honored.
 			n, err := strconv.ParseUint(old, 10, 32)
 			if err != nil || n == 0 {
-				return ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set an ESSID instead", old)
+				return ctl.Identity{}, fmt.Errorf("saved Hotspot ID %q is not valid: set the ESSID in Settings > Station instead", old)
 			}
 			id.RepeaterID = uint32(n)
 			if _, seen := warnedRepeater.LoadOrStore(d.name, struct{}{}); !seen {
-				env.Logger().Warn(d.title+": using the old saved Hotspot ID; set an ESSID (two digits) in its place", "repeater_id", n)
+				env.Logger().Warn(d.title+": using the old saved Hotspot ID; set the ESSID (two digits) in Settings > Station in its place", "repeater_id", n)
 			}
 		}
 	}
@@ -651,6 +702,28 @@ func BMDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
 	d, ok := lookupDef(mode.BM)
 	if !ok {
 		return 0, errors.New("the BrandMeister mode is not available")
+	}
+	id, err := d.identity(env, s, true)
+	if err != nil {
+		return 0, err
+	}
+	dev := id.DMRID
+	if id.RepeaterID != 0 {
+		dev = id.RepeaterID
+	}
+	if dev == 0 {
+		return 0, errors.New("set the DMR ID first")
+	}
+	return dev, nil
+}
+
+// TGIFDeviceID is the ID TGIF knows the TGIF mode's hotspot by: exactly the ID the login sends, the DMR ID
+// times 100 plus the station ESSID, or the DMR ID when no ESSID is set. It is 0 with an error when the DMR ID
+// is missing or not valid.
+func TGIFDeviceID(env mode.Env, s mode.Settings) (uint32, error) {
+	d, ok := lookupDef(mode.TGIF)
+	if !ok {
+		return 0, errors.New("the TGIF mode is not available")
 	}
 	id, err := d.identity(env, s, true)
 	if err != nil {

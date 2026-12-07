@@ -3,6 +3,7 @@ package api
 import (
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/node"
 )
 
 // The talker of the node status (GET /api/node, the SSE event "node") and
@@ -178,5 +179,15 @@ func (s *Server) enrichHeard(l []mode.Heard) {
 func (s *Server) nodeJSON() NodeJSON {
 	out := s.nw.json()
 	out.Status.Mode = s.enrichStatus(out.Status.Mode)
+	if len(out.Status.Slots) > 0 {
+		// Split: each slot's mode too. The slice is copied; the cache's own
+		// is never written to.
+		l := make([]node.SlotStatus, len(out.Status.Slots))
+		copy(l, out.Status.Slots)
+		for i := range l {
+			l[i].Mode = s.enrichStatus(l[i].Mode)
+		}
+		out.Status.Slots = l
+	}
 	return out
 }

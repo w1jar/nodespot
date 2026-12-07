@@ -189,11 +189,27 @@ func (e *Engine) Disconnect(ctx context.Context) error { return e.DisconnectSlot
 // by voice ("unlinked", a schedule's): said once the mode has no link left.
 // DisconnectSlotNote, which the web app and the API use, never does.
 func (e *Engine) DisconnectAnnounced(ctx context.Context, slot int) (string, error) {
-	in := e.activeInstance()
-	linked := in != nil && in.m.Status().Target != nil
+	// In Split every slot asked about is announced on its own: slot 0 covers
+	// both hosts.
+	var hosts []*instance
+	if e.splitOn() && slot == 0 {
+		hosts = []*instance{e.hostFor(2), e.hostFor(1)}
+	} else {
+		hosts = []*instance{e.hostFor(slot)}
+	}
+	var linked []*instance
+	for _, in := range hosts {
+		if in != nil && in.m.Status().Target != nil {
+			linked = append(linked, in)
+		}
+	}
 	note, err := e.DisconnectSlotNote(ctx, slot)
-	if err == nil && linked && in.m.Status().Target == nil {
-		e.announceUnlinked(in, false, nil) // never blocks
+	if err == nil {
+		for _, in := range linked {
+			if in.m.Status().Target == nil {
+				e.announceUnlinked(in, false, nil) // never blocks
+			}
+		}
 	}
 	return note, err
 }
@@ -223,7 +239,11 @@ func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, erro
 	defer e.opMu.Unlock()
 	e.mu.Lock()
 	in := e.active
+	split, in1 := e.splitFor(e.cfg), e.active1
 	e.mu.Unlock()
+	if split {
+		return "", e.disconnectSplitLocked(ctx, slot, in1, in)
+	}
 	if in == nil {
 		return "", errors.New("no mode is active")
 	}
@@ -261,10 +281,10 @@ func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, erro
 	if slot == 0 {
 		kept, _ := e.tuneOf(in.name)
 		kept.Unlinked = true
-		return note, errors.Join(e.setTune(in.name, kept), e.persistActive(&Selection{Mode: in.name}))
+		return note, errors.Join(e.setTune(in.name, kept), e.persistInstance(in))
 	}
 	e.rememberSlotsLocked(in)
-	return note, e.persistActive(&Selection{Mode: in.name})
+	return note, e.persistInstance(in)
 }
 
 // bmUnstaticOn removes the static that slot's linked talkgroup is in the
@@ -318,6 +338,31 @@ func (e *Engine) bmUnstaticOn(ctx context.Context, in *instance, slot int) strin
 	return ""
 }
 
+// disconnectSplitLocked is DisconnectSlot in Split: slot 1 or 2 drops the
+// link of the mode on that slot, 0 the links of both. ts1 and ts2 are the
+// modes on the slots. Called with opMu.
+func (e *Engine) disconnectSplitLocked(ctx context.Context, slot int, ts1, ts2 *instance) error {
+	hosts := []*instance{ts1, ts2}
+	if slot != 0 {
+		hosts = hosts[slot-1 : slot]
+	}
+	var errs []error
+	n := 0
+	for _, in := range hosts {
+		if in != nil {
+			n++
+			errs = append(errs, e.disconnectAllLocked(ctx, in))
+		}
+	}
+	if n == 0 {
+		if slot != 0 {
+			return fmt.Errorf("no mode is active on TS%d", slot)
+		}
+		return errors.New("no mode is active")
+	}
+	return errors.Join(errs...)
+}
+
 // disconnectAllLocked is the disconnect of a mode with one target. Called
 // with opMu.
 func (e *Engine) disconnectAllLocked(ctx context.Context, in *instance) error {
@@ -334,7 +379,7 @@ func (e *Engine) disconnectAllLocked(ctx context.Context, in *instance) error {
 	// do not come back to it on activation.
 	kept, _ := e.tuneOf(in.name)
 	kept.Unlinked = true
-	return errors.Join(e.setTune(in.name, kept), e.persistActive(&Selection{Mode: in.name}))
+	return errors.Join(e.setTune(in.name, kept), e.persistInstance(in))
 }
 
 // bmQuietDisconnectSlot unlinks slot of in without the TG 4000 kerchunk

@@ -211,6 +211,7 @@ type termState struct {
 	idle    time.Duration // 0: terminalIdle
 	maxLen  time.Duration // 0: terminalMaxLen
 	tick    time.Duration // watcher interval, 0: 1 second
+	authAge time.Duration // how often the login is rechecked, 0: 5 seconds
 	now     func() time.Time
 }
 
@@ -247,6 +248,16 @@ func (t *termState) interval() time.Duration {
 		return t.tick
 	}
 	return time.Second
+}
+
+// authEvery is how often a running session checks that its login lives.
+func (t *termState) authEvery() time.Duration {
+	t.cfgMu.RLock()
+	defer t.cfgMu.RUnlock()
+	if t.authAge > 0 {
+		return t.authAge
+	}
+	return 5 * time.Second
 }
 
 // reserve registers a session unless the limit of concurrent sessions is

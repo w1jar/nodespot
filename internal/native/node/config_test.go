@@ -531,3 +531,35 @@ func TestLoadConfigUnlink7(t *testing.T) {
 		t.Errorf("other unlink: %v %+v", err, c)
 	}
 }
+
+// A config saved while the FreeSTAR Selfcare password feature existed still loads: selfcare_pass in a
+// connection's settings and selfcarePending on the connection are dropped.
+func TestLoadConfigDropsRetiredSelfcare(t *testing.T) {
+	const js = `{"version": 2, "station": {"callsign": "N0CALL"},
+  "connections": [{"id": "dmr:k3x9a2", "name": "FreeSTAR", "preset": "freestar", "selfcarePending": true}],
+  "modes": {
+    "dmr:k3x9a2": {"values": {"dmr_id": "1234567", "password": "example-pass", "selfcare_pass": "example-selfcare", "options_format": "freedmr", "address": "freestar.example.net"}}
+  }}`
+	path := filepath.Join(t.TempDir(), "node.json")
+	if err := os.WriteFile(path, []byte(js), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := c.Modes["dmr:k3x9a2"].Values
+	if _, ok := v["selfcare_pass"]; ok || v["password"] != "example-pass" || v["options_format"] != "freedmr" {
+		t.Errorf("values %+v", v)
+	}
+	if len(c.Connections) != 1 || c.Connections[0].Name != "FreeSTAR" || c.Connections[0].Preset != "freestar" {
+		t.Errorf("connections %+v", c.Connections)
+	}
+	if err := SaveConfig(path, c); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if strings.Contains(strings.ToLower(string(b)), "selfcare") {
+		t.Errorf("saved config still has it: %s", b)
+	}
+}

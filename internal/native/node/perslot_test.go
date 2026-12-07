@@ -200,7 +200,8 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	mc := &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
 	cfg := quietConfig()
 	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
-	vals := map[string]string{"dmr_id": "1234567", "essid": "01", "password": "test-bm-secret",
+	cfg.Station.ESSID = "01" // the same device ID in every Timeslots
+	vals := map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
 		"address": "master.example.net", "connection": "homebrew"}
 	if key != "" {
 		vals["bm_api_key"] = key
@@ -208,7 +209,7 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	cfg.Modes[mode.BM] = mode.Settings{Values: vals}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), BMKeepTick: time.Hour,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: time.Hour,
 		RF: &slotRF{slots: []int{1, 2}},
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)

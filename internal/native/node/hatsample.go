@@ -38,7 +38,7 @@ import (
 const (
 	HatSampleNoHat   = "no-hat"  // not a DMR hat
 	HatSampleVocoder = "vocoder" // the software vocoder is missing
-	HatSampleTX      = "tx"      // transmit is not allowed
+	HatSampleTX      = "tx"      // the hat does not transmit (see HatSampleTXMsg)
 	HatSampleBusy    = "busy"    // the slot has a call, or the sample is playing
 	HatSampleNoCall  = "no-call" // no DMR ID to call the radio on
 	HatTuneLeveler   = "leveler" // the guided test: the leveler is off
@@ -48,7 +48,6 @@ const (
 const (
 	HatSampleNoHatMsg   = "Play sample needs a DMR hat."
 	HatSampleVocoderMsg = "Needs the software vocoder."
-	HatSampleTXMsg      = "Transmit is not allowed (Radio tab, Allow transmit), so the node cannot send the sample to your radio."
 	HatSampleBusyMsg    = "The slot is busy with a call. Try again when it is quiet."
 	HatSamplePlayingMsg = "The sample is already playing."
 	HatSampleNoCallMsg  = "Set the station's DMR ID, so the node can call your radio."
@@ -146,8 +145,9 @@ func (e *Engine) hatSampleBlockerLocked() *TuneBlocker {
 		return &TuneBlocker{Code: HatSampleVocoder, Message: HatSampleVocoderMsg}
 	}
 	mc := e.o.ModemConfig
-	if _, _, rx := mc.ModemFreq(); !rx || !mc.AllowTX {
-		return &TuneBlocker{Code: HatSampleTX, Message: HatSampleTXMsg}
+	// No DMR ID is reported as such by the call check that follows.
+	if !mc.Transmits() && mc.TXOff != TXOffDMRID {
+		return &TuneBlocker{Code: HatSampleTX, Message: HatSampleTXMsg(mc.TXOff)}
 	}
 	return nil
 }
@@ -295,7 +295,7 @@ func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb f
 	c := e.hatClip
 	e.mu.Unlock()
 	if c == nil || c.levelDb != levelDb {
-		frames, _, err := e.hatEncode(ctx, normalizeP56(referenceClip(), levelDb))
+		frames, _, err := e.hatEncode(ctx, a.Slot, normalizeP56(referenceClip(), levelDb))
 		if err != nil {
 			if errors.Is(err, errVocoderSilent) {
 				return err
@@ -311,6 +311,9 @@ func (e *Engine) hatSampleSend(ctx context.Context, a rf.Announcement, levelDb f
 	ann := e.o.RF.(announcer)
 	deadline := time.Now().Add(hatSampleWait)
 	for {
+		if ctx.Err() != nil { // stopped while encoding
+			return nil
+		}
 		err := ann.Announce(ctx, a)
 		if !errors.Is(err, rf.ErrNoticeBusy) {
 			if err == nil {
@@ -622,4 +625,23 @@ func (e *Engine) hatTuneTaken() {
 		t.state = TuneResults
 		t.hat.trial.OutLevelDb = r.SuggestDb
 	}
+}
+
+// HatSampleTXMsg says why the hat cannot send the sample: what is missing from
+// the settings (reason is MMDVMSettings.TXOff).
+func HatSampleTXMsg(reason string) string {
+	why := "The hat does not transmit."
+	switch reason {
+	case TXOffHold:
+		why = TXHoldNote
+	case TXOffPower0:
+		why = "RF power is 0 (Settings > Radio), so the hat listens only."
+	case TXOffCallsign:
+		why = "The station callsign is not set."
+	case TXOffDMRID:
+		why = "The station DMR ID is not set."
+	case TXOffNoFreq:
+		why = "The receive and transmit frequencies are not set (Settings > Radio)."
+	}
+	return "The node cannot send the sample to your radio. " + why
 }

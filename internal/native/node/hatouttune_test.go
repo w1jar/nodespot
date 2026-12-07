@@ -38,7 +38,7 @@ func outTuneEngineB(t *testing.T, active string, set func(*Config), build func(s
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &tapRF{slotRF: slotRF{slots: []int{2}}}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, ConfigPath: path,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Now: time.Now, AMBE: &toneAMBE{},
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: r, Now: time.Now, AMBE: &toneAMBE{},
 		Build: build})
 	if err != nil {
 		t.Fatal(err)

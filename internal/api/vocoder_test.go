@@ -57,6 +57,7 @@ func newVocoderEnv(t *testing.T, st helper.VocoderStatus) (*env, *vocoderSys) {
 }
 
 func TestVocoderGet(t *testing.T) {
+	t.Parallel()
 	e, _ := newVocoderEnv(t, helper.VocoderStatus{Supported: true})
 	var got vocoderResp
 	if c := e.do("admin", "GET", "/api/vocoder", nil, &got); c != 200 {
@@ -67,13 +68,14 @@ func TestVocoderGet(t *testing.T) {
 	}
 	// the AMBE modes of the node, and only those
 	sort.Strings(got.Needed)
-	want := "bm,dmr,nxdn,tgif,ysf" // the echo test only with its AMBE codec
+	want := "bm,nxdn,tgif,ysf" // the echo test only with its AMBE codec
 	if strings.Join(got.Needed, ",") != want {
 		t.Fatalf("needed %v, want %s", got.Needed, want)
 	}
 }
 
 func TestVocoderGetInstalled(t *testing.T) {
+	t.Parallel()
 	e, _ := newVocoderEnv(t, helper.VocoderStatus{Supported: true, Installed: true, Active: true})
 	var got vocoderResp
 	if c := e.do("admin", "GET", "/api/vocoder", nil, &got); c != 200 || !got.Installed || !got.Active {
@@ -82,6 +84,7 @@ func TestVocoderGetInstalled(t *testing.T) {
 }
 
 func TestVocoderGetNoNode(t *testing.T) {
+	t.Parallel()
 	vs := &vocoderSys{fakeSys: newFakeSys(), st: helper.VocoderStatus{Supported: true}}
 	e := newEnv(t, opts{sysHost: vs, noNode: true})
 	var got vocoderResp
@@ -91,6 +94,7 @@ func TestVocoderGetNoNode(t *testing.T) {
 }
 
 func TestVocoderInstall(t *testing.T) {
+	t.Parallel()
 	e, vs := newVocoderEnv(t, helper.VocoderStatus{Supported: true})
 	var got vocoderResp
 	if c := e.do("admin", "POST", "/api/vocoder/install", nil, &got); c != 202 || got.Job != "running" {
@@ -106,6 +110,7 @@ func TestVocoderInstall(t *testing.T) {
 }
 
 func TestVocoderInstallAlreadyInstalled(t *testing.T) {
+	t.Parallel()
 	e, _ := newVocoderEnv(t, helper.VocoderStatus{Supported: true, Installed: true, Active: true})
 	var got vocoderResp
 	if c := e.do("admin", "POST", "/api/vocoder/install", nil, &got); c != 200 || got.Job != "" || !got.Active {
@@ -114,6 +119,7 @@ func TestVocoderInstallAlreadyInstalled(t *testing.T) {
 }
 
 func TestVocoderInstallErrors(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		err  error
@@ -137,6 +143,7 @@ func TestVocoderInstallErrors(t *testing.T) {
 }
 
 func TestVocoderUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/vocoder", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/vocoder/install", nil, 503, "system_unavailable")
@@ -146,6 +153,7 @@ func TestVocoderUnavailable(t *testing.T) {
 }
 
 func TestVocoderJobStarted(t *testing.T) {
+	t.Parallel()
 	e, _ := newVocoderEnv(t, helper.VocoderStatus{Supported: true, Job: "running", JobStarted: "2026-01-02T03:04:05Z"})
 	var got vocoderResp
 	if c := e.do("admin", "GET", "/api/vocoder", nil, &got); c != 200 || got.Job != "running" || got.JobStarted != "2026-01-02T03:04:05Z" {

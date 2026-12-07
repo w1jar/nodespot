@@ -33,13 +33,15 @@ export function rowGroup(t: { id?: string; private?: boolean; incoming?: boolean
   return n >= 1 && n <= BM_MAX_GROUP ? n : 0;
 }
 
-/** The state badge of a row: "Static" when pinned, else the state parsed from the node's slot detail ("Dynamic, drops in 12 min", "Dynamic, may have dropped", "Auto-static", or plain "Dynamic"). */
+/** The state badge of a row: "Static" when pinned, else the state parsed from the node's slot detail ("Dynamic, may have dropped", or plain "Dynamic"). */
 export function keepText(detail: string | undefined, pinned: boolean): string {
   if (pinned) return 'Static';
   const d = (detail ?? '').toLowerCase();
-  if (d.includes('auto-static')) return 'Auto-static';
-  const m = /drops (?:it )?in (\d+) min/.exec(d);
-  if (m) return `Dynamic, drops in ${m[1]} min`;
   if (d.includes('may have dropped') || d.includes('dropped;')) return 'Dynamic, may have dropped';
   return 'Dynamic';
+}
+
+/** What of the status details tells the node has new profile facts: the details with any "N min" left out, so only a real change ("(static in SelfCare)" arriving, a talkgroup dropped, a new talkgroup) differs. */
+export function bmDetailKey(details: (string | undefined)[]): string {
+  return details.map((d) => (d ?? '').replace(/\d+ min/g, 'N min')).join('|');
 }

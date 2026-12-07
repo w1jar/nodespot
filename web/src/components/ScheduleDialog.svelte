@@ -2,7 +2,8 @@
   import { ApiError, api } from '../lib/api';
   import { app, refreshSchedules } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { DAY_NAMES, DAY_ORDER, conflictMessage, emptyInput, findConflicts, validateSchedule } from '../lib/schedules';
+  import { DAY_NAMES, DAY_ORDER, conflictMessage, emptyInput, findConflicts, slotFieldLabel, splitSlot, validateSchedule } from '../lib/schedules';
+  import { isSplit } from '../lib/hatsplit';
   import { hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import type { Schedule, ScheduleInput } from '../lib/types';
@@ -17,7 +18,9 @@
   const info = $derived(app.modes.find((m) => m.name === f.mode));
   const connect = $derived(f.action === 'connect');
   // A mode that holds a talkgroup per slot: the schedule may name the slot (none: the mode's last used slot).
-  const slotted = $derived(hasSlots(info));
+  // Split timeslots: every mode goes on a radio slot, TS1 or TS2 (a stored 0 reads as TS2).
+  const hatSplit = $derived(isSplit(app.node));
+  const slotted = $derived(hatSplit || hasSlots(info));
   const slotModes = $derived(app.modes.filter((m) => hasSlots(m)).map((m) => m.name));
   let wasOpen = false;
   $effect(() => {
@@ -41,13 +44,13 @@
       name: f.name.trim(), enabled: f.enabled, mode: f.mode, target: f.target.trim(), action: f.action,
       days: repeat === 'weekly' ? [...f.days].sort((a, b) => a - b) : [], date: repeat === 'once' ? f.date : '',
       start: f.start, end: c ? f.end : '',
-      ...(slotted && (f.slot === 1 || f.slot === 2) ? { slot: f.slot } : {}),
+      ...(hatSplit ? { slot: splitSlot(f.slot) } : slotted && (f.slot === 1 || f.slot === 2) ? { slot: f.slot } : {}),
     };
   }
   /** Overlap check against the saved schedules (the server checks again and answers 409). */
   const clash = $derived.by(() => {
     if (!open) return '';
-    const c = findConflicts(body(), app.schedules?.schedules ?? [], schedule?.id, slotModes);
+    const c = findConflicts(body(), app.schedules?.schedules ?? [], schedule?.id, slotModes, hatSplit);
     return c.length ? conflictMessage(c) : '';
   });
   async function save(e: Event) {
@@ -76,7 +79,10 @@
         <select id="smode" class="input" bind:value={f.mode}>{#each modes as m (m.name)}<option value={m.name}>{m.title || modeTitle(m.name)}</option>{/each}</select></div>
       <div><label class="label" for="saction">Action</label>
         <select id="saction" class="input" bind:value={f.action}><option value="connect">Connect</option><option value="disconnect">Disconnect</option></select></div>
-      {#if slotted}
+      {#if hatSplit}
+        <div><label class="label" for="sslot">{slotFieldLabel(true)}</label>
+          <select id="sslot" class="input" value={String(splitSlot(f.slot))} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : 2)}><option value="1">TS1</option><option value="2">TS2</option></select></div>
+      {:else if slotted}
         <div><label class="label" for="sslot">Timeslot <span class="font-normal">(optional)</span></label>
           <select id="sslot" class="input" value={f.slot === 1 || f.slot === 2 ? String(f.slot) : ''} onchange={(e) => (f.slot = e.currentTarget.value === '1' ? 1 : e.currentTarget.value === '2' ? 2 : undefined)}><option value="">None (last used)</option><option value="1">TS1</option><option value="2">TS2</option></select></div>
       {/if}

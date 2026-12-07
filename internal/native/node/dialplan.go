@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -43,8 +44,18 @@ func (e *Engine) SaveDialPlan(p mode.DialPlan) error {
 	c := e.cfg.Clone()
 	in := e.active
 	e.mu.Unlock()
+	old := c.DialPlan
 	c.DialPlan = p.Compact()
-	if errs := c.DialPlan.Validate(); len(errs) > 0 {
+	for _, cn := range c.Connections {
+		// A plan sent without a connection's code keeps the code it has.
+		if _, set := c.DialPlan.Codes[cn.ID]; !set && old.Codes[cn.ID] != 0 {
+			if c.DialPlan.Codes == nil {
+				c.DialPlan.Codes = map[string]uint32{}
+			}
+			c.DialPlan.Codes[cn.ID] = old.Codes[cn.ID]
+		}
+	}
+	if errs := c.DialPlan.ValidateFor(c.Connections); len(errs) > 0 {
 		out := make([]error, len(errs))
 		for i, er := range errs {
 			out[i] = er
@@ -106,30 +117,50 @@ func (e *Engine) modeSwitchRequest(h network.CallHeader) bool {
 
 // switchFromRadio makes mode name the active mode as "Make active" does
 // (Select with no target: the mode reconnects to the target it remembers,
-// unless it was disconnected on purpose), then tells the radio by a short
+// unless it was disconnected on purpose; in Split a mode that runs on the
+// other slot is moved to the caller's slot), then tells the radio by a short
 // private call from the code to the caller. A mode that is already active is
 // left as it is and only confirmed.
 func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 	e.opMu.Lock()
+	on := 0 // the slot whose mode changes: in Split the caller's
+	if e.splitOn() {
+		on = slot
+	}
 	cur := ""
-	if a := e.activeInstance(); a != nil {
+	if a := e.hostFor(on); a != nil {
 		cur = a.name
 	}
 	var err error
 	if cur != name {
-		err = e.selectLocked(e.ctx, name, nil, true)
+		// In Split a mode code on a slot always wins: a mode that runs on the
+		// other slot is moved, so that slot goes idle.
+		e.mu.Lock()
+		other := e.hostSlotLocked(name)
+		e.mu.Unlock()
+		if on != 0 && other != 0 && other != on {
+			err = e.selectOnLocked(e.ctx, other, "", nil, true)
+		}
+		if err == nil {
+			err = e.selectOnLocked(e.ctx, on, name, nil, true)
+		}
 	}
 	e.opMu.Unlock()
+	if errors.Is(err, ErrOtherSlot) {
+		// Like a switch from an ID that may not switch: no reply.
+		e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d refused: %v", name, id, err), "slot", slot, "code", code)
+		return
+	}
 	if err != nil {
 		e.log.Warn(fmt.Sprintf("rf: mode switch to %s by %d failed: %v", name, id, err))
-		if cur != name && e.activeInstance() == nil {
+		if cur != name && e.hostFor(on) == nil {
 			return
 		}
 	}
 	e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d", name, id), "slot", slot, "code", code)
 	// A switch that changed the mode is answered by the spoken name of the
 	// mode; one that did not, or when it cannot be spoken, by the silent notice.
-	if in := e.activeInstance(); cur != name && in != nil && in.name == name && e.announceLinked(in, true, &radioReply{slot: slot, code: code, id: id}) {
+	if in := e.hostFor(on); cur != name && in != nil && in.name == name && e.announceLinked(in, true, &radioReply{slot: slot, code: code, id: id}) {
 		return
 	}
 	e.confirmSwitch(slot, code, id)
@@ -214,14 +245,23 @@ func (e *Engine) DialPlanInfo() DialPlanInfo {
 	p := e.cfg.DialPlan
 	id := e.cfg.Station.DMRID
 	hat := radio.Canonical(radio.Preset(e.cfg.Station.Radio.Preset)) == radio.PresetMMDVM
+	conns := slices.Clone(e.cfg.Connections)
 	e.mu.Unlock()
-	return dialPlanInfo(p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
+	return dialPlanInfoFor(conns, p, id, hat && e.dmrHat(), !hat && !e.o.RadioAbsent)
 }
 
 func dialPlanInfo(p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
+	return dialPlanInfoFor(nil, p, id, dmr, analog)
+}
+
+func dialPlanInfoFor(conns []mode.Connection, p mode.DialPlan, id uint32, dmr, analog bool) DialPlanInfo {
 	out := DialPlanInfo{Plan: p, ModeSwitch: p.SwitchOn(), Announce: p.AnnounceOn(), Unlink: p.Unlink(), Talk: p.Talk(), StationID: id, DMR: dmr, Analog: analog}
-	for _, m := range mode.PlanModes {
+	for _, m := range mode.PlanModesFor(conns) {
 		r := DialPlanRow{Mode: m.Name, Title: m.Title, Code: p.Code(m.Name), DefaultCode: m.DefaultCode, Digits: mode.DialDigits(m.Name)}
+		if r.DefaultCode == 0 {
+			// A connection has no default code: its own is what a blank box means.
+			r.DefaultCode = r.Code
+		}
 		out.Modes = append(out.Modes, r)
 	}
 	return out

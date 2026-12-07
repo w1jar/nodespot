@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 )
@@ -22,10 +23,13 @@ import (
 // (bmKeepRetry after a failed one). A successful add-static, remove-static or
 // drop action fetches at once, in BMAction. Nothing is fetched when the
 // BrandMeister mode is not the active one, is not logged in, runs over Rewind,
-// or has no duplex hat.
+// or has no duplex hat (Split timeslots counts: the mode runs on one slot of
+// it, logged in as a simplex hotspot).
 //
-// The expiry check (bmExpiryStep) runs on the same loop, on a simplex hat too
-// (the periodic fetch above stays duplex-only).
+// The expiry check (bmExpiryStep) and the reads after a tune and a key-up
+// (bmKeyStep) run on the same loop, on a simplex hat too (the periodic fetch
+// above stays duplex-only). The mode learns the profile from every fetch,
+// whoever asked (bmState), so its status line has the facts on any hat.
 // While the mode is connected over Homebrew to a group talkgroup, BrandMeister
 // drops it when it expires (the mode's BMExpiry). A little after that time
 // (bmExpiryGrace) the node reads a fresh profile; if the talkgroup is not on
@@ -43,6 +47,12 @@ const (
 	// bmKeyReread is how long after an RF key-up the profile is read again,
 	// so BrandMeister's own expiry has caught up.
 	bmKeyReread = 20 * time.Second
+	// bmTuneEvery and bmTuneFor pace the reads after a tune: BrandMeister
+	// may take a minute to list the talkgroup, so the profile is read at
+	// once (past the cache) and again every bmTuneEvery until it lists the
+	// talkgroup, for at most bmTuneFor.
+	bmTuneEvery = 10 * time.Second
+	bmTuneFor   = 2 * time.Minute
 )
 
 // bmKeeper is the state of one BrandMeister instance's background fetch.
@@ -55,7 +65,20 @@ type bmKeeper struct {
 	// The re-read after a key-up: the last key-up seen per BrandMeister slot,
 	// and when the one pending re-read is due (zero: none).
 	keyed  map[int]time.Time
+	tgs    map[int]int // the talkgroup of each keyed entry
 	reread time.Time
+
+	// The follow-up after a tune, per BrandMeister slot.
+	follow map[int]*bmFollow
+}
+
+// bmFollow is the follow-up reads after a tune of one slot: the profile is
+// read at once, then every bmTuneEvery until it lists the tuned talkgroup or
+// bmTuneFor has passed.
+type bmFollow struct {
+	tg    int
+	until time.Time
+	next  time.Time
 }
 
 // bmExpWatch is the expiry check of one slot: the talkgroup being watched
@@ -102,7 +125,7 @@ func (e *Engine) bmKeepLoop(ctx context.Context, in *instance) {
 // bmKeepStep fetches the profile when one is due.
 func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	e.mu.Lock()
-	active := e.active == in
+	active := e.isHostLocked(in)
 	e.mu.Unlock()
 	st := in.m.Status().State
 	logged := active && (st == mode.StateReady || st == mode.StateConnected)
@@ -110,15 +133,19 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	k.logged = logged
 	if logged {
 		e.bmExpiryStep(ctx, in, k)
-		e.bmKeyStep(ctx, in, k)
+		e.bmKeyStep(ctx, in, k, login)
 	} else {
-		k.exp, k.keyed, k.reread = nil, nil, time.Time{}
+		k.exp, k.keyed, k.tgs, k.reread, k.follow = nil, nil, nil, time.Time{}, nil
 	}
-	if !logged || !in.env.RFBothSlots {
+	// Both slots of a duplex hat, or Split: there the mode logs in as a
+	// simplex hotspot (one talkgroup on BrandMeister's SimplexSlot), so the
+	// device is not duplex as BrandMeister sees it, and its facts carry no
+	// slot to match.
+	if !logged || !(in.env.RFBothSlots || in.env.RFSplit) {
 		return
 	}
 	t, err := e.bmTarget()
-	if err != nil || !t.duplex {
+	if err != nil || (!t.duplex && !in.env.RFSplit) {
 		return
 	}
 	c := &e.bm
@@ -301,22 +328,60 @@ func (e *Engine) bmUnlinkLocked(ctx context.Context, in *instance) error {
 // pending one), and does it when due. The read goes through the card's cache,
 // so it never comes within the cache lifetime of the last fetch: when the
 // cache is too fresh the re-read waits until it has run out.
-func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper) {
+//
+// A tune to a talkgroup (a new one, or one the mode was not on), on any hat,
+// is read at once past the cache, and again every bmTuneEvery until the
+// profile lists the talkgroup on its slot or bmTuneFor has passed
+// (bmTuneStep); a newer tune of the slot replaces the follow-up. A tune seen
+// in the step of the login is the baseline, not a tune (the login fetches).
+func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper, login bool) {
 	now := e.o.Now()
-	for _, se := range e.bmExpiriesOf(in) {
+	xs := e.bmExpiriesOf(in)
+	// A slot that is not connected to a dynamic talkgroup any more is
+	// forgotten, so the next tune on it is seen as one.
+	for bs := range k.keyed {
+		found := false
+		for _, se := range xs {
+			found = found || se.bslot == bs
+		}
+		if !found {
+			delete(k.keyed, bs)
+			delete(k.tgs, bs)
+		}
+	}
+	for _, se := range xs {
 		prev, seen := k.keyed[se.bslot]
+		prevTG := k.tgs[se.bslot]
 		if !se.x.Keyed.After(prev) {
 			continue
 		}
 		if k.keyed == nil {
-			k.keyed = map[int]time.Time{}
+			k.keyed, k.tgs = map[int]time.Time{}, map[int]int{}
 		}
-		k.keyed[se.bslot] = se.x.Keyed
-		// The first one seen on a slot is the tune or login's own, the
-		// baseline; later ones are key-ups.
+		k.keyed[se.bslot], k.tgs[se.bslot] = se.x.Keyed, se.x.TG
+		// A tune, to another talkgroup or from not being connected, is not a
+		// key-up, but BrandMeister changes the profile after it just the same.
+		if !login && (!seen || prevTG != se.x.TG) {
+			if k.follow == nil {
+				k.follow = map[int]*bmFollow{}
+			}
+			k.follow[se.bslot] = &bmFollow{tg: se.x.TG, until: now.Add(bmTuneFor), next: now}
+			continue
+		}
+		// The first one seen on a slot at the login is the baseline; later
+		// ones are key-ups.
 		if seen && k.reread.IsZero() {
 			k.reread = now.Add(bmKeyReread)
 		}
+	}
+	// A slot no longer connected has nothing to follow.
+	for bs := range k.follow {
+		if _, ok := k.keyed[bs]; !ok {
+			delete(k.follow, bs)
+		}
+	}
+	if e.bmTuneStep(ctx, k, now) {
+		return // a fresh read serves the key-up re-read too
 	}
 	if k.reread.IsZero() || now.Before(k.reread) {
 		return
@@ -338,4 +403,45 @@ func (e *Engine) bmKeyStep(ctx context.Context, in *instance, k *bmKeeper) {
 	c.mu.Unlock()
 	k.reread = time.Time{}
 	e.bmState(ctx, false)
+}
+
+// bmTuneStep reads the profile past the cache when a tune follow-up is due,
+// and ends the follow-ups the fresh profile satisfies or whose time is up.
+// It reports whether it read.
+func (e *Engine) bmTuneStep(ctx context.Context, k *bmKeeper, now time.Time) bool {
+	due := false
+	for bs, f := range k.follow {
+		if !now.Before(f.until) {
+			delete(k.follow, bs)
+			continue
+		}
+		due = due || !now.Before(f.next)
+	}
+	if !due {
+		return false
+	}
+	e.bm.invalidate()
+	st := e.bmState(ctx, false)
+	now = e.o.Now()
+	for bs, f := range k.follow {
+		if st.Error == "" && bmListed(st.Subscriptions, f.tg, bs) {
+			delete(k.follow, bs)
+			continue
+		}
+		f.next = now.Add(bmTuneEvery)
+	}
+	k.reread = time.Time{}
+	return true
+}
+
+// bmListed is true when subs list talkgroup tg on BrandMeister slot bslot
+// (a subscription without a slot, as an auto-static has, is on any), of any
+// kind.
+func bmListed(subs []bmapi.Subscription, tg, bslot int) bool {
+	for _, s := range subs {
+		if s.Talkgroup == tg && (s.Slot == 0 || bslot == 0 || s.Slot == bslot) {
+			return true
+		}
+	}
+	return false
 }

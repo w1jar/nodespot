@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toneError, validateStation, stationBody, digitalIdError, digitalIdValue } from './station.ts';
+import { toneError, validateStation, stationBody, digitalIdError, digitalIdValue, essidError, normalizeEssid } from './station.ts';
 import type { Station } from './types';
 
 const st = (o: Partial<Station['radio']> = {}, callsign = 'N0CALL'): Station => ({ callsign, radio: { frequencyMHz: 146.52, tone: '100.0', squelch: 4, ...o }, id: {}, advanced: {} });
@@ -73,4 +73,26 @@ test('stationBody keeps only the zero fallback ID', () => {
   assert.equal(stationBody({ ...st(), fallbackId: 'zero' }, false).fallbackId, 'zero');
   assert.equal('fallbackId' in stationBody({ ...st(), fallbackId: 'station' }, false), false);
   assert.equal('fallbackId' in stationBody({ ...st() }, false), false);
+});
+
+test('ESSID format: empty or 01 to 99', () => {
+  for (const v of [undefined, '', '1', '01', '99', ' 7 ']) assert.equal(essidError('ESSID', v), '', String(v));
+  for (const v of ['0', '00', '100', 'ab', '1.5', '-1']) assert.notEqual(essidError('ESSID', v), '', v);
+  assert.equal(normalizeEssid('7'), '07');
+  assert.equal(normalizeEssid(' 12 '), '12');
+  assert.equal(normalizeEssid(undefined), '');
+});
+
+test('validateStation checks the ESSID', () => {
+  assert.equal(validateStation({ ...st(), essid: '01' }, true), '');
+  assert.equal(validateStation({ ...st(), essid: '' }, false), '');
+  assert.match(validateStation({ ...st(), essid: '100' }, true), /^ESSID must be/);
+  assert.match(validateStation({ ...st(), essid: 'x' }, false), /^ESSID must be/);
+});
+
+test('stationBody keeps two-digit ESSIDs and leaves empty ones out', () => {
+  const b = stationBody({ ...st(), essid: '3' }, true);
+  assert.equal(b.essid, '03');
+  assert.equal('essid' in stationBody({ ...st(), essid: '' }, false), false);
+  assert.equal('essid' in stationBody(st(), true), false);
 });

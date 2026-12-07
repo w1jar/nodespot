@@ -72,7 +72,7 @@ func hatSampleEngine(t *testing.T, voc vocoder.AMBE, set func(*Config), mcSet fu
 	if set != nil {
 		set(cfg)
 	}
-	mc := &MMDVMConfig{RXFreqHz: 441000000, AllowTX: true}
+	mc := &MMDVMConfig{RXFreqHz: 441000000}
 	if mcSet != nil {
 		mcSet(mc)
 	}
@@ -80,7 +80,7 @@ func hatSampleEngine(t *testing.T, voc vocoder.AMBE, set func(*Config), mcSet fu
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	r := &sampleRF{tapRF: tapRF{slotRF: slotRF{slots: []int{2}}}}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.Resolved(), RF: r, Log: hatTestLog, Now: time.Now, StateDir: hatTestState,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: r, Log: hatTestLog, Now: time.Now, StateDir: hatTestState,
 		AMBE: voc, Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) { return nil, errors.New("no modes") }})
 	if err != nil {
 		t.Fatal(err)
@@ -184,11 +184,11 @@ func TestHatSampleRefusals(t *testing.T) {
 		return ""
 	}
 	t.Run("tx", func(t *testing.T) {
-		e, r := hatSampleEngine(t, &sampleAMBE{}, nil, func(mc *MMDVMConfig) { mc.AllowTX = false })
+		e, r := hatSampleEngine(t, &sampleAMBE{}, nil, func(mc *MMDVMConfig) { mc.TXHold = true })
 		if c := sampleCode(e); c != HatSampleTX {
 			t.Errorf("blocker %q", c)
 		}
-		if _, err := e.HatSample(); err == nil || err.Error() != HatSampleTXMsg {
+		if _, err := e.HatSample(); err == nil || err.Error() != HatSampleTXMsg(TXOffHold) {
 			t.Errorf("err %v", err)
 		}
 		if len(r.played()) != 0 {
@@ -410,7 +410,7 @@ func TestHatGuidedListenBlockedAndIdle(t *testing.T) {
 	if _, err := e.TuneStart(); err == nil || !strings.Contains(err.Error(), "leveler") {
 		t.Errorf("start: %v", err)
 	}
-	e2, _ := hatSampleEngine(t, &sampleAMBE{}, nil, func(mc *MMDVMConfig) { mc.AllowTX = false })
+	e2, _ := hatSampleEngine(t, &sampleAMBE{}, nil, func(mc *MMDVMConfig) { mc.TXHold = true })
 	if b := e2.TuneStatus().Blocker; b == nil || b.Code != HatSampleTX {
 		t.Errorf("blocker %+v", b)
 	}

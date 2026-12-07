@@ -26,6 +26,11 @@ const (
 	DefaultTxTimeout = 300 * time.Millisecond  // a transmission with no audio this long ends
 	DefaultLoginWait = 12 * time.Second        // how long a connect shows "waiting for login" before an error
 	stopWait         = 3 * time.Second
+	// unlinkWait bounds the TGIF calls to TG 4000 (at login and
+	// before the logout), so a stuck network never holds up the loop or a stop.
+	unlinkWait = 2 * time.Second
+	// bmLoginDropWait bounds the BrandMeister API drop of an idle slot at login.
+	bmLoginDropWait = 10 * time.Second
 	// settleWait bounds how long a call after an RF retune waits for the
 	// network to finish tuning (a master that is logged in to again).
 	settleWait = 3 * time.Second
@@ -135,6 +140,8 @@ type Mode struct {
 	// are then the slot tuned last. Set by New.
 	perSlot bool
 	tunes   map[int]slotTune
+	// drops are the BrandMeister API drops of idle slots started by a login.
+	drops map[int]*loginDrop
 
 	// TX (local transmission), guarded by mu.
 	tx     uint64 // call id, 0 = none
@@ -250,7 +257,11 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 		frameC: make(chan mode.FrameEvent, 256)}
 	m.dynamic = d.homebrewBM(env, s) || d.bmMaster(env, s)
 	m.perSlot = env.RFBothSlots && env.RFSlot == 0 && d.login && d.target == targetTG
-	m.Init(d.name, d.title, env.Clock())
+	title := d.title
+	if env.Title != "" && mode.IsDMRPlus(name) {
+		title = env.Title
+	}
+	m.Init(d.name, title, env.Clock())
 	m.SetSlotTalkers(m.perSlot)
 	return m, nil
 }
@@ -288,6 +299,9 @@ func (m *Mode) Start(context.Context) error {
 	// logger, so they show with the node's -debug flag.
 	if l, ok := n.(interface{ SetLogger(*slog.Logger) }); ok {
 		l.SetLogger(m.env.Logger())
+	}
+	if l, ok := n.(interface{ SetLabel(string) }); ok {
+		l.SetLabel(m.d.name)
 	}
 	m.gen++
 	gen := m.gen
@@ -379,6 +393,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 }
 
 func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ctl.Target) error {
+	m.settleDrop(nt.Slot)
 	m.SetState(mode.StateConnecting, "linking to "+m.describe(t), "")
 	if err := n.Tune(ctx, nt); err != nil {
 		msg := fmt.Sprintf("link to %s: %v", m.describe(t), err)
@@ -558,9 +573,14 @@ func (m *Mode) Stop() error {
 	m.mu.Lock()
 	cancel, n := m.cancel, m.n
 	tx := m.tx
+	wasIn := m.loggedIn
 	m.cancel, m.n, m.tx = nil, nil, 0
 	m.target, m.pending, m.loggedIn = nil, false, false
 	m.tunes = nil
+	for _, d := range m.drops {
+		d.cancel()
+	}
+	m.drops = nil
 	m.rx = [3]rxState{}
 	m.gen++
 	var own *vocoder.MD380
@@ -574,6 +594,10 @@ func (m *Mode) Stop() error {
 	}
 	if tx != 0 && n != nil {
 		_ = n.EndTX(tx)
+	}
+	if wasIn && n != nil {
+		// Before the logout: cancel() ends the session, which sends it.
+		m.unlinkSlots(n, m.loginSlots(), "stop")
 	}
 	cancel()
 	done := make(chan struct{})
@@ -907,6 +931,7 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 			if first {
 				m.env.Logger().Info(m.d.name + ": logged in")
 			}
+			m.unlinkIdleSlots(n)
 			if tgt != nil && pending {
 				for _, st := range m.otherTunes() {
 					_ = m.tune(ctx, n, st.t, st.nt)
@@ -1045,10 +1070,13 @@ func (m *Mode) housekeeping() {
 // loginHint is appended to the "not logged in yet" message of the DMR
 // networks: the usual cause of a login that never completes.
 func (m *Mode) loginHint() string {
+	if mode.IsDMRPlus(m.Name()) {
+		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
+	}
 	switch m.Name() {
 	case mode.BM:
 		return " (is another device logged in with the same DMR ID? BrandMeister keeps the first login)"
-	case mode.TGIF, mode.DMR:
+	case mode.TGIF:
 		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
 	}
 	return ""
@@ -1379,4 +1407,177 @@ func (m *Mode) SendFrame(f network.VoiceFrame) error {
 func (m *Mode) EndFrames() error {
 	m.EndTx()
 	return nil
+}
+
+// unlinksIdle reports whether this mode sends a group call to TG 4000
+// at login and before the logout. TGIF always does: it keeps the last link of
+// an ID and slot across logins, so a talkgroup linked in an earlier session
+// would stay linked, unseen by the node. BrandMeister (the BrandMeister mode
+// on Homebrew, and DMR+ pointed at a BrandMeister master, which logs in the
+// same way) does too, as the fallback when the node has no BrandMeister API
+// key: the master keeps the dynamic talkgroups across logins. With a key the
+// node drops them through the API instead, quietly (a 4000 call is answered
+// with a spoken "not linked"). DMR+ on another master and BrandMeister over
+// Rewind send nothing.
+func (m *Mode) unlinksIdle() bool {
+	return m.d.name == mode.TGIF || (m.dynamic && !m.hasBMKey())
+}
+
+// hasBMKey reports whether the BrandMeister mode has an API key (only its
+// own settings hold one; DMR+ never has). The key itself is never logged.
+func (m *Mode) hasBMKey() bool {
+	return m.d.name == mode.BM && m.s.Get(KeyBMAPIKey, "") != ""
+}
+
+// dropsByAPI reports whether the login clears idle slots through the node's
+// BrandMeister API drop (Env.BMDropDynamics) instead of a 4000 call.
+func (m *Mode) dropsByAPI() bool {
+	return m.dynamic && m.hasBMKey() && m.env.BMDropDynamics != nil
+}
+
+// loginSlots are the network slots of this mode's login: both for a duplex
+// login (the hat's two slots go to this network), else the network's TS2.
+func (m *Mode) loginSlots() []int {
+	if m.env.RFBothSlots {
+		return []int{1, 2}
+	}
+	return []int{2}
+}
+
+// unlinkSlots sends a group call to TG 4000 (as Unlink does) on each of
+// slots, bounded by
+// unlinkWait: the calls are written to the master before it returns.
+// TGIF and BrandMeister without an API key do (unlinksIdle); any other mode sends nothing. Each send is logged at Info.
+func (m *Mode) unlinkSlots(n network.Network, slots []int, why string) {
+	pu, ok := n.(network.IdleUnlinker)
+	if !ok || !m.unlinksIdle() || len(slots) == 0 {
+		return
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for _, s := range slots {
+			m.env.Logger().Info(fmt.Sprintf("%s: unlink: 4000 on TS%d (%s)", m.d.name, s, why))
+			if err := pu.UnlinkIdle(context.Background(), s); err != nil {
+				m.env.Logger().Warn(m.d.name+": unlink: call to 4000 failed", "slot", s, "err", err)
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(unlinkWait):
+		m.env.Logger().Warn(m.d.name + ": call to TG 4000 did not finish in time")
+	}
+}
+
+// unlinkIdleSlots is called at each login: it sends the call to TG 4000
+// on every network slot of the login that the mode has nothing tuned on (no
+// target set, or none on that slot), before the tunes of a connect that
+// waited for the login. A slot with a target to tune gets none.
+func (m *Mode) unlinkIdleSlots(n network.Network) {
+	priv := m.unlinksIdle()
+	if !priv && !m.dropsByAPI() {
+		return
+	}
+	m.mu.Lock()
+	tuned := map[int]bool{}
+	switch {
+	case m.perSlot:
+		for s := range m.tunes {
+			tuned[s] = true
+		}
+	case m.target != nil:
+		s := m.nt.Slot
+		if s != 1 && s != 2 {
+			s = 2
+		}
+		tuned[s] = true
+	}
+	m.mu.Unlock()
+	var idle []int
+	for _, s := range m.loginSlots() {
+		if !tuned[s] {
+			idle = append(idle, s)
+		}
+	}
+	if priv {
+		m.unlinkSlots(n, idle, "login, nothing to tune")
+		return
+	}
+	m.dropIdleByAPI(idle)
+}
+
+// loginDrop is a BrandMeister API drop running for a slot since the login.
+type loginDrop struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+// dropIdleByAPI drops, in the background so the login is not held up, the
+// dynamics BrandMeister may still hold on each idle slot, through the node's
+// API drop. It is bounded by bmLoginDropWait, and a tune of the slot cancels
+// it and waits for it (settleDrop) before the tune goes out, so a drop never
+// lands after the new link; the goroutine also skips a slot that has got a
+// target since the login.
+func (m *Mode) dropIdleByAPI(slots []int) {
+	for _, s := range slots {
+		ctx, cancel := context.WithTimeout(context.Background(), bmLoginDropWait)
+		d := &loginDrop{cancel: cancel, done: make(chan struct{})}
+		m.mu.Lock()
+		if m.drops == nil {
+			m.drops = map[int]*loginDrop{}
+		}
+		if old := m.drops[s]; old != nil {
+			old.cancel()
+		}
+		m.drops[s] = d
+		m.mu.Unlock()
+		go func(s int) {
+			defer close(d.done)
+			defer cancel()
+			m.mu.Lock()
+			busy := m.slotTunedLocked(s)
+			m.mu.Unlock()
+			if busy || ctx.Err() != nil {
+				return
+			}
+			m.env.BMDropDynamics(ctx, s)
+		}(s)
+	}
+}
+
+// slotTunedLocked: the mode has a target on network slot s. Needs mu.
+func (m *Mode) slotTunedLocked(s int) bool {
+	if m.perSlot {
+		_, ok := m.tunes[s]
+		return ok
+	}
+	return m.target != nil && netSlot(m.nt.Slot) == s
+}
+
+// netSlot is the network slot 1 or 2 of a target slot (0 is TS2).
+func netSlot(s int) int {
+	if s == 1 {
+		return 1
+	}
+	return 2
+}
+
+// settleDrop cancels the login drop of slot s, if any, and waits for it to
+// end (a cancelled request returns at once), so a tune of the slot is never
+// overtaken by it.
+func (m *Mode) settleDrop(s int) {
+	s = netSlot(s)
+	m.mu.Lock()
+	d := m.drops[s]
+	delete(m.drops, s)
+	m.mu.Unlock()
+	if d == nil {
+		return
+	}
+	d.cancel()
+	select {
+	case <-d.done:
+	case <-time.After(unlinkWait):
+	}
 }

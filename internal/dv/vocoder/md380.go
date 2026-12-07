@@ -158,7 +158,9 @@ func (m *MD380) roundTrip(ctx context.Context, ch *channel, req []byte, want int
 	if m.down.CompareAndSwap(true, false) && m.OnChange != nil {
 		m.OnChange(false)
 	}
-	return reply, nil
+	// The reply is the channel's buffer: copy it before the lock goes, or the
+	// next call on the channel overwrites it while the caller reads.
+	return append([]byte(nil), reply...), nil
 }
 
 type channel struct {

@@ -343,3 +343,43 @@ func TestManualActionOnChangeAndNoOp(t *testing.T) {
 		t.Fatal("a no-op cancel must not notify")
 	}
 }
+
+// In Split the "cancel" manual action on one radio slot cancels only that
+// slot's windows (a window with no slot is TS2's); the others go on.
+func TestManualActionSlotCancelsOneSlot(t *testing.T) {
+	w1, w2, w0 := win(1, []int{2}, "19:00", "20:00"), win(2, []int{2}, "19:00", "20:00"), win(3, []int{2}, "19:00", "20:00")
+	w1.Slot, w2.Slot, w0.Slot = 1, 2, 0
+	w1.Mode, w2.Mode, w0.Mode = "bm", "tgif", "tgif"
+	h := newHarness(t, tue(18, 59, 50), w1, w2, w0)
+	h.mode(ManualCancel)
+	h.at(tue(19, 0, 5))
+	h.clock(tue(19, 10, 0))
+	h.e.ManualActionSlot("tgif", 2, "manual connect on TS2 by op")
+	s := h.e.Snapshot()
+	if !s.Enabled || s.LastCancel == nil || len(s.LastCancel.IDs) != 2 || s.LastCancel.IDs[0] != 2 || s.LastCancel.IDs[1] != 3 {
+		t.Fatalf("%+v", s)
+	}
+	h.e.ManualActionSlot("bm", 1, "manual connect on TS1 by op")
+	if s := h.e.Snapshot(); !s.Enabled || len(s.LastCancel.IDs) != 1 || s.LastCancel.IDs[0] != 1 {
+		t.Fatalf("%+v", s.LastCancel)
+	}
+}
+
+// In Split "pause" and "pause today" are global, as in Duplex: a manual action
+// on one slot pauses every schedule.
+func TestManualActionSlotPauseIsGlobal(t *testing.T) {
+	for _, m := range []string{ManualPause, ManualPauseToday} {
+		w1, w2 := win(1, []int{2}, "19:00", "20:00"), win(2, []int{2}, "19:00", "20:00")
+		w1.Slot, w2.Slot = 1, 2
+		w1.Mode, w2.Mode = "bm", "tgif"
+		h := newHarness(t, tue(18, 59, 50), w1, w2)
+		h.mode(m)
+		h.at(tue(19, 0, 5))
+		h.clock(tue(19, 10, 0))
+		h.e.ManualActionSlot("tgif", 2, "manual connect on TS2 by op")
+		s := h.e.Snapshot()
+		if s.Enabled {
+			t.Fatalf("%s: schedules still enabled: %+v", m, s)
+		}
+	}
+}

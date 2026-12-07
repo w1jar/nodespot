@@ -13,6 +13,7 @@ import (
 //     cookie, ...) in key=value, key: value and JSON forms; Bearer tokens;
 //     user:password@ in URLs; setup links (?code=...); long random-looking
 //     tokens; and every literal in Options.Secrets (the AMI secret)
+//   - PASS=value in a login options string
 //   - email addresses
 //   - IPv4 and IPv6 addresses except loopback (127.x.x.x, ::1) and the
 //     unspecified address, and MAC addresses
@@ -46,6 +47,8 @@ var (
 	reHeaderLine = regexp.MustCompile(`(?i)\b((?:proxy-)?authorization|set-cookie|cookie)(["']?\s*[=:]\s*)[^\n]*`)
 	// name = value, name: value, "name": "value" (value: quoted or up to white space).
 	reKeyValue = regexp.MustCompile(`(?i)\b(` + secretName + `)(["']?\s*[=:]\s*)("[^"\n]*"|'[^'\n]*'|[^\s"',;]+)`)
+	// PASS=value in a Homebrew login options string ("TS1=91;PASS=secret;").
+	rePassOpt  = regexp.MustCompile(`(?i)(\bPASS\s*=\s*)[^;\s"',]+`)
 	reBearer   = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]{6,}`)
 	reURLCreds = regexp.MustCompile(`(?i)(://)[^/\s:@]*:[^/\s@]*@`)
 	reSetup    = regexp.MustCompile(`(?i)((?:setup\?|[?&])code=)[^\s&"']+`)
@@ -72,6 +75,12 @@ func Redact(s string, o Options) string {
 			return m
 		}
 		return sub[1] + sub[2] + Redacted
+	})
+	s = rePassOpt.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.Contains(m, Redacted) {
+			return m
+		}
+		return rePassOpt.FindStringSubmatch(m)[1] + Redacted
 	})
 	s = reBearer.ReplaceAllString(s, "${1} "+Redacted)
 	s = reURLCreds.ReplaceAllString(s, "${1}"+Redacted+"@")

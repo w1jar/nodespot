@@ -132,6 +132,14 @@ func Conflicts(s Schedule, others []Schedule) []Schedule {
 // does): two windows of such a mode on different slots (1 and 2) run side
 // by side and do not clash.
 func ConflictsSlots(s Schedule, others []Schedule, perSlot func(string) bool) []Schedule {
+	return ConflictsSplit(s, others, perSlot, false)
+}
+
+// ConflictsSplit is ConflictsSlots for a node that may run in Split. In
+// Split a window's slot is the radio slot (0 counts as TS2) and two windows on
+// different radio slots run side by side when their modes differ (a mode
+// cannot run on both slots); two on the same slot clash.
+func ConflictsSplit(s Schedule, others []Schedule, perSlot func(string) bool, split bool) []Schedule {
 	var out []Schedule
 	if s.Action != ActionConnect || !s.Enabled {
 		return out
@@ -143,7 +151,11 @@ func ConflictsSlots(s Schedule, others []Schedule, perSlot func(string) bool) []
 		if o.Action != ActionConnect || !o.Enabled {
 			continue
 		}
-		if s.Mode == o.Mode && s.Slot != 0 && o.Slot != 0 && s.Slot != o.Slot && perSlot != nil && perSlot(s.Mode) {
+		if split {
+			if radioSlot(s.Slot) != radioSlot(o.Slot) && s.Mode != o.Mode {
+				continue // a mode cannot run on both slots, so the same mode clashes
+			}
+		} else if s.Mode == o.Mode && s.Slot != 0 && o.Slot != 0 && s.Slot != o.Slot && perSlot != nil && perSlot(s.Mode) {
 			continue
 		}
 		if pairOverlap(s, o) {
@@ -151,6 +163,14 @@ func ConflictsSlots(s Schedule, others []Schedule, perSlot func(string) bool) []
 		}
 	}
 	return out
+}
+
+// radioSlot is the radio slot of a window in Split: 0 is TS2.
+func radioSlot(n int) int {
+	if n == 1 {
+		return 1
+	}
+	return 2
 }
 
 var dayNames = []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}

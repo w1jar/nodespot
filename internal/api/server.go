@@ -114,6 +114,12 @@ type Server struct {
 
 	stop     chan struct{}
 	stopOnce sync.Once
+	// voc2 is the state of the second vocoder copy's worker (vocoder2.go).
+	voc2 struct {
+		sync.Mutex
+		want, busy  bool
+		seen, split bool // the Split state of the last status (seen: there was one)
+	}
 
 	// instance identifies this process (random, new at every start) so the UI
 	// can tell a restarted server from the old one.

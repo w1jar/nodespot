@@ -607,6 +607,7 @@ func (s *Server) relayTerminal(ctx context.Context, ws *websocket.Conn, stream i
 		t := time.NewTicker(s.term.interval())
 		defer t.Stop()
 		lastAuth := time.Now()
+		authEvery := s.term.authEvery()
 		for {
 			select {
 			case <-ctx.Done():
@@ -624,7 +625,7 @@ func (s *Server) relayTerminal(ctx context.Context, ws *websocket.Conn, stream i
 				sess.end("disabled")
 				return
 			}
-			if time.Since(lastAuth) >= 5*time.Second {
+			if time.Since(lastAuth) >= authEvery {
 				lastAuth = time.Now()
 				if _, ok := s.d.Auth.Authenticate(req); !ok {
 					sess.end("logout")
@@ -660,4 +661,12 @@ func (s *Server) SetTerminalLimits(maxLive int, idle, maxLen, tick time.Duration
 	s.term.tickets.mu.Lock()
 	s.term.tickets.now = now
 	s.term.tickets.mu.Unlock()
+}
+
+// SetTerminalWatch overrides how often the limit watcher runs and how often
+// it rechecks the login (tests). Zero keeps the defaults.
+func (s *Server) SetTerminalWatch(tick, authEvery time.Duration) {
+	s.term.cfgMu.Lock()
+	s.term.tick, s.term.authAge = tick, authEvery
+	s.term.cfgMu.Unlock()
 }

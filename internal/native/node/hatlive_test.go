@@ -43,7 +43,7 @@ func hatEngine(t *testing.T) (*Engine, *hatRF, *testModem, map[string]*modetest.
 	var mu sync.Mutex
 	fakes := map[string]*modetest.Fake{}
 	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
-		Modem: modem, ModemConfig: mc.Resolved(), RF: rfl, Now: time.Now, AMBE: numberAMBE{},
+		Modem: modem, ModemConfig: mc.ResolvedFor(cfg.Station), RF: rfl, Now: time.Now, AMBE: numberAMBE{},
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			mu.Lock()
 			defer mu.Unlock()

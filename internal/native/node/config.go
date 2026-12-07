@@ -18,6 +18,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
@@ -25,14 +26,21 @@ import (
 // DefaultConfigPath is where the daemon keeps its config.
 const DefaultConfigPath = "/etc/nodespot/node.json"
 
-// ConfigVersion is the version written to new files.
-const ConfigVersion = 1
+// ConfigVersion is the version written to new files. Version 2 added
+// Connections; an older build refuses such a file (back up before going
+// back), and Normalize turns a version 1 config into version 2 (see
+// migrateConnections).
+const ConfigVersion = 2
 
 // Config is the node config file: the station and each mode's settings.
 type Config struct {
 	Version int                      `json:"version"`
 	Station Station                  `json:"station"`
 	Modes   map[string]mode.Settings `json:"modes,omitempty"`
+	// Connections are the user-defined DMR+ connections, in display order.
+	// Each is a mode of its own whose settings are Modes[ID]; the first one
+	// of a node that ran before connections existed has the ID "dmr".
+	Connections []mode.Connection `json:"connections,omitempty"`
 	// DialPlan is what a DMR radio on an MMDVM hat dials: private-call codes
 	// that switch modes and the unlink talkgroup. Empty is the default plan.
 	// Saved unlink talkgroups of the older per-mode settings are moved here
@@ -49,6 +57,17 @@ type Station struct {
 	// its own ID setting is empty.
 	DMRID  uint32 `json:"dmrId,omitempty"`
 	NXDNID uint32 `json:"nxdnId,omitempty"`
+	// ESSID is the station's ESSID, shared by every DMR network (BrandMeister
+	// on its Homebrew connection, TGIF, DMR+) whatever the Timeslots: "" or
+	// two digits, 01 to 99. The login (repeater) ID is the DMR ID * 100 +
+	// ESSID, the plain DMR ID when it is empty. Per-mode ESSIDs of older
+	// configs are moved here when the config is loaded (see migrateESSID); a
+	// config with this can't be loaded by an older version.
+	ESSID string `json:"essid,omitempty"`
+	// ESSIDDuplexLegacy is the Duplex ESSID that dev builds saved. It is only
+	// read: migrateESSID folds it into ESSID and clears it, so it is never
+	// written.
+	ESSIDDuplexLegacy string `json:"essidDuplex,omitempty"`
 	// FallbackID is the source ID a bridged or cross-mode caller with no DMR
 	// ID of their own carries to a DMR radio: "" or "station" (the node's
 	// DMRID) or "zero" (0).
@@ -57,8 +76,11 @@ type Station struct {
 	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
 	// configs only (it seeds the mode's remembered tune); see Tune.
-	Active   *Selection `json:"active,omitempty"`
-	Advanced Advanced   `json:"advanced"`
+	Active *Selection `json:"active,omitempty"`
+	// ActiveTS1 is the mode restored at boot on TS1 when the hat runs Split
+	// (MMDVMConfig.Split); Active is then the mode on TS2. Unused otherwise.
+	ActiveTS1 *Selection `json:"activeTs1,omitempty"`
+	Advanced  Advanced   `json:"advanced"`
 	// AudioTuned records that the receive audio was tuned (or the reminder
 	// dismissed) for one radio interface. The node sets it; see AudioTuned.
 	AudioTuned *AudioTuned `json:"audioTuned,omitempty"`
@@ -558,6 +580,7 @@ func (r RadioConfig) SA818() (sa818.Settings, error) {
 
 // Normalize cleans up what the operator typed.
 func (c *Config) Normalize() {
+	c.migrateConnections()
 	if c.Version == 0 {
 		c.Version = ConfigVersion
 	}
@@ -573,6 +596,9 @@ func (c *Config) Normalize() {
 			r.MMDVM.LevelerTargetDb = nil // the default is not written
 		}
 	}
+	c.Station.ESSID = dv.NormalizeESSID(c.Station.ESSID)
+	c.Station.ESSIDDuplexLegacy = dv.NormalizeESSID(c.Station.ESSIDDuplexLegacy)
+	c.migrateESSID()
 	c.Station.Display.normalize()
 	c.Station.Advanced.normalizeTrim()
 	// The legacy preset "shari" is kept as it is (it reads as shari-usb), so
@@ -584,7 +610,18 @@ func (c *Config) Normalize() {
 			c.Station.Active = nil
 		}
 	}
+	if a := c.Station.ActiveTS1; a != nil {
+		a.Mode = strings.ToLower(strings.TrimSpace(a.Mode))
+		if a.Mode == "" || !r.splitSet() {
+			c.Station.ActiveTS1 = nil
+		}
+	}
 	for k, s := range c.Modes {
+		// The FreeSTAR Selfcare password setting was retired: drop it from configs that have it.
+		if _, ok := s.Values["selfcare_pass"]; ok {
+			delete(s.Values, "selfcare_pass")
+			slog.Info("config: dropped the retired Selfcare password setting (FreeSTAR Selfcare is not supported)", "mode", k)
+		}
 		if nk := strings.ToLower(strings.TrimSpace(k)); nk != k {
 			delete(c.Modes, k)
 			c.Modes[nk] = s
@@ -594,6 +631,7 @@ func (c *Config) Normalize() {
 	// node-wide now: carried over once.
 	c.DialPlan.MigrateLegacy(c.Modes)
 	c.DialPlan = c.DialPlan.Compact()
+	c.syncConnectionCodes()
 }
 
 // Validate checks the config and reports every problem in plain words.
@@ -605,6 +643,9 @@ func (c *Config) Validate() error {
 	}
 	if st.DMRID > MaxDMRID {
 		errs = append(errs, fmt.Errorf("station DMR ID %d must be 1 to %d", st.DMRID, MaxDMRID))
+	}
+	if _, err := dv.ParseESSID(st.ESSID); err != nil {
+		errs = append(errs, fmt.Errorf("station %w", err))
 	}
 	if st.FallbackID != "" && st.FallbackID != FallbackIDStation && st.FallbackID != FallbackIDZero {
 		errs = append(errs, fmt.Errorf("station ID for callers without a DMR ID %q must be %q or %q", st.FallbackID, FallbackIDStation, FallbackIDZero))
@@ -708,12 +749,20 @@ func (c *Config) Validate() error {
 	if a.TxOnDelayMS != nil && (*a.TxOnDelayMS < 0 || *a.TxOnDelayMS > MaxTxOnDelayMS) {
 		errs = append(errs, fmt.Errorf("audio: key-up delay must be 0 to %d ms", MaxTxOnDelayMS))
 	}
+	errs = append(errs, c.checkConnections()...)
 	if st.Active != nil {
-		if _, ok := mode.Lookup(st.Active.Mode); !ok {
+		if _, ok := c.Spec(st.Active.Mode); !ok {
 			errs = append(errs, fmt.Errorf("active mode %q is not a known mode", st.Active.Mode))
 		}
 	}
-	for _, e := range c.DialPlan.Validate() {
+	if a := st.ActiveTS1; a != nil {
+		if _, ok := c.Spec(a.Mode); !ok {
+			errs = append(errs, fmt.Errorf("TS1 mode %q is not a known mode", a.Mode))
+		} else if st.Active != nil && st.Active.Mode == a.Mode {
+			errs = append(errs, fmt.Errorf("%s cannot run on both timeslots", a.Mode))
+		}
+	}
+	for _, e := range c.DialPlan.ValidateFor(c.Connections) {
 		errs = append(errs, fmt.Errorf("dial plan: %w", e))
 	}
 	names := make([]string, 0, len(c.Modes))
@@ -722,7 +771,7 @@ func (c *Config) Validate() error {
 	}
 	sort.Strings(names)
 	for _, n := range names {
-		sp, ok := mode.Lookup(n)
+		sp, ok := c.Spec(n)
 		if !ok {
 			errs = append(errs, fmt.Errorf("mode %q is not a known mode", n))
 			continue

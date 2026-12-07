@@ -35,6 +35,8 @@ html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; font-size: 14px; }
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
+/* After a mouse click (lib/focusmode.ts), keys like Esc do not bring the ring back on buttons, links and tabs; text fields keep it. */
+html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]) { outline: none; }
 
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
 .pulse { animation: pulse-ring 1.2s ease-out infinite; }
@@ -73,6 +75,16 @@ body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); -
   .btn-off { @apply border-transparent bg-neutral-600 text-neutral-200 hover:bg-neutral-600 disabled:opacity-100; }
   .btn-icon { @apply px-1.5; }
   .input { @apply w-full rounded border border-line bg-surface px-2.5 py-1 text-sm text-fg placeholder:text-muted; min-height: 1.9rem; }
+  /* Own chevron for single-select dropdowns: the native arrow sits tight to the border in Chrome on Windows. */
+  select.input {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b949e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+    background-size: 1rem;
+    padding-right: 2.25rem;
+  }
+  select.input::-ms-expand { display: none; }
   .card { @apply rounded-md border border-line bg-surface; }
   .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-1.5 py-0 text-xs font-medium text-muted; }
   .label { @apply mb-1 block text-xs font-medium text-muted; }

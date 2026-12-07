@@ -24,7 +24,7 @@ const (
 	AllStar  = "allstar"
 	EchoLink = "echolink"
 	BM       = "bm"   // BrandMeister
-	DMR      = "dmr"  // any other Homebrew master
+	DMR      = "dmr"  // a DMR+ connection (a Homebrew master login): "dmr", or "dmr:<slug>" (see BaseOf)
 	TGIF     = "tgif" // the TGIF Homebrew master
 	YSF      = "ysf"
 	P25      = "p25"

@@ -57,7 +57,7 @@ func (e *Endpoint) outShifts(m mode.FrameMode) bool {
 	case *Reflector, *Parrot:
 		return true
 	}
-	switch m.Name() {
+	switch mode.BaseOf(m.Name()) {
 	case mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN:
 		return true
 	}

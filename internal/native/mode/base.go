@@ -62,6 +62,18 @@ func (b *Base) InitBuffer(name, title string, now func() time.Time, recv int) {
 // Name is the mode's name.
 func (b *Base) Name() string { return b.name }
 
+// Retitler is a mode whose title can change while it runs (a renamed DMR+
+// connection).
+type Retitler interface{ SetTitle(title string) }
+
+// SetTitle changes the title the status shows.
+func (b *Base) SetTitle(title string) {
+	b.mu.Lock()
+	b.title = title
+	b.st.Title = title
+	b.mu.Unlock()
+}
+
 // Recv carries network audio for the radio.
 func (b *Base) Recv() <-chan audio.Frame { return b.recv }
 

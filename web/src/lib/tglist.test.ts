@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot } from './tglist.ts';
+import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
@@ -8,13 +8,13 @@ const tg = (id: string): Target => ({ id });
 const keys = (rows: { slot: number; target: string }[]) => rows.map((r) => `${r.slot}:${r.target}`);
 
 describe('mergeRows', () => {
-  const statics = [{ slot: 2, tg: 93, kind: 'static' as const }, { slot: 1, tg: 91, kind: 'static' as const }, { slot: 2, tg: 5, kind: 'auto' as const }];
+  const statics = [{ slot: 2, tg: 93, kind: 'static' as const }, { slot: 1, tg: 91, kind: 'static' as const }];
   it('puts statics first by slot then talkgroup, then the other favorites in order', () => {
     const favs = [fav(1, '94', 1), fav(2, '92', 2), fav(3, '91', 1)];
     const rows = mergeRows(favs, statics, { slotted: true, singleSlot: 2 });
-    assert.deepEqual(keys(rows), ['1:91', '2:5', '2:93', '1:94', '2:92']);
+    assert.deepEqual(keys(rows), ['1:91', '2:93', '1:94', '2:92']);
     assert.equal(rows[0].fav?.id, 3); // the favorite 91 on TS1 is the static row, no duplicate
-    assert.deepEqual(rows.map((r) => r.kind), ['static', 'auto', 'static', 'dynamic', 'dynamic']);
+    assert.deepEqual(rows.map((r) => r.kind), ['static', 'static', 'dynamic', 'dynamic']);
   });
   it('keeps the same talkgroup on two slots apart', () => {
     const rows = mergeRows([fav(1, '91', 1), fav(2, '91', 2)], [], { slotted: true, singleSlot: 2 });
@@ -64,11 +64,22 @@ describe('rowBadge', () => {
   it('words the BrandMeister and DMR+ states', () => {
     const o = { statics: true, linked: false, bm: true };
     assert.equal(rowBadge('static', o), 'Static');
-    assert.equal(rowBadge('auto', o), 'Auto-static');
-    assert.equal(rowBadge('dynamic', o), 'Dynamic');
-    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 · TS2 (dynamic, BrandMeister drops it in 12 min)' }), 'Dynamic, drops in 12 min');
-    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 (dynamic, may have dropped; key up)' }), 'Dynamic, may have dropped');
-    assert.equal(rowBadge('dynamic', { ...o, linked: true, bm: false, detail: 'x (dynamic, drops in 5 min)' }), 'Dynamic');
+    // BrandMeister: a linked or unlinked non-static talkgroup has no badge (no Auto-static, no countdown), like TGIF's.
+    assert.equal(rowBadge('dynamic', o), '');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 · TS2' }), '');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true, detail: 'TG 92 (dynamic, may have dropped; key up)' }), '');
+    // DMR+ keeps Dynamic.
+    assert.equal(rowBadge('dynamic', { ...o, bm: false }), 'Dynamic');
+  });
+  it('calls a TGIF talkgroup Linked, never Dynamic (TGIF keeps it until changed or 4000)', () => {
+    const o = { statics: true, linked: false, bm: false, tgif: true };
+    assert.equal(rowBadge('dynamic', o), 'Linked');
+    assert.equal(rowBadge('dynamic', { ...o, linked: true }), 'Linked');
+    assert.equal(rowBadge('static', o), 'Static');
+  });
+  it('reads Linked in a TGIF slot line', () => {
+    assert.equal(slotLine({ slot: 2, statics: [93], tuned: tg('92'), state: 'connected', tgif: true }).text, 'TS2 · TG 92 Linked · Static TG 93');
+    assert.equal(slotLine({ slot: 2, statics: [92], tuned: tg('92'), state: 'connected', tgif: true }).text, 'TS2 · TG 92 Static');
   });
   it('gives a mode without statics a badge only on the linked row', () => {
     const o = { statics: false, linked: false, bm: false };
@@ -81,6 +92,7 @@ describe('rowBadge', () => {
 describe('statics of a mode', () => {
   it('knows which modes have them', () => {
     assert.equal(hasStatics({ name: 'dmr' }), true);
+    assert.equal(hasStatics({ name: 'dmr:k3x9a2' }), true);
     assert.equal(hasStatics({ name: 'bm', connection: 'homebrew' }), true);
     assert.equal(hasStatics({ name: 'bm', connection: 'rewind' }), false);
     assert.equal(hasStatics({ name: 'tgif' }), false);
@@ -94,7 +106,8 @@ describe('statics of a mode', () => {
   it('reads DMR+ from the mode list and BrandMeister from its profile', () => {
     assert.deepEqual(modeStatics({ name: 'dmr', staticsDuplex: false, statics: [{ slot: 1, group: 91 }] }, null), [{ slot: 2, tg: 91, kind: 'static' }]);
     const bm = { subscriptions: [{ slot: 1, talkgroup: 91, kind: 'static' as const }, { slot: 2, talkgroup: 92, kind: 'dynamic' as const }, { slot: 2, talkgroup: 5, kind: 'autostatic' as const }] };
-    assert.deepEqual(modeStatics({ name: 'bm', connection: 'homebrew' }, bm), [{ slot: 1, tg: 91, kind: 'static' }, { slot: 2, tg: 5, kind: 'auto' }]);
+    // An auto-static entry is BrandMeister's last-used talkgroup: not listed as a static.
+    assert.deepEqual(modeStatics({ name: 'bm', connection: 'homebrew' }, bm), [{ slot: 1, tg: 91, kind: 'static' }]);
     assert.deepEqual(modeStatics({ name: 'bm', connection: 'rewind' }, bm), []);
     assert.deepEqual(modeStatics({ name: 'bm', connection: 'homebrew' }, null), []);
   });
@@ -155,11 +168,13 @@ describe('rowAction', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
     assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
-  it('gives a static or auto-static row no button, linked or not', () => {
+  it('gives a static row no button, linked or not', () => {
     assert.equal(rowAction({ kind: 'static', linked: false }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: false }), 'none');
     assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
-    assert.equal(rowAction({ kind: 'auto', linked: true }), 'none');
+  });
+  it('connects an unlinked dynamic row and disconnects a linked one', () => {
+    assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
+    assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
 });
 
@@ -201,6 +216,20 @@ describe('linkedRows', () => {
     const rows = mergeRows([fav(1, 'M17-123 B'), fav(2, 'M17-123 C')], [], { slotted: false, singleSlot: 0 });
     assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false, m17: true }).size, 1);
     assert.equal(linkedRows(rows, [{ id: 'M17-123' }], { slotted: false }).size, 0);
+  });
+});
+
+describe('slot line of a connected BrandMeister talkgroup', () => {
+  const up = 'connected' as const;
+  it('offers Disconnect for a tuned non-static talkgroup, not for a static', () => {
+    const a = slotLine({ slot: 0, statics: [91], tuned: tg('5'), state: up });
+    assert.equal(a.disconnect, 'Disconnect TG 5');
+    assert.equal(a.tunedStatic, false);
+    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('91'), state: up }).disconnect, undefined);
+  });
+  it('offers Reconnect for a non-static last talkgroup', () => {
+    assert.deepEqual(slotLine({ slot: 0, statics: [91], state: up, last: tg('5') }).reconnect, tg('5'));
+    assert.equal(slotLine({ slot: 0, statics: [5], state: up, last: tg('5') }).reconnect, undefined);
   });
 });
 
@@ -246,8 +275,67 @@ describe('staticsAnalogWarning', () => {
   it('counts the BrandMeister profile statics, and ignores modes with none', () => {
     const bm = { name: 'bm', connection: 'homebrew' };
     const subs = { subscriptions: [{ slot: 2, talkgroup: 91, kind: 'static' }, { slot: 2, talkgroup: 92, kind: 'autostatic' }, { slot: 2, talkgroup: 93, kind: 'dynamic' }] } as never;
-    assert.equal(staticsAnalogWarning(bm, subs, true), ANALOG_STATICS_WARNING);
+    assert.equal(staticsAnalogWarning(bm, subs, true), '');
+    const two = { subscriptions: [{ slot: 2, talkgroup: 91, kind: 'static' }, { slot: 1, talkgroup: 92, kind: 'static' }] } as never;
+    assert.equal(staticsAnalogWarning(bm, two, true), ANALOG_STATICS_WARNING);
     assert.equal(staticsAnalogWarning(bm, null, true), '');
     assert.equal(staticsAnalogWarning({ name: 'tgif' }, subs, true), '');
+  });
+});
+
+describe('compactBadge and targetParts', () => {
+  it('shortens the badge', () => {
+    assert.equal(compactBadge('Dynamic, may have dropped'), 'Dynamic · may have dropped');
+    assert.equal(compactBadge('Dynamic'), 'Dynamic');
+  });
+  it('splits a tuned talkgroup into head, name and badge', () => {
+    const t = { id: '91' };
+    const line = slotLine({ slot: 0, statics: [93], tuned: t, state: 'connected' });
+    const p = targetParts(t, { line, detail: 'TG 91 (dynamic, may have dropped)', label: 'Worldwide' });
+    assert.deepEqual(p, { head: 'TG 91', name: 'Worldwide', badge: 'Dynamic · may have dropped', others: 'Static TG 93' });
+  });
+  it('shows a connected BrandMeister talkgroup with no badge, and a static as Static', () => {
+    const t = { id: '91' };
+    const line = slotLine({ slot: 0, statics: [93], tuned: t, state: 'connected' });
+    const p = targetParts(t, { line, bm: true, detail: 'TG 91 (auto-static)', label: 'Worldwide' });
+    assert.deepEqual(p, { head: 'TG 91', name: 'Worldwide', badge: '', others: 'Static TG 93' });
+    assert.equal(targetParts({ id: '93' }, { line: slotLine({ slot: 0, statics: [93], tuned: { id: '93' }, state: 'connected' }), bm: true }).badge, 'Static');
+  });
+  it('tells Static from Dynamic', () => {
+    const t = { id: '91' };
+    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' }) }).badge, 'Static');
+    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' }) }).badge, 'Dynamic');
+  });
+  it('keeps the id of other modes and never repeats it as the name', () => {
+    assert.deepEqual(targetParts({ id: 'US-KCWide', name: '32453' }, {}), { head: 'US-KCWide', name: '32453', badge: '', others: '' });
+    assert.equal(targetParts({ id: 'YSF-TEST', name: 'YSF-TEST' }, { label: 'YSF-TEST' }).name, '');
+    assert.equal(targetParts({ id: '5', incoming: true, name: 'N0CALL' }, {}).head, 'Incoming from node 5 (N0CALL)');
+  });
+});
+
+describe('TGIF statics', () => {
+  const info = { name: 'tgif' };
+  const st = { tokenSet: true, known: true, loggedIn: true, supportsTs1: true, supportsTs2: true, statics: [{ slot: 2, talkgroup: 31665 }, { slot: 1, talkgroup: 91 }] };
+  it('is unchanged without a token', () => {
+    const no = { ...st, tokenSet: false };
+    assert.equal(hasStatics(info), false);
+    assert.equal(hasStatics(info, no), false);
+    assert.equal(staticsKnown(info, null, no), false);
+    assert.deepEqual(modeStatics(info, null, no), []);
+  });
+  it('lists the statics once read', () => {
+    assert.equal(hasStatics(info, st), true);
+    assert.equal(staticsKnown(info, null, st), true);
+    assert.equal(staticsKnown(info, null, { ...st, known: false }), false);
+    assert.deepEqual(modeStatics(info, null, st).map((s) => `${s.slot}:${s.tg}`), ['2:31665', '1:91']);
+  });
+  it('explains why a lock is off', () => {
+    assert.match(tgifLockOff(null, 2, 91, false), /token/);
+    assert.match(tgifLockOff({ ...st, tokenSet: false }, 2, 91, false), /token/);
+    assert.match(tgifLockOff({ ...st, loggedIn: false }, 2, 91, false), /logged in/);
+    assert.match(tgifLockOff(st, 2, 4000, false), /cannot/);
+    assert.equal(tgifLockOff(st, 2, 4000, true), '');
+    assert.match(tgifLockOff({ ...st, supportsTs1: false }, 1, 91, false), /TS1/);
+    assert.equal(tgifLockOff(st, 2, 31665, false), '');
   });
 });

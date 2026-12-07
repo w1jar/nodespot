@@ -38,6 +38,7 @@ func (d *diagSys) DiagBundle(_ context.Context, req helper.DiagRequest) (io.Read
 }
 
 func TestDiagBundleEndpoint(t *testing.T) {
+	t.Parallel()
 	d := &diagSys{fakeSys: newFakeSys()}
 	e := newEnv(t, opts{sysHost: d})
 
@@ -119,6 +120,7 @@ func TestDiagBundleEndpoint(t *testing.T) {
 }
 
 func TestDiagBundleWithoutHelper(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	if c, code := e.errCode("admin", "GET", "/api/system/diagnostics/bundle", nil); c != 503 || code != "system_unavailable" {
 		t.Errorf("%d %s", c, code)

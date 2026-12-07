@@ -205,6 +205,35 @@ func TestBackupCreateSecrets(t *testing.T) {
 	}
 }
 
+// Two DMR+ connections: the list goes into the backup, and without the
+// passwords option neither connection's password does.
+func TestBackupTwoConnections(t *testing.T) {
+	const js = `{"version": 2, "station": {"callsign": "N0CALL"},
+  "connections": [{"id": "dmr", "name": "DMR+ IPSC2"}, {"id": "dmr:k3x9a2", "name": "FreeSTAR"}],
+  "modes": {
+    "dmr": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr1", "address": "ipsc2.example.net"}},
+    "dmr:k3x9a2": {"values": {"dmr_id": "1234567", "password": "example-pass-dmr2", "address": "freestar.example.net"}}
+  }}`
+	for _, secrets := range []bool{false, true} {
+		n := newBkNode(t, js)
+		_, files := n.create(BackupRequest{Secrets: secrets})
+		nj := string(files[backup.PathNodeConfig])
+		for _, want := range []string{"DMR+ IPSC2", "FreeSTAR", "dmr:k3x9a2", "freestar.example.net"} {
+			if !strings.Contains(nj, want) {
+				t.Errorf("secrets=%v: %q lost:\n%s", secrets, want, nj)
+			}
+		}
+		for _, p := range []string{"example-pass-dmr1", "example-pass-dmr2"} {
+			if strings.Contains(nj, p) != secrets {
+				t.Errorf("secrets=%v: %s present=%v", secrets, p, !secrets)
+			}
+		}
+		if info, _ := n.o.BackupInfo(context.Background()); !info.Secrets {
+			t.Error("BackupInfo does not see the connections' passwords")
+		}
+	}
+}
+
 func TestBackupCreateEmptyNode(t *testing.T) {
 	n := newBkNode(t, "")
 	hdr, files := n.create(BackupRequest{})
@@ -484,12 +513,12 @@ func TestBackupRestoreBadParts(t *testing.T) {
 	}
 }
 
-// The mmdvm settings come back with Allow transmit off.
+// The mmdvm settings come back with transmit paused (txHold), and the removed allowTx key is gone.
 func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 	const nj = `{"version":1,"station":{"callsign":"N0CALL","radio":{"preset":"mmdvm","mmdvm":{"device":"/dev/serial0","baud":115200,"duplex":false,"rxFreqHz":441500000,"txFreqHz":441500000,"colorCode":3,"voiceLevelDb":-12,"allowTx":true,"resetGpio":20}}}}`
 	src := newBkNode(t, nj)
 	hdr, files := src.create(BackupRequest{Secrets: true})
-	if !strings.Contains(string(files[backup.PathNodeConfig]), `"allowTx": true`) {
+	if strings.Contains(string(files[backup.PathNodeConfig]), "allowTx") { // the removed key is read and dropped
 		t.Fatalf("backup node.json %s", files[backup.PathNodeConfig])
 	}
 	dst := newBkNode(t, "")
@@ -501,8 +530,11 @@ func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if raw, _ := os.ReadFile(filepath.Join(dst.dir, "node.json")); strings.Contains(string(raw), "allowTx") || !strings.Contains(string(raw), `"txHold": true`) {
+		t.Errorf("restored node.json %s", raw)
+	}
 	m := c.Station.Radio.MMDVM
-	if c.Station.Radio.Preset != "mmdvm" || m == nil || m.AllowTX || m.ColorCode == nil || *m.ColorCode != 3 ||
+	if c.Station.Radio.Preset != "mmdvm" || m == nil || !m.TXHold || m.ColorCode == nil || *m.ColorCode != 3 ||
 		m.Duplex == nil || *m.Duplex || m.ResetGPIO == nil || *m.ResetGPIO != 20 || m.RXFreqHz != 441500000 ||
 		m.VoiceLevelDb == nil || *m.VoiceLevelDb != -12 {
 		t.Errorf("restored mmdvm %+v", m)

@@ -28,6 +28,7 @@ func favStatsEnv(t *testing.T) (*env, *atomic.Int32) {
 }
 
 func TestFavStatsEndpointsRequireLogin(t *testing.T) {
+	t.Parallel()
 	e, _ := favStatsEnv(t)
 	if code := e.do("", "GET", "/api/favorites/stats", nil, nil); code != 401 {
 		t.Fatalf("anonymous snapshot: %d", code)
@@ -42,6 +43,7 @@ func TestFavStatsEndpointsRequireLogin(t *testing.T) {
 }
 
 func TestFavStatsOffMeansNoRequests(t *testing.T) {
+	t.Parallel()
 	e, hits := favStatsEnv(t)
 	var f struct{ ID int64 }
 	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, &f)
@@ -61,6 +63,7 @@ func TestFavStatsOffMeansNoRequests(t *testing.T) {
 }
 
 func TestFavStatsScanFlow(t *testing.T) {
+	t.Parallel()
 	e, hits := favStatsEnv(t)
 	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2001"}, nil)
 	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91"}, nil)           // not AllStar: never queried

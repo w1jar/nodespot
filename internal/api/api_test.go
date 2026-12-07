@@ -36,6 +36,7 @@ import (
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
 	"github.com/w1jar/nodespot/internal/system"
+	"github.com/w1jar/nodespot/internal/tgifapi"
 	"github.com/w1jar/nodespot/internal/updates"
 )
 
@@ -65,6 +66,8 @@ type env struct {
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (opts.bm).
 	bm *bmapi.Client
+	// tgif is the node's TGIF API client (nil: a closed port).
+	tgif *tgifapi.Client
 }
 
 type fakeClock struct {
@@ -111,6 +114,8 @@ type opts struct {
 	display node.DisplayControl
 	// bm is the node's BrandMeister API client (nil: one that reaches nothing).
 	bm *bmapi.Client
+	// tgif is the node's TGIF API client (nil: a closed port).
+	tgif *tgifapi.Client
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -137,7 +142,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -212,7 +217,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm, tgif: o.tgif}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)
@@ -387,6 +392,7 @@ func expectErr(t *testing.T, e *env, role, method, path string, body any, wantSt
 // ------------------------------------------------------------------ tests
 
 func TestSetupAndSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{noUsers: true})
 	var need struct{ Needed bool }
 	if e.do("", "GET", "/api/setup", nil, &need) != 200 || !need.Needed {
@@ -437,6 +443,7 @@ func TestSetupAndSession(t *testing.T) {
 }
 
 func TestLoginRateLimit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	e.as.Limiter.Max = 3
 	for i := 0; i < 3; i++ {
@@ -449,6 +456,7 @@ func TestLoginRateLimit(t *testing.T) {
 }
 
 func TestCSRFAndOrigin(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	body := map[string]string{"username": "admin", "password": "password-admin"}
 	code, b, _ := e.raw("POST", "/api/login", body, "", map[string]string{"X-nodespot": ""})
@@ -486,12 +494,13 @@ func TestCSRFAndOrigin(t *testing.T) {
 // Every endpoint needs a signed-in session and nothing more: the node has one
 // account with full access.
 func TestSignedInIsEnough(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	sel := map[string]string{"mode": "allstar", "target": "2000"}
 	// Anonymous requests are refused, whatever the endpoint.
 	for _, r := range []struct{ m, p string }{
 		{"POST", "/api/select"}, {"GET", "/api/station"}, {"PUT", "/api/station"}, {"GET", "/api/radio"},
-		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
+		{"POST", "/api/nodelist/refresh"}, {"GET", "/api/bm"}, {"GET", "/api/tgif"}, {"POST", "/api/tgif/static"}, {"GET", "/api/updates"}, {"POST", "/api/password"},
 		{"GET", "/api/system/terminal"}, {"POST", "/api/backup"}, {"GET", "/api/audit"},
 	} {
 		expectErr(t, e, "", r.m, r.p, sel, 401, "unauthorized")
@@ -520,6 +529,7 @@ func TestSignedInIsEnough(t *testing.T) {
 }
 
 func TestNodeStatus(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	n := e.nodeJSON()
 	if !n.Running || n.Error != "" || n.SetupNeeded || !n.Configured || n.Callsign != "N0CALL" || n.Active != "" || n.Started.IsZero() {
@@ -541,6 +551,7 @@ func TestNodeStatus(t *testing.T) {
 }
 
 func TestStationSetupFlag(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Station.Callsign = ""
 	e := newEnv(t, opts{nodeCfg: cfg})
@@ -567,6 +578,7 @@ func TestStationSetupFlag(t *testing.T) {
 }
 
 func TestStationDigitalIDs(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	delete(cfg.Modes[mode.BM].Values, "dmr_id")
 	cfg.Station.DMRID = 1234567
@@ -599,6 +611,7 @@ func modeByName(l []node.ModeInfo, n string) *node.ModeInfo {
 }
 
 func TestModesSettingsAndSecrets(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var l []node.ModeInfo
 	if c := e.do("admin", "GET", "/api/modes", nil, &l); c != 200 {
@@ -661,6 +674,7 @@ func TestModesSettingsAndSecrets(t *testing.T) {
 }
 
 func TestSelectConnectDisconnect(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var n api.NodeJSON
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "AllStar", "target": "2000"}, &n); c != 200 {
@@ -748,6 +762,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 // A tune the mode refuses because of the slot (a talkgroup that is static on
 // the other slot) is 409 node_refused with the mode's own message.
 func TestSelectStaticOtherSlot(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
 	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
@@ -762,6 +777,7 @@ func TestSelectStaticOtherSlot(t *testing.T) {
 }
 
 func TestNodeDown(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	e.stopNode()
 	n := e.waitNode("down", func(n api.NodeJSON) bool { return !n.Running })
@@ -786,6 +802,7 @@ func TestNodeDown(t *testing.T) {
 }
 
 func TestNoNode(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{noNode: true})
 	if n := e.nodeJSON(); n.Running {
 		t.Fatalf("%+v", n)
@@ -795,6 +812,7 @@ func TestNoNode(t *testing.T) {
 }
 
 func TestHeard(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil)
 	f := e.fake(mode.AllStar)
@@ -830,6 +848,7 @@ func TestHeard(t *testing.T) {
 }
 
 func TestRadioLevels(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var l map[string]any
 	if c := e.do("admin", "GET", "/api/radio", nil, &l); c != 200 {
@@ -846,6 +865,7 @@ func TestRadioLevels(t *testing.T) {
 }
 
 func TestRadioInfoAndPreset(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var d struct {
 		Present   bool
@@ -881,6 +901,7 @@ func TestRadioInfoAndPreset(t *testing.T) {
 }
 
 func TestFavorites(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var f1, f2, f3, f4 api.FavoriteJSON
 	if c := e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1998"}, &f1); c != 201 {
@@ -960,6 +981,7 @@ func TestFavorites(t *testing.T) {
 }
 
 func TestFavoriteEchoLinkTargets(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var f api.FavoriteJSON
 	// a node number or a callsign (saved in upper case); anything else is refused
@@ -984,6 +1006,7 @@ func TestFavoriteEchoLinkTargets(t *testing.T) {
 }
 
 func TestFavoritePins(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var f api.FavoriteJSON
 	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "2000"}, &f)
@@ -1015,6 +1038,7 @@ func TestFavoritePins(t *testing.T) {
 }
 
 func TestLookup(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var in nodelist.Info
 	if c := e.do("admin", "GET", "/api/lookup/1998", nil, &in); c != 200 || in.Callsign != "N1CALL" || in.Location != "Springfield, ST" {
@@ -1045,6 +1069,7 @@ func TestLookup(t *testing.T) {
 }
 
 func TestSystem(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var sys system.System
 	if c := e.do("admin", "GET", "/api/system", nil, &sys); c != 200 {
@@ -1062,6 +1087,7 @@ func TestSystem(t *testing.T) {
 }
 
 func TestPasswordChange(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "POST", "/api/password", map[string]string{"current": "wrong", "new": "brand-new-password"}, 403, "bad_credentials")
 	expectErr(t, e, "admin", "POST", "/api/password", map[string]string{"current": "password-admin", "new": "short"}, 400, "bad_request")
@@ -1089,6 +1115,7 @@ func TestPasswordChange(t *testing.T) {
 }
 
 func TestSecurityHeadersAndNoStore(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	_, _, h := e.raw("GET", "/api/setup", nil, "", nil)
 	if !strings.Contains(h.Get("Content-Security-Policy"), "default-src 'self'") ||
@@ -1190,6 +1217,7 @@ func (s *sseStream) first() sseEvent {
 }
 
 func TestInstanceHeaderMatchesHello(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	_, _, h := e.raw("GET", "/api/session", nil, e.ck["admin"], nil)
 	inst := h.Get("X-nodespot-Instance")
@@ -1205,6 +1233,7 @@ func TestInstanceHeaderMatchesHello(t *testing.T) {
 }
 
 func TestSSEHelloNodeAndCalls(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	s := e.stream("admin")
 	if ct := s.resp.Header.Get("Content-Type"); ct != "text/event-stream" {
@@ -1274,6 +1303,7 @@ func TestSSEHelloNodeAndCalls(t *testing.T) {
 }
 
 func TestSSEFavoritesEvent(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	v := e.stream("admin")
 	if v.first().name != "hello" {
@@ -1291,6 +1321,7 @@ func TestSSEFavoritesEvent(t *testing.T) {
 	}
 }
 func TestSSERequiresSessionAndEndsOnLogout(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	if c, _, _ := e.raw("GET", "/api/events", nil, "", nil); c != 401 {
 		t.Fatalf("anonymous events: %d", c)
@@ -1306,6 +1337,7 @@ func TestSSERequiresSessionAndEndsOnLogout(t *testing.T) {
 }
 
 func TestSSENodeRestart(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	s := e.stream("admin")
 	s.first()
@@ -1323,6 +1355,7 @@ func TestSSENodeRestart(t *testing.T) {
 }
 
 func TestRadioInputLevel(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var l struct {
 		PeakDb, RMSDb *float64
@@ -1355,6 +1388,7 @@ func TestRadioInputLevel(t *testing.T) {
 // rxActive as it changes, not only when something else refreshes the
 // status.
 func TestSSELocalStation(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, nil); c != 200 {
 		t.Fatalf("select: %d", c)
@@ -1389,6 +1423,7 @@ func TestSSELocalStation(t *testing.T) {
 }
 
 func TestRadioTestTone(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "POST", "/api/radio/tone", map[string]any{"seconds": 11}, 400, "bad_request")
 	if c := e.do("admin", "POST", "/api/radio/tone", map[string]any{"seconds": 3}, nil); c != 200 {
@@ -1408,6 +1443,7 @@ func TestRadioTestTone(t *testing.T) {
 }
 
 func TestRadioAutoset(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var st struct{ State, Error string }
 	if c := e.do("admin", "GET", "/api/radio/autoset", nil, &st); c != 200 || st.State != "idle" {
@@ -1431,6 +1467,7 @@ func TestRadioAutoset(t *testing.T) {
 }
 
 func TestRadioTuningNeeded(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	// No capture control yet: nothing to tune.
 	if n := e.nodeJSON(); n.Radio.NeedsTuning {
@@ -1459,6 +1496,7 @@ func TestRadioTuningNeeded(t *testing.T) {
 }
 
 func TestRadioTuningDismiss(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	e.node.Radio.SetCaptureSteps([]float64{0, 1, 2, 3, 4})
 	e.do("admin", "POST", "/api/node/reload", nil, nil) // a config event refreshes the status
@@ -1486,6 +1524,7 @@ func TestRadioTuningDismiss(t *testing.T) {
 
 // A favorite keeps its timeslot; the same target on the two slots is two favorites, and slot 0 counts as slot 2.
 func TestFavoriteSlot(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	var a, b api.FavoriteJSON
 	if c := e.do("admin", "POST", "/api/favorites", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &a); c != 201 || a.Slot != 1 {
@@ -1514,6 +1553,7 @@ func TestFavoriteSlot(t *testing.T) {
 }
 
 func TestRadioTuneGuided(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Modes[mode.EchoTest] = mode.Settings{}
 	e := newEnv(t, opts{nodeCfg: cfg})

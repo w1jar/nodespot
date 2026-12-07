@@ -10,6 +10,7 @@ import (
 )
 
 func TestAbout(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "", "GET", "/api/about", nil, 401, "unauthorized")
 	for _, role := range []string{"admin"} {
@@ -32,6 +33,7 @@ func TestAbout(t *testing.T) {
 }
 
 func TestDiagnostics(t *testing.T) {
+	t.Parallel()
 	ring := diag.NewRing(50)
 	// The node's passwords never reach the app; a secret the app knows
 	// (here registered by hand) is redacted.

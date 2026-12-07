@@ -17,9 +17,10 @@ func TestBMDeviceID(t *testing.T) {
 		want uint32
 	}{
 		{"no essid", env, map[string]string{KeyDMRID: "1234567"}, 1234567},
-		{"essid", env, map[string]string{KeyDMRID: "1234567", KeyESSID: "01"}, 123456701},
-		{"essid 99", env, map[string]string{KeyDMRID: "1234567", KeyESSID: "99"}, 123456799},
-		{"station ID", mode.Env{Callsign: "N0CALL", DMRID: 1234567, Hat: duplexHat}, map[string]string{KeyESSID: "7"}, 123456707},
+		{"essid", mode.Env{Callsign: "N0CALL", Hat: duplexHat, ESSID: "01"}, map[string]string{KeyDMRID: "1234567"}, 123456701},
+		{"essid 99", mode.Env{Callsign: "N0CALL", Hat: duplexHat, ESSID: "99"}, map[string]string{KeyDMRID: "1234567"}, 123456799},
+		{"duplex essid in effect", mode.Env{Callsign: "N0CALL", Hat: duplexHat, ESSID: "02"}, map[string]string{KeyDMRID: "1234567"}, 123456702},
+		{"station ID", mode.Env{Callsign: "N0CALL", DMRID: 1234567, Hat: duplexHat, ESSID: "7"}, map[string]string{}, 123456707},
 		{"old repeater id", env, map[string]string{KeyDMRID: "1234567", KeyRepeater: "123456742"}, 123456742},
 	} {
 		s := mode.Settings{Values: c.set}
@@ -44,12 +45,16 @@ func TestBMDeviceID(t *testing.T) {
 			t.Errorf("%s: login ID %d, device ID %d", c.name, login, got)
 		}
 	}
-	for name, set := range map[string]map[string]string{
-		"none":       {},
-		"bad essid":  {KeyDMRID: "1234567", KeyESSID: "100"},
-		"bad dmr id": {KeyDMRID: "abc"},
+	badESSID := mode.Env{Hat: duplexHat, ESSID: "100"}
+	for name, c := range map[string]struct {
+		env mode.Env
+		set map[string]string
+	}{
+		"none":       {env, map[string]string{}},
+		"bad essid":  {badESSID, map[string]string{KeyDMRID: "1234567"}},
+		"bad dmr id": {env, map[string]string{KeyDMRID: "abc"}},
 	} {
-		if id, err := BMDeviceID(env, mode.Settings{Values: set}); err == nil || id != 0 {
+		if id, err := BMDeviceID(c.env, mode.Settings{Values: c.set}); err == nil || id != 0 {
 			t.Errorf("%s: %d, %v", name, id, err)
 		}
 	}

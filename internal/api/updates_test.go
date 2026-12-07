@@ -62,6 +62,7 @@ type updInfo struct {
 }
 
 func TestUpdatesUnavailable(t *testing.T) {
+	t.Parallel()
 	// no manager at all
 	e := newEnv(t, opts{})
 	var in updInfo
@@ -82,6 +83,7 @@ func TestUpdatesUnavailable(t *testing.T) {
 }
 
 func TestUpdatesBusyAndHelperError(t *testing.T) {
+	t.Parallel()
 	fh := &fakeHelper{st: helper.Status{Installed: "0.2.0"}, err: helper.ErrBusy}
 	e := newEnv(t, opts{updates: updates.New(fh, "0.2.0", func(context.Context, string, bool) (updates.Notes, error) {
 		return updates.Notes{}, errors.New("boom")
@@ -94,6 +96,7 @@ func TestUpdatesBusyAndHelperError(t *testing.T) {
 }
 
 func TestUpdatesChannel(t *testing.T) {
+	t.Parallel()
 	fh := &fakeHelper{st: helper.Status{Installed: "1.0.0", Channel: "stable", Job: "idle"}}
 	var asked []string
 	e := newEnv(t, opts{updates: updates.New(fh, "1.0.0", func(_ context.Context, ch string, _ bool) (updates.Notes, error) {
@@ -128,6 +131,7 @@ func TestUpdatesChannel(t *testing.T) {
 }
 
 func TestUpdatesDevBuilds(t *testing.T) {
+	t.Parallel()
 	const full = "a6c6ce2f00112233445566778899aabbccddeeff"
 	fh := &fakeHelper{st: helper.Status{Installed: "1.0.8", Job: "idle"}}
 	m := updates.New(fh, "1.0.8", nil)

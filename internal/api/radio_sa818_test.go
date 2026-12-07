@@ -14,6 +14,7 @@ var (
 )
 
 func TestSA818SerialRoutes(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var c helper.SA818SerialCheck
@@ -37,6 +38,7 @@ func TestSA818SerialRoutes(t *testing.T) {
 }
 
 func TestSA818SerialUnavailable(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, opts{})
 	expectErr(t, e, "admin", "GET", "/api/radio/sa818/serial", nil, 503, "system_unavailable")
 	expectErr(t, e, "admin", "POST", "/api/radio/sa818/serial/prepare", nil, 503, "system_unavailable")
@@ -45,6 +47,7 @@ func TestSA818SerialUnavailable(t *testing.T) {
 // With an MMDVM hat configured, the SA818 probe never reaches the helper: the
 // hat is on the same serial port.
 func TestSA818ProbeSkippedForMMDVM(t *testing.T) {
+	t.Parallel()
 	fs := newFakeSys()
 	e := newEnv(t, opts{sysHost: fs})
 	var st map[string]any

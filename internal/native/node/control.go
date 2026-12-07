@@ -38,8 +38,13 @@ type Response struct {
 	ID    uint64 `json:"id,omitempty"`
 	OK    bool   `json:"ok"`
 	Error string `json:"error,omitempty"`
-	Data  any    `json:"data,omitempty"`
+	// Code names a refusal the caller may act on (CodeOtherSlot).
+	Code string `json:"code,omitempty"`
+	Data any    `json:"data,omitempty"`
 }
+
+// CodeOtherSlot is Response.Code for ErrOtherSlot.
+const CodeOtherSlot = "on_other_slot"
 
 // MaxDirResults bounds one directory search.
 const MaxDirResults = 200
@@ -51,8 +56,8 @@ const (
 	OpSaveStation   = "save_station" // {station} -> Status
 	OpSaveMode      = "save_mode"    // {mode, settings} -> ModeInfo list
 	OpDeleteMode    = "delete_mode"  // {mode}
-	OpSelect        = "select"       // {mode, target?, announce?} -> Status ("" or "none": idle)
-	OpConnect       = "connect"      // {target} on the active mode -> Status
+	OpSelect        = "select"       // {mode, target?, announce?, slot?} -> Status ("" or "none": idle; slot: Split only)
+	OpConnect       = "connect"      // {target, slot?} on the active mode -> Status (slot: Split only)
 	OpDisconnect    = "disconnect"   // {slot?} -> Status (slot 1 or 2: that slot only)
 	OpLastHeard     = "last_heard"   // {limit?} -> []mode.Heard
 	OpNowCalling    = "now_calling"  // -> *Calling (null when nobody is talking)
@@ -77,7 +82,12 @@ const (
 	OpDirSearch     = "directory_search"     // {mode, q, limit?} -> mode.DirResult (EchoLink's station list)
 	OpBMCard        = "bm_card"              // -> BMState (the BrandMeister card; BrandMeister's answers are cached for a minute)
 	OpBMAction      = "bm_action"            // {action, slot?, group?} -> BMState (a change through the BrandMeister API; needs the API key)
-	OpDMRStatic     = "dmr_static"           // {action, slot, group} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpDMRStatic     = "dmr_static"           // {action, slot, group, mode?} -> DMRStatics (saves the DMR+ static talkgroups and logs in again)
+	OpTGIFCard      = "tgif_card"            // {refresh?} -> TGIFState (the TGIF statics card; from the cache, TGIF is asked only with refresh)
+	OpTGIFAction    = "tgif_action"          // {action, slot, group} -> TGIFState (a change through the TGIF API; needs the API token and a TGIF login)
+	OpAddConnection = "add_connection"       // {preset, name?} -> mode.Connection (a new DMR+ connection with the preset's settings)
+	OpRenameConn    = "rename_connection"    // {id, name} -> mode.Connection
+	OpDeleteConn    = "delete_connection"    // {id} (stops it and removes its settings, tune and dial code)
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
@@ -247,7 +257,11 @@ func args(raw json.RawMessage, v any) error {
 func (s *Server) Do(ctx context.Context, req Request) Response {
 	data, err := s.do(ctx, req)
 	if err != nil {
-		return Response{ID: req.ID, Error: err.Error()}
+		r := Response{ID: req.ID, Error: err.Error()}
+		if errors.Is(err, ErrOtherSlot) {
+			r.Code = CodeOtherSlot
+		}
+		return r
 	}
 	return Response{ID: req.ID, OK: true, Data: data}
 }
@@ -311,12 +325,20 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			Mode     string       `json:"mode"`
 			Target   *mode.Target `json:"target"`
 			Announce bool         `json:"announce"` // say the new mode's name (a schedule's switch); missing: no
+			Slot     int          `json:"slot"`     // Split: the timeslot (1 or 2); missing: the mode's own, else TS2
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
 		sel := e.Select
-		if a.Announce {
+		switch {
+		case a.Slot != 0 && a.Announce:
+			sel = func(ctx context.Context, n string, t *mode.Target) error {
+				return e.SelectSlotAnnounced(ctx, a.Slot, n, t)
+			}
+		case a.Slot != 0:
+			sel = func(ctx context.Context, n string, t *mode.Target) error { return e.SelectSlot(ctx, a.Slot, n, t) }
+		case a.Announce:
 			sel = e.SelectAnnounced
 		}
 		if err := sel(ctx, a.Mode, a.Target); err != nil {
@@ -326,11 +348,12 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 	case OpConnect:
 		var a struct {
 			Target mode.Target `json:"target"`
+			Slot   int         `json:"slot"` // Split: the timeslot (1 or 2)
 		}
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		if err := e.Connect(ctx, a.Target); err != nil {
+		if err := e.ConnectSlot(ctx, a.Slot, a.Target); err != nil {
 			return nil, err
 		}
 		return e.Status(), nil
@@ -424,7 +447,17 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return bmResult(e.BMAction(ctx, a.Action, a.Slot, a.Group))
-	case OpDMRStatic:
+	case OpTGIFCard:
+		var a struct {
+			Refresh bool `json:"refresh"`
+		}
+		if len(req.Args) > 0 {
+			if err := args(req.Args, &a); err != nil {
+				return nil, err
+			}
+		}
+		return e.TGIFCard(ctx, a.Refresh), nil
+	case OpTGIFAction:
 		var a struct {
 			Action string `json:"action"`
 			Slot   int    `json:"slot"`
@@ -433,7 +466,51 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		if err := args(req.Args, &a); err != nil {
 			return nil, err
 		}
-		return e.DMRStatic(ctx, a.Action, a.Slot, a.Group)
+		st, err := e.TGIFAction(ctx, a.Action, a.Slot, a.Group)
+		if err != nil {
+			return nil, err
+		}
+		return st, nil
+	case OpDMRStatic:
+		var a struct {
+			Action string `json:"action"`
+			Slot   int    `json:"slot"`
+			Group  int    `json:"group"`
+			Mode   string `json:"mode"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		if a.Mode == "" {
+			a.Mode = mode.DMR
+		}
+		return e.DMRStaticOn(ctx, a.Mode, a.Action, a.Slot, a.Group)
+	case OpAddConnection:
+		var a struct {
+			Preset string `json:"preset"`
+			Name   string `json:"name"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.AddConnection(a.Preset, a.Name)
+	case OpRenameConn:
+		var a struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return e.RenameConnection(a.ID, a.Name)
+	case OpDeleteConn:
+		var a struct {
+			ID string `json:"id"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		return nil, e.DeleteConnection(ctx, a.ID)
 	case OpBMKey:
 		var a struct {
 			Key   string `json:"key"`

@@ -22,7 +22,7 @@ import (
 // heard list and the radio. Everything goes to the node's control socket;
 // the status is served from the copy node_watch.go keeps.
 
-var reModeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,23}$`)
+var reModeName = regexp.MustCompile(`^[a-z0-9][a-z0-9_:-]{0,31}$`)
 
 func (s *Server) nodeRoutes() {
 	m := s.mux
@@ -57,7 +57,9 @@ func (s *Server) nodeRoutes() {
 	m.HandleFunc("POST /api/radio/tune/apply", s.authed(s.handleTuneApply))
 	s.modemRoutes()
 	s.bmRoutes()
+	s.tgifRoutes()
 	s.dmrRoutes()
+	s.connectionRoutes()
 	s.displayRoutes()
 	m.HandleFunc("POST /api/radio/tuning/dismiss", s.authed(s.handleTuningDismiss))
 	m.HandleFunc("POST /api/radio/tone", s.authed(s.handleTestTone))
@@ -86,6 +88,8 @@ func (s *Server) nodeReady(w http.ResponseWriter) bool {
 func (s *Server) nodeErr(w http.ResponseWriter, err error) {
 	var re *node.RemoteError
 	switch {
+	case errors.Is(err, node.ErrOtherSlot) && errors.As(err, &re):
+		writeErr(w, http.StatusConflict, node.CodeOtherSlot, re.Msg)
 	case errors.As(err, &re):
 		writeErr(w, http.StatusConflict, "node_refused", re.Msg)
 	case errors.Is(err, node.ErrUnavailable), errors.Is(err, errNoNode),
@@ -345,6 +349,18 @@ func (s *Server) handleSelect(w http.ResponseWriter, r *http.Request, u store.Us
 		writeErr(w, 400, "bad_mode", "invalid mode name")
 		return
 	}
+	// In Split the slot is the radio slot (and so picks the mode's place); the
+	// target itself never carries one. In Duplex it is the talkgroup slot.
+	cur, _ := s.nw.status()
+	split := cur.Split
+	radio := 0
+	if split {
+		if in.Slot < 0 || in.Slot > 2 {
+			writeErr(w, 400, "bad_request", "slot must be 1 or 2")
+			return
+		}
+		radio, in.targetInput.Slot = in.Slot, 0
+	}
 	var t *mode.Target
 	if strings.TrimSpace(in.Target) != "" {
 		if m == "" {
@@ -360,18 +376,30 @@ func (s *Server) handleSelect(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 	ctx, cancel := nodeCtx(r)
 	defer cancel()
-	st, err := s.d.Node.Select(ctx, m, t)
+	var st node.Status
+	var err error
+	if split {
+		st, err = s.d.Node.SelectSlot(ctx, radio, m, t)
+	} else {
+		st, err = s.d.Node.Select(ctx, m, t)
+	}
 	if err != nil {
 		s.nodeErr(w, err)
 		return
 	}
 	detail := map[string]any{"mode": m}
+	if split && radio != 0 {
+		detail["slot"] = radio
+	}
 	if t != nil {
 		detail["target"] = t.ID
 	}
 	s.audit(u, "node.select", detail)
 	s.adopt(st)
-	s.manualSchedules(m, "select by "+u.Username)
+	if split && m != "" {
+		radio = splitSlotFor(st, m, radio)
+	}
+	s.manualSchedules(m, radio, "select by "+u.Username)
 	writeJSON(w, 200, s.nodeJSON())
 }
 
@@ -385,21 +413,41 @@ func (s *Server) handleConnect(w http.ResponseWriter, r *http.Request, u store.U
 		return
 	}
 	cur, _ := s.nw.status()
-	t, msg := s.target(cur.Active, in)
+	active, radio := cur.Active, 0
+	if cur.Split {
+		// Split: the slot is the radio slot, and the mode on it is the one to
+		// connect; the target carries no slot.
+		if in.Slot < 0 || in.Slot > 2 {
+			writeErr(w, 400, "bad_request", "slot must be 1 or 2")
+			return
+		}
+		radio, in.Slot = in.Slot, 0
+		active = splitHost(cur, radio)
+	}
+	t, msg := s.target(active, in)
 	if msg != "" {
-		writeTargetErr(w, cur.Active, msg)
+		writeTargetErr(w, active, msg)
 		return
 	}
 	ctx, cancel := nodeCtx(r)
 	defer cancel()
-	st, err := s.d.Node.Connect(ctx, t)
+	var st node.Status
+	var err error
+	if cur.Split {
+		st, err = s.d.Node.ConnectSlot(ctx, radio, t)
+	} else {
+		st, err = s.d.Node.Connect(ctx, t)
+	}
 	if err != nil {
 		s.nodeErr(w, err)
 		return
 	}
-	s.audit(u, "node.connect", map[string]any{"mode": st.Active, "target": t.ID})
+	s.audit(u, "node.connect", map[string]any{"mode": active, "target": t.ID})
 	s.adopt(st)
-	s.manualSchedules(st.Active, "connect by "+u.Username)
+	if cur.Split {
+		radio = splitSlotFor(st, active, radio)
+	}
+	s.manualSchedules(active, radio, "connect by "+u.Username)
 	writeJSON(w, 200, s.nodeJSON())
 }
 
@@ -438,7 +486,18 @@ func (s *Server) handleDisconnect(w http.ResponseWriter, r *http.Request, u stor
 	st.Notice = "" // a one-time remark, not node state
 	s.audit(u, "node.disconnect", detail)
 	s.adopt(st)
-	s.manualSchedules(st.Active, "disconnect by "+u.Username)
+	switch {
+	case st.Split && in.Slot != 0:
+		s.manualSchedules(splitHost(st, in.Slot), in.Slot, "disconnect by "+u.Username)
+	case st.Split:
+		for _, ss := range st.Slots {
+			if ss.Active != "" {
+				s.manualSchedules(ss.Active, ss.Slot, "disconnect by "+u.Username)
+			}
+		}
+	default:
+		s.manualSchedules(st.Active, 0, "disconnect by "+u.Username)
+	}
 	out := s.nodeJSON()
 	out.Notice = notice
 	writeJSON(w, 200, out)

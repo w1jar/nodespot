@@ -281,7 +281,7 @@ func (e *Engine) migrate() {
 		cfgChanged = true
 	}
 	for name, s := range c.Modes {
-		sp, ok := mode.Lookup(name)
+		sp, ok := c.Spec(name)
 		if !ok {
 			continue
 		}

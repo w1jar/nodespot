@@ -431,11 +431,14 @@ type hatMeter struct {
 	lastErr *HatLevelError
 
 	// Worker state (only the worker goroutine touches these).
-	calls     map[int]*hatCall
-	netCalls  map[int]*hatCall
-	fails     int
-	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, followBegin reads it)
-	noVoc     atomic.Bool  // the last decode found no vocoder
+	calls    map[int]*hatCall
+	netCalls map[int]*hatCall
+	// vocBackoff is the backoff of the main vocoder copy (and of a test's
+	// injected one). The second copy of Split has its own (see backoffFor), so
+	// a dead copy never backs off the other slot.
+	vocBackoff
+	boMu  sync.Mutex
+	other map[string]*vocBackoff
 	// vocMissing is set when the vocoder was missing or did not answer at the
 	// last probe (at startup, at a config change, and every hatProbeEvery while
 	// it is missing): the leveler is then off (levelerActive), whatever the
@@ -445,6 +448,32 @@ type hatMeter struct {
 	probed     bool      // worker: a probe has run
 	probe      chan struct{}
 	once       sync.Once
+}
+
+// vocBackoff is the failure state of one vocoder client.
+type vocBackoff struct {
+	fails     int          // worker only
+	downUntil atomic.Int64 // unix nanoseconds: no decoding until then (the worker sets it, followBegin reads it)
+	noVoc     atomic.Bool  // the last decode found no vocoder
+}
+
+// backoffFor is the backoff of the vocoder client key names ("" is the main
+// copy, else the address of the second).
+func (m *hatMeter) backoffFor(key string) *vocBackoff {
+	if key == "" {
+		return &m.vocBackoff
+	}
+	m.boMu.Lock()
+	defer m.boMu.Unlock()
+	if m.other == nil {
+		m.other = map[string]*vocBackoff{}
+	}
+	b := m.other[key]
+	if b == nil {
+		b = &vocBackoff{}
+		m.other[key] = b
+	}
+	return b
 }
 
 func newHatMeter(e *Engine) *hatMeter {
@@ -514,7 +543,7 @@ const (
 func (m *hatMeter) probeVocoder(ctx context.Context, now time.Time) {
 	m.probeAt = now
 	ok := false
-	if voc := m.e.ambeVocoder(); voc != nil {
+	if voc := m.e.vocoderFor(2); voc != nil {
 		pctx, cancel := context.WithTimeout(ctx, hatProbeTimeout)
 		_, err := voc.Decode(pctx, [vocoder.AMBEBytes]byte(dmr.SilenceAMBE))
 		cancel()
@@ -578,7 +607,7 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byte, now time.Time) (decoded bool) {
 	c.last = now
 	c.frames++
-	pcm, ok := m.decode(ctx, b, now)
+	pcm, ok := m.decode(ctx, c.slot, b, now)
 	if !ok {
 		c.fail++
 		if c.trk != nil {
@@ -638,13 +667,14 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 // decode decodes one frame with the software AMBE vocoder, with a backoff
 // while it does not answer (or is not there), so a missing vocoder costs
 // nothing.
-func (m *hatMeter) decode(ctx context.Context, b [vocoder.AMBEBytes]byte, now time.Time) ([vocoder.PCMSamples]int16, bool) {
+func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]byte, now time.Time) ([vocoder.PCMSamples]int16, bool) {
 	var none [vocoder.PCMSamples]int16
-	if now.UnixNano() < m.downUntil.Load() {
+	voc, key := m.e.vocoderAt(slot)
+	bo := m.backoffFor(key)
+	if now.UnixNano() < bo.downUntil.Load() {
 		return none, false
 	}
-	voc := m.e.ambeVocoder()
-	m.noVoc.Store(voc == nil)
+	bo.noVoc.Store(voc == nil)
 	if voc == nil {
 		return none, false
 	}
@@ -655,14 +685,14 @@ func (m *hatMeter) decode(ctx context.Context, b [vocoder.AMBEBytes]byte, now ti
 		if ctx.Err() != nil {
 			return none, false
 		}
-		if m.fails++; m.fails >= hatFailLimit {
-			m.downUntil.Store(now.Add(hatBackoff).UnixNano())
-			m.fails = 0
+		if bo.fails++; bo.fails >= hatFailLimit {
+			bo.downUntil.Store(now.Add(hatBackoff).UnixNano())
+			bo.fails = 0
 			m.setVocoder("down")
 		}
 		return none, false
 	}
-	m.fails = 0
+	bo.fails = 0
 	m.setVocoder("ok")
 	return pcm, true
 }
@@ -893,6 +923,7 @@ func (m *hatMeter) remember(c *hatCall) {
 // unless the vocoder is known to be down or missing (then the call is not
 // leveled: no hold, no change). It runs in the endpoint's loop and must never block.
 func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
+	bo := m.backoffFor(m.e.vocoderKey(l.Slot))
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if !m.levelerActiveLocked() || m.ownLocked(l.Mode, l.Src, l.SrcID) {
@@ -908,7 +939,7 @@ func (m *hatMeter) followBegin(l rf.LevelStart) rf.FollowBegin {
 	case m.memOn && m.par.MemoryOn && key != "" && known:
 		f.start, f.memLevel = StartMemory, lv
 		b.Known, b.Db = true, m.par.desired(lv)
-	case m.noVoc.Load() || m.e.now().UnixNano() < m.downUntil.Load():
+	case bo.noVoc.Load() || m.e.now().UnixNano() < bo.downUntil.Load():
 		f.failed, f.failReason = true, hatFailUnavailable
 	default:
 		b.Hold = true
@@ -1205,14 +1236,26 @@ func (e *Engine) bridgeLevelsLocked(path LevelPath, codec string) rf.Levels {
 // refreshBridgeLevels gives the running Bridge the current levels, the hat
 // offset among them. The Bridge applies a new offset from the next call.
 func (e *Engine) refreshBridgeLevels() {
-	b := e.bridgeRF.Load()
-	if b == nil {
+	b, b1 := e.bridgeRF.Load(), e.bridgeRF1.Load()
+	if b == nil && b1 == nil {
 		return
 	}
 	e.mu.Lock()
-	l := e.bridgeLevelsLocked(e.levelPathLocked(), e.levelCodecLocked())
+	l, l1 := e.bridgeLevelsLocked(e.levelPathLocked(), e.levelCodecLocked()), rf.Levels{}
+	if b1 != nil {
+		path, codec := PathFor("", ""), CodecFor("", "")
+		if e.active1 != nil { // Split: TS1 has its own mode
+			path, codec = e.levelPathOf(e.active1.name), e.levelCodecOf(e.active1.name)
+		}
+		l1 = e.bridgeLevelsLocked(path, codec)
+	}
 	e.mu.Unlock()
-	b.SetLevels(l)
+	if b != nil {
+		b.SetLevels(l)
+	}
+	if b1 != nil {
+		b1.SetLevels(l1)
+	}
 }
 
 // hatLevelLocked is HatLevelNow with mu held.

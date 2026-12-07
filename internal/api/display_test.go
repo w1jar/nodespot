@@ -35,6 +35,7 @@ func (d *stubDisplay) Test() error {
 }
 
 func TestDisplayRoutes(t *testing.T) {
+	t.Parallel()
 	sd := &stubDisplay{}
 	e := newEnv(t, opts{display: sd})
 	var st display.Status
@@ -57,6 +58,7 @@ func TestDisplayRoutes(t *testing.T) {
 
 // Without a display runner the status follows the saved settings.
 func TestDisplayStatusFromSettings(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	bus := 0
 	cfg.Station.Display = &node.DisplayConfig{Enabled: true, Controller: "sh1106", Bus: &bus, Address: "0x3d"}
@@ -72,6 +74,7 @@ func TestDisplayStatusFromSettings(t *testing.T) {
 }
 
 func TestDisplayPrepareAndDeviceCheck(t *testing.T) {
+	t.Parallel()
 	cfg := testNodeConfig()
 	cfg.Station.Display = &node.DisplayConfig{Enabled: true, Address: "0x3d"}
 	fs := newFakeSys()
@@ -102,6 +105,7 @@ func TestDisplayPrepareAndDeviceCheck(t *testing.T) {
 // A Nextion screen's port is checked: the device must exist, and "modem"
 // needs the MMDVM hat.
 func TestDisplayNextionCheck(t *testing.T) {
+	t.Parallel()
 	sd := &stubDisplay{st: &display.Status{Type: "nextion", Enabled: true, Found: true, Port: "/dev/null", Baud: 9600, Layout: "standard"}}
 	e := newEnv(t, opts{display: sd})
 	var out struct {

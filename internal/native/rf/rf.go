@@ -768,6 +768,7 @@ func (e *Endpoint) rfHeader(s *slot, h network.CallHeader, now time.Time) {
 		return
 	}
 	s.rfNet = true
+	e.log.Info("rf: RF call", "slot", s.n, "src", h.SrcID, "tg", h.TG, "private", h.Private)
 	s.rfGain = e.outShift(s.m)
 	hh := h
 	hh.Slot = s.n
