@@ -266,14 +266,14 @@
   {/each}
 </div>
 {#if rowPins.length}
-  <div class="mt-3 flex items-center gap-2" data-testid="pinned-row">
-    <span class="shrink-0 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">Pinned</span>
+  <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
+    <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
     <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites of other modes">
       {#each rowPins as f (f.id)}
         {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `Switch to ${modeTitle(f.mode, app.modes)} and connect to ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}
     </div>
-  </div>
+  </section>
 {/if}
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? ''} options={slotUi.pickOptions} onpick={(n) => slotUi.pickFav && doTap(slotUi.pickFav, n)} />
 <Tuner bind:open={tunerOpen} mode={tunerMode} slot={tunerSlot} />
