@@ -92,6 +92,8 @@ try {
 
   // Dashboard
   await go(page, main.url, '/');
+  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
+  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
   await page.setViewportSize({ width: 1280, height: 940 });
   await sleep(500);
   await save(page, 'dashboard');
@@ -146,13 +148,13 @@ try {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.2.1', candidate: '1.2.1', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.4.0', candidate: '1.4.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.2.1', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
