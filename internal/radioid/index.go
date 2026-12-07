@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/w1jar/nodespot/internal/placename"
 )
 
 // Header is the first line of a valid user.csv.
@@ -230,7 +232,7 @@ func (x *Index) readAt(off uint32) (*User, error) {
 		return nil, fmt.Errorf("bad row at %d", off)
 	}
 	id, _ := strconv.ParseUint(rec[0], 10, 32)
-	return &User{ID: uint32(id), Callsign: rec[1], First: rec[2], Last: rec[3], City: rec[4], State: rec[5], Country: rec[6]}, nil
+	return &User{ID: uint32(id), Callsign: rec[1], First: rec[2], Last: rec[3], City: rec[4], State: rec[5], Country: placename.Country(rec[6])}, nil
 }
 
 func (x *Index) cached(key string) (*User, bool) {

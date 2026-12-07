@@ -34,6 +34,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/w1jar/nodespot/internal/placename"
 )
 
 const (
@@ -373,7 +375,7 @@ func (m *Manager) Lookup(call string) (Info, bool) {
 		if !e.Found {
 			return Info{}, false
 		}
-		return Info{First: e.First, Name: e.Name, City: e.City, State: e.State, Country: e.Country}, true
+		return Info{First: e.First, Name: e.Name, City: e.City, State: e.State, Country: placename.Country(e.Country)}, true
 	}
 	m.pruneReqsLocked(now)
 	if m.pending[call] || len(m.queue) >= QueueMax || len(m.reqs) >= DailyMax {
@@ -585,7 +587,7 @@ func (m *Manager) fetch(ctx context.Context, call string) (entry, error) {
 	if name == "" {
 		return entry{}, nil
 	}
-	return entry{Found: true, First: first, Name: name, City: tidy(c.City), State: strings.TrimSpace(c.State), Country: tidy(c.Country)}, nil
+	return entry{Found: true, First: first, Name: name, City: tidy(c.City), State: strings.TrimSpace(c.State), Country: placename.Country(tidy(c.Country))}, nil
 }
 
 // tidy trims s and turns an all capitals text ("SPRINGFIELD") into

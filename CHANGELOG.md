@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.2] - 2026-12-07
+
+### Changed
+- A caller's country shows in its everyday name instead of the radioid.net spelling: "Korea Republic of" is now "South Korea", and likewise "Argentina Republic" (Argentina), "Macedonia" (North Macedonia), "Bosnia and Hercegovina" (Bosnia and Herzegovina), "Luxemburg" (Luxembourg), "Swasiland" (Eswatini), "Mauretania" (Mauritania), "Brunei Darussalam" (Brunei), "Turkiye" (Türkiye), "México" (Mexico) and "Aaland Islands" (Åland Islands). hamdb.org answers get the same names.
+- The tile no longer says "Quiet: nobody heard yet". With nobody heard, that part of the tile is empty and keeps its height, so the tile does not grow when the first caller appears.
+
+### Fixed
+- "Last heard" on a tile is cleared when the tile's target changes to another talkgroup, reflector or mode. A reconnect to the same target, also after a disconnect, keeps it.
+- The Dynamic or Static badge under a target with no name lines up with the target's left edge instead of sitting indented.
+- A favorite button without a name shows the green dot of the linked one on the same line, before the number, instead of alone on a second line. The button keeps the height of the others.
+
 ## [1.4.1] - 2026-12-07
 
 ### Changed

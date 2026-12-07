@@ -13,7 +13,7 @@ import (
 )
 
 const sample = Header + "\n" +
-	"1234570,N1CALL,Sam,Example,Anytown,Ohio,United States\n" +
+	"1234570,N1CALL,Sam,Example,Seoul,,Korea Republic of\n" +
 	"1234567,N0CALL,Alex,Example,Springfield,Illinois,United States\n" +
 	"not-a-number,N2CALL,Bad,Row,X,Y,Z\n" +
 	"1234568,N0CALL,Alex,Example,Springfield,Illinois,United States\n" +
@@ -61,6 +61,9 @@ func TestIndexLookup(t *testing.T) {
 	u, ok = x.ByCallsign("N3CALL")
 	if !ok || u.First != "Quinn, Jr" || u.Country != "Canada" {
 		t.Fatalf("quoted row = %+v %v", u, ok)
+	}
+	if u, ok := x.ByID(1234570); !ok || u.Country != "South Korea" {
+		t.Fatalf("country alias = %+v %v", u, ok)
 	}
 	if u, ok := x.ByID(1234572); !ok || u.Country != "Country" {
 		t.Fatalf("last row without newline = %+v %v", u, ok)

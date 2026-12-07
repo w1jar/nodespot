@@ -15,6 +15,7 @@
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
+  import { hideHeard, noteTarget, tileKey, type TileMemory } from '../lib/tilelast';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
@@ -154,7 +155,18 @@
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
   const callOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.call ?? null) : strip.mode === 'talking' ? strip.call : null);
-  const lastOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.last ?? null) : (app.nowcalling?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null);
+  // The last caller heard on a tile: calls heard before its target changed are hidden (lib/tilelast.ts).
+  let mems = $state<Record<number, TileMemory>>({});
+  $effect(() => {
+    for (const c of models) {
+      const prev = untrack(() => mems[c.slot]), next = noteTarget(prev, tileKey(c.mode, c.cur), untrack(() => app.nowcalling));
+      if (next && next !== prev) mems[c.slot] = next;
+    }
+  });
+  const lastOf = (c: Model): NowCall | null => {
+    const n = hideHeard(app.nowcalling, mems[c.slot]);
+    return c.slot ? (slotHalves(n)[c.slot - 1]?.last ?? null) : (n?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null;
+  };
   const pins = $derived(pinnedFavorites(app.favorites));
   // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
   const rowPins = $derived(pins);
@@ -181,7 +193,11 @@
 
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
-    <span class="truncate text-[15px] font-semibold">{label}</span>{#if sub || on}<span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>{/if}
+    {#if sub}
+      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>
+    {:else}
+      <span class="flex min-w-0 items-center gap-1">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate text-[15px] font-semibold">{label}</span></span>
+    {/if}
   </button>
 {/snippet}
 
@@ -214,7 +230,7 @@
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
           <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}">{c.head}</p>
           {#if c.name || c.badge || c.others || c.listening}
-            <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
+            <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
         </div>
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
@@ -229,7 +245,7 @@
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
-          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}Quiet: nobody heard yet{/if}</p>
+          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{/if}</p>
         {/if}
         {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
