@@ -21,7 +21,7 @@ Release notes are taken from the section of the tag being released
   - With the slot tiles shown, each tile has its own call timer and the red Now calling bar is hidden on the Dashboard (it stays on the other pages). Its links open the tuner on that mode (`#/?panel=<mode>`).
   - Connections: the mode row with Add connection, Edit (show or hide) and the hidden modes, and the mode's settings (open by default, with Hide this mode, Rename and Remove). `#/connections?mode=<mode>` opens and scrolls to a mode's settings. `#/modes` and `#/modes?mode=<mode>` redirect there.
   - The mock dev server has `npm run dev:mock:split` (a split DMR hat with a call on each slot).
-  - The manual and its screenshots are updated for the new Dashboard, tuner and Connections page (one mode, one target per slot, at most one live call in any shot), and the PDF is rebuilt.
+  - The manual and its screenshots are updated for the new Dashboard, tuner and Connections page (one mode, one target per slot, at most one live call in any shot), the README screenshots are retaken too (they showed the predecessor project's ASLCP panel), and the PDF is rebuilt.
 
 ### Fixed
 

@@ -8,7 +8,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 > nodespot is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
 
-![nodespot Dashboard, desktop](docs/images/dashboard-desktop.png)
+![nodespot Dashboard on a desktop screen: AllStarLink linked to one node, with one call in progress](docs/images/manual/dashboard.png)
 
 ![nodespot Dashboard in dark mode: BrandMeister on a duplex MMDVM hat with TG 91 static on timeslot 1, TG 93 dynamic on timeslot 2, talkgroup favorites, and a call in progress](docs/images/brandmeister-timeslots-dark.png)
 
@@ -18,8 +18,8 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 
 ## Features
 
-- **Live dashboard** for every local node: links, keyed state (who is transmitting right now), connection time, mode, node information and the wider network, updated about once a second.
-- **Connect, disconnect, monitor and local monitor**, with permanent links and an optional "disconnect before connect" so you do not bridge two networks by accident.
+- **Live dashboard** for the node: the active mode, its target, who is talking right now and for how long, and the last heard list, updated about once a second.
+- **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Tune…** opens the tuner (every mode, search with a dial pad, Always on, Favorites, Recent, All, and a ⋯ menu per row). Last heard follows.
 - **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
@@ -37,13 +37,13 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - Small and safe: one static binary, runs as an unprivileged, hardened systemd service; a tiny root helper performs only package updates, firewall changes and similar system tasks.
 
 <p>
-  <img src="docs/images/dashboard-mobile.png" alt="nodespot Dashboard on a phone" width="260">
-  <img src="docs/images/settings-updates.png" alt="Settings, Updates section" width="520">
+  <img src="docs/images/manual/dashboard-phone.png" alt="nodespot Dashboard on a phone" width="260">
+  <img src="docs/images/manual/updates.png" alt="Settings, System, Updates" width="520">
 </p>
 
 ### Schedules
 
-![Schedules](docs/images/schedules.png)
+![Schedules page with two schedules and the upcoming list](docs/images/manual/schedules.png)
 
 ## Requirements
 
@@ -191,15 +191,13 @@ nodespot has its own built-in digital voice support, so a node can talk on digit
 - **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups. P25 and NXDN are tested against recorded traffic but not yet on air.
 - **Echo test**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
-Enable digital modes in **Settings, Digital Modes** (or `sudo nodespot dv enable`, or `NODESPOT_DV=1` at install). Enter your callsign and DMR ID, then turn on and set up the networks you want on the **DV** page. `sudo nodespot dv status` shows the state and `sudo nodespot dv disable` stops the engine and keeps your settings. Enabling installs only the software AMBE vocoder. It needs a 64-bit OS: on a 32-bit board (armhf) the software AMBE vocoder is not supported and the page says so.
+There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then open **Connections** and set up the network you want (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
 
-On the **DV** page, the Digital Modes card shows the bridge node and its link, has a button for each enabled mode, a tune entry (a trailing `#` makes a private DMR call), favorites and an **Unlink** button, and the **Modes** panel opens each network's switch and settings. The **Dashboard** has a DV tile with the same **Unlink** button. **Now calling** (a red strip on every page) shows who is talking, with callsign, name, place, network, talkgroup and timeslot, and **Last heard** lists recent calls. The engine resumes in the last mode after a restart. More in [docs/DV.md](docs/DV.md).
+On the **Dashboard**, the tile for the active mode shows the target (a talkgroup, reflector or node), who is talking and a call timer, with one tile per timeslot on a duplex or split DMR hat. **Tune** opens the tuner: a tune entry (a trailing `#` makes a private DMR call), favorites, recent targets and all targets for the mode, and **Last heard** lists recent calls. The node resumes in the last mode after a restart. More in [docs/DV.md](docs/DV.md).
 
-![DV page, Digital Modes card](docs/images/dashboard-digital.png)
+![Tune dialog for BrandMeister with talkgroup favorites](docs/images/manual/mode-brandmeister.png)
 
-![DV page, BrandMeister network panel](docs/images/digital-networks.png)
-
-![Settings, Digital Modes](docs/images/digital-setup.png)
+![Connections page, BrandMeister settings](docs/images/connections-brandmeister.png)
 
 ## Updating
 

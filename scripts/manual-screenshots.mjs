@@ -51,6 +51,14 @@ async function save(target, name) {
   made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
 }
 
+/** Like save(), but into docs/images (the README's pictures). */
+async function saveReadme(target, name) {
+  const file = join(root, 'docs/images', name + '.png');
+  await target.screenshot({ path: file });
+  optimize(file);
+  made.push(`../${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+}
+
 /** Screenshot of the box around the page heading and the card below it (login and setup pages are centered in a tall page). */
 async function saveCard(page, name) {
   const b = await page.evaluate(() => {
@@ -139,6 +147,22 @@ try {
   await sleep(600);
   await save(page.locator('dialog[open]').first(), 'schedule-dialog');
   await page.keyboard.press('Escape');
+
+  // README shots (docs/images, not the manual's folder): the Connections page with BrandMeister's settings, and Settings, About.
+  // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
+  await go(page, main.url, '/connections?mode=bm');
+  await saveReadme(page.locator('[data-testid=settings-section]'), 'connections-brandmeister');
+  // The mock reports a 2.0.0 install; show 1.4.0, up to date (this page only).
+  const asRelease = async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
+  };
+  await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
+  await go(page, main.url, '/settings/about');
+  await saveReadme(page.locator('main'), 'settings-about');
+  await page.unroute('**/api/about'); await page.unroute('**/api/system');
 
   // Backup and restore, updates, diagnostics
   await go(page, main.url, '/settings/maintenance/backup');
