@@ -59,6 +59,15 @@ export function fmtAt(at: string, now: string | undefined): string {
   return diff > 0 && diff < 7 ? `${DAY_NAMES[p.wd]} ${p.time}` : `${DAY_NAMES[p.wd]} ${p.date} ${p.time}`;
 }
 
+/** The compact "when" of the Dashboard's schedule line: "07:00" today, "Tue 07:00" within the next six days, "12-15 07:00" later. */
+export function fmtAtShort(at: string, now: string | undefined): string {
+  const p = nodeParts(at);
+  if (!now) return `${DAY_NAMES[p.wd]} ${p.time}`;
+  const diff = dayNum(p.date) - dayNum(now.slice(0, 10));
+  if (diff === 0) return p.time;
+  return diff > 0 && diff < 7 ? `${DAY_NAMES[p.wd]} ${p.time}` : `${p.date.slice(5)} ${p.time}`;
+}
+
 /** "in 2 h 18 min", "in 5 min", "in 40 s", "in 1 d 3 h". */
 export function fmtIn(sec: number): string {
   sec = Math.max(0, Math.floor(sec));
@@ -73,6 +82,10 @@ export const countdown = (at: string, nowMs: number) => fmtIn((Date.parse(at) - 
 /** "Connect AllStar 2001", "Disconnect EchoLink". */
 export const evLabel = (e: Pick<ScheduleEvent, 'action' | 'mode' | 'target'>) =>
   [e.action === 'connect' ? 'Connect' : 'Disconnect', modeTitle(e.mode), e.target].filter(Boolean).join(' ');
+
+/** "Next 07:00 · EchoLink N1CALL-L": the compact label of the Dashboard's schedule line (no action word for a connect, "Disconnect" for a disconnect). */
+export const nextShort = (e: Pick<ScheduleEvent, 'action' | 'mode' | 'target' | 'at'>, now: string | undefined) =>
+  `Next ${fmtAtShort(e.at, now)} · ${[e.action === 'connect' ? '' : 'Disconnect', modeTitle(e.mode), e.target].filter(Boolean).join(' ')}`;
 
 /** " · TS1" for a schedule with a slot (1 or 2), else "". */
 export const schedSlot = (s: Pick<Schedule, 'slot'>, split = false): string => (s.slot === 1 || s.slot === 2 ? ` · TS${s.slot}` : split ? ' · TS2' : '');
