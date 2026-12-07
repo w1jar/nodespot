@@ -10,7 +10,7 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import { hiddenModes, modeTitle, needsVocoder, rfNotPassedText, sortModes, toggleHidden, visibleModes, vocoderBusy } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
-  import { hostSlot, isSplit, tsName } from '../lib/hatsplit';
+  import { hostSlot, isSplit } from '../lib/hatsplit';
   import { bmKey } from '../lib/bmkey.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import AddConnection from './AddConnection.svelte';
@@ -85,7 +85,6 @@
     <section class="card space-y-3 p-3" aria-label="Connections" data-testid="modes">
       <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
         <h2 class="text-base font-semibold">Connections</h2>
-        <span class="min-w-0 text-xs text-muted" data-testid="active-line">{hatSplit ? ((app.node?.slots ?? []).filter((x) => x.active).map((x) => `${tsName(x.slot)}: ${modeTitle(x.active ?? '', app.modes)}`).join(' · ') || 'No mode is active. The radio is idle.') : active ? `Active: ${modeTitle(active, app.modes)}` : 'No mode is active. The radio is idle.'}</span>
         <button type="button" class="btn btn-sm ml-auto {editRow ? 'btn-accent-outline' : ''}" aria-pressed={editRow} data-testid="modes-edit" title="Show or hide modes in this row" onclick={() => (editRow = !editRow)}>{editRow ? 'Done' : 'Edit'}</button>
       </div>
       {#if editRow}<p class="text-xs text-muted" data-testid="modes-edit-help">Untick a mode to hide it from this row, the Dashboard's mode switch and the favorite and schedule pickers. Its settings, favorites and schedules stay.</p>{/if}
