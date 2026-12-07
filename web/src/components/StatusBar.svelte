@@ -13,7 +13,6 @@
   import Toggle from './Toggle.svelte';
   import SchedulesCard from './SchedulesCard.svelte';
   import Footer from './Footer.svelte';
-  import RadioTower from '@lucide/svelte/icons/radio-tower';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
 
   const node = $derived(app.node!);
@@ -59,7 +58,7 @@
 <!-- The line is a div so the schedule's switch is not a button inside the button: the button covers the line (stretched ::after) and the schedule item sits above it. -->
 <div class="relative -mx-1 -mt-2 mb-0 flex w-[calc(100%+0.5rem)] flex-wrap items-center gap-x-2.5 rounded px-1 hover:bg-surface-2/60" data-testid="status-line">
   <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left after:absolute after:inset-0 after:content-['']" aria-haspopup="dialog" aria-label={label} data-testid="status-toggle" onclick={() => (open = true)}>
-    <span class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold" data-testid="station-card"><RadioTower size={15} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
+    <span class="shrink-0 text-[15px] font-semibold" data-testid="station-card">{node.callsign || 'Station'}</span>
     <span class="no-scrollbar flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden text-[11px] font-semibold uppercase tracking-wider">
       {#each glyphs.filter((g) => g.key !== 'sched') as g (g.key)}
         <span class="inline-flex shrink-0 items-center gap-1 {TONE[g.tone]} {g.key === 'radio' && g.tone === 'ok' ? 'max-sm:hidden' : ''}" title={g.label} data-testid={TID[g.key]} data-on={on(g)}>
