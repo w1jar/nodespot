@@ -12,6 +12,7 @@
   import { isSplit } from '../lib/hatsplit';
   import { slotUi } from '../lib/slotactions.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
+  import ModeChips from './ModeChips.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
   import Notice from './Notice.svelte';
@@ -87,6 +88,8 @@
     {/if}
     <HatHint />
     <VocoderBanner />
+
+    <ModeChips />
 
     <section aria-label="Radio">
       <SlotCards />

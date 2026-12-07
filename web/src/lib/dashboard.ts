@@ -1,11 +1,11 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips, row groups and dial pad) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { sortModes, visibleModes, hiddenModes, hasSlots, effectiveSlot } from './modes.ts';
+import { sortModes, visibleModes, hiddenModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget, type ListRow } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot, Target } from './types';
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -36,6 +36,45 @@ export function switchOptions(modes: ModeInfo[], hidden: readonly string[] | und
     lines: visibleModes(list, hidden, running).map((m) => ({ m, current: !!current && m.name === current, other: !!otherMode && m.name === otherMode })),
     hidden: hiddenModes(list, hidden, running).length,
   };
+}
+
+/** The dot colors of a mode chip (the tuner's and the Dashboard's mode row). */
+export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted/50', unset: 'bg-muted/25' } as const;
+
+/** The classes of a mode chip, `sel` for the one that is selected or running. */
+export const modeChipClass = (sel: boolean): string =>
+  `flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}`;
+
+/** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */
+export function modeChipState(m: ModeInfo, split: boolean, node: Pick<NodeJSON, 'active' | 'mode'> | null | undefined): Chip {
+  return split ? modeChip(m, m.active ? m.name : '', m.status?.state) : modeChip(m, node?.active ?? '', node?.mode?.state);
+}
+
+/** The targets a mode chip reconnects: the remembered talkgroup of each slot of a mode that keeps one per slot, else its one last target. */
+export function chipTargets(m: Pick<ModeInfo, 'last' | 'lastSlots' | 'slots'> | undefined): Target[] {
+  if (!m) return [];
+  if (hasSlots(m) && m.lastSlots?.length) return m.lastSlots.filter((t) => !!t?.id);
+  return m.last?.id ? [m.last] : [];
+}
+
+const tName = (t: Target): string => t.name || t.id;
+
+/** What a click on a Dashboard mode chip does: nothing (it runs already), the setup link (not set up), switch at once (one radio) or ask which timeslot (Split). */
+export type ChipAction = { kind: 'none' } | { kind: 'setup'; href: string } | { kind: 'switch'; targets: Target[] } | { kind: 'ask'; targets: Target[] };
+
+export function chipAction(m: ModeInfo, o: { split: boolean; running: boolean }): ChipAction {
+  if (!m.configured) return { kind: 'setup', href: connectionHref(m.name) };
+  if (o.running) return { kind: 'none' };
+  const targets = chipTargets(m);
+  return o.split ? { kind: 'ask', targets } : { kind: 'switch', targets };
+}
+
+/** The accessible name of a Dashboard mode chip. `slot`: Split, the timeslot a running mode is on. */
+export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number }): string {
+  if (!m.configured) return `Set up ${title}`;
+  if (o.running) return `${title}${slotSuffix(o.slot)} is running`;
+  const targets = chipTargets(m);
+  return `Switch to ${title}${targets.length ? ` and reconnect ${targets.map(tName).join(' and ')}` : ''}`;
 }
 
 /** The elapsed "mm:ss" of the call on a tile, '' when nobody talks. */

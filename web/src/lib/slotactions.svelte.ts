@@ -4,11 +4,12 @@ import { api } from './api';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
-import { isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
+import { hostSlot, isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
+import { chipAction } from './dashboard';
 import type { Favorite, Target } from './types';
 
-export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickOptions: [] });
+export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickMode: string; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickMode: '', pickOptions: [] });
 
 export async function unlinkSlot(n: number) {
   if (slotUi.busy) return;
@@ -23,7 +24,7 @@ export async function tap(f: Favorite) {
   if (isSplit(node)) {
     const calls = app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []);
     const ch = slotChoice(node, f.mode, calls);
-    if (ch.kind === 'ask') { slotUi.pickFav = f; slotUi.pickOptions = ch.options; slotUi.pickOpen = true; return; }
+    if (ch.kind === 'ask') { slotUi.pickFav = f; slotUi.pickMode = ''; slotUi.pickOptions = ch.options; slotUi.pickOpen = true; return; }
     return doTap(f, ch.slot);
   }
   return doTap(f);
@@ -66,4 +67,29 @@ export async function reconnectSlot(mode: string, t: Target, slot: number) {
   if (slotUi.busy || !mode) return;
   slotUi.busy = `re${slot}`;
   try { await api.select(mode, targetBody(t.id, { ...(t.name && t.name !== t.id ? { name: t.name } : {}), slot })); toast(`${modeTitle(mode, app.modes)}: connecting to ${t.id} on ${tsName(slot)}`); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
+}
+
+/** A mode chip of the Dashboard's mode row. One radio: make the mode active and reconnect its last target(s) (a duplex hat: each slot's own), or just start it
+ * when it has none. Split: ask which timeslot (the slot picker of the favorites), then `chipOnSlot`. A running mode does nothing; a mode not set up is a link, not this. */
+export async function chipSwitch(mode: string) {
+  if (slotUi.busy) return;
+  const m = app.modes.find((x) => x.name === mode);
+  if (!m) return;
+  const node = app.node, split = isSplit(node);
+  const a = chipAction(m, { split, running: split ? hostSlot(node, mode) > 0 : node?.active === mode });
+  if (a.kind === 'ask') {
+    const calls = app.nowcalling?.calls ?? (app.nowcalling?.current ? [app.nowcalling.current] : []);
+    const ch = slotChoice(node, mode, calls);
+    if (ch.kind === 'ask') { slotUi.pickFav = null; slotUi.pickMode = mode; slotUi.pickOptions = ch.options; slotUi.pickOpen = true; }
+    return;
+  }
+  if (a.kind !== 'switch') return;
+  if (!a.targets.length) { await switchMode(0, mode); return; }
+  for (const t of a.targets) { await reconnectSlot(mode, t, t.slot ?? 0); }
+}
+
+/** Split, after the slot picker: run the mode on `slot` with its last target (or nothing linked). */
+export async function chipOnSlot(mode: string, slot: SlotNumber) {
+  const last = app.modes.find((x) => x.name === mode)?.last;
+  if (last?.id) await reconnectSlot(mode, last, slot); else await switchMode(slot, mode);
 }

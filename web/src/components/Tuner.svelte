@@ -6,9 +6,9 @@
   import { app } from '../lib/store.svelte';
   import { navigate } from '../lib/router.svelte';
   import { settings } from '../lib/settings.svelte';
-  import { favoriteActive, modeChip, modeTitle, pinnedFavorites } from '../lib/modes';
+  import { favoriteActive, modeTitle, pinnedFavorites } from '../lib/modes';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
-  import { connectionHref, switchOptions } from '../lib/dashboard';
+  import { connectionHref, MODE_DOT as DOT, modeChipClass, modeChipState, switchOptions } from '../lib/dashboard';
   import { doTap, slotUi, tap } from '../lib/slotactions.svelte';
   import Dialog from './Dialog.svelte';
   import ModePanel from './ModePanel.svelte';
@@ -33,7 +33,6 @@
   // Each opening starts on the tile's mode.
   $effect(() => { if (open) browse = mode || current || (pins.length ? PINS : (opts.lines.find((o) => !o.other)?.m.name ?? '')); });
   const title = $derived(split && slot ? `Tune ${tsName(slot)}` : 'Tune');
-  const DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted/50', unset: 'bg-muted/25' } as const;
 
   const pinBlocked = (f: Favorite) => !!other && f.mode === other;
   async function pinTap(f: Favorite) {
@@ -59,9 +58,9 @@
         <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg {browse === PINS ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}" aria-selected={browse === PINS} data-testid="tuner-mode" data-mode="pinned" onclick={() => (browse = PINS)}><Star size={14} class="fill-accent text-accent" aria-hidden="true" />Pinned</button>
       {/if}
       {#each opts.lines as o (o.m.name)}
-        {@const c = split ? modeChip(o.m, o.m.active ? o.m.name : '', o.m.status?.state) : modeChip(o.m, app.node?.active ?? '', app.node?.mode?.state)}
+        {@const c = modeChipState(o.m, split, app.node)}
         {@const sel = browse === o.m.name}
-        <button type="button" role="tab" class="flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg disabled:opacity-40 {sel ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}" aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
+        <button type="button" role="tab" class={modeChipClass(sel)} aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
           title={o.other ? `${modeTitle(o.m.name, app.modes)} runs on the other timeslot` : ''} onclick={() => (browse = o.m.name)}>
           <span class="size-2 shrink-0 rounded-full {DOT[c.tone]}" aria-hidden="true"></span>{modeTitle(o.m.name, app.modes)}{#if o.other}<span class="text-xs font-normal">· {tsName(slot === 1 ? 2 : 1)}</span>{/if}<span class="sr-only">{o.current ? ' (on this tile)' : ` (${c.text})`}</span>
         </button>

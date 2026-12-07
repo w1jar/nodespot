@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardTimer, pinLinked, connectionHref, dialPress, dialable, filterItems, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, tunerGroups } from './dashboard.ts';
+import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, dialPress, dialable, filterItems, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, tunerGroups } from './dashboard.ts';
 import type { ListRow } from './tglist.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
@@ -162,4 +162,45 @@ test('pinLinked: the pin of a linked tile', () => {
   // Nothing linked.
   assert.equal(pinLinked(pin('bm', '91', 1), [{ mode: 'bm', slot: 1, info: dmr }, { mode: 'bm', slot: 2, info: dmr }]), false);
   assert.equal(pinLinked(pin('bm', '91'), []), false);
+});
+
+// ---- The Dashboard's mode chips.
+
+const cm = (o: Partial<ModeInfo> = {}): ModeInfo => ({ name: 'ysf', title: 'YSF', configured: true, active: false, ...o }) as ModeInfo;
+
+test('chipTargets: the last target, or each slot\'s own on a mode with two slots', () => {
+  assert.deepEqual(chipTargets(undefined), []);
+  assert.deepEqual(chipTargets(cm()), []);
+  assert.deepEqual(chipTargets(cm({ last: { id: 'US-KCWide' } })), [{ id: 'US-KCWide' }]);
+  const two = { slots: [1, 2], last: { id: '92', slot: 2 }, lastSlots: [{ id: '91', slot: 1 }, { id: '92', slot: 2 }] };
+  assert.deepEqual(chipTargets(cm(two)).map((t) => t.id), ['91', '92']);
+  assert.deepEqual(chipTargets(cm({ slots: [1, 2], last: { id: '92', slot: 2 } })).map((t) => t.id), ['92']);
+});
+
+test('chipAction: setup link, nothing when running, switch at once, ask a slot in Split', () => {
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/connections?mode=ysf' });
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/connections?mode=ysf' });
+  assert.deepEqual(chipAction(cm(), { split: false, running: true }), { kind: 'none' });
+  assert.deepEqual(chipAction(cm(), { split: true, running: true }), { kind: 'none' });
+  assert.deepEqual(chipAction(cm(), { split: false, running: false }), { kind: 'switch', targets: [] });
+  assert.deepEqual(chipAction(cm({ last: { id: 'A' } }), { split: false, running: false }), { kind: 'switch', targets: [{ id: 'A' }] });
+  assert.deepEqual(chipAction(cm({ last: { id: 'A' } }), { split: true, running: false }), { kind: 'ask', targets: [{ id: 'A' }] });
+});
+
+test('chipLabel: names the switch and the target it reconnects', () => {
+  assert.equal(chipLabel('YSF', cm(), { running: false }), 'Switch to YSF');
+  assert.equal(chipLabel('YSF', cm({ last: { id: '12345', name: 'US-KCWide' } }), { running: false }), 'Switch to YSF and reconnect US-KCWide');
+  assert.equal(chipLabel('YSF', cm({ last: { id: '12345' } }), { running: false }), 'Switch to YSF and reconnect 12345');
+  assert.equal(chipLabel('BrandMeister', cm({ slots: [1, 2], lastSlots: [{ id: '91', slot: 1 }, { id: '92', slot: 2 }] }), { running: false }), 'Switch to BrandMeister and reconnect 91 and 92');
+  assert.equal(chipLabel('YSF', cm(), { running: true }), 'YSF is running');
+  assert.equal(chipLabel('YSF', cm(), { running: true, slot: 1 }), 'YSF · TS1 is running');
+  assert.equal(chipLabel('YSF', cm({ configured: false }), { running: false }), 'Set up YSF');
+});
+
+test('modeChipState: the active mode shows its link state, in Split the mode on a slot', () => {
+  const node = { active: 'ysf', mode: { state: 'connected' } } as unknown as NodeJSON;
+  assert.equal(modeChipState(cm(), false, node).tone, 'ok');
+  assert.equal(modeChipState(cm({ name: 'p25' }), false, node).tone, 'off');
+  assert.equal(modeChipState(cm({ configured: false }), false, node).tone, 'unset');
+  assert.equal(modeChipState(cm({ active: true, status: { state: 'error' } as ModeInfo['status'] }), true, node).tone, 'err');
 });
