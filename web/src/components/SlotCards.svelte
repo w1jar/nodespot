@@ -229,8 +229,8 @@
       <p class="pb-2 text-sm text-muted" data-testid="slot-uses">{c.uses}</p>
     {:else if c.mode}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
-        <div class="min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'py-1 text-xl font-semibold' : 'py-1 text-lg font-medium text-muted'}">{c.head}</p>
+        <div class="min-h-[2.8125rem] min-w-0 flex-1">
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}">{c.head}</p>
           {#if c.name || c.badge || c.others || c.listening}
             <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
