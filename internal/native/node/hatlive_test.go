@@ -235,3 +235,36 @@ func TestParrotRFTalkerHeard(t *testing.T) {
 	}
 	_ = rfl.at(1).EndFrames()
 }
+
+// The hat opens on its own time: a change of its state is published once
+// (EventModem, Text the new state) so the API refreshes its cached status.
+func TestHatModemEvent(t *testing.T) {
+	e, _, modem, _ := hatEngine(t)
+	modem.mu.Lock()
+	modem.st = radio.ModemStatus{}
+	modem.mu.Unlock()
+	ch, stop := e.Subscribe()
+	defer stop()
+	texts := func() (out []string) {
+		for {
+			select {
+			case ev := <-ch:
+				if ev.Kind == EventModem {
+					out = append(out, ev.Text)
+				}
+			default:
+				return
+			}
+		}
+	}
+	now := time.Now()
+	e.stepHat(now)
+	e.stepHat(now) // no change, no event
+	wantEvents(t, "starting", texts(), "starting")
+	modem.mu.Lock()
+	modem.st = radio.ModemStatus{Open: true}
+	modem.mu.Unlock()
+	e.stepHat(now)
+	e.stepHat(now)
+	wantEvents(t, "open", texts(), "ready")
+}

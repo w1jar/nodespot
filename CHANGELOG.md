@@ -20,6 +20,10 @@ Release notes are taken from the section of the tag being released
   - Connections: the mode row with Add connection, Edit (show or hide) and the hidden modes, a read-only status line with **Operate on Dashboard**, and the mode's settings (open by default, with Hide this mode, Rename and Remove). `#/connections?mode=<mode>` opens and scrolls to a mode's settings. `#/modes` and `#/modes?mode=<mode>` redirect there.
   - The mock dev server has `npm run dev:mock:split` (a split DMR hat with a call on each slot).
 
+### Fixed
+
+- After an upgrade or restart, the status line could show the MMDVM hat as "not found" (red) until a mode was started, although the hat was working. It now updates by itself, and shows "starting" (amber) while the hat is still opening. "Not found" is now shown only when the serial device is missing.
+
 ## [1.3.0] - 2026-12-07
 
 ### Added

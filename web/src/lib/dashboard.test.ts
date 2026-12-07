@@ -77,6 +77,12 @@ test('status glyphs are quiet unless something is on', () => {
   assert.deepEqual(on.map((x) => x.tone), ['danger', 'danger', 'ok', 'muted', 'warn']);
   assert.equal(on[0].label, 'MMDVM hat not responding');
   assert.equal(on.at(-1)?.text, 'Paused');
+  const hat = (modem?: string) => statusGlyphs(node({ kind: 'mmdvm', modem } as Partial<NodeJSON['radio']>), { text: '', tone: 'muted' }, 0)[0];
+  assert.deepEqual([hat('starting').tone, hat('starting').label], ['warn', 'MMDVM hat starting']);
+  assert.deepEqual([hat(undefined).tone, hat(undefined).label], ['warn', 'MMDVM hat starting']);
+  assert.deepEqual([hat('not found').tone, hat('not found').label], ['danger', 'MMDVM hat not found']);
+  assert.deepEqual([hat('not responding').tone, hat('not responding').label], ['danger', 'MMDVM hat not responding']);
+  assert.deepEqual([hat('ready').tone, hat('ready').label], ['ok', 'MMDVM hat ready']);
   assert.equal(statusGlyphs(node({ present: false }), { text: '', tone: 'muted' }, 0)[0].text, 'No radio');
 });
 

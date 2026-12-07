@@ -185,7 +185,7 @@ export interface NodeJSON {
     preset?: string; hatMode?: string;
     /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
      * network call goes out over it and cos while it receives an RF call. */
-    kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
+    kind?: 'mmdvm'; modem?: 'ready' | 'starting' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
     /** A guided audio test is running (transmissions are not passed on). */
     tuneRunning?: boolean;

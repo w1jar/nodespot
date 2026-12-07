@@ -108,7 +108,7 @@ export function statusGlyphs(node: StatusNode, sched: { text: string; tone: 'ok'
   const r = node.radio;
   const hat = r.kind === 'mmdvm';
   const radio: StatusGlyph = hat
-    ? { key: 'radio', text: 'Hat', tone: r.modem === 'ready' ? 'ok' : 'danger', label: r.modem === 'ready' ? 'MMDVM hat ready' : `MMDVM hat ${r.modem || 'not found'}` }
+    ? { key: 'radio', text: 'Hat', tone: r.modem === 'ready' ? 'ok' : !r.modem || r.modem === 'starting' ? 'warn' : 'danger', label: `MMDVM hat ${r.modem || 'starting'}` }
     : r.present ? { key: 'radio', text: 'Radio', tone: 'ok', label: 'Radio ready' } : { key: 'radio', text: 'No radio', tone: 'warn', label: 'No radio interface found' };
   const out: StatusGlyph[] = [
     radio,

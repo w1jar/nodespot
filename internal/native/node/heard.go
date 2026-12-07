@@ -161,6 +161,9 @@ const (
 	// EventTGIF: the TGIF statics card changed (a read finished, or a lock or
 	// unlock answered); the card is worth reading again.
 	EventTGIF EventKind = "tgif"
+	// EventModem: the MMDVM hat's modem state changed (Text: the new
+	// Status.Radio.Modem); the status is worth re-reading.
+	EventModem EventKind = "modem"
 )
 
 // Event is what a control subscriber receives.
