@@ -161,7 +161,7 @@ The next page is **Set up your station**. Only the callsign is required. You can
 2. **Frequency (MHz)**, **CTCSS / DCS** and **Squelch (0 to 8):** the channel for the radio board. These show only for a board with a built-in radio module (SHARI). For a URI-type interface you set the frequency on the radio itself.
 3. **Narrow channel (12.5 kHz):** tick it for a narrow-band channel.
 4. **Identify the station:** keep it on if the node should send your callsign. You, the license holder, are responsible for station identification.
-5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**. **ID for callers without a DMR ID** is the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**; some radios show 0 or a blank, so test it on your radio.
+5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**. On an MMDVM hat running DMR, **ID for callers without a DMR ID** is the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**; some radios show 0 or a blank, so test it on your radio. Other radios don't show this choice.
 6. **Radio interface:** leave it on **Automatic** unless the page picked the wrong board. See [Radio setup](#radio-setup).
 7. Press **Finish setup**.
 

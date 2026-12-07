@@ -273,3 +273,15 @@ test('leveler target loudness', () => {
   assert.deepEqual(levelerTargetBody(st, -32).radio.mmdvm, { device: '/dev/ttyAMA0', levelerTargetDb: -32 });
   assert.equal((levelerTargetBody(st, -32) as unknown as { callsign: string }).callsign, 'N0CALL');
 });
+
+test('the fallback ID shows only for an MMDVM hat running DMR', async () => {
+  const { fallbackIdShown } = await import('./mmdvm.ts');
+  assert.equal(fallbackIdShown({ preset: 'mmdvm' }), true);
+  assert.equal(fallbackIdShown({ preset: 'mmdvm', mmdvm: { hatMode: 'dmr' } }), true);
+  assert.equal(fallbackIdShown({ preset: 'mmdvm', mmdvm: { hatMode: 'ysf' } }), false);
+  assert.equal(fallbackIdShown({ preset: 'shari-usb' }, { kind: 'mmdvm' }), false);
+  assert.equal(fallbackIdShown({ preset: '' }, { kind: 'mmdvm', hatMode: 'dmr' }), true);
+  assert.equal(fallbackIdShown({ preset: '' }, { kind: 'mmdvm', hatMode: 'p25' }), false);
+  assert.equal(fallbackIdShown({ preset: '' }, {}), false);
+  assert.equal(fallbackIdShown(undefined), false);
+});

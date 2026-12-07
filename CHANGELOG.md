@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.3.0] - 2026-12-06
+## [1.3.0] - 2026-12-07
 
 ### Added
 - Named DMR+ connections. The single DMR+ mode is now a list of connections you name yourself ("Home DMR+", "FreeSTAR"), added with **Add connection** on the Modes page (a preset fills the master and options; there is no FreeSTAR API key). Each connection has its own master, password, options, Options format, static talkgroups and favorites, and shows up everywhere as its own mode: Dashboard, Modes, mode switching, the dial plan and the Split timeslot cards. BrandMeister and TGIF stay as they are.
@@ -40,9 +40,14 @@ Release notes are taken from the section of the tag being released
 - Split timeslots: the BrandMeister profile is now read in the background on a login and every 5 minutes, as in Duplex, so the status line shows BrandMeister's statics ("static in SelfCare").
 - BrandMeister: on a tune (Connect, a favorite, a schedule, Reconnect) the node now reads the profile at once, past the 1 minute cache, and again every 10 seconds until BrandMeister lists the talkgroup (static, dynamic, timed or auto-static), for at most 2 minutes, on a simplex hat, Split and duplex alike. BrandMeister can take a minute to list it. The read also refreshes the Talkgroups card, and the Modes page reads it as soon as the status line changes, so a static shows as soon as it is known instead of at the 5 minute read. An RF key-up still schedules one read about 20 seconds later.
 - A Play sample you stopped no longer goes out after you press Stop.
-- The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
 - The Dashboard status no longer stays out of date when a refresh after a change (such as starting the guided audio test) fails once: the web server now tries the read again, up to 3 times.
+
+## [1.2.2] - 2026-12-06
+
+### Fixed
+- The Audio page no longer shows a stray "-25 dB" on its own line under the Level trim slider of AllStar, EchoLink, P25 and M17. The total level is back in the value label at the right of the slider's title, where it was before the sliders were shared.
 - The help under "Level incoming network calls" is two short sentences; the details are in the MANUAL.
+- **ID for callers without a DMR ID** shows in Settings and first-run setup only when the radio is an MMDVM hat running DMR. On other radios it has no effect, so it is hidden. A saved value is kept.
 
 ## [1.2.1] - 2026-12-05
 

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { api } from '../../lib/api';
-  import { refreshNode } from '../../lib/store.svelte';
+  import { app, refreshNode } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { stationBody, validateStation } from '../../lib/station';
+  import { fallbackIdShown } from '../../lib/mmdvm';
   import type { Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import DigitalIdFields from '../DigitalIdFields.svelte';
@@ -25,7 +26,7 @@
   {#if st}
     <form class="space-y-3" onsubmit={save}>
       <StationFields bind:st radio={false} idToggle={false} idPrefix="stn" />
-      <DigitalIdFields bind:st idPrefix="stn" essid />
+      <DigitalIdFields bind:st idPrefix="stn" essid showFallbackId={fallbackIdShown(st.radio, app.node?.radio)} />
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
       <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
