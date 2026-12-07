@@ -100,7 +100,7 @@ html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]
   }
   select.input::-ms-expand { display: none; }
   .card { @apply rounded-md border border-line bg-surface; }
-  .badge { @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-1.5 py-0 text-xs font-medium text-muted; }
+  .badge { @apply inline-flex items-center gap-1 rounded border border-line bg-surface-2 px-1.5 py-0 text-xs font-medium text-muted; }
   .label { @apply mb-1 block text-xs font-medium text-muted; }
 
   /* Dense data tables (status + favorites). */

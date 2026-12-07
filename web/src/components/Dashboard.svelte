@@ -6,6 +6,7 @@
   import { app, refreshNode } from '../lib/store.svelte';
   import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toastError } from '../lib/toast.svelte';
+  import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
   import { hasSlots, modeTitle } from '../lib/modes';
   import { mergeHeard } from '../lib/lastheard';
   import { isSplit } from '../lib/hatsplit';
@@ -25,7 +26,7 @@
   const hatSplit = $derived(isSplit(node));
   $effect(() => trackVocoder());
 
-  // Alerts: one line each with where to fix it; × hides that alert (the same text) until the page reloads.
+  // Alerts: one line each with where to fix it; × hides that alert, remembered in this browser until its text changes.
   const alerts = $derived.by(() => {
     const a: { key: string; text: string; href: string; act: string }[] = [];
     if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node', act: 'Open' });
@@ -34,8 +35,9 @@
     if (node?.registration && !node.registration.registered && node.active === 'allstar') a.push({ key: 'reg', text: `ASL registration: ${node.registration.lastError || 'not registered yet'}`, href: '/connections?mode=allstar', act: 'Fix' });
     return a;
   });
-  let hidden = $state<string[]>([]);
-  const shownAlerts = $derived(alerts.filter((a) => !hidden.includes(a.key + a.text)));
+  let hidden = $state(loadDismissed());
+  const shownAlerts = $derived(alerts.filter((a) => !isDismissed(hidden, a.key, a.text)));
+  function hideAlert(a: { key: string; text: string }) { hidden = withDismissed(hidden, a.key, a.text); saveDismissed(hidden); }
 
   const tuneBanner = $derived(showTuneBanner(node));
   async function dismissTune() {
@@ -61,7 +63,7 @@
     {#if tuneRunning || tuneBanner || shownAlerts.length}
       <div class="space-y-1.5" data-testid="alerts">
         {#each shownAlerts as a (a.key)}
-          <Notice tone="danger" role="alert" testid="alert" clamp={a.text} ondismiss={() => (hidden = [...hidden, a.key + a.text])} dismissLabel="Hide this alert">
+          <Notice tone="danger" role="alert" testid="alert" clamp={a.text} ondismiss={() => hideAlert(a)} dismissLabel="Hide this alert">
             {#snippet icon()}<TriangleAlert size={16} />{/snippet}
             {a.text}
             {#snippet action()}<a class="{ACT} text-danger" href={'#' + a.href}>{a.act}</a>{/snippet}

@@ -37,7 +37,7 @@
   const label = $derived(`${node.callsign || 'Station'}: ${glyphs.map((g) => g.label).join(', ')}. Open the station details`);
 </script>
 
-<button type="button" class="-mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-2.5 rounded-lg px-1 text-left hover:bg-surface-2/60" aria-haspopup="dialog" aria-label={label} data-testid="status-toggle" onclick={() => (open = true)}>
+<button type="button" class="-mx-1 flex min-h-11 w-[calc(100%+0.5rem)] items-center gap-2.5 rounded px-1 text-left hover:bg-surface-2/60" aria-haspopup="dialog" aria-label={label} data-testid="status-toggle" onclick={() => (open = true)}>
   <span class="inline-flex shrink-0 items-center gap-1.5 text-[15px] font-semibold" data-testid="station-card"><RadioTower size={15} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
   <span class="no-scrollbar flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden text-[11px] font-semibold uppercase tracking-wider">
     {#each glyphs as g (g.key)}
@@ -61,8 +61,8 @@
     </dl>
     {#if lv}
       <dl class="grid grid-cols-2 gap-2" data-testid="levels">
-        <div class="rounded-lg bg-surface-2/70 px-3 py-2"><dt class="text-[11px] uppercase tracking-wide text-muted">RX level</dt><dd class="font-mono text-lg font-semibold tabular-nums">{db(lv.Rx)}</dd></div>
-        <div class="rounded-lg bg-surface-2/70 px-3 py-2"><dt class="text-[11px] uppercase tracking-wide text-muted">TX level</dt><dd class="font-mono text-lg font-semibold tabular-nums">{db(lv.Tx)}</dd></div>
+        <div class="rounded bg-surface-2/70 px-3 py-2"><dt class="text-[11px] uppercase tracking-wide text-muted">RX level</dt><dd class="font-mono text-lg font-semibold tabular-nums">{db(lv.Rx)}</dd></div>
+        <div class="rounded bg-surface-2/70 px-3 py-2"><dt class="text-[11px] uppercase tracking-wide text-muted">TX level</dt><dd class="font-mono text-lg font-semibold tabular-nums">{db(lv.Tx)}</dd></div>
       </dl>
     {/if}
     <SchedulesCard />

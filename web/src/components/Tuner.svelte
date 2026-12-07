@@ -69,12 +69,12 @@
   {#snippet sub()}
     <div bind:this={chips} class="strip-fade-both no-scrollbar flex snap-x scroll-px-3 gap-1.5 overflow-x-auto px-3 py-2" role="tablist" aria-label="Mode" data-testid="tuner-modes">
       {#if pins.length}
-        <button type="button" role="tab" class="flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold {browse === PINS ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={browse === PINS} data-testid="tuner-mode" data-mode="pinned" onclick={() => (browse = PINS)}><Star size={14} class={browse === PINS ? 'fill-bg' : 'fill-accent text-accent'} aria-hidden="true" />Pinned</button>
+        <button type="button" role="tab" class="flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded px-3.5 text-sm font-semibold {browse === PINS ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={browse === PINS} data-testid="tuner-mode" data-mode="pinned" onclick={() => (browse = PINS)}><Star size={14} class={browse === PINS ? 'fill-bg' : 'fill-accent text-accent'} aria-hidden="true" />Pinned</button>
       {/if}
       {#each opts.lines as o (o.m.name)}
         {@const c = split ? modeChip(o.m, o.m.active ? o.m.name : '', o.m.status?.state) : modeChip(o.m, app.node?.active ?? '', app.node?.mode?.state)}
         {@const sel = browse === o.m.name}
-        <button type="button" role="tab" class="flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold disabled:opacity-40 {sel ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
+        <button type="button" role="tab" class="flex min-h-11 shrink-0 snap-start items-center gap-1.5 rounded px-3.5 text-sm font-semibold disabled:opacity-40 {sel ? 'bg-accent text-bg' : 'bg-surface-2 text-fg hover:bg-surface-2/70'}" aria-selected={sel} disabled={o.other} data-testid="tuner-mode" data-mode={o.m.name} data-current={o.current}
           title={o.other ? `${modeTitle(o.m.name, app.modes)} runs on the other timeslot` : ''} onclick={() => (browse = o.m.name)}>
           <span class="size-2 shrink-0 rounded-full {sel && c.tone !== 'ok' ? 'bg-bg/50' : DOT[c.tone]}" aria-hidden="true"></span>{modeTitle(o.m.name, app.modes)}{#if o.other}<span class="text-xs font-normal">· {tsName(slot === 1 ? 2 : 1)}</span>{/if}<span class="sr-only">{o.current ? ' (on this tile)' : ` (${c.text})`}</span>
         </button>
@@ -89,7 +89,7 @@
         {#each pins as f (f.id)}
           {@const on = pinOn(f)}
           <li>
-            <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-xl px-3 py-2 text-left disabled:opacity-40 {on ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={!!slotUi.busy || pinBlocked(f)} aria-current={on ? 'true' : undefined} data-testid="tuner-pin"
+            <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-md px-3 py-2 text-left disabled:opacity-40 {on ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={!!slotUi.busy || pinBlocked(f)} aria-current={on ? 'true' : undefined} data-testid="tuner-pin"
               title={pinBlocked(f) ? `${modeTitle(f.mode, app.modes)} runs on the other timeslot` : `Connect ${modeTitle(f.mode, app.modes)} to ${f.target}`} onclick={() => pinTap(f)}>
               <span class="block truncate text-[15px] font-semibold {on ? 'text-accent' : ''}">{f.label || f.target}</span>
               <span class="mt-0.5 block truncate text-xs text-muted">{modeTitle(f.mode, app.modes)}{f.label && f.label !== f.target ? ` · ${f.target}` : ''}</span>

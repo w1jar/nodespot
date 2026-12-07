@@ -5,12 +5,12 @@ import { toast } from './toast.svelte';
 import { vocoderBusy, vocoderLastLine } from './modes';
 import type { Vocoder } from './types';
 
-export const vocoder = $state<{ status: Vocoder | null; firstSeen: number; dismissed: boolean }>({ status: null, firstSeen: 0, dismissed: false });
+export const vocoder = $state<{ status: Vocoder | null; firstSeen: number }>({ status: null, firstSeen: 0 });
 
 /** Take a new status; notes the first time a running job was seen and toasts when a job we watched ends. */
 export function setVocoder(v: Vocoder) {
   const was = vocoder.status?.job;
-  if (v.job === 'running') { if (was !== 'running') { vocoder.firstSeen = Date.now(); vocoder.dismissed = false; } }
+  if (v.job === 'running') { if (was !== 'running') { vocoder.firstSeen = Date.now(); } }
   else if (was === 'running') {
     if (v.job === 'done') { toast('AMBE vocoder installed'); void refreshModes().catch(() => {}); }
     else if (v.job === 'failed') { const l = vocoderLastLine(v.jobLog); toast(l ? `Vocoder install failed: ${l}` : 'Vocoder install failed', 'error'); }

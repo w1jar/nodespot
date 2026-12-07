@@ -378,14 +378,14 @@
   {@const nm = rowName(r)}
   {@const badge = rowBadgeText(r)}
   <li class="flex items-stretch" data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind} data-group={tid}>
-    <button type="button" class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-l-lg px-3 text-left hover:bg-surface-2 disabled:opacity-50" disabled={busy}
+    <button type="button" class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-l px-3 text-left hover:bg-surface-2 disabled:opacity-50" disabled={busy}
       data-testid={r.kind === 'static' || lk ? 'row-open' : 'row-connect'} aria-label="{r.kind === 'static' || lk ? 'Actions for' : `Connect ${title} to`} {rowTag(r)}{nm && nm !== r.target ? ` ${nm}` : ''}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => go(r)}>
       <span class="{isTG ? 'w-[4.5rem]' : 'max-w-[55%]'} shrink-0 truncate font-mono text-[15px] font-semibold {lk ? 'text-ok' : ''}">{r.target}</span>
       <span class="min-w-0 flex-1 truncate text-sm {nm && nm !== r.target ? '' : 'text-muted'}" data-testid="row-name">{nm && nm !== r.target ? nm : isTG ? 'Talkgroup' : ''}</span>
       {#if r.fav}<Star size={13} class="shrink-0 fill-accent text-accent" aria-label="Favorite" />{/if}
       {#if badge}<span class="shrink-0 text-[11px] font-semibold uppercase tracking-wide {r.kind === 'static' ? 'text-accent' : lk ? 'text-ok' : 'text-muted'}" data-testid="row-badge">{badge}</span>{/if}
     </button>
-    <button type="button" class="grid w-12 shrink-0 place-items-center rounded-r-lg text-muted hover:bg-surface-2 hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
+    <button type="button" class="grid w-12 shrink-0 place-items-center rounded-r text-muted hover:bg-surface-2 hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
   </li>
 {/snippet}
 
@@ -425,7 +425,7 @@
             {@const isLinked = v ? !!r : linked}
             {@const lastT = v ? v.last : info.last}
             {@const reOk = v ? (ln ? ln.reconnect : lastT && canReconnect(lastT, statics, n)) : (sline ? sline.reconnect : lastOk)}
-            <li class="flex min-h-12 items-center gap-3 rounded-lg bg-surface-2/70 px-3 py-1.5" data-testid={v ? 'slot-row' : 'linked-row'} data-slot={n || undefined} data-linked={isLinked}>
+            <li class="flex min-h-12 items-center gap-3 rounded bg-surface-2/70 px-3 py-1.5" data-testid={v ? 'slot-row' : 'linked-row'} data-slot={n || undefined} data-linked={isLinked}>
               {#if n}<span class="w-8 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted">TS{n}</span>{/if}
               <span class="min-w-0 flex-1">
                 {#if ln && ln.kind !== 'idle' && st?.state !== 'error'}
@@ -440,7 +440,7 @@
                   {/if}
                   {#if ln.others.length}
                     <span class="mt-1.5 flex flex-wrap gap-1.5" data-testid="slot-statics" role="list" aria-label="Static talkgroups">
-                      {#each ln.others as t (t)}<span role="listitem" class="inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 font-mono text-xs text-muted ring-1 ring-line"><Lock size={10} aria-hidden="true" /><span class="sr-only">Static </span>TG {t}</span>{/each}
+                      {#each ln.others as t (t)}<span role="listitem" class="inline-flex items-center gap-1 rounded bg-surface px-2 py-0.5 font-mono text-xs text-muted ring-1 ring-line"><Lock size={10} aria-hidden="true" /><span class="sr-only">Static </span>TG {t}</span>{/each}
                     </span>
                   {/if}
                 {:else if isLinked}
@@ -498,8 +498,8 @@
         {#if ambeNote}<p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/connections?mode=dmr">DMR+ settings</a>.</p>{/if}
         {#if levels}
           <div class="grid grid-cols-2 gap-2" data-testid="echo-report">
-            <div class="rounded-lg bg-surface-2/70 px-3 py-2"><span class="block text-[11px] uppercase tracking-wide text-muted">Last peak</span><span class="font-mono text-lg font-semibold">{levels.peakDb.toFixed(1)} dB</span></div>
-            <div class="rounded-lg bg-surface-2/70 px-3 py-2"><span class="block text-[11px] uppercase tracking-wide text-muted">Last level</span><span class="font-mono text-lg font-semibold">{levels.rmsDb.toFixed(1)} dB</span></div>
+            <div class="rounded bg-surface-2/70 px-3 py-2"><span class="block text-[11px] uppercase tracking-wide text-muted">Last peak</span><span class="font-mono text-lg font-semibold">{levels.peakDb.toFixed(1)} dB</span></div>
+            <div class="rounded bg-surface-2/70 px-3 py-2"><span class="block text-[11px] uppercase tracking-wide text-muted">Last level</span><span class="font-mono text-lg font-semibold">{levels.rmsDb.toFixed(1)} dB</span></div>
             {#if levels.warnings?.length}<p class="col-span-2 text-xs text-warn">{levels.warnings.join(', ')}</p>{/if}
           </div>
         {/if}
@@ -508,7 +508,7 @@
       <!-- Find: the field (with the dial pad for numbers), the timeslot, the module, and Connect for what is typed. -->
       <form class="space-y-2" onsubmit={(e) => { e.preventDefault(); void connect(); }} data-testid="connect-form">
         {#if slotted}
-          <div class="grid grid-cols-2 gap-1 rounded-lg bg-surface-2/70 p-1" role="group" aria-label="Timeslot" title="The DMR timeslot to tune" data-testid="slot-toggle">
+          <div class="grid grid-cols-2 gap-1 rounded bg-surface-2/70 p-1" role="group" aria-label="Timeslot" title="The DMR timeslot to tune" data-testid="slot-toggle">
             {#each [1, 2] as n (n)}
               <button type="button" class="min-h-10 rounded-md text-sm font-semibold {slot === n ? 'bg-surface text-fg shadow ring-1 ring-line' : 'text-muted hover:text-fg'}" aria-pressed={slot === n} data-slot={n} disabled={busy} onclick={() => (tsel = n as 1 | 2)}>TS{n}</button>
             {/each}
@@ -519,16 +519,16 @@
           <div class="relative min-w-0 flex-1">
             <Search size={18} class="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-muted" aria-hidden="true" />
             {#if kind === 'nodes'}
-              <NodePicker id="mtarget" bind:value={text} source={sel === 'echolink' ? 'echolink' : 'allstar'} testid="target-search" placeholder={targetPlaceholder(info)} onenter={() => connect()} onpick={pickNode} onpickecho={pickEcho} inputmode="text" inputClass="!min-h-12 !rounded-lg !pl-10 !pr-12 !text-base" />
+              <NodePicker id="mtarget" bind:value={text} source={sel === 'echolink' ? 'echolink' : 'allstar'} testid="target-search" placeholder={targetPlaceholder(info)} onenter={() => connect()} onpick={pickNode} onpickecho={pickEcho} inputmode="text" inputClass="!min-h-12 !rounded !pl-10 !pr-12 !text-base" />
             {:else}
-              <input id="mtarget" class="input !min-h-12 !rounded-lg !pl-10 {canDial ? '!pr-12' : ''} !text-base" bind:value={text} autocomplete="off" inputmode="text" enterkeyhint="go" placeholder={kind === 'talkgroups' ? 'Talkgroup number or name' : targetPlaceholder(info)} data-testid="target-search" oninput={() => (pickedName = kind === 'talkgroups' ? tgName(tgs, text) : '')} />
+              <input id="mtarget" class="input !min-h-12 !rounded !pl-10 {canDial ? '!pr-12' : ''} !text-base" bind:value={text} autocomplete="off" inputmode="text" enterkeyhint="go" placeholder={kind === 'talkgroups' ? 'Talkgroup number or name' : targetPlaceholder(info)} data-testid="target-search" oninput={() => (pickedName = kind === 'talkgroups' ? tgName(tgs, text) : '')} />
             {/if}
             {#if canDial}
               <button type="button" class="absolute right-1 top-1/2 z-10 grid size-10 -translate-y-1/2 place-items-center rounded-md {dial ? 'bg-accent/15 text-accent' : 'text-muted hover:text-fg'}" aria-pressed={dial} aria-controls="dialpad" aria-label="Dial pad" title="Dial pad" data-testid="dial-toggle" onclick={() => (dial = !dial)}><Grid size={18} aria-hidden="true" /></button>
             {/if}
           </div>
           {#if sel === 'm17'}
-            <select class="input !min-h-12 !w-auto !rounded-lg" bind:value={module} disabled={busy} aria-label="Module" title="The module (room) of the reflector" data-testid="m17-module">
+            <select class="input !min-h-12 !w-auto !rounded" bind:value={module} disabled={busy} aria-label="Module" title="The module (room) of the reflector" data-testid="m17-module">
               {#each M17_MODULES as x (x)}<option value={x}>{x}</option>{/each}
             </select>
           {/if}
@@ -536,15 +536,15 @@
         {#if dial && canDial}
           <div id="dialpad" class="grid grid-cols-3 gap-2 pt-1" role="group" aria-label="Dial pad" data-testid="dialpad">
             {#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as k (k)}
-              <button type="button" class="min-h-14 rounded-xl bg-surface-2 font-mono text-2xl font-semibold active:bg-accent/20" onclick={() => press(k)}>{k}</button>
+              <button type="button" class="min-h-14 rounded-md bg-surface-2 font-mono text-2xl font-semibold active:bg-accent/20" onclick={() => press(k)}>{k}</button>
             {/each}
-            <button type="button" class="min-h-14 rounded-xl text-sm font-medium text-muted hover:text-fg" onclick={() => press('clear')}>Clear</button>
-            <button type="button" class="min-h-14 rounded-xl bg-surface-2 font-mono text-2xl font-semibold active:bg-accent/20" onclick={() => press('0')}>0</button>
-            <button type="button" class="grid min-h-14 place-items-center rounded-xl text-muted hover:text-fg" aria-label="Delete a digit" onclick={() => press('back')}><Delete size={22} aria-hidden="true" /></button>
+            <button type="button" class="min-h-14 rounded-md text-sm font-medium text-muted hover:text-fg" onclick={() => press('clear')}>Clear</button>
+            <button type="button" class="min-h-14 rounded-md bg-surface-2 font-mono text-2xl font-semibold active:bg-accent/20" onclick={() => press('0')}>0</button>
+            <button type="button" class="grid min-h-14 place-items-center rounded-md text-muted hover:text-fg" aria-label="Delete a digit" onclick={() => press('back')}><Delete size={22} aria-hidden="true" /></button>
           </div>
         {/if}
         {#if value}
-          <button class="btn btn-primary min-h-12 w-full rounded-lg text-base" disabled={busy} data-testid="connect-typed"><Plug size={16} aria-hidden="true" /><span class="truncate">Connect {isTG ? 'TG ' : ''}{value}{pickedName ? ` · ${pickedName}` : ''}{slotted ? ` · TS${slot}` : ''}</span></button>
+          <button class="btn btn-primary min-h-12 w-full rounded text-base" disabled={busy} data-testid="connect-typed"><Plug size={16} aria-hidden="true" /><span class="truncate">Connect {isTG ? 'TG ' : ''}{value}{pickedName ? ` · ${pickedName}` : ''}{slotted ? ` · TS${slot}` : ''}</span></button>
         {/if}
         {#if kind === 'hosts' && hostLists[sel] && !hostLists[sel].items.length}
           <p class="text-xs text-warn" role="status" data-testid="hosts-empty">{emptyListNote(sel, sel.toUpperCase())}{' '}<a class="underline" href="#/settings/station/hostlists">Open it</a></p>
@@ -569,7 +569,7 @@
           {/snippet}
           {@render sectionHead(`Always on${rowsSlot ? ` · TS${slot}` : ''}`, tgifExtra)}
           {#if groups.always.length}
-            <ul class="divide-y divide-line/60 rounded-xl bg-surface-2/40" aria-label="Static talkgroups">
+            <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40" aria-label="Static talkgroups">
               {#each groups.always as r (r.key)}{@render row(r, 'always')}{/each}
             </ul>
           {:else}
@@ -592,12 +592,12 @@
               {@const lk = rowLinked(r)}
               {@const nm = rowName(r)}
               <li class="relative" data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind} data-group="favorites">
-                <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-xl px-3 py-2 pr-10 text-left transition-colors disabled:opacity-50 {lk ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={busy}
+                <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-md px-3 py-2 pr-10 text-left transition-colors disabled:opacity-50 {lk ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={busy}
                   data-testid={lk ? 'row-open' : 'row-connect'} aria-label="{lk ? 'Actions for' : `Connect ${title} to`} {rowTag(r)}{nm && nm !== r.target ? ` ${nm}` : ''}{rowsSlot ? ` on TS${r.slot}` : ''}" aria-current={lk ? 'true' : undefined} onclick={() => go(r)}>
                   <span class="block truncate text-[15px] font-semibold {lk ? 'text-accent' : ''}">{nm && nm !== r.target ? nm : rowTag(r)}</span>
                   <span class="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted">{#if lk}<span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}<span class="truncate">{nm && nm !== r.target ? rowTag(r) : ''}{lk ? `${nm && nm !== r.target ? ' · ' : ''}linked` : ''}</span>{#if r.fav?.pinned}<Pin size={11} class="shrink-0" aria-label="Pinned" />{/if}</span>
                 </button>
-                <button type="button" class="absolute right-0 top-0 grid h-full w-10 place-items-center rounded-r-xl text-muted hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
+                <button type="button" class="absolute right-0 top-0 grid h-full w-10 place-items-center rounded-r-md text-muted hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
               </li>
             {/each}
           </ul>
@@ -609,7 +609,7 @@
       {#if recentRows.length}
         <section aria-label="Recent" data-testid="recent">
           {@render sectionHead('Recent')}
-          <ul class="divide-y divide-line/60 rounded-xl bg-surface-2/40">
+          <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40">
             {#each recentRows as r (r.key)}{@render row(r, 'recent')}{/each}
           </ul>
         </section>
@@ -619,7 +619,7 @@
         <section aria-label={allTitle} data-testid="all-list">
           {@render sectionHead(allTitle)}
           {#if found.shown.length}
-            <ul class="divide-y divide-line/60 rounded-xl bg-surface-2/40">
+            <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40">
               {#each found.shown as o (o.value)}{@render row(rowOf(itemTarget(o), o.name), 'all')}{/each}
             </ul>
             {#if found.total > found.shown.length || (found.total === -1 && found.shown.length >= 40)}<p class="mt-1.5 text-center text-xs text-muted">{found.total > 0 ? `${found.shown.length} of ${found.total}. ` : ''}Type to narrow the list.</p>{/if}
@@ -640,7 +640,7 @@
     {@const lk = rowLinked(r)}
     {@const f = r.fav}
     {@const fi = f ? favs.findIndex((x) => x.id === f.id) : -1}
-    {@const item = 'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-surface-2 disabled:opacity-45 disabled:hover:bg-transparent'}
+    {@const item = 'flex min-h-12 w-full items-center gap-3 rounded px-3 text-left text-[15px] hover:bg-surface-2 disabled:opacity-45 disabled:hover:bg-transparent'}
     <div class="-mx-2 -my-2 space-y-0.5" role="group" aria-label="Actions">
       {#if r.kind !== 'static'}
         {#if lk}

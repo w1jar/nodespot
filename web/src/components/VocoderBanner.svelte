@@ -7,11 +7,16 @@
   import Notice from './Notice.svelte';
   import Download from '@lucide/svelte/icons/download';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+  import { isDismissed, loadDismissed, saveDismissed, withDismissed, withoutDismissed } from '../lib/dismissed';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
 
   const v = $derived(vocoder.status);
   const running = $derived(v?.job === 'running');
-  const failed = $derived(v?.job === 'failed' && !v.installed && !vocoder.dismissed);
+  const failSig = $derived(vocoderLastLine(v?.jobLog) || 'failed');
+  let hidden = $state(loadDismissed());
+  const failed = $derived(v?.job === 'failed' && !v.installed && !isDismissed(hidden, 'vocoder', failSig));
+  // A new install run clears the dismissal, so a retry that fails the same way is shown again.
+  $effect(() => { if (running && 'vocoder' in hidden) { hidden = withoutDismissed(hidden, 'vocoder'); saveDismissed(hidden); } });
   let now = $state(Date.now()), busy = $state(false);
   $effect(() => {
     if (!running) return;
@@ -32,7 +37,7 @@
     {vocoderInstallText(app.node?.radio.preset, app.node?.radio.hatMode)} <span class="text-xs text-muted" data-testid="vocoder-progress">{elapsedText(vocoderStartMs(v, vocoder.firstSeen), now)} · {vocoderStep(v?.jobLog)}</span>
   </Notice>
 {:else if failed}
-  <Notice tone="danger" testid="vocoder-failed" ondismiss={() => { vocoder.dismissed = true; }}>
+  <Notice tone="danger" testid="vocoder-failed" ondismiss={() => { hidden = withDismissed(hidden, 'vocoder', failSig); saveDismissed(hidden); }}>
     {#snippet icon()}<TriangleAlert size={16} />{/snippet}
     <span class="break-words">The AMBE vocoder install failed{vocoderLastLine(v?.jobLog) ? `: ${vocoderLastLine(v?.jobLog)}` : ''}</span>
     {#snippet action()}{#if v?.supported !== false}<button type="button" class="inline-flex min-h-11 items-center px-2 font-semibold text-danger hover:underline" disabled={busy} onclick={retry}>Install</button>{/if}{/snippet}
