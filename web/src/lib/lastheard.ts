@@ -1,4 +1,4 @@
-// The rows of the Last heard table (LastHeardTable.svelte).
+// The rows of the Dashboard's activity list (HeardList.svelte).
 // A call of any mode ends up in the same shape: callsign, mode, target, when, and the lookup links the callsign opens.
 import { isDMRPlus, modeTitle } from './modes.ts';
 import { callerFromHeard, callerFromNow, lookupCall, placeText, radioidUrl, viaTag } from './nowcalling.ts';

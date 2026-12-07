@@ -133,6 +133,10 @@ type ModemStatus struct {
 	RXCall *RXCall `json:"rxCall,omitempty"`
 	// Error is the last problem (open failure, no answer, a NAK).
 	Error string `json:"error,omitempty"`
+	// NotFound is true when the last open failed because the serial device
+	// does not exist (not plugged in, wrong path). It is how "the hat is
+	// missing" is told from "the hat has not finished starting".
+	NotFound bool `json:"notFound,omitempty"`
 }
 
 // RXCall is a call being received from RF.

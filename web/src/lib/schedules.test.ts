@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateSchedule, findConflicts, conflictMessage, evLabel, emptyInput, fmtIn } from './schedules.ts';
+import { validateSchedule, findConflicts, conflictMessage, evLabel, emptyInput, fmtIn, fmtAtShort, nextShort } from './schedules.ts';
 import type { Schedule, ScheduleInput } from './types';
 
 const modes = ['allstar', 'bm', 'ysf'];
@@ -46,4 +46,16 @@ test('messages and labels', () => {
   assert.equal(evLabel({ action: 'connect', mode: 'bm', target: '91' }), 'Connect BrandMeister 91');
   assert.equal(evLabel({ action: 'disconnect', mode: 'echolink', target: '' }), 'Disconnect EchoLink');
   assert.equal(fmtIn(3 * 3600 + 120), 'in 3 h 2 min');
+});
+
+test('compact next label', () => {
+  const now = '2026-12-07T10:00:00+01:00';
+  assert.equal(fmtAtShort('2026-12-07T19:00:00+01:00', now), '19:00');
+  assert.equal(fmtAtShort('2026-12-08T07:00:00+01:00', now), 'Tue 07:00');
+  assert.equal(fmtAtShort('2026-12-13T07:00:00+01:00', now), 'Sun 07:00');
+  assert.equal(fmtAtShort('2026-12-15T07:00:00+01:00', now), '12-15 07:00');
+  assert.equal(fmtAtShort('2026-12-08T07:00:00+01:00', undefined), 'Tue 07:00');
+  const ev = { at: '2026-12-08T07:00:00+01:00', mode: 'echolink', target: 'N1CALL-L', action: 'connect' as const };
+  assert.equal(nextShort(ev, now), 'Next Tue 07:00 · EchoLink N1CALL-L');
+  assert.equal(nextShort({ ...ev, action: 'disconnect', target: '' }, now), 'Next Tue 07:00 · Disconnect EchoLink');
 });

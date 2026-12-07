@@ -1,0 +1,85 @@
+package api
+
+import (
+	"context"
+	"io"
+	"log"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/store"
+)
+
+// modemNode is a Node whose hat opens after the subscription's first
+// snapshot: Subscribe returns "starting", Status reads whatever the modem is
+// now, and the node announces the change with an EventModem.
+type modemNode struct {
+	Node
+	ready  atomic.Bool
+	events chan node.Event
+}
+
+func (n *modemNode) status() node.Status {
+	m := "starting"
+	if n.ready.Load() {
+		m = "ready"
+	}
+	return node.Status{Radio: node.RadioStatus{Kind: "mmdvm", Modem: m}}
+}
+
+func (n *modemNode) Status(context.Context) (node.Status, error) { return n.status(), nil }
+
+func (n *modemNode) Subscribe(context.Context) (node.Status, <-chan node.Event, error) {
+	return n.status(), n.events, nil
+}
+func (n *modemNode) Modes(context.Context) ([]node.ModeInfo, error) { return nil, nil }
+
+// A status cached while the hat is still opening must follow the hat to
+// "ready" with no command and no mode event.
+func TestModemEventRefreshesStatus(t *testing.T) {
+	db, err := store.Open(t.TempDir() + "/t.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	n := &modemNode{events: make(chan node.Event, 4)}
+	s := New(Deps{Store: db, Node: n, Logger: log.New(io.Discard, "", 0)})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c := s.hub.add()
+	defer s.hub.remove(c)
+	go s.watchNode(ctx)
+
+	modem := func() string { return s.nodeJSON().Radio.Modem }
+	wait := func(want string) {
+		t.Helper()
+		for end := time.Now().Add(3 * time.Second); modem() != want && time.Now().Before(end); {
+			time.Sleep(5 * time.Millisecond)
+		}
+		if got := modem(); got != want {
+			t.Fatalf("cached modem %q, want %q", got, want)
+		}
+	}
+	wait("starting")
+	n.ready.Store(true)
+	n.events <- node.Event{Kind: node.EventModem, Text: "ready"}
+	wait("ready")
+	var last string
+	for drained := false; !drained; {
+		select {
+		case m := <-c.ch:
+			last = string(m.all)
+		default:
+			drained = true
+		}
+	}
+	if !strings.Contains(last, `"modem":"ready"`) {
+		t.Errorf("last broadcast does not say ready: %s", last)
+	}
+}
+
+func (n *modemNode) LastHeard(context.Context, int) ([]mode.Heard, error) { return nil, nil }

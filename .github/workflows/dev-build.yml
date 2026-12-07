@@ -69,7 +69,10 @@ jobs:
             exit 0
           }
           for i in $(seq 1 76); do
-            runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=50" --jq '.workflow_runs')
+            # Push runs and manual runs (workflow_dispatch) of CI; not fork pull_request runs.
+            runs=$(for ev in push workflow_dispatch; do
+              gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=$ev&per_page=50" --jq '.workflow_runs'
+            done | jq -s 'add')
             pending=$(jq 'map(select(.status != "completed")) | length' <<<"$runs")
             [ "$pending" -eq 0 ] && break
             [ "$i" -eq 76 ] && { echo "::error::CI is still running for $SHA after 25 minutes; run this workflow again later"; exit 1; }

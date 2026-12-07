@@ -135,11 +135,11 @@ test('two calls at once (one per slot): strip state and label name both slots', 
   assert.equal(stripState({ current: c2, recent: [] }).mode === 'talking' && (stripState({ current: c2, recent: [] }) as { calls?: unknown }).calls, undefined);
 });
 
-test('modeHref links to the Modes page of the mode, with the slot when there is one', () => {
-  assert.equal(modeHref('bm', 2), '#/modes?mode=bm&slot=2');
-  assert.equal(modeHref('tgif', 1), '#/modes?mode=tgif&slot=1');
-  assert.equal(modeHref('ysf'), '#/modes?mode=ysf');
-  assert.equal(modeHref('ysf', 0), '#/modes?mode=ysf');
+test('modeHref opens the mode sheet of the Dashboard, with the slot when there is one', () => {
+  assert.equal(modeHref('bm', 2), '#/?panel=bm&slot=2');
+  assert.equal(modeHref('tgif', 1), '#/?panel=tgif&slot=1');
+  assert.equal(modeHref('ysf'), '#/?panel=ysf');
+  assert.equal(modeHref('ysf', 0), '#/?panel=ysf');
   assert.equal(modeHref(undefined, 1), '');
 });
 
@@ -259,20 +259,20 @@ test('split: the source names mode and network, the slot is the half', () => {
 
 test('split: a half links to its slot mode; a slot with no mode links nowhere', () => {
   const h = slotHalves({ current: ysf2, recent: [] });
-  assert.deepEqual(halfLink(h[1], 'ysf'), { href: '#/modes?mode=ysf&slot=2', none: '' });
-  assert.deepEqual(halfLink(h[0], 'bm'), { href: '#/modes?mode=bm&slot=1', none: '' });
+  assert.deepEqual(halfLink(h[1], 'ysf'), { href: '#/?panel=ysf&slot=2', none: '' });
+  assert.deepEqual(halfLink(h[0], 'bm'), { href: '#/?panel=bm&slot=1', none: '' });
   assert.deepEqual(halfLink(h[0], ''), { href: '', none: 'Nothing runs on TS1.' });
   assert.equal(halfLink(h[1], '').none, '', 'a live call keeps its mode link');
-  assert.equal(halfLink(h[1], '').href, '#/modes?mode=ysf&slot=2');
+  assert.equal(halfLink(h[1], '').href, '#/?panel=ysf&slot=2');
   const label = halvesLabel(h, Date.parse('2026-11-21T10:00:05Z'), false, (n) => (n === 1 ? 'Nothing runs on TS1.' : ''));
   assert.match(label, /TS1: Nothing runs on TS1\./);
 });
 
 test('duplex: halves link by the call, the last call or the active mode, as before', () => {
   const h = slotHalves({ current: { ...bm1, slot: 2 }, recent: [{ ...bm1, kind: 'bm', slot: 1, active: false }] });
-  assert.equal(halfLink(h[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
-  assert.equal(halfLink(h[1], null, 'bm').href, '#/modes?mode=bm&slot=2');
-  assert.equal(halfLink(slotHalves(null)[0], null, 'bm').href, '#/modes?mode=bm&slot=1');
+  assert.equal(halfLink(h[0], null, 'bm').href, '#/?panel=bm&slot=1');
+  assert.equal(halfLink(h[1], null, 'bm').href, '#/?panel=bm&slot=2');
+  assert.equal(halfLink(slotHalves(null)[0], null, 'bm').href, '#/?panel=bm&slot=1');
 });
 
 test('the last call of a slot, for the slot card', () => {

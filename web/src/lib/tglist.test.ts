@@ -339,3 +339,21 @@ describe('TGIF statics', () => {
     assert.equal(tgifLockOff(st, 2, 31665, false), '');
   });
 });
+
+describe('slotLine in pieces (the tuner status row)', () => {
+  it('splits the tuned talkgroup, its state and the other statics', () => {
+    const ln = slotLine({ slot: 0, statics: [91, 93], tuned: { id: '92' }, state: 'connected' });
+    assert.equal(ln.text, 'TG 92 Dynamic · Static TG 91, TG 93');
+    assert.deepEqual([ln.head, ln.badge, ln.others], ['TG 92', 'Dynamic', [91, 93]]);
+  });
+  it('a tuned static is not repeated among the others', () => {
+    const ln = slotLine({ slot: 2, statics: [91, 93], tuned: { id: '91' }, state: 'connected' });
+    assert.deepEqual([ln.head, ln.badge, ln.others], ['TG 91', 'Static', [93]]);
+  });
+  it('statics only: no head, every static listed; idle: none', () => {
+    const only = slotLine({ slot: 0, statics: [91], state: 'connected' });
+    assert.equal(only.head, undefined);
+    assert.deepEqual(only.others, [91]);
+    assert.deepEqual(slotLine({ slot: 0, statics: [], state: 'ready' }).others, []);
+  });
+});

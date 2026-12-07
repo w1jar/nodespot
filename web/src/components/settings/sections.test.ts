@@ -47,7 +47,7 @@ test('there is no Users or Access page, and the default group exists', () => {
 test('every redirect and old id lands on a real group and tab', () => {
   const real = (old: string) => {
     const to = modesMoved(old) ?? old;
-    if (to.startsWith('/modes')) return; // the Modes page
+    if (to.startsWith('/connections')) return; // the Connections page
     const [, , gid, tid] = to.split('/');
     const g = groups.find((x) => x.id === gid);
     assert.ok(g, to);

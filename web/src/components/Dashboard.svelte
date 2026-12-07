@@ -1,62 +1,44 @@
 <script lang="ts">
-  // Overview: the station (radio, PTT/COS, levels, ID), the active mode and target, who is talking,
-  // pinned favorites, schedules and one Last heard list across all modes.
+  // The Dashboard, the radio's front panel on a phone: the status bar (callsign and glyphs; it opens the Station sheet with the levels, schedules
+  // and system), one-line notices (audio tuning, radio level, alerts, the vocoder install), the radio tiles (SlotCards: one per timeslot on a
+  // Split or Duplex hat, else one; each with its channel strip and the tuner) and the activity timeline (Last heard across all modes).
   import { api } from '../lib/api';
-  import { app, clock, refreshNode } from '../lib/store.svelte';
-import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
-  import { toast, toastError } from '../lib/toast.svelte';
-  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedTargets, slotSuffix, modeTitle, pinnedFavorites, stateText, targetText } from '../lib/modes';
-  import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
-  import { agoText, noModeNote, who } from '../lib/nowcalling';
+  import { app, refreshNode } from '../lib/store.svelte';
+  import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
+  import { toastError } from '../lib/toast.svelte';
+  import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
+  import { hasSlots, modeTitle } from '../lib/modes';
   import { mergeHeard } from '../lib/lastheard';
-  import { isDuplexHat, isSplit, splitFavoriteActive } from '../lib/hatsplit';
-  import SlotCards from './SlotCards.svelte';
-  import { slotUi, tap } from '../lib/slotactions.svelte';
-  import { followNow, followTalker } from '../lib/callsheet.svelte';
-  import CallerButton from './CallerButton.svelte';
-  import type { ModeState, RadioLevels, Reading, Talker, Target } from '../lib/types';
-  import VocoderBanner from './VocoderBanner.svelte';
+  import { isSplit } from '../lib/hatsplit';
+  import { slotUi } from '../lib/slotactions.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
-  import LastHeardTable from './LastHeardTable.svelte';
-  import SchedulesCard from './SchedulesCard.svelte';
+  import ModeChips from './ModeChips.svelte';
+  import SlotCards from './SlotCards.svelte';
+  import StatusBar from './StatusBar.svelte';
+  import Notice from './Notice.svelte';
+  import VocoderBanner from './VocoderBanner.svelte';
+  import HeardList from './HeardList.svelte';
   import HatHint from './HatHint.svelte';
-  import Footer from './Footer.svelte';
-  import RadioTower from '@lucide/svelte/icons/radio-tower';
-  import Mic from '@lucide/svelte/icons/mic';
-  import Unplug from '@lucide/svelte/icons/unplug';
-  import PinFace from './PinFace.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   const node = $derived(app.node);
   const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k))));
-  const pins = $derived(pinnedFavorites(app.favorites));
-  // Split timeslots: one card per slot, each with its own mode. Duplex (a duplex DMR hat, one mode on both slots) shows the same two cards, both with the mode.
   const hatSplit = $derived(isSplit(node));
-  const slotCards = $derived(hatSplit || isDuplexHat(node, app.modes));
-
-  // The sound chip's levels, polled while the page is open.
-  let lv = $state<RadioLevels | null>(null);
-  $effect(() => {
-    if (!node?.radio.present) return;
-    let stop = false;
-    const tick = () => api.radio().then((l) => { if (!stop) lv = l; }).catch(() => {});
-    tick();
-    const t = setInterval(tick, 2000);
-    return () => { stop = true; clearInterval(t); };
-  });
   $effect(() => trackVocoder());
-  const db = (r: Reading | undefined) => (r && Number.isFinite(r.RMSDb) && r.RMSDb > -120 ? `${r.RMSDb.toFixed(0)} dB` : '—');
 
+  // Alerts: one line each with where to fix it; × hides that alert, remembered in this browser until its text changes.
   const alerts = $derived.by(() => {
-    const a: { key: string; text: string; href: string }[] = [];
-    if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node' });
-    if (hatSplit) { const c = node?.slots?.find((x) => x.slot === 1); if (c?.active && c.mode?.state === 'error') a.push({ key: 'mode1', text: `TS1 ${modeTitle(c.active, app.modes)}: ${c.mode.error || c.mode.detail || 'error'}`, href: '/modes' }); }
-    if (node?.mode?.state === 'error') a.push({ key: 'mode', text: `${modeTitle(node.active ?? '', app.modes)}: ${node.mode.error || node.mode.detail || 'error'}`, href: '/modes' });
-    if (node?.registration && !node.registration.registered && node.active === 'allstar') a.push({ key: 'reg', text: `ASL registration: ${node.registration.lastError || 'not registered yet'}`, href: '/modes?mode=allstar' });
+    const a: { key: string; text: string; href: string; act: string }[] = [];
+    if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node', act: 'Open' });
+    if (hatSplit) { const c = node?.slots?.find((x) => x.slot === 1); if (c?.active && c.mode?.state === 'error') a.push({ key: 'mode1', text: `TS1 ${modeTitle(c.active, app.modes)}: ${c.mode.error || c.mode.detail || 'error'}`, href: `/connections?mode=${encodeURIComponent(c.active)}`, act: 'Fix' }); }
+    if (node?.mode?.state === 'error') a.push({ key: 'mode', text: `${hatSplit ? 'TS2 ' : ''}${modeTitle(node.active ?? '', app.modes)}: ${node.mode.error || node.mode.detail || 'error'}`, href: `/connections?mode=${encodeURIComponent(node.active ?? '')}`, act: 'Fix' });
+    if (node?.registration && !node.registration.registered && node.active === 'allstar') a.push({ key: 'reg', text: `ASL registration: ${node.registration.lastError || 'not registered yet'}`, href: '/connections?mode=allstar', act: 'Fix' });
     return a;
   });
+  let hidden = $state(loadDismissed());
+  const shownAlerts = $derived(alerts.filter((a) => !isDismissed(hidden, a.key, a.text)));
+  function hideAlert(a: { key: string; text: string }) { hidden = withDismissed(hidden, a.key, a.text); saveDismissed(hidden); }
 
   const tuneBanner = $derived(showTuneBanner(node));
   async function dismissTune() {
@@ -71,153 +53,55 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
     slotUi.busy = 'tunecancel';
     try { await api.tuneCancel(); await refreshNode(); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
   }
-
-  async function unlink() {
-    if (slotUi.busy) return;
-    slotUi.busy = 'unlink';
-    try { await api.disconnect(); toast('Disconnected'); } catch (e) { toastError(e); } finally { slotUi.busy = ''; }
-  }
-  const talker = $derived(node?.mode?.talker);
-  // A talker line opens the caller details sheet; it stays on the clicked talker and says "ended" when that one stops.
-  const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
-  const modeInfo = $derived(app.modes.find((m) => m.name === node?.active));
-  /** On a sound-chip radio: where a key-up goes (the active mode's tuned target). */
-  const tx = $derived(txLine(modeInfo, node?.mode, !!node?.active, isAnalogRadio(node?.radio)));
-  // BrandMeister's statics and DMR+'s (the mode list) make the slot lines read "TS1 · Static TG 91" instead of "Not connected".
-  const bmWatch = $derived(node?.active === 'bm' && modeInfo?.connection === 'homebrew');
-  $effect(() => { if (bmWatch) return trackBM(); });
-  const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
-  const known = $derived(!!node?.active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
-  const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
-  const lineFor = (slot: number, tuned: Target | undefined, last: Target | undefined, state: ModeState | undefined) => slotLine({ slot, statics: staticTgs(slot), tuned, last, state });
-  const single = $derived(known ? lineFor(0, node?.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting') ? node.mode.target : undefined, modeInfo?.last, node?.mode?.state) : undefined);
-  /** A local station is transmitting into the receiver and its audio goes to the active mode. */
-  const localTx = $derived(!!node?.radio.rxActive && !!node?.active);
-  const live = $derived(localTx && node?.active ? 'local' : talker || app.nowcalling?.current ? 'remote' : undefined);
-  const idText = $derived.by(() => {
-    const i = node?.id;
-    if (!i) return '';
-    if (!i.enabled) return 'Off';
-    if (i.owed) return `Due${i.why ? ` (${i.why})` : ''}`;
-    return i.last ? `Last ${agoText((clock.now - Date.parse(i.last)) / 1000)}` : 'On';
-  });
+  const ACT = 'inline-flex min-h-11 items-center px-2 font-semibold underline-offset-2 hover:underline';
 </script>
 
-
-<div class="space-y-2">
+<div class="space-y-3">
   {#if !node}
     <p class="py-10 text-center text-sm text-muted" role="status">Loading node status…</p>
   {:else}
-    <SchedulesCard />
-    {#if tuneRunning}
-      <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm" aria-label="Guided audio test" role="status" data-testid="tune-running">
-        <SlidersHorizontal size={15} class="shrink-0 text-warn" aria-hidden="true" />
-        <p class="min-w-0 flex-1 basis-48">{tuneRunningText(node.radio)}</p>
-        <div class="flex shrink-0 items-center gap-2">
-          <a class="btn btn-sm" href={TUNE_HREF} data-testid="tune-running-open">Open</a>
-          <button type="button" class="btn btn-primary btn-sm" disabled={!!slotUi.busy} data-testid="tune-running-cancel" onclick={cancelTune}>{slotUi.busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>
-        </div>
-      </section>
-    {/if}
-    {#if tuneBanner}
-      <section class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-2 text-sm" aria-label="Tune your audio" data-testid="tune-banner">
-        <SlidersHorizontal size={15} class="shrink-0 text-warn" aria-hidden="true" />
-        <p class="min-w-0 flex-1 basis-48">Your radio audio hasn't been tuned yet.</p>
-        <div class="flex shrink-0 items-center gap-2">
-          <a class="btn btn-primary btn-sm" href={TUNE_HREF} data-testid="tune-now">Tune now</a>
-          <button type="button" class="btn btn-sm" disabled={!!slotUi.busy} data-testid="tune-dismiss" onclick={dismissTune}>Dismiss</button>
-        </div>
-      </section>
+    <StatusBar />
+    {#if tuneRunning || tuneBanner || shownAlerts.length}
+      <div class="space-y-1.5" data-testid="alerts">
+        {#each shownAlerts as a (a.key)}
+          <Notice tone="danger" role="alert" testid="alert" clamp={a.text} ondismiss={() => hideAlert(a)} dismissLabel="Hide this alert">
+            {#snippet icon()}<TriangleAlert size={16} />{/snippet}
+            {a.text}
+            {#snippet action()}<a class="{ACT} text-danger" href={'#' + a.href}>{a.act}</a>{/snippet}
+          </Notice>
+        {/each}
+        {#if tuneRunning}
+          <Notice label="Guided audio test" testid="tune-running">
+            {#snippet icon()}<SlidersHorizontal size={16} />{/snippet}
+            {tuneRunningText(node.radio)}
+            {#snippet action()}<a class="{ACT} text-warn" href={TUNE_HREF} data-testid="tune-running-open">Open</a><button type="button" class="{ACT} text-warn" disabled={!!slotUi.busy} data-testid="tune-running-cancel" onclick={cancelTune}>{slotUi.busy === 'tunecancel' ? 'Cancelling…' : 'Cancel'}</button>{/snippet}
+          </Notice>
+        {/if}
+        {#if tuneBanner}
+          <Notice label="Tune your audio" testid="tune-banner" ondismiss={dismissTune}>
+            {#snippet icon()}<SlidersHorizontal size={16} />{/snippet}
+            Your radio audio isn't tuned yet.
+            {#snippet action()}<a class="{ACT} text-warn" href={TUNE_HREF} data-testid="tune-now">Tune now</a>{/snippet}
+          </Notice>
+        {/if}
+      </div>
     {/if}
     <HatHint />
-    {#if alerts.length}
-      <section class="space-y-1" aria-label="Alerts" data-testid="alerts">
-        {#each alerts as a (a.key)}
-          <a href={'#' + a.href} class="flex items-center gap-2 rounded-md border border-warn/50 bg-warn/10 px-3 py-1.5 text-sm text-warn hover:bg-warn/20">
-            <TriangleAlert size={15} class="shrink-0" aria-hidden="true" /><span class="min-w-0">{a.text}</span>
-          </a>
-        {/each}
-      </section>
-    {/if}
+    <VocoderBanner />
 
-    <section class="grid grid-cols-1 gap-2 {slotCards ? '' : 'md:grid-cols-2'}" aria-label="Status">
-      <div class="card px-3 py-2 {slotCards ? 'flex flex-wrap items-center gap-x-4 gap-y-1' : 'space-y-2'}" data-testid="station-card">
-        <div class="flex items-baseline gap-2">
-          <span class="inline-flex items-center gap-1 text-base font-semibold"><RadioTower size={14} class="text-accent" aria-hidden="true" />{node.callsign || 'Station'}</span>
-          <span class="text-xs text-muted" data-testid="radio-kind">{node.radio.kind === 'mmdvm' ? `MMDVM hat · ${node.radio.modem ?? 'not found'}` : node.radio.present ? 'Radio' : 'No radio'}</span>
-        </div>
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <span class="badge {node.radio.ptt ? 'border-danger text-danger' : ''}" data-testid="ptt">PTT {node.radio.ptt ? 'on' : 'off'}</span>
-          <span class="badge {node.radio.cos ? 'border-ok text-ok' : ''}" data-testid="cos">COS {node.radio.cos ? 'active' : 'idle'}</span>
-          <span class="badge" data-testid="id-state" title="Station ID. The licensee is responsible for IDing.">ID {idText}</span>
-        </div>
-        {#if lv}
-          <dl class="grid {slotCards ? 'grid-cols-[auto_auto_auto_auto]' : 'grid-cols-[auto_1fr_auto_1fr]'} gap-x-3 gap-y-0.5 text-xs" data-testid="levels">
-            <dt class="text-muted">RX level</dt><dd class="tabular-nums">{db(lv.Rx)}</dd>
-            <dt class="text-muted">TX level</dt><dd class="tabular-nums">{db(lv.Tx)}</dd>
-          </dl>
-        {/if}
-      </div>
+    <ModeChips />
 
-      <VocoderBanner />
-      {#if slotCards}
-        <SlotCards />
+    <section aria-label="Radio">
+      <SlotCards />
+    </section>
+
+    <section aria-label="Last heard" class="pt-1">
+      <h2 class="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Last heard</h2>
+      {#if feed.length === 0}
+        <p class="py-4 text-sm text-muted" data-testid="activity-empty">Nothing heard yet.</p>
       {:else}
-      <div class="card space-y-1 px-3 py-2 {live === 'local' ? 'talk-live talk-local' : live ? 'talk-live' : ''}" data-testid="mode-card" data-live={live}>
-        <div class="flex items-baseline gap-2">
-          <span class="text-xs font-semibold uppercase tracking-wide text-muted">Mode</span>
-          <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
-          {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
-        </div>
-        {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', false, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
-        <div class="flex items-center gap-2">
-          {#if single && single.kind !== 'idle'}
-            <div class="min-w-0 flex-1 truncate text-sm font-mono" data-testid="mode-target">{single.text}{#if single.listening}<span class="ml-2 font-sans text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-            {#if single.disconnect}<button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="tile-unlink" aria-label={single.disconnect} onclick={unlink}><Unplug size={12} aria-hidden="true" />{single.disconnect}</button>{/if}
-          {:else}
-          <div class="min-w-0 flex-1 truncate text-sm {node.mode?.target ? 'font-mono' : 'text-muted'}" data-testid="mode-target">{node.mode?.target ? targetText(node.mode.target) : node.active ? 'No target' : 'Pick a mode on the Modes page.'}</div>
-          {#if node.mode?.target && (node.mode.state === 'connected' || node.mode.state === 'connecting')}
-            <button type="button" class="btn btn-sm btn-bad-outline shrink-0" disabled={!!slotUi.busy} data-testid="tile-unlink" onclick={unlink}><Unplug size={12} aria-hidden="true" />Disconnect</button>
-          {/if}
-          {/if}
-        </div>
-        <div class="flex items-center gap-1.5 py-1 text-sm" data-testid="talker" data-live={live} aria-live="polite">
-          <Mic size={14} class="shrink-0 {localTx && node.active ? 'talk-mic text-accent' : talker || app.nowcalling?.current ? 'talk-mic text-danger' : 'text-muted'}" aria-hidden="true" />
-          {#if localTx && node.active}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(node.active, app.modes)}</span>
-          {:else if talker}<span class="min-w-0 truncate">{@render talkerName(talker)}</span>
-          {:else if app.nowcalling?.current}<span class="min-w-0 truncate"><CallerButton get={followNow(app.nowcalling.current, false)}><b class="font-mono">{who(app.nowcalling.current)}</b></CallerButton>{#if noModeNote(app.nowcalling.current)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(app.nowcalling.current)}</span>{/if}</span>
-          {:else}<span class="text-muted">Nobody is talking</span>{/if}
-        </div>
-        {#if tx}<p class="break-words text-xs {tx.warn ? 'text-warn' : 'text-muted'}" data-testid="tx-target" data-warn={tx.warn}>{tx.text}</p>{/if}
-      </div>
+        <HeardList rows={feed} testid="activity" tag={hatSplit} />
       {/if}
     </section>
-
-    {#if pins.length}
-      <section aria-label="Pinned favorites">
-        <h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">Pinned</h2>
-        <div class="flex flex-wrap gap-2" data-testid="pins">
-          {#each pins as p (p.id)}
-            {@const here = hatSplit ? splitFavoriteActive(node, p) : favoriteActiveAny(p, node.active, linkedTargets(node.mode))}
-            <button type="button" class="btn btn-pin max-w-full {here ? 'btn-accent-outline' : ''}" disabled={!!slotUi.busy} aria-pressed={here} aria-label="Connect {modeTitle(p.mode, app.modes)} to {p.label || p.target}{hatSplit ? '' : slotSuffix(p.slot)}" title="Switch to {modeTitle(p.mode, app.modes)} and connect to {hatSplit ? p.target : favoriteTargetText(p)}" data-pin={p.id} onclick={() => tap(p)}>
-              <PinFace active={here} dotId="pin-active" tag={modeTitle(p.mode, app.modes)} label={p.label || p.target} sub={favoriteSub(hatSplit ? { ...p, slot: undefined } : p)} />
-            </button>
-          {/each}
-        </div>
-      </section>
-    {/if}
-
-    <section aria-label="Last heard">
-      <h2 class="mb-1 text-sm font-semibold uppercase tracking-wide text-muted">Last heard</h2>
-      <div class="rounded-md border border-line bg-surface px-3 py-1">
-        {#if feed.length === 0}
-          <p class="py-3 text-center text-sm text-muted">Nothing heard yet.</p>
-        {:else}
-          <LastHeardTable rows={feed} testid="activity" tag={hatSplit} />
-        {/if}
-      </div>
-    </section>
   {/if}
-  <Footer />
 </div>
-

@@ -434,8 +434,10 @@ func TestStatusHat(t *testing.T) {
 		modem    string
 		ptt, cos bool
 	}{
-		{"not found", radio.ModemStatus{}, rf.StateIdle, "not found", false, false},
+		{"starting", radio.ModemStatus{}, rf.StateIdle, "starting", false, false},
+		{"not found", radio.ModemStatus{Reopens: 1, NotFound: true, Error: "open: no such file"}, rf.StateIdle, "not found", false, false},
 		{"not responding", radio.ModemStatus{Reopens: 2}, rf.StateIdle, "not responding", false, false},
+		{"open failed", radio.ModemStatus{Error: "mmdvm: no answer"}, rf.StateIdle, "not responding", false, false},
 		{"ready", radio.ModemStatus{Open: true}, rf.StateIdle, "ready", false, false},
 		{"net call", radio.ModemStatus{Open: true}, rf.StateNet, "ready", true, false},
 		{"hang", radio.ModemStatus{Open: true}, rf.StateHang, "ready", false, false},

@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "Add DMR+ connection" on the Modes page: pick a preset (FreeSTAR, DMR+ IPSC2, Custom) and name it. The new connection is a mode of
+  // "Add DMR+ connection" on the Connections page: pick a preset (FreeSTAR, DMR+ IPSC2, Custom) and name it. The new connection is a mode of
   // its own with its own server, password, options and favorites; the preset only fills in what it knows.
   import { api } from '../lib/api';
   import { refreshModes } from '../lib/store.svelte';

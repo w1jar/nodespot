@@ -1,33 +1,40 @@
 <script lang="ts">
-  // The slot cards of a duplex DMR hat: one card per slot (TS1, TS2) with its mode, state, target (or BrandMeister statics), talker, mode picker and favorites.
-  // Split: each slot runs its own mode and the picker changes one slot. Duplex: one mode on both slots; both cards show it, each with its own talkgroup,
-  // talker and Disconnect, and no picker (the mode is changed on the Modes page). Used by the Dashboard and the top of the Modes page.
-  // Actions, busy and the slot picker dialog live in lib/slotactions.svelte.ts.
+  // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
+  // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target (TG number and
+  // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
+  // channel strip: the mode's favorites as large pills, one tap connects, then "Tune" (the tuner). Every pinned favorite, the
+  // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
+  // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock } from '../lib/store.svelte';
-  import { effectiveSlot, modeTitle, perSlotActive, pickerModes, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
+  import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText, txLine } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
-  import { duplexFavorites, isDuplexHat, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
-  import { settings } from '../lib/settings.svelte';
+  import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
+  import { router, navigate } from '../lib/router.svelte';
+  import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
-  import { who, noModeNote, slotHalves, slotLastText } from '../lib/nowcalling';
-  import { pickMode, reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
+  import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
+  import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
-  import Mic from '@lucide/svelte/icons/mic';
+  import Tuner from './Tuner.svelte';
+  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import { untrack } from 'svelte';
   import X from '@lucide/svelte/icons/x';
+  import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import type { Favorite, ModeInfo, ModeState, Talker, Target } from '../lib/types';
+  import type { Favorite, ModeInfo, ModeState, NowCall, Talker, Target } from '../lib/types';
 
   const node = $derived(app.node);
   const split = $derived(isSplit(node));
-  const duplex = $derived(isDuplexHat(node, app.modes));
+  const duplex = $derived(duplexSlotTiles(node, app.modes, node?.active));
   const FAV_CAP = 8;
 
   /** What one card shows. */
   interface Model {
-    slot: 1 | 2; mode: string; state?: ModeState; info?: ModeInfo;
+    /** 1 or 2: a slot card of a duplex hat; 0: the one card of every other radio. */
+    slot: 0 | 1 | 2; mode: string; state?: ModeState; info?: ModeInfo;
     /** The target line: "TG 91" (mono), its name, the state badge and the other statics; muted when it is no target ("Not connected", "No target"). */
     head?: string; name?: string; badge?: string; others?: string; mono: boolean; listening: boolean;
     /** The id of the target linked on this slot, for the highlighted favorite. */
@@ -37,7 +44,9 @@
     unlink?: { label: string; fn: () => void }; reconnect?: { t: Target; fn: () => void };
     talker?: Talker; local: boolean; get?: ReturnType<typeof followTalker>;
     localTx: boolean; now?: NonNullable<typeof app.nowcalling>['current'];
-    live?: 'local' | 'remote'; favs: Favorite[]; keep: string[];
+    live?: 'local' | 'remote'; favs: Favorite[];
+    /** The one card: where a key-up goes on a sound-chip radio. */
+    tx?: { text: string; warn: boolean };
   }
 
   // BrandMeister's statics and DMR+'s (the mode list) make a slot's line read "TG 91 Static" instead of "Not connected".
@@ -76,19 +85,39 @@
           ...(linked && (!bmLine || bmLine.disconnect) ? { unlink: { label: bmLine?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(c.slot) } } : {}),
           talker: st?.talker, local: st?.talker?.via === 'rf', get: st?.talker ? followTalker(st.talker, c.mode, false, () => ours) : undefined, localTx: false,
           live: st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined,
-          favs: c.mode ? splitFavorites(app.favorites, c.mode) : [], keep: c.mode ? [c.mode] : [],
+          favs: c.mode ? splitFavorites(app.favorites, c.mode) : [],
         } satisfies Model;
       });
     }
-    if (!duplex) return [];
     const st = node?.mode;
+    if (!duplex) {
+      // Every other radio: one card for the active mode, the same layout as a slot card.
+      const base = { slot: 0, mode: active, state: active ? st?.state : undefined, info: modeInfo, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
+      if (!active) return [base];
+      const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
+      const showSingle = !!single && single.kind !== 'idle';
+      const t = st?.talker;
+      const localTx = !!node?.radio.rxActive;
+      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, 0, st?.target, single, st?.detail);
+      const reTarget = !linked && !showSingle && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
+      return [{
+        ...base, favs: favoritesInOrder(app.favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: p.badge, others: p.others,
+        cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening,
+        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
+        ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
+        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : app.nowcalling?.current,
+        live: localTx ? 'local' : t || app.nowcalling?.current ? 'remote' : undefined,
+        tx: txLine(modeInfo, st, true, isAnalogRadio(node?.radio)) ?? undefined,
+      }];
+    }
     const info = modeInfo;
     const perSlot = !!active && perSlotActive(info, st);
     const only = singleModeSlot(info);
     const views = perSlot ? slotViews(info, st) : [];
     const localTx = !!node?.radio.rxActive && !!active;
     return ([1, 2] as const).map((slot): Model => {
-      const base = { slot, mode: active, state: active ? st?.state : undefined, info, mono: false, listening: false, local: false, localTx: false, favs: [], keep: active ? [active] : [] } satisfies Model;
+      const base = { slot, mode: active, state: active ? st?.state : undefined, info, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
       if (!active) return base;
       const favs = duplexFavorites(app.favorites, active, info, slot);
       if (perSlot) {
@@ -123,71 +152,134 @@
       };
     });
   });
+
+  // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
+  const strip = $derived(stripState(app.nowcalling));
+  const callOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.call ?? null) : strip.mode === 'talking' ? strip.call : null);
+  const lastOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.last ?? null) : (app.nowcalling?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null);
+  const pins = $derived(pinnedFavorites(app.favorites));
+  // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
+  const rowPins = $derived(pins);
+  /** Split: the tile's slot only; a duplex hat's tiles share one mode, so Stop ends it on both timeslots. */
+  const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
+  const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
+
+  // ---- The tuner: the tile label and "Tune" open it on the tile's mode and slot.
+  let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
+  function openTuner(mode: string, slot: 0 | 1 | 2) { tunerMode = mode; tunerSlot = slot; tunerOpen = true; }
+  // #/?panel=<mode>&slot=<n> (the Now Calling strip's links) opens the tuner on that mode; closing it drops the query again.
+  $effect(() => {
+    if (router.path !== '/') return;
+    const q = new URLSearchParams(router.query), m = q.get('panel');
+    if (!m) return;
+    const n = Number(q.get('slot'));
+    const sl = (n === 1 || n === 2 ? n : 0) as 0 | 1 | 2;
+    untrack(() => openTuner(m, split ? (hostSlot(node, m) || sl) : sl));
+  });
+  $effect(() => { if (!tunerOpen && untrack(() => new URLSearchParams(router.query).has('panel'))) navigate('/'); });
+  const CHIP = { off: 'text-muted', idle: 'text-muted', linked: 'text-ok', busy: 'text-warn', tx: 'text-danger', rx: 'text-accent', error: 'text-danger' } as const;
+  const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
+
+  // The strip keeps the linked favorite in view, clear of the fade at its end: at once when the tile appears, smoothly when the link changes.
+  const FADE = 32;
+  function showActive(node: HTMLElement, key: unknown) {
+    let first = true;
+    const go = () => requestAnimationFrame(() => {
+      const el = node.querySelector<HTMLElement>('[aria-current="true"]');
+      if (!el) return;
+      const nb = node.getBoundingClientRect(), eb = el.getBoundingClientRect();
+      const d = eb.right > nb.right - FADE ? eb.right - (nb.right - FADE) : eb.left < nb.left ? eb.left - nb.left : 0;
+      if (d) node.scrollBy({ left: d, behavior: first ? 'instant' : 'smooth' });
+      first = false;
+    });
+    go();
+    return { update: (k: unknown) => { if (k !== key) { key = k; go(); } } };
+  }
 </script>
 
+{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
+  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 snap-start flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
+    <span class="truncate text-[15px] font-semibold">{label}</span>{#if sub || on}<span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>{/if}
+  </button>
+{/snippet}
+
 {#if models.length}
-<div class="grid grid-cols-1 gap-2 md:grid-cols-2" data-testid="slot-cards">
+<div class="grid grid-cols-1 gap-2 {models.length > 1 ? 'md:grid-cols-2' : ''}" data-testid="slot-cards">
   {#each models as c (c.slot)}
-  {@const choices = pickerModes(app.modes, settings.hiddenModes, c.keep)}
-  {@const dot = c.state === 'connected' ? 'bg-ok' : c.state === 'connecting' || c.state === 'starting' ? 'bg-warn' : c.state === 'error' ? 'bg-danger' : 'bg-muted/60'}
-  {@const selLabel = c.mode ? (choices.find((m) => m.name === c.mode)?.title || modeTitle(c.mode, app.modes)) : 'Pick a mode'}
-  <div class="card space-y-1.5 px-3 py-2 {c.live === 'local' ? 'talk-live talk-local' : c.live ? 'talk-live' : ''}" data-testid="slot-card" data-slot={c.slot} data-live={c.live}>
-    <div class="flex min-h-7 items-center gap-2">
-      <span class="text-xs font-semibold uppercase tracking-wide text-muted">{tsName(c.slot)}</span>
-      {#if split}
-        <label class="sr-only" for="slot-pick-{c.slot}">Mode on {tsName(c.slot)}</label>
-        <!-- A native select (keyboard and screen readers), drawn as text with a chevron. The hidden span gives the width of the shown choice. -->
-        <div class="relative inline-grid min-w-0 max-w-full">
-          <span class="invisible col-start-1 row-start-1 truncate whitespace-nowrap border border-transparent py-0.5 pl-1.5 pr-6 text-base font-semibold" aria-hidden="true">{selLabel}</span>
-          <select id="slot-pick-{c.slot}" class="col-start-1 row-start-1 w-0 min-w-full cursor-pointer appearance-none truncate rounded border border-transparent bg-transparent py-0.5 pl-1.5 pr-6 text-base font-semibold text-fg transition-colors hover:border-line hover:bg-surface-2 focus-visible:border-accent focus-visible:bg-surface-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 {c.mode ? '' : 'text-muted'} [&>option]:bg-surface [&>option]:text-fg" disabled={!!slotUi.busy} value={c.mode} data-testid="slot-mode-pick" onchange={(e) => pickMode(c.slot, e.currentTarget.value, e.currentTarget, c.mode)}>
-            {#if !c.mode}<option value="">Pick a mode</option>{:else}<option value="">None (stop {tsName(c.slot)})</option>{/if}
-            {#each choices as m (m.name)}
-              {@const other = modeOnSlot(node, c.slot === 1 ? 2 : 1) === m.name}
-              <option value={m.name} disabled={other}>{m.title || modeTitle(m.name)}{other ? ` (on ${tsName(c.slot === 1 ? 2 : 1)})` : ''}</option>
-            {/each}
-          </select>
-          <ChevronDown size={14} class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-        </div>
-      {:else if c.mode}
-        <a class="min-w-0 truncate text-base font-semibold hover:underline" href="#/modes?mode={c.mode}">{modeTitle(c.mode, app.modes)}</a>
-      {:else}
-        <span class="min-w-0 truncate text-base font-semibold text-muted" data-testid="slot-empty">No mode</span>
-      {/if}
-      {#if c.mode}<span class="ml-auto size-2.5 shrink-0 rounded-full {dot}" role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'} data-testid="slot-state" data-state={c.state}></span>{/if}
+  {@const title = c.mode ? modeTitle(c.mode, app.modes) : ''}
+  {@const call = callOf(c)}
+  {@const timer = cardTimer(call, clock.now)}
+  {@const tone = tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
+  {@const last = lastOf(c)}
+  {@const own = c.favs.slice(0, FAV_CAP)}
+  <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
+    <div class="flex min-h-11 items-center gap-2">
+      <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
+        aria-haspopup="dialog" disabled={!!slotUi.busy} data-testid="slot-mode-pick" aria-label="{c.mode ? title : 'No mode'}{where}. Tune: change the mode or target" onclick={() => openTuner(c.mode, c.slot)}>
+        {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}<span class="truncate">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span><ChevronDown size={14} class="shrink-0" aria-hidden="true" />
+      </button>
+      {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
+      <span class="ml-auto flex shrink-0 items-center gap-2">
+        {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
+        {#if c.mode && !c.uses}<span class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {CHIP[tone]}" data-testid="slot-state" data-state={c.state} role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'}><span class="size-2 rounded-full {DOT[tone]}" aria-hidden="true"></span>{timer ? '' : TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
+      </span>
     </div>
     {#if c.uses}
-      <p class="py-1 text-sm text-muted" data-testid="slot-uses">{c.uses}</p>
+      <p class="pb-2 text-sm text-muted" data-testid="slot-uses">{c.uses}</p>
     {:else if c.mode}
-      <div class="flex items-center gap-2">
-        <div class="min-w-0 flex-1 truncate text-lg leading-snug {c.mono ? '' : 'text-muted'}" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}><span class="{c.mono ? 'font-mono font-semibold' : ''}">{c.head}</span>{#if c.name}<span class="ml-2 text-base {c.mono ? 'text-muted' : ''}">{c.name}</span>{/if}{#if c.others}<span class="ml-2 hidden text-xs text-muted sm:inline">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</div>
-        {#if c.badge}<span class="badge shrink-0 whitespace-nowrap" data-testid="slot-badge">{c.badge}</span>{/if}
-        {#if c.unlink}<button type="button" class="btn btn-sm btn-icon shrink-0 !border-transparent !bg-transparent text-muted hover:!bg-danger/10 hover:text-danger focus-visible:text-danger" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label={c.unlink.label} onclick={c.unlink.fn}><X size={16} aria-hidden="true" /></button>{/if}
-        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn btn-sm shrink-0 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect {tsName(c.slot)} to {rc.t.id}" aria-label="Reconnect {tsName(c.slot)} to {rc.t.id}" onclick={rc.fn}><RotateCw size={12} aria-hidden="true" />Reconnect</button>{/if}
+      <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
+        <div class="min-h-[2.8125rem] min-w-0 flex-1">
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}">{c.head}</p>
+          {#if c.name || c.badge || c.others || c.listening}
+            <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
+          {/if}
+        </div>
+        {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
+        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      {@const lastText = slotLastText(halves[c.slot - 1], clock.now)}
-      <div class="flex items-center gap-1.5 text-sm" data-testid="slot-talker" data-live={c.live} aria-live="polite">
-        <Mic size={14} class="shrink-0 {c.live ? (c.local ? 'talk-mic text-accent' : 'talk-mic text-danger') : 'text-muted'}" aria-hidden="true" />
-        {#if c.localTx}<span class="min-w-0 truncate" data-testid="local-tx"><b>Local station</b> · sending to {modeTitle(c.mode, app.modes)}</span>
-        {:else if c.talker}{@const t = c.talker}<span class="min-w-0 truncate"><CallerButton get={c.get!}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}</span>
-        {:else if c.now}{@const n = c.now}<span class="min-w-0 truncate"><CallerButton get={followNow(n, false)}><b class="font-mono">{who(n)}</b></CallerButton>{#if noModeNote(n)}{' · '}<span class="text-muted" data-testid="talker-note">{noModeNote(n)}</span>{/if}</span>
-        {:else}<span class="min-w-0 truncate text-muted">Nobody is talking{#if lastText}<span data-testid="slot-last">{' · '}{lastText}</span>{/if}</span>{/if}
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
+        {#if c.live}<span class="eq shrink-0 {tone === 'rx' ? 'text-accent' : 'text-danger'}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{/if}
+        {#if c.localTx}
+          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
+        {:else if c.talker}{@const t = c.talker}
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+        {:else if c.now}{@const n = c.now}
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+        {:else}
+          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}Quiet: nobody heard yet{/if}</p>
+        {/if}
+        {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
-    {:else if split}
-      <p class="text-sm text-muted">Nothing runs on {tsName(c.slot)}.</p>
+      {#if c.tx}<p class="mt-1 break-words text-xs {c.tx.warn ? 'text-warn' : 'text-muted'}" data-testid="tx-target" data-warn={c.tx.warn}>{c.tx.text}</p>{/if}
     {:else}
-      <p class="text-sm text-muted">Pick a mode on the <a class="underline" href="#/modes">Modes page</a>.</p>
+      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
     {/if}
-    {#if c.favs.length}
-      <div class="flex flex-wrap gap-1.5 pt-1" data-testid="slot-favorites">
-        {#each c.favs.slice(0, FAV_CAP) as f (f.id)}
+    {#if !c.uses}
+    <div class="mt-2 flex items-center gap-2">
+      <div class="strip-fade no-scrollbar flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto" role="group" aria-label="Channels{where}" data-testid="slot-favorites" use:showActive={c.cur}>
+        {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
-          <button type="button" class="btn btn-sm max-w-full truncate {on ? '!border-accent text-accent' : ''}" disabled={!!slotUi.busy} title="Connect {modeTitle(f.mode, app.modes)} to {f.target}" aria-pressed={on} aria-current={on ? 'true' : undefined} onclick={() => (split ? tap(f) : doTap(f))}>{#if on}<span class="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true"></span>{/if}<span class="truncate">{f.label || f.target}</span></button>
+          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav')}
         {/each}
-        {#if c.favs.length > FAV_CAP}<a class="btn btn-sm" href="#/modes?mode={c.mode}">+{c.favs.length - FAV_CAP} more</a>{/if}
+        <span class="w-6 shrink-0" aria-hidden="true"></span><!-- room to scroll the last pill clear of the fade -->
       </div>
+      <button type="button" class="flex min-h-12 shrink-0 items-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
+    </div>
     {/if}
-  </div>
+  </article>
   {/each}
 </div>
-<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? ''} options={slotUi.pickOptions} onpick={(n) => slotUi.pickFav && doTap(slotUi.pickFav, n)} />
+{#if rowPins.length}
+  <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
+    <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
+    <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites">
+      {#each rowPins as f (f.id)}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, models), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
+      {/each}
+    </div>
+  </section>
+{/if}
+<SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => (slotUi.pickFav ? doTap(slotUi.pickFav, n) : slotUi.pickMode ? chipOnSlot(slotUi.pickMode, n) : undefined)} />
+<Tuner bind:open={tunerOpen} mode={tunerMode} slot={tunerSlot} />
 {/if}

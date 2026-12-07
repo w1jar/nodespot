@@ -185,7 +185,7 @@ export interface NodeJSON {
     preset?: string; hatMode?: string;
     /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
      * network call goes out over it and cos while it receives an RF call. */
-    kind?: 'mmdvm'; modem?: 'ready' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
+    kind?: 'mmdvm'; modem?: 'ready' | 'starting' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
     level?: InputLevel;
     /** A guided audio test is running (transmissions are not passed on). */
     tuneRunning?: boolean;
@@ -277,6 +277,10 @@ export interface ModeInfo {
   last?: Target;
   /** The remembered talkgroup of each slot (ordered TS1, TS2; `last` is one of them) of a mode that holds a talkgroup per slot, kept after a disconnect. An old tune may have only `last`. */
   lastSlots?: Target[];
+  /** The operator disconnected the mode on purpose: `last`/`lastSlots` stay for display and Reconnect, but starting the mode links nothing. */
+  unlinked?: boolean;
+  /** The slots of `lastSlots` the operator unlinked while the other stayed linked: not come back to on start. */
+  offSlots?: number[];
   /** In Split: the timeslot (1 or 2) the mode runs on; absent when it is on neither. */
   onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;
@@ -555,7 +559,7 @@ export interface About {
   version: string; nodeRunning: boolean; nodeStarted: string;
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
-/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes that were hidden from the Modes row and the pickers. */
+/** GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes that were hidden from the mode row, the mode switch and the pickers. */
 export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).

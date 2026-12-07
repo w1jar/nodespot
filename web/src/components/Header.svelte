@@ -16,7 +16,7 @@
   import { fade, fly } from 'svelte/transition';
   import NowCalling from './NowCalling.svelte';
 
-  const nav = $derived([['/', 'Dashboard'], ['/modes', 'Modes'], ['/schedules', 'Schedules'], ['/settings', 'Settings']] as [string, string][]);
+  const nav = $derived([['/', 'Dashboard'], ['/connections', 'Connections'], ['/schedules', 'Schedules'], ['/settings', 'Settings']] as [string, string][]);
   // Counts only (SSE "updates"); security updates or a reboot use the warn color.
   const updCount = $derived((app.updates.nodespot || (app.system?.updateAvailable ?? false) ? 1 : 0) + app.updates.os);
   const updWarn = $derived(app.updates.security > 0 || app.updates.reboot);
@@ -57,7 +57,7 @@
 <svelte:window onclick={(e) => { if (menu && !(e.target as HTMLElement).closest('[data-usermenu]')) menu = false; }} onkeydown={onKey} />
 
 {#if open}
-  <div class="fixed inset-0 z-20 bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
+  <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
 {/if}
 
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">

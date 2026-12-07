@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"strconv"
 	"sync"
@@ -1119,6 +1120,7 @@ func (d *Driver) Run(ctx context.Context, sink network.Sink) error {
 		}
 		d.mu.Lock()
 		d.st.Reopens++
+		d.st.NotFound = errors.Is(err, fs.ErrNotExist)
 		if errors.Is(err, errReopen) {
 			d.st.Error = ""
 		} else {
@@ -1194,6 +1196,7 @@ func (d *Driver) session(ctx context.Context) error {
 	d.mu.Lock()
 	d.open = true
 	d.st.Open = true
+	d.st.NotFound = false
 	d.st.Error = ""
 	d.st.LastStatus = now
 	d.mu.Unlock()

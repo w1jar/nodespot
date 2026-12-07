@@ -133,7 +133,10 @@ type Engine struct {
 	// hat is the MMDVM hat's PTT, COS and RF-call-passed-on state as last
 	// published (see stepHat).
 	hatMu sync.Mutex
-	hat   struct{ ptt, cos, rx bool }
+	hat   struct {
+		ptt, cos, rx bool
+		modem        string
+	}
 
 	mu           sync.Mutex
 	cfg          *Config

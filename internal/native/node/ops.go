@@ -71,8 +71,9 @@ type RadioStatus struct {
 	HatMode string `json:"hatMode,omitempty"`
 	// Kind is "mmdvm" when the node runs an MMDVM hat (the sound-chip radio
 	// is not used; Present is false), empty otherwise. Modem is then the
-	// hat's state: "ready", "not responding" (it was open and stopped
-	// answering) or "not found".
+	// hat's state: "ready", "starting" (no open has finished or failed yet),
+	// "not responding" (the device exists but did not answer, or stopped
+	// answering) or "not found" (the serial device does not exist).
 	Kind  string `json:"kind,omitempty"`
 	Modem string `json:"modem,omitempty"`
 	// PTT and COS: with a sound-chip radio, the transmitter key and the
@@ -159,10 +160,12 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 	switch {
 	case ms.Open:
 		state = "ready"
-	case ms.Reopens > 0:
+	case ms.NotFound:
+		state = "not found"
+	case ms.Reopens > 0 || ms.Error != "":
 		state = "not responding"
 	default:
-		state = "not found"
+		state = "starting"
 	}
 	ptt = ms.Open && ms.TX
 	cos = ms.Open && ms.RXCall != nil
@@ -176,7 +179,9 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 	return "mmdvm", state, ptt, cos, rx
 }
 
-// stepHat publishes EventPTT, EventCOS and EventRx for the MMDVM hat when its
+// stepHat publishes EventModem when the hat's modem state changes (it opens
+// asynchronously, so a status read at startup may say "starting"), and
+// EventPTT, EventCOS and EventRx for the MMDVM hat when its
 // combined PTT, COS or "RF call passed on" changes (any slot's RF or network
 // call starting, ending or hanging, or the modem's TX and RX flags), so the
 // station card follows the hat live. It is what hatState reports in Status,
@@ -186,9 +191,13 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 func (e *Engine) stepHat(now time.Time) {
 	e.hatMu.Lock()
 	defer e.hatMu.Unlock()
-	kind, _, ptt, cos, rx := e.hatState()
+	kind, state, ptt, cos, rx := e.hatState()
 	if kind == "" {
 		return
+	}
+	if state != e.hat.modem {
+		e.hat.modem = state
+		e.hub.publish(Event{Kind: EventModem, At: now, Text: state})
 	}
 	if ptt != e.hat.ptt {
 		e.hat.ptt = ptt
@@ -351,8 +360,14 @@ type ModeInfo struct {
 	// that keeps a talkgroup per slot (empty otherwise); Last is then the
 	// one tuned last.
 	LastSlots []mode.Target `json:"lastSlots,omitempty"`
-	Status    *mode.Status  `json:"status,omitempty"`
-	Error     string        `json:"error,omitempty"` // why it could not be built
+	// Unlinked says the operator disconnected the mode on purpose: Last and
+	// LastSlots stay for display and Reconnect, but starting the mode links
+	// nothing. OffSlots is the same for single slots of a mode with a
+	// talkgroup per slot (the other slot stays linked on start).
+	Unlinked bool         `json:"unlinked,omitempty"`
+	OffSlots []int        `json:"offSlots,omitempty"`
+	Status   *mode.Status `json:"status,omitempty"`
+	Error    string       `json:"error,omitempty"` // why it could not be built
 }
 
 // Modes lists every mode with its settings. Passwords are never returned.
@@ -387,6 +402,7 @@ func (e *Engine) Modes() []ModeInfo {
 			TargetHelp: sp.TargetHelp, NeedsHost: sp.NeedsHost, NeedsAmbe: sp.AMBENeeded(s), Fields: sp.Fields,
 			Settings: red, SecretsSet: set, Saved: ok, Error: errs[sp.Name],
 			Last: cloneTarget(tunes[sp.Name].Target), LastSlots: lastSlotsOf(tunes[sp.Name]),
+			Unlinked: tunes[sp.Name].Unlinked, OffSlots: append([]int(nil), tunes[sp.Name].Off...),
 		}
 		for _, f := range sp.Missing(env, s) {
 			mi.Missing = append(mi.Missing, f.Key)

@@ -1,0 +1,35 @@
+<script lang="ts">
+  // The Dashboard's activity: the last stations heard on every mode as a compact timeline, newest first. A row: the callsign (a button that
+  // opens the caller details sheet for that call), the name and place under it, the network and target on the right with how long ago.
+  import { clock } from '../lib/store.svelte';
+  import { agoText, callerAria, hasCaller } from '../lib/nowcalling';
+  import { openCaller } from '../lib/callsheet.svelte';
+  import { networkTag } from '../lib/hatsplit';
+  import type { HeardItem } from '../lib/lastheard';
+
+  /** tag: Split timeslots, so each row also carries its network (the mode) as a small tag. */
+  let { rows, testid = undefined, tag = false }: { rows: HeardItem[]; testid?: string; tag?: boolean } = $props();
+  const when = (at: number) => (at ? agoText((clock.now - at) / 1000).replace(/ ago$/, '') : '');
+</script>
+
+<ol class="divide-y divide-line/50" data-testid={testid}>
+  {#each rows as r, i (r.key + i)}
+    <li class="flex min-h-14 items-center gap-3 py-1.5" title={r.title}>
+      <div class="min-w-0 flex-1">
+        <p class="flex min-w-0 items-center gap-1.5">
+          {#if hasCaller(r.caller)}
+            <button type="button" class="-mx-1 min-h-8 truncate rounded px-1 text-left font-mono text-[15px] font-semibold hover:bg-surface-2 hover:text-accent focus-visible:text-accent" aria-label={callerAria(r.caller)} onclick={() => openCaller(() => r.caller)}>{r.call}</button>
+          {:else}<span class="truncate font-mono text-[15px] font-semibold">{r.call}</span>{/if}
+          {#if r.count && r.count > 1}<span class="shrink-0 text-xs text-muted" data-testid="heard-count" title="{r.count} transmissions">×{r.count}</span>{/if}
+          {#if r.via}<span class="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-semibold uppercase tracking-wide text-accent" data-testid="heard-via" title="Heard on the radio, not from the network">{r.via}</span>{/if}
+          {#if r.noAudio}<span class="shrink-0 rounded bg-surface-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted" data-testid="heard-noaudio" title="The call had no speech and was not sent to the radio">no audio</span>{/if}
+        </p>
+        {#if r.person}<p class="truncate text-xs text-muted" title={r.person} data-testid="heard-person">{r.person}</p>{/if}
+      </div>
+      <div class="max-w-[45%] shrink-0 text-right">
+        <p class="truncate font-mono text-[13px]">{r.target || r.mode}</p>
+        <p class="truncate text-xs text-muted">{#if networkTag(tag, r.mode)}<span data-testid="heard-network" title="Network">{networkTag(tag, r.mode)}</span>{' · '}{:else if r.target}{`${r.mode} · `}{/if}<time>{when(r.at)}</time></p>
+      </div>
+    </li>
+  {/each}
+</ol>

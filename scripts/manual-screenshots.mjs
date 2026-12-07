@@ -51,6 +51,14 @@ async function save(target, name) {
   made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
 }
 
+/** Like save(), but into docs/images (the README's pictures). */
+async function saveReadme(target, name) {
+  const file = join(root, 'docs/images', name + '.png');
+  await target.screenshot({ path: file });
+  optimize(file);
+  made.push(`../${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+}
+
 /** Screenshot of the box around the page heading and the card below it (login and setup pages are centered in a tall page). */
 async function saveCard(page, name) {
   const b = await page.evaluate(() => {
@@ -92,6 +100,8 @@ try {
 
   // Dashboard
   await go(page, main.url, '/');
+  // The mock's ASL node hears a caller now and then; wait for one so this shot always shows the tile's single live call (TX).
+  await page.waitForSelector('main :text-is("TX")', { timeout: 60000 }).catch(() => {});
   await page.setViewportSize({ width: 1280, height: 940 });
   await sleep(500);
   await save(page, 'dashboard');
@@ -109,28 +119,25 @@ try {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // Modes
-  await go(page, main.url, '/modes?mode=allstar');
-  await save(section(page, 'Modes'), 'modes-row');
-  await save(page.locator('[data-testid=mode-panel]'), 'mode-asl');
-  await page.click('[data-testid=settings-section] button[aria-expanded]');
-  await sleep(500);
+  // Connections (setup) and the Dashboard's tuner (#/?panel=<mode> opens it on that mode: status, connect, favorites, recent, all)
+  await go(page, main.url, '/connections?mode=allstar');
+  await save(section(page, 'Connections'), 'connections-row');
   await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
+  await go(page, main.url, '/?panel=allstar');
+  await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
 
   for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
-    await go(page, main.url, `/modes?mode=${mode}`, 1500);
-    const box = page.locator('[data-testid=settings-section]');
-    if ((await box.locator('button[aria-expanded=false]').count()) > 0) { await box.locator('button[aria-expanded]').click(); await sleep(500); }
-    await save(page.locator('[data-testid=mode-panel]'), `mode-${name}`);
+    await go(page, main.url, `/?panel=${mode}`, 1500);
+    await save(page.locator('dialog[data-testid=tuner]'), `mode-${name}`);
   }
-  await go(page, main.url, '/modes?mode=echotest');
-  await save(page.locator('[data-testid=mode-panel]'), 'mode-parrot');
+  await go(page, main.url, '/?panel=echotest');
+  await save(page.locator('dialog[data-testid=tuner]'), 'mode-parrot');
 
-  // Favorites dialog
-  await go(page, main.url, '/modes?mode=allstar');
-  await page.click('button:has-text("Add")');
+  // Favorites dialog (from the tuner's ASL favorites)
+  await go(page, main.url, '/?panel=allstar');
+  await page.click('[data-testid=tuner] [data-testid=fav-add]');
   await sleep(600);
-  await save(page.locator('dialog[open]').first(), 'favorite-dialog');
+  await save(page.locator('dialog[open]').last(), 'favorite-dialog');
   await page.keyboard.press('Escape');
 
   // Schedules
@@ -141,6 +148,22 @@ try {
   await save(page.locator('dialog[open]').first(), 'schedule-dialog');
   await page.keyboard.press('Escape');
 
+  // README shots (docs/images, not the manual's folder): the Connections page with BrandMeister's settings, and Settings, About.
+  // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
+  await go(page, main.url, '/connections?mode=bm');
+  await saveReadme(page.locator('[data-testid=settings-section]'), 'connections-brandmeister');
+  // The mock reports a 2.0.0 install; show 1.4.0, up to date (this page only).
+  const asRelease = async (route) => {
+    const r = await route.fetch();
+    if (route.request().method() !== 'GET') return route.fulfill({ response: r });
+    const j = await r.json();
+    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
+  };
+  await page.route('**/api/about', asRelease); await page.route('**/api/system', asRelease);
+  await go(page, main.url, '/settings/about');
+  await saveReadme(page.locator('main'), 'settings-about');
+  await page.unroute('**/api/about'); await page.unroute('**/api/system');
+
   // Backup and restore, updates, diagnostics
   await go(page, main.url, '/settings/maintenance/backup');
   await save(section(page, 'Backup'), 'backup');
@@ -149,13 +172,13 @@ try {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, installed: '1.2.1', candidate: '1.2.1', upgradable: false, notes: null, checked: new Date().toISOString() } });
+    return route.fulfill({ response: r, json: { ...j, installed: '1.4.0', candidate: '1.4.0', upgradable: false, notes: null, checked: new Date().toISOString() } });
   });
   await page.route('**/api/system', async (route) => {
     const r = await route.fetch();
     if (route.request().method() !== 'GET') return route.fulfill({ response: r });
     const j = await r.json();
-    return route.fulfill({ response: r, json: { ...j, version: '1.2.1', updateAvailable: false, updateVersion: '' } });
+    return route.fulfill({ response: r, json: { ...j, version: '1.4.0', updateAvailable: false, updateVersion: '' } });
   });
   await go(page, main.url, '/settings/system/updates');
   await save(page.locator('main'), 'updates');
@@ -163,13 +186,16 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard and the Modes page
+  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune pill) and the Connections page
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
   await save(phone, 'dashboard-phone');
-  await go(phone, main.url, '/modes?mode=allstar');
-  await save(phone, 'modes-phone');
+  await phone.click('[data-testid=slot-more]');
+  await sleep(600);
+  await save(phone, 'mode-switch-phone');
+  await go(phone, main.url, '/connections?mode=allstar');
+  await save(phone, 'connections-phone');
   await phone.context().close();
   await page.context().close();
 
@@ -226,11 +252,11 @@ try {
   await page.context().close();
 
   // ---- README shot: BrandMeister on a duplex MMDVM hat (MOCK_HAT=1: TG 91 static on TS1, TG 93 dynamic on TS2, favorites
-  // TG 91-98, N1CALL talking), the Modes page at the README's desktop size. Written to docs/images, not the manual's folder.
+  // TG 91-98, N1CALL talking), the Dashboard at the README's desktop size. Written to docs/images, not the manual's folder.
   const duplex = await mock({ MOCK_HAT: '1' }); servers.push(duplex);
   page = await newPage(browser, duplex.url, 1280, 900);
   await sleep(1200); await login(page);
-  await go(page, duplex.url, '/modes?mode=bm', 3500);
+  await go(page, duplex.url, '/', 3500);
   const readme = join(root, 'docs/images/brandmeister-timeslots-dark.png');
   await page.screenshot({ path: readme });
   optimize(readme);

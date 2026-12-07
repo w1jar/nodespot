@@ -1,4 +1,4 @@
-// Pure helpers of the one target list on the Modes page and of the compact slot status lines (Modes and the Dashboard).
+// Pure helpers of the one target list of the mode sheet (ModePanel) and of the compact slot status lines of the Dashboard cards.
 // The list is the favorites of a mode, plus its static talkgroups on BrandMeister (Homebrew) and DMR+. A slot line says what a slot
 // listens to: the tuned talkgroup (Dynamic, or Static when it is one) and the statics, so a slot with statics is never "Not connected"
 // while the mode is logged in.
@@ -171,6 +171,10 @@ export interface SlotLine {
   disconnect?: string;
   /** The last target to offer Reconnect for: it was dynamic (not a static) and nothing is tuned. */
   reconnect?: Target;
+  /** The same in pieces, for a layout of its own: the tuned target ("TG 93"), its state ("Dynamic", "Static", TGIF's "Linked") and the statics besides it. */
+  head?: string;
+  badge?: string;
+  others: number[];
 }
 
 /** The text and buttons of a slot (or of the single line of a mode with no slots) of a mode with statics. */
@@ -183,11 +187,12 @@ export function slotLine(i: SlotLineIn): SlotLine {
     const tunedStatic = !!group && i.statics.includes(group);
     const name = group ? `TG ${group}` : targetText(i.tuned);
     const others = staticsText(i.statics.filter((t) => t !== group));
-    const text = `${lead}${name} ${tunedStatic ? 'Static' : i.tgif ? TGIF_LINKED : 'Dynamic'}${others ? ` · ${others}` : ''}`;
-    return { text, kind: 'tuned', tunedStatic, listening: false, ...(group && i.statics.includes(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
+    const badge = tunedStatic ? 'Static' : i.tgif ? TGIF_LINKED : 'Dynamic';
+    const text = `${lead}${name} ${badge}${others ? ` · ${others}` : ''}`;
+    return { text, kind: 'tuned', tunedStatic, listening: false, head: name, badge, others: i.statics.filter((t) => t !== group), ...(group && i.statics.includes(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
   }
-  if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
-  return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
+  if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, others: [...i.statics], ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
+  return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, others: [], ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };
 }
 
 /** The pieces of a slot card's target line. `head` is "TG 91" (or the target id), `name` the favorite or network name, `badge` the state ("Dynamic · 14 min"), `others` the other statics. */

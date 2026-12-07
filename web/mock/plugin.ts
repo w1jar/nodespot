@@ -69,7 +69,8 @@ const dup: Record<number, string> = { 1: '91', 2: '93' };
 // How the hat's DMR radio reaches the other modes (ModeInfo.radio); with it the mode buttons carry no "RF calls not passed" chip.
 const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolink: 'DMR, via vocoder', p25: 'DMR, transcoded', m17: 'DMR, transcoded', ysf: 'DMR, repacked', nxdn: 'DMR, repacked', echotest: 'DMR, repacked' };
 // With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
-const bothSlots = (name: string) => station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
+// As the node does: in Split each mode logs in as a simplex hotspot on its one timeslot, so no mode has both slots.
+const bothSlots = (name: string) => !split && station.radio.preset === 'mmdvm' && ['bm', 'tgif', 'dmr'].includes(name);
 
 type HostRow = { value: string; name: string; detail?: string; address: string; port: number; password?: string };
 // MOCK_NO_HOSTLISTS=1: nothing downloaded yet (the pickers show their notes, the refresh fills the lists in).
@@ -404,7 +405,7 @@ const tuneStatus = () => {
 const nodeJSON = () => ({
   callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
-  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', kind: 'mmdvm', modem: 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
+  radio: { present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
@@ -415,7 +416,9 @@ const nodeJSON = () => ({
 function slotStatus(n: number) {
   const x = sp[n], d = defOf(x.mode)!;
   return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), ...(x.target && x.mode === 'bm' ? { detail: 'Dynamic' } : {}), since,
-    ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}) };
+    ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}),
+    // MOCK_SPLIT_TS1=ysf: the TS1 talker of the Now calling bar (ts1Call) is on the slot's status too, so its card shows the caller.
+    ...(n === 1 && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', since: iso(now() - 12e3) } } : {}) };
 }
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
@@ -434,7 +437,7 @@ const modeList = () => MODES.map((d) => ({
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
-  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -710,7 +713,7 @@ export function mockApi(): Plugin {
         if (p === '/disconnect' && m === 'POST') {
           sched.manual(`manual disconnect by ${user.username}`);
           if (split && (+body.slot === 1 || +body.slot === 2)) {
-            const n = +body.slot; if (sp[n].mode) tunes[sp[n].mode] = { unlinked: true }; sp[n].target = '';
+            const n = +body.slot; if (sp[n].mode) tunes[sp[n].mode] = { ...tunes[sp[n].mode], unlinked: true }; sp[n].target = '';
             if (n === 2) { target = ''; state = 'idle'; talker = null; } pushNode(); return json(res, 200, nodeJSON());
           }
           if (hat && !split && active === 'bm' && (+body.slot === 1 || +body.slot === 2)) {
@@ -719,7 +722,7 @@ export function mockApi(): Plugin {
             if (n === 2) { dup[2] = ''; talker = null; target = dup[1]; } pushNode();
             return json(res, 200, { ...nodeJSON(), ...(n === 1 ? { notice: 'TG 91 is static: remove it in SelfCare.' } : {}) });
           }
-          if (active) tunes[active] = { unlinked: true };
+          if (active) tunes[active] = { ...tunes[active], unlinked: true };
           if (hat && !split) { dup[2] = ''; dup[1] = '91'; }
           target = ''; state = 'idle'; talker = null; pushNode(); return json(res, 200, nodeJSON());
         }

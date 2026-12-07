@@ -994,3 +994,40 @@ func TestLocalTransmissionIsATalker(t *testing.T) {
 		t.Fatalf("heard %+v", h)
 	}
 }
+
+// A disconnect sticks across a stop and start of the mode: it starts with
+// nothing linked, and the last target stays for Reconnect.
+func TestDisconnectThenStopStartStaysUnlinked(t *testing.T) {
+	g := newRig(t, quietConfig())
+	ctx := context.Background()
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	if err := g.e.Disconnect(ctx); err != nil {
+		t.Fatal(err)
+	}
+	g.sel("", nil) // stop
+	g.sel(mode.AllStar, nil)
+	if c := g.fake(mode.AllStar).Connects(); len(c) != 1 {
+		t.Fatalf("allstar reconnected after disconnect, stop, start: %+v", c)
+	}
+	if tn, _ := g.e.tuneOf(mode.AllStar); tn.Target == nil || tn.Target.ID != "2000" || !tn.Unlinked {
+		t.Fatalf("tune = %+v, want 2000 kept and unlinked", tn)
+	}
+	// The mode list tells the UI: Last stays, Unlinked says not to relink.
+	find := func() ModeInfo {
+		for _, m := range g.e.Modes() {
+			if m.Name == mode.AllStar {
+				return m
+			}
+		}
+		t.Fatal("no allstar in Modes")
+		return ModeInfo{}
+	}
+	if mi := find(); mi.Last == nil || mi.Last.ID != "2000" || !mi.Unlinked {
+		t.Fatalf("mode info last=%+v unlinked=%v", mi.Last, mi.Unlinked)
+	}
+	// A new explicit connect clears it.
+	g.sel(mode.AllStar, &mode.Target{ID: "2001"})
+	if mi := find(); mi.Unlinked || mi.Last == nil || mi.Last.ID != "2001" {
+		t.Fatalf("mode info after connect last=%+v unlinked=%v", mi.Last, mi.Unlinked)
+	}
+}

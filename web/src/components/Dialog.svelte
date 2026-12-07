@@ -1,9 +1,13 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
-  let { open = $bindable(false), title, children, footer, wide = false, xl = false }: {
-    open: boolean; title: string; children: Snippet; footer?: Snippet; wide?: boolean; xl?: boolean;
+  let { open = $bindable(false), title, children, footer, header, wide = false, xl = false, sheet = false, full = false, sub, testid }: {
+    open: boolean; title: string; children: Snippet; footer?: Snippet; /** Extra content in the title row, before the close button. */ header?: Snippet; wide?: boolean; xl?: boolean;
+    /** A bottom sheet on a phone (full width, at the bottom, like the caller details sheet); a centered dialog from the sm breakpoint up. */ sheet?: boolean;
+    /** With `sheet`: nearly the full height on a phone (the tuner), the body scrolls under a fixed head. */ full?: boolean;
+    /** A strip above the content that scrolls with it (the tuner's mode chips); the title row stays fixed. */ sub?: Snippet; testid?: string;
   } = $props();
+  const uid = $props.id();
   let el: HTMLDialogElement | undefined = $state();
   $effect(() => {
     if (!el) return;
@@ -14,14 +18,20 @@
 
 <dialog bind:this={el} onclose={() => (open = false)}
   onclick={(e) => { if (e.target === el) open = false; }}
-  aria-labelledby="dlg-title"
-  class="m-auto w-[calc(100%-1.5rem)] {xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/50">
+  aria-labelledby="dlg-title-{uid}" data-testid={testid}
+  class="m-auto w-[calc(100%-1.5rem)] {full ? 'sm:max-w-[min(1100px,92vw)]' : xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
   {#if open}
-    <div class="flex items-center justify-between border-b border-line px-4 py-3">
-      <h2 id="dlg-title" class="text-base font-semibold">{title}</h2>
-      <button class="btn btn-sm btn-icon border-transparent" aria-label="Close" onclick={() => (open = false)}><X size={16} /></button>
+  <div class={full ? 'flex h-full max-h-[inherit] flex-col sm:max-h-[90dvh]' : ''}>
+    <div class="flex items-center gap-2 border-b border-line px-4 {sheet ? 'py-2' : 'py-3'}">
+      <h2 id="dlg-title-{uid}" class="min-w-0 flex-1 truncate text-base font-semibold">{title}</h2>
+      {#if header}{@render header()}{/if}
+      <button class="btn btn-icon border-transparent {sheet ? 'min-h-11 min-w-11' : 'btn-sm'}" aria-label="Close" onclick={() => (open = false)}><X size={sheet ? 18 : 16} /></button>
     </div>
-    <div class="max-h-[70dvh] overflow-y-auto p-4">{@render children()}</div>
+    <div class="{full ? 'min-h-0 flex-1 overscroll-contain' : sheet ? 'max-h-[80dvh]' : 'max-h-[70dvh]'} overflow-y-auto overflow-x-hidden">
+      {#if sub}<div class="border-b border-line">{@render sub()}</div>{/if}
+      <div class="min-w-0 p-4">{@render children()}</div>
+    </div>
     {#if footer}<div class="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">{@render footer()}</div>{/if}
+  </div>
   {/if}
 </dialog>
