@@ -1,14 +1,13 @@
 <script lang="ts">
   // The Dashboard's status bar: the callsign and small glyphs (radio, PTT, COS, station ID, the schedule) in one quiet row. Muted unless
   // something is on or needs a look (PTT keyed red, COS open green, ID due amber); an attention dot shows while a schedule runs, schedules are
-  // paused or the node is down. Tapping it opens the Station sheet: the radio state in words, the audio levels, the schedule controls, the
+  // paused or the node is down. Tapping it opens the Station sheet: the radio state in words, the audio levels, the
   // system status and the restart buttons.
   import { api } from '../lib/api';
   import { app, clock } from '../lib/store.svelte';
   import { scheduleBrief, statusGlyphs, statusOpen, type StatusGlyph } from '../lib/dashboard';
   import type { RadioLevels, Reading } from '../lib/types';
   import Dialog from './Dialog.svelte';
-  import SchedulesCard from './SchedulesCard.svelte';
   import Footer from './Footer.svelte';
   import RadioTower from '@lucide/svelte/icons/radio-tower';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -65,7 +64,6 @@
         <div class="rounded bg-surface-2/70 px-3 py-2"><dt class="text-[11px] uppercase tracking-wide text-muted">TX level</dt><dd class="font-mono text-lg font-semibold tabular-nums">{db(lv.Tx)}</dd></div>
       </dl>
     {/if}
-    <SchedulesCard />
     <p class="text-xs text-muted">The licensee is responsible for identifying the station.</p>
     <Footer />
   </div>

@@ -5,6 +5,8 @@
   import Toggle from './Toggle.svelte';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 
+  /** `inline`: the compact form for the Dashboard's station row, sized like a mode chip; drawn only when there is a schedule. */
+  let { inline = false }: { inline?: boolean } = $props();
   const snap = $derived(app.schedules);
   const next = $derived(snap?.upcoming[0]);
   const running = $derived.by(() => {
@@ -19,9 +21,9 @@
   }
 </script>
 
-{#if snap}
-  <section class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface px-2 py-1.5 text-sm" aria-label="Schedules">
-    <span class="inline-flex items-center gap-1.5 font-medium"><CalendarClock size={15} class="text-accent" aria-hidden="true" />Schedules:</span>
+{#if snap && (!inline || snap.schedules.length)}
+  <section class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm {inline ? 'ml-auto min-h-11 max-w-full rounded border border-transparent bg-surface-2 px-3.5 py-1' : 'rounded-md border border-line bg-surface px-2 py-1.5'}" aria-label="Schedules" data-testid={inline ? 'schedule-row' : undefined}>
+    <span class="inline-flex items-center gap-1.5 font-medium"><CalendarClock size={15} class="text-accent" aria-hidden="true" />{#if inline}<span class="sr-only">Schedules</span>{:else}Schedules:{/if}</span>
     {#if snap.schedules.length === 0}
       <span class="text-muted">No schedules</span>
     {:else}
