@@ -228,16 +228,6 @@ export function detailLine(name: string, st: ModeStatus | undefined, active: boo
   return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
 
-/** The Selfcare password update line of a DMR+ connection: the countdown while the PASS-only login is held, then the result. */
-export function selfcareLine(st: Pick<ModeStatus, 'selfcare'> | undefined, active: boolean, nowMs: number): string {
-  const sc = st?.selfcare;
-  if (!active || !sc) return '';
-  if (sc.phase === 'done') return 'Selfcare password updated';
-  if (sc.phase === 'failed') return sc.error ?? 'Selfcare password not updated';
-  const left = sc.until ? Math.max(0, Math.ceil((Date.parse(sc.until) - nowMs) / 1000)) : 0;
-  return sc.until ? `Updating Selfcare password… ${left}s` : 'Updating Selfcare password…';
-}
-
 /** The note under a mode's status (a call the mode did not pass on, and why), only while the mode is active. */
 export function noteLine(st: Pick<ModeStatus, 'note'> | undefined, active: boolean): string {
   return active ? (st?.note ?? '') : '';
@@ -430,13 +420,6 @@ export function stateText(state: string | undefined, detail?: string, err?: stri
   if (err) return err;
   const s = ({ idle: 'Idle', starting: 'Starting', ready: 'Ready', connecting: 'Connecting', connected: 'Connected', error: 'Error' } as Record<string, string>)[state ?? ''] ?? '';
   return detail && state !== 'idle' ? `${s} · ${detail}` : s;
-}
-
-/** The state badge of a mode's card: while a DMR+ Selfcare password update runs, the countdown in the warning color
- * replaces the state (the mode is not "ready" during the PASS-only hold); else the state word, colored by its tone. */
-export function stateBadge(st: Pick<ModeStatus, 'state' | 'selfcare'> | undefined, nowMs: number): { text: string; cls: string } {
-  if (st?.selfcare?.phase === 'updating') return { text: selfcareLine(st, true, nowMs), cls: 'text-warn' };
-  return { text: stateText(st?.state), cls: st?.state === 'connected' ? 'text-ok' : st?.state === 'error' ? 'text-danger' : 'text-warn' };
 }
 
 // ---- The Modes page: mode buttons, the tune box, favorites and the dashboard pins.

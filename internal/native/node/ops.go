@@ -337,9 +337,6 @@ type ModeInfo struct {
 	// Both are empty for every other mode.
 	Statics       []dv.Static `json:"statics,omitempty"`
 	StaticsDuplex bool        `json:"staticsDuplex,omitempty"`
-	// LoginID is the ID a DMR+ connection logs in with, which is also the ID to sign in to FreeSTAR Selfcare with
-	// (DMR ID * 100 + ESSID, or the DMR ID). Set in the FreeDMR options format.
-	LoginID uint32 `json:"loginId,omitempty"`
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
@@ -422,12 +419,6 @@ func (e *Engine) Modes() []ModeInfo {
 		if mode.IsDMRPlus(sp.Name) {
 			ds := dmrStatics(e.bothSlots(cfg, sp.Name, env), s)
 			mi.Statics, mi.StaticsDuplex = ds.Statics, ds.Duplex
-			if strings.EqualFold(shown.Get(dv.KeyOptionsFormat, dv.OptionsDMRPlus), dv.OptionsFreeDMR) {
-				// The ID to sign in to FreeSTAR Selfcare with.
-				if id, err := dv.LoginID(sp.Name, env, shown); err == nil {
-					mi.LoginID = id
-				}
-			}
 		}
 		mi.Configured = len(mi.Missing) == 0 && mi.Error == ""
 		if in := built[sp.Name]; in != nil {
@@ -620,7 +611,6 @@ func (e *Engine) SaveMode(n string, upd mode.Settings) error {
 	if err := e.checkSameNetworkOnSave(c, n, s); err != nil {
 		return err
 	}
-	selfcareFlag(c, n, c.Modes[n], s)
 	c.Modes[n] = s
 	return e.commit(c, true)
 }

@@ -454,8 +454,6 @@ func norm(s mode.Settings) mode.Settings {
 // work. Called with opMu.
 func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	s := c.Modes[n].Clone()
-	var hold atomic.Pointer[instance]
-	e.selfcareEnv(n, &env, &hold)
 	m, err := e.o.Build(n, env, s)
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -466,7 +464,6 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	delete(e.buildErr, n)
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
-	hold.Store(in)
 	e.modes[n] = in
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })

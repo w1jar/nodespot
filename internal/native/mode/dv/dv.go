@@ -55,9 +55,6 @@ type Options struct {
 	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
-	// SelfcareHold is how long the PASS-only login of a Selfcare password update is held (default
-	// homebrew.SelfcareHold, one minute). For tests.
-	SelfcareHold time.Duration
 }
 
 // netEvent is what the network's Sink reports, queued for the mode's loop.
@@ -70,7 +67,6 @@ type netEvent struct {
 	login  bool
 	state  ctl.LoginState
 	detail string
-	sc     *network.SelfcareEvent
 }
 
 type job struct {
@@ -108,9 +104,6 @@ func (s sink) End(c uint64) { s.push(netEvent{end: true, call: c}) }
 func (s sink) Login(st ctl.LoginState, d string) {
 	s.push(netEvent{login: true, state: st, detail: d})
 }
-
-// Selfcare passes a Selfcare password update report to the mode's loop.
-func (s sink) Selfcare(ev network.SelfcareEvent) { s.push(netEvent{sc: &ev}) }
 
 // Mode is one DV network as a node mode.
 type Mode struct {
@@ -168,9 +161,6 @@ type Mode struct {
 	// talkgroup that was keyed up is dynamic (dyn, guarded by mu).
 	dynamic bool
 	dyn     dynamicTimer
-
-	// sc is the Selfcare password update of this run of the network (guarded by mu).
-	sc scState
 
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
@@ -299,8 +289,7 @@ func (m *Mode) Start(context.Context) error {
 		m.mu.Unlock()
 		return nil
 	}
-	cfg := m.startConfig()
-	n, err := m.opt.NewNetwork(cfg, m.id)
+	n, err := m.opt.NewNetwork(m.cfg, m.id)
 	if err != nil {
 		m.mu.Unlock()
 		m.SetState(mode.StateError, "", err.Error())
@@ -586,7 +575,6 @@ func (m *Mode) Stop() error {
 	tx := m.tx
 	wasIn := m.loggedIn
 	m.cancel, m.n, m.tx = nil, nil, 0
-	m.sc = scState{}
 	m.target, m.pending, m.loggedIn = nil, false, false
 	m.tunes = nil
 	for _, d := range m.drops {
@@ -628,9 +616,6 @@ func (m *Mode) Stop() error {
 	}
 	m.TalkEnd()
 	m.Flush()
-	if m.Base.Status().Selfcare != nil {
-		m.SetSelfcare(nil, mode.Event{})
-	}
 	m.SetTarget(nil)
 	m.SetNote("")
 	m.SetState(mode.StateIdle, "", "")
@@ -863,8 +848,6 @@ func (m *Mode) loop(ctx context.Context, gen uint64) {
 func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 	now := m.Now()
 	switch {
-	case ev.sc != nil:
-		m.onSelfcare(*ev.sc)
 	case ev.login:
 		m.onLogin(ctx, ev.state, ev.detail)
 	case ev.hdr != nil:
@@ -1063,7 +1046,7 @@ func (m *Mode) housekeeping() {
 		}
 	}
 	txStale := m.tx != 0 && now.Sub(m.txLast) > m.opt.TxTimeout
-	loginLate := m.sc.phase != mode.SelfcareUpdating && m.pending && m.target != nil && !m.loginAt.IsZero() && now.Sub(m.loginAt) > m.opt.LoginWait
+	loginLate := m.pending && m.target != nil && !m.loginAt.IsZero() && now.Sub(m.loginAt) > m.opt.LoginWait
 	if loginLate {
 		m.loginAt = time.Time{}
 	}
@@ -1128,9 +1111,6 @@ func (m *Mode) Status() mode.Status {
 		st.Detail = m.netDetail()
 	}
 	st.Detail = m.statusDetail(st)
-	if sc := st.Selfcare; sc != nil && sc.Phase == mode.SelfcareUpdating {
-		st.Detail = "updating Selfcare password"
-	}
 	if m.perSlot {
 		st.Slots = m.slotStatus(st)
 	}

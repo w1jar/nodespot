@@ -81,46 +81,13 @@ func TestFreeSTARPresetUsesFreeDMR(t *testing.T) {
 	}
 }
 
-func passSettings(format, statics, opts, pass string) mode.Settings {
-	s := fmtSettings(format, statics, opts)
-	if pass != "" {
-		s.Values[KeySelfcarePass] = pass
-	}
-	return s
-}
-
-// A normal login never carries PASS: the Selfcare password is sent once, alone (see selfcare_test.go).
-func TestSelfcarePassNeverInLoginOptions(t *testing.T) {
-	cases := []struct {
-		name string
-		s    mode.Settings
-		want string
-	}{
-		{"freedmr, statics and pass", passSettings(OptionsFreeDMR, "1:91,2:23426", "", "example1"), "TS1=91;TS2=23426;"},
-		{"freedmr, pass only", passSettings(OptionsFreeDMR, "", "", "example1"), ""},
-		{"freedmr, no pass", passSettings(OptionsFreeDMR, "2:9", "", ""), "TS2=9;"},
-		{"freedmr, pass and other options", passSettings(OptionsFreeDMR, "2:9", "options=RelinkTime=30", "example1"), "TS2=9;TIMER=30;"},
-		{"dmrplus ignores it", passSettings(OptionsDMRPlus, "2:9", "", "example1"), "TS2_1=9"},
-		{"default format ignores it", passSettings("", "", "", "example1"), ""},
-	}
-	for _, tc := range cases {
-		got, err := MasterOptions(true, 0, tc.s)
-		if err != nil || got != tc.want {
-			t.Errorf("%s: got %q (%v), want %q", tc.name, got, err, tc.want)
-		}
-		if strings.Contains(strings.ToUpper(got), "PASS") {
-			t.Errorf("%s: PASS in %q", tc.name, got)
-		}
-	}
-}
-
-// PASS= typed into the extra options is refused, with a pointer to the Selfcare password setting.
+// PASS= typed into the extra options is refused: FreeSTAR Selfcare passwords are not supported.
 func TestPassInExtraOptionsRejected(t *testing.T) {
 	sp, _ := mode.Lookup(mode.DMR)
 	for _, opts := range []string{"options=PASS=typed", "pass=typed", "PASS=typed;TS2=9", "options=TS2=9;pass=x", "timer=5, options=Pass=x"} {
-		s := passSettings(OptionsFreeDMR, "2:9", opts, "")
+		s := fmtSettings(OptionsFreeDMR, "2:9", opts)
 		err := sp.Validate(s)
-		if err == nil || !strings.Contains(err.Error(), "Selfcare password") {
+		if err == nil || !strings.Contains(err.Error(), "FreeSTAR Selfcare passwords") {
 			t.Errorf("%q: %v", opts, err)
 		}
 		if _, err := MasterOptions(true, 0, s); err == nil {
@@ -129,56 +96,14 @@ func TestPassInExtraOptionsRejected(t *testing.T) {
 	}
 }
 
-func TestSelfcarePassValidation(t *testing.T) {
-	for _, v := range []string{"", "example1", "Pa$$w0rd!", "abcdef", strings.Repeat("a", MaxSelfcarePassLen)} {
-		if err := CheckSelfcarePass(v); err != nil {
-			t.Errorf("%q: %v", v, err)
-		}
-	}
-	for _, v := range []string{"abcde", "ab", "a;bcdef", "a=bcdef", "a bcdef", "a\tbcdef", "a\nbcdef", "a\x00bcdef", "a\u00a0bcdef", strings.Repeat("a", MaxSelfcarePassLen+1)} {
-		if err := CheckSelfcarePass(v); err == nil {
-			t.Errorf("%q: no error", v)
-		}
-	}
-	for _, v := range []string{"a;b", "a=b", "a b", "a\tb", "a\nb", "a\x00b", "a\u00a0b", strings.Repeat("a", MaxSelfcarePassLen+1)} {
-		if err := CheckSelfcarePass(v); err == nil {
-			t.Errorf("%q: no error", v)
-		}
-	}
-	sp, ok := mode.Lookup(mode.DMR)
-	if !ok {
-		t.Fatal("no DMR+ spec")
-	}
-	if err := sp.Validate(passSettings(OptionsFreeDMR, "", "", "bad;password")); err == nil {
-		t.Error("freedmr: a bad Selfcare password is accepted")
-	}
-	if err := sp.Validate(passSettings(OptionsDMRPlus, "", "", "bad;pass")); err != nil {
-		t.Errorf("dmrplus ignores the hidden field: %v", err)
-	}
-	if err := sp.Validate(passSettings(OptionsFreeDMR, "2:9", "", "example1")); err != nil {
-		t.Error(err)
-	}
-}
-
-func TestSelfcarePassField(t *testing.T) {
+// A retired selfcare_pass setting is not a field any more: it never reaches the login options.
+func TestNoSelfcarePassField(t *testing.T) {
 	sp, _ := mode.Lookup(mode.DMR)
-	f, ok := sp.Field(KeySelfcarePass)
-	if !ok || !f.Secret || f.Kind != mode.FieldPassword || f.ShowIf != "options_format=freedmr" {
-		t.Fatalf("field %+v", f)
+	if _, ok := sp.Field("selfcare_pass"); ok {
+		t.Fatal("the Selfcare password field is back")
 	}
-	s := passSettings(OptionsFreeDMR, "2:9", "", "example1")
-	red, set := sp.Redact(s)
-	if _, ok := red.Values[KeySelfcarePass]; ok || !set[KeySelfcarePass] {
-		t.Fatalf("Redact: %+v %v", red.Values, set)
-	}
-	if got := sp.Merge(s, mode.Settings{Values: map[string]string{KeyOptionsFormat: OptionsFreeDMR}}); got.Values[KeySelfcarePass] != "example1" {
-		t.Fatalf("a blank save drops the password: %+v", got.Values)
-	}
-	found := false
-	for _, v := range sp.Secrets(s) {
-		found = found || v == "example1"
-	}
-	if !found {
-		t.Fatal("Secrets does not list the Selfcare password")
+	got, err := MasterOptions(true, 0, fmtSettings(OptionsFreeDMR, "2:9", ""))
+	if err != nil || got != "TS2=9;" {
+		t.Errorf("got %q (%v)", got, err)
 	}
 }

@@ -85,12 +85,6 @@ type Net struct {
 	info rptcInfo
 	opts string
 
-	// selfcarePass is the Selfcare password to apply once, at the start of Run (see selfcare.go); "" for none.
-	selfcarePass string
-	selfcareHold time.Duration
-	// curOpts is the OPTIONS string of the login in progress (opts, or "PASS=..." in the Selfcare login). Only the
-	// Run goroutine touches it.
-	curOpts string
 	// log and label: where the login options are logged, and the prefix of the line.
 	log   atomic.Pointer[slog.Logger]
 	label atomic.Pointer[string]
@@ -203,10 +197,6 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	if n.mode != ctl.ModeTGIF {
 		n.opts = o["options"]
 	}
-	if n.mode != ctl.ModeTGIF {
-		n.selfcarePass = o["selfcare_pass"]
-	}
-	n.selfcareHold = optMS(o, "selfcare_hold_ms", int(SelfcareHold/time.Millisecond))
 	n.kerchunk = optBool(o, "tune_kerchunk", true)
 	n.unlinkTG = uint32(optInt(o, "unlink_tg", 4000))
 	n.pingEvery = optMS(o, "ping_interval_ms", 5000)
@@ -294,12 +284,9 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 	n.mu.Lock()
 	n.sink, n.runCtx = s, ctx
 	n.mu.Unlock()
-	if n.selfcarePass != "" {
-		n.selfcare(ctx)
-	}
 	bk := n.bkMin
 	for ctx.Err() == nil {
-		ok, err := n.session(ctx, false)
+		ok, err := n.session(ctx)
 		if ctx.Err() != nil {
 			break
 		}
@@ -354,14 +341,7 @@ func (n *Net) idPkt(tag string) []byte { return append([]byte(tag), be32(n.rid).
 
 // session is one connect+login+keepalive cycle. ok reports whether login
 // completed.
-//
-// sc is the PASS-only login of the Selfcare password update (see selfcare.go): it logs in with the options
-// "PASS=<password>" only, does not link or take calls, and ends with errSelfcareDone once held for selfcareHold.
-func (n *Net) session(ctx context.Context, sc bool) (ok bool, err error) {
-	n.curOpts = n.opts
-	if sc {
-		n.curOpts = "PASS=" + n.selfcarePass
-	}
+func (n *Net) session(ctx context.Context) (ok bool, err error) {
 	n.setLogin(ctl.LoginPending, "")
 	select { // a request made before this login is moot: the target is set already
 	case <-n.relogin:
@@ -425,26 +405,17 @@ func (n *Net) session(ctx context.Context, sc bool) (ok bool, err error) {
 			ping.Stop()
 		}
 	}()
-	var holdT *time.Timer
-	var holdC <-chan time.Time
-	defer func() {
-		if holdT != nil {
-			holdT.Stop()
-		}
-	}()
 	missed := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return ok, nil
-		case <-holdC:
-			return ok, errSelfcareDone
 		case <-deadline.C:
 			if st != stReady {
 				return ok, fmt.Errorf("login timeout")
 			}
 		case <-n.relogin:
-			if st == stReady && !sc {
+			if st == stReady {
 				return ok, errPlanned
 			}
 		case <-pingC:
@@ -471,16 +442,7 @@ func (n *Net) session(ctx context.Context, sc bool) (ok bool, err error) {
 				}
 				st = next
 				resetTimer(deadline, n.stepTO)
-				if st == stReady && sc {
-					// Held, not used: no link, no calls, only the keepalive, until the master has applied the options.
-					ok = true
-					ping = time.NewTicker(n.pingEvery)
-					pingC = ping.C
-					deadline.Stop()
-					holdT = time.NewTimer(n.selfcareHold)
-					holdC = holdT.C
-					n.reportSelfcare(network.SelfcareEvent{Phase: network.SelfcareUpdating, Until: time.Now().Add(n.selfcareHold)})
-				} else if st == stReady {
+				if st == stReady {
 					ok = true
 					n.mu.Lock()
 					n.ready = true
@@ -492,9 +454,7 @@ func (n *Net) session(ctx context.Context, sc bool) (ok bool, err error) {
 					go n.relink()
 				}
 			case len(p) >= 4 && string(p[:4]) == "DMRD":
-				if !sc {
-					n.handleDMRD(p)
-				}
+				n.handleDMRD(p)
 			}
 		}
 	}
@@ -552,9 +512,9 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 		n.mu.Unlock()
 		return stConf, n.send(marshalRPTC(info))
 	case stConf:
-		if n.curOpts != "" {
-			n.logf("login options: %s", RedactOptions(n.curOpts))
-			return stOpts, n.send(append(n.idPkt("RPTO"), n.curOpts...))
+		if n.opts != "" {
+			n.logf("login options: %s", RedactOptions(n.opts))
+			return stOpts, n.send(append(n.idPkt("RPTO"), n.opts...))
 		}
 		return stReady, nil
 	case stOpts:
@@ -821,3 +781,32 @@ var (
 	_ network.SlotUnlinker = (*Net)(nil)
 	_ network.IdleUnlinker = (*Net)(nil)
 )
+
+// SetLogger sets the logger of the login options line (the node's logger).
+func (n *Net) SetLogger(l *slog.Logger) { n.log.Store(l) }
+
+// SetLabel sets the prefix of that line, such as the connection's mode ID.
+func (n *Net) SetLabel(s string) { n.label.Store(&s) }
+
+func (n *Net) logf(format string, a ...any) {
+	l := n.log.Load()
+	if l == nil {
+		return
+	}
+	label := n.mode
+	if p := n.label.Load(); p != nil && *p != "" {
+		label = *p
+	}
+	l.Info(label + ": " + fmt.Sprintf(format, a...))
+}
+
+// RedactOptions is the login OPTIONS string with the value of PASS hidden, for logs: "TS2=91;PASS=<redacted>".
+func RedactOptions(s string) string {
+	parts := strings.Split(s, ";")
+	for i, f := range parts {
+		if k, _, ok := strings.Cut(f, "="); ok && strings.EqualFold(strings.TrimSpace(k), "pass") {
+			parts[i] = strings.TrimSpace(k) + "=<redacted>"
+		}
+	}
+	return strings.Join(parts, ";")
+}

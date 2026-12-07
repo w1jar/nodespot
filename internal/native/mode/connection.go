@@ -2,6 +2,7 @@ package mode
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -68,10 +69,25 @@ type Connection struct {
 	// Preset names the preset the connection was created from ("freestar",
 	// "ipsc2", "custom"). It is informational: the settings are the truth.
 	Preset string `json:"preset,omitempty"`
-	// SelfcarePending is set when the Selfcare password was saved as a new value and the one-shot PASS-only
-	// login that applies it has not completed yet (see dv.KeySelfcarePass). It is a flag, not a copy of the
-	// password, which stays in the connection's settings only. The node clears it when the update completes.
-	SelfcarePending bool `json:"selfcarePending,omitempty"`
+}
+
+// UnmarshalJSON reads a connection and drops "selfcarePending", which a build with the retired FreeSTAR
+// Selfcare password feature wrote, so that config still loads (the strict decoder would refuse the key).
+func (c *Connection) UnmarshalJSON(b []byte) error {
+	type plain Connection
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	if _, ok := raw["selfcarePending"]; !ok {
+		return json.Unmarshal(b, (*plain)(c))
+	}
+	delete(raw, "selfcarePending")
+	nb, err := json.Marshal(raw)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(nb, (*plain)(c))
 }
 
 // MaxConnectionName is the longest connection name, in characters.

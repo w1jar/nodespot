@@ -1,14 +1,11 @@
 package dv
 
 import (
-	"errors"
 	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
@@ -45,49 +42,6 @@ var optionsFormatField = mode.Field{Key: KeyOptionsFormat, Label: "Options forma
 	Options: []string{OptionsDMRPlus, OptionsFreeDMR}, Default: OptionsDMRPlus, Advanced: true,
 	OptionLabels: map[string]string{OptionsDMRPlus: "DMR+ (TS1_1=...)", OptionsFreeDMR: "FreeDMR / SystemX (TS1=...)"},
 	Help:         "How static talkgroups are written in the login options. DMR+ masters read TS1_1=11;TS2_1=21. FreeDMR and SystemX masters (FreeSTAR) read TS1=11,12;TS2=21, and RelinkTime becomes TIMER."}
-
-// selfcarePassField is shown only in the FreeDMR format (ShowIf).
-var selfcarePassField = mode.Field{Key: KeySelfcarePass, Label: "Selfcare password", Kind: mode.FieldPassword, Secret: true, Advanced: true,
-	ShowIf: KeyOptionsFormat + "=" + OptionsFreeDMR,
-	Help: "Optional, FreeDMR / SystemX format only, e.g. FreeSTAR. The password you sign in to FreeSTAR Selfcare with. It is not the hotspot (master) password. " +
-		"FreeSTAR reads it from the login options only when they are exactly PASS=<password>, so a normal login never sends it: when you save a new password, " +
-		"the connection logs out, logs in with only PASS=<password> for one minute, then logs out and logs in again as usual. " +
-		"It is done once per change (not at every start); if the connection is not running, at its next start."}
-
-// MaxSelfcarePassLen is the longest Selfcare password.
-const MaxSelfcarePassLen = 64
-
-// MinSelfcarePassLen is the shortest Selfcare password: FreeSTAR does not store a shorter one.
-const MinSelfcarePassLen = 6
-
-// CheckSelfcarePass validates a Selfcare password: it is written into the OPTIONS string as PASS=<value>
-// (alone), so it has no ';', '=', white space or control characters.
-func CheckSelfcarePass(v string) error {
-	if v == "" {
-		return nil
-	}
-	if n := utf8.RuneCountInString(v); n < MinSelfcarePassLen {
-		return fmt.Errorf("the Selfcare password needs at least %d characters (FreeSTAR does not store a shorter one)", MinSelfcarePassLen)
-	}
-	if len(v) > MaxSelfcarePassLen {
-		return fmt.Errorf("the Selfcare password is longer than %d characters", MaxSelfcarePassLen)
-	}
-	for _, r := range v {
-		if r == ';' || r == '=' || unicode.IsSpace(r) || unicode.IsControl(r) {
-			return errors.New("the Selfcare password cannot hold ';', '=', spaces or control characters")
-		}
-	}
-	return nil
-}
-
-// SelfcarePassOf is the Selfcare password that counts under s: the saved one in the FreeDMR format, "" in the
-// DMR+ format (where the field is hidden and ignored).
-func SelfcarePassOf(s mode.Settings) string {
-	if !strings.EqualFold(s.Get(KeyOptionsFormat, OptionsDMRPlus), OptionsFreeDMR) {
-		return ""
-	}
-	return s.Get(KeySelfcarePass, "")
-}
 
 var staticsField = mode.Field{Key: KeyStatics, Label: "Static talkgroups", Kind: mode.FieldText, Managed: true,
 	Help: `Static talkgroups as "slot:talkgroup" entries, such as "1:11,2:21". Managed by the Talkgroups list on the Modes page.`}
@@ -302,7 +256,7 @@ func (x *extras) fragment(f string, inMaster bool) error {
 		return fmt.Errorf("network option %q is not key=value", f)
 	}
 	if strings.EqualFold(k, "pass") {
-		return fmt.Errorf("network option %q: PASS= is not allowed here, use the Selfcare password setting (it is sent once, alone, never with the other options)", k+"=...")
+		return fmt.Errorf("network option %q: PASS= is not supported: FreeSTAR Selfcare passwords cannot be set (a master reads PASS= only when it is the sole option)", k+"=...")
 	}
 	if m := tsKey.FindStringSubmatch(strings.ToUpper(k)); m != nil {
 		tg, err := strconv.Atoi(v)
@@ -383,8 +337,7 @@ func MasterOptions(duplex bool, only int, s mode.Settings) (string, error) {
 
 // freeDMROptions is MasterOptions in the FreeDMR / SystemX format: "TS1=91,3100;TS2=23426;", a slot with
 // no statics left out. RelinkTime=n becomes TIMER=n, UserLink is dropped (SystemX ignores it), the other
-// master options follow as they are. It never holds PASS: a FreeDMR master reads the Selfcare password only from
-// options that are exactly PASS=<password>, which the node sends once on its own (KeySelfcarePass).
+// master options follow as they are.
 func freeDMROptions(all []Static, duplex bool, only int, master []string) string {
 	var slots [3][]string
 	for _, st := range OnSlotsOnly(all, duplex, only) {

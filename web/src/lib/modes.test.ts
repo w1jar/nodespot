@@ -519,7 +519,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText, selfcareLine, stateBadge } from './modes.ts';
+import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -588,7 +588,7 @@ test('fields shown only while another is on', () => {
   assert.equal(fieldShown(f, { inbound: 'false' }), false);
   assert.equal(fieldShown(f, {}), false);
   assert.equal(fieldShown({ key: 'node', label: 'Node', kind: 'text' as const }, {}), true);
-  const p = { key: 'selfcare_pass', label: 'Selfcare password', kind: 'password' as const, showIf: 'options_format=freedmr' };
+  const p = { key: 'timer', label: 'Timer', kind: 'text' as const, showIf: 'options_format=freedmr' };
   assert.equal(fieldShown(p, { options_format: 'freedmr' }), true);
   assert.equal(fieldShown(p, { options_format: 'dmrplus' }), false);
   assert.equal(fieldShown(p, {}), false);
@@ -693,32 +693,4 @@ test('txLine: not shown on a hat, an inactive mode, the Parrot, an unready mode 
   assert.equal(txLine({ ...bm, configured: false }, {}, true, true), null);
   assert.equal(txLine(bm, { target: { id: '1999', incoming: true } }, true, true), null);
   assert.equal(txLine(undefined, t, true, true), null);
-});
-
-test('the Selfcare line counts down, then shows the result', () => {
-  const now = Date.parse('2026-01-01T00:00:00Z');
-  const until = '2026-01-01T00:00:42Z';
-  assert.equal(selfcareLine({ selfcare: { phase: 'updating', until } }, true, now), 'Updating Selfcare password… 42s');
-  assert.equal(selfcareLine({ selfcare: { phase: 'updating', until } }, true, now + 41500), 'Updating Selfcare password… 1s');
-  assert.equal(selfcareLine({ selfcare: { phase: 'updating', until } }, true, now + 99000), 'Updating Selfcare password… 0s');
-  assert.equal(selfcareLine({ selfcare: { phase: 'updating' } }, true, now), 'Updating Selfcare password…');
-  assert.equal(selfcareLine({ selfcare: { phase: 'done' } }, true, now), 'Selfcare password updated');
-  assert.equal(selfcareLine({ selfcare: { phase: 'failed', error: 'Selfcare password not updated: master refused the options' } }, true, now),
-    'Selfcare password not updated: master refused the options');
-  assert.equal(selfcareLine({ selfcare: { phase: 'done' } }, false, now), '');
-  assert.equal(selfcareLine({}, true, now), '');
-  assert.equal(selfcareLine(undefined, true, now), '');
-});
-
-test('the state badge shows the Selfcare countdown in the warning color during the update', () => {
-  const now = Date.parse('2026-01-01T00:00:00Z');
-  const until = '2026-01-01T00:00:23Z';
-  assert.deepEqual(stateBadge({ state: 'ready', selfcare: { phase: 'updating', until } }, now),
-    { text: 'Updating Selfcare password… 23s', cls: 'text-warn' });
-  assert.deepEqual(stateBadge({ state: 'connected', selfcare: { phase: 'updating', until } }, now),
-    { text: 'Updating Selfcare password… 23s', cls: 'text-warn' });
-  assert.deepEqual(stateBadge({ state: 'starting' }, now), { text: 'Starting', cls: 'text-warn' });
-  assert.deepEqual(stateBadge({ state: 'connected', selfcare: { phase: 'done' } }, now), { text: 'Connected', cls: 'text-ok' });
-  assert.deepEqual(stateBadge({ state: 'error' }, now), { text: 'Error', cls: 'text-danger' });
-  assert.deepEqual(stateBadge(undefined, now), { text: '', cls: 'text-warn' });
 });

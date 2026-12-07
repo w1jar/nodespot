@@ -5,7 +5,7 @@
   import { app, clock, refreshNode } from '../lib/store.svelte';
 import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../lib/tuning';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedTargets, slotSuffix, modeTitle, pinnedFavorites, stateBadge, targetText } from '../lib/modes';
+  import { hasSlots, isAnalogRadio, txLine, favoriteActiveAny, favoriteSub, favoriteTargetText, linkedTargets, slotSuffix, modeTitle, pinnedFavorites, stateText, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { modeStatics, slotLine, staticsKnown } from '../lib/tglist';
   import { agoText, noModeNote, who } from '../lib/nowcalling';
@@ -167,7 +167,7 @@ import { TUNE_HREF, showTuneBanner, showTuneRunning, tuneRunningText } from '../
         <div class="flex items-baseline gap-2">
           <span class="text-xs font-semibold uppercase tracking-wide text-muted">Mode</span>
           <a class="min-w-0 flex-1 truncate text-base font-semibold hover:underline" href="#/modes">{node.active ? modeTitle(node.active, app.modes) : 'None active'}</a>
-          {#if node.active}{@const badge = stateBadge(node.mode, clock.now)}<span class="badge {badge.cls}">{badge.text}</span>{/if}
+          {#if node.active}<span class="badge {node.mode?.state === 'connected' ? 'text-ok' : node.mode?.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(node.mode?.state)}</span>{/if}
         </div>
         {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, node?.active ?? '', false, talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
         <div class="flex items-center gap-2">

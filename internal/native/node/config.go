@@ -617,6 +617,11 @@ func (c *Config) Normalize() {
 		}
 	}
 	for k, s := range c.Modes {
+		// The FreeSTAR Selfcare password setting was retired: drop it from configs that have it.
+		if _, ok := s.Values["selfcare_pass"]; ok {
+			delete(s.Values, "selfcare_pass")
+			slog.Info("config: dropped the retired Selfcare password setting (FreeSTAR Selfcare is not supported)", "mode", k)
+		}
 		if nk := strings.ToLower(strings.TrimSpace(k)); nk != k {
 			delete(c.Modes, k)
 			c.Modes[nk] = s

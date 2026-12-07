@@ -9,8 +9,8 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import {
     CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, effectiveSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeChip, modeTitle, movedIds,
-    needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, targetBody, targetPlaceholder, targetText, targetValue,
-    vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, selfcareLine, stateBadge, radioLine, radioWarning, noteLine, inboundText, refusedText,
+    needsVocoder, rfNotPassedText, notReadyShort, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
+    vocoderBusy, reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, ECHO_CODECS, echoCodecOptions, echoCodec, echoCodecValues, visibleModes, hiddenModes, toggleHidden, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
   import { settings } from '../lib/settings.svelte';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
@@ -101,9 +101,6 @@
   // ---- Activating a mode: highlighted at once, confirmed by the node status, "Not confirmed" after CONFIRM_MS.
   let busy = $state(false);
   let pending = $state<Pending | null>(null), now = $state(Date.now());
-  // The clock of the Selfcare password countdown.
-  let nowMs = $state(Date.now());
-  $effect(() => { const t = setInterval(() => { nowMs = Date.now(); }, 1000); return () => clearInterval(t); });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcome = $derived(pendingOutcome(pending, active, now));
   $effect(() => { if (outcome === 'confirmed') { pending = null; clearTimeout(timer); } });
@@ -437,7 +434,7 @@
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-base font-semibold">{title}</h2>
           {#if isActive}<span class="badge border-accent text-accent">Active</span>{#if hatSplit && selSlot}<span class="badge" data-testid="panel-slot-badge">on {tsName(selSlot)}</span>{/if}{/if}
-          {#if isActive && st}{@const badge = stateBadge(st, nowMs)}<span class="badge {badge.cls}" data-testid="mode-state">{badge.text}</span>{/if}
+          {#if isActive && st}<span class="badge {st.state === 'connected' ? 'text-ok' : st.state === 'error' ? 'text-danger' : 'text-warn'}">{stateText(st.state)}</span>{/if}
           {#if info.configured}
             <span class="ml-auto flex flex-wrap gap-2">
               {#if sel === 'echotest'}
@@ -543,7 +540,6 @@
             </div>
             {/each}
             {#if !views.length && detailLine(sel, st, isActive)}<p class="break-words text-xs text-muted" data-testid="mode-detail">{detailLine(sel, st, isActive)}</p>{/if}
-            {#if st?.selfcare?.phase !== 'updating' && selfcareLine(st, isActive, nowMs)}<p class="break-words text-xs {st?.selfcare?.phase === 'failed' ? 'text-danger' : 'text-muted'}" role="status" data-testid="mode-selfcare">{selfcareLine(st, isActive, nowMs)}</p>{/if}
             {#if noteLine(st, isActive)}<p class="break-words text-xs text-warn" role="status" data-testid="mode-note">{noteLine(st, isActive)}</p>{/if}
             {#if radioLine(info)}<p class="break-words text-xs text-muted" data-testid="mode-radio">{radioLine(info)}</p>{/if}
             {#if radioWarning(info)}<p class="text-xs text-warn" data-testid="mode-radio-warning">{radioWarning(info)}</p>{/if}
