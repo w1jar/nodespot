@@ -1,9 +1,9 @@
 <script lang="ts">
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
-  // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target large (TG number and
-  // name) with a quiet × to disconnect or Reconnect, the live talker large with activity bars and TX/RX (or "Last heard …" when idle), and the
-  // channel strip: the mode's favorites as large pills, one tap connects, then "Tune…" (the tuner). The pinned favorites of the other modes (not
-  // the ones on a tile) sit in one PINNED row under the tiles; a tap switches the mode (Split asks which timeslot unless the mode runs on one).
+  // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target (TG number and
+  // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
+  // channel strip: the mode's favorites as large pills, one tap connects, then "Tune…" (the tuner). Every pinned favorite, the
+  // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
   // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock } from '../lib/store.svelte';
   import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText, txLine } from '../lib/modes';
@@ -11,7 +11,7 @@
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
   import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { cardTimer, stripPins, tileTone, TONE_TEXT } from '../lib/dashboard';
+  import { cardTimer, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
@@ -157,8 +157,9 @@
   const callOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.call ?? null) : strip.mode === 'talking' ? strip.call : null);
   const lastOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.last ?? null) : (app.nowcalling?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null);
   const pins = $derived(pinnedFavorites(app.favorites));
-  // The PINNED row under the tiles: the pinned favorites of the modes no tile runs.
-  const rowPins = $derived(stripPins(pins, split ? '' : active, split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : []));
+  // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
+  const rowPins = $derived(pins);
+  const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
 
   // ---- The tuner: the tile label and "Tune…" open it on the tile's mode and slot.
   let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
@@ -225,24 +226,24 @@
     {:else if c.mode}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-[2rem] font-bold leading-[1.1] tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'py-1 text-2xl font-semibold' : 'py-1 text-xl font-medium text-muted'}">{c.head}</p>
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'py-1 text-xl font-semibold' : 'py-1 text-lg font-medium text-muted'}">{c.head}</p>
           {#if c.name || c.badge || c.others || c.listening}
-            <p class="truncate text-[15px] {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
+            <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="ml-2 text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="ml-2 text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="ml-2 text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
         </div>
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn mt-1 min-h-10 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[3.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
         {#if c.live}<span class="eq shrink-0 {tone === 'rx' ? 'text-accent' : 'text-danger'}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{/if}
         {#if c.localTx}
-          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-lg font-semibold">Local station</p><p class="truncate text-xs text-muted">Sending to {title}</p></div>
+          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p class="truncate text-xl font-bold"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-sm text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p class="truncate text-xl font-bold"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-xs text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
-          <p class="min-w-0 flex-1 truncate text-sm text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}Quiet: nobody heard yet{/if}</p>
+          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}Quiet: nobody heard yet{/if}</p>
         {/if}
         {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
@@ -268,9 +269,9 @@
 {#if rowPins.length}
   <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
     <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
-    <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites of other modes">
+    <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `Switch to ${modeTitle(f.mode, app.modes)} and connect to ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}
     </div>
   </section>

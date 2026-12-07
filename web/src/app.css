@@ -34,6 +34,12 @@
 html { color-scheme: light; }
 html.dark { color-scheme: dark; }
 body { background: var(--bg); color: var(--fg); font-family: var(--font-sans); -webkit-text-size-adjust: 100%; font-size: 14px; }
+/* Tailwind v4 dropped the pointer cursor on buttons: everything clickable shows the hand again, disabled things do not. */
+@layer base {
+  button:not(:disabled), a[href], [role=button], [role=tab], [role=switch], [role=menuitem], [role=option], select:not(:disabled), summary, label[for],
+  input[type=checkbox]:not(:disabled), input[type=radio]:not(:disabled) { cursor: pointer; }
+  button:disabled, [aria-disabled=true], input:disabled, select:disabled { cursor: not-allowed; }
+}
 *:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-radius: 3px; }
 /* After a mouse click (lib/focusmode.ts), keys like Esc do not bring the ring back on buttons, links and tabs; text fields keep it. */
 html.mouse *:focus-visible:not(input, textarea, select, [contenteditable="true"]) { outline: none; }

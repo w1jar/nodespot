@@ -57,7 +57,7 @@
 <svelte:window onclick={(e) => { if (menu && !(e.target as HTMLElement).closest('[data-usermenu]')) menu = false; }} onkeydown={onKey} />
 
 {#if open}
-  <div class="fixed inset-0 z-20 bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
+  <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
 {/if}
 
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
