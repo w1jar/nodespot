@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The Dashboard's status bar: the callsign and small glyphs (radio, PTT, COS, station ID) in one quiet row, and with schedules the next one with its Pause switch (a second line on a phone). Muted unless
+  // The Dashboard's status bar: the callsign and small glyphs (radio, PTT, COS, station ID) in one quiet row, and with schedules the next one with its Pause switch (a second line on a phone); with none, a muted "No schedules · Add one" link to the schedules page. Muted unless
   // something is on or needs a look (PTT keyed red, COS open green, ID due amber); an attention dot shows while a schedule runs, schedules are
   // paused or the node is down. Tapping it opens the Station sheet: the radio state in words, the audio levels, the schedule controls, the
   // system status and the restart buttons.
@@ -73,6 +73,11 @@
       <Toggle tap checked={snap.enabled} disabled={schedBusy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggleSched} />
       <span class="min-w-0 truncate tabular-nums {snap.enabled ? 'text-muted' : 'text-warn'}" aria-hidden="true">{schedText}</span>
       <span class="sr-only">{schedFull}</span>
+    </div>
+  {:else if snap}
+    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-muted max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-empty">
+      <span>No schedules ·</span>
+      <a href="#/schedules" class="rounded underline underline-offset-2 hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Add one</a>
     </div>
   {/if}
   <span class="pointer-events-none order-2 flex shrink-0 items-center gap-2.5 max-sm:ml-auto sm:order-3">
