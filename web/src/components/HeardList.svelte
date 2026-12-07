@@ -18,7 +18,7 @@
       <div class="min-w-0 flex-1">
         <p class="flex min-w-0 items-center gap-1.5">
           {#if hasCaller(r.caller)}
-            <button type="button" class="-mx-1 min-h-8 truncate rounded px-1 text-left font-mono text-[15px] font-semibold hover:bg-surface-2 hover:underline focus-visible:underline" aria-label={callerAria(r.caller)} onclick={() => openCaller(() => r.caller)}>{r.call}</button>
+            <button type="button" class="-mx-1 min-h-8 truncate rounded px-1 text-left font-mono text-[15px] font-semibold hover:bg-surface-2 hover:text-accent focus-visible:text-accent" aria-label={callerAria(r.caller)} onclick={() => openCaller(() => r.caller)}>{r.call}</button>
           {:else}<span class="truncate font-mono text-[15px] font-semibold">{r.call}</span>{/if}
           {#if r.count && r.count > 1}<span class="shrink-0 text-xs text-muted" data-testid="heard-count" title="{r.count} transmissions">×{r.count}</span>{/if}
           {#if r.via}<span class="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-semibold uppercase tracking-wide text-accent" data-testid="heard-via" title="Heard on the radio, not from the network">{r.via}</span>{/if}

@@ -11,7 +11,7 @@
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
   import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { cardTimer, tileTone, TONE_TEXT } from '../lib/dashboard';
+  import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
   import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { reconnectSlot, slotUi, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
@@ -271,7 +271,7 @@
     <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
     <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), false, `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, models), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}
     </div>
   </section>

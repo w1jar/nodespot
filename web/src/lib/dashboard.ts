@@ -1,9 +1,10 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips, row groups and dial pad) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { sortModes, visibleModes, hiddenModes } from './modes.ts';
+import { sortModes, visibleModes, hiddenModes, hasSlots, effectiveSlot } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
-import type { ListRow } from './tglist.ts';
+import { rowIsTarget, type ListRow } from './tglist.ts';
+import { singleModeSlot } from './hatsplit.ts';
 import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
@@ -114,6 +115,19 @@ export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', l
  */
 export const stripPins = (pins: readonly Favorite[], mode: string, blocked: readonly string[] = []): Favorite[] =>
   pins.filter((p) => p.mode !== mode && !blocked.includes(p.mode));
+
+/** What a radio tile says about its link: its mode, timeslot (0: the one tile), the target id linked (if any) and the mode's info. */
+export interface PinTile { mode: string; slot: number; cur?: string; info?: Pick<ModeInfo, 'slots'> }
+
+/**
+ * A pinned favorite is linked when a tile of its mode is linked to its target. On a duplex hat (the mode on two tiles, TS1 and TS2) the tile
+ * must also be the favorite's slot, as for `duplexFavorites`; in Split (one tile per mode) and on one tile the slot plays no part.
+ */
+export function pinLinked(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean {
+  const same = tiles.filter((c) => c.mode === f.mode);
+  return same.some((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
+    && (same.length < 2 || (hasSlots(c.info) ? effectiveSlot(f.slot) : singleModeSlot(c.info)) === c.slot));
+}
 
 // ---- The tuner.
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cardTimer, connectionHref, dialPress, dialable, filterItems, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, tunerGroups } from './dashboard.ts';
+import { cardTimer, pinLinked, connectionHref, dialPress, dialable, filterItems, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, tunerGroups } from './dashboard.ts';
 import type { ListRow } from './tglist.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
@@ -135,4 +135,31 @@ test('list filter', () => {
   assert.deepEqual(filterItems(items, 'reflector').shown.map((x) => x.value), ['YSF-TEST', 'YSF-DEMO']);
   assert.deepEqual(filterItems(items, 'demo ysf').shown.map((x) => x.value), ['YSF-DEMO']);
   assert.deepEqual(filterItems(items, 'reflector', 1), { shown: [items[0]], total: 2 });
+});
+
+test('pinLinked: the pin of a linked tile', () => {
+  const pin = (mode: string, target: string, slot?: number) => ({ mode, target, slot });
+  const ysfInfo = { slots: [] as number[] }, dmr = { slots: [1, 2] };
+  // A single tile.
+  assert.equal(pinLinked(pin('allstar', '1000'), [{ mode: 'allstar', slot: 0, cur: '1000' }]), true);
+  assert.equal(pinLinked(pin('allstar', '2000'), [{ mode: 'allstar', slot: 0, cur: '1000' }]), false);
+  // Duplex: each slot.
+  const duplex = [{ mode: 'bm', slot: 1, cur: '91', info: dmr }, { mode: 'bm', slot: 2, cur: '93', info: dmr }];
+  assert.equal(pinLinked(pin('bm', '91', 1), duplex), true);
+  assert.equal(pinLinked(pin('bm', '93', 2), duplex), true);
+  assert.equal(pinLinked(pin('bm', '93'), duplex), true, 'no slot is TS2');
+  assert.equal(pinLinked(pin('bm', '91', 2), duplex), false, 'TG 91 is linked on TS1 only');
+  assert.equal(pinLinked(pin('bm', '93', 1), duplex), false);
+  // Split: one mode per slot, the slot of the pin plays no part.
+  const split = [{ mode: 'bm', slot: 1, cur: '91', info: dmr }, { mode: 'ysf', slot: 2, cur: 'DEMO', info: ysfInfo }];
+  assert.equal(pinLinked(pin('bm', '91', 2), split), true);
+  assert.equal(pinLinked(pin('ysf', 'DEMO'), split), true);
+  assert.equal(pinLinked(pin('ysf', '91'), split), false);
+  assert.equal(pinLinked(pin('p25', '91'), split), false, 'a mode with no tile');
+  // M17 matches the target by its module.
+  assert.equal(pinLinked(pin('m17', 'M17-ABC C'), [{ mode: 'm17', slot: 0, cur: 'M17-ABC' }]), true);
+  assert.equal(pinLinked(pin('m17', 'M17-ABC C'), [{ mode: 'm17', slot: 0, cur: 'M17-XYZ' }]), false);
+  // Nothing linked.
+  assert.equal(pinLinked(pin('bm', '91', 1), [{ mode: 'bm', slot: 1, info: dmr }, { mode: 'bm', slot: 2, info: dmr }]), false);
+  assert.equal(pinLinked(pin('bm', '91'), []), false);
 });

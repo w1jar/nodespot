@@ -9,5 +9,5 @@
 </script>
 
 {#if hasCaller(c)}
-  <button type="button" class="inline rounded text-left underline decoration-dotted underline-offset-2 hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current {cls}" aria-label={callerAria(c)} onclick={() => openCaller(get)}>{@render children()}</button>
+  <button type="button" class="inline rounded text-left hover:bg-surface-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current {cls}" aria-label={callerAria(c)} onclick={() => openCaller(get)}>{@render children()}</button>
 {:else}{@render children()}{/if}
