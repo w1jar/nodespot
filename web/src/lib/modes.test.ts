@@ -519,7 +519,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText, selfcareLine } from './modes.ts';
+import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText, selfcareLine, stateBadge } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -708,4 +708,17 @@ test('the Selfcare line counts down, then shows the result', () => {
   assert.equal(selfcareLine({ selfcare: { phase: 'done' } }, false, now), '');
   assert.equal(selfcareLine({}, true, now), '');
   assert.equal(selfcareLine(undefined, true, now), '');
+});
+
+test('the state badge shows the Selfcare countdown in the warning color during the update', () => {
+  const now = Date.parse('2026-01-01T00:00:00Z');
+  const until = '2026-01-01T00:00:23Z';
+  assert.deepEqual(stateBadge({ state: 'ready', selfcare: { phase: 'updating', until } }, now),
+    { text: 'Updating Selfcare password… 23s', cls: 'text-warn' });
+  assert.deepEqual(stateBadge({ state: 'connected', selfcare: { phase: 'updating', until } }, now),
+    { text: 'Updating Selfcare password… 23s', cls: 'text-warn' });
+  assert.deepEqual(stateBadge({ state: 'starting' }, now), { text: 'Starting', cls: 'text-warn' });
+  assert.deepEqual(stateBadge({ state: 'connected', selfcare: { phase: 'done' } }, now), { text: 'Connected', cls: 'text-ok' });
+  assert.deepEqual(stateBadge({ state: 'error' }, now), { text: 'Error', cls: 'text-danger' });
+  assert.deepEqual(stateBadge(undefined, now), { text: '', cls: 'text-warn' });
 });

@@ -432,6 +432,13 @@ export function stateText(state: string | undefined, detail?: string, err?: stri
   return detail && state !== 'idle' ? `${s} · ${detail}` : s;
 }
 
+/** The state badge of a mode's card: while a DMR+ Selfcare password update runs, the countdown in the warning color
+ * replaces the state (the mode is not "ready" during the PASS-only hold); else the state word, colored by its tone. */
+export function stateBadge(st: Pick<ModeStatus, 'state' | 'selfcare'> | undefined, nowMs: number): { text: string; cls: string } {
+  if (st?.selfcare?.phase === 'updating') return { text: selfcareLine(st, true, nowMs), cls: 'text-warn' };
+  return { text: stateText(st?.state), cls: st?.state === 'connected' ? 'text-ok' : st?.state === 'error' ? 'text-danger' : 'text-warn' };
+}
+
 // ---- The Modes page: mode buttons, the tune box, favorites and the dashboard pins.
 
 /** How long a mode switch may wait for the node to report it before the page says "Not confirmed". */
