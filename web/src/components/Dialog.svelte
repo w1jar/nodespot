@@ -19,7 +19,7 @@
 <dialog bind:this={el} onclose={() => (open = false)}
   onclick={(e) => { if (e.target === el) open = false; }}
   aria-labelledby="dlg-title-{uid}" data-testid={testid}
-  class="m-auto w-[calc(100%-1.5rem)] {xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
+  class="m-auto w-[calc(100%-1.5rem)] {full ? 'sm:max-w-[min(1100px,92vw)]' : xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
   {#if open}
   <div class={full ? 'flex h-full max-h-[inherit] flex-col sm:max-h-[90dvh]' : ''}>
     <div class="flex items-center gap-2 border-b border-line px-4 {sheet ? 'py-2' : 'py-3'}">
