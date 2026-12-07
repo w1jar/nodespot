@@ -160,7 +160,7 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune… pill) and the Connections page
+  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune pill) and the Connections page
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
