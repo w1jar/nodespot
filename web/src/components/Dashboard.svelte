@@ -1,5 +1,6 @@
 <script lang="ts">
-  // The Dashboard, the radio's front panel on a phone: the status bar (callsign and glyphs; it opens the Station sheet with the levels and system), one-line notices (audio tuning, radio level, alerts, the vocoder install), the radio tiles (SlotCards: one per timeslot on a
+  // The Dashboard, the radio's front panel on a phone: the status bar (callsign and glyphs; it opens the Station sheet with the levels, schedules
+  // and system), one-line notices (audio tuning, radio level, alerts, the vocoder install), the radio tiles (SlotCards: one per timeslot on a
   // Split or Duplex hat, else one; each with its channel strip and the tuner) and the activity timeline (Last heard across all modes).
   import { api } from '../lib/api';
   import { app, refreshNode } from '../lib/store.svelte';
@@ -12,7 +13,6 @@
   import { slotUi } from '../lib/slotactions.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
   import ModeChips from './ModeChips.svelte';
-  import SchedulesCard from './SchedulesCard.svelte';
   import SlotCards from './SlotCards.svelte';
   import StatusBar from './StatusBar.svelte';
   import Notice from './Notice.svelte';
@@ -89,11 +89,7 @@
     <HatHint />
     <VocoderBanner />
 
-    <!-- The station row: the mode chips (from lg) and the schedule with its Pause switch pushed to the right; it wraps, and below lg holds only the schedule. -->
-    <div class="-mt-1.5 mb-1.5 flex-wrap items-center gap-1.5 {app.schedules?.schedules.length ? 'flex' : 'hidden lg:flex'}" data-testid="station-row">
-      <ModeChips />
-      <SchedulesCard inline />
-    </div>
+    <ModeChips />
 
     <section aria-label="Radio">
       <SlotCards />

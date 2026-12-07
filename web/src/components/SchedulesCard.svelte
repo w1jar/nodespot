@@ -1,12 +1,10 @@
 <script lang="ts">
   import { app, clock, setSchedulesEnabled } from '../lib/store.svelte';
   import { toastError } from '../lib/toast.svelte';
-  import { cancelText, countdown, evLabel, fmtAt, nextShort, nodeParts } from '../lib/schedules';
+  import { cancelText, countdown, evLabel, fmtAt, nodeParts } from '../lib/schedules';
   import Toggle from './Toggle.svelte';
   import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 
-  /** `inline`: the compact form for the Dashboard's station row, sized like a mode chip; drawn only when there is a schedule. */
-  let { inline = false }: { inline?: boolean } = $props();
   const snap = $derived(app.schedules);
   const next = $derived(snap?.upcoming[0]);
   const running = $derived.by(() => {
@@ -21,16 +19,8 @@
   }
 </script>
 
-{#if snap && inline && snap.schedules.length}
-  {@const full = !snap.enabled ? 'Schedules paused' + (snap.resumeAt ? ' until midnight' : '') + (snap.pausedReason ? ` (${snap.pausedReason})` : '') : next ? `Next: ${evLabel(next)}${label(next)}, ${fmtAt(next.at, snap.now)}, ${countdown(next.at, clock.now)}` : running.length ? `Running: ${running[0].s!.name || evLabel({ ...running[0].s!, action: 'connect' })} until ${nodeParts(running[0].a.end).time}` : 'Nothing upcoming'}
-  <section class="flex min-h-11 min-w-0 max-w-full flex-1 items-center gap-2 rounded border border-transparent bg-surface-2 px-3 py-1 text-sm lg:ml-auto lg:max-w-sm lg:flex-none" aria-label="Schedules" data-testid="schedule-row" title={full}>
-    <Toggle checked={snap.enabled} disabled={busy} label={snap.enabled ? 'Pause all schedules' : 'Resume schedules'} onchange={toggle} />
-    <span class="min-w-0 flex-1 truncate tabular-nums {snap.enabled ? '' : 'text-warn'}" aria-hidden="true">{!snap.enabled ? 'Paused' : next ? nextShort(next, snap.now) : running.length ? 'Running' : 'Nothing upcoming'}</span>
-    <span class="sr-only">{full}</span>
-    <a href="#/schedules" class="inline-flex shrink-0 items-center justify-center rounded p-1 text-accent hover:bg-surface" aria-label="Manage schedules" title="Manage schedules"><CalendarClock size={16} aria-hidden="true" /></a>
-  </section>
-{:else if snap && !inline}
-  <section class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm rounded-md border border-line bg-surface px-2 py-1.5" aria-label="Schedules">
+{#if snap}
+  <section class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface px-2 py-1.5 text-sm" aria-label="Schedules">
     <span class="inline-flex items-center gap-1.5 font-medium"><CalendarClock size={15} class="text-accent" aria-hidden="true" />Schedules:</span>
     {#if snap.schedules.length === 0}
       <span class="text-muted">No schedules</span>
