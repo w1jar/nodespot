@@ -93,6 +93,11 @@ export function slotCards(st: SplitStatus, modes: ModeInfo[]): SlotCard[] {
 /** A duplex DMR hat in Duplex (not Split): some mode runs on both slots (`slots` [1, 2] on the mode list, only ever set with a hat). */
 export const isDuplexHat = (st: SplitStatus, modes: Pick<ModeInfo, 'slots'>[]): boolean => !isSplit(st) && modes.some(hasSlots);
 
+/** A duplex hat shows a tile per timeslot only while the running mode has timeslots (DMR on both); YSF, NXDN, P25, a DMR mode limited to one
+ *  slot or no mode at all get the one tile every other radio has. */
+export const duplexSlotTiles = (st: SplitStatus, modes: Pick<ModeInfo, 'name' | 'slots'>[], active: string | undefined): boolean =>
+  isDuplexHat(st, modes) && !!active && hasSlots(modes.find((m) => m.name === active));
+
 /** The one slot a mode uses in Duplex when it is not a per-slot mode: the slot a Timeslots limit names (`slots` [n]), else TS2. */
 export const singleModeSlot = (info: Pick<ModeInfo, 'slots'> | undefined): SlotNumber => (info?.slots?.length === 1 && info.slots[0] === 1 ? 1 : 2);
 

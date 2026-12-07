@@ -9,7 +9,7 @@
   import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText, txLine } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
-  import { duplexFavorites, hostSlot, isDuplexHat, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
+  import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { cardTimer, stripPins, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
@@ -27,7 +27,7 @@
 
   const node = $derived(app.node);
   const split = $derived(isSplit(node));
-  const duplex = $derived(isDuplexHat(node, app.modes));
+  const duplex = $derived(duplexSlotTiles(node, app.modes, node?.active));
   const FAV_CAP = 8;
 
   /** What one card shows. */

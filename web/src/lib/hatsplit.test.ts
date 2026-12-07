@@ -1,7 +1,7 @@
 // Split timeslots helpers. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callInProgress, duplexFavorites, hatSplitShown, isDuplexHat, singleModeSlot, usesSlotText, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
+import { callInProgress, duplexFavorites, duplexSlotTiles, hatSplitShown, isDuplexHat, singleModeSlot, usesSlotText, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
 import { defaultDuplex, mmdvmConfig, mmdvmForm, setTimeslotMode, simplexBoard, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown } from './mmdvm.ts';
 import { fieldApplies, splitSlotNote, visibleModes } from './modes.ts';
 import { findConflicts, schedSlot, slotFieldLabel, splitSlot, emptyInput } from './schedules.ts';
@@ -226,4 +226,14 @@ test('Duplex: detection, the slot of a single-slot mode, favorites per slot', ()
   assert.deepEqual(duplexFavorites(all, 'ysf', none, 1), []);
   assert.deepEqual(duplexFavorites(all, 'ysf', one, 1).map((f) => f.id), [5, 6]);
   assert.equal(usesSlotText('YSF', 2), 'YSF uses TS2');
+});
+
+test('duplex tiles: two only while the running mode has timeslots', () => {
+  const modes = [{ name: 'bm', slots: [1, 2] }, { name: 'ysf' }, { name: 'dmr', slots: [2] }];
+  assert.equal(duplexSlotTiles({}, modes, 'bm'), true);
+  assert.equal(duplexSlotTiles({}, modes, 'ysf'), false); // no timeslots: one tile
+  assert.equal(duplexSlotTiles({}, modes, 'dmr'), false); // limited to one slot
+  assert.equal(duplexSlotTiles({}, modes, ''), false); // nothing runs
+  assert.equal(duplexSlotTiles({}, [{ name: 'ysf' }], 'ysf'), false); // not a duplex hat
+  assert.equal(duplexSlotTiles({ split: true }, modes, 'bm'), false); // Split has its own tiles
 });
