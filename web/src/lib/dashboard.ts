@@ -1,9 +1,9 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
-// channel strip, the tuner (its mode chips, row groups and dial pad) and the activity list.
+// channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
 import { sortModes, visibleModes, hiddenModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
-import { rowIsTarget, type ListRow } from './tglist.ts';
+import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
 import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot, Target } from './types';
 
@@ -166,39 +166,4 @@ export function pinLinked(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: 
   const same = tiles.filter((c) => c.mode === f.mode);
   return same.some((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
     && (same.length < 2 || (hasSlots(c.info) ? effectiveSlot(f.slot) : singleModeSlot(c.info)) === c.slot));
-}
-
-// ---- The tuner.
-
-/**
- * The tuner's groups of a mode's rows: "Always on" (the statics), the favorites, and the rest (the linked target or the typed one that is
- * neither). `slot` 1 or 2 keeps the rows of that timeslot only (a mode with per-slot rows; 0 keeps all).
- */
-export function tunerGroups(rows: readonly ListRow[], slot: 0 | 1 | 2 = 0): { always: ListRow[]; favorites: ListRow[]; other: ListRow[] } {
-  const mine = slot ? rows.filter((r) => (slot === 1 ? r.slot === 1 : r.slot !== 1)) : [...rows];
-  return {
-    always: mine.filter((r) => r.kind === 'static'),
-    favorites: mine.filter((r) => r.kind !== 'static' && !!r.fav),
-    other: mine.filter((r) => r.kind !== 'static' && !r.fav && !r.draft),
-  };
-}
-
-/** A key of the dial pad: a digit, the backspace or clear. Returns the new text (at most 9 digits; a node or talkgroup number is never longer). */
-export function dialPress(text: string, key: string): string {
-  if (key === 'back') return text.slice(0, -1);
-  if (key === 'clear') return '';
-  if (!/^\d$/.test(key)) return text;
-  const digits = /^\d*$/.test(text) ? text : '';
-  return digits.length >= 9 ? digits : digits + key;
-}
-
-/** Whether a mode's targets are numbers, so the tuner offers the dial pad: talkgroups, AllStar and EchoLink nodes, DMR+ and P25/NXDN groups. */
-export const dialable = (info: Pick<ModeInfo, 'name' | 'targetLabel'> | undefined): boolean =>
-  !!info && info.name !== 'echotest' && !['ysf', 'm17'].includes(info.name) && (/talkgroup|node|group/i.test(info.targetLabel ?? '') || ['allstar', 'echolink', 'bm', 'tgif'].includes(info.name));
-
-/** The list items matching the typed text (every word in the value or name), capped; `total` is how many matched. */
-export function filterItems<T extends { value: string; name: string; detail?: string }>(items: readonly T[], text: string, cap = 40): { shown: T[]; total: number } {
-  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
-  const hits = words.length ? items.filter((o) => words.every((w) => `${o.value} ${o.name} ${o.detail ?? ''}`.toLowerCase().includes(w))) : [...items];
-  return { shown: hits.slice(0, cap), total: hits.length };
 }
