@@ -2,11 +2,11 @@
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
   // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target (TG number and
   // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
-  // channel strip: the mode's favorites as large pills, one tap connects, then "Tune" (the tuner). Every pinned favorite, the
+  // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Tune" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
   // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock } from '../lib/store.svelte';
-  import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText, txLine } from '../lib/modes';
+  import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
   import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
@@ -46,7 +46,6 @@
     localTx: boolean; now?: NonNullable<typeof app.nowcalling>['current'];
     live?: 'local' | 'remote'; favs: Favorite[];
     /** The one card: where a key-up goes on a sound-chip radio. */
-    tx?: { text: string; warn: boolean };
   }
 
   // BrandMeister's statics and DMR+'s (the mode list) make a slot's line read "TG 91 Static" instead of "Not connected".
@@ -108,7 +107,6 @@
         ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : app.nowcalling?.current,
         live: localTx ? 'local' : t || app.nowcalling?.current ? 'remote' : undefined,
-        tx: txLine(modeInfo, st, true, isAnalogRadio(node?.radio)) ?? undefined,
       }];
     }
     const info = modeInfo;
@@ -179,26 +177,10 @@
   $effect(() => { if (!tunerOpen && untrack(() => new URLSearchParams(router.query).has('panel'))) navigate('/'); });
   const CHIP = { off: 'text-muted', idle: 'text-muted', linked: 'text-ok', busy: 'text-warn', tx: 'text-danger', rx: 'text-accent', error: 'text-danger' } as const;
   const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
-
-  // The strip keeps the linked favorite in view, clear of the fade at its end: at once when the tile appears, smoothly when the link changes.
-  const FADE = 32;
-  function showActive(node: HTMLElement, key: unknown) {
-    let first = true;
-    const go = () => requestAnimationFrame(() => {
-      const el = node.querySelector<HTMLElement>('[aria-current="true"]');
-      if (!el) return;
-      const nb = node.getBoundingClientRect(), eb = el.getBoundingClientRect();
-      const d = eb.right > nb.right - FADE ? eb.right - (nb.right - FADE) : eb.left < nb.left ? eb.left - nb.left : 0;
-      if (d) node.scrollBy({ left: d, behavior: first ? 'instant' : 'smooth' });
-      first = false;
-    });
-    go();
-    return { update: (k: unknown) => { if (k !== key) { key = k; go(); } } };
-  }
 </script>
 
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
-  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 snap-start flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
+  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     <span class="truncate text-[15px] font-semibold">{label}</span>{#if sub || on}<span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>{/if}
   </button>
 {/snippet}
@@ -251,20 +233,18 @@
         {/if}
         {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
-      {#if c.tx}<p class="mt-1 break-words text-xs {c.tx.warn ? 'text-warn' : 'text-muted'}" data-testid="tx-target" data-warn={c.tx.warn}>{c.tx.text}</p>{/if}
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
     {/if}
     {#if !c.uses}
-    <div class="mt-2 flex items-center gap-2">
-      <div class="strip-fade no-scrollbar flex min-w-0 flex-1 snap-x gap-2 overflow-x-auto" role="group" aria-label="Channels{where}" data-testid="slot-favorites" use:showActive={c.cur}>
+    <div class="mt-2 flex items-start gap-2">
+      <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav')}
         {/each}
-        <span class="w-6 shrink-0" aria-hidden="true"></span><!-- room to scroll the last pill clear of the fade -->
       </div>
-      <button type="button" class="flex min-h-12 shrink-0 items-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
+      <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
     </div>
     {/if}
   </article>
@@ -273,7 +253,7 @@
 {#if rowPins.length}
   <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
     <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
-    <div class="no-scrollbar flex min-w-0 gap-2 overflow-x-auto" role="group" aria-label="Pinned favorites">
+    <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
         {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, models), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}

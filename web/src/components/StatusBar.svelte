@@ -9,6 +9,7 @@
   import { countdown, evLabel, fmtAt, nextShort, nodeParts } from '../lib/schedules';
   import { scheduleBrief, statusGlyphs, statusOpen, type StatusGlyph } from '../lib/dashboard';
   import type { RadioLevels, Reading } from '../lib/types';
+  import ChevronRight from '@lucide/svelte/icons/chevron-right';
   import Dialog from './Dialog.svelte';
   import Toggle from './Toggle.svelte';
   import SchedulesCard from './SchedulesCard.svelte';
@@ -56,7 +57,7 @@
 </script>
 
 <!-- The line is a div so the schedule's switch is not a button inside the button: the button covers the line (stretched ::after) and the schedule item sits above it. -->
-<div class="relative -mx-1 -mt-2 mb-0 flex w-[calc(100%+0.5rem)] flex-wrap items-center gap-x-2.5 rounded px-1 hover:bg-surface-2/60" data-testid="status-line">
+<div class="relative -mx-1 -mt-2 mb-2 flex w-[calc(100%+0.5rem)] flex-wrap items-center gap-x-2.5 rounded px-1 hover:bg-surface-2/60" data-testid="status-line">
   <button type="button" class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left after:absolute after:inset-0 after:content-['']" aria-haspopup="dialog" aria-label={label} data-testid="status-toggle" onclick={() => (open = true)}>
     <span class="shrink-0 text-[15px] font-semibold" data-testid="station-card">{node.callsign || 'Station'}</span>
     <span class="no-scrollbar flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden text-[11px] font-semibold uppercase tracking-wider">
@@ -74,9 +75,9 @@
       <span class="sr-only">{schedFull}</span>
     </div>
   {:else if snap}
-    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-3 text-[13px] font-medium text-muted max-sm:-mt-2 max-sm:min-h-9 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-empty">
+    <div class="relative z-10 order-3 flex min-w-0 max-w-full items-center gap-3 text-[13px] font-medium text-muted max-sm:-mt-2 max-sm:min-h-10 max-sm:basis-full sm:order-2 sm:max-w-[22rem]" data-testid="schedule-empty">
       <span>No schedules</span>
-      <a href="#/schedules" class="btn btn-accent-outline px-3 text-[13px] max-sm:min-h-9 sm:h-8">Add one</a>
+      <a href="#/schedules" class="inline-flex min-h-10 items-center gap-0.5 rounded px-2 text-[13px] font-semibold text-accent hover:underline">Add one<ChevronRight size={14} aria-hidden="true" /></a>
     </div>
   {/if}
   <span class="pointer-events-none order-2 flex shrink-0 items-center gap-2.5 max-sm:ml-auto sm:order-3">

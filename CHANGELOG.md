@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.1] - 2026-12-07
+
+### Changed
+- The Pinned row under the Dashboard tiles no longer scrolls sideways: more pins wrap onto further rows (two per row on a phone, as many as fit on a computer).
+- On a phone the tiles no longer show their favorites; **Tune** is a full-width button at the bottom of the tile. On a computer the favorites stay and wrap onto further rows instead of scrolling, with **Tune** at the end.
+- The "Your transmissions go to ..." line is gone from the tile. The Tune dialog still shows it.
+- **Add one** beside "No schedules" in the status line is a plain blue link with a chevron (40 px tap area), and the status line has 8 px of space below it so nothing touches the tile on a phone.
+
 ## [1.4.0] - 2026-12-07
 
 ### Changed
