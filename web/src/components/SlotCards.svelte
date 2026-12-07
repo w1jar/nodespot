@@ -200,7 +200,7 @@
 
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 snap-start flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
-    <span class="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold">{#if on}<span class="size-2 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{label}</span></span>{#if sub}<span class="truncate text-[11px] text-muted">{sub}</span>{/if}
+    <span class="truncate text-[15px] font-semibold">{label}</span>{#if sub || on}<span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>{/if}
   </button>
 {/snippet}
 
