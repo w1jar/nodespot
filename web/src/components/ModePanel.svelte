@@ -354,12 +354,17 @@
   const lastOk = $derived(canReconnect(info?.last, statics, rowsSlot ? (info?.last?.slot ?? 0) : 0));
   const levels = $derived(st?.levels ?? (sel === 'echotest' ? app.node?.echoTest : undefined));
 
-  // ---- The whole list of the mode (talkgroup names, reflectors), filtered by the field. AllStar and EchoLink search the server in the field's own dropdown.
+  // ---- The directory of the mode (talkgroup names, reflectors): shown only as search results while something is typed, never as a list. AllStar and EchoLink search the server in the field's own dropdown.
+  const RESULTS = 10;
   const pool = $derived(kind === 'talkgroups' ? tgs : kind === 'hosts' ? hosts : []);
-  const found = $derived(kind === 'talkgroups' ? { shown: tgSearch(tgs, text, 40), total: text.trim() ? -1 : tgs.length } : filterItems(hosts, text, 40));
+  const found = $derived.by(() => {
+    if (!text.trim() || !pool.length) return { shown: [] as HostItem[], total: 0 };
+    if (kind === 'talkgroups') { const all = tgSearch(tgs, text, Infinity); return { shown: all.slice(0, RESULTS), total: all.length }; }
+    return filterItems(hosts, text, RESULTS);
+  });
   /** A list item as a row target: an M17 reflector gets the module of the field. */
   const itemTarget = (o: HostItem) => (sel === 'm17' ? (m17Pick(o.value, module) ? `${m17Pick(o.value, module)!.reflector} ${m17Pick(o.value, module)!.module}` : o.value) : o.value);
-  const allTitle = $derived(kind === 'talkgroups' ? 'All talkgroups' : `All ${pluralLabel(targetLabel(info)).toLowerCase()}`);
+  const listsShown = $derived(!!info?.configured && sel !== 'echotest' && hasTarget(info));
   // The linked targets, one line each (per slot on a mode that holds one per slot).
   const statusOn = $derived(isActive ? (st?.state === 'connected' ? 'ok' : st?.state === 'error' ? 'err' : 'warn') : 'off');
   const detailsShown = $derived(!!(detailLine(sel, st, isActive) || radioLine(info) || (isActive && st?.link) || st?.inbound));
@@ -395,7 +400,8 @@
       <button type="button" class="text-xs underline hover:no-underline" onclick={() => { pending = null; }}>Dismiss</button></p>
   {/if}
   {#if info}
-  <section class="space-y-5" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+  <section class="grid min-w-0 gap-5 {listsShown ? 'lg:grid-cols-2 lg:gap-x-8' : ''}" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+  <div class="min-w-0 space-y-5">
     <!-- Status: one quiet block; what this mode is doing and its one or two actions. -->
     <div class="space-y-2" data-testid="mode-status">
       <div class="flex min-h-11 items-center gap-2">
@@ -561,74 +567,79 @@
       {#if tgifTrack && (tgifShared.err || tgifSt?.error)}<p class="text-xs {tgifShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="tgif-error">{tgifShared.err || tgifSt?.error}</p>{/if}
       {#if lockErr}<p class="break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
 
-      <!-- Always on: the statics (BrandMeister, TGIF with a token, DMR+). -->
-      {#if withStatics && (groups.always.length || lockShown)}
-        <section aria-label="Always on" data-testid="always-on">
-          {#snippet tgifExtra()}
-            {#if tgifTrack && tgifSt?.tokenSet}<button type="button" class="btn btn-sm border-transparent text-muted hover:text-fg" disabled={!tgifSt.loggedIn} data-testid="tgif-refresh" title={!tgifSt.loggedIn ? 'TGIF statics are read after login' : tgifSt.limit ? `Up to ${tgifSt.limit} statics` : ''} onclick={() => loadTGIF(true)}>Refresh</button>{/if}
-          {/snippet}
-          {@render sectionHead(`Always on${rowsSlot ? ` · TS${slot}` : ''}`, tgifExtra)}
-          {#if groups.always.length}
-            <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40" aria-label="Static talkgroups">
-              {#each groups.always as r (r.key)}{@render row(r, 'always')}{/each}
-            </ul>
-          {:else}
-            <p class="text-sm text-muted" data-testid="always-empty">{known || !tgifTrack ? 'No static talkgroups. Make one always on from its ⋯ menu.' : 'TGIF statics not read yet.'}</p>
-          {/if}
-          {#if staticsWarn}<p class="mt-1 text-xs text-warn" role="status" data-testid="statics-analog-warning">{staticsWarn}</p>{/if}
-          {#if isDMRPlus(sel) && lockShown}<p class="mt-1 text-xs text-muted">Changing a static logs in to the master again; the link drops for a few seconds.</p>{/if}
-        </section>
-      {/if}
-
-      <!-- Favorites: large tiles; the tile connects, its ⋯ has the rest. -->
-      <section aria-label="Favorites" data-testid="target-list">
-        {#snippet favExtra()}
-          <button class="btn btn-sm min-h-9 border-transparent text-muted hover:text-fg" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={14} aria-hidden="true" />Add</button>
-        {/snippet}
-        {@render sectionHead(`Favorites${rowsSlot ? ` · TS${slot}` : ''}`, favExtra)}
-        {#if groups.favorites.length}
-          <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="favorites" aria-label="Favorite {pluralLabel(targetLabel(info)).toLowerCase()} for {title}">
-            {#each groups.favorites as r (r.key)}
-              {@const lk = rowLinked(r)}
-              {@const nm = rowName(r)}
-              <li class="relative" data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind} data-group="favorites">
-                <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-md px-3 py-2 pr-10 text-left transition-colors disabled:opacity-50 {lk ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={busy}
-                  data-testid={lk ? 'row-open' : 'row-connect'} aria-label="{lk ? 'Actions for' : `Connect ${title} to`} {rowTag(r)}{nm && nm !== r.target ? ` ${nm}` : ''}{rowsSlot ? ` on TS${r.slot}` : ''}" aria-current={lk ? 'true' : undefined} onclick={() => go(r)}>
-                  <span class="block truncate text-[15px] font-semibold {lk ? 'text-accent' : ''}">{nm && nm !== r.target ? nm : rowTag(r)}</span>
-                  <span class="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted">{#if lk}<span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}<span class="truncate">{nm && nm !== r.target ? rowTag(r) : ''}{lk ? `${nm && nm !== r.target ? ' · ' : ''}linked` : ''}</span>{#if r.fav?.pinned}<Pin size={11} class="shrink-0" aria-label="Pinned" />{/if}</span>
-                </button>
-                <button type="button" class="absolute right-0 top-0 grid h-full w-10 place-items-center rounded-r-md text-muted hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="text-sm text-muted" data-testid="list-empty">No favorites{rowsSlot ? ` on TS${slot}` : ''} yet. Tap ⋯ on a {targetLabel(info).toLowerCase()} below and pick Favorite.</p>
-        {/if}
-      </section>
-
-      {#if recentRows.length}
-        <section aria-label="Recent" data-testid="recent">
-          {@render sectionHead('Recent')}
-          <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40">
-            {#each recentRows as r (r.key)}{@render row(r, 'recent')}{/each}
-          </ul>
-        </section>
-      {/if}
-
-      {#if pool.length}
-        <section aria-label={allTitle} data-testid="all-list">
-          {@render sectionHead(allTitle)}
+      {#if text.trim() && pool.length}
+        <section aria-label="Search results" data-testid="search-results">
+          {@render sectionHead('Search results')}
           {#if found.shown.length}
             <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40">
-              {#each found.shown as o (o.value)}{@render row(rowOf(itemTarget(o), o.name), 'all')}{/each}
+              {#each found.shown as o (o.value)}{@render row(rowOf(itemTarget(o), o.name), 'results')}{/each}
             </ul>
-            {#if found.total > found.shown.length || (found.total === -1 && found.shown.length >= 40)}<p class="mt-1.5 text-center text-xs text-muted">{found.total > 0 ? `${found.shown.length} of ${found.total}. ` : ''}Type to narrow the list.</p>{/if}
+            {#if found.total > found.shown.length}<p class="mt-1.5 text-center text-xs text-muted" data-testid="results-more">{found.total - found.shown.length} more — refine search</p>{/if}
           {:else}
-            <p class="text-sm text-muted">Nothing in the list matches “{text}”.{isTG && /^\d+$/.test(text.trim()) ? ' Connect still works with the number.' : ''}</p>
+            <p class="text-sm text-muted">Nothing matches “{text}”.{isTG && /^\d+$/.test(text.trim()) ? ' Connect still works with the number.' : ''}</p>
           {/if}
         </section>
       {/if}
     {/if}
+  </div>
+  {#if info.configured && sel !== 'echotest' && hasTarget(info)}
+  <div class="min-w-0 space-y-5" data-testid="mode-lists">
+    <!-- Always on: the statics (BrandMeister, TGIF with a token, DMR+). -->
+    {#if withStatics && (groups.always.length || lockShown)}
+      <section aria-label="Always on" data-testid="always-on">
+        {#snippet tgifExtra()}
+          {#if tgifTrack && tgifSt?.tokenSet}<button type="button" class="btn btn-sm border-transparent text-muted hover:text-fg" disabled={!tgifSt.loggedIn} data-testid="tgif-refresh" title={!tgifSt.loggedIn ? 'TGIF statics are read after login' : tgifSt.limit ? `Up to ${tgifSt.limit} statics` : ''} onclick={() => loadTGIF(true)}>Refresh</button>{/if}
+        {/snippet}
+        {@render sectionHead(`Always on${rowsSlot ? ` · TS${slot}` : ''}`, tgifExtra)}
+        {#if groups.always.length}
+          <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40" aria-label="Static talkgroups">
+            {#each groups.always as r (r.key)}{@render row(r, 'always')}{/each}
+          </ul>
+        {:else}
+          <p class="text-sm text-muted" data-testid="always-empty">{known || !tgifTrack ? 'No static talkgroups. Make one always on from its ⋯ menu.' : 'TGIF statics not read yet.'}</p>
+        {/if}
+        {#if staticsWarn}<p class="mt-1 text-xs text-warn" role="status" data-testid="statics-analog-warning">{staticsWarn}</p>{/if}
+        {#if isDMRPlus(sel) && lockShown}<p class="mt-1 text-xs text-muted">Changing a static logs in to the master again; the link drops for a few seconds.</p>{/if}
+      </section>
+    {/if}
+
+    <!-- Favorites: large tiles; the tile connects, its ⋯ has the rest. -->
+    <section aria-label="Favorites" data-testid="target-list">
+      {#snippet favExtra()}
+        <button class="btn btn-sm min-h-9 border-transparent text-muted hover:text-fg" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={14} aria-hidden="true" />Add</button>
+      {/snippet}
+      {@render sectionHead(`Favorites${rowsSlot ? ` · TS${slot}` : ''}`, favExtra)}
+      {#if groups.favorites.length}
+        <ul class="grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="favorites" aria-label="Favorite {pluralLabel(targetLabel(info)).toLowerCase()} for {title}">
+          {#each groups.favorites as r (r.key)}
+            {@const lk = rowLinked(r)}
+            {@const nm = rowName(r)}
+            <li class="relative" data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind} data-group="favorites">
+              <button type="button" class="flex min-h-[4.5rem] w-full flex-col justify-center rounded-md px-3 py-2 pr-10 text-left transition-colors disabled:opacity-50 {lk ? 'bg-accent/15 ring-1 ring-accent' : 'bg-surface-2 hover:bg-surface-2/60'}" disabled={busy}
+                data-testid={lk ? 'row-open' : 'row-connect'} aria-label="{lk ? 'Actions for' : `Connect ${title} to`} {rowTag(r)}{nm && nm !== r.target ? ` ${nm}` : ''}{rowsSlot ? ` on TS${r.slot}` : ''}" aria-current={lk ? 'true' : undefined} onclick={() => go(r)}>
+                <span class="block truncate text-[15px] font-semibold {lk ? 'text-accent' : ''}">{nm && nm !== r.target ? nm : rowTag(r)}</span>
+                <span class="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted">{#if lk}<span class="size-1.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}<span class="truncate">{nm && nm !== r.target ? rowTag(r) : ''}{lk ? `${nm && nm !== r.target ? ' · ' : ''}linked` : ''}</span>{#if r.fav?.pinned}<Pin size={11} class="shrink-0" aria-label="Pinned" />{/if}</span>
+              </button>
+              <button type="button" class="absolute right-0 top-0 grid h-full w-10 place-items-center rounded-r-md text-muted hover:text-fg" data-testid="row-more" aria-haspopup="dialog" aria-label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => openActions(r)}><Ellipsis size={18} aria-hidden="true" /></button>
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p class="text-sm text-muted" data-testid="list-empty">No favorites{rowsSlot ? ` on TS${slot}` : ''} yet. Tap ⋯ on a {targetLabel(info).toLowerCase()} below and pick Favorite.</p>
+      {/if}
+    </section>
+
+    {#if recentRows.length}
+      <section aria-label="Recent" data-testid="recent">
+        {@render sectionHead('Recent')}
+        <ul class="divide-y divide-line/60 rounded-md bg-surface-2/40">
+          {#each recentRows as r (r.key)}{@render row(r, 'recent')}{/each}
+        </ul>
+      </section>
+    {/if}
+
+  </div>
+  {/if}
   </section>
   {/if}
 </div>
