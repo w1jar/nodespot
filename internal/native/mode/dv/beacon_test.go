@@ -298,3 +298,75 @@ func TestBeaconEchoRoomsSetting(t *testing.T) {
 		t.Errorf("parsed %v", l)
 	}
 }
+
+// The Beacon "ID for app callers" and "Show calls on" settings are advanced selects with the old behavior as the
+// default, saved as they are, refused when unknown, and read by AppCallerZero and ShowOnRoomNumber.
+func TestBeaconAirSettings(t *testing.T) {
+	d, _ := lookupDef(mode.Beacon)
+	for _, c := range []struct {
+		key, def, other string
+		labels          map[string]string
+	}{
+		{KeyAppCaller, AppIDStation, AppIDZero, map[string]string{AppIDStation: "My station ID", AppIDZero: "0 (none)"}},
+		{KeyShowTG, ShowOnTG9, ShowOnRoom, map[string]string{ShowOnTG9: "TG 9", ShowOnRoom: "The room number"}},
+	} {
+		f, ok := d.field(c.key)
+		if !ok || f.Kind != mode.FieldSelect || !f.Advanced || f.Default != c.def || len(f.Options) != 2 || f.Options[1] != c.other {
+			t.Fatalf("%s field: %+v", c.key, f)
+		}
+		for o, l := range c.labels {
+			if f.OptionLabels[o] != l {
+				t.Errorf("%s label of %q = %q, want %q", c.key, o, f.OptionLabels[o], l)
+			}
+		}
+		s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net", c.key: c.other}}
+		if err := d.spec().CheckEnv(mode.Env{Callsign: "K1ABC"}, s); err != nil {
+			t.Errorf("%s=%s refused: %v", c.key, c.other, err)
+		}
+		s.Values[c.key] = "bogus"
+		if d.spec().CheckEnv(mode.Env{Callsign: "K1ABC"}, s) == nil {
+			t.Errorf("%s=bogus accepted", c.key)
+		}
+	}
+	if AppCallerZero(mode.Settings{}) || !AppCallerZero(mode.Settings{Values: map[string]string{KeyAppCaller: AppIDZero}}) ||
+		AppCallerZero(mode.Settings{Values: map[string]string{KeyAppCaller: AppIDStation}}) {
+		t.Error("AppCallerZero")
+	}
+	if ShowOnRoomNumber(mode.Settings{}) || !ShowOnRoomNumber(mode.Settings{Values: map[string]string{KeyShowTG: ShowOnRoom}}) ||
+		ShowOnRoomNumber(mode.Settings{Values: map[string]string{KeyShowTG: ShowOnTG9}}) {
+		t.Error("ShowOnRoomNumber")
+	}
+}
+
+// Talkback with "Show calls on: the room number": the radio keys up on the room the mode is tuned to (the number
+// it now shows calls on): nothing retunes and the call reaches the network, which sends it on the talk talkgroup
+// (TG 9; see homebrew TestBeaconRoomKeyUpThenTalkOnTG9).
+func TestBeaconRFOnTunedRoomDoesNotRetune(t *testing.T) {
+	m, n, _ := startFrames(t, mode.Beacon, mode.Target{ID: "38306"}, network.CodecAMBE)
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 38306, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 38306 {
+		t.Errorf("StartTX %+v", h)
+	}
+	quiet(t, n.tunes, "tune")
+	if got := targetID(m); got != "38306" {
+		t.Errorf("target %q", got)
+	}
+}
+
+// The node's own Beacon settings never reach the network client as options.
+func TestBeaconNodeSettingsAreNotNetworkOptions(t *testing.T) {
+	d, _ := lookupDef(mode.Beacon)
+	s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net",
+		KeyEchoRooms: "38001", KeyAppCaller: "zero", KeyShowTG: "room"}}
+	cfg, _, err := d.netConfig(mode.Env{Callsign: "K1ABC"}, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{KeyEchoRooms, KeyAppCaller, KeyShowTG} {
+		if _, ok := cfg.Options[k]; ok {
+			t.Errorf("%s was passed to the network client", k)
+		}
+	}
+}

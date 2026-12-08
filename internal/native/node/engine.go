@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -1034,6 +1035,9 @@ func (e *Engine) applyModemTimers(c *Config) {
 		mc := c.Station.Radio.MMDVM.Resolved()
 		t.SetAirTiming(time.Duration(mc.CallGapMs)*time.Millisecond, time.Duration(mc.RadioDelayMs)*time.Millisecond)
 	}
+	if t, ok := e.o.RF.(interface{ SetBeaconAir(rf.BeaconAir) }); ok {
+		t.SetBeaconAir(beaconAir(c))
+	}
 	if t, ok := e.o.RF.(interface{ SetOutLevel(float64) }); ok {
 		t.SetOutLevel(c.Station.Radio.MMDVM.Resolved().OutLevelDb)
 	}
@@ -1068,4 +1072,17 @@ func (e *Engine) rfOnlyEvent(ev mode.Event) {
 		e.heard.end(ev.Mode, ev.At)
 	}
 	e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev})
+}
+
+// beaconAir is how Beacon's calls are shown to the radio under c: the Beacon
+// settings "ID for app callers" and "Show calls on", and the DMR ID the mode
+// logs in with (its own setting, else the station's), which QSO One puts on
+// its app users' calls.
+func beaconAir(c *Config) rf.BeaconAir {
+	s := c.Modes[mode.Beacon]
+	a := rf.BeaconAir{OwnID: c.Station.DMRID, ZeroAppID: dv.AppCallerZero(s), ShowRoom: dv.ShowOnRoomNumber(s)}
+	if n, err := strconv.ParseUint(strings.TrimSpace(s.Get(dv.KeyDMRID, "")), 10, 32); err == nil && n != 0 {
+		a.OwnID = uint32(n)
+	}
+	return a
 }

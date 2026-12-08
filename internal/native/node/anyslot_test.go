@@ -6,6 +6,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 func timeslots(name, v string) func(*Config) {
@@ -79,5 +80,35 @@ func TestBothSlotsModeKeepsSlotViews(t *testing.T) {
 	}
 	if e.radioLast.Load() != nil {
 		t.Error("a both-slots mode follows the radio's slot")
+	}
+}
+
+// The Beacon "ID for app callers" and "Show calls on" settings, and the DMR ID
+// the Beacon mode logs in with (its own, else the station's), reach the RF
+// endpoint when the settings are applied.
+func TestBeaconAirReachesTheEndpoint(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	for _, c := range []struct {
+		name string
+		vals map[string]string
+		st   uint32
+		want rf.BeaconAir
+	}{
+		{"defaults", nil, 3100001, rf.BeaconAir{OwnID: 3100001}},
+		{"both on, mode ID", map[string]string{"app_caller_id": "zero", "show_tg": "room", "dmr_id": "3100002"}, 3100001,
+			rf.BeaconAir{OwnID: 3100002, ZeroAppID: true, ShowRoom: true}},
+		{"zero, station ID", map[string]string{"app_caller_id": "zero"}, 3100001, rf.BeaconAir{OwnID: 3100001, ZeroAppID: true}},
+		{"explicit defaults", map[string]string{"app_caller_id": "station", "show_tg": "9"}, 0, rf.BeaconAir{}},
+	} {
+		cfg := e.Config()
+		cfg.Station.DMRID = c.st
+		cfg.Modes[mode.Beacon] = mode.Settings{Values: c.vals}
+		e.applyModemTimers(cfg)
+		r.mu.Lock()
+		got := r.air
+		r.mu.Unlock()
+		if got != c.want {
+			t.Errorf("%s: got %+v, want %+v", c.name, got, c.want)
+		}
 	}
 }

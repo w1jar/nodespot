@@ -36,12 +36,14 @@ const (
 	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
 	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
 	KeyESSID     = "essid"
-	KeyRepeater  = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
-	KeyAddress   = "address"     // host or host:port of the master
-	KeyPort      = "port"        // Beacon: the server port (the address is the host only)
-	KeyTalkTG    = "talk_tg"     // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
-	KeyEchoRooms = "echo_rooms"  // Beacon: room numbers that are echo rooms (ParseEchoRooms)
-	KeyOptions   = "options"     // extra network options, "key=value, key=value"
+	KeyRepeater  = "repeater_id"   // the saved login ID of older configs (see TakeLegacyESSID)
+	KeyAddress   = "address"       // host or host:port of the master
+	KeyPort      = "port"          // Beacon: the server port (the address is the host only)
+	KeyTalkTG    = "talk_tg"       // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
+	KeyEchoRooms = "echo_rooms"    // Beacon: room numbers that are echo rooms (ParseEchoRooms)
+	KeyAppCaller = "app_caller_id" // Beacon: "ID for app callers", AppIDStation or AppIDZero
+	KeyShowTG    = "show_tg"       // Beacon: "Show calls on", ShowOnTG9 or ShowOnRoom
+	KeyOptions   = "options"       // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
 	KeyConnection = "connection"
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
@@ -212,6 +214,12 @@ var defs = []def{
 			{Key: KeyTalkTG, Label: "Talk on", Kind: mode.FieldSelect, Advanced: true, Options: []string{TalkOnTG9, TalkOnRoom}, Default: TalkOnTG9,
 				OptionLabels: map[string]string{TalkOnTG9: "TG 9", TalkOnRoom: "The room number"},
 				Help:         "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number."},
+			{Key: KeyAppCaller, Label: "ID for app callers", Kind: mode.FieldSelect, Advanced: true, Options: []string{AppIDStation, AppIDZero}, Default: AppIDStation,
+				OptionLabels: map[string]string{AppIDStation: "My station ID", AppIDZero: "0 (none)"},
+				Help:         "The source ID your radio shows for QSO One app users, whom the server sends under your own DMR ID (they have none). My station ID shows your own ID; 0 (none) shows 0, or a blank on some radios, so test it on your radio. Your own echo in an echo room keeps your ID."},
+			{Key: KeyShowTG, Label: "Show calls on", Kind: mode.FieldSelect, Advanced: true, Options: []string{ShowOnTG9, ShowOnRoom}, Default: ShowOnTG9,
+				OptionLabels: map[string]string{ShowOnTG9: "TG 9", ShowOnRoom: "The room number"},
+				Help:         "The talkgroup your radio shows for the room's calls. QSO One delivers them on TG 9. With the room number they show on the room you are tuned to (such as 38306), so the radio's RX group list must hold the rooms you use, or allow all talkgroups, since most radios only unmute for talkgroups in the list."},
 			advanced(KeyEchoRooms, "Echo rooms", mode.FieldText, "",
 				"Room numbers that play your own call back, separated by commas or spaces (such as 38001, the Echo room). QSO One sends its app users' calls under your DMR ID too, so a call under your ID is taken as your echo only in an echo room: one listed here, or one whose name contains Echo or Parrot. Anywhere else such a call is leveled like any other station's."),
 		},
@@ -325,6 +333,28 @@ const (
 	TalkOnTG9  = "9"    // TG 9 (the default)
 	TalkOnRoom = "room" // the room's own number
 )
+
+// The choices of the Beacon "ID for app callers" setting: the source ID the radio gets on a call the server sends under the node's own DMR ID.
+const (
+	AppIDStation = "station" // My station ID (the default)
+	AppIDZero    = "zero"    // 0 (none)
+)
+
+// The choices of the Beacon "Show calls on" setting: the talkgroup the radio shows for a call to TG 9.
+const (
+	ShowOnTG9  = "9"    // TG 9 (the default)
+	ShowOnRoom = "room" // the tuned room's number
+)
+
+// AppCallerZero reports whether the Beacon settings s send app callers' calls to the radio with source ID 0.
+func AppCallerZero(s mode.Settings) bool {
+	return strings.EqualFold(strings.TrimSpace(s.Get(KeyAppCaller, "")), AppIDZero)
+}
+
+// ShowOnRoomNumber reports whether the Beacon settings s show a call to TG 9 on the tuned room's number.
+func ShowOnRoomNumber(s mode.Settings) bool {
+	return strings.EqualFold(strings.TrimSpace(s.Get(KeyShowTG, "")), ShowOnRoom)
+}
 
 // BeaconServerNeed and BeaconKeyNeed say where a Beacon (QSO One) user finds the settings that have no default.
 const (
@@ -692,8 +722,8 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyEchoRooms:
-			continue // the node's own setting, not a network option
+		case KeyEchoRooms, KeyAppCaller, KeyShowTG:
+			continue // the node's own settings, not network options
 		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
 			continue
 		}

@@ -78,7 +78,10 @@ type tapRF struct {
 	b4    byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
 	hi    byte    // or-ed into byte 1 of every frame sent (its high nibble is the gain index's upper bits)
 	tg    uint32
+	air   rf.BeaconAir // the Beacon air settings last set (SetBeaconAir)
 }
+
+func (r *tapRF) SetBeaconAir(a rf.BeaconAir) { r.mu.Lock(); r.air = a; r.mu.Unlock() }
 
 func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
 

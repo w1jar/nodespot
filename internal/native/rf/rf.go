@@ -305,6 +305,8 @@ type Endpoint struct {
 	radioCall string
 	// echoRoom says whether a Beacon call is in an echo room (SetEchoRoom).
 	echoRoom func(mode.FrameMode, network.CallHeader) bool
+	// beaconAir is how a Beacon call's header is shown to the radio (SetBeaconAir).
+	beaconAir BeaconAir
 	// levelFollow levels the other tapped network calls (see SetLevelFollow).
 	levelFollow *LevelFollow
 	// air reports when the network calls are on the air (see SetAirHandler).
@@ -1048,6 +1050,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 	s.txCall = e.ids
 	h := s.netHdr
 	h.Call, h.Slot = s.txCall, s.n
+	h = e.airHeader(s.m, s.netHdr, h)
 	if err := e.r.StartTX(h); err != nil {
 		s.st.Errors++
 		e.log.Warn("rf: the radio refused the network call", "slot", s.n, "err", err)
