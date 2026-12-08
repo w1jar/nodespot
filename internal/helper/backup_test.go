@@ -540,3 +540,25 @@ func TestBackupRestoreMMDVMTransmitOff(t *testing.T) {
 		t.Errorf("restored mmdvm %+v", m)
 	}
 }
+
+// The QSO One hotspot key is in no backup, not even one made with the passwords included.
+func TestBackupNeverHoldsBeaconKey(t *testing.T) {
+	const key = "QB1-XXXX-XXXX"
+	nodeJSON := `{"version":1,"station":{"callsign":"K1ABC"},"modes":{` +
+		`"allstar":{"values":{"node":"1999","password":"example-pass-iax"}},` +
+		`"beacon":{"values":{"dmr_id":"3100001","address":"beacon.example.net","password":"` + key + `"}}}}` + "\n"
+	for _, secrets := range []bool{false, true} {
+		n := newBkNode(t, nodeJSON)
+		_, files := n.create(BackupRequest{Secrets: secrets})
+		nj := string(files[backup.PathNodeConfig])
+		if strings.Contains(nj, key) || strings.Contains(nj, "XXXX-XXXX") {
+			t.Errorf("secrets=%v: the hotspot key is in the backup:\n%s", secrets, nj)
+		}
+		if !strings.Contains(nj, "beacon.example.net") || !strings.Contains(nj, "3100001") {
+			t.Errorf("secrets=%v: the QSO One settings were lost:\n%s", secrets, nj)
+		}
+		if got := strings.Contains(nj, "example-pass-iax"); got != secrets {
+			t.Errorf("secrets=%v: other passwords present=%v", secrets, got)
+		}
+	}
+}

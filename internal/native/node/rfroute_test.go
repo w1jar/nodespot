@@ -34,6 +34,21 @@ func (r *slotRF) Link(slot int, m mode.FrameMode) error {
 func (r *slotRF) at(slot int) mode.FrameMode {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	m := r.on[slot]
+	if a, ok := m.(interface {
+		AnyOf() (mode.FrameMode, bool)
+	}); ok {
+		if in, ok := a.AnyOf(); ok {
+			return in // a mode on one slot hears both (rf.ShareAny)
+		}
+	}
+	return m
+}
+
+// rawAt is the view linked to slot, as linked (at unwraps a ShareAny view).
+func (r *slotRF) rawAt(slot int) mode.FrameMode {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	return r.on[slot]
 }
 
@@ -60,7 +75,7 @@ func slotEngine(t *testing.T, slots []int, mc *MMDVMConfig, envs map[string]mode
 			if envs != nil {
 				envs[n] = env
 			}
-			if n == mode.BM || n == mode.TGIF || n == mode.YSF || n == mode.NXDN {
+			if n == mode.BM || n == mode.TGIF || n == mode.Beacon || n == mode.YSF || n == mode.NXDN {
 				return &frameFake{Fake: f, ch: make(chan mode.FrameEvent, 4)}, nil
 			}
 			return f, nil

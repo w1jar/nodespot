@@ -21,7 +21,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Live dashboard** for the node: the active mode, its target, who is talking right now and for how long, and the last heard list, updated about once a second.
 - **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Tune…** opens the tuner (every mode, search with a dial pad, Always on, Favorites, Recent, All, and a ⋯ menu per row). Last heard follows.
-- **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
+- **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
@@ -187,7 +187,7 @@ If firewalld is running, the package and the installer open the configured port 
 
 nodespot has its own built-in digital voice support, so a node can talk on digital networks. Supported modes:
 
-- **BrandMeister** and **TGIF** (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
+- **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
 - **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups. P25 and NXDN are tested against recorded traffic but not yet on air.
 - **Echo test**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 

@@ -722,10 +722,14 @@ func (e *Engine) Reload(ctx context.Context) error {
 	}
 	oldRadio := e.cfg.Station.Radio
 	e.cfg = c.Clone()
+	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
 	e.publishDial(c)
 	e.applyModemTimers(c)
+	if e.hatLvl != nil {
+		e.hatLvl.setEchoRooms(c.Modes[mode.Beacon])
+	}
 	if same {
 		return nil
 	}
@@ -741,7 +745,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 		want, t = a.Mode, a.Target
 	}
 	want1 := ""
-	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) {
+	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) && a.Mode != mode.Beacon { // Beacon is TS2 only
 		want1 = a.Mode
 	}
 	if want1 != cur1 && want1 == "" {

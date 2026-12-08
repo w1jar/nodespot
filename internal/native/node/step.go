@@ -714,7 +714,7 @@ func (e *Engine) publishOn(k EventKind, on bool, now time.Time) {
 }
 
 func (e *Engine) logf(now time.Time, format string, args ...any) {
-	ev := Event{Kind: EventLog, At: now, Text: sprintf(format, args...)}
+	ev := Event{Kind: EventLog, At: now, Text: e.scrub(sprintf(format, args...))}
 	e.log.Warn(ev.Text)
 	e.hub.publish(ev)
 }

@@ -2,9 +2,11 @@ package rf
 
 import (
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -74,6 +76,65 @@ func (e *Endpoint) SetNetTap(f func(NetTapEvent)) {
 	e.mu.Unlock()
 }
 
+// SetEchoRoom sets f, which says whether the Beacon (QSO One) mode m is tuned
+// to an echo room for the call h: a room whose favorite name or a setting
+// makes it one (the target's own name is checked here). QSO One sends its app
+// users' calls under the radio's own DMR ID too, so on Beacon such a call is
+// the radio heard back only in an echo room. f runs with the endpoint's lock
+// held: it must return at once and never call the endpoint. With no f (nil),
+// only a target named like an echo room is one.
+func (e *Endpoint) SetEchoRoom(f func(m mode.FrameMode, h network.CallHeader) bool) {
+	e.mu.Lock()
+	e.echoRoom = f
+	e.mu.Unlock()
+}
+
+// BeaconAir is how the header of a Beacon (QSO One) call is shown to the radio
+// (SetBeaconAir). Only the header the radio gets changes: the loop guard, the
+// leveler, the tap and the last-heard list keep the call as the network sent it.
+type BeaconAir struct {
+	// OwnID is the node's own DMR ID on the network (0: unknown, only the
+	// radio's last RF source ID is taken as the node's own).
+	OwnID uint32
+	// ZeroAppID sends a call under the own ID that is not an echo (QSO One
+	// sends its app users' calls so) to the radio with source ID 0.
+	ZeroAppID bool
+	// ShowRoom shows a group call to TG 9 (ctl.BeaconTalkTG) on the number of
+	// the room the mode is tuned to; with no room it stays TG 9.
+	ShowRoom bool
+}
+
+// SetBeaconAir sets how a Beacon call's header is shown to the radio. It
+// applies from the next call.
+func (e *Endpoint) SetBeaconAir(a BeaconAir) {
+	e.mu.Lock()
+	e.beaconAir = a
+	e.mu.Unlock()
+}
+
+// airHeader is the header h to put on the air for the network call orig on
+// mode m: h as it is, but a Beacon call may show source ID 0 (an app user, not
+// an echo) and the tuned room instead of TG 9 (see BeaconAir). The echo
+// decision is made on orig, the call as the network sent it.
+func (e *Endpoint) airHeader(m mode.FrameMode, orig, h network.CallHeader) network.CallHeader {
+	a := e.beaconAir
+	if mode.BaseOf(m.Name()) != mode.Beacon || !a.ZeroAppID && !a.ShowRoom {
+		return h
+	}
+	if a.ZeroAppID && h.SrcID != 0 && (h.SrcID == a.OwnID || h.SrcID == e.radioSrc) &&
+		!(IsParrotTarget(m.Name(), m.Status().Target) || e.echoRoom != nil && e.echoRoom(m, orig)) {
+		h.SrcID = 0
+	}
+	if a.ShowRoom && !h.Private && h.TG == ctl.BeaconTalkTG {
+		if t := m.Status().Target; t != nil {
+			if id, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil && id != 0 {
+				h.TG = uint32(id)
+			}
+		}
+	}
+	return h
+}
+
 // StationCall is the key of a callsign for the leveler: trimmed, upper case,
 // without a portable or SSID part ("/P", "-7"), "" when nothing is left.
 func StationCall(call string) string {
@@ -95,7 +156,15 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 	if _, repacked := m.(*Reflector); repacked {
 		return false // SrcID is a DMR ID here, and the NXDN ID is not the radio's
 	}
-	return h.SrcID != 0 && h.SrcID == e.radioSrc
+	if h.SrcID == 0 || h.SrcID != e.radioSrc {
+		return false
+	}
+	if mode.BaseOf(m.Name()) == mode.Beacon {
+		// QSO One puts the radio's own ID on its app users' calls too: an echo
+		// only in an echo room.
+		return IsParrotTarget(m.Name(), m.Status().Target) || e.echoRoom != nil && e.echoRoom(m, h)
+	}
+	return true
 }
 
 // stationHdr is the header h of a call on m as the leveler names its talker:
@@ -122,7 +191,7 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 		return false
 	}
 	switch mode.BaseOf(m.Name()) {
-	case mode.BM, mode.DMR, mode.TGIF:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon:
 		if h.TG == EchoTG {
 			return false
 		}

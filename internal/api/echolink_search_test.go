@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/api"
@@ -79,5 +80,33 @@ func TestHiddenModes(t *testing.T) {
 	}
 	if c := e.do("admin", "PUT", "/api/settings/hidden-modes", map[string]any{"hiddenModes": []string{}}, &s); c != 200 || len(s.HiddenModes) != 0 {
 		t.Fatalf("show all: %d %+v", c, s)
+	}
+}
+
+func TestModeOrder(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var s api.SettingsJSON
+	if c := e.do("admin", "GET", "/api/settings", nil, &s); c != 200 || s.ModeOrder == nil || len(s.ModeOrder) != 0 {
+		t.Fatalf("fresh install has no order: %d %+v", c, s)
+	}
+	// The order is kept as given; names are lower-cased and the first mention wins.
+	body := map[string]any{"modeOrder": []string{"NXDN", "m17", "nxdn", "bm"}}
+	if c := e.do("admin", "PUT", "/api/settings/mode-order", body, &s); c != 200 || strings.Join(s.ModeOrder, ",") != "nxdn,m17,bm" {
+		t.Fatalf("put: %d %+v", c, s)
+	}
+	s = api.SettingsJSON{}
+	if e.do("admin", "GET", "/api/settings", nil, &s); strings.Join(s.ModeOrder, ",") != "nxdn,m17,bm" {
+		t.Fatalf("persisted: %+v", s)
+	}
+	expectErr(t, e, "admin", "PUT", "/api/settings/mode-order", map[string]any{}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": []string{"Bad Name!"}}, 400, "bad_request")
+	many := make([]string, 65)
+	for i := range many {
+		many[i] = "m" + string(rune('a'+i%26)) + string(rune('a'+i/26))
+	}
+	expectErr(t, e, "admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": many}, 400, "bad_request")
+	if c := e.do("admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": []string{}}, &s); c != 200 || len(s.ModeOrder) != 0 {
+		t.Fatalf("reset: %d %+v", c, s)
 	}
 }

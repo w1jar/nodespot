@@ -23,7 +23,7 @@ func TestDialPlanDefaults(t *testing.T) {
 	if !p.IsZero() || !p.SwitchOn() || p.Unlink() != 4000 {
 		t.Fatalf("zero plan: %+v", p)
 	}
-	want := map[string]uint32{BM: 9001, TGIF: 9002, YSF: 9004, NXDN: 9005, P25: 9006, M17: 9007, AllStar: 9008, EchoLink: 9009, EchoTest: 9010}
+	want := map[string]uint32{BM: 9001, TGIF: 9002, YSF: 9004, NXDN: 9005, P25: 9006, M17: 9007, AllStar: 9008, EchoLink: 9009, Beacon: 9010, EchoTest: 9999}
 	for n, c := range want {
 		if got := p.Code(n); got != c {
 			t.Errorf("%s code %d, want %d", n, got, c)
@@ -216,5 +216,38 @@ func TestDialPlanTalkTG(t *testing.T) {
 	}
 	if m := fieldErrs(DialPlan{UnlinkTG: 7, TalkTG: u32p(0)}); len(m) != 0 {
 		t.Errorf("unlink 7 with talk-through off: %v", m)
+	}
+}
+
+// The Parrot's code is 9999. A private call to 9990 (BrandMeister's echo test)
+// is no mode code.
+// A plan saved when the Parrot's code was 9010 (now Beacon's) loads as the
+// default.
+func TestParrotCode9999AndOldPlan(t *testing.T) {
+	var p DialPlan
+	if errs := p.Validate(); len(errs) != 0 {
+		t.Fatalf("defaults: %v", errs)
+	}
+	if n, ok := p.ModeOfCode(9999); !ok || n != EchoTest {
+		t.Errorf("9999 -> %q %v", n, ok)
+	}
+	if n, ok := p.ModeOfCode(9990); ok {
+		t.Errorf("9990 -> %q", n)
+	}
+	if n, ok := p.ModeOfCode(9010); !ok || n != Beacon {
+		t.Errorf("9010 -> %q %v", n, ok)
+	}
+	if c := p.NextConnectionCode(); c != 9011 {
+		t.Errorf("next connection code %d", c)
+	}
+	var old DialPlan
+	if err := json.Unmarshal([]byte(`{"codes":{"echotest":9010,"ysf":9100}}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.Code(EchoTest) != 9999 || old.Code(YSF) != 9100 {
+		t.Errorf("old plan codes: %v", old.Codes)
+	}
+	if errs := old.Validate(); len(errs) != 0 {
+		t.Errorf("old plan: %v", errs)
 	}
 }

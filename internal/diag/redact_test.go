@@ -135,3 +135,32 @@ func TestReportRender(t *testing.T) {
 		}
 	}
 }
+
+// A QSO One hotspot key is removed wherever it turns up, with no key name in front of it.
+func TestRedactBeaconKey(t *testing.T) {
+	const line = "homebrew: login to beacon.example.net with QB1-XXXX-XXXX failed"
+	if got := Redact(line, Options{}); strings.Contains(got, "XXXX") {
+		t.Errorf("report: %q", got)
+	}
+	got, c := RedactSecretsText(line)
+	if strings.Contains(got, "XXXX") || c.Secrets == 0 {
+		t.Errorf("bundle: %q %+v", got, c)
+	}
+}
+
+// The saved key itself is removed by its exact value, with or without the QB1- shape: the prefix is not relied on.
+func TestRedactBeaconKeyByValue(t *testing.T) {
+	const key = "zz-9f3k-not-a-beacon-prefix"
+	line := "homebrew: login to beacon.example.net with " + key + " failed"
+	if got := Redact(line, Options{Secrets: []string{key}}); strings.Contains(got, key) {
+		t.Errorf("report: %q", got)
+	}
+	got, n := ReplaceLiterals(line, []string{key})
+	if strings.Contains(got, key) || n == 0 {
+		t.Errorf("bundle literals: %q %d", got, n)
+	}
+	o := BundleOptions{Secrets: []string{key}}
+	if got, _ := RedactBundleText(line, KindText, o); strings.Contains(got, key) {
+		t.Errorf("bundle text: %q", got)
+	}
+}

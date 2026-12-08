@@ -61,6 +61,9 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 	if name == mode.BM && mode.BMConnection(env, c.Modes[name]) != mode.ConnHomebrew {
 		return false // Rewind carries one talkgroup on one slot
 	}
+	if name == mode.Beacon {
+		return false // Beacon is timeslot 2 only
+	}
 	if e.o.RF == nil || !IsDMRNet(name) || !e.dmrHat() || len(e.o.RF.Slots()) != 2 {
 		return false
 	}
@@ -69,7 +72,9 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 
 // IsDMRNet reports whether a mode is a DMR network (one that carries a
 // DMR radio's AMBE frames as they are).
-func IsDMRNet(d string) bool { return d == mode.BM || d == mode.TGIF || mode.IsDMRPlus(d) }
+func IsDMRNet(d string) bool {
+	return d == mode.BM || d == mode.TGIF || d == mode.Beacon || mode.IsDMRPlus(d)
+}
 
 // RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat with the plain
 // codec: the radio's DMR frames are recorded and played back as they came,
@@ -266,11 +271,16 @@ func (e *Engine) syncRF(in *instance) {
 	// (default 2; the only slot of a simplex modem) and the rest stay unlinked.
 	have := fm != nil || bridge || parrot // a mode is linked to the radio
 	e.airLinked.Store(e.airRF && have)    // "Now calling" follows the hat's air
-	both := (parrot || fm != nil && !bridge && in != nil && in.env.RFBothSlots) && len(slots) == 2
+	// A mode on one slot of a duplex hat (including a DMR network limited to
+	// one slot by its Timeslots setting) hears the radio on either slot (see
+	// rf.ShareAny); Parrot and the modes on both slots handle each slot already.
+	onBoth := fm != nil && !bridge && in != nil && in.env.RFBothSlots && in.env.RFSlot == 0
+	anySlot := have && !parrot && len(slots) == 2 && !onBoth
+	both := (parrot || onBoth) && len(slots) == 2
 	refl := fm != nil && in != nil && e.reflectorRadio(in.name)
 	key := ""
 	if have {
-		key = fmt.Sprintf("%p|%t|%t|%t|%t|%d", in, both, refl, bridge, parrot, slot)
+		key = fmt.Sprintf("%p|%t|%t|%t|%t|%d|%t", in, both, refl, bridge, parrot, slot, anySlot)
 		if parrot {
 			key += "|" + echotest.CodecOf(in.settings) // a codec change builds a new Parrot
 		}
@@ -282,6 +292,7 @@ func (e *Engine) syncRF(in *instance) {
 		for _, n := range slots {
 			_ = e.o.RF.Link(n, nil)
 		}
+		e.radioLast.Store(nil)
 		e.bridgeRF.Store(nil) // the old bridge is gone; bridge() sets the new one
 		if refl {
 			fm = e.reflector(in, fm, slot)
@@ -293,6 +304,14 @@ func (e *Engine) syncRF(in *instance) {
 			fm = e.parrot(in)
 		}
 		views := map[int]mode.FrameMode{slot: fm}
+		if anySlot {
+			vs, last := rf.ShareAny(fm, slots, slot)
+			e.radioLast.Store(&last)
+			views = map[int]mode.FrameMode{}
+			for i, v := range vs {
+				views[slots[i]] = v
+			}
+		}
 		if both {
 			views = map[int]mode.FrameMode{}
 			for i, v := range rf.Share(fm, slots) {
@@ -335,8 +354,14 @@ func (e *Engine) radioSlot(in *instance) int {
 	if in == nil {
 		return mode.DefaultRadioSlot
 	}
+	if in.name == mode.Beacon {
+		return mode.DefaultRadioSlot // Beacon is timeslot 2 only, whatever an old setting says
+	}
 	if s := in.slot.Load(); s != 0 {
 		return int(s) // Split: the slot the mode is selected on
+	}
+	if in.env.RFBothSlots && (in.env.RFSlot == 1 || in.env.RFSlot == 2) {
+		return in.env.RFSlot // Timeslots: TS1 only or TS2 only
 	}
 	return mode.RadioSlot(in.settings)
 }

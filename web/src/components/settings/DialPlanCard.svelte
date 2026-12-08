@@ -42,7 +42,7 @@
   <section class="card mt-4 space-y-4 p-4" aria-label={dialPlanTitle(info)} data-testid="dialplan-card">
     <h2 class="text-base font-semibold">{dialPlanTitle(info)}</h2>
     {#if analogHelp}<p class="text-xs text-muted" data-testid="dialplan-analog-help">{analogHelp}</p>{/if}
-    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a reflector or node number links it and talks on it, and network audio comes back on that number. Only a private call to the unlink talkgroup drops the link in those modes; in BrandMeister, TGIF and DMR+ a group or private call to it does. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
+    {#if dmr}<p class="text-xs text-muted">How a DMR radio talks to this node, for every mode. A private call to a mode's code switches the node to that mode. A group call to a reflector or node number links it and talks on it, and network audio comes back on that number. Only a private call to the unlink talkgroup drops the link in those modes; in BrandMeister, TGIF, Beacon and DMR+ a group or private call to it does. The same numbers work on a sound-chip radio keyed as DTMF after a *. A scheduled change always wins.</p>{/if}
     <form class="space-y-4" onsubmit={save} novalidate>
       <fieldset class="space-y-4">
         <label class="flex cursor-pointer items-start gap-2 text-sm">
@@ -67,7 +67,7 @@
           <label class="label" for="dp-unlink">Unlink talkgroup</label>
           <input id="dp-unlink" class="input tabular-nums sm:max-w-40" bind:value={f.unlinkTg} placeholder={String(DEFAULT_UNLINK)} inputmode="numeric" autocomplete="off"
             aria-invalid={errs.unlinkTg ? 'true' : undefined} aria-describedby={errs.unlinkTg ? 'dp-unlink-err' : undefined} />
-          <p class="mt-1 text-xs text-muted">One for every mode. A private call to it drops the link (in BrandMeister, TGIF and DMR+ a group call does too).</p>
+          <p class="mt-1 text-xs text-muted">One for every mode. A private call to it drops the link (in BrandMeister, TGIF, Beacon and DMR+ a group call does too).</p>
           {#if errs.unlinkTg}<p id="dp-unlink-err" class="mt-1 text-xs text-danger" role="alert">{errs.unlinkTg}</p>{/if}
         </div>
 

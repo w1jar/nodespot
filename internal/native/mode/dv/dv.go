@@ -434,6 +434,11 @@ func (m *Mode) tgName(tg string) string {
 // linked on either slot.
 func (m *Mode) describe(t mode.Target) string {
 	d := describe(t)
+	if m.d.name == mode.Beacon && !t.Private {
+		if _, err := strconv.Atoi(t.ID); err == nil {
+			d = "Room " + t.ID // the room that was picked, not the talk talkgroup the voice goes to
+		}
+	}
 	if n := m.tgName(t.ID); n != "" {
 		d += " " + n
 	}
@@ -1076,7 +1081,7 @@ func (m *Mode) loginHint() string {
 	switch m.Name() {
 	case mode.BM:
 		return " (is another device logged in with the same DMR ID? BrandMeister keeps the first login)"
-	case mode.TGIF:
+	case mode.TGIF, mode.Beacon:
 		return " (is another device logged in with the same DMR ID? the master keeps the first login)"
 	}
 	return ""
@@ -1270,9 +1275,14 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	if h.Private && h.TG != unlinkTG {
 		return false, nil // a private call retunes nothing; only the unlink is the node's
 	}
+	if m.d.name == mode.Beacon && h.TG == ctl.BeaconTalkTG && !h.Private {
+		return false, nil // TG 9 is where a Beacon node talks: the room stays as it is
+	}
 	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
 	m.mu.Lock()
-	if m.n == nil || m.pending || !m.loggedIn || m.rx[m.rxKey(h.Slot)].on {
+	// A Beacon room is busy with someone else's speech nearly all the time, so a radio's key-up on another
+	// room's number dials it even while a call is received (the local call wins; Connect cuts the received one).
+	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon) {
 		m.mu.Unlock()
 		return false, nil
 	}
@@ -1420,7 +1430,7 @@ func (m *Mode) EndFrames() error {
 // with a spoken "not linked"). DMR+ on another master and BrandMeister over
 // Rewind send nothing.
 func (m *Mode) unlinksIdle() bool {
-	return m.d.name == mode.TGIF || (m.dynamic && !m.hasBMKey())
+	return m.d.name == mode.TGIF || m.d.name == mode.Beacon || (m.dynamic && !m.hasBMKey())
 }
 
 // hasBMKey reports whether the BrandMeister mode has an API key (only its
@@ -1581,3 +1591,10 @@ func (m *Mode) settleDrop(s int) {
 	case <-time.After(unlinkWait):
 	}
 }
+
+// LoopGuardExempt is true for Beacon. A QSO One echo room plays the radio's
+// own call back under the radio's own DMR ID, which the RF endpoint's loop
+// guard would otherwise drop as its own transmission coming back. No QSO One
+// room relays a station's own call in any other way, so there is no loop to
+// guard against.
+func (m *Mode) LoopGuardExempt() bool { return m.d.name == mode.Beacon }

@@ -23,6 +23,11 @@ type shared struct {
 	done  chan struct{}
 	calls map[uint64]*slotView
 	tx    *slotView
+
+	// any is the mode's one slot when the radio's calls on either slot go to
+	// it (ShareAny), 0 for a network that runs on both slots (Share). last
+	// is the slot the radio last transmitted on, where network calls go.
+	any, last int
 }
 
 // slotView is one slot's side of a shared network.
@@ -48,6 +53,30 @@ func Share(m mode.FrameMode, slots []int) []mode.FrameMode {
 		out[i] = v
 	}
 	return out
+}
+
+// ShareAny links m, a mode that runs on the one slot modeSlot, so that the
+// radio's calls on either slot of a duplex hat reach it as calls on modeSlot
+// (the header's Slot is rewritten; whatever the mode does with the slot, it
+// does as for its own). The mode carries one call at a time: while an RF call
+// from one slot is up, or a network call is being delivered to the other, an
+// RF call from the other slot is refused with ErrSlotBusy (the endpoint logs
+// it and drops the call). Network calls go to the slot the radio last
+// transmitted on (modeSlot until it has), so a radio on the other slot hears
+// the answers. last reports that slot.
+func ShareAny(m mode.FrameMode, slots []int, modeSlot int) (views []mode.FrameMode, last func() int) {
+	s := &shared{m: m, calls: map[uint64]*slotView{}, any: modeSlot, last: modeSlot}
+	views = make([]mode.FrameMode, len(slots))
+	for i, n := range slots {
+		v := &slotView{FrameMode: m, s: s, slot: n, out: make(chan mode.FrameEvent, 512)}
+		s.views = append(s.views, v)
+		views[i] = v
+	}
+	return views, func() int {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return s.last
+	}
 }
 
 func (v *slotView) RecvFrames() <-chan mode.FrameEvent { return v.out }
@@ -110,7 +139,11 @@ func (s *shared) demux(stop, done chan struct{}) {
 			var v *slotView
 			switch ev.Kind {
 			case mode.FrameHeader:
-				v = s.view(ev.Header.Slot)
+				if s.any != 0 {
+					v = s.view(s.last)
+				} else {
+					v = s.view(ev.Header.Slot)
+				}
 				s.calls[ev.Call] = v
 			case mode.FrameVoice:
 				v = s.calls[ev.Call]
@@ -139,9 +172,22 @@ func (v *slotView) SendHeader(h network.CallHeader) error {
 		s.mu.Unlock()
 		return ErrSlotBusy
 	}
+	if s.any != 0 {
+		// One mode, one call at a time: a network call being delivered to the
+		// other slot's view is busy too.
+		for _, o := range s.calls {
+			if o != v {
+				s.mu.Unlock()
+				return ErrSlotBusy
+			}
+		}
+		s.last = v.slot
+		h.Slot = s.any
+	} else {
+		h.Slot = v.slot
+	}
 	s.tx = v
 	s.mu.Unlock()
-	h.Slot = v.slot
 	err := s.m.SendHeader(h)
 	if err != nil {
 		s.mu.Lock()
@@ -177,3 +223,7 @@ func (v *slotView) EndFrames() error {
 	}
 	return s.m.EndFrames()
 }
+
+// AnyOf is the mode behind a view made by ShareAny; ok is false for a view of
+// Share (a network on both slots).
+func (v *slotView) AnyOf() (mode.FrameMode, bool) { return v.FrameMode, v.s.any != 0 }

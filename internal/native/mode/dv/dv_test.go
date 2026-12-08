@@ -99,13 +99,14 @@ func (fakeAMBE) Decode(_ context.Context, f [vocoder.AMBEBytes]byte) ([vocoder.P
 }
 
 var base = map[string]map[string]string{
-	mode.BM:   {KeyDMRID: "1234567", KeyPassword: "pw-secret", KeyAddress: "master.example.net:62031", "keepalive_ms": "5000"},
-	mode.TGIF: {KeyDMRID: "1234567", KeyPassword: "pw-secret"},
-	mode.DMR:  {KeyDMRID: "1234567", KeyAddress: "192.0.2.4", KeyOptions: "options=TS2=91"},
-	mode.YSF:  {},
-	mode.P25:  {},
-	mode.NXDN: {"nxdn_id": "12345"},
-	mode.M17:  {"suffix": "H"},
+	mode.BM:     {KeyDMRID: "1234567", KeyPassword: "pw-secret", KeyAddress: "master.example.net:62031", "keepalive_ms": "5000"},
+	mode.TGIF:   {KeyDMRID: "1234567", KeyPassword: "pw-secret"},
+	mode.Beacon: {KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net"},
+	mode.DMR:    {KeyDMRID: "1234567", KeyAddress: "192.0.2.4", KeyOptions: "options=TS2=91"},
+	mode.YSF:    {},
+	mode.P25:    {},
+	mode.NXDN:   {"nxdn_id": "12345"},
+	mode.M17:    {"suffix": "H"},
 }
 
 var targets = map[string]struct {
@@ -114,13 +115,14 @@ var targets = map[string]struct {
 	codec  network.Codec
 	frameN int
 }{
-	mode.BM:   {mode.Target{ID: "91"}, ctl.Target{TG: 91}, network.CodecAMBE, 7},
-	mode.TGIF: {mode.Target{ID: "777", Slot: 1}, ctl.Target{TG: 777, Slot: 1}, network.CodecAMBE, 7},
-	mode.DMR:  {mode.Target{ID: "9", Private: true}, ctl.Target{TG: 9, Private: true}, network.CodecAMBE, 7},
-	mode.YSF:  {mode.Target{ID: "Alpha"}, ctl.Target{Room: "Alpha", Name: "Alpha room", Host: "192.0.2.7", Port: 42000}, network.CodecAMBE, 7},
-	mode.P25:  {mode.Target{ID: "10200"}, ctl.Target{TG: 10200, Host: "p25.example.net", Port: 41000}, network.CodecIMBE, 11},
-	mode.NXDN: {mode.Target{ID: "65000"}, ctl.Target{TG: 65000, Host: "203.0.113.9", Port: 41400}, network.CodecAMBE, 7},
-	mode.M17:  {mode.Target{ID: "m17-xxx c"}, ctl.Target{Room: "M17-XXX C", Host: "192.0.2.17", Port: 17000}, network.CodecC2, 8},
+	mode.BM:     {mode.Target{ID: "91"}, ctl.Target{TG: 91}, network.CodecAMBE, 7},
+	mode.TGIF:   {mode.Target{ID: "777", Slot: 1}, ctl.Target{TG: 777, Slot: 1}, network.CodecAMBE, 7},
+	mode.Beacon: {mode.Target{ID: "38306"}, ctl.Target{TG: 38306}, network.CodecAMBE, 7},
+	mode.DMR:    {mode.Target{ID: "9", Private: true}, ctl.Target{TG: 9, Private: true}, network.CodecAMBE, 7},
+	mode.YSF:    {mode.Target{ID: "Alpha"}, ctl.Target{Room: "Alpha", Name: "Alpha room", Host: "192.0.2.7", Port: 42000}, network.CodecAMBE, 7},
+	mode.P25:    {mode.Target{ID: "10200"}, ctl.Target{TG: 10200, Host: "p25.example.net", Port: 41000}, network.CodecIMBE, 11},
+	mode.NXDN:   {mode.Target{ID: "65000"}, ctl.Target{TG: 65000, Host: "203.0.113.9", Port: 41400}, network.CodecAMBE, 7},
+	mode.M17:    {mode.Target{ID: "m17-xxx c"}, ctl.Target{Room: "M17-XXX C", Host: "192.0.2.17", Port: 17000}, network.CodecC2, 8},
 }
 
 var reflectors = []mode.Target{

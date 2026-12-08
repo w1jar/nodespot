@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -34,10 +35,15 @@ const (
 	KeyPassword = "password"
 	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
 	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
-	KeyESSID    = "essid"
-	KeyRepeater = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
-	KeyAddress  = "address"     // host or host:port of the master
-	KeyOptions  = "options"     // extra network options, "key=value, key=value"
+	KeyESSID     = "essid"
+	KeyRepeater  = "repeater_id"   // the saved login ID of older configs (see TakeLegacyESSID)
+	KeyAddress   = "address"       // host or host:port of the master
+	KeyPort      = "port"          // Beacon: the server port (the address is the host only)
+	KeyTalkTG    = "talk_tg"       // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
+	KeyEchoRooms = "echo_rooms"    // Beacon: room numbers that are echo rooms (ParseEchoRooms)
+	KeyAppCaller = "app_caller_id" // Beacon: "ID for app callers", AppIDStation or AppIDZero
+	KeyShowTG    = "show_tg"       // Beacon: "Show calls on", ShowOnTG9 or ShowOnRoom
+	KeyOptions   = "options"       // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
 	KeyConnection = "connection"
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
@@ -189,6 +195,37 @@ var defs = []def{
 		},
 	},
 	{
+		// Beacon (QSO One): a Homebrew DMR master of its own, signed in to like any other (the same login as TGIF).
+		// Its rooms are numbered talkgroups (38001 to 40999) on timeslot 2: tuning to a room sends a short key-up
+		// on the room's talkgroup, after which the node talks on TG 9 (ctl.BeaconTalkTG); see docs/MANUAL.md.
+		// The hotspot key is the login password: Secret, so the control API never returns it. The server address and
+		// port are per user (My hotspots on qso1.net): no built-in server.
+		ambe: true, name: mode.Beacon, title: "Beacon", ctlMode: ctl.ModeBeacon, login: true, target: targetTG,
+		label: "Room", help: "A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.",
+		fields: []mode.Field{
+			dmrIDField,
+			callsignField(false),
+			{Key: KeyPassword, Label: "Hotspot key", Kind: mode.FieldPassword, Required: true, Secret: true, NeverBackup: true,
+				Help: "Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is stored only in this node's config and never shown again."},
+			{Key: KeyAddress, Label: "Server address", Kind: mode.FieldText, Required: true,
+				Help: "The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below)."},
+			{Key: KeyPort, Label: "Server port", Kind: mode.FieldNumber, Required: true, Default: strconv.Itoa(ctl.BeaconDefaultPort),
+				Help: "The server port shown under My hotspots on qso1.net. Usually 62031."},
+			{Key: KeyTalkTG, Label: "Talk on", Kind: mode.FieldSelect, Advanced: true, Options: []string{TalkOnTG9, TalkOnRoom}, Default: TalkOnTG9,
+				OptionLabels: map[string]string{TalkOnTG9: "TG 9", TalkOnRoom: "The room number"},
+				Help:         "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number."},
+			{Key: KeyAppCaller, Label: "ID for app callers", Kind: mode.FieldSelect, Advanced: true, Options: []string{AppIDStation, AppIDZero}, Default: AppIDStation,
+				OptionLabels: map[string]string{AppIDStation: "My station ID", AppIDZero: "0 (none)"},
+				Help:         "The source ID your radio shows for QSO One app users, whom the server sends under your own DMR ID (they have none). My station ID shows your own ID; 0 (none) shows 0, or a blank on some radios, so test it on your radio. Your own echo in an echo room keeps your ID."},
+			{Key: KeyShowTG, Label: "Show calls on", Kind: mode.FieldSelect, Advanced: true, Options: []string{ShowOnTG9, ShowOnRoom}, Default: ShowOnTG9,
+				OptionLabels: map[string]string{ShowOnTG9: "TG 9", ShowOnRoom: "The room number"},
+				Help:         "The talkgroup your radio shows for the room's calls. QSO One delivers them on TG 9. With the room number they show on the room you are tuned to (such as 38306), so the radio's RX group list must hold the rooms you use, or allow all talkgroups, since most radios only unmute for talkgroups in the list."},
+			advanced(KeyEchoRooms, "Echo rooms", mode.FieldText, "",
+				"Room numbers that play your own call back, separated by commas or spaces (such as 38001, the Echo room). QSO One sends its app users' calls under your DMR ID too, so a call under your ID is taken as your echo only in an echo room: one listed here, or one whose name contains Echo or Parrot. Anywhere else such a call is leveled like any other station's."),
+		},
+		legacy: []string{KeyTimeslots, mode.KeySlot}, // Beacon is timeslot 2 only; old saved values are ignored
+	},
+	{
 		ambe: true, name: mode.DMR, title: "DMR+", ctlMode: ctl.ModeDMR, login: true, target: targetTG,
 		label: "Talkgroup", help: "A talkgroup number on the master.",
 		fields: []mode.Field{
@@ -291,6 +328,40 @@ func (d def) specAs(id, title string) mode.Spec {
 // master and has no password.
 const BMPasswordNeed = "Set the hotspot security password from BrandMeister SelfCare"
 
+// The choices of the Beacon "Talk on" setting: the talkgroup speech goes out on after the room key-up.
+const (
+	TalkOnTG9  = "9"    // TG 9 (the default)
+	TalkOnRoom = "room" // the room's own number
+)
+
+// The choices of the Beacon "ID for app callers" setting: the source ID the radio gets on a call the server sends under the node's own DMR ID.
+const (
+	AppIDStation = "station" // My station ID (the default)
+	AppIDZero    = "zero"    // 0 (none)
+)
+
+// The choices of the Beacon "Show calls on" setting: the talkgroup the radio shows for a call to TG 9.
+const (
+	ShowOnTG9  = "9"    // TG 9 (the default)
+	ShowOnRoom = "room" // the tuned room's number
+)
+
+// AppCallerZero reports whether the Beacon settings s send app callers' calls to the radio with source ID 0.
+func AppCallerZero(s mode.Settings) bool {
+	return strings.EqualFold(strings.TrimSpace(s.Get(KeyAppCaller, "")), AppIDZero)
+}
+
+// ShowOnRoomNumber reports whether the Beacon settings s show a call to TG 9 on the tuned room's number.
+func ShowOnRoomNumber(s mode.Settings) bool {
+	return strings.EqualFold(strings.TrimSpace(s.Get(KeyShowTG, "")), ShowOnRoom)
+}
+
+// BeaconServerNeed and BeaconKeyNeed say where a Beacon (QSO One) user finds the settings that have no default.
+const (
+	BeaconServerNeed = "Beacon needs the server address and port shown under My hotspots on qso1.net after you make a hotspot key."
+	BeaconKeyNeed    = "Beacon needs a hotspot key: make one under My hotspots on qso1.net."
+)
+
 // BMHatWarning is shown when the DMR mode logs in to a BrandMeister master
 // and the node has no MMDVM hat.
 const BMHatWarning = "BrandMeister limits Homebrew logins from nodes without an MMDVM hat: audio can stop after the first transmission. Use the BrandMeister mode instead."
@@ -314,6 +385,18 @@ func (d def) homebrewBM(env mode.Env, s mode.Settings) bool {
 // too: BrandMeister has no shared default password, so the generic
 // "passw0rd" would only be refused. Other masters keep the fallback.
 func (d def) needs(env mode.Env, s mode.Settings) []mode.Need {
+	if d.name == mode.Beacon {
+		var out []mode.Need
+		if s.Get(KeyAddress, "") == "" {
+			f, _ := d.field(KeyAddress)
+			out = append(out, mode.Need{Field: f, Msg: BeaconServerNeed})
+		}
+		if s.Get(KeyPassword, "") == "" {
+			f, _ := d.field(KeyPassword)
+			out = append(out, mode.Need{Field: f, Msg: BeaconKeyNeed})
+		}
+		return out
+	}
 	if s.Get(KeyPassword, "") != "" || !(d.bmMaster(env, s) || d.homebrewBM(env, s)) {
 		return nil
 	}
@@ -482,7 +565,21 @@ func (d def) validate(s mode.Settings) error {
 	if _, ok := d.field(KeyAddress); !ok {
 		// no address setting: an old default reflector is ignored
 	} else if v := s.Get(KeyAddress, ""); v != "" {
-		if _, _, err := splitAddr(v); err != nil {
+		if _, p, err := splitAddr(v); err != nil {
+			errs = append(errs, err)
+		} else if d.name == mode.Beacon && p != 0 {
+			errs = append(errs, errors.New("Beacon: enter the server address without a port; the port has its own field"))
+		}
+	}
+	if _, ok := d.field(KeyPort); ok {
+		if v := s.Get(KeyPort, ""); v != "" {
+			if n, err := strconv.Atoi(v); err != nil || n < 1 || n > 65535 {
+				errs = append(errs, fmt.Errorf("Server port %q is not valid (1 to 65535)", v))
+			}
+		}
+	}
+	if _, ok := d.field(KeyEchoRooms); ok {
+		if _, err := ParseEchoRooms(s.Get(KeyEchoRooms, "")); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -511,6 +608,20 @@ func (d def) validate(s mode.Settings) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// ParseEchoRooms parses the Beacon "Echo rooms" setting: room numbers (1 to
+// mode.DialTGMax) separated by commas or white space.
+func ParseEchoRooms(v string) ([]uint32, error) {
+	var out []uint32
+	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }) {
+		n, err := strconv.ParseUint(f, 10, 32)
+		if err != nil || n < 1 || n > mode.DialTGMax {
+			return nil, fmt.Errorf("Echo rooms: %q is not a room number (1 to %d)", f, mode.DialTGMax)
+		}
+		out = append(out, uint32(n))
+	}
+	return out, nil
 }
 
 // splitAddr parses "host" or "host:port".
@@ -594,15 +705,26 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Port = bmHomebrewPort // the same master host, on its Homebrew port
 		}
 	}
+	if _, ok := d.field(KeyPort); ok {
+		if v := s.Get(KeyPort, strconv.Itoa(ctl.BeaconDefaultPort)); v != "" {
+			p, err := strconv.Atoi(v)
+			if err != nil || p < 1 || p > 65535 {
+				return ctl.NetConfig{}, ctl.Identity{}, fmt.Errorf("server port %q is not valid", v)
+			}
+			cfg.Port = p
+		}
+	}
 	if hb && cfg.Password == "" {
 		return ctl.NetConfig{}, ctl.Identity{}, errors.New(BMPasswordNeed)
 	}
 	for _, f := range d.fields {
-		if f.Key == mode.KeySlot && cm != ctl.ModeTGIF && cm != ctl.ModeDMR {
+		if f.Key == mode.KeySlot && cm != ctl.ModeTGIF && cm != ctl.ModeBeacon && cm != ctl.ModeDMR {
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
-		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
+		case KeyEchoRooms, KeyAppCaller, KeyShowTG:
+			continue // the node's own settings, not network options
+		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
 			continue
 		}
 		v := s.Get(f.Key, f.Default)
@@ -615,7 +737,18 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options[f.Key] = v
 		}
 	}
-	if env.RFBothSlots && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
+	if cm == ctl.ModeBeacon {
+		// Beacon is timeslot 2 only: a slot, timeslots or both-slot value saved before the fields went away has no effect.
+		delete(cfg.Options, "slot")
+		delete(cfg.Options, "rf_slots")
+		cfg.Options["slot"] = "2"
+		// "Talk on": TG 9 (the default, and any other value) or the room number (talk_tg=0: the target's talkgroup).
+		if strings.EqualFold(strings.TrimSpace(cfg.Options[KeyTalkTG]), TalkOnRoom) {
+			cfg.Options[KeyTalkTG] = "0"
+		} else {
+			cfg.Options[KeyTalkTG] = strconv.Itoa(ctl.BeaconTalkTG)
+		}
+	} else if env.RFBothSlots && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
 		// The hat's two slots both go to this network: log in as a duplex
 		// hotspot (slots byte '3') and keep the slot of each call.
 		cfg.Options["rf_slots"] = "3"
@@ -630,7 +763,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 		// Timeslot setting says. The node carries it to its radio slot.
 		cfg.Options["slot"] = "2"
 	}
-	if (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) && env.Hat.Set {
+	if (cm == ctl.ModeTGIF || cm == ctl.ModeBeacon || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.
 		h := env.Hat
 		cfg.Options["rx_freq"] = strconv.FormatUint(uint64(h.RXHz), 10)

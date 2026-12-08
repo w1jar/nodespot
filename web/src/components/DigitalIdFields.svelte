@@ -11,7 +11,7 @@
   <div>
     <label class="label" for={id('dmrid')}>DMR ID <span class="font-normal text-muted">(optional)</span></label>
     <input id={id('dmrid')} class="input tabular-nums" type="number" inputmode="numeric" min="1" max={MAX_DMR_ID} step="1" bind:value={st.dmrId} placeholder="1234567" autocomplete="off" />
-    <p class="mt-1 text-xs text-muted">Used by the DMR+, BM and TGIF modes.</p>
+    <p class="mt-1 text-xs text-muted">Used by the DMR+, BM, TGIF and Beacon modes.</p>
   </div>
   <div>
     <label class="label" for={id('nxdnid')}>NXDN ID <span class="font-normal text-muted">(optional)</span></label>

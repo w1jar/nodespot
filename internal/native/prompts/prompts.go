@@ -34,6 +34,7 @@ var Log = slog.Default()
 var names = map[string]string{
 	"bm":       "brandmeister",
 	"tgif":     "tgif",
+	"beacon":   "beacon",
 	"dmr":      "dmrplus",
 	"ysf":      "ysf",
 	"nxdn":     "nxdn",

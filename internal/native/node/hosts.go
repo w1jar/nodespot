@@ -22,6 +22,9 @@ import (
 // it already runs on the other one.
 var ErrOtherSlot = errors.New("the mode runs on the other timeslot")
 
+// ErrBeaconSlot is returned when Beacon is asked to run on TS1 in Split: Beacon is timeslot 2 only.
+var ErrBeaconSlot = errors.New("Beacon runs on timeslot 2 only")
+
 // otherSlotError wraps ErrOtherSlot with the mode and its slot.
 func otherSlotError(name string, slot int) error {
 	return fmt.Errorf("%s is on TS%d: %w", name, slot, ErrOtherSlot)
@@ -87,6 +90,12 @@ func (e *Engine) pickSlotLocked(slot int, in *instance) (int, error) {
 	}
 	have := 0
 	if in != nil {
+		if in.name == mode.Beacon {
+			if slot == 1 {
+				return 0, ErrBeaconSlot
+			}
+			return 2, nil // Beacon is timeslot 2 only, whatever slot it was on before
+		}
 		have = e.hostSlotLocked(in.name)
 	}
 	switch {

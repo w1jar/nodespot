@@ -23,9 +23,10 @@ import (
 const (
 	AllStar  = "allstar"
 	EchoLink = "echolink"
-	BM       = "bm"   // BrandMeister
-	DMR      = "dmr"  // a DMR+ connection (a Homebrew master login): "dmr", or "dmr:<slug>" (see BaseOf)
-	TGIF     = "tgif" // the TGIF Homebrew master
+	BM       = "bm"     // BrandMeister
+	DMR      = "dmr"    // a DMR+ connection (a Homebrew master login): "dmr", or "dmr:<slug>" (see BaseOf)
+	TGIF     = "tgif"   // the TGIF Homebrew master
+	Beacon   = "beacon" // the QSO One Beacon Homebrew master (one hotspot key per node)
 	YSF      = "ysf"
 	P25      = "p25"
 	NXDN     = "nxdn"

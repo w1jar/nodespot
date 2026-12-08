@@ -46,6 +46,9 @@ type Response struct {
 // CodeOtherSlot is Response.Code for ErrOtherSlot.
 const CodeOtherSlot = "on_other_slot"
 
+// CodeBeaconSlot is Response.Code for ErrBeaconSlot.
+const CodeBeaconSlot = "beacon_slot"
+
 // MaxDirResults bounds one directory search.
 const MaxDirResults = 200
 
@@ -258,6 +261,9 @@ func (s *Server) Do(ctx context.Context, req Request) Response {
 	data, err := s.do(ctx, req)
 	if err != nil {
 		r := Response{ID: req.ID, Error: err.Error()}
+		if errors.Is(err, ErrBeaconSlot) {
+			r.Code = CodeBeaconSlot
+		}
 		if errors.Is(err, ErrOtherSlot) {
 			r.Code = CodeOtherSlot
 		}

@@ -54,15 +54,16 @@ type Response struct {
 
 // Mode ids. M1 implements ModeLoop only.
 const (
-	ModeNone = ""
-	ModeLoop = "LOOP"
-	ModeBM   = "BM"
-	ModeTGIF = "TGIF"
-	ModeDMR  = "DMR"
-	ModeYSF  = "YSF"
-	ModeP25  = "P25"
-	ModeNXDN = "NXDN"
-	ModeM17  = "M17"
+	ModeNone   = ""
+	ModeLoop   = "LOOP"
+	ModeBM     = "BM"
+	ModeTGIF   = "TGIF"
+	ModeBeacon = "BEACON" // QSO One Beacon: a Homebrew DMR master of its own
+	ModeDMR    = "DMR"
+	ModeYSF    = "YSF"
+	ModeP25    = "P25"
+	ModeNXDN   = "NXDN"
+	ModeM17    = "M17"
 )
 
 // TGIFAddress and TGIFPort are the built-in TGIF master, used when the DMR
@@ -70,6 +71,20 @@ const (
 const (
 	TGIFAddress = "tgif.network"
 	TGIFPort    = 62031
+)
+
+// BeaconDefaultPort is the port the Beacon settings start with. Beacon (QSO One) has no built-in server: the
+// address and port are per user, shown under "My hotspots" on qso1.net once a hotspot key is made, so the
+// mode refuses to start until both are set.
+const BeaconDefaultPort = 62031
+
+// BeaconTalkTG is the talkgroup a Beacon node talks on. A room is picked by keying its number once (a short
+// key-up on the room's talkgroup moves the hotspot there); all speech then goes out on TG 9. TG 4000 stops
+// Beacon sending. ASSUMPTION from QSO One's hotspot guides (Pi-Star style; WPSD uses 8), to confirm on their
+// DMR server: https://qso1.net/guides/beacon-hotspot
+const (
+	BeaconTalkTG  = 9
+	BeaconQuietTG = 4000
 )
 
 // DefaultHomebrewPassword is the login password of a DMR - Other master when

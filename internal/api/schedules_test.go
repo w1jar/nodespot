@@ -420,3 +420,12 @@ func TestManualActionModesThroughAPI(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+// Beacon is timeslot 2 only: a schedule that puts it on TS1 is refused.
+func TestScheduleBeaconTS1Refused(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{schedules: true})
+	if c := e.do("admin", "POST", "/api/schedules", schedBody(map[string]any{"mode": "beacon", "target": "38306", "slot": 1}), nil); c != 400 {
+		t.Errorf("TS1: %d, want 400", c)
+	}
+}

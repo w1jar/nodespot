@@ -11,7 +11,7 @@
   let { open = $bindable(false), fav = null, initialMode = '', initialTarget = '' }: { open: boolean; fav?: Favorite | null; initialMode?: string; initialTarget?: string } = $props();
   let mode = $state(''), target = $state(''), label = $state(''), group = $state(''), slot = $state<1 | 2>(2), busy = $state(false);
   // Hidden modes are not offered, except the one an edited favorite (or the page that opened the dialog) already uses.
-  const usable = $derived(pickerModes(app.modes, settings.hiddenModes, [fav?.mode ?? '', ...[initialMode, app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean)));
+  const usable = $derived(pickerModes(app.modes, settings.hiddenModes, [fav?.mode ?? '', ...[initialMode, app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean), settings.modeOrder));
   const info = $derived(app.modes.find((m) => m.name === mode));
   // A mode that runs on both slots of the hat gives a favorite a timeslot; others have none.
   // Split timeslots: the mode has one slot, so the stored slot is ignored and the field is hidden (it is kept for Duplex).

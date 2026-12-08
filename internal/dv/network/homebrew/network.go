@@ -59,6 +59,9 @@ func init() {
 	network.Register(ctl.ModeTGIF, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
 		return New(cfg, id)
 	})
+	network.Register(ctl.ModeBeacon, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
+		return New(cfg, id)
+	})
 	network.Register(ctl.ModeDMR, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
 		return New(cfg, id)
 	})
@@ -89,7 +92,13 @@ type Net struct {
 	log   atomic.Pointer[slog.Logger]
 	label atomic.Pointer[string]
 
-	kerchunk   bool
+	kerchunk bool
+	// talkTG, when set (Beacon), is the talkgroup every group call goes out on, whatever the tuned target: the
+	// target is the room, picked by a key-up on it (kerchunkTo), and the speech goes to TG 9. kcSilence is the
+	// number of silence frames in a key-up between its header and terminator (Beacon: a few, so the server
+	// sees a short transmission; others send header and terminator only).
+	talkTG     uint32
+	kcSilence  int
 	unlinkTG   uint32
 	pingEvery  time.Duration
 	stepTO     time.Duration
@@ -122,13 +131,21 @@ type Net struct {
 	slotT [3]*ctl.Target
 	// rx is the received call, per slot with dualSlot (index 1 and 2, so
 	// calls on the two slots run at once), else at index 0.
-	rx       [3]*rxState
-	rxTimer  [3]*time.Timer
-	txCall   *txState
-	nextCall uint64
-	stream   uint32
-	seq      byte
-	runCtx   context.Context
+	rx      [3]*rxState
+	rxTimer [3]*time.Timer
+	// dropLogged is the last dropped stream logged per slot (Beacon trace: one line per dropped stream).
+	dropLogged [4]struct {
+		stream uint32
+		ok     bool
+	}
+	// unkLogged are the packet types of the master already logged as unexpected (Beacon trace); the session
+	// goroutine only.
+	unkLogged map[string]bool
+	txCall    *txState
+	nextCall  uint64
+	stream    uint32
+	seq       byte
+	runCtx    context.Context
 }
 
 type rxState struct {
@@ -137,6 +154,8 @@ type rxState struct {
 	id     uint64
 	seq    uint32
 	rx     *dmr.RX
+	frames int       // DMRD frames received (Beacon trace)
+	start  time.Time // first frame (Beacon trace)
 }
 
 type txState struct {
@@ -147,6 +166,8 @@ type txState struct {
 	private bool
 	slot    int // the slot the call goes out on
 	tx      *dmr.TX
+	frames  int       // DMRD frames sent (Beacon trace)
+	start   time.Time // call start (Beacon trace)
 }
 
 // New builds a Homebrew client for TGIF or DMR.
@@ -160,6 +181,15 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		}
 		if port == 0 {
 			port = TGIFPort
+		}
+	}
+	if n.mode == ctl.ModeBeacon {
+		// No built-in server: the address and port are per user (My hotspots on qso1.net).
+		if host == "" || port == 0 {
+			return nil, errors.New("Beacon: server address and port not set (copy them from My hotspots on qso1.net)")
+		}
+		if n.cfg.Password == "" {
+			return nil, errors.New("Beacon: hotspot key not set (make one under My hotspots on qso1.net)")
 		}
 	}
 	if n.mode == ctl.ModeDMR && n.cfg.Password == "" {
@@ -185,8 +215,8 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.srcDefault = id.DMRID
 	n.call = id.Callsign
 	n.slot = optInt(o, "slot", 2)
-	if n.mode == ctl.ModeTGIF {
-		// TGIF is always timeslot 2 with no master options; a saved or sent
+	if n.mode == ctl.ModeTGIF || n.mode == ctl.ModeBeacon {
+		// TGIF and Beacon are always timeslot 2 with no master options; a saved or sent
 		// slot or options value has no effect.
 		n.slot = 2
 	}
@@ -194,19 +224,23 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		return nil, fmt.Errorf("homebrew: bad slot %d", n.slot)
 	}
 	n.cc = optInt(o, "colour_code", 1)
-	if n.mode != ctl.ModeTGIF {
+	if n.mode != ctl.ModeTGIF && n.mode != ctl.ModeBeacon {
 		n.opts = o["options"]
 	}
 	n.kerchunk = optBool(o, "tune_kerchunk", true)
+	if n.mode == ctl.ModeBeacon {
+		n.talkTG = uint32(optInt(o, "talk_tg", ctl.BeaconTalkTG))
+		n.kcSilence = optInt(o, "keyup_frames", BeaconKeyUpFrames)
+	}
 	n.unlinkTG = uint32(optInt(o, "unlink_tg", 4000))
 	n.pingEvery = optMS(o, "ping_interval_ms", 5000)
 	n.stepTO = optMS(o, "login_timeout_ms", 5000)
 	n.bkMin = optMS(o, "backoff_min_ms", 1000)
 	n.bkMax = optMS(o, "backoff_max_ms", 60000)
 	n.rxTO = optMS(o, "rx_timeout_ms", 1500)
-	n.rxAnySlot = optBool(o, "rx_any_slot", n.mode == ctl.ModeDMR)
+	n.rxAnySlot = optBool(o, "rx_any_slot", n.mode == ctl.ModeDMR || n.mode == ctl.ModeBeacon)
 	slots := byte('4')
-	if o["rf_slots"] == "3" {
+	if o["rf_slots"] == "3" && n.mode != ctl.ModeBeacon { // Beacon is timeslot 2 only, never on both slots
 		n.dualSlot, n.rxAnySlot, slots = true, true, '3'
 	}
 	if o["rptc_slots"] == "3" {
@@ -455,6 +489,8 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 				}
 			case len(p) >= 4 && string(p[:4]) == "DMRD":
 				n.handleDMRD(p)
+			default:
+				n.traceUnknown(p)
 			}
 		}
 	}
@@ -562,7 +598,12 @@ func (n *Net) failIfNotReady() error {
 	return nil
 }
 
-// kerchunkTo sends a header and terminator to tg.
+// BeaconKeyUpFrames is the number of silence voice frames (20 ms each) between the header and the terminator of
+// a Beacon key-up: two bursts, 120 ms of silence.
+const BeaconKeyUpFrames = 6
+
+// kerchunkTo sends a header and terminator to tg (Beacon: with kcSilence silence frames in between, a short
+// transmission).
 func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 	// One kerchunk at a time: otherwise two streams share the sequence
 	// counter and their frames interleave on the wire.
@@ -579,8 +620,14 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 	}
 	tx := n.newTXLocked(0, src, tg, private)
 	n.mu.Unlock()
+	n.trace("beacon key-up dst=%d slot=%d src=%d private=%t unlink=%t", tg, slot, src, private, tg == n.unlinkTG && !private)
 	if err := n.sendFrames(*tx, slot, tx.tx.Start()); err != nil {
 		return err
+	}
+	for i := 0; i < n.kcSilence; i++ {
+		if err := n.sendFrames(*tx, slot, tx.tx.Write(dmr.SilenceAMBE)); err != nil {
+			return err
+		}
 	}
 	return n.sendFrames(*tx, slot, tx.tx.End())
 }
@@ -787,6 +834,43 @@ func (n *Net) SetLogger(l *slog.Logger) { n.log.Store(l) }
 
 // SetLabel sets the prefix of that line, such as the connection's mode ID.
 func (n *Net) SetLabel(s string) { n.label.Store(&s) }
+
+// trace logs one line of the Beacon traffic trace (Beacon only; the line has no prefix).
+func (n *Net) trace(format string, a ...any) {
+	if n.mode != ctl.ModeBeacon {
+		return
+	}
+	if l := n.log.Load(); l != nil {
+		l.Info(fmt.Sprintf(format, a...))
+	}
+}
+
+// traceUnknown logs, once per type, a packet of the master that Beacon does not use. Only the type (letters
+// of the tag) and the length are logged, never the payload.
+func (n *Net) traceUnknown(p []byte) {
+	if n.mode != ctl.ModeBeacon {
+		return
+	}
+	tag := make([]byte, 0, 8)
+	for _, c := range p {
+		if len(tag) == 8 || c < 'A' || c > 'Z' {
+			break
+		}
+		tag = append(tag, c)
+	}
+	k := string(tag)
+	if k == "" {
+		k = "?"
+	}
+	if n.unkLogged == nil {
+		n.unkLogged = map[string]bool{}
+	}
+	if n.unkLogged[k] {
+		return
+	}
+	n.unkLogged[k] = true
+	n.trace("beacon rx unexpected packet type=%s len=%d", k, len(p))
+}
 
 func (n *Net) logf(format string, a ...any) {
 	l := n.log.Load()

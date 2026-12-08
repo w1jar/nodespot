@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -127,6 +128,8 @@ type instance struct {
 type Engine struct {
 	o   Options
 	log *slog.Logger
+	// secrets are the saved secret values of the modes, scrubbed from every log line (logredact.go).
+	secrets atomic.Pointer[[]string]
 
 	opMu sync.Mutex // serializes selects, saves and reloads
 
@@ -143,28 +146,29 @@ type Engine struct {
 	params       stepParams
 	modes        map[string]*instance
 	buildErr     map[string]string
-	tunes        map[string]Tune           // what each mode reconnects to (see Tune)
-	autoStat     AutosetStatus             // the last receive auto-set outcome
-	active       *instance                 // the selected mode; in Split the mode on TS2
-	active1      *instance                 // in Split the mode on TS1, else nil
-	since1       time.Time                 // when active1 was selected
-	rfNote       string                    // why RF calls are not passed to the active mode ("" when they are)
-	rfKey        string                    // how the RF endpoint slots are linked now (see syncRF)
-	bridged      atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
-	bridgeRF     atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
-	rfKey1       string                    // in Split, rfKey of TS1 (rfKey is TS2's)
-	rfSplit      bool                      // the RF endpoint is linked for Split (opMu)
-	bridgeRF1    atomic.Pointer[rf.Bridge] // in Split, the bridge on TS1 (bridgeRF is TS2's)
-	air          *airView                  // when the network calls are on the air (air.go)
-	airRF        bool                      // the RF endpoint reports its air
-	airLinked    atomic.Bool               // airRF, and the active mode is linked to the endpoint
-	running      atomic.Bool               // Run steps the audio (the sound-chip radio's PTT is live)
-	hatOut       *hatOutTune               // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
-	hatLvl       *hatMeter                 // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
-	hatPlay      *hatSample                // the Play sample on the air (hatsample.go), nil when none
-	hatClip      *hatSampleClip            // the last sample encoded
-	hatSampleErr string                    // why the last sample did not play ("" when it did)
-	dial         atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
+	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
+	autoStat     AutosetStatus              // the last receive auto-set outcome
+	active       *instance                  // the selected mode; in Split the mode on TS2
+	active1      *instance                  // in Split the mode on TS1, else nil
+	since1       time.Time                  // when active1 was selected
+	rfNote       string                     // why RF calls are not passed to the active mode ("" when they are)
+	rfKey        string                     // how the RF endpoint slots are linked now (see syncRF)
+	bridged      atomic.Bool                // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	bridgeRF     atomic.Pointer[rf.Bridge]  // the running bridge, for live level changes
+	radioLast    atomic.Pointer[func() int] // a mode on one slot of a duplex hat: the slot the radio last used (rf.ShareAny)
+	rfKey1       string                     // in Split, rfKey of TS1 (rfKey is TS2's)
+	rfSplit      bool                       // the RF endpoint is linked for Split (opMu)
+	bridgeRF1    atomic.Pointer[rf.Bridge]  // in Split, the bridge on TS1 (bridgeRF is TS2's)
+	air          *airView                   // when the network calls are on the air (air.go)
+	airRF        bool                       // the RF endpoint reports its air
+	airLinked    atomic.Bool                // airRF, and the active mode is linked to the endpoint
+	running      atomic.Bool                // Run steps the audio (the sound-chip radio's PTT is live)
+	hatOut       *hatOutTune                // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
+	hatLvl       *hatMeter                  // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
+	hatPlay      *hatSample                 // the Play sample on the air (hatsample.go), nil when none
+	hatClip      *hatSampleClip             // the last sample encoded
+	hatSampleErr string                     // why the last sample did not play ("" when it did)
+	dial         atomic.Pointer[dialSnap]   // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
 	annTokens   func(tokens []string) // tests: sees the words of every announcement
@@ -237,6 +241,9 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e.sx.modeAGC, e.sx.radioAGC = audio.NewAGC(), audio.NewAGC()
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
+	e.noteSecrets(cfg)
+	e.log = slog.New(secretLog{next: o.Log.Handler(), secrets: &e.secrets})
+	e.o.Log = e.log
 	e.ctx, e.stop = context.WithCancel(context.Background())
 	if t, ok := o.RF.(interface{ SetTalkHandler(func(mode.Event)) }); ok {
 		// An RF call heard with no mode selected shows as "via RF" in Now
@@ -291,7 +298,7 @@ func (e *Engine) Start(ctx context.Context) error {
 			return err
 		}
 	}
-	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) {
+	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) && a.Mode != mode.Beacon { // Beacon is TS2 only
 		if err := e.selectOnLocked(ctx, 1, a.Mode, nil, false); err != nil {
 			e.logf(e.now(), "restoring %s on TS1: %v", a.Mode, err)
 			if errors.Is(err, ErrSameNetwork) {
@@ -909,6 +916,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	}
 	e.mu.Lock()
 	e.cfg = c.Clone()
+	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
 	e.publishDial(c)
@@ -1027,6 +1035,9 @@ func (e *Engine) applyModemTimers(c *Config) {
 		mc := c.Station.Radio.MMDVM.Resolved()
 		t.SetAirTiming(time.Duration(mc.CallGapMs)*time.Millisecond, time.Duration(mc.RadioDelayMs)*time.Millisecond)
 	}
+	if t, ok := e.o.RF.(interface{ SetBeaconAir(rf.BeaconAir) }); ok {
+		t.SetBeaconAir(beaconAir(c))
+	}
 	if t, ok := e.o.RF.(interface{ SetOutLevel(float64) }); ok {
 		t.SetOutLevel(c.Station.Radio.MMDVM.Resolved().OutLevelDb)
 	}
@@ -1043,6 +1054,7 @@ func (e *Engine) applyModemTimers(c *Config) {
 		}
 		e.hatLvl.setBase(base)
 		e.hatLvl.setOwn(c.Station.Callsign, c.Station.NXDNID)
+		e.hatLvl.setEchoRooms(c.Modes[mode.Beacon])
 	}
 	e.refreshBridgeLevels()
 }
@@ -1060,4 +1072,17 @@ func (e *Engine) rfOnlyEvent(ev mode.Event) {
 		e.heard.end(ev.Mode, ev.At)
 	}
 	e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev})
+}
+
+// beaconAir is how Beacon's calls are shown to the radio under c: the Beacon
+// settings "ID for app callers" and "Show calls on", and the DMR ID the mode
+// logs in with (its own setting, else the station's), which QSO One puts on
+// its app users' calls.
+func beaconAir(c *Config) rf.BeaconAir {
+	s := c.Modes[mode.Beacon]
+	a := rf.BeaconAir{OwnID: c.Station.DMRID, ZeroAppID: dv.AppCallerZero(s), ShowRoom: dv.ShowOnRoomNumber(s)}
+	if n, err := strconv.ParseUint(strings.TrimSpace(s.Get(dv.KeyDMRID, "")), 10, 32); err == nil && n != 0 {
+		a.OwnID = uint32(n)
+	}
+	return a
 }

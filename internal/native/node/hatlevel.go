@@ -4,14 +4,18 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -415,14 +419,15 @@ type hatMeter struct {
 	raw     []hatRaw  // oldest first, at most HatGapN (the history shows HatHistoryN)
 	refs    []float64 // P.56 of the last other-station calls, oldest first, at most HatRefN
 	vocoder string
-	par     LevelParams // the live settings: the defaults with the configured target (setTarget)
-	lvlOn   bool        // the leveler is on
-	outDb   float64     // the outgoing level, dB (shown only)
-	memOn   bool        // the leveler remembers stations
-	mem     *hatMemory  // the stations' remembered levels
-	ownCall string      // the station's own callsign (StationCall), "" unset
-	ownNXDN uint32      // the station's own NXDN ID, 0 unset
-	baseDb  float64     // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
+	par     LevelParams     // the live settings: the defaults with the configured target (setTarget)
+	lvlOn   bool            // the leveler is on
+	outDb   float64         // the outgoing level, dB (shown only)
+	memOn   bool            // the leveler remembers stations
+	mem     *hatMemory      // the stations' remembered levels
+	ownCall string          // the station's own callsign (StationCall), "" unset
+	ownNXDN uint32          // the station's own NXDN ID, 0 unset
+	echoTGs map[uint32]bool // Beacon rooms that are echo rooms (setEchoRooms)
+	baseDb  float64         // the DMR receive level the driver adds to a correction (0 on a YSF or NXDN hat)
 	// fol is the followed call of each slot (see followBegin): the worker
 	// publishes what it decoded, the endpoint's loop polls it.
 	fol map[int]*hatFollow
@@ -642,7 +647,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// A call from the node itself (its callsign or NXDN ID) is not another
 		// station either.
 		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
-			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID || m.own(ev.Mode, ev.Src, ev.SrcID),
+			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID && mode.BaseOf(ev.Mode) != mode.Beacon || m.own(ev.Mode, ev.Src, ev.SrcID),
 			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
 		if !c.skip {
 			c.trk = newLevelTrack(m.par)
@@ -861,6 +866,41 @@ func (m *hatMeter) setOwn(call string, nxdnID uint32) {
 	m.mu.Lock()
 	m.ownCall, m.ownNXDN = rf.StationCall(call), nxdnID
 	m.mu.Unlock()
+}
+
+// setEchoRooms sets the Beacon rooms that are echo rooms from the Echo rooms
+// setting of the saved Beacon settings. The web app's favorites are kept by the
+// web server and never reach the node, so a favorite's name cannot mark one.
+func (m *hatMeter) setEchoRooms(s mode.Settings) {
+	rooms := map[uint32]bool{}
+	if l, err := dv.ParseEchoRooms(s.Get(dv.KeyEchoRooms, "")); err == nil {
+		for _, r := range l {
+			rooms[r] = true
+		}
+	}
+	m.mu.Lock()
+	m.echoTGs = rooms
+	m.mu.Unlock()
+}
+
+// echoRoom reports whether the Beacon call h is in an echo room: the room the
+// mode is tuned to, or the call's talkgroup, is one (setEchoRooms). It runs
+// in the RF endpoint's loop (rf.Endpoint.SetEchoRoom).
+func (m *hatMeter) echoRoom(fm mode.FrameMode, h network.CallHeader) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if len(m.echoTGs) == 0 {
+		return false
+	}
+	if m.echoTGs[h.TG] {
+		return true
+	}
+	if t := fm.Status().Target; t != nil {
+		if id, err := strconv.ParseUint(strings.TrimSpace(t.ID), 10, 32); err == nil {
+			return m.echoTGs[uint32(id)]
+		}
+	}
+	return false
 }
 
 // own reports whether a network call of the mode called name from src or id
@@ -1182,9 +1222,15 @@ func (e *Engine) initHatMeter() {
 	e.hatLvl.outDb = e.cfg.Station.Radio.MMDVM.Resolved().OutLevelDb
 	e.hatLvl.par.TargetDb = float64(e.cfg.Station.Radio.MMDVM.Resolved().LevelerTargetDb)
 	e.hatLvl.setOwn(e.cfg.Station.Callsign, e.cfg.Station.NXDNID)
+	e.hatLvl.setEchoRooms(e.cfg.Modes[mode.Beacon])
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)
+		if r, ok := e.o.RF.(interface {
+			SetEchoRoom(func(mode.FrameMode, network.CallHeader) bool)
+		}); ok {
+			r.SetEchoRoom(e.hatLvl.echoRoom)
+		}
 		if l, ok := e.o.RF.(interface{ SetLevelFollow(*rf.LevelFollow) }); ok {
 			l.SetLevelFollow(&rf.LevelFollow{Begin: e.hatLvl.followBegin, Poll: e.hatLvl.followPoll, Done: e.hatLvl.followDone})
 		}

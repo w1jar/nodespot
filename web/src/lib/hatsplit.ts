@@ -50,6 +50,7 @@ export type SlotChoice = { kind: 'slot'; slot: SlotNumber } | { kind: 'ask'; opt
 export function slotChoice(st: SplitStatus, mode: string, calls: Pick<NowCall, 'kind' | 'slot' | 'active'>[] = []): SlotChoice {
   const on = hostSlot(st, mode);
   if (on) return { kind: 'slot', slot: on };
+  if (mode === 'beacon') return { kind: 'slot', slot: 2 }; // Beacon is timeslot 2 only: no picker
   return { kind: 'ask', options: ([1, 2] as const).map((slot) => ({ slot, now: modeOnSlot(st, slot), busy: callInProgress(st, slot, calls) })) };
 }
 

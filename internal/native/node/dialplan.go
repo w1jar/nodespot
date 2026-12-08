@@ -132,7 +132,9 @@ func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 		cur = a.name
 	}
 	var err error
-	if cur != name {
+	if name == mode.Beacon && on == 1 {
+		err = ErrBeaconSlot // Beacon is TS2 only: refuse before anything moves
+	} else if cur != name {
 		// In Split a mode code on a slot always wins: a mode that runs on the
 		// other slot is moved, so that slot goes idle.
 		e.mu.Lock()
@@ -146,7 +148,7 @@ func (e *Engine) switchFromRadio(name string, slot int, code, id uint32) {
 		}
 	}
 	e.opMu.Unlock()
-	if errors.Is(err, ErrOtherSlot) {
+	if errors.Is(err, ErrOtherSlot) || errors.Is(err, ErrBeaconSlot) {
 		// Like a switch from an ID that may not switch: no reply.
 		e.log.Info(fmt.Sprintf("rf: mode switch to %s by %d refused: %v", name, id, err), "slot", slot, "code", code)
 		return

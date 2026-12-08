@@ -16,7 +16,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select'; required?: boolean; secret?: boolean; default?: string; options?: string[]; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other' };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; neverBackup?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -29,6 +29,11 @@ const MODES: ModeDef[] = [
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, pw('password', 'Hotspot security password'), { key: 'address', label: 'Master server', kind: 'text', required: true, hostList: 'bm', help: 'The BrandMeister master closest to you. Port 54006 unless you type host:port.' }] },
   { name: 'tgif', title: 'TGIF', targetLabel: 'Talkgroup', targetHelp: 'A TGIF talkgroup number.', targets: ['31665', '9'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, pw('password', 'Hotspot password')] },
+  { name: 'beacon', title: 'Beacon', targetLabel: 'Room', targetHelp: 'A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.', targets: ['38306', '38305'],
+    fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Hotspot key'), neverBackup: true, help: 'Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is stored only in this node\'s config and never shown again.' },
+      { key: 'address', label: 'Server address', kind: 'text', required: true, help: 'The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below).' },
+      { key: 'port', label: 'Server port', kind: 'number', required: true, default: '62031', help: 'The server port shown under My hotspots on qso1.net. Usually 62031.' },
+      { key: 'talk_tg', label: 'Talk on', kind: 'select', advanced: true, default: '9', options: ['9', 'room'], optionLabels: { '9': 'TG 9', room: 'The room number' }, help: "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number." }] },
   { name: 'dmr', title: 'DMR (other master)', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup on the master you set up.', targets: ['9', '1'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { key: 'address', label: 'Master server', kind: 'text', required: true, hostList: 'dmr-other', help: 'A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given).' }, pw('password', 'Master password', false)] },
   { name: 'ysf', title: 'YSF', targetLabel: 'Reflector', targetHelp: 'A YSF reflector.', needsHost: true, targets: ['YSF-TEST'],
@@ -218,7 +223,8 @@ const echoSearch = (q: string, limit: number) => {
 
 // Hidden modes (an app setting). MOCK_HIDDEN=p25,nxdn starts with some hidden.
 let hiddenModes: string[] = (process.env.MOCK_HIDDEN ?? '').split(',').map((x) => x.trim()).filter(Boolean).sort();
-const settingsJSON = () => ({ hiddenModes });
+let modeOrder: string[] = [];
+const settingsJSON = () => ({ hiddenModes, modeOrder });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 const now = () => Date.now();
@@ -227,7 +233,7 @@ const iso = (t: number) => new Date(t).toISOString();
 // The AGC targets by the active mode's path, as the node picks them: -25 for vocoder modes and to the radio, -22 for ASL and EchoLink;
 // a fixed level set in Advanced (the AGC target) applies as it is in every mode, and the level offsets (-6 to 6) move the pick.
 const levelsNow = () => {
-  const path = ['bm', 'dmr', 'tgif', 'ysf', 'nxdn', 'p25', 'm17'].includes(active) ? 'vocoder' : active === 'echolink' ? 'echolink' : 'analog';
+  const path = ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn', 'p25', 'm17'].includes(active) ? 'vocoder' : active === 'echolink' ? 'echolink' : 'analog';
   const clamp = (v: number) => Math.min(-6, Math.max(-40, v));
   const oldRx = Number(station.advanced.rxAgcTargetDb ?? 0), oldTx = Number(station.advanced.txAgcTargetDb ?? 0);
   return {
@@ -694,6 +700,7 @@ export function mockApi(): Plugin {
           const mode = String(body.mode ?? '');
           if (mode && !defOf(mode)) return err(res, 400, 'unknown mode', 'bad_request');
           if (mode && !isConfigured(defOf(mode)!)) return err(res, 409, `${defOf(mode)!.title} is not set up yet`, 'not_configured');
+          if (split && mode === 'beacon' && +body.slot === 1) return err(res, 400, 'Beacon runs on timeslot 2 only', 'beacon_slot');
           sched.manual(`manual select ${mode || 'idle'} by ${user.username}`);
           if (split && (+body.slot === 1 || +body.slot === 2)) {
             const n = +body.slot, other = sp[n === 1 ? 2 : 1].mode;
@@ -933,6 +940,13 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           hiddenModes = list; broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
+        if (p === '/settings/mode-order' && m === 'PUT') {
+          if (!Array.isArray(body.modeOrder)) return err(res, 400, 'modeOrder: a list of mode names is required', 'bad_request');
+          const list = [...new Set((body.modeOrder as unknown[]).map((x) => String(x).toLowerCase()))];
+          if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 64) return err(res, 400, 'modeOrder: bad mode name', 'bad_request');
+          modeOrder = list; broadcast('settings', () => settingsJSON());
+          return json(res, 200, settingsJSON());
+        }
         if (p === '/echolink/search' && m === 'GET') {
           const lim = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : 50;
           if (!Number.isInteger(lim) || lim < 1) return err(res, 400, 'limit: a positive whole number is required', 'bad_request');
@@ -952,11 +966,12 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
             if (dialPlan.unlinkTg === 4000) delete dialPlan.unlinkTg;
           }
           if (m === 'GET' || m === 'PUT') {
-            const codes = ['bm', 'tgif', 'dmr', 'ysf', 'nxdn', 'p25', 'm17', 'allstar', 'echolink', 'echotest'];
-            const titles = ['BrandMeister', 'TGIF', 'DMR+', 'YSF', 'NXDN', 'P25', 'M17', 'ASL', 'EchoLink', 'Parrot'];
-            const digits = [0, 0, 0, 5, 5, 5, 5, 6, 6, 0];
+            const DEF_CODES = [9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9999];
+            const codes = ['bm', 'tgif', 'dmr', 'ysf', 'nxdn', 'p25', 'm17', 'allstar', 'echolink', 'beacon', 'echotest'];
+            const titles = ['BrandMeister', 'TGIF', 'DMR+', 'YSF', 'NXDN', 'P25', 'M17', 'ASL', 'EchoLink', 'Beacon', 'Parrot'];
+            const digits = [0, 0, 0, 5, 5, 5, 5, 6, 6, 0, 0];
             return json(res, 200, { plan: dialPlan, modeSwitch: dialPlan.modeSwitch !== false, announce: dialPlan.announce !== false, unlinkTg: dialPlan.unlinkTg ?? 4000, talkTg: dialPlan.talkTg ?? 7, stationId: station.dmrId, dmr: station.radio.preset === 'mmdvm', analog: station.radio.preset !== 'mmdvm',
-              modes: codes.map((c, i) => ({ mode: c, title: titles[i], code: dialPlan.codes?.[c] ?? 9001 + i, defaultCode: 9001 + i, digits: digits[i] })) });
+              modes: codes.map((c, i) => ({ mode: c, title: titles[i], code: dialPlan.codes?.[c] ?? DEF_CODES[i], defaultCode: DEF_CODES[i], digits: digits[i] })) });
           }
         }
         if (p === '/updates' || p.startsWith('/updates/')) {

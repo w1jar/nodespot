@@ -53,7 +53,7 @@ export function mainLine(c: NowCall): string {
 function targetPart(c: Pick<NowCall, 'kind' | 'target' | 'slot'>, slots = false): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
-  if (c.kind === 'bm' || isDMRPlus(c.kind) || c.kind === 'tgif' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
+  if (c.kind === 'bm' || isDMRPlus(c.kind) || c.kind === 'tgif' || c.kind === 'beacon' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
   return t;
 }
 
@@ -251,7 +251,7 @@ export function callerAria(c: Caller): string {
   return `${callerTitle(c)}${s ? ` on ${s}` : ''}: details`;
 }
 
-const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', allstar: 'Node' };
+const TARGET_LABEL: Record<string, string> = { bm: 'Talkgroup', dmr: 'Talkgroup', tgif: 'Talkgroup', beacon: 'Room', rf: 'Talkgroup', ysf: 'Reflector', p25: 'Reflector', nxdn: 'Reflector', m17: 'Reflector', allstar: 'Node' };
 
 /** "May 3, 2026, 10:00:05 AM" in the viewer's locale. */
 export function whenText(iso: string | undefined): string {

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
 )
@@ -176,6 +178,10 @@ func (s *Server) parseSchedule(w http.ResponseWriter, r *http.Request) (schedule
 		Slot: in.Slot, Action: in.Action, Days: in.Days, Date: in.Date, Start: in.Start, End: in.End}
 	if err := x.Normalize(); err != nil {
 		writeErr(w, 400, "bad_request", strings.TrimPrefix(err.Error(), schedules.ErrInvalid.Error()+": "))
+		return x, false
+	}
+	if x.Mode == mode.Beacon && x.Slot == 1 {
+		writeErr(w, 400, "beacon_slot", node.ErrBeaconSlot.Error())
 		return x, false
 	}
 	if ms := s.nw.modeNames(); len(ms) > 0 && !contains(ms, x.Mode) {

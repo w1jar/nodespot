@@ -71,6 +71,7 @@ func TestConnectionsCRUD(t *testing.T) {
 		t.Fatalf("schedule: %d", c)
 	}
 	e.do("admin", "PUT", "/api/settings/hidden-modes", map[string]any{"hiddenModes": []string{b.ID, "ysf"}}, nil)
+	e.do("admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": []string{"ysf", b.ID, "p25"}}, nil)
 
 	if c := e.do("admin", "DELETE", "/api/connections/"+b.ID, nil, nil); c != 204 {
 		t.Fatalf("delete: %d", c)
@@ -91,6 +92,9 @@ func TestConnectionsCRUD(t *testing.T) {
 	e.do("admin", "GET", "/api/settings", nil, &set)
 	if len(set.HiddenModes) != 1 || set.HiddenModes[0] != "ysf" {
 		t.Errorf("hidden: %v", set.HiddenModes)
+	}
+	if len(set.ModeOrder) != 2 || set.ModeOrder[0] != "ysf" || set.ModeOrder[1] != "p25" {
+		t.Errorf("order: %v", set.ModeOrder)
 	}
 	modes = nil
 	e.do("admin", "GET", "/api/modes", nil, &modes)

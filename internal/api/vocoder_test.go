@@ -68,7 +68,7 @@ func TestVocoderGet(t *testing.T) {
 	}
 	// the AMBE modes of the node, and only those
 	sort.Strings(got.Needed)
-	want := "bm,nxdn,tgif,ysf" // the echo test only with its AMBE codec
+	want := "beacon,bm,nxdn,tgif,ysf" // the echo test only with its AMBE codec
 	if strings.Join(got.Needed, ",") != want {
 		t.Fatalf("needed %v, want %s", got.Needed, want)
 	}

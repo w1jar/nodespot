@@ -4,9 +4,9 @@ import type { HatLevel, HatLevelError, HatOutResult, HatResult, RxSummary } from
 
 export const HAT_HREF = '#/settings/station/audio';
 export const HAT_PROMPT = 'Key up on the Parrot and talk for a few seconds.';
-export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the check's fixed target (-38 dBov), not against them; it does not follow the leveler's target loudness. On BrandMeister, TGIF, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
+export const HAT_NOTE = "Other stations are the calls you hear from the DMR networks, YSF and NXDN. You are judged against the check's fixed target (-38 dBov), not against them; it does not follow the leveler's target loudness. On BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN your voice goes there as it is, unless you set an outgoing level. ASL, EchoLink, P25 and M17 are leveled by the node anyway.";
 export const HAT_LEVELER_LABEL = 'Level incoming network calls';
-export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF, DMR+, YSF and NXDN, and limits sudden loud words. Your own calls, parrots and the echo talkgroup are skipped.";
+export const HAT_LEVELER_HELP = "Evens out loud and quiet stations on BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN, and limits sudden loud words. Your own calls, parrots and the echo talkgroup are skipped.";
 /** Under the leveler switch when the node has no software vocoder: the leveler is off. */
 export const HAT_LEVELER_NO_VOCODER = 'Needs the software vocoder.';
 /** The leveler's target loudness (mmdvm.levelerTargetDb): how loud incoming network calls are made. Not the check's target. */

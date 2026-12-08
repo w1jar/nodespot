@@ -169,6 +169,9 @@ func (e *Engine) hatCallFor(in *instance, station uint32, plan mode.DialPlan) (a
 			slot = s
 		}
 	}
+	if last := e.radioLast.Load(); last != nil && len(slots) == 2 && !e.splitOn() {
+		slot = (*last)() // the slot the radio last used (see rf.ShareAny)
+	}
 	a.Slot = slot
 	src := station
 	if src == 0 {

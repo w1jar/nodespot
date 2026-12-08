@@ -504,3 +504,180 @@ func TestNetTapSkipsBridgeCalls(t *testing.T) {
 		}
 	}
 }
+
+// QSO One sends its app users' calls under the radio's own ID too: on Beacon a
+// call under the radio's ID is the radio heard back only in an echo room. Every
+// other mode keeps taking it as an echo.
+func TestBeaconOwnIDIsAnEchoOnlyInAnEchoRoom(t *testing.T) {
+	inList := func(_ mode.FrameMode, h network.CallHeader) bool { return h.TG == 38999 }
+	for _, c := range []struct {
+		name   string
+		mode   string
+		target string // the target's name
+		tg     uint32
+		pred   bool // the injected predicate is set
+		echo   bool
+	}{
+		{"beacon normal room", mode.Beacon, "TG 38001", 38001, true, false},
+		{"beacon no predicate", mode.Beacon, "TG 38001", 38001, false, false},
+		{"beacon room named Echo", mode.Beacon, "QSO Echo Room", 38001, true, true},
+		{"beacon room named parrot", mode.Beacon, "Parrot", 38001, false, true},
+		{"beacon room in the list", mode.Beacon, "TG 38999", 38999, true, true},
+		{"BM own ID", mode.BM, "TG 91", 91, true, true},
+		{"TGIF own ID", mode.TGIF, "TG 91", 91, true, true},
+		{"BM target named Echo", mode.BM, "Echo", 91, true, true},
+	} {
+		h, f := followRig(t, c.mode)
+		h.m[1].target = &mode.Target{ID: "1", Name: c.target}
+		var got []NetTapEvent
+		h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
+		if c.pred {
+			h.e.SetEchoRoom(inList)
+		}
+		h.e.mu.Lock()
+		h.e.radioSrc = src
+		h.e.mu.Unlock()
+		hdr := network.CallHeader{Call: 70, Src: "N0CALL", SrcID: src, TG: c.tg}
+		h.netLevelFramesFrom(hdr, rep(10, fLoud))
+		followed := len(f.began) == 1
+		for _, ev := range got {
+			if !ev.End && ev.Echo != c.echo {
+				t.Errorf("%s: tap Echo = %v, want %v", c.name, ev.Echo, c.echo)
+				break
+			}
+		}
+		// (A parrot-named target is not tapped at all, which is as good as an echo.)
+		if followed == c.echo {
+			t.Errorf("%s: followed = %v, want %v", c.name, followed, !c.echo)
+		}
+	}
+}
+
+// airOf plays a network call (one frame past the prebuffer) from srcID to tg on
+// the harness's slot 2 and returns the header the radio was given.
+func (h *harness) airOf(call uint64, srcID, tg uint32, private bool) network.CallHeader {
+	h.t.Helper()
+	m := h.m[1]
+	m.recv <- mode.FrameEvent{Kind: mode.FrameHeader, Call: call,
+		Header: network.CallHeader{Call: call, Src: "N0CALL", SrcID: srcID, TG: tg, Private: private}}
+	for i := range DefaultPrebuffer {
+		m.frame(call, i)
+	}
+	st := recv(h.t, h.r.starts, "StartTX")
+	for range DefaultPrebuffer {
+		recv(h.t, h.r.writes, "WriteVoice")
+	}
+	m.end(call)
+	h.sync()
+	return st
+}
+
+// The Beacon "ID for app callers" setting: a call under the node's own ID that
+// is not an echo goes to the radio with source ID 0, whether the ID is known
+// from the settings or from the radio's last call; an echo, the default, other
+// IDs and other modes keep the ID. The tap still sees the original ID.
+func TestBeaconAppCallerIDZero(t *testing.T) {
+	const own, other = 3100001, 3100002
+	inList := func(_ mode.FrameMode, h network.CallHeader) bool { return h.TG == 38999 }
+	for _, c := range []struct {
+		name     string
+		mode     string
+		air      BeaconAir
+		radioSrc uint32
+		target   string
+		srcID    uint32
+		want     uint32
+	}{
+		{"zero, own ID from settings, radio not keyed", mode.Beacon, BeaconAir{OwnID: own, ZeroAppID: true}, 0, "38001", own, 0},
+		{"zero, own ID from the radio", mode.Beacon, BeaconAir{ZeroAppID: true}, own, "38001", own, 0},
+		{"zero, echo room by name", mode.Beacon, BeaconAir{OwnID: own, ZeroAppID: true}, 0, "Echo", own, own},
+		{"zero, echo room in the list", mode.Beacon, BeaconAir{OwnID: own, ZeroAppID: true}, 0, "38999", own, own},
+		{"zero, other ID", mode.Beacon, BeaconAir{OwnID: own, ZeroAppID: true}, own, "38001", other, other},
+		{"default keeps own ID", mode.Beacon, BeaconAir{OwnID: own}, own, "38001", own, own},
+		{"other mode unaffected", mode.BM, BeaconAir{OwnID: own, ZeroAppID: true}, own, "38001", own, own},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name = c.mode
+		h.m[1].target = &mode.Target{ID: c.target, Name: c.target}
+		if c.mode == mode.Beacon && c.target == "Echo" {
+			h.m[1].target.Name = "Echo"
+		}
+		h.e.SetEchoRoom(inList)
+		h.e.SetBeaconAir(c.air)
+		var seen []uint32
+		h.e.SetNetTap(func(ev NetTapEvent) { seen = append(seen, ev.SrcID) })
+		h.e.mu.Lock()
+		h.e.radioSrc = c.radioSrc
+		h.e.mu.Unlock()
+		tg := uint32(38001)
+		if c.target == "38999" {
+			tg = 38999
+		}
+		got := h.airOf(80, c.srcID, tg, false)
+		if got.SrcID != c.want {
+			t.Errorf("%s: radio got source %d, want %d", c.name, got.SrcID, c.want)
+		}
+		h.sync()
+		for _, s := range seen {
+			if s != c.srcID {
+				t.Errorf("%s: tap saw source %d, want the original %d", c.name, s, c.srcID)
+			}
+		}
+	}
+}
+
+// The Beacon "Show calls on" setting: a group call to TG 9 shows on the tuned
+// room's number; with no room, a private call, another talkgroup or the default
+// it is left as the network sent it. The echo decision is unaffected.
+func TestBeaconShowCallsOnRoom(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		mode    string
+		show    bool
+		target  *mode.Target
+		tg      uint32
+		private bool
+		want    uint32
+	}{
+		{"room", mode.Beacon, true, &mode.Target{ID: "38306"}, 9, false, 38306},
+		{"default stays 9", mode.Beacon, false, &mode.Target{ID: "38306"}, 9, false, 9},
+		{"no room", mode.Beacon, true, nil, 9, false, 9},
+		{"target not a number", mode.Beacon, true, &mode.Target{ID: "x"}, 9, false, 9},
+		{"private call", mode.Beacon, true, &mode.Target{ID: "38306"}, 9, true, 9},
+		{"another talkgroup", mode.Beacon, true, &mode.Target{ID: "38306"}, 38305, false, 38305},
+		{"other mode", mode.BM, true, &mode.Target{ID: "38306"}, 9, false, 9},
+	} {
+		h := start(t, 2, Config{})
+		h.m[1].name = c.mode
+		h.m[1].target = c.target
+		h.e.SetBeaconAir(BeaconAir{ShowRoom: c.show})
+		var tgs []uint32
+		h.e.SetNetTap(func(ev NetTapEvent) { tgs = append(tgs, ev.TG) })
+		got := h.airOf(81, 3100002, c.tg, c.private)
+		if got.TG != c.want || got.Private != c.private {
+			t.Errorf("%s: radio got %+v, want TG %d", c.name, got, c.want)
+		}
+		h.sync()
+		for _, tg := range tgs {
+			if tg != c.tg {
+				t.Errorf("%s: tap saw TG %d, want the network's %d", c.name, tg, c.tg)
+			}
+		}
+	}
+}
+
+// Both settings together: an app caller's call to TG 9 in room 38306 shows as
+// source 0 on the room; the same call in an echo room keeps the ID.
+func TestBeaconAirBothSettings(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.Beacon
+	h.m[1].target = &mode.Target{ID: "38306", Name: "TG 38306"}
+	h.e.SetBeaconAir(BeaconAir{OwnID: 3100001, ZeroAppID: true, ShowRoom: true})
+	if got := h.airOf(82, 3100001, 9, false); got.SrcID != 0 || got.TG != 38306 {
+		t.Errorf("app caller: %+v", got)
+	}
+	h.m[1].target = &mode.Target{ID: "38001", Name: "Echo room"}
+	if got := h.airOf(83, 3100001, 9, false); got.SrcID != 3100001 || got.TG != 38001 {
+		t.Errorf("echo: %+v", got)
+	}
+}

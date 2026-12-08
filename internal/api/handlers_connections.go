@@ -119,6 +119,12 @@ func (s *Server) handleConnectionDelete(w http.ResponseWriter, r *http.Request, 
 				s.hub.broadcast(sseMsg{all: frame("settings", s.settings())})
 			}
 		}
+		if o := s.settings().ModeOrder; slices.Contains(o, id) {
+			b, _ := json.Marshal(slices.DeleteFunc(slices.Clone(o), func(m string) bool { return m == id }))
+			if err := st.SetSetting(settingModeOrder, string(b)); err == nil {
+				s.hub.broadcast(sseMsg{all: frame("settings", s.settings())})
+			}
+		}
 	}
 	s.audit(u, "connection.delete", detail)
 	s.refreshModes(r.Context())

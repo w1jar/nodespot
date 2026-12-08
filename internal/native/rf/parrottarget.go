@@ -7,7 +7,7 @@ import (
 )
 
 // Well-known parrot targets, by mode: YSF reflector 22022, and talkgroup 10
-// on NXDN and P25. Any target whose name contains "parrot" counts too.
+// on NXDN and P25. Any target whose name contains "parrot" counts too, and on Beacon "echo".
 const (
 	ysfParrotRef = "22022"
 	parrotTG     = "10"
@@ -20,7 +20,12 @@ func IsParrotTarget(modeName string, t *mode.Target) bool {
 	if t == nil {
 		return false
 	}
-	if strings.Contains(strings.ToLower(t.Name), "parrot") {
+	name := strings.ToLower(t.Name)
+	if strings.Contains(name, "parrot") {
+		return true
+	}
+	// Beacon (QSO One) has echo rooms, named so.
+	if strings.Contains(name, "echo") && mode.BaseOf(strings.ToLower(modeName)) == mode.Beacon {
 		return true
 	}
 	id := strings.TrimLeft(strings.TrimSpace(t.ID), "0")

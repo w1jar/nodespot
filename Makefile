@@ -8,10 +8,18 @@ APT_OWNER ?= w1jar
 APT_REPO  ?= nodespot
 APT_URL   ?= https://$(APT_OWNER).github.io/$(APT_REPO)
 
-# nfpm needs Go >= 1.25; GOTOOLCHAIN=auto lets go fetch it (setup-go v6 sets
-# GOTOOLCHAIN=local, so it is set here explicitly).
+# nfpm needs a newer Go than go.mod (>= 1.25), so go fetches a pinned
+# toolchain to build it (setup-go v6 sets GOTOOLCHAIN=local, so it is set here
+# explicitly). It is pinned, not "auto": auto takes the newest release that
+# Go's module proxy lists, and in December 2026 the proxy listed go1.26.12
+# before the checksum database had it, so every build failed with a 404 until
+# it was pinned. To move on: pick a release on https://go.dev/dl/ (one that
+# `curl https://sum.golang.org/lookup/golang.org/toolchain@v0.0.1-goX.Y.Z.linux-amd64`
+# finds), and raise it when a newer nfpm needs a newer Go. Override with
+# `make debs NFPM_GO=go1.X.Y`.
 NFPM_VERSION ?= v2.46.3
-NFPM = GOTOOLCHAIN=auto go run github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
+NFPM_GO ?= go1.26.11
+NFPM = GOTOOLCHAIN=$(NFPM_GO) go run github.com/goreleaser/nfpm/v2/cmd/nfpm@$(NFPM_VERSION)
 
 # Package version: tag vX.Y.Z -> X.Y.Z. Untagged (test builds, e.g. try/* branches):
 # NEXT~dev.N.g<sha>, N commits after the last release tag vX.Y.Z. NEXT is the

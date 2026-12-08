@@ -94,7 +94,7 @@ func TestBridgeModesOnDMRHat(t *testing.T) {
 			if _, ok := rfl.at(2).(*rf.Bridge); !ok {
 				t.Fatalf("%s %v: slot 2 is %T", name, slots, rfl.at(2))
 			}
-			if len(slots) == 2 && rfl.at(1) != nil {
+			if len(slots) == 2 && rfl.at(1) != rfl.at(2) {
 				t.Errorf("%s: slot 1 is %T", name, rfl.at(1))
 			}
 			if n := e.rfNoteText(); n != "" {

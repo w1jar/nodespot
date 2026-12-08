@@ -58,7 +58,7 @@ func (e *Endpoint) outShifts(m mode.FrameMode) bool {
 		return true
 	}
 	switch mode.BaseOf(m.Name()) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN:
 		return true
 	}
 	return false
