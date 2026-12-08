@@ -1,7 +1,6 @@
 # Experiments
 
-Ideas being tried on `try/*` branches (see "Experiments" in HANDOVER.md for
-how test builds work). Nothing here is released. Keep one section per branch;
+Ideas being tried on `try/*` branches. Nothing here is released. Keep one section per branch;
 remove it when the branch is merged or dropped.
 
 ## try/i18n: UI translations (parked 2026-11-17)

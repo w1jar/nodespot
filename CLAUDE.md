@@ -4,6 +4,10 @@ Launch subagents for each task and use the cheapest adequate model each time.
 
 Before starting any task the user gives, ask: "Is that it, or do you have more for this commit?" Wait for the answer, then start, and put everything the user listed into one commit.
 
+## Session start
+
+At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Before the session ends, update STATE.md there when the owner asks.
+
 ## Release numbers
 
 - The next release is the latest released `vX.Y.Z` tag with the patch number plus one (after v2.0.2, the next is 2.0.3), unless the owner says otherwise (e.g. 2.1.0).
