@@ -38,6 +38,7 @@ const (
 	KeyRepeater = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
 	KeyAddress  = "address"     // host or host:port of the master
 	KeyPort     = "port"        // Beacon: the server port (the address is the host only)
+	KeyTalkTG   = "talk_tg"     // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
 	KeyOptions  = "options"     // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
 	KeyConnection = "connection"
@@ -206,9 +207,11 @@ var defs = []def{
 				Help: "The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below)."},
 			{Key: KeyPort, Label: "Server port", Kind: mode.FieldNumber, Required: true, Default: strconv.Itoa(ctl.BeaconDefaultPort),
 				Help: "The server port shown under My hotspots on qso1.net. Usually 62031."},
-			timeslotsField,
-			slotField,
+			{Key: KeyTalkTG, Label: "Talk on", Kind: mode.FieldSelect, Advanced: true, Options: []string{TalkOnTG9, TalkOnRoom}, Default: TalkOnTG9,
+				OptionLabels: map[string]string{TalkOnTG9: "TG 9", TalkOnRoom: "The room number"},
+				Help:         "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number."},
 		},
+		legacy: []string{KeyTimeslots, mode.KeySlot}, // Beacon is timeslot 2 only; old saved values are ignored
 	},
 	{
 		ambe: true, name: mode.DMR, title: "DMR+", ctlMode: ctl.ModeDMR, login: true, target: targetTG,
@@ -312,6 +315,12 @@ func (d def) specAs(id, title string) mode.Spec {
 // BMPasswordNeed is the text shown when the DMR mode points at a BrandMeister
 // master and has no password.
 const BMPasswordNeed = "Set the hotspot security password from BrandMeister SelfCare"
+
+// The choices of the Beacon "Talk on" setting: the talkgroup speech goes out on after the room key-up.
+const (
+	TalkOnTG9  = "9"    // TG 9 (the default)
+	TalkOnRoom = "room" // the room's own number
+)
 
 // BeaconServerNeed and BeaconKeyNeed say where a Beacon (QSO One) user finds the settings that have no default.
 const (
@@ -673,7 +682,18 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options[f.Key] = v
 		}
 	}
-	if env.RFBothSlots && (cm == ctl.ModeTGIF || cm == ctl.ModeBeacon || cm == ctl.ModeDMR) {
+	if cm == ctl.ModeBeacon {
+		// Beacon is timeslot 2 only: a slot, timeslots or both-slot value saved before the fields went away has no effect.
+		delete(cfg.Options, "slot")
+		delete(cfg.Options, "rf_slots")
+		cfg.Options["slot"] = "2"
+		// "Talk on": TG 9 (the default, and any other value) or the room number (talk_tg=0: the target's talkgroup).
+		if strings.EqualFold(strings.TrimSpace(cfg.Options[KeyTalkTG]), TalkOnRoom) {
+			cfg.Options[KeyTalkTG] = "0"
+		} else {
+			cfg.Options[KeyTalkTG] = strconv.Itoa(ctl.BeaconTalkTG)
+		}
+	} else if env.RFBothSlots && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
 		// The hat's two slots both go to this network: log in as a duplex
 		// hotspot (slots byte '3') and keep the slot of each call.
 		cfg.Options["rf_slots"] = "3"
@@ -683,7 +703,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			cfg.Options["slot"] = strconv.Itoa(env.RFSlot)
 		}
 	}
-	if env.RFSplit && (cm == ctl.ModeTGIF || cm == ctl.ModeBeacon || cm == ctl.ModeDMR) {
+	if env.RFSplit && (cm == ctl.ModeTGIF || cm == ctl.ModeDMR) {
 		// Split: a simplex hotspot on the network's TS2, whatever the
 		// Timeslot setting says. The node carries it to its radio slot.
 		cfg.Options["slot"] = "2"

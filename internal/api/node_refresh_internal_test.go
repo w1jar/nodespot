@@ -67,22 +67,35 @@ func TestAdoptStaleCommandStatusConverges(t *testing.T) {
 	if w := post(t, s.handleSelect, `{"mode":"bm","target":"91","slot":1}`); w.Code != 200 {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	// The final state must reach the cache and the clients.
+	// The final state must reach the cache and the clients. The cache can
+	// pass through connected before the stale reply is adopted (connecting
+	// again) and the kicked refresh restores it, so wait until the last
+	// broadcast is the connected one and nothing reverts it afterwards.
+	var last string
+	drain := func() {
+		for {
+			select {
+			case m := <-c.ch:
+				last = string(m.all)
+			default:
+				return
+			}
+		}
+	}
 	deadline := time.Now().Add(3 * time.Second)
-	for slotState(s) != mode.StateConnected && time.Now().Before(deadline) {
+	for time.Now().Before(deadline) {
+		drain()
+		if slotState(s) == mode.StateConnected && strings.Contains(last, `"state":"connected"`) {
+			break
+		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	// Quiet period longer than the refresh loop's pause: no later broadcast
+	// may revert the state.
+	time.Sleep(500 * time.Millisecond)
+	drain()
 	if got := slotState(s); got != mode.StateConnected {
 		t.Fatalf("cache stays on %q, want connected", got)
-	}
-	var last string
-	for drained := false; !drained; {
-		select {
-		case m := <-c.ch:
-			last = string(m.all)
-		default:
-			drained = true
-		}
 	}
 	if !strings.Contains(last, `"state":"connected"`) {
 		t.Errorf("last broadcast is not the connected state: %s", last)

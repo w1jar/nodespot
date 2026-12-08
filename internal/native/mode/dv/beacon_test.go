@@ -1,6 +1,7 @@
 package dv
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -134,5 +135,121 @@ func TestBeaconRFOnTG9StaysInTheRoom(t *testing.T) {
 	}
 	if st := m.Status(); st.Detail != "Room 38305" {
 		t.Errorf("status %+v", st)
+	}
+}
+
+// Beacon is timeslot 2 only: the settings page has no Timeslots or Timeslot field, and a slot or timeslots value
+// saved before they went away, or both slots on a duplex hat, never reaches the network options.
+func TestBeaconTimeslot2Only(t *testing.T) {
+	d, _ := lookupDef(mode.Beacon)
+	for _, f := range d.fields {
+		if f.Key == KeyTimeslots || f.Key == mode.KeySlot {
+			t.Errorf("Beacon has a %q field", f.Key)
+		}
+	}
+	vals := map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net",
+		"slot": "1", KeyTimeslots: slotsOne}
+	s := mode.Settings{Values: vals}
+	for _, env := range []mode.Env{
+		{Callsign: "K1ABC"},
+		{Callsign: "K1ABC", RFBothSlots: true},
+		{Callsign: "K1ABC", RFBothSlots: true, RFSlot: 1},
+		{Callsign: "K1ABC", RFSplit: true},
+	} {
+		if err := d.spec().CheckEnv(env, s); err != nil {
+			t.Errorf("stale values fail the check: %v", err)
+		}
+		cfg, _, err := d.netConfig(env, s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if cfg.Options["slot"] != "2" {
+			t.Errorf("env %+v: slot %q, want 2", env, cfg.Options["slot"])
+		}
+		if _, ok := cfg.Options["rf_slots"]; ok {
+			t.Errorf("env %+v: rf_slots set", env)
+		}
+	}
+}
+
+// "Talk on" is an Advanced choice of two: TG 9 (also when missing) maps to talk_tg=9, the room number to 0;
+// anything else is refused.
+func TestBeaconTalkOn(t *testing.T) {
+	d, _ := lookupDef(mode.Beacon)
+	f, ok := d.field(KeyTalkTG)
+	if !ok || f.Kind != mode.FieldSelect || !f.Advanced || f.Default != TalkOnTG9 || len(f.Options) != 2 {
+		t.Fatalf("Talk on field: %+v", f)
+	}
+	env := mode.Env{Callsign: "K1ABC"}
+	for _, c := range []struct{ v, want string }{{"", "9"}, {TalkOnTG9, "9"}, {TalkOnRoom, "0"}} {
+		s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net"}}
+		if c.v != "" {
+			s.Values[KeyTalkTG] = c.v
+		}
+		if err := d.spec().CheckEnv(env, s); err != nil {
+			t.Fatalf("%q: %v", c.v, err)
+		}
+		cfg, _, err := d.netConfig(env, s)
+		if err != nil || cfg.Options["talk_tg"] != c.want {
+			t.Errorf("%q: talk_tg=%q err %v, want %q", c.v, cfg.Options["talk_tg"], err, c.want)
+		}
+	}
+	s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net", KeyTalkTG: "8"}}
+	if d.spec().CheckEnv(env, s) == nil {
+		t.Error("Talk on 8 accepted")
+	}
+}
+
+// A radio's key-up on another room's number dials that room (the tune, with its key-up, comes before the call's
+// StartTX), also while a call of the room is being received; the call to the current room, 4000 and a private
+// call behave as on the other DMR networks.
+func TestBeaconRFDialsRoom(t *testing.T) {
+	m, n, sink := startFrames(t, mode.Beacon, mode.Target{ID: "38306"}, network.CodecAMBE)
+	sink.Header(network.CallHeader{Call: 50, SrcID: 7654321, TG: ctl.BeaconTalkTG, Slot: 2})
+	waitFor(t, "rx", func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.rx[m.rxKey(2)].on })
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 38301, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if tu := recvT(t, n.tunes, "retune"); tu.TG != 38301 {
+		t.Errorf("retune %+v", tu)
+	}
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 38301 || h.Private {
+		t.Errorf("StartTX %+v", h)
+	}
+	if got := targetID(m); got != "38301" || m.Status().Detail != "Room 38301" {
+		t.Errorf("target %q, status %+v", got, m.Status())
+	}
+	_ = m.EndFrames()
+	recvT(t, n.ends, "EndTX")
+
+	// The room now tuned: no key-up.
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 38301, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.starts, "StartTX")
+	quiet(t, n.tunes, "tune")
+	_ = m.EndFrames()
+	recvT(t, n.ends, "EndTX")
+
+	// A private call to a room number stays private and tunes nothing.
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 38305, Private: true, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 38305 || !h.Private {
+		t.Errorf("private StartTX %+v", h)
+	}
+	quiet(t, n.tunes, "tune")
+	if got := targetID(m); got != "38301" {
+		t.Errorf("target %q after a private call", got)
+	}
+	_ = m.EndFrames()
+	recvT(t, n.ends, "EndTX")
+
+	// 4000 unlinks and is not passed on.
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 4000, Slot: 2}); !errors.Is(err, mode.ErrCallConsumed) {
+		t.Errorf("4000: %v", err)
+	}
+	if got := targetID(m); got != "" {
+		t.Errorf("target %q after 4000", got)
 	}
 }

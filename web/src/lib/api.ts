@@ -225,6 +225,7 @@ export const api = {
   search: (text: string, limit = 50) => req<NodeInfo[]>('GET', `/lookup?q=${q(text)}&limit=${limit}`),
   echolinkSearch: (text: string, limit = 50) => req<EchoSearch>('GET', `/echolink/search?q=${q(text)}&limit=${limit}`),
   settings: () => req<Settings>('GET', '/settings'),
+  setModeOrder: (modeOrder: string[]) => req<Settings>('PUT', '/settings/mode-order', { modeOrder }),
   setHiddenModes: (hiddenModes: string[]) => req<Settings>('PUT', '/settings/hidden-modes', { hiddenModes }),
   system: () => req<SystemInfo>('GET', '/system'),
   about: () => req<About>('GET', '/about'),

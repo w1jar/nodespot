@@ -118,6 +118,21 @@ func TestSplitSelectPassesRadioSlot(t *testing.T) {
 	}
 }
 
+// Beacon is timeslot 2 only: a Split select of Beacon on TS1 is a 400 and never reaches the node.
+func TestSplitBeaconTS1Refused(t *testing.T) {
+	s, n := splitServer(t, splitStatus())
+	w := post(t, s.handleSelect, `{"mode":"beacon","target":"38306","slot":1}`)
+	if w.Code != 400 || !strings.Contains(w.Body.String(), "timeslot 2 only") {
+		t.Errorf("TS1: %d %s", w.Code, w.Body)
+	}
+	if got := n.got(); got != "" {
+		t.Errorf("calls %q", got)
+	}
+	if w := post(t, s.handleSelect, `{"mode":"beacon","target":"38306","slot":2}`); w.Code != 200 {
+		t.Errorf("TS2: %d %s", w.Code, w.Body)
+	}
+}
+
 // In Duplex the slot is the talkgroup's, and the plain Select is used.
 func TestDuplexSelectUnchanged(t *testing.T) {
 	st := splitStatus()

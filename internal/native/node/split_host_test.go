@@ -188,3 +188,45 @@ func TestSplitDialSwitch(t *testing.T) {
 		t.Fatalf("status %+v", st)
 	}
 }
+
+// Beacon is timeslot 2 only: Split refuses it on TS1, puts it on TS2 when no slot is named, and a saved
+// TS1 selection of Beacon is not restored.
+func TestSplitBeaconTS2Only(t *testing.T) {
+	e, _, _ := splitEngine(t, nil, func(c *Config) {
+		c.Modes[mode.Beacon] = mode.Settings{Values: map[string]string{"dmr_id": "1234567"}}
+	})
+	ctx := context.Background()
+	err := e.SelectSlot(ctx, 1, mode.Beacon, nil)
+	if !errors.Is(err, ErrBeaconSlot) {
+		t.Fatalf("TS1: err %v, want ErrBeaconSlot", err)
+	}
+	r := NewServer(e, ServerOptions{}).Do(ctx, Request{Op: OpSelect, Args: []byte(`{"mode":"beacon","slot":1}`)})
+	if r.OK || r.Code != CodeBeaconSlot || !errors.Is(&RemoteError{Msg: r.Error, Code: r.Code}, ErrBeaconSlot) {
+		t.Errorf("reply %+v", r)
+	}
+	if st := e.Status(); st.Slots[0].Active != "" {
+		t.Errorf("TS1 runs %q", st.Slots[0].Active)
+	}
+	if err := e.SelectSlot(ctx, 0, mode.Beacon, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st := e.Status(); st.Slots[1].Active != mode.Beacon || st.Slots[0].Active != "" {
+		t.Errorf("status %+v", st.Slots)
+	}
+	// A refused TS1 selection leaves TS2's Beacon where it is.
+	_ = e.SelectSlot(ctx, 1, mode.Beacon, nil)
+	if st := e.Status(); st.Slots[1].Active != mode.Beacon {
+		t.Errorf("after refusal: %+v", st.Slots)
+	}
+}
+
+func TestSplitBeaconNotRestoredOnTS1(t *testing.T) {
+	e, _, _ := splitEngine(t, nil, func(c *Config) {
+		c.Modes[mode.Beacon] = mode.Settings{Values: map[string]string{"dmr_id": "1234567"}}
+		c.Station.Active = &Selection{Mode: mode.BM}
+		c.Station.ActiveTS1 = &Selection{Mode: mode.Beacon}
+	})
+	if st := e.Status(); st.Slots[0].Active == mode.Beacon || st.Slots[1].Active != mode.BM {
+		t.Errorf("status %+v", st.Slots)
+	}
+}

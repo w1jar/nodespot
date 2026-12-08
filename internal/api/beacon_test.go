@@ -71,3 +71,60 @@ func TestBeaconKeyIsWriteOnly(t *testing.T) {
 	}
 	check("after clear")
 }
+
+// Beacon is timeslot 2 only: the mode list shows no Timeslots or Timeslot field for it, and a save that still
+// carries the old values is accepted.
+func TestBeaconHasNoSlotFields(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	put := mode.Settings{Values: map[string]string{"dmr_id": "3100001", "callsign": "K1ABC", "address": "beacon.example.net",
+		"password": qsoFakeKey, "slot": "1", "timeslots": "1"}}
+	if c := e.do("admin", "PUT", "/api/modes/"+mode.Beacon, put, nil); c != 200 {
+		t.Fatalf("save with stale slot values %d", c)
+	}
+	var l []node.ModeInfo
+	e.do("admin", "GET", "/api/modes", nil, &l)
+	m := modeByName(l, mode.Beacon)
+	if m == nil {
+		t.Fatal("no Beacon mode")
+	}
+	for _, f := range m.Fields {
+		if f.Key == "slot" || f.Key == "timeslots" {
+			t.Errorf("Beacon has a %q field", f.Key)
+		}
+	}
+}
+
+// Beacon lists the Advanced "Talk on" choice (TG 9 by default) and saves it.
+func TestBeaconTalkOnField(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var l []node.ModeInfo
+	e.do("admin", "GET", "/api/modes", nil, &l)
+	m := modeByName(l, mode.Beacon)
+	if m == nil {
+		t.Fatal("no Beacon mode")
+	}
+	found := false
+	for _, f := range m.Fields {
+		if f.Key == "talk_tg" {
+			found = f.Kind == mode.FieldSelect && f.Advanced && f.Default == "9" && len(f.Options) == 2 && f.Options[1] == "room"
+		}
+	}
+	if !found {
+		t.Fatalf("Talk on field missing or wrong: %+v", m.Fields)
+	}
+	put := mode.Settings{Values: map[string]string{"dmr_id": "3100001", "callsign": "K1ABC", "address": "beacon.example.net", "password": qsoFakeKey, "talk_tg": "room"}}
+	if c := e.do("admin", "PUT", "/api/modes/"+mode.Beacon, put, nil); c != 200 {
+		t.Fatalf("save %d", c)
+	}
+	e.do("admin", "GET", "/api/modes", nil, &l)
+	if m = modeByName(l, mode.Beacon); m == nil || m.Settings.Values["talk_tg"] != "room" {
+		t.Fatalf("saved settings: %+v", m)
+	}
+	put.Values["talk_tg"] = "8"
+	var er map[string]any // refused by the mode check
+	if c := e.do("admin", "PUT", "/api/modes/"+mode.Beacon, put, &er); c != 409 {
+		t.Fatalf("talk_tg 8 saved: %d", c)
+	}
+}

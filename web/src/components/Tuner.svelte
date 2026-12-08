@@ -7,7 +7,7 @@
   import { app } from '../lib/store.svelte';
   import { settings } from '../lib/settings.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { hiddenModes, modeTitle, sortModes, toggleHidden } from '../lib/modes';
+  import { hiddenModes, modeTitle, orderModes, toggleHidden } from '../lib/modes';
   import { isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { connectionHref, MODE_DOT as DOT, modeChipClass, modeChipState, switchOptions } from '../lib/dashboard';
   import Dialog from './Dialog.svelte';
@@ -26,8 +26,8 @@
   const hatSlot = $derived((split ? slot : 0) as 0 | 1 | 2);
   const current = $derived(split ? (slot ? modeOnSlot(app.node, slot) : '') : (app.node?.active ?? ''));
   const other = $derived(split && slot ? modeOnSlot(app.node, slot === 1 ? 2 : 1) : '');
-  const opts = $derived(switchOptions(app.modes, settings.hiddenModes, current, other));
-  const hiddenList = $derived(hiddenModes(sortModes(app.modes), settings.hiddenModes ?? [], [current, other].filter(Boolean)));
+  const opts = $derived(switchOptions(app.modes, settings.hiddenModes, current, other, settings.modeOrder));
+  const hiddenList = $derived(hiddenModes(orderModes(app.modes, settings.modeOrder), settings.hiddenModes ?? [], [current, other].filter(Boolean)));
   let browse = $state(''), hideBusy = $state(false);
   // Each opening starts on the tile's mode.
   $effect(() => { if (open) browse = mode || current || (opts.lines.find((o) => !o.other)?.m.name ?? ''); });

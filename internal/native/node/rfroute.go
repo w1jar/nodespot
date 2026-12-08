@@ -61,6 +61,9 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 	if name == mode.BM && mode.BMConnection(env, c.Modes[name]) != mode.ConnHomebrew {
 		return false // Rewind carries one talkgroup on one slot
 	}
+	if name == mode.Beacon {
+		return false // Beacon is timeslot 2 only
+	}
 	if e.o.RF == nil || !IsDMRNet(name) || !e.dmrHat() || len(e.o.RF.Slots()) != 2 {
 		return false
 	}
@@ -336,6 +339,9 @@ func (e *Engine) syncRF(in *instance) {
 func (e *Engine) radioSlot(in *instance) int {
 	if in == nil {
 		return mode.DefaultRadioSlot
+	}
+	if in.name == mode.Beacon {
+		return mode.DefaultRadioSlot // Beacon is timeslot 2 only, whatever an old setting says
 	}
 	if s := in.slot.Load(); s != 0 {
 		return int(s) // Split: the slot the mode is selected on

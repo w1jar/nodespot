@@ -360,6 +360,10 @@ func (s *Server) handleSelect(w http.ResponseWriter, r *http.Request, u store.Us
 			return
 		}
 		radio, in.targetInput.Slot = in.Slot, 0
+		if m == mode.Beacon && radio == 1 {
+			writeErr(w, 400, "beacon_slot", node.ErrBeaconSlot.Error())
+			return
+		}
 	}
 	var t *mode.Target
 	if strings.TrimSpace(in.Target) != "" {

@@ -2,8 +2,11 @@ package homebrew
 
 import (
 	"context"
+	"log/slog"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/dv/network"
@@ -181,4 +184,204 @@ func TestBeaconNeedsServerAndKey(t *testing.T) {
 			t.Errorf("%s: err = %v", c.name, err)
 		}
 	}
+}
+
+// Beacon is timeslot 2 only: a saved slot of 1 or the both-slots option has no effect.
+func TestBeaconIgnoresSlotOptions(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, map[string]string{"slot": "1", "rf_slots": "3"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	base := len(dmrdTo(m, 0))
+	if err := n.Tune(context.Background(), ctl.Target{TG: 38306}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "key-up", func() bool {
+		ds := keyUpTo(m, base, 38306)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	checkKeyUp(t, keyUpTo(m, base, 38306), 38306)
+	if bn := n; bn.dualSlot || bn.slot != 2 {
+		t.Errorf("slot %d dualSlot %v", bn.slot, bn.dualSlot)
+	}
+}
+
+// logBuf is a goroutine-safe buffer for a captured logger.
+type logBuf struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *logBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logBuf) String() string { l.mu.Lock(); defer l.mu.Unlock(); return l.b.String() }
+
+// startLogged is start with the node's logger captured.
+func startLogged(t *testing.T, mode string, m *fakeMaster) (*Net, *recSink, *logBuf) {
+	t.Helper()
+	n, err := New(ctl.NetConfig{Mode: mode, Enabled: true, Address: "127.0.0.1", Port: m.port(), Password: testPW,
+		Options: fastOpts(nil)}, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lb := &logBuf{}
+	n.SetLogger(slog.New(slog.NewTextHandler(lb, nil)))
+	s := &recSink{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { n.Run(ctx, s); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return n, s, lb
+}
+
+// Beacon hears calls of both slots (it sends on TS2 only), one call at a time.
+func TestBeaconReceivesOnEitherSlot(t *testing.T) {
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, nil)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	sendCall(m, 1, 41, 38001, 6, true)
+	waitFor(t, "ts1 call", func() bool { return s.nEnd() >= 1 })
+	sendCall(m, 2, 42, 38001, 6, true)
+	waitFor(t, "ts2 call", func() bool { return s.nEnd() >= 2 })
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.hdrs) != 2 || s.hdrs[0].Slot != 1 || s.hdrs[1].Slot != 2 || len(s.voice) != 12 {
+		t.Fatalf("hdrs %+v voice %d", s.hdrs, len(s.voice))
+	}
+
+	// a call in progress on one slot is not disturbed by a packet of the other
+	s.mu.Unlock()
+	sendCall(m, 1, 43, 38001, 3, false)
+	waitFor(t, "ts1 started", func() bool { return s.nHdr() == 3 })
+	sendCall(m, 2, 44, 38001, 3, true)
+	time.Sleep(50 * time.Millisecond)
+	s.mu.Lock()
+	if len(s.hdrs) != 3 {
+		t.Fatalf("other-slot call replaced the one in progress: %d headers", len(s.hdrs))
+	}
+}
+
+func TestBeaconTraceLines(t *testing.T) {
+	m := newMaster(t)
+	n, s, lb := startLogged(t, ctl.ModeBeacon, m)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	base := len(dmrdTo(m, 0))
+	if err := n.Tune(context.Background(), ctl.Target{TG: 38001}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "key-up", func() bool {
+		ds := keyUpTo(m, base, 38001)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	waitFor(t, "key-up line", func() bool { return strings.Contains(lb.String(), "beacon key-up dst=38001 slot=2") })
+
+	// own call: start and end lines
+	if err := n.StartTX(network.CallHeader{Call: 1, SrcID: 1234567}); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 6; i++ {
+		_ = n.WriteVoice(network.VoiceFrame{Call: 1, Data: make([]byte, 7)})
+	}
+	if err := n.EndTX(1); err != nil {
+		t.Fatal(err)
+	}
+
+	// incoming on TS1: start and end lines
+	sendCall(m, 1, 51, 38001, 6, true)
+	waitFor(t, "rx end", func() bool { return s.nEnd() >= 1 })
+
+	// a stray terminator and its repeats: dropped, logged once
+	for i := 0; i < 3; i++ {
+		d := dmrd{Src: 1234567, Dst: 38001, Repeater: testRID, Slot: 2, FrameTyp: ftDataSync, DType: dtTerminator, Stream: 99}
+		m.reply(d.marshal())
+	}
+	// an unknown packet type of the master
+	m.reply([]byte("MSTXYZ\x00\x01\x02"))
+	m.reply([]byte("MSTXYZ\x00\x01\x02"))
+	waitFor(t, "dropped line", func() bool { return strings.Contains(lb.String(), "beacon rx dropped") })
+	waitFor(t, "unexpected line", func() bool { return strings.Contains(lb.String(), "beacon rx unexpected packet type=MSTXYZ") })
+	time.Sleep(50 * time.Millisecond)
+
+	out := strings.ReplaceAll(lb.String(), `\"`, `"`) // the text handler quotes the message
+	for _, want := range []string{
+		"beacon tx start slot=2 src=1234567 dst=9 private=false",
+		"beacon tx end slot=2 src=1234567 dst=9 frames=",
+		"beacon rx start slot=1 src=1234567 dst=38001 private=false",
+		"stream=51",
+		"beacon rx end slot=1 stream=51 reason=terminator frames=",
+		`beacon rx dropped reason="stray terminator" slot=2 src=1234567 dst=38001 private=false stream=99`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("log lacks %q:\n%s", want, out)
+		}
+	}
+	if c := strings.Count(out, "beacon rx dropped"); c != 1 {
+		t.Errorf("%d dropped lines, want 1:\n%s", c, out)
+	}
+	if c := strings.Count(out, "beacon rx unexpected"); c != 1 {
+		t.Errorf("%d unexpected lines, want 1", c)
+	}
+	if strings.Contains(out, testPW) {
+		t.Errorf("the key is in the log:\n%s", out)
+	}
+}
+
+// Other modes log no Beacon trace.
+func TestNoBeaconTraceInOtherModes(t *testing.T) {
+	m := newMaster(t)
+	_, s, lb := startLogged(t, ctl.ModeTGIF, m)
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	sendCall(m, 2, 61, 1998, 3, true)
+	waitFor(t, "end", func() bool { return s.nEnd() >= 1 })
+	if strings.Contains(lb.String(), "beacon ") {
+		t.Fatalf("trace in TGIF:\n%s", lb.String())
+	}
+}
+
+// With talk_tg=0 ("talk on the room number") speech goes to the room's talkgroup, also when the radio keys TG 9;
+// the key-up and the 4000 unlink are as before, and an explicit 0 is not replaced by the default 9.
+func TestBeaconTalkOnRoom(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, map[string]string{"talk_tg": "0"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if n.talkTG != 0 {
+		t.Fatalf("talkTG %d", n.talkTG)
+	}
+	base := len(dmrdTo(m, 0))
+	if err := n.Tune(context.Background(), ctl.Target{TG: 38306}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "key-up", func() bool {
+		ds := keyUpTo(m, base, 38306)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	checkKeyUp(t, keyUpTo(m, base, 38306), 38306)
+	for i, tg := range []uint32{0, ctl.BeaconTalkTG, 38306} {
+		base = len(dmrdTo(m, 0))
+		id := uint64(20 + i)
+		if err := n.StartTX(network.CallHeader{Call: id, SrcID: 1234567, TG: tg}); err != nil {
+			t.Fatal(err)
+		}
+		if err := n.EndTX(id); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "call", func() bool { return len(dmrdTo(m, 0)) > base })
+		for _, d := range dmrdTo(m, 0)[base:] {
+			if d.Dst != 38306 || d.Slot != 2 {
+				t.Fatalf("call (TG %d) went to %d slot %d, want the room 38306 on slot 2", tg, d.Dst, d.Slot)
+			}
+		}
+	}
+	base = len(dmrdTo(m, 0))
+	if err := n.Unlink(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "unlink", func() bool {
+		ds := keyUpTo(m, base, 4000)
+		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
+	})
+	checkKeyUp(t, keyUpTo(m, base, 4000), 4000)
 }

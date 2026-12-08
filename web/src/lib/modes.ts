@@ -614,6 +614,19 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
 // ---- Hidden modes (Settings.hiddenModes): you hide modes nobody here uses. Hiding never touches a mode's settings,
 // favorites or schedules.
 
+/**
+ * The modes in the user's order (Settings.modeOrder, set by dragging in Connections > Edit): the listed modes first, in the listed order,
+ * then the rest in their built-in order (sortModes). Names in `order` that are no mode are ignored; no order gives the built-in one.
+ */
+export function orderModes<T extends { name: string }>(list: T[], order?: readonly string[]): T[] {
+  const base = sortModes(list);
+  if (!order?.length) return base;
+  const rank = new Map<string, number>();
+  order.forEach((n) => { if (!rank.has(n)) rank.set(n, rank.size); });
+  const at = (n: string) => rank.get(n) ?? Infinity;
+  return base.map((m, i) => ({ m, i })).sort((a, b) => (at(a.m.name) === at(b.m.name) ? a.i - b.i : at(a.m.name) < at(b.m.name) ? -1 : 1)).map((x) => x.m);
+}
+
 /** The modes the mode row (and the mode switch) shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
 export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
   const h = new Set(hidden ?? []), on = new Set([active].flat());
@@ -630,9 +643,9 @@ export function hiddenModes<T extends { name: string }>(list: T[], hidden: reado
  * The modes a favorite or schedule picker offers: the ready ones that are not hidden, plus the modes in `keep` (the one an
  * existing favorite or schedule already uses), so editing it never loses its mode.
  */
-export function pickerModes<T extends { name: string; configured: boolean }>(list: T[], hidden: readonly string[] | undefined, keep: readonly string[] = []): T[] {
+export function pickerModes<T extends { name: string; configured: boolean }>(list: T[], hidden: readonly string[] | undefined, keep: readonly string[] = [], order?: readonly string[]): T[] {
   const h = new Set(hidden ?? []);
-  return sortModes(list.filter((m) => keep.includes(m.name) || (m.configured && !h.has(m.name))));
+  return orderModes(list.filter((m) => keep.includes(m.name) || (m.configured && !h.has(m.name))), order);
 }
 
 /** The hidden-modes list after showing (hide false) or hiding (hide true) one mode: sorted, without duplicates. */

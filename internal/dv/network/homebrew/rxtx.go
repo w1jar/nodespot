@@ -28,10 +28,12 @@ func (n *Net) handleDMRD(p []byte) {
 	n.mu.Lock()
 	sink := n.sink
 	if sink == nil || (d.Slot != n.slot && !n.rxAnySlot) {
+		n.traceDropLocked(d, "wrong slot")
 		n.mu.Unlock()
 		return
 	}
 	if n.dropUntunedLocked(d) {
+		n.traceDropLocked(d, "not the tuned talkgroup")
 		// a group call of another talkgroup (the master keeps sending the
 		// previous one for a while): not heard, and it must not take the
 		// per-call slot lock either
@@ -42,6 +44,7 @@ func (n *Net) handleDMRD(p []byte) {
 	if cur := n.rx[k]; cur != nil && cur.slot != d.Slot {
 		// a call is in progress on the other slot: a stray packet must not
 		// end or replace it
+		n.traceDropLocked(d, "call in progress on the other slot")
 		n.mu.Unlock()
 		return
 	}
@@ -51,6 +54,7 @@ func (n *Net) handleDMRD(p []byte) {
 		n.nextCall++
 		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, id: n.nextCall, rx: dmr.NewRX()}
 		if old != nil {
+			n.traceRXEnd(old, "replaced by a new stream")
 			n.mu.Unlock()
 			sink.End(old.id)
 			n.mu.Lock()
@@ -61,14 +65,19 @@ func (n *Net) handleDMRD(p []byte) {
 		}
 		if d.FrameTyp == ftDataSync && d.DType == dtTerminator {
 			// stray terminator of a call we never heard
+			n.traceDropLocked(d, "stray terminator")
 			n.rx[k] = nil
 			n.mu.Unlock()
 			return
 		}
+		n.rx[k].start = time.Now()
+		n.trace("beacon rx start slot=%d src=%d dst=%d private=%t frame=%d dtype=%d stream=%d",
+			d.Slot, d.Src, d.Dst, d.Private, d.FrameTyp, d.DType, d.Stream)
 		hdr = &network.CallHeader{Call: n.rx[k].id, Src: strconv.FormatUint(uint64(d.Src), 10),
 			SrcID: d.Src, TG: d.Dst, Slot: d.Slot, Private: d.Private}
 	}
 	rc := n.rx[k]
+	rc.frames++
 	end := d.FrameTyp == ftDataSync && d.DType == dtTerminator
 	burst := dmr.Burst(d.Payload)
 	res := rc.rx.Push(dmr.FrameType(d.FrameTyp), uint8(d.DType), &burst)
@@ -79,6 +88,7 @@ func (n *Net) handleDMRD(p []byte) {
 	}
 	if end || res.End {
 		end = true
+		n.traceRXEnd(rc, "terminator")
 		n.rx[k] = nil
 		if n.rxTimer[k] != nil {
 			n.rxTimer[k].Stop()
@@ -96,6 +106,25 @@ func (n *Net) handleDMRD(p []byte) {
 	if end {
 		sink.End(rc.id)
 	}
+}
+
+// traceDropLocked logs a dropped incoming frame of Beacon, once per stream and slot.
+func (n *Net) traceDropLocked(d dmrd, reason string) {
+	if n.mode != ctl.ModeBeacon {
+		return
+	}
+	s := d.Slot & 3
+	if l := n.dropLogged[s]; l.ok && l.stream == d.Stream {
+		return
+	}
+	n.dropLogged[s].stream, n.dropLogged[s].ok = d.Stream, true
+	n.trace("beacon rx dropped reason=%q slot=%d src=%d dst=%d private=%t stream=%d", reason, d.Slot, d.Src, d.Dst, d.Private, d.Stream)
+}
+
+// traceRXEnd logs the end of a received call of Beacon.
+func (n *Net) traceRXEnd(rc *rxState, reason string) {
+	n.trace("beacon rx end slot=%d stream=%d reason=%s frames=%d duration=%s", rc.slot, rc.stream, reason, rc.frames,
+		time.Since(rc.start).Round(time.Millisecond))
 }
 
 // dropUntunedLocked reports whether d is a group call to drop: DMR - Other
@@ -134,6 +163,10 @@ func (n *Net) armRXLocked(k int, rc *rxState) {
 // if stream==0, else only that stream) and tells the sink.
 func (n *Net) endRX(k int, stream uint32) {
 	var ended []uint64
+	reason := "timeout"
+	if k < 0 {
+		reason = "session end"
+	}
 	n.mu.Lock()
 	sink := n.sink
 	for i := range n.rx {
@@ -142,6 +175,7 @@ func (n *Net) endRX(k int, stream uint32) {
 			continue
 		}
 		n.rx[i] = nil
+		n.traceRXEnd(rc, reason)
 		if n.rxTimer[i] != nil {
 			n.rxTimer[i].Stop()
 		}
@@ -198,6 +232,8 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	}
 	if n.talkTG != 0 && !private {
 		dst = n.talkTG // Beacon: the room was picked by the key-up; speech goes to the talk talkgroup
+	} else if n.mode == ctl.ModeBeacon && !private && t != nil && t.TG != 0 {
+		dst = t.TG // Beacon "talk on the room number" (talk_tg=0): speech goes to the room itself
 	}
 	tx := n.newTXLocked(h.Call, src, dst, private)
 	tx.slot = n.slot
@@ -207,7 +243,9 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	n.txCall = tx
 	slot := tx.slot
 	fs := tx.tx.Start()
+	tx.frames, tx.start = len(fs), time.Now()
 	n.mu.Unlock()
+	n.trace("beacon tx start slot=%d src=%d dst=%d private=%t talk_tg=%d", slot, src, dst, private, n.talkTG)
 	return n.sendFrames(*tx, slot, fs)
 }
 
@@ -225,6 +263,7 @@ func (n *Net) WriteVoice(f network.VoiceFrame) error {
 	var a dmr.AMBE
 	copy(a[:], f.Data)
 	fs := tx.tx.Write(a)
+	tx.frames += len(fs)
 	slot := tx.slot
 	n.mu.Unlock()
 	return n.sendFrames(*tx, slot, fs)
@@ -241,7 +280,10 @@ func (n *Net) EndTX(call uint64) error {
 	}
 	n.txCall = nil
 	fs := tx.tx.End()
+	tx.frames += len(fs)
 	slot := tx.slot
 	n.mu.Unlock()
+	n.trace("beacon tx end slot=%d src=%d dst=%d frames=%d duration=%s", slot, tx.src, tx.dst, tx.frames,
+		time.Since(tx.start).Round(time.Millisecond))
 	return n.sendFrames(*tx, slot, fs)
 }

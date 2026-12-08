@@ -296,7 +296,7 @@ func (e *Engine) Start(ctx context.Context) error {
 			return err
 		}
 	}
-	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) {
+	if a := cfg.Station.ActiveTS1; a != nil && e.splitFor(cfg) && a.Mode != mode.Beacon { // Beacon is TS2 only
 		if err := e.selectOnLocked(ctx, 1, a.Mode, nil, false); err != nil {
 			e.logf(e.now(), "restoring %s on TS1: %v", a.Mode, err)
 			if errors.Is(err, ErrSameNetwork) {

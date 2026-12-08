@@ -742,7 +742,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 		want, t = a.Mode, a.Target
 	}
 	want1 := ""
-	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) {
+	if a := c.Station.ActiveTS1; a != nil && e.splitFor(c) && a.Mode != mode.Beacon { // Beacon is TS2 only
 		want1 = a.Mode
 	}
 	if want1 != cur1 && want1 == "" {

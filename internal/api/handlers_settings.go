@@ -12,10 +12,15 @@ import (
 const (
 	settingFavScan     = "favstats.enabled"
 	settingHiddenModes = "modes.hidden" // a JSON array of mode names
+	settingModeOrder   = "modes.order"  // a JSON array of mode names, in the order the user wants them
 )
 
 // maxHiddenModes bounds the hidden-modes list.
 const maxHiddenModes = 32
+
+// maxModeOrder bounds the mode-order list (more than the hidden list: it may
+// name every mode, and a node can have several connections of a mode).
+const maxModeOrder = 64
 
 // SettingsJSON is the API Settings object. The connect defaults ("Disconnect
 // before Connect" on, "Disconnect before Monitor" off) are fixed in the UI and
@@ -27,12 +32,16 @@ type SettingsJSON struct {
 	// mode pickers (default none). Hiding keeps a mode's settings, its
 	// favorites and its schedules.
 	HiddenModes []string `json:"hiddenModes"`
+	// ModeOrder is the order the user put the modes in (default none: the
+	// built-in order). Names the list does not mention follow the listed
+	// ones in their built-in order; unknown names are ignored by clients.
+	ModeOrder []string `json:"modeOrder"`
 }
 
 // settings reads the global settings; unset or unreadable values fall back
 // to their defaults.
 func (s *Server) settings() SettingsJSON {
-	out := SettingsJSON{HiddenModes: []string{}}
+	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}}
 	if s.d.Store == nil {
 		return out
 	}
@@ -47,7 +56,34 @@ func (s *Server) settings() SettingsJSON {
 			}
 		}
 	}
+	if v, err := s.d.Store.GetSetting(settingModeOrder); err == nil && v != "" {
+		var l []string
+		if json.Unmarshal([]byte(v), &l) == nil {
+			if l, ok := cleanModeOrder(l); ok {
+				out.ModeOrder = l
+			}
+		}
+	}
 	return out
+}
+
+// cleanModeOrder lower-cases and dedupes mode names but keeps their order
+// (the first mention wins); ok is false when one is not a mode name or
+// there are too many.
+func cleanModeOrder(in []string) ([]string, bool) {
+	seen := map[string]bool{}
+	out := []string{}
+	for _, n := range in {
+		n = strings.ToLower(strings.TrimSpace(n))
+		if !reModeName.MatchString(n) {
+			return nil, false
+		}
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out, len(out) <= maxModeOrder
 }
 
 // cleanModeNames lower-cases, sorts and dedupes mode names; ok is false
@@ -99,6 +135,35 @@ func (s *Server) handleHiddenModesPut(w http.ResponseWriter, r *http.Request, u 
 	out := s.settings()
 	f := frame("settings", out)
 	s.hub.broadcast(sseMsg{all: f})
+	writeJSON(w, 200, out)
+}
+
+// handleModeOrderPut replaces the mode order. The modes themselves are not
+// touched.
+func (s *Server) handleModeOrderPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in struct {
+		ModeOrder *[]string `json:"modeOrder"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.ModeOrder == nil {
+		writeErr(w, 400, "bad_request", "modeOrder (a list of mode names) is required")
+		return
+	}
+	l, ok := cleanModeOrder(*in.ModeOrder)
+	if !ok {
+		writeErr(w, 400, "bad_request", "modeOrder must be at most 64 mode names")
+		return
+	}
+	b, _ := json.Marshal(l)
+	if err := s.d.Store.SetSetting(settingModeOrder, string(b)); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(u, "modes.order", map[string]any{"modeOrder": l})
+	out := s.settings()
+	s.hub.broadcast(sseMsg{all: frame("settings", out)})
 	writeJSON(w, 200, out)
 }
 

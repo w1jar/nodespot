@@ -29,18 +29,19 @@ type fakeMaster struct {
 	pw   string
 	salt []byte
 
-	mu       sync.Mutex
-	pkts     [][]byte
-	times    map[string][]time.Time // RPTL arrival times
-	peer     *net.UDPAddr
-	noPong   bool
-	silent   bool // ignore everything
-	authBad  bool
-	parrot   bool // play a call back after its terminator
-	echo     [][]byte
-	nakTag   string // answer this packet type with MSTNAK
-	rptlSeen int
-	done     chan struct{}
+	mu        sync.Mutex
+	pkts      [][]byte
+	times     map[string][]time.Time // RPTL arrival times
+	peer      *net.UDPAddr
+	noPong    bool
+	silent    bool // ignore everything
+	authBad   bool
+	parrot    bool // play a call back after its terminator
+	echo      [][]byte
+	nakTag    string // answer this packet type with MSTNAK
+	holdLogin bool   // drop RPTL/RPTK unanswered, so the node cannot log in
+	rptlSeen  int
+	done      chan struct{}
 }
 
 func newMaster(t *testing.T) *fakeMaster {
@@ -83,7 +84,7 @@ func (m *fakeMaster) loop() {
 			m.rptlSeen++
 			m.times["RPTL"] = append(m.times["RPTL"], time.Now())
 		}
-		noPong, bad, nakTag := m.noPong, m.authBad, m.nakTag
+		noPong, bad, nakTag, hold := m.noPong, m.authBad, m.nakTag, m.holdLogin
 		m.mu.Unlock()
 		if silent {
 			continue
@@ -91,6 +92,8 @@ func (m *fakeMaster) loop() {
 		id := make([]byte, 4)
 		binary.BigEndian.PutUint32(id, testRID)
 		switch {
+		case hold && (hasTag(p, "RPTL") || hasTag(p, "RPTK")):
+			// login held back: no reply, the node retries until released
 		case nakTag != "" && hasTag(p, nakTag):
 			m.reply(append([]byte("MSTNAK"), id...))
 		case hasTag(p, "RPTL"):
@@ -134,10 +137,11 @@ func (m *fakeMaster) loop() {
 	}
 }
 
-func (m *fakeMaster) setNoPong(v bool)  { m.mu.Lock(); m.noPong = v; m.mu.Unlock() }
-func (m *fakeMaster) setSilent(v bool)  { m.mu.Lock(); m.silent = v; m.mu.Unlock() }
-func (m *fakeMaster) setNak(tag string) { m.mu.Lock(); m.nakTag = tag; m.mu.Unlock() }
-func (m *fakeMaster) setAuthBad(v bool) { m.mu.Lock(); m.authBad = v; m.mu.Unlock() }
+func (m *fakeMaster) setNoPong(v bool)    { m.mu.Lock(); m.noPong = v; m.mu.Unlock() }
+func (m *fakeMaster) setSilent(v bool)    { m.mu.Lock(); m.silent = v; m.mu.Unlock() }
+func (m *fakeMaster) setNak(tag string)   { m.mu.Lock(); m.nakTag = tag; m.mu.Unlock() }
+func (m *fakeMaster) setAuthBad(v bool)   { m.mu.Lock(); m.authBad = v; m.mu.Unlock() }
+func (m *fakeMaster) setHoldLogin(v bool) { m.mu.Lock(); m.holdLogin = v; m.mu.Unlock() }
 
 func (m *fakeMaster) count(tag string) int {
 	m.mu.Lock()
@@ -1097,6 +1101,7 @@ func TestConfigPacketHatDetails(t *testing.T) {
 // logout that follows.
 func TestUnlinkIdleBeforeLogout(t *testing.T) {
 	m := newMaster(t)
+	m.setHoldLogin(true) // set before start: the node cannot log in until released
 	n, s, cancel, done := start(t, ctl.ModeTGIF, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
 	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
 		t.Fatal(err) // not logged in: nothing is sent
@@ -1104,6 +1109,7 @@ func TestUnlinkIdleBeforeLogout(t *testing.T) {
 	if len(dmrdTo(m, 0)) != 0 {
 		t.Fatal("sent before the login")
 	}
+	m.setHoldLogin(false)
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
 	if err := n.UnlinkIdle(context.Background(), 1); err != nil {
 		t.Fatal(err)

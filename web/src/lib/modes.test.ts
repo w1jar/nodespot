@@ -286,7 +286,7 @@ test('linkStatsText shows EchoLink packet counters', () => {
 });
 
 // ---- The Modes page helpers.
-import { visibleModes, hiddenModes, pickerModes, toggleHidden } from './modes.ts';
+import { visibleModes, hiddenModes, pickerModes, toggleHidden, orderModes } from './modes.ts';
 import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
 
 const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...over });
@@ -696,4 +696,16 @@ test('Beacon is a mode of its own, listed right before the Parrot with a room ta
   const order = [...MODE_ORDER];
   assert.equal(order.indexOf('beacon') + 1, order.indexOf('echotest'));
   assert.equal(pickerKind({ name: 'beacon', title: 'Beacon', fields: [] } as unknown as ModeInfo), 'plain');
+});
+
+test('orderModes: listed modes first in the listed order, the rest in the built-in order, unknown names ignored', () => {
+  const l = [{ name: 'allstar' }, { name: 'bm' }, { name: 'nxdn' }, { name: 'm17' }];
+  const names = (x: { name: string }[]) => x.map((m) => m.name);
+  const base = names(orderModes(l, undefined));
+  assert.deepEqual(names(orderModes(l, [])), base, 'no order is the built-in order');
+  assert.deepEqual(names(orderModes(l, ['m17', 'ghost', 'bm'])), ['m17', 'bm', ...base.filter((n) => n !== 'm17' && n !== 'bm')]);
+  assert.deepEqual(names(orderModes(l, ['m17', 'm17'])), ['m17', ...base.filter((n) => n !== 'm17')], 'a repeated name counts once');
+  assert.deepEqual(names(orderModes(l, [...base].reverse())), [...base].reverse());
+  assert.deepEqual(names(pickerModes([{ name: 'bm', configured: true }, { name: 'nxdn', configured: true }], [], [], ['nxdn'])), ['nxdn', 'bm'], 'the pickers use the order');
+  assert.equal(l.length, 4, 'the input is not changed');
 });

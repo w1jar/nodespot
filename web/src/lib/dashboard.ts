@@ -1,7 +1,7 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { sortModes, visibleModes, hiddenModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
+import { orderModes, visibleModes, hiddenModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
@@ -30,8 +30,8 @@ export interface SwitchOption { m: ModeInfo; current: boolean; other: boolean }
  * The modes the tuner's chip row lists, as the Connections page's mode row does: every mode in its order, the hidden ones left out unless running.
  * `slot` 1 or 2: Split timeslots, `current` is that slot's mode and `otherMode` the other slot's. Returns the lines and the number of hidden modes.
  */
-export function switchOptions(modes: ModeInfo[], hidden: readonly string[] | undefined, current: string, otherMode = ''): { lines: SwitchOption[]; hidden: number } {
-  const list = sortModes(modes), running = [current, otherMode].filter(Boolean);
+export function switchOptions(modes: ModeInfo[], hidden: readonly string[] | undefined, current: string, otherMode = '', order?: readonly string[]): { lines: SwitchOption[]; hidden: number } {
+  const list = orderModes(modes, order), running = [current, otherMode].filter(Boolean);
   return {
     lines: visibleModes(list, hidden, running).map((m) => ({ m, current: !!current && m.name === current, other: !!otherMode && m.name === otherMode })),
     hidden: hiddenModes(list, hidden, running).length,

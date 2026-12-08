@@ -10,7 +10,7 @@
 
   const node = $derived(app.node);
   const split = $derived(isSplit(node));
-  const lines = $derived(switchOptions(app.modes, settings.hiddenModes, split ? modeOnSlot(node, 1) : (node?.active ?? ''), split ? modeOnSlot(node, 2) : '').lines);
+  const lines = $derived(switchOptions(app.modes, settings.hiddenModes, split ? modeOnSlot(node, 1) : (node?.active ?? ''), split ? modeOnSlot(node, 2) : '', settings.modeOrder).lines);
 </script>
 
 {#if lines.length}

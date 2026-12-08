@@ -1280,7 +1280,9 @@ func (m *Mode) rfRetune(h network.CallHeader) (retuned bool, err error) {
 	}
 	slotted := m.rxKey(h.Slot) != 0 // a tune per slot: only the call's slot counts
 	m.mu.Lock()
-	if m.n == nil || m.pending || !m.loggedIn || m.rx[m.rxKey(h.Slot)].on {
+	// A Beacon room is busy with someone else's speech nearly all the time, so a radio's key-up on another
+	// room's number dials it even while a call is received (the local call wins; Connect cuts the received one).
+	if m.n == nil || m.pending || !m.loggedIn || (m.rx[m.rxKey(h.Slot)].on && m.d.name != mode.Beacon) {
 		m.mu.Unlock()
 		return false, nil
 	}
