@@ -107,7 +107,12 @@ export interface MMDVMForm {
   radioDelayMs: Num;
   /** The modem sends the station callsign in Morse (CW ID) after the hat transmits (off by default). */
   cwId: boolean;
+  /** The CW ID tone's level in percent, 0 to 100 (empty is the default, 50). */
+  cwIdLevel: Num;
 }
+
+export const CWID_LEVEL_DEFAULT = 50;
+export const CWID_LEVEL_HELP = "The Morse tone's level, as the modem's CW ID TX level. 50% is the Pi-Star default. Saving a change reopens the modem.";
 
 export const CALL_GAP_DEFAULT = 300;
 export const CALL_GAP_MAX = 2000;
@@ -130,7 +135,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
-    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId,
+    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId, cwIdLevel: c?.cwIdLevel ?? CWID_LEVEL_DEFAULT,
   };
 }
 
@@ -185,6 +190,7 @@ export function mmdvmError(f: MMDVMForm): string {
   if (!validOutLevel(+f.outLevelDb)) return 'The outgoing level must be -12 to +6 dB in 0.5 steps';
   if (!blank(f.callGapMs) && !validAirMs(+f.callGapMs, CALL_GAP_MAX)) return `The gap between calls must be 0 to ${CALL_GAP_MAX} ms in steps of ${AIR_STEP_MS}`;
   if (!blank(f.radioDelayMs) && !validAirMs(+f.radioDelayMs, RADIO_DELAY_MAX)) return `The radio delay must be 0 to ${RADIO_DELAY_MAX} ms in steps of ${AIR_STEP_MS}`;
+  if (!blank(f.cwIdLevel) && (!Number.isInteger(+f.cwIdLevel) || +f.cwIdLevel < 0 || +f.cwIdLevel > 100)) return 'The CW ID level must be 0 to 100%';
   const hz = mmdvmModemFreq(f);
   return hz ? mmdvmFreqError(hz.rx, hz.tx, f.duplex) : '';
 }
@@ -217,6 +223,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (!blank(f.callGapMs) && +f.callGapMs !== CALL_GAP_DEFAULT) c.callGapMs = +f.callGapMs;
   if (!blank(f.radioDelayMs) && +f.radioDelayMs !== RADIO_DELAY_DEFAULT) c.radioDelayMs = +f.radioDelayMs;
   if (f.cwId) c.cwId = true; // off is the default and is left out
+  if (!blank(f.cwIdLevel) && +f.cwIdLevel !== CWID_LEVEL_DEFAULT) c.cwIdLevel = +f.cwIdLevel; // the default is left out; 0 is kept
   return c;
 }
 

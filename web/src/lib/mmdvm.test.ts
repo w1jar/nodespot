@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
+import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -239,6 +239,19 @@ test('the CW ID on the hat is off by default and saved only when on', () => {
   assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
   assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true })), { cwId: true });
   assert.equal(mmdvmForm({ cwId: true }).cwId, true);
+});
+
+test('the CW ID level: default 50 left out, a set value and 0 saved, range checked', () => {
+  assert.equal(mmdvmForm(undefined).cwIdLevel, 50);
+  assert.equal(mmdvmForm({ cwIdLevel: 30 }).cwIdLevel, 30);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true, cwIdLevel: 50 })), { cwId: true });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true, cwIdLevel: 30 })), { cwId: true, cwIdLevel: 30 });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwIdLevel: 0 })), { cwIdLevel: 0 });
+  const f = mmdvmForm(undefined);
+  assert.equal(mmdvmError(f), '');
+  for (const bad of [101, -1, 2.5]) assert.match(mmdvmError({ ...f, cwIdLevel: bad }), /CW ID level/);
+  assert.equal(mmdvmError({ ...f, cwIdLevel: '' }), '');
+  assert.match(CWID_LEVEL_HELP, /Pi-Star default/);
 });
 
 test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {

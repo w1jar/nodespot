@@ -350,6 +350,9 @@ func TestHatCWIDConfig(t *testing.T) {
 	if !got.Station.Radio.MMDVM.CWID || !got.Station.Radio.MMDVM.Resolved().CWID {
 		t.Fatalf("round trip %+v", got.Station.Radio.MMDVM)
 	}
+	if got.Station.Radio.MMDVM.CWIDLevel != nil || got.Station.Radio.MMDVM.Resolved().CWIDLevel != 50 {
+		t.Errorf("an old config without cwIdLevel must resolve to 50: %+v", got.Station.Radio.MMDVM)
+	}
 	a, b := got.Station.Radio.MMDVM.ResolvedFor(got.Station), (&MMDVMConfig{RXFreqHz: 441000000}).ResolvedFor(got.Station)
 	if a.Equal(b) || !sameWiring(a, b) {
 		t.Errorf("CWID: Equal %v, sameWiring %v; it applies live", a.Equal(b), sameWiring(a, b))
@@ -375,5 +378,41 @@ func TestHatCWIDRuns(t *testing.T) {
 		if time.Now().After(end) {
 			t.Fatal("the loop did not note the transmission")
 		}
+	}
+}
+
+// The CW ID level (percent, unset 50) round trips, is left out at its default,
+// keeps an explicit 0, and a change is a modem setting: it reopens the modem.
+func TestHatCWIDLevelConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "node.json")
+	c := quietConfig()
+	c.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{RXFreqHz: 441000000}}
+	c.Modes = nil
+	c.Normalize()
+	if err := SaveConfig(path, c); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), "cwIdLevel") {
+		t.Errorf("cwIdLevel saved at its default:\n%s", b)
+	}
+	for _, v := range []int{70, 0} {
+		lv := v
+		c.Station.Radio.MMDVM.CWIDLevel = &lv
+		if err := SaveConfig(path, c); err != nil {
+			t.Fatal(err)
+		}
+		got, err := LoadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := got.Station.Radio.MMDVM
+		if m.CWIDLevel == nil || *m.CWIDLevel != v || m.Resolved().CWIDLevel != v {
+			t.Errorf("level %d round trip %+v", v, m)
+		}
+	}
+	a := (&MMDVMConfig{RXFreqHz: 441000000, CWIDLevel: ip(70)}).Resolved()
+	b := (&MMDVMConfig{RXFreqHz: 441000000}).Resolved()
+	if a.Equal(b) || sameWiring(a, b) {
+		t.Error("the CW ID level must differ in sameWiring")
 	}
 }

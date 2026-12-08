@@ -53,7 +53,7 @@ func modemSettings(m node.MMDVMSettings, log *slog.Logger) mmdvm.Settings {
 	}
 	if transmit {
 		s.Modem = mmdvm.Config{Duplex: m.Duplex, ColorCode: uint8(m.ColorCode), TXInvert: m.TXInvert,
-			TXDelay: modemTXDelay, RXLevel: float64(m.RXLevel), DMRLevel: float64(m.TXLevel)}
+			TXDelay: modemTXDelay, RXLevel: float64(m.RXLevel), DMRLevel: float64(m.TXLevel), CWIDLevel: float64(m.CWIDLevel)}
 		s.Freq.Power = float64(m.RFPower)
 	}
 	return s

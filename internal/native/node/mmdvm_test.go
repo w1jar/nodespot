@@ -36,7 +36,7 @@ func ip(v int) *int { return &v }
 func TestMMDVMConfigDefaults(t *testing.T) {
 	var nilCfg *MMDVMConfig
 	want := MMDVMSettings{Device: "/dev/serial0", Baud: 115200, Duplex: true, ColorCode: 1,
-		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: -38,
+		RFPower: 100, TXInvert: true, RXLevel: 50, TXLevel: 50, CWIDLevel: 50, HatMode: HatDMR, P25NAC: DefaultP25NAC, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: -38,
 		CallGapMs: 300, RadioDelayMs: 500, TXOff: TXOffNoFreq}
 	if got := nilCfg.Resolved(); !got.Equal(want) {
 		t.Errorf("nil: %+v", got)
@@ -124,6 +124,9 @@ func TestMMDVMConfigValidate(t *testing.T) {
 		{"reset gpio", MMDVMConfig{ResetGPIO: ip(-1)}, "reset GPIO"},
 		{"rx level", MMDVMConfig{RXLevel: ip(101)}, "level"},
 		{"tx level", MMDVMConfig{TXLevel: ip(-1)}, "level"},
+		{"cw id level high", MMDVMConfig{CWIDLevel: ip(101)}, "level"},
+		{"cw id level low", MMDVMConfig{CWIDLevel: ip(-1)}, "level"},
+		{"cw id level 0 and 100", MMDVMConfig{CWIDLevel: ip(0)}, ""},
 		{"levels set", MMDVMConfig{RXLevel: ip(0), TXLevel: ip(100), TXInvert: bp(false)}, ""},
 		{"voice level too low", MMDVMConfig{VoiceLevelDb: ip(-25)}, "receive level"},
 		{"voice level positive", MMDVMConfig{VoiceLevelDb: ip(3)}, "receive level"},
@@ -330,12 +333,15 @@ func TestMMDVMChangeAsksForRestart(t *testing.T) {
 		{"nothing", func(*RadioConfig) {}, false},
 		{"defaults spelled out", func(r *RadioConfig) {
 			r.MMDVM = &MMDVMConfig{Device: "/dev/serial0", Baud: 115200, ColorCode: ip(1), RFPower: ip(100),
-				TXInvert: bp(true), RXLevel: ip(50), TXLevel: ip(50)}
+				TXInvert: bp(true), RXLevel: ip(50), TXLevel: ip(50), CWIDLevel: ip(50)}
 		}, false},
 		{"device", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{Device: "/dev/ttyAMA0"} }, true},
 		{"color code", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{ColorCode: ip(2)} }, true},
 		{"restore hold", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{TXHold: true} }, true},
 		{"preset", func(r *RadioConfig) { r.Preset = "none" }, true},
+		// The CW ID level is in SET_CONFIG: the modem is reopened (CW ID on or off is not).
+		{"cw id level", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{CWIDLevel: ip(30)} }, true},
+		{"cw id on", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{CWID: true} }, false},
 		// The DMR receive level is applied live: no restart.
 		{"voice level", func(r *RadioConfig) { r.MMDVM = &MMDVMConfig{VoiceLevelDb: ip(-12)} }, false},
 		// So is the leveler's target loudness.

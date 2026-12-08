@@ -42,7 +42,7 @@ func TestModemSettingsTransmit(t *testing.T) {
 		t.Fatalf("rx only %v, detect only %v, allow TX %v", s.RXOnly, s.DetectOnly, s.AllowTX)
 	}
 	c := s.Modem
-	if !c.Duplex || !c.TXInvert || c.RXLevel != 50 || c.DMRLevel != 50 || c.TXDelay != 100*time.Millisecond || c.ColorCode != 1 {
+	if !c.Duplex || !c.TXInvert || c.RXLevel != 50 || c.DMRLevel != 50 || c.CWIDLevel != 50 || c.TXDelay != 100*time.Millisecond || c.ColorCode != 1 {
 		t.Errorf("modem config %+v", c)
 	}
 	if s.Freq.Power != 100 || s.Freq.RX != 441000000 || s.Freq.TX != 441000000 || s.Baud != 115200 {
@@ -51,9 +51,9 @@ func TestModemSettingsTransmit(t *testing.T) {
 	// The owner's values win over the defaults.
 	off, pw, lv := false, 5, 70
 	m = (&node.MMDVMConfig{RXFreqHz: 441000000, Duplex: &off, TXInvert: &off, RFPower: &pw,
-		TXLevel: &lv, RXLevel: &pw}).ResolvedFor(stn)
+		TXLevel: &lv, RXLevel: &pw, CWIDLevel: &lv}).ResolvedFor(stn)
 	s = modemSettings(m, nil)
-	if s.Modem.Duplex || s.Modem.TXInvert || s.Freq.Power != 5 || s.Modem.DMRLevel != 70 || s.Modem.RXLevel != 5 {
+	if s.Modem.Duplex || s.Modem.TXInvert || s.Freq.Power != 5 || s.Modem.DMRLevel != 70 || s.Modem.RXLevel != 5 || s.Modem.CWIDLevel != 70 {
 		t.Errorf("owner's values: %+v %+v", s.Modem, s.Freq)
 	}
 	// A transmit frequency without a receive frequency does nothing: detect only.

@@ -93,15 +93,17 @@ func TestStationHatCWID(t *testing.T) {
 		t.Fatalf("before: %d %+v", c, stn.Radio.MMDVM)
 	}
 	stn.Radio.MMDVM.CWID = true
+	lv := 35
+	stn.Radio.MMDVM.CWIDLevel = &lv
 	if c := e.do("admin", "PUT", "/api/station", stn, nil); c != 200 {
 		t.Fatalf("PUT station: %d", c)
 	}
 	var got node.Station
-	if c := e.do("admin", "GET", "/api/station", nil, &got); c != 200 || got.Radio.MMDVM == nil || !got.Radio.MMDVM.CWID {
+	if c := e.do("admin", "GET", "/api/station", nil, &got); c != 200 || got.Radio.MMDVM == nil || !got.Radio.MMDVM.CWID || got.Radio.MMDVM.CWIDLevel == nil || *got.Radio.MMDVM.CWIDLevel != 35 {
 		t.Fatalf("after: %d %+v", c, got.Radio.MMDVM)
 	}
 	code, raw, _ := e.raw("GET", "/api/station", nil, e.ck["admin"], nil)
-	if code != 200 || !strings.Contains(string(raw), `"cwId":true`) {
+	if code != 200 || !strings.Contains(string(raw), `"cwId":true`) || !strings.Contains(string(raw), `"cwIdLevel":35`) {
 		t.Errorf("raw %d %s", code, raw)
 	}
 }

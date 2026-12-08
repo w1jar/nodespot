@@ -150,6 +150,10 @@ type MMDVMConfig struct {
 	// ID of a sound-chip radio), and is applied live. It does nothing unless
 	// the hat transmits.
 	CWID bool `json:"cwId,omitempty"`
+	// CWIDLevel is the Morse tone's level in percent, 0 to 100 (unset: 50, the
+	// Pi-Star default), the modem's CW ID TX level. It is part of the modem's
+	// settings, so a change reopens the modem.
+	CWIDLevel *int `json:"cwIdLevel,omitempty"`
 	// TXHold pauses transmit after a backup is restored (or a hotspot
 	// import): the node listens only until the owner checks the settings
 	// and saves them in Settings > Radio, which clears it. The web form
@@ -213,7 +217,9 @@ type MMDVMSettings struct {
 	CallGapMs    int `json:"callGapMs"`
 	RadioDelayMs int `json:"radioDelayMs"`
 	// CWID is the hat's CW ID (see MMDVMConfig).
-	CWID      bool `json:"cwId"`
+	CWID bool `json:"cwId"`
+	// CWIDLevel is the CW ID's level in percent (see MMDVMConfig).
+	CWIDLevel int  `json:"cwIdLevel"`
 	ResetGPIO *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
@@ -259,7 +265,7 @@ func (m *MMDVMConfig) UnmarshalJSON(b []byte) error {
 // Resolved fills in the defaults. A nil config is all defaults.
 func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	s := MMDVMSettings{Device: defaultMMDVMDevice(), Baud: DefaultMMDVMBaud, Duplex: true, ColorCode: DefaultMMDVMColorCode,
-		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: DefaultLevelerTargetDb, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel,
+		RFPower: DefaultMMDVMRFPower, TXInvert: true, LevelerOn: true, LevelerMemoryOn: true, LevelerTargetDb: DefaultLevelerTargetDb, RXLevel: DefaultMMDVMLevel, TXLevel: DefaultMMDVMLevel, CWIDLevel: DefaultMMDVMLevel,
 		HatMode: HatDMR, P25NAC: DefaultP25NAC,
 		CallGapMs: DefaultCallGapMs, RadioDelayMs: DefaultRadioDelayMs}
 	if m == nil {
@@ -289,6 +295,9 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 	}
 	if m.TXLevel != nil {
 		s.TXLevel = *m.TXLevel
+	}
+	if m.CWIDLevel != nil {
+		s.CWIDLevel = *m.CWIDLevel
 	}
 	if m.VoiceLevelDb != nil {
 		s.VoiceLevelDb = *m.VoiceLevelDb
@@ -491,7 +500,7 @@ func (m *MMDVMConfig) validate() []error {
 	if m.RFPower != nil && (*m.RFPower < 0 || *m.RFPower > 100) {
 		errs = append(errs, errors.New("MMDVM: RF power must be 0 to 100%"))
 	}
-	for name, v := range map[string]*int{"receive level": m.RXLevel, "transmit level": m.TXLevel} {
+	for name, v := range map[string]*int{"receive level": m.RXLevel, "transmit level": m.TXLevel, "CW ID level": m.CWIDLevel} {
 		if v != nil && (*v < 0 || *v > 100) {
 			errs = append(errs, fmt.Errorf("MMDVM: %s must be 0 to 100%%", name))
 		}

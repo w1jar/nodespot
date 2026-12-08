@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
-  import { AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
+  import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
     import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
@@ -133,6 +133,13 @@
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set (YSF, NXDN and P25 never transmit), at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.cwId} data-testid="mm-cwid" /><span>CW ID on the hat<span class="block text-xs text-muted">Off by default. The modem sends your callsign in Morse within the ID interval after the hat transmits, in a quiet moment, and at the end of activity. A DMR radio does not decode it; it is for station identification. Applied at once.</span></span></label>
+  {#if mf.cwId}
+    <div class="max-w-xs">
+      <label class="label" for="rt-mm-cwlevel">CW ID level (%)</label>
+      <input id="rt-mm-cwlevel" class="input tabular-nums" type="number" inputmode="numeric" min="0" max="100" step="1" bind:value={mf.cwIdLevel} placeholder={String(CWID_LEVEL_DEFAULT)} data-testid="mm-cwid-level" />
+      <p class="mt-1 text-xs text-muted">{CWID_LEVEL_HELP}</p>
+    </div>
+  {/if}
   <details class="text-sm" data-testid="mm-advanced">
     <summary class="cursor-pointer">Advanced timing</summary>
     <div class="mt-2 grid gap-3 sm:grid-cols-2">

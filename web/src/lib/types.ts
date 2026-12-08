@@ -395,6 +395,8 @@ export interface MMDVMConfig {
   radioDelayMs?: number;
   /** The modem sends the station callsign in Morse (CW ID) within the station ID interval after the hat transmits, in a quiet moment, and at the end of activity (unset: off). Applied live. */
   cwId?: boolean;
+  /** The CW ID tone's level in percent, 0 to 100 (unset: 50, the Pi-Star default). Part of the modem's settings: a change reopens the modem. */
+  cwIdLevel?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

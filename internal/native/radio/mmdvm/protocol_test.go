@@ -96,6 +96,20 @@ func TestSetConfigV1(t *testing.T) {
 	hexEq(t, "v1 DC offsets", got[16:18], []byte{0x7D, 0x85})
 }
 
+// The CW ID level is in percent, like the other levels: 50 is 0x80, 0 stays 0.
+func TestSetConfigCWIDLevel(t *testing.T) {
+	c := testConfig()
+	c.CWIDLevel = 50
+	got, _ := SetConfig(1, c)
+	if got[8] != 0x80 {
+		t.Errorf("v1 CW ID level %02X, want 80", got[8])
+	}
+	got, _ = SetConfig(2, c)
+	if got[11] != 0x80 {
+		t.Errorf("v2 CW ID level %02X, want 80", got[11])
+	}
+}
+
 func TestSetConfigV2(t *testing.T) {
 	c := testConfig()
 	c.DMRDelay = 7
