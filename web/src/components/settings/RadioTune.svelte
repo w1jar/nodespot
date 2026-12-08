@@ -28,7 +28,7 @@
   // What the node says about the board (admin; an old node, a failure or no modem leaves it unknown).
   let modem = $state<ModemInfo | null>(null);
   async function load() {
-    try { const s = await api.station(); st = { ...s, radio: { ...s.radio }, id: { ...s.id } }; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
+    try { const s = await api.station(); st = { ...s, fallbackId: s.fallbackId ?? 'station', radio: { ...s.radio }, id: { ...s.id } }; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
     try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
   }
   $effect(() => { load(); });
@@ -132,6 +132,16 @@
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set (YSF, NXDN and P25 never transmit), at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
+  {#if mf.hatMode === 'dmr' && st}
+    <div class="max-w-xs">
+      <label class="label" for="rt-mm-fallbackid">Source ID on the air for non-DMR callers</label>
+      <select id="rt-mm-fallbackid" class="input" bind:value={st.fallbackId} data-testid="mm-fallback-id">
+        <option value="station">My station ID</option>
+        <option value="zero">0 (none)</option>
+      </select>
+      <p class="mt-1 text-xs text-muted">Some radios show 0 or a blank, so test it on your radio.</p>
+    </div>
+  {/if}
   <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.cwId} data-testid="mm-cwid" /><span>CW ID on the hat<span class="block text-xs text-muted">Off by default. The modem sends your callsign in Morse within the ID interval after the hat transmits, in a quiet moment, and at the end of activity. A DMR radio does not decode it; it is for station identification. Applied at once.</span></span></label>
   {#if mf.cwId}
     <div class="max-w-xs">

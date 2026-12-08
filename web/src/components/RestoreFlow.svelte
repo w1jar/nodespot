@@ -14,6 +14,8 @@
   type Stage = 'pick' | 'uploading' | 'preview' | 'applying' | 'waiting' | 'done';
   let stage = $state<Stage>('pick');
   let file = $state<File | null>(null), password = $state(''), err = $state('');
+  /** Shown once the server answers that the upload is an encrypted backup. */
+  let needBackupPw = $state(false), backupPassword = $state('');
   let progress = $state(0), id = $state(''), preview = $state<RestorePreview | null>(null);
   let confirmOpen = $state(false), steps = $state<RestoreStep[]>([]), result = $state<RestoreResult | null>(null);
   let waitNote = $state('');
@@ -23,13 +25,15 @@
   function pick(e: Event) {
     err = ''; const f = (e.currentTarget as HTMLInputElement).files?.[0] ?? null;
     if (f && f.size > MAX_BACKUP_BYTES) { err = `That file is ${mb(f.size)} MiB; the limit is 256 MiB.`; file = null; return; }
-    file = f;
+    file = f; needBackupPw = false; backupPassword = '';
   }
   const UPLOAD_ERR: Record<string, string> = {
     bad_backup: 'This is not a valid nodespot backup (or it is damaged).',
     backup_too_new: 'This backup was made by a newer nodespot. Update nodespot first, then try again.',
     too_large: 'The file is too large (limit 256 MiB).',
     bad_password: 'Wrong password.',
+    bad_backup_password: 'Wrong password',
+    backup_password_required: 'This backup is encrypted. Enter the password it was made with.',
     bad_setup_code: 'Wrong setup code.',
     helper_unavailable: 'The privileged helper is not available.',
     busy: 'Another backup or restore is running.',
@@ -47,12 +51,15 @@
     if (!file) { err = 'Choose a backup file.'; return; }
     if (mode === 'admin' && !password) { err = 'Enter your password.'; return; }
     if (mode === 'setup' && !code.trim()) { err = 'Enter the setup code first.'; return; }
+    if (needBackupPw && !backupPassword) { err = 'Enter the password the backup was made with.'; return; }
     stage = 'uploading'; progress = 0;
     try {
-      const r = await api.restoreUpload(file, mode === 'admin' ? { password } : { code: code.trim() }, (f) => (progress = f));
-      id = r.id; preview = r.preview; password = ''; stage = 'preview';
+      const auth = mode === 'admin' ? { password } : { code: code.trim() };
+      const r = await api.restoreUpload(file, needBackupPw ? { ...auth, backupPassword } : auth, (f) => (progress = f));
+      id = r.id; preview = r.preview; password = ''; backupPassword = ''; stage = 'preview';
     } catch (x) {
       stage = 'pick';
+      if (x instanceof ApiError && (x.code === 'backup_password_required' || x.code === 'bad_backup_password')) needBackupPw = true;
       err = uploadError(x);
     }
   }
@@ -110,8 +117,8 @@
     <form class="space-y-3" onsubmit={upload}>
       <p class="text-muted">Upload a backup file made by nodespot. You will see exactly what will change before anything is touched.</p>
       <div>
-        <label class="label" for="rf-file">Backup file (.tar.gz, up to 256 MiB)</label>
-        <input id="rf-file" class="input" type="file" accept=".gz,.tgz,application/gzip" disabled={stage === 'uploading'} onchange={pick} />
+        <label class="label" for="rf-file">Backup file (.tar.gz or .tar.gz.enc, up to 256 MiB)</label>
+        <input id="rf-file" class="input" type="file" accept=".gz,.tgz,.enc,application/gzip,application/octet-stream" disabled={stage === 'uploading'} onchange={pick} />
         {#if file}<p class="mt-1 text-xs text-muted">{file.name}, {mb(file.size)} MiB</p>{/if}
       </div>
       {#if mode === 'admin'}
@@ -119,6 +126,13 @@
           <label class="label" for="rf-pw">Your password</label>
           <input id="rf-pw" class="input" type="password" autocomplete="current-password" bind:value={password} disabled={stage === 'uploading'} />
           <p class="mt-1 text-xs text-muted">Re-enter your password to confirm.</p>
+        </div>
+      {/if}
+      {#if needBackupPw}
+        <div>
+          <label class="label" for="rf-bpw">Password the backup was made with</label>
+          <input id="rf-bpw" class="input" type="password" autocomplete="off" bind:value={backupPassword} disabled={stage === 'uploading'} />
+          <p class="mt-1 text-xs text-muted">This backup is encrypted. Without its password it cannot be opened.</p>
         </div>
       {/if}
       {#if stage === 'uploading'}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/backup"
+	"github.com/w1jar/nodespot/internal/backupcrypt"
 	"github.com/w1jar/nodespot/internal/backupsvc"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/store"
@@ -80,27 +81,80 @@ func (s *Server) handleBackupInfo(w http.ResponseWriter, r *http.Request, u stor
 	writeJSON(w, 200, info)
 }
 
+// backupCreateRequest is the body of POST /api/backup: the helper's request
+// plus the optional encryption with the account password.
+type backupCreateRequest struct {
+	helper.BackupRequest
+	Encrypt  bool   `json:"encrypt"`
+	Password string `json:"password"`
+}
+
 func (s *Server) handleBackupCreate(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.backupOK(w) {
 		return
 	}
-	var in helper.BackupRequest
+	var in backupCreateRequest
 	if !decode(w, r, &in, true) {
 		return
 	}
-	c, err := s.d.Backup.Create(r.Context(), in, u.Username)
+	// The password must be the account's own: checked before anything is built.
+	if in.Encrypt && !s.checkAccountPassword(w, r, u, in.Password) {
+		return
+	}
+	c, err := s.d.Backup.Create(r.Context(), in.BackupRequest, u.Username)
 	if err != nil {
 		s.backupErr(w, err)
 		return
 	}
 	defer c.Close()
-	s.audit(u, "backup.create", map[string]any{"secrets": in.Secrets, "size": c.Size})
 	h := w.Header()
-	h.Set("Content-Type", "application/gzip")
-	h.Set("Content-Disposition", `attachment; filename="`+c.Name+`"`)
-	h.Set("Content-Length", strconv.FormatInt(c.Size, 10))
+	if !in.Encrypt {
+		s.audit(u, "backup.create", map[string]any{"secrets": in.Secrets, "size": c.Size, "encrypted": false})
+		h.Set("Content-Type", "application/gzip")
+		h.Set("Content-Disposition", `attachment; filename="`+c.Name+`"`)
+		h.Set("Content-Length", strconv.FormatInt(c.Size, 10))
+		w.WriteHeader(http.StatusOK)
+		_, _ = io.Copy(w, c.File)
+		return
+	}
+	// Key derivation happens here, before the status line, so a failure is
+	// still an error response. The archive is encrypted while it streams.
+	size := backupcrypt.EncryptedSize(c.Size)
+	enc, err := backupcrypt.Encrypt(w, in.Password)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(u, "backup.create", map[string]any{"secrets": in.Secrets, "size": size, "encrypted": true})
+	h.Set("Content-Type", "application/octet-stream")
+	h.Set("Content-Disposition", `attachment; filename="`+c.Name+`.enc"`)
+	h.Set("Content-Length", strconv.FormatInt(size, 10))
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, c.File)
+	if _, err := io.Copy(enc, c.File); err == nil {
+		_ = enc.Close()
+	}
+}
+
+// checkAccountPassword verifies password against the signed-in account, rate
+// limited per client and user like the login. A rejection has been written.
+func (s *Server) checkAccountPassword(w http.ResponseWriter, r *http.Request, u store.User, password string) bool {
+	full, err := s.d.Store.UserByID(u.ID)
+	if err != nil {
+		s.internal(w, err)
+		return false
+	}
+	key := auth.Key(auth.ClientIP(r), "pw:"+u.Username)
+	if ok, _ := s.d.Auth.Limiter.Allow(key); !ok {
+		writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
+		return false
+	}
+	if ok, _ := auth.VerifyPassword(password, full.PWHash); !ok {
+		s.d.Auth.Limiter.Fail(key)
+		writeErr(w, http.StatusForbidden, "bad_password", "the password is incorrect")
+		return false
+	}
+	s.d.Auth.Limiter.Reset(key)
+	return true
 }
 
 // restoreAuth decides who may upload or apply: a signed-in session or, only
@@ -111,23 +165,7 @@ func (s *Server) restoreAuth(w http.ResponseWriter, r *http.Request, code, passw
 		if !needPassword {
 			return u, true
 		}
-		full, err := s.d.Store.UserByID(u.ID)
-		if err != nil {
-			s.internal(w, err)
-			return u, false
-		}
-		key := auth.Key(auth.ClientIP(r), "pw:"+u.Username)
-		if ok, _ := s.d.Auth.Limiter.Allow(key); !ok {
-			writeErr(w, http.StatusTooManyRequests, "rate_limited", "too many attempts, try again later")
-			return u, false
-		}
-		if ok, _ := auth.VerifyPassword(password, full.PWHash); !ok {
-			s.d.Auth.Limiter.Fail(key)
-			writeErr(w, http.StatusForbidden, "bad_password", "the password is incorrect")
-			return u, false
-		}
-		s.d.Auth.Limiter.Reset(key)
-		return u, true
+		return u, s.checkAccountPassword(w, r, u, password)
 	}
 	need, err := s.d.Auth.SetupNeeded()
 	if err != nil {
@@ -182,7 +220,7 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, backup.MaxUpload+(1<<20))
 	mr := multipart.NewReader(r.Body, params["boundary"])
-	var password, code string
+	var password, code, backupPassword string
 	var spool *os.File
 	defer func() {
 		if spool != nil {
@@ -208,16 +246,19 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch part.FormName() {
-		case "password", "code":
+		case "password", "code", "backupPassword":
 			b, err := io.ReadAll(io.LimitReader(part, 4096))
 			if err != nil {
 				writeErr(w, http.StatusBadRequest, "bad_request", "invalid upload")
 				return
 			}
-			if part.FormName() == "password" {
+			switch part.FormName() {
+			case "password":
 				password = string(b)
-			} else {
+			case "code":
 				code = string(b)
+			default:
+				backupPassword = string(b)
 			}
 		case "file":
 			if spool != nil {
@@ -238,7 +279,9 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 				writeErr(w, http.StatusBadRequest, "bad_request", "invalid upload")
 				return
 			}
-			if n > backup.MaxUpload {
+			// An encrypted backup is a little larger than its archive;
+			// the archive itself is held to the limit after decryption.
+			if n > backupcrypt.EncryptedSize(backup.MaxUpload) {
 				writeErr(w, http.StatusRequestEntityTooLarge, "too_large", "the backup is larger than 256 MiB")
 				return
 			}
@@ -258,12 +301,82 @@ func (s *Server) handleRestoreUpload(w http.ResponseWriter, r *http.Request) {
 		s.internal(w, err)
 		return
 	}
-	up, err := s.d.Backup.Upload(r.Context(), spool)
+	src, cleanup, ok := s.decryptUpload(w, spool, backupPassword)
+	if !ok {
+		return
+	}
+	defer cleanup()
+	up, err := s.d.Backup.Upload(r.Context(), src)
 	if err != nil {
 		s.backupErr(w, err)
 		return
 	}
 	writeJSON(w, 200, up)
+}
+
+// decryptUpload returns the archive of an upload: the spool itself, or for an
+// encrypted backup the spool decrypted with password (the password the backup
+// was made with, never checked against the account) into a second private
+// file. A rejection has been written when ok is false.
+func (s *Server) decryptUpload(w http.ResponseWriter, spool *os.File, password string) (src io.Reader, cleanup func(), ok bool) {
+	none := func() {}
+	var magic [8]byte
+	n, _ := io.ReadFull(spool, magic[:])
+	if _, err := spool.Seek(0, io.SeekStart); err != nil {
+		s.internal(w, err)
+		return nil, none, false
+	}
+	if !backupcrypt.IsEncrypted(magic[:n]) {
+		return spool, none, true
+	}
+	if password == "" {
+		writeErr(w, http.StatusBadRequest, "backup_password_required", "this backup is encrypted; enter the password it was made with")
+		return nil, none, false
+	}
+	dec, err := backupcrypt.Decrypt(spool, password)
+	if err != nil {
+		s.decryptErr(w, err)
+		return nil, none, false
+	}
+	plain, err := s.d.Backup.SpoolTemp()
+	if err != nil {
+		s.internal(w, err)
+		return nil, none, false
+	}
+	cleanup = func() {
+		plain.Close()
+		os.Remove(plain.Name())
+	}
+	m, err := io.Copy(plain, io.LimitReader(dec, backup.MaxUpload+1))
+	if err == nil && m > backup.MaxUpload {
+		err = backupsvc.ErrTooLarge
+	}
+	if err == nil {
+		_, err = plain.Seek(0, io.SeekStart)
+	}
+	if err != nil {
+		cleanup()
+		if errors.Is(err, backupsvc.ErrTooLarge) {
+			s.backupErr(w, err)
+		} else {
+			s.decryptErr(w, err)
+		}
+		return nil, none, false
+	}
+	return plain, cleanup, true
+}
+
+func (s *Server) decryptErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, backupcrypt.ErrBadPassword):
+		writeErr(w, http.StatusForbidden, "bad_backup_password", "the backup password is incorrect")
+	case errors.Is(err, backupcrypt.ErrUnsupportedVersion):
+		writeErr(w, http.StatusConflict, "backup_too_new", "this backup is encrypted with a newer format; update nodespot first")
+	case errors.Is(err, backupcrypt.ErrBadHeader), errors.Is(err, backupcrypt.ErrCorrupt):
+		writeErr(w, http.StatusBadRequest, "bad_backup", "the encrypted backup is damaged or incomplete")
+	default:
+		s.internal(w, err)
+	}
 }
 
 func (s *Server) handleRestoreApply(w http.ResponseWriter, r *http.Request) {

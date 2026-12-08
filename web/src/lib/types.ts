@@ -572,7 +572,8 @@ export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; mod
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }
-export interface BackupSelection { secrets: boolean }
+/** `encrypt` with `password` (the account's own) encrypts the file (docs/BACKUP.md "Encrypted backups"). */
+export interface BackupSelection { secrets: boolean; encrypt?: boolean; password?: string }
 export interface RestoreWarning { code: string; message: string }
 export interface RestoreRadio { bandwidth: string; rxMHz: number; txMHz: number; rxTone: string; txTone: string; squelch: number }
 export interface RestorePreview {

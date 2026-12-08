@@ -37,10 +37,13 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
   }
   if (p === '/backup' && m === 'POST') {
     if (!user) return err(401, 'authentication required', 'unauthorized'), true;
+    // Encrypted with the account password (mock: pass); the file starts with the real magic so the restore below recognises it.
+    const enc = !!body?.encrypt;
+    if (enc && body.password !== MOCK_PASSWORD) return err(403, 'the password is incorrect (mock: pass)', 'bad_password'), true;
     const d = new Date(), z = (n: number) => String(n).padStart(2, '0');
-    res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip');
-    res.setHeader('Content-Disposition', `attachment; filename="nodespot-backup-node-demo-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.tar.gz"`);
-    res.end(`mock backup (not a real archive) ${JSON.stringify(body)}\n`);
+    res.statusCode = 200; res.setHeader('Content-Type', enc ? 'application/octet-stream' : 'application/gzip');
+    res.setHeader('Content-Disposition', `attachment; filename="nodespot-backup-node-demo-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.tar.gz${enc ? '.enc' : ''}"`);
+    res.end(enc ? 'NSBKENC1 mock encrypted backup (not a real archive)\n' : `mock backup (not a real archive) ${JSON.stringify({ secrets: body?.secrets })}\n`);
     return true;
   }
   if (p === '/restore/upload' && m === 'POST') {
@@ -50,6 +53,12 @@ export function handleBackup({ m, p, raw, res, user, setupNeeded, setupDone, bod
     else if (!user) return err(401, 'unauthorized', 'unauthorized'), true;
     else if (pw !== MOCK_PASSWORD) return err(403, 'wrong password (mock: pass)', 'bad_password'), true;
     const name = /filename="([^"]*)"/.exec(raw)?.[1] ?? '';
+    // An encrypted backup (magic NSBKENC or .enc) needs the password it was made with (mock: pass).
+    if (/\r\n\r\nNSBKENC/.test(raw) || /\.enc$/i.test(name)) {
+      const bpw = field('backupPassword');
+      if (!bpw) return err(400, 'this backup is encrypted; enter the password it was made with', 'backup_password_required'), true;
+      if (bpw !== MOCK_PASSWORD) return err(403, 'the backup password is incorrect (mock: pass)', 'bad_backup_password'), true;
+    }
     if (/bad/i.test(name)) return err(400, 'not a valid backup', 'bad_backup'), true;
     if (/new/i.test(name)) return err(409, 'backup is from a newer nodespot; update nodespot first', 'backup_too_new'), true;
     const id = Math.random().toString(36).slice(2, 12); pending.set(id, true);

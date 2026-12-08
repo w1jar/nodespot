@@ -1,18 +1,25 @@
 <script lang="ts">
-  import { api } from '../lib/api';
+  import { api, ApiError } from '../lib/api';
   import { toast, toastError } from '../lib/toast.svelte';
   import type { BackupInfo } from '../lib/types';
   import RestoreFlow from './RestoreFlow.svelte';
   import Download from '@lucide/svelte/icons/download';
 
   let binfo = $state<BackupInfo | null>(null), secrets = $state(true), bbusy = $state(false), restoring = $state(false);
+  let encrypt = $state(false), bpassword = $state(''), berr = $state('');
   async function loadBackup() { try { binfo = await api.backupInfo(); secrets = binfo.secrets; } catch (e) { toastError(e); } }
   async function downloadBackup() {
+    berr = '';
+    if (encrypt && !bpassword) { berr = 'Enter your password.'; return; }
     bbusy = true;
     try {
-      const name = await api.backup({ secrets: secrets && !!binfo?.secrets });
-      toast(`Saved ${name}. Store it like a password.`, 'info');
-    } catch (e) { toastError(e); } finally { bbusy = false; }
+      const name = await api.backup({ secrets: secrets && !!binfo?.secrets, ...(encrypt ? { encrypt: true, password: bpassword } : {}) });
+      bpassword = '';
+      toast(encrypt ? `Saved ${name}, encrypted with your password.` : `Saved ${name}. Store it like a password.`, 'info');
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'bad_password') berr = 'Wrong password';
+      else toastError(e);
+    } finally { bbusy = false; }
   }
   $effect(() => { loadBackup(); });
 </script>
@@ -23,9 +30,19 @@
     {#if binfo?.secrets}
       <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={secrets} disabled={bbusy} />Include the mode passwords</label>
     {/if}
-    <div class="rounded border border-warn bg-warn/10 p-3 text-sm" role="note">
-      <strong class="text-warn">The backup file is NOT encrypted.</strong> It can contain the nodespot password hashes{#if secrets && binfo?.secrets}{' '}and the passwords of the modes (ASL, EchoLink, DMR+ masters){/if}. Store it like a password and never share it.
-    </div>
+    <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={encrypt} disabled={bbusy} onchange={() => (berr = '')} />Encrypt with my password</label>
+    {#if encrypt}
+      <div>
+        <label class="label" for="bk-pw">Your password</label>
+        <input id="bk-pw" class="input" type="password" autocomplete="current-password" bind:value={bpassword} disabled={bbusy} oninput={() => (berr = '')} />
+        <p class="mt-1 text-xs text-muted">The backup can only be restored with this password. If you forget it, the backup cannot be opened.</p>
+      </div>
+    {:else}
+      <div class="rounded border border-warn bg-warn/10 p-3 text-sm" role="note">
+        <strong class="text-warn">The backup file is NOT encrypted.</strong> It can contain the nodespot password hashes{#if secrets && binfo?.secrets}{' '}and the passwords of the modes (ASL, EchoLink, DMR+ masters){/if}. Store it like a password and never share it.
+      </div>
+    {/if}
+    {#if berr}<p class="text-sm text-danger" role="alert">{berr}</p>{/if}
     <div class="flex flex-wrap gap-2">
       <button class="btn btn-primary" disabled={bbusy || !binfo} onclick={downloadBackup}><Download size={14} class={bbusy ? 'animate-pulse' : ''} />{bbusy ? 'Preparing…' : 'Download backup'}</button>
     </div>
