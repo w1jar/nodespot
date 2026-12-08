@@ -16,9 +16,14 @@ Release notes are taken from the section of the tag being released
 - A radio on an MMDVM hat moves to a Beacon room by keying up on the room's number, even while someone is talking in the current room (the move was skipped during a received call, and Beacon rooms are rarely quiet). That first call is also sent, on TG 9. TG 9 (or no talkgroup) talks in the current room, and 4000 leaves.
 - Re-order the modes by dragging. On Connections, **Edit** now shows a drag handle on each mode next to its show/hide box; drag it with a mouse or a finger, or focus it and use the arrow keys. Each move is saved at once. The order is used on the Connections row, the Dashboard's mode switch and the favorite and schedule pickers; modes you have not placed follow in the built-in order.
 - API: `modeOrder` in the settings, and `PUT /api/settings/mode-order {modeOrder}`.
+- A mode on one timeslot of a duplex hat (Beacon, a DMR network set to TS1 only or TS2 only, and the reflector and bridge modes) now hears your radio on either timeslot, so a radio left on the other slot is no longer ignored. The call reaches the mode as a call on its own slot, and calls from the network, and announcements, go out on the slot your radio last keyed. If two calls arrive at once, one on each slot, the second is dropped.
+- Beacon plays a QSO One echo back to your radio. The echo comes back under your own DMR ID, and the node had been dropping it as its own call coming back (`rf: dropped a network call from the RF talker`).
 
 ### Changed
 - Parrot's dial code is now 9999 (was 9010). Beacon takes 9010, and the Parrot comes last in the mode lists, after Beacon. Codes you added yourself for connections start at 9011 as before; a saved plan that holds the old Parrot code 9010 gets the new default.
+
+### Fixed
+- A DMR network set to **TS1 only** or **TS2 only** on a duplex hat also took the other slot's calls, unchanged, and its announcements could go out on the wrong slot.
 
 ### Security
 - Logs and diagnostics remove a saved hotspot key (any secret in the settings) by its exact value, not only by its `QB1-` look.

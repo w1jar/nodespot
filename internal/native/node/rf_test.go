@@ -16,15 +16,22 @@ import (
 // frameFake is a fake mode that also carries AMBE frames.
 type frameFake struct {
 	*modetest.Fake
-	ch chan mode.FrameEvent
+	ch   chan mode.FrameEvent
+	mu   sync.Mutex
+	hdrs []network.CallHeader // the headers the radio's calls sent
 }
 
-func (f *frameFake) FrameCodec() (network.Codec, bool)   { return network.CodecAMBE, true }
-func (f *frameFake) SetFrames(bool)                      {}
-func (f *frameFake) RecvFrames() <-chan mode.FrameEvent  { return f.ch }
-func (f *frameFake) SendHeader(network.CallHeader) error { return nil }
-func (f *frameFake) SendFrame(network.VoiceFrame) error  { return nil }
-func (f *frameFake) EndFrames() error                    { return nil }
+func (f *frameFake) FrameCodec() (network.Codec, bool)  { return network.CodecAMBE, true }
+func (f *frameFake) SetFrames(bool)                     {}
+func (f *frameFake) RecvFrames() <-chan mode.FrameEvent { return f.ch }
+func (f *frameFake) SendHeader(h network.CallHeader) error {
+	f.mu.Lock()
+	f.hdrs = append(f.hdrs, h)
+	f.mu.Unlock()
+	return nil
+}
+func (f *frameFake) SendFrame(network.VoiceFrame) error { return nil }
+func (f *frameFake) EndFrames() error                   { return nil }
 
 // fakeRF records how the engine links modes to the RF endpoint.
 type fakeRF struct {

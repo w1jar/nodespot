@@ -18,7 +18,7 @@ func TestReflectorModesOnDMRHat(t *testing.T) {
 		if err := e.Select(context.Background(), name, &mode.Target{ID: "12345"}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if _, ok := rfl.at(2).(*rf.Reflector); !ok || rfl.at(1) != nil {
+		if _, ok := rfl.at(2).(*rf.Reflector); !ok || rfl.at(1) != rfl.at(2) {
 			t.Fatalf("%s: slots %T %T", name, rfl.at(1), rfl.at(2))
 		}
 		if n := e.rfNoteText(); n != "" {

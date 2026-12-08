@@ -1591,3 +1591,10 @@ func (m *Mode) settleDrop(s int) {
 	case <-time.After(unlinkWait):
 	}
 }
+
+// LoopGuardExempt is true for Beacon. A QSO One echo room plays the radio's
+// own call back under the radio's own DMR ID, which the RF endpoint's loop
+// guard would otherwise drop as its own transmission coming back. No QSO One
+// room relays a station's own call in any other way, so there is no loop to
+// guard against.
+func (m *Mode) LoopGuardExempt() bool { return m.d.name == mode.Beacon }

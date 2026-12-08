@@ -253,3 +253,17 @@ func TestBeaconRFDialsRoom(t *testing.T) {
 		t.Errorf("target %q after 4000", got)
 	}
 }
+
+// A QSO One echo room answers with the radio's own DMR ID: Beacon is exempt
+// from the RF loop guard, other DMR networks are not.
+func TestBeaconLoopGuardExempt(t *testing.T) {
+	for name, want := range map[string]bool{mode.Beacon: true, mode.TGIF: false, mode.DMR: false} {
+		d, ok := lookupDef(name)
+		if !ok {
+			t.Fatalf("no %s def", name)
+		}
+		if got := (&Mode{d: d}).LoopGuardExempt(); got != want {
+			t.Errorf("%s: LoopGuardExempt = %v, want %v", name, got, want)
+		}
+	}
+}

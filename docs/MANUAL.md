@@ -443,7 +443,7 @@ No screenshots were added for this section yet.
 
 - **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. nodespot refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
-- **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat the mode's **Timeslot** picks the slot it is linked to; set the radio channel to that slot. The Timeslot setting is in each mode's settings under **Advanced**.
+- **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, which is TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
 - **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Normally leave them at their defaults.
 
@@ -617,7 +617,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 **Talk on.** Under **Advanced** in the Beacon settings, **Talk on** chooses where your speech goes after the room key-up: **TG 9** (the default, as QSO One's hotspot guides describe) or **The room number** (your speech goes to the room's own talkgroup). If your transmissions do not show on qso1.net, try the other choice. The `beacon tx start` log line shows the talkgroup used (`dst`) and the setting (`talk_tg`: 9, or 0 for the room number). The key-up and the 4000 stop are the same either way.
 
-**Slots.** Beacon receives on either timeslot but sends on TS2 only. One call is heard at a time.
+**Slots.** Beacon hears your radio on either timeslot and sends to the server as TS2. Replies come back on the slot you last used. One call is heard at a time.
 
 **Troubleshooting.** While Beacon is the active mode, the node log has a few lines per call (not per frame), starting with `beacon`. Picking a room or pressing Disconnect logs `beacon key-up dst=... slot=2` (the key-up on the room, or on 4000 with `unlink=true`). Your own speech logs `beacon tx start` (with `dst=9`, or the room number when Talk on is the room number) and `beacon tx end` (with the number of frames sent). Whatever the server sends back logs `beacon rx start` (slot, source, destination) and `beacon rx end` (with `reason=terminator` or `reason=timeout`). A frame the node did not play logs `beacon rx dropped` with the reason, once per call. If you see `beacon tx end` but no `beacon rx start` after it, nothing came back from the server: check the room and that the hotspot is online on qso1.net. If you see `beacon rx dropped`, the reason says why the node ignored it. Packets of a type the node does not use are logged once as `beacon rx unexpected packet`. The hotspot key is never logged.
 

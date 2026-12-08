@@ -145,28 +145,29 @@ type Engine struct {
 	params       stepParams
 	modes        map[string]*instance
 	buildErr     map[string]string
-	tunes        map[string]Tune           // what each mode reconnects to (see Tune)
-	autoStat     AutosetStatus             // the last receive auto-set outcome
-	active       *instance                 // the selected mode; in Split the mode on TS2
-	active1      *instance                 // in Split the mode on TS1, else nil
-	since1       time.Time                 // when active1 was selected
-	rfNote       string                    // why RF calls are not passed to the active mode ("" when they are)
-	rfKey        string                    // how the RF endpoint slots are linked now (see syncRF)
-	bridged      atomic.Bool               // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
-	bridgeRF     atomic.Pointer[rf.Bridge] // the running bridge, for live level changes
-	rfKey1       string                    // in Split, rfKey of TS1 (rfKey is TS2's)
-	rfSplit      bool                      // the RF endpoint is linked for Split (opMu)
-	bridgeRF1    atomic.Pointer[rf.Bridge] // in Split, the bridge on TS1 (bridgeRF is TS2's)
-	air          *airView                  // when the network calls are on the air (air.go)
-	airRF        bool                      // the RF endpoint reports its air
-	airLinked    atomic.Bool               // airRF, and the active mode is linked to the endpoint
-	running      atomic.Bool               // Run steps the audio (the sound-chip radio's PTT is live)
-	hatOut       *hatOutTune               // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
-	hatLvl       *hatMeter                 // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
-	hatPlay      *hatSample                // the Play sample on the air (hatsample.go), nil when none
-	hatClip      *hatSampleClip            // the last sample encoded
-	hatSampleErr string                    // why the last sample did not play ("" when it did)
-	dial         atomic.Pointer[dialSnap]  // the dial plan the RF path reads (see publishDial)
+	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
+	autoStat     AutosetStatus              // the last receive auto-set outcome
+	active       *instance                  // the selected mode; in Split the mode on TS2
+	active1      *instance                  // in Split the mode on TS1, else nil
+	since1       time.Time                  // when active1 was selected
+	rfNote       string                     // why RF calls are not passed to the active mode ("" when they are)
+	rfKey        string                     // how the RF endpoint slots are linked now (see syncRF)
+	bridged      atomic.Bool                // the active mode reaches a DMR radio through rf.Bridge, which owns its Recv
+	bridgeRF     atomic.Pointer[rf.Bridge]  // the running bridge, for live level changes
+	radioLast    atomic.Pointer[func() int] // a mode on one slot of a duplex hat: the slot the radio last used (rf.ShareAny)
+	rfKey1       string                     // in Split, rfKey of TS1 (rfKey is TS2's)
+	rfSplit      bool                       // the RF endpoint is linked for Split (opMu)
+	bridgeRF1    atomic.Pointer[rf.Bridge]  // in Split, the bridge on TS1 (bridgeRF is TS2's)
+	air          *airView                   // when the network calls are on the air (air.go)
+	airRF        bool                       // the RF endpoint reports its air
+	airLinked    atomic.Bool                // airRF, and the active mode is linked to the endpoint
+	running      atomic.Bool                // Run steps the audio (the sound-chip radio's PTT is live)
+	hatOut       *hatOutTune                // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
+	hatLvl       *hatMeter                  // the hat radio level check (hatlevel.go), nil without a DMR, YSF or NXDN hat
+	hatPlay      *hatSample                 // the Play sample on the air (hatsample.go), nil when none
+	hatClip      *hatSampleClip             // the last sample encoded
+	hatSampleErr string                     // why the last sample did not play ("" when it did)
+	dial         atomic.Pointer[dialSnap]   // the dial plan the RF path reads (see publishDial)
 	// annHook, when set (tests), replaces the playing of a mode announcement.
 	annHook     func(name string, r *radioReply)
 	annTokens   func(tokens []string) // tests: sees the words of every announcement

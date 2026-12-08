@@ -85,7 +85,7 @@ func TestDuplexLinksModeToItsTimeslot(t *testing.T) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		other := 3 - c.want
-		if _, ok := rfl.at(c.want).(*rf.Reflector); !ok || rfl.at(other) != nil {
+		if _, ok := rfl.at(c.want).(*rf.Reflector); !ok || rfl.at(other) != rfl.at(c.want) {
 			t.Errorf("%s slot %q: slots %T %T, want a reflector on %d only", c.name, c.slot, rfl.at(1), rfl.at(2), c.want)
 		}
 	}
@@ -105,7 +105,7 @@ func TestDuplexLinksModeToItsTimeslot(t *testing.T) {
 			t.Fatalf("%s: %v", c.name, err)
 		}
 		other := 3 - c.want
-		if _, ok := rfl.at(c.want).(*rf.Bridge); !ok || rfl.at(other) != nil {
+		if _, ok := rfl.at(c.want).(*rf.Bridge); !ok || rfl.at(other) != rfl.at(c.want) {
 			t.Errorf("%s slot %q: slots %T %T, want a bridge on %d only", c.name, c.slot, rfl.at(1), rfl.at(2), c.want)
 		}
 	}
