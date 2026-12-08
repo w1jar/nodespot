@@ -23,6 +23,7 @@ Release notes are taken from the section of the tag being released
 - Parrot's dial code is now 9999 (was 9010). Beacon takes 9010, and the Parrot comes last in the mode lists, after Beacon. Codes you added yourself for connections start at 9011 as before; a saved plan that holds the old Parrot code 9010 gets the new default.
 
 ### Fixed
+- Package builds no longer fail when Go's module proxy lists a new Go release before it is fully published: the Go used to build the packaging tool (nfpm) is pinned (`NFPM_GO` in the Makefile) instead of taking the newest release.
 - A DMR network set to **TS1 only** or **TS2 only** on a duplex hat also took the other slot's calls, unchanged, and its announcements could go out on the wrong slot.
 
 ### Security
