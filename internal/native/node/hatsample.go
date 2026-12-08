@@ -157,7 +157,7 @@ func (e *Engine) hatSampleBlockerLocked() *TuneBlocker {
 // station's DMR ID on the default radio slot. Called with mu.
 func (e *Engine) hatSampleCallLocked() (rf.Announcement, bool) {
 	station, plan := e.cfg.Station.DMRID, e.cfg.DialPlan
-	if a, ok := e.hatCallFor(e.active, station, plan); ok {
+	if a, ok := e.hatCallFor(e.active, station, plan, e.splitFor(e.cfg)); ok {
 		return a, true
 	}
 	slots := e.o.RF.Slots()

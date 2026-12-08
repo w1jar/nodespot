@@ -61,7 +61,7 @@ func TestSingleSlotModeHearsEitherSlot(t *testing.T) {
 		}
 		// The announcement goes out on the slot the radio last used (TS2).
 		if in := e.activeInstance(); in != nil {
-			a, _ := e.hatCallFor(in, 1234567, mode.DialPlan{})
+			a, _ := e.hatCallFor(in, 1234567, mode.DialPlan{}, false)
 			if a.Slot != 2 {
 				t.Errorf("%s: announcement on TS%d, want TS2 (the radio last used it)", c.name, a.Slot)
 			}

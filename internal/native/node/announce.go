@@ -147,14 +147,15 @@ func (e *Engine) hatCall(r *radioReply, in *instance) (a rf.Announcement, ok boo
 		return a, false
 	}
 	e.mu.Lock()
-	station, plan := e.cfg.Station.DMRID, e.cfg.DialPlan
+	station, plan, split := e.cfg.Station.DMRID, e.cfg.DialPlan, e.splitFor(e.cfg)
 	e.mu.Unlock()
-	return e.hatCallFor(in, station, plan)
+	return e.hatCallFor(in, station, plan, split)
 }
 
 // hatCallFor is hatCall for the active mode in, with the station's DMR ID and
-// dial plan as read under mu. It takes no lock.
-func (e *Engine) hatCallFor(in *instance, station uint32, plan mode.DialPlan) (a rf.Announcement, ok bool) {
+// dial plan and Split state (splitFor of the config) as read under mu. It
+// takes no lock, so callers may hold mu.
+func (e *Engine) hatCallFor(in *instance, station uint32, plan mode.DialPlan, split bool) (a rf.Announcement, ok bool) {
 	if in == nil || e.o.RF == nil {
 		return a, false
 	}
@@ -169,7 +170,7 @@ func (e *Engine) hatCallFor(in *instance, station uint32, plan mode.DialPlan) (a
 			slot = s
 		}
 	}
-	if last := e.radioLast.Load(); last != nil && len(slots) == 2 && !e.splitOn() {
+	if last := e.radioLast.Load(); last != nil && len(slots) == 2 && !split {
 		slot = (*last)() // the slot the radio last used (see rf.ShareAny)
 	}
 	a.Slot = slot
