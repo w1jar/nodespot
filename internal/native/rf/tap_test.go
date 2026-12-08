@@ -504,3 +504,51 @@ func TestNetTapSkipsBridgeCalls(t *testing.T) {
 		}
 	}
 }
+
+// QSO One sends its app users' calls under the radio's own ID too: on Beacon a
+// call under the radio's ID is the radio heard back only in an echo room. Every
+// other mode keeps taking it as an echo.
+func TestBeaconOwnIDIsAnEchoOnlyInAnEchoRoom(t *testing.T) {
+	inList := func(_ mode.FrameMode, h network.CallHeader) bool { return h.TG == 38999 }
+	for _, c := range []struct {
+		name   string
+		mode   string
+		target string // the target's name
+		tg     uint32
+		pred   bool // the injected predicate is set
+		echo   bool
+	}{
+		{"beacon normal room", mode.Beacon, "TG 38001", 38001, true, false},
+		{"beacon no predicate", mode.Beacon, "TG 38001", 38001, false, false},
+		{"beacon room named Echo", mode.Beacon, "QSO Echo Room", 38001, true, true},
+		{"beacon room named parrot", mode.Beacon, "Parrot", 38001, false, true},
+		{"beacon room in the list", mode.Beacon, "TG 38999", 38999, true, true},
+		{"BM own ID", mode.BM, "TG 91", 91, true, true},
+		{"TGIF own ID", mode.TGIF, "TG 91", 91, true, true},
+		{"BM target named Echo", mode.BM, "Echo", 91, true, true},
+	} {
+		h, f := followRig(t, c.mode)
+		h.m[1].target = &mode.Target{ID: "1", Name: c.target}
+		var got []NetTapEvent
+		h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
+		if c.pred {
+			h.e.SetEchoRoom(inList)
+		}
+		h.e.mu.Lock()
+		h.e.radioSrc = src
+		h.e.mu.Unlock()
+		hdr := network.CallHeader{Call: 70, Src: "N0CALL", SrcID: src, TG: c.tg}
+		h.netLevelFramesFrom(hdr, rep(10, fLoud))
+		followed := len(f.began) == 1
+		for _, ev := range got {
+			if !ev.End && ev.Echo != c.echo {
+				t.Errorf("%s: tap Echo = %v, want %v", c.name, ev.Echo, c.echo)
+				break
+			}
+		}
+		// (A parrot-named target is not tapped at all, which is as good as an echo.)
+		if followed == c.echo {
+			t.Errorf("%s: followed = %v, want %v", c.name, followed, !c.echo)
+		}
+	}
+}

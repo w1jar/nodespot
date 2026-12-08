@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -34,12 +35,13 @@ const (
 	KeyPassword = "password"
 	// KeyESSID is the per-mode ESSID of older configs. The ESSID is one station setting now (Env.ESSID); the
 	// key is read only to migrate it (see TakeLegacyESSID) and dropped from every mode's settings.
-	KeyESSID    = "essid"
-	KeyRepeater = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
-	KeyAddress  = "address"     // host or host:port of the master
-	KeyPort     = "port"        // Beacon: the server port (the address is the host only)
-	KeyTalkTG   = "talk_tg"     // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
-	KeyOptions  = "options"     // extra network options, "key=value, key=value"
+	KeyESSID     = "essid"
+	KeyRepeater  = "repeater_id" // the saved login ID of older configs (see TakeLegacyESSID)
+	KeyAddress   = "address"     // host or host:port of the master
+	KeyPort      = "port"        // Beacon: the server port (the address is the host only)
+	KeyTalkTG    = "talk_tg"     // Beacon: "Talk on", TalkOnTG9 or TalkOnRoom
+	KeyEchoRooms = "echo_rooms"  // Beacon: room numbers that are echo rooms (ParseEchoRooms)
+	KeyOptions   = "options"     // extra network options, "key=value, key=value"
 	// KeyConnection picks how the BrandMeister mode connects with an MMDVM hat: mode.ConnRewind or mode.ConnHomebrew.
 	KeyConnection = "connection"
 	// KeyBMAPIKey is the BrandMeister API key of the SelfCare account (a secret). Only the BrandMeister
@@ -210,6 +212,8 @@ var defs = []def{
 			{Key: KeyTalkTG, Label: "Talk on", Kind: mode.FieldSelect, Advanced: true, Options: []string{TalkOnTG9, TalkOnRoom}, Default: TalkOnTG9,
 				OptionLabels: map[string]string{TalkOnTG9: "TG 9", TalkOnRoom: "The room number"},
 				Help:         "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number."},
+			advanced(KeyEchoRooms, "Echo rooms", mode.FieldText, "",
+				"Room numbers that play your own call back, separated by commas or spaces (such as 38001, the Echo room). QSO One sends its app users' calls under your DMR ID too, so a call under your ID is taken as your echo only in an echo room: one listed here, or one whose name contains Echo or Parrot. Anywhere else such a call is leveled like any other station's."),
 		},
 		legacy: []string{KeyTimeslots, mode.KeySlot}, // Beacon is timeslot 2 only; old saved values are ignored
 	},
@@ -544,6 +548,11 @@ func (d def) validate(s mode.Settings) error {
 			}
 		}
 	}
+	if _, ok := d.field(KeyEchoRooms); ok {
+		if _, err := ParseEchoRooms(s.Get(KeyEchoRooms, "")); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if d.hasStatics() {
 		if _, err := ParseStatics(s.Get(KeyStatics, "")); err != nil {
 			errs = append(errs, err)
@@ -569,6 +578,20 @@ func (d def) validate(s mode.Settings) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// ParseEchoRooms parses the Beacon "Echo rooms" setting: room numbers (1 to
+// mode.DialTGMax) separated by commas or white space.
+func ParseEchoRooms(v string) ([]uint32, error) {
+	var out []uint32
+	for _, f := range strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ';' || unicode.IsSpace(r) }) {
+		n, err := strconv.ParseUint(f, 10, 32)
+		if err != nil || n < 1 || n > mode.DialTGMax {
+			return nil, fmt.Errorf("Echo rooms: %q is not a room number (1 to %d)", f, mode.DialTGMax)
+		}
+		out = append(out, uint32(n))
+	}
+	return out, nil
 }
 
 // splitAddr parses "host" or "host:port".
@@ -669,6 +692,8 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 			continue // the radio's slot, not a network option
 		}
 		switch f.Key {
+		case KeyEchoRooms:
+			continue // the node's own setting, not a network option
 		case KeyCallsign, KeyDMRID, KeyPassword, KeyAddress, KeyPort, KeyOptions, KeyStatics, KeyConnection, KeyBMAPIKey, KeyTGIFToken, KeyTimeslots, KeyOptionsFormat:
 			continue
 		}

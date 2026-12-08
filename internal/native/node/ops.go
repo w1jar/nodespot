@@ -727,6 +727,9 @@ func (e *Engine) Reload(ctx context.Context) error {
 	e.mu.Unlock()
 	e.publishDial(c)
 	e.applyModemTimers(c)
+	if e.hatLvl != nil {
+		e.hatLvl.setEchoRooms(c.Modes[mode.Beacon])
+	}
 	if same {
 		return nil
 	}

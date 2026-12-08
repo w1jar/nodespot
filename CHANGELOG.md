@@ -18,6 +18,7 @@ Release notes are taken from the section of the tag being released
 - API: `modeOrder` in the settings, and `PUT /api/settings/mode-order {modeOrder}`.
 - A mode on one timeslot of a duplex hat (Beacon, a DMR network set to TS1 only or TS2 only, and the reflector and bridge modes) now hears your radio on either timeslot, so a radio left on the other slot is no longer ignored. The call reaches the mode as a call on its own slot, and calls from the network, and announcements, go out on the slot your radio last keyed. If two calls arrive at once, one on each slot, the second is dropped.
 - Beacon plays a QSO One echo back to your radio. The echo comes back under your own DMR ID, and the node had been dropping it as its own call coming back (`rf: dropped a network call from the RF talker`).
+- QSO One sends the calls of its app users under your own DMR ID too, so on Beacon a call under your ID is taken as your echo only in an echo room: a room listed in the new **Echo rooms** setting under Advanced (put your echo room's number there), or a room whose name contains "Echo" or "Parrot". Anywhere else it is leveled like any other station.
 
 ### Changed
 - Parrot's dial code is now 9999 (was 9010). Beacon takes 9010, and the Parrot comes last in the mode lists, after Beacon. Codes you added yourself for connections start at 9011 as before; a saved plan that holds the old Parrot code 9010 gets the new default.

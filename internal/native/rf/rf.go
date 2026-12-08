@@ -303,6 +303,8 @@ type Endpoint struct {
 	// radioCall is the StationCall of the radio's last RF call's callsign
 	// ("" when none yet), the radioSrc of YSF.
 	radioCall string
+	// echoRoom says whether a Beacon call is in an echo room (SetEchoRoom).
+	echoRoom func(mode.FrameMode, network.CallHeader) bool
 	// levelFollow levels the other tapped network calls (see SetLevelFollow).
 	levelFollow *LevelFollow
 	// air reports when the network calls are on the air (see SetAirHandler).

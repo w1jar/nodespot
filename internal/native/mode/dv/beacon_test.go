@@ -267,3 +267,34 @@ func TestBeaconLoopGuardExempt(t *testing.T) {
 		}
 	}
 }
+
+func TestBeaconEchoRoomsSetting(t *testing.T) {
+	d, _ := lookupDef(mode.Beacon)
+	f, ok := d.field(KeyEchoRooms)
+	if !ok || !f.Advanced || f.Default != "" {
+		t.Fatalf("Echo rooms field = %+v, %v: want an advanced field, empty by default", f, ok)
+	}
+	base := map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net"}
+	check := func(v string) error {
+		s := mode.Settings{Values: map[string]string{KeyEchoRooms: v}}
+		for k, x := range base {
+			s.Values[k] = x
+		}
+		return d.spec().CheckEnv(mode.Env{Callsign: "K1ABC"}, s)
+	}
+	for _, v := range []string{"", "38999", "38999, 39001 39002", "1,16777215"} {
+		if err := check(v); err != nil {
+			t.Errorf("%q refused: %v", v, err)
+		}
+	}
+	for _, v := range []string{"abc", "0", "16777216", "38999, x", "-5"} {
+		if err := check(v); err == nil {
+			t.Errorf("%q passed", v)
+		}
+	}
+	// The setting is the node's own: it is not a network option.
+	s := mode.Settings{Values: map[string]string{KeyEchoRooms: "38999"}}
+	if l, _ := ParseEchoRooms(s.Values[KeyEchoRooms]); len(l) != 1 || l[0] != 38999 {
+		t.Errorf("parsed %v", l)
+	}
+}

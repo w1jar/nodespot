@@ -13,9 +13,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
@@ -811,5 +813,67 @@ func TestHatLevelerOffWithoutVocoder(t *testing.T) {
 	hatWait(t, "the vocoder back", func() bool { return !e.HatLevelNow().VocoderMissing })
 	if b := m.followBegin(rf.LevelStart{Slot: 1, Call: 2, Mode: mode.BM, SrcID: 1234567}); !b.Follow || !b.Hold {
 		t.Errorf("a new station with the vocoder back: %+v", b)
+	}
+}
+
+// tuned is a FrameMode that is tuned to a target and does nothing else.
+type tuned struct {
+	mode.FrameMode
+	t *mode.Target
+}
+
+func (m tuned) Name() string        { return mode.Beacon }
+func (m tuned) Status() mode.Status { return mode.Status{Target: m.t} }
+
+// Beacon's echo rooms are the rooms in the Echo rooms setting, however the
+// radio tuned to them. The mode settings' favorites do not count: the web app's
+// favorites never reach the node.
+func TestBeaconEchoRooms(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	_ = e
+	m := r.meter
+	m.setEchoRooms(mode.Settings{
+		Values: map[string]string{dv.KeyEchoRooms: "38777, 38888"},
+		Favorites: []mode.Target{{ID: "38001", Name: "Worldwide"}, {ID: "38002", Name: "QSO echo"},
+			{ID: "38003", Name: "My PARROT"}},
+	})
+	for _, c := range []struct {
+		room string
+		tg   uint32
+		want bool
+	}{{"38001", 38001, false}, {"38002", 38002, false}, {"38003", 38003, false}, {"38777", 38777, true},
+		{"38888", 0, true}, {"TG 5", 38777, true}, {"40000", 40000, false}} {
+		fm := tuned{t: &mode.Target{ID: c.room, Name: "TG " + c.room}}
+		if got := m.echoRoom(fm, network.CallHeader{TG: c.tg}); got != c.want {
+			t.Errorf("room %s tg %d: echo room = %v, want %v", c.room, c.tg, got, c.want)
+		}
+	}
+	m.setEchoRooms(mode.Settings{})
+	if m.echoRoom(tuned{t: &mode.Target{ID: "38777"}}, network.CallHeader{TG: 38777}) {
+		t.Error("an echo room stayed after the settings were cleared")
+	}
+}
+
+// On Beacon a call under the radio's own ID is another station's unless the
+// endpoint says it is an echo; on other modes it is skipped as before.
+func TestLevelerLevelsBeaconCallUnderOwnID(t *testing.T) {
+	for _, c := range []struct {
+		mode string
+		echo bool
+		want int // calls measured
+	}{{mode.Beacon, false, 1}, {mode.Beacon, true, 0}, {mode.BM, false, 0}} {
+		e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+		r.mu.Lock()
+		f := r.ntap
+		r.mu.Unlock()
+		for i := range 100 {
+			f(rf.NetTapEvent{Slot: 2, Call: 5, Mode: c.mode, SrcID: 999, RadioID: 999, Echo: c.echo, TG: 38001, Frame: [7]byte{20, 0, byte(i)}})
+		}
+		f(rf.NetTapEvent{Slot: 2, Call: 5, Mode: c.mode, SrcID: 999, RadioID: 999, Echo: c.echo, End: true})
+		hatWait(t, "the worker to take every event", func() bool { return len(r.meter.netJobs) == 0 })
+		time.Sleep(100 * time.Millisecond)
+		if n := e.HatLevelNow().OthersCalls; (n > 0) != (c.want > 0) {
+			t.Errorf("%s echo=%v: %d calls measured, want %d", c.mode, c.echo, n, c.want)
+		}
 	}
 }

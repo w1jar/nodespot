@@ -74,6 +74,19 @@ func (e *Endpoint) SetNetTap(f func(NetTapEvent)) {
 	e.mu.Unlock()
 }
 
+// SetEchoRoom sets f, which says whether the Beacon (QSO One) mode m is tuned
+// to an echo room for the call h: a room whose favorite name or a setting
+// makes it one (the target's own name is checked here). QSO One sends its app
+// users' calls under the radio's own DMR ID too, so on Beacon such a call is
+// the radio heard back only in an echo room. f runs with the endpoint's lock
+// held: it must return at once and never call the endpoint. With no f (nil),
+// only a target named like an echo room is one.
+func (e *Endpoint) SetEchoRoom(f func(m mode.FrameMode, h network.CallHeader) bool) {
+	e.mu.Lock()
+	e.echoRoom = f
+	e.mu.Unlock()
+}
+
 // StationCall is the key of a callsign for the leveler: trimmed, upper case,
 // without a portable or SSID part ("/P", "-7"), "" when nothing is left.
 func StationCall(call string) string {
@@ -95,7 +108,15 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 	if _, repacked := m.(*Reflector); repacked {
 		return false // SrcID is a DMR ID here, and the NXDN ID is not the radio's
 	}
-	return h.SrcID != 0 && h.SrcID == e.radioSrc
+	if h.SrcID == 0 || h.SrcID != e.radioSrc {
+		return false
+	}
+	if mode.BaseOf(m.Name()) == mode.Beacon {
+		// QSO One puts the radio's own ID on its app users' calls too: an echo
+		// only in an echo room.
+		return IsParrotTarget(m.Name(), m.Status().Target) || e.echoRoom != nil && e.echoRoom(m, h)
+	}
+	return true
 }
 
 // stationHdr is the header h of a call on m as the leveler names its talker:
