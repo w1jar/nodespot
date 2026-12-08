@@ -543,7 +543,9 @@ export interface NodelistState { count: number; updated: string | null; source: 
 export interface HostListsStatus { busy?: boolean; lists: Record<string, HostListState>; nextManual?: string; nodelist?: NodelistState }
 
 /** A favorite: a saved target of one mode (GET /api/favorites). */
-export interface Favorite { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; info: NodeInfo | null;
+export interface Favorite { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean;
+  /** The place in the Pinned row, which orders the pinned favorites of all modes together (meaningful while pinned). */
+  pinPosition: number; info: NodeInfo | null;
   /** The timeslot (1 or 2) of a favorite of a DMR mode that runs on both slots; absent means the default, slot 2. */
   slot?: number }
 

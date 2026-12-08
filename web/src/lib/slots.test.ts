@@ -7,7 +7,7 @@ import { findConflicts, emptyInput, schedSlot } from './schedules.ts';
 import type { Favorite, ModeInfo, ModeStatus, NowCall, Schedule, SlotStatus } from './types';
 
 const fav = (id: number, target: string, slot?: number, label = target, mode = 'bm'): Favorite =>
-  ({ id, mode, target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+  ({ id, mode, target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
 const both: ModeInfo = { name: 'bm', title: 'BrandMeister', configured: true, active: false, slots: [1, 2], slot: 2 };
 const single: ModeInfo = { name: 'bm', title: 'BrandMeister', configured: true, active: false };
 

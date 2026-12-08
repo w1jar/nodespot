@@ -20,6 +20,9 @@ type Favorite struct {
 	Position int    `json:"position"`
 	// Pinned favorites show on the overview page.
 	Pinned bool `json:"pinned"`
+	// PinPosition is the place in the Pinned row (all modes together); only
+	// meaningful while Pinned.
+	PinPosition int `json:"pinPosition"`
 	// Slot is the timeslot (1 or 2) a favorite of a DMR mode that runs on both
 	// slots connects on; 0 means the default, slot 2.
 	Slot int `json:"slot,omitempty"`
@@ -30,19 +33,19 @@ var (
 	ErrDuplicate = errors.New("store: duplicate")
 	// ErrLimit: too many entries.
 	ErrLimit = errors.New("store: limit reached")
-	// ErrMismatch: a reorder did not list exactly the favorites of the mode.
+	// ErrMismatch: a reorder did not list exactly the favorites it orders.
 	ErrMismatch = errors.New("store: the ids do not match the favorites")
 )
 
 // MaxFavoritesPerMode caps the favorites of one mode.
 const MaxFavoritesPerMode = 200
 
-const favCols = `id,mode,target,label,grp,position,pinned,slot`
+const favCols = `id,mode,target,label,grp,position,pinned,slot,pin_position`
 
 func scanFavorite(r interface{ Scan(...any) error }) (Favorite, error) {
 	var f Favorite
 	var pin int
-	err := r.Scan(&f.ID, &f.Mode, &f.Target, &f.Label, &f.Group, &f.Position, &pin, &f.Slot)
+	err := r.Scan(&f.ID, &f.Mode, &f.Target, &f.Label, &f.Group, &f.Position, &pin, &f.Slot, &f.PinPosition)
 	f.Pinned = pin != 0
 	return f, err
 }
@@ -127,6 +130,11 @@ func (s *Store) UpdateFavorite(id int64, target, label, group *string, pinned *b
 	}
 	if pinned != nil {
 		add("pinned", b2i(*pinned))
+		if *pinned { // a newly pinned favorite goes to the end of the Pinned row
+			sets = append(sets, `pin_position=CASE WHEN pinned=0 THEN (SELECT COALESCE(MAX(pin_position),-1)+1 FROM favorites WHERE pinned=1) ELSE pin_position END`)
+		} else {
+			add("pin_position", 0)
+		}
 	}
 	if slot != nil {
 		add("slot", *slot)
@@ -194,6 +202,38 @@ func (s *Store) ReorderFavorites(mode string, ids []int64) error {
 		res, err := tx.Exec(`UPDATE favorites SET position=? WHERE id=? AND mode=?`, i, id, mode)
 		if err != nil {
 			return fmt.Errorf("reorder favorites: %w", err)
+		}
+		if k, _ := res.RowsAffected(); k == 0 {
+			return ErrMismatch
+		}
+	}
+	return tx.Commit()
+}
+
+// ReorderPinned sets the order of the Pinned row to the order of ids. ids must
+// list exactly the pinned favorites (of every mode).
+func (s *Store) ReorderPinned(ids []int64) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("reorder pinned: %w", err)
+	}
+	defer tx.Rollback()
+	var n int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM favorites WHERE pinned=1`).Scan(&n); err != nil {
+		return fmt.Errorf("reorder pinned: %w", err)
+	}
+	if n != len(ids) {
+		return ErrMismatch
+	}
+	seen := map[int64]bool{}
+	for i, id := range ids {
+		if seen[id] {
+			return ErrMismatch
+		}
+		seen[id] = true
+		res, err := tx.Exec(`UPDATE favorites SET pin_position=? WHERE id=? AND pinned=1`, i, id)
+		if err != nil {
+			return fmt.Errorf("reorder pinned: %w", err)
 		}
 		if k, _ := res.RowsAffected(); k == 0 {
 			return ErrMismatch

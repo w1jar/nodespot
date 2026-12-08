@@ -99,9 +99,9 @@ NodeInfo = {"node": "50241", "callsign": "N0CALL", "description": "Hub name", "l
 
 ## Favorites
 
-Favorites are per mode (`mode`, default `allstar`) and may be pinned to the dashboard. For AllStar the target is a node number; for EchoLink it is a node number, a callsign (`N1CALL`, `N1CALL-L`, `N1CALL-R`) or a conference (`*NAME*`: 1 to 14 letters, digits or hyphens between stars), stored uppercase. The Modes page sends the mode and the `ids` of that mode to `POST /api/favorites/reorder`.
+Favorites are per mode (`mode`, default `allstar`) and may be pinned to the dashboard. For AllStar the target is a node number; for EchoLink it is a node number, a callsign (`N1CALL`, `N1CALL-L`, `N1CALL-R`) or a conference (`*NAME*`: 1 to 14 letters, digits or hyphens between stars), stored uppercase. The tuner sends the mode and the `ids` of that mode to `POST /api/favorites/reorder`. The Pinned row has its own order across modes (`pinPosition`); the dashboard sends the ids of every pinned favorite to `POST /api/favorites/pinned-order`.
 
-`Favorite = {"id": int, "node": "2000", "label": "My hub", "group": "Hubs" | "", "position": int, "pinned": bool, "slot"?: 1|2, "info": NodeInfo|null}` (`slot` is the DMR timeslot, only for a mode that runs on both slots; absent means TS2, and 2 is stored as 2. The same talkgroup on TS1 and TS2 is two favorites; the same target on the same effective slot is `409`; a `slot` other than 0, 1 or 2 is `400`; `PUT` with `slot` 0 clears it. `pinned` favorites show as one-tap buttons on the dashboard overview; it is stored with the favorite on the server, so every browser sees the same pins, and it goes away with the favorite. New favorites are not pinned)
+`Favorite = {"id": int, "node": "2000", "label": "My hub", "group": "Hubs" | "", "position": int, "pinned": bool, "pinPosition": int, "slot"?: 1|2, "info": NodeInfo|null}` (`slot` is the DMR timeslot, only for a mode that runs on both slots; absent means TS2, and 2 is stored as 2. The same talkgroup on TS1 and TS2 is two favorites; the same target on the same effective slot is `409`; a `slot` other than 0, 1 or 2 is `400`; `PUT` with `slot` 0 clears it. `pinned` favorites show as one-tap buttons on the dashboard overview; it is stored with the favorite on the server, so every browser sees the same pins, and it goes away with the favorite. New favorites are not pinned)
 
 | Method | Path | Body | Response |
 |---|---|---|---|
@@ -111,7 +111,8 @@ Favorites are per mode (`mode`, default `allstar`) and may be pinned to the dash
 | DELETE | `/api/favorites/{id}` | | `204` |
 | GET | `/api/favorites/stats` | | `200` `FavStats` snapshot (login required) |
 | PUT | `/api/favorites/scan` | `{"enabled": bool}` | `200` `FavStats`. `400` without `enabled`. Stored as setting `favstats.enabled`, default off |
-| POST | `/api/favorites/reorder` | `{"ids": [int, ...]}` | `204` (positions follow array order) |
+| POST | `/api/favorites/reorder` | `{"mode", "ids": [int, ...]}` | `204` (positions follow array order; `ids` must be every favorite of the mode, else `400 bad_request`) |
+| POST | `/api/favorites/pinned-order` | `{"ids": [int, ...]}` | `204` (`pinPosition` follows array order; `ids` must be exactly the pinned favorites of every mode, else `400 bad_request`). A newly pinned favorite goes to the end of the row; unpinning resets its `pinPosition` to 0 |
 | GET | `/api/favorites/import/allscan` | | `{"found": bool, "path": str, "items": [{"node","label"}]}` preview from an existing AllScan install |
 | POST | `/api/favorites/import/allscan` | | `{"imported": int, "skipped": int}` (skips nodes already in favorites) |
 

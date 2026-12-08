@@ -211,6 +211,8 @@ export const api = {
   updateFavorite: (id: number, f: { target?: string; label?: string; group?: string; pinned?: boolean; slot?: number }) => req<Favorite>('PUT', `/favorites/${id}`, f),
   deleteFavorite: (id: number) => req<void>('DELETE', `/favorites/${id}`),
   reorder: (mode: string, ids: number[]) => req<void>('POST', '/favorites/reorder', { mode, ids }),
+  /** The order of the Pinned row: the ids of every pinned favorite, of every mode. */
+  reorderPinned: (ids: number[]) => req<void>('POST', '/favorites/pinned-order', { ids }),
 
   schedules: () => req<SchedulesSnapshot>('GET', '/schedules'),
   addSchedule: (s: ScheduleInput) => req<Schedule>('POST', '/schedules', s),

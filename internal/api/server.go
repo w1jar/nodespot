@@ -269,6 +269,7 @@ func (s *Server) routes() {
 	m.HandleFunc("PUT /api/favorites/scan", s.authed(s.handleFavScan))
 	m.HandleFunc("POST /api/favorites", s.authed(s.handleFavCreate))
 	m.HandleFunc("POST /api/favorites/reorder", s.authed(s.handleFavReorder))
+	m.HandleFunc("POST /api/favorites/pinned-order", s.authed(s.handleFavPinnedOrder))
 	m.HandleFunc("PUT /api/favorites/{id}", s.authed(s.handleFavUpdate))
 	m.HandleFunc("DELETE /api/favorites/{id}", s.authed(s.handleFavDelete))
 	// schedules

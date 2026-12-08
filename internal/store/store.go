@@ -134,6 +134,12 @@ var migrations = []string{
 	// 10: a schedule may name a DMR slot (0 = the node's choice; 1 or 2),
 	// for a DMR mode with a talkgroup per slot.
 	`ALTER TABLE schedules ADD COLUMN slot INTEGER NOT NULL DEFAULT 0;`,
+	// 11: the Pinned row has its own order across modes. Pinned favorites start
+	// in the order the page showed them (mode, position, id); the rest stay at 0.
+	`ALTER TABLE favorites ADD COLUMN pin_position INTEGER NOT NULL DEFAULT 0;
+	UPDATE favorites SET pin_position = (SELECT COUNT(*) FROM favorites f2 WHERE f2.pinned=1 AND
+		(f2.mode < favorites.mode OR (f2.mode = favorites.mode AND (f2.position < favorites.position OR (f2.position = favorites.position AND f2.id < favorites.id)))))
+		WHERE pinned=1;`,
 }
 
 // migrationFavSlot is migration 9: the favorites table gets a slot column and its
