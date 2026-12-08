@@ -5,7 +5,11 @@
   // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Tune" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
   // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
-  import { app, clock } from '../lib/store.svelte';
+  import { app, clock, refreshFavorites } from '../lib/store.svelte';
+  import { api } from '../lib/api';
+  import { toastError } from '../lib/toast.svelte';
+  import { sameOrder } from '../lib/reorder';
+  import Reorder from './Reorder.svelte';
   import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
@@ -170,6 +174,18 @@
   const pins = $derived(pinnedFavorites(app.favorites));
   // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
   const rowPins = $derived(pins);
+  // Re-order: the pins in a draft list the Reorder component changes; Done saves the order of the whole row with one request, Cancel drops it.
+  let reordering = $state(false);
+  let draft = $state<Favorite[]>([]);
+  let saving = $state(false);
+  function startReorder() { draft = [...rowPins]; reordering = true; }
+  async function doneReorder() {
+    const ids = draft.map((f) => f.id);
+    if (sameOrder(ids, rowPins.map((f) => f.id))) { reordering = false; return; }
+    saving = true;
+    try { await api.reorderPinned(ids); await refreshFavorites(); reordering = false; } catch (e) { toastError(e); } finally { saving = false; }
+  }
+  $effect(() => { if (rowPins.length < 2 && !saving) reordering = false; }); // nothing left to order
   /** Split: the tile's slot only; a duplex hat's tiles share one mode, so Stop ends it on both timeslots. */
   const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
   const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
@@ -268,12 +284,30 @@
 </div>
 {#if rowPins.length}
   <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
-    <h2 id="pinned-h" class="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
+    <div class="mb-2 flex items-center justify-between gap-2">
+      <h2 id="pinned-h" class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
+      {#if reordering}
+        <span class="flex items-center gap-1">
+          <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-cancel" onclick={() => (reordering = false)}>Cancel</button>
+          <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-done" onclick={doneReorder}>Done</button>
+        </span>
+      {:else if rowPins.length >= 2}
+        <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline" data-testid="pinned-reorder" onclick={startReorder}>Re-order</button>
+      {/if}
+    </div>
+    {#if reordering}
+      <Reorder bind:items={draft} itemKey={(f) => f.id} name={(f) => f.label || f.target} label="Pinned favorites, in order" containerClass="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" cellClass="min-h-12 rounded border border-transparent bg-surface-2 sm:max-w-[14rem]">
+        {#snippet children(f)}
+          <span class="flex min-w-0 flex-col justify-center leading-tight"><span class="truncate text-[15px] font-semibold">{f.label || f.target}</span><span class="truncate text-[11px] text-muted">{modeTitle(f.mode, app.modes)}</span></span>
+        {/snippet}
+      </Reorder>
+    {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
         {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, models), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
       {/each}
     </div>
+    {/if}
   </section>
 {/if}
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => (slotUi.pickFav ? doTap(slotUi.pickFav, n) : slotUi.pickMode ? chipOnSlot(slotUi.pickMode, n) : undefined)} />

@@ -7,7 +7,7 @@
   import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeTitle, movedIds,
+    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, slotLocal, slotName, targetLine, favoritesInOrder, hasTarget, linkStatsText, linkStatsTitle, linkedTargets, m17Pick, modeTitle, favoriteTargetText,
     needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, stateText, targetBody, targetPlaceholder, targetText, targetValue,
     reconnectLabel, isAnalogRadio, txLine, targetLabel, targetTag, echoCodecOptions, echoCodec, echoCodecValues, detailLine, radioLine, radioWarning, noteLine, inboundText, refusedText,
   } from '../lib/modes';
@@ -24,21 +24,25 @@
   import { followTalker } from '../lib/callsheet.svelte';
   import CallerButton from './CallerButton.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
-  import Menu from './Menu.svelte';
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import type { Pending } from '../lib/modes';
+  import { sameOrder } from '../lib/reorder';
+  import Reorder from './Reorder.svelte';
   import type { BMState, EchoStation, Favorite, HostItem, HostList, ModeState, NodeInfo, Talker, Target } from '../lib/types';
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
   import NodePicker from './NodePicker.svelte';
   import { emptyListNote, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
+  import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
   import Plug from '@lucide/svelte/icons/plug';
   import Unplug from '@lucide/svelte/icons/unplug';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
   import Star from '@lucide/svelte/icons/star';
-  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import Pin from '@lucide/svelte/icons/pin';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import Search from '@lucide/svelte/icons/search';
   import Mic from '@lucide/svelte/icons/mic';
   import Plus from '@lucide/svelte/icons/plus';
@@ -278,11 +282,18 @@
   async function pin(f: Favorite) {
     try { await api.updateFavorite(f.id, { pinned: !f.pinned }); await refreshFavorites(); toast(f.pinned ? 'Removed from the dashboard' : 'Pinned to the dashboard'); } catch (e) { toastError(e); }
   }
-  async function move(f: Favorite, delta: number) {
-    const ids = movedIds(favs, f.id, delta);
-    if (!ids) return;
-    try { await api.reorder(sel, ids); await refreshFavorites(); } catch (e) { toastError(e); }
+  // Re-order: the favorites of this mode in a draft list the Reorder component changes; Done saves it with one request, Cancel drops it.
+  let reordering = $state(false);
+  let draft = $state<Favorite[]>([]);
+  let reorderSaving = $state(false);
+  function startReorder() { draft = [...favs]; reordering = true; }
+  async function doneReorder() {
+    const ids = draft.map((f) => f.id);
+    if (sameOrder(ids, favs.map((f) => f.id))) { reordering = false; return; }
+    reorderSaving = true;
+    try { await api.reorder(sel, ids); await refreshFavorites(); reordering = false; } catch (e) { toastError(e); } finally { reorderSaving = false; }
   }
+  $effect(() => { void sel; reordering = false; }); // another mode: leave the reorder view
   async function remove() {
     const f = delFav; if (!f) return;
     try { await api.deleteFavorite(f.id); await refreshFavorites(); toast('Favorite removed'); } catch (e) { toastError(e); }
@@ -517,7 +528,6 @@
                               {@const lk = rowLinked(r)}
                               {@const badge = rowBadgeText(r)}
                               {@const nm = rowName(r)}
-                              {@const fi = r.fav ? favs.findIndex((x) => x.id === r.fav?.id) : -1}
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                               <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -527,7 +537,7 @@
                                 <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
                                 {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
                                 <!-- The buttons stay together and wrap below the name on a narrow card, so nothing sticks out. -->
-                                <div class="ml-auto flex shrink-0 items-center gap-x-2 [&>*]:shrink-0">
+                                <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>*]:shrink-0">
                                 {#if lockShown && r.tg}
                                   <button type="button" class="btn btn-icon min-h-10 min-w-10 {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
                                 {/if}
@@ -536,16 +546,9 @@
                                     <Star size={14} class={r.fav ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
                                   {#if r.fav}
                                     {@const f = r.fav}
-                                    <Menu label="Favorite {f.label || f.target}" btnClass="btn btn-icon min-h-10 min-w-10 text-muted" items={menu}>
-                                      {#snippet trigger()}<Ellipsis size={14} aria-hidden="true" />{/snippet}
-                                    </Menu>
-                                    {#snippet menu(close: () => void)}
-                                      <button type="button" role="menuitem" class="block w-full rounded px-3 py-2.5 text-left text-sm hover:bg-surface-2" onclick={() => { close(); editing = f; dlg = true; }}>Edit</button>
-                                      <button type="button" role="menuitem" class="block w-full rounded px-3 py-2.5 text-left text-sm hover:bg-surface-2" onclick={() => { close(); void pin(f); }}>{f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'}</button>
-                                      <button type="button" role="menuitem" class="block w-full rounded px-3 py-2.5 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === 0} onclick={() => { close(); void move(f, -1); }}>Move earlier</button>
-                                      <button type="button" role="menuitem" class="block w-full rounded px-3 py-2.5 text-left text-sm hover:bg-surface-2 disabled:opacity-50" disabled={fi === favs.length - 1} onclick={() => { close(); void move(f, 1); }}>Move later</button>
-                                      <button type="button" role="menuitem" class="block w-full rounded px-3 py-2.5 text-left text-sm text-danger hover:bg-danger/10" onclick={() => { close(); delFav = f; delOpen = true; }}>Remove</button>
-                                    {/snippet}
+                                    <button type="button" class="btn btn-icon min-h-10 min-w-10 text-muted" data-testid="fav-edit" aria-label="Edit {f.label || f.target}" title="Edit name or group" onclick={() => { editing = f; dlg = true; }}><Pencil size={14} aria-hidden="true" /></button>
+                                    <button type="button" class="btn btn-icon min-h-10 min-w-10" data-testid="fav-pin" aria-pressed={f.pinned} aria-label="{f.pinned ? 'Unpin' : 'Pin'} {f.label || f.target}" title={f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'} onclick={() => pin(f)}><Pin size={14} class={f.pinned ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
+                                    <button type="button" class="btn btn-icon min-h-10 min-w-10 text-danger" data-testid="fav-remove" aria-label="Remove {f.label || f.target}" title="Remove from the favorites" onclick={() => { delFav = f; delOpen = true; }}><Trash2 size={14} aria-hidden="true" /></button>
                                   {/if}
                                   {#if act === 'none'}<span class="btn min-h-10 px-3 invisible" aria-hidden="true">Connect</span>
                                   {:else if act === 'disconnect'}<button type="button" class="btn min-h-10 px-3 btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
@@ -561,9 +564,15 @@
               <div class="mb-1 flex flex-wrap items-center gap-2">
                 <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{listTitle}</h3>
                 <span class="ml-auto flex flex-wrap items-center gap-2">
+                  {#if reordering}
+                    <button type="button" class="btn min-h-10 px-3" disabled={reorderSaving} data-testid="reorder-cancel" onclick={() => (reordering = false)}>Cancel</button>
+                    <button type="button" class="btn btn-primary min-h-10 px-3" disabled={reorderSaving} data-testid="reorder-done" onclick={doneReorder}>Done</button>
+                  {:else}
+                  {#if favs.length >= 2}<button type="button" class="btn min-h-10 px-3" data-testid="reorder-start" onclick={startReorder}><ArrowUpDown size={13} aria-hidden="true" />Re-order</button>{/if}
                   {#if rowsSlot}<label class="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={splitPref} onchange={(e) => setSplit(e.currentTarget.checked)} data-testid="split-ts" />Split by timeslot</label>{/if}
                   {#if bmTrack && bmSt}<button type="button" class="btn min-h-10 px-3" disabled={lockBusy || !bmSt.keySet} data-testid="bm-drop" title={bmSt.keySet ? 'Drop the dynamic talkgroups' : BM_NO_KEY} onclick={dropDynamics}>Drop dynamics</button>{/if}
                   <button class="btn min-h-10 px-3" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>
+                  {/if}
                 </span>
               </div>
               {#if bmTrack && bmSt && !bmSt.keySet}
@@ -581,7 +590,15 @@
               {/if}
               {#if tgifTrack && (tgifShared.err || tgifSt?.error)}<p class="mb-1 text-xs {tgifShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="tgif-error">{tgifShared.err || tgifSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
-              {#if splitOn}
+              {#if reordering}
+                <Reorder bind:items={draft} itemKey={(f) => f.id} name={(f) => f.label || f.target} label="{listTitle} of {title}, in order" containerClass="divide-y divide-line rounded-md border border-line" cellClass="px-1 py-1">
+                  {#snippet children(f)}
+                    <span class="shrink-0 font-mono text-sm" data-testid="reorder-target">{favoriteTargetText(f)}</span>
+                    <span class="ml-2 min-w-0 flex-1 truncate text-xs text-muted">{f.label && f.label !== f.target ? f.label : ''}</span>
+                  {/snippet}
+                </Reorder>
+                <p class="mt-1 text-xs text-muted">Drag the handle, or focus it and press the arrow keys. Press Done to save.</p>
+              {:else if splitOn}
                 <div class="@container">
                 <div class="grid grid-cols-1 gap-2 @min-[720px]:grid-cols-2 @min-[720px]:gap-3">
                 {#each [1, 2] as n (n)}

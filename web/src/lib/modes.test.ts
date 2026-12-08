@@ -105,7 +105,7 @@ test('target text and body', () => {
 });
 
 test('favorites of a mode: pinned first, then by position', () => {
-  const f = (id: number, mode: string, pinned: boolean, position: number): Favorite => ({ id, mode, target: String(id), label: '', group: '', position, pinned, info: null });
+  const f = (id: number, mode: string, pinned: boolean, position: number): Favorite => ({ id, mode, target: String(id), label: '', group: '', position, pinned, pinPosition: 0, info: null });
   const out = favoritesOf([f(1, 'bm', false, 0), f(2, 'ysf', false, 0), f(3, 'bm', true, 5), f(4, 'bm', false, 1)], 'bm');
   assert.deepEqual(out.map((x) => x.id), [3, 1, 4]);
 });
@@ -287,9 +287,9 @@ test('linkStatsText shows EchoLink packet counters', () => {
 
 // ---- The Modes page helpers.
 import { visibleModes, hiddenModes, pickerModes, toggleHidden } from './modes.ts';
-import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, movedIds, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
+import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
 
-const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, info: null, ...over });
+const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...over });
 
 test('a mode switch is confirmed, waiting or not confirmed after five seconds', () => {
   assert.equal(pendingOutcome(null, 'bm', 1000), 'none');
@@ -341,16 +341,12 @@ test('a mode button shows not set up, ready, or the link state of the active mod
   assert.deepEqual(modeChip({ ...base, error: 'x' }, 'allstar', 'connected'), { tone: 'err', text: 'Error' });
 });
 
-test('favorites keep the server order and move one place at a time', () => {
-  const all = [fav(1, 'bm', '91'), fav(2, 'ysf', 'YSF-TEST'), fav(3, 'bm', '3100'), fav(4, 'bm', '9', { pinned: true })];
-  const bm = favoritesInOrder(all, 'bm');
-  assert.deepEqual(bm.map((f) => f.id), [1, 3, 4]);
-  assert.deepEqual(movedIds(bm, 3, -1), [3, 1, 4]);
-  assert.deepEqual(movedIds(bm, 3, 1), [1, 4, 3]);
-  assert.equal(movedIds(bm, 1, -1), null);
-  assert.equal(movedIds(bm, 4, 1), null);
-  assert.equal(movedIds(bm, 99, 1), null);
-  assert.deepEqual(pinnedFavorites(all).map((f) => f.id), [4]);
+test('favorites keep the server order; the pinned ones follow the Pinned row order', () => {
+  const all = [fav(1, 'bm', '91'), fav(2, 'ysf', 'YSF-TEST', { pinned: true, pinPosition: 2 }), fav(3, 'bm', '3100'), fav(4, 'bm', '9', { pinned: true, pinPosition: 0 }), fav(5, 'allstar', '1', { pinned: true, pinPosition: 1 })];
+  assert.deepEqual(favoritesInOrder(all, 'bm').map((f) => f.id), [1, 3, 4]);
+  assert.deepEqual(pinnedFavorites(all).map((f) => f.id), [4, 5, 2]);
+  assert.deepEqual(all.map((f) => f.id), [1, 2, 3, 4, 5]); // the input is not reordered
+  assert.deepEqual(pinnedFavorites([fav(7, 'bm', '1', { pinned: true }), fav(6, 'bm', '2', { pinned: true })]).map((f) => f.id), [7, 6]); // equal places keep the server order
 });
 
 test('saving the current target as a favorite is blocked when empty or already saved', () => {

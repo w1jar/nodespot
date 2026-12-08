@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
-const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
 const tg = (id: string): Target => ({ id });
 const keys = (rows: { slot: number; target: string }[]) => rows.map((r) => `${r.slot}:${r.target}`);
 

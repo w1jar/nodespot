@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.3] - 2026-12-08
+
+### Added
+- Drag to re-order favorites. **Re-order** above a mode's favorites list (with two or more favorites) shows a drag handle on each row; drag it with a mouse or a finger, or focus it and use the arrow keys. **Done** saves the new order with one request, **Cancel** keeps the old one.
+- The Pinned row on the Dashboard has its own order across modes, no longer grouped by mode. **Re-order** on its header line works the same way (shown with two or more pins). A newly pinned favorite goes to the end of the row; pins you already have keep the order they showed.
+- API: `pinPosition` on a favorite, and `POST /api/favorites/pinned-order {ids}` (the ids of every pinned favorite).
+
+### Changed
+- The ⋯ menu on a favorite's row is gone. The row has its own **Edit**, **Pin**/**Unpin** and **Remove** buttons (Remove still asks first).
+- **Move earlier** and **Move later** are gone; re-ordering is by dragging.
+
 ## [1.4.2] - 2026-12-07
 
 ### Changed

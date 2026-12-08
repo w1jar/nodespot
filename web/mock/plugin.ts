@@ -441,7 +441,7 @@ const modeList = () => MODES.map((d) => ({
 }));
 
 // ---- Favorites.
-let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; slot?: number }[] = [
+let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; pinPosition?: number; slot?: number }[] = [
   { id: 1, mode: 'allstar', target: '1000', label: 'Main hub', group: 'Hubs', position: 0, pinned: true },
   { id: 2, mode: 'allstar', target: '1037', label: 'Club repeater', group: 'Hubs', position: 1, pinned: false },
   { id: 3, mode: 'bm', target: '91', label: 'World-wide', group: 'DMR', position: 0, pinned: true },
@@ -459,8 +459,11 @@ if (hat) {
   const names = ['Worldwide', 'Region 1', 'Region 2', 'Local net A', 'Local net B', 'Tech talk', 'Rag chew', 'Test'];
   favs = [...favs.filter((f) => f.mode !== 'bm'), ...names.map((label, i) => ({ id: 20 + i, mode: 'bm', target: String(91 + i), label, group: '', position: i, pinned: i === 0, slot: i < 2 ? 1 : 2 }))];
 }
+// The Pinned row has its own order across modes; at the start it is the order the list was shown in (mode, position).
+[...favs].filter((f) => f.pinned).sort((a, b) => a.mode.localeCompare(b.mode) || a.position - b.position).forEach((f, i) => { f.pinPosition = i; });
+const pinEnd = () => favs.reduce((n, f) => (f.pinned ? Math.max(n, (f.pinPosition ?? 0) + 1) : n), 0);
 let nextFav = 30;
-const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) || a.group.localeCompare(b.group) || a.position - b.position).map((f) => ({ ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }));
+const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) || a.group.localeCompare(b.group) || a.position - b.position).map((f) => ({ ...f, pinPosition: f.pinned ? f.pinPosition ?? 0 : 0, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }));
 
 // ---- Now calling (the lookup strip).
 const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, location: c.place, ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
@@ -1004,6 +1007,12 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           (body.ids as number[]).forEach((id, i) => { const f = favs.find((x) => x.id === id); if (f) f.position = i; });
           broadcast('favorites', sortedFavs); return json(res, 204);
         }
+        if (p === '/favorites/pinned-order' && m === 'POST') {
+          const ids = body.ids as number[], pinned = favs.filter((f) => f.pinned).map((f) => f.id);
+          if (!Array.isArray(ids) || ids.length !== pinned.length || new Set(ids).size !== ids.length || !ids.every((id) => pinned.includes(id))) return err(res, 400, 'ids must list exactly the favorites to order, once each', 'bad_request');
+          ids.forEach((id, i) => { favs.find((x) => x.id === id)!.pinPosition = i; });
+          broadcast('favorites', sortedFavs); return json(res, 204);
+        }
         if (p === '/favorites') {
           if (m === 'GET') { const mode = url.searchParams.get('mode'); return json(res, 200, sortedFavs().filter((f) => !mode || f.mode === mode)); }
           if (m === 'POST') {
@@ -1017,7 +1026,7 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
         }
         if ((mm = /^\/favorites\/(\d+)$/.exec(p))) {
           const f = favs.find((x) => x.id === +mm![1]); if (!f) return err(res, 404, 'not found', 'not_found');
-          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') f.pinned = body.pinned; if (typeof body.slot === 'number') (f as any).slot = body.slot || undefined; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
+          if (m === 'PUT') { for (const k of ['target', 'label', 'group'] as const) if (typeof body[k] === 'string') f[k] = body[k]; if (typeof body.pinned === 'boolean') { if (body.pinned && !f.pinned) f.pinPosition = pinEnd(); f.pinned = body.pinned; if (!f.pinned) f.pinPosition = 0; } if (typeof body.slot === 'number') (f as any).slot = body.slot || undefined; broadcast('favorites', sortedFavs); return json(res, 200, { ...f, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }); }
           if (m === 'DELETE') { favs = favs.filter((x) => x !== f); broadcast('favorites', sortedFavs); return json(res, 204); }
         }
         if (p === '/lookup' && m === 'GET') {

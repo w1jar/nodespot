@@ -5,6 +5,8 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strconv"
 	"testing"
 	"time"
@@ -624,4 +626,122 @@ func TestScheduleSlot(t *testing.T) {
 		t.Fatalf("%+v %v", u, err)
 	}
 	s.Close()
+}
+
+// Migration 11 gives every pinned favorite a pin_position in the order the
+// Pinned row showed them (mode, position, id); unpinned ones stay at 0.
+func TestMigratePinPosition(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v10.db")
+	s := openAt(t, path, 10)
+	_, err := s.db.Exec(`INSERT INTO favorites(mode,target,label,grp,position,pinned,slot) VALUES
+		('ysf','Y1','Y','',0,1,0), ('bm','91','A','',1,1,0), ('bm','92','B','',0,1,0),
+		('bm','93','C','',2,0,0), ('allstar','1999','D','',0,1,0), ('bm','94','E','',1,1,0);`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+	s, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	all, _ := s.ListFavorites("")
+	var got []string
+	pins := map[string]int{}
+	for _, f := range all {
+		pins[f.Target] = f.PinPosition
+	}
+	// visible order before: allstar 1999, bm 92 (pos 0), bm 91 (pos 1, id 2), bm 94 (pos 1, id 6), ysf Y1
+	for i, tgt := range []string{"1999", "92", "91", "94", "Y1"} {
+		got = append(got, tgt)
+		if pins[tgt] != i {
+			t.Errorf("%s: pin_position %d, want %d (%v)", tgt, pins[tgt], i, pins)
+		}
+	}
+	if pins["93"] != 0 {
+		t.Errorf("unpinned: %d", pins["93"])
+	}
+}
+
+func TestPinnedOrder(t *testing.T) {
+	s := open(t)
+	a, _ := s.AddFavorite("bm", "91", "A", "")
+	b, _ := s.AddFavorite("bm", "92", "B", "")
+	c, _ := s.AddFavorite("ysf", "Y", "C", "")
+	d, _ := s.AddFavorite("allstar", "1999", "D", "")
+	yes, no := true, false
+	pin := func(id int64, v *bool) Favorite {
+		t.Helper()
+		f, err := s.UpdateFavorite(id, nil, nil, nil, v, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	// newly pinned favorites go to the end, in the order they were pinned
+	if f := pin(c.ID, &yes); f.PinPosition != 0 || !f.Pinned {
+		t.Fatalf("first pin: %+v", f)
+	}
+	pin(a.ID, &yes)
+	pin(d.ID, &yes)
+	pinned := func() []int64 {
+		t.Helper()
+		all, _ := s.ListFavorites("")
+		var ps []Favorite
+		for _, f := range all {
+			if f.Pinned {
+				ps = append(ps, f)
+			}
+		}
+		sort.Slice(ps, func(i, j int) bool { return ps[i].PinPosition < ps[j].PinPosition })
+		var ids []int64
+		for _, f := range ps {
+			ids = append(ids, f.ID)
+		}
+		return ids
+	}
+	if got := pinned(); !slices.Equal(got, []int64{c.ID, a.ID, d.ID}) {
+		t.Fatalf("pin order %v", got)
+	}
+	// pinning an already pinned favorite keeps its place
+	pin(a.ID, &yes)
+	if got := pinned(); !slices.Equal(got, []int64{c.ID, a.ID, d.ID}) {
+		t.Fatalf("re-pin moved it: %v", got)
+	}
+	if err := s.ReorderPinned([]int64{d.ID, c.ID, a.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := pinned(); !slices.Equal(got, []int64{d.ID, c.ID, a.ID}) {
+		t.Fatalf("after reorder %v", got)
+	}
+	// the order inside a mode is untouched
+	if l, _ := s.ListFavorites("bm"); l[0].ID != a.ID || l[1].ID != b.ID {
+		t.Fatalf("mode order changed: %+v", l)
+	}
+	// unpinning clears the place; the rest keep their order; a re-pin goes last
+	if f := pin(c.ID, &no); f.Pinned || f.PinPosition != 0 {
+		t.Fatalf("unpin: %+v", f)
+	}
+	if got := pinned(); !slices.Equal(got, []int64{d.ID, a.ID}) {
+		t.Fatalf("after unpin %v", got)
+	}
+	if f := pin(c.ID, &yes); f.PinPosition != 3 { // after the last one (gaps are fine)
+		t.Fatalf("re-pin: %+v", f)
+	}
+	bad := map[string][]int64{
+		"short":    {d.ID, a.ID},
+		"unpinned": {d.ID, a.ID, b.ID},
+		"repeated": {d.ID, d.ID, a.ID},
+		"unknown":  {d.ID, a.ID, 12345},
+		"too many": {d.ID, a.ID, c.ID, b.ID},
+		"empty":    {},
+	}
+	for name, ids := range bad {
+		if err := s.ReorderPinned(ids); !errors.Is(err, ErrMismatch) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got := pinned(); !slices.Equal(got, []int64{d.ID, a.ID, c.ID}) {
+		t.Fatalf("a refused reorder changed the order: %v", got)
+	}
 }

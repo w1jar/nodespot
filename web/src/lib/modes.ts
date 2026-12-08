@@ -506,19 +506,9 @@ export function modeChip(m: ModeInfo, active: string, state: string | undefined)
   return { tone: 'off', text: 'Ready' };
 }
 
-/** Favorites of one mode in the order the server keeps them (the order the page reorders). */
+/** Favorites of one mode in the order the server keeps them (the order the Re-order button changes). */
 export const favoritesInOrder = (all: Favorite[], mode: string): Favorite[] => all.filter((f) => f.mode === mode);
 
-/** The ids of a mode's favorites after moving one by `delta` places; null when it cannot move that way. */
-export function movedIds(list: Pick<Favorite, 'id'>[], id: number, delta: number): number[] | null {
-  const i = list.findIndex((f) => f.id === id), j = i + delta;
-  if (i < 0 || j < 0 || j >= list.length) return null;
-  const ids = list.map((f) => f.id);
-  [ids[i], ids[j]] = [ids[j], ids[i]];
-  return ids;
-}
-
-/** The favorite of a mode with this target, if any. */
 /**
  * The favorite of a mode with this target, if any. On a mode with both slots pass `slot`: the same target on TS1 and TS2 are two
  * favorites (an unset slot is TS2). Without `slot` the slot is not compared.
@@ -564,8 +554,8 @@ export function validFavName(name: string): string | null {
   return n >= 1 && n <= FAV_NAME_MAX && ![...t].some((c) => c < ' ' || c === '\x7f') ? t : null;
 }
 
-/** The pinned favorites for the dashboard, in the server's order. */
-export const pinnedFavorites = (all: Favorite[]): Favorite[] => all.filter((f) => f.pinned);
+/** The pinned favorites for the dashboard in the order of the Pinned row (their own order across modes; the server's order breaks ties). */
+export const pinnedFavorites = (all: Favorite[]): Favorite[] => all.filter((f) => f.pinned).sort((a, b) => (a.pinPosition ?? 0) - (b.pinPosition ?? 0));
 
 /** True when a favorite is what the node is connected to now (its mode is active and its target is the current one). */
 export function favoriteActive(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, active: string | undefined, target: Target | undefined): boolean {

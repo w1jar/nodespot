@@ -134,7 +134,7 @@ func (s *Server) favErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, store.ErrLimit):
 		writeErr(w, 409, "limit", "too many favorites for this mode")
 	case errors.Is(err, store.ErrMismatch):
-		writeErr(w, 400, "bad_request", "ids must list every favorite of the mode once")
+		writeErr(w, 400, "bad_request", "ids must list exactly the favorites to order, once each")
 	default:
 		s.internal(w, err)
 	}
@@ -289,6 +289,23 @@ func (s *Server) handleFavReorder(w http.ResponseWriter, r *http.Request, _ stor
 		return
 	}
 	if err := s.d.Store.ReorderFavorites(m, in.IDs); err != nil {
+		s.favErr(w, err)
+		return
+	}
+	s.broadcastFavorites()
+	noContent(w)
+}
+
+// handleFavPinnedOrder serves POST /api/favorites/pinned-order {ids}: ids is
+// every pinned favorite, of every mode, in the new order of the Pinned row.
+func (s *Server) handleFavPinnedOrder(w http.ResponseWriter, r *http.Request, _ store.User) {
+	var in struct {
+		IDs []int64 `json:"ids"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if err := s.d.Store.ReorderPinned(in.IDs); err != nil {
 		s.favErr(w, err)
 		return
 	}

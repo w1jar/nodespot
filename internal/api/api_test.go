@@ -12,6 +12,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -977,6 +979,65 @@ func TestFavorites(t *testing.T) {
 	e.do("admin", "GET", "/api/favorites?mode=allstar", nil, &list)
 	if len(list) != 2 {
 		t.Fatalf("%+v", list)
+	}
+}
+
+func TestFavoritePinnedOrder(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var a, b, c, d api.FavoriteJSON
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "allstar", "target": "1998"}, &a)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "91"}, &b)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "92"}, &c)
+	e.do("admin", "POST", "/api/favorites", map[string]string{"mode": "bm", "target": "93"}, &d)
+	for _, f := range []api.FavoriteJSON{c, a, b} { // pin in this order: it is the Pinned row's order
+		if code := e.do("admin", "PUT", fmt.Sprintf("/api/favorites/%d", f.ID), map[string]bool{"pinned": true}, nil); code != 200 {
+			t.Fatal(code)
+		}
+	}
+	order := func() []int64 {
+		t.Helper()
+		var list []api.FavoriteJSON
+		e.do("admin", "GET", "/api/favorites", nil, &list)
+		sort.SliceStable(list, func(i, j int) bool { return list[i].PinPosition < list[j].PinPosition })
+		var ids []int64
+		for _, f := range list {
+			if f.Pinned {
+				ids = append(ids, f.ID)
+			}
+		}
+		return ids
+	}
+	if got := order(); !slices.Equal(got, []int64{c.ID, a.ID, b.ID}) {
+		t.Fatalf("pin order %v", got)
+	}
+	if code := e.do("admin", "POST", "/api/favorites/pinned-order", map[string]any{"ids": []int64{b.ID, c.ID, a.ID}}, nil); code != 204 {
+		t.Fatal(code)
+	}
+	if got := order(); !slices.Equal(got, []int64{b.ID, c.ID, a.ID}) {
+		t.Fatalf("after reorder %v", got)
+	}
+	// the order inside a mode did not change
+	var bm []api.FavoriteJSON
+	e.do("admin", "GET", "/api/favorites?mode=bm", nil, &bm)
+	if len(bm) != 3 || bm[0].ID != b.ID || bm[1].ID != c.ID || bm[2].ID != d.ID {
+		t.Fatalf("mode order: %+v", bm)
+	}
+	// not exactly the pinned set: an unpinned one, a missing one, a repeat, an unknown id
+	for _, ids := range [][]int64{{b.ID, c.ID, d.ID}, {b.ID, c.ID}, {b.ID, b.ID, c.ID}, {b.ID, c.ID, a.ID, d.ID}, {b.ID, c.ID, 9999}, {}} {
+		expectErr(t, e, "admin", "POST", "/api/favorites/pinned-order", map[string]any{"ids": ids}, 400, "bad_request")
+	}
+	if got := order(); !slices.Equal(got, []int64{b.ID, c.ID, a.ID}) {
+		t.Fatalf("a refused order changed it: %v", got)
+	}
+	// unauthenticated, and a request without the CSRF header
+	expectErr(t, e, "", "POST", "/api/favorites/pinned-order", map[string]any{"ids": []int64{a.ID}}, 401, "unauthorized")
+	code, _, _ := e.raw("POST", "/api/favorites/pinned-order", map[string]any{"ids": []int64{a.ID, b.ID, c.ID}}, e.ck["admin"], map[string]string{"X-nodespot": ""})
+	if code != 403 {
+		t.Fatalf("no CSRF header: %d", code)
+	}
+	if got := order(); !slices.Equal(got, []int64{b.ID, c.ID, a.ID}) {
+		t.Fatalf("a rejected request changed the order: %v", got)
 	}
 }
 

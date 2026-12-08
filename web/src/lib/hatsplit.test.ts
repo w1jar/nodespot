@@ -70,7 +70,7 @@ test('slotChoice rule 4: a slot with a call in progress is labeled but still off
   assert.equal(callInProgress(st('bm'), 2), false);
 });
 
-const fav = (id: number, mode: string, target: string, slot?: number): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+const fav = (id: number, mode: string, target: string, slot?: number): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
 test('split favorites: a mode never shows a target twice, the stored slot is ignored', () => {
   const all = [fav(1, 'bm', '91', 1), fav(2, 'bm', '91', 2), fav(3, 'bm', '3100'), fav(4, 'ysf', 'ROOM')];
   assert.deepEqual(splitFavorites(all, 'bm').map((f) => f.id), [1, 3]);
@@ -218,7 +218,7 @@ test('Duplex: detection, the slot of a single-slot mode, favorites per slot', ()
   assert.equal(singleModeSlot(undefined), 2);
   assert.equal(singleModeSlot(one), 1);
   assert.equal(singleModeSlot({ slots: [2] }), 2);
-  const fav = (id: number, mode: string, slot?: number): Favorite => ({ id, mode, target: `T${id}`, label: '', group: '', position: id, pinned: false, info: null, ...(slot ? { slot } : {}) });
+  const fav = (id: number, mode: string, slot?: number): Favorite => ({ id, mode, target: `T${id}`, label: '', group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
   const all = [fav(1, 'bm', 1), fav(2, 'bm', 2), fav(3, 'bm'), fav(4, 'tgif', 1), fav(5, 'ysf'), fav(6, 'ysf', 1)];
   assert.deepEqual(duplexFavorites(all, 'bm', both, 1).map((f) => f.id), [1]);
   assert.deepEqual(duplexFavorites(all, 'bm', both, 2).map((f) => f.id), [2, 3]); // no stored slot: TS2
