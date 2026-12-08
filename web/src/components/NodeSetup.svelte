@@ -6,7 +6,6 @@
   import { toast, toastError } from '../lib/toast.svelte';
   import { stationBody, validateStation } from '../lib/station';
   import { detectedLabel, findPreset, hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../lib/radio';
-  import { fallbackIdShown } from '../lib/mmdvm';
   import type { RadioInfo, Station } from '../lib/types';
   import StationFields from './StationFields.svelte';
   import RadioPicker from './RadioPicker.svelte';
@@ -65,7 +64,7 @@
           <h2 class="text-base font-semibold">Digital IDs</h2>
           <p class="text-sm text-muted">Optional. You can change both later in Settings.</p>
         </div>
-        <DigitalIdFields bind:st idPrefix="setup" showFallbackId={fallbackIdShown(st.radio, app.node?.radio)} />
+        <DigitalIdFields bind:st idPrefix="setup" />
       </section>
       {#if info}
         <section class="card space-y-3 p-4" aria-label="Radio interface">

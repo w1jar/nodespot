@@ -68,6 +68,27 @@ func (t *idTimer) due(now time.Time, p idParams, keyed, inTail, blocked bool) id
 	return idNone
 }
 
+// dueIdle is due for a transmitter that sends its ID only while it is idle
+// (the hat's CW ID, which cannot ride the hang of a call). busy says it is not
+// idle: the ID never starts then, and one that fell due meanwhile goes out at
+// the first idle moment. Within the tail window before the deadline the first
+// idle moment is enough; before it the ID waits for endQuiet without a
+// transmission.
+func (t *idTimer) dueIdle(now time.Time, p idParams, busy bool) idReason {
+	if !t.owed || !p.on || busy {
+		return idNone
+	}
+	switch {
+	case !now.Before(t.deadline):
+		return idDeadline
+	case !now.Before(t.deadline.Add(-p.tail)):
+		return idTail
+	case now.Sub(t.lastTx) >= p.endQuiet:
+		return idEnd
+	}
+	return idNone
+}
+
 // sent records that the ID started.
 func (t *idTimer) sent(now time.Time, why idReason) {
 	t.owed = false

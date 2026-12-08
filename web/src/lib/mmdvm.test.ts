@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
+import { CWID_LEVEL_HELP, CALL_GAP_HELP, RADIO_DELAY_HELP, validAirMs, MMDVM_VOICE_LEVEL_HELP, HAT_BRIDGE_TRIM_HELP, MMDVM_VOICE_LEVELS, VOICE_STOP_MAX, voiceStopDb, voiceStopOf, voiceLevelLabel, MMDVM_HAT_NOT_TESTED, hatLabel, hatSelectable, MMDVM_HAT_MODES, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmFreqError, withVoiceLevel, voiceLevelBody, withLeveler, levelerBody, withLevelerMemory, withOutLevel, outLevelBody, outLevelLabel, clampOutLevel, validOutLevel, modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText, LEVELER_TARGET_MIN, LEVELER_TARGET_MAX, LEVELER_TARGET_DEFAULT, validLevelerTarget, levelerTargetLabel, withLevelerTarget, levelerTargetBody } from './mmdvm.ts';
 import type { ModemInfo, Station } from './types.ts';
 
 const flags = { raw: 0, tx: false, rxOverflow: false, txOverflow: false, adcOverflow: false, dacOverflow: false, lockout: false, carrierDetect: false };
@@ -234,6 +234,26 @@ test('the radio volume is the one knob and the transcoded slider a small trim', 
   assert.match(HAT_BRIDGE_TRIM_HELP, /even with DMR and YSF/);
 });
 
+test('the CW ID on the hat is off by default and saved only when on', () => {
+  assert.equal(mmdvmForm(undefined).cwId, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true })), { cwId: true });
+  assert.equal(mmdvmForm({ cwId: true }).cwId, true);
+});
+
+test('the CW ID level: default 50 left out, a set value and 0 saved, range checked', () => {
+  assert.equal(mmdvmForm(undefined).cwIdLevel, 50);
+  assert.equal(mmdvmForm({ cwIdLevel: 30 }).cwIdLevel, 30);
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true, cwIdLevel: 50 })), { cwId: true });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true, cwIdLevel: 30 })), { cwId: true, cwIdLevel: 30 });
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwIdLevel: 0 })), { cwIdLevel: 0 });
+  const f = mmdvmForm(undefined);
+  assert.equal(mmdvmError(f), '');
+  for (const bad of [101, -1, 2.5]) assert.match(mmdvmError({ ...f, cwIdLevel: bad }), /CW ID level/);
+  assert.equal(mmdvmError({ ...f, cwIdLevel: '' }), '');
+  assert.match(CWID_LEVEL_HELP, /reopens the modem/);
+});
+
 test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {
   const f = mmdvmForm(undefined);
   assert.equal(f.callGapMs, 300);
@@ -272,16 +292,4 @@ test('leveler target loudness', () => {
   const st = { callsign: 'N0CALL', radio: { kind: 'mmdvm', mmdvm: { device: '/dev/ttyAMA0' } } } as unknown as Station;
   assert.deepEqual(levelerTargetBody(st, -32).radio.mmdvm, { device: '/dev/ttyAMA0', levelerTargetDb: -32 });
   assert.equal((levelerTargetBody(st, -32) as unknown as { callsign: string }).callsign, 'N0CALL');
-});
-
-test('the fallback ID shows only for an MMDVM hat running DMR', async () => {
-  const { fallbackIdShown } = await import('./mmdvm.ts');
-  assert.equal(fallbackIdShown({ preset: 'mmdvm' }), true);
-  assert.equal(fallbackIdShown({ preset: 'mmdvm', mmdvm: { hatMode: 'dmr' } }), true);
-  assert.equal(fallbackIdShown({ preset: 'mmdvm', mmdvm: { hatMode: 'ysf' } }), false);
-  assert.equal(fallbackIdShown({ preset: 'shari-usb' }, { kind: 'mmdvm' }), false);
-  assert.equal(fallbackIdShown({ preset: '' }, { kind: 'mmdvm', hatMode: 'dmr' }), true);
-  assert.equal(fallbackIdShown({ preset: '' }, { kind: 'mmdvm', hatMode: 'p25' }), false);
-  assert.equal(fallbackIdShown({ preset: '' }, {}), false);
-  assert.equal(fallbackIdShown(undefined), false);
 });

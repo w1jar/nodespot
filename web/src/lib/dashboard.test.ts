@@ -59,6 +59,11 @@ test('station ID glyph word', () => {
   assert.deepEqual(idShort({ enabled: true, owed: true, why: 'after a call' } as NodeJSON['id'], now), { text: 'ID due', owed: true, long: 'Station ID due (after a call)' });
   assert.equal(idShort({ enabled: true } as NodeJSON['id'], now).text, 'ID on');
   assert.equal(idShort({ enabled: true, last: '2026-12-06T09:57:00Z' } as NodeJSON['id'], now).text, 'ID 3 min');
+  const hat = (o: object) => idShort({ kind: 'cw-hat', ...o } as NodeJSON['id'], now);
+  assert.deepEqual(hat({ enabled: false }), { text: 'ID off', owed: false, long: 'CW ID on the hat: off' });
+  assert.equal(hat({ enabled: true }).long, 'CW ID on the hat: on');
+  assert.deepEqual(hat({ enabled: true, owed: true }), { text: 'ID due', owed: true, long: 'CW ID on the hat: on, ID due' });
+  assert.equal(hat({ enabled: true, last: '2026-12-06T09:57:00Z' }).long, 'CW ID on the hat: on, sent 3 min ago');
 });
 
 test('schedule glyph word', () => {

@@ -142,7 +142,7 @@ func ModeName(m byte) string {
 		return "pocsag"
 	case ModeFM:
 		return "fm"
-	case 98:
+	case ModeCW:
 		return "cw"
 	case 99:
 		return "lockout"

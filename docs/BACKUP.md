@@ -25,11 +25,38 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 - Format 1 (aslcp 2.x, an Asterisk node) is refused with a message that says to set the node up again.
 - A format newer than 2 is refused ("update nodespot first").
 
-**No encryption.** A backup made with passwords holds every network password of the node in plain text, and every backup holds the nodespot password hashes. Store it like a password.
+**Encryption is optional.** An unencrypted backup made with passwords holds every network password of the node in plain text, and every backup holds the nodespot password hashes. Store it like a password, or encrypt it (see [Encrypted backups](#encrypted-backups)).
+
+## Encrypted backups
+
+"Encrypt with my password" on the backup screen encrypts the whole archive with the password of the signed-in nodespot account. The server checks that password like a login (same hash check and rate limit) before it builds anything; a wrong one is `403 bad_password`. The file is then `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz.enc` (`application/octet-stream`).
+
+**The backup can only be restored with this password. If you forget it, the backup cannot be opened**: there is no recovery key and no way around it. Changing the account password later does not change the password of backups already made; a restore asks for the password the backup was made with, which is never compared with the current account.
+
+The password is never stored, logged, audited or put into the archive; the audit entry only says `encrypted: true`.
+
+### Format (version 1)
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 7 | magic `NSBKENC` |
+| 7 | 1 | version, `1` (ASCII) |
+| 8 | 1 | scrypt log2 N (new backups: 15) |
+| 9 | 1 | scrypt r (8) |
+| 10 | 1 | scrypt p (1) |
+| 11 | 16 | random salt |
+| 27 | 7 | random nonce prefix |
+| 34 | 16 | password check |
+| 50 | | encrypted chunks |
+
+- scrypt(password, salt, N, r, p) gives 48 bytes: the first 32 are the AES-256 key, the last 16 the password check stored in the header (so a wrong password is told apart from a damaged file). A reader refuses parameters outside log2 N 10..20, p 1..4 and more than 256 MiB of scrypt memory.
+- The gzip archive is cut into 64 KiB chunks, each sealed with AES-256-GCM (16-byte tag). Every chunk but the last is exactly 64 KiB; the last is shorter (empty when the archive is a multiple of 64 KiB). The nonce of chunk *i* is the prefix, *i* as a 32-bit big-endian number, and a last-chunk byte (1 for the last chunk, else 0); the 50-byte header is the additional data of every chunk. A changed header, a changed, swapped, missing or extra chunk, or a file cut short fails the whole restore; nothing is used from a stream that does not end in an authenticated last chunk.
+- The file is the archive size plus 50 bytes plus 16 bytes per started 64 KiB (one more chunk when the size is a multiple of 64 KiB). Encryption streams; neither side holds the backup in memory.
+- Code: `internal/backupcrypt`. A newer version byte is refused as `backup_too_new`.
 
 ## Creating a backup
 
-Settings, Maintenance, Backup and restore. The request body is `{"secrets": true|false}`; audited as `backup.create` with `secrets` and `size`.
+Settings, Maintenance, Backup and restore. The request body is `{"secrets": true|false, "encrypt": true|false, "password": "..."}` (`password` only with `encrypt`); audited as `backup.create` with `secrets`, `size` and `encrypted`.
 
 1. The server asks the helper (`backup-create`). The helper reads `node.json` (removing the mode passwords unless `secrets` is set) and `sa818.json` and streams a JSON header plus a tar of those parts over its socket.
 2. The server adds `nodespot.db` (`VACUUM INTO` a temp file in its private data directory) and `nodespot.conf`, writes `manifest.json` first, gzips and streams it to the HTTP response. Size limit 256 MiB.
@@ -43,7 +70,7 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 
 ### Steps
 
-1. **Upload and check.** The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
+1. **Upload and check.** An encrypted backup (it starts with `NSBKENC`) is decrypted first with the password it was made with (multipart field `backupPassword`): without one the server answers `400 backup_password_required` and the page asks for it ("Password the backup was made with"), a wrong one is `403 bad_backup_password`, a damaged or cut file `400 bad_backup`. The decrypted archive then goes through the same steps as an unencrypted one. The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
 2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, nodespot version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
    - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes that will be left out, see below), `no_node` (the backup has no node config).
 3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
@@ -64,4 +91,5 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 - Admin only (or the setup code on a fresh install); every backup, upload and restore is audited.
 - Mode passwords are only in the file when asked for; the download dialog says so.
 - The helper validates the archive again itself (paths, types, sizes, sha256 from the manifest, the node config with the node's own validation) and writes only to the fixed destinations above; it never trusts the server's check.
-- Upload size limit 256 MiB; a decompression limit (total size from the manifest, checked while extracting) guards against archive bombs.
+- Optional encryption with the account password (scrypt and AES-256-GCM, see above); the password is never kept.
+- Upload size limit 256 MiB (for the archive; an encrypted file may be larger by its overhead); a decompression limit (total size from the manifest, checked while extracting) guards against archive bombs.

@@ -10,11 +10,13 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/auth"
+	"github.com/w1jar/nodespot/internal/backupcrypt"
 	"github.com/w1jar/nodespot/internal/backupsvc"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/store"
@@ -372,5 +374,112 @@ func TestRestoreVersionWarnings(t *testing.T) {
 	}
 	if !have["arch"] {
 		t.Errorf("warnings: %v preview %v", have, out["preview"].(map[string]any)["backup"])
+	}
+}
+
+func TestBackupEncrypted(t *testing.T) {
+	t.Parallel()
+	e := newBk(t, opts{}, "1.0.0", true)
+
+	// wrong account password: refused before anything is built
+	st, b, _ := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": "nope"})
+	if st != 403 || !strings.Contains(string(b), `"bad_password"`) {
+		t.Fatalf("wrong password: %d %s", st, b)
+	}
+	st, b, _ = e.create("admin", map[string]any{"secrets": true, "encrypt": true})
+	if st != 403 || !strings.Contains(string(b), `"bad_password"`) {
+		t.Fatalf("no password: %d %s", st, b)
+	}
+
+	st, enc, h := e.create("admin", map[string]any{"secrets": true, "encrypt": true, "password": "password-admin"})
+	if st != 200 {
+		t.Fatalf("create: %d %s", st, enc)
+	}
+	if h.Get("Content-Type") != "application/octet-stream" || !strings.HasSuffix(h.Get("Content-Disposition"), `.tar.gz.enc"`) {
+		t.Fatalf("headers %v", h)
+	}
+	if !backupcrypt.IsEncrypted(enc) || h.Get("Content-Length") != strconv.Itoa(len(enc)) {
+		t.Fatalf("not encrypted or bad length: %q %d", h.Get("Content-Length"), len(enc))
+	}
+	r, err := backupcrypt.Decrypt(bytes.NewReader(enc), "password-admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := io.ReadAll(r)
+	if err != nil || len(plain) < 2 || plain[0] != 0x1f || plain[1] != 0x8b {
+		t.Fatalf("decrypted archive is not gzip: %v", err)
+	}
+
+	// restore: the account password is still required first
+	st, out := e.upload("admin", map[string]string{"password": "nope", "backupPassword": "password-admin"}, enc)
+	if st != 403 || code(out) != "bad_password" {
+		t.Fatalf("account password: %d %v", st, out)
+	}
+	st, out = e.upload("admin", map[string]string{"password": "password-admin"}, enc)
+	if st != 400 || code(out) != "backup_password_required" {
+		t.Fatalf("no backup password: %d %v", st, out)
+	}
+	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "wrong"}, enc)
+	if st != 403 || code(out) != "bad_backup_password" {
+		t.Fatalf("wrong backup password: %d %v", st, out)
+	}
+	// damaged
+	bad := bytes.Clone(enc)
+	bad[len(bad)-3] ^= 1
+	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "password-admin"}, bad)
+	if st != 400 || code(out) != "bad_backup" {
+		t.Fatalf("damaged: %d %v", st, out)
+	}
+	st, out = e.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "password-admin"}, enc[:len(enc)-100])
+	if st != 400 || code(out) != "bad_backup" {
+		t.Fatalf("truncated: %d %v", st, out)
+	}
+	// the backup password is not the account's: change the account password
+	// and the backup still opens with the one it was made with
+	hash, err := auth.HashPassword("a-new-password")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := e.st.UserByName("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.UpdateUserPassword(u.ID, hash); err != nil {
+		t.Fatal(err)
+	}
+	st, out = e.upload("admin", map[string]string{"password": "a-new-password", "backupPassword": "password-admin"}, enc)
+	if st != 200 {
+		t.Fatalf("upload: %d %v", st, out)
+	}
+	id, _ := out["id"].(string)
+	if b := out["preview"].(map[string]any)["backup"].(map[string]any); b["hostname"] != "node-a" {
+		t.Errorf("preview: %v", b)
+	}
+	var res struct{ OK bool }
+	if e.do("admin", "POST", "/api/restore/"+id+"/apply", map[string]any{}, &res) != 200 || !res.OK {
+		t.Fatalf("apply: %+v", res)
+	}
+
+	// unencrypted backups still work, a backup password is ignored for them
+	e2 := newBk(t, opts{}, "1.0.0", true)
+	arc := e2.backupBytes("admin")
+	st, out = e2.upload("admin", map[string]string{"password": "password-admin", "backupPassword": "whatever"}, arc)
+	if st != 200 {
+		t.Fatalf("plain upload: %d %v", st, out)
+	}
+
+	// audit: encrypted flag, never the password
+	aud, _ := e.st.ListAudit(50)
+	var seen bool
+	for _, a := range aud {
+		if strings.Contains(a.Detail, "password-admin") || strings.Contains(a.Detail, "nope") {
+			t.Errorf("secret in audit: %v", a)
+		}
+		if a.Action == "backup.create" && strings.Contains(a.Detail, `"encrypted":true`) {
+			seen = true
+		}
+	}
+	if !seen {
+		t.Errorf("audit: %v", aud)
 	}
 }

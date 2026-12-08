@@ -311,6 +311,9 @@ type Endpoint struct {
 	levelFollow *LevelFollow
 	// air reports when the network calls are on the air (see SetAirHandler).
 	air airState
+	// txAt is when the endpoint last started a transmission (a network call, an
+	// announcement or a notice); see Activity.
+	txAt time.Time
 }
 
 // SetModeSwitch sets f to see the header of every RF call before anything
@@ -1064,6 +1067,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		s.aired = true // reported
 		return
 	}
+	e.txAt = now
 	s.state, s.since = StateNet, now
 	s.txStart, s.txFrames = now, 0
 	s.aired = true
@@ -1303,6 +1307,7 @@ func (e *Endpoint) notice(slotN int, src, dst uint32) error {
 	if err := e.r.StartTX(h); err != nil {
 		return err
 	}
+	e.txAt = now
 	silence := dmr.SilenceAMBE[:]
 	if e.cfg.Codec == network.CodecIMBE {
 		silence = p25.IMBESilence[:]
@@ -1419,6 +1424,7 @@ func (e *Endpoint) startAnnounce(a Announcement) (uint64, error) {
 	if err := e.r.StartTX(h); err != nil {
 		return 0, err
 	}
+	e.txAt = now
 	s.annCall = h.Call
 	s.state, s.hangRF, s.since = StateHang, false, now
 	s.until = now.Add(time.Duration(len(a.Frames))*audio.FrameDuration + e.cfg.Hang + time.Second)

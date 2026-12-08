@@ -68,13 +68,13 @@ async function saveDownload(res: Response, fallback: string): Promise<string> {
   return name;
 }
 
-/** POST /api/backup: fetch as a blob and save it through an object URL, named by Content-Disposition. `secrets` keeps the network passwords in the file. */
+/** POST /api/backup: fetch as a blob and save it through an object URL, named by Content-Disposition. `secrets` keeps the network passwords in the file; `encrypt` with the account `password` makes a `.tar.gz.enc` (a wrong password is `403 bad_password`). */
 async function downloadBackup(sel: BackupSelection): Promise<string> {
   let res: Response;
   try {
-    res = await fetch('/api/backup', { method: 'POST', credentials: 'same-origin', headers: { 'X-nodespot': '1', 'Content-Type': 'application/json', Accept: 'application/gzip' }, body: JSON.stringify(sel) });
+    res = await fetch('/api/backup', { method: 'POST', credentials: 'same-origin', headers: { 'X-nodespot': '1', 'Content-Type': 'application/json', Accept: sel.encrypt ? 'application/octet-stream' : 'application/gzip' }, body: JSON.stringify(sel) });
   } catch { throw new ApiError(0, 'network', 'Cannot reach the server'); }
-  return saveDownload(res, 'nodespot-backup.tar.gz');
+  return saveDownload(res, sel.encrypt ? 'nodespot-backup.tar.gz.enc' : 'nodespot-backup.tar.gz');
 }
 
 /** GET /api/system/diagnostics/bundle: the diagnostics .tar.gz, saved like a backup. */
@@ -86,13 +86,14 @@ async function downloadDiagnostics(maskIdentity: boolean): Promise<string> {
   return saveDownload(res, 'nodespot-diagnostics.tar.gz');
 }
 
-/** POST /api/restore/upload with progress (fetch cannot report upload progress). */
-function restoreUpload(file: File, auth: { password?: string; code?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
+/** POST /api/restore/upload with progress (fetch cannot report upload progress). `backupPassword` opens an encrypted backup (`400 backup_password_required` without it, `403 bad_backup_password` when wrong). */
+function restoreUpload(file: File, auth: { password?: string; code?: string; backupPassword?: string }, onProgress: (frac: number) => void): Promise<RestoreUpload> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('file', file, file.name);
     if (auth.password !== undefined) fd.append('password', auth.password);
     if (auth.code !== undefined) fd.append('code', auth.code);
+    if (auth.backupPassword) fd.append('backupPassword', auth.backupPassword);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/restore/upload');
     xhr.setRequestHeader('X-nodespot', '1');

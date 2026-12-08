@@ -204,7 +204,7 @@ export interface NodeJSON {
   split?: boolean; slots?: HatSlot[];
   /** The last echo test report, when one was recorded. */
   echoTest?: EchoReport;
-  id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string };
+  id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string; kind?: 'cw-hat' };
   configured: boolean;
   /** False while the node daemon cannot be reached; `error` says why. */
   running: boolean; error?: string;
@@ -393,6 +393,10 @@ export interface MMDVMConfig {
   callGapMs?: number;
   /** How long the radio takes to play the audio it receives in ms, 0 to 3000 in steps of 50 (unset: 500): Now calling follows the air by this much. Applied live. */
   radioDelayMs?: number;
+  /** The modem sends the station callsign in Morse (CW ID) within the station ID interval after the hat transmits, in a quiet moment, and at the end of activity (unset: off). Applied live. */
+  cwId?: boolean;
+  /** The CW ID tone's level in percent, 0 to 100 (unset: 50). Part of the modem's settings: a change reopens the modem. */
+  cwIdLevel?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */
@@ -568,7 +572,8 @@ export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; mod
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }
-export interface BackupSelection { secrets: boolean }
+/** `encrypt` with `password` (the account's own) encrypts the file (docs/BACKUP.md "Encrypted backups"). */
+export interface BackupSelection { secrets: boolean; encrypt?: boolean; password?: string }
 export interface RestoreWarning { code: string; message: string }
 export interface RestoreRadio { bandwidth: string; rxMHz: number; txMHz: number; rxTone: string; txTone: string; squelch: number }
 export interface RestorePreview {

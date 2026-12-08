@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.5] - 2026-12-08
+
+### Changed
+- The hat's “ID for callers without a DMR ID” is now “Source ID on the air for non-DMR callers” in Settings → Radio (MMDVM card); the saved setting is unchanged.
+
+### Fixed
+- With an MMDVM hat and "CW ID on the hat" on, the status strip and the station popover no longer show "ID off": they show the hat's CW ID (on, due, last sent) and ignore the analog ID switch. API: `id.kind` is `"cw-hat"` then.
+
+### Added
+- CW ID on the hat (off by default, under the hat settings). The modem sends your callsign in Morse within the station ID interval (10 minutes if none is set) after the hat transmits, in a quiet moment (never in the middle of a call), and once more when activity ends. A DMR radio does not decode it; it is for station identification. It does not follow the analog "Identify the station" switch, and is applied at once. The tone has its own level, "CW ID level" (percent, default 50; the modem was getting 0 before, so the Morse could be silent on real hardware); saving a change reopens the modem. API: `station.radio.mmdvm.cwId`, `cwIdLevel`.
+- Encrypted backups: tick "Encrypt with my password" on the backup screen and the file (`.tar.gz.enc`) is encrypted with your nodespot password (scrypt and AES-256-GCM). A restore asks for the password the backup was made with. If you forget it, the backup cannot be opened. Unencrypted backups work as before. API: `encrypt` and `password` on `POST /api/backup`, `backupPassword` on the restore upload, errors `backup_password_required` and `bad_backup_password` (docs/BACKUP.md "Encrypted backups").
+
 ## [1.4.4] - 2026-12-08
 
 ### Added

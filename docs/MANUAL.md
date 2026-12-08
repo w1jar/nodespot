@@ -161,7 +161,7 @@ The next page is **Set up your station**. Only the callsign is required. You can
 2. **Frequency (MHz)**, **CTCSS / DCS** and **Squelch (0 to 8):** the channel for the radio board. These show only for a board with a built-in radio module (SHARI). For a URI-type interface you set the frequency on the radio itself.
 3. **Narrow channel (12.5 kHz):** tick it for a narrow-band channel.
 4. **Identify the station:** keep it on if the node should send your callsign. You, the license holder, are responsible for station identification.
-5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**. On an MMDVM hat running DMR, **ID for callers without a DMR ID** is the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**; some radios show 0 or a blank, so test it on your radio. Other radios don't show this choice.
+5. **Digital IDs** (optional): your **DMR ID** (used by BrandMeister, TGIF and DMR) and your **NXDN ID**.
 6. **Radio interface:** leave it on **Automatic** unless the page picked the wrong board. See [Radio setup](#radio-setup).
 7. Press **Finish setup**.
 
@@ -406,6 +406,8 @@ The **Serial port** is `/dev/serial0` and the **Baud rate** is 115200 for nearly
 - **Hat mode:** the hat runs one mode at a time. **DMR** is the normal choice. **YSF**, **NXDN** and **P25** are for radios of that kind; they are marked "Not tested yet" and cannot be chosen yet. When they can, they will be receive only at first.
 - **Timeslots** (in the **Interface** card, with a DMR hat): **Simplex**, **Duplex** or **Split**; see "Timeslots: Simplex, Duplex or Split" below. The other hat modes don't show it.
 - **Transmit:** a DMR hat sends network calls over the hat once the station callsign and DMR ID and the receive and transmit frequencies are set. **RF power** 0 makes the hat listen only; empty is 100. The YSF, NXDN and P25 hat modes never transmit. After a backup is restored the hat only listens until you check the frequencies and press **Save** in the **Channel** card; the modem card says so. The modem card also says why a hat is not transmitting. Test into a dummy load at low power first, and only transmit where your license allows.
+- **Source ID on the air for non-DMR callers** (DMR hat only): the source ID a bridged caller with no DMR ID of their own carries to your radio: **My station ID** (the default) or **0 (none)**. Some radios show 0 or a blank, so test it on your radio. Saved with the Radio card; the setting itself is `station.fallbackId`.
+- **CW ID on the hat:** off by default; applies at once. The modem sends your callsign in Morse after the hat transmits, within the station ID interval (10 minutes if none is set), in a quiet moment and never in the middle of a call, and once more when activity ends. A DMR radio does not decode it; it is for station identification. It does not follow the analog **Identify the station** switch, and only runs while the hat transmits (see **Transmit**). **CW ID level** (shown while the switch is on; 0 to 100 percent, default 50) sets the Morse tone's level; saving a change reopens the modem.
 - **Advanced timing** (open it under the hat settings; both apply at once, without a restart):
   - **Gap between calls (ms):** 300 by default, 0 to 2000 in steps of 50. The pause before a call that waits behind another one on the same slot. Some radios keep the previous caller on screen without it.
   - **Radio delay (ms):** 500 by default, 0 to 3000 in steps of 50. How long your radio takes to play audio it receives; **Now calling** waits that long after the hat's audio ends. Raise it if Now calling clears before the audio ends.
@@ -751,7 +753,9 @@ A backup is one file with your station, your mode settings, the radio module set
 
 ![Backup](images/manual/backup.png)
 
-> **The backup file is not encrypted.** It holds the nodespot password hashes and, if you ticked the box, your network passwords. Keep it like a password and do not share it.
+> **Unless you encrypt it, the backup file is not encrypted.** It holds the nodespot password hashes and, if you ticked the box, your network passwords. Keep it like a password and do not share it.
+
+To encrypt the file, tick **Encrypt with my password** and type your nodespot password before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your nodespot password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
 
 A backup does not include Wi-Fi, the hostname, the time zone or your Pi user accounts. Set those in Imager again.
 

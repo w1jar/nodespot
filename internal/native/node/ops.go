@@ -141,6 +141,9 @@ type IDStatus struct {
 	Due     time.Time `json:"due,omitempty"`
 	Last    time.Time `json:"last,omitempty"`
 	Why     string    `json:"why,omitempty"`
+	// Kind is "cw-hat" when the status is the hat's CW ID (an MMDVM hat; the
+	// analog ID never runs for it), absent for the analog station ID.
+	Kind string `json:"kind,omitempty"`
 }
 
 // rfStatuser is the RF endpoint's slot snapshot (*rf.Endpoint).
@@ -218,6 +221,7 @@ func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
 	kind, modemState, hatPTT, hatCOS, hatRx := e.hatState()
 	e.mu.Lock()
+	hatCW := kind != "" && e.cfg.Station.Radio.MMDVM.Resolved().CWID
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
 	hat := ""
 	if e.o.Modem != nil {
@@ -247,6 +251,18 @@ func (e *Engine) Status() Status {
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline
+	}
+	if kind != "" { // a hat: the ID is the hat's CW ID; the analog switch does not count
+		e.hatID.mu.Lock()
+		t := e.hatID.t
+		e.hatID.mu.Unlock()
+		st.ID = IDStatus{Kind: "cw-hat", Enabled: hatCW}
+		if hatCW {
+			st.ID.Owed, st.ID.Last, st.ID.Why = t.owed, t.lastID, string(t.lastWhy)
+			if t.owed {
+				st.ID.Due = t.deadline
+			}
+		}
 	}
 	in := e.active
 	as := e.modes[mode.AllStar]
@@ -544,8 +560,8 @@ func (e *Engine) wiringChanged(st Station) bool {
 	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.ResolvedFor(st), e.o.ModemConfig))
 }
 
-// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
-// timing (the gap between calls, the radio delay), which
+// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler, the air
+// timing (the gap between calls, the radio delay) and the CW ID, which
 // are applied to the running modem and need no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
@@ -555,6 +571,7 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.LevelerTargetDb, b.LevelerTargetDb = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
+	a.CWID, b.CWID = false, false   // read live by the hat's CW ID
 	a.Split, b.Split = false, false // switched live (see SaveStation)
 	return a.Equal(b)
 }
