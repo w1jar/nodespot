@@ -1,7 +1,7 @@
 # Tentative state
 
 Working notes between sessions. Not release notes; nothing here ships.
-Long-lived project notes (repo, releasing, apt, design) are in docs/HANDOVER.md on main; read that first in a new session, then this.
+Long-lived project notes (repo, releasing, apt, design) are in HANDOVER.md on this branch (no longer on main); read that first in a new session, then this.
 
 Updated 2026-12-08.
 
@@ -13,11 +13,9 @@ Updated 2026-12-08.
 
 ## Releases
 
-- Latest release: v1.4.5 (CW ID on the hat and its level, encrypted backups, the hat's fallback ID moved to Radio, the hat's CW ID in the station ID status, the flaky echolink test fix).
-- main is at 1c0ccca (PR #35 merged). 1.4.6 is pending the owner's tag; CHANGELOG `## [1.4.6] - 2026-12-08` is in place:
-  - Changed: docs/API.md backup fields and errors; the manual's backup screenshot (PDF rebuilt).
-  - Fixed: duplex-hat freeze (self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4). `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`.
-- Before the owner tags 1.4.6: confirm the node runs the new build (Audio page shows the hat leveler rows again, "hat leveler" log lines keep coming, Radio page and display update). The old deadlocked process had to be killed (`systemctl kill -s KILL nodespot-node`); outcome not confirmed yet.
+- Latest release: v1.4.6 (docs: API.md backup fields and errors, the manual's backup screenshot (PDF rebuilt); fix: duplex-hat freeze, a self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4. `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`).
+- Previous: v1.4.5 (CW ID on the hat and its level, encrypted backups, the hat's fallback ID moved to Radio, the hat's CW ID in the station ID status, the flaky echolink test fix).
+- Next release is 1.4.7.
 - CLAUDE.md rule (since 1.4.6): when a PR is ready, before the owner tags, remind the owner of docs that are out of date or missing (screenshots, API.md, MANUAL.md and its PDF, other docs, CHANGELOG section order).
 
 ## Debugging a frozen node
