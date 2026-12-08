@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.5] - 2026-12-08
+
+### Added
+- CW ID on the hat (off by default, under the hat settings). The modem sends your callsign in Morse within the station ID interval (10 minutes if none is set) after the hat transmits, in a quiet moment (never in the middle of a call), and once more when activity ends, as Pi-Star's CW Id does. A DMR radio does not decode it; it is for station identification. It does not follow the analog "Identify the station" switch, and is applied at once. API: `station.radio.mmdvm.cwId`.
+
 ## [1.4.4] - 2026-12-08
 
 ### Added

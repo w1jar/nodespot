@@ -271,7 +271,18 @@ func TestLoginRetryAndBadPassword(t *testing.T) {
 	g = &loginGate{dir: &fakeDir{}, errs: []error{errors.New("dial tcp: timeout"), el.ErrBadLogon}}
 	m = newMode(t, g, nil)
 	_ = m.Start(context.Background())
-	waitFor(t, "error", func() bool { return strings.Contains(m.Status().Error, "timeout") })
+	// The timeout error is transient (it is replaced by the rejection after
+	// one Retry), so wait for the final outcome: two logins, then the
+	// rejection message, and no further login.
+	calls := func() int { g.mu.Lock(); defer g.mu.Unlock(); return g.calls }
+	waitFor(t, "rejected", func() bool {
+		e := m.Status().Error
+		return calls() == 2 && strings.Contains(e, "refused the login for N0CALL-L") && strings.Contains(e, "validated at echolink.org")
+	})
+	time.Sleep(20 * time.Millisecond) // several Retry periods
+	if n := calls(); n != 2 {
+		t.Fatalf("login calls %d after a refused logon, want 2", n)
+	}
 	_ = m.Stop()
 
 	g = &loginGate{dir: &fakeDir{}, errs: []error{el.ErrBadLogon}}

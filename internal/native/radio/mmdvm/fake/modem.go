@@ -87,6 +87,8 @@ type Modem struct {
 	hatFIFO    int               // frames queued for the hat mode (YSF, NXDN or P25)
 	hatSent    map[byte][][]byte // accepted hat data frames by command
 	rxBursts   uint64
+	cwids      []string // accepted CW IDs
+	noCW       bool     // NAK SEND_CWID
 }
 
 // New returns a fake modem.
@@ -310,6 +312,19 @@ func (m *Modem) handle(w io.Writer, f mmdvm.Frame) {
 				m.hatSent = map[byte][][]byte{}
 			}
 			m.hatSent[f.Cmd] = append(m.hatSent[f.Cmd], append([]byte(nil), p...))
+		}
+	case mmdvm.CmdSendCWID:
+		// CSerialPort: only an idle modem takes a CW ID; it then reports the
+		// CW state until the test calls FinishCW.
+		switch {
+		case m.noCW || !m.configured || m.mode != mmdvm.ModeIdle:
+			nak(mmdvm.ReasonWrongState)
+		case len(p) == 0:
+			nak(mmdvm.ReasonBadData)
+		default:
+			m.cwids = append(m.cwids, string(p))
+			m.mode = mmdvm.ModeCW
+			reply(mmdvm.Ack(f.Cmd))
 		}
 	case mmdvm.CmdDMRShortLC:
 		if !m.duplex || len(p) != mmdvm.ShortLCLen {
@@ -583,4 +598,28 @@ func (m *Modem) freqOK(p []byte) bool {
 		pocsag = u(10)
 	}
 	return mmdvm.Accepts(rx, tx, pocsag, mmdvm.FreqRules{UHFOnly: !m.o.DualBand})
+}
+
+// CWIDs lists the CW IDs the modem accepted.
+func (m *Modem) CWIDs() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.cwids...)
+}
+
+// FinishCW ends the CW ID the modem is sending: it reports idle again.
+func (m *Modem) FinishCW() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.mode == mmdvm.ModeCW {
+		m.mode = mmdvm.ModeIdle
+	}
+	m.notifyLocked()
+}
+
+// SetNoCW makes the modem NAK every SEND_CWID.
+func (m *Modem) SetNoCW(on bool) {
+	m.mu.Lock()
+	m.noCW = on
+	m.mu.Unlock()
 }

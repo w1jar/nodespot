@@ -66,6 +66,22 @@ var (
 	ErrBadFrame    = errors.New("mmdvm: need a 7-byte AMBE frame")
 	ErrNoAnswer    = errors.New("mmdvm: the modem stopped answering")
 	ErrClosed      = errors.New("mmdvm: driver closed")
+	// ErrBusy is returned by SendCWID when the modem is not idle (a call is
+	// queued or on the air, one is being received, or a CW ID is playing).
+	ErrBusy = errors.New("mmdvm: the modem is busy")
+	// ErrBadCWID is returned by SendCWID for an empty text.
+	ErrBadCWID = errors.New("mmdvm: no CW ID text")
+)
+
+// CW ID timing: how long to wait for the modem to report its CW state after
+// SEND_CWID (it is polled every StatusInterval), and the longest a CW ID may
+// hold the transmit path.
+const (
+	cwSeenWait = 2 * time.Second
+	cwMaxTime  = 2 * time.Minute
+	// cwReplyWait is how long SendCWID waits for the transmit loop to take
+	// the request.
+	cwReplyWait = 2 * time.Second
 )
 
 // errReopen ends a session when Reopen is called.
@@ -334,6 +350,29 @@ type Driver struct {
 
 	// ser is the serial passthrough to the hat's own port (serial.go).
 	ser serialPass
+
+	// cwq is a SEND_CWID request the transmit loop has not taken yet; cw is
+	// the CW ID in progress (see SendCWID).
+	cwq *cwReq
+	cw  cwState
+}
+
+// cwReq is a SendCWID call waiting for the transmit loop: res gets the
+// outcome of writing it.
+type cwReq struct {
+	frame []byte
+	res   chan error
+}
+
+// cwState is the CW ID the modem is sending. While on, no call is written to
+// the modem: its bursts wait in the queue. It ends when the modem reported its
+// CW state (98) and left it, or never entered it, or NAKed the command.
+type cwState struct {
+	on      bool
+	since   time.Time
+	seen    bool // a status reply reported the CW state
+	failed  bool // the modem NAKed SEND_CWID
+	restore bool // the mode set at start-up must be set again after it
 }
 
 // maxTotalCutDb limits the receive level plus the per-frame correction of a
@@ -537,6 +576,136 @@ func (d *Driver) poke() {
 	case d.kick <- struct{}{}:
 	default:
 	}
+}
+
+// ---- CW ID ----
+
+// SendCWID has the modem send call in Morse (SEND_CWID). It is for a quiet
+// moment only: it returns ErrBusy, sending nothing, unless the modem is idle,
+// as MMDVMHost does: no call queued or on the air (nor the duplex downlink on
+// for one), no RF call being received and no CW ID already playing. A call
+// that arrives while the CW ID plays waits in the queue until the modem
+// reports it done, and goes on the air after it. The modem's ACK is not
+// waited for; a NAK is logged and counted. It returns once the command is
+// written. The driver must allow transmit.
+func (d *Driver) SendCWID(call string) error {
+	if !d.s.AllowTX {
+		return ErrTXInhibited
+	}
+	if call == "" {
+		return ErrBadCWID
+	}
+	d.rxMu.Lock()
+	rxBusy := d.rxCall != nil
+	d.rxMu.Unlock()
+	d.mu.Lock()
+	if !d.open {
+		d.mu.Unlock()
+		return ErrNotOpen
+	}
+	if rxBusy || !d.idleLocked(time.Now()) {
+		d.mu.Unlock()
+		return ErrBusy
+	}
+	r := &cwReq{frame: CWID(call), res: make(chan error, 1)}
+	d.cwq = r
+	d.mu.Unlock()
+	d.poke()
+	t := time.NewTimer(cwReplyWait)
+	defer t.Stop()
+	select {
+	case err := <-r.res:
+		return err
+	case <-t.C:
+	}
+	d.mu.Lock()
+	if d.cwq == r {
+		d.cwq = nil
+		d.mu.Unlock()
+		return ErrBusy
+	}
+	d.mu.Unlock()
+	return <-r.res // the transmit loop has it: it always answers
+}
+
+// CWIDIdle reports whether SendCWID would be accepted now.
+func (d *Driver) CWIDIdle() bool {
+	d.rxMu.Lock()
+	rxBusy := d.rxCall != nil
+	d.rxMu.Unlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.s.AllowTX && d.open && !rxBusy && d.idleLocked(time.Now())
+}
+
+// idleLocked is true when the modem is idle in the sense of MMDVMHost: nothing
+// queued or written lately, no transmission, no duplex downlink, not in a state
+// of its own (CW, lockout, error). Called with d.mu held.
+func (d *Driver) idleLocked(now time.Time) bool {
+	if d.abort || d.started || d.cw.on || d.cwq != nil || d.st.TX || len(d.hq) > 0 || d.hatCall != 0 || len(d.airQ) > 0 {
+		return false
+	}
+	switch d.st.Mode {
+	case ModeCW, 99, 100: // CW, lockout, error
+		return false
+	}
+	for i := range d.tx {
+		if len(d.tx[i].queue) > 0 || !d.txDoneLocked(i) || d.fifoEnd[i].After(now) {
+			return false
+		}
+	}
+	return now.Sub(d.lastAct) > d.s.TXHang
+}
+
+// cwStartLocked turns a taken request into the CW ID in progress and returns
+// the frames to write. A modem whose mode was set at start-up (a simplex or
+// hat modem listens in its mode) is set idle first, as SEND_CWID needs, and
+// back afterwards. Called with d.mu held.
+func (d *Driver) cwStartLocked(now time.Time, r *cwReq) [][]byte {
+	var out [][]byte
+	restore := d.s.RXOnly || !d.duplex || d.hat != nil
+	if restore {
+		out = append(out, SetMode(ModeIdle))
+	}
+	out = append(out, r.frame)
+	d.cw = cwState{on: true, since: now, restore: restore}
+	d.lastAct = now
+	return out
+}
+
+// cwStepLocked ends the CW ID in progress when it is over and returns the
+// frames to write. Called with d.mu held.
+func (d *Driver) cwStepLocked(now time.Time) [][]byte {
+	c := &d.cw
+	if !c.on {
+		return nil
+	}
+	if d.st.Mode == ModeCW {
+		c.seen = true
+	}
+	over := c.failed || (c.seen && d.st.Mode != ModeCW) ||
+		(!c.seen && now.Sub(c.since) > cwSeenWait) || now.Sub(c.since) > cwMaxTime
+	if !over {
+		return nil
+	}
+	var out [][]byte
+	if c.restore {
+		out = append(out, SetMode(d.s.Hat)) // idle emptied the modem's buffers
+		d.hq, d.hatCall = nil, 0
+	}
+	d.cw = cwState{}
+	d.lastAct = now
+	return out
+}
+
+// cwNAK notes that the modem refused SEND_CWID.
+func (d *Driver) cwNAK(err error) {
+	d.mu.Lock()
+	if d.cw.on {
+		d.cw.failed = true
+	}
+	d.mu.Unlock()
+	d.log.Warn("mmdvm: the modem refused the CW ID", "err", err)
 }
 
 // ---- transmit ----
@@ -1174,6 +1343,11 @@ func (d *Driver) session(ctx context.Context) error {
 		d.fillN, d.fillW, d.fillMoved = [2]int{}, [2]uint64{}, [2]time.Time{}
 		d.spaceCap, d.drainAt, d.lastOwn = [2]int{}, [2]time.Time{}, [2]*txStat{}
 		d.hq, d.hatCall = nil, 0
+		d.cw = cwState{}
+		if r := d.cwq; r != nil {
+			d.cwq = nil
+			r.res <- ErrNotOpen
+		}
 		d.st.Open, d.st.TX = false, false
 		evs := d.airDueLocked(time.Now(), nil)
 		d.mu.Unlock()
@@ -1514,10 +1688,13 @@ func (d *Driver) onFrame(f Frame) {
 		d.serialIn(f.Payload)
 	case CmdACK:
 	case CmdNAK:
-		_, err := ParseAck(f)
+		acked, err := ParseAck(f)
 		if err != nil {
 			d.log.Debug("mmdvm: NAK", "err", err)
 			d.countNAK(err)
+			if acked == CmdSendCWID {
+				d.cwNAK(err)
+			}
 		}
 	default:
 		d.log.Debug("mmdvm: unexpected frame", "frame", f.String())
@@ -1570,10 +1747,23 @@ func (d *Driver) playout(w *writer) error {
 		}
 		d.started, d.wake, d.stallOff = false, false, false
 	}
+	// A CW ID owns the modem until it is over: calls queue behind it.
+	out = append(out, d.cwStepLocked(now)...)
+	var cwTaken *cwReq
+	if r := d.cwq; r != nil && !d.cw.on {
+		d.cwq = nil
+		if d.idleLocked(now) {
+			cwTaken = r
+			out = append(out, d.cwStartLocked(now, r)...)
+		} else { // a call was queued since the request: it goes first
+			r.res <- ErrBusy
+		}
+	}
+	cwBusy := d.cw.on
 	if d.hat == nil && d.s.AllowTX {
 		d.cutStuckLocked(now)
 	}
-	if d.hat != nil && d.s.AllowTX {
+	if d.hat != nil && d.s.AllowTX && !cwBusy {
 		for len(d.hq) > 0 && d.space[1] > 1 {
 			out = append(out, d.hq[0])
 			d.hq = d.hq[1:]
@@ -1588,7 +1778,7 @@ func (d *Driver) playout(w *writer) error {
 			queued = true
 		}
 	}
-	if d.duplex && d.s.AllowTX && !d.started && (queued || d.wake) {
+	if d.duplex && d.s.AllowTX && !d.started && (queued || d.wake) && !cwBusy {
 		out = append(out, SetMode(ModeDMR), DMRStart(true))
 		d.started, d.stallOff = true, false
 		d.lastAct = now
@@ -1617,6 +1807,11 @@ func (d *Driver) playout(w *writer) error {
 			continue
 		}
 		if d.space[i] <= 1 {
+			continue
+		}
+		if cwBusy { // the call waits for the CW ID, and is not stuck
+			t.since = now
+			d.lastAct = now
 			continue
 		}
 		lead := d.fifoEnd[i].Sub(now)+BurstDuration > d.s.MaxLead
@@ -1675,6 +1870,9 @@ func (d *Driver) playout(w *writer) error {
 	}
 	d.mu.Unlock()
 	err := w.write(out...)
+	if cwTaken != nil {
+		cwTaken.res <- err
+	}
 	d.emitAir(evs)
 	return err
 }

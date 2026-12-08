@@ -393,6 +393,8 @@ export interface MMDVMConfig {
   callGapMs?: number;
   /** How long the radio takes to play the audio it receives in ms, 0 to 3000 in steps of 50 (unset: 500): Now calling follows the air by this much. Applied live. */
   radioDelayMs?: number;
+  /** The modem sends the station callsign in Morse (CW ID) within the station ID interval after the hat transmits, in a quiet moment, and at the end of activity (unset: off). Applied live. */
+  cwId?: boolean;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }
 /** GET /api/radio/modem: the MMDVM modem. It never carries the modem's unique ID. */

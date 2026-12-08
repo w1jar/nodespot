@@ -105,6 +105,8 @@ export interface MMDVMForm {
   callGapMs: Num;
   /** How long the radio takes to play the audio it receives, in ms (0 to 3000 in steps of 50; empty is the default). */
   radioDelayMs: Num;
+  /** The modem sends the station callsign in Morse (CW ID) after the hat transmits (off by default). */
+  cwId: boolean;
 }
 
 export const CALL_GAP_DEFAULT = 300;
@@ -128,7 +130,7 @@ export function mmdvmForm(c: MMDVMConfig | undefined, modem?: Pick<ModemInfo, 'c
     rfPower: c?.rfPower ?? '', colorCode: c?.colorCode ?? '', resetGpio: c?.resetGpio ?? '',
     hatMode: c?.hatMode || 'dmr', experimental: !!c?.experimentalModes, p25Nac: c?.p25Nac ?? '', nxdnRan: c?.nxdnRan ?? '', voiceLevelDb: c?.voiceLevelDb ?? 0,
     levelerOn: c?.levelerOn ?? true, levelerMemoryOn: c?.levelerMemoryOn ?? true, levelerTargetDb: c?.levelerTargetDb ?? LEVELER_TARGET_DEFAULT, outLevelDb: c?.outLevelDb ?? 0,
-    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT,
+    callGapMs: c?.callGapMs ?? CALL_GAP_DEFAULT, radioDelayMs: c?.radioDelayMs ?? RADIO_DELAY_DEFAULT, cwId: !!c?.cwId,
   };
 }
 
@@ -214,6 +216,7 @@ export function mmdvmConfig(f: MMDVMForm): MMDVMConfig {
   if (+f.outLevelDb) c.outLevelDb = +f.outLevelDb;
   if (!blank(f.callGapMs) && +f.callGapMs !== CALL_GAP_DEFAULT) c.callGapMs = +f.callGapMs;
   if (!blank(f.radioDelayMs) && +f.radioDelayMs !== RADIO_DELAY_DEFAULT) c.radioDelayMs = +f.radioDelayMs;
+  if (f.cwId) c.cwId = true; // off is the default and is left out
   return c;
 }
 

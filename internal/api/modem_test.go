@@ -80,3 +80,28 @@ func TestRFPrepareRoutes(t *testing.T) {
 	expectErr(t, e2, "admin", "POST", "/api/radio/prepare", nil, 503, "system_unavailable")
 	expectErr(t, e2, "admin", "GET", "/api/radio/device-check", nil, 503, "system_unavailable")
 }
+
+// The hat's CW ID switch is part of the station's radio settings: off when
+// unset, and it round trips through PUT and GET /api/station.
+func TestStationHatCWID(t *testing.T) {
+	t.Parallel()
+	cfg := mmdvmNodeConfig()
+	cfg.Station.Radio.MMDVM = &node.MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}
+	e := newEnv(t, opts{nodeCfg: cfg, modem: &nodetest.DemoModem{}})
+	var stn node.Station
+	if c := e.do("admin", "GET", "/api/station", nil, &stn); c != 200 || stn.Radio.MMDVM == nil || stn.Radio.MMDVM.CWID {
+		t.Fatalf("before: %d %+v", c, stn.Radio.MMDVM)
+	}
+	stn.Radio.MMDVM.CWID = true
+	if c := e.do("admin", "PUT", "/api/station", stn, nil); c != 200 {
+		t.Fatalf("PUT station: %d", c)
+	}
+	var got node.Station
+	if c := e.do("admin", "GET", "/api/station", nil, &got); c != 200 || got.Radio.MMDVM == nil || !got.Radio.MMDVM.CWID {
+		t.Fatalf("after: %d %+v", c, got.Radio.MMDVM)
+	}
+	code, raw, _ := e.raw("GET", "/api/station", nil, e.ck["admin"], nil)
+	if code != 200 || !strings.Contains(string(raw), `"cwId":true`) {
+		t.Errorf("raw %d %s", code, raw)
+	}
+}

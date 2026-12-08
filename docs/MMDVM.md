@@ -490,6 +490,7 @@ All RF settings live in `node.json` under `station.radio` when the preset is `mm
 | Transmit | No switch: a DMR hat transmits once callsign, DMR ID and frequencies are set and `rfPower` is above 0; `txHold` pauses it after a restore; see Regulatory |
 | Radio volume | `voiceLevelDb`, -24 to 0 dB, default 0; on Settings > Station > Audio; see below |
 | Outgoing level | `outLevelDb`, -12 to +6 dB in 0.5 steps, default 0; on the Radio level check card; set by the guided test or by hand; see below |
+| CW ID on the hat | `cwId`, off by default; applied live. The modem sends `station.callsign` (upper case; letters, digits and `/`) in Morse with SEND_CWID (0x0A), as Pi-Star's CW Id does. An ID is owed after each hat transmission and sent within the station ID interval (`station.id.intervalS`, 10 minutes when unset), at the first quiet moment in the last part of the interval (the tail window), or at the first quiet moment after the deadline passed while busy, and once more after activity ends. It never cuts into a call and is not sent while the hat transmits, receives from the radio or is in the hang. Only when the hat transmits at all (a DMR hat with frequencies set, RF power above 0, no restore hold). It does not follow the analog "Identify the station" switch. The modem only takes it when idle, so a simplex hat is put idle for the ID and back into its mode afterwards; a call that arrives meanwhile waits and goes out when the modem is back (status 98, "cw", is not an error). The log has `mmdvm: CW ID sent` (reason deadline, tail or end), and a warning if the modem refuses it. A DMR radio does not decode CW. |
 | Gap between calls | `callGapMs`, 0 to 2000 ms in steps of 50, default 300; under Advanced timing; applied live; see "Pacing and order" below |
 | Radio delay | `radioDelayMs`, 0 to 3000 ms in steps of 50, default 500; under Advanced timing; applied live; see "Pacing and order" below |
 
@@ -615,7 +616,7 @@ Each slot gets its own software vocoder copy, so each slot has its own CPU core.
 - **Timeouts.** The TX timeout is hard: network audio stops going to RF after `advanced.txTimeoutS`. A watchdog in the RF endpoint aborts TX if no frame has arrived from the network for 300 ms.
 - **Abort on failure.** On SIGTERM, a panic, a lost network or a serial error, the driver sends DMR_ABORT for both slots and DMR_START 0, and drops to idle mode.
 - **Low power.** The default RF power is 100 (a common hotspot default), so set `rfPower` low before the first transmit test, into a dummy load.
-- **ID.** DMR transmissions carry the source DMR ID in the LC for every call. Whether a CW ID is also needed on RF, as on analog, depends on the region and is a decision for the owner; the analog station ID stays as it is for analog radios.
+- **ID.** DMR transmissions carry the source DMR ID in the LC for every call. The hat can also send a CW ID (Morse) of the station callsign, off by default: see "CW ID on the hat" in the settings table. Whether one is needed depends on the region and is a decision for the owner; the analog station ID stays as it is for analog radios.
 - **No unattended TX on setup.** Test tones and calibration never key up without a dummy load warning.
 
 ## Milestones

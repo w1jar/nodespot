@@ -180,6 +180,7 @@ type Engine struct {
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
+	hatID       hatCWID // the hat's CW ID timer (hatcwid.go)
 	started     time.Time
 
 	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
@@ -288,6 +289,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	e.migrate()
 	e.startHatMeter()
 	e.startAir()
+	e.startHatCWID()
 	e.mu.Lock()
 	cfg = e.cfg
 	e.mu.Unlock()

@@ -234,6 +234,13 @@ test('the radio volume is the one knob and the transcoded slider a small trim', 
   assert.match(HAT_BRIDGE_TRIM_HELP, /even with DMR and YSF/);
 });
 
+test('the CW ID on the hat is off by default and saved only when on', () => {
+  assert.equal(mmdvmForm(undefined).cwId, false);
+  assert.deepEqual(mmdvmConfig(mmdvmForm(undefined)), {});
+  assert.deepEqual(mmdvmConfig(mmdvmForm({ cwId: true })), { cwId: true });
+  assert.equal(mmdvmForm({ cwId: true }).cwId, true);
+});
+
 test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {
   const f = mmdvmForm(undefined);
   assert.equal(f.callGapMs, 300);

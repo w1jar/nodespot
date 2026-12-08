@@ -4,6 +4,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/dmr"
@@ -84,7 +85,24 @@ const (
 	ModeNXDN   = 5
 	ModePOCSAG = 6
 	ModeFM     = 10
+	// ModeCW is the state the modem reports in GET_STATUS while it sends a
+	// CW ID (it cannot be set with SET_MODE).
+	ModeCW = 98
 )
+
+// MaxCWIDLen is the longest callsign SEND_CWID carries (MMDVMHost's limit).
+const MaxCWIDLen = 200
+
+// CWID is the SEND_CWID command: the modem sends call in Morse by itself, and
+// ACKs it, or NAKs when it is not idle or the text is refused. The text is
+// uppercased and cut to MaxCWIDLen bytes.
+func CWID(call string) []byte {
+	c := strings.ToUpper(call)
+	if len(c) > MaxCWIDLen {
+		c = c[:MaxCWIDLen]
+	}
+	return encode(CmdSendCWID, []byte(c)...)
+}
 
 // GetVersion is the GET_VERSION command.
 func GetVersion() []byte { return encode(CmdGetVersion) }

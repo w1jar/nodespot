@@ -132,6 +132,7 @@
   <p class="text-xs text-muted">The radio volume is on the <a class="text-accent underline" href="#/settings/station/audio">Audio</a> tab.</p>
   <p class="text-xs text-muted">The offsets trim the board's frequency error. Set the receive frequency to listen. A DMR hat transmits network calls once the callsign, DMR ID and frequencies are set (YSF, NXDN and P25 never transmit), at the RF power below; test into a dummy load at a low power first, and only transmit where your license allows. After a restore the hat only listens until you press Save.</p>
   {#if mmFreqMsg}<p class="text-sm text-danger" role="alert" data-testid="mm-freq-error">{mmFreqMsg}. The node cannot save this until it is changed.</p>{/if}
+  <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} bind:checked={mf.cwId} data-testid="mm-cwid" /><span>CW ID on the hat<span class="block text-xs text-muted">Off by default. The modem sends your callsign in Morse within the ID interval after the hat transmits, in a quiet moment, and at the end of activity. A DMR radio does not decode it; it is for station identification. Applied at once.</span></span></label>
   <details class="text-sm" data-testid="mm-advanced">
     <summary class="cursor-pointer">Advanced timing</summary>
     <div class="mt-2 grid gap-3 sm:grid-cols-2">

@@ -544,8 +544,8 @@ func (e *Engine) wiringChanged(st Station) bool {
 	return iface.Preset == radio.PresetMMDVM && (e.o.Modem == nil || !sameWiring(r.MMDVM.ResolvedFor(st), e.o.ModemConfig))
 }
 
-// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler and the air
-// timing (the gap between calls, the radio delay), which
+// sameWiring is Equal without the DMR receive level, the outgoing level, the leveler, the air
+// timing (the gap between calls, the radio delay) and the CW ID, which
 // are applied to the running modem and need no reopen.
 func sameWiring(a, b MMDVMSettings) bool {
 	a.VoiceLevelDb, b.VoiceLevelDb = 0, 0
@@ -555,6 +555,7 @@ func sameWiring(a, b MMDVMSettings) bool {
 	a.LevelerTargetDb, b.LevelerTargetDb = 0, 0
 	a.CallGapMs, b.CallGapMs = 0, 0
 	a.RadioDelayMs, b.RadioDelayMs = 0, 0
+	a.CWID, b.CWID = false, false   // read live by the hat's CW ID
 	a.Split, b.Split = false, false // switched live (see SaveStation)
 	return a.Equal(b)
 }

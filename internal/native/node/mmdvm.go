@@ -143,6 +143,13 @@ type MMDVMConfig struct {
 	// are applied live, without reopening the modem.
 	CallGapMs    *int `json:"callGapMs,omitempty"`
 	RadioDelayMs *int `json:"radioDelayMs,omitempty"`
+	// CWID makes the modem send the station callsign in Morse by itself (SEND_CWID):
+	// within the ID interval after the hat transmits (the station's ID interval,
+	// default 10 minutes), in a quiet moment, and once more when the activity
+	// ends. Off by default. It is independent of the station's ID switch (the
+	// ID of a sound-chip radio), and is applied live. It does nothing unless
+	// the hat transmits.
+	CWID bool `json:"cwId,omitempty"`
 	// TXHold pauses transmit after a backup is restored (or a hotspot
 	// import): the node listens only until the owner checks the settings
 	// and saves them in Settings > Radio, which clears it. The web form
@@ -203,9 +210,11 @@ type MMDVMSettings struct {
 	LevelerTargetDb int `json:"levelerTargetDb"`
 	// CallGapMs and RadioDelayMs are the gap between back-to-back calls and
 	// the radio's playout delay (see MMDVMConfig).
-	CallGapMs    int  `json:"callGapMs"`
-	RadioDelayMs int  `json:"radioDelayMs"`
-	ResetGPIO    *int `json:"resetGpio,omitempty"`
+	CallGapMs    int `json:"callGapMs"`
+	RadioDelayMs int `json:"radioDelayMs"`
+	// CWID is the hat's CW ID (see MMDVMConfig).
+	CWID      bool `json:"cwId"`
+	ResetGPIO *int `json:"resetGpio,omitempty"`
 	// HatMode is "dmr", "ysf", "nxdn" or "p25": always "dmr" unless
 	// ExperimentalModes is on.
 	HatMode           string `json:"hatMode"`
@@ -273,6 +282,7 @@ func (m *MMDVMConfig) Resolved() MMDVMSettings {
 		s.ColorCode = *m.ColorCode
 	}
 	s.TXHold = m.TXHold
+	s.CWID = m.CWID
 	s.TXInvert = on(m.TXInvert, true)
 	if m.RXLevel != nil {
 		s.RXLevel = *m.RXLevel
