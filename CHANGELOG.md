@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.6] - 2026-12-08
+
+### Changed
+- The API docs now list the backup password fields (`encrypt`, `password`, `backupPassword`) and the backup errors, and match the current backup and restore replies.
+- The manual's backup screenshot now shows the "Encrypt with my password" option.
+
 ## [1.4.5] - 2026-12-08
 
 ### Changed
