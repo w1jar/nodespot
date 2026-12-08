@@ -96,6 +96,13 @@ type StatusNode = Pick<NodeJSON, 'radio' | 'id'>;
 /** The station ID glyph's word: "ID 3 min", "ID due", "ID off", "ID on". */
 export function idShort(id: StatusNode['id'] | undefined, now: number): { text: string; owed: boolean; long: string } {
   if (!id) return { text: '', owed: false, long: '' };
+  if (id.kind === 'cw-hat') {
+    if (!id.enabled) return { text: 'ID off', owed: false, long: 'CW ID on the hat: off' };
+    if (id.owed) return { text: 'ID due', owed: true, long: 'CW ID on the hat: on, ID due' };
+    if (!id.last || id.last.startsWith('0001-')) return { text: 'ID on', owed: false, long: 'CW ID on the hat: on' };
+    const ago = agoText((now - Date.parse(id.last)) / 1000);
+    return { text: `ID ${ago.replace(/ ago$/, '')}`, owed: false, long: `CW ID on the hat: on, sent ${ago}` };
+  }
   if (!id.enabled) return { text: 'ID off', owed: false, long: 'Station ID off' };
   if (id.owed) return { text: 'ID due', owed: true, long: `Station ID due${id.why ? ` (${id.why})` : ''}` };
   if (!id.last) return { text: 'ID on', owed: false, long: 'Station ID on' };

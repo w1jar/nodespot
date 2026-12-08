@@ -150,8 +150,8 @@ type MMDVMConfig struct {
 	// ID of a sound-chip radio), and is applied live. It does nothing unless
 	// the hat transmits.
 	CWID bool `json:"cwId,omitempty"`
-	// CWIDLevel is the Morse tone's level in percent, 0 to 100 (unset: 50, the
-	// Pi-Star default), the modem's CW ID TX level. It is part of the modem's
+	// CWIDLevel is the Morse tone's level in percent, 0 to 100 (unset: 50), the
+	// modem's CW ID TX level. It is part of the modem's
 	// settings, so a change reopens the modem.
 	CWIDLevel *int `json:"cwIdLevel,omitempty"`
 	// TXHold pauses transmit after a backup is restored (or a hotspot

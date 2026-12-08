@@ -204,7 +204,7 @@ export interface NodeJSON {
   split?: boolean; slots?: HatSlot[];
   /** The last echo test report, when one was recorded. */
   echoTest?: EchoReport;
-  id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string };
+  id: { enabled: boolean; owed: boolean; due?: string; last?: string; why?: string; kind?: 'cw-hat' };
   configured: boolean;
   /** False while the node daemon cannot be reached; `error` says why. */
   running: boolean; error?: string;
@@ -395,7 +395,7 @@ export interface MMDVMConfig {
   radioDelayMs?: number;
   /** The modem sends the station callsign in Morse (CW ID) within the station ID interval after the hat transmits, in a quiet moment, and at the end of activity (unset: off). Applied live. */
   cwId?: boolean;
-  /** The CW ID tone's level in percent, 0 to 100 (unset: 50, the Pi-Star default). Part of the modem's settings: a change reopens the modem. */
+  /** The CW ID tone's level in percent, 0 to 100 (unset: 50). Part of the modem's settings: a change reopens the modem. */
   cwIdLevel?: number;
 }
 export interface ModemFlags { raw: number; tx: boolean; rxOverflow: boolean; txOverflow: boolean; adcOverflow: boolean; dacOverflow: boolean; lockout: boolean; carrierDetect: boolean }

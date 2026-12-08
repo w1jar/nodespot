@@ -416,3 +416,41 @@ func TestHatCWIDLevelConfig(t *testing.T) {
 		t.Error("the CW ID level must differ in sameWiring")
 	}
 }
+
+// The status ID follows the hat's CW ID on a hat, ignores the analog switch,
+// and is the analog ID without one.
+func TestHatIDStatus(t *testing.T) {
+	for _, sw := range []bool{true, false} {
+		for _, cw := range []bool{true, false} {
+			e, r, _ := cwEngine(t, func(c *Config, mc *MMDVMConfig) { c.Station.ID.Enabled = &sw; mc.CWID = cw })
+			if id := e.Status().ID; id.Kind != "cw-hat" || id.Enabled != cw || id.Owed {
+				t.Errorf("switch %v cwId %v: %+v", sw, cw, id)
+			}
+			if !cw {
+				continue
+			}
+			r.set(rf.Activity{Sending: true, Busy: true, LastTX: t0})
+			e.hatCWIDStep(t0)
+			if id := e.Status().ID; !id.Owed || id.Due.IsZero() {
+				t.Errorf("switch %v: not owed after TX: %+v", sw, id)
+			}
+			r.set(rf.Activity{LastTX: t0})
+			e.hatCWIDStep(t0.Add(time.Hour))
+			if id := e.Status().ID; id.Owed || id.Last.IsZero() || id.Why == "" {
+				t.Errorf("switch %v: after the ID: %+v", sw, id)
+			}
+		}
+	}
+	for _, sw := range []bool{true, false} {
+		cfg := quietConfig()
+		cfg.Station.ID.Enabled = &sw
+		e, err := New(cfg, Options{Radio: radio.NewFake(), Now: time.Now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if id := e.Status().ID; id.Kind != "" || id.Enabled != sw {
+			t.Errorf("no hat, switch %v: %+v", sw, id)
+		}
+		_ = e.Close()
+	}
+}

@@ -141,6 +141,9 @@ type IDStatus struct {
 	Due     time.Time `json:"due,omitempty"`
 	Last    time.Time `json:"last,omitempty"`
 	Why     string    `json:"why,omitempty"`
+	// Kind is "cw-hat" when the status is the hat's CW ID (an MMDVM hat; the
+	// analog ID never runs for it), absent for the analog station ID.
+	Kind string `json:"kind,omitempty"`
 }
 
 // rfStatuser is the RF endpoint's slot snapshot (*rf.Endpoint).
@@ -218,6 +221,7 @@ func (e *Engine) Status() Status {
 	hasCapture := e.hasCaptureControl()
 	kind, modemState, hatPTT, hatCOS, hatRx := e.hatState()
 	e.mu.Lock()
+	hatCW := kind != "" && e.cfg.Station.Radio.MMDVM.Resolved().CWID
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
 	hat := ""
 	if e.o.Modem != nil {
@@ -247,6 +251,18 @@ func (e *Engine) Status() Status {
 	}
 	if e.sx.idT.owed {
 		st.ID.Due = e.sx.idT.deadline
+	}
+	if kind != "" { // a hat: the ID is the hat's CW ID; the analog switch does not count
+		e.hatID.mu.Lock()
+		t := e.hatID.t
+		e.hatID.mu.Unlock()
+		st.ID = IDStatus{Kind: "cw-hat", Enabled: hatCW}
+		if hatCW {
+			st.ID.Owed, st.ID.Last, st.ID.Why = t.owed, t.lastID, string(t.lastWhy)
+			if t.owed {
+				st.ID.Due = t.deadline
+			}
+		}
 	}
 	in := e.active
 	as := e.modes[mode.AllStar]

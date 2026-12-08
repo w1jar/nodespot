@@ -251,7 +251,7 @@ test('the CW ID level: default 50 left out, a set value and 0 saved, range check
   assert.equal(mmdvmError(f), '');
   for (const bad of [101, -1, 2.5]) assert.match(mmdvmError({ ...f, cwIdLevel: bad }), /CW ID level/);
   assert.equal(mmdvmError({ ...f, cwIdLevel: '' }), '');
-  assert.match(CWID_LEVEL_HELP, /Pi-Star default/);
+  assert.match(CWID_LEVEL_HELP, /reopens the modem/);
 });
 
 test('the call gap and radio delay: defaults, range and steps of 50, saved only when changed', () => {

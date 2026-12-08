@@ -112,7 +112,7 @@ export interface MMDVMForm {
 }
 
 export const CWID_LEVEL_DEFAULT = 50;
-export const CWID_LEVEL_HELP = "The Morse tone's level, as the modem's CW ID TX level. 50% is the Pi-Star default. Saving a change reopens the modem.";
+export const CWID_LEVEL_HELP = "How loud the Morse ID is. Start low and raise it if the ID is hard to hear. Saving a change reopens the modem.";
 
 export const CALL_GAP_DEFAULT = 300;
 export const CALL_GAP_MAX = 2000;
