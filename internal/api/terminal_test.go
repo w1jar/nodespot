@@ -398,9 +398,10 @@ func TestTerminalRelayEndToEnd(t *testing.T) {
 	// detached and keeps running.
 	_ = c.Close(websocket.StatusNormalClosure, "")
 	termWait(t, "detach audit", func() bool { return strings.Contains(e.auditActions(), "system.terminal.detach") })
-	if fs.liveCount() != 1 || len(fs.detachedIDs()) != 1 {
-		t.Fatalf("session not detached: live %d detached %v", fs.liveCount(), fs.detachedIDs())
-	}
+	// The audit is written once the server is done with the stream; the fake
+	// helper notices the closed stream on its own goroutine, so wait for it
+	// to mark the session detached.
+	termWait(t, "session detached", func() bool { return fs.liveCount() == 1 && len(fs.detachedIDs()) == 1 })
 	a := e.auditActions()
 	for _, w := range []string{"system.terminal.start", `"linuxUser":"alice"`, `"seconds":`} {
 		if !strings.Contains(a, w) {
@@ -609,6 +610,9 @@ func TestTerminalTicketRules(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.CloseNow()
+	// Until the server has seen the close, the terminal counts as both live
+	// and detached, and a new ticket would hit the session limit.
+	termWait(t, "detach audit", func() bool { return strings.Contains(e.auditActions(), "system.terminal.detach") })
 	if _, resp, err := e.dialWS("admin", "?ticket="+tk, ""); !refused(resp, err, 403) {
 		t.Fatalf("ticket reused: %v %v", err, resp)
 	}

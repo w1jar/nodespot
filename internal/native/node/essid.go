@@ -11,7 +11,7 @@ import (
 
 // essidModes are the DMR networks that had an ESSID of their own before it
 // became a station setting, in the order migrateESSID looks at them.
-var essidModes = []string{mode.BM, mode.TGIF, mode.DMR}
+var essidModes = []string{mode.BM, mode.TGIF, mode.Beacon, mode.DMR}
 
 // migrateESSID moves the per-mode ESSIDs of older configs (and a saved
 // Hotspot ID, DMR ID * 100 + NN) into the station ESSID. BrandMeister's

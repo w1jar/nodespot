@@ -229,6 +229,8 @@ export interface ModeField {
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
   managed?: boolean;
+  /** A secret that no backup holds (the Beacon hotspot key): the form shows "Key set" with Replace and Clear instead of an input. */
+  neverBackup?: boolean;
   /** The key of a bool field: this field is shown only while that one is on. "key=value": shown only while that field has that value. */
   showIf?: string;
 }

@@ -357,20 +357,20 @@ The node reads the digits in this order:
 
 1. **A mode's code** switches to that mode.
 2. **The unlink code** (4000 by default) unlinks the active mode's link or target.
-3. **A number** tunes that target in the **active** mode (there is no dial prefix). The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node of up to 6 digits, a YSF or NXDN reflector or a P25 talkgroup of up to 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF and DMR+ a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
+3. **A number** tunes that target in the **active** mode (there is no dial prefix). The numbers are the ones a DMR radio on an MMDVM hat dials (see [The DMR dial plan](#the-dmr-dial-plan)): an ASL or EchoLink node of up to 6 digits, a YSF or NXDN reflector or a P25 talkgroup of up to 5 digits, and an M17 reflector with 3 digits followed by a 2-digit module (01 is A), where the letters of a reflector name are keyed as on a phone keypad. On BrandMeister, TGIF, Beacon and DMR+ a talkgroup number tunes that talkgroup. That last form is for analog radios only: on a hat a DMR radio chooses the talkgroup itself.
 
 | You key | What happens |
 |---|---|
 | `*9004#` | Switches to YSF |
 | `*1997#` | Links ASL node 1997 (in ASL) |
-| `*91#` | Tunes TG 91 (in BrandMeister, TGIF or DMR+) |
+| `*91#` | Tunes TG 91 (in BrandMeister, TGIF, Beacon or DMR+) |
 | `*12345#` | Links YSF reflector 12345 (in YSF) |
 | `*96702#` | Links M17-XOR module B (in M17) |
 | `*4000#` | Unlinks the active mode |
 
 A wrong code, a number the active mode does not dial (an ASL node with too few digits, for instance), a number in the Parrot or with no mode active, or an unfinished command does nothing. A new `*` starts over, and the digits are cleared when you unkey.
 
-The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
+The codes are in the **Switch modes from the radio** card on **Settings, Station, Radio**, which lists the **Mode code** of every mode. The defaults are the same as for the MMDVM hat: 9001 BrandMeister, 9002 TGIF, 9003 DMR+, 9004 YSF, 9005 NXDN, 9006 P25, 9007 M17, 9008 ASL, 9009 EchoLink, 9010 Beacon, 9999 Parrot. You can change them there. The unlink code is the dial plan's too (the default 4000 applies to an analog radio, since its field shows with a hat only). A mode code wins over a number that is the same.
 
 After a mode switch the node says the mode's name when **Announce mode changes** is on. After a dial you hear where you linked ("linked to node 1 9 9 7", "linked to talkgroup 9 1"), and after an unlink you hear "unlinked", in the same voice (see [Mode announcements](#mode-announcements)). If **Announce mode changes** is off, or the clip cannot be played, there is no confirmation: look at the Dashboard tile. The node's log shows the digits it heard for each command, for example "audio: BM tuned to 3125 by DTMF *73125", so you can check what it decoded.
 
@@ -447,7 +447,7 @@ No screenshots were added for this section yet.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
 - **Receive offset** and **Transmit offset (Hz):** these trim the frequency error of the hat's crystal. Normally leave them at their defaults.
 
-In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9010): it plays you back on any talkgroup.
+In the codeplug of your DMR radio, create a hotspot channel with the hat's frequency, the same color code and the slot above. Add a receive group list with the talkgroups you use, and talkgroup 9990 (BrandMeister's echo test) for a first test on the network. To test the node alone, use the node's own Parrot mode (code 9999): it plays you back on any talkgroup.
 
 #### Calibration
 
@@ -482,7 +482,8 @@ A DMR radio changes the node's mode and target by dialing. The numbers are in th
 | M17 | 9007 |
 | ASL | 9008 |
 | EchoLink | 9009 |
-| Parrot | 9010 |
+| Beacon | 9010 |
+| Parrot | 9999 |
 
 You can change a code in the card. A mode that is already active is left alone.
 
@@ -513,9 +514,9 @@ Saving the card takes effect at once; you do not restart the node.
 
 ## The modes
 
-nodespot has one radio and works in **one mode at a time**: ASL, EchoLink, BrandMeister, TGIF, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
+nodespot has one radio and works in **one mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
 
-**DMR+ connections.** DMR+ is a list of connections you name yourself. On the **Connections** page (or in the Dashboard's tuner) press **Add connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** or **Remove** it; removing deletes its favorites and disables its schedules. BrandMeister and TGIF stay single modes.
+**DMR+ connections.** DMR+ is a list of connections you name yourself. On the **Connections** page (or in the Dashboard's tuner) press **Add connection**, pick a preset or fill in the master, and give it a name (for example "Home DMR+"). Each connection is its own mode with its own password, options, static talkgroups and favorites, and appears on the Dashboard, in mode switching and in the dial plan (the first keeps 9003, new ones get 9011 and up). For FreeSTAR (FreeDMR / SystemX **Options format**), static talkgroups work through the Talkgroups list or `TS1=`/`TS2=` in the options; FreeSTAR Selfcare passwords (`PASS=`) are not supported. Open a connection's settings to **Rename** or **Remove** it; removing deletes its favorites and disables its schedules. BrandMeister, TGIF and Beacon stay single modes.
 
 The **Connections** page sets the modes up. It has a button for each mode. The active one has a check mark. A mode marked **Set up** still needs its settings. A mode marked **Needs vocoder** needs the software AMBE vocoder (see below). Below the buttons are the picked mode's settings. On an MMDVM hat, **Now calling** and **Last heard** show the callsign of your radio, marked "via RF", when you talk.
 
@@ -538,7 +539,7 @@ If you do not use some modes, press **Edit** on the Connections page and untick 
 
 ### The software AMBE vocoder
 
-BrandMeister, TGIF, DMR (other master), YSF and NXDN carry voice in a format that needs the **software AMBE vocoder**. It is not installed at first. It needs the 64-bit system and an internet connection.
+BrandMeister, TGIF, Beacon, DMR (other master), YSF and NXDN carry voice in a format that needs the **software AMBE vocoder**. It is not installed at first. It needs the 64-bit system and an internet connection.
 
 1. Open one of those modes and its settings. A yellow box says **Needs the software AMBE vocoder**.
 2. Press **Install**. A banner shows the progress. It can take a few minutes.
@@ -598,6 +599,22 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 **TGIF:** enter your **DMR ID** and the **Hotspot password**, press **Save**, then connect to a talkgroup the same way.
 
+### Beacon (QSO One)
+
+**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. Nodespot signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account to get a hotspot key.
+
+1. On qso1.net, sign in and open **My hotspots**. Press **Make a hotspot key** (up to 5 per account). The key looks like `QB1-XXXX-XXXX`. Then enter your DMR ID on that hotspot: it must be the same DMR ID this node uses (the settings page shows it). Only after that does the page show the **server address** and **port** for the key. They are different for each user, so nodespot has no built-in server. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
+2. Open **Connections, Beacon, Beacon settings**. Enter your **DMR ID** (for example `3100001`), paste the **Hotspot key**, and type the **Server address** and **Server port** from My hotspots (the port starts at 62031). Press **Save**. Until the address, the port and the key are set, Beacon will not start and says so, pointing to My hotspots.
+3. Pick a room by typing its number in the input row, for example `38306` (Worldwide), `38305` (Ragchew) or `38001` (Echo), and press **Connect**, or tap a favorite. Public room numbers run from 38001 to 40999; county rooms start at 100001. Look a room's number up on the [Beacon rooms list](https://qso1.net/guides/beacon-rooms) (nodespot does not copy that list). The tile shows **Room 38306**.
+
+**How a room is picked.** Beacon works like a hotspot on QSO One: the room is chosen by keying its number once, and you then talk on talkgroup 9. When you pick a room, nodespot sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, and from then on your voice goes out on TG 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up on a room's number to move there (the node sends the key-up for you), on TG 9 to talk, and on 4000 to stop. Rooms are on timeslot 2. That QSO One's direct DMR server uses TG 9 as the talk talkgroup, as its hotspot guides describe for Pi-Star, is an assumption not yet confirmed (WPSD uses 8).
+
+**One key per node.** Use one hotspot key for one node only; QSO One asks for this. Nodespot has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
+
+**The key is never shown again.** The key is kept only in this node's own settings. After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. **Backups never hold it, even with "include passwords" ticked.** After you restore a backup onto a node that has no key, Beacon shows **Set up** again: paste the key once more (a node that already has a key keeps it).
+
+Dial code: 9010 (see [The DMR dial plan](#the-dmr-dial-plan)). The node says "Beacon" on a mode switch (see [Mode announcements](#mode-announcements)).
+
 **DMR (other master):** use this for any other Homebrew (MMDVM) master. Enter your **DMR ID**, pick or type the **Master server** (`host` or `host:port`) and, if the master needs it, the **Master password**. Then connect to a talkgroup.
 
 ### YSF
@@ -650,7 +667,7 @@ Both radio kinds can speak the new mode's name on the air when the mode changes.
 
 | Mode | You hear |
 | --- | --- |
-| BrandMeister, TGIF, DMR+ | "linked to talkgroup 9 1" |
+| BrandMeister, TGIF, Beacon, DMR+ | "linked to talkgroup 9 1" |
 | P25 | "linked to talkgroup 1 0 1 0 0" |
 | YSF, NXDN | "linked to reflector 1 2 3 4 5" |
 | ASL, EchoLink | "linked to node 1 9 9 7" |
@@ -669,7 +686,7 @@ Link announcements are for **analog (sound-chip) radios only**. On an MMDVM hat 
 ffmpeg -i say-tgif.wav -f s16le -ar 8000 -ac 1 /etc/nodespot/prompts/tgif.pcm
 ```
 
-The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node.
+The file names are `brandmeister.pcm`, `tgif.pcm`, `dmrplus.pcm`, `beacon.pcm`, `ysf.pcm`, `nxdn.pcm`, `p25.pcm`, `m17.pcm`, `allstar.pcm`, `echolink.pcm` and `parrot.pcm`. A missing or unreadable file is ignored and the built-in clip plays. You do not need to restart the node.
 
 The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm`, `talkgroup.pcm`, `reflector.pcm`, `node.pcm`, `module.pcm`, the digits `0.pcm` to `9.pcm` and the letters `a.pcm` to `z.pcm`. Put your own in `/etc/nodespot/prompts/words/` (for example `/etc/nodespot/prompts/words/node.pcm`), in the same format. "M17" is the M17 mode clip, `m17.pcm`.
 
@@ -739,7 +756,7 @@ On a node that is already running, use **Settings, Maintenance, Backup & restore
 
 Do not run the old node and the new one at the same time. Both would log in to the networks with the same details.
 
-After the restart, sign in with your old account. A mode whose password was not in the backup shows **Set up** again; type its password once more.
+After the restart, sign in with your old account. A mode whose password was not in the backup shows **Set up** again; type its password once more. The Beacon hotspot key is never in a backup: enter it again after a restore.
 
 ## Updates
 

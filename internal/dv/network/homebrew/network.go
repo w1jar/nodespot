@@ -59,6 +59,9 @@ func init() {
 	network.Register(ctl.ModeTGIF, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
 		return New(cfg, id)
 	})
+	network.Register(ctl.ModeBeacon, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
+		return New(cfg, id)
+	})
 	network.Register(ctl.ModeDMR, func(cfg ctl.NetConfig, id ctl.Identity) (network.Network, error) {
 		return New(cfg, id)
 	})
@@ -89,7 +92,13 @@ type Net struct {
 	log   atomic.Pointer[slog.Logger]
 	label atomic.Pointer[string]
 
-	kerchunk   bool
+	kerchunk bool
+	// talkTG, when set (Beacon), is the talkgroup every group call goes out on, whatever the tuned target: the
+	// target is the room, picked by a key-up on it (kerchunkTo), and the speech goes to TG 9. kcSilence is the
+	// number of silence frames in a key-up between its header and terminator (Beacon: a few, so the server
+	// sees a short transmission; others send header and terminator only).
+	talkTG     uint32
+	kcSilence  int
 	unlinkTG   uint32
 	pingEvery  time.Duration
 	stepTO     time.Duration
@@ -162,6 +171,15 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 			port = TGIFPort
 		}
 	}
+	if n.mode == ctl.ModeBeacon {
+		// No built-in server: the address and port are per user (My hotspots on qso1.net).
+		if host == "" || port == 0 {
+			return nil, errors.New("Beacon: server address and port not set (copy them from My hotspots on qso1.net)")
+		}
+		if n.cfg.Password == "" {
+			return nil, errors.New("Beacon: hotspot key not set (make one under My hotspots on qso1.net)")
+		}
+	}
 	if n.mode == ctl.ModeDMR && n.cfg.Password == "" {
 		n.cfg.Password = ctl.DefaultHomebrewPassword
 	}
@@ -185,8 +203,8 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.srcDefault = id.DMRID
 	n.call = id.Callsign
 	n.slot = optInt(o, "slot", 2)
-	if n.mode == ctl.ModeTGIF {
-		// TGIF is always timeslot 2 with no master options; a saved or sent
+	if n.mode == ctl.ModeTGIF || n.mode == ctl.ModeBeacon {
+		// TGIF and Beacon are always timeslot 2 with no master options; a saved or sent
 		// slot or options value has no effect.
 		n.slot = 2
 	}
@@ -194,10 +212,14 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 		return nil, fmt.Errorf("homebrew: bad slot %d", n.slot)
 	}
 	n.cc = optInt(o, "colour_code", 1)
-	if n.mode != ctl.ModeTGIF {
+	if n.mode != ctl.ModeTGIF && n.mode != ctl.ModeBeacon {
 		n.opts = o["options"]
 	}
 	n.kerchunk = optBool(o, "tune_kerchunk", true)
+	if n.mode == ctl.ModeBeacon {
+		n.talkTG = uint32(optInt(o, "talk_tg", ctl.BeaconTalkTG))
+		n.kcSilence = optInt(o, "keyup_frames", BeaconKeyUpFrames)
+	}
 	n.unlinkTG = uint32(optInt(o, "unlink_tg", 4000))
 	n.pingEvery = optMS(o, "ping_interval_ms", 5000)
 	n.stepTO = optMS(o, "login_timeout_ms", 5000)
@@ -562,7 +584,12 @@ func (n *Net) failIfNotReady() error {
 	return nil
 }
 
-// kerchunkTo sends a header and terminator to tg.
+// BeaconKeyUpFrames is the number of silence voice frames (20 ms each) between the header and the terminator of
+// a Beacon key-up: two bursts, 120 ms of silence.
+const BeaconKeyUpFrames = 6
+
+// kerchunkTo sends a header and terminator to tg (Beacon: with kcSilence silence frames in between, a short
+// transmission).
 func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 	// One kerchunk at a time: otherwise two streams share the sequence
 	// counter and their frames interleave on the wire.
@@ -581,6 +608,11 @@ func (n *Net) kerchunkTo(tg uint32, slot int, private bool) error {
 	n.mu.Unlock()
 	if err := n.sendFrames(*tx, slot, tx.tx.Start()); err != nil {
 		return err
+	}
+	for i := 0; i < n.kcSilence; i++ {
+		if err := n.sendFrames(*tx, slot, tx.tx.Write(dmr.SilenceAMBE)); err != nil {
+			return err
+		}
 	}
 	return n.sendFrames(*tx, slot, tx.tx.End())
 }

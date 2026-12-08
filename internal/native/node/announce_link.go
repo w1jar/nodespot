@@ -60,7 +60,7 @@ func LinkWords(name string, t *mode.Target) []string {
 	var kind string
 	var rest []string
 	switch mode.BaseOf(name) {
-	case mode.BM, mode.TGIF, mode.DMR, mode.P25:
+	case mode.BM, mode.TGIF, mode.Beacon, mode.DMR, mode.P25:
 		if t.Private || !allDigits(t.ID) {
 			return nil
 		}

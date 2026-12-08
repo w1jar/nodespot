@@ -69,7 +69,9 @@ func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {
 
 // IsDMRNet reports whether a mode is a DMR network (one that carries a
 // DMR radio's AMBE frames as they are).
-func IsDMRNet(d string) bool { return d == mode.BM || d == mode.TGIF || mode.IsDMRPlus(d) }
+func IsDMRNet(d string) bool {
+	return d == mode.BM || d == mode.TGIF || d == mode.Beacon || mode.IsDMRPlus(d)
+}
 
 // RadioDMRReplay is ModeInfo.Radio of Parrot on a DMR hat with the plain
 // codec: the radio's DMR frames are recorded and played back as they came,

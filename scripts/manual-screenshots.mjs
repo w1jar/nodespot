@@ -235,7 +235,7 @@ try {
   await sleep(1200); await login(page);
   await page.route('**/api/dialplan', async (route) => {
     if (route.request().method() !== 'GET') return route.fulfill({ status: 200, json: {} });
-    const rows = [['bm', 'BrandMeister', 9001, 0], ['tgif', 'TGIF', 9002, 0], ['dmr', 'DMR+', 9003, 0], ['ysf', 'YSF', 9004, 5], ['nxdn', 'NXDN', 9005, 5], ['p25', 'P25', 9006, 5], ['m17', 'M17', 9007, 5], ['allstar', 'ASL', 9008, 6], ['echolink', 'EchoLink', 9009, 6], ['echotest', 'Parrot', 9010, 0]];
+    const rows = [['bm', 'BrandMeister', 9001, 0], ['tgif', 'TGIF', 9002, 0], ['dmr', 'DMR+', 9003, 0], ['ysf', 'YSF', 9004, 5], ['nxdn', 'NXDN', 9005, 5], ['p25', 'P25', 9006, 5], ['m17', 'M17', 9007, 5], ['allstar', 'ASL', 9008, 6], ['echolink', 'EchoLink', 9009, 6], ['beacon', 'Beacon', 9010, 0], ['echotest', 'Parrot', 9999, 0]];
     return route.fulfill({ json: { plan: { switchIds: [1234568] }, modeSwitch: true, announce: true, unlinkTg: 4000, stationId: 1234567, dmr: true, analog: false,
       modes: rows.map(([mode, title, code, digits]) => ({ mode, title, code, defaultCode: code, digits, prefix: 7 })) } });
   });

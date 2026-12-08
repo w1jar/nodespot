@@ -177,24 +177,25 @@ type Net struct {
 
 	crcErrors atomic.Uint64
 
-	mu      sync.Mutex
-	sink    network.Sink
-	conn    *net.UDPConn
-	tgt     *link
-	addr    *net.UDPAddr
-	gen     uint64
-	st      state
-	login   ctl.LoginState
-	detail  string
-	heard   time.Time // last PING/PONG/ACKN/stream from the reflector
-	next    time.Time // next CONN or resolve attempt
-	backoff time.Duration
-	tries   int
-	rx      *rxCall
-	tx      *txCall
-	nextID  uint64
-	discAck chan struct{}
-	pend    []func()
+	mu         sync.Mutex
+	sink       network.Sink
+	conn       *net.UDPConn
+	tgt        *link
+	addr       *net.UDPAddr
+	gen        uint64
+	st         state
+	login      ctl.LoginState
+	detail     string
+	heard      time.Time // last PING/PONG/ACKN/stream from the reflector
+	next       time.Time // next CONN or resolve attempt
+	backoff    time.Duration
+	tries      int
+	rx         *rxCall
+	tx         *txCall
+	nextID     uint64
+	discAck    chan struct{}
+	pend       []func()
+	delivering bool // a goroutine is making the sink calls in pend
 }
 
 // New builds the network.
@@ -243,14 +244,28 @@ func (n *Net) Status() ctl.NetStatus {
 	return ctl.NetStatus{Mode: ctl.ModeM17, Available: true, Enabled: n.enabled, Login: n.login, Detail: n.detail}
 }
 
-// unlock releases mu and then makes the sink calls queued under it.
+// unlock releases mu and then makes the sink calls queued under it, in the
+// order they were queued. Only one goroutine delivers at a time (the others
+// leave their calls on the queue for it): delivering outside the lock from
+// two goroutines would let a stale event, such as the retry "pending" queued
+// by the ticker, reach the sink after the "ok" the reader queued later.
 func (n *Net) unlock() {
-	p := n.pend
-	n.pend = nil
-	n.mu.Unlock()
-	for _, f := range p {
-		f()
+	if n.delivering {
+		n.mu.Unlock()
+		return
 	}
+	n.delivering = true
+	for len(n.pend) > 0 {
+		p := n.pend
+		n.pend = nil
+		n.mu.Unlock()
+		for _, f := range p {
+			f()
+		}
+		n.mu.Lock()
+	}
+	n.delivering = false
+	n.mu.Unlock()
 }
 
 func (n *Net) setLogin(st ctl.LoginState, d string) {

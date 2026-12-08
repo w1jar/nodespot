@@ -451,7 +451,9 @@ func (s *displaySource) Snapshot() display.Snapshot {
 	return snap
 }
 
-func isDMRMode(m string) bool { return m == mode.BM || mode.IsDMRPlus(m) || m == mode.TGIF }
+func isDMRMode(m string) bool {
+	return m == mode.BM || mode.IsDMRPlus(m) || m == mode.TGIF || m == mode.Beacon
+}
 
 func tgNumber(id string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(id))

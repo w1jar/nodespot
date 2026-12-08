@@ -7,7 +7,7 @@ import (
 )
 
 func TestAllModesRegistered(t *testing.T) {
-	want := []string{mode.AllStar, mode.EchoLink, mode.BM, mode.TGIF, mode.YSF, mode.P25, mode.NXDN, mode.M17, mode.EchoTest}
+	want := []string{mode.AllStar, mode.EchoLink, mode.BM, mode.TGIF, mode.YSF, mode.P25, mode.NXDN, mode.M17, mode.Beacon, mode.EchoTest}
 	specs := mode.Specs()
 	if len(specs) != len(want) {
 		t.Fatalf("%d modes, want %d", len(specs), len(want))

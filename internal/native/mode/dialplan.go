@@ -64,6 +64,15 @@ func (p *DialPlan) UnmarshalJSON(b []byte) error {
 		return err
 	}
 	*p = DialPlan(in.plain)
+	// Before Beacon the Parrot's default code was 9010. A plan that still
+	// holds it (an older save) gets the new default, 9999, so it does not
+	// clash with Beacon.
+	if p.Codes[EchoTest] == 9010 {
+		delete(p.Codes, EchoTest)
+		if len(p.Codes) == 0 {
+			p.Codes = nil
+		}
+	}
 	return nil
 }
 
@@ -79,7 +88,7 @@ type PlanMode struct {
 const DefaultDMRCode = 9003
 
 // FirstConnectionCode is the lowest code a new DMR+ connection can get (the
-// built-in modes use 9001 to 9010).
+// built-in modes use 9001 to 9010, and the Parrot 9999; 9003 stays reserved for the first DMR+ connection of older configs).
 const FirstConnectionCode = 9011
 
 // PlanModes are the fixed modes a DMR radio can switch to, in the order of
@@ -94,7 +103,8 @@ var PlanModes = []PlanMode{
 	{M17, "M17", 9007},
 	{AllStar, "ASL", 9008},
 	{EchoLink, "EchoLink", 9009},
-	{EchoTest, "Parrot", 9010},
+	{Beacon, "Beacon", 9010},
+	{EchoTest, "Parrot", 9999},
 }
 
 // PlanModesFor is the dial plan table for the connections conns: PlanModes

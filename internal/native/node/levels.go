@@ -60,7 +60,7 @@ var TrimCodecs = []string{CodecAMBE, CodecIMBE, CodecCodec2, CodecGSM, CodecULaw
 // codec setting and is read only for it.
 func CodecFor(modeName, codec string) string {
 	switch mode.BaseOf(modeName) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN:
 		return CodecAMBE
 	case mode.P25:
 		return CodecIMBE
@@ -104,7 +104,7 @@ func (a Advanced) P56Target(path LevelPath) float64 {
 // then goes nowhere but the level meters.
 func PathFor(modeName, codec string) LevelPath {
 	switch mode.BaseOf(modeName) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.YSF, mode.NXDN, mode.P25, mode.M17:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.P25, mode.M17:
 		return PathVocoder
 	case mode.EchoLink:
 		return PathEchoLink

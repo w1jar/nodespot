@@ -127,6 +127,8 @@ type instance struct {
 type Engine struct {
 	o   Options
 	log *slog.Logger
+	// secrets are the saved secret values of the modes, scrubbed from every log line (logredact.go).
+	secrets atomic.Pointer[[]string]
 
 	opMu sync.Mutex // serializes selects, saves and reloads
 
@@ -237,6 +239,9 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	e.sx.modeAGC, e.sx.radioAGC = audio.NewAGC(), audio.NewAGC()
 	e.sx.rxAcc = audio.NewRxAccum()
 	e.sx.rxPL, e.sx.rxDeemph, e.sx.txPre = audio.NewPLFilter(), audio.NewDeemphasisNode(), audio.NewPreemphasisNode()
+	e.noteSecrets(cfg)
+	e.log = slog.New(secretLog{next: o.Log.Handler(), secrets: &e.secrets})
+	e.o.Log = e.log
 	e.ctx, e.stop = context.WithCancel(context.Background())
 	if t, ok := o.RF.(interface{ SetTalkHandler(func(mode.Event)) }); ok {
 		// An RF call heard with no mode selected shows as "via RF" in Now
@@ -909,6 +914,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	}
 	e.mu.Lock()
 	e.cfg = c.Clone()
+	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
 	e.publishDial(c)

@@ -331,6 +331,9 @@ func TestHatGuidedListen(t *testing.T) {
 		r.call(uint64(i+1), 150, 4, true)
 		hatWait(t, "a take", func() bool { return len(e.TuneStatus().Takes) == before+1 })
 	}
+	// A take is counted before hatTuneTaken moves Talk to Results, so the
+	// count alone does not mean the step has been reached.
+	hatWait(t, "the results", func() bool { return e.TuneStatus().State == TuneResults })
 	st = e.TuneStatus()
 	if st.State != TuneResults || st.HatOut == nil || st.HatOut.SuggestDb <= 0 || st.HatSuggested.OutLevelDb != st.HatOut.SuggestDb || !st.Parrot && st.Notice == "" {
 		t.Fatalf("results: %+v", st)
@@ -349,6 +352,9 @@ func TestHatGuidedListen(t *testing.T) {
 		r.call(uint64(10+i), 150, 4, true)
 		hatWait(t, "a take", func() bool { return len(e.TuneStatus().Takes) == before+1 })
 	}
+	// A take is counted before hatTuneTaken moves Talk to Results, so the
+	// count alone does not mean the step has been reached.
+	hatWait(t, "the results", func() bool { return e.TuneStatus().State == TuneResults })
 	if st := step(TuneAction{Action: TuneActNext}); st.State != TuneSummary || *st.HatSuggested != (HatTuneSettings{-38, -1, out}) {
 		t.Fatalf("summary: %+v", st)
 	}

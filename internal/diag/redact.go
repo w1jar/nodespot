@@ -52,12 +52,15 @@ var (
 	reBearer   = regexp.MustCompile(`(?i)\b(bearer|basic)\s+[A-Za-z0-9._~+/=\-]{6,}`)
 	reURLCreds = regexp.MustCompile(`(?i)(://)[^/\s:@]*:[^/\s@]*@`)
 	reSetup    = regexp.MustCompile(`(?i)((?:setup\?|[?&])code=)[^\s&"']+`)
-	reLongTok  = regexp.MustCompile(`[A-Za-z0-9_+=\-]{32,}`)
-	reEmail    = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
-	reMAC      = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b`)
-	reV6Run    = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9_]+)?`)
-	reV4       = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
-	reCall     = regexp.MustCompile(`\b[A-Z]{1,2}[0-9][A-Z]{1,4}\b`)
+	// reBeaconKey is the shape of a QSO One hotspot key (QB1-XXXX-...): redacted wherever it turns up, even with no
+	// key name in front of it and even when the node config that holds it was not read.
+	reBeaconKey = regexp.MustCompile(`(?i)\bQB1-[A-Za-z0-9_\-]{3,}`)
+	reLongTok   = regexp.MustCompile(`[A-Za-z0-9_+=\-]{32,}`)
+	reEmail     = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}`)
+	reMAC       = regexp.MustCompile(`(?i)\b[0-9a-f]{2}(?::[0-9a-f]{2}){5}\b`)
+	reV6Run     = regexp.MustCompile(`[0-9A-Fa-f:.]*:[0-9A-Fa-f:.]*(?:%[A-Za-z0-9_]+)?`)
+	reV4        = regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}\b`)
+	reCall      = regexp.MustCompile(`\b[A-Z]{1,2}[0-9][A-Z]{1,4}\b`)
 )
 
 // Redact returns s with private data replaced; see the rules above.
@@ -82,6 +85,7 @@ func Redact(s string, o Options) string {
 		}
 		return rePassOpt.FindStringSubmatch(m)[1] + Redacted
 	})
+	s = reBeaconKey.ReplaceAllString(s, Redacted)
 	s = reBearer.ReplaceAllString(s, "${1} "+Redacted)
 	s = reURLCreds.ReplaceAllString(s, "${1}"+Redacted+"@")
 	s = reSetup.ReplaceAllString(s, "${1}"+Redacted)

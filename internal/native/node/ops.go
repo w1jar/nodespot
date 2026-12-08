@@ -722,6 +722,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 	}
 	oldRadio := e.cfg.Station.Radio
 	e.cfg = c.Clone()
+	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
 	e.publishDial(c)

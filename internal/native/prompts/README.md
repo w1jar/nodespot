@@ -9,6 +9,7 @@ little-endian, mono, raw PCM with no header.
 | --- | --- |
 | `brandmeister.pcm` | BrandMeister (`bm`) |
 | `tgif.pcm` | TGIF (`tgif`) |
+| `beacon.pcm` | Beacon (`beacon`) |
 | `dmrplus.pcm` | DMR+ and other Homebrew masters (`dmr`) |
 | `ysf.pcm` | YSF (`ysf`) |
 | `nxdn.pcm` | NXDN (`nxdn`) |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText } from './modes.ts';
+import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -186,7 +186,7 @@ test('needsVocoder with the mmdvm preset: never, and RF calls are not passed to 
   }
   assert.equal(needsVocoder(mk('ysf'), off, 'shari'), true);
   assert.equal(needsVocoder(mk('ysf'), off, ''), true);
-  for (const n of ['bm', 'dmr', 'tgif', 'ysf', 'nxdn']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), '', n);
+  for (const n of ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), '', n);
   for (const n of ['echotest', 'p25', 'm17', 'allstar', 'echolink']) assert.equal(rfNotPassedText(mk(n), 'mmdvm'), 'RF calls not passed in this preview', n);
   assert.equal(rfNotPassedText(mk('ysf'), 'shari'), '');
   assert.equal(rfNotPassedText(mk('p25'), undefined), '');
@@ -249,7 +249,7 @@ test('vocoder matrix: an NXDN hat is the same as DMR', () => {
 });
 
 test('RF calls pass without a vocoder to the modes of the hat codec, and only those', () => {
-  for (const hat of ['dmr', 'ysf', 'nxdn']) assert.deepEqual([...mmdvmDirectModes(hat)], ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'], hat);
+  for (const hat of ['dmr', 'ysf', 'nxdn']) assert.deepEqual([...mmdvmDirectModes(hat)], ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'], hat);
   assert.deepEqual([...mmdvmDirectModes('p25')], ['p25']);
   for (const hat of ['dmr', 'ysf', 'nxdn', 'p25']) {
     for (const n of ALL) assert.ok(!(mmdvmDirectModes(hat).includes(n) && mmdvmWouldNeedVocoder(n, hat)), `${hat} ${n}`);
@@ -620,10 +620,10 @@ test('a managed field (DMR+ static talkgroups) is neither saved nor dirty from t
 });
 
 test('vocoderInstallText: says what waits with an MMDVM hat', () => {
-  assert.match(vocoderInstallText('usb', undefined), /BrandMeister, TGIF, DMR\+, YSF and NXDN have no voice until it finishes/);
+  assert.match(vocoderInstallText('usb', undefined), /BrandMeister, TGIF, Beacon, DMR\+, YSF and NXDN have no voice until it finishes/);
   for (const hat of [undefined, 'dmr']) {
     const t = vocoderInstallText('mmdvm', hat);
-    assert.match(t, /Your radio already works on BrandMeister, TGIF and DMR\+ through the hat/);
+    assert.match(t, /Your radio already works on BrandMeister, TGIF, Beacon and DMR\+ through the hat/);
     assert.match(t, /ASL, EchoLink, P25 or M17 wait until it finishes/);
     assert.doesNotMatch(t, /have no voice/);
   }
@@ -689,4 +689,11 @@ test('txLine: not shown on a hat, an inactive mode, the Parrot, an unready mode 
   assert.equal(txLine({ ...bm, configured: false }, {}, true, true), null);
   assert.equal(txLine(bm, { target: { id: '1999', incoming: true } }, true, true), null);
   assert.equal(txLine(undefined, t, true, true), null);
+});
+
+test('Beacon is a mode of its own, listed right before the Parrot with a room target', () => {
+  assert.equal(modeTitle('beacon'), 'Beacon');
+  const order = [...MODE_ORDER];
+  assert.equal(order.indexOf('beacon') + 1, order.indexOf('echotest'));
+  assert.equal(pickerKind({ name: 'beacon', title: 'Beacon', fields: [] } as unknown as ModeInfo), 'plain');
 });

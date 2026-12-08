@@ -43,6 +43,7 @@ Supported: Debian bookworm and trixie on amd64 and arm64. On a **32-bit (armhf) 
 | Echo test | `LOOP` | available, always on | none (started from setup, not tuned) | none |
 | BrandMeister | `BM` | available | talkgroup (a trailing `#` makes a private call) | `4000` |
 | TGIF, DMR - Other | `TGIF`, `DMR` | available | talkgroup | `4000` |
+| Beacon (QSO One) | `BEACON` | available | room number (a talkgroup, 38001 to 40999) | `4000` |
 | YSF | `YSF` | available (DN, VW) | reflector id or `host:port` | `disconnect` |
 | P25 | `P25` | available | talkgroup | `9999` |
 | NXDN | `NXDN` | available | talkgroup | `9999` |
@@ -205,6 +206,13 @@ TGIF is a native Homebrew (MMDVM) client: the engine logs in to a TGIF master wi
 On the dashboard, choose TGIF, type a talkgroup and press Tune, or pick a favorite. With *link by short key-up* on (the default), a short key-up on a talkgroup is enough for the master to link it.
 
 - *Call to 4000*: TGIF keeps the last link per ID and slot across logins, so the dashboard can show nothing while TGIF still has a talkgroup linked. To avoid that, when TGIF stops (Stop, a mode or Timeslots switch, a clean shutdown) the node sends a short group call to 4000 (the unlink talkgroup, the same call Disconnect sends) on each network slot of the login before it logs out: both slots on a duplex hat, one in simplex or Split. At login it sends the same call only on a slot with nothing tuned or restored. Each send is logged at Info, for example "tgif: unlink: 4000 on TS2 (login, nothing to tune)" or "(stop)". BrandMeister does the same as a fallback when there is no API key (the BrandMeister mode on Homebrew, and DMR+ pointed at a BrandMeister master, which has no key): 4000 before the logout and at login on idle slots. With an API key it sends no 4000 and drops the dynamic talkgroups through the API instead (on stop, and at login on idle slots, in the background; a tune of the slot cancels the drop first). BrandMeister over Rewind and DMR+ on another master do nothing. Statics on BrandMeister are not affected by 4000 or by Drop dynamics.
+
+## Beacon (QSO One)
+
+Beacon is a native Homebrew (MMDVM) client for [QSO One](https://qso1.net) Beacon rooms. The engine logs in with your DMR ID and the hotspot key made under *My hotspots* on qso1.net (one key per node). The server address and port are per user and shown on that page: there is no built-in server, so the mode does not start until *Server address*, *Server port* (62031 to begin with) and the key are set.
+
+- *Rooms* are numbered talkgroups on timeslot 2 (public rooms 38001 to 40999; look a number up at https://qso1.net/guides/beacon-rooms). Picking a room sends a short key-up on it (a voice header, a few frames of silence and the terminator, `keyup_frames`, 6 by default) and the node then talks on TG 9 (`talk_tg`, assumed from QSO One's hotspot guides, to confirm). A call to 4000 stops Beacon sending. The key-up goes through the same path as TGIF's link by short key-up (`tune_kerchunk`), and again after every new login.
+- The hotspot key is a write-only secret (`neverBackup`): never returned by the control API, never in the audit log, logs or diagnostics (removed by its exact value), and never in a backup.
 
 ## DMR - Other (Homebrew master)
 

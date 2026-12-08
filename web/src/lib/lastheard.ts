@@ -48,7 +48,7 @@ const parseAt = (s: string | undefined): number => { const t = s ? Date.parse(s.
 export function targetCell(mode: string, target: string | undefined): string {
   const t = (target ?? '').trim();
   if (!t) return '';
-  if (mode === 'bm' || isDMRPlus(mode) || mode === 'tgif') return `TG ${t}`;
+  if (mode === 'bm' || isDMRPlus(mode) || mode === 'tgif' || mode === 'beacon') return `TG ${t}`;
   if (mode === 'allstar' && /^\d+$/.test(t)) return `Node ${t}`;
   return t;
 }

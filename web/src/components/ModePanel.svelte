@@ -197,7 +197,7 @@
   const singleSlot = $derived(isDMRPlus(sel) ? 2 : sel === 'tgif' ? (info?.slots?.[0] ?? 2) : bmSt?.duplex ? (info?.slots?.[0] ?? 2) : (bmSt?.simplexSlot ?? 0));
   const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info));
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
-  const draftOk = $derived(!!value && (isTG ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
+  const draftOk = $derived(!!value && (isTG || sel === 'beacon' ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
   const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17' }, [
     ...linkedNow.map((t) => ({ target: t.id, slot: t.slot, ...(t.name && t.name !== t.id ? { name: t.name } : {}) })),
     ...(draftOk ? [{ target: value, slot, name: pickedName, draft: true }] : []),

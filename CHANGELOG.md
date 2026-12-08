@@ -3,6 +3,20 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.4] - 2026-12-08
+
+### Added
+- Beacon (QSO One) as a network mode of its own, next to TGIF (DMR only). Enter your DMR ID, the hotspot key (`QB1-...`), and the server address and port from My hotspots on qso1.net (they are different for each user, so there is no built-in server; Beacon will not start until the address, the port and the key are set, and says where to find them). The settings page shows the steps to get them. Then connect to a room by its number (for example 38306); the tile shows "Room 38306". Rooms are listed at https://qso1.net/guides/beacon-rooms (not bundled).
+- Picking a room sends a short key-up on the room's number (a voice header, a few frames of silence and the terminator), then you talk on TG 9; Disconnect sends the key-up on TG 4000. Talking on TG 9 is assumed from QSO One's hotspot guides and is not yet confirmed on their server. A radio on an MMDVM hat does the same: key up on a room number to move there, on TG 9 to talk, on 4000 to stop.
+- The hotspot key is a write-only secret: the settings show "Key set" with Replace and Clear and never the key itself. It is kept only in the node's own settings: never in the audit log, logs, diagnostics or generated config files, and never in a backup, even with "include passwords" (after a restore, enter it again). Use one key per node.
+- Beacon says "Beacon" on a mode switch.
+
+### Changed
+- Parrot's dial code is now 9999 (was 9010). Beacon takes 9010, and the Parrot comes last in the mode lists, after Beacon. Codes you added yourself for connections start at 9011 as before; a saved plan that holds the old Parrot code 9010 gets the new default.
+
+### Security
+- Logs and diagnostics remove a saved hotspot key (any secret in the settings) by its exact value, not only by its `QB1-` look.
+
 ## [1.4.3] - 2026-12-08
 
 ### Added

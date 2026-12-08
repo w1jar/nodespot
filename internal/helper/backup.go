@@ -105,6 +105,31 @@ func stripSecrets(c *node.Config) {
 	}
 }
 
+// stripNeverBackup blanks the secrets marked NeverBackup (the QSO One hotspot key), which no backup holds, and
+// the settings of a mode this build does not know (it could hold such a key).
+func stripNeverBackup(c *node.Config) {
+	for name, s := range c.Modes {
+		sp, ok := mode.Lookup(name)
+		if !ok {
+			continue
+		}
+		var drop []string
+		for _, f := range sp.Fields {
+			if f.NeverBackup {
+				drop = append(drop, f.Key)
+			}
+		}
+		if len(drop) == 0 {
+			continue
+		}
+		s = s.Clone()
+		for _, k := range drop {
+			delete(s.Values, k)
+		}
+		c.Modes[name] = s
+	}
+}
+
 // hasSecrets reports whether any mode holds a secret.
 func hasSecrets(c *node.Config) bool {
 	for name, s := range c.Modes {
@@ -191,6 +216,7 @@ func (o *Ops) BackupCreate(ctx context.Context, req *BackupRequest, w io.Writer)
 			return false, err
 		}
 		hdr.Callsign = c.Station.Callsign
+		stripNeverBackup(c)
 		if !req.Secrets {
 			stripSecrets(c)
 		}

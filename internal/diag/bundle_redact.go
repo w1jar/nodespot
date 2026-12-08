@@ -226,6 +226,7 @@ func RedactSecretsText(s string) (string, Counts) {
 		}
 		return sub[1] + sub[2] + Redacted
 	})
+	count(reBeaconKey, func(m string) string { return Redacted })
 	count(reBearer, func(m string) string {
 		sub := reBearer.FindStringSubmatch(m)
 		if strings.Contains(m, Redacted) {

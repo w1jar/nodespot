@@ -36,9 +36,12 @@ type Field struct {
 	Required bool      `json:"required,omitempty"`
 	// Secret fields are never returned by the control API. Saving an
 	// empty value keeps the stored one.
-	Secret  bool     `json:"secret,omitempty"`
-	Default string   `json:"default,omitempty"`
-	Options []string `json:"options,omitempty"` // FieldSelect choices
+	Secret bool `json:"secret,omitempty"`
+	// NeverBackup marks a Secret that is left out of every backup, whatever the backup's "include passwords"
+	// choice (the QSO One hotspot key: one key per node, kept only in the node's own config).
+	NeverBackup bool     `json:"neverBackup,omitempty"`
+	Default     string   `json:"default,omitempty"`
+	Options     []string `json:"options,omitempty"` // FieldSelect choices
 	// OptionLabels gives the UI a text for an option whose stored value
 	// reads badly ("1" shows as "TS1 only"). An option without one shows as it is.
 	OptionLabels map[string]string `json:"optionLabels,omitempty"`
@@ -651,7 +654,7 @@ func LookupNamed(name, title string) (Spec, bool) {
 }
 
 // order is the display order; unknown names sort after it by name.
-var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, EchoTest}
+var order = []string{AllStar, EchoLink, BM, TGIF, DMR, YSF, P25, NXDN, M17, Beacon, EchoTest}
 
 // Specs returns every registered mode in display order. The members of a
 // family (the DMR+ connections) are not part of it: see SpecsFor.

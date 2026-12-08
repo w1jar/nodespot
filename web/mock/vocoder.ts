@@ -5,7 +5,7 @@ type Ctx = {
 };
 
 /** The modes whose network carries AMBE voice. */
-export const AMBE_MODES = ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'];
+export const AMBE_MODES = ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'];
 
 let installed = false;
 let job: '' | 'running' | 'done' = '';

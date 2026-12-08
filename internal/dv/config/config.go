@@ -26,7 +26,7 @@ const (
 )
 
 var knownModes = map[string]bool{
-	ctl.ModeLoop: true, ctl.ModeBM: true, ctl.ModeTGIF: true, ctl.ModeDMR: true,
+	ctl.ModeLoop: true, ctl.ModeBM: true, ctl.ModeTGIF: true, ctl.ModeBeacon: true, ctl.ModeDMR: true,
 	ctl.ModeYSF: true, ctl.ModeP25: true, ctl.ModeNXDN: true,
 	ctl.ModeM17: true,
 }

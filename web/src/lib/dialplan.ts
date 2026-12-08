@@ -127,7 +127,7 @@ export function dialPlanTitle(info: Pick<DialPlanInfo, 'dmr'> | null | undefined
 /** What an analog radio keys, for the card's help: mode code, the number to dial, the unlink code. Null off an analog radio. */
 export function analogDialHelp(info: Pick<DialPlanInfo, 'analog' | 'unlinkTg' | 'modes'> | null | undefined): string | null {
   if (!info?.analog) return null;
-  return `Key up, press *, the digits and #. A mode's code switches to that mode. A number tunes the active mode directly (the same numbers as a DMR radio's group call: *12345# links YSF reflector 12345, *1997# ASL node 1997), and on BrandMeister, TGIF and DMR+ a talkgroup tunes it (*91# is TG 91). *${info.unlinkTg}# unlinks (so a number equal to the unlink code cannot be dialed from the keypad). Anything else does nothing.`;
+  return `Key up, press *, the digits and #. A mode's code switches to that mode. A number tunes the active mode directly (the same numbers as a DMR radio's group call: *12345# links YSF reflector 12345, *1997# ASL node 1997), and on BrandMeister, TGIF, Beacon and DMR+ a talkgroup tunes it (*91# is TG 91). *${info.unlinkTg}# unlinks (so a number equal to the unlink code cannot be dialed from the keypad). Anything else does nothing.`;
 }
 
 /** The hint under the "Switch modes from the radio" toggle. */

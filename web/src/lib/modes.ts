@@ -4,7 +4,7 @@ import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON
 
 /** The kinds of mode in the order the UI lists them. The DMR+ connections ("dmr", "dmr:k3x9a2", ...) all take the place of "dmr",
  * after TGIF, in the order the node lists them (see sortModes). */
-export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'] as const;
+export const MODE_ORDER = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'beacon', 'echotest'] as const;
 
 /** True for a DMR+ connection: the first one is "dmr", the others "dmr:" and a short ID. */
 export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' || /^dmr:[a-z0-9-]+$/.test(name ?? '');
@@ -13,7 +13,7 @@ export const isDMRPlus = (name: string | undefined): boolean => name === 'dmr' |
 export const baseMode = (name: string | undefined): string => (isDMRPlus(name) ? 'dmr' : (name ?? ''));
 
 const TITLES: Record<string, string> = {
-  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
+  allstar: 'ASL', echolink: 'EchoLink', bm: 'BrandMeister', dmr: 'DMR+', tgif: 'TGIF', beacon: 'Beacon', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', echotest: 'Parrot', rf: 'No mode',
 };
 
 /** The titles of the modes the node listed (GET /api/modes), by mode name: a DMR+ connection's own name ("dmr:k3x9a2" -> "FreeSTAR").
@@ -225,7 +225,7 @@ export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
 export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
   if (!active || !st || st.state !== 'connected' || (name !== 'bm' && !isDMRPlus(name))) return '';
   const d = st.detail ?? '';
-  return d === targetText(st.target) || d === `TG ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
+  return d === targetText(st.target) || d === `TG ${st.target?.id}` || d === `Room ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
 }
 
 /** The note under a mode's status (a call the mode did not pass on, and why), only while the mode is active. */
@@ -348,8 +348,8 @@ const hatOf = (hat?: string): HatMode => (hat === 'ysf' || hat === 'nxdn' || hat
 
 /** The text of the vocoder install banner. With an MMDVM hat the hat's own mode needs no vocoder, so the text says what still waits. */
 export function vocoderInstallText(preset?: string, hat?: string): string {
-  if (!isMMDVM(preset)) return 'Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, DMR+, YSF and NXDN have no voice until it finishes.';
-  if (hatOf(hat) === 'dmr') return 'Installing the AMBE vocoder. This can take a few minutes. Your radio already works on BrandMeister, TGIF and DMR+ through the hat; calls between the radio and ASL, EchoLink, P25 or M17 wait until it finishes.';
+  if (!isMMDVM(preset)) return 'Installing the AMBE vocoder. This can take a few minutes; BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN have no voice until it finishes.';
+  if (hatOf(hat) === 'dmr') return 'Installing the AMBE vocoder. This can take a few minutes. Your radio already works on BrandMeister, TGIF, Beacon and DMR+ through the hat; calls between the radio and ASL, EchoLink, P25 or M17 wait until it finishes.';
   return "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.";
 }
 
@@ -358,7 +358,7 @@ export function vocoderInstallText(preset?: string, hat?: string): string {
  * carries AMBE+2: the DMR networks, YSF and NXDN take it. A P25 hat carries IMBE: only P25 takes it.
  */
 export function mmdvmDirectModes(hat?: string): readonly string[] {
-  return hatOf(hat) === 'p25' ? ['p25'] : ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'];
+  return hatOf(hat) === 'p25' ? ['p25'] : ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'];
 }
 
 /**
@@ -367,7 +367,7 @@ export function mmdvmDirectModes(hat?: string): readonly string[] {
  * and NXDN, not passed yet. D-Star is not covered.
  */
 export function mmdvmVocoderModes(hat?: string): readonly string[] {
-  return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
+  return hatOf(hat) === 'p25' ? ['bm', 'dmr', 'tgif', 'beacon', 'ysf', 'nxdn'] : ['allstar', 'echolink', 'p25', 'm17'];
 }
 
 /** True when RF calls of the hat need the vocoder to reach this mode. */

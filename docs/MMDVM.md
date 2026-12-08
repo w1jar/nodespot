@@ -7,7 +7,7 @@ Design notes, 2026-11-27. Nothing here is built yet. The MMDVM serial protocol s
 This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the hotspot software gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because nodespot is no longer an Asterisk add-on. The differences:
 
 - **No Asterisk, USRP or bridge node.** The old plan put the hat behind an Asterisk node and a DV bridge. nodespot has a native node (`nodespot-node`), so the hat becomes the node's radio.
-- **No split between an ASL mode and a hotspot mode.** nodespot already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
+- **No split between an ASL mode and a hotspot mode.** nodespot already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
 - **No second product.** The old plan sold a separate hotspot product under its own name. Here it is one nodespot install with a different radio preset.
 - **No separate DV engine.** The old aslcp-dv engine is now `nodespot-node` plus `internal/native/mode/dv` and `internal/dv/...`, which already speak the networks.
 - **Milestones restarted.** The old M0 to M19 list is replaced by the phases below, ordered so the owner's gear can test each one.
@@ -284,7 +284,7 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 
 ### Talkgroup changes from the radio
 
-A group call keyed on the hat to a talkgroup the DMR+ mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as other hotspot software does. It applies to BrandMeister, TGIF and DMR+. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
+A group call keyed on the hat to a talkgroup the DMR+ mode is not tuned to retunes the mode to that talkgroup first, then passes the call on, as other hotspot software does. It applies to BrandMeister, TGIF, Beacon and DMR+. On Beacon, keying TG 9 (where a Beacon node talks) does not retune: the room stays, and the voice goes out on TG 9; keying another room's number picks that room with a short key-up. The retune goes through the same path as a tune from the UI (`Connect`), so the dashboard target, the status and the remembered tune (`tune.json`) change the same way, and the log has one Info line, "retuned from RF", with the from and to talkgroup.
 
 Status: **tested on air with BrandMeister, TGIF and DMR+ (Homebrew/DMR+)** on the owner's hat. Keying TG 3100 retuned the mode, the dashboard target switched, BrandMeister did not answer "Talkgroup Blocked", and replies on that talkgroup were heard. Keying up again on the same talkgroup did not retune. A private call to Parrot 9990 was answered and did not retune. TG 4000 unlinked the mode, and the call was not passed on. A key-up while a network call was playing did not retune, and the network call kept playing. On TGIF and DMR+ masters the owner tested retuning to a talkgroup keyed on the radio and linking talkgroups on air, and both work; the TG 4000 unlink and the no-retune-during-a-network-call cases were checked on BrandMeister only and are covered by fake-network tests for the others.
 
@@ -381,7 +381,10 @@ One plan for the whole node, in Settings > Station > Radio, in the "DMR dial pla
   | M17 | 9007 | 5 | TG 12302 links reflector 123, module 02 (B) |
   | ASL | 9008 | 6 | TG 123456 links node 123456 |
   | EchoLink | 9009 | 6 | TG 123456 links node 123456 |
-  | Parrot | 9010 | not dialed | |
+  | Beacon | 9010 | not dialed | |
+  | Parrot | 9999 | not dialed | |
+
+  The Parrot's code is 9999 (9990 stays BrandMeister's echo test and is never a mode code). New DMR+ connections start at 9011. A saved plan that still holds the old Parrot code 9010 loads with the new default.
 
   The card shows the same hint on each row. An empty box means the default.
 - **Validation.** Saving is refused, with the message on the row it belongs to, when: a code is not 1 to 16777215, two modes have the same code, or a code is 9990 (the echo test) or equals the unlink talkgroup; the unlink talkgroup is not 1 to 16777215, is 9990, or equals a code; the talk-through talkgroup is above 16777215, is 9990, or equals the unlink talkgroup (0 is allowed: it is off); or an ID in the switch list is not 1 to 16777215. A number to dial is checked when it is dialed, not when the plan is saved.

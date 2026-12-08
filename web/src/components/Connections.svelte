@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Connections: setting the modes up. One row of buttons for every mode (AllStar, EchoLink, BM, DMR+, TGIF, YSF, P25, NXDN, M17, echo
+  // Connections: setting the modes up. One row of buttons for every mode (AllStar, EchoLink, BM, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, echo
   // test) with Add connection, the hidden modes and Edit (show or hide modes); below, the picked mode's status (read only: the radio is
   // operated on the Dashboard) and its settings (rename or delete a connection, hide it, the mode's fields).
   // #/connections?mode=ysf picks that mode and opens and scrolls to its settings (the gear of a Dashboard card).

@@ -196,6 +196,9 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	if dst == 0 && t != nil {
 		dst, private = t.TG, t.Private
 	}
+	if n.talkTG != 0 && !private {
+		dst = n.talkTG // Beacon: the room was picked by the key-up; speech goes to the talk talkgroup
+	}
 	tx := n.newTXLocked(h.Call, src, dst, private)
 	tx.slot = n.slot
 	if n.dualSlot && (h.Slot == 1 || h.Slot == 2) {
