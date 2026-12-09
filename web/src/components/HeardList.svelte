@@ -1,10 +1,12 @@
 <script lang="ts">
   // The Dashboard's activity: the last stations heard on every mode as a compact timeline, newest first. A row: the callsign (a button that
   // opens the caller details sheet for that call), the name and place under it, the network and target on the right with how long ago.
-  import { clock } from '../lib/store.svelte';
+  import { app, clock } from '../lib/store.svelte';
+  import { startQso } from '../lib/qso.svelte';
   import { agoText, callerAria, hasCaller } from '../lib/nowcalling';
   import { openCaller } from '../lib/callsheet.svelte';
   import { networkTag } from '../lib/hatsplit';
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import type { HeardItem } from '../lib/lastheard';
 
   /** tag: Split timeslots, so each row also carries its network (the mode) as a small tag. */
@@ -30,6 +32,7 @@
         <p class="truncate font-mono text-[13px]">{r.target || r.mode}</p>
         <p class="truncate text-xs text-muted">{#if networkTag(tag, r.mode)}<span data-testid="heard-network" title="Network">{networkTag(tag, r.mode)}</span>{' · '}{:else if r.target}{`${r.mode} · `}{/if}<time>{when(r.at)}</time></p>
       </div>
+      {#if app.user}<button type="button" class="btn btn-sm btn-icon shrink-0 border-transparent" aria-label="Log QSO with {r.call}" title="Log QSO" data-testid="heard-log" onclick={() => startQso(r.caller)}><NotebookPen size={14} /></button>{/if}
     </li>
   {/each}
 </ol>

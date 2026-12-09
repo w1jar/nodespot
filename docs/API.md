@@ -156,6 +156,27 @@ Snapshot = {
 
 `upcoming` lists the next 10 events within 8 days (a window gives a `connect` and a `disconnect` event; `mode` is `""` for a disconnect), also while paused; disabled schedules and cancelled occurrences are left out. Timestamps carry the node's UTC offset. The persisted state lives in the `schedules` table and the settings `schedules.enabled`, `schedules.paused_reason`, `schedules.paused_at`, `schedules.state`, `schedules.manual_action`, `schedules.resume_at` and `schedules.last_cancel`.
 
+## QSO log
+
+The QSO log (`docs/MANUAL.md`, "QSO log"). Logged-in users only. All times are UTC. A QSO without `timeOff` is **in progress** (open): it may have no `call` yet, it is kept on the node, and it is skipped by the export. A call is needed to end it.
+
+`Qso = {"id": int, "call": str, "timeOn": RFC3339, "timeOff"?: RFC3339, "mode": str, "tg"?: str, "link"?: str, "dmrId"?: str, "freqMHz"?: number, "band"?: str, "rstSent"?: str, "rstRcvd"?: str, "name"?: str, "notes"?: str, "stationCallsign"?: str, "myGrid"?: str, "createdAt": RFC3339, "updatedAt": RFC3339, "exportedAt"?: RFC3339}`
+
+`mode` is a node mode name (`bm`, `tgif`, `dmr`, `beacon`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `echotest`) or `dstar` or `fm`; a DMR+ connection suffix (`dmr:k3x9a2`) is dropped. `call` is upper-cased. `band` is filled from `freqMHz` when empty.
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/qso` | query: `q` (call contains), `mode`, `from`, `to` (UTC: `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM[:SS]`; a bare `to` date includes that day), `open=1` (in progress only), `ended=1` (finished only), `since=last` (never exported, or changed since the last export), `limit` (default 50, max 500), `offset` | `200 {"items": [Qso], "total": int, "limit": int, "offset": int}`, newest `timeOn` first. `400 bad_request` for a bad time or mode |
+| POST | `/api/qso` | `Qso` without `id` and the bookkeeping times, and optionally `force` | `201` `Qso`. This is how a QSO is **started**: send it without `timeOff`; `timeOn` is the start of the transmission (the click time for a QSO added by hand). `stationCallsign` defaults to the node's. `400 bad_request` with a message; `409 duplicate_qso` `{"error", "code", "existingId"}` when a QSO with the same `call` and `timeOn` exists (send `force: true` to save it anyway) |
+| GET | `/api/qso/{id}` | | `200` `Qso`; `404 not_found` |
+| PUT | `/api/qso/{id}` | same as POST (full replace; this is also how a QSO in progress is autosaved) | `200` `Qso`; `404`; `400`; `409 duplicate_qso` |
+| POST | `/api/qso/{id}/end` | optional `{"at": RFC3339}` | `200` `Qso` with `timeOff` set to now (or `at`, never before `timeOn`). Already ended: `200` unchanged. `400` when the QSO has no call |
+| DELETE | `/api/qso/{id}` | | `204`; `404 not_found` (this is also how a QSO in progress is discarded) |
+| GET | `/api/qso/defaults` | | `200 {"stationCallsign": str, "gridSquare": str, "frequencyMHz": number, "band": str, "clockSynced": bool \| null}`: what a new QSO is prefilled with. `gridSquare` is the one of the last QSO (the node has no grid setting); `clockSynced` is `false` when the node's clock is not NTP-synchronized (the UI warns), `null` when unknown |
+| GET | `/api/qso/export` | same filter query, plus `format=adif` (default) or `csv`, and `mark=0` to not mark | `200` the file (`Content-Disposition` `nodespot-qso-YYYYMMDD-HHMMSS.adi` or `.csv`, `X-QSO-Count`). QSOs in progress are never included. Unless `mark=0`, the exported QSOs get `exportedAt` set, which needs the `X-nodespot: 1` header (`403 csrf` without it) |
+
+Audit entries: `qso.add`, `qso.update` (a finished QSO; the autosave of one in progress is not logged), `qso.end`, `qso.delete`, `qso.export` (format, count, whether marked). The QSO table is part of the backup.
+
 ## Node lookup
 
 | Method | Path | Response |

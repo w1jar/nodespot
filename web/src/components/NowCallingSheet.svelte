@@ -1,10 +1,12 @@
 <script lang="ts">
   // The one caller details sheet (Now Calling, the talker lines, Last heard). It follows the caller that was clicked:
   // if that call ends and somebody else talks, it says "ended" and keeps showing the clicked caller.
-  import { clock } from '../lib/store.svelte';
+  import { app, clock } from '../lib/store.svelte';
+  import { startQso } from '../lib/qso.svelte';
   import { callSheet, closeCaller } from '../lib/callsheet.svelte';
   import { callerLinks, callerRows, callerTitle } from '../lib/nowcalling';
   import X from '@lucide/svelte/icons/x';
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   const c = $derived(callSheet.get?.() ?? null);
   const open = $derived(!!c);
@@ -36,8 +38,9 @@
           {/each}
         </dl>
       {/if}
-      {#if links.length > 0}
+      {#if links.length > 0 || app.user}
         <div class="flex flex-wrap gap-2">
+          {#if app.user}<button class="btn btn-primary min-h-11" data-testid="log-qso" onclick={() => { const x = c; closeCaller(); void startQso(x); }}><NotebookPen size={14} />Log QSO</button>{/if}
           {#each links as l, i (l.label + i)}<a class="btn min-h-11" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<ExternalLink size={14} /></a>{/each}
         </div>
       {/if}

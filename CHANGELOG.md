@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.7] - 2026-12-09
+
+### Added
+- A QSO log. Press **Log QSO** on the Now Calling sheet or on a Last heard row and a QSO starts at once: a small panel in the corner shows the call, the mode, the talkgroup or link and a running UTC timer, and lets you change the call, RST, name and notes while you talk (everything is saved as you type). **End** closes the QSO; **Discard** deletes it. QSOs in progress are kept on the node, so they are still there after a reload and in other browsers, and you can run several at once.
+- A **QSO log** page in the menu: newest first, with search by call, a mode filter and a UTC date range. Edit and delete a QSO, add one by hand, and see the QSOs in progress with an **End** button. All times are UTC. A warning shows when the node's clock is not synchronized.
+- Export the log as ADIF (`.adi`) or CSV: **Since last export** (the default), Today, Last 7 days, Last 30 days, All, or your own UTC dates. The dialog shows how many QSOs will be exported; QSOs still in progress are skipped. Exported QSOs are marked, and one that you edit later counts as new for the next export. QRZ.com free accounts can import the ADIF file by hand; there is no LoTW upload.
+- API: `GET`/`POST /api/qso`, `GET`/`PUT`/`DELETE /api/qso/{id}`, `POST /api/qso/{id}/end`, `GET /api/qso/defaults` and `GET /api/qso/export` (logged-in users; `open=1` lists the QSOs in progress); see docs/API.md.
+
 ## [1.4.6] - 2026-12-08
 
 ### Changed

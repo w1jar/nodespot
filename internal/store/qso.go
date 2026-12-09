@@ -1,0 +1,233 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/qsolog"
+)
+
+// DuplicateQSOError: a QSO with the same call and start time exists (ID).
+type DuplicateQSOError struct{ ID int64 }
+
+func (e *DuplicateQSOError) Error() string {
+	return fmt.Sprintf("store: a QSO with this call and start time exists (id %d)", e.ID)
+}
+
+const qsoCols = `id,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,exported_at`
+
+func ms(t time.Time) int64 { return t.UnixMilli() }
+
+func scanQSO(r rowScanner) (qsolog.QSO, error) {
+	var q qsolog.QSO
+	var on int64
+	var off sql.NullInt64
+	var c, u, e int64
+	err := r.Scan(&q.ID, &q.Call, &on, &off, &q.Mode, &q.TG, &q.Link, &q.DMRID, &q.FreqMHz, &q.Band, &q.RSTSent, &q.RSTRcvd,
+		&q.Name, &q.Notes, &q.StationCallsign, &q.MyGrid, &c, &u, &e)
+	if err != nil {
+		return q, err
+	}
+	q.TimeOn = fromTS(on)
+	if off.Valid {
+		t := fromTS(off.Int64)
+		q.TimeOff = &t
+	}
+	q.CreatedAt, q.UpdatedAt = time.UnixMilli(c).UTC(), time.UnixMilli(u).UTC()
+	if e > 0 {
+		t := time.UnixMilli(e).UTC()
+		q.ExportedAt = &t
+	}
+	return q, nil
+}
+
+func qsoWhere(f qsolog.Filter) (string, []any) {
+	w, args := ` WHERE 1=1`, []any{}
+	if f.Q != "" {
+		w += ` AND call LIKE ? ESCAPE '\'`
+		args = append(args, "%"+likeEscape(strings.ToUpper(strings.TrimSpace(f.Q)))+"%")
+	}
+	if f.Mode != "" {
+		w += ` AND mode=?`
+		args = append(args, qsolog.BaseMode(f.Mode))
+	}
+	if !f.From.IsZero() {
+		w += ` AND time_on>=?`
+		args = append(args, ts(f.From))
+	}
+	if !f.To.IsZero() {
+		w += ` AND time_on<?`
+		args = append(args, ts(f.To))
+	}
+	if f.Open {
+		w += ` AND time_off IS NULL`
+	}
+	if f.Ended {
+		w += ` AND time_off IS NOT NULL`
+	}
+	if f.SinceExport {
+		w += ` AND (exported_at=0 OR updated_at>exported_at)`
+	}
+	return w, args
+}
+
+// ListQSOs returns a page of the QSOs that match f, newest first, and how many match in all.
+func (s *Store) ListQSOs(f qsolog.Filter, limit, offset int) ([]qsolog.QSO, int, error) {
+	w, args := qsoWhere(f)
+	var total int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM qsos`+w, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	q := `SELECT ` + qsoCols + ` FROM qsos` + w + ` ORDER BY time_on DESC, id DESC`
+	if limit > 0 {
+		q += ` LIMIT ? OFFSET ?`
+		args = append(args, limit, offset)
+	}
+	rows, err := s.db.Query(q, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+	out := []qsolog.QSO{}
+	for rows.Next() {
+		x, err := scanQSO(rows)
+		if err != nil {
+			return nil, 0, err
+		}
+		out = append(out, x)
+	}
+	return out, total, rows.Err()
+}
+
+// GetQSO returns one QSO.
+func (s *Store) GetQSO(id int64) (qsolog.QSO, error) {
+	x, err := scanQSO(s.db.QueryRow(`SELECT `+qsoCols+` FROM qsos WHERE id=?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return x, ErrNotFound
+	}
+	return x, err
+}
+
+// dupQSO returns the id of another QSO with the same call and start time, 0 for none. An empty call never clashes.
+func (s *Store) dupQSO(q qsolog.QSO, except int64) (int64, error) {
+	if q.Call == "" {
+		return 0, nil
+	}
+	var id int64
+	err := s.db.QueryRow(`SELECT id FROM qsos WHERE call=? AND time_on=? AND id<>? ORDER BY id LIMIT 1`, q.Call, ts(q.TimeOn), except).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return id, err
+}
+
+func offArg(q qsolog.QSO) any {
+	if q.TimeOff == nil {
+		return nil
+	}
+	return ts(*q.TimeOff)
+}
+
+// AddQSO inserts a validated QSO. Unless force is set, a QSO with the same call and start time is a *DuplicateQSOError.
+func (s *Store) AddQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
+	if !force {
+		if id, err := s.dupQSO(q, 0); err != nil {
+			return q, err
+		} else if id != 0 {
+			return q, &DuplicateQSOError{ID: id}
+		}
+	}
+	now := ms(time.Now())
+	res, err := s.db.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
+		q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, now, now)
+	if err != nil {
+		return q, err
+	}
+	id, _ := res.LastInsertId()
+	return s.GetQSO(id)
+}
+
+// UpdateQSO replaces the editable fields of QSO q.ID; the change counts as an edit since the last export.
+func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
+	if !force {
+		if id, err := s.dupQSO(q, q.ID); err != nil {
+			return q, err
+		} else if id != 0 {
+			return q, &DuplicateQSOError{ID: id}
+		}
+	}
+	res, err := s.db.Exec(`UPDATE qsos SET call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,
+		name=?,notes=?,station_callsign=?,my_grid=?,updated_at=MAX(?, exported_at+1) WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
+		q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, ms(time.Now()), q.ID)
+	if err != nil {
+		return q, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return q, ErrNotFound
+	}
+	return s.GetQSO(q.ID)
+}
+
+// DeleteQSO removes a QSO.
+func (s *Store) DeleteQSO(id int64) error {
+	res, err := s.db.Exec(`DELETE FROM qsos WHERE id=?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ExportQSOs returns the finished QSOs that match f, oldest first (open ones are never exported). With mark they are
+// marked exported now, in the same transaction.
+func (s *Store) ExportQSOs(f qsolog.Filter, mark bool) ([]qsolog.QSO, error) {
+	f.Ended, f.Open = true, false
+	w, args := qsoWhere(f)
+	tx, err := s.db.Begin()
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	rows, err := tx.Query(`SELECT `+qsoCols+` FROM qsos`+w+` ORDER BY time_on, id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	out := []qsolog.QSO{}
+	for rows.Next() {
+		x, err := scanQSO(rows)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, x)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if mark && len(out) > 0 {
+		now := ms(time.Now())
+		for _, x := range out {
+			if _, err := tx.Exec(`UPDATE qsos SET exported_at=MAX(?, updated_at) WHERE id=?`, now, x.ID); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, tx.Commit()
+}
+
+// LastQSOGrid is the own grid square of the newest QSO that has one ("" for none).
+func (s *Store) LastQSOGrid() (string, error) {
+	var g string
+	err := s.db.QueryRow(`SELECT my_grid FROM qsos WHERE my_grid<>'' ORDER BY id DESC LIMIT 1`).Scan(&g)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return g, err
+}

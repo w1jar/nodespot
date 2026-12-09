@@ -10,6 +10,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/node/nodetest"
+	"github.com/w1jar/nodespot/internal/qsolog"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -96,4 +97,28 @@ func seedDemo(st *store.Store, now time.Time) {
 		}
 	}
 	seedDemoSchedules(st, now)
+	seedDemoQSOs(st, now)
+}
+
+// seedDemoQSOs adds a few made-up QSOs to an empty demo log.
+func seedDemoQSOs(st *store.Store, now time.Time) {
+	if _, n, _ := st.ListQSOs(qsolog.Filter{}, 1, 0); n > 0 {
+		return
+	}
+	now = now.UTC().Truncate(time.Second)
+	for i, q := range []qsolog.QSO{
+		{Call: "K1ABC", Mode: mode.BM, TG: "91", DMRID: "3100001", Name: "Pat", RSTSent: "59", RSTRcvd: "57", FreqMHz: 438.8},
+		{Call: "N0DEMO", Mode: mode.YSF, Link: "YSF-TEST", Name: "Sam", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
+		{Call: "N1CALL", Mode: mode.AllStar, Link: "1999", Notes: "Tuesday net", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
+		{Call: "N2CALL", Mode: mode.EchoLink, Link: "2001", Name: "Alex", RSTSent: "59", RSTRcvd: "58", FreqMHz: 438.8},
+		{Call: "N3CALL", Mode: mode.BM, TG: "3100", DMRID: "3100002", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
+	} {
+		q.TimeOn = now.Add(-time.Duration(5+i*7) * time.Hour)
+		off := q.TimeOn.Add(time.Duration(2+i) * time.Minute)
+		q.TimeOff = &off
+		q.StationCallsign, q.MyGrid = "N0CALL", "AA00aa"
+		if err := q.Normalize(); err == nil {
+			_, _ = st.AddQSO(q, true)
+		}
+	}
 }

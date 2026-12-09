@@ -292,6 +292,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/system", s.authed(s.handleSystem))
 	m.HandleFunc("GET /api/about", s.authed(s.handleAbout))
 	m.HandleFunc("GET /api/diagnostics", s.authed(s.handleDiagnostics))
+	s.qsoRoutes()
 	s.backupRoutes()
 	s.nowCallingRoutes()
 	s.systemRoutes()

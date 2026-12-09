@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { blankQso, elapsed, exportName, fmtUtc, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
+import type { Caller } from './nowcalling.ts';
+
+const base: Caller = { kind: 'bm', slots: true, active: false };
+const defs = { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: true };
+
+test('a DMR caller: call, TG, ID, name and the node frequency', () => {
+  const q = qsoFromCaller({ ...base, call: 'k1abc', name: 'Pat', dmrId: '3100001', target: '91', start: '2026-12-09T14:30:05.789Z' }, defs);
+  assert.deepEqual(q, { call: 'K1ABC', timeOn: '2026-12-09T14:30:05.000Z', mode: 'bm', rstSent: '59', rstRcvd: '59', name: 'Pat', tg: '91', dmrId: '3100001', freqMHz: 438.8, band: '70cm', myGrid: 'AA00aa', stationCallsign: 'N0CALL' });
+});
+test('a reflector mode puts the target in the link, not the TG', () => {
+  const q = qsoFromCaller({ ...base, kind: 'ysf', call: 'N0DEMO', target: 'YSF-TEST', start: '2026-12-09T10:00:00Z' }, null);
+  assert.equal(q.link, 'YSF-TEST'); assert.equal(q.tg, undefined); assert.equal(q.freqMHz, undefined);
+});
+test('AllStar: no call or name, the node number and its owner in the notes', () => {
+  const q = qsoFromCaller({ ...base, kind: 'allstar', call: 'TEST01', name: 'Pat Example', node: '1037', target: '1037', start: '2026-12-09T10:00:00Z' }, defs);
+  assert.equal(q.call, ''); assert.equal(q.name, undefined); assert.equal(q.notes, 'Node 1037 (TEST01)'); assert.equal(q.link, '1037');
+});
+test('no start time: now, to the second', () => {
+  const q = qsoFromCaller({ ...base, call: 'N0CALL' }, null, new Date('2026-12-09T08:00:01.900Z'));
+  assert.equal(q.timeOn, '2026-12-09T08:00:01.000Z');
+});
+test('blank QSO and toInput', () => {
+  assert.equal(blankQso(defs, '', new Date('2026-12-09T08:00:00Z')).myGrid, 'AA00aa');
+  const { id: _i, ...rest } = { id: 1, call: 'K1ABC', timeOn: 'x', mode: 'bm', createdAt: 'a', updatedAt: 'b', exportedAt: 'c' };
+  assert.deepEqual(toInput({ id: 1, ...rest } as never), { call: 'K1ABC', timeOn: 'x', mode: 'bm' });
+});
+test('UTC text, elapsed and where', () => {
+  assert.equal(fmtUtc('2026-12-09T14:30:05Z'), '2026-12-09 14:30:05');
+  assert.equal(fmtUtc('2026-12-09T14:30:05Z', false), '2026-12-09 14:30');
+  assert.equal(fmtUtc('nope'), '');
+  assert.equal(elapsed('2026-12-09T14:00:00Z', Date.parse('2026-12-09T14:01:05Z')), '01:05');
+  assert.equal(elapsed('2026-12-09T14:00:00Z', Date.parse('2026-12-09T15:02:03Z')), '1:02:03');
+  assert.equal(elapsed('2026-12-09T14:00:00Z', Date.parse('2026-12-09T13:00:00Z')), '00:00');
+  assert.equal(where({ tg: '91' }), 'TG 91'); assert.equal(where({ link: 'YSF-TEST' }), 'YSF-TEST'); assert.equal(where({}), '');
+});
+test('export presets (UTC) always ask for finished QSOs', () => {
+  const now = new Date('2026-12-09T23:59:00Z');
+  assert.deepEqual(presetQuery('since', now), { ended: true, since: true });
+  assert.deepEqual(presetQuery('today', now), { ended: true, from: '2026-12-09', to: '2026-12-09' });
+  assert.deepEqual(presetQuery('week', now), { ended: true, from: '2026-12-03', to: '2026-12-09' });
+  assert.deepEqual(presetQuery('month', now), { ended: true, from: '2026-11-10', to: '2026-12-09' });
+  assert.deepEqual(presetQuery('all', now), { ended: true });
+  assert.deepEqual(presetQuery('custom', now, '2026-12-01', ''), { ended: true, from: '2026-12-01' });
+  assert.equal(exportName(new Date('2026-12-09T14:30:05Z'), 'adif'), 'nodespot-qso-20261209-143005.adi');
+  assert.equal(exportName(new Date('2026-12-09T14:30:05Z'), 'csv'), 'nodespot-qso-20261209-143005.csv');
+});

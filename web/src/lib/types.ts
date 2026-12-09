@@ -718,3 +718,16 @@ export interface DialPlanInfo {
   analog?: boolean;
   modes: DialPlanRow[];
 }
+
+/** One QSO of the log (GET /api/qso). Times are UTC ISO strings; no timeOff: the QSO is in progress. */
+export interface Qso {
+  id: number; call: string; timeOn: string; timeOff?: string; mode: string; tg?: string; link?: string; dmrId?: string; freqMHz?: number; band?: string;
+  rstSent?: string; rstRcvd?: string; name?: string; notes?: string; stationCallsign?: string; myGrid?: string; createdAt: string; updatedAt: string; exportedAt?: string;
+}
+/** The body of POST and PUT /api/qso: a QSO without the bookkeeping, and force to save a duplicate on purpose. */
+export type QsoInput = Omit<Qso, 'id' | 'createdAt' | 'updatedAt' | 'exportedAt'> & { force?: boolean };
+export interface QsoPage { items: Qso[]; total: number; limit: number; offset: number }
+/** GET /api/qso/defaults. clockSynced is null when the node cannot tell. */
+export interface QsoDefaults { stationCallsign: string; gridSquare: string; frequencyMHz: number; band: string; clockSynced: boolean | null }
+/** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
+export interface QsoQuery { q?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; limit?: number; offset?: number }

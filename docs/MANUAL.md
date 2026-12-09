@@ -21,10 +21,11 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 6. [The modes](#the-modes)
 7. [Mode announcements](#mode-announcements)
 8. [Favorites and schedules](#favorites-and-schedules)
-9. [Backup and restore](#backup-and-restore)
-10. [Updates](#updates)
-11. [Troubleshooting FAQ](#troubleshooting-faq)
-12. [Getting help](#getting-help)
+9. [QSO log](#qso-log)
+10. [Backup and restore](#backup-and-restore)
+11. [Updates](#updates)
+12. [Troubleshooting FAQ](#troubleshooting-faq)
+13. [Getting help](#getting-help)
 
 ## What you need
 
@@ -740,6 +741,55 @@ The page lists your schedules and the next events. Times are the **node's** time
 The node has one radio and one mode, so two schedules cannot overlap; the dialog warns you if they do.
 
 ![Schedules](images/manual/schedules.png)
+
+## QSO log
+
+nodespot can keep a log of your contacts. It is meant for the odd QSO you want on record, not as a contest logger. All times in the log are **UTC**, and the pages say so.
+
+### Logging a QSO
+
+1. Press **Log QSO** on the Now Calling sheet (open it by pressing a caller), or the Log QSO button on a **Last heard** row. You need to be logged in.
+2. The QSO starts at once, with the time of that transmission (UTC, to the second) as its start. A small panel in the corner of the page shows the mode, the talkgroup or link and a running timer. It does not block the page; fold it up with its title bar.
+3. Fill in or correct the **call**, the **RST** sent and received (59 to begin with), the **name** and **notes** while you talk. Every change is saved as you type.
+4. Press **End** when the QSO is over: the end time is now. A QSO needs a call to be ended. **Discard** deletes the QSO after you confirm.
+
+A QSO in progress is kept on the node. It is still there after you reload the page, and other browsers that are logged in show it too. You may have several going at once; the panel lists each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
+
+What is prefilled:
+
+- **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call (the call it shows is the owner of the keyed node), so the call and name are empty and the node number and its owner are in the notes ("Node 1037 (N0CALL)"); type the call once you know it.
+- **Mode** and the **talkgroup** (BrandMeister, TGIF, DMR+ and Beacon) or the **link** (reflector, room or node), the caller's **DMR ID** and the **name** when it is known.
+- Your **frequency** and **band** (from the radio settings) and your **grid square** (from your previous QSO; type it into the first one, in **Edit**).
+
+### The QSO log page
+
+**QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a UTC date range. **Add** starts a QSO by hand (its start is the click time). **Edit** changes any field, including the times; **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button.
+
+If the node's clock is not synchronized (NTP), the page and the panel show a warning: the times of your QSOs come from that clock.
+
+### Export
+
+**Export** downloads the log as a file named `nodespot-qso-YYYYMMDD-HHMMSS.adi` (ADIF) or `.csv`. Pick a range (UTC):
+
+- **Since last export** (the default): the QSOs never exported, and the ones you edited after they were exported.
+- **Today**, **Last 7 days**, **Last 30 days**, **All**, or your own **From** and **To** dates.
+
+The dialog shows how many QSOs it will export before you press **Download**. QSOs still in progress are skipped; end them first. The QSOs you export are marked as exported.
+
+The ADIF file sets the mode like this:
+
+| nodespot mode | ADIF MODE | SUBMODE |
+|---|---|---|
+| BrandMeister, TGIF, DMR+, Beacon | DIGITALVOICE | DMR |
+| YSF | DIGITALVOICE | C4FM |
+| D-STAR | DIGITALVOICE | DSTAR |
+| M17 | DIGITALVOICE | M17 |
+| P25, NXDN | DIGITALVOICE | none; the mode name is in the comment |
+| AllStar, EchoLink | FM | none |
+
+Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and your notes are the comment. The talkgroup, link and DMR ID are in extra `APP_NODESPOT_` fields that other programs ignore.
+
+You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Import). There is no upload to LoTW.
 
 ## Backup and restore
 
