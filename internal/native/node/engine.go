@@ -94,6 +94,10 @@ type Options struct {
 	// TunePath is the file of remembered tunes (default: tune.json next to
 	// ConfigPath; "" with no ConfigPath keeps them in memory only).
 	TunePath string
+	// BMStaticsPath is the file of the remembered timeslots of the
+	// BrandMeister statics (default: bmstatics.json next to ConfigPath; ""
+	// with no ConfigPath keeps them in memory only).
+	BMStaticsPath string
 	// Build builds a mode (default mode.Build).
 	Build func(name string, env mode.Env, s mode.Settings) (mode.Mode, error)
 	// Log is where the node logs (default: discard).
@@ -147,6 +151,7 @@ type Engine struct {
 	modes        map[string]*instance
 	buildErr     map[string]string
 	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
+	bmm          bmMemState                 // the remembered timeslots of the BrandMeister statics (see bmstatics.go)
 	autoStat     AutosetStatus              // the last receive auto-set outcome
 	active       *instance                  // the selected mode; in Split the mode on TS2
 	active1      *instance                  // in Split the mode on TS1, else nil
@@ -238,6 +243,13 @@ func New(cfg *Config, o Options) (*Engine, error) {
 			o.Log.Warn("remembered tunes ignored", "err", err)
 		}
 		e.tunes = t
+	}
+	if p := o.bmStaticsPath(); p != "" {
+		m, err := loadBMMemory(p)
+		if err != nil {
+			o.Log.Warn("remembered BrandMeister static timeslots ignored", "err", err)
+		}
+		e.bmm.mem = m
 	}
 	e.sx.modeAGC, e.sx.radioAGC = audio.NewAGC(), audio.NewAGC()
 	e.sx.rxAcc = audio.NewRxAccum()

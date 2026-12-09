@@ -12,6 +12,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/radio"
 )
@@ -35,6 +36,11 @@ type keepOpts struct {
 	conn      string
 	timeslots string
 	split     bool
+	// handler replaces the fake BrandMeister; apiKey saves an API key;
+	// staticsPath is where the node keeps the remembered timeslots.
+	handler     http.Handler
+	apiKey      string
+	staticsPath string
 }
 
 func (r *keepRig) clock() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now }
@@ -59,7 +65,7 @@ func newKeepRig(t *testing.T, o keepOpts) *keepRig {
 func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	t.Helper()
 	r := &keepRig{now: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	var h http.Handler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasSuffix(req.URL.Path, "/profile") {
 			r.mu.Lock()
 			r.profiles++
@@ -73,7 +79,11 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 			return
 		}
 		_, _ = w.Write([]byte(`{"id":123456701,"callsign":"N0CALL","status":1}`))
-	}))
+	})
+	if o.handler != nil {
+		h = o.handler
+	}
+	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
 	cl := bmapi.New("test")
 	cl.BaseURL = srv.URL + "/v2/"
@@ -95,11 +105,14 @@ func newKeepRigWith(t *testing.T, o keepOpts, tick time.Duration) *keepRig {
 	if o.timeslots != "" {
 		vals["timeslots"] = o.timeslots
 	}
+	if o.apiKey != "" {
+		vals[dv.KeyBMAPIKey] = o.apiKey
+	}
 	cfg.Modes[mode.BM] = mode.Settings{Values: vals}
 	cfg.Modes[mode.AllStar] = mode.Settings{Values: map[string]string{"node": "1999"}}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
-		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: tick,
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: tick, BMStaticsPath: o.staticsPath,
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
 			f := modetest.New(n)
 			if n == mode.BM {

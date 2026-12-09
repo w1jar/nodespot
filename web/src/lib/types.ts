@@ -685,12 +685,14 @@ export interface NodeEvent {
 }
 
 /** One BrandMeister talkgroup subscription of the hotspot; slot 0 is a simplex device. */
-export interface BMSubscription { slot: number; talkgroup: number; kind: 'static' | 'dynamic' | 'timed' | 'autostatic'; expiresAt?: string }
+export interface BMSubscription { slot: number; talkgroup: number; kind: 'static' | 'dynamic' | 'timed' | 'autostatic'; expiresAt?: string;
+  /** A static on a slot BrandMeister does not deliver for the current login type (slot 1/2 while simplex, slot 0 while duplex). */ wrongSlot?: boolean }
 export interface BMInfo { id: number; callsign?: string; status?: string; master?: string; hardware?: string; firmware?: string }
 /** GET /api/bm: the BrandMeister card. The API key itself is never sent, only keySet. */
 export interface BMState {
   deviceId?: number; duplex: boolean; simplexSlot: number; info?: BMInfo; subscriptions: BMSubscription[];
   keySet: boolean; fetchedAt?: string; error?: string;
+  /** What the node last moved between the duplex and simplex slots when the login type changed. */ staticsNote?: string;
 }
 
 /** GET /api/tgif: the TGIF static talkgroups card. The token itself is never sent, only tokenSet. known: the list was read from TGIF since the last login. */

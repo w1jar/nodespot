@@ -491,6 +491,14 @@ test('needsModesRefresh: a change on TS1 or a slot swap refreshes in Split', () 
   assert.equal(needsModesRefresh(nj('ysf'), { ...nj('ysf'), split: true } as NodeJSON, true), true);
 });
 
+test('needsModesRefresh: a mode that only goes from connecting to ready refreshes (Split chip)', () => {
+  const sp = (state: string): NodeJSON => ({ started: '', active: 'bm', split: true, mode: { mode: 'bm', state },
+    slots: [{ slot: 1, active: 'bm', mode: { mode: 'bm', state } }, { slot: 2 }] }) as unknown as NodeJSON;
+  assert.equal(needsModesRefresh(sp('connecting'), sp('connecting'), true), false);
+  assert.equal(needsModesRefresh(sp('connecting'), sp('ready'), true), true);
+  assert.equal(needsModesRefresh(nj('bm', 'idle'), { ...nj('bm'), mode: { mode: 'bm', state: 'ready' } } as unknown as NodeJSON, true), true);
+});
+
 // A number input may hand a JS number to the draft; nothing may call string methods on it.
 import { asText } from './modes.ts';
 test('asText turns numbers, null and undefined into text', () => {

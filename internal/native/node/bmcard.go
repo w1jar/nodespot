@@ -54,6 +54,9 @@ type BMState struct {
 	FetchedAt time.Time `json:"fetchedAt,omitempty"`
 	// Error says why BrandMeister or the setup cannot be read.
 	Error string `json:"error,omitempty"`
+	// StaticsNote says what the node last moved between the duplex and the
+	// simplex slots when the login type changed (kept for a day).
+	StaticsNote string `json:"staticsNote,omitempty"`
 }
 
 // bmCache holds the last BrandMeister answer for one device.
@@ -152,13 +155,20 @@ func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
 			c.ttl = bmCacheErrTTL
 		}
 		if perr == nil {
+			if t.duplex {
+				e.bmMemLearn(t.id, c.subs)
+			}
 			e.bmTell(func(h bmHooks) { h.BMFacts(c.subs, c.at) })
 		}
 	}
 	st.Info, st.FetchedAt, st.Error = c.info, c.at, c.err
 	if c.subs != nil {
 		st.Subscriptions = append([]bmapi.Subscription{}, c.subs...)
+		for i, s := range st.Subscriptions {
+			st.Subscriptions[i].WrongSlot = s.Kind == bmapi.KindStatic && bmWrongSlot(t.duplex, s.Slot)
+		}
 	}
+	st.StaticsNote = e.bmStaticsNote()
 	return st
 }
 
@@ -224,6 +234,9 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 		return BMState{}, errors.New("add a BrandMeister API key first")
 	}
 	cl := e.bmClient()
+	if action == BMAddStatic || action == BMRemoveStatic {
+		e.bmm.syncMu.Lock() // not while a move is under way
+	}
 	switch action {
 	case BMAddStatic:
 		err = cl.AddStatic(ctx, t.key, t.id, slot, group)
@@ -233,6 +246,12 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 		err = cl.DropDynamicGroups(ctx, t.key, t.id, slot)
 	case BMDropCallRoute:
 		err = cl.DropCallRoute(ctx, t.key, t.id, slot)
+	}
+	if action == BMAddStatic || action == BMRemoveStatic {
+		if err == nil {
+			e.bmMemChange(t.id, t.duplex, action == BMAddStatic, slot, group)
+		}
+		e.bmm.syncMu.Unlock()
 	}
 	e.bm.invalidate()
 	if err != nil {

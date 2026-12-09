@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
+import { rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -55,6 +55,9 @@ describe('list words', () => {
   it('labels the lock', () => {
     assert.equal(lockLabel(true, 1, 91, false), 'Make TG 91 static on TS1');
     assert.equal(lockLabel(true, 2, 91, true), 'Remove static TG 91 from TS2');
+    assert.equal(lockLabel(true, 0, 91, true), 'Remove static TG 91 from the simplex slot');
+    assert.equal(rowSlotName(1), 'TS1');
+    assert.equal(rowSlotName(0), 'Simplex');
     assert.equal(lockLabel(false, 2, 91, false), 'Make TG 91 static');
     assert.equal(lockLabel(false, 2, 91, true), 'Remove static TG 91');
   });

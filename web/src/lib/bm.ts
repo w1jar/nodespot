@@ -24,6 +24,12 @@ export function parseGroup(text: unknown): { group: number; error: '' } | { grou
   return { group: n, error: '' };
 }
 
+/** The short note of a static on a slot BrandMeister does not deliver for the login type, or ''. */
+export function wrongSlotText(st: Pick<BMState, 'duplex'> | null | undefined, s: { wrongSlot?: boolean } | undefined): string {
+  if (!st || !s?.wrongSlot) return '';
+  return `BrandMeister doesn't send this while the hotspot is ${st.duplex ? 'duplex' : 'simplex'}.`;
+}
+
 // ---- The state of a row: BrandMeister's profile is the truth, the lock only mirrors it.
 
 /** The group talkgroup a row is linked to, or 0 when it is not one (a private call, an incoming link, a non-number). */
