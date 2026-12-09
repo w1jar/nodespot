@@ -32,8 +32,10 @@ Updated 2026-12-09.
 
 ## In progress for 1.4.8: QSO log follow-ups
 
-- Branch try/qso-lookup-localtime, commit 7b1289a (CHANGELOG `## [1.4.8]`). Waiting for the owner to test.
-- Name lookup when the Call field loses focus: `GET /api/qso/lookup` (radioid.net user list, then the hamdb.org cache only, no new hamdb requests); fills Name and Grid only when empty; ignores the own call. A call not yet in the hamdb cache gets no name on the first blur.
+- Branch try/qso-lookup-localtime, commits 7b1289a and 52a3254 (CHANGELOG `## [1.4.8]`). Waiting for the owner to test.
+- Name lookup when the Call field loses focus: `GET /api/qso/lookup` (radioid.net user list, then hamdb.org: cache, else a live request with a 4 s timeout via `hamdb.LookupLive`, which skips the daily cap). Full names, like Now Calling. Fills Name and Grid only when empty; ignores the own call. Still needs the "Look up callsigns on hamdb.org" switch on (off by default); asked the owner whether QSO lookups should work with it off.
+- hamdb.org daily cap raised from 100 to 500 (caller lookups); QSO lookups don't count against it as a limit.
+- The Add QSO dialog has no DMR ID field (Edit keeps it).
 - Fix: Add on the QSO log page failed with `Unknown mode ""`. Add now opens an "Add QSO" dialog with a mode selector and logs a finished QSO (it no longer starts a QSO in progress; check the owner is OK with that).
 - The QSO log page shows local times by default with a Local/UTC switch (localStorage `nodespot-qso-tz`); the date filter and the Add/Edit times follow it. Storage, API and export stay UTC.
 - Docs out of date: screenshots qso-log.png, qso-window.png, qso-export.png, no Add dialog shot, manual PDF.
