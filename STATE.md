@@ -22,6 +22,8 @@ Updated 2026-12-09.
 
 ## Split timeslots (shipped in 1.3.0): open questions
 
+- Bug seen 2026-12-09: in Split the BrandMeister chip stayed "Connecting…" after "bm: logged in" until a page reload (then "Active"). The per-mode status change in Split does not reach the page live (SSE). Not fixed yet.
+
 - `bmapi.SimplexSlot = 0` confirmed by the owner on a live simplex hotspot (2026-12-09); drop the "TO BE VERIFIED" comment in internal/bmapi/bmapi.go in the next commit.
 - Unknown whether BM still delivers a TS1 static set in Duplex to a node in Split. If not, consider a warning on the Talkgroups list; don't move statics automatically without asking.
 
