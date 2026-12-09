@@ -5,7 +5,7 @@
   import type { HamDBStatus } from '../lib/types';
   import Toggle from './Toggle.svelte';
 
-  // One row next to the radioid.net user list: the switch, a summary and the hint. Off by default.
+  // One row next to the radioid.net user list: the switch, a summary and the hint. On by default.
   let st = $state<HamDBStatus | null>(null), err = $state(''), busy = $state(false);
   const summary = $derived(!st ? '' : !st.enabled ? 'Off' : `${st.cached.toLocaleString()} cached · ${st.today} of ${st.dailyMax} requests today${st.pausedUntil ? ' · paused' : ''}`);
   const HINT = 'For YSF, P25, NXDN and M17 callers the radioid.net list does not know, asks hamdb.org for the name and place. This sends the callsigns it hears to hamdb.org (one at a time, at most 500 a day, answers kept on this node for 30 days; a call you look up yourself in the QSO log is not counted against that limit).';
