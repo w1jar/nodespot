@@ -14,7 +14,7 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.7 (2026-12-09). Next release: 1.4.8, merged to main at f6ff39b (PR #40: QSO call lookup with live hamdb.org, local/UTC switch, Add QSO dialog, hamdb on by default and 500/day, Reboot needed fix; screenshots and PDF done). Ready for the owner to tag.
+- Latest release: v1.4.7 (2026-12-09). Next release: 1.4.8, merged to main at f6ff39b (PR #40: QSO call lookup with live hamdb.org, local/UTC switch, Add QSO dialog, hamdb on by default and 500/day, Reboot needed fix; screenshots and PDF done). Not tagged yet: the owner wants ADIF import and the backup wording in 1.4.8 first.
 
 ## Debugging a frozen node
 
@@ -29,6 +29,10 @@ Updated 2026-12-09.
 
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
+
+## In progress for 1.4.8: QSO ADIF import
+
+- Branch try/qso-import (from main f6ff39b). Agent building: ADIF import on the QSO log page (`POST /api/qso/import`, duplicates skipped by call + start minute + band + mode, imported QSOs marked exported), lossless round trip with our export, and backup texts that mention the QSO log (a full restore replaces the whole log).
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
