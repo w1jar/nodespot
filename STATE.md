@@ -34,3 +34,10 @@ Updated 2026-12-09.
 - Design doc docs/SECURE_ACCESS.md, commit 8fa9a0c on branch claude/gifted-bohr-qal8b4 (not merged). Order: Listen over HTTP → HTTPS in the server (self-signed or own cert) → nodespot.link → PTT.
 - Owner decisions: no root-certificate install for users; owner owns nodespot.link. Cloudflare free for the zone, Worker + D1 for the service; node names in the delegated subzone n.nodespot.link, served by our own stateless DNS (IP in the name, e.g. 192-168-1-50.a1b2c3.n.nodespot.link, private ranges only, IPv4 only). ns1 on Oracle Always Free, ns2 on Google Cloud e2-micro (owner has both accounts).
 - Public Suffix List: do NOT apply. Its rules reject entries made to get around Let's Encrypt rate limits and projects with fewer than 2000 users. For more than 50 new certificates a week, use Let's Encrypt's rate limit override form (takes a few weeks). docs/SECURE_ACCESS.md still says to apply for the PSL: fix it in the next doc commit.
+
+## In progress: Listen in the browser (try/listen)
+
+- Branch try/listen at df523ee (from main e3a4322), CI started: https://github.com/w1jar/nodespot/actions/runs/48396561142. Untested on hardware and by ear. CHANGELOG entry under [1.4.10].
+- Control sits in the tile's talker row (headphones icon when idle, real level bars when listening), one slot at a time, volume popover. Node audio.sock next to control.sock; server POST /api/audio/ticket + WS /api/audio/listen.
+- Known gap: a DMR network on a duplex hat (BrandMeister, TGIF) is passed as AMBE and not decoded on the node, so it is not heard. Analog/simplex audio is slot 0 (heard on every tile).
+- Before release: MANUAL.md + PDF, screenshot of the tile control.
