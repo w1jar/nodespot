@@ -131,7 +131,7 @@ export class Player {
     }
     const k = Math.max(1, Math.round(0.02 * this.rate));
     for (let i = 0; i < n; i += k) this.played.push(level(out.subarray(i, Math.min(n, i + k))));
-    if (this.played.length > BARS * BAR_FRAMES) this.played.splice(0, this.played.length - BARS * BAR_FRAMES);
+    if (this.played.length > PLAYED_KEEP) this.played.splice(0, this.played.length - PLAYED_KEEP);
     if (!ok) {
       this.started = false;
       if (over) this.ring.discard(this.ring.length - this.target);
@@ -139,7 +139,9 @@ export class Player {
   }
 }
 
-/** Level of a frame for the bars, 0..1: its RMS in dBFS, -50 dB and below 0, -10 dB and above 1, so speech fills the meter. */
+export const PLAYED_KEEP = 15;
+
+/** Level of a frame for the meter, 0..1: its RMS in dBFS, -50 dB and below 0, -10 dB and above 1, so speech fills the meter. */
 export function level(pcm: Float32Array): number {
   let s = 0;
   for (let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
@@ -153,20 +155,9 @@ export function decay(cur: number, target: number, dtMs: number, releaseMs = 150
   return Math.max(target, cur * Math.exp(-dtMs / (releaseMs / 2)));
 }
 
-export const BARS = 5;
-/** Frames (20 ms) behind each bar: the bars show the last 300 ms as five time slices. */
-export const BAR_FRAMES = 3;
-
-/** One target per bar from the frame levels so far (newest last): the loudest frame of its slice, the newest slice on the right. */
-export function barTargets(hist: number[], bars = BARS, per = BAR_FRAMES): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < bars; i++) {
-    const end = hist.length - (bars - 1 - i) * per;
-    let m = 0;
-    for (let k = Math.max(0, end - per); k < end; k++) m = Math.max(m, hist[k]);
-    out.push(m);
-  }
-  return out;
+/** The level the meter aims at: the loudest of the last two 20 ms slices that were played out (0 when nothing plays). */
+export function meterTarget(played: number[]): number {
+  return Math.max(0, ...played.slice(-2));
 }
 
 /** The next level of a meter: it rises at once and falls slowly. */

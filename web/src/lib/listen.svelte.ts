@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules) and the
 // nothing is remembered.
 import { api } from './api';
-import { backoff, BARS, barTargets, decay, FRAME, listenURL, meterStep, parseFrame, Player, RATE, wanted } from './listen';
+import { backoff, decay, FRAME, listenURL, meterTarget, parseFrame, Player, RATE, wanted } from './listen';
 import { toastError } from './toast.svelte';
 
 export const listen = $state({
@@ -12,8 +12,8 @@ export const listen = $state({
   slot: -1,
   /** 'connecting' until the first audio path is up (and again while reconnecting), then 'on'. */
   status: 'off' as 'off' | 'connecting' | 'on',
-  /** The bars: the level of the last 300 ms of what plays, 0..1 each, in five time slices (the newest on the right). */
-  bars: Array<number>(BARS).fill(0),
+  /** The level of what is being played out, 0..1, for the meter (falls with a ~150 ms release). */
+  level: 0,
 });
 
 let ctx: AudioContext | null = null;
@@ -67,9 +67,8 @@ async function start(slot: number): Promise<void> {
   const tick = () => {
     const now = performance.now(), dt = now - lastTick;
     lastTick = now;
-    // The bars follow what the player plays out (silence once the buffer is dry), and fall with the time elapsed.
-    const t = barTargets(player?.played ?? []);
-    listen.bars = listen.bars.map((b, i) => decay(b, t[i], dt));
+    // The meter follows what the player plays out (silence once the buffer is dry), and fall with the time elapsed.
+    listen.level = decay(listen.level, meterTarget(player?.played ?? []), dt);
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -148,5 +147,5 @@ export function stopListen(): void {
   tries = 0;
   listen.slot = -1;
   listen.status = 'off';
-  listen.bars = Array<number>(BARS).fill(0);
+  listen.level = 0;
 }

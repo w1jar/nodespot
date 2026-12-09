@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, barTargets, decay, level, listenURL, meterStep, parseFrame, Player, Resampler, Ring, wanted } from './listen.ts';
+import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, Player, Resampler, Ring, wanted } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -89,8 +89,8 @@ test('level and meter', () => {
   assert.equal(level(new Float32Array(160).fill(0.5)), 1);
   assert.ok(Math.abs(level(new Float32Array(160).fill(0.0316228)) - 0.5) < 0.01); // -30 dBFS
   assert.equal(level(new Float32Array(160).fill(0.001)), 0);
-  assert.deepEqual(barTargets([0.1, 0.9, 0.2, 0.3, 0.4, 0.5], 2, 3), [0.9, 0.5]);
-  assert.deepEqual(barTargets([0.7], 2, 3), [0, 0.7]);
+  assert.equal(meterTarget([0.1, 0.9, 0.2, 0.3]), 0.3);
+  assert.equal(meterTarget([]), 0);
   assert.equal(meterStep(0.2, 0.6), 0.6);
   assert.ok(meterStep(0.6, 0) < 0.6);
 });
@@ -100,7 +100,7 @@ test('backoff', () => {
 });
 
 
-test('bars fall by the time elapsed', () => {
+test('meter falls by the time elapsed', () => {
   assert.equal(decay(0.2, 0.6, 16), 0.6); // rises at once
   let b = 1;
   for (let t = 0; t < 300; t += 16) b = decay(b, 0, 16);
@@ -109,11 +109,11 @@ test('bars fall by the time elapsed', () => {
   assert.equal(decay(0.5, 0.5, 100), 0.5);
 });
 
-test('the bars follow what the player plays, and go quiet when it runs dry', () => {
+test('the meter follows what the player plays, and go quiet when it runs dry', () => {
   const p = new Player(8000), block = new Float32Array(160 * 4);
   p.push(new Float32Array(2400).fill(0.3));
   p.pull(block);
   assert.ok(Math.max(...p.played) > 0.5);
   for (let i = 0; i < 20; i++) p.pull(block); // the buffer runs dry
-  assert.deepEqual(barTargets(p.played), [0, 0, 0, 0, 0]);
+  assert.equal(meterTarget(p.played), 0);
 });
