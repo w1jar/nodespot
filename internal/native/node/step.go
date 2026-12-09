@@ -424,7 +424,11 @@ func (e *Engine) Step(now time.Time) {
 	if content {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
-	if content && e.listen.Active() {
+	// Only audio the node really sends is published: a network call that
+	// reaches the radio as coded frames (a hat) has a talker but no audio here,
+	// and its silence would interleave with the hat meter's decoded frames
+	// (listenpace.go), which share tag 0 on the one tile.
+	if (wantNet && haveNet || idPlaying || toneOn || annOn || tpOn) && e.listen.Active() {
 		s.lout, s.lhave = out, true // mixed with the radio's audio and published at the end of the tick (listenFlush)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))

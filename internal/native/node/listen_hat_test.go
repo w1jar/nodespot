@@ -429,3 +429,27 @@ func TestHatListenTagFollowsTheTiles(t *testing.T) {
 		t.Fatalf("%d frames, last %+v, want slot 2", len(got), got[len(got)-1])
 	}
 }
+
+// A network call on a hat reaches the radio as coded frames, so the active
+// mode has a talker but no audio. Step must not publish a silent frame per
+// tick for it: those frames share tag 0 with the hat's decoded audio (the one
+// tile) and would interleave with it, doubling the stream and garbling it.
+func TestHatNetCallPublishesNoStepSilence(t *testing.T) {
+	e, _, fakes := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
+	if err := e.Select(context.Background(), mode.YSF, &mode.Target{ID: "12345"}); err != nil {
+		t.Fatal(err)
+	}
+	l, ok := e.Listen().Add()
+	if !ok {
+		t.Fatal("no listener")
+	}
+	defer l.Close()
+	fakes[mode.YSF].KeyTalker(mode.Talker{Callsign: "N0CALL"})
+	now := time.Now()
+	for i := 0; i < 50; i++ {
+		e.Step(now.Add(time.Duration(i) * audio.FrameDuration))
+	}
+	if n := len(l.C); n != 0 {
+		t.Fatalf("%d frames published by Step for a call carried as coded frames, want 0", n)
+	}
+}
