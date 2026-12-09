@@ -20,8 +20,7 @@ Updated 2026-12-09.
 
 - Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
 
-## Split timeslots (shipped in 1.3.0): open questions
-
+## BrandMeister statics and Split (1.4.9)
 
 - Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. Pushed on try/bm-statics at e4828b8 (1.4.9): statics follow the login type automatically, Split stale chip fix, SimplexSlot comment. Waiting for the owner to test on the node. Unverified: a duplex login ignoring slot-0 statics; BM refusing AddStatic for a TG already on another slot.
 
