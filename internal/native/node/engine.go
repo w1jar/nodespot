@@ -171,6 +171,7 @@ type Engine struct {
 	bridgeRF1    atomic.Pointer[rf.Bridge]  // in Split, the bridge on TS1 (bridgeRF is TS2's)
 	air          *airView                   // when the network calls are on the air (air.go)
 	airRF        bool                       // the RF endpoint reports its air
+	listenSlots  atomic.Bool                // the dashboard shows a tile per timeslot (Split, or a DMR network on both slots of a duplex hat): Listen frames carry their slot (listenTagOf)
 	airLinked    atomic.Bool                // airRF, and the active mode is linked to the endpoint
 	running      atomic.Bool                // Run steps the audio (the sound-chip radio's PTT is live)
 	hatOut       *hatOutTune                // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl

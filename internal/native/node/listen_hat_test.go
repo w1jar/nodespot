@@ -77,6 +77,7 @@ func frameDb(f *audio.Frame) float64 {
 func TestHatListenPublishesSlotTagged(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	r.slotRF.slots = []int{1, 2}
+	e.listenSlots.Store(true) // a DMR network on both slots: a tile per slot
 	l, ok := e.Listen().Add()
 	if !ok {
 		t.Fatal("no listener")
@@ -384,5 +385,47 @@ func TestHatListenLogsTimeouts(t *testing.T) {
 		if got[i].PCM != (audio.Frame{}) {
 			t.Fatalf("frame %d of a failed decode is not silence", i)
 		}
+	}
+}
+
+// On a two-slot radio, a call of a mode with one timeslot (YSF over the
+// hat's DMR repack) is published as 0, the one tile's slot; a DMR call of
+// the per-slot tiles keeps its slot. The condition is the dashboard's: Split,
+// or a DMR network on both slots of a duplex hat.
+func TestHatListenTagFollowsTheTiles(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.slotRF.slots = []int{1, 2}
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	for _, c := range []struct {
+		name string
+		want int
+	}{{mode.YSF, 0}, {mode.NXDN, 0}, {mode.P25, 0}, {mode.M17, 0}, {mode.AllStar, 0}, {mode.EchoTest, 0}, {mode.TGIF, 2}} {
+		e2, _, _ := slotEngine(t, []int{1, 2}, &MMDVMConfig{}, nil)
+		if err := e2.Select(context.Background(), c.name, &mode.Target{ID: "12345"}); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if got := e2.listenTagOf(2); got != c.want {
+			t.Errorf("%s: tag %d, want %d", c.name, got, c.want)
+		}
+	}
+	// The published frames: a YSF call is tagged 0 on the two-slot radio.
+	wait := collectListen(l)
+	r.netCall(1, 2345678, 999, 20, 5)
+	got := wait(20)
+	if len(got) != 20 {
+		t.Fatalf("%d frames, want 20", len(got))
+	}
+	for _, f := range got {
+		if f.Slot != 0 {
+			t.Fatalf("slot %d, want 0 (single-timeslot mode)", f.Slot)
+		}
+	}
+	// A DMR call on the per-slot tiles keeps its slot.
+	e.listenSlots.Store(true)
+	r.netCall(2, 2345678, 999, 20, 5)
+	got = wait(40)
+	if len(got) != 40 || got[39].Slot != 2 {
+		t.Fatalf("%d frames, last %+v, want slot 2", len(got), got[len(got)-1])
 	}
 }

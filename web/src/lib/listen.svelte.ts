@@ -75,9 +75,14 @@ async function start(slot: number): Promise<void> {
   };
   raf = requestAnimationFrame(tick);
   stats = new ListenStats();
-  statsTimer = setInterval(() => {
-    if (player && ctx) console.info(stats.line(ctx.sampleRate, STATS_EVERY_MS / 1000, player.takeCounts(), player.buffered));
-  }, STATS_EVERY_MS);
+  // The stats line is for debugging: off unless localStorage.listenDebug is set (read once, when Listen starts).
+  let debug = false;
+  try { debug = !!localStorage.getItem('listenDebug'); } catch { /* storage blocked: stay quiet */ }
+  if (debug) {
+    statsTimer = setInterval(() => {
+      if (player && ctx) console.info(stats.line(ctx.sampleRate, STATS_EVERY_MS / 1000, player.takeCounts(), player.buffered));
+    }, STATS_EVERY_MS);
+  }
   if (isMock) { startMock(); return; }
   void connect(my);
 }

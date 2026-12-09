@@ -196,6 +196,7 @@ func (e *Engine) syncSplit() {
 		e.bridgeRF1.Store(nil)
 		e.rfSplit = true
 	}
+	e.listenSlots.Store(true) // a tile per slot, each with its own mode
 	e.mu.Lock()
 	hosts := map[int]*instance{1: e.active1, 2: e.active}
 	e.mu.Unlock()

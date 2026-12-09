@@ -26,9 +26,9 @@ export function parseFrame(buf: ArrayBuffer): Frame | null {
   return { slot: v.getUint8(1), pcm };
 }
 
-/** Whether a frame is for the tile listening on slot `want`. The node tags frames with the slot on a two-slot radio (tiles 1 and 2) and with 0 on a single-slot one (its one tile is 0), so a tile plays only the frames whose tag equals its slot. */
+/** Whether a frame is for the tile listening on slot `want`. The node tags a frame with its timeslot (1 or 2) only for a call on a per-timeslot tile and with 0 otherwise (a mode with one timeslot, a radio with one slot). The tile of slot 0 is the only tile, so it plays whatever arrives; per-slot tiles (1 and 2) play only their own slot's frames. */
 export function wanted(frameSlot: number, want: number): boolean {
-  return frameSlot === want;
+  return want === 0 || frameSlot === want;
 }
 
 /** Streaming linear resampler from 8 kHz to `rate`: it keeps the fractional position and the last input sample across chunks, so any split of the stream gives the same output (frames join without a step). */

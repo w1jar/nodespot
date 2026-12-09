@@ -29,14 +29,10 @@ type listenStats struct {
 	logAt    time.Time
 }
 
-// listenTag is the slot tag of the listeners' frames: the slot on a hat with
-// two, else 0.
-func (m *hatMeter) listenTag(slot int) int {
-	if m.e.o.RF != nil && len(m.e.o.RF.Slots()) == 2 {
-		return slot
-	}
-	return 0
-}
+// listenTag is the slot tag of the listeners' frames (see Engine.listenTagOf):
+// the slot only for a call on a per-timeslot tile, else 0. The listen AGC and
+// the follow state stay keyed by the real slot.
+func (m *hatMeter) listenTag(slot int) int { return m.e.listenTagOf(slot) }
 
 // listenMiss notes a frame of c that did not decode, while someone listens.
 func (m *hatMeter) listenMiss(c *hatCall, now time.Time) {
