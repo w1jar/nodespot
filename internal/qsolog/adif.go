@@ -188,6 +188,7 @@ func Record(q QSO) string {
 	if m.Internet {
 		add("PROP_MODE", "INTERNET")
 	}
+	add("APP_NODESPOT_MODE", BaseMode(q.Mode)) // the exact node mode, which MODE and SUBMODE cannot tell (bm, tgif, dmr, beacon are all DMR); the import reads it back
 	add("APP_NODESPOT_TG", oneLine(q.TG))
 	add("APP_NODESPOT_LINK", oneLine(q.Link))
 	add("APP_NODESPOT_DMRID", oneLine(q.DMRID))

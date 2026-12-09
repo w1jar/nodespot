@@ -168,6 +168,20 @@ try {
   await save(page.locator('dialog[open]').last(), 'qso-export');
   await page.keyboard.press('Escape');
   await sleep(300);
+  // Import dialog: a made-up ADIF file with two QSOs and one record without a call; the result is shown.
+  const adi = '<ADIF_VER:5>3.1.5 <PROGRAMID:4>demo <EOH>\n'
+    + '<CALL:5>N4NEW <QSO_DATE:8>20261201 <TIME_ON:6>180000 <MODE:12>DIGITALVOICE <SUBMODE:3>DMR <BAND:4>70cm <EOR>\n'
+    + '<CALL:6>N5TEST <QSO_DATE:8>20261202 <TIME_ON:6>190500 <MODE:2>FM <BAND:4>70cm <EOR>\n'
+    + '<QSO_DATE:8>20261203 <TIME_ON:6>200000 <MODE:2>FM <EOR>\n';
+  await page.click('main button:has-text("Import")');
+  await page.waitForSelector('dialog[open] #qimpf');
+  await page.setInputFiles('dialog[open] #qimpf', { name: 'my-log.adi', mimeType: 'text/plain', buffer: Buffer.from(adi) });
+  await page.click('dialog[open] button:has-text("Import")');
+  await page.waitForSelector('[data-testid=qso-import-result]');
+  await sleep(500);
+  await save(page.locator('dialog[open]').last(), 'qso-import');
+  await page.click('dialog[open] button:has-text("Close")');
+  await sleep(300);
   await go(page, main.url, '/');
   await page.locator('[data-testid=heard-log]').first().click();
   await page.waitForSelector('dialog[data-testid=qso-window]', { timeout: 15000 });

@@ -198,7 +198,7 @@ func openAdminStore(dir string) (*store.Store, func(), error) {
 	} else {
 		f.Close()
 	}
-	st, err := store.Open(dbPath)
+	st, err := store.OpenMain(dbPath)
 	if err != nil {
 		return nil, nil, fmt.Errorf("database: %w", err)
 	}

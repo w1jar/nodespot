@@ -84,7 +84,7 @@ func qsoWhere(f qsolog.Filter) (string, []any) {
 func (s *Store) ListQSOs(f qsolog.Filter, limit, offset int) ([]qsolog.QSO, int, error) {
 	w, args := qsoWhere(f)
 	var total int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM qsos`+w, args...).Scan(&total); err != nil {
+	if err := s.qdb.QueryRow(`SELECT COUNT(*) FROM qsos`+w, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	q := `SELECT ` + qsoCols + ` FROM qsos` + w + ` ORDER BY time_on DESC, id DESC`
@@ -92,7 +92,7 @@ func (s *Store) ListQSOs(f qsolog.Filter, limit, offset int) ([]qsolog.QSO, int,
 		q += ` LIMIT ? OFFSET ?`
 		args = append(args, limit, offset)
 	}
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.qdb.Query(q, args...)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -110,7 +110,7 @@ func (s *Store) ListQSOs(f qsolog.Filter, limit, offset int) ([]qsolog.QSO, int,
 
 // GetQSO returns one QSO.
 func (s *Store) GetQSO(id int64) (qsolog.QSO, error) {
-	x, err := scanQSO(s.db.QueryRow(`SELECT `+qsoCols+` FROM qsos WHERE id=?`, id))
+	x, err := scanQSO(s.qdb.QueryRow(`SELECT `+qsoCols+` FROM qsos WHERE id=?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return x, ErrNotFound
 	}
@@ -123,7 +123,7 @@ func (s *Store) dupQSO(q qsolog.QSO, except int64) (int64, error) {
 		return 0, nil
 	}
 	var id int64
-	err := s.db.QueryRow(`SELECT id FROM qsos WHERE call=? AND time_on=? AND id<>? ORDER BY id LIMIT 1`, q.Call, ts(q.TimeOn), except).Scan(&id)
+	err := s.qdb.QueryRow(`SELECT id FROM qsos WHERE call=? AND time_on=? AND id<>? ORDER BY id LIMIT 1`, q.Call, ts(q.TimeOn), except).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, nil
 	}
@@ -147,7 +147,7 @@ func (s *Store) AddQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 		}
 	}
 	now := ms(time.Now())
-	res, err := s.db.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,grid)
+	res, err := s.qdb.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,grid)
 		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
 		q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, now, now, q.Grid)
 	if err != nil {
@@ -166,7 +166,7 @@ func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 			return q, &DuplicateQSOError{ID: id}
 		}
 	}
-	res, err := s.db.Exec(`UPDATE qsos SET call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,
+	res, err := s.qdb.Exec(`UPDATE qsos SET call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,
 		name=?,notes=?,station_callsign=?,my_grid=?,grid=?,updated_at=MAX(?, exported_at+1) WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
 		q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, q.Grid, ms(time.Now()), q.ID)
 	if err != nil {
@@ -180,7 +180,7 @@ func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 
 // DeleteQSO removes a QSO.
 func (s *Store) DeleteQSO(id int64) error {
-	res, err := s.db.Exec(`DELETE FROM qsos WHERE id=?`, id)
+	res, err := s.qdb.Exec(`DELETE FROM qsos WHERE id=?`, id)
 	if err != nil {
 		return err
 	}
@@ -195,7 +195,7 @@ func (s *Store) DeleteQSO(id int64) error {
 func (s *Store) ExportQSOs(f qsolog.Filter, mark bool) ([]qsolog.QSO, error) {
 	f.Ended, f.Open = true, false
 	w, args := qsoWhere(f)
-	tx, err := s.db.Begin()
+	tx, err := s.qdb.Begin()
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (s *Store) ExportQSOs(f qsolog.Filter, mark bool) ([]qsolog.QSO, error) {
 // LastQSOGrid is the own grid square of the newest QSO that has one ("" for none).
 func (s *Store) LastQSOGrid() (string, error) {
 	var g string
-	err := s.db.QueryRow(`SELECT my_grid FROM qsos WHERE my_grid<>'' ORDER BY id DESC LIMIT 1`).Scan(&g)
+	err := s.qdb.QueryRow(`SELECT my_grid FROM qsos WHERE my_grid<>'' ORDER BY id DESC LIMIT 1`).Scan(&g)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
@@ -240,7 +240,7 @@ func (s *Store) LastQSOGrid() (string, error) {
 
 // LastQSOBand is the band and frequency (0 when none) of the newest QSO that has a band ("" for none).
 func (s *Store) LastQSOBand() (band string, freqMHz float64, err error) {
-	err = s.db.QueryRow(`SELECT band,freq_mhz FROM qsos WHERE band<>'' ORDER BY id DESC LIMIT 1`).Scan(&band, &freqMHz)
+	err = s.qdb.QueryRow(`SELECT band,freq_mhz FROM qsos WHERE band<>'' ORDER BY id DESC LIMIT 1`).Scan(&band, &freqMHz)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", 0, nil
 	}
@@ -249,7 +249,7 @@ func (s *Store) LastQSOBand() (band string, freqMHz float64, err error) {
 
 // SetQSOGridIfEmpty stores grid on QSO id when it still has call and no grid; it reports whether it did.
 func (s *Store) SetQSOGridIfEmpty(id int64, call, grid string) (bool, error) {
-	res, err := s.db.Exec(`UPDATE qsos SET grid=?,updated_at=MAX(?, exported_at+1) WHERE id=? AND call=? AND grid=''`, grid, ms(time.Now()), id, call)
+	res, err := s.qdb.Exec(`UPDATE qsos SET grid=?,updated_at=MAX(?, exported_at+1) WHERE id=? AND call=? AND grid=''`, grid, ms(time.Now()), id, call)
 	if err != nil {
 		return false, err
 	}

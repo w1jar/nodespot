@@ -9,6 +9,7 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 | Part | Source | Archive path | Notes |
 |---|---|---|---|
 | nodespot database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. The account (password hash), favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
+| QSO log | `/var/lib/nodespot/qso.db` | `nodespot/qso.db` | Always (manifest `parts.qso`). Every QSO, including one in progress. Snapshot with `VACUUM INTO`. Backups made before nodespot 1.4.8 have no such file; their QSOs are inside `nodespot/nodespot.db`. |
 | nodespot config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
 | Node config | `/etc/nodespot/node.json` | `node/node.json` | When present. Station (callsign, radio, IDs, active mode) and the settings of every mode. The remembered targets (`tune.json`) are not part of the backup. Mode passwords are left out unless the person creating the backup asks for them (`parts.secrets`). The MMDVM modem settings (`station.radio.mmdvm`) are included; a restore always sets their `txHold`, so the hat only listens until you press Save in Settings > Radio. |
 | SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present. The SA818 keeps its channel in its own memory, which cannot be read back; this file is the only copy. |
@@ -20,7 +21,7 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 
 `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz`, with `manifest.json` first.
 
-`manifest.json`: `format` (2), `created`, `createdBy`, `nodespotVersion`, `hostname`, `timezone`, `arch`, `osId`, `osCodename`, `osName` (from `/etc/os-release`), `callsign`, `channel`, `parts` (`node`, `sa818`, `secrets`), `skipped`, and one entry per file: path, type, size, sha256, owner and group name, mode.
+`manifest.json`: `format` (2), `created`, `createdBy`, `nodespotVersion`, `hostname`, `timezone`, `arch`, `osId`, `osCodename`, `osName` (from `/etc/os-release`), `callsign`, `channel`, `parts` (`node`, `sa818`, `secrets`, `qso`), `skipped`, and one entry per file: path, type, size, sha256, owner and group name, mode.
 
 - Format 1 (aslcp 2.x, an Asterisk node) is refused with a message that says to set the node up again.
 - A format newer than 2 is refused ("update nodespot first").
@@ -59,7 +60,7 @@ The password is never stored, logged, audited or put into the archive; the audit
 Settings, Maintenance, Backup and restore. The request body is `{"secrets": true|false, "encrypt": true|false, "password": "..."}` (`password` only with `encrypt`); audited as `backup.create` with `secrets`, `size` and `encrypted`.
 
 1. The server asks the helper (`backup-create`). The helper reads `node.json` (removing the mode passwords unless `secrets` is set) and `sa818.json` and streams a JSON header plus a tar of those parts over its socket.
-2. The server adds `nodespot.db` (`VACUUM INTO` a temp file in its private data directory) and `nodespot.conf`, writes `manifest.json` first, gzips and streams it to the HTTP response. Size limit 256 MiB.
+2. The server adds `nodespot.db` and `qso.db` (each `VACUUM INTO` a temp file in its private data directory) and `nodespot.conf`, writes `manifest.json` first, gzips and streams it to the HTTP response. Size limit 256 MiB.
 
 ## Restoring
 
@@ -78,8 +79,23 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
    2. **Restore SA818 settings** (0600, owned by `nodespot-node`).
    3. **Restore nodespot.conf**, keeping this node's `listen` port.
    4. **Restart the node** (`systemctl restart nodespot-node`).
-   5. The server stages `nodespot.db.restore` and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward.
+   5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward, then merges the QSO log (below).
 4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old nodespot account. Set up again the modes listed in `missingSecrets`.
+
+### The QSO log is merged, never replaced
+
+The QSO log is its own database, `qso.db`, and a restore does not swap it. After the restart the QSOs of the backup are **merged** into the node's own log:
+
+- QSOs already on the node are kept, including the ones logged since the backup was made.
+- A QSO of the backup that is the same contact as one in the log is skipped. The rule is the one of the ADIF import: same call (ignoring case), start in the same minute, same mode family (all DMR networks are one family; AllStar, EchoLink and FM are one) and, when both have a band, the same band.
+- The other QSOs are added with their times, including when they were exported. A QSO that you **deleted after making the backup comes back**; delete it again if you do not want it.
+- Only one QSO can be in progress. A QSO that was in progress in the backup is added only when none is in progress on the node; otherwise it is left out and counted as skipped.
+- The result (added, duplicates, skipped) is written to the log and to the audit entry `backup.restore.qso`. The staged file is removed after the merge; a merge that fails is retried at the next start.
+- A backup from nodespot 1.4.7 or earlier has its QSOs in a `qsos` table inside `nodespot.db`. After the swap, the move that every upgrade does (below) merges that table into `qso.db` with the same rules.
+
+### Upgrade from nodespot 1.4.7
+
+At the first start of 1.4.8 the QSOs in the `qsos` table of `nodespot.db` are copied into `qso.db` (in one transaction, with the same duplicate rule, so nothing is added twice) and only after that copy is committed the table is dropped. An interrupted start leaves the table in place and the next start finishes the move. Fresh installs have no such table.
 
 ## Hardware notes
 

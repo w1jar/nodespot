@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_MODE, QSO_MODES, bandFor, blankQso, dayRange, elapsed, exportName, fmtTime, fmtUtc, joinTime, lookupFill, newestOpen, parseTz, presetQuery, qsoComment, qsoFromCaller, splitTime, startMode, toInput, tzName, where } from './qso.ts';
+import { DEFAULT_MODE, QSO_MODES, bandFor, blankQso, dayRange, elapsed, exportName, fmtTime, fmtUtc, importSummary, joinTime, lookupFill, newestOpen, parseTz, presetQuery, qsoComment, qsoFromCaller, splitTime, startMode, toInput, tzName, where } from './qso.ts';
 // The local-time tests need a known zone: one with daylight saving time, west of UTC.
 process.env.TZ = 'America/New_York';
 import type { Caller } from './nowcalling.ts';
@@ -177,4 +177,10 @@ test('a looked-up name and grid fill only empty fields', () => {
   assert.deepEqual(lookupFill({ name: 'Pat', grid: '' }, { name: '', grid: '' }), { name: 'Pat' });
   assert.deepEqual(lookupFill({ name: '', grid: '' }, { name: '', grid: '' }), {});
   assert.deepEqual(lookupFill(null, { name: '', grid: '' }), {});
+});
+
+test('the import summary names only what happened', () => {
+  assert.equal(importSummary({ imported: 3, duplicates: 0, skipped: 0 }), 'Imported 3 QSOs');
+  assert.equal(importSummary({ imported: 1, duplicates: 2, skipped: 0 }), 'Imported 1 QSO, 2 already in the log');
+  assert.equal(importSummary({ imported: 0, duplicates: 0, skipped: 4 }), 'Imported 0 QSOs, 4 skipped');
 });

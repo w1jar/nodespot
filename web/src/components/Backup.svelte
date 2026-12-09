@@ -25,8 +25,8 @@
 </script>
 <div class="space-y-4">
   <section class="card space-y-3 p-4" aria-label="Backup">
-    <p class="text-sm">Download one file with this node's configuration: the station, the modes, the account, favorites and schedules. Restore it onto a freshly installed node to get the same node back.</p>
-    <p class="text-sm text-muted">Always included: the node configuration and the nodespot database{#if binfo?.sa818}, and the SA818 radio module settings{/if}.</p>
+    <p class="text-sm">Download one file with this node's configuration: the station, the modes, the account, favorites, schedules and the QSO log. Restore it onto a freshly installed node to get the same node back. A restore merges the QSO log in the backup into the log on the node; it never replaces it.</p>
+    <p class="text-sm text-muted">Always included: the node configuration, the nodespot database and the QSO log{#if binfo?.sa818}, and the SA818 radio module settings{/if}.</p>
     {#if binfo?.secrets}
       <label class="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class="size-4 accent-[var(--accent)]" bind:checked={secrets} disabled={bbusy} />Include the mode passwords</label>
     {/if}

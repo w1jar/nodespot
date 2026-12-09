@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoDefaults, QsoLookup, QsoQuery,
+  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -300,6 +300,17 @@ export const api = {
     if (!res.ok) { let m = `${res.status} ${res.statusText}`; try { m = (await res.json()).error ?? m; } catch { /* not json */ } throw new ApiError(res.status, 'error', m); }
     const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `nodespot-qso.${format === 'adif' ? 'adi' : 'csv'}`;
     return { blob: await res.blob(), name, count: Number(res.headers.get('X-QSO-Count') ?? 0) };
+  },
+  /** Uploads an ADIF file (multipart, field "file") into the log; duplicates are skipped. */
+  importQso: async (file: File): Promise<QsoImportResult> => {
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    const res = await fetch('/api/qso/import', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-nodespot': '1', Accept: 'application/json' } });
+    if (res.status === 401) onUnauthorized();
+    let j: any = null;
+    try { j = await res.json(); } catch { /* not json */ }
+    if (!res.ok || !j) throw new ApiError(res.status, j?.code ?? 'error', j?.error ?? `${res.status} ${res.statusText}`, j ?? undefined);
+    return j as QsoImportResult;
   },
   userList: () => req<UserListStatus>('GET', '/dv/userlist'),
   setUserList: (enabled: boolean) => req<UserListStatus>('PUT', '/dv/userlist', { enabled }),
