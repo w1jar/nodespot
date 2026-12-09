@@ -11,7 +11,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs (Debian 12 or 13 
 - **`w1jar/nodespot`** holds everything: the source on `main` (README, LICENSE, SECURITY.md, issue forms in `.github/ISSUE_TEMPLATE`, screenshots in `docs/images`), the GitHub releases (created from the `vX.Y.Z` tags) and the signed apt repository on the **`gh-pages`** branch (`pool/`, `dists/`, `latest.json`, `latest-beta.json`, `install.sh`, keyring files, `index.html`). GitHub Pages serves `gh-pages` (root) at https://w1jar.github.io/nodespot, so the apt URL is `APT_URL` in the Makefile and workflows.
 - `gh-pages` is written only by the workflows (`release.yml`, `promote.yml`, `apt-remove.yml`) through `packaging/apt-checkout.sh` and `packaging/publish-apt.sh`, using the built-in `github.token` (`permissions: contents: write`); there is no personal access token. Never edit or push `gh-pages` by hand.
 - Work goes on `try/<topic>` branches. The owner installs the CI build to test it; when asked, open a PR and merge it as a merge commit. Never push to `main` directly. The `claude/state` branch holds `STATE.md` and this file (working notes, not shipped). Check `git remote get-url origin` before any git network command.
-- Keep `STATE.md` current without being asked (owner, 2026-12-09: "always update state.md if relevant"): after a merge, a push of notable work, a release decision or a new open question, update it and push to `claude/state`.
+- Keep `STATE.md` current without being asked (owner, 2026-12-09: "always update state.md if relevant"): after a merge, a push of notable work, a release decision or a new open question, update it and push to `claude/state`. Keep it short: only open work, open questions, release status and procedures. When a release is tagged, drop its sections and move any lasting decision to "Decisions" below as one line.
 - Because the repository is public, never commit secrets, real IPs or other operators' callsigns.
 
 ### One-time setup (maintainer)
@@ -36,7 +36,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 
 ## Current state
 
-- No release has been tagged yet; the first one is 1.0.0 (the CHANGELOG section `## [1.0.0]` holds its notes). Everything is untested on hardware until the maintainer installs a beta build on a node.
+- See `STATE.md` (latest release, work in progress, open questions).
 
 ## Working agreements
 
@@ -44,6 +44,11 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - The repository is public. Bug reports go to its issues; security reports via GitHub private vulnerability reporting.
 - Never commit real secrets, IPs, node numbers or other operators' callsigns; use placeholders (N0CALL, node numbers 1997 to 2002, 192.0.2.x).
 - Design preferences from the maintainer: dark theme default; AllScan-like density (status table at top with red = TX / keyed link, green = local RX, then the connect bar with "Disconnect before Connect" on and "Disconnect before Monitor" off, then a favorites table; network list always open); no PHP; easy install/update; one port with public view + login.
+
+## Decisions (owner)
+
+- QSO log: no LoTW ("we are not logging to lotw period"); all stored and exported times UTC. Band is required to end a QSO because QRZ.com silently drops ADIF records without BAND. COMMENT = "<Network> <TG x|link> - <notes>" (QRZ shows it). Never prefill the station's own call or IDs (Beacon echoes them). Declined: minimize, a draggable QSO window, a grid field in Settings → Station.
+- Split timeslots: "Reply follows the call" was dropped ("drop it"). "TS1 reply went to TS2" is not a node bug: the radio's Reply uses the channel's programmed timeslot.
 
 ## Layout cheat sheet
 
