@@ -11,6 +11,7 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs (Debian 12 or 13 
 - **`w1jar/nodespot`** holds everything: the source on `main` (README, LICENSE, SECURITY.md, issue forms in `.github/ISSUE_TEMPLATE`, screenshots in `docs/images`), the GitHub releases (created from the `vX.Y.Z` tags) and the signed apt repository on the **`gh-pages`** branch (`pool/`, `dists/`, `latest.json`, `latest-beta.json`, `install.sh`, keyring files, `index.html`). GitHub Pages serves `gh-pages` (root) at https://w1jar.github.io/nodespot, so the apt URL is `APT_URL` in the Makefile and workflows.
 - `gh-pages` is written only by the workflows (`release.yml`, `promote.yml`, `apt-remove.yml`) through `packaging/apt-checkout.sh` and `packaging/publish-apt.sh`, using the built-in `github.token` (`permissions: contents: write`); there is no personal access token. Never edit or push `gh-pages` by hand.
 - Work goes on `try/<topic>` branches. The owner installs the CI build to test it; when asked, open a PR and merge it as a merge commit. Never push to `main` directly. The `claude/state` branch holds `STATE.md` and this file (working notes, not shipped). Check `git remote get-url origin` before any git network command.
+- Keep `STATE.md` current without being asked (owner, 2026-12-09: "always update state.md if relevant"): after a merge, a push of notable work, a release decision or a new open question, update it and push to `claude/state`.
 - Because the repository is public, never commit secrets, real IPs or other operators' callsigns.
 
 ### One-time setup (maintainer)
