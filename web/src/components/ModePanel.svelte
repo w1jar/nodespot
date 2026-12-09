@@ -17,7 +17,7 @@
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
-  import { bmDetailKey, parseGroup, slotsOf } from '../lib/bm';
+  import { bmDetailKey, parseGroup, slotsOf, wrongSlotText } from '../lib/bm';
   import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, canReconnect, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, slotLine, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
   import { loadSplitPrefs, saveSplitPrefs } from '../lib/splitpref';
@@ -220,6 +220,8 @@
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
   const rowName = (r: ListRow) => (r.fav?.label && r.fav.label !== r.fav.target ? r.fav.label : r.name || (kind === 'talkgroups' ? tgName(tgs, r.target) : ''));
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
+  /** Why BrandMeister does not send the static of a row (it is on a slot the login type does not use), or ''. */
+  const rowWrong = (r: ListRow) => (sel === 'bm' && r.kind === 'static' ? wrongSlotText(bmSt, bmSt?.subscriptions.find((s) => s.kind === 'static' && s.talkgroup === r.tg && s.slot === r.apiSlot)) : '');
   const rowBadgeText = (r: ListRow) => rowBadge(r.kind, { statics: withStatics && known, linked: !!rowLinked(r), bm: sel === 'bm', tgif: sel === 'tgif', detail: rowDetail(r), state: st?.state });
   /** Why the lock of a row is off, or '' when it can be pressed. */
   function lockOff(r: ListRow): string {
@@ -536,6 +538,7 @@
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">TS{r.slot}</span>{/if}
                                 <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
                                 {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
+                                {#if rowWrong(r)}<span class="badge border-warn text-warn" data-testid="row-wrong-slot" title={rowWrong(r)}>Not delivered</span><span class="w-full text-xs text-warn" data-testid="row-wrong-slot-note">{rowWrong(r)}</span>{/if}
                                 <!-- The buttons stay together and wrap below the name on a narrow card, so nothing sticks out. -->
                                 <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>*]:shrink-0">
                                 {#if lockShown && r.tg}
@@ -579,6 +582,7 @@
                 <p class="mb-1 text-xs text-muted" data-testid="bm-key-prompt">{BM_NO_KEY} <button type="button" class="underline hover:no-underline" onclick={() => { revealBmKey(); navigate('/connections?mode=bm'); }}>Set API key</button></p>
               {/if}
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
+              {#if bmTrack && bmSt?.staticsNote}<p class="mb-1 text-xs text-muted" role="status" data-testid="bm-statics-note">{bmSt.staticsNote}</p>{/if}
               {#if tgifTrack && tgifSt && !tgifSt.tokenSet}
                 <p class="mb-1 text-xs text-muted" data-testid="tgif-token-prompt">{TGIF_NO_TOKEN}</p>
               {/if}

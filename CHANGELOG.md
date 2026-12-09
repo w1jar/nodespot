@@ -3,6 +3,15 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.9] - 2026-12-09
+
+### Added
+- BrandMeister statics now follow the hotspot's login type. BrandMeister keeps a duplex hotspot's static talkgroups per timeslot (TS1 and TS2) and a simplex hotspot's on slot 0, and does not send statics stored on the other kind's slots (a static on TS1 stayed silent after the node logged in as simplex). The node remembers the timeslot of each static it has seen while the login was duplex (also those added in SelfCare). When the login becomes simplex (a simplex hat, or Split timeslots) it moves the statics from TS1 and TS2 to slot 0 (a talkgroup on both slots once); when it becomes duplex again it moves them back to their remembered slots (a talkgroup remembered on both gets both; one added while simplex goes to TS2; one removed while simplex is forgotten). It runs once after each login, needs the BrandMeister API key, moves nothing twice, and logs one Info line per move ("BrandMeister: moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2)"). A failed move keeps the memory and is tried again at the next login and every 5 minutes. The memory is the new file `bmstatics.json` next to `node.json`; it is not part of backups. Without an API key nothing is moved: the Talkgroups list marks a static on the wrong slot "Not delivered" ("BrandMeister doesn't send this while the hotspot is simplex"), and a note under the list says what the node last moved.
+- API: `GET /api/bm` adds `staticsNote` and, on a subscription, `wrongSlot`.
+
+### Fixed
+- In Split timeslots a mode's chip on the Dashboard and Connections could stay "Connecting…" after it had logged in, until the page was reloaded: the page did not re-read the modes list when a mode only moved from connecting to ready. It now refreshes on every change of a mode's state.
+
 ## [1.4.8] - 2026-12-09
 
 ### Added

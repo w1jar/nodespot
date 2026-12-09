@@ -709,14 +709,15 @@ export function vocoderStartMs(v: Vocoder | null, firstSeen: number): number {
 
 /**
  * Whether the modes list (GET /api/modes, with each mode's `last`) must be re-read after a node status:
- * when the list is empty, the active mode changed, or the active mode's link target or linked state changed.
+ * when the list is empty, the active mode changed, or the active mode's link target or state changed (also on a slot in Split).
  * One refresh per change, not per status.
  */
 export function needsModesRefresh(prev: NodeJSON | null | undefined, next: NodeJSON, haveModes: boolean): boolean {
   if (!haveModes || !prev) return true;
   if ((prev.active ?? '') !== (next.active ?? '')) return true;
   const key = (t?: Target) => (t ? [t.id, t.host ?? '', t.port ?? '', t.slot ?? '', t.private ? 1 : 0].join('|') : '');
-  const differs = (a?: ModeStatus, b?: ModeStatus) => (a?.state === 'connected') !== (b?.state === 'connected') || key(a?.target) !== key(b?.target);
+  // Any change of the state counts: in Split a mode's chip reads its status from the modes list, so "Connecting…" to "Active" (no target, never "connected") must be re-read too.
+  const differs = (a?: ModeStatus, b?: ModeStatus) => (a?.state ?? '') !== (b?.state ?? '') || key(a?.target) !== key(b?.target);
   if (differs(prev.mode, next.mode)) return true;
   // Split: the legacy fields mirror TS2, so TS1 (and a mode that moved between slots) is read from the slots.
   if (!!prev.split !== !!next.split) return true;

@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { bmDetailKey, keepText, rowGroup, parseGroup, slotsOf } from './bm.ts';
+import { bmDetailKey, keepText, rowGroup, parseGroup, slotsOf, wrongSlotText } from './bm.ts';
 import type { BMSubscription } from './types.ts';
 const expect = (v: unknown, m: string = "") => ({
   toBe: (x: unknown) => assert.equal(v, x, m),
@@ -71,4 +71,11 @@ describe('bmDetailKey', () => {
     expect(bmDetailKey(['TG 3100'])).not.toBe(bmDetailKey(['TG 3100 (static in SelfCare)']));
     expect(bmDetailKey([undefined, 'TG 91'])).toBe('|TG 91');
   });
+});
+
+it('wrongSlotText words a static BrandMeister does not deliver for the login type', () => {
+  assert.equal(wrongSlotText({ duplex: false }, { wrongSlot: true }), "BrandMeister doesn't send this while the hotspot is simplex.");
+  assert.equal(wrongSlotText({ duplex: true }, { wrongSlot: true }), "BrandMeister doesn't send this while the hotspot is duplex.");
+  assert.equal(wrongSlotText({ duplex: true }, {}), '');
+  assert.equal(wrongSlotText(null, { wrongSlot: true }), '');
 });

@@ -25,9 +25,10 @@ import (
 // DefaultBaseURL is the API v2 root.
 const DefaultBaseURL = "https://api.brandmeister.network/v2/"
 
-// SimplexSlot is the slot BrandMeister is believed to use for a simplex
-// (DMO) device. TO BE VERIFIED against a live simplex hotspot: if BrandMeister
-// uses slot 1 or 2 there, change this one constant.
+// SimplexSlot is the slot BrandMeister keeps a simplex (DMO) device's
+// talkgroups on (confirmed on a live simplex hotspot, 2026-12-09). A duplex
+// hotspot's are on slot 1 and 2; BrandMeister does not deliver statics stored
+// on the other kind's slots.
 const SimplexSlot = 0
 
 // Limits of a talkgroup number, and the groups that are never static.
@@ -53,6 +54,11 @@ type Subscription struct {
 	Kind      string `json:"kind"`
 	// ExpiresAt is when BrandMeister drops the group, when it says.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// WrongSlot is set by the node (never by BrandMeister) on a static that
+	// is on a slot BrandMeister does not deliver for the current login type:
+	// slot 1 or 2 while the hotspot logs in as simplex, or slot 0 while it
+	// logs in as duplex.
+	WrongSlot bool `json:"wrongSlot,omitempty"`
 }
 
 // Info is what the device endpoint says, reduced to what the UI shows.

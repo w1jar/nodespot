@@ -645,6 +645,10 @@ export function mockApi(): Plugin {
         // ---- The node: status, modes, station, the one active mode.
         if (p === '/node' && m === 'GET') return json(res, 200, nodeJSON());
         if (p === '/node/reload' && m === 'POST') { return json(res, 200, nodeJSON()); }
+        // MOCK_BM_WRONG=1: the hotspot logs in as simplex while BrandMeister still has TG 91 on TS1 and no API key is set, so the list flags it (wrongSlot).
+        if (p === '/bm' && m === 'GET' && hat && process.env.MOCK_BM_WRONG === '1') return json(res, 200, { deviceId: 123456701, duplex: false, simplexSlot: 0, keySet: false, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
+          subscriptions: [{ slot: 1, talkgroup: 91, kind: 'static', wrongSlot: true }, { slot: 0, talkgroup: 3100, kind: 'static' }],
+          staticsNote: 'BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2).' });
         if (p === '/bm' && m === 'GET' && hat) return json(res, 200, { deviceId: 123456701, duplex: true, simplexSlot: 0, keySet: true, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
           subscriptions: hatSlots.filter((h) => h.kind === 'static' || !!dup[h.slot]).map((h) => ({ slot: h.slot, talkgroup: +(h.kind === 'dynamic' ? dup[h.slot] : h.tg), kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })) });
         if (p === '/modes' && m === 'GET') return json(res, 200, modeList());

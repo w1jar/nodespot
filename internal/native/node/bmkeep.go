@@ -70,6 +70,13 @@ type bmKeeper struct {
 
 	// The follow-up after a tune, per BrandMeister slot.
 	follow map[int]*bmFollow
+
+	// The move of the statics to the slots of the login type (bmStaticsStep):
+	// when it is due (zero: not), whether a failure was logged since the
+	// login, and whether an API key was set at the last step.
+	syncDue    time.Time
+	syncWarned bool
+	hadKey     bool
 }
 
 // bmFollow is the follow-up reads after a tune of one slot: the profile is
@@ -132,9 +139,11 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 	login := logged && !k.logged
 	k.logged = logged
 	if logged {
+		e.bmStaticsStep(ctx, k, login)
 		e.bmExpiryStep(ctx, in, k)
 		e.bmKeyStep(ctx, in, k, login)
 	} else {
+		k.syncDue, k.hadKey = time.Time{}, false
 		k.exp, k.keyed, k.tgs, k.reread, k.follow = nil, nil, nil, time.Time{}, nil
 	}
 	// Both slots of a duplex hat, or Split: there the mode logs in as a
