@@ -3,7 +3,7 @@
 Working notes between sessions. Not release notes; nothing here ships.
 Long-lived project notes (repo, releasing, apt, design) are in HANDOVER.md on this branch (no longer on main); read that first in a new session, then this.
 
-Updated 2026-12-08.
+Updated 2026-12-09.
 
 ## How the owner installs test builds
 
@@ -15,7 +15,7 @@ Updated 2026-12-08.
 
 - Latest release: v1.4.6 (docs: API.md backup fields and errors, the manual's backup screenshot (PDF rebuilt); fix: duplex-hat freeze, a self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4. `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`).
 - Previous: v1.4.5 (CW ID on the hat and its level, encrypted backups, the hat's fallback ID moved to Radio, the hat's CW ID in the station ID status, the flaky echolink test fix).
-- Next release is 1.4.7.
+- Next release is 1.4.7 (not tagged). Contains the QSO log (CHANGELOG `## [1.4.7] - 2026-12-09`, Added only). Before tagging, still to do: rebuild docs/nodespot-manual.pdf and add screenshots of the QSO log page and window (made-up data). API.md and MANUAL.md are already updated.
 - CLAUDE.md rule (since 1.4.6): when a PR is ready, before the owner tags, remind the owner of docs that are out of date or missing (screenshots, API.md, MANUAL.md and its PDF, other docs, CHANGELOG section order).
 
 ## Debugging a frozen node
@@ -35,6 +35,18 @@ Updated 2026-12-08.
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
 
-## Next
+## QSO log (merged to main, PR #37, for 1.4.7)
 
-- The QSO log (owner: "the next big thing").
+- Log QSO on the Dashboard tile, the Now Calling sheet and next to the call in Last heard. A centered window (locked dialog; Esc opens the dismiss confirmation) runs until End (TIME_OFF) or Dismiss. One QSO at a time, kept on the node. All times UTC. No LoTW (owner: "we are not logging to lotw period").
+- Prefill: call, name and DMR ID where the mode carries them; never the station's own call or IDs (Beacon echoes them back). AllStar: empty call, node and description go in the link.
+- Band is required to end a QSO: QRZ silently drops records without BAND. Band and frequency come from the radio or MMDVM, else the last QSO.
+- ADIF 3.1.5: MODE FM for AllStar/EchoLink, DIGITALVOICE with submode DMR/C4FM/DSTAR/M17 (P25 and NXDN have none), PROP_MODE=INTERNET. COMMENT = "<Network> <TG x|link> - <notes>" (shown by QRZ; the window previews it live). NOTES = the notes. The owner verified that QRZ imports the export, FM and DIGITALVOICE/DMR included.
+- Grids from HamDB (both sides), else the last QSO. No grid field in Settings → Station (owner: "Leave it").
+- Export ADIF or CSV by time (since last export, today, 7/30 days, all, custom UTC), marks exported, warns about duplicates.
+- Declined by the owner: minimize, a draggable window.
+
+## In progress: K4H818 (Kits4Hams' SA818 replacement board)
+
+- Branch try/k4h818 (from main f5c247b). The owner will get a board for testing; the driver is untested on hardware.
+- The protocol is not SA818-compatible: reset (DTR or GPIO19) → `K4H818READY` → send `AT+K4H818CONNECT` within ~500 ms → `COMMOK`; RX is dead while in setup mode. `AT+nn,value` is confirmed by echo; `AT+93` reads all settings, `AT+98` the firmware version. 9600 8N1. The only reference is K4H818-prog.py in Kits4Hams/K4H818_utilities (commit 0dbf8df).
+- docs/K4H818.md: research plus "Questions for Kits4Hams", which the owner will ask the developer.
