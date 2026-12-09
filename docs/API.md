@@ -494,7 +494,7 @@ Settings, System, Terminal (`#/settings/system/terminal`): a `login` prompt on t
 
 ## Listen in the browser
 
-The Dashboard tile's **Hear in browser** control plays what the node hears: the audio that goes to the radio (the network's audio after gain and AGC, tones and the station ID) and the radio's own receiver audio after conditioning. Signed-in only; works over plain HTTP. Nothing is recorded. The page asks for a one-time ticket, then opens a WebSocket, as the terminal does.
+The Dashboard tile's **Hear in browser** control plays what the node hears: the audio that goes to the radio (the network's audio after gain and AGC, tones and the station ID) and the radio's own receiver audio after conditioning, and on a DMR, YSF or NXDN hat the network's calls, which the node decodes with the software vocoder. Everything is levelled by a listen-only AGC first (it never changes what goes to the radio, the network or the level meter). Signed-in only; works over plain HTTP. Nothing is recorded. The page asks for a one-time ticket, then opens a WebSocket, as the terminal does.
 
 | Method | Path | Notes |
 |---|---|---|
@@ -509,7 +509,7 @@ Frame format (WebSocket binary message, 322 bytes):
 | 1 | Slot: `0` for a single-slot radio or audio that belongs to no slot, `1` or `2` for a timeslot of a duplex hat. |
 | 2..321 | 160 samples, signed 16-bit little-endian, mono, 8 kHz (20 ms). |
 
-Frames come only while there is something to hear; the page treats a gap as silence and keeps a jitter buffer of about 150 ms. Slots are tagged only where the node has the audio as audio: a call between a DMR radio and ASL, EchoLink, P25 or M17 (through the node's vocoder) carries the slot of the call. A DMR network on a duplex hat (BrandMeister, TGIF) passes AMBE frames and is not decoded on the node, so it is not heard.
+Frames come only while there is something to hear; the page treats a gap as silence and keeps a small jitter buffer (about 120 ms). Audio is tagged with its slot where the node knows it: bridged calls (ASL, EchoLink, P25 or M17 with a DMR radio) carry the slot of the call, and network calls on a duplex hat (BrandMeister, TGIF, YSF, NXDN) are tagged with the call's timeslot (`0` on a hat with one slot). While someone listens, the node also decodes calls the level meter skips (your radio's own ID, the node's own callsign, echo and parrot calls) for Listen only; they still do not count in the meter or the leveler. Listen does not depend on the auto-leveling setting. Without the software vocoder digital voice cannot be decoded: the node status (`radio.vocoderMissing`, in the `node` object and its SSE event) is `true` on such a hat, and the page shows a warning on the Listen control with the vocoder install action. Analog and bridged audio, which needs no decoding, is still heard.
 
 Between `nodespot-node` and the web server the same frames travel on a second Unix socket, `/run/nodespot-node/audio.sock` (next to `control.sock`, same owner and mode 0660, same peer check). Messages: type byte (`1`), slot byte, payload length (uint16 little-endian, 320), payload. The node sends frames only while a connection is open; a connection that cannot keep up is dropped after about 2 seconds of lost frames.
 

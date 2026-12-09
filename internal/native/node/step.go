@@ -131,6 +131,9 @@ type simplex struct {
 	toneLimit time.Time
 
 	modeAGC, radioAGC *audio.AGC
+	// listenAGC levels the radio's audio for the browser when the radio AGC
+	// is off (Listen only; nothing else reads it).
+	listenAGC *audio.AGC
 	// rxAcc sums up the local transmission in progress; lastRx is the
 	// summary of the last one long enough to judge, kept until the next.
 	rxAcc  *audio.RxAccum
@@ -462,6 +465,9 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	if s.rfStart.IsZero() {
 		s.rfStart = now
 		s.radioAGC.Reset()
+		if s.listenAGC != nil {
+			s.listenAGC.Reset()
+		}
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
 		s.rxDeemph.Reset()
@@ -518,7 +524,16 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			s.radioAGC.Process(&f, p.rxAGC)
 		}
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
-		e.listen.Publish(0, &f)
+		if e.listen.Active() {
+			lf := f
+			if !p.radioAGC {
+				if s.listenAGC == nil {
+					s.listenAGC = audio.NewAGC()
+				}
+				s.listenAGC.Process(&lf, audio.DefaultAGCParams())
+			}
+			e.listen.Publish(0, &lf)
+		}
 		if m == nil {
 			s.dtmf.done = false
 			continue

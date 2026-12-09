@@ -178,6 +178,7 @@ const (
 	HatGapN = 20
 
 	hatQueue         = 128 // frames: about 2.5 s of one call
+	hatListenQueue   = 512 // frames the queues may hold while someone listens: about 10 s, so playback has no gaps
 	hatDecodeTimeout = 250 * time.Millisecond
 	hatFailLimit     = 3                // consecutive failed decodes before backing off
 	hatBackoff       = 30 * time.Second // no decoding for this long after that
@@ -442,6 +443,9 @@ type hatMeter struct {
 	// injected one). The second copy of Split has its own (see backoffFor), so
 	// a dead copy never backs off the other slot.
 	vocBackoff
+	// lagc is the listen-only AGC of each slot (the worker only): what the
+	// browser hears is levelled, the meter never sees it.
+	lagc  map[int]*audio.AGC
 	boMu  sync.Mutex
 	other map[string]*vocBackoff
 	// vocMissing is set when the vocoder was missing or did not answer at the
@@ -482,33 +486,48 @@ func (m *hatMeter) backoffFor(key string) *vocBackoff {
 }
 
 func newHatMeter(e *Engine) *hatMeter {
-	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
-		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
+	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
+		netJobs: make(chan rf.NetTapEvent, hatListenQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
 		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1)}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
 // It runs in the endpoint's loop and must never block.
 func (m *hatMeter) netTap(ev rf.NetTapEvent) {
-	select {
-	case m.netJobs <- ev:
-	default:
-		if !ev.End {
-			m.netLost.Add(1)
+	if len(m.netJobs) < m.queueLimit() {
+		select {
+		case m.netJobs <- ev:
+			return
+		default:
 		}
 	}
+	if !ev.End {
+		m.netLost.Add(1)
+	}
+}
+
+// queueLimit is how many events a queue takes before it drops: hatQueue for
+// the meter, more while a listener is there, so the playback has no gaps.
+func (m *hatMeter) queueLimit() int {
+	if m.e.listen.Active() {
+		return hatListenQueue
+	}
+	return hatQueue
 }
 
 // tap is the RF endpoint's hook (rf.Endpoint.SetTap). It runs in the
 // endpoint's loop and must never block.
 func (m *hatMeter) tap(ev rf.TapEvent) {
-	select {
-	case m.jobs <- ev:
-	default:
-		if !ev.End {
-			m.lost.Add(1)
-		} // a lost end is found by the idle check
+	if len(m.jobs) < m.queueLimit() {
+		select {
+		case m.jobs <- ev:
+			return
+		default:
+		}
 	}
+	if !ev.End {
+		m.lost.Add(1)
+	} // a lost end is found by the idle check
 }
 
 // run decodes until ctx ends.
@@ -599,7 +618,7 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 		if c != nil {
 			m.finish(c, now)
 		}
-		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.lost.Load()}
+		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.lost.Load(), slot: ev.Slot}
 		m.calls[ev.Slot] = c
 	}
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
@@ -621,6 +640,7 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 		return false
 	}
 	f := audio.Frame(pcm)
+	m.hear(c.slot, f, c.frames == 1)
 	c.acc.Add(&f, &f, 0, 0, false)
 	if c.trk != nil {
 		c.trk.add(&f)
@@ -663,10 +683,44 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 	}
 	c.last = now
 	if c.skip {
+		// Excluded from the meter, but a listener hears it (a copy of the
+		// meter's path with nothing kept).
+		if m.e.listen.Active() {
+			c.frames++
+			if pcm, ok := m.decode(ctx, c.slot, ev.Frame, now); ok {
+				m.hear(c.slot, audio.Frame(pcm), c.frames == 1)
+			}
+		}
 		return
 	}
 	ok := m.add(ctx, c, ev.Frame, now)
 	m.publish(c, now, ok)
+}
+
+// hear gives a decoded frame to the listeners, through the slot's own
+// listen-only AGC (a copy: the meter keeps the frame as decoded). The slot is
+// 1 or 2 on a duplex hat, 0 on a hat with one. Only the worker calls it.
+func (m *hatMeter) hear(slot int, f audio.Frame, first bool) {
+	if !m.e.listen.Active() {
+		return
+	}
+	tag := 0
+	if m.e.o.RF != nil && len(m.e.o.RF.Slots()) == 2 {
+		tag = slot
+	}
+	if m.lagc == nil {
+		m.lagc = map[int]*audio.AGC{}
+	}
+	a := m.lagc[slot]
+	if a == nil {
+		a = audio.NewAGC()
+		m.lagc[slot] = a
+	}
+	if first {
+		a.Reset()
+	}
+	a.Process(&f, audio.DefaultAGCParams())
+	m.e.listen.Publish(tag, &f)
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff

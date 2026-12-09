@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules) and the
 // volume is the only thing remembered.
 import { api } from './api';
-import { backoff, FRAME, JITTER_S, level, listenURL, loadVolume, meterStep, parseFrame, RATE, resample, saveVolume, wanted } from './listen';
+import { backoff, BATCH, FRAME, level, listenURL, loadVolume, meterStep, parseFrame, RATE, saveVolume, schedule, wanted } from './listen';
 import { toastError } from './toast.svelte';
 
 export const listen = $state({
@@ -18,12 +18,13 @@ export const listen = $state({
 });
 
 let ctx: AudioContext | null = null;
-let node: AudioWorkletNode | null = null;
+let pending: Float32Array[] = [];
+let cursor = 0;
 let gain: GainNode | null = null;
 let ws: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let meter: ReturnType<typeof setInterval> | undefined;
-let peak = 0, prev = 0, tries = 0, gen = 0;
+let peak = 0, tries = 0, gen = 0;
 let mock: ReturnType<typeof setInterval> | undefined;
 
 const isMock = import.meta.env.VITE_MOCK === '1';
@@ -48,15 +49,16 @@ async function start(slot: number): Promise<void> {
   listen.slot = slot;
   listen.status = 'connecting';
   try {
-    try { ctx = new AudioContext({ sampleRate: RATE, latencyHint: 'interactive' }); } catch { ctx = new AudioContext({ latencyHint: 'interactive' }); }
+    // Plain AudioBufferSources, so it also works over http (no secure context needed, unlike AudioWorklet).
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) throw new Error('this browser has no Web Audio');
+    ctx = new AC({ latencyHint: 'interactive' });
     void ctx.resume();
-    await ctx.audioWorklet.addModule('/listen-worklet.js');
-    if (my !== gen) return;
-    const target = Math.round(JITTER_S * ctx.sampleRate);
-    node = new AudioWorkletNode(ctx, 'listen-player', { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { target, slack: Math.round(0.2 * ctx.sampleRate) } });
     gain = ctx.createGain();
     gain.gain.value = listen.volume ** 2;
-    node.connect(gain).connect(ctx.destination);
+    gain.connect(ctx.destination);
+    cursor = 0;
+    pending = [];
   } catch (e) {
     if (my !== gen) return;
     stopListen();
@@ -92,16 +94,27 @@ function retry(my: number, err: unknown): void {
 
 function play(buf: ArrayBuffer): void {
   const f = parseFrame(buf);
-  if (!f || !node || !ctx || !wanted(f.slot, listen.slot)) return;
+  if (!f || !gain || !ctx || !wanted(f.slot, listen.slot)) return;
   feed(f.pcm);
 }
 
 function feed(pcm: Float32Array): void {
-  if (!node || !ctx) return;
+  if (!gain || !ctx) return;
   peak = Math.max(peak, level(pcm));
-  const out = resample(pcm, ctx.sampleRate, prev);
-  prev = pcm[pcm.length - 1];
-  node.port.postMessage(out, [out.buffer]);
+  pending.push(pcm);
+  if (pending.length < BATCH) return;
+  const n = pending.length * FRAME;
+  const buf = ctx.createBuffer(1, n, RATE); // the context resamples 8 kHz itself
+  const ch = buf.getChannelData(0);
+  pending.forEach((p, i) => ch.set(p, i * FRAME));
+  pending = [];
+  const at = schedule(cursor, ctx.currentTime, n / RATE);
+  if (!at) return; // too far ahead: drop this batch
+  cursor = at.next;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(gain);
+  src.start(at.start);
 }
 
 /** Demo without a server: a soft voice-like sound while "listening". */
@@ -131,12 +144,13 @@ export function stopListen(): void {
   const w = ws;
   ws = null;
   if (w) { w.onclose = null; w.close(); }
-  node?.disconnect();
-  node = null;
+  gain?.disconnect();
   gain = null;
+  pending = [];
+  cursor = 0;
   void ctx?.close();
   ctx = null;
-  peak = prev = tries = 0;
+  peak = tries = 0;
   listen.slot = -1;
   listen.status = 'off';
   listen.level = 0;

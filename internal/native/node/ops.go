@@ -69,6 +69,10 @@ type RadioStatus struct {
 	// HatMode is the mode the MMDVM modem runs ("dmr", "ysf", "nxdn" or
 	// "p25"); empty with any other preset.
 	HatMode string `json:"hatMode,omitempty"`
+	// VocoderMissing is set on a DMR, YSF or NXDN hat while the software
+	// vocoder is missing or not answering: digital voice cannot be decoded,
+	// so the browser cannot play it (Listen).
+	VocoderMissing bool `json:"vocoderMissing,omitempty"`
 	// Kind is "mmdvm" when the node runs an MMDVM hat (the sound-chip radio
 	// is not used; Present is false), empty otherwise. Modem is then the
 	// hat's state: "ready", "starting" (no open has finished or failed yet),
@@ -245,6 +249,9 @@ func (e *Engine) Status() Status {
 		},
 		Configured:      e.cfg.Station.Callsign != "",
 		RestartRequired: e.wiringChanged(e.cfg.Station),
+	}
+	if e.hatLvl != nil && e.hatLvl.vocMissing.Load() {
+		st.Radio.VocoderMissing = true
 	}
 	if kind != "" {
 		st.Radio.PTT, st.Radio.COS, st.Radio.RxActive = hatPTT, hatCOS, hatRx

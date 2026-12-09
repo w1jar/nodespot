@@ -1,0 +1,179 @@
+package node
+
+import (
+	"math"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// drainListen collects frames until n have come or the wait ends. Frames the
+// listener has not read yet wait in its queue; a test that sends more than the
+// queue holds before it reads uses collectListen.
+func drainListen(l *Listener, n int) []ListenFrame {
+	var got []ListenFrame
+	for end := time.After(5 * time.Second); len(got) < n; {
+		select {
+		case f := <-l.C:
+			got = append(got, f)
+		case <-end:
+			return got
+		}
+	}
+	return got
+}
+
+// collectListen reads the listener in the background, as the audio socket
+// does; the returned func waits for n frames.
+func collectListen(l *Listener) func(n int) []ListenFrame {
+	var mu sync.Mutex
+	var got []ListenFrame
+	go func() {
+		for {
+			select {
+			case f := <-l.C:
+				mu.Lock()
+				got = append(got, f)
+				mu.Unlock()
+			case <-l.Done:
+				return
+			}
+		}
+	}()
+	return func(n int) []ListenFrame {
+		for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			mu.Lock()
+			k := len(got)
+			mu.Unlock()
+			if k >= n {
+				break
+			}
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]ListenFrame(nil), got...)
+	}
+}
+
+func frameDb(f *audio.Frame) float64 {
+	var s float64
+	for _, v := range f {
+		s += float64(v) * float64(v)
+	}
+	return 20 * math.Log10(math.Sqrt(s/float64(len(f)))/32768+1e-12)
+}
+
+// A network call on a duplex hat is decoded by the meter's worker and given to
+// the listeners tagged with its slot; the meter counts it as before.
+func TestHatListenPublishesSlotTagged(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.slotRF.slots = []int{1, 2}
+	l, ok := e.Listen().Add()
+	if !ok {
+		t.Fatal("no listener")
+	}
+	defer l.Close()
+	wait := collectListen(l)
+	r.netCall(1, 2345678, 999, 100, 5)
+	got := wait(100)
+	if len(got) != 100 {
+		t.Fatalf("%d frames, want 100", len(got))
+	}
+	for _, f := range got {
+		if f.Slot != 2 {
+			t.Fatalf("slot %d, want 2", f.Slot)
+		}
+	}
+	othersCallsN(t, e, 1)
+}
+
+// A single-slot hat tags 0.
+func TestHatListenSingleSlotTagsZero(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 10, 5)
+	got := drainListen(l, 10)
+	if len(got) != 10 || got[0].Slot != 0 {
+		t.Fatalf("%d frames, first %+v", len(got), got)
+	}
+}
+
+// Calls the meter skips (echo, the radio's own ID) are decoded only while
+// someone listens, and never counted.
+func TestHatListenDecodesSkippedCallsOnlyWhileListening(t *testing.T) {
+	v := &toneAMBE{}
+	e, r := hatMeterEngine(t, v, nil)
+	calls := func() int { v.mu.Lock(); defer v.mu.Unlock(); return v.calls }
+	send := func(id uint64) {
+		r.mu.Lock()
+		f := r.ntap
+		r.mu.Unlock()
+		for i := range 30 {
+			for len(r.meter.netJobs) > hatQueue/2 {
+				time.Sleep(time.Millisecond)
+			}
+			f(rf.NetTapEvent{Slot: 2, Call: id, Mode: mode.YSF, Src: "N2CALL", Echo: true, Frame: [7]byte{20, 0, byte(i)}})
+		}
+		f(rf.NetTapEvent{Slot: 2, Call: id, Mode: mode.YSF, Src: "N2CALL", Echo: true, End: true})
+		hatWait(t, "the queue", func() bool { return len(r.meter.netJobs) == 0 })
+		time.Sleep(50 * time.Millisecond)
+	}
+	hatWait(t, "the probe", func() bool { return e.HatLevelNow().Vocoder == "ok" })
+	base := calls()
+	send(1)
+	if n := calls() - base; n != 0 {
+		t.Fatalf("%d decodes with nobody listening", n)
+	}
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	wait := collectListen(l)
+	send(2)
+	if got := wait(30); len(got) != 30 {
+		t.Fatalf("%d frames of the echo call, want 30", len(got))
+	}
+	if h := e.HatLevelNow(); h.OthersCalls != 0 || h.MemoryStations != 0 {
+		t.Errorf("skipped call counted: %+v", h)
+	}
+}
+
+// The listen AGC works on a copy: the meter reads the same level with and
+// without a listener, and the browser hears the quiet call levelled up.
+func TestHatListenAGCLeavesMeterAlone(t *testing.T) {
+	e0, r0 := hatMeterEngine(t, &toneAMBE{}, nil)
+	r0.call(1, 150, 2, true)
+	hatWait(t, "a result", func() bool { return hatHistoryLen(e0) == 1 })
+	quiet := e0.HatLevelNow().History[0].P56Db
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	wait := collectListen(l)
+	r.call(1, 150, 2, true)
+	hatWait(t, "a result", func() bool { return hatHistoryLen(e) == 1 })
+	p := e.HatLevelNow().History[0].P56Db
+	if math.Abs(p-quiet) > 0.05 {
+		t.Errorf("meter %.2f dBov with a listener, %.2f without", p, quiet)
+	}
+	got := wait(150)
+	if len(got) < 100 {
+		t.Fatalf("%d frames", len(got))
+	}
+	if heard, raw := frameDb(&got[len(got)-1].PCM), toneDb(200); heard < raw+6 {
+		t.Errorf("heard %.1f dBov, the raw call is %.1f: not levelled", heard, raw)
+	}
+}
+
+// Leveling off does not stop Listen, and the status flags a missing vocoder.
+func TestHatListenWithLevelerOffAndNoVocoder(t *testing.T) {
+	v := &flipAMBE{}
+	v.down.Store(true)
+	e, _ := hatMeterEngine(t, v, nil)
+	hatWait(t, "the vocoder missing", func() bool { return e.Status().Radio.VocoderMissing })
+	v.down.Store(false)
+	e.hatLvl.reprobe()
+	hatWait(t, "the vocoder back", func() bool { return !e.Status().Radio.VocoderMissing })
+}

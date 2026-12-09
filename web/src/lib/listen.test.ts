@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, level, listenURL, loadVolume, meterStep, parseFrame, resample, saveVolume, VOLUME_KEY, wanted } from './listen.ts';
+import { backoff, level, listenURL, loadVolume, meterStep, parseFrame, schedule, saveVolume, VOLUME_KEY, wanted } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -28,15 +28,14 @@ test('wanted', () => {
   assert.ok(!wanted(1, 2));
 });
 
-test('resample', () => {
-  const x = Float32Array.from({ length: 160 }, (_, i) => i / 160);
-  assert.equal(resample(x, 8000, 0), x);
-  const y = resample(x, 48000, 0);
-  assert.equal(y.length, 960);
-  for (let i = 1; i < y.length; i++) assert.ok(y[i] >= y[i - 1] - 1e-6, 'monotonic');
-  const z = resample(Float32Array.of(1, 1, 1, 1), 16000, 0.5);
-  assert.equal(z.length, 8);
-  assert.ok(Math.abs(z[0] - 0.5) < 1e-6 && z[7] <= 1 + 1e-6);
+test('schedule', () => {
+  // first batch and gaps start a little ahead of the clock
+  assert.deepEqual(schedule(0, 10, 0.06), { start: 10.12, next: 10.18 });
+  assert.deepEqual(schedule(9, 10, 0.06), { start: 10.12, next: 10.18 });
+  // in step: play back to back
+  assert.deepEqual(schedule(10.2, 10.1, 0.06), { start: 10.2, next: 10.26 });
+  // too far ahead: dropped
+  assert.equal(schedule(10.6, 10, 0.06), null);
 });
 
 test('level and meter', () => {

@@ -6,8 +6,11 @@
 export const RATE = 8000;
 export const FRAME = 160;
 export const TYPE_RX = 1;
-/** The jitter buffer the player fills before it starts, in seconds. */
-export const JITTER_S = 0.15;
+/** Playback runs LEAD_S ahead of the clock when it starts; audio that would end up more than MAX_AHEAD_S ahead is dropped. */
+export const LEAD_S = 0.12;
+export const MAX_AHEAD_S = 0.4;
+/** Frames played as one buffer (60 ms). */
+export const BATCH = 3;
 
 export interface Loc { protocol: string; host: string }
 
@@ -33,19 +36,11 @@ export function wanted(frameSlot: number, want: number): boolean {
   return frameSlot === 0 || want === 0 || frameSlot === want;
 }
 
-/** Resamples 8 kHz audio to `rate` by linear interpolation, delayed by one input sample so that `prev` (the last sample of the previous frame) is the left neighbour of the first output: frames join without a step. */
-export function resample(pcm: Float32Array, rate: number, prev: number): Float32Array {
-  if (rate === RATE) return pcm;
-  const ratio = rate / RATE;
-  const n = Math.round(pcm.length * ratio);
-  const out = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    const x = i / ratio - 1;
-    const k = Math.floor(x), f = x - k;
-    const a = k < 0 ? prev : pcm[k];
-    out[i] = a + (pcm[k + 1] - a) * f;
-  }
-  return out;
+/** Where to play the next batch of `dur` seconds: `next` is the end of what is already scheduled, `now` the context clock. A gap (next is in the past, or nothing played yet) starts a new run `lead` seconds ahead so there is a little jitter buffer; audio more than `maxAhead` seconds ahead is dropped (null) so the delay cannot grow. */
+export function schedule(next: number, now: number, dur: number, lead = LEAD_S, maxAhead = MAX_AHEAD_S): { start: number; next: number } | null {
+  if (next < now + 0.005) return { start: now + lead, next: now + lead + dur };
+  if (next - now > maxAhead) return null;
+  return { start: next, next: next + dur };
 }
 
 /** RMS level of a frame, 0..1 (with a little boost so speech fills the meter). */
