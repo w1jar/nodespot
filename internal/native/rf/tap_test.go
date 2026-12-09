@@ -681,3 +681,21 @@ func TestBeaconAirBothSettings(t *testing.T) {
 		t.Errorf("echo: %+v", got)
 	}
 }
+
+// On a duplex hat the Reflector is handed out as a ShareAny view: the checks
+// for a repacked YSF or NXDN call must see through it.
+func TestRepackedChecksSeeThroughSharedView(t *testing.T) {
+	in := newFakeMode(mode.NXDN)
+	r := NewReflector(ReflectorConfig{Mode: in, Slot: 2, StationID: src})
+	views, _ := ShareAny(r, []int{1, 2}, 2)
+	e := &Endpoint{radioSrc: 3101234}
+	h := network.CallHeader{SrcID: 3101234, OrigID: 1234}
+	for i, m := range []mode.FrameMode{r, views[0], views[1]} {
+		if e.radioHeardBack(m, h) {
+			t.Errorf("mode %d: a repacked call with the radio's DMR ID taken for an echo", i)
+		}
+		if got := stationHdr(m, h).SrcID; got != 1234 {
+			t.Errorf("mode %d: talker SrcID %d, want the original 1234", i, got)
+		}
+	}
+}

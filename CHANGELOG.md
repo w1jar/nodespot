@@ -11,6 +11,9 @@ Release notes are taken from the section of the tag being released
 ### Changed
 - A duplex hat now always runs the second software vocoder copy, one per timeslot, so a call on one timeslot no longer garbles the other's decoded audio (Listen and the leveler).
 
+### Fixed
+- On a duplex hat, a YSF or NXDN call repacked to DMR no longer takes the radio's own DMR ID for an echo, and the levelled talker and Listen/net tap show the original YSF or NXDN station instead of the node's mapped DMR ID.
+
 ## [1.4.9] - 2026-12-09
 
 ### Added

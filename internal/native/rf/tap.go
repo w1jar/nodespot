@@ -201,7 +201,7 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 		c := StationCall(h.Src)
 		return c != "" && c == e.radioCall
 	}
-	if _, repacked := m.(*Reflector); repacked {
+	if _, repacked := unshared(m).(*Reflector); repacked {
 		return false // SrcID is a DMR ID here, and the NXDN ID is not the radio's
 	}
 	if h.SrcID == 0 || h.SrcID != e.radioSrc {
@@ -220,7 +220,7 @@ func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
 // own when the caller has none), it is the caller's ID on the YSF or NXDN side
 // (CallHeader.OrigID; 0 on YSF), so the station is the original one.
 func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
-	if _, repacked := m.(*Reflector); repacked {
+	if _, repacked := unshared(m).(*Reflector); repacked {
 		h.SrcID = h.OrigID
 	}
 	return h
