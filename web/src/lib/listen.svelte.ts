@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules) and the
 // volume is the only thing remembered.
 import { api } from './api';
-import { backoff, BATCH, FRAME, level, listenURL, loadVolume, meterStep, parseFrame, RATE, saveVolume, schedule, wanted } from './listen';
+import { backoff, BARS, BAR_FRAMES, barTargets, FRAME, level, listenURL, loadVolume, meterStep, parseFrame, Player, RATE, saveVolume, wanted } from './listen';
 import { toastError } from './toast.svelte';
 
 export const listen = $state({
@@ -12,19 +12,20 @@ export const listen = $state({
   slot: -1,
   /** 'connecting' until the first audio path is up (and again while reconnecting), then 'on'. */
   status: 'off' as 'off' | 'connecting' | 'on',
-  /** The level of what is playing, 0..1, for the bars. */
-  level: 0,
+  /** The bars: the level of the last 300 ms of what plays, 0..1 each, in five time slices (the newest on the right). */
+  bars: Array<number>(BARS).fill(0),
   volume: loadVolume(),
 });
 
 let ctx: AudioContext | null = null;
-let pending: Float32Array[] = [];
-let cursor = 0;
+let player: Player | null = null;
+let proc: ScriptProcessorNode | null = null;
 let gain: GainNode | null = null;
 let ws: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let meter: ReturnType<typeof setInterval> | undefined;
-let peak = 0, tries = 0, gen = 0;
+let raf = 0;
+let hist: number[] = [];
+let tries = 0, gen = 0;
 let mock: ReturnType<typeof setInterval> | undefined;
 
 const isMock = import.meta.env.VITE_MOCK === '1';
@@ -49,7 +50,7 @@ async function start(slot: number): Promise<void> {
   listen.slot = slot;
   listen.status = 'connecting';
   try {
-    // Plain AudioBufferSources, so it also works over http (no secure context needed, unlike AudioWorklet).
+    // No AudioWorklet: it needs a secure context and the node is often served over plain http.
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) throw new Error('this browser has no Web Audio');
     ctx = new AC({ latencyHint: 'interactive' });
@@ -57,15 +58,24 @@ async function start(slot: number): Promise<void> {
     gain = ctx.createGain();
     gain.gain.value = listen.volume ** 2;
     gain.connect(ctx.destination);
-    cursor = 0;
-    pending = [];
+    // A pull model (ScriptProcessorNode, which also works over http) fed from a jitter buffer.
+    player = new Player(ctx.sampleRate);
+    proc = ctx.createScriptProcessor(2048, 1, 1);
+    const pl = player;
+    proc.onaudioprocess = (e) => pl.pull(e.outputBuffer.getChannelData(0));
+    proc.connect(gain);
   } catch (e) {
     if (my !== gen) return;
     stopListen();
     toastError(e instanceof Error ? new Error('Could not start the audio: ' + e.message) : e);
     return;
   }
-  meter = setInterval(() => { listen.level = meterStep(listen.level, peak); peak = 0; if (listen.level < 0.02) listen.level = 0; }, 50);
+  const tick = () => {
+    const t = barTargets(hist);
+    listen.bars = listen.bars.map((b, i) => meterStep(b, t[i]));
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
   if (isMock) { startMock(); return; }
   void connect(my);
 }
@@ -94,27 +104,15 @@ function retry(my: number, err: unknown): void {
 
 function play(buf: ArrayBuffer): void {
   const f = parseFrame(buf);
-  if (!f || !gain || !ctx || !wanted(f.slot, listen.slot)) return;
+  if (!f || !player || !wanted(f.slot, listen.slot)) return;
   feed(f.pcm);
 }
 
 function feed(pcm: Float32Array): void {
-  if (!gain || !ctx) return;
-  peak = Math.max(peak, level(pcm));
-  pending.push(pcm);
-  if (pending.length < BATCH) return;
-  const n = pending.length * FRAME;
-  const buf = ctx.createBuffer(1, n, RATE); // the context resamples 8 kHz itself
-  const ch = buf.getChannelData(0);
-  pending.forEach((p, i) => ch.set(p, i * FRAME));
-  pending = [];
-  const at = schedule(cursor, ctx.currentTime, n / RATE);
-  if (!at) return; // too far ahead: drop this batch
-  cursor = at.next;
-  const src = ctx.createBufferSource();
-  src.buffer = buf;
-  src.connect(gain);
-  src.start(at.start);
+  if (!player) return;
+  hist.push(level(pcm));
+  if (hist.length > BARS * BAR_FRAMES) hist.shift();
+  player.push(pcm);
 }
 
 /** Demo without a server: a soft voice-like sound while "listening". */
@@ -139,19 +137,22 @@ function startMock(): void {
 export function stopListen(): void {
   gen++;
   clearTimeout(timer);
-  clearInterval(meter);
+  cancelAnimationFrame(raf);
   clearInterval(mock);
   const w = ws;
   ws = null;
   if (w) { w.onclose = null; w.close(); }
+  if (proc) proc.onaudioprocess = null;
+  proc?.disconnect();
+  proc = null;
   gain?.disconnect();
   gain = null;
-  pending = [];
-  cursor = 0;
+  player = null;
   void ctx?.close();
   ctx = null;
-  peak = tries = 0;
+  hist = [];
+  tries = 0;
   listen.slot = -1;
   listen.status = 'off';
-  listen.level = 0;
+  listen.bars = Array<number>(BARS).fill(0);
 }

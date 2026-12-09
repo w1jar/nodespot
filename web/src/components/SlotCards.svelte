@@ -45,7 +45,6 @@
   const FAV_CAP = 8;
   // Hear in browser: the control in the talker row. One tile at a time; its volume sits in a small popover (the speaker button, or a right click).
   let volOpen = $state(false);
-  const BAR = [0.7, 1, 0.85, 0.6];
   // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
   const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
   const noVoc = $derived(!!node?.radio.vocoderMissing);
@@ -54,6 +53,17 @@
   onDestroy(stopListen);
   $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot)) stopListen(); });
   $effect(() => { if (listen.slot < 0) volOpen = false; });
+  // A change of mode or target on the heard tile (from here, another tab or a schedule) stops the audio; Listen is clicked again.
+  const heardKey = $derived.by(() => { const m = models.find((x) => x.slot === listen.slot); return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null; });
+  let heard: { slot: number; key: string | null } | null = null;
+  $effect(() => {
+    const key = heardKey, slot = listen.slot;
+    untrack(() => {
+      if (slot < 0) { heard = null; return; }
+      if (!heard || heard.slot !== slot) heard = { slot, key };
+      else if (heard.key !== key) { heard = null; stopListen(); }
+    });
+  });
   $effect(() => { if (!noVoc) warnOpen = false; });
 
   /** What one card shows. */
@@ -278,18 +288,15 @@
       </div>
       <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
-          <button type="button" class="grid size-11 shrink-0 place-items-center rounded-full border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent {hear ? 'border-accent bg-accent/15 text-accent' : noVoc ? 'border-warn bg-surface text-fg hover:bg-surface-2' : 'border-fg/40 bg-surface text-fg hover:bg-surface-2'}"
-            aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Playing in this browser. Click to stop, right click for the volume.' : 'Hear in browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
+          <button type="button" class="btn size-11 min-h-11 shrink-0 p-0 {hear ? 'border-accent bg-accent/15 text-accent hover:bg-accent/25' : noVoc ? 'border-warn' : ''}"
+            aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
             onclick={() => { if (noVoc) warnOpen = !warnOpen; else toggleListen(c.slot); }} oncontextmenu={(e) => { if (hear) { e.preventDefault(); volOpen = !volOpen; } }}>
             {#if hear}
-              <span class="flex flex-col items-center gap-0.5" aria-hidden="true">
-                <span class="eq-live" class:pulse={listen.status === 'connecting'}>{#each BAR as b}<i style="height: {Math.max(2, Math.round(14 * (listen.level * b)))}px"></i>{/each}</span>
-                <Headphones size={12} />
-              </span>
+              <span class="eq-live" class:pulse={listen.status === 'connecting'} aria-hidden="true">{#each listen.bars as b}<i style="height: {Math.max(3, Math.round(28 * b))}px"></i>{/each}</span>
             {:else if noVoc}
-              <span class="relative" aria-hidden="true"><Headphones size={20} /><TriangleAlert size={12} class="absolute -right-2 -top-2 text-warn" /></span>
+              <TriangleAlert size={18} class="text-warn" aria-hidden="true" />
             {:else}
-              <Headphones size={20} aria-hidden="true" />
+              <Headphones size={18} aria-hidden="true" />
             {/if}
           </button>
           {#if noVoc && warnOpen}

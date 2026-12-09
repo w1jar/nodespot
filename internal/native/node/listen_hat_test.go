@@ -177,3 +177,34 @@ func TestHatListenWithLevelerOffAndNoVocoder(t *testing.T) {
 	e.hatLvl.reprobe()
 	hatWait(t, "the vocoder back", func() bool { return !e.Status().Radio.VocoderMissing })
 }
+
+// The browser's stream is real time: with the radio's audio and the outgoing
+// audio (a test tone) both present, a tick gives exactly one frame.
+func TestListenOneFramePerTick(t *testing.T) {
+	g := newRig(t, quietConfig())
+	l, _ := g.e.Listen().Add()
+	defer l.Close()
+	if err := g.e.TestTone(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	g.r.SetCarrier(true)
+	g.step(40) // past the receive-on delay: the radio's audio is on
+	for len(l.C) > 0 {
+		<-l.C
+	}
+	for i := 0; i < 50; i++ {
+		g.r.Inject(frame(1000))
+		g.step(1)
+		if n := len(l.C); n != 1 {
+			t.Fatalf("tick %d: %d frames, want 1", i, n)
+		}
+		<-l.C
+	}
+	// Both sources are in the frame.
+	g.r.Inject(frame(1000))
+	g.step(1)
+	f := <-l.C
+	if !loud(f.PCM) {
+		t.Errorf("frame %v", f.PCM[:4])
+	}
+}

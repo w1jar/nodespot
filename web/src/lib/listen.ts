@@ -6,11 +6,6 @@
 export const RATE = 8000;
 export const FRAME = 160;
 export const TYPE_RX = 1;
-/** Playback runs LEAD_S ahead of the clock when it starts; audio that would end up more than MAX_AHEAD_S ahead is dropped. */
-export const LEAD_S = 0.12;
-export const MAX_AHEAD_S = 0.4;
-/** Frames played as one buffer (60 ms). */
-export const BATCH = 3;
 
 export interface Loc { protocol: string; host: string }
 
@@ -36,22 +31,135 @@ export function wanted(frameSlot: number, want: number): boolean {
   return frameSlot === 0 || want === 0 || frameSlot === want;
 }
 
-/** Where to play the next batch of `dur` seconds: `next` is the end of what is already scheduled, `now` the context clock. A gap (next is in the past, or nothing played yet) starts a new run `lead` seconds ahead so there is a little jitter buffer; audio more than `maxAhead` seconds ahead is dropped (null) so the delay cannot grow. */
-export function schedule(next: number, now: number, dur: number, lead = LEAD_S, maxAhead = MAX_AHEAD_S): { start: number; next: number } | null {
-  if (next < now + 0.005) return { start: now + lead, next: now + lead + dur };
-  if (next - now > maxAhead) return null;
-  return { start: next, next: next + dur };
+/** Streaming linear resampler from 8 kHz to `rate`: it keeps the fractional position and the last input sample across chunks, so any split of the stream gives the same output (frames join without a step). */
+export class Resampler {
+  // Positions are integers in units of 1/rate input sample, so no rounding drifts between chunks.
+  private rate: number;
+  private last = 0;
+  private frac = 0; // the next output's position after `last`
+  private started = false;
+  constructor(rate: number) { this.rate = Math.round(rate); }
+  process(pcm: Float32Array): Float32Array {
+    if (pcm.length === 0) return new Float32Array(0);
+    if (!this.started) { this.started = true; this.last = pcm[0]; }
+    const rate = this.rate;
+    const len = pcm.length + 1; // virtual input: [last, ...pcm]
+    const at = (i: number) => (i === 0 ? this.last : pcm[i - 1]);
+    const out: number[] = [];
+    let x = this.frac;
+    while (Math.floor(x / rate) + 1 < len) {
+      const i = Math.floor(x / rate), f = (x - i * rate) / rate;
+      const a = at(i);
+      out.push(a + (at(i + 1) - a) * f);
+      x += RATE;
+    }
+    this.frac = x - (len - 1) * rate;
+    this.last = pcm[pcm.length - 1];
+    return Float32Array.from(out);
+  }
 }
 
-/** RMS level of a frame, 0..1 (with a little boost so speech fills the meter). */
+/** A fixed-size FIFO of samples; a write that does not fit drops the oldest. */
+export class Ring {
+  private buf: Float32Array;
+  private r = 0;
+  private n = 0;
+  constructor(cap: number) { this.buf = new Float32Array(cap); }
+  get length(): number { return this.n; }
+  write(a: Float32Array): void {
+    const cap = this.buf.length;
+    if (a.length > cap) a = a.subarray(a.length - cap);
+    if (this.n + a.length > cap) this.discard(this.n + a.length - cap);
+    let w = (this.r + this.n) % cap;
+    for (let i = 0; i < a.length; i++) { this.buf[w] = a[i]; if (++w === cap) w = 0; }
+    this.n += a.length;
+  }
+  /** Copies the oldest `count` samples to out and removes them. */
+  read(out: Float32Array, count: number): void {
+    const cap = this.buf.length;
+    for (let i = 0; i < count; i++) { out[i] = this.buf[this.r]; if (++this.r === cap) this.r = 0; }
+    this.n -= count;
+  }
+  discard(count: number): void {
+    count = Math.min(count, this.n);
+    this.r = (this.r + count) % this.buf.length;
+    this.n -= count;
+  }
+}
+
+export const TARGET_S = 0.25;
+export const MAX_S = 0.6;
+export const FADE_S = 0.005;
+
+/** The pull side of Listen: audio goes in at 8 kHz, and pull() fills the sound card's blocks at `rate`. It starts once TARGET_S is buffered; an underrun (or an overrun past MAX_S, which is trimmed back to the target) fades out over FADE_S, plays silence, and fades back in when it starts again: the output never steps. */
+export class Player {
+  private ring: Ring;
+  private rs: Resampler;
+  private started = false;
+  private gain = 0;
+  private fade: number;
+  private target: number;
+  private max: number;
+  rate: number;
+  constructor(rate: number) {
+    this.rate = rate;
+    this.ring = new Ring(Math.ceil(2 * rate));
+    this.rs = new Resampler(rate);
+    this.fade = Math.max(1, Math.round(FADE_S * rate));
+    this.target = Math.round(TARGET_S * rate);
+    this.max = Math.round(MAX_S * rate);
+  }
+  get buffered(): number { return this.ring.length; }
+  push(pcm: Float32Array): void { this.ring.write(this.rs.process(pcm)); }
+  pull(out: Float32Array): void {
+    const n = out.length;
+    if (!this.started) {
+      if (this.ring.length < this.target) { out.fill(0); this.gain = 0; return; }
+      this.started = true;
+    }
+    const over = this.ring.length > this.max;
+    const ok = !over && this.ring.length >= n + this.fade;
+    const take = Math.min(n, this.ring.length);
+    this.ring.read(out, take);
+    out.fill(0, take);
+    const step = 1 / this.fade;
+    for (let i = 0; i < n; i++) {
+      this.gain = ok ? Math.min(1, this.gain + step) : Math.max(0, this.gain - step);
+      out[i] *= this.gain;
+    }
+    if (!ok) {
+      this.started = false;
+      if (over) this.ring.discard(this.ring.length - this.target);
+    }
+  }
+}
+
+/** Level of a frame for the bars, 0..1: its RMS in dBFS, -50 dB and below 0, -10 dB and above 1, so speech fills the meter. */
 export function level(pcm: Float32Array): number {
   let s = 0;
   for (let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
-  return Math.min(1, Math.sqrt(s / pcm.length) * 4);
+  const db = 20 * Math.log10(Math.sqrt(s / pcm.length) + 1e-9);
+  return Math.min(1, Math.max(0, (db + 50) / 40));
+}
+
+export const BARS = 5;
+/** Frames (20 ms) behind each bar: the bars show the last 300 ms as five time slices. */
+export const BAR_FRAMES = 3;
+
+/** One target per bar from the frame levels so far (newest last): the loudest frame of its slice, the newest slice on the right. */
+export function barTargets(hist: number[], bars = BARS, per = BAR_FRAMES): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < bars; i++) {
+    const end = hist.length - (bars - 1 - i) * per;
+    let m = 0;
+    for (let k = Math.max(0, end - per); k < end; k++) m = Math.max(m, hist[k]);
+    out.push(m);
+  }
+  return out;
 }
 
 /** The next level of a meter: it rises at once and falls slowly. */
-export function meterStep(cur: number, frame: number, fall = 0.85): number {
+export function meterStep(cur: number, frame: number, fall = 0.88): number {
   return frame > cur ? frame : cur * fall;
 }
 

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, level, listenURL, loadVolume, meterStep, parseFrame, schedule, saveVolume, VOLUME_KEY, wanted } from './listen.ts';
+import { backoff, barTargets, level, listenURL, loadVolume, meterStep, parseFrame, Player, Resampler, Ring, saveVolume, VOLUME_KEY, wanted } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -28,19 +28,69 @@ test('wanted', () => {
   assert.ok(!wanted(1, 2));
 });
 
-test('schedule', () => {
-  // first batch and gaps start a little ahead of the clock
-  assert.deepEqual(schedule(0, 10, 0.06), { start: 10.12, next: 10.18 });
-  assert.deepEqual(schedule(9, 10, 0.06), { start: 10.12, next: 10.18 });
-  // in step: play back to back
-  assert.deepEqual(schedule(10.2, 10.1, 0.06), { start: 10.2, next: 10.26 });
-  // too far ahead: dropped
-  assert.equal(schedule(10.6, 10, 0.06), null);
+test('resampler is the same whatever the chunking', () => {
+  const x = new Float32Array(160 * 10).map((_, i) => Math.sin(i / 7));
+  for (const rate of [8000, 44100, 48000]) {
+    const whole = new Resampler(rate).process(x);
+    const r = new Resampler(rate);
+    const parts: Float32Array[] = [];
+    for (let i = 0; i < x.length; i += 160) parts.push(r.process(x.subarray(i, i + 160)));
+    const joined = Float32Array.from(parts.flatMap((p) => [...p]));
+    assert.equal(joined.length, whole.length);
+    for (let i = 0; i < whole.length; i++) assert.ok(Math.abs(joined[i] - whole[i]) < 1e-6, `rate ${rate} sample ${i}`);
+    assert.ok(Math.abs(whole.length - x.length * rate / 8000) <= 2);
+  }
+  assert.deepEqual([...new Resampler(8000).process(Float32Array.of(1, 2, 3))], [1, 1, 2]); // one sample of delay;
+});
+
+test('ring', () => {
+  const r = new Ring(4);
+  r.write(Float32Array.of(1, 2, 3));
+  const o = new Float32Array(4);
+  r.read(o, 2);
+  assert.deepEqual([...o.subarray(0, 2)], [1, 2]);
+  r.write(Float32Array.of(4, 5, 6, 7)); // does not fit: the oldest goes
+  assert.equal(r.length, 4);
+  r.read(o, 4);
+  assert.deepEqual([...o], [4, 5, 6, 7]);
+});
+
+test('player starts at the target, fades on underrun and never steps', () => {
+  const rate = 8000, p = new Player(rate);
+  const block = new Float32Array(256);
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0)); // nothing buffered: silence
+  const tone = (n: number) => new Float32Array(n).fill(0.5);
+  p.push(tone(1000)); // less than the 250 ms target (2000)
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0));
+  p.push(tone(1500));
+  const all: number[] = [];
+  for (let i = 0; i < 20; i++) { p.pull(block); all.push(...block); } // 2500 samples in, 5120 pulled: it runs dry
+  let maxStep = 0;
+  for (let i = 1; i < all.length; i++) maxStep = Math.max(maxStep, Math.abs(all[i] - all[i - 1]));
+  assert.ok(maxStep < 0.5 / 39, `step ${maxStep}`); // a 5 ms ramp (40 samples) at most
+  assert.ok(all[0] < 0.05);
+  assert.equal(all[all.length - 1], 0);
+  assert.ok(Math.max(...all) === 0.5);
+});
+
+test('player trims an overrun', () => {
+  const p = new Player(8000), block = new Float32Array(256);
+  p.push(new Float32Array(1600).fill(0.5));
+  p.pull(block);
+  p.push(new Float32Array(8000).fill(0.5)); // over 600 ms
+  p.pull(block);
+  assert.ok(p.buffered <= 2000 + 256 + 50);
 });
 
 test('level and meter', () => {
   assert.equal(level(new Float32Array(160)), 0);
   assert.equal(level(new Float32Array(160).fill(0.5)), 1);
+  assert.ok(Math.abs(level(new Float32Array(160).fill(0.0316228)) - 0.5) < 0.01); // -30 dBFS
+  assert.equal(level(new Float32Array(160).fill(0.001)), 0);
+  assert.deepEqual(barTargets([0.1, 0.9, 0.2, 0.3, 0.4, 0.5], 2, 3), [0.9, 0.5]);
+  assert.deepEqual(barTargets([0.7], 2, 3), [0, 0.7]);
   assert.equal(meterStep(0.2, 0.6), 0.6);
   assert.ok(meterStep(0.6, 0) < 0.6);
 });

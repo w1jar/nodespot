@@ -134,6 +134,12 @@ type simplex struct {
 	// listenAGC levels the radio's audio for the browser when the radio AGC
 	// is off (Listen only; nothing else reads it).
 	listenAGC *audio.AGC
+	// lrx are the radio's frames of this tick and lout the outgoing audio
+	// (network, tones, the ID), for Listen: one frame per tick goes out
+	// (listenFlush), the two summed.
+	lrx   []audio.Frame
+	lout  audio.Frame
+	lhave bool
 	// rxAcc sums up the local transmission in progress; lastRx is the
 	// summary of the last one long enough to judge, kept until the next.
 	rxAcc  *audio.RxAccum
@@ -213,6 +219,7 @@ func (e *Engine) stepLED(carrier bool, now time.Time) {
 func (e *Engine) Step(now time.Time) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+	defer e.listenFlush()
 	s := &e.sx
 	p := e.stepParamsLocked()
 	var m mode.Mode
@@ -417,10 +424,8 @@ func (e *Engine) Step(now time.Time) {
 	if content {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
-	if content {
-		// The receiver has priority, so this never overlaps the radio's own
-		// audio published by stepRF.
-		e.listen.Publish(0, &out)
+	if content && e.listen.Active() {
+		s.lout, s.lhave = out, true // mixed with the radio's audio and published at the end of the tick (listenFlush)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
 	if want != s.ptt {
@@ -532,7 +537,9 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 				}
 				s.listenAGC.Process(&lf, audio.DefaultAGCParams())
 			}
-			e.listen.Publish(0, &lf)
+			if len(s.lrx) < maxCatchUp {
+				s.lrx = append(s.lrx, lf)
+			}
 		}
 		if m == nil {
 			s.dtmf.done = false
@@ -764,4 +771,27 @@ func mix(a, b *audio.Frame) {
 		}
 		a[i] = int16(v)
 	}
+}
+
+// listenFlush gives the listeners this tick's audio: the radio's frames and
+// the outgoing audio summed into one frame per tick (extra radio frames, when
+// the loop catches up, follow as frames of their own), so the stream is as
+// fast as real time whatever the sources. Called with mu, at the end of Step.
+func (e *Engine) listenFlush() {
+	s := &e.sx
+	n := len(s.lrx)
+	if s.lhave && n == 0 {
+		n = 1
+	}
+	for i := 0; i < n; i++ {
+		var f audio.Frame
+		if i < len(s.lrx) {
+			f = s.lrx[i]
+		}
+		if i == 0 && s.lhave {
+			mix(&f, &s.lout)
+		}
+		e.listen.Publish(0, &f)
+	}
+	s.lrx, s.lhave = s.lrx[:0], false
 }
