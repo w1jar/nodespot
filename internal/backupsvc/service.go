@@ -208,6 +208,17 @@ func (s *Service) Create(ctx context.Context, req helper.BackupRequest, who stri
 	}
 	extras = append(extras, extra{backup.Entry{Path: backup.PathNodespotDB, Type: backup.TypeFile, Size: n, SHA256: sum,
 		Owner: "nodespot", Group: "nodespot", Mode: "0600"}, dbPath})
+	// The QSO log is its own database; a restore merges it (restore.go).
+	qsoPath := filepath.Join(dir, "qso.db")
+	if err := s.o.Store.SnapshotQSO(qsoPath); err != nil {
+		return nil, err
+	}
+	qn, qsum, err := hashFile(qsoPath)
+	if err != nil {
+		return nil, err
+	}
+	extras = append(extras, extra{backup.Entry{Path: backup.PathQSODB, Type: backup.TypeFile, Size: qn, SHA256: qsum,
+		Owner: "nodespot", Group: "nodespot", Mode: "0600"}, qsoPath})
 	skipped := append([]string{}, h.Skipped...)
 	if s.o.ConfPath != "" {
 		if fi, err := os.Stat(s.o.ConfPath); err == nil && fi.Mode().IsRegular() && fi.Size() <= 1<<20 {
@@ -228,6 +239,7 @@ func (s *Service) Create(ctx context.Context, req helper.BackupRequest, who stri
 		Hostname: s.o.Hostname(), Timezone: s.o.Timezone(), Arch: h.Arch, OSID: h.OSID, OSVersionCodename: h.OSCodename,
 		OSPrettyName: h.OSName, Callsign: h.Callsign, Channel: h.Channel, Parts: h.Parts, Skipped: skipped,
 	}
+	m.Parts.QSO = true
 	order := append([]backup.Entry(nil), h.Entries...) // NewWriter sorts m.Files in place
 	m.Files = append(append([]backup.Entry(nil), h.Entries...), func() []backup.Entry {
 		var es []backup.Entry

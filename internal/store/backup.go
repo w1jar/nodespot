@@ -117,7 +117,7 @@ func Inspect(path string) (Inspection, error) {
 // database never acts on a window of the backed-up node. schedules.resume_at
 // is kept: it belongs to the global switch, which is restored with it.
 func MigrateFile(path string, audit *Audit) error {
-	s, err := Open(path)
+	s, err := OpenMain(path)
 	if err != nil {
 		return err
 	}

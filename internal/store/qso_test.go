@@ -2,7 +2,6 @@ package store
 
 import (
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -135,26 +134,6 @@ func TestQSODelete(t *testing.T) {
 	}
 }
 
-// A v12 database has no grid column; migration 13 adds it, empty for the QSOs that exist.
-func TestMigrateQSOGrid(t *testing.T) {
-	s := openAt(t, filepath.Join(t.TempDir(), "v12.db"), 12)
-	defer s.Close()
-	if _, err := s.db.Exec(`INSERT INTO qsos(call,time_on,mode,my_grid,created_at,updated_at) VALUES ('K1ABC',1,'bm','AA00aa',1,1)`); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.migrate(); err != nil {
-		t.Fatal(err)
-	}
-	got, err := s.GetQSO(1)
-	if err != nil || got.Call != "K1ABC" || got.MyGrid != "AA00aa" || got.Grid != "" {
-		t.Fatalf("%v %+v", err, got)
-	}
-	got.Grid = "BB11bb"
-	if got, err = s.UpdateQSO(got, false); err != nil || got.Grid != "BB11bb" {
-		t.Fatalf("%v %+v", err, got)
-	}
-}
-
 func TestSetQSOGridIfEmpty(t *testing.T) {
 	s := open(t)
 	a, _ := s.AddQSO(mkQSO("K1ABC", 0, true), false)
@@ -169,5 +148,38 @@ func TestSetQSOGridIfEmpty(t *testing.T) {
 	}
 	if got, _ := s.GetQSO(a.ID); got.Grid != "AA00aa" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestImportQSOs(t *testing.T) {
+	s := open(t)
+	if _, err := s.AddQSO(mkQSO("N0CALL", 0, true), false); err != nil { // bm, no band
+		t.Fatal(err)
+	}
+	a := mkQSO("N0CALL", 20*time.Second, true) // same minute, same family (tgif is DMR too)
+	a.Mode = "tgif"
+	b := mkQSO("N0CALL", 0, true) // another family
+	b.Mode = "ysf"
+	c := mkQSO("N1CALL", 0, true)
+	c.Band = "70cm"
+	d := c // in the same file twice
+	e := c // same call and minute but another band: a different QSO
+	e.Band = "2m"
+	n, dup, err := s.ImportQSOs([]qsolog.QSO{a, b, c, d, e})
+	if err != nil || n != 3 || dup != 2 {
+		t.Fatalf("%d %d %v", n, dup, err)
+	}
+	n, dup, err = s.ImportQSOs([]qsolog.QSO{a, b, c, e})
+	if err != nil || n != 0 || dup != 4 {
+		t.Fatalf("again: %d %d %v", n, dup, err)
+	}
+	all, _, _ := s.ListQSOs(qsolog.Filter{}, 0, 0)
+	if len(all) != 4 {
+		t.Fatalf("%d QSOs", len(all))
+	}
+	// Imported QSOs are exported already; the one added by hand is not.
+	since, _, _ := s.ListQSOs(qsolog.Filter{SinceExport: true}, 0, 0)
+	if len(since) != 1 || since[0].Mode != "bm" {
+		t.Fatalf("since export: %+v", since)
 	}
 }

@@ -54,13 +54,14 @@ const TypeFile = "file"
 // Archive locations of the parts.
 const (
 	PathNodespotDB   = "nodespot/nodespot.db"
+	PathQSODB        = "nodespot/qso.db"
 	PathNodespotConf = "nodespot/nodespot.conf"
 	PathNodeConfig   = "node/node.json"
 	PathSA818        = "node/sa818.json"
 )
 
 // Paths lists every valid archive path.
-var Paths = []string{PathNodespotDB, PathNodespotConf, PathNodeConfig, PathSA818}
+var Paths = []string{PathNodespotDB, PathQSODB, PathNodespotConf, PathNodeConfig, PathSA818}
 
 // Entry is one file of the archive.
 type Entry struct {
@@ -78,6 +79,8 @@ type Parts struct {
 	// Node: the node config (node.json); SA818: the radio's channel.
 	Node  bool `json:"node"`
 	SA818 bool `json:"sa818"`
+	// QSO: the QSO log (qso.db). Backups before 1.4.8 have none (their QSOs, from 1.4.7, are in the nodespot database).
+	QSO bool `json:"qso"`
 	// Secrets: the node config keeps its network passwords. Without it
 	// every password is blank, and a restore keeps the passwords already
 	// saved on the node.
@@ -228,7 +231,7 @@ func (m *Manifest) Validate() error {
 	if !seen[PathNodespotDB] {
 		return bad("the backup has no nodespot database")
 	}
-	if m.Parts.Node != seen[PathNodeConfig] || m.Parts.SA818 != seen[PathSA818] {
+	if m.Parts.Node != seen[PathNodeConfig] || m.Parts.SA818 != seen[PathSA818] || m.Parts.QSO != seen[PathQSODB] {
 		return bad("the manifest's parts do not match its files")
 	}
 	return nil

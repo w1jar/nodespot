@@ -6,10 +6,13 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/backup"
 	"github.com/w1jar/nodespot/internal/helper"
+	"github.com/w1jar/nodespot/internal/qsolog"
 	"github.com/w1jar/nodespot/internal/store"
 )
 
@@ -35,11 +38,25 @@ func newSvc(t *testing.T) (*Service, *store.Store, string) {
 
 func TestStagedRestoreAndSwap(t *testing.T) {
 	s, st, data := newSvc(t)
+	on := time.Date(2026, 12, 9, 14, 0, 0, 0, time.UTC)
+	mk := func(call string, d time.Duration) qsolog.QSO {
+		off := on.Add(d + time.Minute)
+		return qsolog.QSO{Call: call, TimeOn: on.Add(d), TimeOff: &off, Mode: "bm", Band: "70cm"}
+	}
+	before, _ := st.AddQSO(mk("K1ABC", 0), false)
+	if _, err := st.AddQSO(mk("N0DEMO", time.Hour), false); err != nil {
+		t.Fatal(err)
+	}
 	c, err := s.Create(context.Background(), helper.BackupRequest{Secrets: true}, "alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer c.Close()
+	m, err := backup.Read(c.File, nil) // the archive carries the QSO log
+	if err != nil || !m.Parts.QSO || m.Find(backup.PathQSODB) == nil {
+		t.Fatalf("manifest %+v %v", m, err)
+	}
+	c.File.Seek(0, io.SeekStart)
 	up, err := s.Upload(context.Background(), c.File)
 	if err != nil {
 		t.Fatal(err)
@@ -59,9 +76,19 @@ func TestStagedRestoreAndSwap(t *testing.T) {
 	if _, err := os.Stat(StagedPath(data)); err != nil {
 		t.Fatalf("not staged: %v", err)
 	}
+	if _, err := os.Stat(QSOStagedPath(data)); err != nil {
+		t.Fatalf("QSO log not staged: %v", err)
+	}
 	r, ok := s.LastResult()
 	if !ok || !r.Health.Pending {
 		t.Fatalf("result %+v %v", r, ok)
+	}
+	// After the backup: a QSO is logged, another is deleted.
+	if _, err := st.AddQSO(mk("N7NEW", 5*time.Hour), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.DeleteQSO(before.ID); err != nil {
+		t.Fatal(err)
 	}
 
 	// the next start swaps the staged database in
@@ -83,6 +110,24 @@ func TestStagedRestoreAndSwap(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer st2.Close()
+	res2, merged, err := MergeStagedQSOs(st2, data)
+	if err != nil || !merged || res2.Added != 1 || res2.Duplicates != 1 {
+		t.Fatalf("merge: %+v %v %v", res2, merged, err)
+	}
+	if _, err := os.Stat(QSOStagedPath(data)); err == nil {
+		t.Error("staged QSO log remains")
+	}
+	got, _, _ := st2.ListQSOs(qsolog.Filter{}, 0, 0)
+	calls := map[string]bool{}
+	for _, q := range got {
+		calls[q.Call] = true
+	}
+	if len(got) != 3 || !calls["K1ABC"] || !calls["N0DEMO"] || !calls["N7NEW"] { // the deleted one is back, the new one stays
+		t.Fatalf("QSOs after the merge: %+v", got)
+	}
+	if _, merged, _ := MergeStagedQSOs(st2, data); merged {
+		t.Error("merged twice")
+	}
 	aud, _ := st2.ListAudit(10)
 	found := false
 	for _, a := range aud {
@@ -118,5 +163,22 @@ func TestApplyStagedRejectsJunk(t *testing.T) {
 	}
 	if swapped, err := ApplyStaged(t.TempDir()); swapped || err != nil {
 		t.Errorf("nothing staged: %v %v", swapped, err)
+	}
+}
+
+// An old backup has no QSO log part: it restores, and nothing is staged for the merge.
+func TestRestoreWithoutQSOPart(t *testing.T) {
+	_, _, data := newSvc(t)
+	if _, merged, err := MergeStagedQSOs(nil, data); merged || err != nil {
+		t.Fatalf("%v %v", merged, err)
+	}
+	m := &backup.Manifest{Format: backup.FormatVersion, Parts: backup.Parts{}, Files: []backup.Entry{{Path: backup.PathNodespotDB, Type: backup.TypeFile,
+		SHA256: strings.Repeat("a", 64), Owner: "nodespot", Group: "nodespot", Mode: "0600"}}}
+	if err := m.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	m.Parts.QSO = true // a manifest that claims a QSO log it does not carry is wrong
+	if err := m.Validate(); err == nil {
+		t.Fatal("accepted")
 	}
 }

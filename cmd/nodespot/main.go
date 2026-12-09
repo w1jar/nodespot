@@ -119,6 +119,15 @@ func run(cfgPath string, dev, demoMode bool) error {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer st.Close()
+	if res, merged, err := backupsvc.MergeStagedQSOs(st, cfg.DataDir); err != nil {
+		logger.Printf("restore: %v", err)
+	} else if merged {
+		logger.Printf("restore: the QSO log of the backup was merged: %d added, %d already in the log, %d in progress left out", res.Added, res.Duplicates, res.Skipped)
+		if err := st.AddAudit(store.Audit{Username: "system", Action: "backup.restore.qso", Time: time.Now(),
+			Detail: fmt.Sprintf(`{"added":%d,"duplicates":%d,"skipped":%d}`, res.Added, res.Duplicates, res.Skipped)}); err != nil {
+			logger.Printf("restore: audit: %v", err)
+		}
+	}
 
 	as, err := auth.NewService(st, cfg.DataDir)
 	if err != nil {

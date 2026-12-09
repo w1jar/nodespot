@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -24,7 +25,9 @@ var (
 )
 
 // Store wraps the database.
-type Store struct{ db *sql.DB }
+//
+// The QSO log is a second database, qso.db next to the main one (qsodb.go); qdb is nil in a Store opened with OpenMain.
+type Store struct{ db, qdb *sql.DB }
 
 // User is the node's account. PWHash is only filled by lookups that need it.
 type User struct {
@@ -261,8 +264,8 @@ func (s *Store) renameOldFavorites() error {
 	return err
 }
 
-// Open opens (creating if needed) the database at path and migrates it.
-func Open(path string) (*Store, error) {
+// openDB opens a SQLite file with the pragmas of every nodespot database.
+func openDB(path string) (*sql.DB, error) {
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "foreign_keys(1)")
@@ -273,6 +276,16 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // serialises access; the workload is tiny
+	return db, nil
+}
+
+// OpenMain opens (creating if needed) the main database at path and migrates it, without the QSO log. Only the
+// callers that work on the main database alone use it; the QSO methods of the Store must not be called.
+func OpenMain(path string) (*Store, error) {
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
 	s := &Store{db: db}
 	if err := s.migrate(); err != nil {
 		db.Close()
@@ -287,8 +300,37 @@ func Open(path string) (*Store, error) {
 	return s, nil
 }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Open opens (creating if needed) the main database at path and the QSO log (qso.db in the same directory) and migrates both.
+// QSOs that an earlier version kept in the main database are moved into qso.db (see moveLegacyQSOs).
+func Open(path string) (*Store, error) {
+	s, err := OpenMain(path)
+	if err != nil {
+		return nil, err
+	}
+	if s.qdb, err = openQSODB(filepath.Join(filepath.Dir(path), QSOFileName)); err != nil {
+		s.db.Close()
+		return nil, err
+	}
+	if n, dups, err := s.moveLegacyQSOs(); err != nil {
+		s.Close()
+		return nil, fmt.Errorf("store: moving the QSO log: %w", err)
+	} else if n+dups > 0 {
+		log.Printf("store: moved %d QSOs into %s (%d were in it already)", n, QSOFileName, dups)
+	}
+	return s, nil
+}
+
+// Close closes the databases.
+func (s *Store) Close() error {
+	var err error
+	if s.qdb != nil {
+		err = s.qdb.Close()
+	}
+	if e := s.db.Close(); err == nil {
+		err = e
+	}
+	return err
+}
 
 // Version returns the current schema version.
 func (s *Store) Version() (int, error) {

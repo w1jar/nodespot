@@ -3,6 +3,7 @@ type Ctx = {
   m: string; p: string; url: URL; body: any; user: { username: string } | undefined;
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
   file: (name: string, mime: string, text: string, count: number) => void;
+  /** The raw request body (latin1), for the multipart upload. */ raw?: string;
 };
 type Q = { id: number; call: string; timeOn: string; timeOff?: string; mode: string; tg?: string; link?: string; dmrId?: string; freqMHz?: number; band?: string; rstSent?: string; rstRcvd?: string; name?: string; grid?: string; notes?: string; stationCallsign?: string; myGrid?: string; createdAt: string; updatedAt: string; exportedAt?: string };
 
@@ -99,6 +100,23 @@ export function handleQso(c: Ctx): boolean {
     if (!/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{3,10}$/.test(b) || b === 'N0CALL') { c.json(200, empty); return true; }
     const u = USERS[b], h = HAMDB[b], name = u ?? h?.name ?? '';
     setTimeout(() => c.json(200, { name, grid: h?.grid ?? '', ...(name ? { source: u ? 'radioid.net' : 'hamdb.org' } : {}) }), h ? 300 : 0); return true;
+  }
+  if (p === '/qso/import' && m === 'POST') {
+    // Reads the uploaded ADIF loosely: one QSO per <EOR>, call and start from CALL, QSO_DATE and TIME_ON; the same call and minute is a duplicate.
+    const recs = (c.raw ?? '').split(/<eor>/i).slice(0, -1);
+    if (!recs.length) { c.err(400, 'no ADIF records found; is this an .adi file?', 'bad_request'); return true; }
+    const f = (r: string, n: string) => { const m = new RegExp(`<${n}:(\\d+)(?::\\w+)?>`, 'i').exec(r); return m ? r.slice(m.index + m[0].length, m.index + m[0].length + Number(m[1])) : ''; };
+    let imported = 0, duplicates = 0; const errors: { record: number; reason: string }[] = [];
+    recs.forEach((r, i) => {
+      const call = f(r, 'call').toUpperCase(), d = f(r, 'qso_date'), t = f(r, 'time_on').padEnd(6, '0');
+      const on = /^\d{8}$/.test(d) && /^\d{6}$/.test(t) ? Date.parse(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}T${t.slice(0, 2)}:${t.slice(2, 4)}:${t.slice(4)}Z`) : NaN;
+      if (!call) { errors.push({ record: i + 1, reason: 'no CALL' }); return; }
+      if (Number.isNaN(on)) { errors.push({ record: i + 1, reason: 'no valid QSO_DATE and TIME_ON' }); return; }
+      if (qsos.some((x) => x.call === call && Math.floor(Date.parse(x.timeOn) / 60e3) === Math.floor(on / 60e3))) { duplicates++; return; }
+      const q = seed(seq - 1, { id: seq++, call, timeOn: iso(on), timeOff: iso(on + 60e3), exportedAt: iso(Date.now()) });
+      qsos.push(q); imported++;
+    });
+    c.json(200, { imported, duplicates, skipped: errors.length, errors }); return true;
   }
   if (p === '/qso/export' && m === 'GET') {
     const l = filter(url).filter((x) => x.timeOff), fmt = url.searchParams.get('format') === 'csv' ? 'csv' : 'adif';

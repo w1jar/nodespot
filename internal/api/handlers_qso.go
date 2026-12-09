@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 	"strings"
@@ -22,6 +25,7 @@ func (s *Server) qsoRoutes() {
 	m.HandleFunc("POST /api/qso", s.authed(s.handleQSOCreate))
 	m.HandleFunc("GET /api/qso/defaults", s.authed(s.handleQSODefaults))
 	m.HandleFunc("GET /api/qso/export", s.authed(s.handleQSOExport))
+	m.HandleFunc("POST /api/qso/import", s.authed(s.handleQSOImport))
 	m.HandleFunc("GET /api/qso/lookup", s.authed(s.handleQSOLookup))
 	m.HandleFunc("GET /api/qso/{id}", s.authed(s.handleQSOGet))
 	m.HandleFunc("PUT /api/qso/{id}", s.authed(s.handleQSOUpdate))
@@ -491,4 +495,73 @@ func (s *Server) handleQSOExport(w http.ResponseWriter, r *http.Request, u store
 		s.d.Logger.Printf("qso export: %v", err)
 	}
 	s.audit(u, "qso.export", map[string]any{"format": format, "count": len(qs), "marked": mark, "skipNoBand": f.SkipNoBand})
+}
+
+// qsoImportMaxErrors is how many skipped records the import answer lists (skipped counts them all).
+const qsoImportMaxErrors = 50
+
+// handleQSOImport reads an ADIF file (multipart/form-data, field "file", as the backup upload) into the log. Duplicates (same
+// call, start minute, mode family and, when both have one, band) are skipped; imported QSOs count as exported.
+func (s *Server) handleQSOImport(w http.ResponseWriter, r *http.Request, u store.User) {
+	mt, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mt != "multipart/form-data" || params["boundary"] == "" {
+		writeErr(w, 400, "bad_request", "multipart/form-data with a file field expected")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, qsolog.MaxADIFBytes+(1<<20))
+	mr := multipart.NewReader(r.Body, params["boundary"])
+	tooLarge := func(err error) bool {
+		var mbe *http.MaxBytesError
+		return errors.Is(err, qsolog.ErrADIFTooLarge) || errors.As(err, &mbe)
+	}
+	var in *qsolog.ADIFImport
+	for in == nil {
+		part, err := mr.NextPart()
+		if err == io.EOF {
+			writeErr(w, 400, "bad_request", "no file in the upload")
+			return
+		}
+		if err != nil {
+			if tooLarge(err) {
+				writeErr(w, 413, "too_large", "the ADIF file is larger than 10 MB")
+				return
+			}
+			writeErr(w, 400, "bad_request", "invalid upload")
+			return
+		}
+		if part.FormName() != "file" {
+			_, _ = io.Copy(io.Discard, part)
+			continue
+		}
+		in, err = qsolog.ParseADIF(part)
+		switch {
+		case err == nil:
+		case tooLarge(err):
+			writeErr(w, 413, "too_large", "the ADIF file is larger than 10 MB")
+			return
+		case errors.Is(err, qsolog.ErrADIFTooManyRecords):
+			writeErr(w, 413, "too_many_records", err.Error())
+			return
+		case errors.Is(err, qsolog.ErrADIFEmpty):
+			writeErr(w, 400, "bad_request", "no ADIF records found; is this an .adi file?")
+			return
+		default:
+			writeErr(w, 400, "bad_request", "invalid upload")
+			return
+		}
+	}
+	imported, dups, err := s.d.Store.ImportQSOs(in.QSOs)
+	if err != nil {
+		s.internal(w, err)
+		return
+	}
+	errs := in.Errors
+	if len(errs) > qsoImportMaxErrors {
+		errs = errs[:qsoImportMaxErrors]
+	}
+	if errs == nil {
+		errs = []qsolog.ImportError{}
+	}
+	s.audit(u, "qso.import", map[string]any{"imported": imported, "duplicates": dups, "skipped": len(in.Errors)})
+	writeJSON(w, 200, map[string]any{"imported": imported, "duplicates": dups, "skipped": len(in.Errors), "errors": errs})
 }

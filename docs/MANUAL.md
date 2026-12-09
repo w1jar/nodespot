@@ -768,6 +768,8 @@ What is prefilled:
 
 ### The QSO log page
 
+The QSO log is kept in its own database file, `qso.db`, next to the nodespot database. Updating from an older version moves your QSOs there by itself.
+
 **QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
 
 ![The QSO log](images/manual/qso-log.png)
@@ -775,6 +777,14 @@ What is prefilled:
 ![The Add QSO dialog, with Name and Grid filled in after leaving the Call field](images/manual/qso-add.png)
 
 If the node's clock is not synchronized (NTP), the page and the QSO window show a warning: the times of your QSOs come from that clock.
+
+### Import
+
+**Import** reads an ADIF file (`.adi`) into the log: your own earlier export, or the log of another program. Choose the file and press **Import**. The dialog then says how many QSOs were imported, how many were already in the log and how many records were skipped, with the reason for each of the first ones (for example a record without a call, or a mode nodespot does not have, such as SSB).
+
+![The import dialog](images/manual/qso-import.png)
+
+A QSO is already in the log when it has the same call, starts in the same minute, is in the same mode family (all DMR networks count as one, and AllStar, EchoLink and FM as one) and, when both have a band, has the same band. Such QSOs are skipped, so you can import the same file twice. The imported QSOs count as exported, because they come from a log that already has them: **Since last export** does not offer them again. A file exported by nodespot keeps its exact mode (BrandMeister, TGIF and so on).
 
 ### Export
 
@@ -800,13 +810,15 @@ The ADIF file sets the mode like this:
 | P25, NXDN | DIGITALVOICE | none; the network is in the comment |
 | AllStar, EchoLink | FM | none |
 
+The exact nodespot mode is also in the extra field `APP_NODESPOT_MODE`, which is how an import tells BrandMeister from TGIF again.
+
 Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 - nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
 
 You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Import). There is no upload to LoTW.
 
 ## Backup and restore
 
-A backup is one file with your station, your mode settings, the radio module settings, the account, favorites and schedules. With it you can put the same node on a new SD card.
+A backup is one file with your station, your mode settings, the radio module settings, the account, favorites, schedules and the QSO log. With it you can put the same node on a new SD card.
 
 ### Make a backup
 
@@ -836,6 +848,8 @@ On a freshly installed node:
 On a node that is already running, use **Settings, Maintenance, Backup & restore, Restore from a backup...** and type your password to confirm.
 
 Do not run the old node and the new one at the same time. Both would log in to the networks with the same details.
+
+The QSO log is **merged**, not replaced: the QSOs already on the node stay (including the ones you logged after the backup was made), a QSO that is already there is not added twice, and a QSO you deleted after the backup comes back. A QSO that was in progress in the backup is only taken when none is in progress on the node. Backups made before version 1.4.8 are merged the same way.
 
 After the restart, sign in with your old account. A mode whose password was not in the backup shows **Set up** again; type its password once more. The Beacon hotspot key is never in a backup: enter it again after a restore.
 

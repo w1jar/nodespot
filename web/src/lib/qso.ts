@@ -202,3 +202,12 @@ export function exportName(now: Date, format: 'adif' | 'csv'): string {
   const d = utcDate(now).replaceAll('-', '');
   return `nodespot-qso-${d}-${pad(now.getUTCHours())}${pad(now.getUTCMinutes())}${pad(now.getUTCSeconds())}.${format === 'adif' ? 'adi' : 'csv'}`;
 }
+
+/** One line for the result of an import: "Imported 3 QSOs, 2 already in the log, 1 skipped". */
+export function importSummary(r: { imported: number; duplicates: number; skipped: number }): string {
+  const n = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`;
+  const parts = [`Imported ${n(r.imported, 'QSO', 'QSOs')}`];
+  if (r.duplicates > 0) parts.push(`${r.duplicates} already in the log`);
+  if (r.skipped > 0) parts.push(`${r.skipped} skipped`);
+  return parts.join(', ');
+}

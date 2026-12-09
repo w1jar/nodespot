@@ -8,12 +8,14 @@
   import type { Qso } from '../lib/types';
   import QsoDialog from './QsoDialog.svelte';
   import QsoExport from './QsoExport.svelte';
+  import QsoImport from './QsoImport.svelte';
   import ClockWarn from './QsoClockWarn.svelte';
   import Confirm from './Confirm.svelte';
   import Plus from '@lucide/svelte/icons/plus';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Trash from '@lucide/svelte/icons/trash-2';
   import Download from '@lucide/svelte/icons/download';
+  import Upload from '@lucide/svelte/icons/upload';
   import Square from '@lucide/svelte/icons/square';
 
   const PAGE = 50;
@@ -21,7 +23,7 @@
   let items = $state<Qso[]>([]), total = $state(0), offset = $state(0), loading = $state(true), loaded = $state(false);
   let q = $state(''), mode = $state(''), from = $state(''), to = $state(''), noband = $state(false);
   let editing = $state<Qso | null>(null), editOpen = $state(false);
-  let del = $state<Qso | null>(null), delOpen = $state(false), exportOpen = $state(false);
+  let del = $state<Qso | null>(null), delOpen = $state(false), exportOpen = $state(false), importOpen = $state(false);
 
   let seq = 0;
   async function load() {
@@ -70,6 +72,7 @@
         <button type="button" class="px-2 py-0.5 {tz === 'utc' ? 'bg-accent text-accent-fg' : 'text-muted'}" aria-pressed={tz === 'utc'} onclick={() => setQsoTz('utc')}>UTC</button>
       </div>
       <div class="ml-auto flex gap-1.5">
+        <button class="btn btn-sm" onclick={() => (importOpen = true)}><Upload size={14} />Import</button>
         <button class="btn btn-sm" onclick={() => (exportOpen = true)}><Download size={14} />Export</button>
         <button class="btn btn-sm btn-primary" onclick={add}><Plus size={14} />Add</button>
       </div>
@@ -130,5 +133,6 @@
 </div>
 
 <QsoDialog bind:open={editOpen} qso={editing} lastMode={items[0]?.mode ?? ''} onsaved={load} />
+<QsoImport bind:open={importOpen} />
 <QsoExport bind:open={exportOpen} onshownoband={() => { q = ''; mode = ''; from = ''; to = ''; noband = true; offset = 0; }} />
 <Confirm bind:open={delOpen} title="Delete QSO?" message="Delete the QSO with {del?.call || 'no call'} from {del ? fmtTime(del.timeOn, tz) : ''} ({zone})? This cannot be undone." confirmLabel="Delete" onconfirm={() => del && remove(del)} />

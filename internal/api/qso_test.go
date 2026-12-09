@@ -1,8 +1,11 @@
 package api_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/auth"
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/qsolog"
 )
@@ -451,5 +455,78 @@ func TestQSOManualAddNeedsMode(t *testing.T) {
 	code, out, _ := e.raw("GET", "/api/qso/export?format=adif&mark=0", nil, e.ck["admin"], nil)
 	if code != 200 || !strings.Contains(string(out), "<MODE:2>FM") || !strings.Contains(string(out), "<CALL:5>K1ABC") {
 		t.Fatalf("export: %d %s", code, out)
+	}
+}
+
+func (e *env) importADIF(role string, adif string) (int, map[string]any) {
+	e.t.Helper()
+	var b bytes.Buffer
+	w := multipart.NewWriter(&b)
+	fw, _ := w.CreateFormFile("file", "log.adi")
+	fw.Write([]byte(adif))
+	w.Close()
+	req, _ := http.NewRequest("POST", e.ts.URL+"/api/qso/import", &b)
+	req.Header.Set("X-nodespot", "1")
+	req.Header.Set("Content-Type", w.FormDataContentType())
+	if c := e.ck[role]; c != "" {
+		req.Header.Set("Cookie", auth.CookieName+"="+c)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var out map[string]any
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	return resp.StatusCode, out
+}
+
+func TestQSOImport(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	if c, _ := e.importADIF("", "<CALL:3>N0X <eor>"); c != 401 {
+		t.Fatalf("anonymous: %d", c)
+	}
+	qs := []qsolog.QSO{{Call: "K1ABC", TimeOn: time.Date(2026, 12, 9, 14, 3, 21, 0, time.UTC), Mode: "bm", TG: "91", FreqMHz: 438.8, Notes: "hi"},
+		{Call: "N0DEMO", TimeOn: time.Date(2026, 12, 9, 15, 3, 21, 0, time.UTC), Mode: "ysf", Link: "YSF-TEST"}}
+	var b strings.Builder
+	if err := qsolog.WriteADIF(&b, qs, qsolog.ADIFOptions{Created: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	file := b.String() + "<CALL:3>N0X <QSO_DATE:8>20261209 <eor>\n"
+	c, out := e.importADIF("admin", file)
+	if c != 200 || out["imported"] != 2.0 || out["duplicates"] != 0.0 || out["skipped"] != 1.0 || len(out["errors"].([]any)) != 1 {
+		t.Fatalf("import: %d %v", c, out)
+	}
+	c, out = e.importADIF("admin", file)
+	if c != 200 || out["imported"] != 0.0 || out["duplicates"] != 2.0 {
+		t.Fatalf("again: %d %v", c, out)
+	}
+	var list struct {
+		Items []struct{ Mode, ExportedAt string }
+	}
+	e.do("admin", "GET", "/api/qso?since=last", nil, &list)
+	if len(list.Items) != 0 {
+		t.Fatalf("imported QSOs are not exported yet: %+v", list)
+	}
+	e.do("admin", "GET", "/api/qso", nil, &list)
+	if len(list.Items) != 2 || list.Items[0].Mode != "ysf" || list.Items[1].Mode != "bm" {
+		t.Fatalf("%+v", list)
+	}
+	if c, _ := e.importADIF("admin", "not adif"); c != 400 {
+		t.Fatalf("not adif: %d", c)
+	}
+	if c, _, _ := e.raw("POST", "/api/qso/import", map[string]any{}, e.ck["admin"], nil); c != 400 {
+		t.Fatalf("json body: %d", c)
+	}
+	aud, _ := e.st.ListAudit(20)
+	n := 0
+	for _, a := range aud {
+		if a.Action == "qso.import" && strings.Contains(a.Detail, `"imported":2`) {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("audit: %v", aud)
 	}
 }

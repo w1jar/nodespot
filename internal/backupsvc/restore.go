@@ -226,10 +226,15 @@ func (s *Service) Upload(ctx context.Context, r io.Reader) (Upload, error) {
 	}
 	var sa818 []byte
 	dbPath := filepath.Join(dir, "nodespot.db")
+	qsoPath := filepath.Join(dir, "qso.db")
 	m, err := backup.Read(in, func(e backup.Entry, body io.Reader) error {
 		switch e.Path {
-		case backup.PathNodespotDB:
-			w, err := os.OpenFile(dbPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		case backup.PathNodespotDB, backup.PathQSODB:
+			dst := dbPath
+			if e.Path == backup.PathQSODB {
+				dst = qsoPath
+			}
+			w, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 			if err != nil {
 				return err
 			}
@@ -269,6 +274,14 @@ func (s *Service) Upload(ctx context.Context, r io.Reader) (Upload, error) {
 			return Upload{}, &TooNewError{Msg: "the database in this backup is newer than this nodespot understands; update nodespot first"}
 		}
 		return Upload{}, &backup.Error{Msg: "the nodespot database in the backup is not usable: " + err.Error()}
+	}
+	if m.Find(backup.PathQSODB) != nil {
+		if _, err := store.InspectQSO(qsoPath); err != nil {
+			if errors.Is(err, store.ErrSchemaNewer) {
+				return Upload{}, &TooNewError{Msg: "the QSO log in this backup is newer than this nodespot understands; update nodespot first"}
+			}
+			return Upload{}, &backup.Error{Msg: "the QSO log in the backup is not usable: " + err.Error()}
+		}
 	}
 	in, err = os.Open(arc)
 	if err != nil {
@@ -459,6 +472,9 @@ func copyFile(src, dst string) error {
 // StagedPath is the staged database ApplyStaged swaps in at startup.
 func StagedPath(dataDir string) string { return filepath.Join(dataDir, "nodespot.db.restore") }
 
+// QSOStagedPath is the staged QSO log MergeStagedQSOs merges at startup.
+func QSOStagedPath(dataDir string) string { return filepath.Join(dataDir, "qso.db.restore") }
+
 // Apply runs the restore of upload id for who: the helper applies the system
 // part, then nodespot's database is staged for the swap at the next start. On
 // success the caller must restart the server (Restarting is true).
@@ -479,10 +495,21 @@ func (s *Service) Apply(ctx context.Context, id string, who string) (ApplyResult
 	if err := copyFile(filepath.Join(p.dir, "nodespot.db"), part); err != nil {
 		return ApplyResult{}, err
 	}
+	qpart := QSOStagedPath(s.o.DataDir) + ".part"
+	_ = os.Remove(qpart)
+	hasQSO := p.m.Find(backup.PathQSODB) != nil
+	if hasQSO {
+		if err := copyFile(filepath.Join(p.dir, "qso.db"), qpart); err != nil {
+			os.Remove(part)
+			os.Remove(qpart)
+			return ApplyResult{}, err
+		}
+	}
 	detail, _ := json.Marshal(map[string]any{"backupCreated": p.m.Created.UTC().Format(time.RFC3339), "backupHostname": p.m.Hostname})
 	au := store.Audit{Username: who, Action: "backup.restore", Detail: string(detail), Time: s.o.Now()}
 	if err := store.MigrateFile(part, &au); err != nil {
 		os.Remove(part)
+		os.Remove(qpart)
 		return ApplyResult{}, &backup.Error{Msg: "the nodespot database in the backup cannot be upgraded: " + err.Error()}
 	}
 	for _, suf := range []string{"-wal", "-shm"} {
@@ -497,6 +524,7 @@ func (s *Service) Apply(ctx context.Context, id string, who string) (ApplyResult
 	arc.Close()
 	if err != nil {
 		os.Remove(part)
+		os.Remove(qpart)
 		return ApplyResult{}, err
 	}
 	out := ApplyResult{Steps: []Step{}}
@@ -505,17 +533,20 @@ func (s *Service) Apply(ctx context.Context, id string, who string) (ApplyResult
 	}
 	if !res.OK {
 		os.Remove(part)
+		os.Remove(qpart)
 		out.Error = res.Error
 		return out, nil
 	}
 	health := Health{Pending: true, Checks: []Check{}}
 	if s.o.Demo {
 		os.Remove(part)
+		os.Remove(qpart)
 		out.Steps = append(out.Steps, Step{Name: "Stage nodespot database", OK: true, Detail: "skipped in demo mode"})
 		out.OK = true
 		health = Health{OK: true, Checks: []Check{{Name: "Demo node", OK: true, Detail: "nothing to restart in demo mode"}}}
-	} else if err := os.Rename(part, staged); err != nil {
+	} else if err := stage(part, staged, qpart, QSOStagedPath(s.o.DataDir), hasQSO); err != nil {
 		os.Remove(part)
+		os.Remove(qpart)
 		out.Steps = append(out.Steps, Step{Name: "Stage nodespot database", OK: false, Detail: err.Error()})
 		out.Error = "Stage nodespot database: " + err.Error()
 		return out, nil
@@ -532,6 +563,23 @@ func (s *Service) Apply(ctx context.Context, id string, who string) (ApplyResult
 	}
 	s.Cancel(id)
 	return out, nil
+}
+
+// stage moves the prepared files to their staged names: the QSO log first, so a failure leaves nothing that a restart would
+// act on.
+func stage(part, staged, qpart, qstaged string, hasQSO bool) error {
+	if hasQSO {
+		if err := os.Rename(qpart, qstaged); err != nil {
+			return err
+		}
+	}
+	if err := os.Rename(part, staged); err != nil {
+		if hasQSO {
+			os.Remove(qstaged)
+		}
+		return err
+	}
+	return nil
 }
 
 // ---------------------------------------------------------------- result
@@ -647,6 +695,30 @@ func ApplyStaged(dataDir string) (swapped bool, err error) {
 		return false, fmt.Errorf("installing the restored database: %w", err)
 	}
 	return true, nil
+}
+
+// MergeStagedQSOs merges the QSO log a restore staged (qso.db.restore) into the node's QSO log, after the store is open, and removes
+// the staged file. The log of the node is never replaced: what it has is kept, a QSO of the backup that is the same contact as one
+// of the log (qsolog.SameContact) is skipped, and a QSO of the backup that was in progress is added only while none is in progress
+// here. A restored backup of 1.4.7 has its QSOs in its main database; the store moves them the same way when it opens it. A merge
+// that fails keeps the staged file (it was checked at upload) and is tried again at the next start. The merge is one transaction,
+// so a crash repeats it at the next start and finds every contact there already.
+func MergeStagedQSOs(st *store.Store, dataDir string) (res store.MergeResult, merged bool, err error) {
+	staged := QSOStagedPath(dataDir)
+	if _, err := os.Stat(staged); err != nil {
+		return res, false, nil
+	}
+	cleanup := func() {
+		for _, suf := range []string{"", "-wal", "-shm"} {
+			_ = os.Remove(staged + suf)
+		}
+	}
+	res, err = st.MergeQSOFile(staged)
+	if err != nil {
+		return res, false, fmt.Errorf("the QSO log of the restore was not merged (tried again at the next start): %w", err)
+	}
+	cleanup()
+	return res, true, nil
 }
 
 // SpoolTemp creates a private temporary file for an upload in transit.

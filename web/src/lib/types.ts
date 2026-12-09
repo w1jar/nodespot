@@ -726,6 +726,8 @@ export interface Qso {
 }
 /** The body of POST and PUT /api/qso: a QSO without the bookkeeping, and force to save a duplicate on purpose. */
 export type QsoInput = Omit<Qso, 'id' | 'createdAt' | 'updatedAt' | 'exportedAt'> & { force?: boolean };
+/** The answer of POST /api/qso/import: how many QSOs were added, how many were already in the log, and the records that were skipped (the first ones, with the reason). */
+export interface QsoImportResult { imported: number; duplicates: number; skipped: number; errors: { record: number; reason: string }[] }
 export interface QsoPage { items: Qso[]; total: number; limit: number; offset: number }
 /** GET /api/qso/defaults. clockSynced is null when the node cannot tell. */
 export interface QsoDefaults { stationCallsign: string; gridSquare: string; frequencyMHz: number; band: string; clockSynced: boolean | null;
