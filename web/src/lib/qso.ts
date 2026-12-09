@@ -19,6 +19,50 @@ export function fmtUtc(iso: string | undefined, seconds = true): string {
 }
 /** "2026-12-09" (UTC). */
 export const utcDate = (t: Date) => `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
+
+/** Which clock the QSO log page shows: the browser's local time zone (the default) or UTC. Storage, the API and the exports are always UTC. */
+export type TimeZoneMode = 'local' | 'utc';
+export const parseTz = (v: string | null | undefined): TimeZoneMode => (v === 'utc' ? 'utc' : 'local');
+/** The browser's IANA time zone ("America/New_York"); "local time" when it cannot say. */
+export function localZoneName(): string {
+  try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'local time'; } catch { return 'local time'; }
+}
+/** "UTC" or the browser's zone: what a header or label says the times are in. */
+export const tzName = (tz: TimeZoneMode) => (tz === 'utc' ? 'UTC' : localZoneName());
+/** "2026-12-09 14:30:05" in the chosen clock (to the second, or the minute); "" for an empty or bad time. */
+export function fmtTime(iso: string | undefined, tz: TimeZoneMode, seconds = true): string {
+  if (tz === 'utc') return fmtUtc(iso, seconds);
+  const t = iso ? new Date(iso) : null;
+  if (!t || isNaN(t.getTime())) return '';
+  const d = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+  return seconds ? `${d}:${pad(t.getSeconds())}` : d;
+}
+/** An instant as the date ("YYYY-MM-DD") and time ("HH:MM:SS") of the chosen clock, for the date and time inputs; both "" for an empty or bad time. */
+export function splitTime(iso: string | undefined, tz: TimeZoneMode): { d: string; t: string } {
+  const s = fmtTime(iso, tz);
+  return s ? { d: s.slice(0, 10), t: s.slice(11) } : { d: '', t: '' };
+}
+/** The reverse of splitTime: a date and a time ("HH:MM" or "HH:MM:SS") of the chosen clock as an RFC 3339 UTC instant; "" when either is missing or not a date. */
+export function joinTime(d: string, t: string, tz: TimeZoneMode): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d), n = /^(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(t);
+  if (!m || !n) return '';
+  const [y, mo, da, h, mi, se] = [m[1], m[2], m[3], n[1], n[2], n[3] ?? '00'].map(Number);
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || se > 59 || new Date(Date.UTC(y, mo - 1, da)).getUTCDate() !== da) return ''; // 30 February, 25:00
+  const ms = tz === 'utc' ? Date.UTC(y, mo - 1, da, h, mi, se) : new Date(y, mo - 1, da, h, mi, se).getTime();
+  return isNaN(ms) ? '' : new Date(ms).toISOString().replace('.000Z', 'Z');
+}
+/**
+ * The from and to of the API (UTC) for the date filters of the page, which are dates of the chosen clock. UTC passes them through (the API reads a bare
+ * date as that UTC day, and a bare `to` includes it). Local: from is the start of the first day and to the last second of the last day, as UTC date-times
+ * ("YYYY-MM-DDTHH:MM:SS"), so a day that is 23 or 25 hours long at a clock change still counts exactly.
+ */
+export function dayRange(from: string, to: string, tz: TimeZoneMode): { from?: string; to?: string } {
+  const r: { from?: string; to?: string } = {};
+  if (tz === 'utc') { if (from) r.from = from; if (to) r.to = to; return r; }
+  const a = from ? joinTime(from, '00:00:00', 'local') : '', b = to ? joinTime(to, '23:59:59', 'local') : '';
+  if (a) r.from = a.slice(0, 19); if (b) r.to = b.slice(0, 19);
+  return r;
+}
 /** A running time as "H:MM:SS" (or "MM:SS" under an hour); never negative. */
 export function elapsed(fromIso: string, nowMs: number): string {
   const s = Math.max(0, Math.floor((nowMs - Date.parse(fromIso)) / 1000)) || 0;
@@ -101,9 +145,25 @@ export function bandFor(mhz: number): string {
   return BANDS.find(([, lo, hi]) => mhz >= lo && mhz <= hi)?.[0] ?? '';
 }
 
-/** A blank QSO for the Add button; the time is now. */
+/** The modes a QSO can be logged in (the server's list, internal/qsolog modeBases, less the internal "rf"); the New and Edit QSO dialogs offer them. */
+export const QSO_MODES = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'beacon', 'echotest', 'dstar', 'fm'];
+/** The mode of a blank QSO when nothing is known (the server refuses a QSO with no mode: ADIF needs one). */
+export const DEFAULT_MODE = 'fm';
+/** The mode a new QSO starts with: the mode of the most recent QSO when it is one the dialog offers, else {@link DEFAULT_MODE}. */
+export const startMode = (last?: string): string => { const m = baseMode((last ?? '').toLowerCase()); return QSO_MODES.includes(m) ? m : DEFAULT_MODE; };
+
+/** A blank QSO for the Add button; the time is now and the mode is never empty (the server needs one). */
 export const blankQso = (d: QsoDefaults | null, mode = '', now = new Date()): QsoInput =>
-  withDefaults({ call: '', timeOn: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString(), mode, rstSent: '59', rstRcvd: '59' }, d);
+  withDefaults({ call: '', timeOn: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString(), mode: startMode(mode), rstSent: '59', rstRcvd: '59' }, d);
+
+/** What a call lookup fills: the name, and the grid, only into fields that are empty (never over what is typed). Own call, no call or nothing found: nothing. */
+export function lookupFill(found: { name?: string; grid?: string } | null | undefined, cur: { name: string; grid: string }): { name?: string; grid?: string } {
+  const r: { name?: string; grid?: string } = {};
+  if (!found) return r;
+  if (!cur.name.trim() && found.name) r.name = found.name;
+  if (!cur.grid.trim() && found.grid) r.grid = found.grid;
+  return r;
+}
 
 function withDefaults(q: QsoInput, d: QsoDefaults | null): QsoInput {
   if (!d) return q;

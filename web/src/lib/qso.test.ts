@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bandFor, blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoComment, qsoFromCaller, toInput, where } from './qso.ts';
+import { DEFAULT_MODE, QSO_MODES, bandFor, blankQso, dayRange, elapsed, exportName, fmtTime, fmtUtc, joinTime, lookupFill, newestOpen, parseTz, presetQuery, qsoComment, qsoFromCaller, splitTime, startMode, toInput, tzName, where } from './qso.ts';
+// The local-time tests need a known zone: one with daylight saving time, west of UTC.
+process.env.TZ = 'America/New_York';
 import type { Caller } from './nowcalling.ts';
 
 const base: Caller = { kind: 'bm', slots: true, active: false };
@@ -119,4 +121,60 @@ test('qsoComment matches the Go Comment()', () => {
     ['parrot', { mode: 'echotest' }, ''],
   ];
   for (const [name, q, want] of cases) assert.equal(qsoComment(q), want, name);
+});
+
+test('a blank QSO always has a mode the server accepts (the Add button once sent none: "Unknown mode")', () => {
+  const now = new Date('2026-12-09T08:00:00Z');
+  assert.equal(blankQso(defs, '', now).mode, DEFAULT_MODE);
+  assert.equal(blankQso(null, undefined, now).mode, DEFAULT_MODE);
+  assert.equal(blankQso(defs, 'dmr:k3x9a2', now).mode, 'dmr'); // a DMR+ connection suffix is dropped
+  assert.equal(blankQso(defs, 'bm', now).mode, 'bm');
+  assert.equal(startMode('nonsense'), DEFAULT_MODE);
+  assert.equal(startMode('YSF'), 'ysf');
+  assert.ok(QSO_MODES.includes(DEFAULT_MODE));
+  // The list matches the server's (internal/qsolog modeBases) so every offered mode can be saved and exported.
+  assert.deepEqual([...QSO_MODES].sort(), ['allstar', 'beacon', 'bm', 'dmr', 'dstar', 'echolink', 'echotest', 'fm', 'm17', 'nxdn', 'p25', 'tgif', 'ysf']);
+});
+test('the time zone choice defaults to local', () => {
+  assert.equal(parseTz(null), 'local'); assert.equal(parseTz(''), 'local'); assert.equal(parseTz('junk'), 'local');
+  assert.equal(parseTz('utc'), 'utc'); assert.equal(parseTz('local'), 'local');
+  assert.equal(tzName('utc'), 'UTC'); assert.equal(tzName('local'), 'America/New_York');
+});
+test('local and UTC text of an instant (EST in winter, EDT in summer)', () => {
+  assert.equal(fmtTime('2026-12-09T14:30:05Z', 'utc'), '2026-12-09 14:30:05');
+  assert.equal(fmtTime('2026-12-09T14:30:05Z', 'local'), '2026-12-09 09:30:05');
+  assert.equal(fmtTime('2026-12-09T14:30:05Z', 'local', false), '2026-12-09 09:30');
+  assert.equal(fmtTime('2026-07-01T02:30:00Z', 'local'), '2026-06-30 22:30:00'); // the date changes too
+  assert.equal(fmtTime('nope', 'local'), ''); assert.equal(fmtTime(undefined, 'local'), '');
+});
+test('date and time inputs: split and join are inverse in both clocks', () => {
+  assert.deepEqual(splitTime('2026-12-09T03:30:05Z', 'local'), { d: '2026-12-08', t: '22:30:05' });
+  assert.deepEqual(splitTime('2026-12-09T03:30:05Z', 'utc'), { d: '2026-12-09', t: '03:30:05' });
+  assert.deepEqual(splitTime(undefined, 'local'), { d: '', t: '' });
+  assert.equal(joinTime('2026-12-08', '22:30:05', 'local'), '2026-12-09T03:30:05Z');
+  assert.equal(joinTime('2026-12-08', '22:30', 'local'), '2026-12-09T03:30:00Z'); // an input without seconds
+  assert.equal(joinTime('2026-12-09', '03:30:05', 'utc'), '2026-12-09T03:30:05Z');
+  assert.equal(joinTime('2026-07-01', '12:00:00', 'local'), '2026-07-01T16:00:00Z'); // EDT, UTC-4
+  assert.equal(joinTime('', '12:00', 'utc'), ''); assert.equal(joinTime('2026-12-09', '', 'local'), ''); assert.equal(joinTime('2026-13-45', '99:99', 'local'), '');
+  for (const iso of ['2026-12-09T14:30:05Z', '2026-03-08T07:00:00Z', '2026-11-01T12:59:59Z']) for (const tz of ['local', 'utc'] as const) {
+    const { d, t } = splitTime(iso, tz); assert.equal(joinTime(d, t, tz), iso);
+  }
+});
+test('the date filters follow the clock: a local day is a UTC range', () => {
+  assert.deepEqual(dayRange('2026-12-09', '2026-12-10', 'utc'), { from: '2026-12-09', to: '2026-12-10' });
+  assert.deepEqual(dayRange('', '', 'utc'), {}); assert.deepEqual(dayRange('', '', 'local'), {});
+  // 9 December 00:00 EST is 05:00 UTC; 10 December 23:59:59 EST is 11 December 04:59:59 UTC.
+  assert.deepEqual(dayRange('2026-12-09', '2026-12-10', 'local'), { from: '2026-12-09T05:00:00', to: '2026-12-11T04:59:59' });
+  assert.deepEqual(dayRange('2026-12-09', '', 'local'), { from: '2026-12-09T05:00:00' });
+  assert.deepEqual(dayRange('', '2026-07-01', 'local'), { to: '2026-07-02T03:59:59' }); // EDT
+  // The day the clocks go forward (8 March 2026) has 23 hours: it ends at 03:59:59 UTC of the 9th, not 04:59:59.
+  assert.deepEqual(dayRange('2026-03-08', '2026-03-08', 'local'), { from: '2026-03-08T05:00:00', to: '2026-03-09T03:59:59' });
+});
+test('a looked-up name and grid fill only empty fields', () => {
+  assert.deepEqual(lookupFill({ name: 'Pat', grid: 'AA00aa' }, { name: '', grid: '' }), { name: 'Pat', grid: 'AA00aa' });
+  assert.deepEqual(lookupFill({ name: 'Pat', grid: 'AA00aa' }, { name: 'Sam', grid: '' }), { grid: 'AA00aa' });
+  assert.deepEqual(lookupFill({ name: 'Pat', grid: 'AA00aa' }, { name: '  ', grid: 'BB11bb' }), { name: 'Pat' });
+  assert.deepEqual(lookupFill({ name: 'Pat', grid: '' }, { name: '', grid: '' }), { name: 'Pat' });
+  assert.deepEqual(lookupFill({ name: '', grid: '' }, { name: '', grid: '' }), {});
+  assert.deepEqual(lookupFill(null, { name: '', grid: '' }), {});
 });

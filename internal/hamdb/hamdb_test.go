@@ -2,6 +2,7 @@ package hamdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -85,6 +86,8 @@ func newRig(t *testing.T, on bool) *rig {
 	r := &rig{f: f, clk: &clock{t: time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)}, set: memSettings{}, dir: t.TempDir()}
 	if on {
 		r.set[SettingKey] = "true"
+	} else {
+		r.set[SettingKey] = "false"
 	}
 	r.m = r.make(srv.URL)
 	return r
@@ -177,10 +180,36 @@ func TestCacheSurvivesRestart(t *testing.T) {
 	}
 }
 
+// failingSettings answers every read with an error.
+type failingSettings struct{}
+
+func (failingSettings) GetSetting(string) (string, error) { return "", errors.New("read failed") }
+func (failingSettings) SetSetting(string, string) error   { return nil }
+
+func TestEnabledDefault(t *testing.T) {
+	cases := []struct {
+		name     string
+		settings Settings
+		want     bool
+	}{
+		{"no stored key", memSettings{}, true},
+		{"stored false", memSettings{SettingKey: "false"}, false},
+		{"stored true", memSettings{SettingKey: "true"}, true},
+		{"read error", failingSettings{}, true},
+		{"no settings store", nil, true},
+	}
+	for _, c := range cases {
+		m := New(Options{Dir: t.TempDir(), Settings: c.settings})
+		if got := m.Enabled(); got != c.want {
+			t.Errorf("%s: Enabled() = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestSettingOffNeverCalls(t *testing.T) {
 	r := newRig(t, false)
 	if r.m.Enabled() {
-		t.Fatal("must be off by default")
+		t.Fatal("stored false must be off")
 	}
 	r.m.Lookup("N0CALL")
 	if r.step() >= 0 || r.f.count() != 0 {
@@ -253,7 +282,7 @@ func TestMinimumInterval(t *testing.T) {
 func TestDailyCap(t *testing.T) {
 	r := newRig(t, true)
 	for i := 0; i < DailyMax; i++ {
-		r.m.Lookup(fmt.Sprintf("N%dAB", i%10) + string(rune('A'+i/10)))
+		r.m.Lookup(fmt.Sprintf("N%dAB%d", i%10, i/10))
 		if r.step() != 0 {
 			t.Fatalf("request %d not made", i)
 		}
@@ -476,5 +505,88 @@ func TestOldCacheEntryWithoutGrid(t *testing.T) {
 	in, ok := m.Lookup("N0CALL")
 	if !ok || in.Name != "Pat Example" || in.Grid != "" {
 		t.Fatalf("%+v %v", in, ok)
+	}
+}
+
+func TestLookupLiveFetchesNowAndCaches(t *testing.T) {
+	r := newRig(t, true)
+	in, ok := r.m.LookupLive(context.Background(), " n0call ")
+	if !ok || in.Name != "Pat Example" || r.f.count() != 1 || r.ch != 1 {
+		t.Fatalf("live: %+v %v hits=%d ch=%d", in, ok, r.f.count(), r.ch)
+	}
+	// Cached now: no second request; Status counts the one.
+	if _, ok := r.m.LookupLive(context.Background(), "N0CALL"); !ok || r.f.count() != 1 {
+		t.Fatal("not served from the cache")
+	}
+	if s := r.m.Status(); s.Today != 1 {
+		t.Fatalf("%+v", s)
+	}
+	// A call hamdb.org does not know: nothing, and cached as not found.
+	if _, ok := r.m.LookupLive(context.Background(), "N9NONE"); ok {
+		t.Fatal("unknown call found")
+	}
+	if _, _, cached := r.m.Peek("N9NONE"); !cached {
+		t.Fatal("not found was not cached")
+	}
+	// A call that is queued is taken off the queue: it is not asked twice.
+	r.m.Lookup("N1GRID")
+	r.f.known["N1GRID"] = pat
+	if _, ok := r.m.LookupLive(context.Background(), "N1GRID"); !ok || len(r.m.queue) != 0 || r.m.pending["N1GRID"] {
+		t.Fatalf("queue %v pending %v", r.m.queue, r.m.pending)
+	}
+}
+
+func TestLookupLiveIgnoresTheDailyCapButLookupKeepsIt(t *testing.T) {
+	r := newRig(t, true)
+	now := r.clk.Now()
+	for i := 0; i < DailyMax; i++ {
+		r.m.reqs = append(r.m.reqs, now)
+	}
+	r.m.Lookup("N5ZZZ") // automatic: over the cap, dropped
+	if len(r.m.queue) != 0 {
+		t.Fatal("the cap did not hold for Lookup")
+	}
+	if _, ok := r.m.LookupLive(context.Background(), "N0CALL"); !ok || r.f.count() != 1 {
+		t.Fatalf("live lookup refused at the cap: hits=%d", r.f.count())
+	}
+	if s := r.m.Status(); s.Today != DailyMax+1 {
+		t.Fatalf("%+v", s)
+	}
+}
+
+func TestLookupLiveOffAndPaused(t *testing.T) {
+	r := newRig(t, false)
+	if _, ok := r.m.LookupLive(context.Background(), "N0CALL"); ok || r.f.count() != 0 {
+		t.Fatal("asked while the switch is off")
+	}
+	_ = r.m.SetEnabled(true)
+	r.m.pausedUntil = r.clk.Now().Add(time.Minute)
+	if _, ok := r.m.LookupLive(context.Background(), "N0CALL"); ok || r.f.count() != 0 {
+		t.Fatal("asked during a back-off")
+	}
+}
+
+func TestLookupLiveTimeout(t *testing.T) {
+	block := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		select {
+		case <-block:
+		case <-req.Context().Done():
+		}
+	}))
+	t.Cleanup(func() { close(block); srv.Close() })
+	r := newRig(t, true)
+	m := r.make(srv.URL)
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, ok := m.LookupLive(ctx, "N0CALL"); ok {
+		t.Fatal("answer from a server that never answers")
+	}
+	// Our own timeout is not hamdb.org failing: no back-off, nothing cached.
+	if !m.pausedUntil.IsZero() || m.failures != 0 {
+		t.Fatalf("back-off after our own timeout: %v %d", m.pausedUntil, m.failures)
+	}
+	if _, _, cached := m.Peek("N0CALL"); cached {
+		t.Fatal("cached a timeout")
 	}
 }

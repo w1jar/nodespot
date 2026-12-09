@@ -1,11 +1,10 @@
 <script lang="ts">
-  // The QSO log: newest first, paged, with search by call and filters by mode and UTC date. Everything is UTC.
+  // The QSO log: newest first, paged, with search by call and filters by mode and date. Times are in the browser's local time zone or in UTC (the switch in the header, kept in this browser); they are stored, and exported, in UTC.
   import { api } from '../lib/api';
   import { toastError } from '../lib/toast.svelte';
   import { modeTitle } from '../lib/modes';
-  import { fmtUtc, where } from '../lib/qso';
-  import { qsoState, endQso, loadQsoDefaults, refreshOpenQsos, startFrom } from '../lib/qso.svelte';
-  import { blankQso } from '../lib/qso';
+  import { dayRange, fmtTime, tzName, where } from '../lib/qso';
+  import { qsoState, qsoTime, setQsoTz, endQso, loadQsoDefaults, refreshOpenQsos } from '../lib/qso.svelte';
   import type { Qso } from '../lib/types';
   import QsoDialog from './QsoDialog.svelte';
   import QsoExport from './QsoExport.svelte';
@@ -28,7 +27,7 @@
   async function load() {
     const n = ++seq;
     try {
-      const p = await api.qsos({ q: q.trim(), mode, from, to, noband, limit: PAGE, offset });
+      const p = await api.qsos({ q: q.trim(), mode, ...dayRange(from, to, qsoTime.tz), noband, limit: PAGE, offset });
       if (n !== seq) return;
       items = p.items; total = p.total;
       if (offset > 0 && items.length === 0 && total > 0) { offset = Math.max(0, (Math.ceil(total / PAGE) - 1) * PAGE); return load(); }
@@ -39,7 +38,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   let key = '';
   $effect(() => {
-    const k = JSON.stringify([q, mode, from, to, noband, offset, qsoState.rev]);
+    const k = JSON.stringify([q, mode, from, to, qsoTime.tz, noband, offset, qsoState.rev]);
     if (k === key) return;
     const first = key === ''; key = k;
     clearTimeout(timer);
@@ -50,9 +49,10 @@
   $effect(() => { void loadQsoDefaults(); });
 
   async function add() {
-    const d = qsoState.defaults ?? (await loadQsoDefaults());
-    await startFrom(blankQso(d));
+    if (!qsoState.defaults) await loadQsoDefaults();
+    editing = null; editOpen = true;
   }
+  const tz = $derived(qsoTime.tz), zone = $derived(tz === 'utc' ? 'UTC' : 'local');
   async function remove(x: Qso) {
     try { await api.deleteQso(x.id); qsoState.rev++; void refreshOpenQsos(); } catch (e) { toastError(e); }
   }
@@ -64,7 +64,11 @@
   <section class="rounded-md border border-line bg-surface p-2" aria-label="QSO log">
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <h1 class="text-sm font-semibold uppercase tracking-wide text-muted">QSO log</h1>
-      <span class="text-xs text-muted" data-testid="qso-total">{total} {total === 1 ? 'QSO' : 'QSOs'}{filtered ? ' match' : ''} · times are UTC</span>
+      <span class="text-xs text-muted" data-testid="qso-total">{total} {total === 1 ? 'QSO' : 'QSOs'}{filtered ? ' match' : ''} · times are {tz === 'utc' ? 'UTC' : `local (${tzName(tz)})`}</span>
+      <div class="inline-flex overflow-hidden rounded-md border border-line text-xs" role="group" aria-label="Time zone of the times" data-testid="qso-tz">
+        <button type="button" class="px-2 py-0.5 {tz === 'local' ? 'bg-accent text-accent-fg' : 'text-muted'}" aria-pressed={tz === 'local'} onclick={() => setQsoTz('local')}>Local</button>
+        <button type="button" class="px-2 py-0.5 {tz === 'utc' ? 'bg-accent text-accent-fg' : 'text-muted'}" aria-pressed={tz === 'utc'} onclick={() => setQsoTz('utc')}>UTC</button>
+      </div>
       <div class="ml-auto flex gap-1.5">
         <button class="btn btn-sm" onclick={() => (exportOpen = true)}><Download size={14} />Export</button>
         <button class="btn btn-sm btn-primary" onclick={add}><Plus size={14} />Add</button>
@@ -75,8 +79,8 @@
       <div class="col-span-2 sm:col-span-1"><label class="label" for="qsrch">Call</label><input id="qsrch" type="search" class="input font-mono" placeholder="Search by call" bind:value={q} oninput={filter} autocomplete="off" /></div>
       <div><label class="label" for="qfmode">Mode</label>
         <select id="qfmode" class="input" bind:value={mode} onchange={filter}><option value="">All modes</option>{#each MODES as m (m)}<option value={m}>{modeTitle(m)}</option>{/each}</select></div>
-      <div><label class="label" for="qffrom">From (UTC)</label><input id="qffrom" type="date" class="input" bind:value={from} onchange={filter} /></div>
-      <div><label class="label" for="qfto">To (UTC)</label><input id="qfto" type="date" class="input" bind:value={to} onchange={filter} /></div>
+      <div><label class="label" for="qffrom">From ({zone})</label><input id="qffrom" type="date" class="input" bind:value={from} onchange={filter} /></div>
+      <div><label class="label" for="qfto">To ({zone})</label><input id="qfto" type="date" class="input" bind:value={to} onchange={filter} /></div>
     </div>
     <label class="mt-2 flex w-fit items-center gap-1.5 text-xs text-muted"><input type="checkbox" bind:checked={noband} onchange={filter} data-testid="qso-noband-filter" />Only QSOs with no band (QRZ drops them)</label>
   </section>
@@ -90,13 +94,13 @@
       <div class="overflow-x-auto">
         <table class="w-full min-w-[50rem] text-left text-[13px]" data-testid="qso-table">
           <thead class="border-b border-line text-xs text-muted"><tr>
-            <th class="px-2 py-1 font-medium">Date and time (UTC)</th><th class="px-2 py-1 font-medium">Call</th><th class="px-2 py-1 font-medium">Mode</th><th class="px-2 py-1 font-medium">TG / link</th>
+            <th class="px-2 py-1 font-medium">Date and time ({zone})</th><th class="px-2 py-1 font-medium">Call</th><th class="px-2 py-1 font-medium">Mode</th><th class="px-2 py-1 font-medium">TG / link</th>
             <th class="px-2 py-1 font-medium">Band</th><th class="px-2 py-1 font-medium">RST s/r</th><th class="px-2 py-1 font-medium">Name</th><th class="px-2 py-1 font-medium">Notes</th><th class="px-2 py-1"><span class="sr-only">Actions</span></th>
           </tr></thead>
           <tbody class="divide-y divide-line/50">
             {#each items as x (x.id)}
               <tr class="align-middle">
-                <td class="whitespace-nowrap px-2 py-1 font-mono">{fmtUtc(x.timeOn)}</td>
+                <td class="whitespace-nowrap px-2 py-1 font-mono">{fmtTime(x.timeOn, tz)}</td>
                 <td class="px-2 py-1 font-mono font-semibold">{x.call || '—'}</td>
                 <td class="whitespace-nowrap px-2 py-1">{modeTitle(x.mode)}</td>
                 <td class="px-2 py-1 font-mono">{where(x)}</td>
@@ -125,6 +129,6 @@
   </section>
 </div>
 
-<QsoDialog bind:open={editOpen} qso={editing} onsaved={load} />
+<QsoDialog bind:open={editOpen} qso={editing} lastMode={items[0]?.mode ?? ''} onsaved={load} />
 <QsoExport bind:open={exportOpen} onshownoband={() => { q = ''; mode = ''; from = ''; to = ''; noband = true; offset = 0; }} />
-<Confirm bind:open={delOpen} title="Delete QSO?" message="Delete the QSO with {del?.call || 'no call'} from {del ? fmtUtc(del.timeOn) : ''} UTC? This cannot be undone." confirmLabel="Delete" onconfirm={() => del && remove(del)} />
+<Confirm bind:open={delOpen} title="Delete QSO?" message="Delete the QSO with {del?.call || 'no call'} from {del ? fmtTime(del.timeOn, tz) : ''} ({zone})? This cannot be undone." confirmLabel="Delete" onconfirm={() => del && remove(del)} />

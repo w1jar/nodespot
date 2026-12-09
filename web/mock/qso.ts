@@ -23,8 +23,11 @@ let seq = qsos.length + 1;
 const CLOCK_SYNCED = process.env.MOCK_QSO_CLOCK === 'off' ? false : true;
 const BANDS: [number, number, string][] = [[144, 148, '2m'], [420, 450, '70cm'], [222, 225, '1.25m'], [28, 29.7, '10m'], [50, 54, '6m'], [14, 14.35, '20m']];
 const band = (f: number) => BANDS.find(([a, b]) => f >= a && f <= b)?.[2] ?? '';
-/** What HamDB would answer for the made-up calls of the seed. */
-const HAMDB: Record<string, string> = { K1ABC: 'AA00aa', N0DEMO: 'BB11bb', N2CALL: 'CC22cc', N4NEW: 'DD33dd' };
+/** What hamdb.org would answer (name and grid) for the made-up calls: the lookup asks it live, as the node does. */
+const HAMDB: Record<string, { name: string; grid: string }> = { K1ABC: { name: 'Pat Example', grid: 'AA00aa' }, N0DEMO: { name: 'Sam Example', grid: 'BB11bb' }, N2CALL: { name: 'Lee Example', grid: 'CC22cc' }, N4NEW: { name: 'Kim Example', grid: 'DD33dd' }, N6LIVE: { name: 'Alex Example', grid: 'EE44ee' } };
+/** Full names the made-up radioid.net user list has (no grid): they win over hamdb.org's name. */
+const USERS: Record<string, string> = { K1ABC: 'Pat Example', N0DEMO: 'Sam Example', N5TEST: 'Robin Example' };
+const MODES = ['allstar', 'echolink', 'bm', 'dmr', 'tgif', 'beacon', 'ysf', 'p25', 'nxdn', 'm17', 'dstar', 'fm', 'rf', 'echotest'];
 const base = (m: string) => m.split(':')[0].toLowerCase();
 
 function check(b: any, ending: boolean): string {
@@ -32,16 +35,17 @@ function check(b: any, ending: boolean): string {
   if (call && !/^[A-Z0-9][A-Z0-9/-]{0,31}$/.test(call)) return `call "${call}" is not a valid callsign`;
   if (ending && !call) return 'call is required to end a QSO';
   if (!b.timeOn || isNaN(Date.parse(b.timeOn))) return 'timeOn is required';
+  if (!MODES.includes(base(String(b.mode ?? '')))) return `unknown mode "${base(String(b.mode ?? ''))}"`; // as the server: a QSO needs a mode
   if (b.timeOff && Date.parse(b.timeOff) < Date.parse(b.timeOn)) return 'timeOff is before timeOn';
   return '';
 }
 function norm(b: any, id: number, old?: Q): Q {
   const t = iso(Date.now());
-  const q: Q = { id, call: String(b.call ?? '').trim().toUpperCase(), timeOn: iso(Date.parse(b.timeOn)), mode: base(String(b.mode ?? '')) || 'fm', createdAt: old?.createdAt ?? t, updatedAt: t, exportedAt: old?.exportedAt };
+  const q: Q = { id, call: String(b.call ?? '').trim().toUpperCase(), timeOn: iso(Date.parse(b.timeOn)), mode: base(String(b.mode ?? '')), createdAt: old?.createdAt ?? t, updatedAt: t, exportedAt: old?.exportedAt };
   for (const k of ['tg', 'link', 'dmrId', 'rstSent', 'rstRcvd', 'name', 'grid', 'notes', 'stationCallsign', 'myGrid', 'band'] as const) if (b[k]) (q as any)[k] = String(b[k]).trim();
   if (b.timeOff) q.timeOff = iso(Date.parse(b.timeOff));
   if (!('grid' in b) && old) q.grid = old.grid; // an absent grid keeps the stored one
-  if (!q.grid && q.call && q.call !== old?.call) q.grid = HAMDB[q.call]; // a new call gets its grid from HamDB
+  if (!q.grid && q.call && q.call !== old?.call) q.grid = HAMDB[q.call]?.grid; // a new call gets its grid from HamDB
   if (b.freqMHz) { q.freqMHz = Number(b.freqMHz); q.band ||= band(q.freqMHz); }
   return q;
 }
@@ -88,6 +92,14 @@ export function handleQso(c: Ctx): boolean {
     c.json(200, { items: l.slice(offset, offset + limit), total: l.length, limit, offset }); return true;
   }
   if (p === '/qso/defaults' && m === 'GET') { c.json(200, { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: CLOCK_SYNCED, lastBand: [...qsos].reverse().find((x) => x.band)?.band ?? '', lastFreqMHz: [...qsos].reverse().find((x) => x.band)?.freqMHz ?? 0 }); return true; }
+  if (p === '/qso/lookup' && m === 'GET') {
+    // As the server: trimmed and upper-cased, the suffix or prefix part dropped; the user list gives the name, hamdb.org (asked live, a moment) the grid and a missing name; never the station's own call.
+    const call = (url.searchParams.get('call') ?? '').trim().toUpperCase(), b = call.split(/[/-]/).sort((x, y) => y.length - x.length)[0] ?? '';
+    const empty = { name: '', grid: '' };
+    if (!/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{3,10}$/.test(b) || b === 'N0CALL') { c.json(200, empty); return true; }
+    const u = USERS[b], h = HAMDB[b], name = u ?? h?.name ?? '';
+    setTimeout(() => c.json(200, { name, grid: h?.grid ?? '', ...(name ? { source: u ? 'radioid.net' : 'hamdb.org' } : {}) }), h ? 300 : 0); return true;
+  }
   if (p === '/qso/export' && m === 'GET') {
     const l = filter(url).filter((x) => x.timeOff), fmt = url.searchParams.get('format') === 'csv' ? 'csv' : 'adif';
     if (url.searchParams.get('mark') !== '0') { const t = iso(Date.now() + 1000); for (const x of l) x.exportedAt = t; }

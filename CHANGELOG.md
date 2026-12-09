@@ -3,6 +3,24 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.8] - 2026-12-09
+
+### Added
+- QSO log: leaving the **Call** field (in the QSO window and in the Add/Edit dialog) looks the call up and fills an empty **Name** (the full name, as the Log QSO button has it) and an empty **Grid** with what it finds: the radioid.net user list first, then hamdb.org. With the hamdb.org lookup on, a call the node has not asked about before is asked right away (waiting at most 4 seconds, answer saved like the others), so a call hamdb.org knows is filled the first time. The radioid.net list has names but no grids, and hamdb.org covers only some countries (for example the US, Canada and Germany, not Russia), so the grid can stay empty. Nothing found, no answer in time, or a Name you typed already: nothing changes.
+- QSO log: times show in the browser's local time zone by default, with a **Local / UTC** switch in the page header (remembered in this browser). The header says which ("times are local (America/New_York)" or "times are UTC"), and the date filters and the Add/Edit times follow the switch. Storage and the ADIF and CSV exports stay UTC.
+- API: `GET /api/qso/lookup?call=` gives the `name` and `grid` the node knows for a call, asking hamdb.org when it has to (logged-in users).
+
+### Changed
+- The hamdb.org callsign lookup is now on by default, for new installs and for nodes where it was never set; a node where it was turned off keeps it off. Turn it off under Settings, Station, Caller lookup, Look up callsigns on hamdb.org.
+- hamdb.org lookup: the limit is 500 requests a day (was 100). Calls you look up yourself in the QSO log are not counted against it; the automatic lookups of heard callers keep it.
+- QSO log: the **Add** dialog no longer has a **DMR ID** field (**Edit** still does, and QSOs logged from a DMR call keep the caller's ID).
+- QSO log: **Add** opens a dialog to log a finished QSO by hand, with a **Mode** selector (it starts with the mode of the newest QSO), the start and end time (now) and the band of the node. It no longer starts a QSO in progress.
+- The export dialog says that its dates are UTC days, whatever the log page shows.
+
+### Fixed
+- QSO log: **Add** failed with "Unknown mode" because it sent no mode. A QSO added by hand now always has one, and can be saved and exported.
+- The header no longer keeps showing Reboot needed after a reboot, a service restart or a package install that changed the marker until Updates was opened (and no longer misses a marker that appeared): the flag now follows the system's reboot-required marker, which is read at start and then every minute, and all open browsers are updated when it changes.
+
 ## [1.4.7] - 2026-12-09
 
 ### Added

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -269,5 +270,186 @@ func TestQSODefaultsLastBand(t *testing.T) {
 	e.do("admin", "GET", "/api/qso/defaults", nil, &d)
 	if d.LastBand != "2m" || d.LastFreqMHz != 145.5 {
 		t.Fatalf("defaults: %+v", d)
+	}
+}
+
+// liveHamdb is a hamdb.org lookup that is on and asks a fake server (call to JSON of the callsign object; others are
+// not found). hits counts the requests; delay holds each answer back.
+type liveHamdb struct {
+	*hamdb.Manager
+	url   string
+	hits  atomic.Int32
+	delay time.Duration
+}
+
+func newLiveHamdb(t *testing.T, known map[string]string) *liveHamdb {
+	t.Helper()
+	l := &liveHamdb{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		l.hits.Add(1)
+		if l.delay > 0 {
+			select {
+			case <-time.After(l.delay):
+			case <-r.Context().Done():
+				return
+			}
+		}
+		parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/") // v1, CALL, json, nodespot
+		if len(parts) == 4 {
+			if c, ok := known[parts[1]]; ok {
+				fmt.Fprintf(w, `{"hamdb":{"callsign":%s,"messages":{"status":"OK"}}}`, c)
+				return
+			}
+		}
+		fmt.Fprint(w, `{"hamdb":{"callsign":{},"messages":{"status":"NOT_FOUND"}}}`)
+	}))
+	t.Cleanup(srv.Close)
+	l.url = srv.URL
+	l.Manager = hamdb.New(hamdb.Options{Dir: t.TempDir(), BaseURL: srv.URL, Settings: hamdbSet{hamdb.SettingKey: "true"}})
+	return l
+}
+
+const livePat = `{"fname":"PAT","name":"EXAMPLE","addr2":"SPRINGFIELD","state":"XX","country":"United States","grid":"bb11bb"}`
+
+type lookupRes struct{ Name, Grid, Source string }
+
+func lookupGet(t *testing.T, e *env, call string) lookupRes {
+	t.Helper()
+	var r lookupRes
+	if c := e.do("admin", "GET", "/api/qso/lookup?call="+call, nil, &r); c != 200 {
+		t.Fatalf("lookup %s: %d", call, c)
+	}
+	return r
+}
+
+// The lookup for the log dialogs: the radioid.net list first (the full name), then hamdb.org (name and grid; the
+// cache, else a live request); never the station's own call.
+func TestQSOLookup(t *testing.T) {
+	t.Parallel()
+	hd := hamdbWithCache(t, map[string]string{"N0CALL": "AA00AA", "K1ABC": "BB11bb", "N1CALL": "CC22cc"})
+	e := newEnv(t, opts{radioid: fakeRadioID(t), hamdb: hd})
+	expectErr(t, e, "", "GET", "/api/qso/lookup?call=K1ABC", nil, 401, "unauthorized")
+	get := func(call string) lookupRes { return lookupGet(t, e, call) }
+	if r := get("k1abc"); r.Name != "Pat Example" || r.Grid != "BB11bb" || r.Source != "hamdb.org" { // only in the hamdb.org cache
+		t.Fatalf("hamdb: %+v", r)
+	}
+	if r := get("%20N1CALL-L"); r.Name != "Sam Example" || r.Grid != "CC22cc" || r.Source != "radioid.net" { // the user list names it, hamdb.org gives the grid
+		t.Fatalf("radioid: %+v", r)
+	}
+	for _, c := range []string{"N0CALL", "n0call/p", "N0CALL-L"} { // the station itself
+		if r := get(c); r.Name != "" || r.Grid != "" {
+			t.Fatalf("own call %s: %+v", c, r)
+		}
+	}
+	for _, c := range []string{"", "x", "12345"} { // not a call: empty, not an error
+		if r := get(c); r.Name != "" || r.Grid != "" {
+			t.Fatalf("not a call %q: %+v", c, r)
+		}
+	}
+	// Without either list the answer is empty.
+	e2 := newEnv(t, opts{})
+	if r := lookupGet(t, e2, "K1ABC"); r.Name != "" {
+		t.Fatalf("no lists: %+v", r)
+	}
+}
+
+// A call hamdb.org knows but that was never looked up is fetched on the spot (lowercase and padded as typed), once.
+func TestQSOLookupLive(t *testing.T) {
+	t.Parallel()
+	hd := newLiveHamdb(t, map[string]string{"K1ABC": livePat})
+	e := newEnv(t, opts{radioid: fakeRadioID(t), hamdb: hd.Manager})
+	if r := lookupGet(t, e, "%20k1abc%20"); r.Name != "Pat Example" || r.Grid != "BB11bb" || r.Source != "hamdb.org" {
+		t.Fatalf("live: %+v", r)
+	}
+	if r := lookupGet(t, e, "K1ABC"); r.Name != "Pat Example" || hd.hits.Load() != 1 { // cached
+		t.Fatalf("again: %+v hits=%d", r, hd.hits.Load())
+	}
+	// In the radioid.net list: its name, hamdb.org's grid (no grid in the list).
+	hd2 := newLiveHamdb(t, map[string]string{"N1CALL": livePat})
+	e2 := newEnv(t, opts{radioid: fakeRadioID(t), hamdb: hd2.Manager})
+	if r := lookupGet(t, e2, "N1CALL"); r.Name != "Sam Example" || r.Grid != "BB11bb" || r.Source != "radioid.net" {
+		t.Fatalf("radioid+live: %+v", r)
+	}
+	// Unknown to both: empty, remembered as not found.
+	if r := lookupGet(t, e, "N9NONE"); r.Name != "" || r.Grid != "" {
+		t.Fatalf("unknown: %+v", r)
+	}
+	lookupGet(t, e, "N9NONE")
+	if hd.hits.Load() != 2 {
+		t.Fatalf("hits %d", hd.hits.Load())
+	}
+	// The switch off: no request at all.
+	if err := hd.SetEnabled(false); err != nil {
+		t.Fatal(err)
+	}
+	if r := lookupGet(t, e, "N8NEW"); r.Name != "" || hd.hits.Load() != 2 {
+		t.Fatalf("off: %+v hits=%d", r, hd.hits.Load())
+	}
+}
+
+// QSO lookups are a person's action and pass the daily cap of the automatic lookups, which keep it.
+func TestQSOLookupIgnoresDailyCap(t *testing.T) {
+	t.Parallel()
+	hd := newLiveHamdb(t, map[string]string{"K1ABC": livePat})
+	// Fill the day: a cache file with hamdb.DailyMax requests in the last hour.
+	dir := t.TempDir()
+	var reqs []string
+	for i := 0; i < hamdb.DailyMax; i++ {
+		reqs = append(reqs, fmt.Sprint(time.Now().Add(-time.Hour).Unix()))
+	}
+	if err := os.WriteFile(filepath.Join(dir, hamdb.FileName), []byte(`{"entries":{},"reqs":[`+strings.Join(reqs, ",")+`]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := hamdb.New(hamdb.Options{Dir: dir, BaseURL: hd.url, Settings: hamdbSet{hamdb.SettingKey: "true"}})
+	if st := m.Status(); st.Today != hamdb.DailyMax {
+		t.Fatalf("setup: %+v", st)
+	}
+	m.Lookup("N5ZZZ") // automatic: over the cap, not queued, so no request ever
+	e := newEnv(t, opts{hamdb: m})
+	if r := lookupGet(t, e, "K1ABC"); r.Name != "Pat Example" || r.Grid != "BB11bb" {
+		t.Fatalf("at the cap: %+v", r)
+	}
+	if hd.hits.Load() != 1 {
+		t.Fatalf("hits %d", hd.hits.Load())
+	}
+	if st := m.Status(); st.Today != hamdb.DailyMax+1 {
+		t.Fatalf("status: %+v", st)
+	}
+}
+
+// A slow hamdb.org does not hold the dialog: after a few seconds the answer is what is known (radioid.net's name).
+func TestQSOLookupTimeout(t *testing.T) {
+	t.Parallel()
+	hd := newLiveHamdb(t, map[string]string{"N1CALL": livePat})
+	hd.delay = time.Minute
+	e := newEnv(t, opts{radioid: fakeRadioID(t), hamdb: hd.Manager})
+	start := time.Now()
+	r := lookupGet(t, e, "N1CALL")
+	if d := time.Since(start); d > 8*time.Second {
+		t.Fatalf("waited %v", d)
+	}
+	if r.Name != "Sam Example" || r.Grid != "" || r.Source != "radioid.net" {
+		t.Fatalf("timeout: %+v", r)
+	}
+	if r := lookupGet(t, e, "K1ABC"); r.Name != "" || r.Grid != "" { // nothing known: empty, still a 200
+		t.Fatalf("timeout, unknown: %+v", r)
+	}
+}
+
+// A QSO added by hand needs a mode: the server does not guess one, so ADIF always has a valid MODE. (The Add button
+// of the log page once sent none and got "unknown mode".)
+func TestQSOManualAddNeedsMode(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	body := map[string]any{"call": "K1ABC", "timeOn": "2026-12-09T14:00:00Z", "timeOff": "2026-12-09T14:02:00Z", "freqMHz": 145.5}
+	expectErr(t, e, "admin", "POST", "/api/qso", body, 400, "bad_request")
+	body["mode"] = "fm"
+	var a qsoOut
+	if c := e.do("admin", "POST", "/api/qso", body, &a); c != 201 || a.TimeOff == "" {
+		t.Fatalf("add: %d %+v", c, a)
+	}
+	code, out, _ := e.raw("GET", "/api/qso/export?format=adif&mark=0", nil, e.ck["admin"], nil)
+	if code != 200 || !strings.Contains(string(out), "<MODE:2>FM") || !strings.Contains(string(out), "<CALL:5>K1ABC") {
+		t.Fatalf("export: %d %s", code, out)
 	}
 }

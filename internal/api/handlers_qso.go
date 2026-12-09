@@ -1,10 +1,12 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,6 +22,7 @@ func (s *Server) qsoRoutes() {
 	m.HandleFunc("POST /api/qso", s.authed(s.handleQSOCreate))
 	m.HandleFunc("GET /api/qso/defaults", s.authed(s.handleQSODefaults))
 	m.HandleFunc("GET /api/qso/export", s.authed(s.handleQSOExport))
+	m.HandleFunc("GET /api/qso/lookup", s.authed(s.handleQSOLookup))
 	m.HandleFunc("GET /api/qso/{id}", s.authed(s.handleQSOGet))
 	m.HandleFunc("PUT /api/qso/{id}", s.authed(s.handleQSOUpdate))
 	m.HandleFunc("DELETE /api/qso/{id}", s.authed(s.handleQSODelete))
@@ -396,6 +399,49 @@ func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ sto
 	if s.d.SysHost != nil {
 		if hs, err := s.d.SysHost.HostStatus(r.Context()); err == nil && hs.TimeAvail {
 			out["clockSynced"] = hs.NTPSynchronized
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+// qsoLookupWait is how long the lookup for the log dialogs waits for hamdb.org; after that it gives what it has.
+const qsoLookupWait = 4 * time.Second
+
+// handleQSOLookup gives the name (and grid, when known) of the call in ?call= for the log dialogs, which fill an empty
+// Name and Grid with it when the Call field loses focus. The name is the full name, as "Now calling" and the Log QSO
+// prefill have it. The radioid.net user list comes first (name, no grid); a call that is not in it, or whose grid is not
+// known, is looked up on hamdb.org (cache first, else one live request, which is cached and which a person asked for, so
+// the daily cap does not apply). The wait for hamdb.org is bounded: on a timeout or a failure the answer holds what is
+// known. The station's own call (and a call that is not one) gets an empty answer.
+func (s *Server) handleQSOLookup(w http.ResponseWriter, r *http.Request, _ store.User) {
+	out := map[string]string{"name": "", "grid": ""}
+	raw := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("call")))
+	call := baseCall(raw)
+	if !hamdb.ValidCall(call) {
+		writeJSON(w, 200, out)
+		return
+	}
+	if calls, _ := s.ownCalls(r); isOwnCall(raw, calls) {
+		writeJSON(w, 200, out)
+		return
+	}
+	if s.d.RadioID != nil {
+		if u, ok := s.d.RadioID.ByCallsign(call); ok {
+			if out["name"] = u.Name(); out["name"] != "" {
+				out["source"] = "radioid.net"
+			}
+		}
+	}
+	if s.d.HamDB != nil && s.d.HamDB.Enabled() {
+		ctx, cancel := context.WithTimeout(r.Context(), qsoLookupWait)
+		defer cancel()
+		if in, ok := s.d.HamDB.LookupLive(ctx, call); ok {
+			if out["name"] == "" {
+				if out["name"] = strings.TrimSpace(in.Name); out["name"] != "" {
+					out["source"] = "hamdb.org"
+				}
+			}
+			out["grid"], _ = qsolog.NormalizeGrid(in.Grid)
 		}
 	}
 	writeJSON(w, 200, out)

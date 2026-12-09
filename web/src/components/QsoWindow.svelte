@@ -5,8 +5,8 @@
   import { api } from '../lib/api';
   import { clock } from '../lib/store.svelte';
   import { modeTitle } from '../lib/modes';
-  import { COMMON_BANDS, bandFor, elapsed, fmtUtc, qsoComment, where } from '../lib/qso';
-  import { discardQso, endQso, loadQsoDefaults, logAnyway, openExisting, qsoState, refreshOpenQsos, saveOpen, watchOpenQsos } from '../lib/qso.svelte';
+  import { COMMON_BANDS, bandFor, elapsed, fmtTime, lookupFill, qsoComment, tzName, where } from '../lib/qso';
+  import { discardQso, endQso, loadQsoDefaults, logAnyway, lookupCall, openExisting, qsoState, qsoTime, refreshOpenQsos, saveOpen, watchOpenQsos } from '../lib/qso.svelte';
   import ClockWarn from './QsoClockWarn.svelte';
   import Confirm from './Confirm.svelte';
   import Dialog from './Dialog.svelte';
@@ -65,6 +65,17 @@
     saving = false;
     return !!got;
   }
+  // Leaving the Call field looks the call up in the node's own lists and fills an empty Name (and Grid); nothing found, nothing changes.
+  async function fillFromCall() {
+    const id = qso?.id, c = call.trim().toUpperCase();
+    if (!id || !c || (name.trim() && grid.trim())) return;
+    const found = await lookupCall(c);
+    if (!found || qso?.id !== id || call.trim().toUpperCase() !== c) return; // the QSO or the call changed meanwhile
+    const fill = lookupFill(found, { name, grid });
+    if (fill.name) name = fill.name;
+    if (fill.grid) { grid = fill.grid; gridTouched = true; }
+    if (fill.name || fill.grid) later();
+  }
   const later = () => { clearTimeout(timer); timer = setTimeout(flush, 800); };
   async function end() {
     if (!band) { bandError = 'Pick the band; QRZ drops QSOs without one'; void tick().then(() => bandEl?.focus()); return; }
@@ -83,12 +94,12 @@
     <div class="space-y-3" data-testid="qso-item">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p class="min-w-0 truncate text-sm font-medium">{modeTitle(qso.mode)}{#if where(qso)}{" · "}<span class="font-mono">{where(qso)}</span>{/if}</p>
-        <p class="text-sm text-muted">Running <time class="font-mono text-lg font-semibold tabular-nums text-ok" data-testid="qso-timer" title="Running since {fmtUtc(qso.timeOn)} UTC">{elapsed(qso.timeOn, clock.now)}</time> <span class="text-xs">since {fmtUtc(qso.timeOn, false)} UTC</span></p>
+        <p class="text-sm text-muted">Running <time class="font-mono text-lg font-semibold tabular-nums text-ok" data-testid="qso-timer" title="Running since {fmtTime(qso.timeOn, qsoTime.tz)} ({tzName(qsoTime.tz)})">{elapsed(qso.timeOn, clock.now)}</time> <span class="text-xs">since {fmtTime(qso.timeOn, qsoTime.tz, false)} {qsoTime.tz === 'utc' ? 'UTC' : 'local'}</span></p>
       </div>
       <ClockWarn />
       <form id="qsowin" class="space-y-3" onsubmit={(e) => { e.preventDefault(); void end(); }}>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div class="col-span-2"><label class="label" for="wcall">Call</label><input id="wcall" bind:this={callEl} class="input font-mono uppercase" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" bind:value={call} oninput={later} onblur={flush} /></div>
+          <div class="col-span-2"><label class="label" for="wcall">Call</label><input id="wcall" bind:this={callEl} class="input font-mono uppercase" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" bind:value={call} oninput={later} onblur={() => { void flush(); void fillFromCall(); }} /></div>
           <div><label class="label" for="wrs">RST sent</label><input id="wrs" class="input font-mono" maxlength="8" bind:value={rstSent} oninput={later} onblur={flush} /></div>
           <div><label class="label" for="wrr">RST rcvd</label><input id="wrr" class="input font-mono" maxlength="8" bind:value={rstRcvd} oninput={later} onblur={flush} /></div>
           <div class="col-span-2"><label class="label" for="wname">Name</label><input id="wname" class="input" maxlength="60" bind:value={name} oninput={later} onblur={flush} /></div>

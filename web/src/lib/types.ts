@@ -673,7 +673,7 @@ export interface NowCall {
 export interface NowCalling { current: NowCall | null; recent: NowCall[];
   /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */
   calls?: NowCall[] }
-/** The hamdb.org callsign lookup: off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
+/** The hamdb.org callsign lookup: on by default (off only when turned off). `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list. */
 export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
@@ -733,5 +733,7 @@ export interface QsoDefaults { stationCallsign: string; gridSquare: string; freq
   lastBand?: string; lastFreqMHz?: number;
   /** The station's own calls and DMR/NXDN IDs (the station's and the modes'), so a Log QSO click on the own transmission starts with no call. */
   ownCalls?: string[]; ownIds?: string[] }
+/** The answer of the call lookup of the log dialogs: "" for what is not known. `source` is "radioid.net" or "hamdb.org" for the name. */
+export interface QsoLookup { name: string; grid: string; source?: string }
 /** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
 export interface QsoQuery { q?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }

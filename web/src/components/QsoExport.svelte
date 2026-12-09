@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Export the finished QSOs of a UTC range as ADIF or CSV. The count shows before the download; exporting marks them exported.
+  // Export the finished QSOs of a range (always UTC, whatever the log page shows) as ADIF or CSV. The count shows before the download; exporting marks them exported.
   import { api } from '../lib/api';
   import { toast, toastError } from '../lib/toast.svelte';
   import { PRESETS, presetQuery } from '../lib/qso';
@@ -33,7 +33,7 @@
 </script>
 <Dialog bind:open title="Export QSOs">
   <div class="space-y-3 text-sm">
-    <fieldset><legend class="label">Range (UTC)</legend>
+    <fieldset><legend class="label">Range (UTC days, not your local time)</legend>
       <div class="flex flex-wrap gap-1" role="group" aria-label="Range">
         {#each PRESETS as p (p.id)}<button type="button" class="btn btn-sm {preset === p.id ? 'btn-primary' : ''}" aria-pressed={preset === p.id} onclick={() => pick(p.id)}>{p.label}</button>{/each}
       </div>

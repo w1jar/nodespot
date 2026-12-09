@@ -70,7 +70,7 @@ async function saveCard(page, name) {
 }
 
 async function newPage(browser, base, width = 1280, height = 1500) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'dark' });
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'America/New_York', locale: 'en-US' }); // fixed zone: the QSO log shows local times
   await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'dark'); } catch { /* ignore */ } });
   const page = await ctx.newPage();
   await page.goto(base);
@@ -151,6 +151,18 @@ try {
   // QSO log (demo QSOs from web/mock/qso.ts), its export dialog, then the running QSO window (last: it leaves a QSO in progress, which is discarded again).
   await go(page, main.url, '/qso');
   await save(page.locator('main'), 'qso-log');
+  // Add dialog: a made-up call the mock lookup knows (hamdb.org answer N6LIVE), blur fills Name and Grid; closed without saving.
+  await page.click('main button:has-text("Add")');
+  await page.waitForSelector('dialog[open] #qcall');
+  await sleep(500);
+  await page.fill('dialog[open] #qcall', 'N6LIVE');
+  await page.press('dialog[open] #qcall', 'Tab');
+  await page.waitForFunction(() => document.querySelector('dialog[open] #qname')?.value && document.querySelector('dialog[open] #qgrid2')?.value, null, { timeout: 10000 });
+  await page.selectOption('dialog[open] #qband', '70cm');
+  await sleep(400);
+  await save(page.locator('dialog[open]').last(), 'qso-add');
+  await page.keyboard.press('Escape');
+  await sleep(400);
   await page.click('main button:has-text("Export")');
   await sleep(800);
   await save(page.locator('dialog[open]').last(), 'qso-export');

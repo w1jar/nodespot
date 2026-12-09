@@ -3,6 +3,7 @@ package updates
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -40,6 +41,9 @@ type osFake struct {
 	err    error
 	job    string
 	block  chan struct{}
+	reboot bool
+	pkgs   []string
+	stErr  error
 }
 
 func (f *osFake) OSCheck(context.Context) (helper.OSStatus, error) {
@@ -58,7 +62,10 @@ func (f *osFake) OSCheck(context.Context) (helper.OSStatus, error) {
 func (f *osFake) OSStatus(context.Context) (helper.OSStatus, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return helper.OSStatus{Job: f.job}, nil
+	if f.stErr != nil {
+		return helper.OSStatus{}, f.stErr
+	}
+	return helper.OSStatus{Job: f.job, RebootRequired: f.reboot, RebootPkgs: f.pkgs}, nil
 }
 func (f *osFake) OSApply(context.Context) (helper.OSStatus, error) {
 	f.mu.Lock()
@@ -245,5 +252,78 @@ func TestOSPendingRecheckSurvivesRestart(t *testing.T) {
 	runUntil(t, fastOS(f, s), func() bool { return f.count() >= 1 }, 150*time.Millisecond)
 	if f.count() != 1 {
 		t.Fatalf("checks: %d", f.count())
+	}
+}
+
+func persistReboot(s *memSettings) {
+	_ = s.SetSetting(keyOSChecked, time.Now().UTC().Format(time.RFC3339))
+	_ = s.SetSetting(keyOSResult, `{"packages":[],"keptBack":[],"reboot":true,"rebootPkgs":["linux-image"]}`)
+}
+
+func TestOSRebootFollowsLiveMarkerOnStart(t *testing.T) {
+	f, s := &osFake{}, &memSettings{}
+	persistReboot(s)
+	m := fastOS(f, s)
+	var n atomic.Int32
+	m.OnChange = func() { n.Add(1) }
+	runUntil(t, m, func() bool { return n.Load() >= 1 }, 20*time.Millisecond)
+	if c := m.Counts(); c.Reboot {
+		t.Fatalf("stale reboot flag: %+v", c)
+	}
+	if v, _ := s.GetSetting(keyOSResult); !strings.Contains(v, `"reboot":false`) {
+		t.Fatalf("not persisted: %s", v)
+	}
+}
+
+func TestOSRebootMarkerAppearsOnTick(t *testing.T) {
+	f, s := &osFake{}, &memSettings{}
+	_ = s.SetSetting(keyOSChecked, time.Now().UTC().Format(time.RFC3339))
+	m := fastOS(f, s)
+	var n atomic.Int32
+	m.OnChange = func() { n.Add(1) }
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go m.Run(ctx)
+	f.mu.Lock()
+	f.reboot, f.pkgs = true, []string{"libc6"}
+	f.mu.Unlock()
+	for deadline := time.Now().Add(10 * time.Second); !m.Counts().Reboot; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("reboot flag never appeared")
+		}
+	}
+	if n.Load() < 1 {
+		t.Fatal("OnChange not called")
+	}
+}
+
+func TestOSInfoReboot(t *testing.T) {
+	f, s := &osFake{}, &memSettings{}
+	persistReboot(s)
+	m := fastOS(f, s)
+	var n atomic.Int32
+	m.OnChange = func() { n.Add(1) }
+	if in := m.Info(context.Background()); in.RebootRequired || n.Load() != 1 {
+		t.Fatalf("%+v changes=%d", in, n.Load())
+	}
+	if m.Counts().Reboot {
+		t.Fatal("Counts still stale")
+	}
+	m.Info(context.Background())
+	if n.Load() != 1 {
+		t.Fatalf("OnChange without change: %d", n.Load())
+	}
+}
+
+func TestOSRebootKeptOnHelperError(t *testing.T) {
+	f, s := &osFake{stErr: errors.New("down")}, &memSettings{}
+	persistReboot(s)
+	m := fastOS(f, s)
+	var n atomic.Int32
+	m.OnChange = func() { n.Add(1) }
+	m.refreshReboot(context.Background())
+	m.Info(context.Background())
+	if !m.Counts().Reboot || n.Load() != 0 {
+		t.Fatalf("flipped on helper error (changes=%d)", n.Load())
 	}
 }
