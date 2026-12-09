@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -403,10 +404,15 @@ func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ sto
 	writeJSON(w, 200, out)
 }
 
+// qsoLookupWait is how long the lookup for the log dialogs waits for hamdb.org; after that it gives what it has.
+const qsoLookupWait = 4 * time.Second
+
 // handleQSOLookup gives the name (and grid, when known) of the call in ?call= for the log dialogs, which fill an empty
-// Name and Grid with it when the Call field loses focus. The radioid.net user list comes first (it has the first name, no
-// grid), then the cache of hamdb.org (name and grid). It never waits and never makes a hamdb.org request: a call that is
-// not cached there gets nothing. The station's own call (and a call that is not one) gets an empty answer.
+// Name and Grid with it when the Call field loses focus. The name is the full name, as "Now calling" and the Log QSO
+// prefill have it. The radioid.net user list comes first (name, no grid); a call that is not in it, or whose grid is not
+// known, is looked up on hamdb.org (cache first, else one live request, which is cached and which a person asked for, so
+// the daily cap does not apply). The wait for hamdb.org is bounded: on a timeout or a failure the answer holds what is
+// known. The station's own call (and a call that is not one) gets an empty answer.
 func (s *Server) handleQSOLookup(w http.ResponseWriter, r *http.Request, _ store.User) {
 	out := map[string]string{"name": "", "grid": ""}
 	raw := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("call")))
@@ -421,21 +427,17 @@ func (s *Server) handleQSOLookup(w http.ResponseWriter, r *http.Request, _ store
 	}
 	if s.d.RadioID != nil {
 		if u, ok := s.d.RadioID.ByCallsign(call); ok {
-			out["name"] = strings.TrimSpace(u.First)
-			if out["name"] == "" {
-				out["name"] = u.Name()
+			if out["name"] = u.Name(); out["name"] != "" {
+				out["source"] = "radioid.net"
 			}
-			out["source"] = "radioid.net"
 		}
 	}
 	if s.d.HamDB != nil && s.d.HamDB.Enabled() {
-		if in, ok, _ := s.d.HamDB.Peek(call); ok {
+		ctx, cancel := context.WithTimeout(r.Context(), qsoLookupWait)
+		defer cancel()
+		if in, ok := s.d.HamDB.LookupLive(ctx, call); ok {
 			if out["name"] == "" {
-				out["name"] = strings.TrimSpace(in.First)
-				if out["name"] == "" {
-					out["name"], _, _ = strings.Cut(strings.TrimSpace(in.Name), " ")
-				}
-				if out["name"] != "" {
+				if out["name"] = strings.TrimSpace(in.Name); out["name"] != "" {
 					out["source"] = "hamdb.org"
 				}
 			}

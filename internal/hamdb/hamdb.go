@@ -10,7 +10,7 @@
 //     amateur callsign, and that is neither cached nor already queued;
 //   - answers are kept on disk (found 30 days, not found 7 days, at most 5000
 //     entries, oldest dropped) and survive a restart;
-//   - one request at a time, at least 10 s apart, at most 100 a day, and a
+//   - one request at a time, at least 10 s apart, at most 500 a day, and a
 //     queue of 20 that drops what does not fit;
 //   - 429 and 503 are waited out (Retry-After, else exponential back-off with
 //     jitter, at most 1 h), and 5 failures in a row pause everything for 1 h.
@@ -54,7 +54,7 @@ const (
 	NotFoundTTL = 7 * 24 * time.Hour
 	MaxEntries  = 5000
 	QueueMax    = 20
-	DailyMax    = 100
+	DailyMax    = 500
 	MinInterval = 10 * time.Second
 	Timeout     = 5 * time.Second
 	// MaxPause caps the exponential back-off and is the circuit breaker's pause.
@@ -162,6 +162,7 @@ type Manager struct {
 	onChange func()
 
 	saveMu sync.Mutex
+	liveMu sync.Mutex // one LookupLive at a time
 	wake   chan struct{}
 }
 
@@ -473,47 +474,113 @@ func (m *Manager) pump(ctx context.Context) time.Duration {
 	res, err := m.fetch(ctx, call)
 
 	m.mu.Lock()
-	changed := false
 	onChange := m.onChange
 	delete(m.pending, call)
-	now = m.o.Now()
-	switch {
-	case err == nil:
-		m.failures = 0
-		res.At = now.Unix()
-		m.cache[call] = res
-		for len(m.cache) > MaxEntries {
-			m.evictOldestLocked()
-		}
-		changed = true
-	default:
-		m.failures++
-		var he *httpError
-		throttled := errors.As(err, &he) && (he.status == http.StatusTooManyRequests || he.status == http.StatusServiceUnavailable)
-		if m.failures >= BreakerAfter {
-			m.pausedUntil = now.Add(m.jitter(MaxPause, 0.9, 1))
-			m.failures = 0
-			m.o.Logger.Printf("hamdb: %d failures in a row, paused for an hour (%v)", BreakerAfter, err)
-		} else if d := m.retryAfter(err); d > 0 {
-			m.pausedUntil = now.Add(d)
-		} else {
-			d := backoffBase << uint(m.failures-1)
-			if d > MaxPause || d <= 0 {
-				d = MaxPause
-			}
-			m.pausedUntil = now.Add(m.jitter(d, 0.5, 1.5))
-		}
-		if throttled && len(m.queue) < QueueMax {
-			m.queue = append([]string{call}, m.queue...) // asked again after the wait
-			m.pending[call] = true
-		}
-	}
+	changed := m.recordLocked(call, res, err, true)
 	m.mu.Unlock()
 	m.save()
 	if changed && onChange != nil {
 		onChange()
 	}
 	return 0
+}
+
+// recordLocked stores the outcome of a request for call (m.mu held): a good
+// answer goes to the cache, a failure starts a back-off or opens the breaker.
+// requeue puts a throttled call back at the front of the queue (not for a
+// lookup somebody waits for). It reports whether a new answer was cached.
+func (m *Manager) recordLocked(call string, res entry, err error, requeue bool) bool {
+	now := m.o.Now()
+	if err == nil {
+		m.failures = 0
+		res.At = now.Unix()
+		m.cache[call] = res
+		for len(m.cache) > MaxEntries {
+			m.evictOldestLocked()
+		}
+		return true
+	}
+	m.failures++
+	var he *httpError
+	throttled := errors.As(err, &he) && (he.status == http.StatusTooManyRequests || he.status == http.StatusServiceUnavailable)
+	if m.failures >= BreakerAfter {
+		m.pausedUntil = now.Add(m.jitter(MaxPause, 0.9, 1))
+		m.failures = 0
+		m.o.Logger.Printf("hamdb: %d failures in a row, paused for an hour (%v)", BreakerAfter, err)
+	} else if d := m.retryAfter(err); d > 0 {
+		m.pausedUntil = now.Add(d)
+	} else {
+		d := backoffBase << uint(m.failures-1)
+		if d > MaxPause || d <= 0 {
+			d = MaxPause
+		}
+		m.pausedUntil = now.Add(m.jitter(d, 0.5, 1.5))
+	}
+	if requeue && throttled && len(m.queue) < QueueMax {
+		m.queue = append([]string{call}, m.queue...) // asked again after the wait
+		m.pending[call] = true
+	}
+	return false
+}
+
+// LookupLive answers a lookup somebody is waiting for (a QSO being logged) and
+// is the one way past the daily cap: the cache first, else one request now,
+// for as long as ctx allows. The answer is cached like any other and counts in
+// Status.Today. It is only for a person's own action, never for heard calls.
+// It still keeps to the switch and to a back-off or breaker pause (hamdb.org
+// asked for quiet), and one live request runs at a time. ok is false when
+// nothing is known (also when the request failed or ctx ended first).
+func (m *Manager) LookupLive(ctx context.Context, call string) (in Info, ok bool) {
+	call = strings.ToUpper(strings.TrimSpace(call))
+	if !ValidCall(call) {
+		return Info{}, false
+	}
+	if in, ok, cached := m.Peek(call); cached {
+		return in, ok
+	}
+	m.liveMu.Lock()
+	defer m.liveMu.Unlock()
+	if in, ok, cached := m.Peek(call); cached { // another request fetched it while this one waited
+		return in, ok
+	}
+	m.mu.Lock()
+	now := m.o.Now()
+	if !m.enabled || m.pausedUntil.After(now) {
+		m.mu.Unlock()
+		return Info{}, false
+	}
+	m.pruneReqsLocked(now)
+	m.reqs = append(m.reqs, now)
+	if m.pending[call] { // queued for the background: no need to ask twice
+		for i, c := range m.queue {
+			if c == call {
+				m.queue = append(m.queue[:i], m.queue[i+1:]...)
+				break
+			}
+		}
+		delete(m.pending, call)
+	}
+	m.mu.Unlock()
+
+	res, err := m.fetch(ctx, call)
+
+	m.mu.Lock()
+	onChange := m.onChange
+	changed := false
+	if err != nil && ctx.Err() != nil {
+		// The caller gave up (or ran out of time): that is not hamdb.org failing.
+	} else {
+		changed = m.recordLocked(call, res, err, false)
+	}
+	m.mu.Unlock()
+	m.save()
+	if changed && onChange != nil {
+		onChange()
+	}
+	if !changed || !res.Found {
+		return Info{}, false
+	}
+	return res.info(), true
 }
 
 // jitter is d times a random factor between lo and hi, at most MaxPause.

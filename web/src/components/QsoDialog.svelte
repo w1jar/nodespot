@@ -77,7 +77,7 @@
       <div><label class="label" for="qrr">RST rcvd</label><input id="qrr" class="input font-mono" bind:value={f.rstRcvd} maxlength="8" /></div>
       <div><label class="label" for="qname">Name</label><input id="qname" class="input" bind:value={f.name} maxlength="60" /></div>
       <div><label class="label" for="qgrid2">Grid</label><input id="qgrid2" class="input font-mono" bind:value={f.grid} maxlength="8" placeholder="AA00aa" /></div>
-      <div><label class="label" for="qid">DMR ID</label><input id="qid" class="input font-mono" bind:value={f.dmrId} maxlength="10" inputmode="numeric" /></div>
+      {#if !isNew}<div><label class="label" for="qid">DMR ID</label><input id="qid" class="input font-mono" bind:value={f.dmrId} maxlength="10" inputmode="numeric" /></div>{/if}
       <div><label class="label" for="qfreq">Freq (MHz)</label><input id="qfreq" class="input font-mono" bind:value={f.freq} oninput={freqInput} inputmode="decimal" placeholder="optional" /></div>
       <div><label class="label" for="qband">Band</label>
         <select id="qband" class="input font-mono" bind:value={f.band} aria-invalid={!!bandError} aria-describedby={bandError ? 'qbanderr' : undefined} onchange={() => (bandError = '')}>
