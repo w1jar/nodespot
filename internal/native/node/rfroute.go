@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/mode/echotest"
@@ -411,6 +412,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.vocoderFor(slot), Slot: slot,
 		Target: e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
+	c.Tap = e.bridgeTap(slot)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
@@ -576,4 +578,14 @@ func bridgeLevels(p stepParams, path LevelPath, codec string) rf.Levels {
 		ToRadioAGC: p.modeAGC, ToRadioParams: p.txAGC, ToRadioGainDb: p.txGainDb,
 		FromRadioAGC: p.radioAGC, FromRadioParams: p.rxAGC, FromRadioGainDb: p.rxGainDb,
 	}
+}
+
+// bridgeTap publishes a bridge's audio to the listeners, tagged with its
+// slot on a radio that has two (0 on one that has one).
+func (e *Engine) bridgeTap(slot int) func(*audio.Frame) {
+	tag := 0
+	if e.o.RF != nil && len(e.o.RF.Slots()) == 2 {
+		tag = slot
+	}
+	return func(f *audio.Frame) { e.listen.Publish(tag, f) }
 }

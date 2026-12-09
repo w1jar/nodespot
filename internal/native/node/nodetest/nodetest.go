@@ -137,6 +137,9 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	}
 	r.Engine, r.cancel = e, cancel
 	srv := node.NewServer(e, node.ServerOptions{Log: o.Log, Display: o.Display})
+	if aln, err := node.Listen(node.AudioSocketFor(r.Socket)); err == nil {
+		go func() { _ = srv.ServeAudio(ctx, aln) }()
+	}
 	go func() {
 		defer close(r.done)
 		_ = srv.Serve(ctx, ln)

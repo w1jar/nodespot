@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"math"
 	"math/rand/v2"
 	"os"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/demo"
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/node/nodetest"
@@ -74,11 +76,42 @@ func simulateTalk(ctx context.Context, rig *nodetest.Rig) {
 			continue
 		}
 		f.Key(demoCallers[rand.IntN(len(demoCallers))])
+		tctx, stopVoice := context.WithCancel(ctx)
+		go demoVoice(tctx, rig.Engine.Listen())
 		ok := sleep(ctx, time.Duration(2+rand.IntN(5))*time.Second)
+		stopVoice()
 		f.Unkey()
 		if !ok {
 			return
 		}
+	}
+}
+
+// demoVoice publishes a soft, voice-like sound to the listeners until ctx
+// ends: a few harmonics of a slowly gliding pitch with a syllable-rate
+// envelope, plus a little noise.
+func demoVoice(ctx context.Context, hub *node.ListenHub) {
+	t := time.NewTicker(audio.FrameDuration)
+	defer t.Stop()
+	var n int
+	phase := 0.0
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		var f audio.Frame
+		for i := range f {
+			k := float64(n*len(f) + i)
+			pitch := 130 + 25*math.Sin(2*math.Pi*0.7*k/audio.SampleRate)
+			phase += 2 * math.Pi * pitch / audio.SampleRate
+			env := 0.5 + 0.5*math.Sin(2*math.Pi*3.5*k/audio.SampleRate)
+			v := math.Sin(phase) + 0.5*math.Sin(2*phase) + 0.3*math.Sin(3*phase) + 0.1*(rand.Float64()*2-1)
+			f[i] = int16(2500 * env * v)
+		}
+		n++
+		hub.Publish(0, &f)
 	}
 }
 

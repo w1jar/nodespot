@@ -107,6 +107,8 @@ type Server struct {
 
 	// term is the browser terminal: tickets, limits, open sessions.
 	term termState
+	// audioTickets are the one-time tickets of the Listen WebSocket.
+	audioTickets ticketStore
 
 	nw       *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
 	nwKick   chan struct{} // asks refreshLoop for a fresh status
@@ -264,6 +266,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/password", s.authed(s.handlePassword))
 	// the node: status, modes, station, the link, last heard, the radio
 	s.nodeRoutes()
+	s.audioRoutes()
 	// favorites
 	m.HandleFunc("GET /api/favorites", s.authed(s.handleFavList))
 	m.HandleFunc("GET /api/favorites/stats", s.authed(s.handleFavStats))

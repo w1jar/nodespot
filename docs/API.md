@@ -492,6 +492,27 @@ Settings, System, Terminal (`#/settings/system/terminal`): a `login` prompt on t
 
 **Audit.** `system.terminal.start` (`{"ip","id"}`), `system.terminal.detach`, `system.terminal.reattach` and `system.terminal.end` (`{"seconds","reason","linuxUser","ip","id"}`; reasons `closed`, `idle`, `limit`, `disabled`, `logout`, `grace`, `apt-finished`, `admin-ended`, `error`, `exited`). `linuxUser` is the account that logged in (read by the helper from the processes of the session's unit cgroup, then utmp) or `unknown`. Keystrokes and output are never recorded anywhere, in the audit log or the logs.
 
+## Listen in the browser
+
+The Dashboard tile's **Hear in browser** control plays what the node hears: the audio that goes to the radio (the network's audio after gain and AGC, tones and the station ID) and the radio's own receiver audio after conditioning. Signed-in only; works over plain HTTP. Nothing is recorded. The page asks for a one-time ticket, then opens a WebSocket, as the terminal does.
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/audio/ticket` | Needs the session cookie and the `X-nodespot: 1` header. `200 {"ticket","expiresIn":30}`. The ticket is random, used once, valid 30 seconds and tied to the user and login session. `429 {"code":"rate_limited"}` when too many are unused, `503 {"code":"node_unavailable"}` without a node. |
+| GET | `/api/audio/listen?ticket=<t>` | WebSocket upgrade. Needs the session cookie, a matching `Origin` header and the ticket (`403 csrf` for a foreign or missing Origin, `403 bad_ticket` for a missing, used, expired or foreign ticket, `401` signed out, `503 node_unavailable`). The server sends binary messages only and ignores what the browser sends. The node accepts at most 4 listeners; a fifth gets a connection that closes at once (close code 1013). |
+
+Frame format (WebSocket binary message, 322 bytes):
+
+| Bytes | Meaning |
+|---|---|
+| 0 | Type: `1` = audio (RX). Other types are reserved; ignore them. |
+| 1 | Slot: `0` for a single-slot radio or audio that belongs to no slot, `1` or `2` for a timeslot of a duplex hat. |
+| 2..321 | 160 samples, signed 16-bit little-endian, mono, 8 kHz (20 ms). |
+
+Frames come only while there is something to hear; the page treats a gap as silence and keeps a jitter buffer of about 150 ms. Slots are tagged only where the node has the audio as audio: a call between a DMR radio and ASL, EchoLink, P25 or M17 (through the node's vocoder) carries the slot of the call. A DMR network on a duplex hat (BrandMeister, TGIF) passes AMBE frames and is not decoded on the node, so it is not heard.
+
+Between `nodespot-node` and the web server the same frames travel on a second Unix socket, `/run/nodespot-node/audio.sock` (next to `control.sock`, same owner and mode 0660, same peer check). Messages: type byte (`1`), slot byte, payload length (uint16 little-endian, 320), payload. The node sends frames only while a connection is open; a connection that cannot keep up is dropped after about 2 seconds of lost frames.
+
 ## Digital modes (DMR, YSF, P25, NXDN, M17)
 
 Design: docs/DV.md. Digital modes run on the built-in nodespot engine (`nodespot-dv`); the server talks to it over its control socket and to the root helper for the enable job and the engine config. The digital modes API moved to `/api/dv` in 2.0; the SSE event is `dv`, the backup part is `dv` and the settings keys are `dv.*`. Non-GET needs `X-nodespot: 1`. Every write is audited as `dv.*` (`dv.enable`, `dv.disable`, `dv.mode`, `dv.tune`, `dv.unlink`, `dv.favorite.*`, `dv.private.*`, `dv.node_name`, `dv.audio`, `dv.link`, `dv.resume`, `dv.lists.refresh`, `dv.userlist*`). The server also audits two actions that follow a link command of nodespot, `dv.bridge.released` (the bridge node was unlinked) and `dv.bridge.retuned` (it was linked again), as the user who made the request (`schedule` for a schedule, `system` for the permanent link); see docs/DV.md "When the bridge node is unlinked". The node connect, disconnect and disconnect-all endpoints trigger them; links made outside nodespot do not.

@@ -62,6 +62,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	fs.SetOutput(stderr)
 	cfgPath := fs.String("config", node.DefaultConfigPath, "config file")
 	sock := fs.String("socket", node.DefaultSocket, "control socket")
+	audioSock := fs.String("audio-socket", "", "audio socket for listening in the browser (default: audio.sock next to the control socket)")
 	ridPath := fs.String("radioid", "/var/lib/nodespot/"+radioid.FileName, "radioid.net user list the web app downloads, read-only, to name callers on the display (\"\": off)")
 	hlDir := fs.String("hostlists", "/var/lib/nodespot/hostlists", "DMR, YSF and NXDN host lists the web app downloads, read-only, to tell BrandMeister masters apart and to find a reflector dialed from a DMR radio (\"\": off)")
 	stateDir := fs.String("state", "/var/lib/nodespot-node", "directory for the node's own state: nothing is kept there now; at start the node deletes the old level review recordings it finds (\"\": none)")
@@ -214,6 +215,19 @@ func run(args []string, stderr io.Writer) (code int) {
 			stop()
 		}
 	}()
+	aPath := *audioSock
+	if aPath == "" {
+		aPath = node.AudioSocketFor(*sock)
+	}
+	if aln, err := node.Listen(aPath); err != nil {
+		log.Warn("audio socket: listening in the browser is off", "err", err)
+	} else {
+		go func() {
+			if err := srv.ServeAudio(ctx, aln); err != nil {
+				log.Warn("audio socket", "err", err)
+			}
+		}()
+	}
 	go e.WatchConfig(ctx, 5*time.Second)
 	go reloadOnHUP(ctx, e, log)
 

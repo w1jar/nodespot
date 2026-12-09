@@ -74,6 +74,11 @@ type BridgeConfig struct {
 	// mode. The mode reports no talker for audio it is sent. It is called
 	// with the RF endpoint's lock held: it must not call the endpoint.
 	OnTalk func(mode.Event)
+	// Tap, when set, receives the audio of both directions as the Bridge
+	// handles it (the radio's calls after the AGC, the mode's audio on its way
+	// to the radio), for listening in the browser. It is called from the
+	// audio pumps and must not block.
+	Tap func(f *audio.Frame)
 	// Levels are the audio levels of the Bridge (see Levels); SetLevels
 	// changes them while it runs.
 	Levels Levels
@@ -337,6 +342,9 @@ func (b *Bridge) txPump(ctx context.Context) {
 		if lv.FromRadioAGC {
 			agc.Process(&out, lv.FromRadioParams)
 		}
+		if b.c.Tap != nil {
+			b.c.Tap(&out)
+		}
 		b.c.Mode.Send(out)
 	}
 }
@@ -388,6 +396,9 @@ func (b *Bridge) rxPump(ctx context.Context) {
 			audio.ApplyGain(&f, lv.ToRadioGainDb)
 			if lv.ToRadioAGC {
 				agc.Process(&f, lv.ToRadioParams)
+			}
+			if b.c.Tap != nil {
+				b.c.Tap(&f)
 			}
 			audio.ApplyGain(&f, -offset)
 			pcm := [vocoder.PCMSamples]int16(f)

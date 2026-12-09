@@ -27,7 +27,10 @@
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { listen, setVolume, stopListen, toggleListen } from '../lib/listen.svelte';
+  import Headphones from '@lucide/svelte/icons/headphones';
+  import Volume2 from '@lucide/svelte/icons/volume-2';
   import X from '@lucide/svelte/icons/x';
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
@@ -38,6 +41,12 @@
   const split = $derived(isSplit(node));
   const duplex = $derived(duplexSlotTiles(node, app.modes, node?.active));
   const FAV_CAP = 8;
+  // Hear in browser: the control in the talker row. One tile at a time; its volume sits in a small popover (the speaker button, or a right click).
+  let volOpen = $state(false);
+  const BAR = [0.7, 1, 0.85, 0.6];
+  onDestroy(stopListen);
+  $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot)) stopListen(); });
+  $effect(() => { if (listen.slot < 0) volOpen = false; });
 
   /** What one card shows. */
   interface Model {
@@ -232,6 +241,7 @@
   {@const tone = tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
+  {@const hear = listen.slot === c.slot}
   {@const own = c.favs.slice(0, FAV_CAP)}
   <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
     <div class="flex min-h-11 items-center gap-2">
@@ -259,7 +269,30 @@
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
       <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
-        {#if c.live}<span class="eq shrink-0 {tone === 'rx' ? 'text-accent' : 'text-danger'}" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{/if}
+        <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
+          <button type="button" class="grid size-11 shrink-0 place-items-center rounded transition-colors {hear ? 'bg-accent/15 text-accent ring-1 ring-accent' : c.live ? (tone === 'rx' ? 'text-accent' : 'text-danger') + ' hover:bg-surface-2' : 'text-muted hover:bg-surface-2 hover:text-fg'}"
+            aria-pressed={hear} aria-label={hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={hear ? 'Playing in this browser. Click to stop, right click for the volume.' : 'Hear in browser'} data-testid="slot-hear" data-status={hear ? listen.status : 'off'}
+            onclick={() => toggleListen(c.slot)} oncontextmenu={(e) => { if (hear) { e.preventDefault(); volOpen = !volOpen; } }}>
+            {#if hear}
+              <span class="flex flex-col items-center gap-0.5" aria-hidden="true">
+                <span class="eq-live" class:pulse={listen.status === 'connecting'}>{#each BAR as b}<i style="height: {Math.max(2, Math.round(14 * (listen.level * b)))}px"></i>{/each}</span>
+                <Headphones size={12} />
+              </span>
+            {:else if c.live}
+              <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            {:else}
+              <Headphones size={20} aria-hidden="true" />
+            {/if}
+          </button>
+          {#if hear}
+            <button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted hover:bg-surface-2 hover:text-fg" aria-expanded={volOpen} aria-label="Volume of the audio in this browser" title="Volume" data-testid="slot-hear-volume" onclick={() => (volOpen = !volOpen)}><Volume2 size={14} aria-hidden="true" /></button>
+            {#if volOpen}
+              <div class="absolute left-0 top-full z-20 mt-1 flex items-center gap-2 rounded-md border border-line bg-surface p-2 shadow-lg" role="group" aria-label="Volume">
+                <input type="range" min="0" max="1" step="0.05" class="w-36 accent-[var(--color-accent)]" value={listen.volume} aria-label="Volume" data-testid="slot-hear-slider" oninput={(e) => setVolume(Number(e.currentTarget.value))} onkeydown={(e) => { if (e.key === 'Escape') volOpen = false; }} />
+              </div>
+            {/if}
+          {/if}
+        </span>
         {#if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}

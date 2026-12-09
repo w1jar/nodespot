@@ -185,7 +185,8 @@ type Engine struct {
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
-	hatID       hatCWID // the hat's CW ID timer (hatcwid.go)
+	listen      ListenHub // the tap of what the node hears (listen.go); its own lock, safe under mu
+	hatID       hatCWID   // the hat's CW ID timer (hatcwid.go)
 	started     time.Time
 
 	bm    bmCache   // the BrandMeister card's cache (bmcard.go)

@@ -414,6 +414,11 @@ func (e *Engine) Step(now time.Time) {
 	if content {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
+	if content {
+		// The receiver has priority, so this never overlaps the radio's own
+		// audio published by stepRF.
+		e.listen.Publish(0, &out)
+	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
 	if want != s.ptt {
 		e.setPTT(want, now)
@@ -513,6 +518,7 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			s.radioAGC.Process(&f, p.rxAGC)
 		}
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
+		e.listen.Publish(0, &f)
 		if m == nil {
 			s.dtmf.done = false
 			continue

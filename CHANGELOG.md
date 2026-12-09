@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.10] - 2026-12-09
+
+### Added
+- **Hear in browser:** a control in the talker row of each Dashboard tile plays the node's audio in the browser (what goes to the radio plus what the radio receives). One tile at a time; the bars show the real level, a small speaker button sets the volume (remembered). It never starts by itself and works over plain HTTP. API: `POST /api/audio/ticket` and the WebSocket `GET /api/audio/listen` (docs/API.md); the node serves the audio on a new socket, `/run/nodespot-node/audio.sock`. The demo (`--demo`) and the mock UI (`npm run dev:mock`) make a voice-like sound.
+
 ## [1.4.9] - 2026-12-09
 
 ### Added
