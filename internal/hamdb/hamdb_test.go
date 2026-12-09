@@ -2,6 +2,7 @@ package hamdb
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -85,6 +86,8 @@ func newRig(t *testing.T, on bool) *rig {
 	r := &rig{f: f, clk: &clock{t: time.Date(2026, 11, 25, 12, 0, 0, 0, time.UTC)}, set: memSettings{}, dir: t.TempDir()}
 	if on {
 		r.set[SettingKey] = "true"
+	} else {
+		r.set[SettingKey] = "false"
 	}
 	r.m = r.make(srv.URL)
 	return r
@@ -177,10 +180,36 @@ func TestCacheSurvivesRestart(t *testing.T) {
 	}
 }
 
+// failingSettings answers every read with an error.
+type failingSettings struct{}
+
+func (failingSettings) GetSetting(string) (string, error) { return "", errors.New("read failed") }
+func (failingSettings) SetSetting(string, string) error   { return nil }
+
+func TestEnabledDefault(t *testing.T) {
+	cases := []struct {
+		name     string
+		settings Settings
+		want     bool
+	}{
+		{"no stored key", memSettings{}, true},
+		{"stored false", memSettings{SettingKey: "false"}, false},
+		{"stored true", memSettings{SettingKey: "true"}, true},
+		{"read error", failingSettings{}, true},
+		{"no settings store", nil, true},
+	}
+	for _, c := range cases {
+		m := New(Options{Dir: t.TempDir(), Settings: c.settings})
+		if got := m.Enabled(); got != c.want {
+			t.Errorf("%s: Enabled() = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
 func TestSettingOffNeverCalls(t *testing.T) {
 	r := newRig(t, false)
 	if r.m.Enabled() {
-		t.Fatal("must be off by default")
+		t.Fatal("stored false must be off")
 	}
 	r.m.Lookup("N0CALL")
 	if r.step() >= 0 || r.f.count() != 0 {

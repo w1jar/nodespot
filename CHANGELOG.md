@@ -11,6 +11,7 @@ Release notes are taken from the section of the tag being released
 - API: `GET /api/qso/lookup?call=` gives the `name` and `grid` the node knows for a call, asking hamdb.org when it has to (logged-in users).
 
 ### Changed
+- The hamdb.org callsign lookup is now on by default, for new installs and for nodes where it was never set; a node where it was turned off keeps it off. Turn it off under Digital voice, Look up callsigns on hamdb.org.
 - hamdb.org lookup: the limit is 500 requests a day (was 100). Calls you look up yourself in the QSO log are not counted against it; the automatic lookups of heard callers keep it.
 - QSO log: the **Add** dialog no longer has a **DMR ID** field (**Edit** still does, and QSOs logged from a DMR call keep the caller's ID).
 - QSO log: **Add** opens a dialog to log a finished QSO by hand, with a **Mode** selector (it starts with the mode of the newest QSO), the start and end time (now) and the band of the node. It no longer starts a QSO in progress.

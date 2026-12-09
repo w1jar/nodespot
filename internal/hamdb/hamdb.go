@@ -3,9 +3,12 @@
 // radioid.net list has no entry.
 //
 // The service is a free public one that many nodes may use, so the lookup is
-// opt-in and deliberately gentle:
+// deliberately gentle:
 //
-//   - it is off until it is turned on;
+//   - it is on by default (requests are few and cached)
+//     and can be turned off on the digital voice page. hamdb.org caches its
+//     answers for 24 h on Cloudflare in front of its servers, and our own disk
+//     cache is below;
 //   - it only asks for a callsign that was actually heard, that looks like an
 //     amateur callsign, and that is neither cached nor already queued;
 //   - answers are kept on disk (found 30 days, not found 7 days, at most 5000
@@ -39,8 +42,8 @@ import (
 )
 
 const (
-	// SettingKey is the settings table key of the switch; the lookup is off
-	// unless the value is "true".
+	// SettingKey is the settings table key of the switch; the lookup is on
+	// unless the stored value is "false" (no value, or a read error, is on).
 	SettingKey = "hamdb.enabled"
 	// FileName is the cache file in the data directory.
 	FileName = "hamdb-cache.json"
@@ -187,10 +190,10 @@ func New(o Options) *Manager {
 	c := *o.Client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	o.Client = &c
-	m := &Manager{o: o, onChange: o.OnChange, cache: map[string]entry{}, pending: map[string]bool{}, wake: make(chan struct{}, 1)}
+	m := &Manager{o: o, onChange: o.OnChange, cache: map[string]entry{}, pending: map[string]bool{}, wake: make(chan struct{}, 1), enabled: true}
 	if o.Settings != nil {
-		if v, err := o.Settings.GetSetting(SettingKey); err == nil && v == "true" {
-			m.enabled = true
+		if v, err := o.Settings.GetSetting(SettingKey); err == nil && v == "false" {
+			m.enabled = false
 		}
 	}
 	m.load()

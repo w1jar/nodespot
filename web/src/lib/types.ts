@@ -673,7 +673,7 @@ export interface NowCall {
 export interface NowCalling { current: NowCall | null; recent: NowCall[];
   /** Present only while two calls run at once (one per DMR slot), ordered by slot; `current` is the one that started last. */
   calls?: NowCall[] }
-/** The hamdb.org callsign lookup: off by default. `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
+/** The hamdb.org callsign lookup: on by default (off only when turned off). `cached` answers are kept, `today` requests were made in the last 24 hours (at most `dailyMax`); `pausedUntil` while a back-off holds requests back. */
 export interface HamDBStatus { enabled: boolean; cached: number; today: number; dailyMax: number; pausedUntil?: string }
 /** The radioid.net user list. */
 export interface UserListStatus { enabled: boolean; entries: number; updated?: string; checked?: string; error?: string; busy?: boolean; size?: number }
