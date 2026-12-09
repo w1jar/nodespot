@@ -30,9 +30,12 @@ Updated 2026-12-09.
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
 
-## In progress for 1.4.8: QSO ADIF import
+## In progress for 1.4.8: QSO ADIF import and separate QSO database
 
-- Branch try/qso-import (from main f6ff39b). Agent building: ADIF import on the QSO log page (`POST /api/qso/import`, duplicates skipped by call + start minute + band + mode, imported QSOs marked exported), lossless round trip with our export, and backup texts that mention the QSO log (a full restore replaces the whole log).
+- Branch try/qso-import (from main f6ff39b), one commit. Agent building:
+  - ADIF import on the QSO log page (`POST /api/qso/import`), duplicates skipped by call + start minute + band + mode, imported QSOs marked exported; lossless round trip with our export.
+  - The QSO log moves to its own /var/lib/nodespot/qso.db (owner's design). 1.4.7 nodes: QSOs moved out of nodespot.db on first start, once, safe if interrupted.
+  - Backups include qso.db as a separate part; a full restore merges the backup's QSOs into the live log with the import's duplicate rule, never replaces it (1.4.7 backups: merged from their nodespot.db). Accepted trade-off: a QSO deleted after the backup comes back.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
