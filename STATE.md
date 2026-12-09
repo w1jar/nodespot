@@ -22,7 +22,7 @@ Updated 2026-12-09.
 
 ## BrandMeister statics and Split (1.4.9)
 
-- Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. Pushed on try/bm-statics at e4828b8 (1.4.9): statics follow the login type automatically, Split stale chip fix, SimplexSlot comment. Waiting for the owner to test on the node. Unverified: a duplex login ignoring slot-0 statics; BM refusing AddStatic for a TG already on another slot.
+- Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. Pushed on try/bm-statics at e4828b8 (1.4.9): statics follow the login type automatically, Split stale chip fix, SimplexSlot comment. Owner tested on the node 2026-12-09: works both ways (Split moved TG 91 to slot 0, Duplex moved it back to TS1). Next: PR to main when the owner says. Unverified: a duplex login ignoring slot-0 statics; BM refusing AddStatic for a TG already on another slot.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
