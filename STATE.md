@@ -15,7 +15,7 @@ Updated 2026-12-09.
 
 - Latest release: v1.4.6 (docs: API.md backup fields and errors, the manual's backup screenshot (PDF rebuilt); fix: duplex-hat freeze, a self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4. `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`).
 - Previous: v1.4.5 (CW ID on the hat and its level, encrypted backups, the hat's fallback ID moved to Radio, the hat's CW ID in the station ID status, the flaky echolink test fix).
-- Next release is 1.4.7 (not tagged). Contains the QSO log (CHANGELOG `## [1.4.7] - 2026-12-09`, Added only). Before tagging, still to do: rebuild docs/nodespot-manual.pdf and add screenshots of the QSO log page and window (made-up data). API.md and MANUAL.md are already updated.
+- Next release is 1.4.7 (not tagged). Contains the QSO log (CHANGELOG `## [1.4.7] - 2026-12-09`, Added only). The owner tagged it once, then deleted the tag and release because the docs were missing. They are now on main (PR #38: QSO window, log and export screenshots; PDF rebuilt). Ready to tag again.
 - CLAUDE.md rule (since 1.4.6): when a PR is ready, before the owner tags, remind the owner of docs that are out of date or missing (screenshots, API.md, MANUAL.md and its PDF, other docs, CHANGELOG section order).
 
 ## Debugging a frozen node
