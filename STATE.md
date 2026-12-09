@@ -37,7 +37,7 @@ Updated 2026-12-09.
 
 ## In progress: Listen in the browser (try/listen)
 
-- Branch try/listen at df523ee (from main e3a4322), CI started: https://github.com/w1jar/nodespot/actions/runs/48396561142. Untested on hardware and by ear. CHANGELOG entry under [1.4.10].
-- Control sits in the tile's talker row (headphones icon when idle, real level bars when listening), one slot at a time, volume popover. Node audio.sock next to control.sock; server POST /api/audio/ticket + WS /api/audio/listen.
-- Known gap: a DMR network on a duplex hat (BrandMeister, TGIF) is passed as AMBE and not decoded on the node, so it is not heard. Analog/simplex audio is slot 0 (heard on every tile).
-- Before release: MANUAL.md + PDF, screenshot of the tile control.
+- Branch try/listen at 37493c3 (df523ee + follow-up), CI: https://github.com/w1jar/nodespot/actions/runs/48398974054. Checked in the mock UI only; not heard on hardware yet. CHANGELOG entry under [1.4.10].
+- Round headphones button in the tile's talker row (no fake waveform), accent with real level bars while listening, one slot at a time, volume popover. Plays with scheduled AudioBufferSources (AudioWorklet needs HTTPS, so it was dropped).
+- Hat DMR/YSF/NXDN audio comes from the level meter's existing AMBE decode (hatlevel.go), tagged by slot, works with leveling off; own/echo calls decoded only while listening. Everything heard is AGC'd (listen-only AGC). No vocoder: warning on the button (radio.vocoderMissing).
+- To do: docs/SECURE_ACCESS.md §3.4 still mentions AudioWorklet (fix on the docs branch). Before release: MANUAL.md + PDF, screenshot of the tile control.
