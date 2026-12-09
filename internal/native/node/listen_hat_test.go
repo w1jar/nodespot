@@ -123,6 +123,7 @@ func TestHatListenDecodesSkippedCallsOnlyWhileListening(t *testing.T) {
 				time.Sleep(time.Millisecond)
 			}
 			f(rf.NetTapEvent{Slot: 2, Call: id, Mode: mode.YSF, Src: "N2CALL", Echo: true, Frame: [7]byte{20, 0, byte(i)}})
+			r.sent(id, true, 1)
 		}
 		f(rf.NetTapEvent{Slot: 2, Call: id, Mode: mode.YSF, Src: "N2CALL", Echo: true, End: true})
 		hatWait(t, "the queue", func() bool { return len(r.meter.netJobs) == 0 })
@@ -351,7 +352,8 @@ func TestHatDecodeTimeoutIsAFailure(t *testing.T) {
 
 // The log tells the causes apart: a listened call whose frames time out logs a
 // rate-limited "decode trouble" line and one "call" line at its end, and the
-// listener hears nothing for the failed frames.
+// listener hears silence for the failed frames (they keep their place, so the
+// call stays one to one with the radio's frames).
 func TestHatListenLogsTimeouts(t *testing.T) {
 	buf := &lockedBuf{}
 	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -371,7 +373,16 @@ func TestHatListenLogsTimeouts(t *testing.T) {
 	if !strings.Contains(out, "timeouts=") || !strings.Contains(out, "why=timeout") || !strings.Contains(out, "backlogMax=") {
 		t.Errorf("fields missing:\n%s", out)
 	}
-	if len(l.C) != 0 {
-		t.Errorf("%d frames heard from timed out decodes", len(l.C))
+	if !strings.Contains(out, "released=") || !strings.Contains(out, "dropped=0") {
+		t.Errorf("released/dropped missing:\n%s", out)
+	}
+	got := drainListen(l, 20)
+	if len(got) != 20 {
+		t.Fatalf("%d frames for the 20 failed decodes, want 20 of silence", len(got))
+	}
+	for i := range got {
+		if got[i].PCM != (audio.Frame{}) {
+			t.Fatalf("frame %d of a failed decode is not silence", i)
+		}
 	}
 }

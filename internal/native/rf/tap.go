@@ -76,6 +76,54 @@ func (e *Endpoint) SetNetTap(f func(NetTapEvent)) {
 	e.mu.Unlock()
 }
 
+// NetSentEvent tells what became of tapped network voice frames (NetTapEvent)
+// after the leveler and the prebuffer: N frames of the call were handed to the
+// radio for transmission (Sent), or were discarded and will never be sent (the
+// leveler's speech gate dropped them, the prebuffer was dropped, the radio
+// refused the call, the TX timeout cut it, the radio rejected the frame). The
+// events come in the order of the tapped frames, so the n-th tapped frame of a
+// call is sent or dropped by the n-th frame the events account for. Silence
+// the endpoint adds itself (fill) is not a tapped frame and is never counted.
+// A listener uses it to play the call in step with the radio.
+type NetSentEvent struct {
+	Slot int
+	Call uint64 // the mode's call id, as in NetTapEvent
+	Sent bool   // true: handed to the radio; false: discarded
+	N    int
+	// Silent is set on a sent frame the leveler marked silent: the radio gets
+	// it as silence, so a listener should hear silence too.
+	Silent bool
+}
+
+// SetNetSent sets f to see NetSentEvents. f runs in the endpoint's loop with
+// its lock held: it must return at once, never block and never call the
+// endpoint. A nil f removes it.
+func (e *Endpoint) SetNetSent(f func(NetSentEvent)) {
+	e.mu.Lock()
+	e.netSent = f
+	e.mu.Unlock()
+}
+
+// netSentEmit reports n tapped frames of the slot's call as sent or dropped.
+func (e *Endpoint) netSentEmit(s *slot, sent bool, n int, silent ...bool) {
+	if n > 0 && e.netSent != nil {
+		e.netSent(NetSentEvent{Slot: s.n, Call: s.netCall, Sent: sent, N: n, Silent: sent && len(silent) > 0 && silent[0]})
+	}
+}
+
+// discardPre drops the prebuffered frames of the slot's call, telling the
+// listener the tapped ones will never be sent.
+func (e *Endpoint) discardPre(s *slot) {
+	n := 0
+	for _, q := range s.pre {
+		if q.tapped {
+			n++
+		}
+	}
+	s.pre = nil
+	e.netSentEmit(s, false, n)
+}
+
 // SetEchoRoom sets f, which says whether the Beacon (QSO One) mode m is tuned
 // to an echo room for the call h: a room whose favorite name or a setting
 // makes it one (the target's own name is checked here). QSO One sends its app
@@ -337,6 +385,8 @@ type qframe struct {
 	// read is set for a frame the follower read (followFrame): only then does
 	// speech say anything (a frame that is not speech is silent).
 	read bool
+	// tapped is set when the net tap copied the frame (a NetSentEvent follows).
+	tapped bool
 	// at is when the frame came from the network (zero for the node's own
 	// silence).
 	at time.Time

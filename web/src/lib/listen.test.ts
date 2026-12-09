@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, Player, Resampler, Ring, wanted } from './listen.ts';
+import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -24,8 +24,10 @@ test('parseFrame', () => {
 });
 
 test('wanted', () => {
-  assert.ok(wanted(0, 2) && wanted(2, 2) && wanted(1, 0));
-  assert.ok(!wanted(1, 2));
+  assert.ok(wanted(2, 2) && wanted(1, 1) && wanted(0, 0));
+  assert.ok(!wanted(1, 2) && !wanted(2, 1)); // two slots: exact
+  assert.ok(!wanted(0, 2) && !wanted(0, 1)); // an untagged frame is no tile's
+  assert.ok(!wanted(1, 0) && !wanted(2, 0));
 });
 
 test('resampler is the same whatever the chunking', () => {
@@ -116,4 +118,31 @@ test('the meter follows what the player plays, and go quiet when it runs dry', (
   assert.ok(Math.max(...p.played) > 0.5);
   for (let i = 0; i < 20; i++) p.pull(block); // the buffer runs dry
   assert.equal(meterTarget(p.played), 0);
+});
+
+test('listen stats count before the filter and reset', () => {
+  const s = new ListenStats();
+  for (let i = 0; i < 100; i++) s.recv(1);
+  for (let i = 0; i < 50; i++) s.recv(2);
+  s.recv(0);
+  s.recv(7);
+  const line = s.line(48000, 5, { underruns: 2, trims: 1, playedSamples: 48000 * 5 * 0.5 }, 24000);
+  assert.equal(line, 'listen stats: rate=48000 rx/s slot0=0 slot1=20 slot2=10 other=0 played/s=25 underruns=2 trims=1 buffered=500ms');
+  assert.deepEqual(s.rx, [0, 0, 0]);
+  assert.equal(s.other, 0);
+});
+
+test('player counts underruns and trims', () => {
+  const p = new Player(8000), block = new Float32Array(256);
+  p.push(new Float32Array(2500).fill(0.5));
+  for (let i = 0; i < 20; i++) p.pull(block); // runs dry once
+  let c = p.takeCounts();
+  assert.equal(c.underruns, 1);
+  assert.equal(c.trims, 0);
+  assert.equal(c.playedSamples, 2500);
+  p.push(new Float32Array(6000).fill(0.5)); // past the 600 ms max
+  p.pull(block);
+  c = p.takeCounts();
+  assert.equal(c.trims, 1);
+  assert.equal(p.takeCounts().trims, 0);
 });

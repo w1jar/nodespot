@@ -33,6 +33,11 @@ type Options struct {
 	// keeps nothing there now; at start it deletes the folder the level
 	// review's call recordings used (cleanOldRecordings). "" does nothing.
 	StateDir string
+	// Debug is set when the node runs with -debug: the frames given to the
+	// listeners are also written to WAV files (listenwav.go).
+	Debug bool
+	// ListenCaptureDir is where they go; "": ListenCaptureDir.
+	ListenCaptureDir string
 	// Radio is the radio. Required; a node with no radio passes a
 	// radio.Fake and RadioAbsent.
 	Radio       radio.Radio
@@ -301,6 +306,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	cleanOldRecordings(e.o.StateDir, e.log)
 	e.migrate()
 	e.startHatMeter()
+	e.startListenCapture()
 	e.startAir()
 	e.startHatCWID()
 	e.mu.Lock()

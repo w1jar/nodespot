@@ -11,8 +11,11 @@ import "time"
 //	listen: backlog cut     slot cut cutTotal kept
 //	    the pacer cut a backlog (see listenpace.go); at most one line per slot
 //	    every listenLogEvery
-//	listen: call            slot call mode heard failed timeouts backlogMax cut
-//	    one line when a call that was listened to ends
+//	listen: call            slot call mode heard failed timeouts backlogMax cut released dropped
+//	    one line when a call that was listened to ends; released is the frames
+//	    given to the listeners and dropped the frames discarded in step with
+//	    the radio side (the leveler's, the prebuffer's), since the last call
+//	    line of the slot
 
 // listenLogEvery is the shortest time between two lines of one kind for one
 // call (or slot).
@@ -55,10 +58,12 @@ func (m *hatMeter) listenMiss(c *hatCall, now time.Time) {
 
 // listenEnd logs the end of a call that was listened to.
 func (m *hatMeter) listenEnd(c *hatCall) {
+	m.pace.end(m.listenTag(c.slot), c.call)
 	if c.lst.heard == 0 && c.lst.failed == 0 {
 		return
 	}
-	peak, cut := m.pace.take(m.listenTag(c.slot))
+	tag := m.listenTag(c.slot)
+	peak, cut, released, dropped := m.pace.take(tag)
 	m.e.log.Debug("listen: call", "slot", c.slot, "call", c.call, "mode", c.mode, "heard", c.lst.heard,
-		"failed", c.lst.failed, "timeouts", c.lst.timeouts, "backlogMax", peak, "cut", cut)
+		"failed", c.lst.failed, "timeouts", c.lst.timeouts, "backlogMax", peak, "cut", cut, "released", released, "dropped", dropped)
 }

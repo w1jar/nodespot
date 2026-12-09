@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules) and the
 // nothing is remembered.
 import { api } from './api';
-import { backoff, decay, FRAME, listenURL, meterTarget, parseFrame, Player, RATE, wanted } from './listen';
+import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
 import { toastError } from './toast.svelte';
 
 export const listen = $state({
@@ -26,6 +26,8 @@ let raf = 0;
 let lastTick = 0;
 let tries = 0, gen = 0;
 let mock: ReturnType<typeof setInterval> | undefined;
+let statsTimer: ReturnType<typeof setInterval> | undefined;
+let stats = new ListenStats();
 
 const isMock = import.meta.env.VITE_MOCK === '1';
 
@@ -72,6 +74,10 @@ async function start(slot: number): Promise<void> {
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
+  stats = new ListenStats();
+  statsTimer = setInterval(() => {
+    if (player && ctx) console.info(stats.line(ctx.sampleRate, STATS_EVERY_MS / 1000, player.takeCounts(), player.buffered));
+  }, STATS_EVERY_MS);
   if (isMock) { startMock(); return; }
   void connect(my);
 }
@@ -100,7 +106,9 @@ function retry(my: number, err: unknown): void {
 
 function play(buf: ArrayBuffer): void {
   const f = parseFrame(buf);
-  if (!f || !player || !wanted(f.slot, listen.slot)) return;
+  if (!f || !player) return;
+  stats.recv(f.slot);
+  if (!wanted(f.slot, listen.slot)) return;
   feed(f.pcm);
 }
 
@@ -133,6 +141,7 @@ export function stopListen(): void {
   clearTimeout(timer);
   cancelAnimationFrame(raf);
   clearInterval(mock);
+  clearInterval(statsTimer);
   const w = ws;
   ws = null;
   if (w) { w.onclose = null; w.close(); }

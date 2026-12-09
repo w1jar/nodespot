@@ -53,6 +53,9 @@ type ListenHub struct {
 	mu  sync.Mutex
 	ls  map[*Listener]struct{}
 	max int // 0: MaxListeners
+	// tap, when set, sees every frame given to Publish (the debug capture,
+	// listenwav.go); it must never block.
+	tap atomic.Pointer[func(int, *audio.Frame)]
 }
 
 // Active reports whether anybody listens.
@@ -97,6 +100,9 @@ func (h *ListenHub) removeLocked(l *Listener) {
 func (h *ListenHub) Publish(slot int, f *audio.Frame) {
 	if h.n.Load() == 0 {
 		return
+	}
+	if t := h.tap.Load(); t != nil {
+		(*t)(slot, f)
 	}
 	lf := ListenFrame{Slot: uint8(slot), PCM: *f}
 	h.mu.Lock()

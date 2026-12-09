@@ -26,9 +26,9 @@ export function parseFrame(buf: ArrayBuffer): Frame | null {
   return { slot: v.getUint8(1), pcm };
 }
 
-/** Whether a frame is for the tile listening on slot `want` (0: the one tile of a single-slot radio). Frames with no slot are heard on every tile. */
+/** Whether a frame is for the tile listening on slot `want`. The node tags frames with the slot on a two-slot radio (tiles 1 and 2) and with 0 on a single-slot one (its one tile is 0), so a tile plays only the frames whose tag equals its slot. */
 export function wanted(frameSlot: number, want: number): boolean {
-  return frameSlot === 0 || want === 0 || frameSlot === want;
+  return frameSlot === want;
 }
 
 /** Streaming linear resampler from 8 kHz to `rate`: it keeps the fractional position and the last input sample across chunks, so any split of the stream gives the same output (frames join without a step). */
@@ -112,6 +112,15 @@ export class Player {
   /** The level (0..1) of each 20 ms of what was last played out of pull(), newest last: the bars follow the playback, so they fall when the buffer drains. */
   played: number[] = [];
   get buffered(): number { return this.ring.length; }
+  /** Counted since the last takeCounts(): underruns (the buffer ran dry), trims (an overrun cut back to the target) and the samples of real audio played out. */
+  private underruns = 0;
+  private trims = 0;
+  private playedSamples = 0;
+  takeCounts(): { underruns: number; trims: number; playedSamples: number } {
+    const c = { underruns: this.underruns, trims: this.trims, playedSamples: this.playedSamples };
+    this.underruns = this.trims = this.playedSamples = 0;
+    return c;
+  }
   push(pcm: Float32Array): void { this.ring.write(this.rs.process(pcm)); }
   pull(out: Float32Array): void {
     const n = out.length;
@@ -123,6 +132,7 @@ export class Player {
     const ok = !over && this.ring.length >= n + this.fade;
     const take = Math.min(n, this.ring.length);
     this.ring.read(out, take);
+    this.playedSamples += take;
     out.fill(0, take);
     const step = 1 / this.fade;
     for (let i = 0; i < n; i++) {
@@ -134,6 +144,7 @@ export class Player {
     if (this.played.length > PLAYED_KEEP) this.played.splice(0, this.played.length - PLAYED_KEEP);
     if (!ok) {
       this.started = false;
+      if (over) this.trims++; else this.underruns++;
       if (over) this.ring.discard(this.ring.length - this.target);
     }
   }
@@ -168,4 +179,27 @@ export function meterStep(cur: number, frame: number, fall = 0.88): number {
 /** Reconnect wait after the nth failed try (1-based), in ms: 1 s doubling to 15 s. */
 export function backoff(n: number): number {
   return Math.min(15000, 1000 * 2 ** Math.max(0, n - 1));
+}
+
+export const STATS_EVERY_MS = 5000;
+
+/** What the listen stats line counts: frames received per slot tag before the tile filter (so a stream that should not be there shows), and the player's counters. Reset every interval. */
+export class ListenStats {
+  /** Frames received with tag 0, 1 and 2. */
+  rx = [0, 0, 0];
+  /** Frames with any other tag. */
+  other = 0;
+  recv(slot: number): void {
+    if (slot >= 0 && slot < this.rx.length) this.rx[slot]++; else this.other++;
+  }
+  /** The line for the last `secs` seconds, then the counters start again. */
+  line(rate: number, secs: number, c: { underruns: number; trims: number; playedSamples: number }, bufferedSamples: number): string {
+    const per = (n: number) => Math.round(n / secs);
+    const out = `listen stats: rate=${rate} rx/s slot0=${per(this.rx[0])} slot1=${per(this.rx[1])} slot2=${per(this.rx[2])}` +
+      (this.other ? ` other=${per(this.other)}` : '') +
+      ` played/s=${per(c.playedSamples / rate / (FRAME / RATE))} underruns=${c.underruns} trims=${c.trims} buffered=${Math.round(1000 * bufferedSamples / rate)}ms`;
+    this.rx = [0, 0, 0];
+    this.other = 0;
+    return out;
+  }
 }

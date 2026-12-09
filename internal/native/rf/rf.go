@@ -299,6 +299,7 @@ type Endpoint struct {
 	// netTap sees a copy of the DMR network's frames to the radio (see
 	// SetNetTap); radioSrc is the source ID of the radio's last RF call.
 	netTap   func(NetTapEvent)
+	netSent  func(NetSentEvent) // see SetNetSent
 	radioSrc uint32
 	// radioCall is the StationCall of the radio's last RF call's callsign
 	// ("" when none yet), the radioSrc of YSF.
@@ -631,7 +632,8 @@ loop:
 	now := e.cfg.Now()
 	for _, s := range e.slots {
 		e.endRF(s, now, false)
-		s.netCall, s.txCall, s.pre = 0, 0, nil
+		e.discardPre(s)
+		s.netCall, s.txCall = 0, 0
 		e.unlinkLocked(s)
 		s.state, s.since = StateIdle, now
 		e.snap(s)
@@ -921,7 +923,8 @@ func (e *Endpoint) netHeader(s *slot, call uint64, h network.CallHeader, now tim
 	}
 	s.state, s.since = StatePending, now
 	s.netCall, s.netHdr, s.netStart, s.netLast = call, h, now, now
-	s.netCut, s.netStalled, s.pre, s.txCall, s.txFrames, s.foreign = false, false, nil, 0, 0, 0
+	e.discardPre(s)
+	s.netCut, s.netStalled, s.txCall, s.txFrames, s.foreign = false, false, 0, 0, 0
 	s.netTapOn = e.netTap != nil && netTapped(s.m, h)
 	s.hold, s.holdStart, s.heldFor, s.spoke, s.aired = false, time.Time{}, 0, false, false
 	s.fol, s.gm, s.folDone = nil, nil, false
@@ -982,6 +985,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 		if s.fol != nil {
 			q = e.followFrame(s, data)
 		}
+		q.tapped = true
 	}
 	q.at = now
 	switch s.state {
@@ -995,6 +999,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			// is not keyed until the first speech frame. A new station's hold
 			// starts on that frame too.
 			if !q.speech {
+				e.netSentEmit(s, false, 1)
 				return
 			}
 			s.spoke = true
@@ -1022,6 +1027,7 @@ func (e *Endpoint) netVoice(s *slot, codec network.Codec, data []byte, now time.
 			s.netCut = true
 			s.st.Timeouts++
 			e.log.Info("rf: network call cut by the TX timeout", "slot", s.n, "src", s.netHdr.SrcID)
+			e.netSentEmit(s, false, b2i(q.tapped))
 			e.stopTX(s, false)
 			return
 		}
@@ -1039,7 +1045,8 @@ func (e *Endpoint) resumeNet(s *slot, now time.Time) {
 	s.netStalled = false
 	s.holdUntil = time.Time{}
 	s.state, s.since = StatePending, now
-	s.netCut, s.pre, s.txCall, s.txFrames = false, nil, 0, 0
+	e.discardPre(s)
+	s.netCut, s.txCall, s.txFrames = false, 0, 0
 	// A resumed call is never held again, and not gated: its frames are no
 	// longer read (the tap is off).
 	s.hold, s.spoke = false, true
@@ -1059,7 +1066,7 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 		e.log.Warn("rf: the radio refused the network call", "slot", s.n, "err", err)
 		// Keep the slot as the network's so the call stays off the air
 		// and RF can still take it.
-		s.pre = nil
+		e.discardPre(s)
 		s.txCall = 0
 		s.state, s.since = StatePending, now
 		s.netCut = true
@@ -1074,10 +1081,11 @@ func (e *Endpoint) startNetTX(s *slot, now time.Time) {
 	e.airStart(s, now)
 	// The radio paces a long queue (a held call) onto the air at the
 	// real-time rate.
-	for _, f := range s.pre {
+	pre := s.pre
+	s.pre = nil
+	for _, f := range pre {
 		e.write(s, f)
 	}
-	s.pre = nil
 	e.snap(s)
 }
 
@@ -1092,9 +1100,22 @@ func (e *Endpoint) write(s *slot, q qframe) {
 	// Only a followed call's measured frames say whether they carry speech:
 	// the radio may drop the silent ones still queued at the call's end.
 	silent := s.fol != nil && q.read && !q.speech
-	if err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: q.d, GainDb: gain, At: q.at, Silent: silent}); err != nil {
+	err := e.r.WriteVoice(network.VoiceFrame{Call: s.txCall, Codec: e.cfg.Codec, Data: q.d, GainDb: gain, At: q.at, Silent: silent})
+	if err != nil {
 		s.st.Errors++
 	}
+	// The frame is on its way to the modem: a listener plays it now. Only the
+	// frames the tap copied count (not the fill's silence).
+	if q.tapped {
+		e.netSentEmit(s, err == nil, 1, silent)
+	}
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // endNet ends the slot's network call on the radio.
@@ -1116,6 +1137,9 @@ func (e *Endpoint) endNet(s *slot, now time.Time, hang bool) {
 		return
 	}
 	if tapped {
+		// Frames still prebuffered or held will never be sent (before the
+		// tap's end, so a listener settles them first).
+		e.discardPre(s)
 		// After the last frame is written: the tap's end carries what the
 		// follower did.
 		e.netTapEnd(s)
@@ -1162,6 +1186,7 @@ func (e *Endpoint) stopTX(s *slot, cut bool) {
 
 // dropNet forgets the pending network call: its frames are ignored.
 func (e *Endpoint) dropNet(s *slot) {
+	e.discardPre(s)
 	e.netTapEnd(s)
 	if !s.aired {
 		e.airSkip(s, s.netHdr, e.cfg.Now())
