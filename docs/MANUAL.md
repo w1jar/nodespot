@@ -173,7 +173,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
 - Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, the vocoder install. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - On a computer, a row of **mode chips**: every mode with its status dot. One click switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings on the **Connections** page. In Split the chip asks which timeslot first, and running modes are marked "· TS1" or "· TS2".
-- The **radio tile**, the front panel of the radio. A node runs one mode at a time, and the tile links it to one target. Its top line names the mode (**ASL ▾**, or **TS2 · BrandMeister ▾** on a hat) and the state, or the call timer during a call. Beside the mode name, the small power button **Stop ASL** stops the mode (no confirmation); the tile then says "The radio is idle". Below it, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red with **TX** when your radio transmits a caller from the network, blue with **RX** when your own station is keyed up; the caller's callsign, name and place show in the tile, and only one call can be live at a time. Between calls it shows the last station heard on that mode. A blue edge means linked, amber connecting, red an error. At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Tune** at its end. On a phone the tile shows no favorites: **Tune** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
+- The **radio tile**, the front panel of the radio. A node runs one mode at a time, and the tile links it to one target. Its top line names the mode (**ASL ▾**, or **TS2 · BrandMeister ▾** on a hat) and the state, or the call timer during a call. Beside the mode name, the small power button **Stop ASL** stops the mode (no confirmation); the tile then says "The radio is idle". Below it, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red with **TX** when your radio transmits a caller from the network, blue with **RX** when your own station is keyed up; the caller's callsign, name and place show in the tile, and only one call can be live at a time. Between calls it shows the last station heard on that mode. At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). A blue edge means linked, amber connecting, red an error. At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Tune** at its end. On a phone the tile shows no favorites: **Tune** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
 - On a DMR hat there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The linked one has a green dot and a blue border. On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place, the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls.
@@ -202,6 +202,43 @@ The pages are **Dashboard**, **Connections**, **Schedules** and **Settings**. **
 ![Settings, Station](images/manual/settings-station.png)
 
 A node has one account, and it has full access. To change its password, use **Settings, Account**. Everyone who knows the password can do everything, so keep it private.
+
+### Listen in the browser
+
+You can hear the node's audio in the browser you use for the Dashboard, on a computer or a phone, with no extra software. Every radio tile has a **speaker button** at the left of its call row (the row that shows the caller during a call). While nothing is heard, the same row says "Last heard TEST01 · 12 s ago" (or "just now" for the first few seconds), or "Nothing heard yet" on a fresh start. It also works when you open nodespot over plain HTTP.
+
+![A linked tile with the speaker button off: a speaker with a cross, and the Last heard line](images/manual/listen-tile-idle.png)
+
+Press the speaker to start listening. The button turns blue, the arcs beside the speaker pulse and a thin **level meter** under it shows how loud the audio is. Press it again to stop.
+
+![The same tile while listening: the speaker with moving arcs and the level meter under it](images/manual/listen-tile-playing.png)
+
+What you hear:
+
+- the audio that goes to the radio: the network's callers, tones and your station ID;
+- the audio your own radio receives, while a signal is received;
+- on a DMR hat, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below).
+
+A few things to know:
+
+- **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile and its own decoder, so you can listen to **TS1** or **TS2**. Each timeslot is decoded by its own copy of the software vocoder, so you can listen to one slot while the other has a call, and a call on one slot never garbles the other.
+- **It never starts by itself.** Opening the page, reloading it or signing in again leaves every speaker off. Each browser you use has its own button, and nodespot accepts up to four listeners at the same time.
+- **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards.
+- **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
+
+![A tile that is not connected: the call row is hidden](images/manual/listen-tile-disconnected.png)
+
+- **The volume is levelled for listening.** A listen-only automatic gain control raises quiet callers by up to 12 dB and fades background noise to silence. It only affects what you hear in the browser. It never changes what goes to your radio or to the network, or the meters. Use the volume control of your computer or phone to set how loud it is.
+- **Nothing is recorded.** The audio is streamed to your browser and not stored. Only signed-in users can listen.
+- **A short delay is normal** (about a quarter of a second). On a hat, the audio is held back so it stays in step with what the radio sends out.
+
+#### The vocoder warning
+
+BrandMeister, TGIF, YSF and NXDN calls on a DMR hat can only be played when the [software AMBE vocoder](#the-software-ambe-vocoder) is installed. Without it, the speaker shows a small yellow **warning triangle**. Press it for a note, "Digital voice can't be played without the vocoder", with an **Install the vocoder** button. Press the button and wait for the install to finish, as described in [The software AMBE vocoder](#the-software-ambe-vocoder). On a 32-bit system, where the vocoder cannot be installed, the warning has no install button. Analog and bridged audio (ASL, EchoLink and so on) needs no decoding and still plays.
+
+![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
+
+If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
 
 ## Radio setup
 
