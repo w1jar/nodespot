@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -180,5 +181,32 @@ func TestQSOGridArrivesLater(t *testing.T) {
 	}
 	if a.Grid != "AA00aa" {
 		t.Fatalf("grid never arrived: %+v", a)
+	}
+}
+
+// The station's own call (also with a suffix) never gets a grid from HamDB, and such a QSO is not refused.
+func TestQSONoGridForOwnCall(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{hamdb: hamdbWithCache(t, map[string]string{"N0CALL": "AA00AA", "K1ABC": "BB11bb"})})
+	for i, call := range []string{"N0CALL", "n0call/p", "N0CALL-L", "VE3/N0CALL"} {
+		var q struct{ Grid string }
+		body := map[string]any{"call": call, "timeOn": fmt.Sprintf("2026-12-09T14:0%d:00Z", i), "mode": "bm"}
+		if c := e.do("admin", "POST", "/api/qso", body, &q); c != 201 || q.Grid != "" {
+			t.Fatalf("%s: %d %+v", call, c, q)
+		}
+	}
+	var q struct{ Grid string }
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "K1ABC", "timeOn": "2026-12-09T15:00:00Z", "mode": "bm"}, &q); c != 201 || q.Grid != "BB11bb" {
+		t.Fatalf("other call: %d %+v", c, q)
+	}
+	// A typed grid on an own call is kept.
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "N0CALL", "timeOn": "2026-12-09T16:00:00Z", "mode": "bm", "grid": "dd33"}, &q); c != 201 || q.Grid != "DD33" {
+		t.Fatalf("typed: %d %+v", c, q)
+	}
+	var def struct {
+		OwnCalls, OwnIds []string
+	}
+	if c := e.do("admin", "GET", "/api/qso/defaults", nil, &def); c != 200 || !slices.Contains(def.OwnCalls, "N0CALL") || !slices.Contains(def.OwnIds, "1234567") {
+		t.Fatalf("defaults: %d %+v", c, def)
 	}
 }

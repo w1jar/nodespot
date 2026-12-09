@@ -61,8 +61,12 @@ func (s *Server) hamdbGrid(call string) (grid string, cached, awaited bool) {
 }
 
 // qsoFillGrid fills q.Grid from the cache of hamdb.org when it is empty and reports whether the answer is still awaited.
-func (s *Server) qsoFillGrid(q *qsolog.QSO) bool {
+// It never does for the station's own call: the grid of the other station is not ours.
+func (s *Server) qsoFillGrid(r *http.Request, q *qsolog.QSO) bool {
 	if q.Grid != "" || q.Call == "" {
+		return false
+	}
+	if calls, _ := s.ownCalls(r); isOwnCall(q.Call, append(calls, q.StationCallsign)) {
 		return false
 	}
 	g, _, awaited := s.hamdbGrid(q.Call)
@@ -222,7 +226,7 @@ func (s *Server) handleQSOCreate(w http.ResponseWriter, r *http.Request, u store
 		s.qsoSaveErr(w, err)
 		return
 	}
-	awaited := s.qsoFillGrid(&q)
+	awaited := s.qsoFillGrid(r, &q)
 	got, err := s.d.Store.AddQSO(q, in.Force)
 	if err != nil {
 		s.qsoSaveErr(w, err)
@@ -272,7 +276,7 @@ func (s *Server) handleQSOUpdate(w http.ResponseWriter, r *http.Request, u store
 			q.Grid = prev.Grid
 		}
 		if prev.Call != q.Call { // a new call gets the grid of its owner
-			awaited = s.qsoFillGrid(&q)
+			awaited = s.qsoFillGrid(r, &q)
 		}
 	}
 	got, err := s.d.Store.UpdateQSO(q, in.Force)
@@ -345,9 +349,12 @@ func (s *Server) handleQSOEnd(w http.ResponseWriter, r *http.Request, u store.Us
 }
 
 // handleQSODefaults gives the log dialog what the node knows: its callsign, its frequency and band, the grid square of the
-// own callsign (from hamdb.org, else the last QSO) and whether the clock is synchronized (null when that is not known).
+// own callsign (from hamdb.org, else the last QSO), the own calls and DMR/NXDN IDs (the log does not prefill them as the other station) and whether the clock is synchronized (null when that is not known).
 func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ store.User) {
-	out := map[string]any{"stationCallsign": s.stationCallsign(r), "gridSquare": "", "frequencyMHz": 0.0, "band": "", "clockSynced": nil}
+	out := map[string]any{"stationCallsign": s.stationCallsign(r), "gridSquare": "", "frequencyMHz": 0.0, "band": "", "clockSynced": nil, "ownCalls": []string{}, "ownIds": []string{}}
+	if calls, ids := s.ownCalls(r); len(calls)+len(ids) > 0 {
+		out["ownCalls"], out["ownIds"] = calls, ids
+	}
 	if s.d.Node != nil {
 		ctx, cancel := nodeCtx(r)
 		if st, err := s.d.Node.Station(ctx); err == nil {

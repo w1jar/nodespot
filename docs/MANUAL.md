@@ -753,7 +753,7 @@ nodespot can keep a log of your contacts. It is meant for the odd QSO you want o
 3. Fill in or correct the **call**, the **RST** sent and received (59 to begin with), the **name**, the **grid** and the **notes** while you talk. Every change is saved as you type.
 4. Press **End** when the QSO is over: the end time is now and the window closes. A QSO needs a call to be ended. **Dismiss** deletes the QSO after you confirm ("Discard this QSO?") and closes the window.
 
-The window stays open until you press End or Dismiss. Escape and a click outside it do not close it, so a QSO is not lost by accident. You work one QSO at a time: while one is in progress, every Log QSO button opens its window instead of starting another.
+Your own transmissions (for example your call echoed back by Beacon) start a QSO with the call, name and DMR ID empty; type the call of the other station. The window stays open until you press End or Dismiss. Escape and a click outside it do not close it, so a QSO is not lost by accident. You work one QSO at a time: while one is in progress, every Log QSO button opens its window instead of starting another.
 
 A QSO in progress is kept on the node. After you reload the page its window opens again, and other browsers that are logged in show it too. If an older version left several QSOs in progress, the window shows the newest; the QSO log page lists them all, each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
 

@@ -4,7 +4,7 @@ import { blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoFrom
 import type { Caller } from './nowcalling.ts';
 
 const base: Caller = { kind: 'bm', slots: true, active: false };
-const defs = { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: true };
+const defs = { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: true, ownCalls: ['N0CALL', 'N0CALL-B'], ownIds: ['3109001', '3109003'] };
 
 test('a DMR caller: call, TG, ID, name and the node frequency', () => {
   const q = qsoFromCaller({ ...base, call: 'k1abc', name: 'Pat', dmrId: '3100001', target: '91', start: '2026-12-09T14:30:05.789Z' }, defs);
@@ -56,4 +56,30 @@ test('the window shows the newest open QSO', () => {
   assert.equal(newestOpen([q(1, '2026-12-09T10:00:00Z'), q(2, '2026-12-09T11:00:00Z'), q(3, '2026-12-09T09:00:00Z')])?.id, 2);
   assert.equal(newestOpen([q(1, '2026-12-09T10:00:00Z'), q(2, '2026-12-09T10:00:00Z')])?.id, 2);
   assert.equal(newestOpen([q(5, '2026-12-09T12:00:00Z', '2026-12-09T12:01:00Z'), q(4, '2026-12-09T10:00:00Z')])?.id, 4);
+});
+
+test('your own transmission starts with no call, name or DMR ID', () => {
+  const own = { ...base, name: 'Pat', target: '91', start: '2026-12-09T14:30:05Z' };
+  const check = (c: Partial<Caller>) => {
+    const q = qsoFromCaller({ ...own, ...c }, defs);
+    assert.equal(q.call, ''); assert.equal(q.name, undefined); assert.equal(q.dmrId, undefined);
+    assert.equal(q.tg, '91'); assert.equal(q.timeOn, '2026-12-09T14:30:05.000Z'); assert.equal(q.mode, c.kind ?? 'bm');
+    assert.equal(q.freqMHz, 438.8); assert.equal(q.band, '70cm'); assert.equal(q.myGrid, 'AA00aa');
+  };
+  check({ call: 'n0call', dmrId: '3109999' });
+  check({ call: 'N0CALL/P' });
+  check({ call: 'N0CALL-L' });
+  check({ call: 'VE3/N0CALL' });
+  check({ call: 'N0CALL-B' }); // a call saved for a mode
+  check({ call: 'K1ABC', dmrId: '3109001' }); // own ID
+  check({ dmrId: '310900142' }); // own ID + ESSID 42
+  check({ dmrId: '310900101' });
+  check({ kind: 'beacon', call: 'K1ABC', dmrId: '3109003', target: '91' }); // a per-network ID
+});
+test('a caller that is not you is prefilled; ID extensions only of 7-digit IDs, 01 to 99', () => {
+  for (const c of [{ call: 'K1ABC', dmrId: '3100002' }, { call: 'N0CALLX', dmrId: '3100011' }, { call: 'K1ABC', dmrId: '310900100' }, { call: 'K1ABC', dmrId: '3109001421' }]) {
+    const q = qsoFromCaller({ ...base, name: 'Pat', ...c }, defs);
+    assert.equal(q.call, c.call); assert.equal(q.name, 'Pat'); assert.equal(q.dmrId, c.dmrId);
+  }
+  assert.equal(qsoFromCaller({ ...base, call: 'N0CALL' }, null).call, 'N0CALL'); // defaults not loaded: nothing known
 });

@@ -32,20 +32,39 @@ export const isOpen = (q: Pick<Qso, 'timeOff'>) => !q.timeOff;
 export const newestOpen = <T extends Pick<Qso, 'id' | 'timeOn' | 'timeOff'>>(l: T[]): T | undefined =>
   l.filter(isOpen).reduce<T | undefined>((a, x) => (!a || Date.parse(x.timeOn) > Date.parse(a.timeOn) || (Date.parse(x.timeOn) === Date.parse(a.timeOn) && x.id > a.id) ? x : a), undefined);
 
-/** The new QSO of a Log QSO click on a caller: the call (where the mode carries one), mode, TG or link, the node's frequency, band and grid. */
+/** The callsign inside a call with a prefix or suffix ("N0CALL/P", "N0CALL-L", "VE3/N0CALL" give "N0CALL"): the longest part, split at "/" and "-", with a letter and a digit. */
+export function baseCall(call: string | undefined): string {
+  const c = (call ?? '').trim().toUpperCase();
+  const parts = c.split(/[/\-\s]+/).filter((p) => /[A-Z]/.test(p) && /\d/.test(p));
+  return parts.reduce((a, p) => (p.length > a.length ? p : a), '') || c;
+}
+/** True for the station's own call (or the station call of the defaults), with or without a suffix or prefix. */
+export function isOwnCall(call: string | undefined, d: QsoDefaults | null): boolean {
+  const b = baseCall(call);
+  return !!d && b !== '' && [d.stationCallsign, ...(d.ownCalls ?? [])].some((o) => baseCall(o) === b);
+}
+/** True for an own DMR or NXDN ID: one of the station's, or a 7-digit DMR ID followed by an ESSID of 01 to 99. */
+export function isOwnId(id: string | number | undefined, d: QsoDefaults | null): boolean {
+  const s = String(id ?? '').trim().replace(/^0+/, '');
+  if (!d || !s) return false;
+  return (d.ownIds ?? []).some((o) => s === o || (o.length === 7 && s.length === 9 && s.startsWith(o) && s.slice(7) !== '00'));
+}
+
+/** The new QSO of a Log QSO click on a caller: the call (where the mode carries one), mode, TG or link, the node's frequency, band and grid. Your own transmission (your call or one of your IDs, e.g. echoed back by Beacon) starts with no call, name or DMR ID. */
 export function qsoFromCaller(c: Caller, d: QsoDefaults | null, now = new Date()): QsoInput {
   const start = c.start && !isNaN(Date.parse(c.start)) ? new Date(c.start) : now;
   const allstar = !modeHasCall(c.kind);
+  const own = !allstar && (isOwnCall(c.call, d) || isOwnId(c.dmrId, d));
   const target = (c.target ?? '').trim();
   const q: QsoInput = {
-    call: allstar ? '' : (c.call ?? '').trim().toUpperCase(), timeOn: new Date(Math.floor(start.getTime() / 1000) * 1000).toISOString(), mode: c.kind,
-    rstSent: '59', rstRcvd: '59', ...(c.name && !allstar ? { name: c.name } : {}),
+    call: allstar || own ? '' : (c.call ?? '').trim().toUpperCase(), timeOn: new Date(Math.floor(start.getTime() / 1000) * 1000).toISOString(), mode: c.kind,
+    rstSent: '59', rstRcvd: '59', ...(c.name && !allstar && !own ? { name: c.name } : {}),
   };
   if (hasTG(c.kind)) { if (target) q.tg = target; }
   // AllStar: the node number, then the node's description (often the owner's or a hub's name) in parentheses.
   else if (allstar) { const n = (target || (c.node ?? '').trim()), desc = (c.targetName ?? '').trim(); if (n) q.link = (desc ? `${n} (${desc})` : n).slice(0, 64); }
   else if (target) q.link = target;
-  if (c.dmrId) q.dmrId = c.dmrId;
+  if (c.dmrId && !own) q.dmrId = c.dmrId;
   return withDefaults(q, d);
 }
 /** A blank QSO for the Add button; the time is now. */
