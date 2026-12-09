@@ -22,7 +22,7 @@ Updated 2026-12-09.
 
 ## Split timeslots (shipped in 1.3.0): open questions
 
-- `bmapi.SimplexSlot = 0` is unverified (which slot SelfCare records for a simplex static).
+- `bmapi.SimplexSlot = 0` confirmed by the owner on a live simplex hotspot (2026-12-09); drop the "TO BE VERIFIED" comment in internal/bmapi/bmapi.go in the next commit.
 - Unknown whether BM still delivers a TS1 static set in Duplex to a node in Split. If not, consider a warning on the Talkgroups list; don't move statics automatically without asking.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
