@@ -98,6 +98,8 @@ type Info struct {
 	City    string
 	State   string
 	Country string
+	// Grid is the Maidenhead locator of the address ("" when hamdb.org has none).
+	Grid string
 }
 
 // Place is "City, ST" (the country is added when it is not the United States).
@@ -133,6 +135,7 @@ type entry struct {
 	City    string `json:"c,omitempty"`
 	State   string `json:"s,omitempty"`
 	Country string `json:"co,omitempty"`
+	Grid    string `json:"g,omitempty"`
 	At      int64  `json:"at"` // unix seconds the answer was fetched
 }
 
@@ -375,7 +378,7 @@ func (m *Manager) Lookup(call string) (Info, bool) {
 		if !e.Found {
 			return Info{}, false
 		}
-		return Info{First: e.First, Name: e.Name, City: e.City, State: e.State, Country: placename.Country(e.Country)}, true
+		return e.info(), true
 	}
 	m.pruneReqsLocked(now)
 	if m.pending[call] || len(m.queue) >= QueueMax || len(m.reqs) >= DailyMax {
@@ -388,6 +391,30 @@ func (m *Manager) Lookup(call string) (Info, bool) {
 	default:
 	}
 	return Info{}, false
+}
+
+func (e entry) info() Info {
+	return Info{First: e.First, Name: e.Name, City: e.City, State: e.State, Country: placename.Country(e.Country), Grid: e.Grid}
+}
+
+// Peek returns the cached answer for call without queueing anything: cached
+// tells whether an answer (found or not) is in the cache, ok whether it is a
+// found one. It is empty while the switch is off.
+func (m *Manager) Peek(call string) (in Info, ok, cached bool) {
+	call = strings.ToUpper(strings.TrimSpace(call))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.enabled || !ValidCall(call) {
+		return Info{}, false, false
+	}
+	e, have := m.cache[call]
+	if !have || m.expired(e, m.o.Now()) {
+		return Info{}, false, false
+	}
+	if !e.Found {
+		return Info{}, false, true
+	}
+	return e.info(), true, true
 }
 
 // Run does the queued lookups until ctx ends.
@@ -544,6 +571,7 @@ type reply struct {
 			City    string `json:"addr2"`
 			State   string `json:"state"`
 			Country string `json:"country"`
+			Grid    string `json:"grid"`
 		} `json:"callsign"`
 		Messages struct {
 			Status string `json:"status"`
@@ -587,7 +615,7 @@ func (m *Manager) fetch(ctx context.Context, call string) (entry, error) {
 	if name == "" {
 		return entry{}, nil
 	}
-	return entry{Found: true, First: first, Name: name, City: tidy(c.City), State: strings.TrimSpace(c.State), Country: placename.Country(tidy(c.Country))}, nil
+	return entry{Found: true, First: first, Name: name, City: tidy(c.City), State: strings.TrimSpace(c.State), Country: placename.Country(tidy(c.Country)), Grid: strings.ToUpper(strings.TrimSpace(c.Grid))}, nil
 }
 
 // tidy trims s and turns an all capitals text ("SPRINGFIELD") into

@@ -140,6 +140,34 @@ var migrations = []string{
 	UPDATE favorites SET pin_position = (SELECT COUNT(*) FROM favorites f2 WHERE f2.pinned=1 AND
 		(f2.mode < favorites.mode OR (f2.mode = favorites.mode AND (f2.position < favorites.position OR (f2.position = favorites.position AND f2.id < favorites.id)))))
 		WHERE pinned=1;`,
+	// 12: the QSO log. Times are UTC: time_on and time_off in seconds, the
+	// bookkeeping times in milliseconds. time_off NULL is a QSO in progress;
+	// exported_at 0 is never exported.
+	`CREATE TABLE qsos (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		call TEXT NOT NULL DEFAULT '',
+		time_on INTEGER NOT NULL,
+		time_off INTEGER,
+		mode TEXT NOT NULL,
+		tg TEXT NOT NULL DEFAULT '',
+		link TEXT NOT NULL DEFAULT '',
+		dmr_id TEXT NOT NULL DEFAULT '',
+		freq_mhz REAL NOT NULL DEFAULT 0,
+		band TEXT NOT NULL DEFAULT '',
+		rst_sent TEXT NOT NULL DEFAULT '',
+		rst_rcvd TEXT NOT NULL DEFAULT '',
+		name TEXT NOT NULL DEFAULT '',
+		notes TEXT NOT NULL DEFAULT '',
+		station_callsign TEXT NOT NULL DEFAULT '',
+		my_grid TEXT NOT NULL DEFAULT '',
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL,
+		exported_at INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE INDEX qsos_time ON qsos(time_on);
+	CREATE INDEX qsos_call ON qsos(call, time_on);`,
+	// 13: the other station's grid square (from HamDB or typed).
+	`ALTER TABLE qsos ADD COLUMN grid TEXT NOT NULL DEFAULT '';`,
 }
 
 // migrationFavSlot is migration 9: the favorites table gets a slot column and its

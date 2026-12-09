@@ -21,10 +21,11 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 6. [The modes](#the-modes)
 7. [Mode announcements](#mode-announcements)
 8. [Favorites and schedules](#favorites-and-schedules)
-9. [Backup and restore](#backup-and-restore)
-10. [Updates](#updates)
-11. [Troubleshooting FAQ](#troubleshooting-faq)
-12. [Getting help](#getting-help)
+9. [QSO log](#qso-log)
+10. [Backup and restore](#backup-and-restore)
+11. [Updates](#updates)
+12. [Troubleshooting FAQ](#troubleshooting-faq)
+13. [Getting help](#getting-help)
 
 ## What you need
 
@@ -740,6 +741,59 @@ The page lists your schedules and the next events. Times are the **node's** time
 The node has one radio and one mode, so two schedules cannot overlap; the dialog warns you if they do.
 
 ![Schedules](images/manual/schedules.png)
+
+## QSO log
+
+nodespot can keep a log of your contacts. It is meant for the odd QSO you want on record, not as a contest logger. All times in the log are **UTC**, and the pages say so.
+
+### Logging a QSO
+
+1. Press **Log QSO** on the Dashboard tile (it logs the caller who is talking, or the last one heard), on a **Last heard** row (the button sits next to the call sign), or on the Now Calling sheet (open it by pressing a caller). You need to be logged in.
+2. The QSO starts at once, with the time of that transmission (UTC, to the second) as its start. A window opens in the middle of the page with the mode, the talkgroup or link and a running timer since the start. The keyboard cursor is in the **Call** field. On a phone the window fits the screen.
+3. Fill in or correct the **call**, the **RST** sent and received (59 to begin with), the **name**, the **grid**, the **band** (and, if you like, the **frequency** in MHz) and the **notes** while you talk. Every change is saved as you type. Typing a frequency picks its band.
+4. Press **End** when the QSO is over: the end time is now and the window closes. A QSO needs a call and a band to be ended; without a band the Band field shows "Pick the band; QRZ drops QSOs without one" and the QSO stays open (QRZ.com silently drops imported records that have no `BAND`). **Dismiss** deletes the QSO after you confirm ("Discard this QSO?") and closes the window.
+
+Your own transmissions (for example your call echoed back by Beacon) start a QSO with the call, name and DMR ID empty; type the call of the other station. The window stays open until you press End or Dismiss. A click outside it does nothing, and **Escape** asks "Discard this QSO?" (the same question as **Dismiss**): **Enter** or **Discard** deletes the QSO, **Escape** or **Cancel** keeps it open. So a QSO is not lost by accident. Under **Notes** a small line, **QRZ comment**, shows the text the export will write as the ADIF `COMMENT` (see below), and updates as you type; it reads "(empty)" when there is none. You work one QSO at a time: while one is in progress, every Log QSO button opens its window instead of starting another.
+
+A QSO in progress is kept on the node. After you reload the page its window opens again, and other browsers that are logged in show it too. If an older version left several QSOs in progress, the window shows the newest; the QSO log page lists them all, each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
+
+What is prefilled:
+
+- **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call, so Call starts empty (as do Name and Notes); the node and its description, such as "52879 (*FIRESIDE*)", are kept as the QSO's link. Type the call once you know it.
+- **Mode** and the **talkgroup** (BrandMeister, TGIF, DMR+ and Beacon) or the **link** (reflector, room or node), the caller's **DMR ID** and the **name** when it is known.
+- Your **frequency** and **band** from the radio settings (the SA818 channel or the MMDVM hat's receive frequency). When the node does not know its frequency, the band (and frequency) of your most recent QSO that has a band is used instead, so you usually pick it only once. Check it when you change band. Your **grid square** is filled in too. With the callsign lookup on ("Look up callsigns on hamdb.org" on the digital voice page), your grid and the other station's grid are filled in from hamdb.org, when it has an address for the call. It covers the US, Canada, Germany and more, not every country. If the lookup is off or hamdb.org has no grid, your grid comes from your previous QSO and the other station's grid stays empty; type either one in **Edit** (**My grid** and **Grid**). The other station's grid is looked up in the background when the call is entered, so it may appear a few seconds after the QSO starts; a grid you typed is never replaced. It is exported as the ADIF field `GRIDSQUARE` and the CSV column `gridsquare`.
+
+### The QSO log page
+
+**QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a UTC date range. **Add** starts a QSO by hand (its start is the click time). **Edit** changes any field, including the times; **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
+
+If the node's clock is not synchronized (NTP), the page and the QSO window show a warning: the times of your QSOs come from that clock.
+
+### Export
+
+**Export** downloads the log as a file named `nodespot-qso-YYYYMMDD-HHMMSS.adi` (ADIF) or `.csv`. Pick a range (UTC):
+
+- **Since last export** (the default): the QSOs never exported, and the ones you edited after they were exported.
+- **Today**, **Last 7 days**, **Last 30 days**, **All**, or your own **From** and **To** dates.
+
+The dialog shows how many QSOs it will export before you press **Download**. QSOs still in progress are skipped; end them first. The QSOs you export are marked as exported.
+
+QRZ.com drops records without a band. If some of the QSOs in the range have none, the dialog says "N QSOs have no band; QRZ will drop them". They are left out of the file (and not marked as exported) unless you tick **Export anyway**; **Show them in the log** closes the dialog and lists them on the QSO log page so you can set their bands.
+
+The ADIF file sets the mode like this:
+
+| nodespot mode | ADIF MODE | SUBMODE |
+|---|---|---|
+| BrandMeister, TGIF, DMR+, Beacon | DIGITALVOICE | DMR |
+| YSF | DIGITALVOICE | C4FM |
+| D-STAR | DIGITALVOICE | DSTAR |
+| M17 | DIGITALVOICE | M17 |
+| P25, NXDN | DIGITALVOICE | none; the network is in the comment |
+| AllStar, EchoLink | FM | none |
+
+Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 - nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
+
+You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Import). There is no upload to LoTW.
 
 ## Backup and restore
 

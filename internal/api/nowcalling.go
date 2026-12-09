@@ -105,6 +105,7 @@ func (s *Server) ncHamDB(c *nowcalling.Call) bool {
 // hamdbChanged is called when hamdb.org answered for a new callsign: the
 // strip and the recent calls pick the name up.
 func (s *Server) hamdbChanged() {
+	s.qsoGridsArrived()
 	if s.nc != nil && s.nc.tr != nil {
 		s.nc.tr.Refill(s.ncHamDB)
 	}
