@@ -25,7 +25,10 @@ Services
                         member of group "nodespot-node" to reach it). It is in the
                         "audio" and "dialout" groups: dialout opens the SA818 on a
                         SHARI PiHat's Raspberry Pi serial port (/dev/serial0, or
-                        /dev/ttyAMA0 on a Pi 5).
+                        /dev/ttyAMA0 on a Pi 5). Where the group "gpio" exists
+                        (Raspberry Pi OS) it is in that too: GPIO 19 resets a
+                        K4H818 module on a SHARI RevK PiHat. The K4H818 state is
+                        /etc/nodespot/k4h818.json.
                         Logs: journalctl -u nodespot-node
 
 Firewall

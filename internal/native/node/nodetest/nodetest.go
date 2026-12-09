@@ -19,6 +19,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/tgifapi"
 )
 
@@ -65,6 +66,12 @@ type Options struct {
 	TGIFAPI *tgifapi.Client
 	// StateDir is the node's state directory (see node.Options.StateDir).
 	StateDir string
+	// RadioInfo, when set, is the radio hardware the engine reports (the
+	// default is the legacy SHARI). RadioConfig is what it was opened with.
+	RadioInfo   *radio.Info
+	RadioConfig radio.Config
+	// K4H818, when set, stands in for the K4H818 sessions.
+	K4H818 func(radio.Config, *k4h818.Settings) (k4h818.Result, error)
 }
 
 // Start builds the engine from cfg (nil: an empty config), starts it and
@@ -93,8 +100,12 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 	if o.TGIFAPI == nil {
 		o.TGIFAPI = &tgifapi.Client{BaseURL: "http://127.0.0.1:1/v1/", Timeout: time.Second}
 	}
+	var info radio.Info
+	if o.RadioInfo != nil {
+		info = *o.RadioInfo
+	}
 	e, err := node.New(cfg, node.Options{
-		BMAPI: o.BMAPI, TGIFAPI: o.TGIFAPI,
+		BMAPI: o.BMAPI, TGIFAPI: o.TGIFAPI, RadioInfo: info, RadioConfig: o.RadioConfig, K4H818: o.K4H818,
 		Radio: r.Radio, ConfigPath: r.ConfigPath, Log: o.Log, StopTimeout: time.Second,
 		Modem: o.Modem, RF: o.RF, AMBE: o.AMBE, StateDir: o.StateDir, ModemConfig: cfg.Station.Radio.MMDVM.ResolvedFor(cfg.Station),
 		// Like the real builder: an unknown mode or settings that fail

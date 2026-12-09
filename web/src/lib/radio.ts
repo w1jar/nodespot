@@ -25,6 +25,20 @@ const OVERRIDE_KEYS = ['pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', '
 export const SA818_GROUP = 'SA818 radio board';
 const SA818_BOARDS = ['shari-usb', 'shari-pihat', 'sa818'];
 
+/** The picker group of the K4H818 radio board presets (SHARI RevK boards with a Kits 4 Hams K4H818; untested on hardware). */
+export const K4H818_GROUP = 'K4H818 radio board';
+const K4H818_BOARDS = ['k4h818-usb', 'k4h818-pihat'];
+
+/** True for the K4H818 radio board presets. */
+export const isK4H818Board = (name: string | undefined): boolean => K4H818_BOARDS.includes(canonicalPreset(name));
+
+/** How the node resets a K4H818 into its setup mode. */
+export const K4H818_RESETS: { value: string; label: string }[] = [
+  { value: 'auto', label: 'Automatic (DTR on USB, GPIO 19 on the Pi serial port)' },
+  { value: 'dtr', label: 'DTR line of the USB serial bridge' },
+  { value: 'gpio19', label: 'Raspberry Pi GPIO 19' },
+];
+
 /** The current name of a preset: the old "shari" is the SHARI USB. Other names are trimmed and kept. */
 export function canonicalPreset(name: string | undefined): string {
   const n = (name ?? '').trim();
@@ -112,8 +126,15 @@ export function resolveInterface(r: RadioSettings, presets: RadioPreset[], auto:
     ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow,
     sa818: r.sa818 ?? d.sa818,
     sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port,
+    ...(d.k4h818 && {
+      k4h818Port: r.k4h818?.port && r.k4h818.port !== 'auto' ? r.k4h818.port : d.k4h818Port,
+      k4h818Reset: r.k4h818?.reset && r.k4h818.reset !== 'auto' ? r.k4h818.reset : d.k4h818Reset,
+    }),
   };
 }
+
+/** True when the node programs a K4H818 itself, so its card belongs on this page. */
+export const hasK4H818 = (i: RadioInterface | undefined): boolean => !!i && i.audio && !!i.k4h818;
 
 /** True when the node programs an SA818 itself, so the frequency, tone and squelch belong on this page. */
 export const hasSA818 = (i: RadioInterface | undefined): boolean => !!i && i.audio && i.sa818;

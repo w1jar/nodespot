@@ -215,6 +215,8 @@ Pick your board from the list if it is wrong. The two subsections below cover th
 | SHARI USB, SHARI PiXX (Pi3U, Pi3V, Pi4U, Pi4V) | **SHARI USB (Pi3/Pi4)** |
 | SHARI PiHat, PiHat Neo, Unistorm or 52Pi case version | **SHARI PiHat / Pi Zero** |
 | Another board with a CM108-type sound chip and an SA818 radio module | **Generic SA818 board** |
+| SHARI RevK PiXX (USB, K4H818 radio module) | **SHARI RevK PiXX (K4H818)** (untested on hardware) |
+| SHARI RevK PiHat (K4H818 radio module) | **SHARI RevK PiHat (K4H818)** (untested on hardware) |
 | A URI-type CM108 or CM119 USB interface on your own radio | **USB interface (URI-style)** |
 | An MMDVM hat on the Pi's GPIO header | **MMDVM hat (DMR mode only)** |
 | No radio at all | **None (radioless)** |
@@ -259,6 +261,31 @@ The **Channel** card sets the radio module:
 - **Frequency (MHz)**, **CTCSS / DCS** (a tone such as `100.0`, or a DCS code such as `D023N`; empty for none) and **Squelch (0 to 8)**.
 - **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the **Filters**. The defaults are fine to start with.
 - Press **Save**. nodespot programs the module when a value has changed. **Program the SA818** programs it again by hand.
+
+#### SHARI RevK boards (K4H818), untested on hardware
+
+The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. nodespot can program it, but this support has **not been tried on a real module yet**. It follows the vendor's programming tool. Check the frequency and the output with a meter or a second radio before you use the node on the air. If you have a RevK board, please report how it went.
+
+1. Choose **SHARI RevK PiXX (K4H818)** for the USB board, or **SHARI RevK PiHat (K4H818)** for the PiHat. Automatic does not pick these boards: choose them yourself.
+2. Under the list, **K4H818 serial port** and **K4H818 reset** are filled in for the board (USB and the DTR line for the PiXX; the Pi's serial port and GPIO 19 for the PiHat). Change them only for a board wired differently.
+3. On the PiHat, switch the Pi's serial port over once, as for the SHARI PiHat: **Prepare serial port**, then **Restart**.
+4. Fill in the **K4H818 radio module** card under **Channel** (below) and press **Save**.
+
+The **K4H818 radio module** card has:
+
+- **Receive frequency (MHz)** and **Transmit frequency (MHz)**: 144-148, 222-225 or 420-450 MHz. An empty transmit frequency is the same as the receive one. With no receive frequency, nodespot leaves the module as it is.
+- **Receive tone** and **Transmit tone**: a CTCSS tone such as `100.0` or a DCS code such as `D023N` (`I` at the end for inverted); empty for none. **Squelch tail elimination (STE)** needs a tone.
+- **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
+- **RF drive (0 to 15)**: leave it empty. The module keeps its factory value; the vendor says it should not be changed.
+- **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
+
+Press **Save**. nodespot programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what nodespot last wrote. Differences show as a warning.
+
+Programming takes the radio off the air for a few seconds: the module is reset into its setup mode, receives nothing and cannot transmit, and is reset back into service at the end. nodespot never keys the radio during that time. At start the node programs the module only if the saved values differ from what it last wrote, to spare the module's memory.
+
+If programming fails, the card says why in plain words, for example that the module did not announce itself after a reset (check the board, the serial port and the reset choice) or that it refused the transmit frequency (out of the band of the board's filter).
+
+On the PiHat the node needs the Pi's GPIO 19. The package adds the node's user to the `gpio` group; restart the Pi once after installing if the card says it has no permission to use the GPIO.
 
 #### Tuning the audio and levels
 

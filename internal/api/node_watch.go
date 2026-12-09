@@ -11,6 +11,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/nowcalling"
 	"github.com/w1jar/nodespot/internal/system"
 )
@@ -50,6 +51,7 @@ type Node interface {
 	TuneStep(ctx context.Context, a node.TuneAction) (node.TuneStatus, error)
 	RadioInfo(ctx context.Context) (node.RadioDetail, error)
 	RadioProgram(ctx context.Context) (node.Status, error)
+	K4H818Read(ctx context.Context) (k4h818.Result, error)
 	RadioTuningDismiss(ctx context.Context) (node.Status, error)
 	ModemStatus(ctx context.Context) (node.ModemInfo, error)
 	ModemReset(ctx context.Context) (node.ModemInfo, error)

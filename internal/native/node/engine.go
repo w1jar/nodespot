@@ -20,6 +20,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 	"github.com/w1jar/nodespot/internal/native/rf"
 	"github.com/w1jar/nodespot/internal/tgifapi"
@@ -89,6 +90,9 @@ type Options struct {
 	Vocoder2File string
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
+	// K4H818 runs one K4H818 session, programming the settings or, when
+	// they are nil, only reading (default radio.RunK4H818).
+	K4H818 func(radio.Config, *k4h818.Settings) (k4h818.Result, error)
 	// ConfigPath is the config file; "" keeps changes in memory only.
 	ConfigPath string
 	// TunePath is the file of remembered tunes (default: tune.json next to
@@ -132,6 +136,10 @@ type Engine struct {
 	secrets atomic.Pointer[[]string]
 
 	opMu sync.Mutex // serializes selects, saves and reloads
+	// k4h818Mu serializes K4H818 sessions; radioSetup is true while one
+	// runs, which holds PTT off (the module is in setup mode).
+	k4h818Mu   sync.Mutex
+	radioSetup atomic.Bool
 
 	// hat is the MMDVM hat's PTT, COS and RF-call-passed-on state as last
 	// published (see stepHat).
@@ -205,6 +213,9 @@ func New(cfg *Config, o Options) (*Engine, error) {
 	}
 	if o.Program == nil {
 		o.Program = radio.ProgramSA818
+	}
+	if o.K4H818 == nil {
+		o.K4H818 = radio.RunK4H818
 	}
 	if o.Now == nil {
 		o.Now = time.Now

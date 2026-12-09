@@ -666,12 +666,13 @@ func (s *Server) handleRadioInfo(w http.ResponseWriter, r *http.Request, _ store
 }
 
 // handleRadioProgram writes the saved channel (station radio settings) to
-// the SA818.
+// the SA818, or the saved K4H818 settings to a K4H818.
 func (s *Server) handleRadioProgram(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !s.nodeReady(w) {
 		return
 	}
-	ctx, cancel := nodeCtx(r)
+	// A K4H818 session can take longer than other node calls.
+	ctx, cancel := context.WithTimeout(r.Context(), k4h818Timeout)
 	defer cancel()
 	st, err := s.d.Node.RadioProgram(ctx)
 	if err != nil {

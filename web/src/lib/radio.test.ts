@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName } from './radio.ts';
+import { COS_SOURCES, CTCSS_SOURCES, hasSA818, pickPreset, pinError, radioBody, resolveInterface, presetName, detectedLabel, audioWarning, SA818_32BIT_NOTE, canonicalPreset, isSA818Board, autoPreset, findPreset, groupPresets, portLabel, usesUART, carrierFrom, cosActiveLowFrom, CARRIER_FROM, serialState, SA818_GROUP, pihatSteps, portName, hasK4H818, isK4H818Board, K4H818_RESETS } from './radio.ts';
 import type { RadioInterface, RadioPreset, Station } from './types.ts';
 
 const base = { audio: false, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false };
@@ -227,4 +227,19 @@ test('portName: the Pi\'s own port by name, other devices as they are', () => {
   assert.equal(portName('/dev/serial0'), "the Pi's serial port");
   assert.equal(portName('/dev/ttyAMA0'), "the Pi's serial port");
   assert.equal(portName('/dev/ttyUSB0'), '/dev/ttyUSB0');
+});
+
+test('K4H818 boards resolve their port and reset method', () => {
+  const k: RadioPreset[] = [...presets,
+    { name: 'k4h818-usb', title: 'SHARI RevK PiXX (K4H818)', description: '', group: 'K4H818 radio board', defaults: iface('k4h818-usb', { audio: true, pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'usb', k4h818Reset: 'dtr' }) }];
+  const i = resolveInterface({ preset: 'k4h818-usb' }, k, false)!;
+  assert.equal(hasK4H818(i), true); assert.equal(hasSA818(i), false);
+  assert.equal(i.k4h818Port, 'usb'); assert.equal(i.k4h818Reset, 'dtr');
+  const j = resolveInterface({ preset: 'k4h818-usb', k4h818: { port: '/dev/ttyUSB1', reset: 'gpio19' } }, k, false)!;
+  assert.equal(j.k4h818Port, '/dev/ttyUSB1'); assert.equal(j.k4h818Reset, 'gpio19');
+  assert.equal(resolveInterface({ preset: 'k4h818-usb', k4h818: { reset: 'auto' } }, k, false)!.k4h818Reset, 'dtr');
+  assert.equal(hasK4H818(resolveInterface({ preset: 'uri' }, k, false)), false);
+  assert.equal(isK4H818Board('k4h818-pihat'), true); assert.equal(isK4H818Board('shari-pihat'), false);
+  assert.deepEqual(groupPresets(k).map((g) => g.group), ['SA818 radio board', '', 'K4H818 radio board']);
+  assert.ok(K4H818_RESETS.some((r) => r.value === 'gpio19'));
 });

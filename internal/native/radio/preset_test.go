@@ -122,15 +122,18 @@ func TestPresetList(t *testing.T) {
 			t.Errorf("%s does not resolve: %v", p.Name, err)
 		}
 	}
-	if !reflect.DeepEqual(names, []Preset{PresetSHARIUSB, PresetSHARIPiHat, PresetSA818, PresetURI, PresetMMDVM, PresetNone}) {
+	if !reflect.DeepEqual(names, []Preset{PresetSHARIUSB, PresetSHARIPiHat, PresetSA818, PresetK4H818USB, PresetK4H818PiHat, PresetURI, PresetMMDVM, PresetNone}) {
 		t.Errorf("names = %v", names)
 	}
 	if _, ok := LookupPreset("x"); ok {
 		t.Error("found a preset that does not exist")
 	}
 	for _, p := range Presets() {
-		if (p.Group == SA818Group) != IsSA818Board(p.Name) {
+		if (p.Group == SA818Group) != IsSA818Board(p.Name) || (p.Group == K4H818Group) != IsK4H818Board(p.Name) {
 			t.Errorf("%s: group %q", p.Name, p.Group)
+		}
+		if p.Defaults.K4H818 != IsK4H818Board(p.Name) || (p.Defaults.K4H818 && p.Defaults.SA818) {
+			t.Errorf("%s: K4H818 %v, SA818 %v", p.Name, p.Defaults.K4H818, p.Defaults.SA818)
 		}
 	}
 	if p, ok := LookupPreset(PresetLegacySHARI); !ok || p.Name != PresetSHARIUSB {
@@ -266,5 +269,30 @@ func TestPiHatDescriptionsSaySHARIPiXXIsUSB(t *testing.T) {
 		if !strings.Contains(hat.Description, w) {
 			t.Errorf("PiHat description lacks %q", w)
 		}
+	}
+}
+
+func TestK4H818Presets(t *testing.T) {
+	usb, err := Resolve(PresetK4H818USB, Overrides{}, false)
+	if err != nil || !usb.K4H818 || usb.SA818 || usb.K4H818Port != "usb" || usb.K4H818Reset != "dtr" || usb.PTTPin != 3 || usb.COSLED != 0 {
+		t.Fatalf("usb: %+v %v", usb, err)
+	}
+	hat, err := Resolve(PresetK4H818PiHat, Overrides{K4H818Port: "/dev/ttyS0", K4H818Reset: "auto"}, false)
+	if err != nil || hat.K4H818Port != "/dev/ttyS0" || hat.K4H818Reset != "gpio19" {
+		t.Fatalf("pihat: %+v %v", hat, err)
+	}
+	if _, err := Resolve(PresetK4H818USB, Overrides{K4H818Reset: "rts"}, false); err == nil {
+		t.Fatal("accepted reset rts")
+	}
+	if _, err := Resolve(PresetK4H818USB, Overrides{SA818: ptr(true)}, false); err == nil {
+		t.Fatal("accepted an SA818 on a K4H818 board")
+	}
+	// The K4H818 overrides do nothing on an SA818 board.
+	sh, _ := Resolve(PresetSHARIUSB, Overrides{K4H818Port: "uart"}, false)
+	if sh.K4H818 || sh.K4H818Port != "" {
+		t.Fatalf("shari: %+v", sh)
+	}
+	if !(Overrides{K4H818Port: "usb"}).Equal(Overrides{K4H818Port: "usb"}) || (Overrides{K4H818Reset: "dtr"}).Equal(Overrides{}) {
+		t.Fatal("Equal ignores the K4H818 overrides")
 	}
 }

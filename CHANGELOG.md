@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.7] - 2026-12-09
+
+### Added
+- K4H818 radio module support, **untested on hardware**: two new presets in the radio picker, SHARI RevK PiXX (K4H818) for the USB board and SHARI RevK PiHat (K4H818) for the PiHat, under "K4H818 radio board", with a choice of serial port and reset (the USB adapter's DTR line, or the Pi's GPIO 19). A K4H818 card in Settings, Radio, Channel sets the receive and transmit frequencies (144-148, 222-225, 420-450 MHz), CTCSS or DCS tones each way with squelch tail elimination, squelch (0 to 15), volume (0 to 39), TX gain, RF drive (left at the factory value unless set) and the six audio filters, and shows the firmware version, what the module holds next to what nodespot wrote, and module errors in plain words. The node programs the module on save, with Program the K4H818, and at start when the saved values differ from what it last wrote; each session is short, never keys the radio, and resets the module back into service at the end. The code follows the vendor's programming tool (K4H818-prog.py 2.18); the assumptions to confirm with Kits 4 Hams are listed in docs/K4H818.md. On the PiHat the package adds the node's user to the `gpio` group. API: `GET /api/radio/k4h818`, `POST /api/radio/k4h818/read`, `station.radio.k4h818`; `POST /api/radio/program` also programs a K4H818.
+
 ## [1.4.6] - 2026-12-08
 
 ### Changed

@@ -13,6 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/display"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 )
 
 // ErrUnavailable wraps every failure to reach the node (no socket, the
@@ -486,6 +487,14 @@ func (c *Client) DisplayTest(ctx context.Context) (display.Status, error) {
 func (c *Client) RadioProgram(ctx context.Context) (Status, error) {
 	var out Status
 	err := c.Call(ctx, OpRadioProg, nil, &out)
+	return out, err
+}
+
+// K4H818Read reads the K4H818's firmware version and settings, changing
+// nothing (untested on hardware).
+func (c *Client) K4H818Read(ctx context.Context) (k4h818.Result, error) {
+	var out k4h818.Result
+	err := c.Call(ctx, OpK4H818Read, nil, &out)
 	return out, err
 }
 

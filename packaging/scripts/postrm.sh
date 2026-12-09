@@ -83,7 +83,7 @@ purge)
 	rm -rf "$ROOT/var/lib/nodespot-wifi"
 	# The native node: its config and the SA818 state (node.json holds
 	# network passwords), its runtime directory and its system user.
-	rm -f "$ROOT/etc/nodespot/node.json" "$ROOT/etc/nodespot/sa818.json" "$ROOT"/etc/nodespot/.node-*.json
+	rm -f "$ROOT/etc/nodespot/node.json" "$ROOT/etc/nodespot/sa818.json" "$ROOT/etc/nodespot/k4h818.json" "$ROOT"/etc/nodespot/.k4h818-*.tmp "$ROOT"/etc/nodespot/.node-*.json
 	rm -rf "$ROOT/run/nodespot-node"
 	# The level review's call recordings (other stations' voices).
 	rm -rf "$ROOT/var/lib/nodespot-node"

@@ -415,6 +415,11 @@ func (e *Engine) Step(now time.Time) {
 		s.hangUntil = now.Add(p.hang + p.hangTail)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
+	if e.radioSetup.Load() {
+		// A K4H818 session is running: the module is in setup mode and
+		// must not be keyed (docs/K4H818.md).
+		want = false
+	}
 	if want != s.ptt {
 		e.setPTT(want, now)
 	}
