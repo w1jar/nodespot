@@ -37,7 +37,7 @@ Updated 2026-12-09.
 
 ## In progress: Listen in the browser (try/listen)
 
-- Branch try/listen at 2373d66 (df523ee, 37493c3, 2373d66), CI: https://github.com/w1jar/nodespot/actions/runs/48403140849. Checked in the mock UI only; not heard on hardware yet. CHANGELOG entry under [1.4.10].
+- Branch try/listen at 1cd4430 (df523ee, 37493c3, 2373d66, 1cd4430). Borderless button, no volume control for now, gated listen AGC (+12 dB cap, -50 dBFS gate), bars follow playback and decay.
 - Square icon button (Log QSO style) at the start of the talker row: headphones when idle, tall live waveform when playing; speaker button for volume while playing; one slot at a time; stops when the slot's mode or target changes. Player: ScriptProcessorNode pull model with ring buffer and streaming resampler (AudioWorklet needs HTTPS). Node mixes sources to one frame per tick per slot (the crackle cause, fixed in 2373d66; not yet confirmed by ear).
 - Hat DMR/YSF/NXDN audio comes from the level meter's existing AMBE decode (hatlevel.go), tagged by slot, works with leveling off; own/echo calls decoded only while listening. Everything heard is AGC'd (listen-only AGC). No vocoder: warning on the button (radio.vocoderMissing).
 - To do: docs/SECURE_ACCESS.md §3.4 still mentions AudioWorklet (fix on the docs branch). Before release: MANUAL.md + PDF, screenshot of the tile control.
