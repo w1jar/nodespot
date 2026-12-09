@@ -14,7 +14,7 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.8 (2026-12-09). Next release: 1.4.9, merged to main at e3a4322 (PR #42: BrandMeister statics follow the login type, tested on the node; Split chip fix; slot-0 rows read "Simplex"; screenshots and PDF done). Ready for the owner to tag. Unverified: a duplex login ignoring slot-0 statics.
+- Latest release: v1.4.9 (2026-12-09, tag on e3a4322: BrandMeister statics follow the login type, Split chip fix). Next release: 1.4.10. Unverified: a duplex login ignoring slot-0 statics.
 
 ## Debugging a frozen node
 
