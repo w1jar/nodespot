@@ -14,7 +14,7 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.8 (2026-12-09). Next release: 1.4.9. Optional doc gaps: setup-restore screenshot and backup preview text don't mention the QSO log.
+- Latest release: v1.4.8 (2026-12-09). Next release: 1.4.9.
 
 ## Debugging a frozen node
 
@@ -29,7 +29,6 @@ Updated 2026-12-09.
 
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
-
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
