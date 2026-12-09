@@ -14,7 +14,7 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.7 (2026-12-09). Next release: 1.4.8, merged to main at f6ff39b (PR #40: QSO call lookup with live hamdb.org, local/UTC switch, Add QSO dialog, hamdb on by default and 500/day, Reboot needed fix; screenshots and PDF done). Not tagged yet: ADIF import and the separate qso.db (try/qso-import) go into 1.4.8 first.
+- Latest release: v1.4.7 (2026-12-09). Next release: 1.4.8, merged to main at ed4559c (PR #41: ADIF import, QSO log in its own qso.db, backup part and merge on restore; PR #40: QSO call lookup with live hamdb.org, local/UTC switch, Add QSO dialog, hamdb on by default and 500/day, Reboot needed fix; screenshots and PDF done). Ready for the owner to tag. Docs not yet covering the QSO log: setup-restore screenshot and backup preview text (optional).
 
 ## Debugging a frozen node
 
@@ -30,12 +30,6 @@ Updated 2026-12-09.
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
 
-## In progress for 1.4.8: QSO ADIF import and separate QSO database
-
-- Branch try/qso-import (from main f6ff39b), commit ca1eaa1 pushed; all checks pass locally. Waiting for the owner's OK to open the PR and merge. Done:
-  - ADIF import on the QSO log page (`POST /api/qso/import`), duplicates skipped by call + start minute + band + mode, imported QSOs marked exported; lossless round trip with our export.
-  - The QSO log moves to its own /var/lib/nodespot/qso.db (owner's design). 1.4.7 nodes: QSOs moved out of nodespot.db on first start, once, safe if interrupted.
-  - Backups include qso.db as a separate part; a full restore merges the backup's QSOs into the live log with the import's duplicate rule, never replaces it (1.4.7 backups: merged from their nodespot.db). Accepted trade-off: a QSO deleted after the backup comes back.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
