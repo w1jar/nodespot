@@ -27,8 +27,7 @@ import (
 // (the radio plays a burst of frames, a held call's whole queue, at that
 // rate too), so a burst never reaches the browser faster than real time.
 //
-// A call the leveler does not see (an RF call heard by the hat, or a hat whose
-// endpoint has no frame events) is pushed ready, and plays on the clock as
+// A call on a hat whose endpoint has no frame events is pushed ready, and plays on the clock as
 // described next.
 //
 // On the clock: the

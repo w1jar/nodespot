@@ -218,7 +218,7 @@ On an MMDVM hat the audio is flat, so Listen would sound duller than an analog r
 What you hear:
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
-- the audio your own radio receives, while a signal is received;
+- the return of a parrot (YSF reflector 22022, the Parrot mode and the like), which goes to your radio like any other call. Your own transmissions are not played;
 - on a DMR hat, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below).
 
 A few things to know:

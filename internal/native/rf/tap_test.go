@@ -124,16 +124,15 @@ func TestNetTapCopiesDMRNetworkCall(t *testing.T) {
 	}
 }
 
-// What is not another station's call as it came is not copied: the echo
-// talkgroup, a parrot target, and every mode that is not a DMR network, YSF
-// or NXDN (the Bridge's and Parrot's audio).
+// What is not another station's call as it came is not copied: every mode
+// that is not a DMR network, YSF or NXDN (the Bridge's and Parrot's audio).
+// The echo talkgroup's playback is copied, marked Echo, so a listener hears it.
 func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		mode string
 		tg   uint32
 	}{
-		{"echo talkgroup", mode.BM, EchoTG},
 		{"bridge (ASL)", mode.AllStar, 91},
 		{"parrot", mode.EchoTest, 91},
 	} {
@@ -343,7 +342,7 @@ func TestLevelerSkipsYSFAndNXDNParrotsAndOwnCalls(t *testing.T) {
 			t.Errorf("%s: last GainDb %v, header hook %d, want leveled %v", c.name, gains[len(gains)-1], len(f.began), c.leveld)
 		}
 		// The tap still copies the node's own call heard back (marked Echo).
-		if (tapped > 0) != (c.leveld || c.own) {
+		if tapped == 0 {
 			t.Errorf("%s: net tap saw %d events", c.name, tapped)
 		}
 	}
@@ -425,7 +424,8 @@ func TestLevelerLevelsReflectorCalls(t *testing.T) {
 	}
 }
 
-// A reflector's parrot through a Reflector is not tapped nor leveled.
+// A reflector's parrot through a Reflector is tapped (a listener hears the
+// playback) but marked Echo and never leveled.
 func TestLevelerSkipsReflectorParrot(t *testing.T) {
 	for _, c := range []struct {
 		mode   string
@@ -437,22 +437,27 @@ func TestLevelerSkipsReflectorParrot(t *testing.T) {
 	} {
 		h := start(t, 2, Config{})
 		r, in := h.linkReflector(c.mode, &mode.Target{ID: c.target}, nil)
-		var tapped atomic.Int32
+		var tapped, echoes atomic.Int32
 		f := &fakeHold{known: true, knownD: -8}
-		h.e.SetNetTap(func(NetTapEvent) { tapped.Add(1) })
+		h.e.SetNetTap(func(ev NetTapEvent) {
+			tapped.Add(1)
+			if ev.Echo || ev.End {
+				echoes.Add(1)
+			}
+		})
 		h.e.SetLevelFollow(f.hold())
 		for i, g := range h.reflectorCall(r, in, c.hdr, 30) {
 			if g != 0 {
 				t.Fatalf("%s: frame %d GainDb %v", c.mode, i, g)
 			}
 		}
-		if tapped.Load() != 0 || len(f.began) != 0 {
-			t.Errorf("%s: parrot tapped %d, followed %d", c.mode, tapped.Load(), len(f.began))
+		if tapped.Load() == 0 || echoes.Load() != tapped.Load() || len(f.began) != 0 {
+			t.Errorf("%s: parrot tapped %d (echo-marked %d), followed %d", c.mode, tapped.Load(), echoes.Load(), len(f.began))
 		}
 	}
 }
 
-// netTapped takes a Reflector's calls, but not a parrot target's.
+// netTapped takes a Reflector's calls, a parrot target's too (marked Echo).
 func TestNetTappedReflector(t *testing.T) {
 	for _, n := range []string{mode.YSF, mode.NXDN} {
 		fm := newFakeMode(n)
@@ -463,8 +468,12 @@ func TestNetTappedReflector(t *testing.T) {
 	}
 	fm := newFakeMode(mode.YSF)
 	fm.target = &mode.Target{ID: "22022"}
-	if netTapped(NewReflector(ReflectorConfig{Mode: fm}), network.CallHeader{}) {
-		t.Error("a reflector parrot is tapped")
+	r := NewReflector(ReflectorConfig{Mode: fm})
+	if !netTapped(r, network.CallHeader{}) {
+		t.Error("a reflector parrot is not tapped")
+	}
+	if !parrotCall(r, network.CallHeader{}) || parrotCall(newFakeMode(mode.YSF), network.CallHeader{}) {
+		t.Error("parrotCall")
 	}
 }
 
@@ -697,5 +706,41 @@ func TestRepackedChecksSeeThroughSharedView(t *testing.T) {
 		if got := stationHdr(m, h).SrcID; got != 1234 {
 			t.Errorf("mode %d: talker SrcID %d, want the original 1234", i, got)
 		}
+	}
+}
+
+// The owner's case: a duplex hat linked to YSF parrot reflector 22022 through
+// a Reflector (handed out as a ShareAny view). The parrot's playback carries
+// the radio's own callsign; it is tapped for Listen, marked Echo, not leveled
+// and not counted as another station.
+func TestDuplexYSFParrotPlaybackIsTappedAsEcho(t *testing.T) {
+	h := start(t, 2, Config{})
+	in := newFakeMode(mode.YSF)
+	in.target = &mode.Target{ID: "22022"}
+	r := NewReflector(ReflectorConfig{Mode: in, Slot: 2, StationID: src})
+	views, _ := ShareAny(r, []int{1, 2}, 2)
+	if err := h.e.Link(2, views[1]); err != nil {
+		t.Fatal(err)
+	}
+	if !recv(h.t, in.frames, "SetFrames") {
+		t.Fatal("SetFrames(false) on link")
+	}
+	f := &fakeHold{known: true, knownD: -8}
+	var mu sync.Mutex
+	var tapped, echoes int
+	h.e.SetNetTap(func(ev NetTapEvent) {
+		mu.Lock()
+		tapped++
+		if ev.Echo || ev.End {
+			echoes++
+		}
+		mu.Unlock()
+	})
+	h.e.SetLevelFollow(f.hold())
+	h.reflectorCall(r, in, network.CallHeader{Call: 90, Src: "N1CALL"}, 30)
+	mu.Lock()
+	defer mu.Unlock()
+	if tapped == 0 || echoes != tapped || len(f.began) != 0 {
+		t.Errorf("parrot playback: tapped %d, echo-marked %d, followed %d", tapped, echoes, len(f.began))
 	}
 }

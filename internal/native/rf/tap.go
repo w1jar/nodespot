@@ -58,7 +58,8 @@ type NetTapEvent struct {
 	// yet): a call from it is an echo of the radio itself.
 	RadioID uint32
 	// Echo is set when the call is the radio heard back: from the radio's
-	// own ID, or on YSF from its own callsign.
+	// own ID, or on YSF from its own callsign, or it is a parrot's or the
+	// echo talkgroup's playback. Not another station: not leveled, but heard.
 	Echo bool
 	// End marks the end of the call (Frame is then unset).
 	End   bool
@@ -197,6 +198,9 @@ func StationCall(call string) string {
 // is from the radio itself (its last RF call's ID, or on YSF its callsign),
 // an echo and not another station.
 func (e *Endpoint) radioHeardBack(m mode.FrameMode, h network.CallHeader) bool {
+	if parrotCall(m, h) {
+		return true
+	}
 	if m.Name() == mode.YSF {
 		c := StationCall(h.Src)
 		return c != "" && c == e.radioCall
@@ -230,24 +234,33 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 // tap: a real station's call passed through as it is: m is a DMR network on a DMR hat, the YSF or
 // NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
 // reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge or
-// Parrot, which carry the node's own audio), and the call is not to the DMR
-// echo talkgroup nor to a target named like a parrot (YSF reflector 22022,
-// NXDN talkgroup 10). A Reflector call's talker is the original YSF or NXDN
-// station (stationHdr).
+// Parrot, which carry the node's own audio). A call to the DMR echo talkgroup
+// or to a target named like a parrot (YSF reflector 22022, NXDN talkgroup 10)
+// is copied too, marked Echo (see parrotCall): the leveler skips it, but a
+// listener hears the playback. A Reflector call's talker is the original YSF
+// or NXDN station (stationHdr).
 func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 	if m == nil {
 		return false
 	}
 	switch mode.BaseOf(m.Name()) {
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN:
+		return true
+	}
+	return false
+}
+
+// parrotCall reports whether the network call h on mode m is a parrot's or
+// the DMR echo talkgroup's playback: the radio heard back by design, never
+// another station.
+func parrotCall(m mode.FrameMode, h network.CallHeader) bool {
+	switch mode.BaseOf(m.Name()) {
 	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon:
 		if h.TG == EchoTG {
-			return false
+			return true
 		}
-	case mode.YSF, mode.NXDN:
-	default:
-		return false
 	}
-	return !IsParrotTarget(m.Name(), m.Status().Target)
+	return IsParrotTarget(m.Name(), m.Status().Target)
 }
 
 // netTapEnd sends the end of the slot's tapped call, once.

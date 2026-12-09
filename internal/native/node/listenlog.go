@@ -36,7 +36,7 @@ func (m *hatMeter) listenTag(slot int) int { return m.e.listenTagOf(slot) }
 
 // listenMiss notes a frame of c that did not decode, while someone listens.
 func (m *hatMeter) listenMiss(c *hatCall, now time.Time) {
-	if !m.e.listen.Active() {
+	if !c.net || !m.e.listen.Active() {
 		return
 	}
 	c.lst.failed++

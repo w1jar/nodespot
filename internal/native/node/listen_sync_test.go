@@ -105,15 +105,17 @@ func TestHatListenLevelingOffStillReleases(t *testing.T) {
 	}
 }
 
-// An RF call has no word from the radio side: it plays on the pacer's clock.
-func TestHatListenRFCallPlaysOnTheClock(t *testing.T) {
+// An RF call (the radio's own transmission) is never played in Listen.
+func TestHatListenRFCallIsNotPlayed(t *testing.T) {
 	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
 	r.manual = true
 	l, _ := e.Listen().Add()
 	defer l.Close()
 	r.call(1, 30, 2, true)
-	if got := drainListen(l, 30); len(got) != 30 {
-		t.Fatalf("%d frames, want 30", len(got))
+	hatWait(t, "the call", func() bool { return len(r.meter.jobs) == 0 })
+	quiet(t, l, 300*time.Millisecond, "an RF call is not played")
+	if f, _, _, _, _ := paceCount(e.hatLvl, 0); f != 0 {
+		t.Errorf("%d RF frames queued for the listeners", f)
 	}
 }
 

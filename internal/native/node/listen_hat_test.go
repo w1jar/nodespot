@@ -166,6 +166,7 @@ func TestHatListenAGCLeavesMeterAlone(t *testing.T) {
 	if math.Abs(p-quiet) > 0.05 {
 		t.Errorf("meter %.2f dBov with a listener, %.2f without", p, quiet)
 	}
+	r.netCall(2, 2345678, 999, 150, 2) // the radio's own call is not played; a network call is
 	got := wait(150)
 	if len(got) < 100 {
 		t.Fatalf("%d frames", len(got))
@@ -186,8 +187,9 @@ func TestHatListenWithLevelerOffAndNoVocoder(t *testing.T) {
 	hatWait(t, "the vocoder back", func() bool { return !e.Status().Radio.VocoderMissing })
 }
 
-// The browser's stream is real time: with the radio's audio and the outgoing
-// audio (a test tone) both present, a tick gives exactly one frame.
+// The browser's stream is real time: a tick with outgoing audio (a test
+// tone) gives exactly one frame. What the radio receives is never played, with
+// or without outgoing audio.
 func TestListenOneFramePerTick(t *testing.T) {
 	g := newRig(t, quietConfig())
 	l, _ := g.e.Listen().Add()
@@ -195,25 +197,33 @@ func TestListenOneFramePerTick(t *testing.T) {
 	if err := g.e.TestTone(10 * time.Second); err != nil {
 		t.Fatal(err)
 	}
-	g.r.SetCarrier(true)
-	g.step(40) // past the receive-on delay: the radio's audio is on
+	g.step(40)
 	for len(l.C) > 0 {
 		<-l.C
 	}
 	for i := 0; i < 50; i++ {
-		g.r.Inject(frame(1000))
 		g.step(1)
 		if n := len(l.C); n != 1 {
 			t.Fatalf("tick %d: %d frames, want 1", i, n)
 		}
 		<-l.C
 	}
-	// Both sources are in the frame.
-	g.r.Inject(frame(1000))
-	g.step(1)
-	f := <-l.C
-	if !loud(f.PCM) {
-		t.Errorf("frame %v", f.PCM[:4])
+}
+
+// The radio's own received audio (a handheld keying the node) is not played
+// in Listen: only what goes to the radio is.
+func TestListenDoesNotPlayTheRadiosReceivedAudio(t *testing.T) {
+	g := newRig(t, quietConfig())
+	l, _ := g.e.Listen().Add()
+	defer l.Close()
+	g.r.SetCarrier(true)
+	g.step(40)
+	for i := 0; i < 100; i++ {
+		g.r.Inject(frame(1000))
+		g.step(1)
+	}
+	if n := len(l.C); n != 0 {
+		t.Fatalf("%d frames of the radio's own audio published", n)
 	}
 }
 

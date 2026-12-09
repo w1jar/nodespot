@@ -133,13 +133,9 @@ type simplex struct {
 	toneLimit time.Time
 
 	modeAGC, radioAGC *audio.AGC
-	// listenAGC levels the radio's audio for the browser (Listen only;
-	// nothing else reads it).
-	listenAGC *listenAGC
-	// lrx are the radio's frames of this tick and lout the outgoing audio
-	// (network, tones, the ID), for Listen: one frame per tick goes out
-	// (listenFlush), the two summed.
-	lrx   []audio.Frame
+	// lout is the outgoing audio (network, tones, the ID), for Listen: one
+	// frame per tick goes out (listenFlush). The radio's own received audio
+	// is never played in Listen.
 	lout  audio.Frame
 	lhave bool
 	// lpre says lout carries the network audio after txPre (flatAudio), so
@@ -437,7 +433,7 @@ func (e *Engine) Step(now time.Time) {
 	// (listenpace.go), which share tag 0 on the one tile.
 	if (wantNet && haveNet || idPlaying || toneOn || annOn || tpOn) && e.listen.Active() {
 		s.lpre = netPre
-		s.lout, s.lhave = out, true // mixed with the radio's audio and published at the end of the tick (listenFlush)
+		s.lout, s.lhave = out, true // published at the end of the tick (listenFlush)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
 	if want != s.ptt {
@@ -482,9 +478,6 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 	if s.rfStart.IsZero() {
 		s.rfStart = now
 		s.radioAGC.Reset()
-		if s.listenAGC != nil {
-			s.listenAGC.Reset()
-		}
 		s.rxAcc.Reset()
 		s.rxPL.Reset()
 		s.rxDeemph.Reset()
@@ -541,16 +534,6 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 			s.radioAGC.Process(&f, p.rxAGC)
 		}
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
-		if e.listen.Active() {
-			lf := f
-			if s.listenAGC == nil {
-				s.listenAGC = newListenAGC()
-			}
-			s.listenAGC.Process(&lf)
-			if len(s.lrx) < maxCatchUp {
-				s.lrx = append(s.lrx, lf)
-			}
-		}
 		if m == nil {
 			s.dtmf.done = false
 			continue
@@ -783,29 +766,18 @@ func mix(a, b *audio.Frame) {
 	}
 }
 
-// listenFlush gives the listeners this tick's audio: the radio's frames and
-// the outgoing audio summed into one frame per tick (extra radio frames, when
-// the loop catches up, follow as frames of their own), so the stream is as
-// fast as real time whatever the sources. Called with mu, at the end of Step.
+// listenFlush gives the listeners this tick's outgoing audio: what goes to the
+// radio (network, tones, the ID). What the radio itself receives is not played.
+// Called with mu, at the end of Step.
 func (e *Engine) listenFlush() {
 	s := &e.sx
-	n := len(s.lrx)
-	if s.lhave && n == 0 {
-		n = 1
-	}
-	for i := 0; i < n; i++ {
-		var f audio.Frame
-		if i < len(s.lrx) {
-			f = s.lrx[i]
-		}
-		if i == 0 && s.lhave {
-			mix(&f, &s.lout)
-		}
-		if i == 0 && s.lhave && s.lpre {
+	if s.lhave {
+		f := s.lout
+		if s.lpre {
 			e.listen.PublishEmphasised(0, &f) // already pre-emphasised by the transmit chain
 		} else {
 			e.listen.Publish(0, &f)
 		}
 	}
-	s.lrx, s.lhave, s.lpre = s.lrx[:0], false, false
+	s.lhave, s.lpre = false, false
 }

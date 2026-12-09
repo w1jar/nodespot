@@ -724,10 +724,10 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 // hear gives a decoded frame of c to the listeners, through the slot's own
 // listen-only AGC (a copy: the meter keeps the frame as decoded). The slot is
 // 1 or 2 on a duplex hat, 0 on a hat with one. A network call's frame waits in
-// the pacer for the radio side's word (see listenpace.go); an RF call's plays
-// on the pacer's clock. Only the worker calls it.
+// the pacer for the radio side's word (see listenpace.go). An RF call (the
+// radio's own transmission) is never played. Only the worker calls it.
 func (m *hatMeter) hear(c *hatCall, f audio.Frame) {
-	if !m.e.listen.Active() {
+	if !c.net || !m.e.listen.Active() {
 		return
 	}
 	a := m.lagc[c.slot]
@@ -742,14 +742,14 @@ func (m *hatMeter) hear(c *hatCall, f audio.Frame) {
 		a.Reset()
 	}
 	a.Process(&f)
-	m.pace.push(m.listenTag(c.slot), c.call, &f, c.net && m.synced.Load(), time.Now())
+	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
 }
 
 // hearSilence is hear for a frame that did not decode: a frame of silence
 // keeps its place, so the frames of the call stay one to one with what the
 // radio sends.
 func (m *hatMeter) hearSilence(c *hatCall) {
-	if !m.e.listen.Active() {
+	if !c.net || !m.e.listen.Active() {
 		return
 	}
 	if c.frames == 1 {
@@ -758,7 +758,7 @@ func (m *hatMeter) hearSilence(c *hatCall) {
 		}
 	}
 	var f audio.Frame
-	m.pace.push(m.listenTag(c.slot), c.call, &f, c.net && m.synced.Load(), time.Now())
+	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
 }
 
 // netSent is the RF endpoint's word on what became of tapped network frames
@@ -1237,7 +1237,6 @@ func levelGap(own []float64) float64 {
 // second of speech) and, with HatMinSpeech of it, a history result. A call
 // that lost too many frames is dropped: its level would read too low.
 func (m *hatMeter) finish(c *hatCall, now time.Time) {
-	m.listenEnd(c)
 	lost := int(m.lost.Load() - c.lost0)
 	if c.frames == 0 {
 		return

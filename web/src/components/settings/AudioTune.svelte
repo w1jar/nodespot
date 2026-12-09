@@ -491,7 +491,7 @@
             </fieldset>
           {/if}
 
-          {#if present && isHat}
+          {#if isHat}
             <fieldset class="space-y-3" data-testid="au-hat-filters">
               <legend class="text-sm font-semibold">Filters</legend>
               <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class={chk} checked={listenEmphOn} onchange={(e) => (adv.listenEmphasis = e.currentTarget.checked)} data-testid="au-listen-emphasis" /><span>Brighter Listen audio (emphasis)<span class="block text-xs text-muted">Adds the same treble lift an analog radio's Listen has. Listen in the browser only; the air is not changed. On by default.</span></span></label>
