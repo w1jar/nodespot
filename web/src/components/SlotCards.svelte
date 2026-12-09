@@ -28,11 +28,10 @@
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { onDestroy, untrack } from 'svelte';
-  import { listen, setVolume, stopListen, toggleListen } from '../lib/listen.svelte';
+  import { listen, stopListen, toggleListen } from '../lib/listen.svelte';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import Headphones from '@lucide/svelte/icons/headphones';
-  import Volume2 from '@lucide/svelte/icons/volume-2';
   import X from '@lucide/svelte/icons/x';
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
@@ -43,8 +42,7 @@
   const split = $derived(isSplit(node));
   const duplex = $derived(duplexSlotTiles(node, app.modes, node?.active));
   const FAV_CAP = 8;
-  // Hear in browser: the control in the talker row. One tile at a time; its volume sits in a small popover (the speaker button, or a right click).
-  let volOpen = $state(false);
+  // Hear in browser: the control in the talker row. One tile at a time.
   // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
   const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
   const noVoc = $derived(!!node?.radio.vocoderMissing);
@@ -52,7 +50,6 @@
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   onDestroy(stopListen);
   $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot)) stopListen(); });
-  $effect(() => { if (listen.slot < 0) volOpen = false; });
   // A change of mode or target on the heard tile (from here, another tab or a schedule) stops the audio; Listen is clicked again.
   const heardKey = $derived.by(() => { const m = models.find((x) => x.slot === listen.slot); return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null; });
   let heard: { slot: number; key: string | null } | null = null;
@@ -286,11 +283,11 @@
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} {c.live ? 'px-3' : ''}" data-testid="slot-talker" data-live={c.live} aria-live="polite">
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : ''} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite">
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
-          <button type="button" class="btn size-11 min-h-11 shrink-0 p-0 {hear ? 'border-accent bg-accent/15 text-accent hover:bg-accent/25' : noVoc ? 'border-warn' : ''}"
+          <button type="button" class="grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
             aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
-            onclick={() => { if (noVoc) warnOpen = !warnOpen; else toggleListen(c.slot); }} oncontextmenu={(e) => { if (hear) { e.preventDefault(); volOpen = !volOpen; } }}>
+            onclick={() => { if (noVoc) warnOpen = !warnOpen; else toggleListen(c.slot); }}>
             {#if hear}
               <span class="eq-live" class:pulse={listen.status === 'connecting'} aria-hidden="true">{#each listen.bars as b}<i style="height: {Math.max(3, Math.round(28 * b))}px"></i>{/each}</span>
             {:else if noVoc}
@@ -306,14 +303,6 @@
                 <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="slot-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>
               {/if}
             </div>
-          {/if}
-          {#if hear}
-            <button type="button" class="grid size-8 shrink-0 place-items-center rounded text-muted hover:bg-surface-2 hover:text-fg" aria-expanded={volOpen} aria-label="Volume of the audio in this browser" title="Volume" data-testid="slot-hear-volume" onclick={() => (volOpen = !volOpen)}><Volume2 size={14} aria-hidden="true" /></button>
-            {#if volOpen}
-              <div class="absolute left-0 top-full z-20 mt-1 flex items-center gap-2 rounded-md border border-line bg-surface p-2 shadow-lg" role="group" aria-label="Volume">
-                <input type="range" min="0" max="1" step="0.05" class="w-36 accent-[var(--color-accent)]" value={listen.volume} aria-label="Volume" data-testid="slot-hear-slider" oninput={(e) => setVolume(Number(e.currentTarget.value))} onkeydown={(e) => { if (e.key === 'Escape') volOpen = false; }} />
-              </div>
-            {/if}
           {/if}
         </span>
         {#if c.localTx}

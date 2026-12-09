@@ -445,7 +445,7 @@ type hatMeter struct {
 	vocBackoff
 	// lagc is the listen-only AGC of each slot (the worker only): what the
 	// browser hears is levelled, the meter never sees it.
-	lagc  map[int]*audio.AGC
+	lagc  map[int]*listenAGC
 	boMu  sync.Mutex
 	other map[string]*vocBackoff
 	// vocMissing is set when the vocoder was missing or did not answer at the
@@ -709,17 +709,17 @@ func (m *hatMeter) hear(slot int, f audio.Frame, first bool) {
 		tag = slot
 	}
 	if m.lagc == nil {
-		m.lagc = map[int]*audio.AGC{}
+		m.lagc = map[int]*listenAGC{}
 	}
 	a := m.lagc[slot]
 	if a == nil {
-		a = audio.NewAGC()
+		a = newListenAGC()
 		m.lagc[slot] = a
 	}
 	if first {
 		a.Reset()
 	}
-	a.Process(&f, audio.DefaultAGCParams())
+	a.Process(&f)
 	m.e.listen.Publish(tag, &f)
 }
 

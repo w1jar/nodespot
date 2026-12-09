@@ -2,9 +2,9 @@
 // browser"). One WebSocket and one AudioContext serve the one tile that is
 // being listened to; starting another tile switches to it. Nothing starts by
 // itself: the AudioContext is created in the click (autoplay rules) and the
-// volume is the only thing remembered.
+// nothing is remembered.
 import { api } from './api';
-import { backoff, BARS, BAR_FRAMES, barTargets, FRAME, level, listenURL, loadVolume, meterStep, parseFrame, Player, RATE, saveVolume, wanted } from './listen';
+import { backoff, BARS, barTargets, decay, FRAME, listenURL, meterStep, parseFrame, Player, RATE, wanted } from './listen';
 import { toastError } from './toast.svelte';
 
 export const listen = $state({
@@ -14,7 +14,6 @@ export const listen = $state({
   status: 'off' as 'off' | 'connecting' | 'on',
   /** The bars: the level of the last 300 ms of what plays, 0..1 each, in five time slices (the newest on the right). */
   bars: Array<number>(BARS).fill(0),
-  volume: loadVolume(),
 });
 
 let ctx: AudioContext | null = null;
@@ -24,7 +23,7 @@ let gain: GainNode | null = null;
 let ws: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
 let raf = 0;
-let hist: number[] = [];
+let lastTick = 0;
 let tries = 0, gen = 0;
 let mock: ReturnType<typeof setInterval> | undefined;
 
@@ -39,12 +38,6 @@ export function toggleListen(slot: number): void {
   void start(slot);
 }
 
-export function setVolume(v: number): void {
-  listen.volume = Math.min(1, Math.max(0, v));
-  if (gain) gain.gain.value = listen.volume ** 2;
-  saveVolume(listen.volume);
-}
-
 async function start(slot: number): Promise<void> {
   const my = ++gen;
   listen.slot = slot;
@@ -56,7 +49,7 @@ async function start(slot: number): Promise<void> {
     ctx = new AC({ latencyHint: 'interactive' });
     void ctx.resume();
     gain = ctx.createGain();
-    gain.gain.value = listen.volume ** 2;
+    gain.gain.value = 1;
     gain.connect(ctx.destination);
     // A pull model (ScriptProcessorNode, which also works over http) fed from a jitter buffer.
     player = new Player(ctx.sampleRate);
@@ -70,9 +63,13 @@ async function start(slot: number): Promise<void> {
     toastError(e instanceof Error ? new Error('Could not start the audio: ' + e.message) : e);
     return;
   }
+  lastTick = performance.now();
   const tick = () => {
-    const t = barTargets(hist);
-    listen.bars = listen.bars.map((b, i) => meterStep(b, t[i]));
+    const now = performance.now(), dt = now - lastTick;
+    lastTick = now;
+    // The bars follow what the player plays out (silence once the buffer is dry), and fall with the time elapsed.
+    const t = barTargets(player?.played ?? []);
+    listen.bars = listen.bars.map((b, i) => decay(b, t[i], dt));
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -110,8 +107,6 @@ function play(buf: ArrayBuffer): void {
 
 function feed(pcm: Float32Array): void {
   if (!player) return;
-  hist.push(level(pcm));
-  if (hist.length > BARS * BAR_FRAMES) hist.shift();
   player.push(pcm);
 }
 
@@ -150,7 +145,6 @@ export function stopListen(): void {
   player = null;
   void ctx?.close();
   ctx = null;
-  hist = [];
   tries = 0;
   listen.slot = -1;
   listen.status = 'off';

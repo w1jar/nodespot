@@ -109,12 +109,14 @@ export class Player {
     this.target = Math.round(TARGET_S * rate);
     this.max = Math.round(MAX_S * rate);
   }
+  /** The level (0..1) of each 20 ms of what was last played out of pull(), newest last: the bars follow the playback, so they fall when the buffer drains. */
+  played: number[] = [];
   get buffered(): number { return this.ring.length; }
   push(pcm: Float32Array): void { this.ring.write(this.rs.process(pcm)); }
   pull(out: Float32Array): void {
     const n = out.length;
     if (!this.started) {
-      if (this.ring.length < this.target) { out.fill(0); this.gain = 0; return; }
+      if (this.ring.length < this.target) { out.fill(0); this.gain = 0; this.played.length = 0; return; }
       this.started = true;
     }
     const over = this.ring.length > this.max;
@@ -127,6 +129,9 @@ export class Player {
       this.gain = ok ? Math.min(1, this.gain + step) : Math.max(0, this.gain - step);
       out[i] *= this.gain;
     }
+    const k = Math.max(1, Math.round(0.02 * this.rate));
+    for (let i = 0; i < n; i += k) this.played.push(level(out.subarray(i, Math.min(n, i + k))));
+    if (this.played.length > BARS * BAR_FRAMES) this.played.splice(0, this.played.length - BARS * BAR_FRAMES);
     if (!ok) {
       this.started = false;
       if (over) this.ring.discard(this.ring.length - this.target);
@@ -140,6 +145,12 @@ export function level(pcm: Float32Array): number {
   for (let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
   const db = 20 * Math.log10(Math.sqrt(s / pcm.length) + 1e-9);
   return Math.min(1, Math.max(0, (db + 50) / 40));
+}
+
+/** One bar's next height: it rises at once and falls with a ~150 ms release, by the time elapsed (so a bar always falls, whatever else happens). */
+export function decay(cur: number, target: number, dtMs: number, releaseMs = 150): number {
+  if (target >= cur) return target;
+  return Math.max(target, cur * Math.exp(-dtMs / (releaseMs / 2)));
 }
 
 export const BARS = 5;
@@ -167,13 +178,3 @@ export function meterStep(cur: number, frame: number, fall = 0.88): number {
 export function backoff(n: number): number {
   return Math.min(15000, 1000 * 2 ** Math.max(0, n - 1));
 }
-
-export const VOLUME_KEY = 'nodespot.listen.volume';
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-function store(): Store | null { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } }
-
-export function loadVolume(s: Store | null = store()): number {
-  const v = Number(s?.getItem(VOLUME_KEY));
-  return s?.getItem(VOLUME_KEY) != null && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.8;
-}
-export function saveVolume(v: number, s: Store | null = store()): void { try { s?.setItem(VOLUME_KEY, String(v)); } catch { /* storage may be blocked */ } }

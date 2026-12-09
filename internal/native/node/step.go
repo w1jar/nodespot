@@ -131,9 +131,9 @@ type simplex struct {
 	toneLimit time.Time
 
 	modeAGC, radioAGC *audio.AGC
-	// listenAGC levels the radio's audio for the browser when the radio AGC
-	// is off (Listen only; nothing else reads it).
-	listenAGC *audio.AGC
+	// listenAGC levels the radio's audio for the browser (Listen only;
+	// nothing else reads it).
+	listenAGC *listenAGC
 	// lrx are the radio's frames of this tick and lout the outgoing audio
 	// (network, tones, the ID), for Listen: one frame per tick goes out
 	// (listenFlush), the two summed.
@@ -531,12 +531,10 @@ func (e *Engine) stepRF(now time.Time, m mode.Mode, rfActive bool) {
 		s.rxAcc.Add(&pre, &f, s.radioAGC.GainDb(), p.rxAGC.MaxGainDb, p.radioAGC)
 		if e.listen.Active() {
 			lf := f
-			if !p.radioAGC {
-				if s.listenAGC == nil {
-					s.listenAGC = audio.NewAGC()
-				}
-				s.listenAGC.Process(&lf, audio.DefaultAGCParams())
+			if s.listenAGC == nil {
+				s.listenAGC = newListenAGC()
 			}
+			s.listenAGC.Process(&lf)
 			if len(s.lrx) < maxCatchUp {
 				s.lrx = append(s.lrx, lf)
 			}

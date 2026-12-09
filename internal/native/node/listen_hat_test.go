@@ -208,3 +208,64 @@ func TestListenOneFramePerTick(t *testing.T) {
 		t.Errorf("frame %v", f.PCM[:4])
 	}
 }
+
+// Radio RX without a carrier is not published, however much noise the sound
+// card hears.
+func TestListenNoRadioFramesWithoutCarrier(t *testing.T) {
+	g := newRig(t, quietConfig())
+	l, _ := g.e.Listen().Add()
+	defer l.Close()
+	for i := 0; i < 100; i++ {
+		g.r.Inject(frame(300))
+		g.step(1)
+	}
+	if n := len(l.C); n != 0 {
+		t.Fatalf("%d frames without a carrier", n)
+	}
+}
+
+func noiseFrame(amp float64) audio.Frame {
+	var f audio.Frame
+	for i := range f {
+		f[i] = int16(amp * math.Sin(float64(i)*2.1))
+	}
+	return f
+}
+
+// The listen AGC does not boost noise below its gate, fades it out, and its
+// gain does not move while it is gated.
+func TestListenAGCGateAndCap(t *testing.T) {
+	a := newListenAGC()
+	speech := noiseFrame(6000)
+	for i := 0; i < 100; i++ {
+		f := speech
+		a.Process(&f)
+	}
+	g := a.GainDb()
+	if g > listenMaxGainDb+0.001 {
+		t.Errorf("gain %.1f dB over the cap", g)
+	}
+	for i := 0; i < 500; i++ {
+		f := noiseFrame(20) // -64 dBFS
+		in := f
+		a.Process(&f)
+		if frameDb(&f) > frameDb(&in)+0.01 {
+			t.Fatalf("noise boosted at frame %d", i)
+		}
+		if i > 10 && frameDb(&f) > -80 {
+			t.Fatalf("noise not faded out at frame %d: %.1f dBFS", i, frameDb(&f))
+		}
+	}
+	if a.GainDb() != g {
+		t.Errorf("gain moved while gated: %.2f to %.2f", g, a.GainDb())
+	}
+	// Quiet speech on a fresh AGC is capped at +12 dB.
+	b := newListenAGC()
+	for i := 0; i < 400; i++ {
+		f := noiseFrame(400) // -41 dBFS: above the gate, far under the target
+		b.Process(&f)
+	}
+	if b.GainDb() > listenMaxGainDb+0.001 || b.GainDb() < 6 {
+		t.Errorf("gain %.1f dB, want near the +12 cap", b.GainDb())
+	}
+}

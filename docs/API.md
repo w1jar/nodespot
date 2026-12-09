@@ -494,7 +494,7 @@ Settings, System, Terminal (`#/settings/system/terminal`): a `login` prompt on t
 
 ## Listen in the browser
 
-The Dashboard tile's **Hear in browser** control plays what the node hears: the audio that goes to the radio (the network's audio after gain and AGC, tones and the station ID) and the radio's own receiver audio after conditioning, and on a DMR, YSF or NXDN hat the network's calls, which the node decodes with the software vocoder. Everything is levelled by a listen-only AGC first (it never changes what goes to the radio, the network or the level meter). Signed-in only; works over plain HTTP. Nothing is recorded. The page asks for a one-time ticket, then opens a WebSocket, as the terminal does.
+The Dashboard tile's **Hear in browser** control plays what the node hears: the audio that goes to the radio (the network's audio after gain and AGC, tones and the station ID) and the radio's own receiver audio after conditioning, and on a DMR, YSF or NXDN hat the network's calls, which the node decodes with the software vocoder. Everything is levelled by a listen-only AGC first (gain capped at +12 dB, with a noise gate at about -50 dBFS that fades noise to silence and holds the gain; it never changes what goes to the radio, the network or the level meter). The radio's receiver audio is heard only while a signal is received (the carrier is on). Signed-in only; works over plain HTTP. Nothing is recorded. The page asks for a one-time ticket, then opens a WebSocket, as the terminal does.
 
 | Method | Path | Notes |
 |---|---|---|

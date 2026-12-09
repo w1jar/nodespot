@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, barTargets, level, listenURL, loadVolume, meterStep, parseFrame, Player, Resampler, Ring, saveVolume, VOLUME_KEY, wanted } from './listen.ts';
+import { backoff, barTargets, decay, level, listenURL, meterStep, parseFrame, Player, Resampler, Ring, wanted } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -99,14 +99,21 @@ test('backoff', () => {
   assert.deepEqual([1, 2, 3, 6, 9].map(backoff), [1000, 2000, 4000, 15000, 15000]);
 });
 
-test('volume is remembered, bad values ignored', () => {
-  const m = new Map<string, string>();
-  const s = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
-  assert.equal(loadVolume(s), 0.8);
-  saveVolume(0.3, s);
-  assert.equal(loadVolume(s), 0.3);
-  m.set(VOLUME_KEY, 'x');
-  assert.equal(loadVolume(s), 0.8);
-  m.set(VOLUME_KEY, '7');
-  assert.equal(loadVolume(s), 1);
+
+test('bars fall by the time elapsed', () => {
+  assert.equal(decay(0.2, 0.6, 16), 0.6); // rises at once
+  let b = 1;
+  for (let t = 0; t < 300; t += 16) b = decay(b, 0, 16);
+  assert.ok(b < 0.05, `${b}`); // about 150 ms to the floor
+  assert.ok(decay(1, 0, 16) < 1 && decay(1, 0, 16) > 0.8);
+  assert.equal(decay(0.5, 0.5, 100), 0.5);
+});
+
+test('the bars follow what the player plays, and go quiet when it runs dry', () => {
+  const p = new Player(8000), block = new Float32Array(160 * 4);
+  p.push(new Float32Array(2400).fill(0.3));
+  p.pull(block);
+  assert.ok(Math.max(...p.played) > 0.5);
+  for (let i = 0; i < 20; i++) p.pull(block); // the buffer runs dry
+  assert.deepEqual(barTargets(p.played), [0, 0, 0, 0, 0]);
 });

@@ -1,6 +1,7 @@
 package node
 
 import (
+	"math"
 	"sync"
 	"sync/atomic"
 
@@ -114,3 +115,54 @@ func (h *ListenHub) Publish(slot int, f *audio.Frame) {
 
 // Listen returns the engine's tap.
 func (e *Engine) Listen() *ListenHub { return &e.listen }
+
+const (
+	// listenGateDb is the level (RMS dBFS of the frame going in) under which
+	// the listen AGC treats a frame as noise: it is not boosted, its gain
+	// does not move, and the output fades to silence.
+	listenGateDb = -50
+	// listenMaxGainDb caps what the listen AGC may add.
+	listenMaxGainDb = 12
+)
+
+// listenAGC levels what the browser hears. It works on copies only (never the
+// audio that goes to the radio, the network or the meters), has a noise gate
+// and a gain cap, and keeps its gain while gated, so silence does not wind it
+// up.
+type listenAGC struct {
+	agc  *audio.AGC
+	gate float64 // 0..1: the fade of the last frame
+}
+
+func newListenAGC() *listenAGC { return &listenAGC{agc: audio.NewAGC()} }
+
+// Reset starts a new call.
+func (l *listenAGC) Reset() { l.agc.Reset(); l.gate = 0 }
+
+// GainDb is the AGC's gain.
+func (l *listenAGC) GainDb() float64 { return l.agc.GainDb() }
+
+// Process levels f in place.
+func (l *listenAGC) Process(f *audio.Frame) {
+	var sum float64
+	for _, v := range f {
+		x := float64(v) / 32768
+		sum += x * x
+	}
+	db := 20 * math.Log10(math.Sqrt(sum/audio.FrameSamples)+1e-9)
+	g1 := 1.0
+	if db >= listenGateDb {
+		l.agc.Process(f, audio.AGCParams{TargetDb: audio.DefaultTargetDb, MaxGainDb: listenMaxGainDb})
+	} else if g1 = l.gate * 0.5; g1 < 0.01 { // gated: the gain stays, the sound fades out
+		g1 = 0
+	}
+	if l.gate == 1 && g1 == 1 {
+		return
+	}
+	g0 := l.gate
+	for i := range f {
+		g := g0 + (g1-g0)*float64(i+1)/float64(len(f))
+		f[i] = int16(float64(f[i]) * g)
+	}
+	l.gate = g1
+}
