@@ -25,11 +25,6 @@ Updated 2026-12-09.
 - `bmapi.SimplexSlot = 0` is unverified (which slot SelfCare records for a simplex static).
 - Unknown whether BM still delivers a TS1 static set in Duplex to a node in Split. If not, consider a warning on the Talkgroups list; don't move statics automatically without asking.
 
-## Open items (offered, not requested)
-
-- Rate-limit backup-password guesses on restore.
-- Beacon Unlink in QSO One works as QSO One defines it; no change planned.
-
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
 - Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`, which shipped as v1.4.8 without it: move it to the release it ships in (1.4.9 or later) and merge main into the branch first. The owner will get a board for testing; the driver is untested on hardware.
