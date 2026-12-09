@@ -331,7 +331,7 @@ func (p *Parrot) transcodeFrames(ctx context.Context, rec [][]byte) ([][]byte, e
 		var f [vocoder.AMBEBytes]byte
 		copy(f[:], d)
 		a, err := p.c.AMBE.Decode(ctx, f)
-		if err != nil {
+		if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame replays as silence
 			return nil, err
 		}
 		pcm[i] = audio.Frame(a)

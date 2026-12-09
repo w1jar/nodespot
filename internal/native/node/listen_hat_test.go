@@ -1,11 +1,16 @@
 package node
 
 import (
+	"context"
+	"log/slog"
 	"math"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/dv/vocoder"
 	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/rf"
@@ -267,5 +272,106 @@ func TestListenAGCGateAndCap(t *testing.T) {
 	}
 	if b.GainDb() > listenMaxGainDb+0.001 || b.GainDb() < 6 {
 		t.Errorf("gain %.1f dB, want near the +12 cap", b.GainDb())
+	}
+}
+
+// Whatever the pattern the worker decodes in (a burst after a stall, three
+// frames per BrandMeister packet), the listeners get one frame per 20 ms per
+// slot: a call of 100 frames fed all at once takes about two seconds to play,
+// and none is dropped.
+func TestHatListenIsPacedAtRealTime(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.slotRF.slots = []int{1, 2}
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	var at []time.Time
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for len(at) < 100 {
+			select {
+			case <-l.C:
+				at = append(at, time.Now())
+			case <-time.After(5 * time.Second):
+				return
+			}
+		}
+	}()
+	r.netCall(1, 2345678, 999, 100, 5)
+	<-done
+	if len(at) != 100 {
+		t.Fatalf("%d frames, want 100", len(at))
+	}
+	if span := at[99].Sub(at[0]); span < 1800*time.Millisecond || span > 2400*time.Millisecond {
+		t.Errorf("100 frames took %v, want about 1.98 s (real time)", span)
+	}
+	// No window of a quarter second holds more than its real-time share.
+	for i := 0; i+13 < len(at); i++ {
+		if at[i+13].Sub(at[i]) < 200*time.Millisecond {
+			t.Fatalf("14 frames within %v at frame %d: faster than real time", at[i+13].Sub(at[i]), i)
+		}
+	}
+}
+
+// lateAMBE answers like the software vocoder that does not reply in time
+// while slow is set.
+type lateAMBE struct {
+	toneAMBE
+	slow atomic.Bool
+}
+
+func (v *lateAMBE) Decode(ctx context.Context, b [vocoder.AMBEBytes]byte) ([vocoder.PCMSamples]int16, error) {
+	if v.slow.Load() {
+		return [vocoder.PCMSamples]int16{}, vocoder.ErrTimeout
+	}
+	return v.toneAMBE.Decode(ctx, b)
+}
+
+// A decode timeout is a failure: it counts toward the backoff, and no silent
+// frame is heard as if it had decoded.
+func TestHatDecodeTimeoutIsAFailure(t *testing.T) {
+	v := &lateAMBE{}
+	e, _ := hatMeterEngine(t, v, nil)
+	hatWait(t, "the probe", func() bool { return e.HatLevelNow().Vocoder == "ok" })
+	v.slow.Store(true)
+	m := e.hatLvl
+	frame := [vocoder.AMBEBytes]byte{1, 2, 3}
+	for i := 0; i < hatFailLimit; i++ {
+		if _, ok := m.decode(context.Background(), 2, frame, time.Now()); ok {
+			t.Fatalf("decode %d: a timeout counted as a decoded frame", i)
+		}
+		if m.decWhy != "timeout" {
+			t.Fatalf("decode %d: why %q", i, m.decWhy)
+		}
+	}
+	if m.downUntil.Load() == 0 {
+		t.Fatal("timeouts did not reach the backoff")
+	}
+}
+
+// The log tells the causes apart: a listened call whose frames time out logs a
+// rate-limited "decode trouble" line and one "call" line at its end, and the
+// listener hears nothing for the failed frames.
+func TestHatListenLogsTimeouts(t *testing.T) {
+	buf := &lockedBuf{}
+	hatTestLog = slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	t.Cleanup(func() { hatTestLog = nil })
+	v := &lateAMBE{}
+	e, r := hatMeterEngine(t, v, nil)
+	hatWait(t, "the probe", func() bool { return e.HatLevelNow().Vocoder == "ok" })
+	v.slow.Store(true)
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 20, 5)
+	hatWait(t, "the call line", func() bool { return strings.Contains(buf.String(), "listen: call") })
+	out := buf.String()
+	if n := strings.Count(out, "listen: decode trouble"); n != 1 {
+		t.Errorf("%d decode trouble lines, want 1 (rate limited):\n%s", n, out)
+	}
+	if !strings.Contains(out, "timeouts=") || !strings.Contains(out, "why=timeout") || !strings.Contains(out, "backlogMax=") {
+		t.Errorf("fields missing:\n%s", out)
+	}
+	if len(l.C) != 0 {
+		t.Errorf("%d frames heard from timed out decodes", len(l.C))
 	}
 }

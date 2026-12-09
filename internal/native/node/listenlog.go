@@ -1,0 +1,64 @@
+package node
+
+import "time"
+
+// Debug lines that tell the causes of choppy Listen audio apart (nothing is
+// logged below debug level, and nothing for a call nobody listened to).
+//
+//	listen: decode trouble  slot call heard failed timeouts why backlogMax cut
+//	    a frame of a listened call did not decode; at most one line per call
+//	    every listenLogEvery
+//	listen: backlog cut     slot cut cutTotal kept
+//	    the pacer cut a backlog (see listenpace.go); at most one line per slot
+//	    every listenLogEvery
+//	listen: call            slot call mode heard failed timeouts backlogMax cut
+//	    one line when a call that was listened to ends
+
+// listenLogEvery is the shortest time between two lines of one kind for one
+// call (or slot).
+const listenLogEvery = 10 * time.Second
+
+// listenStats is what the listeners got of one call (the worker only).
+type listenStats struct {
+	heard    int // frames decoded and handed to the pacer
+	failed   int // frames that did not decode while someone listened
+	timeouts int // of those, the vocoder's timeouts
+	logAt    time.Time
+}
+
+// listenTag is the slot tag of the listeners' frames: the slot on a hat with
+// two, else 0.
+func (m *hatMeter) listenTag(slot int) int {
+	if m.e.o.RF != nil && len(m.e.o.RF.Slots()) == 2 {
+		return slot
+	}
+	return 0
+}
+
+// listenMiss notes a frame of c that did not decode, while someone listens.
+func (m *hatMeter) listenMiss(c *hatCall, now time.Time) {
+	if !m.e.listen.Active() {
+		return
+	}
+	c.lst.failed++
+	if m.decWhy == "timeout" {
+		c.lst.timeouts++
+	}
+	if now.Sub(c.lst.logAt) < listenLogEvery {
+		return
+	}
+	c.lst.logAt = now
+	peak, cut := m.pace.peek(m.listenTag(c.slot))
+	m.e.log.Debug("listen: decode trouble", "slot", c.slot, "call", c.call, "heard", c.lst.heard,
+		"failed", c.lst.failed, "timeouts", c.lst.timeouts, "why", m.decWhy, "backlogMax", peak, "cut", cut)
+}
+
+// listenEnd logs the end of a call that was listened to.
+func (m *hatMeter) listenEnd(c *hatCall) {
+	if c.lst.heard == 0 && c.lst.failed == 0 {
+		return
+	}
+	peak, cut := m.pace.take(m.listenTag(c.slot))
+	m.e.log.Debug("listen: call", "slot", c.slot, "call", c.call, "mode", c.mode, "heard", c.lst.heard,
+		"failed", c.lst.failed, "timeouts", c.lst.timeouts, "backlogMax", peak, "cut", cut)
+}

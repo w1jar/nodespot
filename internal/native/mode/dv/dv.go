@@ -795,7 +795,7 @@ func (m *Mode) decoder(ctx context.Context, ambe vocoder.AMBE) {
 					continue
 				}
 				p, err := ambe.Decode(ctx, b)
-				if err != nil {
+				if err != nil && !errors.Is(err, vocoder.ErrTimeout) { // a timed out frame plays as silence
 					continue
 				}
 				pcm = p

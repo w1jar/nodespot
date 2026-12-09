@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -384,6 +385,7 @@ type hatCall struct {
 	key          string        // the station's memory key ("" for none)
 	gm           dmr.GainMeter // the gain index reading of the radio's own call
 	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
+	lst          listenStats   // what the listeners got of the call (listenlog.go)
 }
 
 // hatFollow is a followed call of a slot (rf.LevelFollow): what the endpoint
@@ -445,9 +447,14 @@ type hatMeter struct {
 	vocBackoff
 	// lagc is the listen-only AGC of each slot (the worker only): what the
 	// browser hears is levelled, the meter never sees it.
-	lagc  map[int]*listenAGC
-	boMu  sync.Mutex
-	other map[string]*vocBackoff
+	lagc map[int]*listenAGC
+	// pace hands what hear decodes to the listeners at real time (listenpace.go).
+	pace *listenPacer
+	// decWhy is why the last decode failed ("timeout", "error", "backoff",
+	// "no vocoder"; the worker only).
+	decWhy string
+	boMu   sync.Mutex
+	other  map[string]*vocBackoff
 	// vocMissing is set when the vocoder was missing or did not answer at the
 	// last probe (at startup, at a config change, and every hatProbeEvery while
 	// it is missing): the leveler is then off (levelerActive), whatever the
@@ -486,7 +493,7 @@ func (m *hatMeter) backoffFor(key string) *vocBackoff {
 }
 
 func newHatMeter(e *Engine) *hatMeter {
-	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
+	return &hatMeter{e: e, pace: newListenPacer(&e.listen, e.log), jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatListenQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
 		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1)}
 }
@@ -633,6 +640,7 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	c.frames++
 	pcm, ok := m.decode(ctx, c.slot, b, now)
 	if !ok {
+		m.listenMiss(c, now)
 		c.fail++
 		if c.trk != nil {
 			c.trk.add(nil)
@@ -641,6 +649,7 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	}
 	f := audio.Frame(pcm)
 	m.hear(c.slot, f, c.frames == 1)
+	c.lst.heard++
 	c.acc.Add(&f, &f, 0, 0, false)
 	if c.trk != nil {
 		c.trk.add(&f)
@@ -689,6 +698,9 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 			c.frames++
 			if pcm, ok := m.decode(ctx, c.slot, ev.Frame, now); ok {
 				m.hear(c.slot, audio.Frame(pcm), c.frames == 1)
+				c.lst.heard++
+			} else {
+				m.listenMiss(c, now)
 			}
 		}
 		return
@@ -704,10 +716,7 @@ func (m *hatMeter) hear(slot int, f audio.Frame, first bool) {
 	if !m.e.listen.Active() {
 		return
 	}
-	tag := 0
-	if m.e.o.RF != nil && len(m.e.o.RF.Slots()) == 2 {
-		tag = slot
-	}
+	tag := m.listenTag(slot)
 	if m.lagc == nil {
 		m.lagc = map[int]*listenAGC{}
 	}
@@ -720,7 +729,7 @@ func (m *hatMeter) hear(slot int, f audio.Frame, first bool) {
 		a.Reset()
 	}
 	a.Process(&f)
-	m.e.listen.Publish(tag, &f)
+	m.pace.push(tag, &f, time.Now())
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff
@@ -728,13 +737,16 @@ func (m *hatMeter) hear(slot int, f audio.Frame, first bool) {
 // nothing.
 func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]byte, now time.Time) ([vocoder.PCMSamples]int16, bool) {
 	var none [vocoder.PCMSamples]int16
+	m.decWhy = ""
 	voc, key := m.e.vocoderAt(slot)
 	bo := m.backoffFor(key)
 	if now.UnixNano() < bo.downUntil.Load() {
+		m.decWhy = "backoff"
 		return none, false
 	}
 	bo.noVoc.Store(voc == nil)
 	if voc == nil {
+		m.decWhy = "no vocoder"
 		return none, false
 	}
 	dctx, cancel := context.WithTimeout(ctx, hatDecodeTimeout)
@@ -743,6 +755,12 @@ func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]by
 	if err != nil {
 		if ctx.Err() != nil {
 			return none, false
+		}
+		// A timeout is a failure like any other: it counts toward the backoff
+		// and no silent frame is passed on as if it had decoded.
+		m.decWhy = "error"
+		if errors.Is(err, vocoder.ErrTimeout) {
+			m.decWhy = "timeout"
 		}
 		if bo.fails++; bo.fails >= hatFailLimit {
 			bo.downUntil.Store(now.Add(hatBackoff).UnixNano())
@@ -782,6 +800,7 @@ func (m *hatMeter) expire(now time.Time) {
 // level, when it has HatMinSpeech of speech and did not lose too many frames.
 func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	defer m.dropFollow(c)
+	m.listenEnd(c)
 	if c.skip {
 		return
 	}
@@ -1182,6 +1201,7 @@ func levelGap(own []float64) float64 {
 // second of speech) and, with HatMinSpeech of it, a history result. A call
 // that lost too many frames is dropped: its level would read too low.
 func (m *hatMeter) finish(c *hatCall, now time.Time) {
+	m.listenEnd(c)
 	lost := int(m.lost.Load() - c.lost0)
 	if c.frames == 0 {
 		return
@@ -1306,6 +1326,8 @@ func (e *Engine) startHatMeter() {
 	m.once.Do(func() {
 		e.wg.Add(1)
 		go func() { defer e.wg.Done(); m.run(e.ctx) }()
+		e.wg.Add(1)
+		go func() { defer e.wg.Done(); m.pace.run(e.ctx) }()
 	})
 }
 
