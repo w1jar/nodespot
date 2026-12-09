@@ -6,6 +6,7 @@ import { handleBackup, downUntil } from './backup.ts';
 import { createSchedules } from './schedules.ts';
 import { handleSystem } from './system.ts';
 import { handleWifi } from './wifi.ts';
+import { handleQso } from './qso.ts';
 import { AMBE_MODES, handleVocoder } from './vocoder.ts';
 
 type Info = { node: string; callsign: string; description: string; location: string };
@@ -644,6 +645,7 @@ export function mockApi(): Plugin {
         if (!user) return err(res, 401, 'authentication required', 'unauthorized');
         let mm: RegExpExecArray | null;
         if (handleVocoder({ extra: () => (ambeNeeded(defOf('echotest')!) ? ['echotest'] : []), m, p, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
+        if (handleQso({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, mime, text, count) => { res.statusCode = 200; res.setHeader('Content-Type', mime); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.setHeader('X-QSO-Count', String(count)); res.end(text); } })) return;
         if (handleWifi({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }) })) return;
         if (handleSystem({ m, p, url, body, user, json: (c, b) => json(res, c, b), err: (c, msg, code) => json(res, c, { error: msg, code }), file: (name, text) => { res.statusCode = 200; res.setHeader('Content-Type', 'application/gzip'); res.setHeader('Content-Disposition', `attachment; filename="${name}"`); res.end(text); } })) return;
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"io"
 	"log"
 	"net/http"
@@ -109,6 +110,8 @@ type opts struct {
 	// noNode leaves Deps.Node nil; nodeCfg replaces the default node config.
 	noNode  bool
 	nodeCfg *node.Config
+	// hamdb is the hamdb.org lookup (nil: none).
+	hamdb *hamdb.Manager
 	// radioid is the radioid.net list (nil: none).
 	radioid *radioid.Manager
 	// modem gives the node an MMDVM modem; rf and ambe a hat's RF endpoint
@@ -261,6 +264,9 @@ func newEnv(t *testing.T, o opts) *env {
 	}
 	if o.radioid != nil {
 		deps.RadioID = o.radioid
+	}
+	if o.hamdb != nil {
+		deps.HamDB = o.hamdb
 	}
 	if o.updatesFn != nil {
 		deps.Updates = o.updatesFn(st)

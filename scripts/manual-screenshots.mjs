@@ -148,6 +148,29 @@ try {
   await save(page.locator('dialog[open]').first(), 'schedule-dialog');
   await page.keyboard.press('Escape');
 
+  // QSO log (demo QSOs from web/mock/qso.ts), its export dialog, then the running QSO window (last: it leaves a QSO in progress, which is discarded again).
+  await go(page, main.url, '/qso');
+  await save(page.locator('main'), 'qso-log');
+  await page.click('main button:has-text("Export")');
+  await sleep(800);
+  await save(page.locator('dialog[open]').last(), 'qso-export');
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  await go(page, main.url, '/');
+  await page.locator('[data-testid=heard-log]').first().click();
+  await page.waitForSelector('dialog[data-testid=qso-window]', { timeout: 15000 });
+  await sleep(600);
+  await page.fill('#wcall', 'N0CALL');
+  await page.fill('#wname', 'Pat');
+  await page.selectOption('#wband', '70cm');
+  await page.fill('#wnotes', 'nice signal');
+  await sleep(1200);
+  await save(page.locator('dialog[data-testid=qso-window]'), 'qso-window');
+  await page.click('dialog[data-testid=qso-window] button:has-text("Dismiss")');
+  await sleep(400);
+  await page.click('dialog[open] button:has-text("Discard")');
+  await sleep(800);
+
   // README shots (docs/images, not the manual's folder): the Connections page with BrandMeister's settings, and Settings, About.
   // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
   await go(page, main.url, '/connections?mode=bm');

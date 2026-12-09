@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot,
+  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoDefaults, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -46,6 +46,25 @@ export async function probeServer(timeoutMs = 4000): Promise<{ status: number; i
 }
 
 const q = encodeURIComponent;
+
+/** The query string of the QSO list and export filters ("" when empty). */
+function qsoQuery(f: QsoQuery, extra: Record<string, string> = {}): string {
+  const p = new URLSearchParams();
+  if (f.q) p.set('q', f.q);
+  if (f.mode) p.set('mode', f.mode);
+  if (f.from) p.set('from', f.from);
+  if (f.to) p.set('to', f.to);
+  if (f.open) p.set('open', '1');
+  if (f.ended) p.set('ended', '1');
+  if (f.since) p.set('since', 'last');
+  if (f.noband) p.set('noband', '1');
+  if (f.skipNoBand) p.set('skipNoBand', '1');
+  if (f.limit) p.set('limit', String(f.limit));
+  if (f.offset) p.set('offset', String(f.offset));
+  for (const [k, v] of Object.entries(extra)) p.set(k, v);
+  const s = p.toString();
+  return s ? `?${s}` : '';
+}
 
 /** Largest backup the server accepts (docs/BACKUP.md). */
 export const MAX_BACKUP_BYTES = 256 * 1024 * 1024;
@@ -268,6 +287,21 @@ export const api = {
   audit: (o: { before?: number; limit?: number; user?: string; action?: string } = {}) => req<AuditPage>('GET', `/audit?limit=${o.limit ?? 50}${o.before ? '&before=' + o.before : ''}${o.user ? '&user=' + q(o.user) : ''}${o.action ? '&action=' + q(o.action) : ''}`),
 
   nowcalling: () => req<NowCalling>('GET', '/nowcalling'),
+  qsos: (f: QsoQuery = {}) => req<QsoPage>('GET', `/qso${qsoQuery(f)}`),
+  qso: (id: number) => req<Qso>('GET', `/qso/${id}`),
+  qsoDefaults: () => req<QsoDefaults>('GET', '/qso/defaults'),
+  addQso: (b: QsoInput) => req<Qso>('POST', '/qso', b),
+  updateQso: (id: number, b: QsoInput) => req<Qso>('PUT', `/qso/${id}`, b),
+  endQso: (id: number) => req<Qso>('POST', `/qso/${id}/end`, {}),
+  deleteQso: (id: number) => req<void>('DELETE', `/qso/${id}`),
+  /** Downloads the export (it marks the QSOs exported unless mark is false). Resolves with the file and its count. */
+  exportQso: async (f: QsoQuery, format: 'adif' | 'csv', mark = true): Promise<{ blob: Blob; name: string; count: number }> => {
+    const res = await fetch(`/api/qso/export${qsoQuery({ ...f, ended: true }, { format, ...(mark ? {} : { mark: '0' }) })}`, { credentials: 'same-origin', headers: { 'X-nodespot': '1' } });
+    if (res.status === 401) onUnauthorized();
+    if (!res.ok) { let m = `${res.status} ${res.statusText}`; try { m = (await res.json()).error ?? m; } catch { /* not json */ } throw new ApiError(res.status, 'error', m); }
+    const name = /filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') ?? '')?.[1] ?? `nodespot-qso.${format === 'adif' ? 'adi' : 'csv'}`;
+    return { blob: await res.blob(), name, count: Number(res.headers.get('X-QSO-Count') ?? 0) };
+  },
   userList: () => req<UserListStatus>('GET', '/dv/userlist'),
   setUserList: (enabled: boolean) => req<UserListStatus>('PUT', '/dv/userlist', { enabled }),
   downloadUserList: () => req<UserListStatus>('POST', '/dv/userlist/download', {}),

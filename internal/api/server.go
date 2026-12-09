@@ -108,9 +108,10 @@ type Server struct {
 	// term is the browser terminal: tickets, limits, open sessions.
 	term termState
 
-	nw     *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
-	nwKick chan struct{} // asks refreshLoop for a fresh status
-	nc     *ncState      // "Now calling" (nowcalling.go)
+	nw       *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
+	nwKick   chan struct{} // asks refreshLoop for a fresh status
+	nc       *ncState      // "Now calling" (nowcalling.go)
+	qsoGrids qsoGridWaits  // QSOs awaiting a hamdb.org grid (handlers_qso.go)
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -292,6 +293,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/system", s.authed(s.handleSystem))
 	m.HandleFunc("GET /api/about", s.authed(s.handleAbout))
 	m.HandleFunc("GET /api/diagnostics", s.authed(s.handleDiagnostics))
+	s.qsoRoutes()
 	s.backupRoutes()
 	s.nowCallingRoutes()
 	s.systemRoutes()
