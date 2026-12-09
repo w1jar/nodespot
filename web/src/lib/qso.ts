@@ -27,6 +27,25 @@ export function elapsed(fromIso: string, nowMs: number): string {
 }
 /** The talkgroup or link of a QSO as one text ("TG 91", "YSF-TEST"). */
 export const where = (q: Pick<Qso, 'tg' | 'link'>) => (q.tg ? `TG ${q.tg}` : q.link ?? '');
+/** Network names as the ADIF COMMENT uses them (the same as networkNames in internal/qsolog/adif.go). */
+const NETWORK_NAMES: Record<string, string> = { allstar: 'AllStar', echolink: 'EchoLink', bm: 'BrandMeister', tgif: 'TGIF', dmr: 'DMR+', beacon: 'Beacon', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', dstar: 'D-STAR' };
+/** Modes whose where reads "TG x" in the comment (the same as tgModes in internal/qsolog/adif.go; it has P25 and NXDN, unlike TG_MODES above). */
+const COMMENT_TG_MODES = ['bm', 'tgif', 'dmr', 'beacon', 'p25', 'nxdn'];
+const oneLine = (s: string | undefined) => (s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
+/**
+ * The ADIF COMMENT of a QSO: the network and where ("BrandMeister TG 91", "AllStar 52879 (*FIRESIDE*)"), then " - " and the notes on one line.
+ * A mode with no network name (RF only, the parrot) gives just the notes.
+ * MUST MATCH Comment() in internal/qsolog/adif.go; both are tested with the same cases (qso.test.ts and qsolog_test.go).
+ */
+export function qsoComment(q: Pick<Qso, 'mode' | 'tg' | 'link' | 'notes'>): string {
+  const mode = baseMode(q.mode ?? '');
+  let w = oneLine(q.tg) || oneLine(q.link);
+  if (w && COMMENT_TG_MODES.includes(mode)) w = 'TG ' + w;
+  const name = NETWORK_NAMES[mode];
+  const net = name ? `${name} ${w}`.trim() : '';
+  const notes = oneLine(q.notes);
+  return !net ? notes : !notes ? net : `${net} - ${notes}`;
+}
 export const isOpen = (q: Pick<Qso, 'timeOff'>) => !q.timeOff;
 /** The QSO whose window is shown: the newest of the open ones (latest start, then the highest id); undefined when none. */
 export const newestOpen = <T extends Pick<Qso, 'id' | 'timeOn' | 'timeOff'>>(l: T[]): T | undefined =>

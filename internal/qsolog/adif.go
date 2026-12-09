@@ -46,7 +46,8 @@ var tgModes = map[string]bool{"bm": true, "tgif": true, "dmr": true, "beacon": t
 
 // Comment is the one-line text of ADIF COMMENT and the CSV comment column, built from how the QSO went: the network and where
 // ("BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)"), then " - " and the user's notes. A mode with no network name
-// (RF only, the parrot) gives just the notes.
+// (RF only, the parrot) gives just the notes. The web UI shows the same text as it is typed: qsoComment() in web/src/lib/qso.ts must match
+// this function (both are tested with the same cases).
 func Comment(q QSO) string {
 	mode := BaseMode(q.Mode)
 	where := oneLine(q.TG)

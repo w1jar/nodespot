@@ -5,7 +5,7 @@
   import { api } from '../lib/api';
   import { clock } from '../lib/store.svelte';
   import { modeTitle } from '../lib/modes';
-  import { COMMON_BANDS, bandFor, elapsed, fmtUtc, where } from '../lib/qso';
+  import { COMMON_BANDS, bandFor, elapsed, fmtUtc, qsoComment, where } from '../lib/qso';
   import { discardQso, endQso, loadQsoDefaults, logAnyway, openExisting, qsoState, refreshOpenQsos, saveOpen, watchOpenQsos } from '../lib/qso.svelte';
   import ClockWarn from './QsoClockWarn.svelte';
   import Confirm from './Confirm.svelte';
@@ -49,6 +49,8 @@
     return () => clearInterval(t);
   });
 
+  // The text the export writes as the ADIF COMMENT (what QRZ shows), live from the fields; the same builder as the server's (qsoComment).
+  const comment = $derived(qso ? qsoComment({ mode: qso.mode, tg: qso.tg, link: qso.link, notes }) : '');
   const freqMHz = () => { const f = Number(freq.trim().replace(',', '.')); return freq.trim() !== '' && Number.isFinite(f) && f > 0 ? f : 0; };
   const bands = $derived(!band || COMMON_BANDS.includes(band) ? COMMON_BANDS : [band, ...COMMON_BANDS]);
   // A typed frequency picks its band (the select can still be changed after).
@@ -76,7 +78,7 @@
   $effect(() => { if (!dupOpen && qsoState.dup) qsoState.dup = null; });
 </script>
 
-<Dialog bind:open locked title="Log QSO" wide testid="qso-window">
+<Dialog bind:open locked onlockedkey={() => { if (!busy) confirmOpen = true; }} title="Log QSO" wide testid="qso-window">
   {#if qso}
     <div class="space-y-3" data-testid="qso-item">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -97,7 +99,8 @@
             </select></div>
           <div><label class="label" for="wfreq">Freq (MHz)</label><input id="wfreq" class="input font-mono" inputmode="decimal" placeholder="optional" autocomplete="off" bind:value={freq} oninput={freqInput} onblur={flush} /></div>
           {#if bandError}<p id="wbanderr" class="col-span-2 -mt-1 text-xs text-danger sm:col-span-4" role="alert" data-testid="qso-band-error">{bandError}</p>{/if}
-          <div class="col-span-2 sm:col-span-4"><label class="label" for="wnotes">Notes</label><input id="wnotes" class="input" maxlength="200" bind:value={notes} oninput={later} onblur={flush} /></div>
+          <div class="col-span-2 sm:col-span-4"><label class="label" for="wnotes">Notes</label><input id="wnotes" class="input" maxlength="200" bind:value={notes} oninput={later} onblur={flush} />
+            <p class="mt-1 truncate text-xs text-muted" title={comment} data-testid="qso-comment">QRZ comment: {#if comment}<span class="font-mono">{comment}</span>{:else}(empty){/if}</p></div>
         </div>
         <button type="submit" class="sr-only" tabindex="-1">End</button>
       </form>
@@ -109,7 +112,7 @@
     <button class="btn btn-primary" disabled={busy} data-testid="qso-end" onclick={end}><Square size={14} />End</button>
   {/snippet}
 </Dialog>
-<Confirm bind:open={confirmOpen} title="Discard this QSO?" message="It is deleted without being logged." confirmLabel="Discard" onconfirm={discard} />
+<Confirm bind:open={confirmOpen} title="Discard this QSO?" message="It is deleted without being logged." confirmLabel="Discard" focusConfirm onconfirm={discard} />
 
 <Dialog bind:open={dupOpen} title="QSO logged already">
   <p class="text-sm">A QSO with this call and start time is in the log already. Open it, or log another one anyway?</p>

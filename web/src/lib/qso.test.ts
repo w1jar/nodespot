@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bandFor, blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
+import { bandFor, blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoComment, qsoFromCaller, toInput, where } from './qso.ts';
 import type { Caller } from './nowcalling.ts';
 
 const base: Caller = { kind: 'bm', slots: true, active: false };
@@ -97,4 +97,26 @@ test('no node frequency: the band of the last QSO is the prefill, the node frequ
   assert.equal(onlyBand.band, '20m'); assert.equal(onlyBand.freqMHz, undefined);
   const known = blankQso({ ...defs, lastBand: '2m', lastFreqMHz: 145.5 }, '', t);
   assert.equal(known.band, '70cm'); assert.equal(known.freqMHz, 438.8);
+});
+
+// The same cases as TestComment in internal/qsolog/qsolog_test.go: qsoComment() and Comment() must give the same text.
+test('qsoComment matches the Go Comment()', () => {
+  const cases: [string, Parameters<typeof qsoComment>[0], string][] = [
+    ['bm', { mode: 'bm', tg: '91' }, 'BrandMeister TG 91'],
+    ['tgif notes', { mode: 'tgif', tg: '31665', notes: 'nice\nsignal' }, 'TGIF TG 31665 - nice signal'],
+    ['dmr connection', { mode: 'dmr:k3x9a2', tg: '9' }, 'DMR+ TG 9'],
+    ['beacon', { mode: 'beacon', tg: '38306' }, 'Beacon TG 38306'],
+    ['ysf', { mode: 'ysf', link: 'YSF-TEST' }, 'YSF YSF-TEST'],
+    ['p25', { mode: 'p25', link: '10200', notes: 'nice signal' }, 'P25 TG 10200 - nice signal'],
+    ['nxdn', { mode: 'nxdn', tg: '65000' }, 'NXDN TG 65000'],
+    ['m17', { mode: 'm17', link: 'M17-XXX C' }, 'M17 M17-XXX C'],
+    ['dstar', { mode: 'dstar', link: 'REF001 C' }, 'D-STAR REF001 C'],
+    ['allstar', { mode: 'allstar', link: '52879 (*FIRESIDE*)' }, 'AllStar 52879 (*FIRESIDE*)'],
+    ['echolink', { mode: 'echolink', link: '123456' }, 'EchoLink 123456'],
+    ['no where', { mode: 'ysf', notes: 'hi' }, 'YSF - hi'],
+    ['network only', { mode: 'ysf' }, 'YSF'],
+    ['rf only keeps the notes', { mode: 'fm', link: 'x', notes: 'simplex' }, 'simplex'],
+    ['parrot', { mode: 'echotest' }, ''],
+  ];
+  for (const [name, q, want] of cases) assert.equal(qsoComment(q), want, name);
 });

@@ -192,6 +192,7 @@ func TestWriteCSV(t *testing.T) {
 	}
 }
 
+// The same cases are in web/src/lib/qso.test.ts (qsoComment): keep both in step.
 func TestComment(t *testing.T) {
 	for _, c := range []struct {
 		name string
