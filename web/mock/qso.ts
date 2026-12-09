@@ -66,7 +66,7 @@ function comment(x: Q): string {
   let where = x.tg || x.link || '';
   if (where && ['bm', 'tgif', 'dmr', 'beacon', 'p25', 'nxdn'].includes(m)) where = `TG ${where}`;
   const n = `${net} ${where}`.trim();
-  return notes ? `${n} · ${notes}` : n;
+  return notes ? `${n} - ${notes}` : n;
 }
 const adifTime = (s: string) => s.slice(0, 19).replace(/[-:T]/g, '');
 const field = (n: string, v?: string | number) => (v === undefined || v === '' ? '' : `<${n}:${String(v).length}>${v} `);

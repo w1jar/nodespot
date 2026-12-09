@@ -164,7 +164,7 @@ func TestADIFFieldLengths(t *testing.T) {
 	}
 	// A single-line field never holds a line break; NOTES keeps them as CR LF.
 	r = Record(QSO{Call: "N0DEMO", TimeOn: t0, Mode: "bm", Name: "a\nb", Notes: "x\ny"})
-	if !strings.Contains(r, "<NAME:3>a b") || !strings.Contains(r, "<COMMENT:19>BrandMeister · x y") || !strings.Contains(r, "<NOTES:4>x\r\ny") {
+	if !strings.Contains(r, "<NAME:3>a b") || !strings.Contains(r, "<COMMENT:18>BrandMeister - x y") || !strings.Contains(r, "<NOTES:4>x\r\ny") {
 		t.Fatal(r)
 	}
 	if !strings.HasSuffix(r, " <eor>") {
@@ -184,7 +184,7 @@ func TestWriteCSV(t *testing.T) {
 	if !strings.HasPrefix(lines[1], "2026-12-09,14:03:21,2026-12-09,14:04:56,K1ABC,DIGITALVOICE,DMR,bm,70cm,438.8,91,,3100001,59,57,Pat,") {
 		t.Error(lines[1])
 	}
-	if !strings.HasSuffix(lines[0], ",my_gridsquare,gridsquare,comment") || !strings.Contains(b.String(), ",JO31lm,AA00aa,BrandMeister TG 91 · Nice chat") {
+	if !strings.HasSuffix(lines[0], ",my_gridsquare,gridsquare,comment") || !strings.Contains(b.String(), ",JO31lm,AA00aa,BrandMeister TG 91 - Nice chat") {
 		t.Error("gridsquare column missing")
 	}
 	if !strings.Contains(b.String(), "'=1+1") {
@@ -199,17 +199,17 @@ func TestComment(t *testing.T) {
 		want string
 	}{
 		{"bm", QSO{Mode: "bm", TG: "91"}, "BrandMeister TG 91"},
-		{"tgif notes", QSO{Mode: "tgif", TG: "31665", Notes: "nice\nsignal"}, "TGIF TG 31665 · nice signal"},
+		{"tgif notes", QSO{Mode: "tgif", TG: "31665", Notes: "nice\nsignal"}, "TGIF TG 31665 - nice signal"},
 		{"dmr connection", QSO{Mode: "dmr:k3x9a2", TG: "9"}, "DMR+ TG 9"},
 		{"beacon", QSO{Mode: "beacon", TG: "38306"}, "Beacon TG 38306"},
 		{"ysf", QSO{Mode: "ysf", Link: "YSF-TEST"}, "YSF YSF-TEST"},
-		{"p25", QSO{Mode: "p25", Link: "10200", Notes: "nice signal"}, "P25 TG 10200 · nice signal"},
+		{"p25", QSO{Mode: "p25", Link: "10200", Notes: "nice signal"}, "P25 TG 10200 - nice signal"},
 		{"nxdn", QSO{Mode: "nxdn", TG: "65000"}, "NXDN TG 65000"},
 		{"m17", QSO{Mode: "m17", Link: "M17-XXX C"}, "M17 M17-XXX C"},
 		{"dstar", QSO{Mode: "dstar", Link: "REF001 C"}, "D-STAR REF001 C"},
 		{"allstar", QSO{Mode: "allstar", Link: "52879 (*FIRESIDE*)"}, "AllStar 52879 (*FIRESIDE*)"},
 		{"echolink", QSO{Mode: "echolink", Link: "123456"}, "EchoLink 123456"},
-		{"no where", QSO{Mode: "ysf", Notes: "hi"}, "YSF · hi"},
+		{"no where", QSO{Mode: "ysf", Notes: "hi"}, "YSF - hi"},
 		{"network only", QSO{Mode: "ysf"}, "YSF"},
 		{"rf only keeps the notes", QSO{Mode: "fm", Link: "x", Notes: "simplex"}, "simplex"},
 		{"parrot", QSO{Mode: "echotest"}, ""},

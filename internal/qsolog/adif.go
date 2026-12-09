@@ -45,7 +45,7 @@ var networkNames = map[string]string{"allstar": "AllStar", "echolink": "EchoLink
 var tgModes = map[string]bool{"bm": true, "tgif": true, "dmr": true, "beacon": true, "p25": true, "nxdn": true}
 
 // Comment is the one-line text of ADIF COMMENT and the CSV comment column, built from how the QSO went: the network and where
-// ("BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)"), then " · " and the user's notes. A mode with no network name
+// ("BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)"), then " - " and the user's notes. A mode with no network name
 // (RF only, the parrot) gives just the notes.
 func Comment(q QSO) string {
 	mode := BaseMode(q.Mode)
@@ -67,7 +67,7 @@ func Comment(q QSO) string {
 	case notes == "":
 		return net
 	}
-	return net + " · " + notes
+	return net + " - " + notes
 }
 
 type band struct {

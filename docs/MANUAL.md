@@ -789,7 +789,7 @@ The ADIF file sets the mode like this:
 | P25, NXDN | DIGITALVOICE | none; the network is in the comment |
 | AllStar, EchoLink | FM | none |
 
-Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 · nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
+Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 - nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
 
 You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Import). There is no upload to LoTW.
 
