@@ -36,7 +36,7 @@ The radio side of a slot always carries DMR.
 
 ### 2.4 Two software vocoder copies, silently
 
-In split mode the node runs a second copy of the software vocoder on 127.0.0.1, next to the package's own on 2470. There is one copy per slot, so each slot gets its own CPU core. Each slot's mode, its leveler decode, its announcements and Play sample use that slot's copy. Duplex mode uses one copy, as today. Section 4.2 explains why this is headroom and not strictly needed.
+In split mode the node runs a second copy of the software vocoder on 127.0.0.1, next to the package's own on 2470. There is one copy per slot, so each slot gets its own CPU core. Each slot's mode, its leveler decode, its announcements and Play sample use that slot's copy. Duplex mode used one copy when this was planned; a duplex hat now also runs the second copy all the time, so the two timeslots never share a decoder. Section 4.2 explains why this is headroom and not strictly needed.
 
 Implementation:
 

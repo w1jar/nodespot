@@ -8,6 +8,9 @@ Release notes are taken from the section of the tag being released
 ### Added
 - **Hear in browser:** a control in the talker row of each Dashboard tile plays the node's audio in the browser (what goes to the radio, what the radio receives, and on a DMR, YSF or NXDN hat the network's calls, decoded with the vocoder; all levelled by a listen-only AGC). Without the vocoder the control shows a warning with the install action. One tile at a time. Not playing it shows a crossed-out speaker; while playing the speaker waves pulse and a thin meter under it shows the real level; the idle "Last heard" row gets a neutral card like the live one. It never starts by itself and works over plain HTTP. API: `POST /api/audio/ticket` and the WebSocket `GET /api/audio/listen` (docs/API.md); the node serves the audio on a new socket, `/run/nodespot-node/audio.sock`. The demo (`--demo`) and the mock UI (`npm run dev:mock`) make a voice-like sound.
 
+### Changed
+- A duplex hat now always runs the second software vocoder copy, one per timeslot, so a call on one timeslot no longer garbles the other's decoded audio (Listen and the leveler).
+
 ## [1.4.9] - 2026-12-09
 
 ### Added

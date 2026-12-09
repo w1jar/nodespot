@@ -90,7 +90,7 @@ type Options struct {
 	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE
 	// Vocoder2File is the runtime file the root helper writes the second
-	// vocoder copy's address to in Split (default DefaultVocoder2File).
+	// vocoder copy's address to in Split or on a duplex hat (default DefaultVocoder2File).
 	Vocoder2File string
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
@@ -185,7 +185,7 @@ type Engine struct {
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
 	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
-	voc2        voc2State      // the second copy's client in Split (vocoder2.go), under ambeMu
+	voc2        voc2State      // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)

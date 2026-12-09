@@ -9,7 +9,7 @@ import (
 )
 
 // DefaultVocoder2File is where the root helper writes the address of the
-// second vocoder copy it started for Split ("127.0.0.1:<port>"). The node
+// second vocoder copy it started for Split or a duplex hat ("127.0.0.1:<port>"). The node
 // only reads it.
 const DefaultVocoder2File = "/run/nodespot/vocoder2"
 
@@ -22,11 +22,16 @@ type voc2State struct {
 	own     *vocoder.MD380
 	addr    string    // the address own talks to, "" while the file is missing
 	checked time.Time // the last read of the file
-	warned  bool      // the fallback was logged in this Split session
+	warned  bool      // the fallback was logged in this session (a Split or duplex one)
 }
 
-// vocoderFor is the vocoder client for calls on slot: in Split, TS1 uses
-// the second copy when it runs; every other call uses the shared client.
+// useVoc2 reports whether TS1 should decode on the second copy: in Split or
+// on a duplex hat, where each timeslot needs its own stateful decoder.
+func (e *Engine) useVoc2() bool { return e.duplexHat() || e.splitOn() }
+
+// vocoderFor is the vocoder client for calls on slot: in Split or on a
+// duplex hat, TS1 uses the second copy when it runs; every other call uses
+// the shared client.
 func (e *Engine) vocoderFor(slot int) vocoder.AMBE {
 	v, _ := e.vocoderAt(slot)
 	return v
@@ -36,7 +41,7 @@ func (e *Engine) vocoderFor(slot int) vocoder.AMBE {
 // shared one, else the second copy's address. The hat leveler keeps one
 // backoff per key.
 func (e *Engine) vocoderAt(slot int) (vocoder.AMBE, string) {
-	if e.o.AMBE != nil || slot != 1 || !e.splitOn() {
+	if e.o.AMBE != nil || slot != 1 || !e.useVoc2() {
 		return e.ambeVocoder(), ""
 	}
 	e.mu.Lock()
@@ -92,8 +97,9 @@ func (e *Engine) vocoderKey(slot int) string {
 	return e.voc2.addr
 }
 
-// resetVocoder2 closes the second client and starts a new Split session
-// (the fallback is logged again). Called when Split turns on or off.
+// resetVocoder2 closes the second client and starts a new session (the
+// fallback is logged again). Called when Split turns on or off; on a duplex
+// hat the copy is wanted either way and is simply picked up again.
 func (e *Engine) resetVocoder2() {
 	e.ambeMu.Lock()
 	own := e.voc2.own

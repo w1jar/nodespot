@@ -5,10 +5,11 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/helper"
+	"github.com/w1jar/nodespot/internal/native/node"
 )
 
 // Vocoder2Host is the part of the helper that runs the second vocoder copy
-// Split mode uses (helper/vocoder2.go). A SystemHost without it does nothing.
+// Split mode and a duplex hat use (helper/vocoder2.go). A SystemHost without it does nothing.
 // Nothing here reaches the user: results go to the journal only.
 type Vocoder2Host interface {
 	Vocoder2Start(ctx context.Context) (helper.Vocoder2Result, error)
@@ -19,17 +20,22 @@ type Vocoder2Host interface {
 // copy to answer).
 const vocoder2Timeout = 30 * time.Second
 
-// trackSplit follows the Split state of every status the server takes in (a
-// station save, a config reload or backup restore, the first answer of the
-// node) and syncs the second copy when it changes. The first status only
-// starts the copy when Split is on.
-func (s *Server) trackSplit(split bool) {
+// wantVocoder2 reports whether the second copy should run for st: in Split,
+// or on a duplex hat (two timeslots, each decoded by its own copy).
+func wantVocoder2(st node.Status) bool { return st.Split || st.Radio.Duplex }
+
+// trackVocoder2 follows whether the second copy is wanted (wantVocoder2) in
+// every status the server takes in (a station save, a config reload or
+// backup restore, the first answer of the node) and syncs it when that
+// changes. The first status only starts the copy when it is wanted.
+func (s *Server) trackVocoder2(st node.Status) {
+	on := wantVocoder2(st)
 	s.voc2.Lock()
-	first, changed := !s.voc2.seen, s.voc2.split != split
-	s.voc2.seen, s.voc2.split = true, split
+	first, changed := !s.voc2.seen, s.voc2.on != on
+	s.voc2.seen, s.voc2.on = true, on
 	s.voc2.Unlock()
-	if (first && split) || (!first && changed) {
-		s.syncVocoder2(split)
+	if (first && on) || (!first && changed) {
+		s.syncVocoder2(on)
 	}
 }
 

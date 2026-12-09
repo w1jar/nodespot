@@ -44,6 +44,12 @@ func (e *Engine) splitOn() bool {
 	return e.splitFor(e.cfg)
 }
 
+// duplexHat reports whether the RF endpoint is a DMR hat with both
+// timeslots, Split or not. It takes no lock.
+func (e *Engine) duplexHat() bool {
+	return e.o.RF != nil && len(e.o.RF.Slots()) == 2 && e.dmrHat()
+}
+
 // hostRef is where the host of slot is kept: active1 for TS1, active for
 // TS2 and for 0 (Duplex). Called with mu.
 func (e *Engine) hostRef(slot int) **instance {

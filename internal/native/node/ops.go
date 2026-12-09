@@ -69,6 +69,9 @@ type RadioStatus struct {
 	// HatMode is the mode the MMDVM modem runs ("dmr", "ysf", "nxdn" or
 	// "p25"); empty with any other preset.
 	HatMode string `json:"hatMode,omitempty"`
+	// Duplex is true on a DMR hat with two timeslots. The server then runs the
+	// second software vocoder copy all the time (TS1 decodes on it).
+	Duplex bool `json:"duplex,omitempty"`
 	// VocoderMissing is set on a DMR, YSF or NXDN hat while the software
 	// vocoder is missing or not answering: digital voice cannot be decoded,
 	// so the browser cannot play it (Listen).
@@ -227,7 +230,7 @@ func (e *Engine) Status() Status {
 	e.mu.Lock()
 	hatCW := kind != "" && e.cfg.Station.Radio.MMDVM.Resolved().CWID
 	needsTuning := hasCapture && !e.cfg.Station.Tuned(HardwareID(e.info))
-	hat := ""
+	hat, duplex := "", e.duplexHat()
 	if e.o.Modem != nil {
 		hat = e.o.ModemConfig.HatMode
 	}
@@ -238,7 +241,7 @@ func (e *Engine) Status() Status {
 			Present: !e.o.RadioAbsent, PTT: e.sx.ptt, COS: e.sx.cos, Kind: kind, Modem: modemState,
 			Level: e.inputLevelLocked(), LastRx: e.sx.lastRx,
 			Preset: string(e.info.Interface.Preset), Chip: e.info.Chip, USBID: e.info.USBID,
-			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat,
+			Product: e.info.Product, Detected: e.info.Detected, SA818: e.info.Interface.SA818, HatMode: hat, Duplex: duplex,
 			RxActive: e.sx.rfOn, NetDropped: e.sx.netDropped, RxLocked: e.sx.rfLocked, TxLocked: e.sx.txLocked, PTTStuck: e.sx.pttStuck,
 			TestTone:    e.sx.tone != nil,
 			NeedsTuning: needsTuning, HatTrend: e.hatTrendLocked(), TuneRunning: e.tuneOn(),
