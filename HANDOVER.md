@@ -48,6 +48,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 ## Decisions (owner)
 
 - QSO log: no LoTW ("we are not logging to lotw period"); all stored and exported times UTC. Band is required to end a QSO because QRZ.com silently drops ADIF records without BAND. COMMENT = "<Network> <TG x|link> - <notes>" (QRZ shows it). Never prefill the station's own call or IDs (Beacon echoes them). Declined: minimize, a draggable QSO window, a grid field in Settings → Station.
+- hamdb.org: lookup on by default (off only if stored "false"; hamdb.org caches each call 24 h on Cloudflare). QSO lookups respect the switch ("respect the switch"), skip the daily cap and never look up the station's own call. radioid.net has names but no grids; hamdb.org covers only some countries.
 - Split timeslots: "Reply follows the call" was dropped ("drop it"). "TS1 reply went to TS2" is not a node bug: the radio's Reply uses the channel's programmed timeslot.
 
 ## Layout cheat sheet
