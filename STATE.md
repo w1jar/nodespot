@@ -28,3 +28,9 @@ Updated 2026-12-09.
 - Docs still to do before it ships: radio picker screenshot and a K4H818 card screenshot, manual PDF, docs/NATIVE_NODE.md, docs/BACKUP.md.
 - The protocol is not SA818-compatible: reset (DTR or GPIO19) → `K4H818READY` → send `AT+K4H818CONNECT` within ~500 ms → `COMMOK`; RX is dead while in setup mode. `AT+nn,value` is confirmed by echo; `AT+93` reads all settings, `AT+98` the firmware version. 9600 8N1. The only reference is K4H818-prog.py in Kits4Hams/K4H818_utilities (commit 0dbf8df).
 - docs/K4H818.md section 8: 24 "Questions for Kits4Hams" (given to the owner 2026-12-09), each with the assumption made and the code it touches. Waiting for the developer's answers and the board.
+
+## Planned: browser Listen/PTT and nodespot.link (design only)
+
+- Design doc docs/SECURE_ACCESS.md, commit 8fa9a0c on branch claude/gifted-bohr-qal8b4 (not merged). Order: Listen over HTTP → HTTPS in the server (self-signed or own cert) → nodespot.link → PTT.
+- Owner decisions: no root-certificate install for users; owner owns nodespot.link. Cloudflare free for the zone, Worker + D1 for the service; node names in the delegated subzone n.nodespot.link, served by our own stateless DNS (IP in the name, e.g. 192-168-1-50.a1b2c3.n.nodespot.link, private ranges only, IPv4 only). ns1 on Oracle Always Free, ns2 on Google Cloud e2-micro (owner has both accounts).
+- To do early: apply for the Public Suffix List (Let's Encrypt allows 50 new certs a week per registered domain).
