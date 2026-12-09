@@ -38,6 +38,11 @@ Updated 2026-12-09.
 - The QSO log page shows local times by default with a Local/UTC switch (localStorage `nodespot-qso-tz`); the date filter and the Add/Edit times follow it. Storage, API and export stay UTC.
 - Docs out of date: screenshots qso-log.png, qso-window.png, qso-export.png, no Add dialog shot, manual PDF.
 
+## In progress for 1.4.8: stale "Reboot needed"
+
+- Branch try/reboot-needed, commit 1be0a10. The reboot flag was persisted with the last OS check and the header read only that copy, so it survived a reboot until the Updates page refreshed it. OSManager now reads the live marker at start and every minute (`refreshReboot`), persists changes and notifies via OnChange (SSE "updates"). Waiting for the owner to test.
+- CHANGELOG: this branch and try/qso-lookup-localtime both add `## [1.4.8]`; merge the two sections when the second one merges.
+
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
 - Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`; move it to whichever release it ships in. The owner will get a board for testing; the driver is untested on hardware.
