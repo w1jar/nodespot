@@ -8,7 +8,7 @@ Updated 2026-12-09.
 
 ## How the owner installs test builds
 
-- Push the branch. CI (ci.yml) builds a zip artifact with all the debs. The owner downloads it from the CI run and installs the arm64 deb on the Pi with apt, by hand.
+- Push the branch. CI (ci.yml) builds a zip artifact with all the debs. The owner downloads it from the CI run and installs the arm64 deb on the Pi with apt, by hand. Push finished work without waiting to be told, unless the owner says to hold the push.
 - Do NOT run "Publish dev build" (dev-build.yml) unless the owner asks. Claude's job ends at the push: give the commit hash and the CI run link.
 - Never re-run failed CI jobs: the run page then hides the build artifact. Fix and push instead.
 
