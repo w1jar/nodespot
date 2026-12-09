@@ -6,7 +6,7 @@ Before starting any task the user gives, ask: "Is that it, or do you have more f
 
 ## Session start
 
-At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Before the session ends, update STATE.md there when the owner asks.
+At the start of a session, read HANDOVER.md and STATE.md from `origin/claude/state` (`git fetch origin claude/state`, then `git show FETCH_HEAD:HANDOVER.md` and `git show FETCH_HEAD:STATE.md`). Keep STATE.md there up to date without being asked: whenever something relevant happens (a merge, a push of notable work, a release decision, a new open question), update it and push to `claude/state`.
 
 ## Release numbers
 
