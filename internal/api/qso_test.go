@@ -1,8 +1,17 @@
 package api_test
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/hamdb"
 )
 
 type qsoOut struct {
@@ -80,4 +89,96 @@ func TestQSOFlow(t *testing.T) {
 		t.Fatal(c)
 	}
 	expectErr(t, e, "admin", "GET", "/api/qso/"+itoa(a.ID), nil, 404, "not_found")
+}
+
+type hamdbSet map[string]string
+
+func (s hamdbSet) GetSetting(k string) (string, error) { return s[k], nil }
+func (s hamdbSet) SetSetting(k, v string) error        { s[k] = v; return nil }
+
+// hamdbWithCache is a hamdb.org lookup that is on and holds the given answers (call to grid) in its cache.
+func hamdbWithCache(t *testing.T, grids map[string]string) *hamdb.Manager {
+	t.Helper()
+	dir := t.TempDir()
+	var es []string
+	for c, g := range grids {
+		es = append(es, fmt.Sprintf(`%q:{"f":true,"fn":"Pat","n":"Pat Example","g":%q,"at":%d}`, c, g, time.Now().Unix()))
+	}
+	if err := os.WriteFile(filepath.Join(dir, hamdb.FileName), []byte(`{"entries":{`+strings.Join(es, ",")+`}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return hamdb.New(hamdb.Options{Dir: dir, Settings: hamdbSet{hamdb.SettingKey: "true"}})
+}
+
+func TestQSOGridFromHamDB(t *testing.T) {
+	t.Parallel()
+	// N0CALL is the station; its own grid comes from HamDB, not from the last QSO.
+	e := newEnv(t, opts{hamdb: hamdbWithCache(t, map[string]string{"N0CALL": "AA00AA", "K1ABC": "BB11bb"})})
+	e.do("admin", "POST", "/api/qso", map[string]any{"call": "N2CALL", "timeOn": "2026-12-09T13:00:00Z", "mode": "bm", "myGrid": "CC22cc"}, nil)
+	var def struct {
+		GridSquare string `json:"gridSquare"`
+	}
+	if c := e.do("admin", "GET", "/api/qso/defaults", nil, &def); c != 200 || def.GridSquare != "AA00aa" {
+		t.Fatalf("defaults: %d %+v", c, def)
+	}
+	// A new QSO gets the grid of its call from the cache; a typed grid is kept.
+	var a struct {
+		ID   int64  `json:"id"`
+		Grid string `json:"grid"`
+	}
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "k1abc", "timeOn": "2026-12-09T14:00:00Z", "mode": "bm"}, &a); c != 201 || a.Grid != "BB11bb" {
+		t.Fatalf("create: %d %+v", c, a)
+	}
+	var b struct{ Grid string }
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "K1ABC", "timeOn": "2026-12-09T15:00:00Z", "mode": "bm", "grid": "dd33"}, &b); c != 201 || b.Grid != "DD33" {
+		t.Fatalf("typed: %d %+v", c, b)
+	}
+	// A QSO started without a call gets it when the call is set.
+	var o struct {
+		ID   int64  `json:"id"`
+		Grid string `json:"grid"`
+	}
+	e.do("admin", "POST", "/api/qso", map[string]any{"timeOn": "2026-12-09T16:00:00Z", "mode": "bm"}, &o)
+	if c := e.do("admin", "PUT", "/api/qso/"+itoa(o.ID), map[string]any{"timeOn": "2026-12-09T16:00:00Z", "mode": "bm", "call": "K1ABC"}, &o); c != 200 || o.Grid != "BB11bb" {
+		t.Fatalf("put: %d %+v", c, o)
+	}
+	expectErr(t, e, "admin", "POST", "/api/qso", map[string]any{"call": "N3CALL", "timeOn": "2026-12-09T17:00:00Z", "mode": "bm", "grid": "ZZ99"}, 400, "bad_request")
+
+	// Without HamDB the last QSO's grid is the default.
+	e2 := newEnv(t, opts{})
+	e2.do("admin", "POST", "/api/qso", map[string]any{"call": "N2CALL", "timeOn": "2026-12-09T13:00:00Z", "mode": "bm", "myGrid": "CC22cc"}, nil)
+	if e2.do("admin", "GET", "/api/qso/defaults", nil, &def); def.GridSquare != "CC22cc" {
+		t.Fatalf("fallback: %+v", def)
+	}
+}
+
+// A call that HamDB does not know yet is looked up in the background; the grid is stored when the answer arrives.
+func TestQSOGridArrivesLater(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"hamdb":{"callsign":{"fname":"PAT","name":"EXAMPLE","addr2":"TOWN","state":"XX","country":"United States","grid":"aa00aa"},"messages":{"status":"OK"}}}`)
+	}))
+	defer srv.Close()
+	hd := hamdb.New(hamdb.Options{Dir: t.TempDir(), BaseURL: srv.URL, Settings: hamdbSet{hamdb.SettingKey: "true"}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	e := newEnv(t, opts{hamdb: hd})
+	var a struct {
+		ID   int64  `json:"id"`
+		Grid string `json:"grid"`
+	}
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "N4NEW", "timeOn": "2026-12-09T14:00:00Z", "mode": "bm"}, &a); c != 201 || a.Grid != "" {
+		t.Fatalf("create: %d %+v", c, a)
+	}
+	go hd.Run(ctx)
+	for i := 0; i < 100; i++ {
+		e.do("admin", "GET", "/api/qso/"+itoa(a.ID), nil, &a)
+		if a.Grid != "" {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if a.Grid != "AA00aa" {
+		t.Fatalf("grid never arrived: %+v", a)
+	}
 }

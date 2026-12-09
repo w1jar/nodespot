@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -131,5 +132,42 @@ func TestQSODelete(t *testing.T) {
 	}
 	if err := s.DeleteQSO(a.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatal(err)
+	}
+}
+
+// A v12 database has no grid column; migration 13 adds it, empty for the QSOs that exist.
+func TestMigrateQSOGrid(t *testing.T) {
+	s := openAt(t, filepath.Join(t.TempDir(), "v12.db"), 12)
+	defer s.Close()
+	if _, err := s.db.Exec(`INSERT INTO qsos(call,time_on,mode,my_grid,created_at,updated_at) VALUES ('K1ABC',1,'bm','AA00aa',1,1)`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.migrate(); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetQSO(1)
+	if err != nil || got.Call != "K1ABC" || got.MyGrid != "AA00aa" || got.Grid != "" {
+		t.Fatalf("%v %+v", err, got)
+	}
+	got.Grid = "BB11bb"
+	if got, err = s.UpdateQSO(got, false); err != nil || got.Grid != "BB11bb" {
+		t.Fatalf("%v %+v", err, got)
+	}
+}
+
+func TestSetQSOGridIfEmpty(t *testing.T) {
+	s := open(t)
+	a, _ := s.AddQSO(mkQSO("K1ABC", 0, true), false)
+	if ok, err := s.SetQSOGridIfEmpty(a.ID, "N9XYZ", "AA00aa"); err != nil || ok { // the call changed meanwhile
+		t.Fatalf("other call: %v %v", ok, err)
+	}
+	if ok, err := s.SetQSOGridIfEmpty(a.ID, "K1ABC", "AA00aa"); err != nil || !ok {
+		t.Fatalf("%v %v", ok, err)
+	}
+	if ok, _ := s.SetQSOGridIfEmpty(a.ID, "K1ABC", "BB11bb"); ok { // never over a grid
+		t.Fatal("overwrote a grid")
+	}
+	if got, _ := s.GetQSO(a.ID); got.Grid != "AA00aa" {
+		t.Fatalf("%+v", got)
 	}
 }

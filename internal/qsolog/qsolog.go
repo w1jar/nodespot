@@ -38,10 +38,12 @@ type QSO struct {
 	// FreqMHz is the station's own frequency; 0 when not known.
 	FreqMHz float64 `json:"freqMHz,omitempty"`
 	// Band is the ADIF band ("70cm"); filled from FreqMHz when empty.
-	Band            string `json:"band,omitempty"`
-	RSTSent         string `json:"rstSent,omitempty"`
-	RSTRcvd         string `json:"rstRcvd,omitempty"`
-	Name            string `json:"name,omitempty"`
+	Band    string `json:"band,omitempty"`
+	RSTSent string `json:"rstSent,omitempty"`
+	RSTRcvd string `json:"rstRcvd,omitempty"`
+	Name    string `json:"name,omitempty"`
+	// Grid is the other station's Maidenhead locator (filled from HamDB when the lookup is on).
+	Grid            string `json:"grid,omitempty"`
 	Notes           string `json:"notes,omitempty"`
 	StationCallsign string `json:"stationCallsign,omitempty"`
 	// MyGrid is the station's own Maidenhead locator.
@@ -169,6 +171,11 @@ func (q *QSO) Normalize() error {
 		return invalid("myGrid is not a Maidenhead locator (like JO31 or JO31lm)")
 	}
 	q.MyGrid = g
+	if g, ok := NormalizeGrid(q.Grid); !ok {
+		return invalid("grid is not a Maidenhead locator (like JO31 or JO31lm)")
+	} else {
+		q.Grid = g
+	}
 	if math.IsNaN(q.FreqMHz) || q.FreqMHz < 0 || q.FreqMHz > 100000 {
 		return invalid("freqMHz is out of range")
 	}

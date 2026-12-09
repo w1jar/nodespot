@@ -107,10 +107,10 @@ func seedDemoQSOs(st *store.Store, now time.Time) {
 	}
 	now = now.UTC().Truncate(time.Second)
 	for i, q := range []qsolog.QSO{
-		{Call: "K1ABC", Mode: mode.BM, TG: "91", DMRID: "3100001", Name: "Pat", RSTSent: "59", RSTRcvd: "57", FreqMHz: 438.8},
-		{Call: "N0DEMO", Mode: mode.YSF, Link: "YSF-TEST", Name: "Sam", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
+		{Call: "K1ABC", Mode: mode.BM, TG: "91", DMRID: "3100001", Name: "Pat", Grid: "AA00aa", RSTSent: "59", RSTRcvd: "57", FreqMHz: 438.8},
+		{Call: "N0DEMO", Mode: mode.YSF, Link: "YSF-TEST", Name: "Sam", Grid: "BB11bb", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
 		{Call: "N1CALL", Mode: mode.AllStar, Link: "1999", Notes: "Tuesday net", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
-		{Call: "N2CALL", Mode: mode.EchoLink, Link: "2001", Name: "Alex", RSTSent: "59", RSTRcvd: "58", FreqMHz: 438.8},
+		{Call: "N2CALL", Mode: mode.EchoLink, Link: "2001", Name: "Alex", Grid: "CC22cc", RSTSent: "59", RSTRcvd: "58", FreqMHz: 438.8},
 		{Call: "N3CALL", Mode: mode.BM, TG: "3100", DMRID: "3100002", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
 	} {
 		q.TimeOn = now.Add(-time.Duration(5+i*7) * time.Hour)

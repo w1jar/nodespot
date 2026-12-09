@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/auth"
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/qsolog"
 	"github.com/w1jar/nodespot/internal/store"
 )
@@ -22,6 +24,107 @@ func (s *Server) qsoRoutes() {
 	m.HandleFunc("PUT /api/qso/{id}", s.authed(s.handleQSOUpdate))
 	m.HandleFunc("DELETE /api/qso/{id}", s.authed(s.handleQSODelete))
 	m.HandleFunc("POST /api/qso/{id}/end", s.authed(s.handleQSOEnd))
+}
+
+// qsoGridWaits are the QSOs whose grid waits for a hamdb.org answer (id to call and since when); capped, and dropped
+// after an hour, since a lookup the queue dropped never answers.
+type qsoGridWaits struct {
+	mu sync.Mutex
+	m  map[int64]qsoGridWait
+}
+
+type qsoGridWait struct {
+	call string
+	at   time.Time
+}
+
+const (
+	qsoGridWaitMax = 100
+	qsoGridWaitTTL = time.Hour
+)
+
+// hamdbGrid returns the grid square of call from the cache of hamdb.org: the grid ("" when there is none), whether an
+// answer is cached, and whether one is awaited now (the lookup is queued, for hamdbChanged to find). It never waits.
+func (s *Server) hamdbGrid(call string) (grid string, cached, awaited bool) {
+	call = baseCall(call)
+	if s.d.HamDB == nil || !s.d.HamDB.Enabled() || !hamdb.ValidCall(call) {
+		return "", false, false
+	}
+	if in, ok, cached := s.d.HamDB.Peek(call); cached {
+		if ok {
+			grid, _ = qsolog.NormalizeGrid(in.Grid)
+		}
+		return grid, true, false
+	}
+	s.d.HamDB.Lookup(call)
+	return "", false, true
+}
+
+// qsoFillGrid fills q.Grid from the cache of hamdb.org when it is empty and reports whether the answer is still awaited.
+func (s *Server) qsoFillGrid(q *qsolog.QSO) bool {
+	if q.Grid != "" || q.Call == "" {
+		return false
+	}
+	g, _, awaited := s.hamdbGrid(q.Call)
+	q.Grid = g
+	return awaited
+}
+
+// qsoAwaitGrid remembers that the grid of a saved QSO is awaited.
+func (s *Server) qsoAwaitGrid(q qsolog.QSO) {
+	w := &s.qsoGrids
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	now := time.Now()
+	for id, x := range w.m {
+		if now.Sub(x.at) > qsoGridWaitTTL {
+			delete(w.m, id)
+		}
+	}
+	if w.m == nil {
+		w.m = map[int64]qsoGridWait{}
+	}
+	if len(w.m) < qsoGridWaitMax {
+		w.m[q.ID] = qsoGridWait{q.Call, now}
+	}
+}
+
+// qsoGridsArrived is called when hamdb.org answered: it stores the grids of the awaited QSOs that are still the
+// same call with no grid.
+func (s *Server) qsoGridsArrived() {
+	type fill struct {
+		id         int64
+		call, grid string
+	}
+	var fills []fill
+	w := &s.qsoGrids
+	w.mu.Lock()
+	for id, x := range w.m {
+		if g, cached, _ := s.hamdbPeekGrid(x.call); cached {
+			delete(w.m, id)
+			if g != "" {
+				fills = append(fills, fill{id, x.call, g})
+			}
+		}
+	}
+	w.mu.Unlock()
+	for _, f := range fills {
+		if _, err := s.d.Store.SetQSOGridIfEmpty(f.id, f.call, f.grid); err != nil {
+			s.d.Logger.Printf("qso grid: %v", err)
+		}
+	}
+}
+
+// hamdbPeekGrid is hamdbGrid without queueing a lookup.
+func (s *Server) hamdbPeekGrid(call string) (grid string, cached, ok bool) {
+	if s.d.HamDB == nil {
+		return "", false, false
+	}
+	in, ok, cached := s.d.HamDB.Peek(baseCall(call))
+	if ok {
+		grid, _ = qsolog.NormalizeGrid(in.Grid)
+	}
+	return grid, cached, ok
 }
 
 // qsoFilter reads the list and export filters of a query string.
@@ -64,7 +167,10 @@ func (s *Server) handleQSOList(w http.ResponseWriter, r *http.Request, _ store.U
 // qsoInput is the body of POST and PUT /api/qso: the QSO and, to save a duplicate on purpose, force.
 type qsoInput struct {
 	qsolog.QSO
-	Force bool `json:"force"`
+	// Grid shadows QSO.Grid to tell an absent grid (a PUT keeps the stored one, which may have arrived from hamdb.org
+	// since the client loaded the QSO) from an empty one (cleared on purpose).
+	Grid  *string `json:"grid"`
+	Force bool    `json:"force"`
 }
 
 // qsoSaveErr answers the errors of saving a QSO.
@@ -106,6 +212,9 @@ func (s *Server) handleQSOCreate(w http.ResponseWriter, r *http.Request, u store
 		return
 	}
 	q := in.QSO
+	if in.Grid != nil {
+		q.Grid = *in.Grid
+	}
 	if q.StationCallsign == "" {
 		q.StationCallsign = s.stationCallsign(r)
 	}
@@ -113,10 +222,14 @@ func (s *Server) handleQSOCreate(w http.ResponseWriter, r *http.Request, u store
 		s.qsoSaveErr(w, err)
 		return
 	}
+	awaited := s.qsoFillGrid(&q)
 	got, err := s.d.Store.AddQSO(q, in.Force)
 	if err != nil {
 		s.qsoSaveErr(w, err)
 		return
+	}
+	if awaited {
+		s.qsoAwaitGrid(got)
 	}
 	s.audit(u, "qso.add", map[string]any{"id": got.ID, "call": got.Call, "open": got.TimeOff == nil})
 	writeJSON(w, 201, got)
@@ -150,10 +263,25 @@ func (s *Server) handleQSOUpdate(w http.ResponseWriter, r *http.Request, u store
 		s.qsoSaveErr(w, err)
 		return
 	}
+	if in.Grid != nil {
+		q.Grid = *in.Grid
+	}
+	awaited := false
+	if prev, err := s.d.Store.GetQSO(id); err == nil {
+		if in.Grid == nil {
+			q.Grid = prev.Grid
+		}
+		if prev.Call != q.Call { // a new call gets the grid of its owner
+			awaited = s.qsoFillGrid(&q)
+		}
+	}
 	got, err := s.d.Store.UpdateQSO(q, in.Force)
 	if err != nil {
 		s.qsoSaveErr(w, err)
 		return
+	}
+	if awaited {
+		s.qsoAwaitGrid(got)
 	}
 	if got.TimeOff != nil { // the autosave of a QSO in progress is not audited
 		s.audit(u, "qso.update", map[string]any{"id": got.ID, "call": got.Call})
@@ -217,7 +345,7 @@ func (s *Server) handleQSOEnd(w http.ResponseWriter, r *http.Request, u store.Us
 }
 
 // handleQSODefaults gives the log dialog what the node knows: its callsign, its frequency and band, the grid square of the
-// last QSO and whether the clock is synchronized (null when that is not known).
+// own callsign (from hamdb.org, else the last QSO) and whether the clock is synchronized (null when that is not known).
 func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ store.User) {
 	out := map[string]any{"stationCallsign": s.stationCallsign(r), "gridSquare": "", "frequencyMHz": 0.0, "band": "", "clockSynced": nil}
 	if s.d.Node != nil {
@@ -231,7 +359,9 @@ func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ sto
 		}
 		cancel()
 	}
-	if g, err := s.d.Store.LastQSOGrid(); err == nil {
+	if g, _, _ := s.hamdbGrid(s.stationCallsign(r)); g != "" {
+		out["gridSquare"] = g
+	} else if g, err := s.d.Store.LastQSOGrid(); err == nil {
 		out["gridSquare"] = g
 	}
 	if s.d.SysHost != nil {

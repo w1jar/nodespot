@@ -166,6 +166,8 @@ var migrations = []string{
 	);
 	CREATE INDEX qsos_time ON qsos(time_on);
 	CREATE INDEX qsos_call ON qsos(call, time_on);`,
+	// 13: the other station's grid square (from HamDB or typed).
+	`ALTER TABLE qsos ADD COLUMN grid TEXT NOT NULL DEFAULT '';`,
 }
 
 // migrationFavSlot is migration 9: the favorites table gets a slot column and its

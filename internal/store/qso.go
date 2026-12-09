@@ -17,7 +17,7 @@ func (e *DuplicateQSOError) Error() string {
 	return fmt.Sprintf("store: a QSO with this call and start time exists (id %d)", e.ID)
 }
 
-const qsoCols = `id,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,exported_at`
+const qsoCols = `id,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,exported_at,grid`
 
 func ms(t time.Time) int64 { return t.UnixMilli() }
 
@@ -27,7 +27,7 @@ func scanQSO(r rowScanner) (qsolog.QSO, error) {
 	var off sql.NullInt64
 	var c, u, e int64
 	err := r.Scan(&q.ID, &q.Call, &on, &off, &q.Mode, &q.TG, &q.Link, &q.DMRID, &q.FreqMHz, &q.Band, &q.RSTSent, &q.RSTRcvd,
-		&q.Name, &q.Notes, &q.StationCallsign, &q.MyGrid, &c, &u, &e)
+		&q.Name, &q.Notes, &q.StationCallsign, &q.MyGrid, &c, &u, &e, &q.Grid)
 	if err != nil {
 		return q, err
 	}
@@ -141,9 +141,9 @@ func (s *Store) AddQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 		}
 	}
 	now := ms(time.Now())
-	res, err := s.db.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
-		q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, now, now)
+	res, err := s.db.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,grid)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
+		q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, now, now, q.Grid)
 	if err != nil {
 		return q, err
 	}
@@ -161,8 +161,8 @@ func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 		}
 	}
 	res, err := s.db.Exec(`UPDATE qsos SET call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,
-		name=?,notes=?,station_callsign=?,my_grid=?,updated_at=MAX(?, exported_at+1) WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
-		q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, ms(time.Now()), q.ID)
+		name=?,notes=?,station_callsign=?,my_grid=?,grid=?,updated_at=MAX(?, exported_at+1) WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
+		q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, q.Grid, ms(time.Now()), q.ID)
 	if err != nil {
 		return q, err
 	}
@@ -230,4 +230,14 @@ func (s *Store) LastQSOGrid() (string, error) {
 		return "", nil
 	}
 	return g, err
+}
+
+// SetQSOGridIfEmpty stores grid on QSO id when it still has call and no grid; it reports whether it did.
+func (s *Store) SetQSOGridIfEmpty(id int64, call, grid string) (bool, error) {
+	res, err := s.db.Exec(`UPDATE qsos SET grid=?,updated_at=MAX(?, exported_at+1) WHERE id=? AND call=? AND grid=''`, grid, ms(time.Now()), id, call)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
 }

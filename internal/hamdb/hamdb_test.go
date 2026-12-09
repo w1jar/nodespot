@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -433,5 +435,46 @@ func TestTidy(t *testing.T) {
 	}
 	if p := (Info{City: "Exampleton", State: "XX", Country: "Exampleland"}).Place(); p != "Exampleton, XX, Exampleland" {
 		t.Fatal(p)
+	}
+}
+
+func TestGrid(t *testing.T) {
+	r := newRig(t, true)
+	r.f.known["N1GRID"] = `{"call":"N1GRID","fname":"AL","name":"EXAMPLE","addr2":"TOWN","state":"XX","country":"United States","grid":"aa00aa"}`
+	r.f.known["N2NOGR"] = `{"call":"N2NOGR","fname":"BO","name":"EXAMPLE","addr2":"TOWN","state":"XX","country":"United States","grid":""}`
+	for _, c := range []string{"N1GRID", "N2NOGR"} {
+		r.m.Lookup(c)
+		r.step()
+		r.clk.Add(MinInterval)
+	}
+	if in, ok := r.m.Lookup("N1GRID"); !ok || in.Grid != "AA00AA" {
+		t.Fatalf("grid: %+v %v", in, ok)
+	}
+	if in, ok := r.m.Lookup("N2NOGR"); !ok || in.Grid != "" || in.Name == "" {
+		t.Fatalf("empty grid: %+v %v", in, ok)
+	}
+	if in, ok, cached := r.m.Peek("n1grid"); !ok || !cached || in.Grid != "AA00AA" {
+		t.Fatalf("peek: %+v %v %v", in, ok, cached)
+	}
+	if _, _, cached := r.m.Peek("N3NONE"); cached || r.f.count() != 2 {
+		t.Fatalf("peek must not queue or fetch: %v %d", cached, r.f.count())
+	}
+	// survives a restart
+	m2 := r.make("http://192.0.2.1:1")
+	if in, ok := m2.Lookup("N1GRID"); !ok || in.Grid != "AA00AA" {
+		t.Fatalf("after restart: %+v", in)
+	}
+}
+
+func TestOldCacheEntryWithoutGrid(t *testing.T) {
+	r := newRig(t, true)
+	old := fmt.Sprintf(`{"entries":{"N0CALL":{"f":true,"fn":"Pat","n":"Pat Example","c":"Springfield","s":"XX","co":"United States","at":%d}}}`, r.clk.Now().Unix())
+	if err := os.WriteFile(filepath.Join(r.dir, FileName), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	m := r.make("http://192.0.2.1:1")
+	in, ok := m.Lookup("N0CALL")
+	if !ok || in.Name != "Pat Example" || in.Grid != "" {
+		t.Fatalf("%+v %v", in, ok)
 	}
 }

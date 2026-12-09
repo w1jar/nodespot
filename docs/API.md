@@ -160,9 +160,9 @@ Snapshot = {
 
 The QSO log (`docs/MANUAL.md`, "QSO log"). Logged-in users only. All times are UTC. A QSO without `timeOff` is **in progress** (open): it may have no `call` yet, it is kept on the node, and it is skipped by the export. A call is needed to end it.
 
-`Qso = {"id": int, "call": str, "timeOn": RFC3339, "timeOff"?: RFC3339, "mode": str, "tg"?: str, "link"?: str, "dmrId"?: str, "freqMHz"?: number, "band"?: str, "rstSent"?: str, "rstRcvd"?: str, "name"?: str, "notes"?: str, "stationCallsign"?: str, "myGrid"?: str, "createdAt": RFC3339, "updatedAt": RFC3339, "exportedAt"?: RFC3339}`
+`Qso = {"id": int, "call": str, "timeOn": RFC3339, "timeOff"?: RFC3339, "mode": str, "tg"?: str, "link"?: str, "dmrId"?: str, "freqMHz"?: number, "band"?: str, "rstSent"?: str, "rstRcvd"?: str, "name"?: str, "grid"?: str, "notes"?: str, "stationCallsign"?: str, "myGrid"?: str, "createdAt": RFC3339, "updatedAt": RFC3339, "exportedAt"?: RFC3339}`
 
-`mode` is a node mode name (`bm`, `tgif`, `dmr`, `beacon`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `echotest`) or `dstar` or `fm`; a DMR+ connection suffix (`dmr:k3x9a2`) is dropped. `call` is upper-cased. `band` is filled from `freqMHz` when empty.
+`mode` is a node mode name (`bm`, `tgif`, `dmr`, `beacon`, `ysf`, `p25`, `nxdn`, `m17`, `allstar`, `echolink`, `echotest`) or `dstar` or `fm`; a DMR+ connection suffix (`dmr:k3x9a2`) is dropped. `call` is upper-cased. `grid` is the other station's Maidenhead locator (4, 6 or 8 characters, normalized like `JO31lm`; `400` when invalid). A POST, or a PUT that changes the `call`, with an empty `grid` fills it from hamdb.org when the lookup is on: at once from the cache, else in the background when the answer arrives (only if the call is still the same and `grid` still empty). A PUT without a `grid` key keeps the stored grid; `"grid": ""` clears it. `band` is filled from `freqMHz` when empty.
 
 | Method | Path | Body | Response |
 |---|---|---|---|
@@ -172,7 +172,7 @@ The QSO log (`docs/MANUAL.md`, "QSO log"). Logged-in users only. All times are U
 | PUT | `/api/qso/{id}` | same as POST (full replace; this is also how a QSO in progress is autosaved) | `200` `Qso`; `404`; `400`; `409 duplicate_qso` |
 | POST | `/api/qso/{id}/end` | optional `{"at": RFC3339}` | `200` `Qso` with `timeOff` set to now (or `at`, never before `timeOn`). Already ended: `200` unchanged. `400` when the QSO has no call |
 | DELETE | `/api/qso/{id}` | | `204`; `404 not_found` (this is also how a QSO in progress is discarded) |
-| GET | `/api/qso/defaults` | | `200 {"stationCallsign": str, "gridSquare": str, "frequencyMHz": number, "band": str, "clockSynced": bool \| null}`: what a new QSO is prefilled with. `gridSquare` is the one of the last QSO (the node has no grid setting); `clockSynced` is `false` when the node's clock is not NTP-synchronized (the UI warns), `null` when unknown |
+| GET | `/api/qso/defaults` | | `200 {"stationCallsign": str, "gridSquare": str, "frequencyMHz": number, "band": str, "clockSynced": bool \| null}`: what a new QSO is prefilled with. `gridSquare` is your grid: the one hamdb.org has for the station callsign when the lookup is on and has one, else the `myGrid` of the last QSO (the node has no grid setting); `clockSynced` is `false` when the node's clock is not NTP-synchronized (the UI warns), `null` when unknown |
 | GET | `/api/qso/export` | same filter query, plus `format=adif` (default) or `csv`, and `mark=0` to not mark | `200` the file (`Content-Disposition` `nodespot-qso-YYYYMMDD-HHMMSS.adi` or `.csv`, `X-QSO-Count`). QSOs in progress are never included. Unless `mark=0`, the exported QSOs get `exportedAt` set, which needs the `X-nodespot: 1` header (`403 csrf` without it) |
 
 Audit entries: `qso.add`, `qso.update` (a finished QSO; the autosave of one in progress is not logged), `qso.end`, `qso.delete`, `qso.export` (format, count, whether marked). The QSO table is part of the backup.

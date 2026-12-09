@@ -157,6 +157,7 @@ func Record(q QSO) string {
 	add("RST_SENT", oneLine(q.RSTSent))
 	add("RST_RCVD", oneLine(q.RSTRcvd))
 	add("NAME", oneLine(q.Name))
+	add("GRIDSQUARE", oneLine(q.Grid))
 	comment := oneLine(q.Notes)
 	if m.ModeInComment {
 		comment = strings.TrimSpace(modeLabel(q.Mode) + " " + comment)
@@ -194,7 +195,7 @@ func WriteADIF(w io.Writer, qs []QSO, o ADIFOptions) error {
 
 // CSVHeader is the first row of a CSV export.
 var CSVHeader = []string{"date_utc", "time_on_utc", "date_off_utc", "time_off_utc", "call", "mode", "submode", "node_mode", "band", "freq_mhz",
-	"tg", "link", "dmr_id", "rst_sent", "rst_rcvd", "name", "notes", "station_callsign", "my_gridsquare"}
+	"tg", "link", "dmr_id", "rst_sent", "rst_rcvd", "name", "notes", "station_callsign", "my_gridsquare", "gridsquare"}
 
 // csvText guards a text cell against being read as a spreadsheet formula.
 func csvText(s string) string {
@@ -224,7 +225,7 @@ func WriteCSV(w io.Writer, qs []QSO) error {
 		}
 		_ = cw.Write([]string{q.TimeOn.UTC().Format("2006-01-02"), q.TimeOn.UTC().Format("15:04:05"), dOff, tOff,
 			csvText(q.Call), m.Mode, m.Submode, q.Mode, band, freq, csvText(q.TG), csvText(q.Link), q.DMRID, csvText(q.RSTSent), csvText(q.RSTRcvd),
-			csvText(q.Name), csvText(q.Notes), csvText(q.StationCallsign), q.MyGrid})
+			csvText(q.Name), csvText(q.Notes), csvText(q.StationCallsign), q.MyGrid, q.Grid})
 	}
 	cw.Flush()
 	return cw.Error()

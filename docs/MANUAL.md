@@ -759,7 +759,7 @@ What is prefilled:
 
 - **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call (the call it shows is the owner of the keyed node), so the call and name are empty and the node number and its owner are in the notes ("Node 1037 (N0CALL)"); type the call once you know it.
 - **Mode** and the **talkgroup** (BrandMeister, TGIF, DMR+ and Beacon) or the **link** (reflector, room or node), the caller's **DMR ID** and the **name** when it is known.
-- Your **frequency** and **band** (from the radio settings) and your **grid square** (from your previous QSO; type it into the first one, in **Edit**).
+- Your **frequency** and **band** (from the radio settings) and your **grid square**. With the callsign lookup on ("Look up callsigns on hamdb.org" on the digital voice page), your grid and the other station's grid are filled in from hamdb.org, when it has an address for the call. It covers the US, Canada, Germany and more, not every country. If the lookup is off or hamdb.org has no grid, your grid comes from your previous QSO and the other station's grid stays empty; type either one in **Edit** (**My grid** and **Grid**). The other station's grid is looked up in the background when the call is entered, so it may appear a few seconds after the QSO starts; a grid you typed is never replaced. It is exported as the ADIF field `GRIDSQUARE` and the CSV column `gridsquare`.
 
 ### The QSO log page
 

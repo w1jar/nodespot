@@ -4,7 +4,7 @@ type Ctx = {
   json: (code: number, body?: unknown) => void; err: (code: number, msg: string, c: string) => void;
   file: (name: string, mime: string, text: string, count: number) => void;
 };
-type Q = { id: number; call: string; timeOn: string; timeOff?: string; mode: string; tg?: string; link?: string; dmrId?: string; freqMHz?: number; band?: string; rstSent?: string; rstRcvd?: string; name?: string; notes?: string; stationCallsign?: string; myGrid?: string; createdAt: string; updatedAt: string; exportedAt?: string };
+type Q = { id: number; call: string; timeOn: string; timeOff?: string; mode: string; tg?: string; link?: string; dmrId?: string; freqMHz?: number; band?: string; rstSent?: string; rstRcvd?: string; name?: string; grid?: string; notes?: string; stationCallsign?: string; myGrid?: string; createdAt: string; updatedAt: string; exportedAt?: string };
 
 const now = Date.now();
 const iso = (ms: number) => new Date(Math.floor(ms / 1000) * 1000).toISOString();
@@ -13,16 +13,18 @@ const seed = (i: number, q: Partial<Q>): Q => {
   return { id: i + 1, call: '', timeOn: iso(on), timeOff: iso(on + (2 + i) * 60e3), mode: 'bm', rstSent: '59', rstRcvd: '59', freqMHz: 438.8, band: '70cm', stationCallsign: 'N0CALL', myGrid: 'AA00aa', createdAt: iso(on), updatedAt: iso(on), ...q };
 };
 const qsos: Q[] = [
-  seed(0, { call: 'K1ABC', tg: '91', dmrId: '3100001', name: 'Pat', rstRcvd: '57' }),
-  seed(1, { call: 'N0DEMO', mode: 'ysf', link: 'YSF-TEST', name: 'Sam' }),
+  seed(0, { call: 'K1ABC', tg: '91', dmrId: '3100001', name: 'Pat', grid: 'AA00aa', rstRcvd: '57' }),
+  seed(1, { call: 'N0DEMO', mode: 'ysf', link: 'YSF-TEST', name: 'Sam', grid: 'BB11bb' }),
   seed(2, { call: 'N1CALL', mode: 'allstar', link: '1999', notes: 'Tuesday net' }),
-  seed(3, { call: 'N2CALL', mode: 'echolink', link: '2001', name: 'Alex', rstRcvd: '58' }),
+  seed(3, { call: 'N2CALL', mode: 'echolink', link: '2001', name: 'Alex', grid: 'CC22cc', rstRcvd: '58' }),
   seed(4, { call: 'N3CALL', tg: '3100', dmrId: '3100002' }),
 ];
 let seq = qsos.length + 1;
 const CLOCK_SYNCED = process.env.MOCK_QSO_CLOCK === 'off' ? false : true;
 const BANDS: [number, number, string][] = [[144, 148, '2m'], [420, 450, '70cm'], [222, 225, '1.25m'], [28, 29.7, '10m']];
 const band = (f: number) => BANDS.find(([a, b]) => f >= a && f <= b)?.[2] ?? '';
+/** What HamDB would answer for the made-up calls of the seed. */
+const HAMDB: Record<string, string> = { K1ABC: 'AA00aa', N0DEMO: 'BB11bb', N2CALL: 'CC22cc', N4NEW: 'DD33dd' };
 const base = (m: string) => m.split(':')[0].toLowerCase();
 
 function check(b: any, ending: boolean): string {
@@ -36,8 +38,10 @@ function check(b: any, ending: boolean): string {
 function norm(b: any, id: number, old?: Q): Q {
   const t = iso(Date.now());
   const q: Q = { id, call: String(b.call ?? '').trim().toUpperCase(), timeOn: iso(Date.parse(b.timeOn)), mode: base(String(b.mode ?? '')) || 'fm', createdAt: old?.createdAt ?? t, updatedAt: t, exportedAt: old?.exportedAt };
-  for (const k of ['tg', 'link', 'dmrId', 'rstSent', 'rstRcvd', 'name', 'notes', 'stationCallsign', 'myGrid', 'band'] as const) if (b[k]) (q as any)[k] = String(b[k]).trim();
+  for (const k of ['tg', 'link', 'dmrId', 'rstSent', 'rstRcvd', 'name', 'grid', 'notes', 'stationCallsign', 'myGrid', 'band'] as const) if (b[k]) (q as any)[k] = String(b[k]).trim();
   if (b.timeOff) q.timeOff = iso(Date.parse(b.timeOff));
+  if (!('grid' in b) && old) q.grid = old.grid; // an absent grid keeps the stored one
+  if (!q.grid && q.call && q.call !== old?.call) q.grid = HAMDB[q.call]; // a new call gets its grid from HamDB
   if (b.freqMHz) { q.freqMHz = Number(b.freqMHz); q.band ||= band(q.freqMHz); }
   return q;
 }
@@ -60,11 +64,11 @@ function adif(l: Q[]): string {
   const rows = l.map((x) => {
     const on = adifTime(x.timeOn), off = adifTime(x.timeOff ?? x.timeOn);
     return field('CALL', x.call) + field('QSO_DATE', on.slice(0, 8)) + field('TIME_ON', on.slice(8)) + field('QSO_DATE_OFF', off.slice(0, 8)) + field('TIME_OFF', off.slice(8)) + field('BAND', x.band) + field('FREQ', x.freqMHz)
-      + field('MODE', ['bm', 'dmr', 'tgif', 'beacon'].includes(base(x.mode)) ? 'DIGITALVOICE' : 'FM') + field('RST_SENT', x.rstSent) + field('RST_RCVD', x.rstRcvd) + field('NAME', x.name) + field('COMMENT', x.notes) + '<EOR>';
+      + field('MODE', ['bm', 'dmr', 'tgif', 'beacon'].includes(base(x.mode)) ? 'DIGITALVOICE' : 'FM') + field('RST_SENT', x.rstSent) + field('RST_RCVD', x.rstRcvd) + field('NAME', x.name) + field('GRIDSQUARE', x.grid) + field('COMMENT', x.notes) + '<EOR>';
   });
   return `nodespot QSO export (mock)\n<ADIF_VER:5>3.1.5 <PROGRAMID:8>nodespot <EOH>\n${rows.join('\n')}\n`;
 }
-const csv = (l: Q[]) => ['call,time_on,time_off,mode,tg,link,rst_sent,rst_rcvd,name,notes', ...l.map((x) => [x.call, x.timeOn, x.timeOff, x.mode, x.tg, x.link, x.rstSent, x.rstRcvd, x.name, x.notes].map((v) => `"${(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\r\n') + '\r\n';
+const csv = (l: Q[]) => ['call,time_on,time_off,mode,tg,link,rst_sent,rst_rcvd,name,notes,gridsquare', ...l.map((x) => [x.call, x.timeOn, x.timeOff, x.mode, x.tg, x.link, x.rstSent, x.rstRcvd, x.name, x.notes, x.grid].map((v) => `"${(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\r\n') + '\r\n';
 
 export function handleQso(c: Ctx): boolean {
   const { m, p, url, body } = c;

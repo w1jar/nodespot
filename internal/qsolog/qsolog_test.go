@@ -74,11 +74,11 @@ func TestNormalizeGrid(t *testing.T) {
 var t0 = time.Date(2026, 12, 9, 14, 3, 21, 0, time.UTC)
 
 func TestNormalize(t *testing.T) {
-	ok := QSO{Call: " n0call ", TimeOn: t0.In(time.FixedZone("x", 3600)), Mode: "DMR:abc", MyGrid: "jo31lm", FreqMHz: 438.8}
+	ok := QSO{Call: " n0call ", TimeOn: t0.In(time.FixedZone("x", 3600)), Mode: "DMR:abc", MyGrid: "jo31lm", Grid: "aa00AA", FreqMHz: 438.8}
 	if err := ok.Normalize(); err != nil {
 		t.Fatal(err)
 	}
-	if ok.Call != "N0CALL" || ok.TimeOn != t0 || ok.TimeOn.Location() != time.UTC || ok.Mode != "dmr" || ok.MyGrid != "JO31lm" || ok.Band != "70cm" {
+	if ok.Call != "N0CALL" || ok.TimeOn != t0 || ok.TimeOn.Location() != time.UTC || ok.Mode != "dmr" || ok.MyGrid != "JO31lm" || ok.Grid != "AA00aa" || ok.Band != "70cm" {
 		t.Fatalf("%+v", ok)
 	}
 	off := t0.Add(-time.Second)
@@ -86,18 +86,19 @@ func TestNormalize(t *testing.T) {
 		t.Error("an open QSO may have no call")
 	}
 	for name, q := range map[string]QSO{
-		"no call ended": {TimeOn: t0, TimeOff: &t0, Mode: "bm"},
-		"bad call":      {Call: "N0 CALL", TimeOn: t0, Mode: "bm"},
-		"no time":       {Call: "N0CALL", Mode: "bm"},
-		"off before":    {Call: "N0CALL", TimeOn: t0, TimeOff: &off, Mode: "bm"},
-		"bad mode":      {Call: "N0CALL", TimeOn: t0, Mode: "morse"},
-		"bad grid":      {Call: "N0CALL", TimeOn: t0, Mode: "bm", MyGrid: "XX"},
-		"bad dmr id":    {Call: "N0CALL", TimeOn: t0, Mode: "bm", DMRID: "12a"},
-		"bad rst":       {Call: "N0CALL", TimeOn: t0, Mode: "bm", RSTSent: "5 9"},
-		"bad band":      {Call: "N0CALL", TimeOn: t0, Mode: "bm", Band: "5cm"},
-		"control char":  {Call: "N0CALL", TimeOn: t0, Mode: "bm", Name: "a\nb"},
-		"long notes":    {Call: "N0CALL", TimeOn: t0, Mode: "bm", Notes: strings.Repeat("x", 1001)},
-		"neg freq":      {Call: "N0CALL", TimeOn: t0, Mode: "bm", FreqMHz: -1},
+		"no call ended":  {TimeOn: t0, TimeOff: &t0, Mode: "bm"},
+		"bad call":       {Call: "N0 CALL", TimeOn: t0, Mode: "bm"},
+		"no time":        {Call: "N0CALL", Mode: "bm"},
+		"off before":     {Call: "N0CALL", TimeOn: t0, TimeOff: &off, Mode: "bm"},
+		"bad mode":       {Call: "N0CALL", TimeOn: t0, Mode: "morse"},
+		"bad grid":       {Call: "N0CALL", TimeOn: t0, Mode: "bm", MyGrid: "XX"},
+		"bad other grid": {Call: "N0CALL", TimeOn: t0, Mode: "bm", Grid: "ZZ99"},
+		"bad dmr id":     {Call: "N0CALL", TimeOn: t0, Mode: "bm", DMRID: "12a"},
+		"bad rst":        {Call: "N0CALL", TimeOn: t0, Mode: "bm", RSTSent: "5 9"},
+		"bad band":       {Call: "N0CALL", TimeOn: t0, Mode: "bm", Band: "5cm"},
+		"control char":   {Call: "N0CALL", TimeOn: t0, Mode: "bm", Name: "a\nb"},
+		"long notes":     {Call: "N0CALL", TimeOn: t0, Mode: "bm", Notes: strings.Repeat("x", 1001)},
+		"neg freq":       {Call: "N0CALL", TimeOn: t0, Mode: "bm", FreqMHz: -1},
 	} {
 		if err := q.Normalize(); !errors.Is(err, ErrInvalid) {
 			t.Errorf("%s: err = %v", name, err)
@@ -128,7 +129,7 @@ func sample() []QSO {
 	off := t0.Add(95 * time.Second)
 	return []QSO{
 		{Call: "K1ABC", TimeOn: t0, TimeOff: &off, Mode: "bm", TG: "91", DMRID: "3100001", FreqMHz: 438.8, Band: "70cm", RSTSent: "59", RSTRcvd: "57",
-			Name: "Pat", Notes: "Nice chat\nsecond line <73>", StationCallsign: "N0CALL", MyGrid: "JO31lm"},
+			Name: "Pat", Grid: "AA00aa", Notes: "Nice chat\nsecond line <73>", StationCallsign: "N0CALL", MyGrid: "JO31lm"},
 		{Call: "N0DEMO", TimeOn: t0.Add(time.Hour), Mode: "p25", Link: "10100", Name: "Zoë", StationCallsign: "N0CALL", Notes: "heard on P25"},
 		{Call: "N1CALL", TimeOn: t0.Add(2 * time.Hour), Mode: "allstar", Link: "1999", FreqMHz: 146.52, Notes: "=1+1"},
 		{Call: "N2CALL", TimeOn: t0.Add(3 * time.Hour), Mode: "fm"},
@@ -182,6 +183,9 @@ func TestWriteCSV(t *testing.T) {
 	}
 	if !strings.HasPrefix(lines[1], "2026-12-09,14:03:21,2026-12-09,14:04:56,K1ABC,DIGITALVOICE,DMR,bm,70cm,438.8,91,,3100001,59,57,Pat,") {
 		t.Error(lines[1])
+	}
+	if !strings.HasSuffix(lines[0], ",my_gridsquare,gridsquare") || !strings.Contains(b.String(), ",JO31lm,AA00aa\n") {
+		t.Error("gridsquare column missing")
 	}
 	if !strings.Contains(b.String(), "'=1+1") {
 		t.Error("a formula-like note is not defused")
