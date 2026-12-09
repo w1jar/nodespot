@@ -748,16 +748,18 @@ nodespot can keep a log of your contacts. It is meant for the odd QSO you want o
 
 ### Logging a QSO
 
-1. Press **Log QSO** on the Now Calling sheet (open it by pressing a caller), or the Log QSO button on a **Last heard** row. You need to be logged in.
-2. The QSO starts at once, with the time of that transmission (UTC, to the second) as its start. A small panel in the corner of the page shows the mode, the talkgroup or link and a running timer. It does not block the page; fold it up with its title bar.
-3. Fill in or correct the **call**, the **RST** sent and received (59 to begin with), the **name** and **notes** while you talk. Every change is saved as you type.
-4. Press **End** when the QSO is over: the end time is now. A QSO needs a call to be ended. **Discard** deletes the QSO after you confirm.
+1. Press **Log QSO** on the Dashboard tile (it logs the caller who is talking, or the last one heard), on a **Last heard** row (the button sits next to the call sign), or on the Now Calling sheet (open it by pressing a caller). You need to be logged in.
+2. The QSO starts at once, with the time of that transmission (UTC, to the second) as its start. A window opens in the middle of the page with the mode, the talkgroup or link and a running timer since the start. The keyboard cursor is in the **Call** field. On a phone the window fits the screen.
+3. Fill in or correct the **call**, the **RST** sent and received (59 to begin with), the **name**, the **grid** and the **notes** while you talk. Every change is saved as you type.
+4. Press **End** when the QSO is over: the end time is now and the window closes. A QSO needs a call to be ended. **Dismiss** deletes the QSO after you confirm ("Discard this QSO?") and closes the window.
 
-A QSO in progress is kept on the node. It is still there after you reload the page, and other browsers that are logged in show it too. You may have several going at once; the panel lists each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
+The window stays open until you press End or Dismiss. Escape and a click outside it do not close it, so a QSO is not lost by accident. You work one QSO at a time: while one is in progress, every Log QSO button opens its window instead of starting another.
+
+A QSO in progress is kept on the node. After you reload the page its window opens again, and other browsers that are logged in show it too. If an older version left several QSOs in progress, the window shows the newest; the QSO log page lists them all, each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
 
 What is prefilled:
 
-- **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call (the call it shows is the owner of the keyed node), so the call and name are empty and the node number and its owner are in the notes ("Node 1037 (N0CALL)"); type the call once you know it.
+- **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call, so Call starts empty (as do Name and Notes); the node and its description, such as "52879 (*FIRESIDE*)", are kept as the QSO's link. Type the call once you know it.
 - **Mode** and the **talkgroup** (BrandMeister, TGIF, DMR+ and Beacon) or the **link** (reflector, room or node), the caller's **DMR ID** and the **name** when it is known.
 - Your **frequency** and **band** (from the radio settings) and your **grid square**. With the callsign lookup on ("Look up callsigns on hamdb.org" on the digital voice page), your grid and the other station's grid are filled in from hamdb.org, when it has an address for the call. It covers the US, Canada, Germany and more, not every country. If the lookup is off or hamdb.org has no grid, your grid comes from your previous QSO and the other station's grid stays empty; type either one in **Edit** (**My grid** and **Grid**). The other station's grid is looked up in the background when the call is entered, so it may appear a few seconds after the QSO starts; a grid you typed is never replaced. It is exported as the ADIF field `GRIDSQUARE` and the CSV column `gridsquare`.
 
@@ -765,7 +767,7 @@ What is prefilled:
 
 **QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a UTC date range. **Add** starts a QSO by hand (its start is the click time). **Edit** changes any field, including the times; **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button.
 
-If the node's clock is not synchronized (NTP), the page and the panel show a warning: the times of your QSOs come from that clock.
+If the node's clock is not synchronized (NTP), the page and the QSO window show a warning: the times of your QSOs come from that clock.
 
 ### Export
 
@@ -784,10 +786,10 @@ The ADIF file sets the mode like this:
 | YSF | DIGITALVOICE | C4FM |
 | D-STAR | DIGITALVOICE | DSTAR |
 | M17 | DIGITALVOICE | M17 |
-| P25, NXDN | DIGITALVOICE | none; the mode name is in the comment |
+| P25, NXDN | DIGITALVOICE | none; the network is in the comment |
 | AllStar, EchoLink | FM | none |
 
-Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and your notes are the comment. The talkgroup, link and DMR ID are in extra `APP_NODESPOT_` fields that other programs ignore.
+Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 · nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
 
 You can import the ADIF file by hand on QRZ.com with a free account (Logbook, Import). There is no upload to LoTW.
 

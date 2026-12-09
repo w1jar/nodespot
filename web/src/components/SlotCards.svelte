@@ -17,7 +17,10 @@
   import { router, navigate } from '../lib/router.svelte';
   import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
   import { followNow, followTalker } from '../lib/callsheet.svelte';
-  import { agoText, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
+  import { startQso } from '../lib/qso.svelte';
+  import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+  import type { Caller } from '../lib/nowcalling';
+  import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, type TileMemory } from '../lib/tilelast';
   import CallerButton from './CallerButton.svelte';
@@ -207,6 +210,9 @@
   const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
 </script>
 
+{#snippet logQso(caller: Caller)}
+  {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log QSO</button>{/if}
+{/snippet}
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     {#if sub}
@@ -263,6 +269,7 @@
         {:else}
           <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{/if}</p>
         {/if}
+        {#if c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}
         {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
     {:else}

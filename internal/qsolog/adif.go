@@ -16,8 +16,6 @@ type Mapping struct {
 	Submode string // ADIF SUBMODE, "" for none
 	// Internet: the contact ran over the Internet (PROP_MODE=INTERNET).
 	Internet bool
-	// ModeInComment: the mode has no ADIF mode of its own; its name goes in COMMENT.
-	ModeInComment bool
 }
 
 // ADIFMode maps a node mode name to ADIF. An unknown mode is plain FM.
@@ -32,22 +30,44 @@ func ADIFMode(mode string) Mapping {
 	case "m17":
 		return Mapping{Mode: "DIGITALVOICE", Submode: "M17", Internet: true}
 	case "p25", "nxdn":
-		return Mapping{Mode: "DIGITALVOICE", Internet: true, ModeInComment: true}
+		return Mapping{Mode: "DIGITALVOICE", Internet: true}
 	case "allstar", "echolink":
 		return Mapping{Mode: "FM", Internet: true}
 	}
 	return Mapping{Mode: "FM"}
 }
 
-// modeLabel is the name of a mode with no ADIF mode of its own, as COMMENT carries it.
-func modeLabel(mode string) string {
-	switch BaseMode(mode) {
-	case "p25":
-		return "P25"
-	case "nxdn":
-		return "NXDN"
+// networkNames are the names of the networks as the web UI shows them.
+var networkNames = map[string]string{"allstar": "AllStar", "echolink": "EchoLink", "bm": "BrandMeister", "tgif": "TGIF", "dmr": "DMR+", "beacon": "Beacon",
+	"ysf": "YSF", "p25": "P25", "nxdn": "NXDN", "m17": "M17", "dstar": "D-STAR"}
+
+// tgModes carry a talkgroup (the others a reflector, room or node, the link).
+var tgModes = map[string]bool{"bm": true, "tgif": true, "dmr": true, "beacon": true, "p25": true, "nxdn": true}
+
+// Comment is the one-line text of ADIF COMMENT and the CSV comment column, built from how the QSO went: the network and where
+// ("BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)"), then " · " and the user's notes. A mode with no network name
+// (RF only, the parrot) gives just the notes.
+func Comment(q QSO) string {
+	mode := BaseMode(q.Mode)
+	where := oneLine(q.TG)
+	if where == "" {
+		where = oneLine(q.Link)
 	}
-	return strings.ToUpper(BaseMode(mode))
+	if where != "" && tgModes[mode] {
+		where = "TG " + where
+	}
+	net := strings.TrimSpace(networkNames[mode] + " " + where)
+	if networkNames[mode] == "" {
+		net = ""
+	}
+	notes := oneLine(q.Notes)
+	switch {
+	case net == "":
+		return notes
+	case notes == "":
+		return net
+	}
+	return net + " · " + notes
 }
 
 type band struct {
@@ -158,11 +178,7 @@ func Record(q QSO) string {
 	add("RST_RCVD", oneLine(q.RSTRcvd))
 	add("NAME", oneLine(q.Name))
 	add("GRIDSQUARE", oneLine(q.Grid))
-	comment := oneLine(q.Notes)
-	if m.ModeInComment {
-		comment = strings.TrimSpace(modeLabel(q.Mode) + " " + comment)
-	}
-	add("COMMENT", comment)
+	add("COMMENT", Comment(q))
 	if strings.TrimSpace(q.Notes) != "" {
 		add("NOTES", multiLine(strings.TrimSpace(q.Notes)))
 	}
@@ -195,7 +211,7 @@ func WriteADIF(w io.Writer, qs []QSO, o ADIFOptions) error {
 
 // CSVHeader is the first row of a CSV export.
 var CSVHeader = []string{"date_utc", "time_on_utc", "date_off_utc", "time_off_utc", "call", "mode", "submode", "node_mode", "band", "freq_mhz",
-	"tg", "link", "dmr_id", "rst_sent", "rst_rcvd", "name", "notes", "station_callsign", "my_gridsquare", "gridsquare"}
+	"tg", "link", "dmr_id", "rst_sent", "rst_rcvd", "name", "notes", "station_callsign", "my_gridsquare", "gridsquare", "comment"}
 
 // csvText guards a text cell against being read as a spreadsheet formula.
 func csvText(s string) string {
@@ -225,7 +241,7 @@ func WriteCSV(w io.Writer, qs []QSO) error {
 		}
 		_ = cw.Write([]string{q.TimeOn.UTC().Format("2006-01-02"), q.TimeOn.UTC().Format("15:04:05"), dOff, tOff,
 			csvText(q.Call), m.Mode, m.Submode, q.Mode, band, freq, csvText(q.TG), csvText(q.Link), q.DMRID, csvText(q.RSTSent), csvText(q.RSTRcvd),
-			csvText(q.Name), csvText(q.Notes), csvText(q.StationCallsign), q.MyGrid, q.Grid})
+			csvText(q.Name), csvText(q.Notes), csvText(q.StationCallsign), q.MyGrid, q.Grid, csvText(Comment(q))})
 	}
 	cw.Flush()
 	return cw.Error()

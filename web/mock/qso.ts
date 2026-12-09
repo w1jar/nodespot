@@ -58,17 +58,27 @@ function filter(u: URL): Q[] {
       && (g('since') !== 'last' || !x.exportedAt || Date.parse(x.updatedAt) > Date.parse(x.exportedAt));
   }).sort((a, b) => Date.parse(b.timeOn) - Date.parse(a.timeOn));
 }
+const NET: Record<string, string> = { allstar: 'AllStar', echolink: 'EchoLink', bm: 'BrandMeister', tgif: 'TGIF', dmr: 'DMR+', beacon: 'Beacon', ysf: 'YSF', p25: 'P25', nxdn: 'NXDN', m17: 'M17', dstar: 'D-STAR' };
+/** ADIF COMMENT / CSV comment: the network and where, then the notes (internal/qsolog Comment). */
+function comment(x: Q): string {
+  const m = base(x.mode), net = NET[m], notes = (x.notes ?? '').replace(/\s+/g, ' ').trim();
+  if (!net) return notes;
+  let where = x.tg || x.link || '';
+  if (where && ['bm', 'tgif', 'dmr', 'beacon', 'p25', 'nxdn'].includes(m)) where = `TG ${where}`;
+  const n = `${net} ${where}`.trim();
+  return notes ? `${n} · ${notes}` : n;
+}
 const adifTime = (s: string) => s.slice(0, 19).replace(/[-:T]/g, '');
 const field = (n: string, v?: string | number) => (v === undefined || v === '' ? '' : `<${n}:${String(v).length}>${v} `);
 function adif(l: Q[]): string {
   const rows = l.map((x) => {
     const on = adifTime(x.timeOn), off = adifTime(x.timeOff ?? x.timeOn);
     return field('CALL', x.call) + field('QSO_DATE', on.slice(0, 8)) + field('TIME_ON', on.slice(8)) + field('QSO_DATE_OFF', off.slice(0, 8)) + field('TIME_OFF', off.slice(8)) + field('BAND', x.band) + field('FREQ', x.freqMHz)
-      + field('MODE', ['bm', 'dmr', 'tgif', 'beacon'].includes(base(x.mode)) ? 'DIGITALVOICE' : 'FM') + field('RST_SENT', x.rstSent) + field('RST_RCVD', x.rstRcvd) + field('NAME', x.name) + field('GRIDSQUARE', x.grid) + field('COMMENT', x.notes) + '<EOR>';
+      + field('MODE', ['bm', 'dmr', 'tgif', 'beacon'].includes(base(x.mode)) ? 'DIGITALVOICE' : 'FM') + field('RST_SENT', x.rstSent) + field('RST_RCVD', x.rstRcvd) + field('NAME', x.name) + field('GRIDSQUARE', x.grid) + field('COMMENT', comment(x)) + '<EOR>';
   });
   return `nodespot QSO export (mock)\n<ADIF_VER:5>3.1.5 <PROGRAMID:8>nodespot <EOH>\n${rows.join('\n')}\n`;
 }
-const csv = (l: Q[]) => ['call,time_on,time_off,mode,tg,link,rst_sent,rst_rcvd,name,notes,gridsquare', ...l.map((x) => [x.call, x.timeOn, x.timeOff, x.mode, x.tg, x.link, x.rstSent, x.rstRcvd, x.name, x.notes, x.grid].map((v) => `"${(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\r\n') + '\r\n';
+const csv = (l: Q[]) => ['call,time_on,time_off,mode,tg,link,rst_sent,rst_rcvd,name,notes,gridsquare,comment', ...l.map((x) => [x.call, x.timeOn, x.timeOff, x.mode, x.tg, x.link, x.rstSent, x.rstRcvd, x.name, x.notes, x.grid, comment(x)].map((v) => `"${(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\r\n') + '\r\n';
 
 export function handleQso(c: Ctx): boolean {
   const { m, p, url, body } = c;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankQso, elapsed, exportName, fmtUtc, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
+import { blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
 import type { Caller } from './nowcalling.ts';
 
 const base: Caller = { kind: 'bm', slots: true, active: false };
@@ -14,9 +14,11 @@ test('a reflector mode puts the target in the link, not the TG', () => {
   const q = qsoFromCaller({ ...base, kind: 'ysf', call: 'N0DEMO', target: 'YSF-TEST', start: '2026-12-09T10:00:00Z' }, null);
   assert.equal(q.link, 'YSF-TEST'); assert.equal(q.tg, undefined); assert.equal(q.freqMHz, undefined);
 });
-test('AllStar: no call or name, the node number and its owner in the notes', () => {
+test('AllStar: no call, name or notes; the node and its description are the link', () => {
   const q = qsoFromCaller({ ...base, kind: 'allstar', call: 'TEST01', name: 'Pat Example', node: '1037', target: '1037', start: '2026-12-09T10:00:00Z' }, defs);
-  assert.equal(q.call, ''); assert.equal(q.name, undefined); assert.equal(q.notes, 'Node 1037 (TEST01)'); assert.equal(q.link, '1037');
+  assert.equal(q.call, ''); assert.equal(q.name, undefined); assert.equal(q.notes, undefined); assert.equal(q.link, '1037');
+  assert.equal(qsoFromCaller({ ...base, kind: 'allstar', call: 'TEST01', node: '52879', target: '52879', targetName: '*FIRESIDE*', start: '2026-12-09T10:00:00Z' }, null).link, '52879 (*FIRESIDE*)');
+  assert.equal(qsoFromCaller({ ...base, kind: 'allstar', node: '52879', start: '2026-12-09T10:00:00Z' }, null).link, '52879');
 });
 test('no start time: now, to the second', () => {
   const q = qsoFromCaller({ ...base, call: 'N0CALL' }, null, new Date('2026-12-09T08:00:01.900Z'));
@@ -46,4 +48,12 @@ test('export presets (UTC) always ask for finished QSOs', () => {
   assert.deepEqual(presetQuery('custom', now, '2026-12-01', ''), { ended: true, from: '2026-12-01' });
   assert.equal(exportName(new Date('2026-12-09T14:30:05Z'), 'adif'), 'nodespot-qso-20261209-143005.adi');
   assert.equal(exportName(new Date('2026-12-09T14:30:05Z'), 'csv'), 'nodespot-qso-20261209-143005.csv');
+});
+test('the window shows the newest open QSO', () => {
+  const q = (id: number, timeOn: string, timeOff?: string) => ({ id, timeOn, timeOff });
+  assert.equal(newestOpen([]), undefined);
+  assert.equal(newestOpen([q(1, '2026-12-09T10:00:00Z', '2026-12-09T10:05:00Z')]), undefined);
+  assert.equal(newestOpen([q(1, '2026-12-09T10:00:00Z'), q(2, '2026-12-09T11:00:00Z'), q(3, '2026-12-09T09:00:00Z')])?.id, 2);
+  assert.equal(newestOpen([q(1, '2026-12-09T10:00:00Z'), q(2, '2026-12-09T10:00:00Z')])?.id, 2);
+  assert.equal(newestOpen([q(5, '2026-12-09T12:00:00Z', '2026-12-09T12:01:00Z'), q(4, '2026-12-09T10:00:00Z')])?.id, 4);
 });

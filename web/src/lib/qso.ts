@@ -28,6 +28,9 @@ export function elapsed(fromIso: string, nowMs: number): string {
 /** The talkgroup or link of a QSO as one text ("TG 91", "YSF-TEST"). */
 export const where = (q: Pick<Qso, 'tg' | 'link'>) => (q.tg ? `TG ${q.tg}` : q.link ?? '');
 export const isOpen = (q: Pick<Qso, 'timeOff'>) => !q.timeOff;
+/** The QSO whose window is shown: the newest of the open ones (latest start, then the highest id); undefined when none. */
+export const newestOpen = <T extends Pick<Qso, 'id' | 'timeOn' | 'timeOff'>>(l: T[]): T | undefined =>
+  l.filter(isOpen).reduce<T | undefined>((a, x) => (!a || Date.parse(x.timeOn) > Date.parse(a.timeOn) || (Date.parse(x.timeOn) === Date.parse(a.timeOn) && x.id > a.id) ? x : a), undefined);
 
 /** The new QSO of a Log QSO click on a caller: the call (where the mode carries one), mode, TG or link, the node's frequency, band and grid. */
 export function qsoFromCaller(c: Caller, d: QsoDefaults | null, now = new Date()): QsoInput {
@@ -38,10 +41,11 @@ export function qsoFromCaller(c: Caller, d: QsoDefaults | null, now = new Date()
     call: allstar ? '' : (c.call ?? '').trim().toUpperCase(), timeOn: new Date(Math.floor(start.getTime() / 1000) * 1000).toISOString(), mode: c.kind,
     rstSent: '59', rstRcvd: '59', ...(c.name && !allstar ? { name: c.name } : {}),
   };
-  if (hasTG(c.kind)) { if (target) q.tg = target; } else if (target) q.link = target;
+  if (hasTG(c.kind)) { if (target) q.tg = target; }
+  // AllStar: the node number, then the node's description (often the owner's or a hub's name) in parentheses.
+  else if (allstar) { const n = (target || (c.node ?? '').trim()), desc = (c.targetName ?? '').trim(); if (n) q.link = (desc ? `${n} (${desc})` : n).slice(0, 64); }
+  else if (target) q.link = target;
   if (c.dmrId) q.dmrId = c.dmrId;
-  // AllStar's call and name belong to the keyed node's owner, not necessarily the talker: only a hint in the notes.
-  if (allstar) { const n = (c.node || target).trim(), owner = (c.call ?? '').trim().toUpperCase(); if (n) q.notes = owner ? `Node ${n} (${owner})` : `Node ${n}`; }
   return withDefaults(q, d);
 }
 /** A blank QSO for the Add button; the time is now. */

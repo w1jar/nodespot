@@ -12,7 +12,7 @@
   import Setup from './components/Setup.svelte';
   import NodeSetup from './components/NodeSetup.svelte';
   import Dashboard from './components/Dashboard.svelte';
-  import QsoPanel from './components/QsoPanel.svelte';
+  import QsoWindow from './components/QsoWindow.svelte';
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
@@ -51,6 +51,6 @@
     {:else}<Dashboard />{/if}
   </main>
 {/if}
-{#if app.user && !app.setupNeeded}<QsoPanel />{/if}
+{#if app.user && !app.setupNeeded}<QsoWindow />{/if}
 <Toasts />
 <RestartBanner />
