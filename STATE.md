@@ -14,7 +14,7 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.9 (2026-12-09, tag on e3a4322: BrandMeister statics follow the login type, Split chip fix). Next release: 1.4.10. Unverified: a duplex login ignoring slot-0 statics.
+- Latest release: v1.4.9 (2026-12-09). Next release: 1.4.10.
 
 ## Debugging a frozen node
 
@@ -22,7 +22,7 @@ Updated 2026-12-09.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
-- Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`, which shipped as v1.4.8 without it: move it to the release it ships in (1.4.9 or later) and merge main into the branch first. The owner will get a board for testing; the driver is untested on hardware.
+- Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`, which shipped as v1.4.8 without it: move it to the release it ships in (1.4.10 or later) and merge main into the branch first. The owner will get a board for testing; the driver is untested on hardware.
 - Built: package internal/native/radio/k4h818 (DTR or GPIO 19 reset via the kernel GPIO v2 interface, handshake with 3 attempts and a final reset, echo-checked commands, read-back after programming, always reset at the end, last programmed values in /etc/nodespot/k4h818.json). Presets k4h818-usb and k4h818-pihat. Programs on save, Program button, and at start only if the settings changed (EEPROM wear). Settings card with an "Untested on hardware" badge and Read from the module. API: GET /api/radio/k4h818, POST /api/radio/k4h818/read, POST /api/radio/program also programs it. Packaging: DeviceAllow=char-gpiochip, postinst adds nodespot-node to group gpio.
 - Not done: RSSI stream (format unknown), AT+96/AT+94, firmware update, auto-detection, k4h818.json in backups.
 - Docs still to do before it ships: radio picker screenshot and a K4H818 card screenshot, manual PDF, docs/NATIVE_NODE.md, docs/BACKUP.md.
