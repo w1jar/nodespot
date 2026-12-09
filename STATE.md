@@ -22,10 +22,8 @@ Updated 2026-12-09.
 
 ## Split timeslots (shipped in 1.3.0): open questions
 
-- Bug seen 2026-12-09: in Split the BrandMeister chip stayed "Connecting…" after "bm: logged in" until a page reload (then "Active"). The per-mode status change in Split does not reach the page live (SSE). Not fixed yet.
 
-- `bmapi.SimplexSlot = 0` confirmed by the owner on a live simplex hotspot (2026-12-09); drop the "TO BE VERIFIED" comment in internal/bmapi/bmapi.go in the next commit.
-- Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. In progress on try/bm-statics (1.4.9, one commit): statics follow the login type automatically (owner decided 2026-12-09), Split stale chip fix, SimplexSlot comment.
+- Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. Pushed on try/bm-statics at e4828b8 (1.4.9): statics follow the login type automatically, Split stale chip fix, SimplexSlot comment. Waiting for the owner to test on the node. Unverified: a duplex login ignoring slot-0 statics; BM refusing AddStatic for a TG already on another slot.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
