@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -178,11 +179,11 @@ func norm[T any](s []T) []T {
 func (m *OSManager) Info(ctx context.Context) OSInfo {
 	var st helper.OSStatus
 	var herr error
+	var upd bool
 	hctx, cancel := context.WithTimeout(ctx, m.HelperTimeout)
 	st, herr = m.Helper.OSStatus(hctx)
 	cancel()
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	m.loadLocked()
 	in := OSInfo{Available: herr == nil, Checking: m.checking, Job: helper.JobIdle,
 		Packages: norm(m.res.Packages), KeptBack: norm(m.res.KeptBack), RebootRequired: m.res.Reboot, RebootPkgs: norm(m.res.RebootPkgs), Warnings: norm(m.res.Warnings)}
@@ -190,9 +191,8 @@ func (m *OSManager) Info(ctx context.Context) OSInfo {
 		in.Reason = ptr(reasonFor(herr))
 	} else {
 		in.Job, in.JobLog = st.Job, st.JobLog
-		if st.RebootRequired != m.res.Reboot {
-			m.res.Reboot, m.res.RebootPkgs = st.RebootRequired, st.RebootPkgs
-			in.RebootRequired, in.RebootPkgs = st.RebootRequired, norm(st.RebootPkgs)
+		if upd = m.setRebootLocked(st); upd {
+			in.RebootRequired, in.RebootPkgs = m.res.Reboot, norm(m.res.RebootPkgs)
 		}
 	}
 	if !m.checked.IsZero() {
@@ -201,7 +201,45 @@ func (m *OSManager) Info(ctx context.Context) OSInfo {
 	if m.errMsg != "" {
 		in.Error = ptr(m.errMsg)
 	}
+	m.mu.Unlock()
+	if upd {
+		m.changed()
+	}
 	return in
+}
+
+// setRebootLocked takes the reboot-required marker from a live helper
+// status, persists it and reports whether it differed from the cached one.
+func (m *OSManager) setRebootLocked(st helper.OSStatus) bool {
+	pkgs := st.RebootPkgs
+	if !st.RebootRequired {
+		pkgs = nil
+	}
+	if st.RebootRequired == m.res.Reboot && slices.Equal(pkgs, m.res.RebootPkgs) {
+		return false
+	}
+	m.res.Reboot, m.res.RebootPkgs = st.RebootRequired, pkgs
+	m.persistLocked()
+	return true
+}
+
+// refreshReboot makes the cached reboot flag follow the live marker (the
+// persisted one may be from before a reboot). A helper error keeps the
+// current value.
+func (m *OSManager) refreshReboot(ctx context.Context) {
+	hctx, cancel := context.WithTimeout(ctx, m.HelperTimeout)
+	st, err := m.Helper.OSStatus(hctx)
+	cancel()
+	if err != nil {
+		return
+	}
+	m.mu.Lock()
+	m.loadLocked()
+	upd := m.setRebootLocked(st)
+	m.mu.Unlock()
+	if upd {
+		m.changed()
+	}
 }
 
 // Counts returns the numbers for the header badge, from cached data only.
@@ -368,6 +406,7 @@ func (m *OSManager) Run(ctx context.Context) {
 		next = first
 	}
 	m.mu.Unlock()
+	m.refreshReboot(ctx)
 	tick := m.Tick
 	if tick <= 0 {
 		tick = time.Minute
@@ -380,6 +419,7 @@ func (m *OSManager) Run(ctx context.Context) {
 			return
 		case <-t.C:
 		}
+		m.refreshReboot(ctx)
 		m.mu.Lock()
 		due := !m.now().Before(next)
 		recheck := m.recheck && !m.checking

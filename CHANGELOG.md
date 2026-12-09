@@ -19,6 +19,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 - QSO log: **Add** failed with "Unknown mode" because it sent no mode. A QSO added by hand now always has one, and can be saved and exported.
+- The header no longer shows Reboot needed after a reboot until Updates was opened: the flag now follows the system's reboot-required marker, which is read at start and then every minute, and all open browsers are updated when it changes.
 
 ## [1.4.7] - 2026-12-09
 
