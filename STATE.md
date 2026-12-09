@@ -45,6 +45,14 @@ Updated 2026-12-09.
 - Export ADIF or CSV by time (since last export, today, 7/30 days, all, custom UTC), marks exported, warns about duplicates.
 - Declined by the owner: minimize, a draggable window.
 
+## In progress for 1.4.8: QSO log follow-ups
+
+- Branch try/qso-lookup-localtime, commit 7b1289a (CHANGELOG `## [1.4.8]`). Waiting for the owner to test.
+- Name lookup when the Call field loses focus: `GET /api/qso/lookup` (radioid.net user list, then the hamdb.org cache only, no new hamdb requests); fills Name and Grid only when empty; ignores the own call. A call not yet in the hamdb cache gets no name on the first blur.
+- Fix: Add on the QSO log page failed with `Unknown mode ""`. Add now opens an "Add QSO" dialog with a mode selector and logs a finished QSO (it no longer starts a QSO in progress; check the owner is OK with that).
+- The QSO log page shows local times by default with a Local/UTC switch (localStorage `nodespot-qso-tz`); the date filter and the Add/Edit times follow it. Storage, API and export stay UTC.
+- Docs out of date: screenshots qso-log.png, qso-window.png, qso-export.png, no Add dialog shot, manual PDF.
+
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
 - Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Not for 1.4.7: its CHANGELOG entry is under `## [1.4.8]`. The owner will get a board for testing; the driver is untested on hardware.
