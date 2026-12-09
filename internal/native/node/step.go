@@ -29,6 +29,7 @@ type stepParams struct {
 
 	rxGainDb, txGainDb float64
 	flatAudio          bool // software pre- and de-emphasis
+	listenEmph         bool // brighter Listen on an MMDVM hat (applied only on a hat, see syncListenEmph)
 	plFilter           bool
 	rxOnDelay          time.Duration
 	txOnDelay          time.Duration // key-up delay before network audio
@@ -47,9 +48,10 @@ func paramsFor(c *Config, sa818 bool) stepParams {
 		voice:     st.ID.VoiceFile,
 
 		rxGainDb: st.Advanced.RxGainDB, txGainDb: st.Advanced.TxGainDB,
-		flatAudio: st.Advanced.Flat(sa818, st.Radio.Filters().Emphasis),
-		plFilter:  st.Advanced.PL(sa818),
-		rxOnDelay: st.Advanced.RxOnDelay(), hangTail: st.Advanced.TxOffDelay(),
+		flatAudio:  st.Advanced.Flat(sa818, st.Radio.Filters().Emphasis),
+		listenEmph: st.Advanced.ListenEmph(),
+		plFilter:   st.Advanced.PL(sa818),
+		rxOnDelay:  st.Advanced.RxOnDelay(), hangTail: st.Advanced.TxOffDelay(),
 		txOnDelay: st.Advanced.TxOnDelay(),
 		id: idParams{
 			on:       st.ID.IDOn() && st.Callsign != "",
@@ -140,6 +142,9 @@ type simplex struct {
 	lrx   []audio.Frame
 	lout  audio.Frame
 	lhave bool
+	// lpre says lout carries the network audio after txPre (flatAudio), so
+	// Listen must not emphasise it again.
+	lpre bool
 	// rxAcc sums up the local transmission in progress; lastRx is the
 	// summary of the last one long enough to judge, kept until the next.
 	rxAcc  *audio.RxAccum
@@ -310,11 +315,13 @@ func (e *Engine) Step(now time.Time) {
 
 	// Mix what goes on the air.
 	var out audio.Frame
+	netPre := false
 	if wantNet && haveNet {
 		out = nf
 		audio.ApplyGain(&out, p.txGainDb)
 		if p.flatAudio {
 			s.txPre.Process(&out)
+			netPre = true
 		}
 		if p.modeAGC {
 			s.modeAGC.Process(&out, p.txAGC)
@@ -429,6 +436,7 @@ func (e *Engine) Step(now time.Time) {
 	// and its silence would interleave with the hat meter's decoded frames
 	// (listenpace.go), which share tag 0 on the one tile.
 	if (wantNet && haveNet || idPlaying || toneOn || annOn || tpOn) && e.listen.Active() {
+		s.lpre = netPre
 		s.lout, s.lhave = out, true // mixed with the radio's audio and published at the end of the tick (listenFlush)
 	}
 	want := !rfActive && (content || (s.ptt && now.Before(s.hangUntil)))
@@ -793,7 +801,11 @@ func (e *Engine) listenFlush() {
 		if i == 0 && s.lhave {
 			mix(&f, &s.lout)
 		}
-		e.listen.Publish(0, &f)
+		if i == 0 && s.lhave && s.lpre {
+			e.listen.PublishEmphasised(0, &f) // already pre-emphasised by the transmit chain
+		} else {
+			e.listen.Publish(0, &f)
+		}
 	}
-	s.lrx, s.lhave = s.lrx[:0], false
+	s.lrx, s.lhave, s.lpre = s.lrx[:0], false, false
 }

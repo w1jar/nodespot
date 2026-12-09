@@ -4,6 +4,7 @@ import (
 	"math"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
 )
@@ -56,6 +57,60 @@ type ListenHub struct {
 	// tap, when set, sees every frame given to Publish (the debug capture,
 	// listenwav.go); it must never block.
 	tap atomic.Pointer[func(int, *audio.Frame)]
+
+	// emph is on when the frames given to Publish get the two-way radio
+	// pre-emphasis (the engine sets it for an MMDVM hat, whose Listen audio is
+	// flat; an analog radio's Step audio carries it already). emu guards em,
+	// the filter of each tag (its memory is per stream) and emAt, when each
+	// tag last got a frame: a gap ends the stream and clears the memory, so
+	// one call does not bleed into the next.
+	emph atomic.Bool
+	emu  sync.Mutex
+	em   map[int]*audio.Emphasis
+	emAt map[int]time.Time
+}
+
+// listenEmphGap is the silence on a tag after which its next frame starts a
+// new stream (a call ends; the listeners are fed one frame per 20 ms while
+// anything plays).
+const listenEmphGap = 200 * time.Millisecond
+
+// SetEmphasis turns the pre-emphasis of Publish on or off.
+func (h *ListenHub) SetEmphasis(on bool) {
+	if h.emph.Swap(on) != on {
+		h.ResetEmphasis(-1)
+	}
+}
+
+// ResetEmphasis clears the emphasis memory of tag, or of every tag when tag
+// is negative: a call began or ended.
+func (h *ListenHub) ResetEmphasis(tag int) {
+	h.emu.Lock()
+	defer h.emu.Unlock()
+	for t, e := range h.em {
+		if tag < 0 || t == tag {
+			e.Reset()
+		}
+	}
+}
+
+// emphasise runs the pre-emphasis of tag over f.
+func (h *ListenHub) emphasise(tag int, f *audio.Frame) {
+	now := time.Now()
+	h.emu.Lock()
+	defer h.emu.Unlock()
+	if h.em == nil {
+		h.em, h.emAt = map[int]*audio.Emphasis{}, map[int]time.Time{}
+	}
+	e := h.em[tag]
+	if e == nil {
+		e = audio.NewPreemphasisNode()
+		h.em[tag] = e
+	} else if now.Sub(h.emAt[tag]) > listenEmphGap {
+		e.Reset()
+	}
+	h.emAt[tag] = now
+	e.Process(f)
 }
 
 // Active reports whether anybody listens.
@@ -98,8 +153,21 @@ func (h *ListenHub) removeLocked(l *Listener) {
 // Publish hands a frame to every listener. It never blocks: a listener whose
 // queue is full loses the frame, and one that keeps losing them is dropped.
 func (h *ListenHub) Publish(slot int, f *audio.Frame) {
+	h.publish(slot, f, h.emph.Load())
+}
+
+// PublishEmphasised is Publish for a frame that already carries the
+// pre-emphasis: it is never emphasised again.
+func (h *ListenHub) PublishEmphasised(slot int, f *audio.Frame) { h.publish(slot, f, false) }
+
+func (h *ListenHub) publish(slot int, f *audio.Frame, emph bool) {
 	if h.n.Load() == 0 {
 		return
+	}
+	if emph {
+		g := *f // the caller's frame stays as it is
+		h.emphasise(slot, &g)
+		f = &g
 	}
 	if t := h.tap.Load(); t != nil {
 		(*t)(slot, f)

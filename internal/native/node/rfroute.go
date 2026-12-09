@@ -599,3 +599,13 @@ func (e *Engine) listenTagOf(slot int) int {
 func (e *Engine) bridgeTap(slot int) func(*audio.Frame) {
 	return func(f *audio.Frame) { e.listen.Publish(e.listenTagOf(slot), f) }
 }
+
+// syncListenEmph switches the Listen pre-emphasis to the setting: on only for
+// an MMDVM hat (an analog radio's audio carries its own, see Step). Called
+// when e.params changes.
+func (e *Engine) syncListenEmph() {
+	e.mu.Lock()
+	on := e.o.RF != nil && e.params.listenEmph
+	e.mu.Unlock()
+	e.listen.SetEmphasis(on)
+}

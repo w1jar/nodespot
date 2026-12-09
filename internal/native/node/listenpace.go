@@ -226,6 +226,7 @@ func (p *listenPacer) decide(tag int, call uint64, send, silent bool, n int) {
 // decision whose frame never decoded, a frame no decision came for), and what
 // has one plays on.
 func (p *listenPacer) end(tag int, call uint64) {
+	p.hub.ResetEmphasis(tag) // the next call starts with a clean filter
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	q := p.q[tag]

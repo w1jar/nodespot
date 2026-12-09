@@ -199,3 +199,13 @@ test('sa818EmphasisOn: the last programmed emphasis flag', () => {
   assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters }, sa818Filters: { ...filters, emphasis: false } }), true);
   assert.equal(sa818EmphasisOn({ sa818Programmed: { squelch: 4, volume: 6, filters: { ...filters, emphasis: false } } }), false);
 });
+
+test('listenEmphasis: on is the default, only an explicit off is saved, and the Audio tab owns it', () => {
+  const b = base();
+  assert.equal(audioBody(b, { ...b.advanced, listenEmphasis: false }, b.id).advanced.listenEmphasis, false);
+  assert.equal(audioBody(b, { ...b.advanced, listenEmphasis: true }, b.id).advanced.listenEmphasis, undefined);
+  assert.equal(audioBody(b, { ...b.advanced, listenEmphasis: undefined }, b.id).advanced.listenEmphasis, undefined);
+  assert.ok(AUDIO_ADV_KEYS.includes('listenEmphasis') && !RADIO_ADV_KEYS.includes('listenEmphasis'));
+  assert.equal(audioDirty(b, { ...b.advanced, listenEmphasis: true }, b.id), false);
+  assert.equal(audioDirty(b, { ...b.advanced, listenEmphasis: false }, b.id), true);
+});

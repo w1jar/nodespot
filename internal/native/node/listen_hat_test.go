@@ -155,7 +155,8 @@ func TestHatListenAGCLeavesMeterAlone(t *testing.T) {
 	r0.call(1, 150, 2, true)
 	hatWait(t, "a result", func() bool { return hatHistoryLen(e0) == 1 })
 	quiet := e0.HatLevelNow().History[0].P56Db
-	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	// The brighter-Listen filter is off: this test is about the AGC's level.
+	e, r := hatMeterEngine(t, &toneAMBE{}, func(c *Config) { c.Station.Advanced.ListenEmphasis = bp(false) })
 	l, _ := e.Listen().Add()
 	defer l.Close()
 	wait := collectListen(l)

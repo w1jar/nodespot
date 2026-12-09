@@ -6,6 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.4.10] - 2026-12-09
 
 ### Added
+- **Brighter Listen on an MMDVM hat:** a new switch, "Brighter Listen audio (emphasis)" (`advanced.listenEmphasis`, on by default; Settings, Station, Audio, Advanced, Filters, shown for a hat only), runs the analog radio's pre-emphasis curve over the hat's Listen audio so it sounds like a SHARI's. It applies to the browser only, never to the air or the network, once per frame (audio that already carries `flatAudio`'s emphasis is not emphasised again), and an SA818 radio is unchanged.
 - **Hear in browser:** a control in the talker row of each Dashboard tile plays the node's audio in the browser (what goes to the radio, what the radio receives, and on a DMR, YSF or NXDN hat the network's calls, decoded with the vocoder; all levelled by a listen-only AGC). Without the vocoder the control shows a warning with the install action. One tile at a time. Not playing it shows a crossed-out speaker; while playing the speaker waves pulse and a thin meter under it shows the real level; the idle "Last heard" row gets a neutral card like the live one. It never starts by itself and works over plain HTTP. API: `POST /api/audio/ticket` and the WebSocket `GET /api/audio/listen` (docs/API.md); the node serves the audio on a new socket, `/run/nodespot-node/audio.sock`. The demo (`--demo`) and the mock UI (`npm run dev:mock`) make a voice-like sound.
 
 ### Changed

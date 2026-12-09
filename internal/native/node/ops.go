@@ -752,6 +752,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.syncListenEmph()
 	e.publishDial(c)
 	e.applyModemTimers(c)
 	if e.hatLvl != nil {

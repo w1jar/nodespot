@@ -270,6 +270,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		// calling and Last heard, though nothing is passed on.
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
+	e.syncListenEmph()
 	e.initHatMeter()
 	e.initAir()
 	e.publishDial(cfg)
@@ -941,6 +942,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.syncListenEmph()
 	e.publishDial(c)
 	e.applyModemTimers(c)
 	if apply {
