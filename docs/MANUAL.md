@@ -757,6 +757,8 @@ Your own transmissions (for example your call echoed back by Beacon) start a QSO
 
 A QSO in progress is kept on the node. After you reload the page its window opens again, and other browsers that are logged in show it too. If an older version left several QSOs in progress, the window shows the newest; the QSO log page lists them all, each with its own **End**. If a QSO with the same call and start time is in the log already, you are asked whether to open that one or to log another.
 
+![The running QSO window, with the QRZ comment under Notes](images/manual/qso-window.png)
+
 What is prefilled:
 
 - **Call**: the caller's call where the mode carries one. AllStar does not send the talker's call, so Call starts empty (as do Name and Notes); the node and its description, such as "52879 (*FIRESIDE*)", are kept as the QSO's link. Type the call once you know it.
@@ -766,6 +768,8 @@ What is prefilled:
 ### The QSO log page
 
 **QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a UTC date range. **Add** starts a QSO by hand (its start is the click time). **Edit** changes any field, including the times; **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
+
+![The QSO log](images/manual/qso-log.png)
 
 If the node's clock is not synchronized (NTP), the page and the QSO window show a warning: the times of your QSOs come from that clock.
 
@@ -777,6 +781,8 @@ If the node's clock is not synchronized (NTP), the page and the QSO window show 
 - **Today**, **Last 7 days**, **Last 30 days**, **All**, or your own **From** and **To** dates.
 
 The dialog shows how many QSOs it will export before you press **Download**. QSOs still in progress are skipped; end them first. The QSOs you export are marked as exported.
+
+![The export dialog](images/manual/qso-export.png)
 
 QRZ.com drops records without a band. If some of the QSOs in the range have none, the dialog says "N QSOs have no band; QRZ will drop them". They are left out of the file (and not marked as exported) unless you tick **Export anyway**; **Show them in the log** closes the dialog and lists them on the QSO log page so you can set their bands.
 
