@@ -17,11 +17,11 @@ const qsos: Q[] = [
   seed(1, { call: 'N0DEMO', mode: 'ysf', link: 'YSF-TEST', name: 'Sam', grid: 'BB11bb' }),
   seed(2, { call: 'N1CALL', mode: 'allstar', link: '1999', notes: 'Tuesday net' }),
   seed(3, { call: 'N2CALL', mode: 'echolink', link: '2001', name: 'Alex', grid: 'CC22cc', rstRcvd: '58' }),
-  seed(4, { call: 'N3CALL', tg: '3100', dmrId: '3100002' }),
+  seed(4, { call: 'N3CALL', tg: '3100', dmrId: '3100002', freqMHz: undefined, band: undefined }), // no band: shows the marker and the export warning
 ];
 let seq = qsos.length + 1;
 const CLOCK_SYNCED = process.env.MOCK_QSO_CLOCK === 'off' ? false : true;
-const BANDS: [number, number, string][] = [[144, 148, '2m'], [420, 450, '70cm'], [222, 225, '1.25m'], [28, 29.7, '10m']];
+const BANDS: [number, number, string][] = [[144, 148, '2m'], [420, 450, '70cm'], [222, 225, '1.25m'], [28, 29.7, '10m'], [50, 54, '6m'], [14, 14.35, '20m']];
 const band = (f: number) => BANDS.find(([a, b]) => f >= a && f <= b)?.[2] ?? '';
 /** What HamDB would answer for the made-up calls of the seed. */
 const HAMDB: Record<string, string> = { K1ABC: 'AA00aa', N0DEMO: 'BB11bb', N2CALL: 'CC22cc', N4NEW: 'DD33dd' };
@@ -54,7 +54,7 @@ function filter(u: URL): Q[] {
   return qsos.filter((x) => {
     const on = Date.parse(x.timeOn);
     return (!call || x.call.includes(call)) && (!mode || base(x.mode) === mode) && (!from || on >= from) && (!to || on < to)
-      && (g('open') !== '1' || !x.timeOff) && (g('ended') !== '1' || !!x.timeOff)
+      && (g('noband') !== '1' || !x.band) && (g('skipNoBand') !== '1' || !!x.band) && (g('open') !== '1' || !x.timeOff) && (g('ended') !== '1' || !!x.timeOff)
       && (g('since') !== 'last' || !x.exportedAt || Date.parse(x.updatedAt) > Date.parse(x.exportedAt));
   }).sort((a, b) => Date.parse(b.timeOn) - Date.parse(a.timeOn));
 }
@@ -87,7 +87,7 @@ export function handleQso(c: Ctx): boolean {
     const l = filter(url), limit = Math.min(Number(url.searchParams.get('limit')) || 50, 500), offset = Math.max(Number(url.searchParams.get('offset')) || 0, 0);
     c.json(200, { items: l.slice(offset, offset + limit), total: l.length, limit, offset }); return true;
   }
-  if (p === '/qso/defaults' && m === 'GET') { c.json(200, { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: CLOCK_SYNCED }); return true; }
+  if (p === '/qso/defaults' && m === 'GET') { c.json(200, { stationCallsign: 'N0CALL', gridSquare: 'AA00aa', frequencyMHz: 438.8, band: '70cm', clockSynced: CLOCK_SYNCED, lastBand: [...qsos].reverse().find((x) => x.band)?.band ?? '', lastFreqMHz: [...qsos].reverse().find((x) => x.band)?.freqMHz ?? 0 }); return true; }
   if (p === '/qso/export' && m === 'GET') {
     const l = filter(url).filter((x) => x.timeOff), fmt = url.searchParams.get('format') === 'csv' ? 'csv' : 'adif';
     if (url.searchParams.get('mark') !== '0') { const t = iso(Date.now() + 1000); for (const x of l) x.exportedAt = t; }
@@ -97,6 +97,7 @@ export function handleQso(c: Ctx): boolean {
   }
   if (p === '/qso' && m === 'POST') {
     const e = check(body, !!body.timeOff); if (e) { c.err(400, e, 'bad_request'); return true; }
+    if (body.timeOff && !body.band && !band(Number(body.freqMHz))) { c.err(400, 'pick the band (or a frequency): QRZ drops QSOs without one', 'band_required'); return true; }
     const q = norm(body, seq, undefined), dup = qsos.find((x) => x.call === q.call && x.timeOn === q.timeOn);
     if (dup && !body.force && q.call) { c.json(409, { error: 'a QSO with this call and start time is logged already', code: 'duplicate_qso', existingId: dup.id }); return true; }
     seq++; qsos.push(q); c.json(201, q); return true;
@@ -107,13 +108,14 @@ export function handleQso(c: Ctx): boolean {
   if (i < 0) { c.err(404, 'no such QSO', 'not_found'); return true; }
   if (mm[2] && m === 'POST') {
     const q = qsos[i];
-    if (!q.timeOff) { if (!q.call) { c.err(400, 'call is required to end a QSO', 'bad_request'); return true; } q.timeOff = iso(Math.max(Date.now(), Date.parse(q.timeOn))); q.updatedAt = iso(Date.now()); }
+    if (!q.timeOff) { if (!q.band) { c.err(400, 'pick the band (or a frequency): QRZ drops QSOs without one', 'band_required'); return true; } if (!q.call) { c.err(400, 'call is required to end a QSO', 'bad_request'); return true; } q.timeOff = iso(Math.max(Date.now(), Date.parse(q.timeOn))); q.updatedAt = iso(Date.now()); }
     c.json(200, q); return true;
   }
   if (m === 'GET') { c.json(200, qsos[i]); return true; }
   if (m === 'DELETE') { qsos.splice(i, 1); c.json(204); return true; }
   if (m === 'PUT') {
     const e = check(body, !!body.timeOff); if (e) { c.err(400, e, 'bad_request'); return true; }
+    if (body.timeOff && !body.band && !band(Number(body.freqMHz))) { c.err(400, 'pick the band (or a frequency): QRZ drops QSOs without one', 'band_required'); return true; }
     const q = norm(body, id, qsos[i]), dup = qsos.find((x) => x.id !== id && x.call === q.call && x.timeOn === q.timeOn);
     if (dup && !body.force && q.call) { c.json(409, { error: 'a QSO with this call and start time is logged already', code: 'duplicate_qso', existingId: dup.id }); return true; }
     qsos[i] = q; c.json(200, q); return true;

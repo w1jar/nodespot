@@ -100,7 +100,7 @@ func seedDemo(st *store.Store, now time.Time) {
 	seedDemoQSOs(st, now)
 }
 
-// seedDemoQSOs adds a few made-up QSOs to an empty demo log.
+// seedDemoQSOs adds a few made-up QSOs to an empty demo log (the last has no band).
 func seedDemoQSOs(st *store.Store, now time.Time) {
 	if _, n, _ := st.ListQSOs(qsolog.Filter{}, 1, 0); n > 0 {
 		return
@@ -111,7 +111,7 @@ func seedDemoQSOs(st *store.Store, now time.Time) {
 		{Call: "N0DEMO", Mode: mode.YSF, Link: "YSF-TEST", Name: "Sam", Grid: "BB11bb", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
 		{Call: "N1CALL", Mode: mode.AllStar, Link: "1999", Notes: "Tuesday net", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
 		{Call: "N2CALL", Mode: mode.EchoLink, Link: "2001", Name: "Alex", Grid: "CC22cc", RSTSent: "59", RSTRcvd: "58", FreqMHz: 438.8},
-		{Call: "N3CALL", Mode: mode.BM, TG: "3100", DMRID: "3100002", RSTSent: "59", RSTRcvd: "59", FreqMHz: 438.8},
+		{Call: "N3CALL", Mode: mode.BM, TG: "3100", DMRID: "3100002", RSTSent: "59", RSTRcvd: "59"}, // no band, to show the marker,
 	} {
 		q.TimeOn = now.Add(-time.Duration(5+i*7) * time.Hour)
 		off := q.TimeOn.Add(time.Duration(2+i) * time.Minute)

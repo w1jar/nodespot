@@ -140,7 +140,8 @@ func qsoFilter(w http.ResponseWriter, r *http.Request) (qsolog.Filter, bool) {
 		return qsolog.Filter{}, false
 	}
 	f := qsolog.Filter{Q: v.Get("q"), Mode: qsolog.BaseMode(v.Get("mode")), Range: rg,
-		Open: v.Get("open") == "1", Ended: v.Get("ended") == "1", SinceExport: v.Get("since") == "last" || v.Get("sinceExport") == "1"}
+		Open: v.Get("open") == "1", Ended: v.Get("ended") == "1", SinceExport: v.Get("since") == "last" || v.Get("sinceExport") == "1",
+		NoBand: v.Get("noband") == "1", SkipNoBand: v.Get("skipNoBand") == "1"}
 	if f.Mode != "" && !qsolog.KnownMode(f.Mode) {
 		writeErr(w, 400, "bad_request", "unknown mode")
 		return f, false
@@ -192,6 +193,15 @@ func (s *Server) qsoSaveErr(w http.ResponseWriter, err error) {
 	}
 }
 
+// qsoNeedsBand answers 400 band_required for a finished QSO with no band (QRZ.com drops such records) and reports whether it did.
+func qsoNeedsBand(w http.ResponseWriter, q qsolog.QSO) bool {
+	if q.TimeOff == nil || q.Band != "" {
+		return false
+	}
+	writeErr(w, 400, "band_required", "pick the band (or a frequency): QRZ drops QSOs without one")
+	return true
+}
+
 func trimInvalid(err error) string {
 	return err.Error()[len(qsolog.ErrInvalid.Error())+2:]
 }
@@ -224,6 +234,9 @@ func (s *Server) handleQSOCreate(w http.ResponseWriter, r *http.Request, u store
 	}
 	if err := q.Normalize(); err != nil {
 		s.qsoSaveErr(w, err)
+		return
+	}
+	if qsoNeedsBand(w, q) {
 		return
 	}
 	awaited := s.qsoFillGrid(r, &q)
@@ -265,6 +278,9 @@ func (s *Server) handleQSOUpdate(w http.ResponseWriter, r *http.Request, u store
 	q.ID = id
 	if err := q.Normalize(); err != nil {
 		s.qsoSaveErr(w, err)
+		return
+	}
+	if qsoNeedsBand(w, q) {
 		return
 	}
 	if in.Grid != nil {
@@ -339,6 +355,9 @@ func (s *Server) handleQSOEnd(w http.ResponseWriter, r *http.Request, u store.Us
 		s.qsoSaveErr(w, err)
 		return
 	}
+	if qsoNeedsBand(w, q) {
+		return
+	}
 	got, err := s.d.Store.UpdateQSO(q, true)
 	if err != nil {
 		s.qsoSaveErr(w, err)
@@ -348,10 +367,10 @@ func (s *Server) handleQSOEnd(w http.ResponseWriter, r *http.Request, u store.Us
 	writeJSON(w, 200, got)
 }
 
-// handleQSODefaults gives the log dialog what the node knows: its callsign, its frequency and band, the grid square of the
+// handleQSODefaults gives the log dialog what the node knows: its callsign, its frequency and band, the band and frequency of the last QSO that has a band (for a node that does not know its frequency), the grid square of the
 // own callsign (from hamdb.org, else the last QSO), the own calls and DMR/NXDN IDs (the log does not prefill them as the other station) and whether the clock is synchronized (null when that is not known).
 func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ store.User) {
-	out := map[string]any{"stationCallsign": s.stationCallsign(r), "gridSquare": "", "frequencyMHz": 0.0, "band": "", "clockSynced": nil, "ownCalls": []string{}, "ownIds": []string{}}
+	out := map[string]any{"stationCallsign": s.stationCallsign(r), "gridSquare": "", "frequencyMHz": 0.0, "band": "", "lastBand": "", "lastFreqMHz": 0.0, "clockSynced": nil, "ownCalls": []string{}, "ownIds": []string{}}
 	if calls, ids := s.ownCalls(r); len(calls)+len(ids) > 0 {
 		out["ownCalls"], out["ownIds"] = calls, ids
 	}
@@ -365,6 +384,9 @@ func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ sto
 			out["frequencyMHz"], out["band"] = f, qsolog.BandFor(f)
 		}
 		cancel()
+	}
+	if b, f, err := s.d.Store.LastQSOBand(); err == nil {
+		out["lastBand"], out["lastFreqMHz"] = b, f
 	}
 	if g, _, _ := s.hamdbGrid(s.stationCallsign(r)); g != "" {
 		out["gridSquare"] = g
@@ -422,5 +444,5 @@ func (s *Server) handleQSOExport(w http.ResponseWriter, r *http.Request, u store
 	if err != nil {
 		s.d.Logger.Printf("qso export: %v", err)
 	}
-	s.audit(u, "qso.export", map[string]any{"format": format, "count": len(qs), "marked": mark})
+	s.audit(u, "qso.export", map[string]any{"format": format, "count": len(qs), "marked": mark, "skipNoBand": f.SkipNoBand})
 }

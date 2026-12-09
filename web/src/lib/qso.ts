@@ -67,13 +67,30 @@ export function qsoFromCaller(c: Caller, d: QsoDefaults | null, now = new Date()
   if (c.dmrId && !own) q.dmrId = c.dmrId;
   return withDefaults(q, d);
 }
+/** The ADIF bands with their edges in MHz (inclusive), the same table as internal/qsolog/adif.go. */
+const BANDS: [name: string, lo: number, hi: number][] = [
+  ['2190m', 0.1357, 0.1378], ['630m', 0.472, 0.479], ['560m', 0.501, 0.504], ['160m', 1.8, 2], ['80m', 3.5, 4], ['60m', 5.06, 5.45], ['40m', 7, 7.3],
+  ['30m', 10.1, 10.15], ['20m', 14, 14.35], ['17m', 18.068, 18.168], ['15m', 21, 21.45], ['12m', 24.89, 24.99], ['10m', 28, 29.7], ['8m', 40, 45], ['6m', 50, 54],
+  ['5m', 54.000001, 69.9], ['4m', 70, 71], ['2m', 144, 148], ['1.25m', 222, 225], ['70cm', 420, 450], ['33cm', 902, 928], ['23cm', 1240, 1300], ['13cm', 2300, 2450],
+  ['9cm', 3300, 3500], ['6cm', 5650, 5925], ['3cm', 10000, 10500],
+];
+/** The bands the Band select offers (VHF/UHF first, then HF); a QSO with another ADIF band still shows its own. */
+export const COMMON_BANDS = ['2m', '70cm', '1.25m', '33cm', '23cm', '6m', '10m', '12m', '15m', '17m', '20m', '30m', '40m', '60m', '80m', '160m'];
+/** The ADIF band of a frequency in MHz ("" when there is none or f is not a positive number). */
+export function bandFor(mhz: number): string {
+  if (!(mhz > 0)) return '';
+  return BANDS.find(([, lo, hi]) => mhz >= lo && mhz <= hi)?.[0] ?? '';
+}
+
 /** A blank QSO for the Add button; the time is now. */
 export const blankQso = (d: QsoDefaults | null, mode = '', now = new Date()): QsoInput =>
   withDefaults({ call: '', timeOn: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString(), mode, rstSent: '59', rstRcvd: '59' }, d);
 
 function withDefaults(q: QsoInput, d: QsoDefaults | null): QsoInput {
   if (!d) return q;
+  // The node's own frequency; a node that does not know it (frequencyMHz 0) takes the band, and frequency, of the last QSO that has a band.
   if (d.frequencyMHz) { q.freqMHz = d.frequencyMHz; if (d.band) q.band = d.band; }
+  else if (d.lastBand) { q.band = d.lastBand; if (d.lastFreqMHz) q.freqMHz = d.lastFreqMHz; }
   if (d.gridSquare) q.myGrid = d.gridSquare;
   if (d.stationCallsign) q.stationCallsign = d.stationCallsign;
   return q;

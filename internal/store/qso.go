@@ -71,6 +71,12 @@ func qsoWhere(f qsolog.Filter) (string, []any) {
 	if f.SinceExport {
 		w += ` AND (exported_at=0 OR updated_at>exported_at)`
 	}
+	if f.NoBand {
+		w += ` AND band=''`
+	}
+	if f.SkipNoBand {
+		w += ` AND band<>''`
+	}
 	return w, args
 }
 
@@ -230,6 +236,15 @@ func (s *Store) LastQSOGrid() (string, error) {
 		return "", nil
 	}
 	return g, err
+}
+
+// LastQSOBand is the band and frequency (0 when none) of the newest QSO that has a band ("" for none).
+func (s *Store) LastQSOBand() (band string, freqMHz float64, err error) {
+	err = s.db.QueryRow(`SELECT band,freq_mhz FROM qsos WHERE band<>'' ORDER BY id DESC LIMIT 1`).Scan(&band, &freqMHz)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, nil
+	}
+	return band, freqMHz, err
 }
 
 // SetQSOGridIfEmpty stores grid on QSO id when it still has call and no grid; it reports whether it did.

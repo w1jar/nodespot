@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
+import { bandFor, blankQso, elapsed, exportName, fmtUtc, newestOpen, presetQuery, qsoFromCaller, toInput, where } from './qso.ts';
 import type { Caller } from './nowcalling.ts';
 
 const base: Caller = { kind: 'bm', slots: true, active: false };
@@ -82,4 +82,19 @@ test('a caller that is not you is prefilled; ID extensions only of 7-digit IDs, 
     assert.equal(q.call, c.call); assert.equal(q.name, 'Pat'); assert.equal(q.dmrId, c.dmrId);
   }
   assert.equal(qsoFromCaller({ ...base, call: 'N0CALL' }, null).call, 'N0CALL'); // defaults not loaded: nothing known
+});
+test('the band follows the frequency', () => {
+  assert.equal(bandFor(438.8), '70cm'); assert.equal(bandFor(145.5), '2m'); assert.equal(bandFor(14.2), '20m');
+  assert.equal(bandFor(0), ''); assert.equal(bandFor(NaN), ''); assert.equal(bandFor(100), '');
+});
+test('no node frequency: the band of the last QSO is the prefill, the node frequency wins when known', () => {
+  const unknown = { ...defs, frequencyMHz: 0, band: '' };
+  const t = new Date('2026-12-09T08:00:00Z');
+  assert.equal(blankQso(unknown, '', t).band, undefined);
+  const b = blankQso({ ...unknown, lastBand: '2m', lastFreqMHz: 145.5 }, '', t);
+  assert.equal(b.band, '2m'); assert.equal(b.freqMHz, 145.5);
+  const onlyBand = blankQso({ ...unknown, lastBand: '20m' }, '', t);
+  assert.equal(onlyBand.band, '20m'); assert.equal(onlyBand.freqMHz, undefined);
+  const known = blankQso({ ...defs, lastBand: '2m', lastFreqMHz: 145.5 }, '', t);
+  assert.equal(known.band, '70cm'); assert.equal(known.freqMHz, 438.8);
 });

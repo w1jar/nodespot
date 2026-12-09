@@ -729,7 +729,9 @@ export type QsoInput = Omit<Qso, 'id' | 'createdAt' | 'updatedAt' | 'exportedAt'
 export interface QsoPage { items: Qso[]; total: number; limit: number; offset: number }
 /** GET /api/qso/defaults. clockSynced is null when the node cannot tell. */
 export interface QsoDefaults { stationCallsign: string; gridSquare: string; frequencyMHz: number; band: string; clockSynced: boolean | null;
+  /** The band and frequency of the last QSO that has a band ("" and 0 for none): the prefill when the node does not know its frequency. */
+  lastBand?: string; lastFreqMHz?: number;
   /** The station's own calls and DMR/NXDN IDs (the station's and the modes'), so a Log QSO click on the own transmission starts with no call. */
   ownCalls?: string[]; ownIds?: string[] }
 /** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
-export interface QsoQuery { q?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; limit?: number; offset?: number }
+export interface QsoQuery { q?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/hamdb"
+	"github.com/w1jar/nodespot/internal/qsolog"
 )
 
 type qsoOut struct {
@@ -46,6 +47,11 @@ func TestQSOFlow(t *testing.T) {
 	if open.Total != 1 {
 		t.Fatalf("open: %+v", open)
 	}
+	expectErr(t, e, "admin", "POST", "/api/qso/"+itoa(a.ID)+"/end", nil, 400, "band_required") // no band
+	expectErr(t, e, "admin", "PUT", "/api/qso/"+itoa(a.ID), map[string]any{"timeOn": "2026-12-09T14:03:21Z", "timeOff": "2026-12-09T14:05:00Z", "mode": "allstar", "call": "N0CALL"}, 400, "band_required")
+	if c := e.do("admin", "PUT", "/api/qso/"+itoa(a.ID), map[string]any{"timeOn": "2026-12-09T14:03:21Z", "mode": "allstar", "link": "1999", "call": "n0call", "freqMHz": 438.8}, &a); c != 200 {
+		t.Fatalf("put band: %d", c) // an open QSO may be saved with a frequency; the band follows
+	}
 	if c := e.do("admin", "POST", "/api/qso/"+itoa(a.ID)+"/end", nil, &a); c != 200 || a.TimeOff == "" {
 		t.Fatalf("end: %d %+v", c, a)
 	}
@@ -59,7 +65,7 @@ func TestQSOFlow(t *testing.T) {
 	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "N0CALL", "timeOn": "2026-12-09T14:03:21Z", "mode": "allstar"}, &dup); c != 409 || dup.ExistingID != a.ID {
 		t.Fatalf("dup: %d %+v", c, dup)
 	}
-	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "N0CALL", "timeOn": "2026-12-09T14:03:21Z", "mode": "allstar", "force": true}, nil); c != 201 {
+	if c := e.do("admin", "POST", "/api/qso", map[string]any{"call": "N0CALL", "timeOn": "2026-12-09T14:03:21Z", "mode": "allstar", "force": true}, nil); c != 201 { // open, no band: allowed
 		t.Fatalf("force: %d", c)
 	}
 	expectErr(t, e, "admin", "POST", "/api/qso", map[string]any{"call": "N0CALL", "timeOn": "2026-12-09T15:00:00Z", "mode": "morse"}, 400, "bad_request")
@@ -208,5 +214,60 @@ func TestQSONoGridForOwnCall(t *testing.T) {
 	}
 	if c := e.do("admin", "GET", "/api/qso/defaults", nil, &def); c != 200 || !slices.Contains(def.OwnCalls, "N0CALL") || !slices.Contains(def.OwnIds, "1234567") {
 		t.Fatalf("defaults: %d %+v", c, def)
+	}
+}
+
+func TestQSONoBandFilterAndExport(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	add := func(call, on, band string) {
+		b := map[string]any{"call": call, "timeOn": on, "mode": "bm", "tg": "91"}
+		if band != "" {
+			b["band"] = band
+			b["timeOff"] = on[:15] + "9:00Z"
+		}
+		if c := e.do("admin", "POST", "/api/qso", b, nil); c != 201 {
+			t.Fatalf("add %s: %d", call, c)
+		}
+	}
+	add("K1ABC", "2026-12-09T14:00:00Z", "70cm")
+	// an ended QSO with no band cannot be created through the API; make one the way an old version did
+	off := time.Date(2026, 12, 9, 15, 1, 0, 0, time.UTC)
+	if _, err := e.st.AddQSO(qsolog.QSO{Call: "N2CALL", TimeOn: off.Add(-time.Minute), TimeOff: &off, Mode: "bm"}, true); err != nil {
+		t.Fatal(err)
+	}
+	var l struct{ Total int }
+	e.do("admin", "GET", "/api/qso?noband=1", nil, &l)
+	if l.Total != 1 {
+		t.Fatalf("noband: %d", l.Total)
+	}
+	hdr := map[string]string{"X-nodespot": "1"}
+	code, body, h := e.raw("GET", "/api/qso/export?ended=1&skipNoBand=1", nil, e.ck["admin"], hdr)
+	if code != 200 || h.Get("X-QSO-Count") != "1" || strings.Contains(string(body), "N2CALL") {
+		t.Fatalf("skip: %d %s %v", code, body, h)
+	}
+	var left struct{ Total int }
+	e.do("admin", "GET", "/api/qso?since=last&ended=1", nil, &left)
+	if left.Total != 1 {
+		t.Fatalf("the skipped QSO must stay unexported: %d", left.Total)
+	}
+}
+
+func TestQSODefaultsLastBand(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var d struct {
+		LastBand    string  `json:"lastBand"`
+		LastFreqMHz float64 `json:"lastFreqMHz"`
+	}
+	e.do("admin", "GET", "/api/qso/defaults", nil, &d)
+	if d.LastBand != "" {
+		t.Fatalf("empty log: %+v", d)
+	}
+	e.do("admin", "POST", "/api/qso", map[string]any{"call": "K1ABC", "timeOn": "2026-12-09T14:00:00Z", "mode": "bm", "freqMHz": 145.5}, nil)
+	e.do("admin", "POST", "/api/qso", map[string]any{"call": "K2ABC", "timeOn": "2026-12-09T15:00:00Z", "mode": "bm"}, nil) // no band: skipped
+	e.do("admin", "GET", "/api/qso/defaults", nil, &d)
+	if d.LastBand != "2m" || d.LastFreqMHz != 145.5 {
+		t.Fatalf("defaults: %+v", d)
 	}
 }

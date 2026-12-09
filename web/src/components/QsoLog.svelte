@@ -20,7 +20,7 @@
   const PAGE = 50;
   const MODES = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'beacon', 'echotest'];
   let items = $state<Qso[]>([]), total = $state(0), offset = $state(0), loading = $state(true), loaded = $state(false);
-  let q = $state(''), mode = $state(''), from = $state(''), to = $state('');
+  let q = $state(''), mode = $state(''), from = $state(''), to = $state(''), noband = $state(false);
   let editing = $state<Qso | null>(null), editOpen = $state(false);
   let del = $state<Qso | null>(null), delOpen = $state(false), exportOpen = $state(false);
 
@@ -28,7 +28,7 @@
   async function load() {
     const n = ++seq;
     try {
-      const p = await api.qsos({ q: q.trim(), mode, from, to, limit: PAGE, offset });
+      const p = await api.qsos({ q: q.trim(), mode, from, to, noband, limit: PAGE, offset });
       if (n !== seq) return;
       items = p.items; total = p.total;
       if (offset > 0 && items.length === 0 && total > 0) { offset = Math.max(0, (Math.ceil(total / PAGE) - 1) * PAGE); return load(); }
@@ -39,7 +39,7 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   let key = '';
   $effect(() => {
-    const k = JSON.stringify([q, mode, from, to, offset, qsoState.rev]);
+    const k = JSON.stringify([q, mode, from, to, noband, offset, qsoState.rev]);
     if (k === key) return;
     const first = key === ''; key = k;
     clearTimeout(timer);
@@ -57,7 +57,7 @@
     try { await api.deleteQso(x.id); qsoState.rev++; void refreshOpenQsos(); } catch (e) { toastError(e); }
   }
   const page = $derived(Math.floor(offset / PAGE) + 1), pages = $derived(Math.max(1, Math.ceil(total / PAGE)));
-  const filtered = $derived(!!(q.trim() || mode || from || to));
+  const filtered = $derived(!!(q.trim() || mode || from || to || noband));
 </script>
 
 <div class="space-y-2">
@@ -78,6 +78,7 @@
       <div><label class="label" for="qffrom">From (UTC)</label><input id="qffrom" type="date" class="input" bind:value={from} onchange={filter} /></div>
       <div><label class="label" for="qfto">To (UTC)</label><input id="qfto" type="date" class="input" bind:value={to} onchange={filter} /></div>
     </div>
+    <label class="mt-2 flex w-fit items-center gap-1.5 text-xs text-muted"><input type="checkbox" bind:checked={noband} onchange={filter} data-testid="qso-noband-filter" />Only QSOs with no band (QRZ drops them)</label>
   </section>
 
   <section class="rounded-md border border-line bg-surface" aria-label="QSOs">
@@ -87,10 +88,10 @@
       <p class="p-3 text-sm text-muted" data-testid="qso-empty">{filtered ? 'No QSO matches.' : 'No QSOs yet. Use Log QSO on a caller, or Add.'}</p>
     {:else}
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[46rem] text-left text-[13px]" data-testid="qso-table">
+        <table class="w-full min-w-[50rem] text-left text-[13px]" data-testid="qso-table">
           <thead class="border-b border-line text-xs text-muted"><tr>
             <th class="px-2 py-1 font-medium">Date and time (UTC)</th><th class="px-2 py-1 font-medium">Call</th><th class="px-2 py-1 font-medium">Mode</th><th class="px-2 py-1 font-medium">TG / link</th>
-            <th class="px-2 py-1 font-medium">RST s/r</th><th class="px-2 py-1 font-medium">Name</th><th class="px-2 py-1 font-medium">Notes</th><th class="px-2 py-1"><span class="sr-only">Actions</span></th>
+            <th class="px-2 py-1 font-medium">Band</th><th class="px-2 py-1 font-medium">RST s/r</th><th class="px-2 py-1 font-medium">Name</th><th class="px-2 py-1 font-medium">Notes</th><th class="px-2 py-1"><span class="sr-only">Actions</span></th>
           </tr></thead>
           <tbody class="divide-y divide-line/50">
             {#each items as x (x.id)}
@@ -99,6 +100,7 @@
                 <td class="px-2 py-1 font-mono font-semibold">{x.call || '—'}</td>
                 <td class="whitespace-nowrap px-2 py-1">{modeTitle(x.mode)}</td>
                 <td class="px-2 py-1 font-mono">{where(x)}</td>
+                <td class="whitespace-nowrap px-2 py-1 font-mono">{#if x.band}{x.band}{:else}<span class="badge border-warn text-warn" title="QRZ drops QSOs without a band. Edit the QSO to set it." data-testid="qso-noband">no band</span>{/if}</td>
                 <td class="whitespace-nowrap px-2 py-1 font-mono">{x.rstSent ?? ''}/{x.rstRcvd ?? ''}</td>
                 <td class="max-w-32 truncate px-2 py-1" title={x.name}>{x.name ?? ''}</td>
                 <td class="max-w-48 truncate px-2 py-1" title={x.notes}>{#if !x.timeOff}<span class="badge mr-1 border-ok text-ok" data-testid="qso-open">In progress</span>{/if}{x.notes ?? ''}</td>
@@ -124,5 +126,5 @@
 </div>
 
 <QsoDialog bind:open={editOpen} qso={editing} onsaved={load} />
-<QsoExport bind:open={exportOpen} />
+<QsoExport bind:open={exportOpen} onshownoband={() => { q = ''; mode = ''; from = ''; to = ''; noband = true; offset = 0; }} />
 <Confirm bind:open={delOpen} title="Delete QSO?" message="Delete the QSO with {del?.call || 'no call'} from {del ? fmtUtc(del.timeOn) : ''} UTC? This cannot be undone." confirmLabel="Delete" onconfirm={() => del && remove(del)} />

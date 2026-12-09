@@ -57,6 +57,8 @@ function qsoQuery(f: QsoQuery, extra: Record<string, string> = {}): string {
   if (f.open) p.set('open', '1');
   if (f.ended) p.set('ended', '1');
   if (f.since) p.set('since', 'last');
+  if (f.noband) p.set('noband', '1');
+  if (f.skipNoBand) p.set('skipNoBand', '1');
   if (f.limit) p.set('limit', String(f.limit));
   if (f.offset) p.set('offset', String(f.offset));
   for (const [k, v] of Object.entries(extra)) p.set(k, v);

@@ -203,6 +203,8 @@ type Filter struct {
 	Open, Ended bool
 	// SinceExport selects QSOs never exported or changed since their last export.
 	SinceExport bool
+	// NoBand selects QSOs with no band (QRZ.com drops them); SkipNoBand leaves them out (the export's skipNoBand).
+	NoBand, SkipNoBand bool
 }
 
 // ParseTime reads a UTC instant: YYYY-MM-DD, YYYY-MM-DDTHH:MM[:SS] or RFC 3339. A bare date has dateOnly true.
