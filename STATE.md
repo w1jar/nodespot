@@ -44,7 +44,7 @@ Updated 2026-12-09.
 ## In progress for 1.4.8: stale "Reboot needed"
 
 - Branch try/reboot-needed, commit 1be0a10. The reboot flag was persisted with the last OS check and the header read only that copy, so it survived a reboot until the Updates page refreshed it. OSManager now reads the live marker at start and every minute (`refreshReboot`), persists changes and notifies via OnChange (SSE "updates"). Waiting for the owner to test.
-- CHANGELOG: this branch and try/qso-lookup-localtime both add `## [1.4.8]`; merge the two sections when the second one merges.
+- Merged into try/qso-lookup-localtime at e4784a4 (CHANGELOG sections combined), so that branch's build has both. The owner confirmed no /var/run/reboot-required on the node while the badge showed after a deb install: the stale-flag case.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
