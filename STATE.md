@@ -14,15 +14,11 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.8 (2026-12-09). Next release: 1.4.9.
+- Latest release: v1.4.8 (2026-12-09). Next release: 1.4.9, merged to main at e3a4322 (PR #42: BrandMeister statics follow the login type, tested on the node; Split chip fix; slot-0 rows read "Simplex"; screenshots and PDF done). Ready for the owner to tag. Unverified: a duplex login ignoring slot-0 statics.
 
 ## Debugging a frozen node
 
 - Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
-
-## BrandMeister statics and Split (1.4.9)
-
-- Tested 2026-12-09: BM does NOT deliver a TS1 static (slot 1, set in Duplex) to a node in Split (simplex login, slot 0): TG 91 static, silent with BM on TS1 and on TS2 while Last Heard showed traffic. Pushed on try/bm-statics at e4828b8 (1.4.9): statics follow the login type automatically, Split stale chip fix, SimplexSlot comment. Owner tested on the node 2026-12-09: works both ways (Split moved TG 91 to slot 0, Duplex moved it back to TS1). Next: PR to main when the owner says. Unverified: a duplex login ignoring slot-0 statics; BM refusing AddStatic for a TG already on another slot.
 
 ## In progress: K4H818 (Kits4Hams' SA818 replacement board)
 
