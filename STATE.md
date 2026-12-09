@@ -13,9 +13,9 @@ Updated 2026-12-09.
 
 ## Releases
 
-- Latest release: v1.4.6 (docs: API.md backup fields and errors, the manual's backup screenshot (PDF rebuilt); fix: duplex-hat freeze, a self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4. `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`).
-- Previous: v1.4.5 (CW ID on the hat and its level, encrypted backups, the hat's fallback ID moved to Radio, the hat's CW ID in the station ID status, the flaky echolink test fix).
-- Next release is 1.4.7 (not tagged). Contains the QSO log (CHANGELOG `## [1.4.7] - 2026-12-09`, Added only). The owner tagged it once, then deleted the tag and release because the docs were missing. They are now on main (PR #38: QSO window, log and export screenshots; PDF rebuilt). Ready to tag again.
+- Latest release: v1.4.7, tagged 2026-12-09 at d57a491 (the QSO log, its docs and screenshots; PR #37 and #38).
+- Previous: v1.4.6 (docs: API.md backup fields and errors, the manual's backup screenshot (PDF rebuilt); fix: duplex-hat freeze, a self-deadlock on Engine.mu: `hatSampleBlocker` held mu, then `hatCallFor` → `splitOn()` locked it again once the radio had keyed; came in with 2e99fa9, v1.4.4. `hatCallFor` now takes `split bool`; regression test `TestHatSampleBlockerDuplexRadioKeyedNoDeadlock`).
+- Next release is 1.4.8.
 - CLAUDE.md rule (since 1.4.6): when a PR is ready, before the owner tags, remind the owner of docs that are out of date or missing (screenshots, API.md, MANUAL.md and its PDF, other docs, CHANGELOG section order).
 
 ## Debugging a frozen node
@@ -35,7 +35,7 @@ Updated 2026-12-09.
 - Rate-limit backup-password guesses on restore.
 - Beacon Unlink in QSO One works as QSO One defines it; no change planned.
 
-## QSO log (merged to main, PR #37, for 1.4.7)
+## QSO log (shipped in 1.4.7)
 
 - Log QSO on the Dashboard tile, the Now Calling sheet and next to the call in Last heard. A centered window (locked dialog; Esc opens the dismiss confirmation) runs until End (TIME_OFF) or Dismiss. One QSO at a time, kept on the node. All times UTC. No LoTW (owner: "we are not logging to lotw period").
 - Prefill: call, name and DMR ID where the mode carries them; never the station's own call or IDs (Beacon echoes them back). AllStar: empty call, node and description go in the link.
