@@ -4,9 +4,10 @@
 import { ApiError, api } from './api';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
-import { newestOpen, qsoFromCaller } from './qso';
+import { isOwnCall, newestOpen, parseTz, qsoFromCaller } from './qso';
+import type { TimeZoneMode } from './qso';
 import type { Caller } from './nowcalling';
-import type { Qso, QsoDefaults, QsoInput } from './types';
+import type { Qso, QsoDefaults, QsoInput, QsoLookup } from './types';
 
 export const qsoState = $state<{ open: Qso[]; defaults: QsoDefaults | null; /** The QSO whose window is open (null: none). */ windowId: number | null; /** A bump when a QSO changed, so the log page reloads. */ rev: number; dup: { input: QsoInput; existingId: number } | null }>(
   { open: [], defaults: null, windowId: null, rev: 0, dup: null });
@@ -99,4 +100,20 @@ export function watchOpenQsos(): void {
   const tick = () => { if (!document.hidden) void refreshOpenQsos(); };
   timer = setInterval(tick, 30000);
   addEventListener('focus', tick); document.addEventListener('visibilitychange', tick);
+}
+
+const TZ_KEY = 'nodespot-qso-tz';
+const loadTz = (): TimeZoneMode => { try { return parseTz(localStorage.getItem(TZ_KEY)); } catch { return 'local'; } };
+/** The clock the QSO log shows (the browser's local time by default); kept in this browser. */
+export const qsoTime = $state<{ tz: TimeZoneMode }>({ tz: loadTz() });
+export function setQsoTz(tz: TimeZoneMode): void {
+  qsoTime.tz = tz;
+  try { localStorage.setItem(TZ_KEY, tz); } catch { /* storage may be blocked */ }
+}
+
+/** Looks the call up in the node's own lists (radioid.net user list, then the hamdb.org cache) for the Call field's blur. Null for no call, the station's own call, nothing found or an error: the form is left alone. */
+export async function lookupCall(call: string): Promise<QsoLookup | null> {
+  const c = call.trim().toUpperCase();
+  if (!c || isOwnCall(c, qsoState.defaults)) return null;
+  try { const r = await api.qsoLookup(c); return r.name || r.grid ? r : null; } catch { return null; }
 }

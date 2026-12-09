@@ -271,3 +271,64 @@ func TestQSODefaultsLastBand(t *testing.T) {
 		t.Fatalf("defaults: %+v", d)
 	}
 }
+
+// The lookup for the log dialogs: the radioid.net list first (a first name), then the hamdb.org cache (name and grid);
+// never the station's own call, never a request to hamdb.org.
+func TestQSOLookup(t *testing.T) {
+	t.Parallel()
+	hd := hamdbWithCache(t, map[string]string{"N0CALL": "AA00AA", "K1ABC": "BB11bb", "N1CALL": "CC22cc"})
+	e := newEnv(t, opts{radioid: fakeRadioID(t), hamdb: hd})
+	expectErr(t, e, "", "GET", "/api/qso/lookup?call=K1ABC", nil, 401, "unauthorized")
+	type res struct{ Name, Grid, Source string }
+	get := func(call string) res {
+		t.Helper()
+		var r res
+		if c := e.do("admin", "GET", "/api/qso/lookup?call="+call, nil, &r); c != 200 {
+			t.Fatalf("lookup %s: %d", call, c)
+		}
+		return r
+	}
+	if r := get("k1abc"); r.Name != "Pat" || r.Grid != "BB11bb" || r.Source != "hamdb.org" { // only in the hamdb.org cache
+		t.Fatalf("hamdb: %+v", r)
+	}
+	if r := get("N1CALL-L"); r.Name != "Sam" || r.Grid != "CC22cc" || r.Source != "radioid.net" { // the user list names it, hamdb.org gives the grid
+		t.Fatalf("radioid: %+v", r)
+	}
+	for _, c := range []string{"N0CALL", "n0call/p", "N0CALL-L"} { // the station itself
+		if r := get(c); r.Name != "" || r.Grid != "" {
+			t.Fatalf("own call %s: %+v", c, r)
+		}
+	}
+	for _, c := range []string{"N9NONE", "", "x", "12345"} { // unknown or not a call: empty, not an error
+		if r := get(c); r.Name != "" || r.Grid != "" {
+			t.Fatalf("unknown %q: %+v", c, r)
+		}
+	}
+	if st := hd.Status(); st.Today != 0 {
+		t.Fatalf("a lookup made hamdb.org requests: %+v", st)
+	}
+	// Without either list the answer is empty.
+	e2 := newEnv(t, opts{})
+	var r res
+	if c := e2.do("admin", "GET", "/api/qso/lookup?call=K1ABC", nil, &r); c != 200 || r.Name != "" {
+		t.Fatalf("no lists: %d %+v", c, r)
+	}
+}
+
+// A QSO added by hand needs a mode: the server does not guess one, so ADIF always has a valid MODE. (The Add button
+// of the log page once sent none and got "unknown mode".)
+func TestQSOManualAddNeedsMode(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	body := map[string]any{"call": "K1ABC", "timeOn": "2026-12-09T14:00:00Z", "timeOff": "2026-12-09T14:02:00Z", "freqMHz": 145.5}
+	expectErr(t, e, "admin", "POST", "/api/qso", body, 400, "bad_request")
+	body["mode"] = "fm"
+	var a qsoOut
+	if c := e.do("admin", "POST", "/api/qso", body, &a); c != 201 || a.TimeOff == "" {
+		t.Fatalf("add: %d %+v", c, a)
+	}
+	code, out, _ := e.raw("GET", "/api/qso/export?format=adif&mark=0", nil, e.ck["admin"], nil)
+	if code != 200 || !strings.Contains(string(out), "<MODE:2>FM") || !strings.Contains(string(out), "<CALL:5>K1ABC") {
+		t.Fatalf("export: %d %s", code, out)
+	}
+}

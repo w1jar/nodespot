@@ -3,6 +3,20 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.8] - 2026-12-09
+
+### Added
+- QSO log: leaving the **Call** field (in the QSO window and in the Add/Edit dialog) looks the call up in the node's own call sign lists and fills an empty **Name** (and an empty **Grid**) with what it finds: the radioid.net user list first, then the hamdb.org answers the node has cached. Nothing found, or a Name you typed already: nothing changes. The lookup never makes a hamdb.org request and ignores your own call.
+- QSO log: times show in the browser's local time zone by default, with a **Local / UTC** switch in the page header (remembered in this browser). The header says which ("times are local (America/New_York)" or "times are UTC"), and the date filters and the Add/Edit times follow the switch. Storage and the ADIF and CSV exports stay UTC.
+- API: `GET /api/qso/lookup?call=` gives the `name` and `grid` the node knows for a call (logged-in users).
+
+### Changed
+- QSO log: **Add** opens a dialog to log a finished QSO by hand, with a **Mode** selector (it starts with the mode of the newest QSO), the start and end time (now) and the band of the node. It no longer starts a QSO in progress.
+- The export dialog says that its dates are UTC days, whatever the log page shows.
+
+### Fixed
+- QSO log: **Add** failed with "Unknown mode" because it sent no mode. A QSO added by hand now always has one, and can be saved and exported.
+
 ## [1.4.7] - 2026-12-09
 
 ### Added

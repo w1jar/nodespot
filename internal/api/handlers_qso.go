@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,6 +21,7 @@ func (s *Server) qsoRoutes() {
 	m.HandleFunc("POST /api/qso", s.authed(s.handleQSOCreate))
 	m.HandleFunc("GET /api/qso/defaults", s.authed(s.handleQSODefaults))
 	m.HandleFunc("GET /api/qso/export", s.authed(s.handleQSOExport))
+	m.HandleFunc("GET /api/qso/lookup", s.authed(s.handleQSOLookup))
 	m.HandleFunc("GET /api/qso/{id}", s.authed(s.handleQSOGet))
 	m.HandleFunc("PUT /api/qso/{id}", s.authed(s.handleQSOUpdate))
 	m.HandleFunc("DELETE /api/qso/{id}", s.authed(s.handleQSODelete))
@@ -396,6 +398,48 @@ func (s *Server) handleQSODefaults(w http.ResponseWriter, r *http.Request, _ sto
 	if s.d.SysHost != nil {
 		if hs, err := s.d.SysHost.HostStatus(r.Context()); err == nil && hs.TimeAvail {
 			out["clockSynced"] = hs.NTPSynchronized
+		}
+	}
+	writeJSON(w, 200, out)
+}
+
+// handleQSOLookup gives the name (and grid, when known) of the call in ?call= for the log dialogs, which fill an empty
+// Name and Grid with it when the Call field loses focus. The radioid.net user list comes first (it has the first name, no
+// grid), then the cache of hamdb.org (name and grid). It never waits and never makes a hamdb.org request: a call that is
+// not cached there gets nothing. The station's own call (and a call that is not one) gets an empty answer.
+func (s *Server) handleQSOLookup(w http.ResponseWriter, r *http.Request, _ store.User) {
+	out := map[string]string{"name": "", "grid": ""}
+	raw := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("call")))
+	call := baseCall(raw)
+	if !hamdb.ValidCall(call) {
+		writeJSON(w, 200, out)
+		return
+	}
+	if calls, _ := s.ownCalls(r); isOwnCall(raw, calls) {
+		writeJSON(w, 200, out)
+		return
+	}
+	if s.d.RadioID != nil {
+		if u, ok := s.d.RadioID.ByCallsign(call); ok {
+			out["name"] = strings.TrimSpace(u.First)
+			if out["name"] == "" {
+				out["name"] = u.Name()
+			}
+			out["source"] = "radioid.net"
+		}
+	}
+	if s.d.HamDB != nil && s.d.HamDB.Enabled() {
+		if in, ok, _ := s.d.HamDB.Peek(call); ok {
+			if out["name"] == "" {
+				out["name"] = strings.TrimSpace(in.First)
+				if out["name"] == "" {
+					out["name"], _, _ = strings.Cut(strings.TrimSpace(in.Name), " ")
+				}
+				if out["name"] != "" {
+					out["source"] = "hamdb.org"
+				}
+			}
+			out["grid"], _ = qsolog.NormalizeGrid(in.Grid)
 		}
 	}
 	writeJSON(w, 200, out)
