@@ -111,9 +111,13 @@ export function rowBadge(kind: RowKind, o: { statics: boolean; linked: boolean; 
   return o.linked ? (o.state === 'connecting' ? 'Connecting' : 'Connected') : '';
 }
 
+/** A row's slot as the list names it: TS1, TS2, or "Simplex" for BrandMeister's simplex slot (0), which a static left over from a
+ * simplex login can have on a duplex hotspot. */
+export const rowSlotName = (slot: number): string => (slot === 1 || slot === 2 ? `TS${slot}` : 'Simplex');
+
 /** The lock button's tooltip and label for a BrandMeister or DMR+ row. */
 export function lockLabel(slotted: boolean, slot: number, tg: number, isStatic: boolean): string {
-  const at = slotted ? ` ${isStatic ? 'from' : 'on'} TS${slot}` : '';
+  const at = slotted ? ` ${isStatic ? 'from' : 'on'} ${slot === 1 || slot === 2 ? `TS${slot}` : 'the simplex slot'}` : '';
   return isStatic ? `Remove static TG ${tg}${at}` : `Make TG ${tg} static${at}`;
 }
 export const DMR_LOCK_TIP = 'DMR+ logs in again, so the link drops briefly';

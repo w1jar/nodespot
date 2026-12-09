@@ -604,6 +604,14 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 **Statics follow the login type.** BrandMeister keeps a duplex hotspot's static talkgroups per timeslot (TS1 and TS2) and a simplex hotspot's on a single slot, and it does not send statics stored on the other kind's slots. The node logs in as simplex on a simplex hat and in **Split** timeslots (each network sees a simplex hotspot), and as duplex otherwise. With a **BrandMeister API key** set (Advanced, saved on its own), nodespot looks after this by itself after each login: when you switch to Split or a simplex hat it moves your statics from TS1 and TS2 to the simplex slot (a talkgroup that was on both slots appears once), and when you switch back it puts each one on the timeslot it had before (a talkgroup that was on both goes on both again). Statics you add while simplex go to TS2 when you switch back; ones you remove while simplex are forgotten. The node learns each static's timeslot whenever it reads the list on a duplex login (statics you add in SelfCare count) and keeps it in `bmstatics.json` next to `node.json`, so it survives a restart; the file is not part of a backup. A note under the Talkgroups list says what was moved ("BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2)."), and the log has one line per move. If BrandMeister refuses or cannot be reached nothing is forgotten, and the move is tried again at the next login and every 5 minutes. **Without an API key nothing is moved**: a static on the wrong slot is marked "Not delivered" in the Talkgroups list with "BrandMeister doesn't send this while the hotspot is simplex" (or "duplex"); set a key, or move it in SelfCare.
 
+![BrandMeister Talkgroups list after the node moved the statics to the simplex slot, with the note under the title](images/manual/bm-statics-moved.png)
+
+*With an API key: the statics now sit on the simplex slot, and the note says what was moved.*
+
+![BrandMeister Talkgroups list with TG 91 marked Not delivered](images/manual/bm-statics-wrong.png)
+
+*Without an API key: TG 91 is still on TS1, so BrandMeister does not send it.*
+
 **TGIF:** enter your **DMR ID** and the **Hotspot password**, press **Save**, then connect to a talkgroup the same way.
 
 ### Beacon (QSO One)

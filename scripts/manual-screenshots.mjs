@@ -333,6 +333,27 @@ try {
   await sleep(600);
   await save(gt, 'audio-hat-test-results');
   await page.context().close();
+
+  // ---- BrandMeister statics follow the login type: a simplex login (MOCK_HAT=1 plus one of these). MOCK_BM_MOVED: an API key is set
+  // and the node moved the statics to the simplex slot (note on the list). MOCK_BM_WRONG: no key, TG 91 sits on TS1 (Not delivered).
+  for (const [env, name] of [[{ MOCK_BM_MOVED: '1' }, 'bm-statics-moved'], [{ MOCK_BM_WRONG: '1' }, 'bm-statics-wrong']]) {
+    const bm = await mock({ MOCK_HAT: '1', ...env }); servers.push(bm);
+    page = await newPage(browser, bm.url, 1280, 900);
+    await sleep(1200); await login(page);
+    await go(page, bm.url, '/', 3500);
+    await page.locator('[data-testid=slot-more]').first().click(); // the Tune dialog holds the Talkgroups list
+    await page.waitForSelector('[data-testid=target-list]', { timeout: 15000 });
+    await sleep(1500);
+    // One list (no TS1/TS2 columns: slot-0 statics have no timeslot), cut after the first rows: the note or the flagged row is on top.
+    const split = page.locator('[data-testid=split-ts]').first();
+    if (await split.count() && await split.isChecked()) { await split.uncheck(); await sleep(600); }
+    const box = await page.locator('[data-testid=target-list]').first().boundingBox();
+    const file = join(out, name + '.png');
+    await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 330) } });
+    optimize(file);
+    made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+    await page.context().close();
+  }
 } finally {
   await browser.close();
   for (const s of servers) s.stop();
