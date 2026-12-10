@@ -25,6 +25,9 @@ import (
 const (
 	bmCacheTTL    = 60 * time.Second
 	bmCacheErrTTL = 10 * time.Second // a failed fetch is not retried at once
+	// bmPendingTTL is how long a static change made here is shown even when
+	// BrandMeister's answers do not list it yet.
+	bmPendingTTL = 2 * time.Minute
 )
 
 // Actions of BMAction.
@@ -71,6 +74,91 @@ type bmCache struct {
 	// profileOK is true when the last fetch got the profile (the facts the
 	// mode was told).
 	profileOK bool
+	// raw is what BrandMeister last said; subs shown are raw with pending applied.
+	raw []bmapi.Subscription
+	// pending are static changes made here that BrandMeister may not show yet.
+	pending []bmPending
+}
+
+// bmPending is a static change BrandMeister accepted, shown until its own
+// lists agree (read-your-writes).
+type bmPending struct {
+	id          uint32
+	slot, group int
+	add         bool
+	at          time.Time
+}
+
+// note records a change; a newer one for the same slot and group replaces it.
+func (c *bmCache) note(p bmPending) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := c.pending[:0:0]
+	for _, q := range c.pending {
+		if q.id != p.id || q.slot != p.slot || q.group != p.group {
+			out = append(out, q)
+		}
+	}
+	c.pending = append(out, p)
+}
+
+func hasStatic(subs []bmapi.Subscription, slot, group int) bool {
+	for _, s := range subs {
+		if s.Kind == bmapi.KindStatic && s.Slot == slot && s.Talkgroup == group {
+			return true
+		}
+	}
+	return false
+}
+
+// prune drops the changes of another device, the expired ones and, when
+// real is true, those BrandMeister's list now agrees with. Call with mu held.
+func (c *bmCache) prune(id uint32, now time.Time, raw []bmapi.Subscription, real bool) {
+	out := c.pending[:0:0]
+	for _, p := range c.pending {
+		if p.id != id || now.Sub(p.at) >= bmPendingTTL {
+			continue
+		}
+		if real && hasStatic(raw, p.slot, p.group) == p.add {
+			continue
+		}
+		out = append(out, p)
+	}
+	c.pending = out
+}
+
+// overlay returns raw with the pending changes of id applied. Call with mu held.
+func (c *bmCache) overlay(id uint32, now time.Time, raw []bmapi.Subscription) []bmapi.Subscription {
+	if raw == nil {
+		return nil
+	}
+	out := append([]bmapi.Subscription{}, raw...)
+	changed := false
+	for _, p := range c.pending {
+		if p.id != id || now.Sub(p.at) >= bmPendingTTL {
+			continue
+		}
+		if p.add {
+			if !hasStatic(out, p.slot, p.group) {
+				out = append(out, bmapi.Subscription{Slot: p.slot, Talkgroup: p.group, Kind: bmapi.KindStatic})
+				changed = true
+			}
+			continue
+		}
+		kept := out[:0:0]
+		for _, s := range out {
+			if s.Kind == bmapi.KindStatic && s.Slot == p.slot && s.Talkgroup == p.group {
+				changed = true
+				continue
+			}
+			kept = append(kept, s)
+		}
+		out = kept
+	}
+	if changed {
+		out = bmapi.Sort(out)
+	}
+	return out
 }
 
 func (c *bmCache) invalidate() {
@@ -132,18 +220,18 @@ func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
 		cl := e.bmClient()
 		info, ierr := cl.Info(ctx, t.id)
 		subs, perr := cl.Profile(ctx, t.id)
-		c.info, c.subs, c.profileOK = nil, nil, perr == nil
+		c.info, c.raw, c.subs, c.profileOK = nil, nil, nil, perr == nil
 		if ierr == nil {
 			c.info = &info
 		}
 		if perr == nil {
-			c.subs = subs
-			if fresh {
-				// The profile lags behind a change; the static list does not.
-				if statics, serr := cl.Statics(ctx, t.id); serr == nil {
-					c.subs = mergeStatics(subs, statics)
-				}
+			c.raw = subs
+			// The profile lags behind a change; the static list lags less.
+			if statics, serr := cl.Statics(ctx, t.id); serr == nil {
+				c.raw = mergeStatics(subs, statics)
 			}
+			c.prune(t.id, now, c.raw, true)
+			c.subs = c.overlay(t.id, now, c.raw)
 		}
 		switch {
 		case perr != nil:
@@ -162,7 +250,9 @@ func (e *Engine) bmState(ctx context.Context, fresh bool) BMState {
 		}
 	}
 	st.Info, st.FetchedAt, st.Error = c.info, c.at, c.err
-	if c.subs != nil {
+	if c.raw != nil {
+		c.prune(t.id, now, c.raw, false)
+		c.subs = c.overlay(t.id, now, c.raw)
 		st.Subscriptions = append([]bmapi.Subscription{}, c.subs...)
 		for i, s := range st.Subscriptions {
 			st.Subscriptions[i].WrongSlot = s.Kind == bmapi.KindStatic && bmWrongSlot(t.duplex, s.Slot)
@@ -250,6 +340,7 @@ func (e *Engine) BMAction(ctx context.Context, action string, slot, group int) (
 	if action == BMAddStatic || action == BMRemoveStatic {
 		if err == nil {
 			e.bmMemChange(t.id, t.duplex, action == BMAddStatic, slot, group)
+			e.bm.note(bmPending{id: t.id, slot: slot, group: group, add: action == BMAddStatic, at: e.o.Now()})
 		}
 		e.bmm.syncMu.Unlock()
 	}

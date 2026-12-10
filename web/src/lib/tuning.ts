@@ -15,6 +15,13 @@ export function wantsAutosetFocus(query: string): boolean {
   return new URLSearchParams(query).has('tune');
 }
 
+/** The Browser mic card on the Audio tab: the link scrolls to it and highlights it. */
+export const MIC_HREF = '#/settings/station/audio?mic=1';
+
+export function wantsMicFocus(query: string): boolean {
+  return new URLSearchParams(query).has('mic');
+}
+
 /** The text of the dashboard notice while a guided audio test runs. */
 export const TUNE_RUNNING_TEXT = 'Guided audio test running: transmissions are not passed on';
 /** The same on a DMR hat, where only the Listen step runs: your transmissions still go out. */

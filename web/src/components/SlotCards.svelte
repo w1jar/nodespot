@@ -12,29 +12,32 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { effectiveSlot, favoritesInOrder, pinnedFavorites, isAnalogRadio, modeTitle, perSlotActive, slotLocal, slotViews, stateText, targetTag, targetText } from '../lib/modes';
-  import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from '../lib/tglist';
-  import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
+  import { pinnedFavorites, modeTitle, stateText } from '../lib/modes';
+    import { rowIsTarget } from '../lib/tglist';
+  import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
-  import { followNow, followTalker, openCaller } from '../lib/callsheet.svelte';
+  import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import History from '@lucide/svelte/icons/history';
   import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
   import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
-  import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
+  import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, type TileMemory } from '../lib/tilelast';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { onDestroy, untrack } from 'svelte';
-  import { listen, stopListen, toggleListen } from '../lib/listen.svelte';
+  import { listen, toggleListen } from '../lib/listen.svelte';
+  import { hearText, NOVOC_TEXT } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
-  import { loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
+  import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
+  import { MIC_HREF } from '../lib/tuning';
+  import { tiles } from '../lib/tiles.svelte';
+  import type { Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import Mic from '@lucide/svelte/icons/mic';
   import MicOff from '@lucide/svelte/icons/mic-off';
@@ -48,16 +51,14 @@
 
   const node = $derived(app.node);
   const split = $derived(isSplit(node));
-  const duplex = $derived(duplexSlotTiles(node, app.modes, node?.active));
   const FAV_CAP = 8;
   // Hear in browser: the control in the talker row. One tile at a time.
   // On a DMR, YSF or NXDN hat without the software vocoder digital voice cannot be played; the control stays and explains it (same install action as the vocoder banner).
-  const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
   const noVoc = $derived(!!node?.radio.vocoderMissing);
   let warnOpen = $state(false);
   let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
-  onDestroy(() => { pttUp(); stopListen(); });
+  onDestroy(() => pttUp()); // a transmission stops when you leave; Listen keeps playing (ListenKeeper owns its end)
   // Push-to-talk (docs/MANUAL.md): hold the button or Space; on a touch screen tap to start and tap to stop. The node decides; this only keeps the page honest.
   const secure = secureNow();
   if (!secure) void loadHttps();
@@ -101,14 +102,17 @@
   $effect(() => { if (!ptt.keyed && ptt.slot < 0) spaceDown = false; });
   $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || listen.slot !== ptt.slot)) pttUp(); }); // the tile is gone, or Listen left it
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // Touch is tap-to-start/tap-to-stop unless "Hold to talk on touch screens" is on (a per-browser pref); then it behaves like the mouse.
+  const toggleTouch = $derived(coarse && !mic.touchHold);
+  const isToggle = (e: PointerEvent): boolean => toggleTouch || (e.pointerType === 'touch' && !mic.touchHold);
   function pttPointerDown(e: PointerEvent, c: Model) {
     if (e.button !== 0 || pttOf(c).state === 'unavailable' && ptt.slot !== c.slot) return;
     e.preventDefault();
-    if (e.pointerType === 'touch' || coarse) { pttToggle(c.slot); return; } // tap to start, tap to stop
+    if (isToggle(e)) { pttToggle(c.slot); return; } // tap to start, tap to stop
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (pttOf(c).state === 'idle') pttDown(c.slot);
   }
-  function pttPointerUp(e: PointerEvent) { if (e.pointerType !== 'touch' && !coarse) pttUp(); }
+  function pttPointerUp(e: PointerEvent) { if (!isToggle(e)) pttUp(); }
   // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note (Listen off needs no note), Enter talks like a tap.
   type PttAvail = ReturnType<typeof pttOf>;
   const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; };
@@ -119,141 +123,11 @@
   }
   /** On a phone a call of more than 10 characters is set one size smaller so it is not cut off. */
   const longCall = (s: string | undefined | null): string => ((s ?? '').length > 10 ? 'max-sm:text-2xl' : '');
-  $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot && !m.idle)) stopListen(); }); // the tile is gone or has disconnected
-  // A change of mode or target on the heard tile (from here, another tab or a schedule) stops the audio; Listen is clicked again.
-  const heardKey = $derived.by(() => { const m = models.find((x) => x.slot === listen.slot); return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null; });
-  let heard: { slot: number; key: string | null } | null = null;
-  $effect(() => {
-    const key = heardKey, slot = listen.slot;
-    untrack(() => {
-      if (slot < 0) { heard = null; return; }
-      if (!heard || heard.slot !== slot) heard = { slot, key };
-      else if (heard.key !== key) { heard = null; stopListen(); }
-    });
-  });
   $effect(() => { if (!noVoc) warnOpen = false; });
 
-  /** What one card shows. */
-  interface Model {
-    /** 1 or 2: a slot card of a duplex hat; 0: the one card of every other radio. */
-    slot: 0 | 1 | 2; mode: string; state?: ModeState; info?: ModeInfo;
-    /** The target line: "TG 91" (mono), its name, the state badge and the other statics; muted when it is no target ("Not connected", "No target"). */
-    head?: string; name?: string; badge?: string; others?: string; mono: boolean; listening: boolean;
-    /** The id of the target linked on this slot, for the highlighted favorite. */
-    cur?: string;
-    /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen stops. */
-    idle?: boolean;
-    /** Duplex: the mode uses the other slot only. */
-    uses?: string;
-    unlink?: { label: string; fn: () => void }; reconnect?: { t: Target; fn: () => void };
-    talker?: Talker; local: boolean; get?: ReturnType<typeof followTalker>;
-    localTx: boolean; now?: NonNullable<typeof app.nowcalling>['current'];
-    live?: 'local' | 'remote'; favs: Favorite[];
-    /** The one card: where a key-up goes on a sound-chip radio. */
-  }
-
-  // BrandMeister's statics and DMR+'s (the mode list) make a slot's line read "TG 91 Static" instead of "Not connected".
   const active = $derived(node?.active ?? '');
-  const modeInfo = $derived(app.modes.find((m) => m.name === active));
-  const bmWatch = $derived(split ? (slotCards(node, app.modes).some((c) => c.mode === 'bm' && c.info?.connection === 'homebrew')) : active === 'bm' && modeInfo?.connection === 'homebrew');
-  $effect(() => { if (bmWatch) return trackBM(); });
-  const statics = $derived(modeStatics(modeInfo, bmWatch ? bmShared.st : null));
-  const known = $derived(!!active && staticsKnown(modeInfo, bmWatch ? bmShared.st : null));
-  const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
-  const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
-
-  /** The label of the favorite that names this target on the mode (the one of this slot first). */
-  const favLabel = (mode: string, t: Target | undefined, slot: number): string => {
-    if (!t) return '';
-    const fs = app.favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, mode === 'm17'));
-    return (fs.find((f) => effectiveSlot(f.slot) === slot) ?? fs[0])?.label ?? '';
-  };
-  const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined) => targetParts(t, { line, detail, bm: mode === 'bm', label: favLabel(mode, t, slot) });
   const halves = $derived(slotHalves(app.nowcalling));
-
-  const models = $derived.by((): Model[] => {
-    if (split) {
-      return slotCards(node, app.modes).map((c) => {
-        const st = c.status;
-        const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-        const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew';
-        const bmStatics = bmCard ? [...new Set(modeStatics(c.info, bmShared.st).map((x) => x.tg))].sort((a, b) => a - b) : [];
-        const bmLine = bmCard && staticsKnown(c.info, bmShared.st) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
-        const ours = [st?.talker, ...(st?.talkers ?? [])];
-        const showLine = bmLine && bmLine.kind !== 'idle';
-        const p = showLine && bmLine.kind === 'statics' ? { head: bmLine.text, name: '', badge: '', others: '' } : parts(c.mode, c.slot, st?.target, bmLine, st?.detail);
-        return {
-          slot: c.slot, mode: c.mode, state: st?.state, info: c.info,
-          head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, mono: !!p.head, listening: !!showLine && bmLine.listening, cur: linked ? st?.target?.id : undefined,
-          ...(linked && (!bmLine || bmLine.disconnect) ? { unlink: { label: bmLine?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(c.slot) } } : {}),
-          talker: st?.talker, local: st?.talker?.via === 'rf', get: st?.talker ? followTalker(st.talker, c.mode, false, () => ours) : undefined, localTx: false,
-          live: st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined,
-          favs: c.mode ? splitFavorites(app.favorites, c.mode) : [],
-        } satisfies Model;
-      });
-    }
-    const st = node?.mode;
-    if (!duplex) {
-      // Every other radio: one card for the active mode, the same layout as a slot card.
-      const base = { slot: 0, mode: active, state: active ? st?.state : undefined, info: modeInfo, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
-      if (!active) return [base];
-      const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
-      const showSingle = !!single && single.kind !== 'idle';
-      const t = st?.talker;
-      const localTx = !!node?.radio.rxActive;
-      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, 0, st?.target, single, st?.detail);
-      const reTarget = !linked && !showSingle && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
-      return [{
-        ...base, favs: favoritesInOrder(app.favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), idle: !p.head && active !== 'echotest', name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: p.badge, others: p.others,
-        cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening,
-        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
-        ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
-        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : app.nowcalling?.current,
-        live: localTx ? 'local' : t || app.nowcalling?.current ? 'remote' : undefined,
-      }];
-    }
-    const info = modeInfo;
-    const perSlot = !!active && perSlotActive(info, st);
-    const only = singleModeSlot(info);
-    const views = perSlot ? slotViews(info, st) : [];
-    const localTx = !!node?.radio.rxActive && !!active;
-    return ([1, 2] as const).map((slot): Model => {
-      const base = { slot, mode: active, state: active ? st?.state : undefined, info, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
-      if (!active) return base;
-      const favs = duplexFavorites(app.favorites, active, info, slot);
-      if (perSlot) {
-        const v = views[slot - 1];
-        const r = v.linked;
-        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
-        const sr = r ?? st?.slots?.find((x) => x.slot === slot);
-        const shown = !!r || ln?.kind === 'statics';
-        const reTarget = ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
-        const p = shown ? (ln?.kind === 'statics' ? { head: ln.text, name: '', badge: '', others: '' } : parts(active, slot, r?.target, ln, r?.detail)) : { head: 'Not connected', name: v.last ? `Last: ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(v.last)}` : '', badge: '', others: '' };
-        return {
-          ...base, favs, idle: !shown, head: p.head, name: p.name, badge: p.badge, others: p.others, cur: r?.target?.id,
-          mono: shown, listening: !!ln?.listening,
-          ...(r && (!ln || ln.disconnect) ? { unlink: { label: ln?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(slot) } } : {}),
-          ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, slot) } } : {}),
-          talker: sr?.talker, local: !!sr && slotLocal(sr), get: sr?.talker ? followTalker(sr.talker, active, true, talkersNow) : undefined,
-          live: sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined,
-        };
-      }
-      if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, app.modes), only) };
-      const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
-      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
-      const showSingle = !!single && single.kind !== 'idle';
-      const t = st?.talker;
-      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, slot, st?.target, single, st?.detail);
-      return {
-        ...base, favs, head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, cur: linked ? st?.target?.id : undefined,
-        mono: !!p.head, listening: !!single?.listening,
-        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
-        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : app.nowcalling?.current,
-        live: localTx ? 'local' : t || app.nowcalling?.current ? 'remote' : undefined,
-      };
-    });
-  });
+  const models = $derived(tiles.list);
 
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
@@ -316,9 +190,8 @@
   {#if pttNote === c.slot && pa.state === 'unavailable'}
     <div class="{pos} rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Push to talk is not available" data-testid="slot-ptt-note">
       <p>{pa.reason}</p>
-      {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
       {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
-      {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
+      {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href={MIC_HREF} data-testid="slot-ptt-tune">Tune your mic</a>{/if}
     </div>
   {/if}
 {/snippet}
@@ -344,6 +217,8 @@
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
   {@const hear = listen.slot === c.slot}
+  {@const resume = !hear && listen.resume === c.slot && !noVoc}
+  {@const hearLabel = hearText({ noVoc, hear, resume })}
   {@const own = c.favs.slice(0, FAV_CAP)}
   <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
     <div class="flex min-h-11 items-center gap-2">
@@ -372,8 +247,8 @@
       </div>
       <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
-          <button type="button" class="relative grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
-            aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
+          <button type="button" class="relative grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear || resume ? 'text-accent' : 'text-fg'} {resume ? 'pulse outline outline-2 -outline-offset-2 outline-accent' : ''}"
+            aria-pressed={hear} aria-label={hearLabel} title={hearLabel} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : resume ? 'resume' : 'off'}
             onclick={() => { if (noVoc) warnOpen = !warnOpen; else toggleListen(c.slot); }}>
             {#if hear}
               <svg aria-hidden="true" class="listen-on" class:pulse={listen.status === 'connecting'} xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path class="arc1" d="M16 9a5 5 0 0 1 0 6" /><path class="arc2" d="M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
@@ -393,12 +268,12 @@
             </div>
           {/if}
         </span>
-        <span class="relative -ml-2 flex shrink-0 items-center max-sm:hidden" data-testid="slot-ptt-wrap">
+        {#if app.pttOn}<span class="relative -ml-2 flex shrink-0 items-center max-sm:hidden" data-testid="slot-ptt-wrap">
           <button type="button" class="relative grid size-11 shrink-0 select-none place-items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse bg-danger text-white' : pa.state === 'idle' ? 'text-fg hover:bg-fg/10' : 'text-muted hover:bg-fg/10'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
-            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (coarse ? 'Tap to talk, tap again to stop' : 'Hold to talk (or hold Space)') : pa.reason}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (toggleTouch ? 'Tap to talk, tap again to stop' : coarse ? 'Hold to talk' : 'Hold to talk (or hold Space)') : pa.reason}
             data-testid="slot-ptt" data-state={pa.state} data-why={pa.why}
-            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!toggleTouch) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
             onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
             {#if pa.state === 'tx'}
               <Mic size={22} aria-hidden="true" /><span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center" aria-hidden="true"><span class="h-[3px] w-full overflow-hidden rounded-full bg-white/30"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span></span>
@@ -409,7 +284,7 @@
             {/if}
           </button>
           {@render pttNoteBox(c, pa, 'absolute left-0 top-full z-20 mt-1 w-64')}
-        </span>
+        </span>{/if}
         {#if webTx}
           <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
         {:else if pa.state === 'busy' && ptt.slot === c.slot}
@@ -432,15 +307,15 @@
         <div class="relative mt-2 sm:hidden" data-testid="slot-ptt-bar-wrap">
           <button type="button" class="relative flex min-h-14 w-full select-none items-center justify-center gap-2 rounded border px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse border-danger bg-danger text-white' : pa.state === 'idle' ? 'border-line bg-surface-2 text-fg active:bg-fg/10' : 'border-line bg-surface-2 text-muted'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
-            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: tap to talk, tap again to stop' : pa.reason}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? (toggleTouch ? 'Push to talk: tap to talk, tap again to stop' : 'Push to talk: hold to talk') : pa.reason}
             data-testid="slot-ptt-bar" data-state={pa.state} data-why={pa.why}
-            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!toggleTouch) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
             onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
             {#if pa.state === 'tx'}
-              <Mic size={22} class="shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">Transmitting · tap to stop{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums" data-testid="ptt-bar-left">{countdown(ptt.left)}</span>{/if}</span>
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">Transmitting · {toggleTouch ? 'tap' : 'release'} to stop{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums" data-testid="ptt-bar-left">{countdown(ptt.left)}</span>{/if}</span>
               <span class="absolute inset-x-3 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-white/30" aria-hidden="true"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span>
             {:else if pa.state === 'idle'}
-              <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">Tap to talk</span>
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">{toggleTouch ? 'Tap to talk' : 'Hold to talk'}</span>
             {:else}
               <span class="relative shrink-0" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span><span class="truncate" aria-hidden="true">{pa.state === 'unavailable' && pa.why === 'listen' ? 'Turn on Listen to talk' : pa.reason}</span>
             {/if}

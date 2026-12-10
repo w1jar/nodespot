@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -153,6 +154,8 @@ type slotRig struct {
 	// failRemove makes a removal of a static fail with a BrandMeister message.
 	failRemove bool
 	profile    string
+	// statics, when set, is the answer of the static list (else the profile's).
+	statics string
 }
 
 func (r *slotRig) clock() time.Time { r.mu.Lock(); defer r.mu.Unlock(); return r.now }
@@ -174,7 +177,7 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
 		r.calls = append(r.calls, req.URL.Path)
-		fail, prof, failRm := r.failDrop, r.profile, r.failRemove
+		fail, prof, failRm, stat := r.failDrop, r.profile, r.failRemove, r.statics
 		r.mu.Unlock()
 		switch {
 		case failRm && req.Method == http.MethodDelete:
@@ -189,7 +192,18 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 		case strings.HasSuffix(req.URL.Path, "/profile"):
 			_, _ = w.Write([]byte(prof))
 		case strings.HasSuffix(req.URL.Path, "/talkgroup"), strings.HasSuffix(req.URL.Path, "/static"):
-			_, _ = w.Write([]byte(`[]`))
+			// The static list agrees with the profile's.
+			if stat != "" {
+				_, _ = w.Write([]byte(stat))
+				break
+			}
+			var p struct {
+				S json.RawMessage `json:"staticSubscriptions"`
+			}
+			if json.Unmarshal([]byte(prof), &p) != nil || len(p.S) == 0 || string(p.S) == "null" {
+				p.S = json.RawMessage(`[]`)
+			}
+			_, _ = w.Write(p.S)
 		default:
 			_, _ = w.Write([]byte(`{"id":123456701,"callsign":"N0CALL","status":1}`))
 		}

@@ -1,7 +1,9 @@
 <script lang="ts">
   // "Browser mic" on the Audio tab: how this browser's microphone sounds when you talk from the Dashboard (push-to-talk from the browser).
   // The settings are this browser's own (localStorage): every device has its own microphone. The mic check opens the mic here and sends nothing.
-  import { onDestroy } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
+  import { router } from '../../lib/router.svelte';
+  import { wantsMicFocus } from '../../lib/tuning';
   import { app } from '../../lib/store.svelte';
   import { applyCheck, check, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck } from '../../lib/ptt.svelte';
   import { CHECK_AGC_WINDOW_DB, CHECK_SECONDS, CHECK_TARGET_DB, GAIN_MAX, GAIN_MIN, gainText, judge } from '../../lib/micCheck';
@@ -9,6 +11,19 @@
   import SwitchRow from './SwitchRow.svelte';
 
   onDestroy(() => stopMicCheck(false));
+  // Opened from a "Browser mic" link (#/settings/station/audio?mic=1): the card scrolls into view and is highlighted for a few seconds.
+  // The cards above it fill in as the chip's levels load, so it is scrolled to again once they have settled.
+  const focusMe = wantsMicFocus(untrack(() => router.query));
+  let box = $state<HTMLElement | null>(null), emphasize = $state(false);
+  $effect(() => {
+    if (!focusMe || !box) return;
+    const el = box;
+    const go = () => el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    go();
+    emphasize = true;
+    const again = setTimeout(go, 700), off = setTimeout(() => (emphasize = false), 4000);
+    return () => { clearTimeout(again); clearTimeout(off); };
+  });
   const res = $derived(check.result);
   // The node's leveling target for your radio on the network (the mode's path), and whether the node levels each transmission.
   let { targetDb, agcOn = true }: { targetDb?: number; agcOn?: boolean } = $props();
@@ -17,7 +32,7 @@
   const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== mic.gainDb);
 </script>
 
-<section class="card space-y-4 p-4" aria-label="Browser mic" data-testid="au-box-mic">
+<section class="card space-y-4 p-4 scroll-mt-28 {emphasize ? 'ring-2 ring-accent ring-offset-2 ring-offset-bg' : ''}" aria-label="Browser mic" data-testid="au-box-mic" data-emphasis={emphasize ? 'on' : undefined} bind:this={box}>
   <div>
     <h2 class="text-base font-semibold">Browser mic</h2>
     <p class="text-xs text-muted">How you sound when you talk from this browser. These settings are for this device only; each device has its own microphone.</p>

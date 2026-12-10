@@ -155,14 +155,17 @@
 
   // ---- The one list of the mode: its favorites and, on BrandMeister (Homebrew) and DMR+, its static talkgroups. The star saves a favorite, the lock makes a
   // talkgroup static (BrandMeister's API with a key; DMR+ saves it in the settings and logs in again). The statics come from BrandMeister's profile (the
-  // state is shared and polled while the page shows BrandMeister) or from the mode list (DMR+).
+  // state is shared, read once and on returning to the tab) or from the mode list (DMR+).
   const listTitle = $derived(pluralLabel(targetLabel(info)));
   const isTG = $derived(targetTag(info) === 'TG');
   const bmTrack = $derived(sel === 'bm' && info?.connection === 'homebrew');
+  let seenKey = -1;
   $effect(() => {
     if (!bmTrack) return;
-    bmKey.version; // the key was saved or removed in the settings
-    return trackBM();
+    const v = bmKey.version; // the key was saved or removed in the settings: read the state again
+    const fresh = seenKey >= 0 && v !== seenKey;
+    seenKey = v;
+    return trackBM(fresh);
   });
   // The node reads the BrandMeister profile right after a tune and then every few seconds until it lists the talkgroup, and refreshes its cache; the
   // status detail changes when those facts arrive ("(static in SelfCare)"), so read the state then instead of waiting for the poll. It answers from the cache.

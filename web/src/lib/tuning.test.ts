@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNE_HREF,TUNE_RUNNING_TEXT, TUNE_RUNNING_HAT_TEXT, tuneRunningText, showTuneBanner, tuneLeaveRequest, showTuneRunning, wantsAutosetFocus } from './tuning.ts';
+import { TUNE_HREF,TUNE_RUNNING_TEXT, TUNE_RUNNING_HAT_TEXT, tuneRunningText, showTuneBanner, tuneLeaveRequest, showTuneRunning, wantsAutosetFocus, MIC_HREF, wantsMicFocus } from './tuning.ts';
 
 const node = (o: { running?: boolean; present?: boolean; needsTuning?: boolean | undefined } = {}) => ({
   running: o.running ?? true,
@@ -48,4 +48,13 @@ test('leaving the page cancels the test with a keepalive DELETE that carries the
   assert.equal(init.keepalive, true);
   assert.equal(init.credentials, 'same-origin');
   assert.equal((init.headers as Record<string, string>)['X-nodespot'], '1');
+});
+
+test('The Browser mic link opens the Audio tab with the mic flag, which the card reads', () => {
+  const [path, query] = MIC_HREF.replace(/^#/, '').split('?');
+  assert.equal(path, '/settings/station/audio');
+  assert.equal(wantsMicFocus(query!), true);
+  assert.equal(wantsAutosetFocus(query!), false);
+  assert.equal(wantsMicFocus('tune=1'), false);
+  assert.equal(wantsMicFocus(''), false);
 });

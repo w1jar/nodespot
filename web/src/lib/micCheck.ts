@@ -21,8 +21,8 @@ export const CHECK_SECONDS = 5;
 /** Less than this much speech in the take is "no speech heard". */
 export const MIN_SPEECH_SEC = 0.4;
 
-export interface MicPrefs { autoGain: boolean; gainDb: number }
-export const DEFAULT_PREFS: MicPrefs = { autoGain: true, gainDb: 0 };
+export interface MicPrefs { autoGain: boolean; gainDb: number; touchHold: boolean }
+export const DEFAULT_PREFS: MicPrefs = { autoGain: true, gainDb: 0, touchHold: false };
 
 /** The gain limited to the slider's range, whole dB. */
 export const clampGain = (db: number): number => Number.isFinite(db) ? Math.min(GAIN_MAX, Math.max(GAIN_MIN, Math.round(db))) : 0;
@@ -32,14 +32,14 @@ export function parseMicPrefs(raw: string | null | undefined): MicPrefs {
   try {
     const v = JSON.parse(raw ?? '');
     if (!v || typeof v !== 'object' || Array.isArray(v)) return { ...DEFAULT_PREFS };
-    return { autoGain: typeof v.autoGain === 'boolean' ? v.autoGain : true, gainDb: typeof v.gainDb === 'number' ? clampGain(v.gainDb) : 0 };
+    return { autoGain: typeof v.autoGain === 'boolean' ? v.autoGain : true, gainDb: typeof v.gainDb === 'number' ? clampGain(v.gainDb) : 0, touchHold: v.touchHold === true };
   } catch { return { ...DEFAULT_PREFS }; }
 }
 export function loadMicPrefs(): MicPrefs {
   try { return parseMicPrefs(localStorage.getItem(MIC_KEY)); } catch { return { ...DEFAULT_PREFS }; }
 }
 export function saveMicPrefs(p: MicPrefs): void {
-  try { localStorage.setItem(MIC_KEY, JSON.stringify({ autoGain: p.autoGain, gainDb: clampGain(p.gainDb) })); } catch { /* ignore */ }
+  try { localStorage.setItem(MIC_KEY, JSON.stringify({ autoGain: p.autoGain, gainDb: clampGain(p.gainDb), touchHold: p.touchHold === true })); } catch { /* ignore */ }
 }
 
 /** "+6 dB", "-3 dB", "0 dB" (a real minus sign is not used: the text is also read aloud). */

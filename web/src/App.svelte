@@ -13,6 +13,7 @@
   import NodeSetup from './components/NodeSetup.svelte';
   import Dashboard from './components/Dashboard.svelte';
   import QsoWindow from './components/QsoWindow.svelte';
+  import ListenKeeper from './components/ListenKeeper.svelte';
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
@@ -51,6 +52,6 @@
     {:else}<Dashboard />{/if}
   </main>
 {/if}
-{#if app.user && !app.setupNeeded}<QsoWindow />{/if}
+{#if app.user && !app.setupNeeded}<QsoWindow /><ListenKeeper />{/if}
 <Toasts />
 <RestartBanner />

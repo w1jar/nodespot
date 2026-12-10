@@ -203,3 +203,20 @@ export class ListenStats {
     return out;
   }
 }
+
+/** The sessionStorage key that remembers which tile was being listened to across a page reload. */
+export const SAVED_KEY = 'nodespot-listen';
+
+/** The saved tile (0, 1 or 2) from the stored text, or -1 when there is none or it is not a tile. */
+export function parseSaved(raw: string | null | undefined): number {
+  return raw === '0' || raw === '1' || raw === '2' ? Number(raw) : -1;
+}
+
+/** What the Listen button reads: the label and title for the state it is in. */
+export function hearText(f: { noVoc: boolean; hear: boolean; resume: boolean }): string {
+  if (f.noVoc) return NOVOC_TEXT;
+  return f.hear ? 'Stop playing audio in this browser' : f.resume ? 'Tap to resume listening' : 'Play audio in this browser';
+}
+
+/** Digital voice cannot be played on a DMR, YSF or NXDN hat without the software vocoder; the Listen button stays and says so. */
+export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";

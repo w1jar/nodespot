@@ -3,6 +3,24 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.15] - 2026-12-10
+
+### Added
+
+- Hold to talk on touch screens (Settings → Station): on a phone or tablet, hold the push-to-talk button instead of tapping to start and stop. Saved per browser.
+- Listen buttons in the Now calling bar at the top of every page, at the left of each call like the speaker on the Dashboard tiles.
+
+### Changed
+
+- Listen keeps playing when you leave the Dashboard, and after a reload the button offers one tap to resume.
+- The push-to-talk microphone button is hidden while Push to talk is off in Settings, and turning on Listen then shows a one-time notice.
+- Turning on Push to talk in Settings asks the browser for the microphone right away.
+- The web page no longer asks the node for the BrandMeister talkgroups every 15 seconds. It reads them when the page loads, when you come back to the tab, and after nodespot's own changes; a static changed in SelfCare shows after a reload.
+
+### Fixed
+
+- BrandMeister statics: making several talkgroups static (or not) in quick succession no longer shows an earlier one undone while BrandMeister catches up.
+
 ## [1.4.14] - 2026-12-10
 
 ### Added
