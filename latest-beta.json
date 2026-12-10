@@ -1,5 +1,5 @@
 {
-  "version": "1.4.13",
-  "notes": "### Fixed\n- **Dashboard tile speaker and mic buttons** no longer jump when Listen is turned on or off: both icons are the same size and stay centred in their buttons in every state, with the level meter, the \"1\"/\"2\" key hint (now under the speaker's \u00d7) and \"Space\" in a strip along the bottom edge.",
+  "version": "1.4.14",
+  "notes": "### Added\n- **Past QSOs with a caller:** a **Past QSOs (N)** button next to **Log QSO** on the Dashboard tile (and on the caller sheet) shows how many QSOs you logged with that call sign and only appears when there is at least one; it opens a list of the QSOs you already logged with that call sign (newest first, with a link to the QSO log). `GET /api/qso` has a new `call` filter for an exact match.\n\n### Changed\n- **Dashboard tile on a phone:** push-to-talk is a big full-width **Tap to talk** bar under the tile (the small microphone button is hidden there); the **Past QSOs** and **Log** buttons sit on their own row under the call, so the caller's call sign is no longer cut off (a call longer than 10 characters is set one size smaller). **Log QSO** reads **Log** on a phone. Computers and tablets are unchanged.\n- **Dashboard tile, \"Last heard\" line:** the call sign is now a button that opens the caller details, like the live talker and the Last heard list.",
   "date": "2026-12-10"
 }
