@@ -7,15 +7,16 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.17 (tagged 2026-12-10 on 3732316: PR #52 statpost; not yet promoted). Previous: v1.4.16 (PRs #49, #50, #51). Next release: 1.5.0 (owner: done with 1.4.x). Open: README line "An optional scan shows which favorites are active" is stale (scan unused); asked owner whether to remove. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+- Latest release: v1.4.17 (tagged and promoted 2026-12-10, 3732316: ASL statpost, PR #52). main is at fa822d3 (PR #53, test-only fix after 1.4.17).
+- Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; its CHANGELOG section `## [1.5.0] - <date>` does not exist yet: add it with the first change.
+- Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
-## try/sse-h2 (for 1.4.16)
+## Parked / on hold
 
-- 71491bc, pushed, not merged: owner saw "Reconnecting…" now and then on the secure page with ERR_HTTP2_PROTOCOL_ERROR on /api/events, no restarts in the log. Cause: the SSE handler's 10 s write deadline was never cleared; over HTTP/2 it is a per-stream timer that RSTs the stream after 10 s without a write (pings 15 s, system frames 10 s). Fix clears it after each write; regression test over HTTP/2 TLS. CHANGELOG 1.4.16 Fixed. Owner tried the dev build: no Reconnecting. MERGED as PR #49 on 2026-12-10 (merge commit 76d43a1).  Idea if it persists: log why each SSE stream ends (slow-client drop is silent today).
-
-## try/listen-worklet (for 1.4.16)
-
-- 4dd34bb, PR #50 open: Listen through an AudioWorkletNode on a secure context (Player bundled into listenworklet.ts via ?worker&url), ScriptProcessorNode kept for plain http and as fallback. Tested in Chromium with the mock only. MERGED 2026-12-10.
+- Gear icon on each Dashboard tile to open that mode's settings (#/connections?mode=<mode> already opens and scrolls to them): owner said "hold off" (2026-12-10). Not started on a branch.
+- Stale README line "An optional scan shows which favorites are active" (the favstats scan is unused): asked the owner whether to remove it, no answer yet.
+- Flaky test: TestAuditEndpoint once timed out (10 s waiting for the fake node) in a local `go test -race ./internal/api/` run under load; not seen in CI; not fixed.
+- Idea if "Reconnecting…" ever comes back on https: log why each SSE stream ends (the hub drops a client with a full 64-message buffer silently).
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
@@ -30,16 +31,3 @@ ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 ## Open questions
 
 - None.
-
-## try/no-txrx-badge (for 1.4.16)
-
-- TX/RX badge removed from the Dashboard tile call row (the tile colour says it). Manual text, screenshots, PDF updated. MERGED as PR #51 on 2026-12-10 (merge commit 6ae32a8).
-
-## try/statpost (for 1.4.17)
-
-- ASL statpost to stats.allstarlink.org (https://stats.allstarlink.org/uhandler, 60 s + key changes, mirrors app_rpt; new package internal/native/statpost), on by default, Advanced settings. Owner tested a dev build: works. MERGED as PR #52 on 2026-12-10 (merge commit 3732316). Gear icon on Dashboard tiles to open mode settings: owner said hold off.
-- Owner correction: the favorites "Scan" (favstats) code exists but is unused; nodespot does not scan stats.allstarlink.org.
-
-## try/fix-sse-local-test (PR #53)
-
-- CI on main 3732316 red: TestSSELocalStation stepper goroutine raced test cleanup (nil e.node). Test-only fix, MERGED as PR #53 on 2026-12-10. Locally also saw one TestAuditEndpoint timeout (10 s waiting for the node) under -race load; pre-existing flake, not fixed.
