@@ -37,8 +37,8 @@
   <span class="mx-auto grid h-[112px] max-w-[1100px] px-3 sm:px-4 grid-cols-[minmax(0,1fr)] grid-rows-2 sm:h-[64px] sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:grid-rows-1" data-testid="nc-halves">
     {#each halves as h (h.slot)}
       {#if h.call}
-      <span class="nc-tx flex min-w-0 items-center gap-2 px-3 sm:px-4" data-testid="nc-half" data-slot={h.slot} data-live="true">
-        {#if hear.includes(h.slot)}<span class="-ml-2 flex shrink-0"><HearButton slot={h.slot} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
+      <span class="nc-tx flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot} data-live="true">
+        {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
         <span class="min-w-0 flex-1">
           {@render src(h.call.source, h.href, 'text-[11px] font-semibold uppercase tracking-wide opacity-90')}
           {@render who(h.call.main, h.call.caller, 'text-[15px] font-bold leading-tight')}
@@ -46,8 +46,8 @@
         <span class="w-12 shrink-0 text-right font-mono text-sm font-semibold tabular-nums">{h.call.secs}</span>
       </span>
       {:else}
-      <span class="flex min-w-0 items-center gap-2 px-3 sm:px-4" data-testid="nc-half" data-slot={h.slot}>
-        {#if hear.includes(h.slot)}<span class="-ml-2 flex shrink-0"><HearButton slot={h.slot} /></span>{/if}
+      <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
+        {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{/if}
         <svelte:element this={h.href ? 'a' : 'span'} href={h.href || undefined} class="min-w-0 flex-1 {h.href ? 'text-muted hover:text-fg' : 'text-muted'}">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || h.last || 'Nobody is talking'}</span>
@@ -60,7 +60,7 @@
   {:else}
   <span class="mx-auto flex max-w-[1100px] items-center gap-3 px-3 sm:px-4 {calls.length > 1 ? 'min-h-[104px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[52px]'} {mode === 'talking' ? 'py-1.5' : ''}">
     {#if mode === 'talking'}
-      {#if hear.length}<span class="-ml-2 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
+      {#if hear.length}<span class="-ml-2 -mr-2.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
       {#if calls.length > 1}
         <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
           {#each calls as c, i (i)}
@@ -82,7 +82,7 @@
       <span class="shrink-0 font-mono text-sm font-semibold tabular-nums">{secs}</span>
       {/if}
     {:else}
-      {#if hear.length}<span class="-ml-2 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<Clock size={15} class="shrink-0" aria-hidden="true" />{/if}
+      {#if hear.length}<span class="-ml-2 -mr-2.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<Clock size={15} class="shrink-0" aria-hidden="true" />{/if}
       {#if href && hear.length}<a href={href} class="min-w-0 flex-1 truncate text-[13px] hover:text-fg hover:underline">{idle}</a>{:else}<span class="min-w-0 flex-1 truncate text-[13px]">{idle}</span>{/if}
     {/if}
   </span>
