@@ -25,6 +25,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
+- **AllStarLink status reports**: like a stock node, the ASL mode reports its link and when it is keyed to stats.allstarlink.org, so AllStarLink's node pages show it online (on by default; ASL mode, Advanced).
 - **Digital modes** (DMR, YSF, P25, NXDN) on the built-in engine, with a Digital modes card on the dashboard, an Echo test and a **Now calling** strip. See [Digital modes](#digital-modes).
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.

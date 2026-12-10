@@ -29,6 +29,8 @@ var sprintf = fmt.Sprintf
 
 // Options configures an Engine.
 type Options struct {
+	// Version is nodespot's version, passed to the modes (Env.Version).
+	Version string
 	// StateDir is a directory the node may write its own state to. The node
 	// keeps nothing there now; at start it deletes the folder the level
 	// review's call recordings used (cleanOldRecordings). "" does nothing.
@@ -379,6 +381,7 @@ func (e *Engine) env(c *Config) mode.Env {
 		BMDropDynamics: e.bmDropNetSlot,
 		TGName:         e.o.TGName,
 		Callsign:       c.Station.Callsign,
+		Version:        e.o.Version,
 		DMRID:          c.Station.DMRID,
 		NXDNID:         c.Station.NXDNID,
 		Log:            e.log,

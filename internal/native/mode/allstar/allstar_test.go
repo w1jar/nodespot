@@ -13,6 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/register"
+	"github.com/w1jar/nodespot/internal/native/statpost"
 )
 
 // fakeLink is a loopback stand-in for one IAX2 call.
@@ -60,6 +61,29 @@ func (l *fakeLink) end(err error) {
 	})
 }
 
+// fakeStat records what the mode tells its status reporter.
+type fakeStat struct {
+	mu      sync.Mutex
+	cfg     statpost.Config
+	started bool
+	stopped bool
+	keys    []bool
+}
+
+func (f *fakeStat) Start(context.Context) error {
+	f.mu.Lock()
+	f.started = true
+	f.mu.Unlock()
+	return nil
+}
+func (f *fakeStat) Stop()         { f.mu.Lock(); f.stopped = true; f.mu.Unlock() }
+func (f *fakeStat) Keyed(on bool) { f.mu.Lock(); f.keys = append(f.keys, on); f.mu.Unlock() }
+func (f *fakeStat) snapshot() (bool, bool, []bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.started, f.stopped, append([]bool(nil), f.keys...)
+}
+
 type fakeReg struct {
 	mu      sync.Mutex
 	ready   bool
@@ -90,6 +114,7 @@ func (r *fakeReg) set(v bool) {
 type harness struct {
 	m     *Mode
 	reg   *fakeReg
+	stat  *fakeStat
 	mu    sync.Mutex
 	links []*fakeLink
 	dials []iax2.Config
@@ -103,7 +128,7 @@ func newHarness(t *testing.T, vals map[string]string) *harness {
 
 func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *harness {
 	t.Helper()
-	h := &harness{reg: &fakeReg{changed: make(chan struct{}, 1)}}
+	h := &harness{reg: &fakeReg{changed: make(chan struct{}, 1)}, stat: &fakeStat{}}
 	s := mode.Settings{Values: map[string]string{KeyNode: "1999", KeyPassword: "secret1"}}
 	for k, v := range vals {
 		s.Values[k] = v
@@ -132,6 +157,12 @@ func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *h
 		NewRegistrar: func(cfg register.Config) (Registrar, error) {
 			h.reg.cfg = cfg
 			return h.reg, nil
+		},
+		NewStatPost: func(cfg statpost.Config) (StatPost, error) {
+			h.stat.mu.Lock()
+			h.stat.cfg = cfg
+			h.stat.mu.Unlock()
+			return h.stat, nil
 		},
 		RetryMin: 10 * time.Millisecond, RetryMax: 20 * time.Millisecond,
 		ReadyPoll: 5 * time.Millisecond,
@@ -368,7 +399,7 @@ func TestRegistrationGatesLink(t *testing.T) {
 }
 
 func TestNoPasswordNoRegistration(t *testing.T) {
-	h := newHarness(t, map[string]string{KeyPassword: ""})
+	h := newHarness(t, map[string]string{KeyPassword: "", KeyStatPost: "false"})
 	h.m.password = ""
 	done := make(chan struct{})
 	go func() { h.m.RunBackground(context.Background()); close(done) }()

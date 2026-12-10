@@ -14,6 +14,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/register"
+	"github.com/w1jar/nodespot/internal/native/statpost"
 )
 
 // Link is the part of *iax2.Call the mode uses, so tests can fake it.
@@ -36,6 +37,13 @@ type Registrar interface {
 	Changed() <-chan struct{}
 }
 
+// StatPost is the part of *statpost.Reporter the mode uses.
+type StatPost interface {
+	Start(ctx context.Context) error
+	Stop()
+	Keyed(on bool)
+}
+
 // Options are injectable for tests. Zero values use the real network.
 type Options struct {
 	// Resolve maps a node number to its IAX2 address.
@@ -44,6 +52,8 @@ type Options struct {
 	Dial func(ctx context.Context, cfg iax2.Config) (Link, error)
 	// NewRegistrar builds the registrar.
 	NewRegistrar func(cfg register.Config) (Registrar, error)
+	// NewStatPost builds the status reporter.
+	NewStatPost func(cfg statpost.Config) (StatPost, error)
 	// RetryMin and RetryMax bound the reconnect delay (5 s and 60 s).
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
@@ -66,6 +76,9 @@ type Mode struct {
 	doReg    bool
 	regURL   string
 	interval time.Duration
+	doStat   bool // send status reports to AllStarLink
+	statURL  string
+	statIv   time.Duration
 	linkWait time.Duration
 	retry    bool
 	iaxPort  int
@@ -82,6 +95,7 @@ type Mode struct {
 	srv     *iax2.Server // the incoming link listener, while started
 	running bool         // a link (or an attempt at one) owns the mode
 	reg     Registrar
+	sp      StatPost           // the status reporter, while RunBackground runs
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
 	link    Link
@@ -109,6 +123,15 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	m.interval = time.Duration(iv) * time.Second
+	if m.doStat, err = s.Bool(KeyStatPost, true); err != nil {
+		return nil, err
+	}
+	m.statURL = s.Get(KeyStatPostURL, statpost.DefaultURL)
+	siv, err := s.Int(KeyStatPostS, 60)
+	if err != nil {
+		return nil, err
+	}
+	m.statIv = statpost.ClampInterval(time.Duration(siv) * time.Second)
 	lw, err := s.Int(KeyLinkWaitS, defaultLinkWait)
 	if err != nil {
 		return nil, err
@@ -148,6 +171,11 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 			return register.New(cfg)
 		}
 	}
+	if m.opt.NewStatPost == nil {
+		m.opt.NewStatPost = func(cfg statpost.Config) (StatPost, error) {
+			return statpost.New(cfg)
+		}
+	}
 	if m.opt.RetryMin <= 0 {
 		m.opt.RetryMin = 5 * time.Second
 	}
@@ -160,10 +188,18 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	return m, nil
 }
 
-// RunBackground keeps the node registered until ctx ends. Without a
-// password, or with registration turned off, it does nothing.
+// RunBackground keeps the node registered and reporting its status to
+// AllStarLink until ctx ends. Without a password, or with registration
+// turned off, it does not register; with status reports off too it returns
+// at once.
 func (m *Mode) RunBackground(ctx context.Context) {
+	if m.doStat {
+		defer m.startStatPost(ctx)()
+	}
 	if !m.doReg || m.password == "" {
+		if m.doStat {
+			<-ctx.Done()
+		}
 		return
 	}
 	cfg := register.Config{
@@ -201,6 +237,51 @@ func (m *Mode) RunBackground(ctx context.Context) {
 			m.updateReg(r)
 		}
 	}
+}
+
+// startStatPost starts the status reporter and returns the func that stops
+// it. A reporter that cannot start is logged and the node runs without it.
+func (m *Mode) startStatPost(ctx context.Context) (stop func()) {
+	sp, err := m.opt.NewStatPost(statpost.Config{
+		Node: m.node, URL: m.statURL, Interval: m.statIv, Version: m.env.Version,
+		Links: m.statLinks, Logger: m.env.Logger(),
+	})
+	if err == nil {
+		err = sp.Start(ctx)
+	}
+	if err != nil {
+		m.env.Logger().Warn("allstar: status reports not started", "err", err)
+		return func() {}
+	}
+	m.mu.Lock()
+	m.sp = sp
+	keyed := m.keyed
+	m.mu.Unlock()
+	if keyed {
+		sp.Keyed(true)
+	}
+	return func() {
+		m.mu.Lock()
+		if m.sp == sp {
+			m.sp = nil
+		}
+		m.mu.Unlock()
+		sp.Stop()
+	}
+}
+
+// statLinks is the current link for the status report: "T" once up, "C"
+// while it is being dialed or retried, none when idle.
+func (m *Mode) statLinks() []statpost.Link {
+	st := m.Status()
+	if st.Target == nil || st.Target.ID == "" {
+		return nil
+	}
+	lm := rune(statpost.ModeConnecting)
+	if st.State == mode.StateConnected {
+		lm = statpost.ModeTransceive
+	}
+	return []statpost.Link{{Node: st.Target.ID, Mode: lm}}
 }
 
 func (m *Mode) updateReg(r Registrar) {
@@ -469,6 +550,7 @@ func (m *Mode) Send(f audio.Frame) {
 	m.mu.Lock()
 	l := m.link
 	keyNow := l != nil && !m.keyed
+	sp := m.sp
 	if keyNow {
 		m.keyed = true
 		wantKey(m.keyc, true)
@@ -477,17 +559,25 @@ func (m *Mode) Send(f audio.Frame) {
 	if l == nil {
 		return
 	}
+	if keyNow && sp != nil {
+		sp.Keyed(true)
+	}
 	l.Send(f)
 }
 
 // EndTx unkeys the link. Like Send it never blocks.
 func (m *Mode) EndTx() {
 	m.mu.Lock()
-	if m.link != nil && m.keyed {
+	was := m.keyed
+	if m.link != nil && was {
 		wantKey(m.keyc, false)
 	}
 	m.keyed = false
+	sp := m.sp
 	m.mu.Unlock()
+	if was && sp != nil {
+		sp.Keyed(false)
+	}
 }
 
 // wantKey records on as the wanted key state in c (buffer 1), replacing a
@@ -690,9 +780,14 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	defer func() {
 		m.mu.Lock()
 		m.link = nil
+		was := m.keyed
 		m.keyed = false
 		m.keyc = nil
+		sp := m.sp
 		m.mu.Unlock()
+		if was && sp != nil {
+			sp.Keyed(false)
+		}
 		// The call has ended (or Hangup returned), so a Key in progress
 		// returns and the keyer sees stop.
 		close(stop)

@@ -196,6 +196,9 @@ type Env struct {
 	// A mode uses them when its own ID setting is empty.
 	DMRID  uint32
 	NXDNID uint32
+	// Version is nodespot's own version, for the reports a mode sends
+	// about itself (AllStar status reports). Empty: unknown.
+	Version string
 	// Log is where the mode logs. Never log a password.
 	Log *slog.Logger
 	// Now is the clock (time.Now when nil).
