@@ -9,6 +9,10 @@ Updated 2026-12-10.
 
 - Latest release: v1.4.15 (tagged and promoted 2026-12-10, 7922962). Next release: 1.4.16. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
+## try/sse-h2 (for 1.4.16)
+
+- 71491bc, pushed, not merged: owner saw "Reconnecting…" now and then on the secure page with ERR_HTTP2_PROTOCOL_ERROR on /api/events, no restarts in the log. Cause: the SSE handler's 10 s write deadline was never cleared; over HTTP/2 it is a per-stream timer that RSTs the stream after 10 s without a write (pings 15 s, system frames 10 s). Fix clears it after each write; regression test over HTTP/2 TLS. CHANGELOG 1.4.16 Fixed. Waiting for the owner to try it, then PR. Idea if it persists: log why each SSE stream ends (slow-client drop is silent today).
+
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
 ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
