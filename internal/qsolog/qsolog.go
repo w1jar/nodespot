@@ -196,6 +196,8 @@ type Range struct{ From, To time.Time }
 type Filter struct {
 	// Q matches the call (contains, case-insensitive).
 	Q string
+	// Call matches the call exactly (case-insensitive, as stored: upper case; /P and the like are not stripped).
+	Call string
 	// Mode is a base mode name ("" for all).
 	Mode string
 	Range

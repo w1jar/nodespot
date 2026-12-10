@@ -5,6 +5,7 @@
   import { importSummary } from '../lib/qso';
   import { qsoState } from '../lib/qso.svelte';
   import type { QsoImportResult } from '../lib/types';
+  import { forgetPastQsos } from '../lib/pastqsos.svelte';
   import Dialog from './Dialog.svelte';
 
   let { open = $bindable(false) }: { open: boolean } = $props();
@@ -15,7 +16,7 @@
     busy = true;
     try {
       result = await api.importQso(file);
-      if (result.imported > 0) qsoState.rev++;
+      if (result.imported > 0) { qsoState.rev++; forgetPastQsos(); }
       toast(importSummary(result));
     } catch (e) { toastError(e); } finally { busy = false; }
   }

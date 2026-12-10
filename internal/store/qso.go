@@ -50,6 +50,10 @@ func qsoWhere(f qsolog.Filter) (string, []any) {
 		w += ` AND call LIKE ? ESCAPE '\'`
 		args = append(args, "%"+likeEscape(strings.ToUpper(strings.TrimSpace(f.Q)))+"%")
 	}
+	if c := strings.ToUpper(strings.TrimSpace(f.Call)); c != "" {
+		w += ` AND call=?`
+		args = append(args, c)
+	}
 	if f.Mode != "" {
 		w += ` AND mode=?`
 		args = append(args, qsolog.BaseMode(f.Mode))

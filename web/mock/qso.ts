@@ -19,6 +19,10 @@ const qsos: Q[] = [
   seed(2, { call: 'N1CALL', mode: 'allstar', link: '1999', notes: 'Tuesday net' }),
   seed(3, { call: 'N2CALL', mode: 'echolink', link: '2001', name: 'Alex', grid: 'CC22cc', rstRcvd: '58' }),
   seed(4, { call: 'N3CALL', tg: '3100', dmrId: '3100002', freqMHz: undefined, band: undefined }), // no band: shows the marker and the export warning
+  // More QSOs with the callers the Dashboard shows (TEST01 on AllStar, N1CALL on BrandMeister), for the "Past QSOs" dialog.
+  seed(5, { call: 'N1CALL', tg: '3100', dmrId: '1234568', name: 'Sam', rstRcvd: '57', notes: 'Weekly check-in' }),
+  seed(6, { call: 'TEST01', mode: 'allstar', link: '1000', name: 'Pat', notes: 'Hub test' }),
+  seed(7, { call: 'TEST01', mode: 'allstar', link: '1000', name: 'Pat' }),
 ];
 let seq = qsos.length + 1;
 const CLOCK_SYNCED = process.env.MOCK_QSO_CLOCK === 'off' ? false : true;
@@ -52,13 +56,13 @@ function norm(b: any, id: number, old?: Q): Q {
 }
 function filter(u: URL): Q[] {
   const g = (k: string) => u.searchParams.get(k) ?? '';
-  const call = g('q').trim().toUpperCase(), mode = g('mode').toLowerCase();
+  const call = g('q').trim().toUpperCase(), exact = g('call').trim().toUpperCase(), mode = g('mode').toLowerCase();
   const from = g('from') ? Date.parse(g('from').length === 10 ? g('from') + 'T00:00:00Z' : g('from') + 'Z') : 0;
   let to = g('to') ? Date.parse(g('to').length === 10 ? g('to') + 'T00:00:00Z' : g('to') + 'Z') : 0;
   if (to) to += g('to').length === 10 ? 86400e3 : 1000;
   return qsos.filter((x) => {
     const on = Date.parse(x.timeOn);
-    return (!call || x.call.includes(call)) && (!mode || base(x.mode) === mode) && (!from || on >= from) && (!to || on < to)
+    return (!call || x.call.includes(call)) && (!exact || x.call === exact) && (!mode || base(x.mode) === mode) && (!from || on >= from) && (!to || on < to)
       && (g('noband') !== '1' || !x.band) && (g('skipNoBand') !== '1' || !!x.band) && (g('open') !== '1' || !x.timeOff) && (g('ended') !== '1' || !!x.timeOff)
       && (g('since') !== 'last' || !x.exportedAt || Date.parse(x.updatedAt) > Date.parse(x.exportedAt));
   }).sort((a, b) => Date.parse(b.timeOn) - Date.parse(a.timeOn));

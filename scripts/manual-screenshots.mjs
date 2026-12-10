@@ -3,7 +3,7 @@
 //
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
 //   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
-//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-off, ptt-https, ptt-idle, ptt-tx, ptt-switch)
+//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-off, ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -108,9 +108,9 @@ try {
   // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
   {
     const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
-    const pttPage = async (env, path = '/') => {
+    const pttPage = async (env, path = '/', phone = false) => {
       const sv = await mock(env); servers.push(sv);
-      const ctx = await mic.newContext({ viewport: { width: 1280, height: 940 }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'America/New_York', locale: 'en-US', permissions: ['microphone'] });
+      const ctx = await mic.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 940 }, ...(phone ? { isMobile: true, hasTouch: true } : {}), deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'America/New_York', locale: 'en-US', permissions: ['microphone'] });
       await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'dark'); } catch { /* ignore */ } });
       const p = await ctx.newPage();
       await p.goto(sv.url);
@@ -152,6 +152,17 @@ try {
       await sleep(2500); // the level meter and the countdown show
       await save(t, 'ptt-tx');
       await p.mouse.up();
+      await p.context().close();
+      // On a phone: the full-width "Tap to talk" bar under the tile; tap it (it toggles) to show "Transmitting · tap to stop".
+      p = await pttPage({ MOCK_PTT: '1' }, '/', true);
+      await quiet(p);
+      await p.click('[data-testid=slot-hear]'); // Listen on
+      await sleep(800);
+      await p.locator('[data-testid=slot-ptt-bar]').first().tap();
+      await p.waitForSelector('[data-testid=slot-ptt-bar][data-state=tx]', { timeout: 15000 });
+      await sleep(2500);
+      await save(p.locator('[data-testid=slot-card]').first(), 'ptt-phone');
+      await p.locator('[data-testid=slot-ptt-bar]').first().tap();
       await p.context().close();
       p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/station');
       await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');

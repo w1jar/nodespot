@@ -146,7 +146,7 @@ func qsoFilter(w http.ResponseWriter, r *http.Request) (qsolog.Filter, bool) {
 		writeErr(w, 400, "bad_request", err.Error())
 		return qsolog.Filter{}, false
 	}
-	f := qsolog.Filter{Q: v.Get("q"), Mode: qsolog.BaseMode(v.Get("mode")), Range: rg,
+	f := qsolog.Filter{Q: v.Get("q"), Call: v.Get("call"), Mode: qsolog.BaseMode(v.Get("mode")), Range: rg,
 		Open: v.Get("open") == "1", Ended: v.Get("ended") == "1", SinceExport: v.Get("since") == "last" || v.Get("sinceExport") == "1",
 		NoBand: v.Get("noband") == "1", SkipNoBand: v.Get("skipNoBand") == "1"}
 	if f.Mode != "" && !qsolog.KnownMode(f.Mode) {

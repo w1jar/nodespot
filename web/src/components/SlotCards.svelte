@@ -7,6 +7,8 @@
   // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock, refreshFavorites } from '../lib/store.svelte';
   import { api } from '../lib/api';
+  import { pastCount } from '../lib/pastqsos.svelte';
+  import { pastAria, pastLabel } from '../lib/pastqsos';
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
@@ -16,9 +18,11 @@
   import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
-  import { followNow, followTalker } from '../lib/callsheet.svelte';
+  import { followNow, followTalker, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+  import History from '@lucide/svelte/icons/history';
+  import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
   import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
@@ -51,6 +55,7 @@
   const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
   const noVoc = $derived(!!node?.radio.vocoderMissing);
   let warnOpen = $state(false);
+  let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   onDestroy(() => { pttUp(); stopListen(); });
   // Push-to-talk (docs/MANUAL.md): hold the button or Space; on a touch screen tap to start and tap to stop. The node decides; this only keeps the page honest.
@@ -104,6 +109,16 @@
     if (pttOf(c).state === 'idle') pttDown(c.slot);
   }
   function pttPointerUp(e: PointerEvent) { if (e.pointerType !== 'touch' && !coarse) pttUp(); }
+  // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note (Listen off needs no note), Enter talks like a tap.
+  type PttAvail = ReturnType<typeof pttOf>;
+  const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; };
+  function pttEnter(e: KeyboardEvent, c: Model, pa: PttAvail) {
+    if (e.key !== 'Enter' || e.repeat) return;
+    e.preventDefault();
+    if (pa.state !== 'busy' && pa.state !== 'unavailable') pttToggle(c.slot); else toggleNote(c, pa);
+  }
+  /** On a phone a call of more than 10 characters is set one size smaller so it is not cut off. */
+  const longCall = (s: string | undefined | null): string => ((s ?? '').length > 10 ? 'max-sm:text-2xl' : '');
   $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot && !m.idle)) stopListen(); }); // the tile is gone or has disconnected
   // A change of mode or target on the heard tile (from here, another tab or a schedule) stops the audio; Listen is clicked again.
   const heardKey = $derived.by(() => { const m = models.find((x) => x.slot === listen.slot); return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null; });
@@ -294,7 +309,18 @@
 <svelte:window onkeydown={onKey} onkeyup={onKey} />
 
 {#snippet logQso(caller: Caller)}
-  {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log QSO</button>{/if}
+  {#if app.user && caller.call?.trim() && (pastCount(caller.call) ?? 0) > 0}{@const n = pastCount(caller.call)!}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5 max-sm:min-w-9" aria-label={pastAria(n, caller.call)} data-testid="slot-past-qsos" onclick={() => { pastCall = caller.call!.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" /><span class="max-sm:hidden" aria-hidden="true">{pastLabel(n)}</span><span class="sm:hidden" aria-hidden="true">{n}</span></button>{/if}
+  {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
+{/snippet}
+{#snippet pttNoteBox(c: Model, pa: PttAvail, pos: string)}
+  {#if pttNote === c.slot && pa.state === 'unavailable'}
+    <div class="{pos} rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Push to talk is not available" data-testid="slot-ptt-note">
+      <p>{pa.reason}</p>
+      {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
+      {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
+      {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
+    </div>
+  {/if}
 {/snippet}
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
@@ -344,7 +370,7 @@
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
           <button type="button" class="relative grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
             aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
@@ -367,14 +393,13 @@
             </div>
           {/if}
         </span>
-        <span class="relative -ml-2 flex shrink-0 items-center" data-testid="slot-ptt-wrap">
+        <span class="relative -ml-2 flex shrink-0 items-center max-sm:hidden" data-testid="slot-ptt-wrap">
           <button type="button" class="relative grid size-11 shrink-0 select-none place-items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse bg-danger text-white' : pa.state === 'idle' ? 'text-fg hover:bg-fg/10' : 'text-muted hover:bg-fg/10'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
             aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (coarse ? 'Tap to talk, tap again to stop' : 'Hold to talk (or hold Space)') : pa.reason}
             data-testid="slot-ptt" data-state={pa.state} data-why={pa.why}
             onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
-            onclick={() => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; }}
-            onkeydown={(e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (pa.state !== 'busy' && pa.state !== 'unavailable') pttToggle(c.slot); else if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; } }}>
+            onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
             {#if pa.state === 'tx'}
               <Mic size={22} aria-hidden="true" /><span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center" aria-hidden="true"><span class="h-[3px] w-full overflow-hidden rounded-full bg-white/30"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span></span>
             {:else if pa.state === 'idle'}
@@ -383,17 +408,10 @@
               <span class="relative" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span>
             {/if}
           </button>
-          {#if pttNote === c.slot && pa.state === 'unavailable'}
-            <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Push to talk is not available" data-testid="slot-ptt-note">
-              <p>{pa.reason}</p>
-              {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
-              {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
-              {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
-            </div>
-          {/if}
+          {@render pttNoteBox(c, pa, 'absolute left-0 top-full z-20 mt-1 w-64')}
         </span>
         {#if webTx}
-          <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
+          <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
         {:else if pa.state === 'busy' && ptt.slot === c.slot}
           <div class="min-w-0 flex-1" data-testid="ptt-busy"><p class="truncate text-xl font-semibold leading-tight">Busy</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
         {:else if pa.state === 'unavailable' && ptt.slot === c.slot}
@@ -401,15 +419,35 @@
         {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
-          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
+          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:truncate">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
         {/if}
-        {#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}
+        <span class="contents max-sm:order-last max-sm:flex max-sm:basis-full max-sm:gap-2 max-sm:pl-11 max-sm:empty:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
         {#if c.live || webTx}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
+      {#if app.pttOn && !c.idle}
+        <div class="relative mt-2 sm:hidden" data-testid="slot-ptt-bar-wrap">
+          <button type="button" class="relative flex min-h-14 w-full select-none items-center justify-center gap-2 rounded border px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse border-danger bg-danger text-white' : pa.state === 'idle' ? 'border-line bg-surface-2 text-fg active:bg-fg/10' : 'border-line bg-surface-2 text-muted'} {pa.state === 'busy' ? 'opacity-60' : ''}"
+            style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: tap to talk, tap again to stop' : pa.reason}
+            data-testid="slot-ptt-bar" data-state={pa.state} data-why={pa.why}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
+            {#if pa.state === 'tx'}
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">Transmitting · tap to stop{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums" data-testid="ptt-bar-left">{countdown(ptt.left)}</span>{/if}</span>
+              <span class="absolute inset-x-3 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-white/30" aria-hidden="true"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span>
+            {:else if pa.state === 'idle'}
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">Tap to talk</span>
+            {:else}
+              <span class="relative shrink-0" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span><span class="truncate" aria-hidden="true">{pa.state === 'unavailable' && pa.why === 'listen' ? 'Turn on Listen to talk' : pa.reason}</span>
+            {/if}
+          </button>
+          {@render pttNoteBox(c, pa, 'mt-1 w-full')}
+        </div>
+      {/if}
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
     {/if}
@@ -457,4 +495,5 @@
 {/if}
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => (slotUi.pickFav ? doTap(slotUi.pickFav, n) : slotUi.pickMode ? chipOnSlot(slotUi.pickMode, n) : undefined)} />
 <Tuner bind:open={tunerOpen} mode={tunerMode} slot={tunerSlot} />
+<PastQsos bind:open={pastOpen} call={pastCall} />
 {/if}

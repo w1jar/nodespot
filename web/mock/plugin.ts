@@ -583,7 +583,7 @@ export function mockApi(): Plugin {
           heard.push({ mode: 'rf', callsign: '', name: '', place: '', id: 1234567, target: '91', start: now() });
           event('talk_start', { talker });
         } else if (want && !talker) {
-          const pool = CALLERS.filter((c) => c.mode === active); const c = hat && active === 'bm' ? CALLERS.find((x) => x.mode === 'bm' && x.callsign === 'N1CALL')! : (mockTalker === 'remote' ? pool[pool.length - 1] : pool[tick % Math.max(1, pool.length)]) ?? CALLERS[0];
+          const pool = CALLERS.filter((c) => c.mode === active); const c = hat && active === 'bm' ? CALLERS.find((x) => x.mode === 'bm' && x.callsign === 'N1CALL')! : (mockTalker === 'remote' ? pool[pool.length - 1] : pool[Math.floor(tick / 30) % Math.max(1, pool.length)]) ?? CALLERS[0];
           talker = { callsign: c.callsign, name: c.name, place: c.place, id: c.id, since: iso(now()) }; cos = true;
           heard.push({ mode: active, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target, start: now() });
           event('talk_start', { talker });

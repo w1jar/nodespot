@@ -277,7 +277,9 @@ With the switch on, a secure page and Listen on, the button is a white microphon
 ![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
 
 - **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
-- **On a phone or tablet:** tap the button to start and tap it again to stop.
+- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Tune**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot.
+
+![The Dashboard tile on a phone while talking: the red Transmitting, tap to stop bar under the tile](images/manual/ptt-phone.png)
 
 While you talk the button turns red and pulses, with a small level meter that shows your voice. The tile shows your callsign with **Web** and the time you have left ("2:58 left"), and **TX**.
 
@@ -882,7 +884,7 @@ nodespot can keep a log of your contacts. It is meant for the odd QSO you want o
 
 ### Logging a QSO
 
-1. Press **Log QSO** on the Dashboard tile (it logs the caller who is talking, or the last one heard), on a **Last heard** row (the button sits next to the call sign), or on the Now Calling sheet (open it by pressing a caller). You need to be logged in.
+1. Press **Log QSO** on the Dashboard tile (it logs the caller who is talking, or the last one heard), on a **Last heard** row (the button sits next to the call sign), or on the Now Calling sheet (open it by pressing a caller). You need to be logged in. Next to **Log QSO** on the Dashboard tile (and on the caller sheet), **Past QSOs (N)** shows how many QSOs you already logged with that call sign (it only appears when there is at least one) and opens a list of them (newest first, times in UTC; the call must match exactly, so a `/P` call is listed apart), with a link to the QSO log filtered by that call.
 2. The QSO starts at once, with the time of that transmission (UTC, to the second) as its start. A window opens in the middle of the page with the mode, the talkgroup or link and a running timer since the start. The keyboard cursor is in the **Call** field. On a phone the window fits the screen.
 3. Fill in or correct the **call** (when you leave the field, an empty **Name** is filled in from the node's own call sign lists; see below), the **RST** sent and received (59 to begin with), the **name**, the **grid**, the **band** (and, if you like, the **frequency** in MHz) and the **notes** while you talk. Every change is saved as you type. Typing a frequency picks its band.
 4. Press **End** when the QSO is over: the end time is now and the window closes. A QSO needs a call and a band to be ended; without a band the Band field shows "Pick the band; QRZ drops QSOs without one" and the QSO stays open (QRZ.com silently drops imported records that have no `BAND`). **Dismiss** deletes the QSO after you confirm ("Discard this QSO?") and closes the window.
