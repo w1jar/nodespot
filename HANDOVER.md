@@ -55,6 +55,9 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - hamdb.org: lookup on by default (off only if stored "false"; hamdb.org caches each call 24 h on Cloudflare). QSO lookups respect the switch ("respect the switch"), skip the daily cap and never look up the station's own call. radioid.net has names but no grids; hamdb.org covers only some countries.
 - Split timeslots: "Reply follows the call" was dropped ("drop it"). "TS1 reply went to TS2" is not a node bug: the radio's Reply uses the channel's programmed timeslot.
 
+- Listen in the browser (1.4.10): never plays the radio's own RF audio; parrot/echo returns do play; hat Listen emphasis on by default (owner, 2026-12-09).
+- Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
+
 ## Layout cheat sheet
 
 - `cmd/nodespot` (server, `nodespot admin ...` CLI), `cmd/nodespot-helper` (root helper, fixed ops over a unix socket).
