@@ -37,7 +37,7 @@ Research done in Nov 2026. Part of it is **unconfirmed**. The ASL3 docs site (al
 
 ### stats.allstarlink.org
 
-It already shows status and links for nodes that opt in (`statpost_url` in `rpt.conf`).
+It already shows status and links for nodes that opt in (`statpost_url` in `rpt.conf`). nodespot reports there too since 1.4.17 (ASL mode setting "Report status to AllStarLink", on by default).
 
 ### Evidence
 
