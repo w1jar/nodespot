@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.13] - 2026-12-10
+
+### Fixed
+- **Dashboard tile speaker and mic buttons** no longer jump when Listen is turned on or off: both icons are the same size and stay centred in their buttons in every state, with the level meter, the "1"/"2" key hint (now under the speaker's ×) and "Space" in a strip along the bottom edge.
+
 ## [1.4.12] - 2026-12-10
 
 ### Added
