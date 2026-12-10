@@ -7,7 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.15 (tagged and promoted 2026-12-10, 7922962). Next release: 1.4.16. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+- Latest release: v1.4.15 (tagged and promoted 2026-12-10, 7922962). Next release: 1.4.16, merged on main (3528f87: PRs #49 and #50), ready for the owner to tag. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## try/sse-h2 (for 1.4.16)
 
