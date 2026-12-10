@@ -1,5 +1,5 @@
 {
-  "version": "1.4.6",
-  "notes": "### Changed\n- The API docs now list the backup password fields (`encrypt`, `password`, `backupPassword`) and the backup errors, and match the current backup and restore replies.\n- The manual's backup screenshot now shows the \"Encrypt with my password\" option.\n\n### Fixed\n- On a duplex MMDVM hat, opening the Audio page after the radio had keyed could freeze the node: the auto-leveler stopped, and the Radio and Audio pages, the display and the status stopped updating until a restart.",
-  "date": "2026-12-08"
+  "version": "1.4.11",
+  "notes": "### Fixed\n- **Listen on an MMDVM hat** no longer plays frames of silence in place of a network caller's quiet frames, which made quiet stations choppy, with pauses the radio does not have; the `-debug` \"listen: call\" line now names the talker and counts every frame Listen throws away.",
+  "date": "2026-12-10"
 }
