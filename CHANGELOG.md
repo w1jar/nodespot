@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.4.14] - 2026-12-10
 
 ### Added
-- **Past QSOs with a caller:** a **Past QSOs** button next to **Log QSO** on the Dashboard tile opens a list of the QSOs you already logged with that call sign (newest first, with a link to the QSO log). `GET /api/qso` has a new `call` filter for an exact match.
+- **Past QSOs with a caller:** a **Past QSOs (N)** button next to **Log QSO** on the Dashboard tile (and on the caller sheet) shows how many QSOs you logged with that call sign and only appears when there is at least one; it opens a list of the QSOs you already logged with that call sign (newest first, with a link to the QSO log). `GET /api/qso` has a new `call` filter for an exact match.
 
 ### Changed
 - **Dashboard tile, "Last heard" line:** the call sign is now a button that opens the caller details, like the live talker and the Last heard list.

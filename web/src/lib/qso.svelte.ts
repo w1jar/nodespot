@@ -3,6 +3,7 @@
 // and opens again after a reload.
 import { ApiError, api } from './api';
 import { app } from './store.svelte';
+import { forgetPastQsos } from './pastqsos.svelte';
 import { toast, toastError } from './toast.svelte';
 import { isOwnCall, newestOpen, parseTz, qsoFromCaller } from './qso';
 import type { TimeZoneMode } from './qso';
@@ -29,7 +30,7 @@ export async function loadQsoDefaults(): Promise<QsoDefaults | null> {
   try { qsoState.defaults = await api.qsoDefaults(); } catch { /* the form still works without */ }
   return qsoState.defaults;
 }
-const changed = () => { qsoState.rev++; };
+const changed = () => { qsoState.rev++; forgetPastQsos(); };
 
 /** Starts a QSO from a caller (the Log QSO button). A QSO with the same call and start time asks first (qsoState.dup). */
 export async function startQso(c: Caller): Promise<void> {

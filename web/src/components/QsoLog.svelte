@@ -17,6 +17,7 @@
   import Trash from '@lucide/svelte/icons/trash-2';
   import Download from '@lucide/svelte/icons/download';
   import Upload from '@lucide/svelte/icons/upload';
+  import { forgetPastQsos } from '../lib/pastqsos.svelte';
   import Square from '@lucide/svelte/icons/square';
 
   const PAGE = 50;
@@ -57,7 +58,7 @@
   }
   const tz = $derived(qsoTime.tz), zone = $derived(tz === 'utc' ? 'UTC' : 'local');
   async function remove(x: Qso) {
-    try { await api.deleteQso(x.id); qsoState.rev++; void refreshOpenQsos(); } catch (e) { toastError(e); }
+    try { await api.deleteQso(x.id); qsoState.rev++; forgetPastQsos(); void refreshOpenQsos(); } catch (e) { toastError(e); }
   }
   const page = $derived(Math.floor(offset / PAGE) + 1), pages = $derived(Math.max(1, Math.ceil(total / PAGE)));
   const filtered = $derived(!!(q.trim() || mode || from || to || noband));

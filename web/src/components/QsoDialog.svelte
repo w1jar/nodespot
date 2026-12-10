@@ -6,6 +6,7 @@
   import { COMMON_BANDS, QSO_MODES, bandFor, blankQso, joinTime, lookupFill, splitTime, toInput, tzName } from '../lib/qso';
   import { lookupCall, qsoState, qsoTime, refreshOpenQsos } from '../lib/qso.svelte';
   import type { Qso } from '../lib/types';
+  import { forgetPastQsos } from '../lib/pastqsos.svelte';
   import Dialog from './Dialog.svelte';
 
   let { open = $bindable(false), qso = null, lastMode = '', onsaved = () => {} }: { open: boolean; qso?: Qso | null; /** The mode of the newest QSO: a new QSO starts with it. */ lastMode?: string; onsaved?: () => void } = $props();
@@ -55,7 +56,7 @@
       const b = { ...(qso ? toInput(qso) : blankQso(qsoState.defaults, f.mode)), call: f.call.trim(), mode: f.mode, tg: f.tg.trim(), link: f.link.trim(), dmrId: f.dmrId.trim(), freqMHz: freq, band: f.band.trim(), rstSent: f.rstSent.trim(), rstRcvd: f.rstRcvd.trim(),
         name: f.name.trim(), grid: f.grid.trim(), notes: f.notes.trim(), myGrid: f.myGrid.trim(), timeOn: on, timeOff: off || undefined, force };
       if (qso) await api.updateQso(qso.id, b); else await api.addQso(b);
-      toast(isNew ? 'QSO added' : 'QSO saved'); open = false; qsoState.rev++; void refreshOpenQsos(); onsaved();
+      toast(isNew ? 'QSO added' : 'QSO saved'); open = false; qsoState.rev++; forgetPastQsos(); void refreshOpenQsos(); onsaved();
     } catch (x) {
       if (x instanceof ApiError && x.code === 'duplicate_qso') dup = Number(x.body?.existingId);
       else { error = x instanceof Error ? x.message : String(x); toastError(x); }

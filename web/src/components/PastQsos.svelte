@@ -6,6 +6,7 @@
   import { fmtTime, where } from '../lib/qso';
   import { navigate } from '../lib/router.svelte';
   import type { Qso } from '../lib/types';
+  import { notePastCount } from '../lib/pastqsos.svelte';
   import Dialog from './Dialog.svelte';
 
   let { open = $bindable(false), call }: { open: boolean; call: string } = $props();
@@ -16,7 +17,7 @@
     if (!open || !call) return;
     const n = ++seq, c = call;
     items = []; total = 0; error = ''; loading = true;
-    api.qsos({ call: c, limit: LIMIT }).then((p) => { if (n === seq) { items = p.items; total = p.total; } })
+    api.qsos({ call: c, limit: LIMIT }).then((p) => { if (n === seq) { items = p.items; total = p.total; notePastCount(c, p.total); } })
       .catch((e) => { if (n === seq) error = e instanceof Error ? e.message : 'Could not load the QSOs'; })
       .finally(() => { if (n === seq) loading = false; });
   });
