@@ -3,17 +3,22 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-10.
+Updated 2026-12-10 (later).
 
 ## Releases
 
 - Latest release: v1.4.17 (tagged and promoted 2026-12-10, 3732316: ASL statpost, PR #52). main is at fa822d3 (PR #53, test-only fix after 1.4.17).
-- Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; its CHANGELOG section `## [1.5.0] - <date>` does not exist yet: add it with the first change.
+- Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; the `## [1.5.0]` CHANGELOG section exists on `try/dashboard-edit`.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+
+## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, bea552a)
+
+- Owner's design: Connections page removed; Dashboard mode row has Edit/Done; in edit mode dots become gears, tap opens that mode's settings popup (no switch), drag to reorder, eye to hide, +N hidden, Add DMR+. Tune only tunes the current mode; its gear opens the popup. Old #/connections?mode=x opens the popup.
+- Subagent choices to confirm: mode row now visible on phones (Tune's row was the phone switcher); eye disabled for a running mode.
+- Owner wants to see it first, then may change the design. Not merged. Stale before release: manual screenshots (connections-row, connections-phone, mode-asl-settings), README connections-brandmeister.png, dashboard/tuner shots, manual PDF.
 
 ## Parked / on hold
 
-- Gear icon on each Dashboard tile to open that mode's settings (#/connections?mode=<mode> already opens and scrolls to them): owner said "hold off" (2026-12-10). Not started on a branch.
 - Stale README line "An optional scan shows which favorites are active" (the favstats scan is unused): asked the owner whether to remove it, no answer yet.
 - Flaky test: TestAuditEndpoint once timed out (10 s waiting for the fake node) in a local `go test -race ./internal/api/` run under load; not seen in CI; not fixed.
 - Idea if "Reconnecting…" ever comes back on https: log why each SSE stream ends (the hub drops a client with a full 64-message buffer silently).
