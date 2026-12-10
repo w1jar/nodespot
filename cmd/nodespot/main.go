@@ -37,6 +37,7 @@ import (
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
 	"github.com/w1jar/nodespot/internal/system"
+	"github.com/w1jar/nodespot/internal/tlscert"
 	"github.com/w1jar/nodespot/internal/updates"
 	"github.com/w1jar/nodespot/internal/webui"
 )
@@ -276,12 +277,16 @@ func run(cfgPath string, dev, demoMode bool) error {
 	bg(func() { rid.Run(ctx) })
 	bg(func() { hdb.Run(ctx) })
 	bg(func() { hl.Run(ctx) })
+	httpsL := &tlscert.Listener{
+		Addr: cfg.HTTPSAddr(), Logger: logger,
+		Source: &tlscert.SelfSigned{Dir: filepath.Join(cfg.DataDir, "tls")},
+	}
 	srv := api.New(api.Deps{
 		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,
 		HostLists: hl, RadioID: rid, HamDB: hdb, FavStats: favScan, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
-		Backup: bk, Restart: restart,
+		Backup: bk, Restart: restart, HTTPS: httpsL,
 	})
 	bg(func() { srv.Run(ctx) })
 	bg(func() { cleanupSessions(ctx, st) })
@@ -300,6 +305,11 @@ func run(cfgPath string, dev, demoMode bool) error {
 		// No WriteTimeout: SSE streams are long-lived (handlers set their own deadlines).
 	}
 	logger.Printf("nodespot %s listening on http://%s (node: %s)", version, ln.Addr(), nodeSocket)
+	// HTTPS next to HTTP (self-signed certificate). A failure only shows in
+	// Settings; HTTP keeps working.
+	httpsL.Handler = srv.Handler()
+	httpsL.Apply(api.HTTPSEnabled(st))
+	defer httpsL.Close()
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.Serve(ln) }()
 

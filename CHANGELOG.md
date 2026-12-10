@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.12] - 2026-12-10
+
+### Added
+- **Secure page (HTTPS):** nodespot now also answers over HTTPS (port 8443, or 443 when the web port is 80; `https_listen` in `nodespot.conf` changes it) with a self-signed certificate made on the node (`/var/lib/nodespot/tls/`) and renewed when the host name or address changes, a first step towards push-to-talk in the browser, which needs a secure page. HTTP keeps working and is not redirected. Settings, System, Secure page shows the address, the certificate's names, expiry and SHA-256 fingerprint (to check the browser's one-time warning) and a switch (on by default). API: `GET` and `PUT /api/system/https` (docs/API.md).
+
 ## [1.4.11] - 2026-12-10
 
 ### Fixed

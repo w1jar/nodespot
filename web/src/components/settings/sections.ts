@@ -42,6 +42,7 @@ export const groups: SettingsGroup[] = [
     { id: 'network', label: 'Network', load: () => import('./Network.svelte') },
     { id: 'wifi', label: 'WiFi', load: () => import('./Wifi.svelte') },
     { id: 'web-port', label: 'Web port', title: 'Web port of nodespot', load: () => import('./WebPort.svelte') },
+    { id: 'https', label: 'Secure page', title: 'Secure page (HTTPS)', load: () => import('./Https.svelte') },
     { id: 'node', label: 'Node service', load: () => import('./NodeService.svelte') },
     { id: 'terminal', label: 'Terminal', load: () => import('./Terminal.svelte') },
   ] },

@@ -4,7 +4,7 @@ import type {
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
-import type { WebPortStatus } from './svcweb';
+import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
 
 export class ApiError extends Error {
@@ -269,6 +269,8 @@ export const api = {
   sysNetwork: () => req<SysNetwork>('GET', '/system/network'),
   webPort: () => req<WebPortStatus>('GET', '/system/web-port'),
   setWebPort: (action: 'move' | 'back' | 'confirm') => req<WebPortStatus>('PUT', '/system/web-port', { action }),
+  https: () => req<HttpsStatus>('GET', '/system/https'),
+  setHttps: (enabled: boolean) => req<HttpsStatus>('PUT', '/system/https', { enabled }),
   wifi: () => req<WifiState>('GET', '/system/wifi'),
   wifiScan: () => req<WifiScan>('POST', '/system/wifi/scan'),
   wifiAdd: (ssid: string, password: string, hidden: boolean) => req<{ wifi: WifiState }>('POST', '/system/wifi/networks', { ssid, password, hidden }),

@@ -27,6 +27,9 @@ const (
 type Config struct {
 	Listen  string
 	DataDir string
+	// HTTPSListen is the HTTPS listen address ([server] https_listen); empty
+	// means HTTPSAddr derives it from Listen.
+	HTTPSListen string
 
 	// NodeSocket is the node daemon's control socket ([node] socket);
 	// NodeConfig its config file ([node] config).
@@ -82,6 +85,24 @@ func ListenPort(listen string) (int, error) {
 	return p, nil
 }
 
+// HTTPSAddr returns the HTTPS listen address: https_listen when set, else the
+// host of the HTTP address with port 443 when HTTP is on port 80 (where the
+// service already holds CAP_NET_BIND_SERVICE) and 8443 otherwise.
+func (c Config) HTTPSAddr() string {
+	if c.HTTPSListen != "" {
+		return c.HTTPSListen
+	}
+	host, _, err := net.SplitHostPort(c.Listen)
+	if err != nil {
+		host = ""
+	}
+	port := "8443"
+	if p, err := ListenPort(c.Listen); err == nil && p == 80 {
+		port = "443"
+	}
+	return net.JoinHostPort(host, port)
+}
+
 // Load reads path (a missing file yields the defaults). Sections and keys
 // it does not know (such as the [ami] section of a 2.x install) are
 // ignored.
@@ -104,6 +125,12 @@ func Load(path string) (Config, error) {
 	get := f.get
 	if v, ok := get("server", "listen"); ok && v != "" {
 		c.Listen = v
+	}
+	if v, ok := get("server", "https_listen"); ok && v != "" {
+		if _, err := ListenPort(v); err != nil {
+			return c, fmt.Errorf("config: invalid https_listen %q", v)
+		}
+		c.HTTPSListen = v
 	}
 	if v, ok := get("server", "datadir"); ok && v != "" {
 		c.DataDir = v

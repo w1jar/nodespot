@@ -83,6 +83,8 @@ type Deps struct {
 	// schedules_unavailable). New wires its link controller (unless set) and
 	// its change broadcast.
 	Schedules *schedules.Engine
+	// HTTPS is the HTTPS listener (nil: 503 https_unavailable).
+	HTTPS HTTPSControl
 }
 
 // Server is the HTTP API.
@@ -300,6 +302,7 @@ func (s *Server) routes() {
 	s.backupRoutes()
 	s.nowCallingRoutes()
 	s.systemRoutes()
+	s.httpsRoutes()
 	m.HandleFunc("GET /api/updates", s.authed(s.handleUpdatesGet))
 	m.HandleFunc("POST /api/updates/check", s.authed(s.handleUpdatesCheck))
 	m.HandleFunc("POST /api/updates/apply", s.authed(s.handleUpdatesApply))

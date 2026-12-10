@@ -98,6 +98,7 @@ type opts struct {
 	backupFn  func(st *store.Store) *backupsvc.Service
 	restart   func()
 	favstats  *favstats.Service
+	https     api.HTTPSControl
 	// schedules builds a schedule engine on a fake clock (env.clk), in New
 	// York time; the clock starts on Tuesday 2026-11-17 18:59:50.
 	schedules bool
@@ -249,7 +250,7 @@ func newEnv(t *testing.T, o opts) *env {
 		Auth: as, Store: st, Node: nd, Nodelist: nl, System: system.New("test", api.SystemNode(nd)), Updates: o.updates, Version: "test",
 		AllowedOrigins: origins, Logger: quiet,
 		Log: o.log, PlatformPaths: &diag.PlatformPaths{DeviceModel: "/nonexistent"},
-		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, FavStats: o.favstats,
+		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, FavStats: o.favstats, HTTPS: o.https,
 	}
 	if o.radioid != nil {
 		deps.RadioID = o.radioid

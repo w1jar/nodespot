@@ -45,3 +45,15 @@ export async function watchOldAddress(o: { probe: () => Promise<unknown>; timeou
     await sleep(o.intervalMs ?? 2000);
   }
 }
+
+/** GET/PUT /api/system/https: the HTTPS listener and its self-signed certificate. */
+export interface HttpsStatus {
+  enabled: boolean;
+  running: boolean;
+  listen: string;
+  port: number;
+  /** Why HTTPS is not running although it is on (port in use, no certificate). */
+  error?: string;
+  url: string;
+  cert?: { source: string; names: string[]; ips: string[]; notBefore: string; notAfter: string; sha256: string };
+}

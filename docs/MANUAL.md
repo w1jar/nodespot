@@ -24,8 +24,9 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 9. [QSO log](#qso-log)
 10. [Backup and restore](#backup-and-restore)
 11. [Updates](#updates)
-12. [Troubleshooting FAQ](#troubleshooting-faq)
-13. [Getting help](#getting-help)
+12. [Secure page (HTTPS)](#secure-page-https)
+13. [Troubleshooting FAQ](#troubleshooting-faq)
+14. [Getting help](#getting-help)
 
 ## What you need
 
@@ -914,6 +915,18 @@ nodespot tells you when an update is ready: a count shows next to **Settings** a
 ![Settings, Updates](images/manual/updates.png)
 
 You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
+
+## Secure page (HTTPS)
+
+Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you moved nodespot to port 80). Browsers only allow the microphone, needed for push-to-talk in the browser, on a secure page. The normal `http://` address keeps working and is never redirected.
+
+1. Go to **Settings, System, Secure page** and press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
+2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).
+3. Sign in. HTTP and HTTPS are separate sites for the browser, so you sign in once on each. Do the click-through once per browser.
+
+![Settings, System, Secure page](images/manual/https.png)
+
+If the warning comes back, the node's name or address changed and it made a new certificate: check the fingerprint again. The **Serve nodespot over HTTPS** switch (on by default) turns the secure address off. If another program uses the port, the page says so and HTTP is not affected. With firewalld, the packaged `nodespot` service opens 8443; for another port, open it yourself.
 
 ## Troubleshooting FAQ
 

@@ -15,8 +15,28 @@ function webPort() {
   };
 }
 
+let httpsOn = true;
+
+function https(host: string) {
+  return {
+    enabled: httpsOn, running: httpsOn, listen: ':8443', port: 8443, url: httpsOn ? `https://${host}:8443/` : '',
+    ...(httpsOn ? { cert: { source: 'self-signed', names: ['nodespot', 'nodespot.local', 'localhost'], ips: ['127.0.0.1', '192.0.2.10', '::1'],
+      notBefore: '2026-12-10T12:00:00Z', notAfter: '2036-12-07T12:00:00Z',
+      sha256: 'AB:12:CD:34:EF:56:AB:12:CD:34:EF:56:AB:12:CD:34:EF:56:AB:12:CD:34:EF:56:AB:12:CD:34:EF:56:AB:12' } } : {}),
+  };
+}
+
 export function handleSvc(c: Ctx): boolean {
   const { m, p } = c;
+  if (p === '/system/https') {
+    const host = 'nodespot.local'; // a fixed placeholder name (the mock is reached as localhost)
+    if (m === 'GET') { c.json(200, https(host)); return true; }
+    if (m === 'PUT') {
+      if (typeof c.body?.enabled !== 'boolean') { c.err(400, 'enabled (true or false) is required', 'bad_request'); return true; }
+      httpsOn = c.body.enabled; c.json(200, https(host)); return true;
+    }
+    return false;
+  }
   if (p !== '/system/web-port') return false;
   if (m === 'GET') { c.json(200, webPort()); return true; }
   if (m === 'PUT') {

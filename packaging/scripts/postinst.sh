@@ -134,22 +134,35 @@ fw_service_sum() {
 	cksum <"$FW_SERVICE_FILE" 2>/dev/null | awk '{print $1 ":" $2}'
 }
 
-# conf_port: TCP port of "listen" in the [server] section of nodespot.conf
-# (":8080" or "addr:port"); 8080 when unset or invalid.
+# conf_port [KEY]: TCP port of KEY ("listen" by default) in the [server] section
+# of nodespot.conf (":8080" or "addr:port"); 8080 when unset or invalid.
+# conf_port https_listen prints nothing when https_listen is unset or invalid.
 conf_port() {
-	l=$(awk '
+	l=$(awk -v key="${1:-listen}" '
 		/^[ \t]*\[/ { sec = ($0 ~ /^[ \t]*\[server\][ \t]*$/); next }
 		sec && /^[ \t]*[;#]/ { next }
 		sec { i = index($0, "="); if (i == 0) next
 			k = substr($0, 1, i - 1); gsub(/[ \t]/, "", k)
-			if (k == "listen") { val = substr($0, i + 1); sub(/[ \t]*[;#].*$/, "", val); gsub(/^[ \t]+|[ \t]+$/, "", val); out = val } }
+			if (k == key) { val = substr($0, i + 1); sub(/[ \t]*[;#].*$/, "", val); gsub(/^[ \t]+|[ \t]+$/, "", val); out = val } }
 		END { print out }' "${NODESPOT_CONF:-/etc/nodespot/nodespot.conf}" 2>/dev/null || true)
 	p=${l##*:}
+	d=8080
+	[ "${1:-listen}" = listen ] || d=
 	case "$p" in
-	'' | *[!0-9]* | 0*) p=8080 ;;
+	'' | *[!0-9]* | 0*) p=$d ;;
 	esac
-	[ "${#p}" -le 5 ] && [ "$p" -le 65535 ] || p=8080
+	[ -z "$p" ] || { [ "${#p}" -le 5 ] && [ "$p" -le 65535 ]; } || p=$d
 	printf '%s\n' "$p"
+}
+
+# https_port: the HTTPS port: https_listen when set, else 443 when the web port
+# is 80 and 8443 otherwise (the same rule as the server).
+https_port() {
+	hp=$(conf_port https_listen)
+	if [ -z "$hp" ]; then
+		if [ "$(conf_port)" = 80 ]; then hp=443; else hp=8443; fi
+	fi
+	printf '%s\n' "$hp"
 }
 
 # Port 8080 uses the packaged firewalld service "nodespot"; any other port is
@@ -189,6 +202,29 @@ configure_firewalld() {
 	fi
 }
 
+# The packaged service "nodespot" already covers the default HTTPS port 8443
+# next to 8080; with any other web port the HTTPS port is opened by number too.
+configure_firewalld_https() {
+	command -v firewall-cmd >/dev/null 2>&1 || return 0
+	hp=$(https_port)
+	if [ "$hp" = 8443 ] && [ "$(conf_port)" = 8080 ]; then
+		return 0
+	fi
+	if [ -z "$FIRST_INSTALL" ] && firewall-cmd --query-port="$hp/tcp" >/dev/null 2>&1; then
+		return 0
+	fi
+	firewall-cmd --state >/dev/null 2>&1 || return 0
+	if firewall-cmd --permanent --query-port="$hp/tcp" >/dev/null 2>&1; then
+		return 0
+	fi
+	if firewall-cmd --permanent --add-port="$hp/tcp" >/dev/null 2>&1 && firewall-cmd --reload >/dev/null 2>&1; then
+		echo "nodespot: firewalld is running: opened TCP $hp (HTTPS, permanent)."
+	else
+		echo "nodespot: warning: firewalld is running but opening TCP $hp (HTTPS) failed;"
+		echo "nodespot:   run: firewall-cmd --permanent --add-port=$hp/tcp && firewall-cmd --reload"
+	fi
+}
+
 first_install_message() {
 	ip=$(hostname -I 2>/dev/null | awk '{print $1}')
 	[ -n "$ip" ] || ip=$(hostname 2>/dev/null || echo localhost)
@@ -225,6 +261,7 @@ configure)
 	configure_node_user
 	prepare_services
 	configure_firewalld
+	configure_firewalld_https
 	restart_app
 	# install.sh prints the setup link itself once everything (the port) is
 	# done, so it sets NODESPOT_INSTALLER=1 to keep this one from showing early.

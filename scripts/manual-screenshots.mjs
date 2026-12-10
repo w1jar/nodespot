@@ -2,6 +2,7 @@
 // Screenshots for docs/MANUAL.md, taken from the web UI's mock dev server (web/mock/plugin.ts).
 //
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
+//   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -86,9 +87,21 @@ async function login(page) {
 async function go(page, base, hash, wait = 1800) { await page.goto(base + '#' + hash); await sleep(wait); }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
 
+const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
 const servers = [];
 try {
+  // ---- Secure page (Settings, System): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
+  {
+    const sp = await mock(); servers.push(sp);
+    const p = await newPage(browser, sp.url);
+    await sleep(1200); await login(p);
+    await go(p, sp.url, '/settings/system/https');
+    await save(section(p, 'HTTPS'), 'https');
+    await p.context().close();
+    if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
   // ---- Main mock: a node running ASL, untuned audio, a few favorites and a schedule.
   const main = await mock(); servers.push(main);
   let page = await newPage(browser, main.url);
@@ -403,6 +416,8 @@ try {
     made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
     await page.context().close();
   }
+} catch (e) {
+  if (e !== ONLY_DONE) throw e;
 } finally {
   await browser.close();
   for (const s of servers) s.stop();
