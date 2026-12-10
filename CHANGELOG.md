@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.4.16] - 2026-12-10
 
+### Changed
+
+- Listen plays through an AudioWorklet on the secure page (https), so Chrome no longer warns that ScriptProcessorNode is deprecated; on plain http it works as before.
+
 ### Fixed
 
 - On the secure page (https) the header no longer shows "Reconnecting…" now and then while the node is quiet: the live connection was cut after 10 seconds without an update (Chrome logs `ERR_HTTP2_PROTOCOL_ERROR` on `/api/events`).
