@@ -32,6 +32,7 @@ Updated 2026-12-10.
 ## Planned: browser Listen/PTT and nodespot.link (design only)
 
 - Owner 2026-12-10: nodespot.link (public HTTPS) is tabled. Next: HTTPS in the server with a self-signed certificate, to unblock PTT (mic capture and AudioWorklet need a secure context). Design doc moves to main with the docs commit on try/docs-1.4.12.
+- Owner 2026-12-10: no upload-your-own certificate, ever (self-signed only). HTTPS work on try/https (in progress). Docs commit 045a6c2 on try/docs-1.4.12: stale screenshots retaken (pngquant installs fine with apt in the container), listen-emphasis.png, PDF rebuilt, SECURE_ACCESS.md added. PTT next.
 
 - Design doc docs/SECURE_ACCESS.md, commit 8fa9a0c on branch claude/gifted-bohr-qal8b4 (not merged). Order: Listen over HTTP → HTTPS in the server (self-signed or own cert) → nodespot.link → PTT.
 - Owner decisions: no root-certificate install for users; owner owns nodespot.link. Cloudflare free for the zone, Worker + D1 for the service; node names in the delegated subzone n.nodespot.link, served by our own stateless DNS (IP in the name, e.g. 192-168-1-50.a1b2c3.n.nodespot.link, private ranges only, IPv4 only). ns1 on Oracle Always Free, ns2 on Google Cloud e2-micro (owner has both accounts).
@@ -41,5 +42,3 @@ Updated 2026-12-10.
 
 - Owner said 1.4.11 "perfect now"; not yet answered whether the in-frame clicks are gone too. Call 20 showed released=0 though heard: the new `unheard` counter will tell if it recurs. Owner may still have the -debug systemd override on (remove with `systemctl revert nodespot-node`).
 - Known, accepted: since 9199a08 radioHeardBack returns false for all Reflector calls (NXDN own-ID echo not matched); parrots are covered by parrotCall. Owner has no NXDN parrot to test.
-- Stale manual images (container lacks pngquant): mode-*.png tuner dialogs, mmdvm-hat.png, dialplan-card.png. No screenshot of the hat Listen emphasis switch (Settings > Audio > Advanced > Filters).
-- docs/SECURE_ACCESS.md §3.4 still mentions AudioWorklet (player uses ScriptProcessorNode; AudioWorklet needs HTTPS): fix on claude/gifted-bohr-qal8b4 with the PSL fix.
