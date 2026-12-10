@@ -10,6 +10,10 @@ Updated 2026-12-10.
 - Latest release: v1.4.13 (tagged 2026-12-10, beta until promoted). Next release: 1.4.14.
 - For 1.4.14: retake the Dashboard screenshots (docs/images, manual PDF via `make manual`) to show the new speaker/mic buttons from 1.4.13 (owner: "retake the screenshots next time").
 
+## In progress: try/past-qsos
+
+- a975100: Past QSOs button next to Log QSO (tile + caller sheet), `GET /api/qso?call=` exact filter, tile "Last heard" call sign opens details. CHANGELOG under 1.4.14. Waiting for the owner to test; then PR to main.
+
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
 ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
