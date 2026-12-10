@@ -131,6 +131,9 @@ type instance struct {
 	slot   atomic.Int32
 	cancel context.CancelFunc
 	done   chan struct{} // closed when the event pump and background work end
+	// parrotRF is the Parrot's wrapper for a DMR radio (rf.Parrot), when the
+	// mode is the Parrot on a DMR hat: the browser's push-to-talk goes to it.
+	parrotRF atomic.Pointer[rf.Parrot]
 }
 
 // Engine is the node: the radio, the modes and the one active mode.

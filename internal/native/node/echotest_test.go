@@ -243,3 +243,64 @@ func TestEchoTestPlaybackReachesListen(t *testing.T) {
 		t.Fatalf("%d loud frames in Listen during playback, want about 25", n)
 	}
 }
+
+// The browser's push-to-talk into the Parrot: it records the browser's audio
+// (without keying the radio while the browser talks) and plays it back after
+// the delay to the radio and to Listen.
+func TestEchoTestRecordsWebPTT(t *testing.T) {
+	g := newEchoRig(t, nil)
+	g.sel(mode.EchoTest, nil)
+	l, ok := g.e.Listen().Add()
+	if !ok {
+		t.Fatal("no listener")
+	}
+	defer l.Close()
+	loud := func() int {
+		n := 0
+		for {
+			select {
+			case f := <-l.C:
+				if frameDb(&f.PCM) > -40 {
+					n++
+				}
+			default:
+				return n
+			}
+		}
+	}
+	o := NewWebOwner()
+	if st := g.e.WebKey(o, 0); st.PTT != WebTX {
+		t.Fatalf("key: %+v", st)
+	}
+	for i := 0; i < 75; i++ { // 1.5 s of tone
+		g.e.WebFrame(o, 0, sine(3277, i))
+		g.stepBoth(1)
+	}
+	if keyings(g.r.PTTLog()) != 0 || loud() != 0 {
+		t.Fatal("the web transmission keyed the radio or reached Listen")
+	}
+	g.e.WebUnkey(o)
+	g.stepBoth(2)
+	if rep := g.e.Status().EchoTest; rep == nil || rep.DurationMs < 1400 {
+		t.Fatalf("report %+v", rep)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !g.r.PTT() && time.Now().Before(deadline) {
+		g.stepBoth(5)
+		time.Sleep(time.Millisecond)
+	}
+	if !g.r.PTT() {
+		t.Fatal("the radio never keyed for the playback")
+	}
+	heard := loud()
+	for i := 0; i < 150; i++ {
+		g.stepBoth(1)
+		heard += loud()
+	}
+	if n := countLoud(g.r.Played()); n < 65 {
+		t.Fatalf("%d loud frames played on the radio, want about 72", n)
+	}
+	if n := heard; n < 65 {
+		t.Fatalf("%d loud frames in Listen, want about 72", n)
+	}
+}

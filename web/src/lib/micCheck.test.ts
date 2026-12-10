@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMicGain, checkBlocked, clampGain, gainText, judge, parseMicPrefs, speechLevel } from './micCheck.ts';
+import { applyMicGain, checkBlocked, clampGain, clipped, gainText, judge, parseMicPrefs, speechLevel } from './micCheck.ts';
 
 const RATE = 8000;
 /** A take: `speech` seconds of a tone at rms dBov, then `quiet` seconds of noise at noiseDb, repeated. */
@@ -46,21 +46,42 @@ test('speech level: the same at any block size and rate', () => {
   assert.ok(Math.abs(speechLevel([x], 48000)!.dbov + 30) < 0.5);
 });
 
-test('judge: good within 3 dB, else the dB to move', () => {
-  assert.deepEqual(judge(-38, 0), { kind: 'good', deltaDb: 0, text: 'Good', gainDb: 0, limited: false });
-  assert.equal(judge(-40.9, 0).kind, 'good');
-  assert.equal(judge(-35.5, 0).kind, 'good');
-  const q = judge(-46.2, 2);
-  assert.deepEqual([q.kind, q.deltaDb, q.text, q.gainDb], ['quiet', 8, 'Too quiet: raise by 8 dB', 10]);
-  const l = judge(-30, -3);
-  assert.deepEqual([l.kind, l.deltaDb, l.text, l.gainDb], ['loud', -8, 'Too loud: lower by 8 dB', -11]);
+test('judge, leveling on: good within 12 dB of the target, never too loud', () => {
+  assert.deepEqual(judge(-22, 0), { kind: 'good', deltaDb: 0, text: 'Good', gainDb: 0, limited: false });
+  assert.equal(judge(-21, 0).kind, 'good');
+  assert.equal(judge(-34, 0).kind, 'good');
+  assert.equal(judge(-10, 0).kind, 'good');
+  assert.equal(judge(-3, 0).kind, 'good');
+  const q = judge(-40, 2);
+  assert.deepEqual([q.kind, q.deltaDb, q.text, q.gainDb], ['quiet', 18, 'Too quiet: raise by 18 dB', 12]);
+  assert.equal(q.limited, true);
+  assert.equal(judge(-35, 0, -25).kind, 'good');
+  assert.equal(judge(-38, 0, -25).text, 'Too quiet: raise by 13 dB');
+  assert.equal(judge(-38, 0, -25).kind, 'quiet');
+  assert.equal(judge(-37, 0, -25).kind, 'good');
 });
 
-test('judge: Apply is clamped to the slider', () => {
-  const v = judge(-60, 5);
-  assert.equal(v.kind, 'quiet'); assert.equal(v.gainDb, 12); assert.equal(v.limited, true);
-  assert.equal(judge(-20, -10).gainDb, -12);
-  assert.equal(judge(-46, 0, -46).kind, 'good');
+test('judge, leveling on: clipping peaks warn', () => {
+  const c = judge(-22, 3, -22, true, true);
+  assert.deepEqual([c.kind, c.text, c.gainDb], ['clip', 'Peaks are clipping: lower by 6 dB', -3]);
+  assert.equal(judge(-22, 0, -22, false, true).kind, 'clip');
+});
+
+test('clipped: a sample at full scale', () => {
+  assert.equal(clipped([Float32Array.of(0.5, -0.99)]), true);
+  assert.equal(clipped([Float32Array.of(0.5, -0.9)]), false);
+});
+
+test('judge, leveling off: against the target within 3 dB', () => {
+  assert.equal(judge(-22, 0, -22, false).kind, 'good');
+  assert.equal(judge(-24.9, 0, -22, false).kind, 'good');
+  assert.equal(judge(-19.5, 0, -22, false).kind, 'good');
+  const q = judge(-30.2, 2, -22, false);
+  assert.deepEqual([q.kind, q.deltaDb, q.text, q.gainDb], ['quiet', 8, 'Too quiet: raise by 8 dB', 10]);
+  const l = judge(-14, -3, -22, false);
+  assert.deepEqual([l.kind, l.deltaDb, l.text, l.gainDb], ['loud', -8, 'Too loud: lower by 8 dB', -11]);
+  assert.equal(judge(-50, 5, -22, false).limited, true);
+  assert.equal(judge(0, -10, -22, false).gainDb, -12);
 });
 
 test('mic gain: unity untouched, boost never clips', () => {

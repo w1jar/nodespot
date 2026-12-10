@@ -31,7 +31,7 @@
   import { listen, stopListen, toggleListen } from '../lib/listen.svelte';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
-  import { countdown, spaceIgnored, spaceTarget } from '../lib/ptt';
+  import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import Mic from '@lucide/svelte/icons/mic';
   import MicOff from '@lucide/svelte/icons/mic-off';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -70,11 +70,20 @@
   const pttSlots = $derived.by(() => (app.pttOn ? slotsOf() : [])); // Space does nothing while the setting is off
   const pttOf = (c: Model) => stateFor(c.slot, busyOf(c), app.pttOn);
   let spaceDown = false;
+  /** 1 / 2 toggle Listen on the TS1 / TS2 tile (either key on a single tile), the same as the speaker button. */
+  function onListenKey(e: KeyboardEvent) {
+    if (e.type !== 'keydown' || e.repeat || keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
+    const slot = listenKeyTarget(e, models.map((m) => m.slot));
+    const m = models.find((x) => x.slot === slot);
+    if (!m || m.idle || noVoc) return;
+    e.preventDefault();
+    toggleListen(slot);
+  }
   function onKey(e: KeyboardEvent) {
-    if (e.key !== ' ' && e.code !== 'Space') return;
+    if (e.key !== ' ' && e.code !== 'Space') { onListenKey(e); return; }
     const up = e.type === 'keyup';
     if (up && spaceDown) { e.preventDefault(); spaceDown = false; pttUp(); return; } // always unkey, whatever has focus now
-    if (spaceIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
+    if (keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
     const slot = spaceTarget(pttSlots, listen.slot);
     if (slot < 0) return;
     e.preventDefault(); // no page scroll, no click on a focused button
@@ -348,7 +357,7 @@
             {:else if noVoc}
               <span class="relative" aria-hidden="true"><VolumeX size={26} /><TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" /></span>
             {:else}
-              <VolumeX size={26} aria-hidden="true" />
+              <span class="flex flex-col items-center gap-0.5" aria-hidden="true"><VolumeX size={22} />{#if !coarse}<span class="text-[9px] font-semibold uppercase leading-none tracking-wider text-muted" data-testid="slot-hear-hint">{models.length > 1 ? c.slot : 1}</span>{/if}</span>
             {/if}
           </button>
           {#if noVoc && warnOpen}

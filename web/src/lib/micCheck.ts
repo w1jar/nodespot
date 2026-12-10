@@ -7,10 +7,16 @@ import { availability } from './ptt.ts';
 export const MIC_KEY = 'nodespot-ptt-mic';
 export const GAIN_MIN = -12;
 export const GAIN_MAX = 12;
-/** The speech level the mic check aims for, dBov: the radio level check's target (before the node's own leveling). */
-export const CHECK_TARGET_DB = -38;
-/** Within this many dB of the target is "Good". */
+/** The speech level the mic check aims for, dBFS, when the node does not say: the node's own leveling target (audio/agc.go DefaultTargetDb). The real target comes from the node (GET /api/radio/input, levels.rxTargetDb). */
+export const CHECK_TARGET_DB = -22;
+/** With the node's leveling off: within this many dB of the target is "Good". */
 export const CHECK_TOLERANCE_DB = 3;
+/** With the node's leveling on: within this many dB of the target is "Good" (it lifts up to 18 dB and cuts 20, so this is comfortable). */
+export const CHECK_AGC_WINDOW_DB = 12;
+/** A sample at or over this (linear, full scale 1) is a clipped peak. */
+export const CLIP_LEVEL = 0.98;
+/** How far down the clip warning asks to go, dB. */
+export const CLIP_LOWER_DB = 6;
 export const CHECK_SECONDS = 5;
 /** Less than this much speech in the take is "no speech heard". */
 export const MIN_SPEECH_SEC = 0.4;
@@ -78,16 +84,23 @@ export function speechLevel(blocks: Float32Array[], rate: number): Speech | null
   return { dbov: dbOf(p / c), activity: c / ms.length, seconds };
 }
 
-export interface Verdict { kind: 'good' | 'quiet' | 'loud'; deltaDb: number; text: string; /** The slider position that would fix it (clamped). */ gainDb: number; /** The fix does not fit the slider. */ limited: boolean }
+export interface Verdict { kind: 'good' | 'quiet' | 'loud' | 'clip'; deltaDb: number; text: string; /** The slider position that would fix it (clamped). */ gainDb: number; /** The fix does not fit the slider. */ limited: boolean }
 
-/** How the take compares with the target: Good within the tolerance, else how many dB to raise or lower. `gainDb` is the slider now. */
-export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB): Verdict {
-  const delta = Math.round(target - level);
-  if (Math.abs(target - level) <= CHECK_TOLERANCE_DB) return { kind: 'good', deltaDb: 0, text: 'Good', gainDb, limited: false };
-  const want = gainDb + delta, gain = clampGain(want);
+/** The peak of a take is clipping (a sample at full scale). */
+export function clipped(blocks: Float32Array[]): boolean {
+  for (const b of blocks) for (let i = 0; i < b.length; i++) if (Math.abs(b[i]) >= CLIP_LEVEL) return true;
+  return false;
+}
+
+/** How the take compares with the node's leveling target. `agcOn`: the node levels each transmission, so anything within CHECK_AGC_WINDOW_DB of the target is Good, only too quiet (below the window) or clipping is a problem, and never "too loud". Off: the level is sent as is, so it is judged against the target within CHECK_TOLERANCE_DB. `gainDb` is the slider now. */
+export function judge(level: number, gainDb: number, target = CHECK_TARGET_DB, agcOn = true, clip = false): Verdict {
+  const fix = (delta: number) => { const want = gainDb + delta, gain = clampGain(want); return { gainDb: gain, limited: gain !== want }; };
+  if (clip) return { kind: 'clip', deltaDb: -CLIP_LOWER_DB, text: `Peaks are clipping: lower by ${CLIP_LOWER_DB} dB`, ...fix(-CLIP_LOWER_DB) };
+  const diff = target - level, delta = Math.round(diff);
+  if (Math.abs(diff) <= (agcOn ? CHECK_AGC_WINDOW_DB : CHECK_TOLERANCE_DB) || (agcOn && diff < 0)) return { kind: 'good', deltaDb: 0, text: 'Good', gainDb, limited: false };
   return delta > 0
-    ? { kind: 'quiet', deltaDb: delta, text: `Too quiet: raise by ${delta} dB`, gainDb: gain, limited: gain !== want }
-    : { kind: 'loud', deltaDb: delta, text: `Too loud: lower by ${-delta} dB`, gainDb: gain, limited: gain !== want };
+    ? { kind: 'quiet', deltaDb: delta, text: `Too quiet: raise by ${delta} dB`, ...fix(delta) }
+    : { kind: 'loud', deltaDb: delta, text: `Too loud: lower by ${-delta} dB`, ...fix(delta) };
 }
 
 /** Why the mic check cannot start now (the push-to-talk messages for no secure page, no mic API and a blocked mic), or '' when it can. */

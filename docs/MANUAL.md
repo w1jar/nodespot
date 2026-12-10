@@ -232,6 +232,7 @@ What you hear:
 A few things to know:
 
 - **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile and its own decoder, so you can listen to **TS1** or **TS2**. Each timeslot is decoded by its own copy of the software vocoder, so you can listen to one slot while the other has a call, and a call on one slot never garbles the other.
+- **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
 - **It never starts by itself.** Opening the page, reloading it or signing in again leaves every speaker off. Each browser you use has its own button, and nodespot accepts up to four listeners at the same time.
 - **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards.
 - **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
@@ -254,7 +255,7 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
 
-**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air.
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is nodespot's own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On a DMR hat this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
 
 #### Turn it on
 
@@ -286,7 +287,7 @@ While you talk the button turns red and pulses, with a small level meter that sh
 
 - **White microphone:** ready.
 - **Grey, crossed out:** not available. The note says why (the switch is off, the page is not secure, Listen is off, the microphone is blocked).
-- **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running. Wait until they finish and try again. The tile shows who it is.
+- **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again. The tile shows who it is.
 - **Red:** you are sending.
 - **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)).
 - **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
@@ -439,7 +440,7 @@ To fix a radio that is always too quiet or too loud on the networks without touc
 
 ##### Browser mic
 
-The **Browser mic** card, under **Your radio on the network** on **Settings, Station, Audio**, is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note and a link to the switch.
+The **Browser mic** card, under **Your radio on the network** on **Settings, Station, Audio**, is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here; the mic check only judges your level against it. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note and a link to the switch.
 
 ![The Browser mic card with a mic check result](images/manual/browser-mic.png)
 
@@ -447,7 +448,7 @@ The **Browser mic** card, under **Your radio on the network** on **Settings, Sta
 - **Choose the microphone.** nodespot uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
 - **Browser auto-gain** (on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set the level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the microphone button.
 - **Mic gain** moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
-- **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against about -38 dBov. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
+- **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against the node's leveling target (the radio-input target of the mode's audio path, -22 dBFS by default). With the radio AGC on (the node levels your voice itself), anything from 12 dB under the target upwards is **Good**, and it never says too loud; only a voice that is too quiet is flagged. With the radio AGC off, your level is sent as it is, so **Good** means within 3 dB of the target. If the peaks reach full scale, the result is **Peaks are clipping: lower by 6 dB**, whatever the level. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
 
 **On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and nodespot in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
 

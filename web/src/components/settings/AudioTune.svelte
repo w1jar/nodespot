@@ -376,7 +376,7 @@
       {/if}
 
       <!-- The browser's own microphone (push-to-talk from the browser): per browser, so it is not a node setting. -->
-      <BrowserMic />
+      <BrowserMic targetDb={inp?.levels?.rxTargetDb} {agcOn} />
     </div>
 
     <!-- The one live meter of the page; the guided test has its own, inside the test. -->

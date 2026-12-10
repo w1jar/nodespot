@@ -449,12 +449,13 @@ func (e *Engine) parrot(in *instance) mode.FrameMode {
 	id := e.cfg.Station.DMRID
 	e.mu.Unlock()
 	codec := echotest.CodecOf(in.settings)
-	var ambe vocoder.AMBE
-	if codec != echotest.CodecPlain {
-		ambe = e.vocoderFor(e.radioSlot(in)) // a transcoding test; plain needs none
-	}
-	return rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: codec, AMBE: ambe,
+	// A transcoding test codes the radio's frames with the vocoder (plain
+	// replays them as they came); the browser's push-to-talk always needs it.
+	ambe := e.vocoderFor(e.radioSlot(in))
+	p := rf.NewParrot(rf.ParrotConfig{Mode: in.m, MaxFrames: echotest.MaxFrames, Codec: codec, AMBE: ambe,
 		Delay: time.Duration(delay) * time.Millisecond, StationID: id, Callsign: echotest.Callsign, Logger: e.log})
+	in.parrotRF.Store(p)
+	return p
 }
 
 // dialTarget maps a number dialed on the radio to a target of mode in: the

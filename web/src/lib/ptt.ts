@@ -149,11 +149,21 @@ export function micLevel(pcm: Float32Array): number {
 }
 
 export interface KeyTarget { tagName?: string; isContentEditable?: boolean }
-/** Whether the Space key belongs to something else: typing in a field, or a dialog is open. A focused button does not count (Space is taken from it). */
-export function spaceIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean, e: { repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): boolean {
+/** Whether a shortcut key (Space, 1, 2) belongs to something else: typing in a field, a dialog open, or a modifier held. A focused button does not count (Space is taken from it). */
+export function keyIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean, e: { repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): boolean {
   if (dialogOpen || e.ctrlKey || e.metaKey || e.altKey) return true;
   const tag = (t?.tagName ?? '').toUpperCase();
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t?.isContentEditable;
+}
+export const spaceIgnored = keyIgnored;
+
+/** The tile a number key toggles Listen on: "1" the TS1 tile, "2" the TS2 tile; with a single tile either key picks it. `tiles` are the slot numbers shown; -1 when the key picks none. Numpad digits count. */
+export function listenKeyTarget(e: { key?: string; code?: string }, tiles: number[]): number {
+  const k = e.code === 'Numpad1' || e.code === 'Numpad2' ? e.code.slice(-1) : e.key;
+  if (k !== '1' && k !== '2') return -1;
+  if (tiles.length === 1) return tiles[0];
+  const n = Number(k);
+  return tiles.includes(n) ? n : -1;
 }
 
 /** The tile Space keys: only the one whose Listen plays; none (-1) when no Listen plays. `slots` are the tiles that can send (their slot numbers). */

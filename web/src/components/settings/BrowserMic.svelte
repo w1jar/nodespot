@@ -4,13 +4,16 @@
   import { onDestroy } from 'svelte';
   import { app } from '../../lib/store.svelte';
   import { applyCheck, check, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck } from '../../lib/ptt.svelte';
-  import { CHECK_SECONDS, CHECK_TARGET_DB, GAIN_MAX, GAIN_MIN, gainText } from '../../lib/micCheck';
+  import { CHECK_AGC_WINDOW_DB, CHECK_SECONDS, CHECK_TARGET_DB, GAIN_MAX, GAIN_MIN, gainText, judge } from '../../lib/micCheck';
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
 
   onDestroy(() => stopMicCheck(false));
   const res = $derived(check.result);
-  const verdict = $derived(res?.verdict ?? null);
+  // The node's leveling target for your radio on the network (the mode's path), and whether the node levels each transmission.
+  let { targetDb, agcOn = true }: { targetDb?: number; agcOn?: boolean } = $props();
+  const target = $derived(targetDb !== undefined && Number.isFinite(targetDb) ? Math.round(targetDb) : CHECK_TARGET_DB);
+  const verdict = $derived(res?.speech ? judge(res.speech.dbov, res.gainDb, target, agcOn, res.clip) : null);
   const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== mic.gainDb);
 </script>
 
@@ -33,7 +36,7 @@
 
   <div class="space-y-3 border-t border-line pt-3" data-testid="mic-check">
     <h3 class="text-sm font-semibold">Mic check</h3>
-    <p class="text-xs text-muted">Talk normally for {CHECK_SECONDS} seconds. The check listens to your microphone here and sends nothing. It aims for about {CHECK_TARGET_DB} dBov before the node levels your voice.</p>
+    <p class="text-xs text-muted">Talk normally for {CHECK_SECONDS} seconds. The check listens to your microphone here and sends nothing.{" "}{#if agcOn}The node levels each transmission to {target} dBFS, so anything from {target - CHECK_AGC_WINDOW_DB} dBFS up is fine, as long as it doesn't clip.{:else}Leveling is off on the node, so your level is sent as is. It aims for {target} dBFS.{/if}</p>
     <div class="flex flex-wrap items-center gap-3">
       {#if check.running}
         <button class="btn btn-accent-outline" type="button" onclick={() => stopMicCheck(false)} data-testid="mic-stop">Stop</button>
@@ -51,9 +54,10 @@
       <div class="rounded border border-line p-3" data-testid="mic-result" data-kind={verdict?.kind ?? 'none'}>
         {#if verdict && res.speech}
           <p class="text-sm font-semibold {verdict.kind === 'good' ? 'text-ok' : 'text-warn'}" role="status" data-testid="mic-verdict">{verdict.kind === 'good' ? '✓ ' : '⚠ '}{verdict.text}</p>
-          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov · Target: {CHECK_TARGET_DB} dBov</p>
+          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov · Target: {target} dBFS{agcOn ? ` (fine from ${target - CHECK_AGC_WINDOW_DB} up)` : ''}</p>
+          {#if !agcOn}<p class="text-xs text-muted" data-testid="mic-agc-off">Leveling is off, so your level is sent as is.</p>{/if}
           {#if canApply}
-            <button class="btn btn-sm btn-accent-outline mt-2" type="button" onclick={() => applyCheck()} data-testid="mic-apply">Apply: set the mic gain to {gainText(verdict.gainDb)}</button>
+            <button class="btn btn-sm btn-accent-outline mt-2" type="button" onclick={() => applyCheck(verdict)} data-testid="mic-apply">Apply: set the mic gain to {gainText(verdict.gainDb)}</button>
             {#if verdict.limited}<p class="mt-1 text-xs text-muted">That is as far as the slider goes. Raise or lower the microphone in your system's sound settings too.</p>{/if}
           {:else if verdict.kind !== 'good'}
             <p class="mt-1 text-xs text-muted">The mic gain is already at its limit. Raise or lower the microphone in your system's sound settings.</p>

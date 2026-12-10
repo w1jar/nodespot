@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, parseState, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -128,4 +128,18 @@ test('Space keys only the tile whose Listen plays', () => {
   assert.equal(spaceTarget([0], 0), 0);
   assert.equal(spaceTarget([1, 2], 0), -1);
   assert.equal(spaceTarget([], -1), -1);
+});
+
+test('1 and 2 pick the TS1 and TS2 tile; one tile answers to both; numpad counts', () => {
+  assert.equal(listenKeyTarget({ key: '1' }, [1, 2]), 1);
+  assert.equal(listenKeyTarget({ key: '2' }, [1, 2]), 2);
+  assert.equal(listenKeyTarget({ key: '3' }, [1, 2]), -1);
+  assert.equal(listenKeyTarget({ key: 'a' }, [1, 2]), -1);
+  assert.equal(listenKeyTarget({ key: '1' }, [2]), 2);
+  assert.equal(listenKeyTarget({ key: '2' }, [0]), 0);
+  assert.equal(listenKeyTarget({ key: '3' }, [0]), -1);
+  assert.equal(listenKeyTarget({ key: 'End', code: 'Numpad1' }, [1, 2]), 1);
+  assert.equal(listenKeyTarget({ key: 'ArrowDown', code: 'Numpad2' }, [1, 2]), 2);
+  assert.equal(listenKeyTarget({ key: '2' }, [1]), 1);
+  assert.equal(listenKeyTarget({ key: '1' }, []), -1);
 });

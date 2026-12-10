@@ -38,7 +38,9 @@ type ParrotConfig struct {
 	// is encoded again (for ambe that one decode and encode is the test).
 	Codec string
 	// AMBE is the software AMBE vocoder of a transcoding test. Without it,
-	// or when it fails, the frames play back as recorded.
+	// or when it fails, the frames play back as recorded. It also codes the
+	// node's own audio (SendAudio) for the radio: without it that audio is
+	// not played back.
 	AMBE vocoder.AMBE
 	// Tick is the playback interval (default audio.FrameDuration, the DMR
 	// frame rate). A negative Tick runs no goroutine: the caller calls Step.
@@ -93,8 +95,12 @@ type Parrot struct {
 	call   uint64
 	ids    uint64
 	capped bool
-	stop   chan struct{}
-	done   chan struct{}
+	// pcm is the recording of the node's own audio (SendAudio); audio is
+	// set while the recording is that, not a radio call.
+	pcm   []audio.Frame
+	audio bool
+	stop  chan struct{}
+	done  chan struct{}
 }
 
 var _ mode.FrameMode = (*Parrot)(nil)
@@ -193,6 +199,7 @@ func (p *Parrot) SetFrames(on bool) {
 
 func (p *Parrot) resetLocked() {
 	p.ph, p.rec, p.pos, p.call, p.capped = parrotIdle, nil, 0, 0, false
+	p.pcm, p.audio = nil, false
 	p.play, p.ready = nil, false
 	p.gen++
 	if p.cancel != nil {
@@ -292,6 +299,110 @@ func (p *Parrot) EndFrames() error {
 	p.mu.Unlock()
 	p.show([]func(shower){func(s shower) { s.TalkEnd() }, status(text)})
 	return nil
+}
+
+// SendAudio records one 20 ms frame of the node's own audio (the browser's
+// push-to-talk) as a call on slot, as a radio call is recorded: after
+// EndAudio and the delay it plays back to the radio as a DMR call to the echo
+// talkgroup on slot, from StationID. A radio call takes over from it; while
+// the playback runs the audio is not recorded. It never blocks.
+func (p *Parrot) SendAudio(slot int, f audio.Frame) {
+	var after []func(shower)
+	p.mu.Lock()
+	if !p.on || p.ph == parrotPlaying || p.ph == parrotRecording && !p.audio {
+		p.mu.Unlock()
+		return
+	}
+	if p.ph != parrotRecording {
+		p.resetLocked() // drops a recording that waits, and its coding
+		p.ph, p.audio = parrotRecording, true
+		p.hdr = network.CallHeader{Src: p.c.Callsign, SrcID: p.c.StationID, TG: EchoTG, Slot: slot}
+		p.pcm = make([]audio.Frame, 0, 256)
+		after = append(after, status(echotest.StatusRecording))
+	}
+	if len(p.pcm) < p.c.MaxFrames {
+		p.pcm = append(p.pcm, f)
+	} else if !p.capped {
+		p.capped = true
+		p.log.Info("rf: the Parrot recording is full: the rest of the call is not recorded", "frames", p.c.MaxFrames)
+	}
+	p.mu.Unlock()
+	p.show(after)
+}
+
+// EndAudio ends the recording of the node's own audio: it is coded for the
+// radio (through the codec of a transcoding test) and plays back after the
+// delay.
+func (p *Parrot) EndAudio() {
+	p.mu.Lock()
+	if p.ph != parrotRecording || !p.audio {
+		p.mu.Unlock()
+		return
+	}
+	if len(p.pcm) == 0 {
+		p.resetLocked()
+		p.mu.Unlock()
+		p.show([]func(shower){status(echotest.ReadyText(p.c.Codec))})
+		return
+	}
+	pcm := p.pcm
+	p.pcm = nil
+	p.ph, p.endAt = parrotWaiting, p.c.Now()
+	text := echotest.RecordedText(time.Duration(len(pcm))*audio.FrameDuration, p.c.Codec)
+	ctx, cancel := context.WithCancel(context.Background())
+	p.cancel = cancel
+	p.wg.Add(1)
+	go p.encode(ctx, p.gen, pcm)
+	p.mu.Unlock()
+	p.show([]func(shower){status(text)})
+}
+
+// encode runs the node's audio through the codec (none for plain and ambe:
+// the AMBE encode is that test) and encodes it for the radio. When the
+// vocoder fails there is nothing to play back.
+func (p *Parrot) encode(ctx context.Context, gen uint64, pcm []audio.Frame) {
+	defer p.wg.Done()
+	out, err := p.encodeFrames(ctx, pcm)
+	if ctx.Err() != nil {
+		return
+	}
+	p.mu.Lock()
+	if p.gen != gen {
+		p.mu.Unlock()
+		return
+	}
+	if err != nil {
+		p.resetLocked()
+		p.mu.Unlock()
+		p.log.Warn("rf: software AMBE vocoder failed; the Parrot cannot play back the browser's audio (is the vocoder installed and running?)", "err", err)
+		p.show([]func(shower){status(echotest.ReadyText(p.c.Codec))})
+		return
+	}
+	p.play, p.ready = out, true
+	p.mu.Unlock()
+}
+
+func (p *Parrot) encodeFrames(ctx context.Context, pcm []audio.Frame) ([][]byte, error) {
+	if p.c.AMBE == nil {
+		return nil, errNoVocoder
+	}
+	if p.c.Codec != echotest.CodecPlain && p.c.Codec != echotest.CodecAMBE {
+		n := len(pcm)
+		pcm, _ = echotest.CodeFrames(ctx, p.c.Codec, p.c.AMBE, pcm)
+		if len(pcm) != n { // cancelled
+			return nil, ctx.Err()
+		}
+	}
+	out := make([][]byte, len(pcm))
+	for i := range pcm {
+		a := [vocoder.PCMSamples]int16(pcm[i])
+		b, err := p.c.AMBE.Encode(ctx, &a)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = b[:]
+	}
+	return out, nil
 }
 
 // transcode runs the recording through the codec and hands the result to

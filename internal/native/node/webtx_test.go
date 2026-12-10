@@ -612,3 +612,53 @@ func TestWebTxAGCResetsPerTransmission(t *testing.T) {
 		t.Fatalf("gain %.1f dB at a new transmission, want 0", v)
 	}
 }
+
+// AllStar linked to a remote parrot: the echo of the browser's transmission
+// comes back as a network call right after the unkey, and it plays on the
+// radio and in Listen: the web transmission leaves no talker, busy or hang
+// behind that would hold it back.
+func TestWebTxNetworkEchoAfterwardIsHeard(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	as := g.fake(mode.AllStar)
+	l, _ := g.e.Listen().Add()
+	defer l.Close()
+	o := NewWebOwner()
+	if st := g.e.WebKey(o, 0); st.PTT != WebTX {
+		t.Fatalf("key: %+v", st)
+	}
+	g.webTalk(o, 0, 75)
+	g.e.WebUnkey(o)
+	if keyings(g.r.PTTLog()) != 0 {
+		t.Fatal("the web transmission keyed the radio")
+	}
+	echo := make([]audio.Frame, 50)
+	for i := range echo {
+		echo[i] = frame(2000)
+	}
+	g.step(1)
+	as.Key("PARROT")
+	heard := 0
+	for i := 0; i < 50; i++ {
+		as.Deliver(echo[i])
+		g.step(1)
+		for len(l.C) > 0 {
+			if f := <-l.C; loud(f.PCM) {
+				heard++
+			}
+		}
+	}
+	as.Unkey()
+	g.step(5)
+	for len(l.C) > 0 {
+		if f := <-l.C; loud(f.PCM) {
+			heard++
+		}
+	}
+	if n := countLoud(g.r.Played()); n < 45 {
+		t.Fatalf("%d loud frames of the echo on the radio, want about 50", n)
+	}
+	if heard < 45 {
+		t.Fatalf("%d loud frames of the echo in Listen, want about 50", heard)
+	}
+}

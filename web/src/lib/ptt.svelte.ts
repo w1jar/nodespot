@@ -4,7 +4,7 @@
 import { api } from './api';
 import { decay } from './listen';
 import { hooks, listen, sendBinary } from './listen.svelte';
-import { applyMicGain, checkBlocked, CHECK_SECONDS, CHECK_TARGET_DB, clampGain, judge, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
+import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import type { HttpsStatus } from './svcweb';
 import { toast } from './toast.svelte';
@@ -44,7 +44,7 @@ export const check = $state({
   /** The mic level, 0..1. */
   level: 0,
   /** The take's result: null until one is done (or after an error). */
-  result: null as { speech: Speech | null; verdict: Verdict | null; auto: boolean } | null,
+  result: null as { speech: Speech | null; clip: boolean; gainDb: number; auto: boolean } | null,
   error: '',
 });
 
@@ -169,15 +169,14 @@ export function stopMicCheck(finish = false): void {
   check.running = false; check.level = 0; check.left = 0;
   if (finish) {
     const speech = speechLevel(checkBlocks, checkRate);
-    check.result = { speech, verdict: speech ? judge(speech.dbov, mic.gainDb, CHECK_TARGET_DB) : null, auto: mic.autoGain };
+    check.result = { speech, clip: clipped(checkBlocks), gainDb: mic.gainDb, auto: mic.autoGain };
   }
   checkBlocks = [];
   if (ptt.slot < 0) releaseMic();
 }
 
-/** Moves the slider to what the last check asked for. Returns whether it moved. */
-export function applyCheck(): boolean {
-  const v = check.result?.verdict;
+/** Moves the slider to what the last check's verdict (judged by the card against the node's target) asked for. Returns whether it moved. */
+export function applyCheck(v: Verdict | null): boolean {
   if (!v || v.kind === 'good' || v.gainDb === mic.gainDb) return false;
   setMicGain(v.gainDb);
   check.result = null; // the take no longer matches the gain: check again

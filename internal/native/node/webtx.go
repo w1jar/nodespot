@@ -98,7 +98,15 @@ type webSender interface {
 	EndSlotTx()
 }
 
-func webSend(in *instance, slot int, f audio.Frame) {
+func (e *Engine) webSend(in *instance, slot int, f audio.Frame) {
+	if e.parrotRadio(in.name) {
+		// The Parrot on a DMR hat: its playback is a DMR call (rf.Parrot),
+		// and the mode's own audio path goes nowhere.
+		if p := in.parrotRF.Load(); p != nil {
+			p.SendAudio(e.webParrotSlot(in, slot), f)
+		}
+		return
+	}
 	if s, ok := in.m.(webSender); ok {
 		s.SendSlot(slot, f)
 		return
@@ -106,12 +114,27 @@ func webSend(in *instance, slot int, f audio.Frame) {
 	in.m.Send(f)
 }
 
-func webEndTx(in *instance) {
+func (e *Engine) webEndTx(in *instance) {
+	if e.parrotRadio(in.name) {
+		if p := in.parrotRF.Load(); p != nil {
+			p.EndAudio()
+		}
+		return
+	}
 	if s, ok := in.m.(webSender); ok {
 		s.EndSlotTx()
 		return
 	}
 	in.m.EndTx()
+}
+
+// webParrotSlot is the radio slot the Parrot on a DMR hat plays the browser's
+// audio back on: the tile's timeslot, else the mode's slot.
+func (e *Engine) webParrotSlot(in *instance, slot int) int {
+	if slot == 1 || slot == 2 {
+		return slot
+	}
+	return e.radioSlot(in)
 }
 
 // webNotify gives o a state, dropping the oldest waiting one when its queue is
@@ -292,7 +315,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		return refuse(WebBusy, WebWhyNet, who)
 	}
 	if v, ok := in.m.(interface{ VocoderDown() bool }); ok && v.VocoderDown() ||
-		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && ambeMode(in.name) {
+		e.hatLvl != nil && e.hatLvl.vocMissing.Load() && (ambeMode(in.name) || e.parrotRadio(in.name)) {
 		return refuse(WebDenied, WebWhyVocoder, "")
 	}
 	tgt := st.Target
@@ -376,7 +399,7 @@ func (e *Engine) webEndLocked(now time.Time, state, why string) {
 	e.webTalkerLocked(false, nil, now)
 	*w = webTx{}
 	if sent && in != nil {
-		webEndTx(in)
+		e.webEndTx(in)
 	}
 	if state != "" {
 		webNotify(o, WebState{PTT: state, Slot: slot, Why: why})
@@ -458,7 +481,7 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))
 		w.agc.Process(&f, rx)
 	}
-	webSend(w.in, w.slot, f)
+	e.webSend(w.in, w.slot, f)
 	w.sent = true
 	return true
 }

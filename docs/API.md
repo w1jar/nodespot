@@ -519,7 +519,7 @@ One frame per 20 ms per slot at most: the outgoing audio is one frame per tick. 
 
 ### Push-to-talk from the browser
 
-With the switch on (`PUT /api/audio/ptt`, off by default), the operator can talk from the browser to the network of a tile's mode, as the station callsign. It goes to the network only: it never keys the node's radio (analog or hat), never plays on the radio, is not heard on Listen and does not start the station ID. One browser transmits at a time. The browser sends binary messages on the same WebSocket:
+With the switch on (`PUT /api/audio/ptt`, off by default), the operator can talk from the browser to the network of a tile's mode, as the station callsign. It goes to the network only: it never keys the node's radio (analog or hat), never plays on the radio, is not heard on Listen (except in nodespot's own Parrot mode, which records the transmission and plays it back after its delay on the radio and in Listen; on a DMR hat that needs the vocoder; the KEY is refused only while the Parrot records a radio call or plays back) and does not start the station ID. One browser transmits at a time. The browser sends binary messages on the same WebSocket:
 
 | Message | Bytes | Meaning |
 |---|---|---|
