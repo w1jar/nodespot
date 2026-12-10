@@ -15,6 +15,7 @@ Updated 2026-12-10.
 ## Releases
 
 - Latest release: v1.4.12 (2026-12-10, promoted to stable): HTTPS (self-signed), push-to-talk from the browser, Browser mic card, Parrot with browser PTT, Listen keys 1/2. Next release: 1.4.13.
+- On main for 1.4.13 (CHANGELOG `## [1.4.13]`, Fixed): PR #46, the Dashboard tile speaker and mic icons stay put when Listen toggles (icons centred; meter, 1/2 hint and Space in a bottom strip). Before tagging: Dashboard screenshots in docs/images and the manual PDF show the old buttons, check them.
 
 ## Debugging a frozen node
 
