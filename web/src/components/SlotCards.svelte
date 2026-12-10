@@ -8,7 +8,7 @@
   import { app, clock, refreshFavorites } from '../lib/store.svelte';
   import { api } from '../lib/api';
   import { pastCount } from '../lib/pastqsos.svelte';
-  import { pastAria, pastLabel } from '../lib/pastqsos';
+  import { pastAria } from '../lib/pastqsos';
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
@@ -185,10 +185,9 @@
 <svelte:window onkeydown={onKey} onkeyup={onKey} />
 
 {#snippet pastBadge(call: string | undefined, cls = 'text-sm')}
-  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="ml-1.5 inline-flex items-center gap-0.5 rounded px-1 align-middle font-sans font-medium text-muted hover:bg-fg/10 hover:text-fg sm:hidden {cls}" aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" />{n}</button>{/if}
+  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="ml-1.5 inline-flex items-center gap-0.5 rounded px-1 align-middle font-sans font-medium text-muted hover:bg-fg/10 hover:text-fg {cls}" aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" />{n}</button>{/if}
 {/snippet}
 {#snippet logQso(caller: Caller)}
-  {#if app.user && caller.call?.trim() && (pastCount(caller.call) ?? 0) > 0}{@const n = pastCount(caller.call)!}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5 max-sm:min-w-9" aria-label={pastAria(n, caller.call)} data-testid="slot-past-qsos" onclick={() => { pastCall = caller.call!.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" /><span class="max-sm:hidden" aria-hidden="true">{pastLabel(n)}</span><span class="sm:hidden" aria-hidden="true">{n}</span></button>{/if}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
 {/snippet}
 {#snippet pttNoteBox(c: Model, pa: PttAvail, pos: string)}
