@@ -7,7 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.14 (tagged 2026-12-10 at 2636b93, beta until promoted): Past QSOs button, phone Tap to talk bar. Next release: 1.4.15.
+- Latest release: v1.4.14 (tagged and promoted 2026-12-10, 2636b93): Past QSOs button, phone Tap to talk bar. Next release: 1.4.15.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
