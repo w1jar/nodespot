@@ -7,11 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.15 (tagged 2026-12-10 by the owner, 7922962; beta until promoted). Previous: v1.4.14 (promoted). Next release: 1.4.16. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
-
-## try/ptt-hidden (for 1.4.15)
-
-- c951382, pushed, not merged: PTT mic hidden while the setting is off; one-time "Listening, PTT is not enabled in Settings" notice on Listen; mic permission asked when PTT is switched on (page follows the permission, no reload); per-browser "Hold to talk on touch screens" switch. Screenshots and manual PDF retaken. Then 7644e8e: Listen keeps playing across pages (ListenKeeper, lib/tiles.ts), Listen buttons in the Now calling bar, tap to resume after reload, Browser mic links scroll to the card. Then d5a3ef6: BM state read on load and tab return only (no 15 s poll). Then 9bfddb2: node keeps accepted static changes on top of BrandMeister's lagging answers (2 min or until BM agrees), owner saw quick lock clicks undo each other; owner confirmed all of it on the real node (2026-12-10). Then ecea541: the Now calling bar's Listen speaker moved to the left, replacing the dot (and the idle clock), to match the tiles; novocoder popover opens rightwards; manual screenshots and PDF retaken. Then 3523517: tighter bar spacing (manual screenshots not retaken, owner OK). MERGED as PR #48 on 2026-12-10 (merge commit 7922962), tagged v1.4.15.
+- Latest release: v1.4.15 (tagged and promoted 2026-12-10, 7922962). Next release: 1.4.16. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
