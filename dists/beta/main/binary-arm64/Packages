@@ -21,18 +21,18 @@ Description: Native radio node with a web control panel.
 
 Package: nodespot
 Architecture: arm64
-Version: 1.4.4
+Version: 1.4.11
 Priority: optional
 Section: net
 Maintainer: nodespot <noreply@users.noreply.github.com>
-Installed-Size: 33921
+Installed-Size: 34433
 Depends: systemd, adduser
-Filename: pool/beta/a/nodespot/nodespot_1.4.4_arm64.deb
-Size: 12047610
-MD5sum: f72b2c5865a4bd18b441d4897e3b3206
-SHA1: 22ba2efe43d32e8553f2923f81acebfc6049a389
-SHA256: 8d815d1edcfcd8e01c5f59e79b8173bf8b3cce97056031a04b9ef326cc2f8b08
-SHA512: ff1418d179989b00c3c8f773ce205628dc36a07ec198777b6f317b9a44e9e50d7836f5ea2de5c93780dee1799301dd950a9b689f0007fbb730401ccb3d36b4e1
+Filename: pool/beta/a/nodespot/nodespot_1.4.11_arm64.deb
+Size: 12228842
+MD5sum: 4d1a3ce1395f018cd2e2df0926f8305f
+SHA1: 97ae05b1a1a9da94c9be14dc3a7dc0cff63e8274
+SHA256: 570d5984273ccfd57c6c03a002e1435585106fb88ae2e549618f6c9ce5641098
+SHA512: e9de56b36fe15ae15dec27882bad632baaabc3e1d7b9ba079e3480d8a8dc0f456bbabf6cb2b2a4ff55ed92c527a2334f585287fe5e774c0b2a63af19f406743b
 Homepage: https://w1jar.github.io/nodespot/
 Description: Native radio node with a web control panel.
  One radio, one network mode at a time (AllStarLink, EchoLink or a digital
