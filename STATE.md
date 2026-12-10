@@ -16,6 +16,7 @@ Updated 2026-12-10.
 
 - Latest release: v1.4.13 (tagged 2026-12-10, beta until promoted): Dashboard tile speaker and mic icons stay put when Listen toggles (PR #46). Next release: 1.4.14.
 - For the next release: retake the Dashboard screenshots (docs/images, manual PDF) to show the new speaker/mic buttons (owner, 2026-12-10: "retake the screenshots next time").
+
 ## Debugging a frozen node
 
 - Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
