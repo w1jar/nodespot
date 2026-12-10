@@ -10,17 +10,12 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs (Debian 12 or 13 
 
 - **`w1jar/nodespot`** holds everything: the source on `main` (README, LICENSE, SECURITY.md, issue forms in `.github/ISSUE_TEMPLATE`, screenshots in `docs/images`), the GitHub releases (created from the `vX.Y.Z` tags) and the signed apt repository on the **`gh-pages`** branch (`pool/`, `dists/`, `latest.json`, `latest-beta.json`, `install.sh`, keyring files, `index.html`). GitHub Pages serves `gh-pages` (root) at https://w1jar.github.io/nodespot, so the apt URL is `APT_URL` in the Makefile and workflows.
 - `gh-pages` is written only by the workflows (`release.yml`, `promote.yml`, `apt-remove.yml`) through `packaging/apt-checkout.sh` and `packaging/publish-apt.sh`, using the built-in `github.token` (`permissions: contents: write`); there is no personal access token. Never edit or push `gh-pages` by hand.
-- Work goes on `try/<topic>` branches. The owner installs the CI build to test it; when asked, open a PR and merge it as a merge commit. Never push to `main` directly. The `claude/state` branch holds `STATE.md` and this file (working notes, not shipped). Check `git remote get-url origin` before any git network command.
+- Work goes on `try/<topic>` branches (CI builds debs only for `try/**`, `main` and `release/**`). Push finished work without waiting to be told, unless the owner says to hold it; give the commit hash and the CI run link. The owner downloads the debs zip from the run page and installs the arm64 deb on the Pi by hand. When asked, open a PR and merge it as a merge commit. Never push to `main` directly.
+- Do not run "Publish dev build" (dev-build.yml) unless the owner asks. Never re-run failed CI jobs (the run page then hides the build artifact): fix and push instead. The `claude/state` branch holds `STATE.md` and this file (working notes, not shipped). Check `git remote get-url origin` before any git network command.
 - Keep `STATE.md` current without being asked (owner, 2026-12-09: "always update state.md if relevant"): after a merge, a push of notable work, a release decision or a new open question, update it and push to `claude/state`. Keep it short: only open work, open questions, release status and procedures. When a release is tagged, drop its sections and move any lasting decision to "Decisions" below as one line.
 - Because the repository is public, never commit secrets or real IPs. Callsigns and DMR IDs are public (sent on the air), so no need to hide them in code or chat, but docs and screenshots use made-up data.
 
-### One-time setup (maintainer)
-
-1. Create the public repository `w1jar/nodespot` (empty) and push the source to `main`.
-2. Add the repository secret `APT_SIGNING_KEY` (Settings > Secrets and variables > Actions): the armored private GPG key that signs the apt repository (uid "nodespot apt repository", RSA 4096, no passphrase). The key was generated fresh for nodespot (it is not the aslcp key); the public key is published as `nodespot-archive-keyring.gpg` on the Pages site. GitHub secrets cannot be read back; the maintainer keeps a copy of the key.
-3. Settings > Actions > General > Workflow permissions: the workflows request `contents: write` themselves, but "Read and write permissions" must not be blocked by an organization policy.
-4. Push the first tag `v1.0.0`. The Release workflow creates the orphan `gh-pages` branch on this first run (and the pre-release).
-5. After that first release: Settings > Pages > Build and deployment > Source "Deploy from a branch", branch `gh-pages`, folder `/ (root)`. Then check https://w1jar.github.io/nodespot/ and `install.sh`. (Until the branch exists it cannot be selected.)
+Setup is done (repository, `APT_SIGNING_KEY` secret, workflow permissions, Pages from `gh-pages` root). The signing key was made fresh for nodespot (uid "nodespot apt repository", RSA 4096); the maintainer keeps a copy, GitHub secrets cannot be read back.
 
 ## Releasing
 
@@ -38,6 +33,10 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 
 - See `STATE.md` (latest release, work in progress, open questions).
 
+## Debugging a frozen node
+
+- Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
+
 ## Working agreements
 
 - `CLAUDE.md`: launch subagents for each task and use the cheapest adequate model. Use Haiku for small, well-defined jobs (doc edits, small fixes, version bumps) and Sonnet for multi-file features; review security-relevant work carefully, lighter review for low-risk changes.
@@ -54,12 +53,12 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - BrandMeister statics follow the login type, automatically (owner, 2026-12-09): the node remembers each static's duplex timeslot; a simplex login (simplex hat or Split) moves them to slot 0, back to duplex restores them; a static added while simplex goes to TS2. BM ignores statics on the wrong slot for the login type (tested). Without an API key: warning only.
 - hamdb.org: lookup on by default (off only if stored "false"; hamdb.org caches each call 24 h on Cloudflare). QSO lookups respect the switch ("respect the switch"), skip the daily cap and never look up the station's own call. radioid.net has names but no grids; hamdb.org covers only some countries.
 - Split timeslots: "Reply follows the call" was dropped ("drop it"). "TS1 reply went to TS2" is not a node bug: the radio's Reply uses the channel's programmed timeslot.
-
 - Listen in the browser (1.4.10): never plays the radio's own RF audio; parrot/echo returns do play; hat Listen emphasis on by default (owner, 2026-12-09).
 - Secure access: HTTPS uses a self-signed certificate made on the node; no certificate upload, ever; no root-certificate install for users. nodespot.link (public HTTPS via own DNS + Let's Encrypt) is tabled; its design and the Public Suffix List finding (not an option) are in docs/SECURE_ACCESS.md.
 - Browser push-to-talk (1.4.12): network only, never keys the local radio, no CW ID count; talker = station call + "Web"; uses the tile's slot/TG; refused while the slot is busy; button greyed until that tile's Listen is on (PTT never starts Listen); Space holds to talk on the playing tile; switch in Settings > Station, off by default, server-enforced. Parrot plays browser TX back on the radio by design.
 - Bridged modes on a DMR hat (ASL/EchoLink/P25/M17): rf.Bridge's Listen tap would publish the radio's own audio per the code, but the owner heard nothing on hardware and chose to leave it alone (2026-12-10). Do not change unless asked.
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
+- Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
 
 ## Layout cheat sheet
 

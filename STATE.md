@@ -1,37 +1,25 @@
-# Tentative state
+# State
 
-Working notes between sessions. Not release notes; nothing here ships.
-Long-lived project notes (repo, releasing, apt, design, lasting decisions) are in HANDOVER.md on this branch; read that first in a new session, then this.
-Only open work lives here: when a release is tagged, drop its sections (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
+Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
+Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
 Updated 2026-12-10.
 
-## How the owner installs test builds
-
-- Push the branch. CI (ci.yml) builds a zip artifact with all the debs. The owner downloads it from the CI run and installs the arm64 deb on the Pi with apt, by hand. Push finished work without waiting to be told, unless the owner says to hold the push.
-- Do NOT run "Publish dev build" (dev-build.yml) unless the owner asks. Claude's job ends at the push: give the commit hash and the CI run link.
-- Never re-run failed CI jobs: the run page then hides the build artifact. Fix and push instead.
-
 ## Releases
 
-- Latest release: v1.4.13 (tagged 2026-12-10, beta until promoted): Dashboard tile speaker and mic icons stay put when Listen toggles (PR #46). Next release: 1.4.14.
-- For the next release: retake the Dashboard screenshots (docs/images, manual PDF) to show the new speaker/mic buttons (owner, 2026-12-10: "retake the screenshots next time").
-
-## Debugging a frozen node
-
-- Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
+- Latest release: v1.4.13 (tagged 2026-12-10, beta until promoted). Next release: 1.4.14.
+- For 1.4.14: retake the Dashboard screenshots (docs/images, manual PDF via `make manual`) to show the new speaker/mic buttons from 1.4.13 (owner: "retake the screenshots next time").
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
-- ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
+ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 
-- Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`, which shipped without it: move it to the release it ships in (1.4.13 or later) and merge main into the branch first (main has moved a lot since: 1.4.12 added HTTPS and browser PTT). The owner will get a board for testing; the driver is untested on hardware.
-- Built: package internal/native/radio/k4h818 (DTR or GPIO 19 reset via the kernel GPIO v2 interface, handshake with 3 attempts and a final reset, echo-checked commands, read-back after programming, always reset at the end, last programmed values in /etc/nodespot/k4h818.json). Presets k4h818-usb and k4h818-pihat. Programs on save, Program button, and at start only if the settings changed (EEPROM wear). Settings card with an "Untested on hardware" badge and Read from the module. API: GET /api/radio/k4h818, POST /api/radio/k4h818/read, POST /api/radio/program also programs it. Packaging: DeviceAllow=char-gpiochip, postinst adds nodespot-node to group gpio.
-- Not done: RSSI stream (format unknown), AT+96/AT+94, firmware update, auto-detection, k4h818.json in backups.
-- Docs still to do before it ships: radio picker screenshot and a K4H818 card screenshot, manual PDF, docs/NATIVE_NODE.md, docs/BACKUP.md.
-- The protocol is not SA818-compatible: reset (DTR or GPIO19) → `K4H818READY` → send `AT+K4H818CONNECT` within ~500 ms → `COMMOK`; RX is dead while in setup mode. `AT+nn,value` is confirmed by echo; `AT+93` reads all settings, `AT+98` the firmware version. 9600 8N1. The only reference is K4H818-prog.py in Kits4Hams/K4H818_utilities (commit 0dbf8df).
-- docs/K4H818.md section 8: 24 "Questions for Kits4Hams" (given to the owner 2026-12-09), each with the assumption made and the code it touches. Waiting for the developer's answers and the board.
+- Branch `try/k4h818` at d7614e7, CI green, untested on hardware (the owner will get a board). Before resuming: merge main into it (main has moved a lot: HTTPS, browser PTT) and move its CHANGELOG entry from `## [1.4.8]` (shipped without it) to the release it ships in.
+- Built: package `internal/native/radio/k4h818` (reset by DTR or GPIO 19 via the kernel GPIO v2 interface, handshake with 3 attempts, echo-checked commands, read-back, last values in `/etc/nodespot/k4h818.json`); presets `k4h818-usb` and `k4h818-pihat`; programs on save, on the Program button, and at start only if the settings changed (EEPROM wear); Settings card with an "Untested on hardware" badge and Read from the module; API `GET /api/radio/k4h818`, `POST /api/radio/k4h818/read`, and `POST /api/radio/program` also programs it; packaging `DeviceAllow=char-gpiochip`, postinst adds nodespot-node to group gpio.
+- Not done: RSSI stream (format unknown), AT+96/AT+94, firmware update, auto-detection, k4h818.json in backups. Docs before it ships: radio picker and K4H818 card screenshots, manual PDF, docs/NATIVE_NODE.md, docs/BACKUP.md.
+- Protocol (not SA818-compatible): reset → `K4H818READY` → send `AT+K4H818CONNECT` within ~500 ms → `COMMOK`; RX is dead in setup mode; `AT+nn,value` confirmed by echo; `AT+93` reads all settings, `AT+98` the firmware version; 9600 8N1. Only reference: K4H818-prog.py in Kits4Hams/K4H818_utilities (commit 0dbf8df).
+- Waiting for the developer's answers to the 24 questions in docs/K4H818.md section 8 (each with the assumption made and the code it touches; given to the owner 2026-12-09).
 
 ## Open questions
 
-- Known, accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. Owner has no NXDN parrot to test.
+- None.
