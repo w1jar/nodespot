@@ -20,7 +20,9 @@ Updated 2026-12-10.
 
 - Goroutine dump: `systemctl kill -s QUIT nodespot-node` (Go prints all stacks to the journal and exits; systemd restarts it). Engine.mu is not reentrant: look for a goroutine waiting on mu while already holding it further up its own stack.
 
-## In progress: K4H818 (Kits4Hams' SA818 replacement board)
+## On hold: K4H818 (Kits4Hams' SA818 replacement board)
+
+- ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 
 - Branch try/k4h818, pushed at d7614e7 (driver commit 5150f81 plus a merge of main after PR #38); CI green. Its CHANGELOG entry is under `## [1.4.8]`, which shipped without it: move it to the release it ships in (1.4.13 or later) and merge main into the branch first (main has moved a lot since: 1.4.12 added HTTPS and browser PTT). The owner will get a board for testing; the driver is untested on hardware.
 - Built: package internal/native/radio/k4h818 (DTR or GPIO 19 reset via the kernel GPIO v2 interface, handshake with 3 attempts and a final reset, echo-checked commands, read-back after programming, always reset at the end, last programmed values in /etc/nodespot/k4h818.json). Presets k4h818-usb and k4h818-pihat. Programs on save, Program button, and at start only if the settings changed (EEPROM wear). Settings card with an "Untested on hardware" badge and Read from the module. API: GET /api/radio/k4h818, POST /api/radio/k4h818/read, POST /api/radio/program also programs it. Packaging: DeviceAllow=char-gpiochip, postinst adds nodespot-node to group gpio.
