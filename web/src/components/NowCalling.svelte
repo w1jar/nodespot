@@ -7,6 +7,8 @@
   import { isDuplexHat, isSplit, modeOnSlot } from '../lib/hatsplit';
   import { router } from '../lib/router.svelte';
   import type { NowCall } from '../lib/types';
+  import { tiles } from '../lib/tiles.svelte';
+  import { listenSlots } from '../lib/tiles';
   import NowCallingStrip from './NowCallingStrip.svelte';
   import NowCallingSheet from './NowCallingSheet.svelte';
 
@@ -24,15 +26,17 @@
   const linkOf = (h: (typeof halves)[number]) => halfLink(h, hatSplit ? modeOnSlot(app.node, h.slot) : null, app.node?.active);
   // The Dashboard's radio tiles show each slot's (or the one mode's) caller and call timer themselves: the strip stays away there while a tile has a mode.
   const cardsShown = $derived(router.path === '/' && (hatSplit || isDuplexHat(app.node, app.modes) || !!app.node?.active));
+  // The Listen buttons: one per tile that can be heard (a half each on two slots, one on the single strip).
+  const hear = $derived(listenSlots(tiles.list));
   const noneText = (slot: number) => (hatSplit ? halfLink(halves[slot - 1], modeOnSlot(app.node, slot)).none : '');
 </script>
 
 {#if !cardsShown && twoHalves}
-  <NowCallingStrip mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now, !hatSplit, noneText)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, !hatSplit), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0), caller: follow(h.call, true) } : null, last: h.call || !h.last ? '' : idleLine(h.last, now), href: linkOf(h).href, none: linkOf(h).none }))} />
+  <NowCallingStrip {hear} mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now, !hatSplit, noneText)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, !hatSplit), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0), caller: follow(h.call, true) } : null, last: h.call || !h.last ? '' : idleLine(h.last, now), href: linkOf(h).href, none: linkOf(h).none }))} />
 {:else if !cardsShown && st.mode === 'talking'}
-  <NowCallingStrip mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0), caller: follow(c, true) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} caller={follow(st.call, slots(st.call))} secs={mmss(durationSec(st.call, now) ?? 0)} href={modeHref(st.call?.kind || app.node?.active, st.call?.slot)} />
+  <NowCallingStrip {hear} mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0), caller: follow(c, true) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} caller={follow(st.call, slots(st.call))} secs={mmss(durationSec(st.call, now) ?? 0)} href={modeHref(st.call?.kind || app.node?.active, st.call?.slot)} />
 {:else if !cardsShown && st.mode === 'idle'}
-  <NowCallingStrip mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} href={modeHref(st.call?.kind || app.node?.active, st.call?.slot)} />
+  <NowCallingStrip {hear} mode="idle" label={ariaLabel(st, now)} idle={idleLine(st.call, now)} href={modeHref(st.call?.kind || app.node?.active, st.call?.slot)} />
 {/if}
 
 

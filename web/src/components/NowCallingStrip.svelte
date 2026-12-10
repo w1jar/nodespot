@@ -6,8 +6,9 @@
   import { callerAria, hasCaller } from '../lib/nowcalling';
   import type { Caller } from '../lib/nowcalling';
   import { openCaller } from '../lib/callsheet.svelte';
+  import HearButton from './HearButton.svelte';
   type Line = { source: string; main: string; secs: string; /** The clicked caller, as a getter that follows the call; absent: not clickable. */ caller?: () => Caller; href?: string };
-  let { mode, label, source = '', main = '', secs = '', idle = '', note = '', calls = [], halves = [], href = '', caller = undefined }: {
+  let { hear = [], mode, label, source = '', main = '', secs = '', idle = '', note = '', calls = [], halves = [], href = '', caller = undefined }: {
     mode: 'talking' | 'idle'; label: string;
     /** Talking: the source line ("AllStar", "DMR · TG 91"), the main line and the elapsed "mm:ss". Idle: the one-line text. */
     source?: string; main?: string; secs?: string; idle?: string; /** Talking: a short note under the main line. */ note?: string;
@@ -15,9 +16,12 @@
     calls?: Line[];
     /** A per-slot mode: two fixed halves, TS1 then TS2 (stacked rows on a narrow screen), whatever is talking; a half with no call is null. Mode and the other props are ignored. */
     halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Dashboard sheet of this slot's mode; empty: not a link. */ href?: string; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
+    /** The tiles that can be listened to: a Listen button in each half, or one at the end of the single strip. */ hear?: number[];
     /** The Dashboard sheet of the call's mode; empty: not a link. */ href?: string;
     /** Talking, one call: its caller. */ caller?: () => Caller;
   } = $props();
+  // The idle one-line strip is one link, unless it holds a button (a button inside a link is not allowed): then only the text links.
+  const whole = $derived(mode === 'idle' && halves.length !== 2 && !!href && !hear.length);
 </script>
 
 {#snippet src(text: string, to: string | undefined, cls: string)}
@@ -27,8 +31,8 @@
   {#if get && hasCaller(get())}<button type="button" class="nc-who block max-w-full truncate text-left hover:underline {cls}" aria-label={callerAria(get())} onclick={() => openCaller(get)}>{text}</button>{:else}<span class="block truncate {cls}">{text}</span>{/if}
 {/snippet}
 
-<svelte:element this={mode === 'idle' && halves.length !== 2 && href ? 'a' : 'div'} href={mode === 'idle' && halves.length !== 2 && href ? href : undefined} role={mode === 'idle' && halves.length !== 2 && href ? undefined : 'status'} aria-label={label} data-testid="nc-strip"
-  class="nc-strip block w-full text-left border-t {halves.length === 2 ? 'border-line bg-surface' : mode === 'talking' ? 'nc-tx border-transparent' : 'border-line bg-surface text-muted'} {halves.length !== 2 && href && mode !== 'talking' ? 'hover:text-fg' : ''}">
+<svelte:element this={whole ? 'a' : 'div'} href={whole ? href : undefined} role={whole ? undefined : 'status'} aria-label={label} data-testid="nc-strip"
+  class="nc-strip block w-full text-left border-t {halves.length === 2 ? 'border-line bg-surface' : mode === 'talking' ? 'nc-tx border-transparent' : 'border-line bg-surface text-muted'} {whole ? 'hover:text-fg' : ''}">
   {#if halves.length === 2}
   <span class="mx-auto grid h-[112px] max-w-[1100px] px-3 sm:px-4 grid-cols-[minmax(0,1fr)] grid-rows-2 sm:h-[64px] sm:grid-cols-[repeat(2,minmax(0,1fr))] sm:grid-rows-1" data-testid="nc-halves">
     {#each halves as h (h.slot)}
@@ -40,15 +44,17 @@
           {@render who(h.call.main, h.call.caller, 'text-[15px] font-bold leading-tight')}
         </span>
         <span class="w-12 shrink-0 text-right font-mono text-sm font-semibold tabular-nums">{h.call.secs}</span>
+        {#if hear.includes(h.slot)}<HearButton slot={h.slot} />{/if}
       </span>
       {:else}
-      <svelte:element this={h.href ? 'a' : 'span'} href={h.href || undefined} class="flex min-w-0 items-center gap-2 px-3 sm:px-4 {h.href ? 'text-muted hover:text-fg' : 'text-muted'}" data-testid="nc-half" data-slot={h.slot}>
-        <span class="min-w-0 flex-1">
+      <span class="flex min-w-0 items-center gap-2 px-3 sm:px-4" data-testid="nc-half" data-slot={h.slot}>
+        <svelte:element this={h.href ? 'a' : 'span'} href={h.href || undefined} class="min-w-0 flex-1 {h.href ? 'text-muted hover:text-fg' : 'text-muted'}">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || h.last || 'Nobody is talking'}</span>
-        </span>
+        </svelte:element>
         <span class="w-12 shrink-0"></span>
-      </svelte:element>
+        {#if hear.includes(h.slot)}<HearButton slot={h.slot} />{/if}
+      </span>
       {/if}
     {/each}
   </span>
@@ -76,9 +82,11 @@
       </span>
       <span class="shrink-0 font-mono text-sm font-semibold tabular-nums">{secs}</span>
       {/if}
+      {#if hear.length}<HearButton slot={hear[0]} />{/if}
     {:else}
       <Clock size={15} class="shrink-0" aria-hidden="true" />
-      <span class="min-w-0 flex-1 truncate text-[13px]">{idle}</span>
+      {#if href && hear.length}<a href={href} class="min-w-0 flex-1 truncate text-[13px] hover:text-fg hover:underline">{idle}</a>{:else}<span class="min-w-0 flex-1 truncate text-[13px]">{idle}</span>{/if}
+      {#if hear.length}<HearButton slot={hear[0]} />{/if}
     {/if}
   </span>
   {/if}
@@ -89,6 +97,7 @@
   .nc-who:focus-visible, .nc-strip a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
   .nc-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
   .nc-tx:focus-visible { outline-color: #fff; }
+  .nc-tx :global([data-testid='bar-hear']) { color: var(--row-fg); outline-color: currentColor; }
   .nc-dot { width: 10px; height: 10px; border-radius: 9999px; background: #fff; }
   @media (prefers-reduced-motion: no-preference) {
     .nc-dot { animation: nc-pulse 1.4s ease-in-out infinite; }

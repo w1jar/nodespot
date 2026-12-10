@@ -2,9 +2,9 @@
 // browser"). One WebSocket and one AudioContext serve the one tile that is
 // being listened to; starting another tile switches to it. Nothing starts by
 // itself: the AudioContext is created in the click (autoplay rules) and the
-// nothing is remembered.
+// only the tile is remembered (sessionStorage) so that a reload offers one tap to resume (listen.resume).
 import { api } from './api';
-import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
+import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, Player, RATE, SAVED_KEY, STATS_EVERY_MS, wanted } from './listen';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
 
@@ -15,7 +15,26 @@ export const listen = $state({
   status: 'off' as 'off' | 'connecting' | 'on',
   /** The level of what is being played out, 0..1, for the meter (falls with a ~150 ms release). */
   level: 0,
+  /** After a page reload: the tile that was heard before, offered as "tap to resume" (-1 none). Nothing plays until it is tapped. */
+  resume: -1,
 });
+
+function save(slot: number): void {
+  try { if (slot >= 0) sessionStorage.setItem(SAVED_KEY, String(slot)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage blocked: no resume */ }
+}
+
+/** Once, after the page loads: offers the tile saved before the reload for a tap, when it is still listenable (`slots`). The audio is not started. */
+export function offerResume(slots: number[]): void {
+  let saved = -1;
+  try { saved = parseSaved(sessionStorage.getItem(SAVED_KEY)); } catch { /* storage blocked */ }
+  if (saved < 0 || listen.slot >= 0) return;
+  if (slots.includes(saved)) listen.resume = saved; else save(-1);
+}
+
+/** Drops the offer to resume (the tile went away or the saved tile is no longer listenable). */
+export function dropResume(): void {
+  if (listen.resume >= 0) { listen.resume = -1; save(-1); }
+}
 
 let ctx: AudioContext | null = null;
 let player: Player | null = null;
@@ -48,7 +67,8 @@ export function listening(slot: number): boolean { return listen.slot === slot; 
 /** Starts listening to a tile, or stops when it already is the one. Call it from a click. */
 export function toggleListen(slot: number): void {
   if (listen.slot === slot) { stopListen(); return; }
-  if (listen.slot >= 0) { listen.slot = slot; return; } // switch the tile; the audio path stays
+  listen.resume = -1;
+  if (listen.slot >= 0) { listen.slot = slot; save(slot); return; } // switch the tile; the audio path stays
   if (!app.pttOn && !pttNoticeShown) { pttNoticeShown = true; toast('Listening, PTT is not enabled in Settings', 'info'); }
   void start(slot);
 }
@@ -59,6 +79,8 @@ let pttNoticeShown = false;
 async function start(slot: number): Promise<void> {
   const my = ++gen;
   listen.slot = slot;
+  listen.resume = -1;
+  save(slot);
   listen.status = 'connecting';
   try {
     // No AudioWorklet: it needs a secure context and the node is often served over plain http.
@@ -182,4 +204,6 @@ export function stopListen(): void {
   listen.slot = -1;
   listen.status = 'off';
   listen.level = 0;
+  listen.resume = -1;
+  save(-1);
 }

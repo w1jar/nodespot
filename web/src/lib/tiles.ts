@@ -1,0 +1,154 @@
+// The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
+// when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
+import { effectiveSlot, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
+import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsKnown, targetParts, type SlotLine } from './tglist.ts';
+import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
+import type { BMState, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
+import type { followTalker } from './callsheet.svelte';
+
+/** What one card shows. */
+export interface Model {
+  /** 1 or 2: a slot card of a duplex hat; 0: the one card of every other radio. */
+  slot: 0 | 1 | 2; mode: string; state?: ModeState; info?: ModeInfo;
+  /** The target line: "TG 91" (mono), its name, the state badge and the other statics; muted when it is no target ("Not connected", "No target"). */
+  head?: string; name?: string; badge?: string; others?: string; mono: boolean; listening: boolean;
+  /** The id of the target linked on this slot, for the highlighted favorite. */
+  cur?: string;
+  /** The tile reads "Not connected": its talker row is hidden (its space is kept) and Listen stops. */
+  idle?: boolean;
+  /** Duplex: the mode uses the other slot only. */
+  uses?: string;
+  unlink?: { label: string; fn: () => void }; reconnect?: { t: Target; fn: () => void };
+  talker?: Talker; local: boolean; get?: ReturnType<typeof followTalker>;
+  localTx: boolean; now?: NowCalling['current'];
+  live?: 'local' | 'remote'; favs: Favorite[];
+}
+
+/** The things a tile can do and the data it is built from. */
+export interface TileInput { node: NodeJSON | null | undefined; modes: ModeInfo[]; favorites: Favorite[]; bm: BMState | null; nowcalling: NowCalling | null | undefined }
+export interface TileActs {
+  unlinkSlot(slot: number): void; unlinkMode(): void; reconnectSlot(mode: string, t: Target, slot: number): void;
+  followTalker: typeof followTalker;
+}
+
+/** Whether the tiles read BrandMeister's state (statics): the caller keeps it polled (trackBM) while this is true. */
+export function bmWatched(node: NodeJSON | null | undefined, modes: ModeInfo[]): boolean {
+  const active = node?.active ?? '';
+  const modeInfo = modes.find((m) => m.name === active);
+  return isSplit(node) ? slotCards(node, modes).some((c) => c.mode === 'bm' && c.info?.connection === 'homebrew') : active === 'bm' && modeInfo?.connection === 'homebrew';
+}
+
+export function tileModels(inp: TileInput, acts: TileActs): Model[] {
+  const { node, modes, favorites, nowcalling } = inp;
+  const { unlinkSlot, unlinkMode, reconnectSlot, followTalker } = acts;
+  const split = isSplit(node);
+  const duplex = duplexSlotTiles(node, modes, node?.active);
+  // BrandMeister's statics and DMR+'s (the mode list) make a slot's line read "TG 91 Static" instead of "Not connected".
+  const active = node?.active ?? '';
+  const modeInfo = modes.find((m) => m.name === active);
+  const bmWatch = bmWatched(node, modes);
+  const statics = modeStatics(modeInfo, bmWatch ? inp.bm : null);
+  const known = !!active && staticsKnown(modeInfo, bmWatch ? inp.bm : null);
+  const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
+  const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
+  /** The label of the favorite that names this target on the mode (the one of this slot first). */
+  const favLabel = (mode: string, t: Target | undefined, slot: number): string => {
+    if (!t) return '';
+    const fs = favorites.filter((f) => f.mode === mode && rowIsTarget(f.target, t.id, mode === 'm17'));
+    return (fs.find((f) => effectiveSlot(f.slot) === slot) ?? fs[0])?.label ?? '';
+  };
+  const parts = (mode: string, slot: number, t: Target | undefined, line: SlotLine | undefined, detail: string | undefined) => targetParts(t, { line, detail, bm: mode === 'bm', label: favLabel(mode, t, slot) });
+    if (split) {
+      return slotCards(node, modes).map((c) => {
+        const st = c.status;
+        const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
+        const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew';
+        const bmStatics = bmCard ? [...new Set(modeStatics(c.info, inp.bm).map((x) => x.tg))].sort((a, b) => a - b) : [];
+        const bmLine = bmCard && staticsKnown(c.info, inp.bm) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
+        const ours = [st?.talker, ...(st?.talkers ?? [])];
+        const showLine = bmLine && bmLine.kind !== 'idle';
+        const p = showLine && bmLine.kind === 'statics' ? { head: bmLine.text, name: '', badge: '', others: '' } : parts(c.mode, c.slot, st?.target, bmLine, st?.detail);
+        return {
+          slot: c.slot, mode: c.mode, state: st?.state, info: c.info,
+          head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, mono: !!p.head, listening: !!showLine && bmLine.listening, cur: linked ? st?.target?.id : undefined,
+          ...(linked && (!bmLine || bmLine.disconnect) ? { unlink: { label: bmLine?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(c.slot) } } : {}),
+          talker: st?.talker, local: st?.talker?.via === 'rf', get: st?.talker ? followTalker(st.talker, c.mode, false, () => ours) : undefined, localTx: false,
+          live: st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined,
+          favs: c.mode ? splitFavorites(favorites, c.mode) : [],
+        } satisfies Model;
+      });
+    }
+    const st = node?.mode;
+    if (!duplex) {
+      // Every other radio: one card for the active mode, the same layout as a slot card.
+      const base = { slot: 0, mode: active, state: active ? st?.state : undefined, info: modeInfo, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
+      if (!active) return [base];
+      const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: modeInfo?.last, state: st?.state }) : undefined;
+      const showSingle = !!single && single.kind !== 'idle';
+      const t = st?.talker;
+      const localTx = !!node?.radio.rxActive;
+      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, 0, st?.target, single, st?.detail);
+      const reTarget = !linked && !showSingle && modeInfo?.last && active !== 'echotest' && canReconnect(modeInfo.last, statics, 0) ? modeInfo.last : undefined;
+      return [{
+        ...base, favs: favoritesInOrder(favorites, active), head: p.head || (active === 'echotest' ? (st?.state === 'connected' ? 'Ready to record' : 'Not running') : 'Not connected'), idle: !p.head && active !== 'echotest', name: active === 'echotest' && !p.head ? 'Key up, talk, unkey: it plays you back' : p.name, badge: p.badge, others: p.others,
+        cur: linked ? st?.target?.id : undefined, mono: !!p.head, listening: !!single?.listening,
+        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
+        ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
+        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
+        live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
+      }];
+    }
+    const info = modeInfo;
+    const perSlot = !!active && perSlotActive(info, st);
+    const only = singleModeSlot(info);
+    const views = perSlot ? slotViews(info, st) : [];
+    const localTx = !!node?.radio.rxActive && !!active;
+    return ([1, 2] as const).map((slot): Model => {
+      const base = { slot, mode: active, state: active ? st?.state : undefined, info, mono: false, listening: false, local: false, localTx: false, favs: [] } satisfies Model;
+      if (!active) return base;
+      const favs = duplexFavorites(favorites, active, info, slot);
+      if (perSlot) {
+        const v = views[slot - 1];
+        const r = v.linked;
+        const ln = known ? slotLine({ slot: 0, statics: staticTgs(slot), tuned: r?.target, last: v.last, state: st?.state }) : undefined;
+        const sr = r ?? st?.slots?.find((x) => x.slot === slot);
+        const shown = !!r || ln?.kind === 'statics';
+        const reTarget = ln ? ln.reconnect : v.last && canReconnect(v.last, statics, slot) ? v.last : undefined;
+        const p = shown ? (ln?.kind === 'statics' ? { head: ln.text, name: '', badge: '', others: '' } : parts(active, slot, r?.target, ln, r?.detail)) : { head: 'Not connected', name: v.last ? `Last: ${targetTag(info) === 'TG' ? 'TG ' : ''}${targetText(v.last)}` : '', badge: '', others: '' };
+        return {
+          ...base, favs, idle: !shown, head: p.head, name: p.name, badge: p.badge, others: p.others, cur: r?.target?.id,
+          mono: shown, listening: !!ln?.listening,
+          ...(r && (!ln || ln.disconnect) ? { unlink: { label: ln?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(slot) } } : {}),
+          ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, slot) } } : {}),
+          talker: sr?.talker, local: !!sr && slotLocal(sr), get: sr?.talker ? followTalker(sr.talker, active, true, talkersNow) : undefined,
+          live: sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined,
+        };
+      }
+      if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, modes), only) };
+      const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
+      const single = known ? slotLine({ slot: 0, statics: staticTgs(0), tuned: linked ? st?.target : undefined, last: info?.last, state: st?.state }) : undefined;
+      const showSingle = !!single && single.kind !== 'idle';
+      const t = st?.talker;
+      const p = showSingle && single.kind === 'statics' ? { head: single.text, name: '', badge: '', others: '' } : parts(active, slot, st?.target, single, st?.detail);
+      return {
+        ...base, favs, head: p.head || 'No target', name: p.name, badge: p.badge, others: p.others, cur: linked ? st?.target?.id : undefined,
+        mono: !!p.head, listening: !!single?.listening,
+        ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
+        talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
+        live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
+      };
+    });
+}
+
+/** A tile that can be listened to: it runs a mode on its own timeslot (or the one tile) and is connected ("Not connected" tiles are not). */
+export const listenable = (m: Pick<Model, 'mode' | 'idle' | 'uses'>): boolean => !!m.mode && !m.idle && !m.uses;
+
+/** The slots of the tiles that can be listened to, in tile order. */
+export const listenSlots = (models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses'>[]): number[] => models.filter(listenable).map((m) => m.slot);
+
+/** What changes under Listen on the heard tile (mode or target) and ends it; null when that tile is gone. */
+export function heardKey(models: Pick<Model, 'slot' | 'mode' | 'cur' | 'head'>[], slot: number): string | null {
+  const m = models.find((x) => x.slot === slot);
+  return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null;
+}

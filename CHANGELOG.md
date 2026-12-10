@@ -8,9 +8,11 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Hold to talk on touch screens (Settings → Station): on a phone or tablet, hold the push-to-talk button instead of tapping to start and stop. Saved per browser.
+- Listen buttons in the Now calling bar at the top of every page.
 
 ### Changed
 
+- Listen keeps playing when you leave the Dashboard, and after a reload the button offers one tap to resume.
 - The push-to-talk microphone button is hidden while Push to talk is off in Settings, and turning on Listen then shows a one-time notice.
 - Turning on Push to talk in Settings asks the browser for the microphone right away.
 

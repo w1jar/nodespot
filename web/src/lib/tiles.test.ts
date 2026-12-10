@@ -1,0 +1,47 @@
+// The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bmWatched, heardKey, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
+import type { ModeInfo, NodeJSON } from './types';
+
+const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
+const inp = (node: object, modes: object[]) => ({ node: node as NodeJSON, modes: modes as ModeInfo[], favorites: [], bm: null, nowcalling: null });
+const asl = { name: 'asl', title: 'AllStar' };
+
+test('single tile: connected is listenable, not connected is not, no mode has none', () => {
+  const on = tileModels(inp({ active: 'asl', mode: { state: 'connected', target: { id: '1999' } }, radio: {} }, [asl]), acts);
+  assert.deepEqual(listenSlots(on), [0]);
+  const off = tileModels(inp({ active: 'asl', mode: { state: 'idle' }, radio: {} }, [asl]), acts);
+  assert.equal(off.length, 1);
+  assert.deepEqual(listenSlots(off), []);
+  assert.deepEqual(listenSlots(tileModels(inp({ active: '', radio: {} }, [asl]), acts)), []);
+});
+
+test('split timeslots: one tile per slot, an empty slot is not listenable', () => {
+  const node = { split: true, radio: {}, slots: [{ slot: 1, active: 'asl', mode: { state: 'connected', target: { id: '1999' } } }, { slot: 2 }] };
+  const tiles = tileModels(inp(node, [asl]), acts);
+  assert.deepEqual(tiles.map((m) => m.slot), [1, 2]);
+  assert.deepEqual(listenSlots(tiles), [1]);
+});
+
+test('listenable: needs a mode, not idle, not the other slot\'s tile', () => {
+  assert.equal(listenable({ mode: 'bm' }), true);
+  assert.equal(listenable({ mode: '' }), false);
+  assert.equal(listenable({ mode: 'bm', idle: true }), false);
+  assert.equal(listenable({ mode: 'bm', uses: 'BrandMeister uses TS2' }), false);
+});
+
+test('heardKey follows mode and target of the heard tile; null when it is gone', () => {
+  const a = [{ slot: 1 as const, mode: 'bm', cur: '91', head: 'TG 91' }, { slot: 2 as const, mode: 'bm', cur: '9', head: 'TG 9' }];
+  assert.equal(heardKey(a, 1), 'bm|91|TG 91');
+  assert.notEqual(heardKey(a, 1), heardKey([{ ...a[0], cur: '92', head: 'TG 92' }], 1));
+  assert.equal(heardKey(a, 0), null);
+  assert.equal(heardKey(a, -1), null);
+});
+
+test('bmWatched only for a homebrew BrandMeister mode', () => {
+  const bm = { name: 'bm', connection: 'homebrew' };
+  assert.equal(bmWatched({ active: 'bm', radio: {} } as unknown as NodeJSON, [bm] as unknown as ModeInfo[]), true);
+  assert.equal(bmWatched({ active: 'asl', radio: {} } as unknown as NodeJSON, [bm, asl] as unknown as ModeInfo[]), false);
+  assert.equal(bmWatched(null, []), false);
+});

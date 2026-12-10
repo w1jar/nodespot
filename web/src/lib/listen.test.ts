@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted } from './listen.ts';
+import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, parseSaved, hearText, NOVOC_TEXT } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -145,4 +145,18 @@ test('player counts underruns and trims', () => {
   c = p.takeCounts();
   assert.equal(c.trims, 1);
   assert.equal(p.takeCounts().trims, 0);
+});
+
+test('parseSaved: only 0, 1 or 2 is a saved tile', () => {
+  assert.equal(parseSaved('0'), 0);
+  assert.equal(parseSaved('1'), 1);
+  assert.equal(parseSaved('2'), 2);
+  for (const bad of [null, undefined, '', '3', '-1', '1.5', 'x', ' 1', '01']) assert.equal(parseSaved(bad), -1, String(bad));
+});
+
+test('hearText: the label of each state of the Listen button', () => {
+  assert.equal(hearText({ noVoc: false, hear: false, resume: false }), 'Play audio in this browser');
+  assert.equal(hearText({ noVoc: false, hear: true, resume: false }), 'Stop playing audio in this browser');
+  assert.equal(hearText({ noVoc: false, hear: false, resume: true }), 'Tap to resume listening');
+  assert.equal(hearText({ noVoc: true, hear: false, resume: true }), NOVOC_TEXT);
 });
