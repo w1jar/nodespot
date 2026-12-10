@@ -56,6 +56,9 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Split timeslots: "Reply follows the call" was dropped ("drop it"). "TS1 reply went to TS2" is not a node bug: the radio's Reply uses the channel's programmed timeslot.
 
 - Listen in the browser (1.4.10): never plays the radio's own RF audio; parrot/echo returns do play; hat Listen emphasis on by default (owner, 2026-12-09).
+- Secure access: HTTPS uses a self-signed certificate made on the node; no certificate upload, ever; no root-certificate install for users. nodespot.link (public HTTPS via own DNS + Let's Encrypt) is tabled; its design and the Public Suffix List finding (not an option) are in docs/SECURE_ACCESS.md.
+- Browser push-to-talk (1.4.12): network only, never keys the local radio, no CW ID count; talker = station call + "Web"; uses the tile's slot/TG; refused while the slot is busy; button greyed until that tile's Listen is on (PTT never starts Listen); Space holds to talk on the playing tile; switch in Settings > Station, off by default, server-enforced. Parrot plays browser TX back on the radio by design.
+- Bridged modes on a DMR hat (ASL/EchoLink/P25/M17): rf.Bridge's Listen tap would publish the radio's own audio per the code, but the owner heard nothing on hardware and chose to leave it alone (2026-12-10). Do not change unless asked.
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 
 ## Layout cheat sheet
