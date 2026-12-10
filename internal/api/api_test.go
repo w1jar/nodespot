@@ -1467,10 +1467,16 @@ func TestSSELocalStation(t *testing.T) {
 	time.Sleep(500 * time.Millisecond) // the select's own refreshes are over
 	s := e.stream("admin")
 	s.first()
-	// The rig's engine has no clock of its own: step it in real time.
+	// The rig's engine has no clock of its own: step it in real time. The
+	// stepper keeps its own engine and is gone before the test returns, so
+	// it never races the cleanup that stops the node.
+	eng := e.node.Engine
 	done := make(chan struct{})
-	defer close(done)
+	var stepper sync.WaitGroup
+	stepper.Add(1)
+	defer func() { close(done); stepper.Wait() }()
 	go func() {
+		defer stepper.Done()
 		tk := time.NewTicker(20 * time.Millisecond)
 		defer tk.Stop()
 		for {
@@ -1478,7 +1484,7 @@ func TestSSELocalStation(t *testing.T) {
 			case <-done:
 				return
 			case now := <-tk.C:
-				e.node.Engine.Step(now)
+				eng.Step(now)
 			}
 		}
 	}()
