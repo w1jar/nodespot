@@ -7,7 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.17 (tagged 2026-12-10 on 3732316: PR #52 statpost; not yet promoted). Previous: v1.4.16 (PRs #49, #50, #51). Next release: 1.4.18. Open: README line "An optional scan shows which favorites are active" is stale (scan unused); asked owner whether to remove. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+- Latest release: v1.4.17 (tagged 2026-12-10 on 3732316: PR #52 statpost; not yet promoted). Previous: v1.4.16 (PRs #49, #50, #51). Next release: 1.5.0 (owner: done with 1.4.x). Open: README line "An optional scan shows which favorites are active" is stale (scan unused); asked owner whether to remove. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## try/sse-h2 (for 1.4.16)
 
@@ -39,3 +39,7 @@ ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 
 - ASL statpost to stats.allstarlink.org (https://stats.allstarlink.org/uhandler, 60 s + key changes, mirrors app_rpt; new package internal/native/statpost), on by default, Advanced settings. Owner tested a dev build: works. MERGED as PR #52 on 2026-12-10 (merge commit 3732316). Gear icon on Dashboard tiles to open mode settings: owner said hold off.
 - Owner correction: the favorites "Scan" (favstats) code exists but is unused; nodespot does not scan stats.allstarlink.org.
+
+## try/fix-sse-local-test (PR #53)
+
+- CI on main 3732316 red: TestSSELocalStation stepper goroutine raced test cleanup (nil e.node). Test-only fix, PR #53 open. Locally also saw one TestAuditEndpoint timeout (10 s waiting for the node) under -race load; pre-existing flake, not fixed.
