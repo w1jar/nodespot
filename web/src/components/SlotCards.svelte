@@ -227,13 +227,13 @@
       <span class="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted" data-testid="slot-state" data-state={c.mode ? c.state : undefined}>
         {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}
         {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
-        <span class="truncate" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
-        {#if c.mode && !c.uses && !timer}<span class="shrink-0 {CHIP[tone]}">{TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
+        <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
+        {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{TONE_TEXT[tone]}</span>{/if}
       </span>
+      {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={18} aria-hidden="true" /></button>{/if}
       {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       <span class="ml-auto flex shrink-0 items-center gap-2">
         {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
-        {#if c.mode}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-surface-2 hover:text-fg" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={18} aria-hidden="true" /></button>{/if}
       </span>
     </div>
     {#if c.uses}
@@ -327,9 +327,9 @@
         </div>
       {/if}
     {:else}
-      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}Nothing runs on {tsName(c.slot)}. Tune to pick a mode.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}The radio is idle. Tune to pick a mode.{/if}</p>
+      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>
     {/if}
-    {#if !c.uses}
+    {#if !c.uses && c.mode}
     <div class="mt-2 flex items-start gap-2">
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}

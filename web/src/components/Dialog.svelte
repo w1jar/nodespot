@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import X from '@lucide/svelte/icons/x';
-  let { open = $bindable(false), title, children, footer, header, wide = false, xl = false, sheet = false, full = false, locked = false, onlockedkey, sub, testid }: {
+  let { open = $bindable(false), title, children, footer, header, wide = false, xl = false, sheet = false, full = false, fullWidth = 'sm:max-w-[min(1100px,92vw)]', locked = false, onlockedkey, sub, testid }: {
     open: boolean; title: string; children: Snippet; footer?: Snippet; /** Extra content in the title row, before the close button. */ header?: Snippet; wide?: boolean; xl?: boolean;
     /** A bottom sheet on a phone (full width, at the bottom, like the caller details sheet); a centered dialog from the sm breakpoint up. */ sheet?: boolean;
     /** With `sheet`: nearly the full height on a phone (the tuner), the body scrolls under a fixed head. */ full?: boolean;
+    /** With `full`: the width class from the sm breakpoint up (default the main width). */ fullWidth?: string;
     /** Only the footer buttons close it: no Escape, no backdrop click, no close button (the QSO window). */ locked?: boolean;
     /** With `locked`: called when Escape is pressed (the QSO window asks to dismiss). */ onlockedkey?: () => void;
     /** A strip above the content that scrolls with it (the tuner's mode chips); the title row stays fixed. */ sub?: Snippet; testid?: string;
@@ -22,7 +23,7 @@
   onkeydown={(e) => { if (locked && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) onlockedkey?.(); } }}
   onclick={(e) => { if (e.target === el && !locked) open = false; }}
   aria-labelledby="dlg-title-{uid}" data-testid={testid}
-  class="m-auto w-[calc(100%-1.5rem)] {full ? 'sm:max-w-[min(1100px,92vw)]' : xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
+  class="m-auto w-[calc(100%-1.5rem)] {full ? fullWidth : xl ? 'max-w-4xl' : wide ? 'max-w-2xl' : 'max-w-md'} rounded-xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/60 {sheet ? 'max-sm:rounded-t-md max-sm:mb-0 max-sm:mt-auto max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0' : ''} {full ? 'overflow-hidden max-sm:h-[94dvh] sm:max-h-[90dvh]' : 'overflow-x-hidden'}">
   {#if open}
   <div class={full ? 'flex h-full max-h-[inherit] flex-col sm:max-h-[90dvh]' : ''}>
     <div class="flex items-center gap-2 border-b border-line px-4 {sheet ? 'py-2' : 'py-3'}">

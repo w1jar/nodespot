@@ -50,7 +50,7 @@
   import Power from '@lucide/svelte/icons/power';
 
 
-  let { mode, slot: hatSlot = 0, onconnected }: { mode: string; slot?: 0 | 1 | 2; /** A connect went through (the tuner closes). */ onconnected?: () => void } = $props();
+  let { mode, slot: hatSlot = 0, onconnected, tuneOnly = false }: { mode: string; slot?: 0 | 1 | 2; /** The tuner: only the tuning controls (connect row, lists, codec), flat: no card, no header, no status strip (the Dashboard tile shows those). */ tuneOnly?: boolean; /** A connect went through (the tuner closes). */ onconnected?: () => void } = $props();
 
   const list = $derived(sortModes(app.modes));
   const active = $derived(app.node?.active ?? '');
@@ -359,7 +359,8 @@
   {/if}
   {#if info}
     <VocoderBanner />
-    <section class="space-y-3 rounded-md border border-line bg-surface-2 p-3 sm:p-4" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+    <section class="space-y-3 {tuneOnly ? '' : 'rounded-md border border-line bg-surface-2 p-3 sm:p-4'}" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+        {#if !tuneOnly}
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-base font-semibold">{title}</h3>
           {#if isActive}<span class="badge border-accent text-accent">Active</span>{#if hatSplit && selSlot}<span class="badge" data-testid="panel-slot-badge">on {tsName(selSlot)}</span>{/if}{/if}
@@ -376,6 +377,7 @@
             </span>
           {/if}
         </div>
+        {/if}
 
         {#if sel === 'echotest'}
           <div class="space-y-1.5" data-testid="echo-codec">
@@ -395,6 +397,7 @@
           <p class="text-sm text-muted" data-testid="not-ready-line">This mode is not ready. <button type="button" class="text-accent underline hover:no-underline" onclick={() => openModeSettings(sel)}>Open its settings</button>.</p>
         {:else}
           {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, sel, perSlotActive(info, st), talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+          {#if !tuneOnly}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
           <div class="space-y-0.5 px-0.5" data-testid="mode-status">
             {#each views as v (v.slot)}
@@ -485,6 +488,7 @@
             {#if levels}
               <p class="text-xs {levels.warnings?.length ? 'text-warn' : 'text-muted'}" data-testid="echo-report">Last test: peak {levels.peakDb.toFixed(1)} dB, level {levels.rmsDb.toFixed(1)} dB{levels.warnings?.length ? `. ${levels.warnings.join(', ')}` : ''}</p>
             {/if}
+          {/if}
           {/if}
 
           <!-- The picker card: where a target is chosen. -->
