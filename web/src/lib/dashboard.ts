@@ -36,6 +36,9 @@ export function switchOptions(modes: ModeInfo[], added: readonly string[], curre
 }
 
 /** The dot colors of a mode chip (the tuner's and the Dashboard's mode row). */
+/** The label of a chip of a mode that is not set up yet (a cue besides the dot's colour). */
+export const SETUP_TEXT = 'Set up';
+
 export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted/50', unset: 'bg-muted/25' } as const;
 
 /** The classes of a mode chip, `sel` for the one that is selected or running. */
@@ -167,6 +170,22 @@ export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 
 
 /** The words of a tile's state chip (screen readers hear them too). */
 export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', error: 'Error' };
+
+/** The state word of a tile: the echo test links to nothing, so a "linked" parrot is "Ready". */
+export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : TONE_TEXT[tone]);
+
+/**
+ * The pinned favorites that show on the Dashboard: those of the modes in the mode row. The others are only hidden (they stay stored, with their
+ * place in the Pinned order), so adding the mode again brings them back in the same positions.
+ */
+export const shownPins = <T extends { mode: string }>(pins: readonly T[], rowModeNames: readonly string[]): T[] => pins.filter((p) => rowModeNames.includes(p.mode));
+
+/** The whole Pinned order after the shown pins were re-ordered: the hidden pins keep their places, the shown ones fill the others in the new order. */
+export function mergePinOrder(all: readonly number[], shown: readonly number[]): number[] {
+  const set = new Set(shown), next = shown.filter((n) => all.includes(n));
+  let i = 0;
+  return all.map((n) => (set.has(n) ? next[i++] : n));
+}
 
 /**
  * The pinned favorites of other modes a tile's channel strip offers after its own favorites (one tap switches the mode and connects).

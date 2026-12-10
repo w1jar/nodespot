@@ -24,6 +24,8 @@ const qsos: Q[] = [
   seed(6, { call: 'TEST01', mode: 'allstar', link: '1000', name: 'Pat', notes: 'Hub test' }),
   seed(7, { call: 'TEST01', mode: 'allstar', link: '1000', name: 'Pat' }),
 ];
+// MOCK_PAST=1: the AllStar live talker (TEST02) has past QSOs too, so the big callsign's badge on the tile shows (MOCK_PAST=12 for a two-digit count).
+if (process.env.MOCK_PAST) for (let i = 0; i < Math.max(1, Number(process.env.MOCK_PAST) || 3); i++) qsos.push(seed(8 + i, { call: 'TEST02', mode: 'allstar', link: '1000', name: 'Sam' }));
 let seq = qsos.length + 1;
 const CLOCK_SYNCED = process.env.MOCK_QSO_CLOCK === 'off' ? false : true;
 const BANDS: [number, number, string][] = [[144, 148, '2m'], [420, 450, '70cm'], [222, 225, '1.25m'], [28, 29.7, '10m'], [50, 54, '6m'], [14, 14.35, '20m']];

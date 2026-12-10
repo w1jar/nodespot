@@ -7,9 +7,10 @@
   import { app, refreshModes } from '../lib/store.svelte';
   import { modeTitle, needsVocoder, rfNotPassedText, vocoderBusy } from '../lib/modes';
   import { settingsModeParam } from '../lib/dashboard';
-  import { modeSettings, openModeSettings } from '../lib/modesettings.svelte';
+  import { firstRun, modeSettings, openModeSettings } from '../lib/modesettings.svelte';
   import { bmKey } from '../lib/bmkey.svelte';
   import { setVocoder, trackVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { chipSwitch } from '../lib/slotactions.svelte';
   import Dialog from './Dialog.svelte';
   import ModeSettings from './ModeSettings.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
@@ -28,6 +29,14 @@
   });
   $effect(() => { if (modeSettings.open) trackVocoder(); });
   $effect(() => { if (modeSettings.open && !app.modes.length) refreshModes().catch(() => {}); });
+
+  // First run: a mode added from "Add mode" starts once its settings are saved for the first time; closing the popup unsaved drops the wish.
+  $effect(() => {
+    const name = firstRun.mode;
+    if (!name) return;
+    if (app.modes.find((m) => m.name === name)?.configured) { firstRun.mode = ''; untrack(() => { chipSwitch(name); }); }
+    else if (!modeSettings.open) firstRun.mode = '';
+  });
 
   const sel = $derived(modeSettings.mode);
   const info = $derived(app.modes.find((m) => m.name === sel));

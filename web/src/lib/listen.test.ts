@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { oneListener, type TabChannel } from './listentabs.ts';
 import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, parseSaved, hearText, NOVOC_TEXT } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
@@ -159,4 +160,27 @@ test('hearText: the label of each state of the Listen button', () => {
   assert.equal(hearText({ noVoc: false, hear: true, resume: false }), 'Stop playing audio in this browser');
   assert.equal(hearText({ noVoc: false, hear: false, resume: true }), 'Tap to resume listening');
   assert.equal(hearText({ noVoc: true, hear: false, resume: true }), NOVOC_TEXT);
+});
+
+test('oneListener: another tab starting Listen stops this tab', () => {
+  const ch: TabChannel = { postMessage() {}, onmessage: null };
+  let stopped = 0;
+  oneListener(ch, 'me', () => true, () => stopped++);
+  ch.onmessage!({ data: { id: 'other' } });
+  assert.equal(stopped, 1);
+});
+
+test('oneListener: own message is ignored, not listening does nothing, announce posts the id', () => {
+  const sent: unknown[] = [];
+  const ch: TabChannel = { postMessage: (m) => sent.push(m), onmessage: null };
+  let stopped = 0, on = true;
+  const announce = oneListener(ch, 'me', () => on, () => stopped++);
+  ch.onmessage!({ data: { id: 'me' } });
+  ch.onmessage!({ data: 'junk' });
+  on = false;
+  ch.onmessage!({ data: { id: 'other' } });
+  assert.equal(stopped, 0);
+  announce();
+  assert.deepEqual(sent, [{ id: 'me' }]);
+  assert.doesNotThrow(() => oneListener(null, 'me', () => true, () => {})());
 });

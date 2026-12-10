@@ -6,7 +6,7 @@
   import { added, setModeAdded } from '../lib/modeset.svelte';
   import { modeTitle, notAddedModes } from '../lib/modes';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { openModeSettings } from '../lib/modesettings.svelte';
+  import { firstRun, openModeSettings } from '../lib/modesettings.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import AddConnection from './AddConnection.svelte';
   import Dialog from './Dialog.svelte';
@@ -25,6 +25,7 @@
       await setModeAdded(name, true);
       toast(`${modeTitle(name, app.modes)} added`);
       pick = false;
+      firstRun.mode = app.modes.find((m) => m.name === name)?.configured ? '' : name;
       openModeSettings(name);
     } catch (e) { toastError(e); } finally { busy = false; }
   }
@@ -37,7 +38,7 @@
   <ul class="space-y-1" data-testid="add-mode-list">
     {#each options as m (m.name)}
       <li><button type="button" class="flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm font-semibold hover:bg-fg/5 disabled:opacity-50" disabled={busy} data-testid="add-mode-item" data-mode={m.name} onclick={() => add(m.name)}>
-        <span class="truncate">{m.title || modeTitle(m.name, app.modes)}</span>{#if !m.configured}<span class="text-xs font-normal text-muted">Needs setup</span>{/if}
+        <span class="truncate">{m.title || modeTitle(m.name, app.modes)}</span>{#if !m.configured}<span class="text-xs font-normal text-muted">Set up</span>{/if}
       </button></li>
     {/each}
     <li><button type="button" class="flex min-h-11 w-full items-center gap-2 rounded px-3 text-left text-sm font-semibold text-accent hover:bg-fg/5" data-testid="add-mode-dmrplus" title="Another DMR+ login: its own server, password, options and favorites" onclick={() => { pick = false; conn = true; }}><Plus size={14} aria-hidden="true" />DMR+ connection</button></li>

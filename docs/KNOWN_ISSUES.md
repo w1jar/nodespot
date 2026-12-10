@@ -8,7 +8,7 @@ Problems nodespot has today, with the workaround and, where there is one, the pl
 
 An M17 reflector is dialed by the phone-keypad digits of its three-letter name followed by a two-digit module (A is 01 to Z is 26). M17-XXX module C is 99903. Two reflectors whose names give the same digits (M17-ABC and M17-BAC are both 222) cannot be told apart from the radio. The node refuses the dial, links neither, and logs both names.
 
-**Workaround.** Link that reflector from the web app (the Modes page), or from a favorite. The other M17 reflectors are not affected.
+**Workaround.** Link that reflector from the web app (the Tune popup), or from a favorite. The other M17 reflectors are not affected.
 
 **Planned fix (not done yet).** None; the keypad code carries no more information than the digits.
 

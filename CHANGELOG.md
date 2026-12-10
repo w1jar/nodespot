@@ -7,12 +7,23 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- API: `addedModes` in the settings (null on a node from before 1.5.0 that never saved it, `[]` on a new node) and `PUT /api/settings/added-modes {addedModes}`.
+- Modes popup: the **Edit modes** button at the end of the Dashboard's mode row opens a list of the modes in the row. Drag a mode by its handle to re-order, press its gear for its settings (they open on top of the list), or its X to take it off the row: **Remove** keeps the mode's settings, favorites and schedules, **Remove and clear settings** also resets the mode (a DMR+ connection is deleted). Removing a running mode stops it (the dialog says so). A DMR+ connection's second button reads **Delete connection**. **Add mode** lists the modes that are not in the row and **DMR+ connection** (a new connection); the mode you add opens its settings right away.
+- Past QSOs badge: a small history icon with the number of QSOs you logged with a caller, next to the callsign on the Dashboard tile and in Last heard (only when there is at least one). It opens the list of those QSOs.
+- API: `addedModes` in the settings (`null` on a node from before 1.5.0 that never saved it, `[]` on a new node) and `PUT /api/settings/added-modes {addedModes}`.
 
 ### Changed
 
-- The Connections page is gone. The Dashboard's mode row does its job: the pencil button at its end opens a Modes popup, a list of the modes where you drag to re-order, open a mode's settings (gear; the settings open on top of the list), take a mode off the row with its X (Remove, or Remove and clear settings) and add one with Add mode (also a new DMR+ connection; its settings open right away). A tap on a mode in the row always switches it, on a phone too; on a phone the row is an even grid. Hiding modes is replaced by this: the row is the list of added modes. A new node starts with an empty row (just "Add mode"); a node that is updated keeps showing the modes it showed. A running mode stays in the row until it is stopped, and cannot be removed while it runs.
-- The mode tile's header reads "● BrandMeister Linked" (plain text, then the power button) and has a gear for the mode's settings at the right; Tune stays at the bottom. The mode settings popup's Save reads Close while nothing is changed. The Tune popup tunes only the mode of its tile and no longer has its own mode row. Old #/connections links open the Dashboard (with ?mode=<mode>, that mode's settings). The mode name in the header has the colour of the status word. With no mode active the tile says "No mode active. Pick one in the row above." and has no Tune button. The Tune popup is narrower, titled "Tune <mode>" (no gear), and holds only the tuning controls (connect row, favorites and lists), flat, without the status, talker and Stop of the mode card.
+- The Connections page is gone. Mode settings open as a popup on the Dashboard, from the Modes popup, from the gear on the mode tile and from alerts. Old `#/connections?mode=<mode>` links open the Dashboard with that mode's settings. The popup is wider (896 px), and its **Save** button reads **Close** until something is changed.
+- The mode row is a list of the modes you added, instead of every mode minus the hidden ones; Hide is gone. A new node starts with an empty row (only **Add mode**); a node that is updated keeps the modes it showed. A running mode that is not in the row still shows, so it can be stopped. A tap on a mode in the row always switches to it, on a phone too. On a phone the row is a grid of three columns. `hiddenModes` and `PUT /api/settings/hidden-modes` stay for old clients and are read only to fill the row of an updated node.
+- The mode tile's header reads "● ASL LINKED", or "● ASL TX 00:17" during a call: the mode, its status and the call time, in the status colour, with the gear (the mode's settings) and the power button (stop) at the right. With no mode active the tile says "No mode active. Pick one in the row above." and has no **Tune** button.
+- Pinned favorites of modes that are not in the row are hidden and come back, in their old places, when the mode is added again. A mode that was never set up shows a gear and "Set up" on its chip, and a mode you add starts after its first setup. Stopping a mode shows a "<mode> stopped" toast, and the Parrot tile reads "Ready".
+- The Tune popup is wider (960 px), titled "Tune <mode>", and holds only the connect row and the list of favorites or talkgroups. It tunes the mode of its tile; the status, the talker, Stop and the mode row are no longer in it.
+- On a phone the tile and Last heard have no **Log QSO** button: tap the callsign for the caller sheet, which has **Log QSO** and **Past QSOs**. On a computer **Log QSO** stays beside the callsign. The **Past QSOs (N)** button on the tile is replaced by the badge.
+
+### Fixed
+
+- BrandMeister's Parrot (TG 9990) is always called as a private call, over Homebrew and Rewind, whatever the favorite says.
+- Browser push-to-talk on a DMR slot with only static talkgroups says "Pick a talkgroup to talk on. Statics are listen-only." (API `why` `target`) instead of keying nowhere.
 
 ## [1.4.17] - 2026-12-10
 

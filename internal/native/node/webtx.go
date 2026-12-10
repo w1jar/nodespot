@@ -34,6 +34,7 @@ const (
 	WebWhyNet     = "net"     // a network caller is talking
 	WebWhyVocoder = "vocoder" // the software AMBE vocoder is missing
 	WebWhyMode    = "mode"    // no mode (or no link) on that slot, or it changed
+	WebWhyTarget  = "target"  // the slot has no selected talkgroup or target (statics only)
 	WebWhyTone    = "tone"    // a test tone, guided test, auto-set or sample runs
 	WebWhyOther   = "other"   // another browser talks, no audio arrived, a bad slot
 )
@@ -323,6 +324,10 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		tgt = slotTarget(st, slot)
 	}
 	if tgt == nil {
+		if per {
+			// A DMR slot with statics only: nothing selected to talk on.
+			return refuse(WebDenied, WebWhyTarget, "")
+		}
 		return refuse(WebDenied, WebWhyMode, "")
 	}
 	left := int(e.params.txTimeout / time.Second)

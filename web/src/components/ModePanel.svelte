@@ -140,7 +140,7 @@
   };
   const activate = () => (hatSplit ? inSlot((n) => run(async () => { await api.select(sel, { slot: n }); noVoiceWarning(); }, `${title} is active on ${tsName(n)}`, sel)) : run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel));
   const startStop = () => (isActive ? (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), 'Parrot stopped', '') : undefined) : activate());
-  const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : 'No mode is active', '') : undefined);
+  const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : `${title} stopped`, '') : undefined);
   // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
   async function disconnectCall(slot?: number) {
     const r = await api.disconnect(slot);

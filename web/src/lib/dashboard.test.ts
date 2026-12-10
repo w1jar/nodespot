@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone } from './dashboard.ts';
+import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -198,4 +198,19 @@ test('mergeShownOrder: the hidden modes keep their places, the shown ones fill t
   assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
   assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], []), ['a', 'b', 'c']);
   assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['b', 'x']), ['a', 'b', 'c']);
+});
+
+test('pins of modes outside the row are hidden, and re-ordering keeps their places', () => {
+  const pins = [{ id: 1, mode: 'asl' }, { id: 2, mode: 'bm' }, { id: 3, mode: 'asl' }, { id: 4, mode: 'm17' }];
+  assert.deepEqual(shownPins(pins, ['bm', 'm17']).map((p) => p.id), [2, 4]);
+  assert.deepEqual(shownPins(pins, []).map((p) => p.id), []);
+  assert.deepEqual(shownPins(pins, ['asl', 'bm', 'm17']).map((p) => p.id), [1, 2, 3, 4]); // added again: the same positions
+  assert.deepEqual(mergePinOrder([1, 2, 3, 4], [4, 2]), [1, 4, 3, 2]);
+});
+
+test('tile state words and the set-up label', () => {
+  assert.equal(toneText('linked', 'echotest'), 'Ready');
+  assert.equal(toneText('linked', 'bm'), 'Linked');
+  assert.equal(toneText('idle', 'echotest'), 'Idle');
+  assert.equal(SETUP_TEXT, 'Set up');
 });

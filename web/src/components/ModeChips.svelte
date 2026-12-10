@@ -8,11 +8,12 @@
   import { modeTitle } from '../lib/modes';
   import { added } from '../lib/modeset.svelte';
   import { hostSlot, isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { MODE_DOT, chipAction, chipLabel, modeChipClass, modeChipState, switchOptions } from '../lib/dashboard';
+  import { MODE_DOT, SETUP_TEXT, chipAction, chipLabel, modeChipClass, modeChipState, switchOptions } from '../lib/dashboard';
   import { chipSwitch, slotUi } from '../lib/slotactions.svelte';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import AddMode from './AddMode.svelte';
   import ModeEditor from './ModeEditor.svelte';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
   import Pencil from '@lucide/svelte/icons/pencil';
 
   const node = $derived(app.node);
@@ -38,7 +39,7 @@
         {@const label = chipLabel(title, m, { running, slot })}
         {#if chipAction(m, { split, running }).kind === 'setup'}
           <button type="button" class="{modeChipClass(false)} {cell}" aria-label={label} data-testid="mode-chip" data-mode={m.name} onclick={() => openModeSettings(m.name)}>
-            <span class="size-2 shrink-0 rounded-full {MODE_DOT[c.tone]}" aria-hidden="true"></span><span class="truncate">{title}</span>
+            <SettingsIcon size={13} class="shrink-0 text-muted" aria-hidden="true" /><span class="flex min-w-0 flex-col leading-tight"><span class="truncate">{title}</span><span class="text-[10px] font-normal text-muted" data-testid="chip-setup">{SETUP_TEXT}</span></span>
           </button>
         {:else}
           <button type="button" class="{modeChipClass(running)} {cell}" disabled={!!slotUi.busy} aria-pressed={running} aria-current={running ? 'true' : undefined} aria-label={label} data-testid="mode-chip" data-mode={m.name} onclick={() => chipSwitch(m.name)}>
