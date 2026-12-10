@@ -7,7 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.16 (tagged and promoted 2026-12-10, 6ae32a8: PRs #49, #50, #51). Next release: 1.4.17, merged on main (3732316: PR #52, statpost), ready for the owner to tag. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+- Latest release: v1.4.17 (tagged 2026-12-10 on 3732316: PR #52 statpost; not yet promoted). Previous: v1.4.16 (PRs #49, #50, #51). Next release: 1.4.18. Open: README line "An optional scan shows which favorites are active" is stale (scan unused); asked owner whether to remove. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## try/sse-h2 (for 1.4.16)
 
