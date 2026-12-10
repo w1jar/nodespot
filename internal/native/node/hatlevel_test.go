@@ -73,15 +73,31 @@ type tapRF struct {
 	mu    sync.Mutex
 	tap   func(rf.TapEvent)
 	ntap  func(rf.NetTapEvent)
-	meter *hatMeter
-	out   float64 // the outgoing level last set (SetOutLevel)
-	b4    byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
-	hi    byte    // or-ed into byte 1 of every frame sent (its high nibble is the gain index's upper bits)
-	tg    uint32
-	air   rf.BeaconAir // the Beacon air settings last set (SetBeaconAir)
+	nsent func(rf.NetSentEvent)
+	// manual stops netCall from reporting its frames as sent (the leveler
+	// holds them): the test sends the word itself with sent.
+	manual bool
+	noEnd  bool // netCall does not send the call's end (endCall does)
+	meter  *hatMeter
+	out    float64 // the outgoing level last set (SetOutLevel)
+	b4     byte    // byte 4 of every frame sent (bit 36 is the low bit of the gain index)
+	hi     byte    // or-ed into byte 1 of every frame sent (its high nibble is the gain index's upper bits)
+	tg     uint32
+	air    rf.BeaconAir // the Beacon air settings last set (SetBeaconAir)
 }
 
 func (r *tapRF) SetBeaconAir(a rf.BeaconAir) { r.mu.Lock(); r.air = a; r.mu.Unlock() }
+
+func (r *tapRF) SetNetSent(f func(rf.NetSentEvent)) { r.mu.Lock(); r.nsent = f; r.mu.Unlock() }
+
+// sent tells the meter what became of n frames of call on slot 2, as the
+// endpoint does: handed to the radio, or discarded.
+func (r *tapRF) sent(call uint64, send bool, n int) {
+	r.mu.Lock()
+	f := r.nsent
+	r.mu.Unlock()
+	f(rf.NetSentEvent{Slot: 2, Call: call, Sent: send, N: n})
+}
 
 func (r *tapRF) SetNetTap(f func(rf.NetTapEvent)) { r.mu.Lock(); r.ntap = f; r.mu.Unlock() }
 
@@ -96,7 +112,20 @@ func (r *tapRF) netCall(id uint64, src, radioID uint32, n int, amp byte) {
 			time.Sleep(time.Millisecond)
 		}
 		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, TG: r.tg, RadioID: radioID, Frame: [7]byte{amp, byte(i>>8) | r.hi, byte(i), 0, r.b4}})
+		if !r.manual { // the leveler is off: the frame goes straight to the radio
+			r.sent(id, true, 1)
+		}
 	}
+	if !r.noEnd {
+		f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
+	}
+}
+
+// endCall sends the end of a network call on slot 2.
+func (r *tapRF) endCall(id uint64, src, radioID uint32) {
+	r.mu.Lock()
+	f := r.ntap
+	r.mu.Unlock()
 	f(rf.NetTapEvent{Slot: 2, Call: id, SrcID: src, RadioID: radioID, End: true})
 }
 

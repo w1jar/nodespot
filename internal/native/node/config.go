@@ -319,6 +319,12 @@ type Advanced struct {
 	// on for an SA818 whose own emphasis is off (the SHARI manual's setup),
 	// off for any other radio, which has its own emphasis. See Flat.
 	FlatAudio *bool `json:"flatAudio,omitempty"`
+	// ListenEmphasis brightens what the browser hears with Listen on an
+	// MMDVM hat: the two-way radio pre-emphasis (as FlatAudio's) over the
+	// hat's flat audio, so it sounds like an analog radio's Listen. It never
+	// touches what goes on the air or to the network. Unset is on; a radio
+	// that is not a hat ignores it.
+	ListenEmphasis *bool `json:"listenEmphasis,omitempty"`
 	// PLFilter is the ~300 Hz high-pass on the received audio that removes
 	// sub-audible tones. Unset is automatic: on, unless the interface has an
 	// SA818, whose own high-pass does the job.
@@ -500,6 +506,9 @@ func (a Advanced) PL(sa818 bool) bool { return on(a.PLFilter, !sa818) }
 func (a Advanced) Flat(sa818, sa818Emphasis bool) bool {
 	return on(a.FlatAudio, sa818 && !sa818Emphasis)
 }
+
+// ListenEmph reports whether Listen on an MMDVM hat is brightened (unset: on).
+func (a Advanced) ListenEmph() bool { return on(a.ListenEmphasis, true) }
 
 // RxOnDelay is the carrier debounce.
 func (a Advanced) RxOnDelay() time.Duration { return time.Duration(a.RxOnDelayMS) * time.Millisecond }

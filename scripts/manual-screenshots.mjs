@@ -334,6 +334,55 @@ try {
   await save(gt, 'audio-hat-test-results');
   await page.context().close();
 
+  // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 1000); the shots are the tile,
+  // idle (the speaker with a cross and "Last heard"), listening (the waving speaker and the level meter; the mock makes a voice-like
+  // sound), and disconnected (the talker row is hidden, its space kept). The mock's caller talks for 8 s of every 30 s, so each shot waits
+  // for the idle row first.
+  const lis = await mock(); servers.push(lis);
+  page = await newPage(browser, lis.url, 1280, 940);
+  await sleep(1200); await login(page);
+  await go(page, lis.url, '/', 2500);
+  const tile = page.locator('[data-testid=slot-card]').first();
+  const idleRow = '[data-testid=slot-talker]:not([data-live=true]) [data-testid=slot-last]';
+  await page.waitForSelector(idleRow, { timeout: 60000 });
+  await sleep(300);
+  await save(tile, 'listen-tile-idle');
+  await page.click('[data-testid=slot-hear]');
+  // Wait for the meter to show a level (it follows the sound, so a still shows it part way).
+  for (let i = 0; i < 40; i++) {
+    const w = await page.evaluate(() => { const e = document.querySelector('[data-testid=slot-hear-wrap] span.bg-accent:not(.size-2)'); return e ? parseFloat(e.style.width) : 0; });
+    if (w >= 55) break;
+    await sleep(100);
+  }
+  await save(tile, 'listen-tile-playing');
+  await page.click('[data-testid=slot-hear]'); // listening off again
+  await sleep(300);
+  await page.click('[data-testid=slot-unlink]');
+  await page.waitForSelector('[data-testid=slot-card] :text-is("Not connected")', { timeout: 15000 });
+  await sleep(600);
+  await save(tile, 'listen-tile-disconnected');
+  await page.context().close();
+
+  // The software vocoder is missing (MOCK_NOVOC=1) on the duplex hat: the speaker shows a warning triangle; its popover offers the install.
+  // The shot is the TS1 tile plus the popover that hangs below it.
+  const novoc = await mock({ MOCK_HAT: '1', MOCK_NOVOC: '1' }); servers.push(novoc);
+  page = await newPage(browser, novoc.url, 1280, 900);
+  await sleep(1200); await login(page);
+  await go(page, novoc.url, '/', 3000);
+  await page.locator('[data-testid=slot-hear]').first().click();
+  await page.waitForSelector('[data-testid=slot-hear-novoc]', { timeout: 10000 });
+  await sleep(500);
+  {
+    const box = await page.locator('[data-testid=slot-card]').first().boundingBox();
+    const pop = await page.locator('[data-testid=slot-hear-novoc]').first().boundingBox();
+    const bottom = Math.max(box.y + box.height, pop.y + pop.height) + 12;
+    const file = join(out, 'listen-vocoder-missing.png');
+    await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: bottom - box.y } });
+    optimize(file);
+    made.push(`listen-vocoder-missing.png (${Math.round(statSync(file).size / 1024)} KB)`);
+  }
+  await page.context().close();
+
   // ---- BrandMeister statics follow the login type: a simplex login (MOCK_HAT=1 plus one of these). MOCK_BM_MOVED: an API key is set
   // and the node moved the statics to the simplex slot (note on the list). MOCK_BM_WRONG: no key, TG 91 sits on TS1 (Not delivered).
   for (const [env, name] of [[{ MOCK_BM_MOVED: '1' }, 'bm-statics-moved'], [{ MOCK_BM_WRONG: '1' }, 'bm-statics-wrong']]) {

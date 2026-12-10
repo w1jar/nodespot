@@ -23,6 +23,12 @@ const (
 // the retry backoff has not elapsed.
 var ErrDown = errors.New("vocoder: the software AMBE vocoder is down")
 
+// ErrTimeout is returned by Decode when the vocoder did not answer in time
+// (the PCM returned is silence). A caller that can do without the frame
+// treats it as a failure; one that must keep the stream's timing plays the
+// silence. Encode still returns SilenceAMBE and a nil error on a timeout.
+var ErrTimeout = errors.New("vocoder: the software AMBE vocoder did not answer in time")
+
 // MD380 is a client of md380-emu's headerless UDP protocol: encode is 320
 // bytes (160 s16 LE samples) out and 7 bytes in; decode is 7 out and 320 in.
 //
@@ -114,11 +120,14 @@ func (m *MD380) Encode(ctx context.Context, pcm *[PCMSamples]int16) ([AMBEBytes]
 }
 
 // Decode converts an AMBE+2 frame to PCM. On a timeout it returns zero PCM
-// and a nil error.
+// and ErrTimeout (counted in Stats).
 func (m *MD380) Decode(ctx context.Context, f [AMBEBytes]byte) ([PCMSamples]int16, error) {
 	var pcm [PCMSamples]int16
 	reply, err := m.roundTrip(ctx, &m.dec, f[:], PCMSamples*2)
 	if reply == nil {
+		if err == nil {
+			err = ErrTimeout
+		}
 		return pcm, err
 	}
 	for i := range pcm {

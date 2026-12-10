@@ -312,6 +312,41 @@ func TestSplitChangeFromStatusSyncsVocoder2(t *testing.T) {
 	}
 }
 
+// A duplex hat wants the second copy without Split; a radio that is neither
+// duplex nor Split stops it.
+func TestDuplexHatSyncsVocoder2(t *testing.T) {
+	off := splitStatus()
+	off.Split, off.Slots = false, nil
+	duplex := off
+	duplex.Radio.Duplex = true
+	s, _ := splitServer(t, off)
+	f := &fakeVoc2{calls: make(chan string, 4), res: helper.Vocoder2Result{OK: true, Addr: "127.0.0.1:2471"}}
+	s.d.SysHost = f
+	want := func(w string) {
+		t.Helper()
+		select {
+		case got := <-f.calls:
+			if got != w {
+				t.Fatalf("helper got %q, want %q", got, w)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("helper not asked to %s", w)
+		}
+	}
+	s.adopt(duplex) // first status, duplex hat: start
+	want("start")
+	split := duplex
+	split.Split = true
+	s.adopt(split) // Split on a duplex hat: still wanted
+	s.adopt(off)   // not duplex, not Split: stop
+	want("stop")
+	select {
+	case c := <-f.calls:
+		t.Fatalf("unexpected helper call %q", c)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
 // A slot-less schedule connect in Split goes to the slot the mode is already
 // on (TS1 here), not always TS2.
 func TestSplitScheduleConnectKeepsModeSlot(t *testing.T) {

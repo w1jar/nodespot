@@ -33,6 +33,11 @@ type Options struct {
 	// keeps nothing there now; at start it deletes the folder the level
 	// review's call recordings used (cleanOldRecordings). "" does nothing.
 	StateDir string
+	// Debug is set when the node runs with -debug: the frames given to the
+	// listeners are also written to WAV files (listenwav.go).
+	Debug bool
+	// ListenCaptureDir is where they go; "": ListenCaptureDir.
+	ListenCaptureDir string
 	// Radio is the radio. Required; a node with no radio passes a
 	// radio.Fake and RadioAbsent.
 	Radio       radio.Radio
@@ -85,7 +90,7 @@ type Options struct {
 	// ASL, EchoLink, P25 and M17 (default: one at Station.Advanced.MD380).
 	AMBE vocoder.AMBE
 	// Vocoder2File is the runtime file the root helper writes the second
-	// vocoder copy's address to in Split (default DefaultVocoder2File).
+	// vocoder copy's address to in Split or on a duplex hat (default DefaultVocoder2File).
 	Vocoder2File string
 	// Program programs the SA818 (default radio.ProgramSA818).
 	Program func(radio.Config, sa818.Settings) error
@@ -166,6 +171,7 @@ type Engine struct {
 	bridgeRF1    atomic.Pointer[rf.Bridge]  // in Split, the bridge on TS1 (bridgeRF is TS2's)
 	air          *airView                   // when the network calls are on the air (air.go)
 	airRF        bool                       // the RF endpoint reports its air
+	listenSlots  atomic.Bool                // the dashboard shows a tile per timeslot (Split, or a DMR network on both slots of a duplex hat): Listen frames carry their slot (listenTagOf)
 	airLinked    atomic.Bool                // airRF, and the active mode is linked to the endpoint
 	running      atomic.Bool                // Run steps the audio (the sound-chip radio's PTT is live)
 	hatOut       *hatOutTune                // the Talk step of the hat guided test (hatouttune.go), nil with hatLvl
@@ -180,12 +186,13 @@ type Engine struct {
 	annSkipOnce sync.Once             // the "no way to speak on this hat" log line
 	ambeMu      sync.Mutex
 	ambeOwn     *vocoder.MD380 // the vocoder client the engine made (see ambeVocoder)
-	voc2        voc2State      // the second copy's client in Split (vocoder2.go), under ambeMu
+	voc2        voc2State      // the second copy's client in Split or on a duplex hat (vocoder2.go), under ambeMu
 	since       time.Time
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
-	hatID       hatCWID // the hat's CW ID timer (hatcwid.go)
+	listen      ListenHub // the tap of what the node hears (listen.go); its own lock, safe under mu
+	hatID       hatCWID   // the hat's CW ID timer (hatcwid.go)
 	started     time.Time
 
 	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
@@ -263,6 +270,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 		// calling and Last heard, though nothing is passed on.
 		t.SetTalkHandler(e.rfOnlyEvent)
 	}
+	e.syncListenEmph()
 	e.initHatMeter()
 	e.initAir()
 	e.publishDial(cfg)
@@ -300,6 +308,7 @@ func (e *Engine) Start(ctx context.Context) error {
 	cleanOldRecordings(e.o.StateDir, e.log)
 	e.migrate()
 	e.startHatMeter()
+	e.startListenCapture()
 	e.startAir()
 	e.startHatCWID()
 	e.mu.Lock()
@@ -933,6 +942,7 @@ func (e *Engine) commit(c *Config, apply bool) error {
 	e.noteSecrets(c)
 	e.params = paramsFor(c, e.info.Interface.SA818)
 	e.mu.Unlock()
+	e.syncListenEmph()
 	e.publishDial(c)
 	e.applyModemTimers(c)
 	if apply {

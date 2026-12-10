@@ -227,3 +227,13 @@ func (v *slotView) EndFrames() error {
 // AnyOf is the mode behind a view made by ShareAny; ok is false for a view of
 // Share (a network on both slots).
 func (v *slotView) AnyOf() (mode.FrameMode, bool) { return v.FrameMode, v.s.any != 0 }
+
+// unshared is the mode behind m when m is a view made by Share or ShareAny,
+// else m itself. A check for a concrete mode type (a *Reflector) must look at
+// this, as a duplex hat hands out the views, not the modes.
+func unshared(m mode.FrameMode) mode.FrameMode {
+	if v, ok := m.(*slotView); ok {
+		return v.FrameMode
+	}
+	return m
+}

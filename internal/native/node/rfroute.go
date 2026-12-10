@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/vocoder"
+	"github.com/w1jar/nodespot/internal/native/audio"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/mode/echotest"
@@ -234,6 +235,10 @@ func (e *Engine) syncRF(in *instance) {
 		e.syncSplit() // each slot follows its own mode
 		return
 	}
+	// The web UI shows a tile per timeslot only while the mode runs on both
+	// slots (web/src/lib/hatsplit.ts duplexSlotTiles); every other mode has
+	// the one tile, which Listen reaches as slot 0.
+	e.listenSlots.Store(len(slots) == 2 && in != nil && in.env.RFBothSlots && in.env.RFSlot == 0)
 	if e.rfSplit {
 		e.rfSplit = false
 		e.rfKey = "" // from Split: relink every slot
@@ -411,6 +416,7 @@ func (e *Engine) bridge(in *instance, slot int) mode.FrameMode {
 	c := rf.BridgeConfig{Levels: lv, Mode: in.m, AMBE: e.vocoderFor(slot), Slot: slot,
 		Target: e.dialTarget(in), Link: e.targetLinker(in), Unlink: e.unlinker(in),
 		IDOf: e.o.CallerID, OnTalk: e.rfOnlyEvent, UnlinkTG: e.unlinkTG(), TalkTG: e.talkTG(), Logger: e.log}
+	c.Tap = e.bridgeTap(slot)
 	e.mu.Lock()
 	c.StationID = e.cfg.Station.DMRID
 	c.ZeroFallback = e.cfg.Station.FallbackID == FallbackIDZero
@@ -576,4 +582,30 @@ func bridgeLevels(p stepParams, path LevelPath, codec string) rf.Levels {
 		ToRadioAGC: p.modeAGC, ToRadioParams: p.txAGC, ToRadioGainDb: p.txGainDb,
 		FromRadioAGC: p.radioAGC, FromRadioParams: p.rxAGC, FromRadioGainDb: p.rxGainDb,
 	}
+}
+
+// listenTagOf is the tag of a Listen frame of a call on slot: the slot when
+// the dashboard has a tile per timeslot (Split, or a DMR network on both
+// slots of a duplex hat), else 0, the one tile (YSF, NXDN, P25, M17, the
+// analog bridges, Parrot, a DMR network limited to one slot).
+func (e *Engine) listenTagOf(slot int) int {
+	if e.listenSlots.Load() {
+		return slot
+	}
+	return 0
+}
+
+// bridgeTap publishes a bridge's audio to the listeners, tagged by listenTagOf.
+func (e *Engine) bridgeTap(slot int) func(*audio.Frame) {
+	return func(f *audio.Frame) { e.listen.Publish(e.listenTagOf(slot), f) }
+}
+
+// syncListenEmph switches the Listen pre-emphasis to the setting: on only for
+// an MMDVM hat (an analog radio's audio carries its own, see Step). Called
+// when e.params changes.
+func (e *Engine) syncListenEmph() {
+	e.mu.Lock()
+	on := e.o.RF != nil && e.params.listenEmph
+	e.mu.Unlock()
+	e.listen.SetEmphasis(on)
 }

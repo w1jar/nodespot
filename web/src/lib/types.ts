@@ -183,6 +183,8 @@ export interface NodeJSON {
     netDropped?: number;
     /** The preset in use and the interface found (chip name, USB id). */
     preset?: string; hatMode?: string;
+    /** A DMR, YSF or NXDN hat while the software vocoder is missing or not answering: digital voice cannot be decoded (Listen shows a warning). */
+    vocoderMissing?: boolean;
     /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
      * network call goes out over it and cos while it receives an RF call. */
     kind?: 'mmdvm'; modem?: 'ready' | 'starting' | 'not responding' | 'not found'; chip?: string; usbId?: string; product?: string; detected?: boolean; sa818?: boolean;
@@ -324,6 +326,8 @@ export interface StationAdvanced {
    * emphasis is off (data port, discriminator, SA818 with its emphasis off). flatAudio unset is automatic: on for an SA818 whose
    * own emphasis is off, otherwise off. plFilter unset is automatic: on, unless the radio is an SA818. */
   flatAudio?: boolean; plFilter?: boolean;
+  /** listenEmphasis: brighter Listen (the two-way radio pre-emphasis) on an MMDVM hat, Listen in the browser only; unset is on. */
+  listenEmphasis?: boolean;
   /** Carrier debounce before a receive counts (0 to 1000 ms) and extra hang time (0 to 2000 ms). */
   rxOnDelayMs?: number; txOffDelayMs?: number;
   /** Key-up delay: network audio waits this long after PTT (0 to 1000 ms); unset is 500, 0 is off. */

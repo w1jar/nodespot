@@ -107,6 +107,8 @@ type Server struct {
 
 	// term is the browser terminal: tickets, limits, open sessions.
 	term termState
+	// audioTickets are the one-time tickets of the Listen WebSocket.
+	audioTickets ticketStore
 
 	nw       *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
 	nwKick   chan struct{} // asks refreshLoop for a fresh status
@@ -118,8 +120,8 @@ type Server struct {
 	// voc2 is the state of the second vocoder copy's worker (vocoder2.go).
 	voc2 struct {
 		sync.Mutex
-		want, busy  bool
-		seen, split bool // the Split state of the last status (seen: there was one)
+		want, busy bool
+		seen, on   bool // wantVocoder2 of the last status (seen: there was one)
 	}
 
 	// instance identifies this process (random, new at every start) so the UI
@@ -264,6 +266,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/password", s.authed(s.handlePassword))
 	// the node: status, modes, station, the link, last heard, the radio
 	s.nodeRoutes()
+	s.audioRoutes()
 	// favorites
 	m.HandleFunc("GET /api/favorites", s.authed(s.handleFavList))
 	m.HandleFunc("GET /api/favorites/stats", s.authed(s.handleFavStats))

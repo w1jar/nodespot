@@ -101,8 +101,9 @@ func TestSecondVocoderPickedBySlot(t *testing.T) {
 	}
 }
 
-// Duplex never reads the file: both slots use the shared client.
-func TestSecondVocoderIgnoredInDuplex(t *testing.T) {
+// A duplex hat without Split uses the second copy too: TS1 decodes on it,
+// TS2 stays on the main copy.
+func TestSecondVocoderUsedOnDuplexHat(t *testing.T) {
 	f1, _ := fake.New("127.0.0.1:0")
 	defer f1.Close()
 	f2, _ := fake.New("127.0.0.1:0")
@@ -112,10 +113,22 @@ func TestSecondVocoderIgnoredInDuplex(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _ := vocEngine(t, false, f1.Addr(), file)
+	if e.splitOn() || !e.duplexHat() {
+		t.Fatalf("split %v duplex %v", e.splitOn(), e.duplexHat())
+	}
+	hatWait(t, "the startup probe", func() bool { return f1.Requests() > 0 })
+	b1, b2 := f1.Requests(), f2.Requests()
 	decodeOn(t, e, 1)
+	if f2.Requests() != b2+1 || f1.Requests() != b1 {
+		t.Errorf("TS1: main %d->%d second %d->%d", b1, f1.Requests(), b2, f2.Requests())
+	}
+	b1, b2 = f1.Requests(), f2.Requests()
 	decodeOn(t, e, 2)
-	if f2.Requests() != 0 {
-		t.Errorf("second copy got %d requests in Duplex", f2.Requests())
+	if f1.Requests() != b1+1 || f2.Requests() != b2 {
+		t.Errorf("TS2: main %d->%d second %d->%d", b1, f1.Requests(), b2, f2.Requests())
+	}
+	if e.vocoderKey(1) != f2.Addr() || e.vocoderKey(2) != "" {
+		t.Errorf("keys %q %q", e.vocoderKey(1), e.vocoderKey(2))
 	}
 }
 

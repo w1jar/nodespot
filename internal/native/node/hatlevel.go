@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strconv"
@@ -178,6 +179,7 @@ const (
 	HatGapN = 20
 
 	hatQueue         = 128 // frames: about 2.5 s of one call
+	hatListenQueue   = 512 // frames the queues may hold while someone listens: about 10 s, so playback has no gaps
 	hatDecodeTimeout = 250 * time.Millisecond
 	hatFailLimit     = 3                // consecutive failed decodes before backing off
 	hatBackoff       = 30 * time.Second // no decoding for this long after that
@@ -383,6 +385,8 @@ type hatCall struct {
 	key          string        // the station's memory key ("" for none)
 	gm           dmr.GainMeter // the gain index reading of the radio's own call
 	trk          *levelTrack   // the call's decoded level (an AMBE call the leveler follows)
+	lst          listenStats   // what the listeners got of the call (listenlog.go)
+	net          bool          // a call of a network (its frames reach the listeners in step with the radio, see hear)
 }
 
 // hatFollow is a followed call of a slot (rf.LevelFollow): what the endpoint
@@ -442,8 +446,20 @@ type hatMeter struct {
 	// injected one). The second copy of Split has its own (see backoffFor), so
 	// a dead copy never backs off the other slot.
 	vocBackoff
-	boMu  sync.Mutex
-	other map[string]*vocBackoff
+	// lagc is the listen-only AGC of each slot (the worker only): what the
+	// browser hears is levelled, the meter never sees it.
+	lagc map[int]*listenAGC
+	// pace hands what hear decodes to the listeners at real time (listenpace.go).
+	pace *listenPacer
+	// synced is set when the endpoint tells what became of each network
+	// frame (SetNetSent): the listeners then hear a network call in step with
+	// the radio.
+	synced atomic.Bool
+	// decWhy is why the last decode failed ("timeout", "error", "backoff",
+	// "no vocoder"; the worker only).
+	decWhy string
+	boMu   sync.Mutex
+	other  map[string]*vocBackoff
 	// vocMissing is set when the vocoder was missing or did not answer at the
 	// last probe (at startup, at a config change, and every hatProbeEvery while
 	// it is missing): the leveler is then off (levelerActive), whatever the
@@ -482,33 +498,53 @@ func (m *hatMeter) backoffFor(key string) *vocBackoff {
 }
 
 func newHatMeter(e *Engine) *hatMeter {
-	return &hatMeter{e: e, jobs: make(chan rf.TapEvent, hatQueue), calls: map[int]*hatCall{},
-		netJobs: make(chan rf.NetTapEvent, hatQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
+	return &hatMeter{e: e, pace: newListenPacer(&e.listen, e.log), jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
+		netJobs: make(chan rf.NetTapEvent, hatListenQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
 		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1)}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
 // It runs in the endpoint's loop and must never block.
 func (m *hatMeter) netTap(ev rf.NetTapEvent) {
-	select {
-	case m.netJobs <- ev:
-	default:
-		if !ev.End {
-			m.netLost.Add(1)
+	if len(m.netJobs) < m.queueLimit() {
+		select {
+		case m.netJobs <- ev:
+			return
+		default:
 		}
 	}
+	if !ev.End {
+		m.netLost.Add(1)
+		if m.synced.Load() && m.e.listen.Active() {
+			// Keep the frame's place for the radio side's decision.
+			var f audio.Frame
+			m.pace.push(m.listenTag(ev.Slot), ev.Call, &f, true, time.Now())
+		}
+	}
+}
+
+// queueLimit is how many events a queue takes before it drops: hatQueue for
+// the meter, more while a listener is there, so the playback has no gaps.
+func (m *hatMeter) queueLimit() int {
+	if m.e.listen.Active() {
+		return hatListenQueue
+	}
+	return hatQueue
 }
 
 // tap is the RF endpoint's hook (rf.Endpoint.SetTap). It runs in the
 // endpoint's loop and must never block.
 func (m *hatMeter) tap(ev rf.TapEvent) {
-	select {
-	case m.jobs <- ev:
-	default:
-		if !ev.End {
-			m.lost.Add(1)
-		} // a lost end is found by the idle check
+	if len(m.jobs) < m.queueLimit() {
+		select {
+		case m.jobs <- ev:
+			return
+		default:
+		}
 	}
+	if !ev.End {
+		m.lost.Add(1)
+	} // a lost end is found by the idle check
 }
 
 // run decodes until ctx ends.
@@ -599,7 +635,7 @@ func (m *hatMeter) handle(ctx context.Context, ev rf.TapEvent, now time.Time) {
 		if c != nil {
 			m.finish(c, now)
 		}
-		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.lost.Load()}
+		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.lost.Load(), slot: ev.Slot}
 		m.calls[ev.Slot] = c
 	}
 	// The frames are 49-bit AMBE+2 (no FEC), the form the driver's gain
@@ -614,6 +650,8 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 	c.frames++
 	pcm, ok := m.decode(ctx, c.slot, b, now)
 	if !ok {
+		m.listenMiss(c, now)
+		m.hearSilence(c)
 		c.fail++
 		if c.trk != nil {
 			c.trk.add(nil)
@@ -621,6 +659,8 @@ func (m *hatMeter) add(ctx context.Context, c *hatCall, b [vocoder.AMBEBytes]byt
 		return false
 	}
 	f := audio.Frame(pcm)
+	m.hear(c, f)
+	c.lst.heard++
 	c.acc.Add(&f, &f, 0, 0, false)
 	if c.trk != nil {
 		c.trk.add(&f)
@@ -648,7 +688,7 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 		// station either.
 		c = &hatCall{call: ev.Call, acc: audio.NewRxAccum(), lost0: m.netLost.Load(),
 			skip: ev.Echo || ev.SrcID != 0 && ev.SrcID == ev.RadioID && mode.BaseOf(ev.Mode) != mode.Beacon || m.own(ev.Mode, ev.Src, ev.SrcID),
-			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID)}
+			src:  ev.SrcID, tg: ev.TG, slot: ev.Slot, mode: hatModeOf(ev.Mode), from: ev.Src, key: hatStationKey(ev.Mode, ev.Src, ev.SrcID), net: true}
 		if !c.skip {
 			c.trk = newLevelTrack(m.par)
 		}
@@ -663,10 +703,69 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 	}
 	c.last = now
 	if c.skip {
+		// Excluded from the meter, but a listener hears it (a copy of the
+		// meter's path with nothing kept).
+		if m.e.listen.Active() {
+			c.frames++
+			if pcm, ok := m.decode(ctx, c.slot, ev.Frame, now); ok {
+				m.hear(c, audio.Frame(pcm))
+				c.lst.heard++
+			} else {
+				m.listenMiss(c, now)
+				m.hearSilence(c)
+			}
+		}
 		return
 	}
 	ok := m.add(ctx, c, ev.Frame, now)
 	m.publish(c, now, ok)
+}
+
+// hear gives a decoded frame of c to the listeners, through the slot's own
+// listen-only AGC (a copy: the meter keeps the frame as decoded). The slot is
+// 1 or 2 on a duplex hat, 0 on a hat with one. A network call's frame waits in
+// the pacer for the radio side's word (see listenpace.go). An RF call (the
+// radio's own transmission) is never played. Only the worker calls it.
+func (m *hatMeter) hear(c *hatCall, f audio.Frame) {
+	if !c.net || !m.e.listen.Active() {
+		return
+	}
+	a := m.lagc[c.slot]
+	if a == nil {
+		if m.lagc == nil {
+			m.lagc = map[int]*listenAGC{}
+		}
+		a = newListenAGC()
+		m.lagc[c.slot] = a
+	}
+	if c.frames == 1 {
+		a.Reset()
+	}
+	a.Process(&f)
+	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
+}
+
+// hearSilence is hear for a frame that did not decode: a frame of silence
+// keeps its place, so the frames of the call stay one to one with what the
+// radio sends.
+func (m *hatMeter) hearSilence(c *hatCall) {
+	if !c.net || !m.e.listen.Active() {
+		return
+	}
+	if c.frames == 1 {
+		if a := m.lagc[c.slot]; a != nil {
+			a.Reset()
+		}
+	}
+	var f audio.Frame
+	m.pace.push(m.listenTag(c.slot), c.call, &f, m.synced.Load(), time.Now())
+}
+
+// netSent is the RF endpoint's word on what became of tapped network frames
+// (rf.Endpoint.SetNetSent). It runs in the endpoint's loop and must never
+// block.
+func (m *hatMeter) netSent(ev rf.NetSentEvent) {
+	m.pace.decide(m.listenTag(ev.Slot), ev.Call, ev.Sent, ev.Silent, ev.N)
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff
@@ -674,13 +773,16 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 // nothing.
 func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]byte, now time.Time) ([vocoder.PCMSamples]int16, bool) {
 	var none [vocoder.PCMSamples]int16
+	m.decWhy = ""
 	voc, key := m.e.vocoderAt(slot)
 	bo := m.backoffFor(key)
 	if now.UnixNano() < bo.downUntil.Load() {
+		m.decWhy = "backoff"
 		return none, false
 	}
 	bo.noVoc.Store(voc == nil)
 	if voc == nil {
+		m.decWhy = "no vocoder"
 		return none, false
 	}
 	dctx, cancel := context.WithTimeout(ctx, hatDecodeTimeout)
@@ -689,6 +791,12 @@ func (m *hatMeter) decode(ctx context.Context, slot int, b [vocoder.AMBEBytes]by
 	if err != nil {
 		if ctx.Err() != nil {
 			return none, false
+		}
+		// A timeout is a failure like any other: it counts toward the backoff
+		// and no silent frame is passed on as if it had decoded.
+		m.decWhy = "error"
+		if errors.Is(err, vocoder.ErrTimeout) {
+			m.decWhy = "timeout"
 		}
 		if bo.fails++; bo.fails >= hatFailLimit {
 			bo.downUntil.Store(now.Add(hatBackoff).UnixNano())
@@ -728,6 +836,7 @@ func (m *hatMeter) expire(now time.Time) {
 // level, when it has HatMinSpeech of speech and did not lose too many frames.
 func (m *hatMeter) finishNet(c *hatCall, now time.Time) {
 	defer m.dropFollow(c)
+	m.listenEnd(c)
 	if c.skip {
 		return
 	}
@@ -1226,6 +1335,10 @@ func (e *Engine) initHatMeter() {
 	t.SetTap(e.hatLvl.tap)
 	if n, ok := e.o.RF.(interface{ SetNetTap(func(rf.NetTapEvent)) }); ok {
 		n.SetNetTap(e.hatLvl.netTap)
+		if ns, ok := e.o.RF.(interface{ SetNetSent(func(rf.NetSentEvent)) }); ok {
+			e.hatLvl.synced.Store(true)
+			ns.SetNetSent(e.hatLvl.netSent)
+		}
 		if r, ok := e.o.RF.(interface {
 			SetEchoRoom(func(mode.FrameMode, network.CallHeader) bool)
 		}); ok {
@@ -1252,6 +1365,8 @@ func (e *Engine) startHatMeter() {
 	m.once.Do(func() {
 		e.wg.Add(1)
 		go func() { defer e.wg.Done(); m.run(e.ctx) }()
+		e.wg.Add(1)
+		go func() { defer e.wg.Done(); m.pace.run(e.ctx) }()
 	})
 }
 

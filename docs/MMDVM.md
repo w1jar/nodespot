@@ -601,13 +601,14 @@ Split runs one mode per timeslot on a duplex DMR hat. The design and the owner's
 
 ### The second vocoder copy
 
-Each slot gets its own software vocoder copy, so each slot has its own CPU core. Nothing about it is shown to the user. Logs only.
+In Split and on a duplex hat each slot gets its own software vocoder copy, so each slot has its own CPU core. Nothing about it is shown to the user. Logs only.
 
 - **Helper ops.** `vocoder2-start` picks the first free UDP port in 2471-2479 (never 2470, which is the package's own copy), writes `nodespot-vocoder2.service`, starts it and waits up to about 5 s for an answer. `vocoder2-stop` stops the unit and removes the runtime file, and is idempotent. Both return `{ok, reason?, addr?}`.
 - **Unit.** `/etc/systemd/system/nodespot-vocoder2.service` runs the package's files with `-S <port>`, with the same localhost-only restriction as the package's drop-in. It is not enabled at boot.
-- **Runtime file.** `/run/nodespot/vocoder2` holds `127.0.0.1:<port>`. The node only reads it, every 3 s while Split is on. A copy that comes up late is used within 3 s.
+- **Runtime file.** `/run/nodespot/vocoder2` holds `127.0.0.1:<port>`. The node only reads it, every 3 s while Split is on or the hat is duplex. A copy that comes up late is used within 3 s.
+- **When it runs.** In Split, and always on a duplex DMR hat (two timeslots), so each timeslot has its own stateful decoder. The server starts it when the node's status says `split` or `radio.duplex`, and stops it when neither is true.
 - **Use.** TS1 calls use the second copy (`vocoderFor(slot)`); TS2 and everything else use the shared copy.
-- **Fallback.** If the file is missing, TS1 shares the main copy and the node logs `second vocoder copy is not running, TS1 shares the main copy` once per Split session.
+- **Fallback.** If the file is missing, TS1 shares the main copy and the node logs `second vocoder copy is not running, TS1 shares the main copy` once per Split or duplex session.
 - **Sync.** The API starts or stops the copy whenever it sees the Split state change in the node status, and at boot when the config is Split.
 
 ## Regulatory and safety

@@ -2,6 +2,7 @@ package vocoder_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -87,7 +88,7 @@ func TestDropAndDecodeSilence(t *testing.T) {
 	ctx := context.Background()
 	srv.SetDrop(func(n uint64) bool { return n == 1 })
 	pcm, err := m.Decode(ctx, [7]byte{0, 0x12, 0x34})
-	if err != nil || pcm != [160]int16{} {
+	if !errors.Is(err, vocoder.ErrTimeout) || pcm != [160]int16{} {
 		t.Fatalf("%v %v", pcm[0], err)
 	}
 	pcm, _ = m.Decode(ctx, [7]byte{0, 0x12, 0x34})
