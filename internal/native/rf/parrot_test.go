@@ -491,3 +491,53 @@ func TestParrotStatusNamesCodec(t *testing.T) {
 		t.Errorf("status %q", d)
 	}
 }
+
+// The node's own audio (the browser's push-to-talk) is recorded, encoded and
+// played back as a DMR call to the echo talkgroup on its slot; a radio call
+// takes over from it, and without a vocoder nothing plays.
+func TestParrotSendAudio(t *testing.T) {
+	p := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Delay: time.Second, AMBE: &fakeAMBE{},
+		StationID: parrotStation, Callsign: "PARROT", Tick: -1})
+	p.SetFrames(true)
+	defer p.SetFrames(false)
+	t0 := time.Now()
+	p.c.Now = func() time.Time { return t0 }
+	var f audio.Frame
+	for i := 0; i < 40; i++ {
+		f[0] = int16(i + 1)
+		p.SendAudio(1, f)
+	}
+	p.EndAudio()
+	p.wg.Wait() // the encoding
+	evs, _ := playAll(p, t0, 200)
+	if len(evs) != 42 || evs[0].Kind != mode.FrameHeader || evs[41].Kind != mode.FrameEnd {
+		t.Fatalf("%d events", len(evs))
+	}
+	if h := evs[0].Header; h.TG != EchoTG || h.Slot != 1 || h.SrcID != parrotStation || h.Src != "PARROT" {
+		t.Fatalf("header %+v", h)
+	}
+	if d := evs[1].Frame.Data; d[0] != 1 {
+		t.Fatalf("first frame %v", d)
+	}
+
+	// A radio call while the browser's audio is recorded replaces it.
+	p.SendAudio(2, f)
+	recordCall(t, p, network.CallHeader{SrcID: 3100001, TG: 91, Slot: 2}, 5)
+	p.SendAudio(2, f) // the radio's call is waiting: the audio starts afresh
+	p.EndAudio()
+	p.wg.Wait()
+	if evs, _ := playAll(p, t0.Add(time.Minute), 200); len(evs) != 3 || evs[0].Header.TG != EchoTG {
+		t.Fatalf("after the radio call: %d events", len(evs))
+	}
+
+	// No vocoder: nothing to play back.
+	q := NewParrot(ParrotConfig{Mode: modetest.New(mode.EchoTest), Tick: -1})
+	q.SetFrames(true)
+	defer q.SetFrames(false)
+	q.SendAudio(2, f)
+	q.EndAudio()
+	q.wg.Wait()
+	if evs, _ := playAll(q, time.Now().Add(time.Minute), 100); len(evs) != 0 {
+		t.Fatalf("without a vocoder: %d events", len(evs))
+	}
+}

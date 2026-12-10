@@ -30,6 +30,7 @@
   import LevelSlider from './LevelSlider.svelte';
   import SwitchRow from './SwitchRow.svelte';
   import SampleButton from './SampleButton.svelte';
+  import BrowserMic from './BrowserMic.svelte';
 
   let lv = $state<RadioLevels | null>(null), info = $state<RadioInfo | null>(null), saved = $state<Station | null>(null), adv = $state<StationAdvanced>({});
   let edit = $state<Offsets>({ rx: 0, tx: 0 }), fixedOn = $state({ rx: false, tx: false }), inp = $state<InputLevel | null>(null);
@@ -373,6 +374,9 @@
           {/if}
         </section>
       {/if}
+
+      <!-- The browser's own microphone (push-to-talk from the browser): per browser, so it is not a node setting. -->
+      <BrowserMic targetDb={inp?.levels?.rxTargetDb} {agcOn} />
     </div>
 
     <!-- The one live meter of the page; the guided test has its own, inside the test. -->

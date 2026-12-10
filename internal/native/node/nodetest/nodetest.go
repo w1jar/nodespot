@@ -65,6 +65,10 @@ type Options struct {
 	TGIFAPI *tgifapi.Client
 	// StateDir is the node's state directory (see node.Options.StateDir).
 	StateDir string
+	// StepWeb steps the browser's push-to-talk every 20 ms (Engine.StepWeb),
+	// as Engine.Run would, so a key from the browser reaches the fake mode and
+	// ends on its own.
+	StepWeb bool
 }
 
 // Start builds the engine from cfg (nil: an empty config), starts it and
@@ -136,6 +140,20 @@ func Start(cfg *node.Config, o Options) (*Rig, error) {
 		return nil, fmt.Errorf("nodetest: %w", err)
 	}
 	r.Engine, r.cancel = e, cancel
+	if o.StepWeb {
+		go func() {
+			t := time.NewTicker(20 * time.Millisecond)
+			defer t.Stop()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case now := <-t.C:
+					e.StepWeb(now)
+				}
+			}
+		}()
+	}
 	srv := node.NewServer(e, node.ServerOptions{Log: o.Log, Display: o.Display})
 	if aln, err := node.Listen(node.AudioSocketFor(r.Socket)); err == nil {
 		go func() { _ = srv.ServeAudio(ctx, aln) }()

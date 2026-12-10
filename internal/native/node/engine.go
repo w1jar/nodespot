@@ -131,6 +131,9 @@ type instance struct {
 	slot   atomic.Int32
 	cancel context.CancelFunc
 	done   chan struct{} // closed when the event pump and background work end
+	// parrotRF is the Parrot's wrapper for a DMR radio (rf.Parrot), when the
+	// mode is the Parrot on a DMR hat: the browser's push-to-talk goes to it.
+	parrotRF atomic.Pointer[rf.Parrot]
 }
 
 // Engine is the node: the radio, the modes and the one active mode.
@@ -191,8 +194,10 @@ type Engine struct {
 	info        radio.Info
 	capture     atomic.Bool // the sound chip has a receive level control (see hasCaptureControl)
 	sx          simplex
-	listen      ListenHub // the tap of what the node hears (listen.go); its own lock, safe under mu
-	hatID       hatCWID   // the hat's CW ID timer (hatcwid.go)
+	listen      ListenHub     // the tap of what the node hears (listen.go); its own lock, safe under mu
+	hatID       hatCWID       // the hat's CW ID timer (hatcwid.go)
+	web         webTx         // the browser's push-to-talk (webtx.go)
+	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
 	started     time.Time
 
 	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
@@ -344,6 +349,7 @@ func (e *Engine) Close() error {
 	for _, in := range e.modes {
 		all = append(all, in)
 	}
+	e.webEndLocked(e.now(), WebEnded, WebWhyMode)
 	e.modes = map[string]*instance{}
 	e.active, e.active1 = nil, nil
 	e.mu.Unlock()
@@ -423,6 +429,7 @@ func (e *Engine) applyModes(c *Config) {
 			in.slot.Store(0)
 			e.resetRadioLocked()
 		}
+		e.webEndForLocked(in)
 		delete(e.modes, name)
 		stale = append(stale, in)
 	}
@@ -717,6 +724,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	ref := e.hostRef(slot)
 	old := *ref
 	if old != in {
+		e.webEndForLocked(old)
 		*ref = nil
 		e.resetRadioLocked()
 	}

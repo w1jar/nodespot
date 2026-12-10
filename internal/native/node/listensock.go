@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,10 +25,23 @@ const (
 	// AudioRX is a 20 ms frame of what the node hears: 160 little-endian
 	// int16 samples at 8 kHz. Slot is 0 (single-slot radio) or 1 or 2.
 	AudioRX byte = 0x01
+	// AudioTX is 20 ms of the browser's push-to-talk audio for its
+	// transmission on slot (web server to node), in the same format; it also
+	// keeps the transmission alive (webDeadMan).
+	AudioTX byte = 0x02
+	// AudioKey asks to transmit from the tile of slot (web server to node;
+	// no payload). The node answers with an AudioState.
+	AudioKey byte = 0x03
+	// AudioUnkey ends the transmission (web server to node; no payload).
+	AudioUnkey byte = 0x04
+	// AudioState is a WebState as JSON (node to web server): the
+	// transmission's state, after a key or unkey, about once a second while
+	// transmitting, and when the node ends it.
+	AudioState byte = 0x05
 
 	// AudioHeaderLen is the size of the header of a message.
 	AudioHeaderLen = 4
-	// AudioFrameLen is the payload of an AudioRX message.
+	// AudioFrameLen is the payload of an AudioRX or AudioTX message.
 	AudioFrameLen = audio.FrameSamples * 2
 	// maxAudioPayload bounds what a reader accepts.
 	maxAudioPayload = 1024
@@ -52,6 +66,13 @@ func AppendAudioFrame(b []byte, slot uint8, f *audio.Frame) []byte {
 	return b
 }
 
+// AppendAudioMessage appends a message of type typ with payload p to b.
+func AppendAudioMessage(b []byte, typ, slot byte, p []byte) []byte {
+	b = append(b, typ, slot, 0, 0)
+	binary.LittleEndian.PutUint16(b[len(b)-2:], uint16(len(p)))
+	return append(b, p...)
+}
+
 // ReadAudioMessage reads one message. It returns the type, the slot and the
 // payload (valid until the next call with the same buf; buf may be nil).
 func ReadAudioMessage(r io.Reader, buf []byte) (typ, slot byte, payload []byte, err error) {
@@ -73,7 +94,7 @@ func ReadAudioMessage(r io.Reader, buf []byte) (typ, slot byte, payload []byte, 
 	return h[0], h[1], payload, nil
 }
 
-// DecodeAudioFrame reads the samples of an AudioRX payload.
+// DecodeAudioFrame reads the samples of an AudioRX or AudioTX payload.
 func DecodeAudioFrame(p []byte) (audio.Frame, error) {
 	var f audio.Frame
 	if len(p) != AudioFrameLen {
@@ -86,8 +107,10 @@ func DecodeAudioFrame(p []byte) (audio.Frame, error) {
 }
 
 // ServeAudio accepts audio connections on ln until ctx ends. Each connection
-// is a listener: it receives AudioRX messages until it closes. More than
-// MaxListeners at once are refused.
+// is a listener: it receives AudioRX messages until it closes. It may also
+// transmit from the browser (AudioKey, AudioTX, AudioUnkey; AudioState
+// answers): its transmission ends when it closes. More than MaxListeners at
+// once are refused.
 func (s *Server) ServeAudio(ctx context.Context, ln net.Listener) error {
 	go func() { <-ctx.Done(); ln.Close() }()
 	var wg sync.WaitGroup
@@ -124,10 +147,39 @@ func (s *Server) ServeAudio(ctx context.Context, ln net.Listener) error {
 func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 	defer c.Close()
 	defer l.Close()
-	// The peer sends nothing: a read that ends means it went away.
+	o := NewWebOwner()
+	// However the connection ends, its transmission ends with it.
+	defer s.e.WebRelease(o)
+	// The reader: the peer's push-to-talk. A read that ends means it went away.
 	gone := make(chan struct{})
-	go func() { _, _ = io.Copy(io.Discard, c); close(gone) }()
+	go func() {
+		defer close(gone)
+		defer s.e.WebRelease(o) // at once, not when the writer notices
+		var buf []byte
+		for {
+			typ, slot, p, err := ReadAudioMessage(c, buf)
+			if err != nil {
+				return
+			}
+			buf = p[:0]
+			switch typ {
+			case AudioKey:
+				s.e.WebKey(o, int(slot))
+			case AudioUnkey:
+				s.e.WebUnkey(o)
+			case AudioTX:
+				if f, err := DecodeAudioFrame(p); err == nil {
+					s.e.WebFrame(o, int(slot), f)
+				}
+			}
+		}
+	}()
 	buf := make([]byte, 0, AudioHeaderLen+AudioFrameLen)
+	write := func() bool {
+		_ = c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+		_, err := c.Write(buf)
+		return err == nil
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -136,10 +188,18 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 			return
 		case <-l.Done:
 			return
+		case st := <-o.C:
+			j, err := json.Marshal(st)
+			if err != nil {
+				continue
+			}
+			buf = AppendAudioMessage(buf[:0], AudioState, byte(st.Slot), j)
+			if !write() {
+				return
+			}
 		case lf := <-l.C:
 			buf = AppendAudioFrame(buf[:0], lf.Slot, &lf.PCM)
-			_ = c.SetWriteDeadline(time.Now().Add(2 * time.Second))
-			if _, err := c.Write(buf); err != nil {
+			if !write() {
 				return
 			}
 		}
@@ -150,20 +210,38 @@ func (s *Server) audioConn(ctx context.Context, c net.Conn, l *Listener) {
 type AudioStream struct {
 	c   net.Conn
 	buf []byte
+	wmu sync.Mutex // serializes Send
+	wb  []byte
 }
 
-// Next returns the next frame the node hears and its slot.
-func (a *AudioStream) Next() (slot byte, payload []byte, err error) {
+// Next returns the next message from the node: an AudioRX frame (what the node
+// hears) or an AudioState (JSON); other messages are skipped. The payload is
+// valid until the next call.
+func (a *AudioStream) Next() (typ, slot byte, payload []byte, err error) {
 	for {
-		var typ byte
 		typ, slot, a.buf, err = ReadAudioMessage(a.c, a.buf)
 		if err != nil {
-			return 0, nil, err
+			return 0, 0, nil, err
 		}
-		if typ == AudioRX && len(a.buf) == AudioFrameLen {
-			return slot, a.buf, nil
+		switch {
+		case typ == AudioRX && len(a.buf) == AudioFrameLen, typ == AudioState:
+			return typ, slot, a.buf, nil
 		}
 	}
+}
+
+// Send sends a message to the node: AudioKey, AudioUnkey (no payload) or
+// AudioTX (an AudioFrameLen payload). It may be called while Next waits.
+func (a *AudioStream) Send(typ, slot byte, payload []byte) error {
+	if len(payload) > maxAudioPayload {
+		return fmt.Errorf("audio message of %d bytes", len(payload))
+	}
+	a.wmu.Lock()
+	defer a.wmu.Unlock()
+	a.wb = AppendAudioMessage(a.wb[:0], typ, slot, payload)
+	_ = a.c.SetWriteDeadline(time.Now().Add(2 * time.Second))
+	_, err := a.c.Write(a.wb)
+	return err
 }
 
 // Close ends the stream.

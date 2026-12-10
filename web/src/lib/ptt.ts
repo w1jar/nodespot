@@ -1,0 +1,172 @@
+// Pure helpers for push-to-talk from the browser (docs/API.md "Push-to-talk"). The browser sends over the Listen
+// WebSocket: binary 0x02 TX [slot][160 samples of int16 LE, 8 kHz, 20 ms] (also the heartbeat), 0x03 KEY [slot] and
+// 0x04 UNKEY [slot]. The node answers with TEXT JSON state messages (parseState).
+import { FRAME, RATE } from './listen.ts';
+
+export const TYPE_TX = 2;
+export const TYPE_KEY = 3;
+export const TYPE_UNKEY = 4;
+
+export const keyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_KEY, slot]);
+export const unkeyMsg = (slot: number): Uint8Array => new Uint8Array([TYPE_UNKEY, slot]);
+
+/** Cut-off of the low-pass in front of the decimation, Hz (telephone band, with room below 4 kHz). */
+export const CUTOFF = 3400;
+
+/** Mic samples at any rate to 8 kHz: a Blackman-windowed sinc low-pass at 3.4 kHz evaluated at the output instants (a fractional decimation). The kernel is normalised at each instant, so the gain is 1 at DC whatever the phase. It is streaming: any split of the input gives the same output. */
+export class Downsampler {
+  private buf: number[] = [];
+  private base = 0; // absolute index of buf[0]
+  private next = 0; // absolute input position of the next output
+  private half: number;
+  private fc: number;
+  private step: number;
+  constructor(inRate: number) {
+    this.step = inRate / RATE;
+    this.fc = CUTOFF / inRate;
+    // Blackman transition width ~ 5.5 / taps; we want ~1.2 kHz (3.4 to 4.6 kHz).
+    this.half = Math.max(8, Math.ceil((5.5 * inRate) / 1200 / 2));
+  }
+  process(x: Float32Array): Float32Array {
+    for (let i = 0; i < x.length; i++) this.buf.push(x[i]);
+    const out: number[] = [];
+    const L = this.half, end = this.base + this.buf.length;
+    while (this.next + L < end) {
+      const c = this.next, i0 = Math.ceil(c - L), i1 = Math.floor(c + L);
+      let s = 0, w = 0;
+      for (let n = i0; n <= i1; n++) {
+        const d = n - c, a = d / L;
+        const h = (d === 0 ? 2 * this.fc : Math.sin(2 * Math.PI * this.fc * d) / (Math.PI * d)) * (0.42 + 0.5 * Math.cos(Math.PI * a) + 0.08 * Math.cos(2 * Math.PI * a));
+        const k = n - this.base;
+        s += h * (k >= 0 ? this.buf[k] : this.buf[0] ?? 0);
+        w += h;
+      }
+      out.push(s / w);
+      this.next += this.step;
+    }
+    const drop = Math.max(0, Math.floor(this.next - L) - this.base);
+    if (drop > 0) { this.buf.splice(0, drop); this.base += drop; }
+    return Float32Array.from(out);
+  }
+}
+
+/** Collects 8 kHz samples (-1..1) into TX messages of 160 samples: [0x02, slot, int16 LE x 160]. */
+export class Framer {
+  private pend: number[] = [];
+  slot: number;
+  constructor(slot: number) { this.slot = slot; }
+  push(pcm: Float32Array): Uint8Array[] {
+    for (let i = 0; i < pcm.length; i++) this.pend.push(pcm[i]);
+    const out: Uint8Array[] = [];
+    while (this.pend.length >= FRAME) {
+      const m = new Uint8Array(2 + FRAME * 2), v = new DataView(m.buffer);
+      m[0] = TYPE_TX; m[1] = this.slot;
+      for (let i = 0; i < FRAME; i++) v.setInt16(2 + 2 * i, Math.round(Math.max(-1, Math.min(1, this.pend[i])) * 32767), true);
+      this.pend.splice(0, FRAME);
+      out.push(m);
+    }
+    return out;
+  }
+  reset(): void { this.pend = []; }
+}
+
+export type Why = 'disabled' | 'rf' | 'net' | 'vocoder' | 'mode' | 'tone' | 'other';
+export interface PttMsg { ptt: 'idle' | 'tx' | 'busy' | 'denied' | 'timeout' | 'ended'; slot: number; talker?: string; why?: Why; left?: number }
+
+const STATES = ['idle', 'tx', 'busy', 'denied', 'timeout', 'ended'];
+/** A text message of the Listen socket as a state, or null when it is not one (old servers send none). */
+export function parseState(text: unknown): PttMsg | null {
+  if (typeof text !== 'string') return null;
+  let o: unknown;
+  try { o = JSON.parse(text); } catch { return null; }
+  if (!o || typeof o !== 'object') return null;
+  const m = o as Record<string, unknown>;
+  if (typeof m.ptt !== 'string' || !STATES.includes(m.ptt)) return null;
+  return {
+    ptt: m.ptt as PttMsg['ptt'], slot: typeof m.slot === 'number' ? m.slot : 0,
+    ...(typeof m.talker === 'string' ? { talker: m.talker } : {}),
+    ...(typeof m.why === 'string' ? { why: m.why as Why } : {}),
+    ...(typeof m.left === 'number' ? { left: m.left } : {}),
+  };
+}
+
+/** Whether a state message is for the tile on `slot` (a tile of slot 0 takes any). */
+export const forTile = (m: PttMsg, slot: number): boolean => slot === 0 || m.slot === slot || m.slot === 0;
+
+/** Seconds as m:ss ("2:52"). */
+export function countdown(left: number): string {
+  const s = Math.max(0, Math.round(left));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const WHY_TEXT: Record<Why, string> = {
+  disabled: 'Push-to-talk from the browser is off (Settings, Station)', rf: 'The radio is receiving', net: 'Someone is talking on the network', vocoder: "Digital voice can't be sent without the vocoder",
+  mode: "This mode can't send from the browser", tone: 'A test tone or tuning is running', other: 'The node cannot transmit now',
+};
+
+export interface AvailIn {
+  /** The switch in Settings > Station is on. */
+  enabled: boolean;
+  /** window.isSecureContext. */
+  secure: boolean;
+  /** navigator.mediaDevices.getUserMedia exists. */
+  hasMedia: boolean;
+  micDenied: boolean;
+  /** Listen is on for this tile: PTT works only then. */
+  listening: boolean;
+  /** Who talks on this tile now (null when nobody; '' when somebody without a name). A talker we keyed ourselves is not passed. */
+  busy: string | null;
+  /** The last state message for this tile while we hold the key. */
+  server: PttMsg | null;
+  /** We are keyed (the key was sent and not released). */
+  keyed: boolean;
+}
+export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?: string; talker?: string; why?: 'off' | 'https' | 'listen' | 'mic' | 'media' | Why | 'timeout' }
+
+/** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, mic blocked, then the node's own word, then who talks. */
+export function availability(a: AvailIn): Avail {
+  if (!a.enabled) return { state: 'unavailable', reason: 'Push-to-talk from the browser is off. Turn it on in Settings, Station.', why: 'off' };
+  if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
+  if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
+  if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
+  if (a.micDenied) return { state: 'unavailable', reason: 'Microphone blocked: allow it in the browser settings', why: 'mic' };
+  const s = a.server;
+  if (s?.ptt === 'timeout') return { state: 'unavailable', reason: 'Time limit reached: release, then press again', why: 'timeout' };
+  if (s?.ptt === 'denied') return { state: 'unavailable', reason: WHY_TEXT[s.why ?? 'other'], why: s.why ?? 'other' };
+  if (s?.ptt === 'busy') return { state: 'busy', talker: s.talker ?? '', reason: busyText(s.talker ?? '') };
+  if (a.keyed || s?.ptt === 'tx') return { state: 'tx' };
+  if (a.busy !== null) return { state: 'busy', talker: a.busy, reason: busyText(a.busy) };
+  return { state: 'idle' };
+}
+const busyText = (who: string) => (who ? `Busy: ${who} is talking` : 'Busy: someone is talking');
+
+/** The mic level meter, 0..1: RMS in dBFS, -50 dB and below 0, -10 dB and above 1. */
+export function micLevel(pcm: Float32Array): number {
+  let s = 0;
+  for (let i = 0; i < pcm.length; i++) s += pcm[i] * pcm[i];
+  const db = 20 * Math.log10(Math.sqrt(s / Math.max(1, pcm.length)) + 1e-9);
+  return Math.min(1, Math.max(0, (db + 50) / 40));
+}
+
+export interface KeyTarget { tagName?: string; isContentEditable?: boolean }
+/** Whether a shortcut key (Space, 1, 2) belongs to something else: typing in a field, a dialog open, or a modifier held. A focused button does not count (Space is taken from it). */
+export function keyIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean, e: { repeat?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): boolean {
+  if (dialogOpen || e.ctrlKey || e.metaKey || e.altKey) return true;
+  const tag = (t?.tagName ?? '').toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!t?.isContentEditable;
+}
+export const spaceIgnored = keyIgnored;
+
+/** The tile a number key toggles Listen on: "1" the TS1 tile, "2" the TS2 tile; with a single tile either key picks it. `tiles` are the slot numbers shown; -1 when the key picks none. Numpad digits count. */
+export function listenKeyTarget(e: { key?: string; code?: string }, tiles: number[]): number {
+  const k = e.code === 'Numpad1' || e.code === 'Numpad2' ? e.code.slice(-1) : e.key;
+  if (k !== '1' && k !== '2') return -1;
+  if (tiles.length === 1) return tiles[0];
+  const n = Number(k);
+  return tiles.includes(n) ? n : -1;
+}
+
+/** The tile Space keys: only the one whose Listen plays; none (-1) when no Listen plays. `slots` are the tiles that can send (their slot numbers). */
+export function spaceTarget(slots: number[], listenSlot: number): number {
+  return listenSlot >= 0 && slots.includes(listenSlot) ? listenSlot : -1;
+}

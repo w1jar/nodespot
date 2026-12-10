@@ -29,6 +29,17 @@ let mock: ReturnType<typeof setInterval> | undefined;
 let statsTimer: ReturnType<typeof setInterval> | undefined;
 let stats = new ListenStats();
 
+/** Push-to-talk rides this socket: it gets the node's text messages and says when the socket is gone. */
+export const hooks: { text?: (t: string) => void; closed?: () => void } = {};
+
+/** Sends a binary message on the Listen socket; false when it is not open (the message is dropped). */
+export function sendBinary(data: Uint8Array): boolean {
+  if (isMock) return listen.status === 'on';
+  if (!ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(data as Uint8Array<ArrayBuffer>);
+  return true;
+}
+
 const isMock = import.meta.env.VITE_MOCK === '1';
 
 export function listening(slot: number): boolean { return listen.slot === slot; }
@@ -98,8 +109,11 @@ async function connect(my: number): Promise<void> {
   sock.binaryType = 'arraybuffer';
   ws = sock;
   sock.onopen = () => { if (my === gen) { tries = 0; listen.status = 'on'; } };
-  sock.onmessage = (ev) => { if (my === gen && ev.data instanceof ArrayBuffer) play(ev.data); };
-  sock.onclose = () => { if (my === gen) retry(my, null); };
+  sock.onmessage = (ev) => {
+    if (my !== gen) return;
+    if (ev.data instanceof ArrayBuffer) play(ev.data); else if (typeof ev.data === 'string') hooks.text?.(ev.data);
+  };
+  sock.onclose = () => { if (my === gen) { hooks.closed?.(); retry(my, null); } };
 }
 
 function retry(my: number, err: unknown): void {
@@ -143,6 +157,7 @@ function startMock(): void {
 /** Stops the audio and closes everything. */
 export function stopListen(): void {
   gen++;
+  hooks.closed?.();
   clearTimeout(timer);
   cancelAnimationFrame(raf);
   clearInterval(mock);

@@ -188,6 +188,7 @@ func (e *Engine) Run(ctx context.Context, clock audio.Clock) {
 	e.running.Store(true) // the PTT carries the network: "Now calling" follows it
 	defer e.running.Store(false)
 	defer e.dropPTT()
+	defer e.webStop() // a browser transmission ends with the engine
 	for {
 		select {
 		case <-ctx.Done():
@@ -308,6 +309,8 @@ func (e *Engine) Step(now time.Time) {
 	if haveNet && !wantNet {
 		s.netDropped++ // locked out by the transmit timeout
 	}
+	// The browser's push-to-talk: to the network only, never on the air.
+	webOn := e.stepWeb(now, rfActive, p)
 
 	// Mix what goes on the air.
 	var out audio.Frame
@@ -369,7 +372,7 @@ func (e *Engine) Step(now time.Time) {
 	// The spoken mode name waits for a quiet channel and never cuts into a call.
 	annOn := false
 	if s.ann != nil {
-		busy := rfActive || netTalking || toneOn || tpOn || s.id != nil
+		busy := rfActive || netTalking || toneOn || tpOn || s.id != nil || webOn
 		switch {
 		case !s.annGo && busy && now.After(s.annLimit):
 			e.log.Info("announce: skipped: the channel is busy", "mode", s.annMode)

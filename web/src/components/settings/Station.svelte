@@ -1,11 +1,18 @@
 <script lang="ts">
   import { api } from '../../lib/api';
-  import { refreshNode } from '../../lib/store.svelte';
+  import { refreshNode, refreshPtt, app } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { stationBody, validateStation } from '../../lib/station';
   import type { Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import DigitalIdFields from '../DigitalIdFields.svelte';
+  import SwitchRow from './SwitchRow.svelte';
+
+  let pttBusy = $state(false);
+  async function setPtt(on: boolean, box: HTMLInputElement) {
+    pttBusy = true;
+    try { await api.setPttSetting(on); } catch (e) { toastError(e); box.checked = !on; } finally { pttBusy = false; await refreshPtt(); }
+  }
 
   let st = $state<Station | null>(null), err = $state(''), busy = $state(false);
   async function load() { try { const s = await api.station(); st = { ...s, radio: { ...s.radio }, id: { ...s.id } }; } catch (e) { toastError(e); } }
@@ -16,7 +23,7 @@
     err = validateStation(st, false);
     if (err) return;
     busy = true;
-    try { await api.saveStation(stationBody(st, false)); await refreshNode(); toast('Station saved'); } catch (e) { toastError(e); } finally { busy = false; }
+    try { await api.saveStation(stationBody(st, false)); await refreshNode(); void refreshPtt(); toast('Station saved'); } catch (e) { toastError(e); } finally { busy = false; }
   }
 </script>
 
@@ -30,4 +37,11 @@
       <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
   {:else}<p class="text-sm text-muted">Loading…</p>{/if}
+</section>
+
+<section class="card mt-4 space-y-3 p-4" aria-label="Push-to-talk from the browser" data-testid="ptt-card">
+  <h2 class="text-base font-semibold">Push-to-talk from the browser</h2>
+  <SwitchRow label="Push-to-talk from the browser" checked={app.pttOn} disabled={pttBusy} testid="ptt-switch" onchange={setPtt}>
+    <p class="text-xs text-muted">Talk to the network from the Dashboard: turn Listen on for a tile, then hold the mic button or Space. It never keys the local radio. It needs the secure page, since a browser allows the microphone only there: <a class="text-accent underline" href="#/settings/system/https">Secure page (HTTPS)</a>. To check how your voice sounds, see <a class="text-accent underline" href="#/settings/station/audio" data-testid="ptt-tune-link">Browser mic</a> on the Audio tab.</p>
+  </SwitchRow>
 </section>

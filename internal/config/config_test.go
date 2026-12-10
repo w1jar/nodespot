@@ -119,3 +119,18 @@ func TestListenPort(t *testing.T) {
 		}
 	}
 }
+
+func TestHTTPSAddr(t *testing.T) {
+	c := Defaults()
+	if got := c.HTTPSAddr(); got != ":8443" {
+		t.Errorf("default: %q", got)
+	}
+	c.Listen = "127.0.0.1:80"
+	if got := c.HTTPSAddr(); got != "127.0.0.1:443" {
+		t.Errorf("port 80: %q", got)
+	}
+	c.HTTPSListen = ":9443"
+	if got := c.HTTPSAddr(); got != ":9443" {
+		t.Errorf("override: %q", got)
+	}
+}

@@ -57,8 +57,8 @@ function targetPart(c: Pick<NowCall, 'kind' | 'target' | 'slot'>, slots = false)
   return t;
 }
 
-/** The "via RF" tag of a call that came in over the hat's radio, "local radio" for a station on an analog radio; '' for a network call. */
-export const viaTag = (via: string | undefined): string => (via === 'rf' ? 'via RF' : via === 'local' ? 'local radio' : '');
+/** The "via RF" tag of a call that came in over the hat's radio, "local radio" for a station on an analog radio, "Web" for push-to-talk in a browser; '' for a network call. */
+export const viaTag = (via: string | undefined): string => (via === 'rf' ? 'via RF' : via === 'local' ? 'local radio' : via === 'web' ? 'Web' : '');
 
 /** The note for an RF call heard while no mode is selected and still going; '' for any other call. */
 export function noModeNote(c: Pick<NowCall, 'noMode' | 'active'> | null | undefined): string {
@@ -269,7 +269,7 @@ export function callerRows(c: Caller, now: number, o: { ended?: boolean; fmt?: (
   add('Mode', c.kind ? modeTitle(c.kind) : '');
   add(TARGET_LABEL[c.kind] ?? 'Target', [targetPart(c as Pick<NowCall, 'kind' | 'target' | 'slot'>), trim(c.targetName)].filter(Boolean).join(' '));
   add('Timeslot', callerSlot(c));
-  add('Via', c.kind ? (c.via === 'rf' ? 'RF' : c.via === 'local' ? 'Local radio' : 'Network') : '');
+  add('Via', c.kind ? (c.via === 'rf' ? 'RF' : c.via === 'local' ? 'Local radio' : c.via === 'web' ? 'Web' : 'Network') : '');
   const start = (o.fmt ?? whenText)(c.start);
   if (c.active) add('When', start || 'Talking now', start ? 'talking now' : undefined);
   else add('When', start, o.ended ? 'ended' : undefined);

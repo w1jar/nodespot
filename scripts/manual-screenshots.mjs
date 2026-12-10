@@ -2,6 +2,9 @@
 // Screenshots for docs/MANUAL.md, taken from the web UI's mock dev server (web/mock/plugin.ts).
 //
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
+//   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
+//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-off, ptt-https, ptt-idle, ptt-tx, ptt-switch)
+//   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -86,9 +89,87 @@ async function login(page) {
 async function go(page, base, hash, wait = 1800) { await page.goto(base + '#' + hash); await sleep(wait); }
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
 
+const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
 const browser = await chromium.launch();
 const servers = [];
 try {
+  // ---- Secure page (Settings, System): the HTTPS card with the certificate's fingerprint (placeholder data from the mock).
+  {
+    const sp = await mock(); servers.push(sp);
+    const p = await newPage(browser, sp.url);
+    await sleep(1200); await login(p);
+    await go(p, sp.url, '/settings/system/https');
+    await save(section(p, 'HTTPS'), 'https');
+    await p.context().close();
+    if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
+  // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".
+  // A second Chromium with a fake microphone (no permission prompt) so the hold really keys. Tile shots include the popover below the tile.
+  {
+    const mic = await chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
+    const pttPage = async (env, path = '/') => {
+      const sv = await mock(env); servers.push(sv);
+      const ctx = await mic.newContext({ viewport: { width: 1280, height: 940 }, deviceScaleFactor: 2, colorScheme: 'dark', timezoneId: 'America/New_York', locale: 'en-US', permissions: ['microphone'] });
+      await ctx.addInitScript(() => { try { localStorage.setItem('nodespot-theme', 'dark'); } catch { /* ignore */ } });
+      const p = await ctx.newPage();
+      await p.goto(sv.url);
+      await sleep(1200); await login(p);
+      await go(p, sv.url, path, 2500);
+      return p;
+    };
+    // The mock's caller talks 8 s of every 30 s; shoot while the tile is quiet (nobody talks, so the key is free).
+    const quiet = async (p) => { await p.waitForSelector('[data-testid=slot-talker]:not([data-live=true]) [data-testid=slot-last]', { timeout: 60000 }); await sleep(300); };
+    const withNote = async (p, name) => {
+      await p.click('[data-testid=slot-ptt]', { force: true });
+      await p.waitForSelector('[data-testid=slot-ptt-note]', { timeout: 5000 });
+      await sleep(300);
+      const box = await p.locator('[data-testid=slot-card]').first().boundingBox();
+      const pop = await p.locator('[data-testid=slot-ptt-note]').first().boundingBox();
+      const file = join(out, name + '.png');
+      await p.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: Math.max(box.y + box.height, pop.y + pop.height) + 12 - box.y } });
+      optimize(file);
+      made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
+    };
+    let p;
+    if (process.argv[2] !== 'browser-mic') {
+      p = await pttPage({});
+      await quiet(p); await withNote(p, 'ptt-off');
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1', MOCK_INSECURE: '1' });
+      await quiet(p); await withNote(p, 'ptt-https');
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1' });
+      await quiet(p);
+      await p.click('[data-testid=slot-hear]'); // Listen on: the mic button is ready
+      await sleep(800);
+      const t = p.locator('[data-testid=slot-card]').first();
+      await save(t, 'ptt-idle');
+      const b = await p.locator('[data-testid=slot-ptt]').first().boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down(); // hold
+      await p.waitForSelector('[data-testid=web-tx]', { timeout: 15000 });
+      await sleep(2500); // the level meter and the countdown show
+      await save(t, 'ptt-tx');
+      await p.mouse.up();
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/station');
+      await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');
+      await p.context().close();
+    }
+    // The Browser mic card (Settings, Station, Audio) with a mic check result. The mock's check hears a quiet voice, so it says "Too quiet".
+    if (!process.argv[2] || process.argv[2] === 'ptt' || process.argv[2] === 'browser-mic') {
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/audio');
+      await p.click('[data-testid=mic-start]');
+      await p.waitForSelector('[data-testid=mic-result]', { timeout: 15000 });
+      await sleep(400);
+      await save(section(p, 'Browser mic'), 'browser-mic');
+      await p.context().close();
+    }
+    await mic.close();
+    if (process.argv[2] === 'ptt' || process.argv[2] === 'browser-mic') throw ONLY_DONE;
+  }
+
   // ---- Main mock: a node running ASL, untuned audio, a few favorites and a schedule.
   const main = await mock(); servers.push(main);
   let page = await newPage(browser, main.url);
@@ -332,6 +413,10 @@ try {
   await page.waitForSelector('[data-testid=gt-results]', { timeout: 20000 });
   await sleep(600);
   await save(gt, 'audio-hat-test-results');
+  // Advanced, Filters: the hat's Listen emphasis switch (shown for a hat only).
+  await page.locator('[data-testid=audio-advanced] > summary').click();
+  await sleep(500);
+  await save(page.locator('[data-testid=au-hat-filters]'), 'listen-emphasis');
   await page.context().close();
 
   // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 1000); the shots are the tile,
@@ -403,6 +488,8 @@ try {
     made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
     await page.context().close();
   }
+} catch (e) {
+  if (e !== ONLY_DONE) throw e;
 } finally {
   await browser.close();
   for (const s of servers) s.stop();

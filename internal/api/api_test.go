@@ -98,6 +98,7 @@ type opts struct {
 	backupFn  func(st *store.Store) *backupsvc.Service
 	restart   func()
 	favstats  *favstats.Service
+	https     api.HTTPSControl
 	// schedules builds a schedule engine on a fake clock (env.clk), in New
 	// York time; the clock starts on Tuesday 2026-11-17 18:59:50.
 	schedules bool
@@ -147,7 +148,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif, StepWeb: true})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -249,7 +250,7 @@ func newEnv(t *testing.T, o opts) *env {
 		Auth: as, Store: st, Node: nd, Nodelist: nl, System: system.New("test", api.SystemNode(nd)), Updates: o.updates, Version: "test",
 		AllowedOrigins: origins, Logger: quiet,
 		Log: o.log, PlatformPaths: &diag.PlatformPaths{DeviceModel: "/nonexistent"},
-		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, FavStats: o.favstats,
+		Power: o.power, SysHost: o.sysHost, HostLists: o.hostlists, FavStats: o.favstats, HTTPS: o.https,
 	}
 	if o.radioid != nil {
 		deps.RadioID = o.radioid

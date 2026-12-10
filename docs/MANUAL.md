@@ -15,6 +15,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 2. [Preparing the SD card](#preparing-the-sd-card)
 3. [Installing nodespot](#installing-nodespot)
 4. [First-run setup](#first-run-setup)
+   - [Push-to-talk from the browser](#push-to-talk-from-the-browser)
 5. [Radio setup](#radio-setup)
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
    - [MMDVM hat](#mmdvm-hat)
@@ -24,8 +25,9 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 9. [QSO log](#qso-log)
 10. [Backup and restore](#backup-and-restore)
 11. [Updates](#updates)
-12. [Troubleshooting FAQ](#troubleshooting-faq)
-13. [Getting help](#getting-help)
+12. [Secure page (HTTPS)](#secure-page-https)
+13. [Troubleshooting FAQ](#troubleshooting-faq)
+14. [Getting help](#getting-help)
 
 ## What you need
 
@@ -173,7 +175,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - The **status line**: your callsign and small markers for the radio, **PTT** (red while the radio transmits), **COS** (green while it receives) and the **ID** countdown. A dot at its end means something needs a look: a schedule runs, schedules are paused, or the node is not running. With schedules, the line also has a small **Pause** switch and the next one ("Next Tue 07:00 · EchoLink N1CALL-L", or "Paused"; on a phone it wraps to a line of its own). With no schedules it says "No schedules" beside a blue **Add one** link. Press the rest of the line for the **station sheet**: each marker in words, the RX and TX levels, the schedule controls (pause or resume, Manage), the system status and the **Restart nodespot** and **Restart node** buttons.
 - Short notices when something needs a look: a mode error (with **Fix**), the audio tune hint, the hat hint, the vocoder install. Press **X** to hide one. It stays hidden, also after a reload in this browser, until it changes (a different error text, a mic level that goes from low to high).
 - On a computer, a row of **mode chips**: every mode with its status dot. One click switches the radio to that mode and reconnects its last target (on a duplex hat each timeslot's own); a mode with no last target just starts. A mode you disconnected on purpose starts without reconnecting. The running mode does nothing; a mode that is not set up opens its settings on the **Connections** page. In Split the chip asks which timeslot first, and running modes are marked "· TS1" or "· TS2".
-- The **radio tile**, the front panel of the radio. A node runs one mode at a time, and the tile links it to one target. Its top line names the mode (**ASL ▾**, or **TS2 · BrandMeister ▾** on a hat) and the state, or the call timer during a call. Beside the mode name, the small power button **Stop ASL** stops the mode (no confirmation); the tile then says "The radio is idle". Below it, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red with **TX** when your radio transmits a caller from the network, blue with **RX** when your own station is keyed up; the caller's callsign, name and place show in the tile, and only one call can be live at a time. Between calls it shows the last station heard on that mode. At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). A blue edge means linked, amber connecting, red an error. At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Tune** at its end. On a phone the tile shows no favorites: **Tune** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
+- The **radio tile**, the front panel of the radio. A node runs one mode at a time, and the tile links it to one target. Its top line names the mode (**ASL ▾**, or **TS2 · BrandMeister ▾** on a hat) and the state, or the call timer during a call. Beside the mode name, the small power button **Stop ASL** stops the mode (no confirmation); the tile then says "The radio is idle". Below it, in large type, is the linked target and its name, with a red **✕** to disconnect (it becomes **Reconnect** afterwards). During a call the tile glows: red with **TX** when your radio transmits a caller from the network, blue with **RX** when your own station is keyed up; the caller's callsign, name and place show in the tile, and only one call can be live at a time. Between calls it shows the last station heard on that mode. At the left of that call row is the **speaker button** that plays the tile's audio in your browser; see [Listen in the browser](#listen-in-the-browser). Next to it is the **microphone button** for [push-to-talk from the browser](#push-to-talk-from-the-browser) (grey until it is set up). A blue edge means linked, amber connecting, red an error. At the bottom, on a computer, is a row of large buttons for the mode's favorites (the linked one has a green dot and a blue border; more favorites wrap onto further rows), with **Tune** at its end. On a phone the tile shows no favorites: **Tune** is a full-width button at the bottom (your favorites are in the tuner, and pinned ones in the Pinned row).
 - On a DMR hat there is one tile per timeslot, **TS1** and **TS2**, in Split and in Duplex while a DMR mode runs on both slots. A tile shows that slot's own target and call timer. In Split each slot can run its own mode; on a duplex hat one mode runs, with one target per timeslot, and **Stop** stops it for both tiles. Other modes on a duplex hat (YSF, NXDN, P25 and so on) get one tile.
 - **Pinned**: your pinned favorites of every mode, under the tiles. The linked one has a green dot and a blue border. On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place, the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls.
@@ -201,6 +203,10 @@ The pages are **Dashboard**, **Connections**, **Schedules** and **Settings**. **
 
 ![Settings, Station](images/manual/settings-station.png)
 
+Below the station form, the **Station** tab has a card with the switch **Push-to-talk from the browser**. It is off until you turn it on, and it needs the secure page. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+
+![The push-to-talk switch in Settings, Station](images/manual/ptt-switch.png)
+
 A node has one account, and it has full access. To change its password, use **Settings, Account**. Everyone who knows the password can do everything, so keep it private.
 
 ### Listen in the browser
@@ -215,6 +221,8 @@ Press the speaker to start listening. The button turns blue, the arcs beside the
 
 On an MMDVM hat the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Station, Audio, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is shown for a hat only.
 
+![The Filters group in Settings, Station, Audio, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
+
 What you hear:
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
@@ -224,6 +232,7 @@ What you hear:
 A few things to know:
 
 - **One tile at a time.** If you press the speaker on another tile, listening moves there. On a duplex hat each timeslot has its own tile and its own decoder, so you can listen to **TS1** or **TS2**. Each timeslot is decoded by its own copy of the software vocoder, so you can listen to one slot while the other has a call, and a call on one slot never garbles the other.
+- **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
 - **It never starts by itself.** Opening the page, reloading it or signing in again leaves every speaker off. Each browser you use has its own button, and nodespot accepts up to four listeners at the same time.
 - **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards.
 - **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
@@ -241,6 +250,61 @@ BrandMeister, TGIF, YSF and NXDN calls on a DMR hat can only be played when the 
 ![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
 
 If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
+
+### Push-to-talk from the browser
+
+You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
+
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is nodespot's own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On a DMR hat this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
+
+#### Turn it on
+
+Push-to-talk is off until you turn it on, and the microphone button is always shown, grey, until these are done. The button checks them in this order, and its note (press it, or hover over it on a computer) tells you the first one that is missing:
+
+1. **The switch.** In **Settings, Station**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once.
+2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened nodespot with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
+3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. See [Listen in the browser](#listen-in-the-browser).
+4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
+
+![The button greyed because the switch is off, with its note](images/manual/ptt-off.png)
+
+![The button greyed on a plain HTTP page, with the link to the secure page](images/manual/ptt-https.png)
+
+#### Talk
+
+With the switch on, a secure page and Listen on, the button is a white microphone (on a computer it also shows **Space** under it).
+
+![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
+
+- **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
+- **On a phone or tablet:** tap the button to start and tap it again to stop.
+
+While you talk the button turns red and pulses, with a small level meter that shows your voice. The tile shows your callsign with **Web** and the time you have left ("2:58 left"), and **TX**.
+
+![Talking: the red button with the level meter, your callsign, Web and the time left](images/manual/ptt-tx.png)
+
+#### What the button says
+
+- **White microphone:** ready.
+- **Grey, crossed out:** not available. The note says why (the switch is off, the page is not secure, Listen is off, the microphone is blocked).
+- **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running, or the Parrot is recording a radio call or playing back. Wait until they finish and try again. The tile shows who it is.
+- **Red:** you are sending.
+- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)).
+- **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
+
+#### Safety rules
+
+- Only one browser can talk at a time, and only one call at a time on a tile. If a caller or your own radio is already on that tile, you are refused (busy). You never cut into a call.
+- If a station on your radio starts to talk while you do, your transmission ends at once: the radio comes first.
+- It stops when you let go. It also stops at once when you leave the tab or minimise the window, when the connection to the node is lost, when you switch the mode, when no sound has arrived for 1 second, and when the node's transmit timeout runs out.
+- It never starts the station ID, and nothing is recorded.
+- On a duplex hat each timeslot tile talks on its own slot (and, on a DMR network on both slots, to that slot's talkgroup).
+
+Your transmission shows as your station callsign in **Last heard**, with **Web** as the way it came in, like **Local radio** for your own radio.
+
+#### Sounding right
+
+Use a **headset**. With the computer's speakers on, your microphone hears the network's voices and sends them back, which is an echo for everyone. The browser cancels some of it, but a headset is the real fix. To check and set your microphone, see [Browser mic](#browser-mic) under Tuning the audio and levels.
 
 ## Radio setup
 
@@ -302,7 +366,7 @@ The **Channel** card sets the radio module:
 
 #### Tuning the audio and levels
 
-Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
+Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the card **Browser mic** (how you sound when you talk from the browser), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
 
 The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
@@ -357,9 +421,9 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 
 ![Audio tuning, transmit](images/manual/audio-tuning-transmit.png)
 
-**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
+**With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, Beacon, DMR+, YSF or NXDN. The Audio page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
 
-**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). The leveler needs the software vocoder; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
+**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). The leveler needs the software vocoder; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
 
 ![Audio, network on your radio, with the hat leveler](images/manual/audio-hat-leveler.png)
 
@@ -373,6 +437,27 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 **Calls one after another.** A call that arrives on a time slot while another is playing waits until the first has finished. The new call goes on the air after a short gap (**Gap between calls**, 300 ms by default, in the hat's advanced timing), so radios that keep the previous caller on screen show the new one. **Now calling** follows the air, not the network: a call shows from its first burst on the air until the hat has played it out, plus the **Radio delay** (500 ms by default), the time your radio takes to play what it receives. If **Now calling** clears before you stop hearing the call, raise the radio delay.
 
 To fix a radio that is always too quiet or too loud on the networks without touching its mic gain, run the guided test: its Talk and Results steps work out the **Outgoing level** for you. The **Outgoing level** slider under **Your radio on the network** is still there for manual changes.
+
+##### Browser mic
+
+The **Browser mic** card, under **Your radio on the network** on **Settings, Station, Audio**, is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here; the mic check only judges your level against it. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note and a link to the switch.
+
+![The Browser mic card with a mic check result](images/manual/browser-mic.png)
+
+- **Use a headset.** Speakers cause echo, because the microphone hears the network's voices.
+- **Choose the microphone.** nodespot uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
+- **Browser auto-gain** (on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set the level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the microphone button.
+- **Mic gain** moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
+- **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against the node's leveling target (the radio-input target of the mode's audio path, -22 dBFS by default). With the radio AGC on (the node levels your voice itself), anything from 12 dB under the target upwards is **Good**, and it never says too loud; only a voice that is too quiet is flagged. With the radio AGC off, your level is sent as it is, so **Good** means within 3 dB of the target. If the peaks reach full scale, the result is **Peaks are clipping: lower by 6 dB**, whatever the level. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
+
+**On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and nodespot in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
+
+**If it does not work.**
+
+- **No permission prompt:** the page is not secure (the button says **PTT needs HTTPS**) or you already blocked the microphone for this address. Use the secure address, see [Secure page (HTTPS)](#secure-page-https).
+- **Microphone blocked:** allow the microphone for the node's address in the browser's site settings, then reload the page. Some browsers keep the block until you reload.
+- **The mic check hears nothing:** the wrong microphone may be chosen, or it is muted in the system's sound settings. Check the meter moves when you talk.
+- **Choppy or robotic on the network:** the connection between the browser and the node is weak (Wi-Fi at the edge of its range, a busy mobile connection). Move closer to the router or use a cable.
 
 #### Checking with Parrot
 
@@ -914,6 +999,18 @@ nodespot tells you when an update is ready: a count shows next to **Settings** a
 ![Settings, Updates](images/manual/updates.png)
 
 You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
+
+## Secure page (HTTPS)
+
+Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you moved nodespot to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
+
+1. Go to **Settings, System, Secure page** and press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
+2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).
+3. Sign in. HTTP and HTTPS are separate sites for the browser, so you sign in once on each. Do the click-through once per browser.
+
+![Settings, System, Secure page](images/manual/https.png)
+
+If the warning comes back, the node's name or address changed and it made a new certificate: check the fingerprint again. The **Serve nodespot over HTTPS as well as HTTP** switch (on by default) turns the secure address off. If another program uses the port, the page says so and HTTP is not affected. With firewalld, the packaged `nodespot` service opens 8443; for another port, open it yourself. The HTTPS address can be changed with `https_listen` under `[server]` in `/etc/nodespot/nodespot.conf` (default `:8443`, or `:443` when the web port is 80).
 
 ## Troubleshooting FAQ
 

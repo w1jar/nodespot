@@ -30,6 +30,10 @@
   import { onDestroy, untrack } from 'svelte';
   import { listen, stopListen, toggleListen } from '../lib/listen.svelte';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
+  import { loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
+  import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
+  import Mic from '@lucide/svelte/icons/mic';
+  import MicOff from '@lucide/svelte/icons/mic-off';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
   import VolumeX from '@lucide/svelte/icons/volume-x';
   import X from '@lucide/svelte/icons/x';
@@ -48,7 +52,58 @@
   const noVoc = $derived(!!node?.radio.vocoderMissing);
   let warnOpen = $state(false);
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
-  onDestroy(stopListen);
+  onDestroy(() => { pttUp(); stopListen(); });
+  // Push-to-talk (docs/MANUAL.md): hold the button or Space; on a touch screen tap to start and tap to stop. The node decides; this only keeps the page honest.
+  const secure = secureNow();
+  if (!secure) void loadHttps();
+  const httpsHref = $derived(ptt.https?.enabled && ptt.https.running && ptt.https.url ? ptt.https.url : '#/settings/system/https');
+  let pttNote = $state(-1); // the tile whose "why not" popover is open
+  /** Who talks on the tile now, as PTT sees it: null when nobody (the key is free). */
+  function busyOf(c: Model): string | null {
+    if (c.localTx) return 'Local station';
+    const t = c.talker;
+    if (t) return t.callsign || (t.id ? `ID ${t.id}` : t.via === 'web' ? 'Web' : '');
+    if (c.now) return who(c.now);
+    return null;
+  }
+  const slotsOf = (): number[] => models.filter((m) => m.mode && !m.idle && !m.uses).map((m) => m.slot);
+  const pttSlots = $derived.by(() => (app.pttOn ? slotsOf() : [])); // Space does nothing while the setting is off
+  const pttOf = (c: Model) => stateFor(c.slot, busyOf(c), app.pttOn);
+  let spaceDown = false;
+  /** 1 / 2 toggle Listen on the TS1 / TS2 tile (either key on a single tile), the same as the speaker button. */
+  function onListenKey(e: KeyboardEvent) {
+    if (e.type !== 'keydown' || e.repeat || keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
+    const slot = listenKeyTarget(e, models.map((m) => m.slot));
+    const m = models.find((x) => x.slot === slot);
+    if (!m || m.idle || noVoc) return;
+    e.preventDefault();
+    toggleListen(slot);
+  }
+  function onKey(e: KeyboardEvent) {
+    if (e.key !== ' ' && e.code !== 'Space') { onListenKey(e); return; }
+    const up = e.type === 'keyup';
+    if (up && spaceDown) { e.preventDefault(); spaceDown = false; pttUp(); return; } // always unkey, whatever has focus now
+    if (keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
+    const slot = spaceTarget(pttSlots, listen.slot);
+    if (slot < 0) return;
+    e.preventDefault(); // no page scroll, no click on a focused button
+    if (up || e.repeat || spaceDown) return;
+    const m = models.find((x) => x.slot === slot);
+    if (!m || pttOf(m).state !== 'idle') return;
+    spaceDown = true;
+    pttDown(slot);
+  }
+  $effect(() => { if (!ptt.keyed && ptt.slot < 0) spaceDown = false; });
+  $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || listen.slot !== ptt.slot)) pttUp(); }); // the tile is gone, or Listen left it
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  function pttPointerDown(e: PointerEvent, c: Model) {
+    if (e.button !== 0 || pttOf(c).state === 'unavailable' && ptt.slot !== c.slot) return;
+    e.preventDefault();
+    if (e.pointerType === 'touch' || coarse) { pttToggle(c.slot); return; } // tap to start, tap to stop
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (pttOf(c).state === 'idle') pttDown(c.slot);
+  }
+  function pttPointerUp(e: PointerEvent) { if (e.pointerType !== 'touch' && !coarse) pttUp(); }
   $effect(() => { if (listen.slot >= 0 && !models.some((m) => m.slot === listen.slot && !m.idle)) stopListen(); }); // the tile is gone or has disconnected
   // A change of mode or target on the heard tile (from here, another tab or a schedule) stops the audio; Listen is clicked again.
   const heardKey = $derived.by(() => { const m = models.find((x) => x.slot === listen.slot); return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null; });
@@ -236,6 +291,8 @@
   const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
 </script>
 
+<svelte:window onkeydown={onKey} onkeyup={onKey} />
+
 {#snippet logQso(caller: Caller)}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log QSO</button>{/if}
 {/snippet}
@@ -255,7 +312,9 @@
   {@const title = c.mode ? modeTitle(c.mode, app.modes) : ''}
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
-  {@const tone = tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const webTx = ptt.keyed && ptt.slot === c.slot}
+  {@const tone = webTx ? 'tx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const pa = pttOf(c)}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
   {@const hear = listen.slot === c.slot}
@@ -285,7 +344,7 @@
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
           <button type="button" class="grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
             aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
@@ -298,7 +357,7 @@
             {:else if noVoc}
               <span class="relative" aria-hidden="true"><VolumeX size={26} /><TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" /></span>
             {:else}
-              <VolumeX size={26} aria-hidden="true" />
+              <span class="flex flex-col items-center gap-0.5" aria-hidden="true"><VolumeX size={22} />{#if !coarse}<span class="text-[9px] font-semibold uppercase leading-none tracking-wider text-muted" data-testid="slot-hear-hint">{models.length > 1 ? c.slot : 1}</span>{/if}</span>
             {/if}
           </button>
           {#if noVoc && warnOpen}
@@ -310,7 +369,38 @@
             </div>
           {/if}
         </span>
-        {#if c.localTx}
+        <span class="relative -ml-2 flex shrink-0 items-center" data-testid="slot-ptt-wrap">
+          <button type="button" class="relative grid size-11 shrink-0 select-none place-items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse bg-danger text-white' : pa.state === 'idle' ? 'text-fg hover:bg-fg/10' : 'text-muted hover:bg-fg/10'} {pa.state === 'busy' ? 'opacity-60' : ''}"
+            style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (coarse ? 'Tap to talk, tap again to stop' : 'Hold to talk (or hold Space)') : pa.reason}
+            data-testid="slot-ptt" data-state={pa.state} data-why={pa.why}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onclick={() => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; }}
+            onkeydown={(e) => { if (e.key === 'Enter' && !e.repeat) { e.preventDefault(); if (pa.state !== 'busy' && pa.state !== 'unavailable') pttToggle(c.slot); else if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; } }}>
+            {#if pa.state === 'tx'}
+              <span class="flex flex-col items-center gap-1" aria-hidden="true"><Mic size={22} /><span class="h-[3px] w-[30px] overflow-hidden rounded-full bg-white/30"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span></span>
+            {:else if pa.state === 'idle'}
+              <span class="flex flex-col items-center gap-0.5" aria-hidden="true"><Mic size={20} />{#if !coarse && hear}<span class="text-[9px] font-semibold uppercase leading-none tracking-wider text-muted" data-testid="slot-ptt-hint">Space</span>{/if}</span>
+            {:else}
+              <span class="relative" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span>
+            {/if}
+          </button>
+          {#if pttNote === c.slot && pa.state === 'unavailable'}
+            <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Push to talk is not available" data-testid="slot-ptt-note">
+              <p>{pa.reason}</p>
+              {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
+              {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
+              {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
+            </div>
+          {/if}
+        </span>
+        {#if webTx}
+          <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
+        {:else if pa.state === 'busy' && ptt.slot === c.slot}
+          <div class="min-w-0 flex-1" data-testid="ptt-busy"><p class="truncate text-xl font-semibold leading-tight">Busy</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
+        {:else if pa.state === 'unavailable' && ptt.slot === c.slot}
+          <div class="min-w-0 flex-1" data-testid="ptt-denied"><p class="truncate text-xl font-semibold leading-tight">Not sent</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
+        {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
           <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
@@ -319,8 +409,8 @@
         {:else}
           <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
         {/if}
-        {#if c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}
-        {#if c.live}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
+        {#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}
+        {#if c.live || webTx}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
       </div>
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>

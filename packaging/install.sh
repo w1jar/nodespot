@@ -27,7 +27,8 @@
 # Any other non-empty value is refused.
 # After the package is installed, the "listen" line in /etc/nodespot/nodespot.conf is
 # rewritten (an address part is kept), nodespot is restarted and the port is opened
-# in firewalld (if it is running). Without NODESPOT_PORT the configured port is kept.
+# in firewalld (if it is running), together with the HTTPS port (443 for web port
+# 80, else https_listen or 8443). Without NODESPOT_PORT the configured port is kept.
 # The installer warns when another program already uses the port.
 # Digital modes are built into the native node (nodespot-node): there is
 # nothing to install. NODESPOT_DV, which enabled them in 2.x, is still accepted
@@ -510,11 +511,33 @@ set_port() {
 	fw_open "$1"
 }
 
+# https_port: the HTTPS port: https_listen when set, else 443 when the web port
+# is 80 and 8443 otherwise (the same rule as the server).
+https_port() {
+	hp=$(conf_get https_listen '')
+	hp=${hp##*:}
+	case "$hp" in
+	'' | *[!0-9]* | 0*)
+		hp=8443
+		[ "$(conf_get listen :8080 | sed 's/.*://')" != 80 ] || hp=443
+		;;
+	esac
+	printf '%s\n' "$hp"
+}
+
 # fw_open PORT: open PORT in firewalld, if it is running: the packaged service
-# "nodespot" for 8080, else the port itself. Other firewalls are left alone.
+# "nodespot" for 8080 (it also covers 8443), else the port itself. The HTTPS port
+# is opened by number unless the service covers it. Other firewalls are left alone.
 fw_open() {
 	command -v firewall-cmd >/dev/null 2>&1 || return 0
 	firewall-cmd --state >/dev/null 2>&1 || return 0
+	fw_open_one "$1"
+	hp=$(https_port)
+	{ [ "$1" = 8080 ] && [ "$hp" = 8443 ]; } || fw_open_one "$hp"
+}
+
+# fw_open_one PORT: the firewalld rule for one port (firewalld is known to run).
+fw_open_one() {
 	if [ "$1" = 8080 ]; then
 		q=--query-service=nodespot a=--add-service=nodespot
 	else
