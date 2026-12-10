@@ -3,7 +3,7 @@
 //
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
 //   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
-//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-off, ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
+//   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
@@ -133,9 +133,6 @@ try {
     };
     let p;
     if (process.argv[2] !== 'browser-mic') {
-      p = await pttPage({});
-      await quiet(p); await withNote(p, 'ptt-off');
-      await p.context().close();
       p = await pttPage({ MOCK_PTT: '1', MOCK_INSECURE: '1' });
       await quiet(p); await withNote(p, 'ptt-https');
       await p.context().close();

@@ -34,6 +34,7 @@ export const ptt = $state({
 /** The browser's own mic settings (localStorage, per device): auto-gain on or off, and the gain in dB applied to the samples. */
 export const mic = $state(loadMicPrefs());
 export function setAutoGain(on: boolean): void { mic.autoGain = on; saveMicPrefs(mic); if (ptt.slot < 0 && !check.running) releaseMic(); } // the warm stream is reopened with it on the next press
+export function setTouchHold(on: boolean): void { mic.touchHold = on; saveMicPrefs(mic); } // touch screens: hold the button to talk instead of tap/tap
 export function setMicGain(db: number): void { mic.gainDb = clampGain(db); saveMicPrefs(mic); }
 
 /** The mic check: the mic is opened locally and nothing is sent. */
@@ -101,6 +102,27 @@ async function ensureMic(): Promise<void> {
   node.port.onmessage = (ev: MessageEvent<Float32Array>) => onAudio(ev.data);
   actx.createMediaStreamSource(stream).connect(node);
   void actx.resume();
+}
+
+/** Asks for the microphone now (when push to talk is turned on), so the first press does not stop at the browser's prompt. */
+export async function askMic(): Promise<void> {
+  if (isMock || !secureNow() || !hasMedia()) return; // off the secure page the switch's text explains it
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    s.getTracks().forEach((t) => t.stop());
+    ptt.micDenied = false;
+  } catch (e) {
+    if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) { ptt.micDenied = true; toast('Microphone blocked: allow it in the browser settings', 'error'); }
+  }
+}
+
+// Follows the browser's microphone permission, so allowing it in the site settings works without a reload.
+if (!isMock && typeof navigator !== 'undefined' && navigator.permissions?.query) {
+  navigator.permissions.query({ name: 'microphone' as PermissionName }).then((p) => {
+    const follow = () => { if (p.state === 'denied') ptt.micDenied = true; else if (p.state === 'granted') ptt.micDenied = false; };
+    follow();
+    p.onchange = follow;
+  }).catch(() => { /* this browser cannot report it: a reload picks it up */ });
 }
 
 /** Closes the microphone: the browser's recording indicator goes off. */

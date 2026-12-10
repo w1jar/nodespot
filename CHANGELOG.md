@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.15] - 2026-12-10
+
+### Added
+
+- Hold to talk on touch screens (Settings → Station): on a phone or tablet, hold the push-to-talk button instead of tapping to start and stop. Saved per browser.
+
+### Changed
+
+- The push-to-talk microphone button is hidden while Push to talk is off in Settings, and turning on Listen then shows a one-time notice.
+- Turning on Push to talk in Settings asks the browser for the microphone right away.
+
 ## [1.4.14] - 2026-12-10
 
 ### Added

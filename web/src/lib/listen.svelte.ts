@@ -5,7 +5,8 @@
 // nothing is remembered.
 import { api } from './api';
 import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
-import { toastError } from './toast.svelte';
+import { app } from './store.svelte';
+import { toast, toastError } from './toast.svelte';
 
 export const listen = $state({
   /** The tile that is heard: 1 or 2 (a timeslot), 0 (the one tile of a single-slot radio), -1 nobody. */
@@ -48,8 +49,12 @@ export function listening(slot: number): boolean { return listen.slot === slot; 
 export function toggleListen(slot: number): void {
   if (listen.slot === slot) { stopListen(); return; }
   if (listen.slot >= 0) { listen.slot = slot; return; } // switch the tile; the audio path stays
+  if (!app.pttOn && !pttNoticeShown) { pttNoticeShown = true; toast('Listening, PTT is not enabled in Settings', 'info'); }
   void start(slot);
 }
+
+/** The "PTT is off" notice is shown once per page load. */
+let pttNoticeShown = false;
 
 async function start(slot: number): Promise<void> {
   const my = ++gen;

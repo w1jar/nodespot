@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyMicGain, checkBlocked, clampGain, clipped, gainText, judge, parseMicPrefs, speechLevel } from './micCheck.ts';
+import { applyMicGain, checkBlocked, clampGain, clipped, gainText, judge, loadMicPrefs, parseMicPrefs, saveMicPrefs, speechLevel } from './micCheck.ts';
 
 const RATE = 8000;
 /** A take: `speech` seconds of a tone at rms dBov, then `quiet` seconds of noise at noiseDb, repeated. */
@@ -97,13 +97,26 @@ test('mic gain: unity untouched, boost never clips', () => {
 });
 
 test('prefs: parsed and clamped, defaults when unusable', () => {
-  assert.deepEqual(parseMicPrefs(null), { autoGain: true, gainDb: 0 });
-  assert.deepEqual(parseMicPrefs('nope'), { autoGain: true, gainDb: 0 });
-  assert.deepEqual(parseMicPrefs('[1]'), { autoGain: true, gainDb: 0 });
-  assert.deepEqual(parseMicPrefs('{"autoGain":false,"gainDb":40}'), { autoGain: false, gainDb: 12 });
-  assert.deepEqual(parseMicPrefs('{"autoGain":"x","gainDb":-3.4}'), { autoGain: true, gainDb: -3 });
+  assert.deepEqual(parseMicPrefs(null), { autoGain: true, gainDb: 0, touchHold: false });
+  assert.deepEqual(parseMicPrefs('nope'), { autoGain: true, gainDb: 0, touchHold: false });
+  assert.deepEqual(parseMicPrefs('[1]'), { autoGain: true, gainDb: 0, touchHold: false });
+  assert.deepEqual(parseMicPrefs('{"autoGain":false,"gainDb":40}'), { autoGain: false, gainDb: 12, touchHold: false });
+  assert.deepEqual(parseMicPrefs('{"autoGain":"x","gainDb":-3.4}'), { autoGain: true, gainDb: -3, touchHold: false });
   assert.equal(clampGain(NaN), 0);
   assert.equal(gainText(6), '+6 dB'); assert.equal(gainText(0), '0 dB'); assert.equal(gainText(-4), '-4 dB');
+});
+
+test('prefs: touchHold is saved per browser, missing means off', () => {
+  assert.equal(parseMicPrefs('{"autoGain":true,"gainDb":0}').touchHold, false);
+  assert.equal(parseMicPrefs('{"touchHold":"yes"}').touchHold, false);
+  assert.equal(parseMicPrefs('{"touchHold":true}').touchHold, true);
+  const store: Record<string, string> = {};
+  (globalThis as any).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } };
+  try {
+    assert.equal(loadMicPrefs().touchHold, false);
+    saveMicPrefs({ autoGain: false, gainDb: 3, touchHold: true });
+    assert.deepEqual(loadMicPrefs(), { autoGain: false, gainDb: 3, touchHold: true });
+  } finally { delete (globalThis as any).localStorage; }
 });
 
 test('check blocked: the push-to-talk messages', () => {

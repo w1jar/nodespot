@@ -34,7 +34,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { listen, stopListen, toggleListen } from '../lib/listen.svelte';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
-  import { loadHttps, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
+  import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import Mic from '@lucide/svelte/icons/mic';
   import MicOff from '@lucide/svelte/icons/mic-off';
@@ -101,14 +101,17 @@
   $effect(() => { if (!ptt.keyed && ptt.slot < 0) spaceDown = false; });
   $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || listen.slot !== ptt.slot)) pttUp(); }); // the tile is gone, or Listen left it
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // Touch is tap-to-start/tap-to-stop unless "Hold to talk on touch screens" is on (a per-browser pref); then it behaves like the mouse.
+  const toggleTouch = $derived(coarse && !mic.touchHold);
+  const isToggle = (e: PointerEvent): boolean => toggleTouch || (e.pointerType === 'touch' && !mic.touchHold);
   function pttPointerDown(e: PointerEvent, c: Model) {
     if (e.button !== 0 || pttOf(c).state === 'unavailable' && ptt.slot !== c.slot) return;
     e.preventDefault();
-    if (e.pointerType === 'touch' || coarse) { pttToggle(c.slot); return; } // tap to start, tap to stop
+    if (isToggle(e)) { pttToggle(c.slot); return; } // tap to start, tap to stop
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     if (pttOf(c).state === 'idle') pttDown(c.slot);
   }
-  function pttPointerUp(e: PointerEvent) { if (e.pointerType !== 'touch' && !coarse) pttUp(); }
+  function pttPointerUp(e: PointerEvent) { if (!isToggle(e)) pttUp(); }
   // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note (Listen off needs no note), Enter talks like a tap.
   type PttAvail = ReturnType<typeof pttOf>;
   const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; };
@@ -316,7 +319,6 @@
   {#if pttNote === c.slot && pa.state === 'unavailable'}
     <div class="{pos} rounded-md border border-line bg-surface p-3 text-sm shadow-lg" role="group" aria-label="Push to talk is not available" data-testid="slot-ptt-note">
       <p>{pa.reason}</p>
-      {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
       {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
       {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
     </div>
@@ -393,12 +395,12 @@
             </div>
           {/if}
         </span>
-        <span class="relative -ml-2 flex shrink-0 items-center max-sm:hidden" data-testid="slot-ptt-wrap">
+        {#if app.pttOn}<span class="relative -ml-2 flex shrink-0 items-center max-sm:hidden" data-testid="slot-ptt-wrap">
           <button type="button" class="relative grid size-11 shrink-0 select-none place-items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse bg-danger text-white' : pa.state === 'idle' ? 'text-fg hover:bg-fg/10' : 'text-muted hover:bg-fg/10'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
-            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (coarse ? 'Tap to talk, tap again to stop' : 'Hold to talk (or hold Space)') : pa.reason}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (toggleTouch ? 'Tap to talk, tap again to stop' : coarse ? 'Hold to talk' : 'Hold to talk (or hold Space)') : pa.reason}
             data-testid="slot-ptt" data-state={pa.state} data-why={pa.why}
-            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!toggleTouch) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
             onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
             {#if pa.state === 'tx'}
               <Mic size={22} aria-hidden="true" /><span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center" aria-hidden="true"><span class="h-[3px] w-full overflow-hidden rounded-full bg-white/30"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span></span>
@@ -409,7 +411,7 @@
             {/if}
           </button>
           {@render pttNoteBox(c, pa, 'absolute left-0 top-full z-20 mt-1 w-64')}
-        </span>
+        </span>{/if}
         {#if webTx}
           <div class="min-w-0 flex-1" data-testid="web-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Web{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums text-danger" data-testid="ptt-left">{countdown(ptt.left)}</span> left{/if}</p></div>
         {:else if pa.state === 'busy' && ptt.slot === c.slot}
@@ -432,15 +434,15 @@
         <div class="relative mt-2 sm:hidden" data-testid="slot-ptt-bar-wrap">
           <button type="button" class="relative flex min-h-14 w-full select-none items-center justify-center gap-2 rounded border px-3 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse border-danger bg-danger text-white' : pa.state === 'idle' ? 'border-line bg-surface-2 text-fg active:bg-fg/10' : 'border-line bg-surface-2 text-muted'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
-            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: tap to talk, tap again to stop' : pa.reason}
+            aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? (toggleTouch ? 'Push to talk: tap to talk, tap again to stop' : 'Push to talk: hold to talk') : pa.reason}
             data-testid="slot-ptt-bar" data-state={pa.state} data-why={pa.why}
-            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!coarse) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
+            onpointerdown={(e) => pttPointerDown(e, c)} onpointerup={pttPointerUp} onpointercancel={() => pttUp()} onlostpointercapture={() => { if (!toggleTouch) pttUp(); }} oncontextmenu={(e) => e.preventDefault()}
             onclick={() => toggleNote(c, pa)} onkeydown={(e) => pttEnter(e, c, pa)}>
             {#if pa.state === 'tx'}
-              <Mic size={22} class="shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">Transmitting · tap to stop{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums" data-testid="ptt-bar-left">{countdown(ptt.left)}</span>{/if}</span>
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span class="truncate" aria-hidden="true">Transmitting · {toggleTouch ? 'tap' : 'release'} to stop{#if ptt.left !== null}{' · '}<span class="font-mono tabular-nums" data-testid="ptt-bar-left">{countdown(ptt.left)}</span>{/if}</span>
               <span class="absolute inset-x-3 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-white/30" aria-hidden="true"><span class="block h-full rounded-full bg-white" style="width: {Math.round(ptt.level * 100)}%"></span></span>
             {:else if pa.state === 'idle'}
-              <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">Tap to talk</span>
+              <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">{toggleTouch ? 'Tap to talk' : 'Hold to talk'}</span>
             {:else}
               <span class="relative shrink-0" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span><span class="truncate" aria-hidden="true">{pa.state === 'unavailable' && pa.why === 'listen' ? 'Turn on Listen to talk' : pa.reason}</span>
             {/if}
