@@ -3,7 +3,7 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
-## [1.4.10] - 2026-12-09
+## [1.4.10] - 2026-12-10
 
 ### Added
 - **Brighter Listen on an MMDVM hat:** a new switch, "Brighter Listen audio (emphasis)" (`advanced.listenEmphasis`, on by default; Settings, Station, Audio, Advanced, Filters, shown for a hat only), runs the analog radio's pre-emphasis curve over the hat's Listen audio so it sounds like a SHARI's. It applies to the browser only, never to the air or the network, once per frame (audio that already carries `flatAudio`'s emphasis is not emphasised again), and an SA818 radio is unchanged.
