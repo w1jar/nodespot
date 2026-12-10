@@ -299,6 +299,10 @@ While you talk the button turns red and pulses, with a small level meter that sh
 
 Your transmission shows as your station callsign in **Last heard**, with **Web** as the way it came in, like **Local radio** for your own radio.
 
+#### Sounding right
+
+Use a **headset**. With the computer's speakers on, your microphone hears the network's voices and sends them back, which is an echo for everyone. The browser cancels some of it, but a headset is the real fix. To check and set your microphone, see [Browser mic](#browser-mic) under Tuning the audio and levels.
+
 ## Radio setup
 
 Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interface** list. **Automatic** works for most people: the line under the list tells you what nodespot found ("Detected: ...") and what it thinks the board is ("Looks like: ...").
@@ -359,7 +363,7 @@ The **Channel** card sets the radio module:
 
 #### Tuning the audio and levels
 
-Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
+Go to **Settings, Station, Audio**. One page holds everything about levels, arranged by direction. From the top: the **guided test** (an analog radio, or a DMR radio on an MMDVM hat), the box **Network on your radio** (how other stations sound to you), the box **Your radio on the network** (how you sound to others), the card **Browser mic** (how you sound when you talk from the browser), the live **Last transmission** meter, the **Sound chip** card (analog radios only) and a folded **Advanced** section. Each box has a row for each group of modes that is set up: on an analog radio one row, **All modes**; with an MMDVM hat one for **DMR, YSF, NXDN** and one for **AllStar, EchoLink, P25, M17**. If your radio audio has not been tuned yet, the Dashboard also shows a **Tune now** button.
 
 
 The sliders move the level up or down by up to 6 dB from what the node aims for in each mode. A slider saves when you let go of it (a short message confirms it). **Advanced** has the AGC switches, the filters, **Use one fixed level in every mode** (a slider is then off and says it is fixed in Advanced), **Reset to defaults** with **Undo**, and a table of the levels in use. Old links to Audio Tuning open this tab.
@@ -416,7 +420,7 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 
 **With an MMDVM hat and a DMR radio** there is no sound card to tune, and the node cannot level your own radio for BrandMeister, TGIF, DMR+, YSF or NXDN. The Audio page has no sound chip card then. It has the guided test at the top (above), and the **Radio level check** under **Last transmission**. Key up on the Parrot and talk for a few seconds. The node measures how loud your radio is, says whether to lower or raise your radio's mic gain (in the radio's menu or programming software), and keeps the last few results so you can change the setting and try again. The check needs the software AMBE vocoder. When your last three transmissions were all too loud or all too quiet, the Dashboard shows a small hint that links to the page. The check judges your own transmissions against its own fixed **Check target**, -38 dBov, which does not follow the Target loudness below.
 
-**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). The leveler needs the software vocoder; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
+**Leveling the network calls you hear.** With **Level incoming network calls** on, the node evens out the BrandMeister, TGIF, Beacon, DMR+, YSF and NXDN stations it sends to your radio (ASL, EchoLink, P25 and M17 are leveled by the audio settings before they reach the hat). The leveler needs the software vocoder; without it the switch is grayed out with "Needs the software vocoder." and calls go to your radio as they came. The leveler cuts a loud station by up to 24 dB and raises a quiet one by at most 6 dB, and it skips your own calls, parrots and the echo talkgroup. If the vocoder fails during a call, that call is sent as it came, not leveled, and the card says "Leveler: the vocoder failed, the last call was not leveled" until a later call is leveled or 10 minutes pass.
 
 ![Audio, network on your radio, with the hat leveler](images/manual/audio-hat-leveler.png)
 
@@ -430,6 +434,27 @@ then copy `levelcheck.pcm` to `/etc/nodespot/prompts/`. The node brings the samp
 **Calls one after another.** A call that arrives on a time slot while another is playing waits until the first has finished. The new call goes on the air after a short gap (**Gap between calls**, 300 ms by default, in the hat's advanced timing), so radios that keep the previous caller on screen show the new one. **Now calling** follows the air, not the network: a call shows from its first burst on the air until the hat has played it out, plus the **Radio delay** (500 ms by default), the time your radio takes to play what it receives. If **Now calling** clears before you stop hearing the call, raise the radio delay.
 
 To fix a radio that is always too quiet or too loud on the networks without touching its mic gain, run the guided test: its Talk and Results steps work out the **Outgoing level** for you. The **Outgoing level** slider under **Your radio on the network** is still there for manual changes.
+
+##### Browser mic
+
+The **Browser mic** card, under **Your radio on the network** on **Settings, Station, Audio**, is for [push-to-talk from the browser](#push-to-talk-from-the-browser). The node levels your voice to the loudness of the network the same way it levels your radio's audio (when the radio AGC is on in Advanced), so you do not set a target here. What the card does is get a clean, strong enough voice out of your microphone to begin with. **These settings are kept in this browser only**, not on the node: every computer and phone has its own microphone. The card is shown even while push-to-talk is off, with a note and a link to the switch.
+
+![The Browser mic card with a mic check result](images/manual/browser-mic.png)
+
+- **Use a headset.** Speakers cause echo, because the microphone hears the network's voices.
+- **Choose the microphone.** nodespot uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
+- **Browser auto-gain** (on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set the level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the microphone button.
+- **Mic gain** moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
+- **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against about -38 dBov. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
+
+**On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and nodespot in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
+
+**If it does not work.**
+
+- **No permission prompt:** the page is not secure (the button says **PTT needs HTTPS**) or you already blocked the microphone for this address. Use the secure address, see [Secure page (HTTPS)](#secure-page-https).
+- **Microphone blocked:** allow the microphone for the node's address in the browser's site settings, then reload the page. Some browsers keep the block until you reload.
+- **The mic check hears nothing:** the wrong microphone may be chosen, or it is muted in the system's sound settings. Check the meter moves when you talk.
+- **Choppy or robotic on the network:** the connection between the browser and the node is weak (Wi-Fi at the edge of its range, a busy mobile connection). Move closer to the router or use a cable.
 
 #### Checking with Parrot
 

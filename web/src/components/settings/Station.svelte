@@ -42,6 +42,6 @@
 <section class="card mt-4 space-y-3 p-4" aria-label="Push-to-talk from the browser" data-testid="ptt-card">
   <h2 class="text-base font-semibold">Push-to-talk from the browser</h2>
   <SwitchRow label="Push-to-talk from the browser" checked={app.pttOn} disabled={pttBusy} testid="ptt-switch" onchange={setPtt}>
-    <p class="text-xs text-muted">Talk to the network from the Dashboard: turn Listen on for a tile, then hold the mic button or Space. It never keys the local radio. It needs the secure page, since a browser allows the microphone only there: <a class="text-accent underline" href="#/settings/system/https">Secure page (HTTPS)</a>.</p>
+    <p class="text-xs text-muted">Talk to the network from the Dashboard: turn Listen on for a tile, then hold the mic button or Space. It never keys the local radio. It needs the secure page, since a browser allows the microphone only there: <a class="text-accent underline" href="#/settings/system/https">Secure page (HTTPS)</a>. To check how your voice sounds, see <a class="text-accent underline" href="#/settings/station/audio" data-testid="ptt-tune-link">Browser mic</a> on the Audio tab.</p>
   </SwitchRow>
 </section>

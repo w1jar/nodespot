@@ -4,6 +4,7 @@
 //   node scripts/manual-screenshots.mjs          (or: make manual-screenshots)
 //   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
 //   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-off, ptt-https, ptt-idle, ptt-tx, ptt-switch)
+//   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -130,31 +131,43 @@ try {
       optimize(file);
       made.push(`${name}.png (${Math.round(statSync(file).size / 1024)} KB)`);
     };
-    let p = await pttPage({});
-    await quiet(p); await withNote(p, 'ptt-off');
-    await p.context().close();
-    p = await pttPage({ MOCK_PTT: '1', MOCK_INSECURE: '1' });
-    await quiet(p); await withNote(p, 'ptt-https');
-    await p.context().close();
-    p = await pttPage({ MOCK_PTT: '1' });
-    await quiet(p);
-    await p.click('[data-testid=slot-hear]'); // Listen on: the mic button is ready
-    await sleep(800);
-    const t = p.locator('[data-testid=slot-card]').first();
-    await save(t, 'ptt-idle');
-    const b = await p.locator('[data-testid=slot-ptt]').first().boundingBox();
-    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
-    await p.mouse.down(); // hold
-    await p.waitForSelector('[data-testid=web-tx]', { timeout: 15000 });
-    await sleep(2500); // the level meter and the countdown show
-    await save(t, 'ptt-tx');
-    await p.mouse.up();
-    await p.context().close();
-    p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/station');
-    await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');
-    await p.context().close();
+    let p;
+    if (process.argv[2] !== 'browser-mic') {
+      p = await pttPage({});
+      await quiet(p); await withNote(p, 'ptt-off');
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1', MOCK_INSECURE: '1' });
+      await quiet(p); await withNote(p, 'ptt-https');
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1' });
+      await quiet(p);
+      await p.click('[data-testid=slot-hear]'); // Listen on: the mic button is ready
+      await sleep(800);
+      const t = p.locator('[data-testid=slot-card]').first();
+      await save(t, 'ptt-idle');
+      const b = await p.locator('[data-testid=slot-ptt]').first().boundingBox();
+      await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await p.mouse.down(); // hold
+      await p.waitForSelector('[data-testid=web-tx]', { timeout: 15000 });
+      await sleep(2500); // the level meter and the countdown show
+      await save(t, 'ptt-tx');
+      await p.mouse.up();
+      await p.context().close();
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/station');
+      await save(section(p, 'Push-to-talk from the browser'), 'ptt-switch');
+      await p.context().close();
+    }
+    // The Browser mic card (Settings, Station, Audio) with a mic check result. The mock's check hears a quiet voice, so it says "Too quiet".
+    if (!process.argv[2] || process.argv[2] === 'ptt' || process.argv[2] === 'browser-mic') {
+      p = await pttPage({ MOCK_PTT: '1' }, '/settings/station/audio');
+      await p.click('[data-testid=mic-start]');
+      await p.waitForSelector('[data-testid=mic-result]', { timeout: 15000 });
+      await sleep(400);
+      await save(section(p, 'Browser mic'), 'browser-mic');
+      await p.context().close();
+    }
     await mic.close();
-    if (process.argv[2] === 'ptt') throw ONLY_DONE;
+    if (process.argv[2] === 'ptt' || process.argv[2] === 'browser-mic') throw ONLY_DONE;
   }
 
   // ---- Main mock: a node running ASL, untuned audio, a few favorites and a schedule.

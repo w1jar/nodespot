@@ -381,6 +381,7 @@
               <p>{pa.reason}</p>
               {#if pa.why === 'off'}<a class="btn btn-primary mt-2 min-h-11" href="#/settings/station/station" data-testid="slot-ptt-settings">Open Settings, Station</a>{/if}
               {#if pa.why === 'https'}<p class="mt-1 text-xs text-muted">The microphone works only on the secure page.</p><a class="btn btn-primary mt-2 min-h-11" href={httpsHref} data-testid="slot-ptt-https">{ptt.https?.enabled && ptt.https.running && ptt.https.url ? 'Open the secure page' : 'Set up the secure page'}</a>{/if}
+              {#if pa.why === 'mic' || pa.why === 'timeout' || pa.why === 'other'}<a class="mt-2 inline-block text-xs text-accent underline" href="#/settings/station/audio" data-testid="slot-ptt-tune">Tune your mic</a>{/if}
             </div>
           {/if}
         </span>

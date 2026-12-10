@@ -2,6 +2,7 @@ package node
 
 import (
 	"context"
+	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -547,5 +548,67 @@ func TestWebTxBridged(t *testing.T) {
 	}
 	if h.e.Status().Radio.PTT {
 		t.Fatal("the radio keyed")
+	}
+}
+
+// webLevelTalk sends n tone frames of amp from o on slot, one per step.
+func (g *rig) webLevelTalk(o *WebOwner, slot, n int, amp float64) {
+	for i := 0; i < n; i++ {
+		g.e.WebFrame(o, slot, sineFrame(440, amp, i))
+		g.step(1)
+	}
+}
+
+// The browser's audio is leveled to the mode's network target before it is
+// encoded, as the radio's audio is: a quiet voice comes out at the target of
+// the path (vocoder -25 dBFS RMS), and a hot one comes down to it.
+func TestWebTxIsLeveledToTheNetworkTarget(t *testing.T) {
+	for _, amp := range []float64{600, 28000} {
+		g, bm := webRig(t, func(c *Config) { c.Station.Advanced.RadioAGC = bp(true) })
+		o := NewWebOwner()
+		g.e.WebKey(o, 0)
+		g.webLevelTalk(o, 0, 250, amp)
+		sent := bm.Sent()
+		if len(sent) < 200 {
+			t.Fatalf("amp %v: the mode got %d frames", amp, len(sent))
+		}
+		last := sent[len(sent)-25:]
+		if got := rmsDb(last); math.Abs(got-TargetVocoderDb) > 1.5 {
+			t.Fatalf("amp %v: level %.1f dBFS, want about %d", amp, got, TargetVocoderDb)
+		}
+	}
+}
+
+// With the radio AGC off the browser's audio is sent as it is.
+func TestWebTxUnleveledWithRadioAGCOff(t *testing.T) {
+	g, bm := webRig(t, func(c *Config) { c.Station.Advanced.RadioAGC = bp(false) })
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webLevelTalk(o, 0, 100, 600)
+	sent := bm.Sent()
+	if got, in := rmsDb(sent[len(sent)-10:]), 20*math.Log10(600/math.Sqrt2/32768); math.Abs(got-in) > 0.3 {
+		t.Fatalf("level %.1f dBFS, want the input's %.1f: leveled with the radio AGC off", got, in)
+	}
+}
+
+// The AGC starts again at every transmission: no gain carried over from a
+// loud one, no gate floor of the last.
+func TestWebTxAGCResetsPerTransmission(t *testing.T) {
+	g, _ := webRig(t, func(c *Config) { c.Station.Advanced.RadioAGC = bp(true) })
+	gain := func() float64 {
+		g.e.mu.Lock()
+		defer g.e.mu.Unlock()
+		return g.e.web.agc.GainDb()
+	}
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webLevelTalk(o, 0, 200, 600)
+	if v := gain(); v < 5 {
+		t.Fatalf("gain %.1f dB after a quiet voice", v)
+	}
+	g.e.WebUnkey(o)
+	g.e.WebKey(o, 0)
+	if v := gain(); v != 0 {
+		t.Fatalf("gain %.1f dB at a new transmission, want 0", v)
 	}
 }

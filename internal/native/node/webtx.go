@@ -86,6 +86,9 @@ type webTx struct {
 	left               int       // the Left last told
 	talk               string    // the mode the talker is shown on ("" none)
 	talkSlot, heardKey int       // the talker's slot and its last-heard slot key
+	// agc levels the browser's audio to the mode's network target, as the
+	// radio's audio is (radioAGC); fresh for every transmission.
+	agc audio.AGC
 }
 
 // webSender is a mode that sends the browser's audio on a slot's own
@@ -300,7 +303,7 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		return refuse(WebDenied, WebWhyMode, "")
 	}
 	left := int(e.params.txTimeout / time.Second)
-	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left}
+	*w = webTx{owner: o, slot: slot, in: in, q: make([]audio.Frame, 0, webQueueCap), left: left, agc: *audio.NewAGC()}
 	e.webTalkerLocked(true, tgt, now)
 	e.logf(now, "web push-to-talk: transmitting on %s", in.name)
 	return WebState{PTT: WebTX, Slot: slot, Talker: e.webCallsignLocked(), Left: left}
@@ -383,9 +386,10 @@ func (e *Engine) webEndLocked(now time.Time, state, why string) {
 // stepWeb runs one 20 ms frame of the browser transmission: it ends it on a
 // mode change, a local station (rfActive, or an RF call on the hat), the
 // transmit timeout or webDeadMan without audio, and otherwise sends one frame
-// (silence when none is queued) to the mode. Nothing goes to the radio. It
+// (silence when none is queued) to the mode, after the radio to network AGC
+// (p.rxAGC of the mode's path, when the radio AGC is on). Nothing goes to the radio. It
 // reports whether a browser transmits. Called with mu, from Step.
-func (e *Engine) stepWeb(now time.Time, rfActive bool) bool {
+func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 	w := &e.web
 	if w.owner == nil {
 		return false
@@ -434,9 +438,10 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool) bool {
 		w.playing = true
 	}
 	var f audio.Frame // silence while the queue fills again
+	sound := false
 	switch {
 	case w.playing && len(w.q) > 0:
-		f = w.q[0]
+		f, sound = w.q[0], true
 		copy(w.q, w.q[1:])
 		w.q = w.q[:len(w.q)-1]
 	case w.playing:
@@ -446,6 +451,12 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool) bool {
 		if !w.sent {
 			return true // nothing sent yet: the call starts with audio
 		}
+	}
+	if sound && p.radioAGC {
+		// The same leveling as the radio's audio before the network: the AGC
+		// to the target of the mode's path and codec.
+		rx, _ := p.agcFor(e.levelPathOf(w.in.name), e.levelCodecOf(w.in.name))
+		w.agc.Process(&f, rx)
 	}
 	webSend(w.in, w.slot, f)
 	w.sent = true
@@ -496,5 +507,5 @@ func (e *Engine) StepWeb(now time.Time) {
 	e.webHatSnap()
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.stepWeb(now, false)
+	e.stepWeb(now, false, e.stepParamsLocked())
 }

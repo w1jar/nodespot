@@ -4,6 +4,7 @@
 import { api } from './api';
 import { decay } from './listen';
 import { hooks, listen, sendBinary } from './listen.svelte';
+import { applyMicGain, checkBlocked, CHECK_SECONDS, CHECK_TARGET_DB, clampGain, judge, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import type { HttpsStatus } from './svcweb';
 import { toast } from './toast.svelte';
@@ -29,6 +30,23 @@ export const ptt = $state({
   https: null as HttpsStatus | null,
 });
 
+/** The browser's own mic settings (localStorage, per device): auto-gain on or off, and the gain in dB applied to the samples. */
+export const mic = $state(loadMicPrefs());
+export function setAutoGain(on: boolean): void { mic.autoGain = on; saveMicPrefs(mic); if (ptt.slot < 0 && !check.running) releaseMic(); } // the warm stream is reopened with it on the next press
+export function setMicGain(db: number): void { mic.gainDb = clampGain(db); saveMicPrefs(mic); }
+
+/** The mic check: the mic is opened locally and nothing is sent. */
+export const check = $state({
+  running: false,
+  /** Seconds left of the take. */
+  left: 0,
+  /** The mic level, 0..1. */
+  level: 0,
+  /** The take's result: null until one is done (or after an error). */
+  result: null as { speech: Speech | null; verdict: Verdict | null; auto: boolean } | null,
+  error: '',
+});
+
 /** The page may use the microphone. `?insecure=1` (or MOCK_INSECURE=1 in the mock) shows the plain-http state. */
 export function secureNow(): boolean {
   if (isMock) {
@@ -49,6 +67,12 @@ let framer = new Framer(0);
 let lastLevel = 0;
 let meter: ReturnType<typeof setInterval> | undefined;
 let mockTick: ReturnType<typeof setInterval> | undefined;
+let openAuto = true; // autoGainControl the open stream was asked for
+let checkGen = 0;
+let checkBlocks: Float32Array[] = [];
+let checkRate = 8000;
+let mockCheck: ReturnType<typeof setInterval> | undefined;
+let checkTimer: ReturnType<typeof setInterval> | undefined;
 
 export async function loadHttps(): Promise<void> {
   if (ptt.https) return;
@@ -58,9 +82,12 @@ export async function loadHttps(): Promise<void> {
 /** Opens the microphone and the capture worklet (once; it stays warm briefly after a release). */
 async function ensureMic(): Promise<void> {
   clearTimeout(warm);
-  if (isMock || (stream && actx && node)) return;
+  if (isMock) return;
+  if (stream && openAuto !== mic.autoGain) releaseMic(); // the switch changed: reopen with it
+  if (stream && actx && node) return;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 } });
+    openAuto = mic.autoGain;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: openAuto, channelCount: 1 } });
   } catch (e) {
     if (e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) ptt.micDenied = true;
     throw e;
@@ -88,11 +115,85 @@ function releaseMic(): void {
 }
 
 function onAudio(x: Float32Array): void {
+  if (check.running) { onCheckAudio(x); return; } // the mic check: measured here, never sent
   if (!ptt.keyed || !ds) return; // never send while unkeyed
+  applyMicGain(x, mic.gainDb);
   lastLevel = Math.max(lastLevel, micLevel(x));
   for (const f of framer.push(ds.process(x))) {
     if (!sendBinary(f)) { release(false); return; }
   }
+}
+
+// ---- The mic check: the same capture, kept in the page for CHECK_SECONDS. The gain of the slider is in it, so the result is what would be sent.
+function onCheckAudio(x: Float32Array): void {
+  applyMicGain(x, mic.gainDb);
+  checkBlocks.push(x.slice());
+  check.level = decay(check.level, micLevel(x), 50);
+}
+
+/** Starts the mic check (a user gesture). Records CHECK_SECONDS, then fills check.result. */
+export async function startMicCheck(): Promise<void> {
+  if (check.running) return;
+  check.result = null;
+  const why = checkBlocked({ secure: secureNow(), hasMedia: hasMedia(), micDenied: ptt.micDenied }) || (ptt.slot >= 0 ? 'Release the push-to-talk key first' : '');
+  if (why) { check.error = why; return; }
+  check.error = '';
+  const my = ++checkGen;
+  check.running = true; check.left = CHECK_SECONDS; check.level = 0;
+  checkBlocks = [];
+  try {
+    await ensureMic();
+    if (my !== checkGen) return;
+    checkRate = actx?.sampleRate ?? 8000;
+    if (isMock) mockCheckAudio(my);
+  } catch (e) {
+    if (my !== checkGen) return;
+    stopMicCheck(false);
+    check.error = ptt.micDenied ? 'Microphone blocked: allow it in the browser settings' : e instanceof Error && e.message ? e.message : 'The microphone could not be opened';
+    return;
+  }
+  const t0 = Date.now();
+  clearInterval(checkTimer);
+  checkTimer = setInterval(() => {
+    check.left = Math.max(0, Math.ceil(CHECK_SECONDS - (Date.now() - t0) / 1000));
+    if (Date.now() - t0 >= CHECK_SECONDS * 1000) stopMicCheck(true);
+  }, 100);
+}
+
+/** Ends the mic check (the take is judged when `finish`) and lets go of the mic. */
+export function stopMicCheck(finish = false): void {
+  if (!check.running) return;
+  checkGen++;
+  clearInterval(checkTimer); clearInterval(mockCheck);
+  check.running = false; check.level = 0; check.left = 0;
+  if (finish) {
+    const speech = speechLevel(checkBlocks, checkRate);
+    check.result = { speech, verdict: speech ? judge(speech.dbov, mic.gainDb, CHECK_TARGET_DB) : null, auto: mic.autoGain };
+  }
+  checkBlocks = [];
+  if (ptt.slot < 0) releaseMic();
+}
+
+/** Moves the slider to what the last check asked for. Returns whether it moved. */
+export function applyCheck(): boolean {
+  const v = check.result?.verdict;
+  if (!v || v.kind === 'good' || v.gainDb === mic.gainDb) return false;
+  setMicGain(v.gainDb);
+  check.result = null; // the take no longer matches the gain: check again
+  return true;
+}
+
+/** Demo without a mic: a voice-like take, quiet (about -46 dBov before the slider) so the check has something to say. */
+function mockCheckAudio(my: number): void {
+  let t = 0;
+  mockCheck = setInterval(() => {
+    if (my !== checkGen) return;
+    const x = new Float32Array(160);
+    const speaking = (t % 1.6) < 1.1, a = speaking ? 0.0071 * (0.7 + 0.3 * Math.sin(t * 9)) / 0.85 : 0.0002;
+    for (let i = 0; i < x.length; i++) x[i] = a * Math.sin(2 * Math.PI * 220 * (t + i / 8000) + 3 * Math.sin(2 * Math.PI * 3 * t));
+    t += 0.02;
+    onAudio(x);
+  }, 20);
 }
 
 function stopFrames(): void {
@@ -106,7 +207,8 @@ function stopFrames(): void {
 
 /** Starts the key on a tile. Call it from a user gesture (pointerdown, keydown, tap). */
 export function pttDown(slot: number): void {
-  if (ptt.slot >= 0 || listen.slot !== slot) return; // the key rides on the Listen socket: Listen must be on for the tile
+  if (ptt.slot >= 0 || listen.slot !== slot) return;
+  stopMicCheck(false); // the key rides on the Listen socket: Listen must be on for the tile
   const my = ++gen;
   ptt.slot = slot;
   ptt.server = null;
@@ -155,6 +257,7 @@ function release(sendUnkey: boolean): void {
 
 /** Everything off, now: the page is going away or lost the focus. */
 function panic(): void {
+  stopMicCheck(false);
   if (ptt.slot >= 0 || sentKey) release(true);
   if (document.visibilityState !== 'visible') releaseMic();
 }

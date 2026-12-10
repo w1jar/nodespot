@@ -1,0 +1,68 @@
+<script lang="ts">
+  // "Browser mic" on the Audio tab: how this browser's microphone sounds when you talk from the Dashboard (push-to-talk from the browser).
+  // The settings are this browser's own (localStorage): every device has its own microphone. The mic check opens the mic here and sends nothing.
+  import { onDestroy } from 'svelte';
+  import { app } from '../../lib/store.svelte';
+  import { applyCheck, check, mic, setAutoGain, setMicGain, startMicCheck, stopMicCheck } from '../../lib/ptt.svelte';
+  import { CHECK_SECONDS, CHECK_TARGET_DB, GAIN_MAX, GAIN_MIN, gainText } from '../../lib/micCheck';
+  import LevelSlider from './LevelSlider.svelte';
+  import SwitchRow from './SwitchRow.svelte';
+
+  onDestroy(() => stopMicCheck(false));
+  const res = $derived(check.result);
+  const verdict = $derived(res?.verdict ?? null);
+  const canApply = $derived(!!verdict && verdict.kind !== 'good' && verdict.gainDb !== mic.gainDb);
+</script>
+
+<section class="card space-y-4 p-4" aria-label="Browser mic" data-testid="au-box-mic">
+  <div>
+    <h2 class="text-base font-semibold">Browser mic</h2>
+    <p class="text-xs text-muted">How you sound when you talk from this browser. These settings are for this device only; each device has its own microphone.</p>
+  </div>
+  {#if !app.pttOn}
+    <p class="text-xs text-warn" role="status" data-testid="mic-off">Push-to-talk from the browser is off. Turn it on in <a class="underline" href="#/settings/station/station" data-testid="mic-off-link">Settings, Station</a> to use it.</p>
+  {/if}
+
+  <div class="space-y-3 border-t border-line pt-3">
+    <SwitchRow label="Browser auto-gain" checked={mic.autoGain} testid="mic-auto" onchange={(on) => setAutoGain(on)}
+      help="Lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or to set the level yourself with the slider. Takes effect the next time you press the mic button." />
+    <LevelSlider id="mic-gain" label="Mic gain" testid="mic-gain" sliderTestid="mic-gain-slider" min={GAIN_MIN} max={GAIN_MAX} step={1} bind:value={mic.gainDb}
+      valueText={gainText(mic.gainDb)} ends={['Quieter', 'Louder']} help="Applied to your voice before it is sent, on top of the browser's auto-gain. Peaks are limited so a boost does not clip."
+      oninput={(v) => setMicGain(v)} />
+  </div>
+
+  <div class="space-y-3 border-t border-line pt-3" data-testid="mic-check">
+    <h3 class="text-sm font-semibold">Mic check</h3>
+    <p class="text-xs text-muted">Talk normally for {CHECK_SECONDS} seconds. The check listens to your microphone here and sends nothing. It aims for about {CHECK_TARGET_DB} dBov before the node levels your voice.</p>
+    <div class="flex flex-wrap items-center gap-3">
+      {#if check.running}
+        <button class="btn btn-accent-outline" type="button" onclick={() => stopMicCheck(false)} data-testid="mic-stop">Stop</button>
+        <span class="text-sm tabular-nums" role="status" data-testid="mic-left">Talk now… {check.left} s</span>
+      {:else}
+        <button class="btn btn-primary" type="button" onclick={() => void startMicCheck()} data-testid="mic-start">{res ? 'Check again' : 'Start mic check'}</button>
+      {/if}
+    </div>
+    <div class="h-3 overflow-hidden rounded bg-black/10 dark:bg-white/10" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(check.level * 100)} data-testid="mic-meter">
+      <div class="h-full bg-accent" style="width: {Math.round(check.level * 100)}%"></div>
+    </div>
+    {#if check.error}
+      <p class="text-sm text-warn" role="alert" data-testid="mic-error">{check.error}</p>
+    {:else if res}
+      <div class="rounded border border-line p-3" data-testid="mic-result" data-kind={verdict?.kind ?? 'none'}>
+        {#if verdict && res.speech}
+          <p class="text-sm font-semibold {verdict.kind === 'good' ? 'text-ok' : 'text-warn'}" role="status" data-testid="mic-verdict">{verdict.kind === 'good' ? '✓ ' : '⚠ '}{verdict.text}</p>
+          <p class="mt-1 text-sm tabular-nums" data-testid="mic-level">You: {Math.round(res.speech.dbov)} dBov · Target: {CHECK_TARGET_DB} dBov</p>
+          {#if canApply}
+            <button class="btn btn-sm btn-accent-outline mt-2" type="button" onclick={() => applyCheck()} data-testid="mic-apply">Apply: set the mic gain to {gainText(verdict.gainDb)}</button>
+            {#if verdict.limited}<p class="mt-1 text-xs text-muted">That is as far as the slider goes. Raise or lower the microphone in your system's sound settings too.</p>{/if}
+          {:else if verdict.kind !== 'good'}
+            <p class="mt-1 text-xs text-muted">The mic gain is already at its limit. Raise or lower the microphone in your system's sound settings.</p>
+          {/if}
+          {#if res.auto}<p class="mt-2 text-xs text-muted" data-testid="mic-auto-note">Browser auto-gain is on: the browser adjusts the level itself while you talk, so this result is approximate. Turn it off for an exact reading.</p>{/if}
+        {:else}
+          <p class="text-sm font-semibold text-warn" role="status" data-testid="mic-verdict">⚠ No speech heard. Check that the right microphone is chosen, then try again and talk during the whole check.</p>
+        {/if}
+      </div>
+    {/if}
+  </div>
+</section>
