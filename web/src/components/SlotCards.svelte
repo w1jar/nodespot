@@ -335,7 +335,7 @@
         {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
         {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
-      <div class="mt-2 flex min-h-[4.25rem] items-center gap-3 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
+      <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
           <button type="button" class="grid size-11 shrink-0 place-items-center rounded transition-colors hover:bg-fg/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {hear ? 'text-accent' : 'text-fg'}"
             aria-pressed={hear} aria-label={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} title={noVoc ? NOVOC_TEXT : hear ? 'Stop playing audio in this browser' : 'Play audio in this browser'} data-testid="slot-hear" data-status={noVoc ? 'novocoder' : hear ? listen.status : 'off'}
@@ -360,7 +360,7 @@
             </div>
           {/if}
         </span>
-        <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-ptt-wrap">
+        <span class="relative -ml-2 flex shrink-0 items-center" data-testid="slot-ptt-wrap">
           <button type="button" class="relative grid size-11 shrink-0 select-none place-items-center rounded transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent {pa.state === 'tx' ? 'pulse bg-danger text-white' : pa.state === 'idle' ? 'text-fg hover:bg-fg/10' : 'text-muted hover:bg-fg/10'} {pa.state === 'busy' ? 'opacity-60' : ''}"
             style="touch-action: none; -webkit-touch-callout: none" aria-pressed={pa.state === 'tx'} aria-disabled={pa.state === 'busy' || pa.state === 'unavailable'}
             aria-label={pa.state === 'tx' ? 'Stop transmitting' : pa.state === 'idle' ? 'Push to talk: hold, or hold Space' : pa.reason} title={pa.state === 'tx' ? 'Release to stop' : pa.state === 'idle' ? (coarse ? 'Tap to talk, tap again to stop' : 'Hold to talk (or hold Space)') : pa.reason}
