@@ -1,5 +1,5 @@
 {
-  "version": "1.4.16",
-  "notes": "### Changed\n\n- The Dashboard tiles no longer show a TX or RX badge during a call: the red or blue tile already says it.\n- Listen plays through an AudioWorklet on the secure page (https), so Chrome no longer warns that ScriptProcessorNode is deprecated; on plain http it works as before.\n\n### Fixed\n\n- On the secure page (https) the header no longer shows \"Reconnecting\u2026\" now and then while the node is quiet: the live connection was cut after 10 seconds without an update (Chrome logs `ERR_HTTP2_PROTOCOL_ERROR` on `/api/events`).",
+  "version": "1.4.17",
+  "notes": "### Added\n\n- The ASL mode reports the node's status to AllStarLink (stats.allstarlink.org) as a stock node does, so AllStarLink's node pages show it online with its links and when it is keyed. On by default; turn it off in the ASL mode's advanced settings (Report status to AllStarLink).",
   "date": "2026-12-10"
 }
