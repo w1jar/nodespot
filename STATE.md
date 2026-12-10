@@ -15,7 +15,6 @@ Updated 2026-12-10.
 ## Releases
 
 - Latest release: v1.4.12 (2026-12-10, promoted to stable): HTTPS (self-signed), push-to-talk from the browser, Browser mic card, Parrot with browser PTT, Listen keys 1/2. Next release: 1.4.13.
-- Merged try branches still on the remote (all fully in main, safe to delete when the owner agrees): try/docs-1.4.12, try/https, try/listen, try/ptt, try/ysf-listen.
 
 ## Debugging a frozen node
 
@@ -32,5 +31,4 @@ Updated 2026-12-10.
 
 ## Open questions
 
-- Listen (1.4.11): owner said "perfect now", but hasn't said whether the in-frame clicks are gone too. The `unheard` counter shows it if released=0 recurs. Owner may still have the -debug systemd override on (remove with `systemctl revert nodespot-node`).
 - Known, accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. Owner has no NXDN parrot to test.
