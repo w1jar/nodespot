@@ -162,6 +162,9 @@ func (s *Server) systemLoop(ctx context.Context) {
 	}
 }
 
+// sseWriteTimeout bounds a single write to an event stream (a var for tests).
+var sseWriteTimeout = 10 * time.Second
+
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.User) {
 	rc := http.NewResponseController(w)
 	h := w.Header()
@@ -171,7 +174,11 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 	h.Set("Connection", "keep-alive")
 	w.WriteHeader(http.StatusOK)
 	write := func(b []byte) bool {
-		_ = rc.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		_ = rc.SetWriteDeadline(time.Now().Add(sseWriteTimeout))
+		// Over HTTP/2 the deadline is a per-stream timer that resets the stream
+		// (RST_STREAM INTERNAL_ERROR) when it fires, even with nothing to write.
+		// Clear it so it only bounds this write, not the idle time after it.
+		defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
 		if _, err := w.Write(b); err != nil {
 			return false
 		}
