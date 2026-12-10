@@ -11,11 +11,18 @@ import "time"
 //	listen: backlog cut     slot cut cutTotal kept
 //	    the pacer cut a backlog (see listenpace.go); at most one line per slot
 //	    every listenLogEvery
-//	listen: call            slot call mode heard failed timeouts backlogMax cut released dropped
-//	    one line when a call that was listened to ends; released is the frames
-//	    given to the listeners and dropped the frames discarded in step with
-//	    the radio side (the leveler's, the prebuffer's), since the last call
-//	    line of the slot
+//	listen: call            slot call mode from heard unheard failed timeouts lost
+//	                        pushed backlogMax cut released dropped discarded forgot
+//	    one line when a call that was listened to ends. from is the talker;
+//	    heard the frames decoded, unheard those of them decoded while nobody
+//	    listened (not given to the pacer), lost the network frames the meter
+//	    had no room for (a frame of silence keeps their place). The rest is the
+//	    slot's pacer since the last call line of the slot: pushed the frames
+//	    handed to it, released those given to the listeners, dropped those
+//	    discarded in step with the radio side (the leveler's, the
+//	    prebuffer's), cut those cut from a backlog, discarded those thrown away
+//	    with no word from the radio side (the call ended first, or the last
+//	    listener left), forgot the radio side's words no frame came for
 
 // listenLogEvery is the shortest time between two lines of one kind for one
 // call (or slot).
@@ -23,7 +30,8 @@ const listenLogEvery = 10 * time.Second
 
 // listenStats is what the listeners got of one call (the worker only).
 type listenStats struct {
-	heard    int // frames decoded and handed to the pacer
+	heard    int // frames decoded
+	unheard  int // of those, the frames decoded while nobody listened (not handed to the pacer)
 	failed   int // frames that did not decode while someone listened
 	timeouts int // of those, the vocoder's timeouts
 	logAt    time.Time
@@ -59,7 +67,9 @@ func (m *hatMeter) listenEnd(c *hatCall) {
 		return
 	}
 	tag := m.listenTag(c.slot)
-	peak, cut, released, dropped := m.pace.take(tag)
-	m.e.log.Debug("listen: call", "slot", c.slot, "call", c.call, "mode", c.mode, "heard", c.lst.heard,
-		"failed", c.lst.failed, "timeouts", c.lst.timeouts, "backlogMax", peak, "cut", cut, "released", released, "dropped", dropped)
+	st := m.pace.take(tag)
+	m.e.log.Debug("listen: call", "slot", c.slot, "call", c.call, "mode", c.mode, "from", c.from, "heard", c.lst.heard,
+		"unheard", c.lst.unheard, "failed", c.lst.failed, "timeouts", c.lst.timeouts, "lost", m.netLost.Load()-c.lost0,
+		"pushed", st.pushed, "backlogMax", st.peak, "cut", st.cut, "released", st.released, "dropped", st.dropped,
+		"discarded", st.discarded, "forgot", st.forgot)
 }

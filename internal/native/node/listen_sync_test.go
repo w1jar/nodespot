@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
 // paceCount is what tag's queue holds: frames, frames cleared for release,
@@ -19,7 +20,7 @@ func paceCount(m *hatMeter, tag int) (frames, ready, owed, released, dropped int
 	m.pace.mu.Lock()
 	defer m.pace.mu.Unlock()
 	if q := m.pace.q[tag]; q != nil {
-		return len(q.f), q.ready, q.owed, q.released, q.dropped
+		return len(q.f), q.ready, q.owed, q.st.released, q.st.dropped
 	}
 	return
 }
@@ -152,7 +153,7 @@ func TestListenPacerOwedIsBoundedAndEndSettles(t *testing.T) {
 	l, _ := h.Add()
 	defer l.Close()
 	p := newListenPacer(&h, nil)
-	p.decide(1, 7, true, false, 10*listenOwedMax)
+	p.decide(1, 7, true, 10*listenOwedMax)
 	if q := p.q[1]; q.owed != listenOwedMax {
 		t.Fatalf("owed %d, want the bound %d", q.owed, listenOwedMax)
 	}
@@ -164,7 +165,7 @@ func TestListenPacerOwedIsBoundedAndEndSettles(t *testing.T) {
 	var f audio.Frame
 	p.push(1, 8, &f, true, time.Now())
 	p.push(1, 8, &f, true, time.Now())
-	p.decide(1, 8, true, false, 1)
+	p.decide(1, 8, true, 1)
 	p.end(1, 8)
 	if q := p.q[1]; len(q.f) != 1 || q.ready != 1 {
 		t.Fatalf("frames %d ready %d, want 1 and 1", len(q.f), q.ready)
@@ -175,8 +176,12 @@ func TestListenPacerOwedIsBoundedAndEndSettles(t *testing.T) {
 	}
 }
 
-// A frame the radio gets as silence is released as zeros, in its place.
-func TestListenPacerSilentFrameReleasedAsZeros(t *testing.T) {
+// A frame the leveler marks silent (network.VoiceFrame.Silent: no speech by
+// its gain index) still goes to the radio as it is, and the radio plays it
+// (only the trailing ones still queued at the end may be dropped). Listen
+// plays it as decoded too: a frame of zeros in its place cut quiet speech
+// out mid-call, a step to digital silence and back that clicks.
+func TestListenPacerSilentFramePlaysAsDecoded(t *testing.T) {
 	var h ListenHub
 	l, _ := h.Add()
 	defer l.Close()
@@ -185,24 +190,24 @@ func TestListenPacerSilentFrameReleasedAsZeros(t *testing.T) {
 		f := audio.Frame{int16(i + 1)}
 		p.push(0, 1, &f, true, time.Now())
 	}
-	p.decide(0, 1, true, false, 1)
-	p.decide(0, 1, true, true, 1) // the second goes as silence
-	p.decide(0, 1, true, false, 1)
+	p.decide(0, 1, true, 1)
+	p.decide(0, 1, true, 1) // marked silent (rf.NetSentEvent.Silent): the radio still plays it
+	p.decide(0, 1, true, 1)
 	var got []int16
 	for i := 0; i < 3; i++ {
 		p.tick(time.Now())
 		got = append(got, (<-l.C).PCM[0])
 	}
-	if got[0] != 1 || got[1] != 0 || got[2] != 3 {
-		t.Fatalf("released %v, want [1 0 3]", got)
+	if got[0] != 1 || got[1] != 2 || got[2] != 3 {
+		t.Fatalf("released %v, want [1 2 3]", got)
 	}
 	// The word first, then the frames (a slow decoder): the same.
-	p.decide(0, 2, true, true, 1)
+	p.decide(0, 2, true, 1)
 	f := audio.Frame{9}
 	p.push(0, 2, &f, true, time.Now())
 	p.tick(time.Now())
-	if g := <-l.C; g.PCM != (audio.Frame{}) {
-		t.Fatalf("a late silent frame played %v", g.PCM[0])
+	if g := <-l.C; g.PCM[0] != 9 {
+		t.Fatalf("a late frame marked silent played %v, want 9", g.PCM[0])
 	}
 }
 
@@ -219,7 +224,7 @@ func TestListenPacerCutKeepsAlignment(t *testing.T) {
 		p.push(0, 1, &f, true, time.Now())
 	}
 	kept := listenPaceKeep
-	p.decide(0, 1, true, false, n) // n frames were sent; n-kept of them were cut
+	p.decide(0, 1, true, n) // n frames were sent; n-kept of them were cut
 	if q := p.q[0]; q.ready != kept || q.skip != 0 {
 		t.Fatalf("ready %d skip %d, want %d and 0", q.ready, q.skip, kept)
 	}
@@ -313,5 +318,64 @@ func TestListenCaptureCapAndNewCall(t *testing.T) {
 	c.closeFile(0)
 	if st, _ := os.Stat(filepath.Join(dir, "listen-slot0.wav")); st.Size() != 44+int64(audio.FrameSamples*2) {
 		t.Fatalf("the next call's file is %d bytes", st.Size())
+	}
+}
+
+// The radio plays the frames the leveler marks silent mid-call
+// (rf.NetSentEvent.Silent: under the speech floor by the gain index); only
+// trailing ones may be dropped, and those come as discards. Listen plays them
+// as decoded too: zeros in their place made a quiet station choppy, with
+// pauses the radio does not have.
+func TestHatListenPlaysFramesMarkedSilent(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.manual, r.noEnd = true, true
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 30, 5)
+	hatWait(t, "30 decoded frames", func() bool { f, _, _, _, _ := paceCount(e.hatLvl, 0); return f == 30 })
+	r.mu.Lock()
+	f := r.nsent
+	r.mu.Unlock()
+	f(rf.NetSentEvent{Slot: 2, Call: 1, Sent: true, N: 10})
+	f(rf.NetSentEvent{Slot: 2, Call: 1, Sent: true, N: 10, Silent: true})
+	f(rf.NetSentEvent{Slot: 2, Call: 1, Sent: true, N: 10})
+	got := drainListen(l, 30)
+	if len(got) != 30 {
+		t.Fatalf("%d frames, want 30", len(got))
+	}
+	zeros := 0
+	for i := range got {
+		if got[i].PCM == (audio.Frame{}) {
+			zeros++
+		}
+	}
+	if zeros != 0 {
+		t.Fatalf("%d of 30 frames played as zeros; the radio played all of them", zeros)
+	}
+	r.endCall(1, 2345678, 999)
+}
+
+// Every frame handed to the pacer is accounted for in the call line's counts,
+// those a call's end throws away before the radio side said what became of
+// them (discarded) too, and so are the radio side's words no frame came for
+// (forgot).
+func TestHatListenCountsEveryDiscard(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{}, nil)
+	r.manual, r.noEnd = true, true
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 10, 5)
+	hatWait(t, "10 frames queued", func() bool { f, _, _, _, _ := paceCount(e.hatLvl, 0); return f == 10 })
+	r.sent(1, true, 4)
+	drainListen(l, 4)
+	e.hatLvl.pace.end(0, 1) // the call ends with 6 frames still waiting for a word
+	st := e.hatLvl.pace.take(0)
+	if st.pushed != 10 || st.released != 4 || st.discarded != 6 {
+		t.Fatalf("pushed %d released %d discarded %d, want 10 4 6", st.pushed, st.released, st.discarded)
+	}
+	p := newListenPacer(e.Listen(), nil)
+	p.decide(3, 9, true, listenOwedMax+7)
+	if st := p.take(3); st.forgot != 7 {
+		t.Fatalf("forgot %d, want 7", st.forgot)
 	}
 }

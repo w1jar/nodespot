@@ -64,18 +64,16 @@ type listenPacer struct {
 // paceFrame is a decoded frame. Frames [0, ready) of a queue are cleared for
 // release; the rest wait for the endpoint to say what became of them.
 type paceFrame struct {
-	pcm    audio.Frame
-	call   uint64
-	silent bool // the radio gets it as silence: released as zeros
+	pcm  audio.Frame
+	call uint64
 }
 
 // paceDec is n decisions about the frames of call that have not decoded yet:
 // release (send) or discard.
 type paceDec struct {
-	call   uint64
-	send   bool
-	silent bool
-	n      int
+	call uint64
+	send bool
+	n    int
 }
 
 type paceQ struct {
@@ -88,12 +86,23 @@ type paceQ struct {
 	playing bool
 	first   time.Time // when the oldest queued frame arrived while not playing
 
-	// What the log reports (take): the most frames queued at once, the frames
-	// cut from a backlog, the frames released to the listeners and the frames
-	// discarded in step with the radio, since the last take; logAt is the last
-	// cut line.
-	peak, cut, released, dropped int
-	logAt                        time.Time
+	st    paceStats // what the log reports (take), since the last take
+	logAt time.Time // the last cut line
+}
+
+// paceStats is what a tag's queue did with the frames pushed to it: every
+// frame pushed is released, dropped, cut or discarded (or still queued).
+type paceStats struct {
+	peak     int // the most frames queued at once
+	pushed   int // decoded frames handed to the pacer
+	cut      int // frames cut from a backlog
+	released int // frames given to the listeners
+	dropped  int // frames discarded in step with the radio
+	// discarded is frames thrown away with no decision: those of a call that
+	// ended before the radio side said what became of them, and those queued
+	// when the last listener left.
+	discarded int
+	forgot    int // decisions forgotten because no frame came for them (listenOwedMax)
 }
 
 func newListenPacer(h *ListenHub, log *slog.Logger) *listenPacer {
@@ -110,12 +119,12 @@ func (p *listenPacer) queue(tag int) *paceQ {
 }
 
 // take returns what tag's log line reports and resets the counters.
-func (p *listenPacer) take(tag int) (peak, cut, released, dropped int) {
+func (p *listenPacer) take(tag int) (st paceStats) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if q := p.q[tag]; q != nil {
-		peak, cut, released, dropped = q.peak, q.cut, q.released, q.dropped
-		q.peak, q.cut, q.released, q.dropped = len(q.f), 0, 0, 0
+		st = q.st
+		q.st = paceStats{peak: len(q.f)}
 	}
 	return
 }
@@ -125,7 +134,7 @@ func (p *listenPacer) peek(tag int) (peak, cut int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if q := p.q[tag]; q != nil {
-		return q.peak, q.cut
+		return q.st.peak, q.st.cut
 	}
 	return 0, 0
 }
@@ -142,56 +151,56 @@ func (p *listenPacer) push(tag int, call uint64, f *audio.Frame, synced bool, no
 	}
 	q.synced = synced
 	q.f = append(q.f, paceFrame{pcm: *f, call: call})
+	q.st.pushed++
 	if !synced {
 		q.ready = len(q.f)
 	}
-	q.peak = max(q.peak, len(q.f))
+	q.st.peak = max(q.st.peak, len(q.f))
 	if len(q.f) > listenPaceMax {
 		cut := len(q.f) - listenPaceKeep
 		rd := min(cut, q.ready)
 		q.ready -= rd
 		q.skip += cut - rd // their decisions are still to come
 		q.f = append(q.f[:0], q.f[cut:]...)
-		q.cut += cut
+		q.st.cut += cut
 		if p.log != nil && now.Sub(q.logAt) >= listenLogEvery {
 			q.logAt = now
-			p.log.Debug("listen: backlog cut", "slot", tag, "cut", cut, "cutTotal", q.cut, "kept", len(q.f))
+			p.log.Debug("listen: backlog cut", "slot", tag, "cut", cut, "cutTotal", q.st.cut, "kept", len(q.f))
 		}
 	}
 	// A decision that was waiting for this frame.
 	if synced && len(q.dec) > 0 {
 		d := &q.dec[0]
-		send, silent := d.send, d.silent
+		send := d.send
 		if d.n--; d.n == 0 {
 			q.dec = q.dec[1:]
 		}
 		q.owed--
-		q.apply(send, silent, 1)
+		q.apply(send, 1)
 	}
 }
 
 // apply applies n decisions to the oldest undecided frames; those with no
 // frame yet wait in dec (the caller has put them there when n is left over).
 // It returns what is left over.
-func (q *paceQ) apply(send, silent bool, n int) int {
+func (q *paceQ) apply(send bool, n int) int {
 	k := min(q.skip, n)
 	q.skip -= k
 	n -= k
 	for ; n > 0 && q.ready < len(q.f); n-- {
 		if send {
-			q.f[q.ready].silent = silent
 			q.ready++
 		} else {
 			q.f = append(q.f[:q.ready], q.f[q.ready+1:]...)
-			q.dropped++
+			q.st.dropped++
 		}
 	}
 	return n
 }
 
 // decide records what became of n tapped frames of call on tag: handed to the
-// radio (send; silent when it goes as silence) or discarded.
-func (p *listenPacer) decide(tag int, call uint64, send, silent bool, n int) {
+// radio (send) or discarded.
+func (p *listenPacer) decide(tag int, call uint64, send bool, n int) {
 	if n <= 0 || !p.hub.Active() {
 		return
 	}
@@ -199,15 +208,15 @@ func (p *listenPacer) decide(tag int, call uint64, send, silent bool, n int) {
 	defer p.mu.Unlock()
 	q := p.queue(tag)
 	if len(q.dec) == 0 {
-		n = q.apply(send, silent, n)
+		n = q.apply(send, n)
 	}
 	if n <= 0 {
 		return
 	}
-	if l := len(q.dec) - 1; l >= 0 && q.dec[l].call == call && q.dec[l].send == send && q.dec[l].silent == silent {
+	if l := len(q.dec) - 1; l >= 0 && q.dec[l].call == call && q.dec[l].send == send {
 		q.dec[l].n += n
 	} else {
-		q.dec = append(q.dec, paceDec{call: call, send: send, silent: silent, n: n})
+		q.dec = append(q.dec, paceDec{call: call, send: send, n: n})
 	}
 	q.owed += n
 	// A dead decoder must not build a debt without bound: forget the oldest.
@@ -218,6 +227,7 @@ func (p *listenPacer) decide(tag int, call uint64, send, silent bool, n int) {
 			q.dec = q.dec[1:]
 		}
 		q.owed -= k
+		q.st.forgot += k
 	}
 }
 
@@ -245,6 +255,8 @@ func (p *listenPacer) end(tag int, call uint64) {
 	for _, x := range q.f[q.ready:] {
 		if x.call != call {
 			f = append(f, x)
+		} else {
+			q.st.discarded++
 		}
 	}
 	q.f = f
@@ -260,6 +272,7 @@ func (p *listenPacer) tick(now time.Time) {
 	p.mu.Lock()
 	for tag, q := range p.q {
 		if !p.hub.Active() {
+			q.st.discarded += len(q.f)
 			q.f, q.ready, q.dec, q.owed, q.skip, q.playing = q.f[:0], 0, nil, 0, 0, false
 			continue
 		}
@@ -273,14 +286,14 @@ func (p *listenPacer) tick(now time.Time) {
 			}
 			q.playing = true
 		}
+		// A frame the leveler marked silent (rf.NetSentEvent.Silent) plays as
+		// decoded: the radio plays it as it is too, and zeros in its place
+		// would cut quiet speech out mid-call with a click.
 		lf := ListenFrame{Slot: uint8(tag), PCM: q.f[0].pcm}
-		if q.f[0].silent {
-			lf.PCM = audio.Frame{} // the radio plays silence for it
-		}
 		out = append(out, lf)
 		q.f = q.f[:copy(q.f, q.f[1:])]
 		q.ready--
-		q.released++
+		q.st.released++
 		if len(q.f) == 0 {
 			q.playing = false
 		}

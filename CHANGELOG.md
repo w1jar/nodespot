@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.11] - 2026-12-10
+
+### Fixed
+- **Listen on an MMDVM hat** no longer plays frames of silence in place of a network caller's quiet frames, which made quiet stations choppy, with pauses the radio does not have; the `-debug` "listen: call" line now names the talker and counts every frame Listen throws away.
+
 ## [1.4.10] - 2026-12-10
 
 ### Added
