@@ -7,7 +7,7 @@ Updated 2026-12-10.
 
 ## Releases
 
-- Latest release: v1.4.16 (tagged and promoted 2026-12-10, 6ae32a8: PRs #49, #50, #51). Next release: 1.4.17. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
+- Latest release: v1.4.16 (tagged and promoted 2026-12-10, 6ae32a8: PRs #49, #50, #51). Next release: 1.4.17, merged on main (3732316: PR #52, statpost), ready for the owner to tag. Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## try/sse-h2 (for 1.4.16)
 
@@ -37,5 +37,5 @@ ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 
 ## try/statpost (for 1.4.17)
 
-- ASL statpost to stats.allstarlink.org (https://stats.allstarlink.org/uhandler, 60 s + key changes, mirrors app_rpt; new package internal/native/statpost), on by default, Advanced settings. Pushed, not merged, no PR yet. Gear icon on Dashboard tiles to open mode settings: owner said hold off.
+- ASL statpost to stats.allstarlink.org (https://stats.allstarlink.org/uhandler, 60 s + key changes, mirrors app_rpt; new package internal/native/statpost), on by default, Advanced settings. Owner tested a dev build: works. MERGED as PR #52 on 2026-12-10 (merge commit 3732316). Gear icon on Dashboard tiles to open mode settings: owner said hold off.
 - Owner correction: the favorites "Scan" (favstats) code exists but is unused; nodespot does not scan stats.allstarlink.org.
