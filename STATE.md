@@ -9,6 +9,10 @@ Updated 2026-12-10.
 
 - Latest release: v1.4.14 (tagged and promoted 2026-12-10, 2636b93): Past QSOs button, phone Tap to talk bar. Next release: 1.4.15.
 
+## try/ptt-hidden (for 1.4.15)
+
+- c951382, pushed, not merged: PTT mic hidden while the setting is off; one-time "Listening, PTT is not enabled in Settings" notice on Listen; mic permission asked when PTT is switched on (page follows the permission, no reload); per-browser "Hold to talk on touch screens" switch. Screenshots and manual PDF retaken. Waiting for the owner to try it, then PR and merge.
+
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
 ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
