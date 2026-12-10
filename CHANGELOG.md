@@ -17,6 +17,10 @@ Release notes are taken from the section of the tag being released
 - Turning on Push to talk in Settings asks the browser for the microphone right away.
 - The web page no longer asks the node for the BrandMeister talkgroups every 15 seconds. It reads them when the page loads, when you come back to the tab, and after nodespot's own changes; a static changed in SelfCare shows after a reload.
 
+### Fixed
+
+- BrandMeister statics: making several talkgroups static (or not) in quick succession no longer shows an earlier one undone while BrandMeister catches up.
+
 ## [1.4.14] - 2026-12-10
 
 ### Added
