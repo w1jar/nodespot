@@ -221,6 +221,8 @@ Press the speaker to start listening. The button turns blue, the arcs beside the
 
 On an MMDVM hat the audio is flat, so Listen would sound duller than an analog radio's. **Settings, Station, Audio, Advanced, Filters** has a switch, **Brighter Listen audio (emphasis)**, on by default, that adds the same treble lift an analog radio's Listen has. It changes only what you hear in the browser, never what goes on the air or to the network, and it is shown for a hat only.
 
+![The Filters group in Settings, Station, Audio, Advanced on a hat, with the Brighter Listen audio (emphasis) switch](images/manual/listen-emphasis.png)
+
 What you hear:
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
