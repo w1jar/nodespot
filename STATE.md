@@ -12,7 +12,7 @@ Updated 2026-12-10.
 
 ## In progress: try/past-qsos
 
-- a975100: Past QSOs button next to Log QSO (tile + caller sheet), `GET /api/qso?call=` exact filter, tile "Last heard" call sign opens details. CHANGELOG under 1.4.14. Waiting for the owner to test; then PR to main.
+- a975100, 0bd06ae: Past QSOs button (shows the count, hidden at zero) next to Log QSO (tile + caller sheet), `GET /api/qso?call=` exact filter, tile "Last heard" call sign opens details. CHANGELOG under 1.4.14. Waiting for the owner to test; then PR to main.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
