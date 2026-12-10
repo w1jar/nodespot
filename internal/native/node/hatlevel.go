@@ -727,7 +727,11 @@ func (m *hatMeter) handleNet(ctx context.Context, ev rf.NetTapEvent, now time.Ti
 // the pacer for the radio side's word (see listenpace.go). An RF call (the
 // radio's own transmission) is never played. Only the worker calls it.
 func (m *hatMeter) hear(c *hatCall, f audio.Frame) {
-	if !c.net || !m.e.listen.Active() {
+	if !c.net {
+		return
+	}
+	if !m.e.listen.Active() {
+		c.lst.unheard++
 		return
 	}
 	a := m.lagc[c.slot]
@@ -765,7 +769,7 @@ func (m *hatMeter) hearSilence(c *hatCall) {
 // (rf.Endpoint.SetNetSent). It runs in the endpoint's loop and must never
 // block.
 func (m *hatMeter) netSent(ev rf.NetSentEvent) {
-	m.pace.decide(m.listenTag(ev.Slot), ev.Call, ev.Sent, ev.Silent, ev.N)
+	m.pace.decide(m.listenTag(ev.Slot), ev.Call, ev.Sent, ev.N)
 }
 
 // decode decodes one frame with the software AMBE vocoder, with a backoff
