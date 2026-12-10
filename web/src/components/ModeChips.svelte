@@ -47,8 +47,8 @@
         {/if}
       {/each}
     </div>
-    <button type="button" class="flex min-h-11 items-center justify-center rounded px-3 text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:ml-auto" aria-label="Edit modes" title="Edit modes" aria-haspopup="dialog" data-testid="modes-edit" onclick={() => (editOpen = true)}>
-      <Pencil size={16} aria-hidden="true" />
+    <button type="button" class="flex min-h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 text-xs font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:ml-auto sm:text-sm" aria-haspopup="dialog" data-testid="modes-edit" onclick={() => (editOpen = true)}>
+      <Pencil size={16} aria-hidden="true" />Edit modes
     </button>
   </div>
 {:else if app.modes.length}
