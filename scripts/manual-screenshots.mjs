@@ -332,6 +332,10 @@ try {
   await page.waitForSelector('[data-testid=gt-results]', { timeout: 20000 });
   await sleep(600);
   await save(gt, 'audio-hat-test-results');
+  // Advanced, Filters: the hat's Listen emphasis switch (shown for a hat only).
+  await page.locator('[data-testid=audio-advanced] > summary').click();
+  await sleep(500);
+  await save(page.locator('[data-testid=au-hat-filters]'), 'listen-emphasis');
   await page.context().close();
 
   // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 1000); the shots are the tile,
