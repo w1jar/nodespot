@@ -8,11 +8,7 @@ Updated 2026-12-10.
 ## Releases
 
 - Latest release: v1.4.13 (tagged 2026-12-10, beta until promoted). Next release: 1.4.14.
-- For 1.4.14: retake the Dashboard screenshots (docs/images, manual PDF via `make manual`) to show the new speaker/mic buttons from 1.4.13 (owner: "retake the screenshots next time").
-
-## In progress: try/past-qsos
-
-- a975100, 0bd06ae, 5911247, f2aef91: Past QSOs button (shows the count, hidden at zero) next to Log QSO (tile + caller sheet), `GET /api/qso?call=` exact filter, tile "Last heard" call sign opens details; phone layout: big Tap to talk bar, caller buttons on their own row, "Log" label, long calls one size smaller. CHANGELOG under 1.4.14. Waiting for the owner to test; then PR to main.
+- 1.4.14 on main (PR #47 merged 2026-12-10, 2636b93): Past QSOs button, phone Tap to talk bar, screenshots and manual PDF retaken. Ready for the owner to tag v1.4.14.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
