@@ -7,6 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
+- The Dashboard tiles no longer show a TX or RX badge during a call: the red or blue tile already says it.
 - Listen plays through an AudioWorklet on the secure page (https), so Chrome no longer warns that ScriptProcessorNode is deprecated; on plain http it works as before.
 
 ### Fixed
