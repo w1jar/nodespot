@@ -11,11 +11,11 @@ Updated 2026-12-10 (later).
 - Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; the `## [1.5.0]` CHANGELOG section exists on `try/dashboard-edit`.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
-## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, bea552a)
+## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, 899d24e)
 
-- Owner's design: Connections page removed; Dashboard mode row has Edit/Done; in edit mode dots become gears, tap opens that mode's settings popup (no switch), drag to reorder, eye to hide, +N hidden, Add DMR+. Tune only tunes the current mode; its gear opens the popup. Old #/connections?mode=x opens the popup.
-- Subagent choices to confirm: mode row now visible on phones (Tune's row was the phone switcher); eye disabled for a running mode.
-- Owner wants to see it first, then may change the design. Not merged. Stale before release: manual screenshots (connections-row, connections-phone, mode-asl-settings), README connections-brandmeister.png, dashboard/tuner shots, manual PDF.
+- Done so far: Connections page removed (#/connections?mode=x opens the settings popup); Dashboard row Edit/Done (gears replace dots, tap opens settings popup, drag reorder, X removes: just remove or remove + clear settings, running mode must be stopped first); "+ Add mode" (unused modes + DMR+, opens settings after); row is an explicit list (setting modes.added, migration 14: new installs empty, upgrades keep non-hidden modes); empty row shows only Add mode; settings popup 896px, Save reads Close when unchanged; tile header "● <Mode> <status>" text + gear top right; Tune only tunes the current mode.
+- Owner is still rethinking the Edit flow (dislikes the extra click on Edit and Done). Docs deliberately not updated yet (owner: design will change); API.md lacks addedModes / PUT /api/settings/added-modes. Before release: docs, manual screenshots, README image, manual PDF.
+- Not exercised: Add DMR+ flow in the mock (no /connections routes there).
 
 ## Parked / on hold
 
