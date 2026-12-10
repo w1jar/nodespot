@@ -42,4 +42,4 @@ ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 
 ## try/fix-sse-local-test (PR #53)
 
-- CI on main 3732316 red: TestSSELocalStation stepper goroutine raced test cleanup (nil e.node). Test-only fix, PR #53 open. Locally also saw one TestAuditEndpoint timeout (10 s waiting for the node) under -race load; pre-existing flake, not fixed.
+- CI on main 3732316 red: TestSSELocalStation stepper goroutine raced test cleanup (nil e.node). Test-only fix, MERGED as PR #53 on 2026-12-10. Locally also saw one TestAuditEndpoint timeout (10 s waiting for the node) under -race load; pre-existing flake, not fixed.
