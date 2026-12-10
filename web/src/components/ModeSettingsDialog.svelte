@@ -56,7 +56,7 @@
   }
 </script>
 
-<Dialog bind:open={modeSettings.open} title="{title} settings" sheet wide testid="mode-settings-dialog">
+<Dialog bind:open={modeSettings.open} title="{title} settings" sheet xl testid="mode-settings-dialog">
   {#if info}
     <div class="space-y-3" data-testid="settings-section" data-mode={sel}>
       <div class="flex flex-wrap items-center gap-1.5 empty:hidden">
