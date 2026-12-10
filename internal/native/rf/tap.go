@@ -43,8 +43,8 @@ func (e *Endpoint) SetTap(f func(TapEvent)) {
 // reflector's calls through a Reflector to a DMR hat (Mode is then the
 // reflector's mode, Src its callsign and SrcID the caller's NXDN ID, 0 on
 // YSF: never the DMR ID the Reflector maps it to). Never audio the node
-// encoded itself (the Bridge, announcements, test tones), the Parrot's
-// replay, nor a call to an echo or parrot target.
+// encoded itself (the Bridge, announcements, test tones). A parrot's playback
+// (the Parrot mode, an echo or parrot target) is copied, marked Echo.
 type NetTapEvent struct {
 	Slot int
 	Call uint64 // the mode's call id
@@ -233,8 +233,10 @@ func stationHdr(m mode.FrameMode, h network.CallHeader) network.CallHeader {
 // netTapped reports whether the network call h on mode m is copied to the net
 // tap: a real station's call passed through as it is: m is a DMR network on a DMR hat, the YSF or
 // NXDN mode on a YSF or NXDN hat, or a Reflector, which carries a YSF or NXDN
-// reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge or
-// Parrot, which carry the node's own audio). A call to the DMR echo talkgroup
+// reflector's real AMBE+2 frames to a DMR hat as a DMR call (not the Bridge,
+// which carries the node's own audio). The Parrot mode's playback (rf.Parrot)
+// is copied too, marked Echo (see parrotCall); its recording phase is an RF call, never
+// tapped here. A call to the DMR echo talkgroup
 // or to a target named like a parrot (YSF reflector 22022, NXDN talkgroup 10)
 // is copied too, marked Echo (see parrotCall): the leveler skips it, but a
 // listener hears the playback. A Reflector call's talker is the original YSF
@@ -244,7 +246,7 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 		return false
 	}
 	switch mode.BaseOf(m.Name()) {
-	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN:
+	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon, mode.YSF, mode.NXDN, mode.EchoTest:
 		return true
 	}
 	return false
@@ -255,6 +257,8 @@ func netTapped(m mode.FrameMode, h network.CallHeader) bool {
 // another station.
 func parrotCall(m mode.FrameMode, h network.CallHeader) bool {
 	switch mode.BaseOf(m.Name()) {
+	case mode.EchoTest:
+		return true // the Parrot mode's own playback (rf.Parrot)
 	case mode.BM, mode.DMR, mode.TGIF, mode.Beacon:
 		if h.TG == EchoTG {
 			return true

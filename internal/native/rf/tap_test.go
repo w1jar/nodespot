@@ -125,25 +125,38 @@ func TestNetTapCopiesDMRNetworkCall(t *testing.T) {
 }
 
 // What is not another station's call as it came is not copied: every mode
-// that is not a DMR network, YSF or NXDN (the Bridge's and Parrot's audio).
-// The echo talkgroup's playback is copied, marked Echo, so a listener hears it.
-func TestNetTapSkipsNodeAudioAndParrots(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		mode string
-		tg   uint32
-	}{
-		{"bridge (ASL)", mode.AllStar, 91},
-		{"parrot", mode.EchoTest, 91},
-	} {
-		h := start(t, 2, Config{})
-		h.m[1].name = c.mode
-		n := 0
-		h.e.SetNetTap(func(NetTapEvent) { n++ })
-		h.netCallOn(21, src, c.tg)
-		if n != 0 {
-			t.Errorf("%s: net tap saw %d events", c.name, n)
+// that is not a DMR network, YSF, NXDN or the Parrot (the Bridge's audio).
+func TestNetTapSkipsNodeAudio(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.AllStar
+	n := 0
+	h.e.SetNetTap(func(NetTapEvent) { n++ })
+	h.netCallOn(21, src, 91)
+	if n != 0 {
+		t.Errorf("net tap saw %d events", n)
+	}
+}
+
+// The Parrot mode's playback (rf.Parrot) is copied, marked Echo so the leveler
+// skips it, for a listener to hear; it is never followed.
+func TestNetTapCopiesParrotPlaybackAsEcho(t *testing.T) {
+	h := start(t, 2, Config{})
+	h.m[1].name = mode.EchoTest
+	var got []NetTapEvent
+	h.e.SetNetTap(func(ev NetTapEvent) { got = append(got, ev) })
+	f := &fakeHold{known: true, knownD: 6}
+	h.e.SetLevelFollow(f.hold())
+	h.netCallOn(21, src, 91)
+	if len(got) < 2 || !got[len(got)-1].End {
+		t.Fatalf("net tap saw %d events, want the frames and the end", len(got))
+	}
+	for i, ev := range got {
+		if !ev.End && !ev.Echo || ev.Mode != mode.EchoTest {
+			t.Errorf("event %d: %+v, want Echo from the Parrot", i, ev)
 		}
+	}
+	if len(f.began) != 0 {
+		t.Errorf("Begin asked %d times", len(f.began))
 	}
 }
 
@@ -251,7 +264,7 @@ func TestFollowSkipsWhatTheTapSkips(t *testing.T) {
 		mode string
 		tg   uint32
 		own  bool
-	}{{"echo talkgroup", mode.BM, EchoTG, false}, {"bridge (ASL)", mode.AllStar, 91, false}, {"parrot", mode.EchoTest, 91, false}, {"own ID", mode.BM, 91, true}} {
+	}{{"echo talkgroup", mode.BM, EchoTG, false}, {"bridge (ASL)", mode.AllStar, 91, false}, {"own ID", mode.BM, 91, true}} {
 		h, f := followRig(t, c.mode)
 		f.known, f.knownD = true, 6
 		if c.own {

@@ -196,3 +196,50 @@ func TestSaveCodecRestartsTheActiveEchoTest(t *testing.T) {
 		}
 	}
 }
+
+// On an analog radio the Parrot's playback reaches Listen through Step's
+// outgoing audio; the recording phase (the radio's own transmission) does not.
+func TestEchoTestPlaybackReachesListen(t *testing.T) {
+	g := newEchoRig(t, nil)
+	g.sel(mode.EchoTest, nil)
+	l, ok := g.e.Listen().Add()
+	if !ok {
+		t.Fatal("no listener")
+	}
+	defer l.Close()
+	loud := func() int {
+		n := 0
+		for {
+			select {
+			case f := <-l.C:
+				if frameDb(&f.PCM) > -40 {
+					n++
+				}
+			default:
+				return n
+			}
+		}
+	}
+	g.r.SetCarrier(true)
+	for i := 0; i < 25; i++ {
+		g.r.Inject(sine(3277, i))
+		g.stepBoth(1)
+	}
+	g.r.SetCarrier(false)
+	g.stepBoth(2)
+	if n := loud(); n != 0 {
+		t.Fatalf("%d loud frames in Listen while recording", n)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for !g.r.PTT() && time.Now().Before(deadline) {
+		g.stepBoth(5)
+		time.Sleep(time.Millisecond)
+	}
+	g.run(2 * time.Second)
+	for i := 0; i < 100; i++ {
+		g.stepBoth(1)
+	}
+	if n := loud(); n < 20 || n > 30 {
+		t.Fatalf("%d loud frames in Listen during playback, want about 25", n)
+	}
+}

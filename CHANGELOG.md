@@ -14,7 +14,7 @@ Release notes are taken from the section of the tag being released
 - A duplex hat now always runs the second software vocoder copy, one per timeslot, so a call on one timeslot no longer garbles the other's decoded audio (Listen and the leveler).
 
 ### Fixed
-- **Listen** plays a parrot's return on a hat (YSF reflector 22022 or NXDN talkgroup 10 through the Reflector, the DMR echo talkgroup): it was not copied to the Listen path at all. The return is still not leveled and not counted as another station.
+- **Listen** plays a parrot's return on a hat (YSF reflector 22022 or NXDN talkgroup 10 through the Reflector, the DMR echo talkgroup, and the Parrot mode's own playback): it was not copied to the Listen path at all. The return is still not leveled and not counted as another station.
 - On a duplex hat, a YSF or NXDN call repacked to DMR no longer takes the radio's own DMR ID for an echo, and the levelled talker and Listen/net tap show the original YSF or NXDN station instead of the node's mapped DMR ID.
 
 ## [1.4.9] - 2026-12-09
