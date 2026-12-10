@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone } from './dashboard.ts';
+import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -49,7 +49,7 @@ test('card timer and settings link', () => {
   assert.equal(cardTimer({ active: true, start } as NowCall, at + 75_000), '01:15');
   assert.equal(cardTimer({ active: false, start, end: start } as NowCall, at + 75_000), '');
   assert.equal(cardTimer(null, at), '');
-  assert.equal(connectionHref('dmr:k3x9a2'), '#/connections?mode=dmr%3Ak3x9a2');
+  assert.equal(connectionHref('dmr:k3x9a2'), '#/?mode=dmr%3Ak3x9a2');
 });
 
 test('station ID glyph word', () => {
@@ -159,8 +159,8 @@ test('chipTargets: nothing to reconnect after a disconnect on purpose, though la
 });
 
 test('chipAction: setup link, nothing when running, switch at once, ask a slot in Split', () => {
-  assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/connections?mode=ysf' });
-  assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/connections?mode=ysf' });
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/?mode=ysf' });
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/?mode=ysf' });
   assert.deepEqual(chipAction(cm(), { split: false, running: true }), { kind: 'none' });
   assert.deepEqual(chipAction(cm(), { split: true, running: true }), { kind: 'none' });
   assert.deepEqual(chipAction(cm(), { split: false, running: false }), { kind: 'switch', targets: [] });
@@ -184,4 +184,19 @@ test('modeChipState: the active mode shows its link state, in Split the mode on 
   assert.equal(modeChipState(cm({ name: 'p25' }), false, node).tone, 'off');
   assert.equal(modeChipState(cm({ configured: false }), false, node).tone, 'unset');
   assert.equal(modeChipState(cm({ active: true, status: { state: 'error' } as ModeInfo['status'] }), true, node).tone, 'err');
+});
+
+test('settingsModeParam reads the mode of #/?mode=<mode> (what the old #/connections?mode=<mode> becomes)', () => {
+  assert.equal(settingsModeParam('mode=ysf'), 'ysf');
+  assert.equal(settingsModeParam('mode=dmr%3Ak3x9a2'), 'dmr:k3x9a2');
+  assert.equal(settingsModeParam('panel=bm&mode=p25'), 'p25');
+  assert.equal(settingsModeParam('panel=bm'), '');
+  assert.equal(settingsModeParam(''), '');
+});
+
+test('mergeShownOrder: the hidden modes keep their places, the shown ones fill the rest in the new order', () => {
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c', 'd'], ['d', 'c', 'a']), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], []), ['a', 'b', 'c']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['b', 'x']), ['a', 'b', 'c']);
 });

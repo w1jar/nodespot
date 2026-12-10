@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.5.0] - 2026-12-10
+
+### Changed
+
+- The Connections page is gone. The Dashboard's mode row does its job: press Edit at its right end, then tap a mode to open its settings in a popup, drag to re-order, hide a mode with its eye (+N hidden brings it back) and add a DMR+ connection. Outside Edit a tap still switches the mode, on a phone too. The Tune popup tunes only the mode of its tile (its gear opens that mode's settings) and no longer has its own mode row. Old #/connections links open the Dashboard (with ?mode=<mode>, that mode's settings).
+
 ## [1.4.17] - 2026-12-10
 
 ### Added

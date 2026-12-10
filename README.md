@@ -22,7 +22,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Tune…** opens the tuner (every mode, search with a dial pad, Always on, Favorites, Recent, All, and a ⋯ menu per row). Last heard follows.
 - **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Station; it needs the secure HTTPS page, Settings, System, Secure page) talks to the connected network from your computer or phone. It never keys the local radio (nodespot's own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. A Browser mic card in Settings, Station, Audio checks your microphone level.
-- **Connections page** (setup): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked, Add connection, show or hide modes, and the picked mode's status and settings, with the AMBE vocoder install for the modes that need it. `#/connections?mode=<mode>` opens a mode's settings. The old routes redirect here (`/modes` and `/settings/modes/<mode>` open `/connections?mode=<mode>`).
+- **Mode row** (Dashboard): a button for each mode (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test) with the active one highlighted and not-ready ones marked. **Edit** at its right end sets the modes up: tap a mode for its settings popup (with the AMBE vocoder install for the modes that need it), drag to re-order, hide or show modes and Add DMR+ connection. `#/?mode=<mode>` opens a mode's settings; the old `#/connections` pages redirect to the Dashboard (`/connections?mode=<mode>`, `/modes` and `/settings/modes/<mode>` open that mode's settings).
 - **Favorites** with groups and ordering; import from AllScan. An optional scan shows which favorites are active.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
 - **AllStarLink status reports**: like a stock node, the ASL mode reports its link and when it is keyed to stats.allstarlink.org, so AllStarLink's node pages show it online (on by default; ASL mode, Advanced).
@@ -30,7 +30,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Schedules**: connect and disconnect nodes at set times (weekly or one-off), with a global on/off switch, an upcoming list, and a choice of what happens when you connect by hand.
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
 - **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
-- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are on the Connections page): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
+- **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are in the Dashboard's mode row, Edit): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
 - **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the nodespot database are never included. Read it before posting it publicly.
 - **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
@@ -108,13 +108,13 @@ Digital modes are built into the node; there is nothing to enable. `NODESPOT_DV=
 
 ### AMBE vocoder at install (`NODESPOT_VOCODER`)
 
-The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from the Connections page. To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
+The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally installed later from a mode's settings (Dashboard, mode row, Edit). To install it during the install instead, run the installer with `NODESPOT_VOCODER=1` (`yes` and `true` work too; any other value is refused):
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh
 ```
 
-It uses the same code as the Connections page (`nodespot-helper vocoder-install --wait`) and runs after nodespot is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from the Connections page. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
+It uses the same code as the mode settings' Install button (`nodespot-helper vocoder-install --wait`) and runs after nodespot is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from the Connections page. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
 
 ### First login
 
@@ -193,13 +193,13 @@ nodespot has its own built-in digital voice support, so a node can talk on digit
 - **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups. P25 and NXDN are tested against recorded traffic but not yet on air.
 - **Echo test**: a local test with no network and no account. You hear yourself back a second after you unkey, which proves the audio path.
 
-There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then open **Connections** and set up the network you want (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
+There is nothing to enable. Enter your callsign and DMR ID in **Settings, Station**, then press **Edit** in the Dashboard's mode row, tap the network you want and set it up (for BrandMeister, the master server and the hotspot security password). A mode that needs the software AMBE vocoder shows an **Install** button; the vocoder needs a 64-bit OS, and on a 32-bit board (armhf) the page says it is not supported.
 
 On the **Dashboard**, the tile for the active mode shows the target (a talkgroup, reflector or node), who is talking and a call timer, with one tile per timeslot on a duplex or split DMR hat. **Tune** opens the tuner: a tune entry (a trailing `#` makes a private DMR call), favorites, recent targets and all targets for the mode, and **Last heard** lists recent calls. The node resumes in the last mode after a restart. More in [docs/DV.md](docs/DV.md).
 
 ![Tune dialog for BrandMeister with talkgroup favorites](docs/images/manual/mode-brandmeister.png)
 
-![Connections page, BrandMeister settings](docs/images/connections-brandmeister.png)
+![BrandMeister settings](docs/images/connections-brandmeister.png)
 
 ## Updating
 

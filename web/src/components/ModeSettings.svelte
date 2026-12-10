@@ -1,5 +1,5 @@
 <script lang="ts">
-  // The settings of one mode, inline on the Connections page: not-ready message, the AMBE vocoder notice with its Install button,
+  // The settings of one mode, in the mode settings popup: not-ready message, the AMBE vocoder notice with its Install button,
   // the fields as the server lists them (empty ones show the station value as placeholder), Save and Clear settings.
   import { api } from '../lib/api';
   import { app, refreshModes } from '../lib/store.svelte';

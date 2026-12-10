@@ -27,7 +27,7 @@ export function statusOpen(o: { snap?: SchedulesSnapshot | null; nodeDown?: bool
 export interface SwitchOption { m: ModeInfo; current: boolean; other: boolean }
 
 /**
- * The modes the tuner's chip row lists, as the Connections page's mode row does: every mode in its order, the hidden ones left out unless running.
+ * The modes the Dashboard's mode row lists: every mode in its order, the hidden ones left out unless running.
  * `slot` 1 or 2: Split timeslots, `current` is that slot's mode and `otherMode` the other slot's. Returns the lines and the number of hidden modes.
  */
 export function switchOptions(modes: ModeInfo[], hidden: readonly string[] | undefined, current: string, otherMode = '', order?: readonly string[]): { lines: SwitchOption[]; hidden: number } {
@@ -83,8 +83,21 @@ export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slo
 /** The elapsed "mm:ss" of the call on a tile, '' when nobody talks. */
 export const cardTimer = (call: NowCall | null | undefined, now: number): string => (call?.active ? mmss(durationSec(call, now) ?? 0) : '');
 
-/** The settings of a connection on the Connections page (the tuner's gear). */
-export const connectionHref = (mode: string): string => `#/connections?mode=${encodeURIComponent(mode)}`;
+/** A link that opens a mode's settings popup on the Dashboard (the router opens it and drops the query again). */
+export const connectionHref = (mode: string): string => `#/?mode=${encodeURIComponent(mode)}`;
+
+/** The mode a Dashboard URL asks the settings popup for (#/?mode=ysf, also what the old #/connections?mode=ysf becomes), '' for none. */
+export const settingsModeParam = (query: string): string => new URLSearchParams(query).get('mode') ?? '';
+
+/**
+ * The saved order after the shown modes were re-ordered: the hidden modes stay in their places, the shown ones fill the other places in the
+ * new order. `all` is the whole list in its current order, `shown` the shown names in their new order. Unknown names in `shown` are ignored.
+ */
+export function mergeShownOrder(all: readonly string[], shown: readonly string[]): string[] {
+  const set = new Set(shown), next = shown.filter((n) => all.includes(n));
+  let i = 0;
+  return all.map((n) => (set.has(n) ? next[i++] : n));
+}
 
 // ---- The status bar.
 

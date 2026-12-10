@@ -208,10 +208,12 @@ try {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // Connections (setup) and the Dashboard's tuner (#/?panel=<mode> opens it on that mode: status, connect, favorites, recent, all)
-  await go(page, main.url, '/connections?mode=allstar');
-  await save(section(page, 'Connections'), 'connections-row');
-  await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
+  // The Dashboard's mode row in Edit mode, a mode's settings popup and the Dashboard's tuner (#/?panel=<mode> opens it on that mode: status, connect, favorites, recent, all)
+  await go(page, main.url, '/');
+  await page.click('[data-testid=modes-edit]');
+  await save(page.locator('[data-testid=mode-chips-wrap]'), 'connections-row');
+  await go(page, main.url, '/?mode=allstar');
+  await save(page.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-asl-settings');
   await go(page, main.url, '/?panel=allstar');
   await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
 
@@ -286,10 +288,10 @@ try {
   await page.click('dialog[open] button:has-text("Discard")');
   await sleep(800);
 
-  // README shots (docs/images, not the manual's folder): the Connections page with BrandMeister's settings, and Settings, About.
+  // README shots (docs/images, not the manual's folder): BrandMeister's settings popup, and Settings, About.
   // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
-  await go(page, main.url, '/connections?mode=bm');
-  await saveReadme(page.locator('[data-testid=settings-section]'), 'connections-brandmeister');
+  await go(page, main.url, '/?mode=bm');
+  await saveReadme(page.locator('dialog[data-testid=mode-settings-dialog]'), 'connections-brandmeister');
   // The mock reports a 2.0.0 install; show 1.4.0, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
@@ -324,7 +326,7 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune pill) and the Connections page
+  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune pill) and the mode row in Edit mode
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
@@ -332,7 +334,8 @@ try {
   await phone.click('[data-testid=slot-more]');
   await sleep(600);
   await save(phone, 'mode-switch-phone');
-  await go(phone, main.url, '/connections?mode=allstar');
+  await go(phone, main.url, '/');
+  await phone.click('[data-testid=modes-edit]');
   await save(phone, 'connections-phone');
   await phone.context().close();
   await page.context().close();

@@ -422,7 +422,7 @@ export function stateText(state: string | undefined, detail?: string, err?: stri
   return detail && state !== 'idle' ? `${s} · ${detail}` : s;
 }
 
-// ---- The Connections page and the mode sheets: mode buttons, the tune box, favorites and the dashboard pins.
+// ---- The mode row and the mode sheets: mode buttons, the tune box, favorites and the dashboard pins.
 
 /** How long a mode switch may wait for the node to report it before the page says "Not confirmed". */
 export const CONFIRM_MS = 5000;
@@ -615,7 +615,7 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
 // favorites or schedules.
 
 /**
- * The modes in the user's order (Settings.modeOrder, set by dragging in Connections > Edit): the listed modes first, in the listed order,
+ * The modes in the user's order (Settings.modeOrder, set by dragging in the Dashboard's mode row, Edit): the listed modes first, in the listed order,
  * then the rest in their built-in order (sortModes). Names in `order` that are no mode are ignored; no order gives the built-in one.
  */
 export function orderModes<T extends { name: string }>(list: T[], order?: readonly string[]): T[] {

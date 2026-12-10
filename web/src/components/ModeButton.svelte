@@ -1,6 +1,6 @@
 <script lang="ts">
   // One mode as a button: the check when it runs, "on TS1" in Split timeslots, the status dot and chip text, and the
-  // "RF calls not passed" / "Needs vocoder" badges. The mode row of the Connections page and the Dashboard's mode switch sheet.
+  // "RF calls not passed" / "Needs vocoder" badges. Used by the Dashboard's mode switch sheet.
   import { app } from '../lib/store.svelte';
   import { modeChip, modeTitle, needsVocoder, notReadyShort, rfNotPassedText, vocoderBusy } from '../lib/modes';
   import { hostSlot, isSplit, tsName } from '../lib/hatsplit';

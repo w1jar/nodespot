@@ -223,7 +223,7 @@ DMR - Other connects to any Homebrew (MMDVM) master, for example a FreeDMR, DMR+
 
 ### DMR+ connections
 
-DMR+ is a list of named connections, each a mode of its own with its own master, password, options, static talkgroups and favorites. **Add connection** on the Modes page offers presets (a preset fills the master and the options format; for FreeSTAR no API key is needed). IDs: the first is `dmr`, others `dmr:<random>` (for example `dmr:k3x9q2`); an ID never changes when the connection is renamed. BrandMeister and TGIF stay single modes.
+DMR+ is a list of named connections, each a mode of its own with its own master, password, options, static talkgroups and favorites. **Add DMR+ connection** in the Dashboard mode row's Edit mode offers presets (a preset fills the master and the options format; for FreeSTAR no API key is needed). IDs: the first is `dmr`, others `dmr:<random>` (for example `dmr:k3x9q2`); an ID never changes when the connection is renamed. BrandMeister and TGIF stay single modes.
 
 - **Options format** (advanced): `dmrplus` writes `TS1_1=11;TS2_1=21`; `freedmr` writes `TS1=91,3100;TS2=23426,2350` (a slot without statics is left out, RelinkTime becomes TIMER). Use `freedmr` for FreeDMR and SystemX masters.
 - **FreeSTAR Selfcare** passwords are not supported. A FreeDMR / SystemX master reads `PASS=<password>` only when it is the whole login options, which cannot go together with static talkgroups, so `PASS=` typed into *Options* is refused. Static talkgroups work as usual, through the Talkgroups list or `TS1=`/`TS2=` in *Options*. Every Homebrew login logs its options at Info, for example `dmr:xyz: login options: TS2=23426;TIMER=30`, with the value of any `PASS=` replaced by `<redacted>`.
