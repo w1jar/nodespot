@@ -300,7 +300,7 @@
 
 {#snippet logQso(caller: Caller)}
   {#if app.user && caller.call?.trim() && (pastCount(caller.call) ?? 0) > 0}{@const n = pastCount(caller.call)!}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5 max-sm:min-w-9" aria-label={pastAria(n, caller.call)} data-testid="slot-past-qsos" onclick={() => { pastCall = caller.call!.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" /><span class="max-sm:hidden" aria-hidden="true">{pastLabel(n)}</span><span class="sm:hidden" aria-hidden="true">{n}</span></button>{/if}
-  {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log QSO</button>{/if}
+  {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
 {/snippet}
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
