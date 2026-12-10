@@ -34,3 +34,8 @@ ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
 ## try/no-txrx-badge (for 1.4.16)
 
 - TX/RX badge removed from the Dashboard tile call row (the tile colour says it). Manual text, screenshots, PDF updated. MERGED as PR #51 on 2026-12-10 (merge commit 6ae32a8).
+
+## try/statpost (for 1.4.17)
+
+- ASL statpost to stats.allstarlink.org (https://stats.allstarlink.org/uhandler, 60 s + key changes, mirrors app_rpt; new package internal/native/statpost), on by default, Advanced settings. Pushed, not merged, no PR yet. Gear icon on Dashboard tiles to open mode settings: owner said hold off.
+- Owner correction: the favorites "Scan" (favstats) code exists but is unused; nodespot does not scan stats.allstarlink.org.
