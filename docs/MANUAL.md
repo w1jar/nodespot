@@ -15,6 +15,7 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
 2. [Preparing the SD card](#preparing-the-sd-card)
 3. [Installing nodespot](#installing-nodespot)
 4. [First-run setup](#first-run-setup)
+   - [Push-to-talk from the browser](#push-to-talk-from-the-browser)
 5. [Radio setup](#radio-setup)
    - [Analog radio (SA818 / SHARI)](#analog-radio-sa818--shari)
    - [MMDVM hat](#mmdvm-hat)
@@ -202,6 +203,10 @@ The pages are **Dashboard**, **Connections**, **Schedules** and **Settings**. **
 
 ![Settings, Station](images/manual/settings-station.png)
 
+Below the station form, the **Station** tab has a card with the switch **Push-to-talk from the browser**. It is off until you turn it on, and it needs the secure page. See [Push-to-talk from the browser](#push-to-talk-from-the-browser).
+
+![The push-to-talk switch in Settings, Station](images/manual/ptt-switch.png)
+
 A node has one account, and it has full access. To change its password, use **Settings, Account**. Everyone who knows the password can do everything, so keep it private.
 
 ### Listen in the browser
@@ -242,6 +247,57 @@ BrandMeister, TGIF, YSF and NXDN calls on a DMR hat can only be played when the 
 ![The vocoder warning on a hat tile, with its Install the vocoder button](images/manual/listen-vocoder-missing.png)
 
 If you hear nothing: check that the browser tab is not muted and the volume is up, that the tile shows a call or the radio receives a signal, and that the speaker is blue (listening). A browser may need one click on the page before it plays sound; the speaker button counts as that click.
+
+### Push-to-talk from the browser
+
+You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
+
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air.
+
+#### Turn it on
+
+Push-to-talk is off until you turn it on, and the microphone button is always shown, grey, until these are done. The button checks them in this order, and its note (press it, or hover over it on a computer) tells you the first one that is missing:
+
+1. **The switch.** In **Settings, Station**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once.
+2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened nodespot with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
+3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. See [Listen in the browser](#listen-in-the-browser).
+4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
+
+![The button greyed because the switch is off, with its note](images/manual/ptt-off.png)
+
+![The button greyed on a plain HTTP page, with the link to the secure page](images/manual/ptt-https.png)
+
+#### Talk
+
+With the switch on, a secure page and Listen on, the button is a white microphone (on a computer it also shows **Space** under it).
+
+![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
+
+- **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
+- **On a phone or tablet:** tap the button to start and tap it again to stop.
+
+While you talk the button turns red and pulses, with a small level meter that shows your voice. The tile shows your callsign with **Web** and the time you have left ("2:58 left"), and **TX**.
+
+![Talking: the red button with the level meter, your callsign, Web and the time left](images/manual/ptt-tx.png)
+
+#### What the button says
+
+- **White microphone:** ready.
+- **Grey, crossed out:** not available. The note says why (the switch is off, the page is not secure, Listen is off, the microphone is blocked).
+- **Dimmed, "Busy":** someone else is talking on that tile (a caller from the network, or a station on your radio), or the radio is receiving, or a test tone or a tuning test is running. Wait until they finish and try again. The tile shows who it is.
+- **Red:** you are sending.
+- **"Not sent":** the node refused. The note says why, for example that no mode is linked on the tile, or that the software vocoder is missing on a DMR, YSF or NXDN mode (see [The software AMBE vocoder](#the-software-ambe-vocoder)).
+- **"Time limit reached":** the transmit timeout ended your transmission (3 minutes unless you changed it in the Advanced settings). Let go and press again.
+
+#### Safety rules
+
+- Only one browser can talk at a time, and only one call at a time on a tile. If a caller or your own radio is already on that tile, you are refused (busy). You never cut into a call.
+- If a station on your radio starts to talk while you do, your transmission ends at once: the radio comes first.
+- It stops when you let go. It also stops at once when you leave the tab or minimise the window, when the connection to the node is lost, when you switch the mode, when no sound has arrived for 1 second, and when the node's transmit timeout runs out.
+- It never starts the station ID, and nothing is recorded.
+- On a duplex hat each timeslot tile talks on its own slot (and, on a DMR network on both slots, to that slot's talkgroup).
+
+Your transmission shows as your station callsign in **Last heard**, with **Web** as the way it came in, like **Local radio** for your own radio.
 
 ## Radio setup
 
@@ -918,7 +974,7 @@ You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
 
 ## Secure page (HTTPS)
 
-Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you moved nodespot to port 80). Browsers only allow the microphone, needed for push-to-talk in the browser, on a secure page. The normal `http://` address keeps working and is never redirected.
+Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you moved nodespot to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
 
 1. Go to **Settings, System, Secure page** and press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
 2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).

@@ -16,6 +16,7 @@ function webPort() {
 }
 
 let httpsOn = true;
+let pttOn = process.env.MOCK_PTT === '1'; // Push-to-talk from the browser: off until switched on (MOCK_PTT=1 starts on)
 
 function https(host: string) {
   return {
@@ -28,6 +29,14 @@ function https(host: string) {
 
 export function handleSvc(c: Ctx): boolean {
   const { m, p } = c;
+  if (p === '/audio/ptt') {
+    if (m === 'GET') { c.json(200, { enabled: pttOn }); return true; }
+    if (m === 'PUT') {
+      if (typeof c.body?.enabled !== 'boolean') { c.err(400, 'enabled (true or false) is required', 'bad_request'); return true; }
+      pttOn = c.body.enabled; c.json(200, { enabled: pttOn }); return true;
+    }
+    return false;
+  }
   if (p === '/system/https') {
     const host = 'nodespot.local'; // a fixed placeholder name (the mock is reached as localhost)
     if (m === 'GET') { c.json(200, https(host)); return true; }

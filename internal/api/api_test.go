@@ -148,7 +148,7 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif, StepWeb: true})
 	if err != nil {
 		e.t.Fatal(err)
 	}

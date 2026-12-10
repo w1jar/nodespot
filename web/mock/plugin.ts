@@ -569,6 +569,8 @@ export function mockApi(): Plugin {
 
   return {
     name: 'nodespot-mock',
+    // MOCK_INSECURE=1: the page acts as plain http, so push-to-talk shows "PTT needs HTTPS" (also ?insecure=1).
+    transformIndexHtml: () => (process.env.MOCK_INSECURE === '1' ? [{ tag: 'script', children: 'window.__MOCK_INSECURE=true', injectTo: 'head-prepend' as const }] : []),
     configureServer(server) {
       let tick = 0;
       setInterval(() => {

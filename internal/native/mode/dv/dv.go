@@ -631,12 +631,62 @@ func (m *Mode) Stop() error {
 // transmission on the first. It never blocks: StartTX, the encoding and
 // the network writes run on the encoder goroutine, so a slow network
 // cannot hold up the node's 20 ms step.
-func (m *Mode) Send(f audio.Frame) {
+func (m *Mode) Send(f audio.Frame) { m.send(0, f, false) }
+
+// SendSlot is Send for the browser's push-to-talk (docs/NATIVE_NODE.md
+// "webtx"): on a mode with a tune per slot, slot 1 or 2 sends on that slot's
+// talkgroup, and any other slot (or a mode with one tune) is Send. A frame
+// never joins an RF call's transmission (SendHeader): it is dropped while one
+// is in progress.
+func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true) }
+
+// EndSlotTx ends a transmission of SendSlot frames, like EndTx, but leaves an
+// RF call's transmission (SendHeader) alone: an RF call that took over the
+// mode is not cut by the end of the browser's.
+func (m *Mode) EndSlotTx() {
 	m.mu.Lock()
-	n := m.n
-	if n == nil || m.target == nil || m.pending {
+	if m.rfTalk {
 		m.mu.Unlock()
 		return
+	}
+	id := m.tx
+	m.tx = 0
+	n := m.n
+	m.mu.Unlock()
+	m.endCall(n, id)
+}
+
+// VocoderDown reports whether the mode codes AMBE and its software vocoder is
+// down (it stopped answering): a transmission would carry no speech.
+func (m *Mode) VocoderDown() bool {
+	m.mu.Lock()
+	n, ambe := m.n, m.ambe
+	m.mu.Unlock()
+	if n == nil || n.Codec() != network.CodecAMBE {
+		return false
+	}
+	if ambe == nil {
+		return true
+	}
+	s, ok := ambe.(interface{ Stats() vocoder.Stats })
+	return ok && s.Stats().Down
+}
+
+func (m *Mode) send(want int, f audio.Frame, web bool) {
+	m.mu.Lock()
+	n := m.n
+	if n == nil || m.target == nil || m.pending || web && m.rfTalk {
+		m.mu.Unlock()
+		return
+	}
+	base := m.nt
+	if web && m.perSlot && (want == 1 || want == 2) {
+		st, ok := m.tunes[want]
+		if !ok {
+			m.mu.Unlock()
+			return // nothing linked on that slot
+		}
+		base = st.nt
 	}
 	now := m.Now()
 	start := m.tx == 0
@@ -649,11 +699,11 @@ func (m *Mode) Send(f audio.Frame) {
 	m.txSeq++
 	m.txLast = now
 	j := job{call: id, seq: seq, codec: n.Codec(), pcm: f}
-	slot := m.nt.Slot
+	slot := base.Slot
 	if start {
 		m.txSlot = slot
 		j.start = &network.CallHeader{Call: id, Src: m.id.Callsign, SrcID: m.id.DMRID,
-			TG: m.nt.TG, Room: m.nt.Room, Slot: m.nt.Slot, Private: m.nt.Private}
+			TG: base.TG, Room: base.Room, Slot: base.Slot, Private: base.Private}
 	}
 	m.mu.Unlock()
 	if start {
@@ -686,6 +736,11 @@ func (m *Mode) EndTx() {
 	if rfTalk {
 		m.talkEndFor(rfSlot)
 	}
+	m.endCall(n, id)
+}
+
+// endCall queues the end of transmission id (none when 0) behind its frames.
+func (m *Mode) endCall(n network.Network, id uint64) {
 	if id == 0 {
 		return
 	}

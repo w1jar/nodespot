@@ -19,7 +19,7 @@
 </script>
 
 <p class="text-sm text-muted">
-  nodespot also answers on a secure address (HTTPS). Microphone and push-to-talk in the browser need it. The plain HTTP address keeps working.
+  nodespot also answers on a secure address (HTTPS). Microphone and push-to-talk in the browser need it. The plain HTTP address keeps working. Turn push-to-talk on under <a class="text-accent underline" href="#/settings/station">Settings, Station</a>.
   The certificate is made by this node, so the browser warns once; check the fingerprint below, then continue.
 </p>
 

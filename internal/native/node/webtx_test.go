@@ -1,0 +1,551 @@
+package node
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/mode/modetest"
+	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/rf"
+)
+
+// lastWeb is the newest state waiting for o ("" when none).
+func lastWeb(o *WebOwner) WebState {
+	var st WebState
+	for {
+		select {
+		case s := <-o.C:
+			st = s
+		default:
+			return st
+		}
+	}
+}
+
+// webTalk sends a frame from o on slot before each of n steps.
+func (g *rig) webTalk(o *WebOwner, slot, n int) {
+	for i := 0; i < n; i++ {
+		g.e.WebFrame(o, slot, frame(1234))
+		g.step(1)
+	}
+}
+
+// webRig is an analog rig with BrandMeister linked to TG 91.
+func webRig(t *testing.T, set ...func(*Config)) (*rig, *modetest.Fake) {
+	t.Helper()
+	cfg := quietConfig()
+	for _, f := range set {
+		f(cfg)
+	}
+	g := newRig(t, cfg)
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	return g, g.fake(mode.BM)
+}
+
+func wantWeb(t *testing.T, got WebState, ptt, why string) {
+	t.Helper()
+	if got.PTT != ptt || got.Why != why {
+		t.Fatalf("state %+v, want %s/%s", got, ptt, why)
+	}
+}
+
+// The browser's audio goes to the mode, shown as the station via the web, and
+// never to the radio, Listen or the station ID.
+func TestWebTxToTheNetworkOnly(t *testing.T) {
+	g, bm := webRig(t, func(c *Config) { c.Station.ID.Enabled = nil }) // the ID is on
+	l, _ := g.e.Listen().Add()
+	defer l.Close()
+	evs, stop := g.e.Subscribe()
+	defer stop()
+	o := NewWebOwner()
+	st := g.e.WebKey(o, 0)
+	if st.PTT != WebTX || st.Talker != "N0CALL" || st.Left != 180 {
+		t.Fatalf("key: %+v", st)
+	}
+	g.webTalk(o, 0, 60)
+	sent := bm.Sent()
+	if len(sent) < 55 || countLoud(sent) < 55 {
+		t.Fatalf("the mode got %d frames (%d loud)", len(sent), countLoud(sent))
+	}
+	if h := g.e.Heard(1); len(h) != 1 || h[0].Via != mode.ViaWeb || h[0].Callsign != "N0CALL" || h[0].Target != "91" {
+		t.Fatalf("heard %+v", h)
+	}
+	if st := lastWeb(o); st.PTT != WebTX || st.Left != 179 {
+		t.Fatalf("countdown %+v", st)
+	}
+	g.e.WebUnkey(o)
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+	wantWeb(t, lastWeb(o), WebIdle, "")
+	if h := g.e.Heard(1); h[0].End.IsZero() {
+		t.Fatal("the talker did not end")
+	}
+	var start, end bool
+	for len(evs) > 0 {
+		ev := <-evs
+		if ev.Kind == EventMode && ev.Mode.Talker != nil && ev.Mode.Talker.Via == mode.ViaWeb {
+			start = start || ev.Mode.Kind == mode.EventTalkStart
+			end = end || ev.Mode.Kind == mode.EventTalkEnd
+		}
+	}
+	if !start || !end {
+		t.Fatalf("talk events start %v end %v", start, end)
+	}
+	g.run(12 * time.Minute) // past the ID interval
+	if keyings(g.r.PTTLog()) != 0 || len(g.r.Played()) != 0 {
+		t.Fatal("the web transmission keyed the radio")
+	}
+	if len(l.C) != 0 {
+		t.Fatal("the web audio reached Listen")
+	}
+}
+
+// One browser at a time, and not over someone else.
+func TestWebTxBusy(t *testing.T) {
+	g, bm := webRig(t)
+	o, o2 := NewWebOwner(), NewWebOwner()
+	g.e.WebKey(o, 0)
+	if st := g.e.WebKey(o2, 0); st.PTT != WebBusy || st.Talker != "Web" || st.Why != WebWhyOther {
+		t.Fatalf("second browser: %+v", st)
+	}
+	g.e.WebFrame(o2, 0, frame(9)) // not the talker's: dropped
+	g.e.WebUnkey(o)
+
+	// A network caller.
+	bm.Key("N1CALL")
+	if st := g.e.WebKey(o, 0); st.PTT != WebBusy || st.Why != WebWhyNet || st.Talker != "N1CALL" {
+		t.Fatalf("over a network call: %+v", st)
+	}
+	bm.Unkey()
+	g.step(1)
+
+	// A local station on the radio.
+	g.r.SetCarrier(true)
+	g.run(300 * time.Millisecond)
+	wantWeb(t, g.e.WebKey(o, 0), WebBusy, WebWhyRF)
+	g.r.SetCarrier(false)
+	g.run(time.Second)
+
+	// The test tone.
+	if err := g.e.TestTone(2 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	wantWeb(t, g.e.WebKey(o, 0), WebBusy, WebWhyTone)
+	g.e.StopTestTone()
+	g.run(time.Second)
+
+	if st := g.e.WebKey(o, 0); st.PTT != WebTX {
+		t.Fatalf("on a quiet channel: %+v", st)
+	}
+	for _, f := range bm.Sent() {
+		if f == frame(9) {
+			t.Fatal("the second browser's audio was sent")
+		}
+	}
+}
+
+// No mode, a mode with no link, a bad slot, a missing vocoder: denied.
+func TestWebTxDenied(t *testing.T) {
+	g := newRig(t, quietConfig())
+	o := NewWebOwner()
+	wantWeb(t, g.e.WebKey(o, 0), WebDenied, WebWhyMode)
+	g.sel(mode.BM, nil)
+	wantWeb(t, g.e.WebKey(o, 0), WebDenied, WebWhyMode)
+	wantWeb(t, g.e.WebKey(o, 3), WebDenied, WebWhyOther)
+}
+
+// A DMR network whose vocoder is missing cannot send the browser's audio.
+func TestWebTxVocoderDenied(t *testing.T) {
+	h := newHatRig(t, false)
+	if err := h.e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	h.dv(mode.BM).voc.Store(true)
+	wantWeb(t, h.e.WebKey(NewWebOwner(), 0), WebDenied, WebWhyVocoder)
+}
+
+// The transmit timeout ends it and locks the browser out until it unkeys.
+func TestWebTxTimeoutLocks(t *testing.T) {
+	g, bm := webRig(t, func(c *Config) { c.Station.Advanced.TxTimeoutS = 2 })
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 110)
+	wantWeb(t, lastWeb(o), WebTimeout, "")
+	n := len(bm.Sent())
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+	g.webTalk(o, 0, 10)
+	wantWeb(t, g.e.WebKey(o, 0), WebTimeout, "")
+	g.webTalk(o, 0, 10)
+	if len(bm.Sent()) != n {
+		t.Fatal("audio sent after the timeout")
+	}
+	g.e.WebUnkey(o)
+	if st := g.e.WebKey(o, 0); st.PTT != WebTX {
+		t.Fatalf("after unkey: %+v", st)
+	}
+}
+
+// A second without audio ends it; a short gap is sent as silence.
+func TestWebTxDeadMan(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 10)
+	g.step(20) // 400 ms gap: still on
+	if g.e.web.owner != o {
+		t.Fatal("a short gap ended it")
+	}
+	if sent := bm.Sent(); len(sent) < 25 || countLoud(sent) == len(sent) {
+		t.Fatalf("no silence in the gap: %d frames, %d loud", len(sent), countLoud(sent))
+	}
+	g.webTalk(o, 0, 5)
+	g.step(49)
+	if g.e.web.owner != o {
+		t.Fatal("ended before a second")
+	}
+	g.step(2)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyOther)
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+}
+
+// A browser that keys and sends nothing is ended too.
+func TestWebTxDeadManNoAudio(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.run(1100 * time.Millisecond)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyOther)
+	if len(bm.Sent()) != 0 {
+		t.Fatal("silence sent before any audio")
+	}
+}
+
+// Selecting another mode ends it.
+func TestWebTxModeSwitch(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 10)
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyMode)
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+	g.webTalk(o, 0, 10)
+	if len(g.fake(mode.AllStar).Sent()) != 0 {
+		t.Fatal("audio went to the new mode")
+	}
+	// The link going (no target) ends it too.
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 10)
+	if err := g.e.Disconnect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	g.webTalk(o, 0, 60)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyMode)
+}
+
+// A local station keying the radio pre-empts the browser.
+func TestWebTxRFPreempts(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 10)
+	g.r.SetCarrier(true)
+	g.webTalk(o, 0, 20)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyRF)
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+}
+
+// The engine stopping ends it: Run returning, and Close.
+func TestWebTxEngineStop(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	clk := audio.NewFakeClock(t0)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { g.e.Run(ctx, clk); close(done) }()
+	for i := 0; i < 10; i++ {
+		g.e.WebFrame(o, 0, frame(1))
+		clk.Tick()
+	}
+	cancel()
+	<-done
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyMode)
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times after Run", ends)
+	}
+
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 5)
+	g.e.Close()
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyMode)
+	if g.e.web.owner != nil {
+		t.Fatal("still transmitting after Close")
+	}
+}
+
+// The connection going releases the key at once.
+func TestWebTxRelease(t *testing.T) {
+	g, bm := webRig(t)
+	o := NewWebOwner()
+	g.e.WebKey(o, 0)
+	g.webTalk(o, 0, 10)
+	g.e.WebRelease(o)
+	if g.e.web.owner != nil {
+		t.Fatal("still transmitting")
+	}
+	if _, _, _, ends := bm.Counts(); ends != 1 {
+		t.Fatalf("EndTx %d times", ends)
+	}
+	if st := g.e.WebKey(NewWebOwner(), 0); st.PTT != WebTX {
+		t.Fatalf("another browser after the release: %+v", st)
+	}
+}
+
+// --- On an MMDVM hat ---
+
+// webRF is an RF endpoint whose slots' calls the test sets.
+type webRF struct {
+	slotRF
+	smu sync.Mutex
+	st  []rf.SlotStatus
+}
+
+func (r *webRF) Status() []rf.SlotStatus {
+	r.smu.Lock()
+	defer r.smu.Unlock()
+	return append([]rf.SlotStatus(nil), r.st...)
+}
+
+func (r *webRF) set(st ...rf.SlotStatus) { r.smu.Lock(); r.st = st; r.smu.Unlock() }
+
+// webDV is a DMR network mode like dv.Mode: it sends the browser's audio on
+// a slot (SendSlot) and, with per set, keeps a talkgroup per slot.
+type webDV struct {
+	*frameFake
+	per   atomic.Bool
+	voc   atomic.Bool // VocoderDown
+	wmu   sync.Mutex
+	slots map[int]mode.Target
+	sends []int // the slot of each SendSlot
+	ends  int
+}
+
+func (d *webDV) VocoderDown() bool                              { return d.voc.Load() }
+func (d *webDV) PerSlot() bool                                  { return d.per.Load() }
+func (d *webDV) DisconnectSlot(context.Context, int) error      { return nil }
+func (d *webDV) DisconnectQuietSlot(context.Context, int) error { return nil }
+func (d *webDV) SendSlot(slot int, f audio.Frame) {
+	d.wmu.Lock()
+	d.sends = append(d.sends, slot)
+	d.wmu.Unlock()
+	d.Send(f)
+}
+func (d *webDV) EndSlotTx() { d.wmu.Lock(); d.ends++; d.wmu.Unlock() }
+func (d *webDV) sent() (slots []int, ends int) {
+	d.wmu.Lock()
+	defer d.wmu.Unlock()
+	return append([]int(nil), d.sends...), d.ends
+}
+func (d *webDV) Status() mode.Status {
+	st := d.Fake.Status()
+	if !d.per.Load() {
+		return st
+	}
+	d.wmu.Lock()
+	defer d.wmu.Unlock()
+	for s := 1; s <= 2; s++ {
+		ss := mode.SlotStatus{Slot: s, State: mode.StateReady}
+		if t, ok := d.slots[s]; ok {
+			c := t
+			ss.Target, ss.State = &c, mode.StateConnected
+		}
+		st.Slots = append(st.Slots, ss)
+	}
+	return st
+}
+
+type hatRig struct {
+	e   *Engine
+	rf  *webRF
+	mu  sync.Mutex
+	now time.Time
+	dvs map[string]*webDV
+	fks map[string]*modetest.Fake
+}
+
+func (h *hatRig) clock() time.Time { h.mu.Lock(); defer h.mu.Unlock(); return h.now }
+
+func (h *hatRig) step(n int) {
+	for i := 0; i < n; i++ {
+		h.mu.Lock()
+		h.now = h.now.Add(audio.FrameDuration)
+		now := h.now
+		h.mu.Unlock()
+		h.e.Step(now)
+		h.e.stepHat(now)
+	}
+}
+
+func (h *hatRig) talk(o *WebOwner, slot, n int) {
+	for i := 0; i < n; i++ {
+		h.e.WebFrame(o, slot, frame(1234))
+		h.step(1)
+	}
+}
+
+func (h *hatRig) dv(n string) *webDV { h.mu.Lock(); defer h.mu.Unlock(); return h.dvs[n] }
+
+// newHatRig is a node on a duplex DMR hat (Split when split).
+func newHatRig(t *testing.T, split bool) *hatRig {
+	t.Helper()
+	h := &hatRig{now: t0, rf: &webRF{slotRF: slotRF{slots: []int{1, 2}}}, dvs: map[string]*webDV{}, fks: map[string]*modetest.Fake{}}
+	mc := &MMDVMConfig{RXFreqHz: 441000000}
+	if split {
+		mc.Split, mc.TXFreqHz = true, 446000000
+	}
+	cfg := quietConfig()
+	cfg.Modes[mode.TGIF] = mode.Settings{Values: map[string]string{"dmr_id": "1234567"}}
+	cfg.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: mc}
+	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
+	e, err := New(cfg, Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface},
+		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), RF: h.rf, Now: h.clock,
+		AMBE: numberAMBE{},
+		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			f := modetest.New(n)
+			h.fks[n] = f
+			if n == mode.BM || n == mode.TGIF {
+				d := &webDV{frameFake: &frameFake{Fake: f, ch: make(chan mode.FrameEvent, 4)}, slots: map[int]mode.Target{}}
+				h.dvs[n] = d
+				return d, nil
+			}
+			return f, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { e.Close() })
+	h.e = e
+	return h
+}
+
+// In Split, TS1's tile transmits on the mode on TS1, TS2's on TS2's.
+func TestWebTxSplit(t *testing.T) {
+	h := newHatRig(t, true)
+	splitTwo(t, h.e)
+	o := NewWebOwner()
+	if st := h.e.WebKey(o, 1); st.PTT != WebTX {
+		t.Fatalf("TS1: %+v", st)
+	}
+	h.talk(o, 1, 10)
+	if s, _ := h.dv(mode.TGIF).sent(); len(s) == 0 || s[0] != 1 {
+		t.Fatalf("TGIF (TS1) sends %v", s)
+	}
+	if len(h.dv(mode.BM).Sent()) != 0 {
+		t.Fatal("TS1's audio reached TS2's mode")
+	}
+	h.e.WebUnkey(o)
+	if _, ends := h.dv(mode.TGIF).sent(); ends != 1 {
+		t.Fatalf("TGIF ends %d", ends)
+	}
+	// A network call on TS1 does not stop TS2's tile; an RF call on TS2 does.
+	h.rf.set(rf.SlotStatus{Slot: 1, State: rf.StateNet})
+	h.step(1)
+	wantWeb(t, h.e.WebKey(o, 1), WebBusy, WebWhyNet)
+	if st := h.e.WebKey(o, 2); st.PTT != WebTX {
+		t.Fatalf("TS2 beside a call on TS1: %+v", st)
+	}
+	h.talk(o, 2, 10)
+	if s, _ := h.dv(mode.BM).sent(); len(s) == 0 || s[0] != 2 {
+		t.Fatalf("BM (TS2) sends %v", s)
+	}
+	h.rf.set(rf.SlotStatus{Slot: 2, State: rf.StateRF})
+	h.talk(o, 2, 2)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyRF)
+	// Idle on TS2 with TS1 still selected: TS2's tile has no mode.
+	h.rf.set()
+	h.step(1)
+	if err := h.e.SelectSlot(context.Background(), 2, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	wantWeb(t, h.e.WebKey(o, 2), WebDenied, WebWhyMode)
+}
+
+// A DMR network on both slots transmits on the tile's slot; an RF call on
+// either slot takes its one transmission.
+func TestWebTxPerSlot(t *testing.T) {
+	h := newHatRig(t, false)
+	if err := h.e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	d := h.dv(mode.BM)
+	d.wmu.Lock()
+	d.slots[1], d.slots[2] = mode.Target{ID: "3100"}, mode.Target{ID: "91"}
+	d.wmu.Unlock()
+	d.per.Store(true)
+	o := NewWebOwner()
+	h.rf.set(rf.SlotStatus{Slot: 2, State: rf.StateNet})
+	h.step(1)
+	wantWeb(t, h.e.WebKey(o, 2), WebBusy, WebWhyNet)
+	if st := h.e.WebKey(o, 1); st.PTT != WebTX {
+		t.Fatalf("TS1 beside a network call on TS2: %+v", st)
+	}
+	h.talk(o, 1, 10)
+	if s, _ := d.sent(); len(s) == 0 || s[0] != 1 {
+		t.Fatalf("sends %v, want slot 1", s)
+	}
+	if hd := h.e.Heard(1); len(hd) == 0 || hd[0].Via != mode.ViaWeb || hd[0].Slot != 1 || hd[0].Target != "3100" {
+		t.Fatalf("heard %+v", hd)
+	}
+	h.rf.set(rf.SlotStatus{Slot: 2, State: rf.StateRF})
+	h.talk(o, 1, 2)
+	wantWeb(t, lastWeb(o), WebEnded, WebWhyRF)
+	if _, ends := d.sent(); ends != 1 {
+		t.Fatalf("ends %d", ends)
+	}
+	wantWeb(t, h.e.WebKey(o, 1), WebBusy, WebWhyRF)
+}
+
+// A bridged mode (AllStar on the DMR hat) takes the audio with Send.
+func TestWebTxBridged(t *testing.T) {
+	h := newHatRig(t, false)
+	if err := h.e.Select(context.Background(), mode.AllStar, &mode.Target{ID: "2000"}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.e.bridged.Load() {
+		t.Fatal("not bridged")
+	}
+	o := NewWebOwner()
+	if st := h.e.WebKey(o, 0); st.PTT != WebTX {
+		t.Fatalf("key: %+v", st)
+	}
+	h.talk(o, 0, 10)
+	h.mu.Lock()
+	as := h.fks[mode.AllStar]
+	h.mu.Unlock()
+	if len(as.Sent()) < 5 {
+		t.Fatalf("AllStar got %d frames", len(as.Sent()))
+	}
+	if h.e.Status().Radio.PTT {
+		t.Fatal("the radio keyed")
+	}
+}

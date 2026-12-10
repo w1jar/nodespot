@@ -111,6 +111,8 @@ type Server struct {
 	term termState
 	// audioTickets are the one-time tickets of the Listen WebSocket.
 	audioTickets ticketStore
+	// ptt is the switch of push-to-talk from the browser and its talkers (handlers_ptt.go).
+	ptt pttGate
 
 	nw       *nodeWatch    // the node's status, kept from its event stream (node_watch.go)
 	nwKick   chan struct{} // asks refreshLoop for a fresh status

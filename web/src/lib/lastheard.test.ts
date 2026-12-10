@@ -85,6 +85,11 @@ test('rows heard on an analog radio carry the local radio tag', () => {
   assert.equal(callItems([c({ kind: 'bm', via: 'local' })])[0].via, 'local radio');
 });
 
+test('rows sent from a browser (push-to-talk) carry the Web tag', () => {
+  assert.equal(heardItems([h({ via: 'web' })])[0].via, 'Web');
+  assert.equal(callItems([c({ kind: 'bm', via: 'web' })])[0].via, 'Web');
+});
+
 test('rows heard on the radio carry the via RF tag', () => {
   assert.equal(heardItems([h({ via: 'rf', slot: 2 })])[0].via, 'via RF');
   assert.equal(heardItems([h()])[0].via, '');

@@ -49,7 +49,7 @@ func demoStation(off *bool) *node.Config {
 
 // startDemoNode runs a fake node (no network, no radio) on a socket in dir.
 func startDemoNode(dir string) (*nodetest.Rig, error) {
-	o := nodetest.Options{Dir: dir, Modem: &nodetest.DemoModem{}}
+	o := nodetest.Options{Dir: dir, Modem: &nodetest.DemoModem{}, StepWeb: true}
 	if os.Getenv("NODESPOT_DEMO_HAT") == "1" {
 		o.RF = nodetest.DemoRF{}
 	}
@@ -116,7 +116,7 @@ func demoVoice(ctx context.Context, hub *node.ListenHub) {
 }
 
 // seedDemo adds a few favorites and two example schedules to an empty demo
-// database.
+// database, and turns push-to-talk from the browser on.
 func seedDemo(st *store.Store, now time.Time) {
 	if favs, _ := st.ListFavorites(""); len(favs) == 0 {
 		for _, f := range []struct{ mode, target, label string }{
@@ -128,6 +128,11 @@ func seedDemo(st *store.Store, now time.Time) {
 		} {
 			_, _ = st.AddFavorite(f.mode, f.target, f.label, "")
 		}
+	}
+	// Push-to-talk from the browser is off on a real node until the owner
+	// turns it on; the demo has it on, so it can be tried.
+	if v, err := st.GetSetting("ptt.web"); err != nil || v == "" {
+		_ = st.SetSetting("ptt.web", "true")
 	}
 	seedDemoSchedules(st, now)
 	seedDemoQSOs(st, now)

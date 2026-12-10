@@ -19,7 +19,7 @@ export interface HeardItem {
   start: number;
   /** How many consecutive transmissions of the same station on the same target the row stands for; absent for one. */
   count?: number;
-  /** "via RF" when the call came in over the radio (the MMDVM hat), "local radio" for a station on an analog radio; '' for a network call. */
+  /** "via RF" when the call came in over the radio (the MMDVM hat), "local radio" for a station on an analog radio, "Web" for push-to-talk in a browser; '' for a network call. */
   via: string;
   /** A network call with no speech, never sent to the radio: the row says "no audio". */
   noAudio?: boolean;

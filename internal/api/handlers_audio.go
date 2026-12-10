@@ -13,13 +13,17 @@ import (
 )
 
 // Listen in the browser: GET /api/audio/listen relays what the node hears
-// (the node's audio socket) to a WebSocket as binary messages. The ticket is
-// the terminal's mechanism (terminal_session.go), kept in its own store.
+// (the node's audio socket) to a WebSocket as binary messages, and the
+// browser's push-to-talk the other way (KEY, TX audio, UNKEY), with the
+// node's transmission states as text (JSON) messages. The ticket is the
+// terminal's mechanism (terminal_session.go), kept in its own store.
 
 // audioRoutes registers the endpoints.
 func (s *Server) audioRoutes() {
 	s.mux.HandleFunc("POST /api/audio/ticket", s.authed(s.handleAudioTicket))
 	s.mux.HandleFunc("GET /api/audio/listen", s.authed(s.handleAudioListen))
+	s.mux.HandleFunc("GET /api/audio/ptt", s.authed(s.handlePTTGet))
+	s.mux.HandleFunc("PUT /api/audio/ptt", s.authed(s.handlePTTPut))
 }
 
 // AudioOpener is implemented by the node client: it connects to the node's
@@ -78,30 +82,69 @@ func (s *Server) handleAudioListen(w http.ResponseWriter, r *http.Request, u sto
 	if err != nil {
 		return
 	}
-	ws.SetReadLimit(1 << 10)
-	// The browser sends nothing; reading detects that it went away.
-	ctx := ws.CloseRead(r.Context())
-	go func() { <-ctx.Done(); stream.Close() }()
+	// A TX message is the largest the browser sends; anything bigger closes
+	// the socket, which ends its transmission.
+	ws.SetReadLimit(webReadLimit)
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	go func() { <-ctx.Done(); stream.Close() }() // the node ends the transmission
+	pc := &pttConn{ws: ws, stream: stream}
+	s.ptt.add(pc)
+	defer s.ptt.remove(pc)
+	go func() { defer cancel(); s.readPTT(ctx, pc) }()
 	relayAudio(ctx, ws, stream)
 }
 
+// webReadLimit bounds a message from the browser.
+const webReadLimit = 512
+
+// readPTT copies the browser's push-to-talk to the node until the socket
+// closes, while the push-to-talk switch is on (forwardPTT): KEY and UNKEY are
+// 2 bytes (type, slot), TX is 2 + 320 bytes of little-endian int16 PCM.
+// Anything else is dropped.
+func (s *Server) readPTT(ctx context.Context, c *pttConn) {
+	for {
+		typ, msg, err := c.ws.Read(ctx)
+		if err != nil {
+			return
+		}
+		if typ != websocket.MessageBinary || len(msg) < 2 {
+			continue
+		}
+		switch {
+		case (msg[0] == node.AudioKey || msg[0] == node.AudioUnkey) && len(msg) == 2,
+			msg[0] == node.AudioTX && len(msg) == 2+node.AudioFrameLen:
+			if !s.forwardPTT(ctx, c, msg[0], msg[1], msg[2:]) {
+				return
+			}
+		}
+	}
+}
+
 // relayAudio sends each frame as one binary message: the type byte, the slot
-// byte, then 320 bytes of little-endian int16 PCM.
+// byte, then 320 bytes of little-endian int16 PCM; and each transmission state
+// as a text message (its JSON).
 func relayAudio(ctx context.Context, ws *websocket.Conn, stream *node.AudioStream) {
 	msg := make([]byte, 2, 2+node.AudioFrameLen)
 	msg[0] = node.AudioRX
 	for {
-		slot, pcm, err := stream.Next()
+		typ, slot, p, err := stream.Next()
 		if err != nil {
 			if ctx.Err() == nil {
 				_ = ws.Close(websocket.StatusTryAgainLater, "audio unavailable")
 			}
 			return
 		}
-		msg[1] = slot
-		msg = append(msg[:2], pcm...)
+		kind, out := websocket.MessageBinary, msg
+		if typ == node.AudioState {
+			kind, out = websocket.MessageText, p
+		} else {
+			msg[1] = slot
+			msg = append(msg[:2], p...)
+			out = msg
+		}
 		wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		err = ws.Write(wctx, websocket.MessageBinary, msg)
+		err = ws.Write(wctx, kind, out)
 		cancel()
 		if err != nil {
 			_ = ws.Close(websocket.StatusGoingAway, "")

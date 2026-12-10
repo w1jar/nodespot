@@ -199,6 +199,7 @@ func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
 // state, so nothing is called back from there. The sound chip's own events
 // are unchanged. Called without mu.
 func (e *Engine) stepHat(now time.Time) {
+	e.webHatSnap() // for the browser's push-to-talk, which the step checks under mu
 	e.hatMu.Lock()
 	defer e.hatMu.Unlock()
 	kind, state, ptt, cos, rx := e.hatState()
