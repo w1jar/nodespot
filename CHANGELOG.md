@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.16] - 2026-12-10
+
+### Fixed
+
+- On the secure page (https) the header no longer shows "Reconnecting…" now and then while the node is quiet: the live connection was cut after 10 seconds without an update (Chrome logs `ERR_HTTP2_PROTOCOL_ERROR` on `/api/events`).
+
 ## [1.4.15] - 2026-12-10
 
 ### Added
