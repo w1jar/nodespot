@@ -9,7 +9,7 @@
   import ModeFields from './ModeFields.svelte';
   import Confirm from './Confirm.svelte';
 
-  let { info, vocoder = null, preset, onvocoder }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void } = $props();
+  let { info, vocoder = null, preset, onvocoder, onclose }: { info: ModeInfo; vocoder?: Vocoder | null; preset?: string; onvocoder?: (v: Vocoder) => void; /** The popup: Save reads Close, and closes it, while nothing is changed. */ onclose?: () => void } = $props();
   const mode = $derived(info.name);
   let draft = $state<Record<string, string>>({});
   let ids = $state<StationValues | undefined>(undefined);
@@ -21,6 +21,7 @@
 
   async function save(ev: Event) {
     ev.preventDefault();
+    if (onclose && !dirty(info, draft)) { onclose(); return; }
     const f = missingField(info, draft, ids);
     err = f ? `${f.label} is required.` : '';
     if (f) return;
@@ -115,7 +116,11 @@
       <ModeFields mode={info} hat={info.hat ?? false} bind:draft idPrefix="mp" {busy} onclear={clearSecret} />
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
       <div class="flex flex-wrap gap-2">
-        <button class="btn btn-primary" type="submit" disabled={busy || !dirty(info, draft)}>{busy ? 'Saving…' : 'Save'}</button>
+        {#if onclose && !dirty(info, draft) && !busy}
+          <button class="btn btn-primary" type="button" data-testid="settings-close" onclick={onclose}>Close</button>
+        {:else}
+          <button class="btn btn-primary" type="submit" disabled={busy || !dirty(info, draft)}>{busy ? 'Saving…' : 'Save'}</button>
+        {/if}
         <button class="btn btn-bad-outline" type="button" onclick={() => (clearAll = true)} disabled={busy || !hasSaved} title={hasSaved ? '' : 'Nothing is saved for this mode'} data-testid="clear-settings">Clear settings</button>
       </div>
     </form>

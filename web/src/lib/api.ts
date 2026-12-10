@@ -247,7 +247,7 @@ export const api = {
   echolinkSearch: (text: string, limit = 50) => req<EchoSearch>('GET', `/echolink/search?q=${q(text)}&limit=${limit}`),
   settings: () => req<Settings>('GET', '/settings'),
   setModeOrder: (modeOrder: string[]) => req<Settings>('PUT', '/settings/mode-order', { modeOrder }),
-  setHiddenModes: (hiddenModes: string[]) => req<Settings>('PUT', '/settings/hidden-modes', { hiddenModes }),
+  setAddedModes: (addedModes: string[]) => req<Settings>('PUT', '/settings/added-modes', { addedModes }),
   system: () => req<SystemInfo>('GET', '/system'),
   about: () => req<About>('GET', '/about'),
   updates: () => req<UpdateInfo>('GET', '/updates'),

@@ -83,6 +83,31 @@ func TestHiddenModes(t *testing.T) {
 	}
 }
 
+func TestAddedModes(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var s api.SettingsJSON
+	if c := e.do("admin", "GET", "/api/settings", nil, &s); c != 200 || s.AddedModes == nil || len(*s.AddedModes) != 0 {
+		t.Fatalf("a new node starts with an empty row: %d %+v", c, s)
+	}
+	body := map[string]any{"addedModes": []string{"NXDN", "m17", "nxdn", "bm"}}
+	if c := e.do("admin", "PUT", "/api/settings/added-modes", body, &s); c != 200 || s.AddedModes == nil || strings.Join(*s.AddedModes, ",") != "nxdn,m17,bm" {
+		t.Fatalf("put: %d %+v", c, s)
+	}
+	s = api.SettingsJSON{}
+	if e.do("admin", "GET", "/api/settings", nil, &s); s.AddedModes == nil || len(*s.AddedModes) != 3 {
+		t.Fatalf("persisted: %+v", s)
+	}
+	expectErr(t, e, "admin", "PUT", "/api/settings/added-modes", map[string]any{}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/added-modes", map[string]any{"addedModes": []string{"Bad Name!"}}, 400, "bad_request")
+	if c := e.do("", "PUT", "/api/settings/added-modes", body, nil); c != 401 {
+		t.Fatalf("anonymous: %d", c)
+	}
+	if c := e.do("admin", "PUT", "/api/settings/added-modes", map[string]any{"addedModes": []string{}}, &s); c != 200 || s.AddedModes == nil || len(*s.AddedModes) != 0 {
+		t.Fatalf("empty: %d %+v", c, s)
+	}
+}
+
 func TestModeOrder(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})

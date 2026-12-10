@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
-  // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target (TG number and
+  // active mode. A tile: the status ("● BrandMeister Linked", with "TS2 ·" in front on a hat; plain text), the power button, the call timer and the mode's settings gear, the target (TG number and
   // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
   // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Tune" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
@@ -46,7 +46,9 @@
   import X from '@lucide/svelte/icons/x';
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { openModeSettings } from '../lib/modesettings.svelte';
+  import { added } from '../lib/modeset.svelte';
   import type { Favorite, ModeInfo, ModeState, NowCall, Talker, Target } from '../lib/types';
 
   const node = $derived(app.node);
@@ -222,14 +224,16 @@
   {@const own = c.favs.slice(0, FAV_CAP)}
   <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
     <div class="flex min-h-11 items-center gap-2">
-      <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
-        aria-haspopup="dialog" disabled={!!slotUi.busy} data-testid="slot-mode-pick" aria-label="{c.mode ? title : 'No mode'}{where}. Tune: change the mode or target" onclick={() => openTuner(c.mode, c.slot)}>
-        {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}<span class="truncate">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span><ChevronDown size={14} class="shrink-0" aria-hidden="true" />
-      </button>
+      <span class="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted" data-testid="slot-state" data-state={c.mode ? c.state : undefined}>
+        {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}
+        {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
+        <span class="truncate" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
+        {#if c.mode && !c.uses && !timer}<span class="shrink-0 {CHIP[tone]}">{TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
+      </span>
       {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       <span class="ml-auto flex shrink-0 items-center gap-2">
         {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
-        {#if c.mode && !c.uses}<span class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {CHIP[tone]}" data-testid="slot-state" data-state={c.state} role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'}><span class="size-2 rounded-full {DOT[tone]}" aria-hidden="true"></span>{timer ? '' : TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
+        {#if c.mode}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-muted hover:bg-surface-2 hover:text-fg" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={18} aria-hidden="true" /></button>{/if}
       </span>
     </div>
     {#if c.uses}
@@ -323,7 +327,7 @@
         </div>
       {/if}
     {:else}
-      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
+      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}Nothing runs on {tsName(c.slot)}. Tune to pick a mode.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}The radio is idle. Tune to pick a mode.{/if}</p>
     {/if}
     {#if !c.uses}
     <div class="mt-2 flex items-start gap-2">

@@ -5,9 +5,14 @@ Release notes are taken from the section of the tag being released
 
 ## [1.5.0] - 2026-12-10
 
+### Added
+
+- API: `addedModes` in the settings (null on a node from before 1.5.0 that never saved it, `[]` on a new node) and `PUT /api/settings/added-modes {addedModes}`.
+
 ### Changed
 
-- The Connections page is gone. The Dashboard's mode row does its job: press Edit at its right end, then tap a mode to open its settings in a popup, drag to re-order, hide a mode with its eye (+N hidden brings it back) and add a DMR+ connection. Outside Edit a tap still switches the mode, on a phone too. The Tune popup tunes only the mode of its tile (its gear opens that mode's settings) and no longer has its own mode row. Old #/connections links open the Dashboard (with ?mode=<mode>, that mode's settings).
+- The Connections page is gone. The Dashboard's mode row does its job: press Edit at its right end, then tap a mode to open its settings in a popup, drag to re-order, take a mode off the row with its X (Remove, or Remove and clear settings) and add one with Add mode (also a new DMR+ connection; its settings open right away). Outside Edit a tap still switches the mode, on a phone too. Hiding modes is replaced by this: the row is the list of added modes. A new node starts with an empty row (just "Add mode"); a node that is updated keeps showing the modes it showed. A running mode stays in the row until it is stopped, and cannot be removed while it runs.
+- The mode tile's header reads "● BrandMeister Linked" (plain text, then the power button) and has a gear for the mode's settings at the right; Tune stays at the bottom. The mode settings popup's Save reads Close while nothing is changed. The Tune popup tunes only the mode of its tile and no longer has its own mode row. Old #/connections links open the Dashboard (with ?mode=<mode>, that mode's settings).
 
 ## [1.4.17] - 2026-12-10
 

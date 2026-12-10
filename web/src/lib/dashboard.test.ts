@@ -33,15 +33,14 @@ const m = (name: string): ModeInfo => ({ name, title: name, configured: true } a
 
 test('mode switch choices follow the mode row', () => {
   const modes = [m('ysf'), m('allstar'), m('bm'), m('m17')];
-  const o = switchOptions(modes, ['m17', 'ysf'], 'bm');
+  const o = switchOptions(modes, ['allstar', 'bm'], 'bm');
   assert.deepEqual(o.lines.map((l) => l.m.name), ['allstar', 'bm']);
-  assert.equal(o.hidden, 2);
   assert.deepEqual(o.lines.map((l) => l.current), [false, true]);
-  // Split: a hidden mode running on the other slot stays listed and is marked.
-  const s = switchOptions(modes, ['ysf'], 'bm', 'ysf');
-  assert.equal(s.hidden, 0);
+  // Split: a mode running on the other slot stays listed (even if not added) and is marked.
+  const s = switchOptions(modes, ['allstar', 'bm'], 'bm', 'ysf');
   assert.equal(s.lines.find((l) => l.m.name === 'ysf')?.other, true);
   assert.equal(s.lines.find((l) => l.m.name === 'bm')?.other, false);
+  assert.deepEqual(switchOptions(modes, [], '').lines, [], 'an empty row');
 });
 
 test('card timer and settings link', () => {

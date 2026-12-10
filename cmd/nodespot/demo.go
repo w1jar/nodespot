@@ -129,6 +129,10 @@ func seedDemo(st *store.Store, now time.Time) {
 			_, _ = st.AddFavorite(f.mode, f.target, f.label, "")
 		}
 	}
+	// The demo's mode row shows the modes the demo station has set up.
+	if v, err := st.GetSetting("modes.added"); err != nil || v == "" || v == "[]" {
+		_ = st.SetSetting("modes.added", `["allstar","echolink","bm","ysf","m17"]`)
+	}
 	// Push-to-talk from the browser is off on a real node until the owner
 	// turns it on; the demo has it on, so it can be tried.
 	if v, err := st.GetSetting("ptt.web"); err != nil || v == "" {

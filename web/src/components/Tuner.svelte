@@ -8,6 +8,7 @@
   import { openModeSettings } from '../lib/modesettings.svelte';
   import Dialog from './Dialog.svelte';
   import ModePanel from './ModePanel.svelte';
+  import { added } from '../lib/modeset.svelte';
   import SettingsIcon from '@lucide/svelte/icons/settings';
 
   let { open = $bindable(false), mode = '', slot = 0 }: {
@@ -28,6 +29,6 @@
   {#if target}
     {#key target + slot}<ModePanel mode={target} slot={slot} onconnected={() => (open = false)} />{/key}
   {:else}
-    <p class="text-sm text-muted" data-testid="tuner-empty">Nothing runs here. Pick a mode in the mode row on the Dashboard.</p>
+    <p class="text-sm text-muted" data-testid="tuner-empty">{added.names.length ? 'Nothing runs here. Pick a mode in the mode row on the Dashboard.' : 'No modes yet. Close this and use Add mode in the mode row on the Dashboard.'}</p>
   {/if}
 </Dialog>

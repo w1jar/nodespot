@@ -290,6 +290,7 @@ func (s *Server) routes() {
 	// settings
 	m.HandleFunc("GET /api/settings", s.authed(s.handleSettingsGet))
 	m.HandleFunc("PUT /api/settings/hidden-modes", s.authed(s.handleHiddenModesPut))
+	m.HandleFunc("PUT /api/settings/added-modes", s.authed(s.handleAddedModesPut))
 	m.HandleFunc("PUT /api/settings/mode-order", s.authed(s.handleModeOrderPut))
 	// lookup, nodelist, system, events
 	m.HandleFunc("GET /api/lookup/{node}", s.authed(s.handleLookup))

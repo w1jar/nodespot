@@ -611,8 +611,8 @@ export function echoCodecValues(m: ModeInfo | undefined, codec: string): Record<
   return { ...(m?.settings?.values ?? {}), codec };
 }
 
-// ---- Hidden modes (Settings.hiddenModes): you hide modes nobody here uses. Hiding never touches a mode's settings,
-// favorites or schedules.
+// ---- Added modes (Settings.addedModes): the modes in the Dashboard's mode row. Removing one never touches its settings, favorites or schedules
+// (unless the user also clears the settings).
 
 /**
  * The modes in the user's order (Settings.modeOrder, set by dragging in the Dashboard's mode row, Edit): the listed modes first, in the listed order,
@@ -627,32 +627,40 @@ export function orderModes<T extends { name: string }>(list: T[], order?: readon
   return base.map((m, i) => ({ m, i })).sort((a, b) => (at(a.m.name) === at(b.m.name) ? a.i - b.i : at(a.m.name) < at(b.m.name) ? -1 : 1)).map((x) => x.m);
 }
 
-/** The modes the mode row (and the mode switch) shows: all but the hidden ones; the active mode always shows, so it can be seen and stopped. */
-export function visibleModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
-  const h = new Set(hidden ?? []), on = new Set([active].flat());
-  return list.filter((m) => !h.has(m.name) || on.has(m.name));
+/**
+ * The names of the added modes (Settings.addedModes: the modes in the Dashboard's mode row), in the user's order. `added` null/undefined is a node
+ * from before 1.5.0 that never saved the list: every mode that is not hidden counts as added, so nobody's row empties on an upgrade. A new node saves [].
+ */
+export function addedModeNames<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, added: readonly string[] | null | undefined, order?: readonly string[]): string[] {
+  if (added) return orderModes(list, order).filter((m) => added.includes(m.name)).map((m) => m.name);
+  const h = new Set(hidden ?? []);
+  return orderModes(list, order).filter((m) => !h.has(m.name)).map((m) => m.name);
 }
 
-/** The hidden modes the "+N hidden" chip lists: hidden and not shown anyway because they are active. */
-export function hiddenModes<T extends { name: string }>(list: T[], hidden: readonly string[] | undefined, active: string | readonly string[]): T[] {
-  const h = new Set(hidden ?? []), on = new Set([active].flat());
-  return list.filter((m) => h.has(m.name) && !on.has(m.name));
+/** The modes the mode row shows: the added ones in order; a running mode that was not added shows anyway, so it can be seen and stopped. */
+export function rowModes<T extends { name: string }>(list: T[], added: readonly string[], running: string | readonly string[], order?: readonly string[]): T[] {
+  const on = new Set([running].flat());
+  return orderModes(list, order).filter((m) => added.includes(m.name) || on.has(m.name));
+}
+
+/** The modes the "Add mode" picker offers: those not in the row (not added and not running), in order. */
+export function notAddedModes<T extends { name: string }>(list: T[], added: readonly string[], running: string | readonly string[] = [], order?: readonly string[]): T[] {
+  const on = new Set([running].flat());
+  return orderModes(list, order).filter((m) => !added.includes(m.name) && !on.has(m.name));
+}
+
+/** The added list after adding (on true) or removing one mode: no duplicates, new ones last. */
+export function withAdded(added: readonly string[], name: string, on: boolean): string[] {
+  const rest = added.filter((n) => n !== name);
+  return on ? [...rest, name] : rest;
 }
 
 /**
- * The modes a favorite or schedule picker offers: the ready ones that are not hidden, plus the modes in `keep` (the one an
+ * The modes a favorite or schedule picker offers: the ready ones that are added, plus the modes in `keep` (the one an
  * existing favorite or schedule already uses), so editing it never loses its mode.
  */
-export function pickerModes<T extends { name: string; configured: boolean }>(list: T[], hidden: readonly string[] | undefined, keep: readonly string[] = [], order?: readonly string[]): T[] {
-  const h = new Set(hidden ?? []);
-  return orderModes(list.filter((m) => keep.includes(m.name) || (m.configured && !h.has(m.name))), order);
-}
-
-/** The hidden-modes list after showing (hide false) or hiding (hide true) one mode: sorted, without duplicates. */
-export function toggleHidden(hidden: readonly string[] | undefined, name: string, hide: boolean): string[] {
-  const s = new Set(hidden ?? []);
-  if (hide) s.add(name); else s.delete(name);
-  return [...s].sort();
+export function pickerModes<T extends { name: string; configured: boolean }>(list: T[], added: readonly string[], keep: readonly string[] = [], order?: readonly string[]): T[] {
+  return orderModes(list.filter((m) => keep.includes(m.name) || (m.configured && added.includes(m.name))), order);
 }
 
 // ---- The EchoLink directory search (GET /api/echolink/search).
