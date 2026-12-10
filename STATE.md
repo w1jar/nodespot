@@ -11,11 +11,11 @@ Updated 2026-12-10.
 
 ## try/sse-h2 (for 1.4.16)
 
-- 71491bc, pushed, not merged: owner saw "Reconnecting…" now and then on the secure page with ERR_HTTP2_PROTOCOL_ERROR on /api/events, no restarts in the log. Cause: the SSE handler's 10 s write deadline was never cleared; over HTTP/2 it is a per-stream timer that RSTs the stream after 10 s without a write (pings 15 s, system frames 10 s). Fix clears it after each write; regression test over HTTP/2 TLS. CHANGELOG 1.4.16 Fixed. Owner tried the dev build: no Reconnecting. MERGED as PR #49 on 2026-12-10 (merge commit 76d43a1). Ready for the owner to tag v1.4.16. Idea if it persists: log why each SSE stream ends (slow-client drop is silent today).
+- 71491bc, pushed, not merged: owner saw "Reconnecting…" now and then on the secure page with ERR_HTTP2_PROTOCOL_ERROR on /api/events, no restarts in the log. Cause: the SSE handler's 10 s write deadline was never cleared; over HTTP/2 it is a per-stream timer that RSTs the stream after 10 s without a write (pings 15 s, system frames 10 s). Fix clears it after each write; regression test over HTTP/2 TLS. CHANGELOG 1.4.16 Fixed. Owner tried the dev build: no Reconnecting. MERGED as PR #49 on 2026-12-10 (merge commit 76d43a1).  Idea if it persists: log why each SSE stream ends (slow-client drop is silent today).
 
 ## try/listen-worklet (for 1.4.16)
 
-- 4dd34bb, PR #50 open: Listen through an AudioWorkletNode on a secure context (Player bundled into listenworklet.ts via ?worker&url), ScriptProcessorNode kept for plain http and as fallback. Tested in Chromium with the mock only; owner to try on the node over https, then merge when the owner says.
+- 4dd34bb, PR #50 open: Listen through an AudioWorkletNode on a secure context (Player bundled into listenworklet.ts via ?worker&url), ScriptProcessorNode kept for plain http and as fallback. Tested in Chromium with the mock only. MERGED 2026-12-10.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
