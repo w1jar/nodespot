@@ -8,7 +8,7 @@
   import { tiles } from '../lib/tiles.svelte';
   import { bmWatched, heardKey, listenSlots } from '../lib/tiles';
 
-  // The tiles read BrandMeister's statics, so they are polled while the tiles need them (on every page, for the bar's buttons).
+  // The tiles read BrandMeister's statics, so they are kept loaded while the tiles need them (on every page, for the bar's buttons): read once and on returning to the tab.
   const bmWatch = $derived(bmWatched(app.node, app.modes));
   $effect(() => { if (bmWatch) return trackBM(); });
   const slots = $derived(listenSlots(tiles.list));

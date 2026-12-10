@@ -1,6 +1,6 @@
-// The BrandMeister state (GET /api/bm) shared by the Talkgroups list and the slot cards and the mode sheets of the Dashboard, so the page asks once.
-// trackBM() starts the polling for as long as the caller wants it (several callers share one timer): at once, every 15 s while the tab is
-// visible and when the tab becomes visible again. The node answers from its 60 second cache, so BrandMeister is asked at most once a minute.
+// The BrandMeister state (GET /api/bm) shared by the Talkgroups list, the slot cards, the Listen keeper and the mode sheets, so the page asks once.
+// It is not polled: the statics change in SelfCare, which is rare, so the state is read when a caller first needs it (once per page load), again
+// when the tab comes back into view, and after nodespot's own changes (a lock, a tune or a key change read it at once or take the answer, setBM).
 import { api, ApiError } from './api';
 import type { BMState } from './types';
 
@@ -18,19 +18,17 @@ export function loadBM(): Promise<void> {
 export function setBM(s: BMState) { bmShared.st = s; bmShared.err = ''; }
 export function setBMError(e: unknown) { bmShared.err = errText(e); }
 
-let users = 0, timer: ReturnType<typeof setInterval> | undefined;
-const tick = () => { if (document.visibilityState === 'visible') void loadBM(); };
-/** Poll while the caller needs the state; returns the stop function. Calling it again (a key change) reads at once. */
-export function trackBM(): () => void {
-  void loadBM();
-  if (users++ === 0) {
-    timer = setInterval(tick, 15000);
-    document.addEventListener('visibilitychange', tick);
-  }
+let users = 0;
+const back = () => { if (document.visibilityState === 'visible') void loadBM(); };
+/** Keeps the state for as long as the caller needs it; returns the stop function. Reads it when there is none yet (or the last read failed)
+ *  and when the tab comes back into view; fresh reads it at once (a key change). */
+export function trackBM(fresh = false): () => void {
+  if (fresh || !bmShared.st || bmShared.err) void loadBM();
+  if (users++ === 0) document.addEventListener('visibilitychange', back);
   let done = false;
   return () => {
     if (done) return;
     done = true;
-    if (--users === 0) { clearInterval(timer); document.removeEventListener('visibilitychange', tick); }
+    if (--users === 0) document.removeEventListener('visibilitychange', back);
   };
 }

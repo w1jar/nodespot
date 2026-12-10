@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 - Listen keeps playing when you leave the Dashboard, and after a reload the button offers one tap to resume.
 - The push-to-talk microphone button is hidden while Push to talk is off in Settings, and turning on Listen then shows a one-time notice.
 - Turning on Push to talk in Settings asks the browser for the microphone right away.
+- The web page no longer asks the node for the BrandMeister talkgroups every 15 seconds. It reads them when the page loads, when you come back to the tab, and after nodespot's own changes; a static changed in SelfCare shows after a reload.
 
 ## [1.4.14] - 2026-12-10
 

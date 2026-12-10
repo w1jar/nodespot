@@ -31,7 +31,7 @@ export interface TileActs {
   followTalker: typeof followTalker;
 }
 
-/** Whether the tiles read BrandMeister's state (statics): the caller keeps it polled (trackBM) while this is true. */
+/** Whether the tiles read BrandMeister's state (statics): the caller keeps it loaded (trackBM) while this is true. */
 export function bmWatched(node: NodeJSON | null | undefined, modes: ModeInfo[]): boolean {
   const active = node?.active ?? '';
   const modeInfo = modes.find((m) => m.name === active);
