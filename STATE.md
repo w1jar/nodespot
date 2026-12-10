@@ -11,10 +11,10 @@ Updated 2026-12-10 (later).
 - Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; the `## [1.5.0]` CHANGELOG section exists on `try/dashboard-edit`.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
-## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, 899d24e)
+## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, 2fe310a)
 
 - Done so far: Connections page removed (#/connections?mode=x opens the settings popup); Dashboard row Edit/Done (gears replace dots, tap opens settings popup, drag reorder, X removes: just remove or remove + clear settings, running mode must be stopped first); "+ Add mode" (unused modes + DMR+, opens settings after); row is an explicit list (setting modes.added, migration 14: new installs empty, upgrades keep non-hidden modes); empty row shows only Add mode; settings popup 896px, Save reads Close when unchanged; tile header "● <Mode> <status>" text + gear top right; Tune only tunes the current mode.
-- Owner is still rethinking the Edit flow (dislikes the extra click on Edit and Done). Docs deliberately not updated yet (owner: design will change); API.md lacks addedModes / PUT /api/settings/added-modes. Before release: docs, manual screenshots, README image, manual PDF.
+- Since then: inline edit replaced by a "Modes" popup (pencil cell at the row end, blue like Tune; list with drag/dot/name/gear/X, Add mode + Close); phone row is a 3-column grid; tile header "● ASL TX 00:17" (timer inside the status, mode name in status colour) with gear + power at the right; idle tile "No mode active. Pick one in the row above." without Tune; Tune popup 960px, "Tune <Mode>" + X, only tuning controls. Docs deliberately not updated yet (owner: design will change); API.md lacks addedModes / PUT /api/settings/added-modes. Before release: docs, manual screenshots, README image, manual PDF.
 - Not exercised: Add DMR+ flow in the mock (no /connections routes there).
 
 ## Parked / on hold
