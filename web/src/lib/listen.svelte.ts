@@ -5,6 +5,7 @@
 // only the tile is remembered (sessionStorage) so that a reload offers one tap to resume (listen.resume).
 import { api } from './api';
 import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, Player, RATE, SAVED_KEY, STATS_EVERY_MS, wanted } from './listen';
+import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
 
@@ -37,8 +38,11 @@ export function dropResume(): void {
 }
 
 let ctx: AudioContext | null = null;
-let player: Player | null = null;
+let player: Player | null = null; // plain http: the player runs here, pulled by the ScriptProcessorNode
 let proc: ScriptProcessorNode | null = null;
+let node: AudioWorkletNode | null = null; // secure context: the player runs in the worklet
+let remote = { played: [] as number[], buffered: 0 }; // what the worklet last reported
+let remoteCounts: ((c: ReturnType<Player['takeCounts']>) => void) | null = null;
 let gain: GainNode | null = null;
 let ws: WebSocket | null = null;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -83,20 +87,44 @@ async function start(slot: number): Promise<void> {
   save(slot);
   listen.status = 'connecting';
   try {
-    // No AudioWorklet: it needs a secure context and the node is often served over plain http.
+    // Two paths. On a secure context (https, localhost) an AudioWorkletNode runs the jitter buffer on the audio
+    // thread. On plain http (the node is often served that way) AudioWorklet does not exist, so a ScriptProcessorNode
+    // pulls from the same jitter buffer on the main thread (deprecated, but the only choice there).
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) throw new Error('this browser has no Web Audio');
-    ctx = new AC({ latencyHint: 'interactive' });
-    void ctx.resume();
-    gain = ctx.createGain();
+    const c = new AC({ latencyHint: 'interactive' });
+    ctx = c;
+    void c.resume();
+    gain = c.createGain();
     gain.gain.value = 1;
-    gain.connect(ctx.destination);
-    // A pull model (ScriptProcessorNode, which also works over http) fed from a jitter buffer.
-    player = new Player(ctx.sampleRate);
-    proc = ctx.createScriptProcessor(2048, 1, 1);
-    const pl = player;
-    proc.onaudioprocess = (e) => pl.pull(e.outputBuffer.getChannelData(0));
-    proc.connect(gain);
+    gain.connect(c.destination);
+    remote = { played: [], buffered: 0 };
+    let worklet = false;
+    if (window.isSecureContext && c.audioWorklet) {
+      try {
+        await c.audioWorklet.addModule(listenWorkletUrl);
+        if (my !== gen) return; // stopped or restarted meanwhile: stopListen has closed this context
+        node = new AudioWorkletNode(c, 'listen-player', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1], processorOptions: { rate: c.sampleRate } });
+        node.port.onmessage = (e: MessageEvent) => {
+          const d = e.data as { played: number[]; buffered: number; counts?: ReturnType<Player['takeCounts']> };
+          remote = { played: d.played, buffered: d.buffered };
+          if (d.counts) remoteCounts?.(d.counts);
+        };
+        node.connect(gain);
+        worklet = true;
+      } catch (e) {
+        if (my !== gen) return;
+        console.warn('Listen: AudioWorklet failed, using ScriptProcessorNode', e);
+        node = null;
+      }
+    }
+    if (!worklet) {
+      player = new Player(c.sampleRate);
+      proc = c.createScriptProcessor(2048, 1, 1);
+      const pl = player;
+      proc.onaudioprocess = (e) => pl.pull(e.outputBuffer.getChannelData(0));
+      proc.connect(gain);
+    }
   } catch (e) {
     if (my !== gen) return;
     stopListen();
@@ -108,7 +136,7 @@ async function start(slot: number): Promise<void> {
     const now = performance.now(), dt = now - lastTick;
     lastTick = now;
     // The meter follows what the player plays out (silence once the buffer is dry), and fall with the time elapsed.
-    listen.level = decay(listen.level, meterTarget(player?.played ?? []), dt);
+    listen.level = decay(listen.level, meterTarget(player?.played ?? remote.played), dt);
     raf = requestAnimationFrame(tick);
   };
   raf = requestAnimationFrame(tick);
@@ -118,7 +146,14 @@ async function start(slot: number): Promise<void> {
   try { debug = !!localStorage.getItem('listenDebug'); } catch { /* storage blocked: stay quiet */ }
   if (debug) {
     statsTimer = setInterval(() => {
-      if (player && ctx) console.info(stats.line(ctx.sampleRate, STATS_EVERY_MS / 1000, player.takeCounts(), player.buffered));
+      if (!ctx) return;
+      if (player) console.info(stats.line(ctx.sampleRate, STATS_EVERY_MS / 1000, player.takeCounts(), player.buffered));
+      else if (node) {
+        // The worklet counts on its side: ask, and print the line when the counts come back with the next report.
+        const rate = ctx.sampleRate;
+        remoteCounts = (c) => { remoteCounts = null; console.info(stats.line(rate, STATS_EVERY_MS / 1000, c, remote.buffered)); };
+        node.port.postMessage({ type: 'stats' });
+      }
     }, STATS_EVERY_MS);
   }
   if (isMock) { startMock(); return; }
@@ -152,15 +187,15 @@ function retry(my: number, err: unknown): void {
 
 function play(buf: ArrayBuffer): void {
   const f = parseFrame(buf);
-  if (!f || !player) return;
+  if (!f || !(player || node)) return;
   stats.recv(f.slot);
   if (!wanted(f.slot, listen.slot)) return;
   feed(f.pcm);
 }
 
 function feed(pcm: Float32Array): void {
-  if (!player) return;
-  player.push(pcm);
+  if (player) player.push(pcm);
+  else node?.port.postMessage(pcm, [pcm.buffer]); // pcm is not reused by the callers
 }
 
 /** Demo without a server: a soft voice-like sound while "listening". */
@@ -198,6 +233,10 @@ export function stopListen(): void {
   gain?.disconnect();
   gain = null;
   player = null;
+  if (node) { node.port.onmessage = null; node.port.close(); node.disconnect(); }
+  node = null;
+  remoteCounts = null;
+  remote = { played: [], buffered: 0 };
   void ctx?.close();
   ctx = null;
   tries = 0;
