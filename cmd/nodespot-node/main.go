@@ -134,7 +134,7 @@ func run(args []string, stderr io.Writer) (code int) {
 	// engine keeps the radioless PCM path.
 	opts := node.Options{
 		Radio: r, RadioAbsent: absent, RadioConfig: rc, RadioInfo: rinfo,
-		ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged, StateDir: *stateDir, Debug: *debug,
+		Version: version, ConfigPath: *cfgPath, Log: log, RadioChanged: radioChanged, StateDir: *stateDir, Debug: *debug,
 	}
 	// Callers are named from the web app's radioid.net list when this process
 	// can read it; the list is indexed in the background, never on the render path.

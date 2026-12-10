@@ -369,6 +369,15 @@ The password is the public default, so it proves nothing on its own; the real ch
 - **Process boundary.** The listener runs in `nodespot-node` (user `nodespot-node`, no helper access). Only the web process (user `nodespot`) may call the helper, and the two firewall operations take no arguments.
 - **What remains.** A caller that controls the source IP a node is registered at (or spoofs it and sees our replies) can link in, as with app\_rpt. Turning the setting off closes the port.
 
+## Status reports (statpost)
+
+The ASL mode reports its status to AllStarLink the way stock app_rpt does (its `statpost_url` and `statpost_time`), so stats.allstarlink.org shows the node online instead of "Node is not reporting statistical data or is offline".
+
+- **What.** An HTTP GET to the Status report URL (default `https://stats.allstarlink.org/uhandler`) with `node`, `time` (Unix seconds) and `seqno` (1, 2, 3, ... per process), plus pairs. The link post carries `nodes` (the adjacent link as `T<node>` when up or `C<node>` while dialing or retrying; empty when idle), `apprptvers` (nodespot's own version), `apprptuptime`, `totalkerchunks`, `totalkeyups`, `totaltxtime`, `timeouts`, `totalexecdcommands`, `keyed` and `keytime`. The kerchunk, timeout and command counters are always 0. The node password is never sent.
+- **When.** A link post right at start and then every Status report interval (default 60 s, limited to 30 to 600 s). Every key-up and un-key of the local node (the radio or the Web Transceiver sending to the link) also sends a short post with `keyed` and `keytime` (0 at that moment). The reply body is ignored; a non-2xx answer or a transport error is a failure.
+- **Behavior.** In the background, one request at a time (a tick that finds one still running is skipped), 10 s timeout, User-Agent `nodespot/<version>`, through the system proxy settings. The first failure of a streak is logged as a warning, and one info line when reports work again.
+- **On by default.** Turn it off with "Report status to AllStarLink" in the ASL mode's Advanced settings (`statpost` false). It runs while the node runs with an ASL node number set, also without a node password.
+
 ## Mode settings
 
 Each mode's settings are on the Modes page, in a collapsible "<Mode> settings" card below the mode card. Passwords are write-only: `GET /api/modes` never returns them, only `secretsSet` (`{"password": true}`).

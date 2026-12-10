@@ -13,6 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/register"
+	"github.com/w1jar/nodespot/internal/native/statpost"
 )
 
 // Setting keys.
@@ -22,6 +23,9 @@ const (
 	KeyRegister     = "register"
 	KeyRegisterURL  = "register_url"
 	KeyIntervalS    = "register_interval_s"
+	KeyStatPost     = "statpost"
+	KeyStatPostURL  = "statpost_url"
+	KeyStatPostS    = "statpost_time_s"
 	KeyLinkWaitS    = "link_wait_s"
 	KeyReconnect    = "reconnect"
 	KeyIAXPort      = "iax_port"
@@ -61,6 +65,11 @@ func Spec() mode.Spec {
 			{Key: KeyRegister, Label: "Register with ASL", Kind: mode.FieldBool, Default: "true", Advanced: true},
 			{Key: KeyRegisterURL, Label: "Registration URL", Kind: mode.FieldText, Default: register.DefaultURL, Advanced: true},
 			{Key: KeyIntervalS, Label: "Registration interval (s)", Kind: mode.FieldNumber, Default: "60", Advanced: true},
+			{Key: KeyStatPost, Label: "Report status to AllStarLink", Kind: mode.FieldBool, Default: "true", Advanced: true,
+				Help: "Sends the node's status (links, keyed or not) to stats.allstarlink.org as a stock node does, so AllStarLink's node pages show it online. No password is sent."},
+			{Key: KeyStatPostURL, Label: "Status report URL", Kind: mode.FieldText, Default: statpost.DefaultURL, Advanced: true},
+			{Key: KeyStatPostS, Label: "Status report interval (s)", Kind: mode.FieldNumber, Default: "60", Advanced: true,
+				Help: "30 to 600 seconds; a value outside that is brought into range."},
 			{Key: KeyLinkWaitS, Label: "Wait for registration (s)", Kind: mode.FieldNumber, Default: "90", Advanced: true,
 				Help: "How long a link waits for the registration and DNS record before dialing anyway."},
 			{Key: KeyReconnect, Label: "Reconnect dropped links", Kind: mode.FieldBool, Default: "true", Advanced: true},

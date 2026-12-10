@@ -684,7 +684,7 @@ You need an AllStarLink account with a node number and a node password.
 
 1. Open **Connections, ASL, ASL settings**.
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
-3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not.
+3. Press **Save**. The node registers by itself; the mode shows **Registered** or the reason it is not. The node also reports its status to stats.allstarlink.org (on by default; **Report status to AllStarLink** in **Advanced** turns it off), so AllStarLink's node pages show it online with its links.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** next to the linked node, or the **X** on the Dashboard tile, to leave the node.
 

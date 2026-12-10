@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.17] - 2026-12-10
+
+### Added
+
+- The ASL mode reports the node's status to AllStarLink (stats.allstarlink.org) as a stock node does, so AllStarLink's node pages show it online with its links and when it is keyed. On by default; turn it off in the ASL mode's advanced settings (Report status to AllStarLink).
+
 ## [1.4.16] - 2026-12-10
 
 ### Changed
