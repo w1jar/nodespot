@@ -8,7 +8,8 @@ import { applyMicGain, checkBlocked, CHECK_SECONDS, CHECK_TARGET_DB, clampGain, 
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import type { HttpsStatus } from './svcweb';
 import { toast } from './toast.svelte';
-import workletUrl from './pttworklet.js?url';
+// no-inline: a data: URL would be blocked by the page's Content-Security-Policy.
+import workletUrl from './pttworklet.js?url&no-inline';
 
 const isMock = import.meta.env.VITE_MOCK === '1';
 const TX_LIMIT_S = 180;

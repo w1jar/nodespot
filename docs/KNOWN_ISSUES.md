@@ -13,3 +13,12 @@ An M17 reflector is dialed by the phone-keypad digits of its three-letter name f
 **Planned fix (not done yet).** None; the keypad code carries no more information than the digits.
 
 See also "DMR radio to ASL, EchoLink, P25 or M17" in [MMDVM.md](MMDVM.md).
+
+## Push-to-talk from the browser: limits
+
+**Affects:** Push-to-talk from the browser (Settings, Station; docs/API.md "Push-to-talk from the browser").
+
+- **Hat announcements are not held back.** On an MMDVM hat the node's own announcements (the spoken mode name, the switch notice) are not held back while a browser transmits, so one can play on the radio during your transmission. **Workaround:** wait for an announcement to end before you key. **Planned fix:** none yet.
+- **The now-calling banner shows no local TX.** A browser transmission appears as a talker of the mode (Last heard, "Web") but the banner does not show it as the node's own local transmission. Nothing to work around; the transmission itself is not affected.
+- **After denying the microphone, reload the page.** The browser does not ask again until the page is loaded again (or the site's permission is reset in the browser's settings). The button's note says the microphone is blocked.
+- **Parrot plays your voice back on the radio.** In the Parrot mode the echo of a browser transmission is a network call, so it plays on the node's radio like any other parrot return. Use another mode if you do not want that.

@@ -1009,7 +1009,7 @@ Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you
 
 ![Settings, System, Secure page](images/manual/https.png)
 
-If the warning comes back, the node's name or address changed and it made a new certificate: check the fingerprint again. The **Serve nodespot over HTTPS** switch (on by default) turns the secure address off. If another program uses the port, the page says so and HTTP is not affected. With firewalld, the packaged `nodespot` service opens 8443; for another port, open it yourself.
+If the warning comes back, the node's name or address changed and it made a new certificate: check the fingerprint again. The **Serve nodespot over HTTPS as well as HTTP** switch (on by default) turns the secure address off. If another program uses the port, the page says so and HTTP is not affected. With firewalld, the packaged `nodespot` service opens 8443; for another port, open it yourself. The HTTPS address can be changed with `https_listen` under `[server]` in `/etc/nodespot/nodespot.conf` (default `:8443`, or `:443` when the web port is 80).
 
 ## Troubleshooting FAQ
 
