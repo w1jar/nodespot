@@ -80,6 +80,14 @@ func TestQSOListAndOpen(t *testing.T) {
 	if _, n, _ = s.ListQSOs(qsolog.Filter{Range: r}, 10, 0); n != 1 {
 		t.Fatalf("range: %d", n)
 	}
+	// Call is exact and case-insensitive; Q only needs a part.
+	s.AddQSO(mkQSO("N0CALL/P", 3*time.Hour, true), false)
+	if got, n, _ := s.ListQSOs(qsolog.Filter{Call: " n0call "}, 10, 0); n != 1 || got[0].Call != "N0CALL" {
+		t.Fatalf("call: %d %+v", n, got)
+	}
+	if _, n, _ = s.ListQSOs(qsolog.Filter{Call: "N0CAL"}, 10, 0); n != 0 {
+		t.Fatalf("call is not a prefix match: %d", n)
+	}
 }
 
 func TestQSOSinceLastExport(t *testing.T) {

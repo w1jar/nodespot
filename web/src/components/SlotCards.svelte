@@ -16,9 +16,11 @@
   import { duplexFavorites, duplexSlotTiles, hostSlot, isSplit, modeOnSlot, singleModeSlot, slotCards, splitFavorites, tsName, usesSlotText } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
-  import { followNow, followTalker } from '../lib/callsheet.svelte';
+  import { followNow, followTalker, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+  import History from '@lucide/svelte/icons/history';
+  import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
   import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, reconnectSlot, slotUi, switchMode, tap, unlinkMode, unlinkSlot, doTap } from '../lib/slotactions.svelte';
@@ -51,6 +53,7 @@
   const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
   const noVoc = $derived(!!node?.radio.vocoderMissing);
   let warnOpen = $state(false);
+  let pastCall = $state(''), pastOpen = $state(false); // the call whose past QSOs the dialog lists
   async function installVoc() { try { await installVocoder(); } catch (e) { toastError(e); } }
   onDestroy(() => { pttUp(); stopListen(); });
   // Push-to-talk (docs/MANUAL.md): hold the button or Space; on a touch screen tap to start and tap to stop. The node decides; this only keeps the page honest.
@@ -294,6 +297,7 @@
 <svelte:window onkeydown={onKey} onkeyup={onKey} />
 
 {#snippet logQso(caller: Caller)}
+  {#if app.user && caller.call?.trim()}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5 max-sm:min-w-9" aria-label="Past QSOs with {caller.call.trim()}" data-testid="slot-past-qsos" onclick={() => { pastCall = caller.call!.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" /><span class="max-sm:sr-only">Past QSOs</span></button>{/if}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log QSO</button>{/if}
 {/snippet}
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
@@ -405,7 +409,7 @@
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
-          <p class="min-w-0 flex-1 truncate text-base text-muted">{#if last}<span data-testid="slot-last">Last heard <b class="font-mono font-semibold text-fg/80">{who(last)}</b> · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
+          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:truncate">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
         {/if}
         {#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}
         {#if c.live || webTx}<span class="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider {tone === 'rx' ? 'bg-accent text-bg' : 'bg-danger text-white'}" title={tone === 'rx' ? 'Receiving the local station' : 'Transmitting the call on the radio'}>{tone === 'rx' ? 'RX' : 'TX'}</span>{/if}
@@ -457,4 +461,5 @@
 {/if}
 <SlotPickDialog bind:open={slotUi.pickOpen} mode={slotUi.pickFav?.mode ?? slotUi.pickMode} options={slotUi.pickOptions} onpick={(n) => (slotUi.pickFav ? doTap(slotUi.pickFav, n) : slotUi.pickMode ? chipOnSlot(slotUi.pickMode, n) : undefined)} />
 <Tuner bind:open={tunerOpen} mode={tunerMode} slot={tunerSlot} />
+<PastQsos bind:open={pastOpen} call={pastCall} />
 {/if}

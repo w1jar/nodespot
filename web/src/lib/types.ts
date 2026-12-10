@@ -744,4 +744,4 @@ export interface QsoDefaults { stationCallsign: string; gridSquare: string; freq
 /** The answer of the call lookup of the log dialogs: "" for what is not known. `source` is "radioid.net" or "hamdb.org" for the name. */
 export interface QsoLookup { name: string; grid: string; source?: string }
 /** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
-export interface QsoQuery { q?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }
+export interface QsoQuery { q?: string; /** Exactly this call (case-insensitive). */ call?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }

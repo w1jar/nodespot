@@ -6,6 +6,8 @@
   import { callSheet, closeCaller } from '../lib/callsheet.svelte';
   import { callerLinks, callerRows, callerTitle } from '../lib/nowcalling';
   import X from '@lucide/svelte/icons/x';
+  import History from '@lucide/svelte/icons/history';
+  import PastQsos from './PastQsos.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import ExternalLink from '@lucide/svelte/icons/external-link';
   const c = $derived(callSheet.get?.() ?? null);
@@ -14,6 +16,7 @@
   const rows = $derived(c ? callerRows(c, clock.now, { ended }) : []);
   const links = $derived(c ? callerLinks(c) : []);
   let dlg: HTMLDialogElement | undefined = $state();
+  let pastOpen = $state(false), pastCall = $state('');
   $effect(() => {
     if (!dlg) return;
     if (open && !dlg.open) dlg.showModal();
@@ -41,9 +44,11 @@
       {#if links.length > 0 || app.user}
         <div class="flex flex-wrap gap-2">
           {#if app.user}<button class="btn btn-primary min-h-11" data-testid="log-qso" onclick={() => { const x = c; closeCaller(); void startQso(x); }}><NotebookPen size={14} />Log QSO</button>{/if}
+          {#if app.user && c.call?.trim()}<button class="btn min-h-11" aria-label="Past QSOs with {c.call.trim()}" data-testid="sheet-past-qsos" onclick={() => { pastCall = c.call!.trim(); pastOpen = true; }}><History size={14} />Past QSOs</button>{/if}
           {#each links as l, i (l.label + i)}<a class="btn min-h-11" href={l.href} target="_blank" rel="noopener noreferrer">{l.label}<ExternalLink size={14} /></a>{/each}
         </div>
       {/if}
     </div>
   {/if}
 </dialog>
+<PastQsos bind:open={pastOpen} call={pastCall} />

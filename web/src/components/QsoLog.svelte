@@ -1,6 +1,7 @@
 <script lang="ts">
   // The QSO log: newest first, paged, with search by call and filters by mode and date. Times are in the browser's local time zone or in UTC (the switch in the header, kept in this browser); they are stored, and exported, in UTC.
   import { api } from '../lib/api';
+  import { router } from '../lib/router.svelte';
   import { toastError } from '../lib/toast.svelte';
   import { modeTitle } from '../lib/modes';
   import { dayRange, fmtTime, tzName, where } from '../lib/qso';
@@ -21,7 +22,7 @@
   const PAGE = 50;
   const MODES = ['allstar', 'echolink', 'bm', 'tgif', 'dmr', 'ysf', 'p25', 'nxdn', 'm17', 'beacon', 'echotest'];
   let items = $state<Qso[]>([]), total = $state(0), offset = $state(0), loading = $state(true), loaded = $state(false);
-  let q = $state(''), mode = $state(''), from = $state(''), to = $state(''), noband = $state(false);
+  let q = $state(new URLSearchParams(router.query).get('q') ?? ''), mode = $state(''), from = $state(''), to = $state(''), noband = $state(false);
   let editing = $state<Qso | null>(null), editOpen = $state(false);
   let del = $state<Qso | null>(null), delOpen = $state(false), exportOpen = $state(false), importOpen = $state(false);
 

@@ -51,6 +51,7 @@ const q = encodeURIComponent;
 function qsoQuery(f: QsoQuery, extra: Record<string, string> = {}): string {
   const p = new URLSearchParams();
   if (f.q) p.set('q', f.q);
+  if (f.call) p.set('call', f.call);
   if (f.mode) p.set('mode', f.mode);
   if (f.from) p.set('from', f.from);
   if (f.to) p.set('to', f.to);

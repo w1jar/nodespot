@@ -3,6 +3,14 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.4.14] - 2026-12-10
+
+### Added
+- **Past QSOs with a caller:** a **Past QSOs** button next to **Log QSO** on the Dashboard tile opens a list of the QSOs you already logged with that call sign (newest first, with a link to the QSO log). `GET /api/qso` has a new `call` filter for an exact match.
+
+### Changed
+- **Dashboard tile, "Last heard" line:** the call sign is now a button that opens the caller details, like the live talker and the Last heard list.
+
 ## [1.4.13] - 2026-12-10
 
 ### Fixed
