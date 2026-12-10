@@ -33,7 +33,7 @@
     {/if}
   </button>
   {#if noVoc && warnOpen}
-    <div class="absolute right-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-left text-sm text-fg shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="bar-hear-novoc">
+    <div class="absolute left-0 top-full z-20 mt-1 w-64 rounded-md border border-line bg-surface p-3 text-left text-sm text-fg shadow-lg" role="group" aria-label="Digital voice needs the vocoder" data-testid="bar-hear-novoc">
       <p>{NOVOC_TEXT}</p>
       {#if vocoder.status?.supported !== false}
         <button type="button" class="btn btn-primary mt-2 min-h-11" disabled={vocoder.status?.job === 'running'} data-testid="bar-hear-install" onclick={installVoc}>{vocoder.status?.job === 'running' ? 'Installing…' : 'Install the vocoder'}</button>

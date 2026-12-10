@@ -16,7 +16,7 @@
     calls?: Line[];
     /** A per-slot mode: two fixed halves, TS1 then TS2 (stacked rows on a narrow screen), whatever is talking; a half with no call is null. Mode and the other props are ignored. */
     halves?: { slot: number; call: Line | null; /** Idle half: the slot's last-heard line ("Last: N0CALL · ..."); empty when none. */ last?: string; /** The Dashboard sheet of this slot's mode; empty: not a link. */ href?: string; /** Split timeslots, a slot that runs no mode: shown instead of the idle text ("Nothing runs on TS2."). */ none?: string }[];
-    /** The tiles that can be listened to: a Listen button in each half, or one at the end of the single strip. */ hear?: number[];
+    /** The tiles that can be listened to: a Listen button at the start of each half, or of the single strip, replacing the dot (or the clock). */ hear?: number[];
     /** The Dashboard sheet of the call's mode; empty: not a link. */ href?: string;
     /** Talking, one call: its caller. */ caller?: () => Caller;
   } = $props();
@@ -38,22 +38,21 @@
     {#each halves as h (h.slot)}
       {#if h.call}
       <span class="nc-tx flex min-w-0 items-center gap-2 px-3 sm:px-4" data-testid="nc-half" data-slot={h.slot} data-live="true">
-        <span class="nc-dot shrink-0" aria-hidden="true"></span>
+        {#if hear.includes(h.slot)}<span class="-ml-2 flex shrink-0"><HearButton slot={h.slot} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
         <span class="min-w-0 flex-1">
           {@render src(h.call.source, h.href, 'text-[11px] font-semibold uppercase tracking-wide opacity-90')}
           {@render who(h.call.main, h.call.caller, 'text-[15px] font-bold leading-tight')}
         </span>
         <span class="w-12 shrink-0 text-right font-mono text-sm font-semibold tabular-nums">{h.call.secs}</span>
-        {#if hear.includes(h.slot)}<HearButton slot={h.slot} />{/if}
       </span>
       {:else}
       <span class="flex min-w-0 items-center gap-2 px-3 sm:px-4" data-testid="nc-half" data-slot={h.slot}>
+        {#if hear.includes(h.slot)}<span class="-ml-2 flex shrink-0"><HearButton slot={h.slot} /></span>{/if}
         <svelte:element this={h.href ? 'a' : 'span'} href={h.href || undefined} class="min-w-0 flex-1 {h.href ? 'text-muted hover:text-fg' : 'text-muted'}">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || h.last || 'Nobody is talking'}</span>
         </svelte:element>
         <span class="w-12 shrink-0"></span>
-        {#if hear.includes(h.slot)}<HearButton slot={h.slot} />{/if}
       </span>
       {/if}
     {/each}
@@ -61,7 +60,7 @@
   {:else}
   <span class="mx-auto flex max-w-[1100px] items-center gap-3 px-3 sm:px-4 {calls.length > 1 ? 'min-h-[104px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[52px]'} {mode === 'talking' ? 'py-1.5' : ''}">
     {#if mode === 'talking'}
-      <span class="nc-dot shrink-0" aria-hidden="true"></span>
+      {#if hear.length}<span class="-ml-2 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
       {#if calls.length > 1}
         <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
           {#each calls as c, i (i)}
@@ -82,11 +81,9 @@
       </span>
       <span class="shrink-0 font-mono text-sm font-semibold tabular-nums">{secs}</span>
       {/if}
-      {#if hear.length}<HearButton slot={hear[0]} />{/if}
     {:else}
-      <Clock size={15} class="shrink-0" aria-hidden="true" />
+      {#if hear.length}<span class="-ml-2 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<Clock size={15} class="shrink-0" aria-hidden="true" />{/if}
       {#if href && hear.length}<a href={href} class="min-w-0 flex-1 truncate text-[13px] hover:text-fg hover:underline">{idle}</a>{:else}<span class="min-w-0 flex-1 truncate text-[13px]">{idle}</span>{/if}
-      {#if hear.length}<HearButton slot={hear[0]} />{/if}
     {/if}
   </span>
   {/if}

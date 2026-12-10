@@ -8,7 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Hold to talk on touch screens (Settings → Station): on a phone or tablet, hold the push-to-talk button instead of tapping to start and stop. Saved per browser.
-- Listen buttons in the Now calling bar at the top of every page.
+- Listen buttons in the Now calling bar at the top of every page, at the left of each call like the speaker on the Dashboard tiles.
 
 ### Changed
 
