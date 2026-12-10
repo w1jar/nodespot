@@ -11,7 +11,7 @@ Updated 2026-12-10.
 
 ## try/ptt-hidden (for 1.4.15)
 
-- c951382, pushed, not merged: PTT mic hidden while the setting is off; one-time "Listening, PTT is not enabled in Settings" notice on Listen; mic permission asked when PTT is switched on (page follows the permission, no reload); per-browser "Hold to talk on touch screens" switch. Screenshots and manual PDF retaken. Then 7644e8e: Listen keeps playing across pages (ListenKeeper, lib/tiles.ts), Listen buttons in the Now calling bar, tap to resume after reload, Browser mic links scroll to the card. Open question: BM statics are now polled every 15 s on every page (needed by the keeper); proposed fetch once off the Dashboard. Waiting for the owner to try it, then PR and merge.
+- c951382, pushed, not merged: PTT mic hidden while the setting is off; one-time "Listening, PTT is not enabled in Settings" notice on Listen; mic permission asked when PTT is switched on (page follows the permission, no reload); per-browser "Hold to talk on touch screens" switch. Screenshots and manual PDF retaken. Then 7644e8e: Listen keeps playing across pages (ListenKeeper, lib/tiles.ts), Listen buttons in the Now calling bar, tap to resume after reload, Browser mic links scroll to the card. Then d5a3ef6: BM state read on load and tab return only (no 15 s poll). Then 9bfddb2: node keeps accepted static changes on top of BrandMeister's lagging answers (2 min or until BM agrees), owner saw quick lock clicks undo each other; untested on the real BM API. Waiting for the owner to try it, then PR and merge.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
