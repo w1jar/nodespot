@@ -277,7 +277,7 @@ With the switch on, a secure page and Listen on, the button is a white microphon
 ![Ready to talk: Listen is on and the microphone button is ready](images/manual/ptt-idle.png)
 
 - **On a computer:** hold the button down and talk, and let go to stop. Or hold the **Space** bar: it talks on the tile whose Listen is playing, and only when you are not typing in a field or have a dialog open.
-- **On a phone or tablet:** tap the button to start and tap it again to stop.
+- **On a phone or tablet:** tap the button to start and tap it again to stop. On a phone (a narrow screen) the small microphone button is replaced by a big full-width **Tap to talk** bar under the tile, above **Tune**; it works the same way, turns red with **Transmitting · tap to stop**, the level meter and the time left while you talk, and shows why it is grey (or **Turn on Listen to talk**) when it cannot.
 
 While you talk the button turns red and pulses, with a small level meter that shows your voice. The tile shows your callsign with **Web** and the time you have left ("2:58 left"), and **TX**.
 
