@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"github.com/w1jar/nodespot/internal/helper"
+	"github.com/w1jar/nodespot/internal/useragent"
 )
 
 var version = "dev"
@@ -31,6 +32,7 @@ func (u *uidList) Set(s string) error {
 }
 
 func main() {
+	useragent.SetVersion(version)
 	// The OS upgrade unit asks whether a failed apt-get update may be ignored.
 	if len(os.Args) == 4 && os.Args[1] == "dv-step" && os.Args[2] == helper.StepAptUpdateCheck {
 		if err := helper.NewOps().AptUpdateCheck(os.Args[3], os.Stdout); err != nil {

@@ -279,6 +279,7 @@ test('each mode gets the right kind of target picker', () => {
   assert.equal(pickerKind(m('m17')), 'hosts');
   assert.equal(pickerKind(m('bm')), 'talkgroups');
   assert.equal(pickerKind(m('tgif')), 'talkgroups');
+  assert.equal(pickerKind(m('beacon')), 'talkgroups');
   assert.equal(pickerKind(m('dmr')), 'plain');
   assert.equal(pickerKind(m('echotest')), 'none');
   assert.equal(pickerKind(undefined), 'none');
@@ -608,11 +609,11 @@ test('isAnalogRadio: a present sound-chip radio, not a hat', () => {
   assert.equal(isAnalogRadio(undefined), false);
 });
 
-test('Beacon is a mode of its own, listed right before the Parrot with a room target', () => {
+test('Beacon is a mode of its own, listed right before the Parrot with a room target (picked from the room names)', () => {
   assert.equal(modeTitle('beacon'), 'Beacon');
   const order = [...MODE_ORDER];
   assert.equal(order.indexOf('beacon') + 1, order.indexOf('echotest'));
-  assert.equal(pickerKind({ name: 'beacon', title: 'Beacon', fields: [] } as unknown as ModeInfo), 'plain');
+  assert.equal(pickerKind({ name: 'beacon', title: 'Beacon', fields: [] } as unknown as ModeInfo), 'talkgroups');
 });
 
 test('orderModes: listed modes first in the listed order, the rest in the built-in order, unknown names ignored', () => {

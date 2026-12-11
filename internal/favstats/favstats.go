@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log"
 	"math"
@@ -904,7 +905,7 @@ func httpFetcher(o Options) Fetcher {
 	}
 	ua := o.UserAgent
 	if ua == "" {
-		ua = "nodespot"
+		ua = useragent.String()
 	}
 	c := o.Client
 	if c == nil {

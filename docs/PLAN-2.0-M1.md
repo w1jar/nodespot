@@ -379,7 +379,7 @@ GET /job is kept as the job log for the enable unit, so the UI's job poller logi
   - At most 4 MiB per file and 30 s timeout.
   - The file is written to a temp file, parsed, and must give more than 0 rows before it is renamed into place; the last good copy is kept.
   - 5000 items per list, as today.
-- **User-Agent:** `nodespot/<version>`, generic, with no callsign, node or ID.
+- **User-Agent:** `nodespot/<version> (+https://w1jar.github.io/nodespot)`, generic, with no callsign, node or ID.
 - **API:** `Get(mode) (DVList, error)` (same JSON shape as today, so dvlist.ts is unchanged), `Resolve(mode, value) (Target, bool)` and `Status()`.
 - **DMRIds.dat is not downloaded.** internal/radioid's user.csv already supplies ID→callsign plus name and location (a superset), checked daily, with ETag. A second list would duplicate data and bandwidth. If the engine ever needs IDs offline, add DMRIds.dat as one more entry in the same manager. Flag this to the owner as a decision.
 - **Format check.** The host list file names differ from the previous stack's (YSF_Hosts vs YSFHosts). Before writing the parsers, verify the column layouts against a downloaded copy. Commit only synthetic fixtures.

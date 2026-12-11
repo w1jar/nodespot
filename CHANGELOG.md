@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.5.4] - 2026-12-11
+
+### Added
+
+- Beacon room names: with a Beacon connection added, the tuner searches QSO One's rooms by name and place, and the tile shows the room's name. The list is downloaded from qso1.net (with the developer's permission) when the connection is added, then once a day at a random time per node, and never more than once in 24 hours.
+
+### Changed
+
+- Beacon talks on the room's own number. QSO One's server now moves a hotspot to the room of a call, so the switch to TG 9 is gone, and so is the Talk on setting (a saved value is ignored).
+- Every request nodespot makes sends its own User-Agent, `nodespot/<version> (+https://w1jar.github.io/nodespot)`. The AllStar registration keeps the one the AllStar servers expect.
+
 ## [1.5.3] - 2026-12-11
 
 ### Added

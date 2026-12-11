@@ -15,7 +15,7 @@ import (
 // maxTGNumber is the largest DMR talkgroup (24 bits).
 const maxTGNumber = 16777215
 
-// TGNetwork maps a mode name (bm, tgif) to its talkgroup list mode; "" for a
+// TGNetwork maps a mode name (bm, tgif, beacon) to its talkgroup list mode; "" for a
 // mode with no list.
 func TGNetwork(network string) string {
 	switch strings.ToLower(network) {
@@ -23,6 +23,8 @@ func TGNetwork(network string) string {
 		return ModeBMTG
 	case "tgif":
 		return ModeTGIFTG
+	case "beacon":
+		return ModeBeaconTG
 	}
 	return ""
 }
@@ -128,7 +130,7 @@ func addTG(seen map[int]string, id, name string) {
 	}
 }
 
-// TGName is the name of talkgroup tg on network (bm or tgif), "" when the list
+// TGName is the name of talkgroup tg on network (bm, tgif or beacon), "" when the list
 // is not downloaded or does not know it.
 func (m *Manager) TGName(network, tg string) string {
 	mode := TGNetwork(network)
@@ -183,7 +185,7 @@ func NewTGFiles(dir string) *TGFiles {
 	return &TGFiles{dir: dir, now: time.Now, lists: map[string]*tgFile{}}
 }
 
-// Name is the name of talkgroup tg on network (bm or tgif); "" when the file
+// Name is the name of talkgroup tg on network (bm, tgif or beacon); "" when the file
 // is missing or unusable or has no such talkgroup.
 func (f *TGFiles) Name(network, tg string) string {
 	mode := TGNetwork(network)

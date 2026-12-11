@@ -65,7 +65,7 @@ func TestHostListsStatusAndRefresh(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/hostlists/status", nil, &st); c != 200 {
 		t.Fatalf("status: %d", c)
 	}
-	if len(st.Lists) != 7 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
+	if len(st.Lists) != 8 || st.Lists["dmr"].Entries != 0 || st.Nodelist == nil || st.Nodelist.Count != 4 {
 		t.Fatalf("status before: %+v nodelist %+v", st, st.Nodelist)
 	}
 

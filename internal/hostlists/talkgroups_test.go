@@ -93,7 +93,7 @@ func TestTGRefreshKeepsLastGoodCopy(t *testing.T) {
 	}
 	// Only the talkgroup lists have a URL here (the host list base is the real
 	// default, which these tests must not reach): fetch them directly.
-	for _, mode := range TGModes {
+	for _, mode := range []string{ModeBMTG, ModeTGIFTG} {
 		if err := m.fetch(context.Background(), mode, true); err != nil {
 			t.Fatalf("%s: %v", mode, err)
 		}

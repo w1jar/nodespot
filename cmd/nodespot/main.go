@@ -39,6 +39,7 @@ import (
 	"github.com/w1jar/nodespot/internal/system"
 	"github.com/w1jar/nodespot/internal/tlscert"
 	"github.com/w1jar/nodespot/internal/updates"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"github.com/w1jar/nodespot/internal/webui"
 )
 
@@ -47,6 +48,7 @@ var version = "dev"
 const devOrigin = "http://localhost:5173"
 
 func main() {
+	useragent.SetVersion(version)
 	if len(os.Args) > 1 && os.Args[1] == "admin" {
 		os.Exit(adminMain(os.Args[2:]))
 	}
@@ -259,7 +261,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 	bk := backupsvc.New(backupsvc.Options{Helper: bkHelper, Store: st, DataDir: cfg.DataDir, ConfPath: confPath,
 		Version: version, Logger: logger, Demo: demoMode})
 	bg(func() { backupMaintenance(ctx, bk, nodeClient) })
-	fsOpts := favstats.Options{BaseURL: cfg.FavStatsURL, UserAgent: "nodespot/" + version, Logger: logger, LogRequests: cfg.FavStatsLog}
+	fsOpts := favstats.Options{BaseURL: cfg.FavStatsURL, UserAgent: useragent.For(version), Logger: logger, LogRequests: cfg.FavStatsLog}
 	if demoMode {
 		// No real service to protect: a request every 2 s, each taking 0.8 s.
 		fsOpts.Fetch = favstats.WithLatency(favstats.DemoFetcher(time.Now), 800*time.Millisecond)
@@ -272,6 +274,13 @@ func run(cfgPath string, dev, demoMode bool) error {
 	hlOpts := hostlists.Options{Dir: filepath.Join(cfg.DataDir, "hostlists"), Version: version, Settings: st, Logger: logger}
 	if demoMode {
 		hlOpts.FirstDelay = time.Hour // the demo never goes online
+	}
+	// The Beacon room list is downloaded only while a Beacon connection exists
+	// (the mode is set up and added to the mode row); the API server answers.
+	var apiSrv atomic.Pointer[api.Server]
+	hlOpts.BeaconWanted = func() bool {
+		srv := apiSrv.Load()
+		return !demoMode && srv != nil && srv.BeaconInUse() // the demo never goes online
 	}
 	hl := hostlists.New(hlOpts)
 	bg(func() { rid.Run(ctx) })
@@ -288,6 +297,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
 		Backup: bk, Restart: restart, HTTPS: httpsL,
 	})
+	apiSrv.Store(srv)
 	bg(func() { srv.Run(ctx) })
 	bg(func() { cleanupSessions(ctx, st) })
 

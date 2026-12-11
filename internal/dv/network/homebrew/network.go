@@ -93,11 +93,8 @@ type Net struct {
 	label atomic.Pointer[string]
 
 	kerchunk bool
-	// talkTG, when set (Beacon), is the talkgroup every group call goes out on, whatever the tuned target: the
-	// target is the room, picked by a key-up on it (kerchunkTo), and the speech goes to TG 9. kcSilence is the
-	// number of silence frames in a key-up between its header and terminator (Beacon: a few, so the server
-	// sees a short transmission; others send header and terminator only).
-	talkTG     uint32
+	// kcSilence is the number of silence frames in a key-up between its header and terminator (Beacon: a few,
+	// so the server sees a short transmission; others send header and terminator only).
 	kcSilence  int
 	unlinkTG   uint32
 	pingEvery  time.Duration
@@ -229,7 +226,6 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	}
 	n.kerchunk = optBool(o, "tune_kerchunk", true)
 	if n.mode == ctl.ModeBeacon {
-		n.talkTG = uint32(optInt(o, "talk_tg", ctl.BeaconTalkTG))
 		n.kcSilence = optInt(o, "keyup_frames", BeaconKeyUpFrames)
 	}
 	n.unlinkTG = uint32(optInt(o, "unlink_tg", 4000))

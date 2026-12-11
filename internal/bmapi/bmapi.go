@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"net/http"
 	"net/url"
@@ -107,7 +108,7 @@ func New(version string) *Client {
 	if version == "" {
 		version = "dev"
 	}
-	return &Client{BaseURL: DefaultBaseURL, UserAgent: "nodespot/" + version, Timeout: 10 * time.Second}
+	return &Client{BaseURL: DefaultBaseURL, UserAgent: useragent.For(version), Timeout: 10 * time.Second}
 }
 
 func (c *Client) now() time.Time {

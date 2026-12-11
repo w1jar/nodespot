@@ -26,6 +26,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log"
 	"math/rand"
@@ -657,7 +658,7 @@ func (m *Manager) fetch(ctx context.Context, call string) (entry, error) {
 	if err != nil {
 		return entry{}, err
 	}
-	req.Header.Set("User-Agent", "nodespot/"+m.o.Version)
+	req.Header.Set("User-Agent", useragent.For(m.o.Version))
 	req.Header.Set("Accept", "application/json")
 	resp, err := m.o.Client.Do(req)
 	if err != nil {

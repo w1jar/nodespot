@@ -33,8 +33,7 @@ const MODES: ModeDef[] = [
   { name: 'beacon', title: 'Beacon', targetLabel: 'Room', targetHelp: 'A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.', targets: ['38306', '38305'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Hotspot key'), neverBackup: true, help: 'Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is stored only in this node\'s config and never shown again.' },
       { key: 'address', label: 'Server address', kind: 'text', required: true, help: 'The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below).' },
-      { key: 'port', label: 'Server port', kind: 'number', required: true, default: '62031', help: 'The server port shown under My hotspots on qso1.net. Usually 62031.' },
-      { key: 'talk_tg', label: 'Talk on', kind: 'select', advanced: true, default: '9', options: ['9', 'room'], optionLabels: { '9': 'TG 9', room: 'The room number' }, help: "Where your talk goes after the room key-up. QSO One's hotspot guides say TG 9; if the server does not hear you, try the room number." }] },
+      { key: 'port', label: 'Server port', kind: 'number', required: true, default: '62031', help: 'The server port shown under My hotspots on qso1.net. Usually 62031.' } ] },
   { name: 'dmr', title: 'DMR (other master)', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup on the master you set up.', targets: ['9', '1'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { key: 'address', label: 'Master server', kind: 'text', required: true, hostList: 'dmr-other', help: 'A Homebrew (MMDVM) master, host or host:port (port 62031 when none is given).' }, pw('password', 'Master password', false)] },
   { name: 'ysf', title: 'YSF', targetLabel: 'Reflector', targetHelp: 'A YSF reflector.', needsHost: true, targets: ['YSF-TEST'],
@@ -89,6 +88,7 @@ const HOSTS_ALL: Record<string, HostRow[]> = {
   ysf: [{ value: 'YSF-TEST', name: 'Test reflector', detail: 'Placeholder', address: 'ysf1.example.net', port: 42000 }, { value: 'YSF-DEMO', name: 'Demo reflector', address: 'ysf2.example.net', port: 42000 }],
   p25: [{ value: '10100', name: 'Test talkgroup', address: 'p25.example.net', port: 41000 }],
   nxdn: [{ value: '65000', name: 'Test talkgroup', address: 'nxdn.example.net', port: 41400 }],
+  beacontg: [{ value: '38001', name: 'Echo', address: '', port: 0 }, { value: '38305', name: 'Ragchew', address: '', port: 0 }, { value: '38306', name: 'Worldwide', address: '', port: 0 }, { value: '38401', name: 'Example Net', detail: 'Testland', address: '', port: 0 }, { value: '38402', name: 'Demo Room', detail: 'Testland > Demo County', address: '', port: 0 }, { value: '38403', name: 'Night Owls', address: '', port: 0 }],
   m17: [{ value: 'M17-XXX C', name: 'Test reflector', address: 'm17.example.net', port: 17000 }, { value: 'M17-YYY A', name: 'Second reflector', address: 'm17b.example.net', port: 17000 }],
 };
 const HOSTS = new Proxy(HOSTS_ALL, { get: (t, k: string) => (hostListsLoaded ? t[k] : undefined) });
@@ -96,7 +96,7 @@ const hostListsStatus = () => {
   const at = hostListsLoaded ? '2026-11-26T06:12:00Z' : '';
   const row = (n: number) => (hostListsLoaded ? { entries: n, updated: at, checked: at } : { entries: 0, error: 'download failed: HTTP 503' });
   return {
-    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length) },
+    lists: { dmr: row(HOSTS_ALL.bm.length + HOSTS_ALL['dmr-other'].length + 1), ysf: row(HOSTS_ALL.ysf.length), p25: row(HOSTS_ALL.p25.length), nxdn: row(HOSTS_ALL.nxdn.length), m17: row(HOSTS_ALL.m17.length), beacontg: row(HOSTS_ALL.beacontg.length) },
     ...(hostListsNext > Date.now() ? { nextManual: new Date(hostListsNext).toISOString() } : {}),
     nodelist: { count: 21870, updated: '2026-11-26T04:30:00Z', source: 'download', error: null },
   };
