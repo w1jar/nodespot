@@ -13,7 +13,7 @@ Updated 2026-12-11 (after the 1.5.3 promote).
 
 ## In progress
 
-- Multiple modes connected at once (1.6.0): design proposed 2026-12-11, nothing built yet; local branch `try/multi-mode` (not pushed). One active mode (two in Split) owns radio, PTT, Listen, ID; other modes "watched": connected, receive-only, frames path with voice discarded so no vocoder/codec use, activity rows, click to make active. Waiting for owner answers: (1) refuse new inbound AllStar/EchoLink links on a watched mode? (2) per-mode Watch switch vs all modes in the row (3) cap 4 watched (4) after a switch, play from the next call, not mid-call (5) watched calls in Last heard. Auto-switch to activity (scanner) proposed for later.
+- Multiple modes connected at once (1.6.0), owner's design 2026-12-11, being built on `try/multi-mode`: every mode that has been switched to stays connected and tuned in the background until stopped with the tile's power button (remembered; after the upgrade only the active mode is on). Only the active mode transmits and uses vocoders; background audio is dropped undecoded. A switch flushes the vocoder queues and plays the call in progress at once (the hat gets the call header replayed; leveling holds as needed). A call on a background mode lights its chip; background calls go to Last heard. Parrot stops when left; Beacon stays on. No cap. Restart reconnects every running mode. Split unchanged (no background modes). Accepted as is: two modes on one network with one hotspot ID, BM dynamic TG expiry, inbound links to a background mode.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the 5 open questions (RX CTCSS 3 tones, channel step, COS/CSS polarity, AT+98 line, firmware update), the first-test checklist and what is not built. Keep branch `try/k4h818`.
 
 ## Parked / on hold
@@ -21,4 +21,7 @@ Updated 2026-12-11 (after the 1.5.3 promote).
 - Nothing.
 
 ## Open questions
+
+- Multi-mode: a way to turn off a background mode without switching to it first (today: switch to it, then the tile's power button). Owner: fine for now, decide later.
+- Multi-mode in Split: owner to think about background modes in Split; for now Split works as before.
 
