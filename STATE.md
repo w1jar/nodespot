@@ -13,7 +13,7 @@ Updated 2026-12-11.
 
 ## In progress
 
-- `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. Waiting for CI and the owner's go for a PR.
+- `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. CI green; PR w1jar/nodespot#55 open (owner: not releasing off it until later).
 - Open, not investigated: "NO MODE 00:05" timer on the idle tile after stopping a call in the mock.
 
 ## Parked / on hold
