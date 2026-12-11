@@ -13,6 +13,7 @@ Updated 2026-12-11.
 
 ## In progress
 
+- Auto Listen + Arm PTT (1.5.3): on branch `try/auto-listen` (994a8d8), not merged; owner to test on a node. Design (owner, 2026-12-11): header switches, per page load only; Auto Listen stays on the heard tile until it is unlinked/gone, then the only listenable tile or the first with a call; Arm PTT gates PTT while Auto Listen is on and stays on across hops; without Auto Listen, Listen on a tile arms its PTT as before. Manual screenshots/PDF not retaken.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the 5 open questions (RX CTCSS 3 tones, channel step, COS/CSS polarity, AT+98 line, firmware update), the first-test checklist and what is not built. Keep branch `try/k4h818`.
 
 ## Parked / on hold
