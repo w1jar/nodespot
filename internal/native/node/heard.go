@@ -173,8 +173,8 @@ type Event struct {
 	Mode *mode.Event `json:"mode,omitempty"`
 	// Background: Mode (or Heard) is from a mode running in the background,
 	// not the active mode: its call is not on the air.
-	Background bool `json:"background,omitempty"`
-	On   *bool       `json:"on,omitempty"`
+	Background bool  `json:"background,omitempty"`
+	On         *bool `json:"on,omitempty"`
 	// Heard is the call of EventHeard.
 	Heard *mode.Heard `json:"heard,omitempty"`
 	Text  string      `json:"text,omitempty"`
