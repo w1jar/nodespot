@@ -68,7 +68,7 @@
   let pttNote = $state(-1); // the tile whose "why not" popover is open
   /** Who talks on the tile now, as PTT sees it: null when nobody (the key is free). */
   function busyOf(c: Model): string | null {
-    if (c.localTx) return 'Local station';
+    if (c.localTx) return app.node?.callsign || 'You';
     const t = c.talker;
     if (t) return t.callsign || (t.id ? `ID ${t.id}` : t.via === 'web' ? 'Web' : '');
     if (c.now) return who(c.now);
@@ -218,7 +218,7 @@
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
   {@const webTx = ptt.keyed && ptt.slot === c.slot}
-  {@const tone = webTx ? 'tx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
   {@const pa = pttOf(c)}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
@@ -300,7 +300,7 @@
         {:else if pa.state === 'unavailable' && ptt.slot === c.slot}
           <div class="min-w-0 flex-1" data-testid="ptt-denied"><p class="truncate text-xl font-semibold leading-tight">Not sent</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
         {:else if c.localTx}
-          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
+          <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Radio · sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
           <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}

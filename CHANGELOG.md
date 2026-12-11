@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.5.1] - 2026-12-11
+
+### Changed
+
+- Dashboard: your own transmissions look the same whether you key up from the browser or your radio: the tile turns blue and shows your callsign (it used to be red for browser push-to-talk, and a radio keyup read "Local station").
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

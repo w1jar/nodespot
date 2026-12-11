@@ -159,7 +159,7 @@ type rfStatuser interface{ Status() []rf.SlotStatus }
 // hatState is the MMDVM hat's part of Status: kind "mmdvm" (empty without a
 // hat), the modem's state, whether a network call is on the air (PTT) and
 // whether an RF call is being received (COS), and whether an RF call is being
-// passed on to the active mode (rx, the Dashboard's "Local station"). The
+// passed on to the active mode (rx, the Dashboard's own-transmission tile). The
 // sound-chip PTT and COS are not used with the hat. stepHat publishes the
 // same values as events when they change. Called without mu.
 func (e *Engine) hatState() (kind, state string, ptt, cos, rx bool) {
