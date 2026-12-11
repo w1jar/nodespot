@@ -363,6 +363,8 @@ try {
     await ep.click('[data-testid=slot-stop]');
     await ep.evaluate(() => window.scrollTo(0, 0));
     await ep.waitForSelector('[data-testid=modes-empty]', { timeout: 15000 });
+    // The mock's talker calls for 8 s of every 30: wait for a quiet moment, or the tile shows a call timer next to "No mode".
+    await ep.waitForSelector('[data-testid=slot-timer]', { state: 'detached', timeout: 35000 });
     await sleep(600);
     // Just the empty mode row and the tile below it.
     const eb = await ep.evaluate(() => {
