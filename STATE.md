@@ -7,13 +7,13 @@ Updated 2026-12-11.
 
 ## Releases
 
-- Latest release: v1.5.0 (tagged and promoted 2026-12-11, aad7842: Connections folded into the Dashboard, PR #54).
-- Next release: 1.5.1 (patch + 1).
+- Latest release: v1.5.1 (tagged 2026-12-11, 7dec2f2: own transmissions blue with your callsign, ModePanel cleanup, README line; PRs #55-#57). Promotion: not confirmed yet.
+- Next release: 1.5.2 (patch + 1).
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## In progress
 
-- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#55 (58f4b20, ModePanel dead card view removed, no CHANGELOG entry) , PR w1jar/nodespot#56 (f8c20d5, own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated) and PR w1jar/nodespot#57 (7dec2f2, README favorites-scan line removed).
+- None.
 
 ## Parked / on hold
 
