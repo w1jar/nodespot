@@ -5,7 +5,7 @@
   import { api } from '../lib/api';
   import { clock } from '../lib/store.svelte';
   import { modeTitle } from '../lib/modes';
-  import { COMMON_BANDS, bandFor, elapsed, fmtTime, lookupFill, qsoComment, tzName, where } from '../lib/qso';
+  import { COMMON_BANDS, bandFor, elapsed, fmtTime, lookupFill, qsoComment, tzName, utcClock, where } from '../lib/qso';
   import { discardQso, endQso, loadQsoDefaults, logAnyway, lookupCall, openExisting, qsoState, qsoTime, refreshOpenQsos, saveOpen, watchOpenQsos } from '../lib/qso.svelte';
   import ClockWarn from './QsoClockWarn.svelte';
   import Confirm from './Confirm.svelte';
@@ -94,7 +94,10 @@
     <div class="space-y-3" data-testid="qso-item">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p class="min-w-0 truncate text-sm font-medium">{modeTitle(qso.mode)}{#if where(qso)}{" · "}<span class="font-mono">{where(qso)}</span>{/if}</p>
-        <p class="text-sm text-muted">Running <time class="font-mono text-lg font-semibold tabular-nums text-ok" data-testid="qso-timer" title="Running since {fmtTime(qso.timeOn, qsoTime.tz)} ({tzName(qsoTime.tz)})">{elapsed(qso.timeOn, clock.now)}</time> <span class="text-xs">since {fmtTime(qso.timeOn, qsoTime.tz, false)} {qsoTime.tz === 'utc' ? 'UTC' : 'local'}</span></p>
+        <div class="flex flex-wrap items-baseline justify-end gap-x-4 gap-y-0.5">
+          <p class="text-sm text-muted">Running <time class="font-mono text-lg font-semibold tabular-nums text-ok" data-testid="qso-timer" title="Running since {fmtTime(qso.timeOn, qsoTime.tz)} ({tzName(qsoTime.tz)})">{elapsed(qso.timeOn, clock.now)}</time> <span class="text-xs">since {fmtTime(qso.timeOn, qsoTime.tz, false)} {qsoTime.tz === 'utc' ? 'UTC' : 'local'}</span></p>
+          <p class="text-sm text-muted">UTC <time class="font-mono text-base font-semibold tabular-nums text-fg" data-testid="qso-utc-now">{utcClock(clock.now)}</time></p>
+        </div>
       </div>
       <ClockWarn />
       <form id="qsowin" class="space-y-3" onsubmit={(e) => { e.preventDefault(); void end(); }}>
