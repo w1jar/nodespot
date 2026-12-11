@@ -9,6 +9,8 @@ Design notes, written 2026-12-09, updated 2026-12-10 for 1.4.12. **Status:**
 | 3 nodespot.link | **Tabled** by the owner on 2026-12-10, not planned for now. The design (sections 5 to 9, 11) is kept for reference. |
 | 4 PTT | Implemented (1.4.12), in the shape of section 10. |
 
+**Owner idea, 2026-12-11 (not started):** nodespot.link may come back with user accounts, which would also carry QSO log sync. Section 15 records that idea and what it changes in sections 7 and 12.
+
 **Owner decision, 2026-12-10: no upload of your own certificate, ever.** The server's certificate is always the self-signed one it makes itself. The earlier idea of uploading a certificate (for example from an internal CA) is dropped everywhere in this document.
 
 Sections 1 to 4 and 10 describe what was built (where the code differs from the first plan, the text says what the code does); sections 5 to 9 and 11 are the tabled nodespot.link design (12 and 13 mix both). [DESIGN.md](DESIGN.md) section 3.3 has the short version of the shipped HTTPS.
@@ -221,7 +223,7 @@ Stored per node in D1:
 | public IPv4 | As seen by the Worker. |
 | last check-in | Timestamp. |
 
-Entries with no check-in for 30 days are deleted (scheduled Worker). The Worker never stores callsigns or any other user data.
+Entries with no check-in for 30 days are deleted (scheduled Worker). The Worker never stores callsigns or any other user data. (With the accounts of section 15 this no longer holds: accounts, callsigns and QSO logs would be stored.)
 
 ## 8. Finder page and "Open secure page" (tabled)
 
@@ -312,7 +314,7 @@ Total running cost: the domain renewal.
 - The node's private key stays on the node; the service never sees it.
 - The per-node secret is shown once and stored hashed; it can set only that node's challenge record and check-in.
 - The DNS server answers only RFC1918 and 100.64/10 addresses.
-- The service stores no user data beyond the table in section 7. Public IPv4 addresses are kept only for "On this network" and deleted with the entry.
+- The service stores no user data beyond the table in section 7 (unless the accounts of section 15 are built). Public IPv4 addresses are kept only for "On this network" and deleted with the entry.
 - Rate limits on registration and ACME calls; per-IP limit on the finder.
 - HTTP stays available, so a failure of any part of this design (DNS, Worker, CA) degrades to Listen over HTTP, never to a locked-out node.
 - The audio WebSocket exposes the receiver audio and the transmitter to a logged-in user. This is the same trust as the existing admin terminal; the single account already controls the node.
@@ -344,3 +346,52 @@ Tabled (nodespot.link, owner decision 2026-12-10), in this order if it is ever r
 5. Register the DNS hosts: ns1 and ns2, glue and NS records on Cloudflare, `cmd/nodespot-dns`.
 6. Worker and D1: register, check-in, ACME challenge store, expiry job, finder and `/go`.
 7. Node client: registration, ACME with DNS-01, renewal, check-in, Settings (phase 3).
+
+## 15. Accounts and QSO log on nodespot.link (idea, 2026-12-11)
+
+**Not started.** The owner wants browser-trusted HTTPS (sections 5 to 9) and is considering user accounts on nodespot.link for it. With accounts, QSO log sync between a user's nodes belongs on the site instead of between the nodes. This section records the decisions so far; nothing is implemented, and STATE.md does not track it.
+
+### 15.1 Accounts
+
+- An account owns one or more nodes. A node is linked to an account once (for example with a short code shown on the node and entered on the site), and gets its node id and secret from that (section 7) instead of an anonymous `POST /register`.
+- This changes the privacy stance of sections 7 and 12: the service would store an account, its callsign and its QSO logs. The finder (section 8) and the DNS server (section 5) are unaffected.
+- Still to design: how users sign in, deleting an account and all its data on request, and backups of the service's database. Losing a user's log is the real risk here, not leaking it.
+
+### 15.2 The QSO log is not secret
+
+Owner decision: logs are public anyway (QRZ shows them), so the site stores them **readable**, not end-to-end encrypted. That allows:
+
+- the log on the web, from any device;
+- one upload to QRZ from the site, instead of each node uploading. That also settles the open question of how QRZ treats the same QSO uploaded from two nodes, as long as the nodes' own QRZ upload is off for synced logs;
+- plain server-side sync, with no keys for users to lose.
+
+What must be protected is who can **write** to a log: only the account's own nodes (their secrets) and the signed-in user.
+
+### 15.3 Sync
+
+A LAN-only version (two nodes paired directly) was built and then parked by the owner on 2026-12-11: few users run two nodes. It is on branch `parked/qso-sync` (commit 16ce735, CI green, never merged; branched before 1.5.2, so its CHANGELOG lines must move to the then-next release). Its design is `docs/QSO_SYNC.md` on that branch.
+
+Carries over to account-based sync:
+
+- qso.db migration 2: a stable `uid` per QSO, a change number `seq`, deletion records (tombstones) and a log `epoch`;
+- the exchange: the client pushes its changes, then pulls the other side's, in pages of up to 500 by change number, keeping a cursor for each direction;
+- conflicts: the newer `updatedAt` wins; the same contact logged on two nodes (the ADIF import's rule, `qsolog.SameContact`) is merged into one QSO that keeps the smaller uid; a deletion travels as a tombstone and loses to a later edit;
+- open QSOs wait until ended; a node syncs every 2 minutes, within 15 s of a local change, and on Sync now;
+- restoring a backup on a node ends its sync (it must link again), and a restored QSO whose uid was deleted comes back with a new uid;
+- a clock check from the HTTP `Date` header, warning at 10 s or more and pointing to Network time (NTP) under Settings, System, Overview. Last-edit-wins depends on the clocks.
+
+Not needed with the site as the hub: the pairing code, UDP discovery on port 8443, and certificate pinning on first use (the site has a real certificate). The site, not a node, becomes the server side of the exchange.
+
+### 15.4 LoTW
+
+**Standing owner decision: no LoTW** ("we are not logging to lotw period"). This subsection only records how it would have to work if that ever changes.
+
+LoTW is about proof, not secrecy: each upload is signed with the user's LoTW certificate, so the ARRL knows the QSOs really come from the callsign holder. Logging programs do not sign themselves; they export ADIF and run the ARRL's TQSL program, which holds the certificate, signs and uploads.
+
+If nodespot ever uploaded to LoTW, it would do the same:
+
+- TQSL is installed on the node (Debian and Raspberry Pi OS package it as `trustedqsl`), and the user imports their certificate into it once;
+- nodespot exports the QSOs not yet sent as ADIF and runs TQSL in batch mode, roughly `tqsl -x -d -u -l "<station location>" file.adi` (flags to be checked against the installed version), and reads its result;
+- nodespot never stores the certificate or its password, and nodespot.link never holds it: a site that could sign as its users would defeat the point of LoTW.
+
+Untested: whether TQSL's batch mode runs on a headless Pi without a display, and how the certificate is imported over SSH. Check that first.
