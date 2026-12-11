@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipBackground, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { chipAction, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -228,4 +228,12 @@ test('chipBackground: on while it runs in the background, talking during a call,
   assert.equal(chipBackground(bg, false, { background: [{ mode: 'bm', state: 'connected' }] }), 'on');
   assert.equal(chipBackground(bg, false, { background: [] }), '');
   assert.equal(chipBackground(m('tgif'), false, live), '');
+});
+
+test('modeChipClass: a call on a background mode lights the chip without the idle border', () => {
+  const lit = modeChipClass(false, true);
+  assert.ok(lit.includes('border-accent') && lit.includes('bg-accent/15'));
+  assert.ok(!lit.includes('border-transparent') && !lit.includes('bg-surface-2'));
+  assert.ok(modeChipClass(false).includes('border-transparent'));
+  assert.ok(modeChipClass(true).includes('border-accent'));
 });

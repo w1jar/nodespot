@@ -8,7 +8,7 @@
   import { modeTitle } from '../lib/modes';
   import { added } from '../lib/modeset.svelte';
   import { hostSlot, isSplit, modeOnSlot } from '../lib/hatsplit';
-  import { MODE_DOT, SETUP_TEXT, chipAction, chipLabel, modeChipClass, modeChipState, chipBackground, switchOptions } from '../lib/dashboard';
+  import { BG_DOT, MODE_DOT, SETUP_TEXT, chipAction, chipLabel, modeChipClass, modeChipState, chipBackground, switchOptions } from '../lib/dashboard';
   import { chipSwitch, slotUi } from '../lib/slotactions.svelte';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import AddMode from './AddMode.svelte';
@@ -43,8 +43,8 @@
             <SettingsIcon size={13} class="shrink-0 text-muted" aria-hidden="true" /><span class="flex min-w-0 flex-col leading-tight"><span class="truncate">{title}</span><span class="text-[10px] font-normal text-muted" data-testid="chip-setup">{SETUP_TEXT}</span></span>
           </button>
         {:else}
-          <button type="button" class="{modeChipClass(running)} {bg === 'talking' ? 'border-accent bg-accent/10' : ''} {cell}" disabled={!!slotUi.busy} aria-pressed={running} aria-current={running ? 'true' : undefined} aria-label={label} title={bg ? label : undefined} data-bg={bg || undefined} data-testid="mode-chip" data-mode={m.name} onclick={() => chipSwitch(m.name)}>
-            <span class="size-2 shrink-0 rounded-full {MODE_DOT[c.tone]}" aria-hidden="true"></span><span class="truncate">{title}</span>{#if bg}<span class="size-1.5 shrink-0 rounded-full {bg === 'talking' ? 'bg-accent' : 'bg-ok/70'}" data-testid={bg === 'talking' ? 'mode-chip-talking' : 'mode-chip-bg'} aria-hidden="true"></span>{/if}{#if running && split}<span class="shrink-0 text-xs font-normal">· TS{slot}</span>{/if}
+          <button type="button" class="{modeChipClass(running, bg === 'talking')} {cell}" disabled={!!slotUi.busy} aria-pressed={running} aria-current={running ? 'true' : undefined} aria-label={label} title={bg ? label : undefined} data-bg={bg || undefined} data-testid="mode-chip" data-mode={m.name} onclick={() => chipSwitch(m.name)}>
+            <span class="size-2 shrink-0 rounded-full {bg && c.tone !== 'err' ? BG_DOT : MODE_DOT[c.tone]}" data-testid={bg ? 'mode-chip-bg' : undefined} aria-hidden="true"></span><span class="truncate">{title}</span>{#if running && split}<span class="shrink-0 text-xs font-normal">· TS{slot}</span>{/if}
           </button>
         {/if}
       {/each}

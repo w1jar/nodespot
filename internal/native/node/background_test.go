@@ -99,3 +99,26 @@ func TestBackgroundRestoredAtBoot(t *testing.T) {
 		t.Fatal("the active mode is muted")
 	}
 }
+
+// Back in front with the target it is linked to (its chip, a favorite) a
+// background mode is not dialed again: that would drop the link. Another
+// target is.
+func TestBackgroundSelectSameTargetNoRedial(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	as := g.fake(mode.AllStar)
+	n := len(as.Connects())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	if c := as.Connects(); len(c) != n {
+		t.Fatalf("redialed: connects %+v", c)
+	}
+	if as.Muted() {
+		t.Fatal("still muted")
+	}
+	g.sel(mode.BM, nil)
+	g.sel(mode.AllStar, &mode.Target{ID: "2001"})
+	if c := as.Connects(); len(c) != n+1 || c[n].ID != "2001" {
+		t.Fatalf("another target: connects %+v", c)
+	}
+}

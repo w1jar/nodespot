@@ -859,7 +859,9 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	}
 	t = e.withSlot(in, t)
 	var connErr error
-	if t != nil {
+	// A background mode already linked to t (its chip, a favorite of the
+	// same target) only becomes active: dialing again would drop the link.
+	if t != nil && !(wasBG && linkedTo(in.m.Status(), t)) {
 		if explicit && old == in {
 			e.bmBeforeTune(ctx, in, t)
 		}

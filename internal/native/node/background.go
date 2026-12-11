@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
@@ -162,4 +163,19 @@ func (e *Engine) Background() []string {
 		out = append(out, in.name)
 	}
 	return out
+}
+
+// linkedTo reports whether st is connected (or connecting) to t: on t's
+// slot with a target per slot, else as the mode's target.
+func linkedTo(st mode.Status, t *mode.Target) bool {
+	switch st.State {
+	case mode.StateConnected, mode.StateConnecting:
+	default:
+		return false
+	}
+	on := st.Target
+	if t.Slot != 0 && len(st.Slots) > 0 {
+		on = slotTarget(st, t.Slot)
+	}
+	return on != nil && strings.EqualFold(on.ID, t.ID)
 }
