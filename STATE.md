@@ -13,12 +13,11 @@ Updated 2026-12-11.
 
 ## In progress
 
-- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#55 (58f4b20, ModePanel dead card view removed, no CHANGELOG entry) and PR w1jar/nodespot#56 (f8c20d5), own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated.
+- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#55 (58f4b20, ModePanel dead card view removed, no CHANGELOG entry) , PR w1jar/nodespot#56 (f8c20d5, own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated) and PR w1jar/nodespot#57 (7dec2f2, README favorites-scan line removed).
 
 ## Parked / on hold
 
 
-- Stale README line "An optional scan shows which favorites are active": owner says remove (2026-12-11).
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
