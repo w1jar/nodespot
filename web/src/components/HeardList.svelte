@@ -23,12 +23,12 @@
   {#each rows as r, i (r.key + i)}
     <li class="flex min-h-14 items-center gap-3 py-1.5" title={r.title}>
       <div class="min-w-0 flex-1">
-        <p class="flex min-w-0 items-center gap-1.5">
+        <p class="flex min-w-0 items-center gap-1.5 text-[15px]">
           {#if hasCaller(r.caller)}
-            <button type="button" class="-mx-1 min-h-8 truncate rounded px-1 text-left max-sm:underline max-sm:decoration-dotted max-sm:decoration-1 max-sm:decoration-current/40 max-sm:underline-offset-4 font-mono text-[15px] font-semibold hover:bg-surface-2 hover:text-accent focus-visible:text-accent" aria-label={callerAria(r.caller)} onclick={() => openCaller(() => r.caller)}>{r.call}</button>
-          {:else}<span class="truncate font-mono text-[15px] font-semibold">{r.call}</span>{/if}
+            <button type="button" class="-mx-1 min-h-8 truncate rounded px-1 text-left max-sm:underline max-sm:decoration-dotted max-sm:decoration-1 max-sm:decoration-current/40 max-sm:underline-offset-4 font-mono font-semibold hover:bg-surface-2 hover:text-accent focus-visible:text-accent" aria-label={callerAria(r.caller)} onclick={() => openCaller(() => r.caller)}>{r.call}</button>
+          {:else}<span class="truncate font-mono font-semibold">{r.call}</span>{/if}
           {#if r.count && r.count > 1}<span class="shrink-0 text-xs text-muted" data-testid="heard-count" title="{r.count} transmissions">×{r.count}</span>{/if}
-          {#if app.user && r.call?.trim() && (pastCount(r.call) ?? 0) > 0}{@const n = pastCount(r.call)!}<button type="button" class="-my-2 inline-flex min-h-10 shrink-0 items-center gap-0.5 rounded px-1 text-[15px] font-medium leading-none text-muted hover:bg-fg/10 hover:text-fg" aria-label={pastAria(n, r.call)} data-testid="heard-past-badge" onclick={() => { pastCall = r.call.trim(); pastOpen = true; }}><History size="0.8em" aria-hidden="true" />{n}</button>{/if}
+          {#if app.user && r.call?.trim() && (pastCount(r.call) ?? 0) > 0}{@const n = pastCount(r.call)!}<button type="button" class="relative inline-flex min-h-8 shrink-0 items-center gap-0.5 rounded px-1 font-mono font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-1 after:content-[''] hover:bg-surface-2 hover:text-fg" aria-label={pastAria(n, r.call)} data-testid="heard-past-badge" onclick={() => { pastCall = r.call.trim(); pastOpen = true; }}><History size="0.8em" aria-hidden="true" />{n}</button>{/if}
           {#if app.user && hasCaller(r.caller)}<button type="button" class="btn btn-xs shrink-0 gap-1 px-1.5 text-[12px] max-sm:hidden" aria-label="Log QSO with {r.call}" data-testid="heard-log" onclick={() => startQso(r.caller)}><NotebookPen size={12} aria-hidden="true" />Log QSO</button>{/if}
           {#if r.via}<span class="shrink-0 rounded bg-accent/15 px-1 text-[10px] font-semibold uppercase tracking-wide text-accent" data-testid="heard-via" title="Heard on the radio, not from the network">{r.via}</span>{/if}
           {#if r.noAudio}<span class="shrink-0 rounded bg-surface-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted" data-testid="heard-noaudio" title="The call had no speech and was not sent to the radio">no audio</span>{/if}
