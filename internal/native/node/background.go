@@ -1,0 +1,165 @@
+package node
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"sort"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// Background modes. A mode switched away from keeps running, connected and
+// tuned, so its calls still show (the mode chip, Last heard) while another
+// mode is the active one. Only the active mode reaches the radio, the
+// vocoders and the listeners: a background mode's received audio is dropped
+// before any vocoder or codec sees it (mode.Muter). Selecting it again plays
+// its next frame, a call already in progress included. Powering the active
+// mode off (selecting none) stops it; Parrot always stops when left. Split
+// keeps no background modes. The set is saved in the tune file and started
+// again at boot.
+
+// keepsBackground reports whether old, being switched away from to in, stays
+// running in the background. Called with opMu.
+func (e *Engine) keepsBackground(old, in *instance, split bool) bool {
+	if split || old == nil || in == nil || old == in || !old.running || old.name == mode.EchoTest {
+		return false
+	}
+	_, ok := old.m.(mode.Muter)
+	return ok
+}
+
+// toBackground drops in's received audio from now on: it is no longer
+// selected but keeps running. Called with opMu, after in is off the radio.
+func (e *Engine) toBackground(in *instance) {
+	in.m.(mode.Muter).SetMuted(true)
+	in.bg.Store(true)
+}
+
+// fromBackground plays in's audio again. Called with opMu once in is
+// selected and linked to the radio (syncRF), so a call in progress reaches
+// the radio as a whole call (dv.Mode.SetMuted).
+func (e *Engine) fromBackground(in *instance) {
+	in.bg.Store(false)
+	if m, ok := in.m.(mode.Muter); ok {
+		m.SetMuted(false)
+	}
+}
+
+// startBackground starts mode n in the background on its remembered
+// targets, unless it runs already. Called with opMu.
+func (e *Engine) startBackground(ctx context.Context, n string) error {
+	in, err := e.instanceFor(n)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	host := e.isHostLocked(in)
+	e.mu.Unlock()
+	if host || in.running {
+		return nil
+	}
+	mu, ok := in.m.(mode.Muter)
+	if !ok || n == mode.EchoTest {
+		return fmt.Errorf("%s does not run in the background", n)
+	}
+	mu.SetMuted(true) // before Start: nothing it receives plays
+	in.bg.Store(true)
+	if err := in.m.Start(ctx); err != nil {
+		in.bg.Store(false)
+		mu.SetMuted(false)
+		return fmt.Errorf("starting %s: %w", n, err)
+	}
+	in.running = true
+	t := e.lastTarget(n)
+	e.connectOtherSlots(ctx, in)
+	if t = e.withSlot(in, t); t != nil {
+		if err := in.m.Connect(ctx, *t); err != nil {
+			e.logf(e.now(), "connecting %s: %v", n, err) // it runs anyway, as an active mode would
+		}
+	}
+	return nil
+}
+
+// stopBackground stops in, a background mode. Called with opMu.
+func (e *Engine) stopBackground(in *instance) {
+	e.stopMode(in)
+	in.bg.Store(false)
+	if m, ok := in.m.(mode.Muter); ok {
+		m.SetMuted(false)
+	}
+	e.heard.end(in.name, e.now())
+}
+
+// backgroundLocked lists the modes running in the background, by name.
+// Called with mu.
+func (e *Engine) backgroundLocked() []*instance {
+	var out []*instance
+	for _, in := range e.modes {
+		if in.bg.Load() {
+			out = append(out, in)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
+	return out
+}
+
+// stopAllBackground stops every background mode and saves that none runs
+// (Split, which keeps none). Called with opMu.
+func (e *Engine) stopAllBackground() {
+	e.mu.Lock()
+	bg := e.backgroundLocked()
+	e.mu.Unlock()
+	for _, in := range bg {
+		e.stopBackground(in)
+	}
+	e.saveBackground()
+}
+
+// restoreBackground starts the saved background modes (at boot, or when the
+// config is loaded again). Split starts none. A mode that fails is logged;
+// it stays saved until the set next changes. Called with opMu.
+func (e *Engine) restoreBackground(ctx context.Context) {
+	e.mu.Lock()
+	names := append([]string(nil), e.bgSaved...)
+	split := e.splitFor(e.cfg)
+	e.mu.Unlock()
+	if split {
+		return
+	}
+	for _, n := range names {
+		if err := e.startBackground(ctx, n); err != nil {
+			e.logf(e.now(), "starting %s in the background: %v", n, err)
+		}
+	}
+}
+
+// saveBackground saves the modes now running in the background, when they
+// changed. A failure is logged: the modes run anyway. Called with opMu.
+func (e *Engine) saveBackground() {
+	e.mu.Lock()
+	var names []string
+	for _, in := range e.backgroundLocked() {
+		names = append(names, in.name)
+	}
+	same := slices.Equal(names, e.bgSaved)
+	e.bgSaved = names
+	e.mu.Unlock()
+	if same {
+		return
+	}
+	if err := e.saveTunes(); err != nil {
+		e.logf(e.now(), "saving the background modes: %v", err)
+	}
+}
+
+// Background lists the modes running in the background, by name.
+func (e *Engine) Background() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	var out []string
+	for _, in := range e.backgroundLocked() {
+		out = append(out, in.name)
+	}
+	return out
+}

@@ -27,6 +27,9 @@ type Base struct {
 	events chan Event
 	// overflow counts frames Deliver dropped because the queue was full.
 	overflow atomic.Uint64
+	// muted: the mode runs in the background (not the active mode), so
+	// received audio is dropped (SetMuted).
+	muted atomic.Bool
 
 	mu sync.Mutex
 	st Status
@@ -86,6 +89,9 @@ func (b *Base) Now() time.Time { return b.now() }
 // Deliver queues one frame for the radio, dropping the oldest frame when
 // the node is not keeping up. Dropped frames are counted (Overflow).
 func (b *Base) Deliver(f audio.Frame) {
+	if b.muted.Load() {
+		return // in the background: nobody plays it
+	}
 	select {
 	case b.recv <- f:
 		return
@@ -432,6 +438,18 @@ func (b *Base) Status() Status {
 	}
 	return st
 }
+
+// SetMuted puts the mode in the background (on) or brings it back: while
+// muted, received audio is dropped (Deliver) and talk events still come.
+// Queued audio is dropped either way, so nothing from before the change
+// plays after it.
+func (b *Base) SetMuted(on bool) {
+	b.muted.Store(on)
+	b.Flush()
+}
+
+// Muted reports whether the mode runs in the background (SetMuted).
+func (b *Base) Muted() bool { return b.muted.Load() }
 
 // Flush drops queued audio (after a disconnect).
 func (b *Base) Flush() {

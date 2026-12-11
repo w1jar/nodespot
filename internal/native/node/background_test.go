@@ -1,0 +1,101 @@
+package node
+
+import (
+	"path/filepath"
+	"slices"
+	"testing"
+
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// A call on a background mode shows in Last heard under the mode's name and
+// in the mode list, and never reaches the radio. Back in front, the mode
+// plays at once.
+func TestBackgroundCallShowsNotOnAir(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	as := g.fake(mode.AllStar)
+	if got := g.e.Background(); !slices.Equal(got, []string{mode.AllStar}) {
+		t.Fatalf("background %v", got)
+	}
+	as.Key("N1CALL", frame(1000), frame(1000))
+	g.step(10)
+	if g.r.PTT() || len(g.r.Played()) != 0 {
+		t.Fatal("a background mode reached the radio")
+	}
+	waitFor(t, func() bool {
+		h := g.e.Heard(5)
+		return len(h) == 1 && h[0].Mode == mode.AllStar && h[0].Callsign == "N1CALL"
+	})
+	for _, mi := range g.e.Modes() {
+		switch mi.Name {
+		case mode.AllStar:
+			if !mi.Background || mi.Active || mi.Status == nil || mi.Status.Talker == nil {
+				t.Errorf("allstar %+v", mi)
+			}
+		case mode.BM:
+			if mi.Background || !mi.Active {
+				t.Errorf("bm background=%v active=%v", mi.Background, mi.Active)
+			}
+		}
+	}
+	as.Unkey()
+	g.sel(mode.AllStar, nil)
+	if as.Muted() || len(g.e.Background()) != 1 || g.e.Background()[0] != mode.BM {
+		t.Fatalf("after the switch back: muted=%v background=%v", as.Muted(), g.e.Background())
+	}
+	as.Key("N1CALL", frame(1000), frame(1000))
+	g.step(20)
+	if len(g.r.Played()) == 0 {
+		t.Fatal("the active mode does not play")
+	}
+}
+
+// Powering the active mode off stops it; the background modes keep running.
+// Parrot always stops when left.
+func TestBackgroundPowerAndParrot(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	g.sel("", nil)
+	if bm := g.fake(mode.BM); bm.Running() {
+		t.Error("bm runs after power off")
+	}
+	if as := g.fake(mode.AllStar); !as.Running() || !as.Muted() {
+		t.Error("allstar stopped with bm's power off")
+	}
+	g.sel(mode.EchoTest, nil)
+	g.sel(mode.BM, nil)
+	if g.fake(mode.EchoTest).Running() {
+		t.Error("parrot runs in the background")
+	}
+	if got := g.e.Background(); !slices.Equal(got, []string{mode.AllStar}) {
+		t.Fatalf("background %v", got)
+	}
+}
+
+// After a restart the active mode is active again and every background mode
+// runs again on its target, muted.
+func TestBackgroundRestoredAtBoot(t *testing.T) {
+	tp := filepath.Join(t.TempDir(), TuneFile)
+	g := newRigAt(t, quietConfig(), tp)
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	cfg := g.e.Config()
+	g.e.Close()
+	g2 := newRigAt(t, cfg, tp)
+	if st := g2.e.Status(); st.Active != mode.BM {
+		t.Fatalf("active %q", st.Active)
+	}
+	as := g2.fake(mode.AllStar)
+	if !as.Running() || !as.Muted() {
+		t.Fatalf("allstar running=%v muted=%v", as.Running(), as.Muted())
+	}
+	if c := as.Connects(); len(c) != 1 || c[0].ID != "2000" {
+		t.Fatalf("allstar connects %+v", c)
+	}
+	if g2.fake(mode.BM).Muted() {
+		t.Fatal("the active mode is muted")
+	}
+}

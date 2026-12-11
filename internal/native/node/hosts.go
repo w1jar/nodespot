@@ -162,9 +162,10 @@ func (e *Engine) persistInstance(in *instance) error {
 	return e.persistOn(int(in.slot.Load()), &Selection{Mode: in.name})
 }
 
-// stopAllLocked stops the modes on both slots and unlinks the radio.
-// Called with opMu.
+// stopAllLocked stops the modes on both slots and in the background, and
+// unlinks the radio. Called with opMu.
 func (e *Engine) stopAllLocked() {
+	e.stopAllBackground()
 	e.mu.Lock()
 	hosts := []*instance{e.active, e.active1}
 	e.active, e.active1 = nil, nil

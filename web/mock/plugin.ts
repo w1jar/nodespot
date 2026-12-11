@@ -194,6 +194,10 @@ const mockModem = () => {
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+// One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 93 while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
+const bgMode = () => (!hat && !split && active !== 'bm' && active !== 'echotest' ? 'bm' : '');
+let bgTalking = false;
+const bgStatus = (name: string) => ({ mode: name, title: defOf(name)!.title, active: false, state: 'connected', target: { id: '93' }, since: iso(now() - 900e3), ...(bgTalking ? { talker: enrich({ callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: CALLERS.find((x) => x.callsign === 'N1CALL')?.id }, name) } : {}) });
 let nodeRunning = true, ptt = false, cos = false;
 // The test tone (POST /api/radio/tone): keyed until the timer ends it or DELETE stops it.
 let testTone: ReturnType<typeof setTimeout> | null = null;
@@ -440,6 +444,7 @@ const nodeJSON = () => ({
   active: active || undefined, since: active ? since : undefined,
   mode: active ? modeStatus(active) : undefined,
   ...(split ? { split: true, slots: [1, 2].map((n) => ({ slot: n, ...(sp[n].mode ? { active: sp[n].mode, since, mode: slotStatus(n) } : {}) })) } : {}),
+  ...(bgMode() ? { background: [(({ mode, state, talker }) => ({ mode, state, ...(talker ? { talker } : {}) }))(bgStatus(bgMode()) as any)] } : {}),
   id: hat ? { kind: 'cw-hat', enabled: !!(station.radio.mmdvm as Record<string, any> | undefined)?.cwId, owed: false, last: iso(now() - 240e3) } : { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
   configured: stationSet, running: nodeRunning, ...(nodeRunning ? {} : { error: 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
   setupNeeded: !stationSet,
@@ -468,7 +473,7 @@ const modeList = () => MODES.map((d) => ({
   configured: isConfigured(d), ...(missingOf(d).length ? { missing: missingOf(d).map((f) => f.key) } : {}), saved: !!values[d.name] || !!secrets[d.name],
   ...(hat && HAT_RADIO[d.name] ? { radio: HAT_RADIO[d.name] } : {}),
   ...(hat && d.name === 'bm' ? { connection: 'homebrew', lastSlots: hatSlots.map((h) => ({ id: h.tg, slot: h.slot })) } : {}),
-  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, status: split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
+  ...(bothSlots(d.name) ? { slots: [1, 2], slot: tunes[d.name]?.slot ?? 2 } : {}), ...(tunes[d.name]?.unlinked ? { unlinked: true } : {}), ...(tunes[d.name]?.target ? { last: { id: tunes[d.name].target, ...(bothSlots(d.name) ? { slot: tunes[d.name].slot ?? 2 } : {}) } } : {}), active: split ? d.name === sp[1].mode || d.name === sp[2].mode : d.name === active, ...(d.name === bgMode() ? { background: true } : {}), status: d.name === bgMode() ? bgStatus(d.name) : split && (d.name === sp[1].mode || d.name === sp[2].mode) ? slotStatus(d.name === sp[2].mode ? 2 : 1) : modeStatus(d.name),
 }));
 
 // ---- Favorites.
@@ -615,6 +620,13 @@ export function mockApi(): Plugin {
           const was = talker; talker = null; cos = false;
           event('talk_end', { talker: was });
           heard.splice(0, Math.max(0, heard.length - 100));
+        }
+        const bgNow = !!bgMode() && Math.floor(now() / 1000) % 30 >= 16 && Math.floor(now() / 1000) % 30 < 22;
+        if (bgNow !== bgTalking) {
+          bgTalking = bgNow;
+          const c = CALLERS.find((x) => x.callsign === 'N1CALL')!;
+          if (bgNow) heard.push({ mode: 'bm', callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: '93', start: now() });
+          else { const h = [...heard].reverse().find((x) => x.mode === 'bm' && !x.end); if (h) h.end = now(); }
         }
         pushNode();
         broadcast('nowcalling', () => nowCalling());

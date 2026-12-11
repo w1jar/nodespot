@@ -3,6 +3,20 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.0] - 2026-12-11
+
+### Added
+
+- Background modes: a mode you switch away from stays connected and tuned in the background, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; a background mode's voice is dropped before it is decoded. Switching back to it starts decoding at once, also in the middle of a call.
+- A background mode's chip in the mode row has a small green dot, and its border lights up while a call is heard on it.
+- Calls heard on a background mode go to Last heard (and Now calling's recent list) with the mode's name.
+- After a restart every background mode connects again to its target, and the active mode becomes active again.
+
+### Changed
+
+- Switching modes no longer stops the old mode; the power button on the tile stops the active mode. After the upgrade only the active mode is on: a mode joins the background once you switch away from it.
+- Parrot always stops when you switch away from it. In Split timeslots there are no background modes; switching works as before.
+
 ## [1.5.3] - 2026-12-11
 
 ### Added

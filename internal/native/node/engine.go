@@ -140,6 +140,9 @@ type instance struct {
 	// parrotRF is the Parrot's wrapper for a DMR radio (rf.Parrot), when the
 	// mode is the Parrot on a DMR hat: the browser's push-to-talk goes to it.
 	parrotRF atomic.Pointer[rf.Parrot]
+	// bg says the mode runs in the background: started and tuned, not
+	// selected, its received audio dropped (background.go). Read without locks.
+	bg atomic.Bool
 }
 
 // Engine is the node: the radio, the modes and the one active mode.
@@ -169,6 +172,7 @@ type Engine struct {
 	modes        map[string]*instance
 	buildErr     map[string]string
 	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
+	bgSaved      []string                   // the background modes saved in the tune file, sorted (background.go)
 	bmm          bmMemState                 // the remembered timeslots of the BrandMeister statics (see bmstatics.go)
 	autoStat     AutosetStatus              // the last receive auto-set outcome
 	active       *instance                  // the selected mode; in Split the mode on TS2
@@ -268,6 +272,7 @@ func New(cfg *Config, o Options) (*Engine, error) {
 			o.Log.Warn("remembered tunes ignored", "err", err)
 		}
 		e.tunes = t
+		e.bgSaved = loadBackground(p)
 	}
 	if p := o.bmStaticsPath(); p != "" {
 		m, err := loadBMMemory(p)
@@ -348,6 +353,7 @@ func (e *Engine) Start(ctx context.Context) error {
 			return err
 		}
 	}
+	e.restoreBackground(ctx)
 	return nil
 }
 
@@ -419,6 +425,7 @@ func (e *Engine) applyModes(c *Config) {
 		target *mode.Target
 	}
 	var restart []restartOn
+	var restartBG []string
 	for name, in := range e.modes {
 		s, ok := c.Modes[name]
 		env := e.envFor(c, name)
@@ -442,6 +449,9 @@ func (e *Engine) applyModes(c *Config) {
 			*e.hostRef(r.slot) = nil
 			in.slot.Store(0)
 			e.resetRadioLocked()
+		}
+		if in.bg.Load() && ok {
+			restartBG = append(restartBG, name) // rebuilt, it goes back to the background
 		}
 		e.webEndForLocked(in)
 		delete(e.modes, name)
@@ -475,6 +485,15 @@ func (e *Engine) applyModes(c *Config) {
 		if err := e.selectOnLocked(e.ctx, r.slot, r.name, r.target, false); err != nil {
 			e.logf(e.now(), "restarting %s: %v", r.name, err)
 		}
+	}
+	sort.Strings(restartBG)
+	for _, n := range restartBG {
+		if err := e.startBackground(e.ctx, n); err != nil {
+			e.logf(e.now(), "restarting %s in the background: %v", n, err)
+		}
+	}
+	if len(stale) > 0 {
+		e.saveBackground() // a mode no longer configured is no longer in the background
 	}
 }
 
@@ -574,7 +593,7 @@ func (e *Engine) stopMode(in *instance) {
 }
 
 // pump forwards in's events to the last-heard list (when it is the active
-// mode) and to subscribers.
+// mode or runs in the background) and to subscribers.
 func (e *Engine) pump(ctx context.Context, in *instance) {
 	evs := in.m.Events()
 	for {
@@ -592,6 +611,30 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 				t := *ev.Talker
 				t.Slot = int(s)
 				ev.Talker = &t
+			}
+			if !active && in.bg.Load() {
+				// In the background: the call shows (the mode's chip, Last
+				// heard) but never goes on the air.
+				if ev.Mode == "" {
+					ev.Mode = in.name
+				}
+				slot := -1
+				if _, per := perSlot(in); per && ev.Talker != nil && (ev.Talker.Slot == 1 || ev.Talker.Slot == 2) {
+					slot = ev.Talker.Slot
+				}
+				switch ev.Kind {
+				case mode.EventTalkStart:
+					if ev.Talker != nil {
+						e.heard.startSlot(in.name, slot, *ev.Talker)
+					}
+				case mode.EventTalkEnd:
+					// A call that went on the air before the switch ends there.
+					if !e.air.take(in.name, slot, ev, gov, keyed, e.now()) {
+						e.heard.endSlot(in.name, slot, ev.At)
+					}
+				}
+				e.hub.publish(Event{Kind: EventMode, At: ev.At, Mode: &ev, Background: true})
+				continue
 			}
 			if active {
 				// A mode with a talkgroup per slot has a call per slot.
@@ -751,10 +794,23 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		e.syncRF(nil)
 	}
 
+	bgChanged := false
 	if old != nil && old != in {
-		e.bmDropOnStop(ctx, old)
-		e.stopMode(old)
-		e.heard.end(old.name, e.now())
+		if e.keepsBackground(old, in, split) {
+			e.toBackground(old) // still connected and tuned: its calls show, its audio is dropped
+		} else {
+			e.bmDropOnStop(ctx, old)
+			e.stopMode(old)
+			e.heard.end(old.name, e.now())
+		}
+		bgChanged = true
+	}
+	wasBG := in != nil && in.bg.Load()
+	if wasBG {
+		bgChanged = true
+	}
+	if bgChanged {
+		defer e.saveBackground()
 	}
 	if in == nil {
 		e.mu.Lock()
@@ -772,6 +828,16 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		}
 		in.running = true
 	}
+	if wasBG && split {
+		// Split keeps no background modes (none should be running): a
+		// mode selected out of the background restarts as if it was off.
+		e.stopBackground(in)
+		wasBG = false
+		if err := in.m.Start(ctx); err != nil {
+			return fmt.Errorf("starting %s: %w", n, err)
+		}
+		in.running = true
+	}
 	e.mu.Lock()
 	if *ref != in {
 		*ref = in
@@ -780,11 +846,14 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 	e.mu.Unlock()
 	in.slot.Store(int32(slot)) // before syncRF: it links the mode to its slot
 	e.syncRF(in)
+	if wasBG {
+		e.fromBackground(in) // after syncRF: a call in progress goes to the radio whole
+	}
 	if old != in {
 		e.hub.publish(Event{Kind: EventSelect, At: e.now(), Text: n})
 	}
 	explicit := t != nil
-	if !explicit && old != in {
+	if !explicit && old != in && !wasBG { // a background mode is tuned already
 		t = e.lastTarget(n) // activated: pick up where it was
 		e.connectOtherSlots(ctx, in)
 	}

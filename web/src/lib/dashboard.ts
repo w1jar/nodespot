@@ -72,8 +72,18 @@ export function chipAction(m: ModeInfo, o: { split: boolean; running: boolean })
   return o.split ? { kind: 'ask', targets } : { kind: 'switch', targets };
 }
 
+/** A background mode's chip: 'talking' while a call is in progress on it, 'on' while it only runs, '' for a mode that is not in the background (or is the active one). The node status (pushed live) decides; the mode list's flag is the fallback until it arrives. */
+export function chipBackground(m: ModeInfo, running: boolean, node?: Pick<NodeJSON, 'background'> | null): '' | 'on' | 'talking' {
+  if (running) return '';
+  const b = node?.background?.find((x) => x.mode === m.name);
+  if (b) return b.talker ? 'talking' : 'on';
+  return node?.background || !m.background ? '' : 'on';
+}
+
 /** The accessible name of a Dashboard mode chip. `slot`: Split, the timeslot a running mode is on. */
-export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number }): string {
+export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number; node?: Pick<NodeJSON, 'background'> | null }): string {
+  const bg = chipBackground(m, o.running, o.node);
+  if (bg) return `${title}: running in the background${bg === 'talking' ? ', call in progress' : ''}. Switch to ${title}`;
   if (!m.configured) return `Set up ${title}`;
   if (o.running) return `${title}${slotSuffix(o.slot)} is running`;
   const targets = chipTargets(m);

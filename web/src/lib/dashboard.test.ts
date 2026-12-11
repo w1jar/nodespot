@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { chipAction, chipBackground, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -213,4 +213,19 @@ test('tile state words and the set-up label', () => {
   assert.equal(toneText('linked', 'bm'), 'Linked');
   assert.equal(toneText('idle', 'echotest'), 'Idle');
   assert.equal(SETUP_TEXT, 'Set up');
+});
+
+test('chipBackground: on while it runs in the background, talking during a call, never for the active mode', () => {
+  const bg = { ...m('bm'), background: true } as ModeInfo;
+  assert.equal(chipBackground(m('bm'), false), '');
+  assert.equal(chipBackground(bg, false), 'on');
+  assert.equal(chipLabel('BrandMeister', bg, { running: false }), 'BrandMeister: running in the background. Switch to BrandMeister');
+  // The node status, pushed live, decides over the mode list.
+  const live = { background: [{ mode: 'bm', state: 'connected', talker: { callsign: 'N0CALL', since: '' } }] };
+  assert.equal(chipBackground(bg, true, live), '');
+  assert.match(chipLabel('BrandMeister', bg, { running: false, node: live }), /running in the background, call in progress/);
+  assert.equal(chipBackground(m('bm'), false, live), 'talking');
+  assert.equal(chipBackground(bg, false, { background: [{ mode: 'bm', state: 'connected' }] }), 'on');
+  assert.equal(chipBackground(bg, false, { background: [] }), '');
+  assert.equal(chipBackground(m('tgif'), false, live), '');
 });

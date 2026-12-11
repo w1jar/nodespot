@@ -283,20 +283,22 @@ func waitUntil(t *testing.T, f func() bool) {
 	t.Fatal("timeout")
 }
 
-// Stopping the BrandMeister mode (Stop, or switching to another mode) clears
-// the linked slot through the API, quietly: no kerchunk, the plain disconnect
-// is not used.
+// Stopping the BrandMeister mode (powering it off) clears the linked slot
+// through the API, quietly: no kerchunk, the plain disconnect is not used.
+// Switching to another mode keeps it linked in the background: nothing is
+// dropped.
 func TestBMStopDropsDynamics(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		to   string
-	}{{"stop", ""}, {"another mode", mode.TGIF}} {
+		want []string
+	}{{"stop", "", []string{"1"}}, {"another mode", mode.TGIF, nil}} {
 		r := newDropRig(t, true, dropKey)
 		r.tune(t, "91", 1)
 		if err := r.e.Select(context.Background(), tc.to, nil); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		if d := r.drops(); !eq(d, []string{"1"}) {
+		if d := r.drops(); !eq(d, tc.want) {
 			t.Errorf("%s: drops %v", tc.name, d)
 		}
 		if n := discs(r.fake); n != 0 {
