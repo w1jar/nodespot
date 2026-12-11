@@ -4,7 +4,7 @@
 // itself: the AudioContext is created in the click (autoplay rules) and the
 // only the tile is remembered (sessionStorage) so that a reload offers one tap to resume (listen.resume).
 import { api } from './api';
-import { backoff, clampLevel, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, parseVolume, Player, RATE, SAVED_KEY, STATS_EVERY_MS, VOLUME_KEY, wanted } from './listen';
+import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, Player, RATE, SAVED_KEY, STATS_EVERY_MS, wanted } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
 import { app } from './store.svelte';
@@ -26,22 +26,6 @@ export const auto = $state({ on: false, ptt: false });
 
 /** The tile's PTT is armed: Listen plays on it and, under Auto Listen, Arm PTT is on (without Auto Listen, Listen on the tile arms it). */
 export const pttArmed = (slot: number): boolean => listen.slot === slot && (auto.on ? auto.ptt : true);
-
-/** The browser Listen volume (header control): level VOLUME_MIN..1, remembered (no mute: stop Listen instead) in localStorage. */
-export const volume = $state((() => {
-  try { return parseVolume(localStorage.getItem(VOLUME_KEY)); } catch { return { level: 1 }; }
-})());
-
-function applyVolume(): void {
-  if (!gain || !ctx) return;
-  gain.gain.setTargetAtTime(volume.level, ctx.currentTime, 0.02); // a short ramp: no clicks
-}
-
-function saveVolume(): void {
-  try { localStorage.setItem(VOLUME_KEY, JSON.stringify({ level: volume.level })); } catch { /* storage blocked: not remembered */ }
-}
-
-export function setVolume(level: number): void { volume.level = clampLevel(level); saveVolume(); applyVolume(); }
 
 function save(slot: number): void {
   try { if (slot >= 0) sessionStorage.setItem(SAVED_KEY, String(slot)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage blocked: no resume */ }
@@ -142,7 +126,7 @@ async function start(slot: number): Promise<void> {
     ctx = c;
     void c.resume();
     gain = c.createGain();
-    gain.gain.value = volume.level;
+    gain.gain.value = 1;
     gain.connect(c.destination);
     remote = { played: [], buffered: 0 };
     let worklet = false;

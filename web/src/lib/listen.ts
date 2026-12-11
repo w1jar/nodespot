@@ -222,23 +222,3 @@ export function hearText(f: { noVoc: boolean; hear: boolean; resume: boolean }):
 
 /** Digital voice cannot be played on a DMR, YSF or NXDN hat without the software vocoder; the Listen button stays and says so. */
 export const NOVOC_TEXT = "Digital voice can't be played without the vocoder";
-
-/** The localStorage key of the browser Listen volume ({level}). */
-export const VOLUME_KEY = 'listenVolume';
-
-/** The lowest Listen volume: there is no mute (Listen that plays nothing would look on); to silence it, stop Listen. */
-export const VOLUME_MIN = 0.1;
-
-/** A volume level clamped to VOLUME_MIN..1 (anything that is not a finite number is 1). */
-export function clampLevel(n: unknown): number {
-  return typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(VOLUME_MIN, n)) : 1;
-}
-
-/** The saved volume from its stored JSON text: level 1 when there is none or it is bad. */
-export function parseVolume(s: string | null): { level: number } {
-  try {
-    const v = JSON.parse(s ?? 'null') as { level?: unknown } | null;
-    if (v && typeof v === 'object') return { level: clampLevel(v.level) };
-  } catch { /* bad text */ }
-  return { level: 1 };
-}

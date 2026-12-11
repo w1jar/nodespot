@@ -3,10 +3,8 @@
   import { router, navigate } from '../lib/router.svelte';
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, cycleTheme } from '../lib/theme.svelte';
-  import { auto, setArmPtt, setAuto, setVolume, volume } from '../lib/listen.svelte';
+  import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
   import Headphones from '@lucide/svelte/icons/headphones';
-  import Volume1 from '@lucide/svelte/icons/volume-1';
-  import Volume2 from '@lucide/svelte/icons/volume-2';
   import Mic from '@lucide/svelte/icons/mic';
   import Radio from '@lucide/svelte/icons/radio-tower';
   import Sun from '@lucide/svelte/icons/sun';
@@ -49,11 +47,8 @@
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = prev; };
   });
-  let volOpen = $state(false);
-  const volPct = $derived(Math.round(volume.level * 100));
   function onKey(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
-    volOpen = false;
     menu = false;
     if (open) { open = false; menuBtn?.focus(); }
   }
@@ -65,7 +60,7 @@
   const themeLabel = $derived(`Theme: ${theme.value}. Switch to ${nextTheme}.`);
 </script>
 
-<svelte:window onclick={(e) => { if (volOpen && !(e.target as HTMLElement).closest('[data-volmenu]')) volOpen = false; if (menu && !(e.target as HTMLElement).closest('[data-usermenu]')) menu = false; }} onkeydown={onKey} />
+<svelte:window onclick={(e) => { if (menu && !(e.target as HTMLElement).closest('[data-usermenu]')) menu = false; }} onkeydown={onKey} />
 
 {#if open}
   <div class="fixed inset-0 z-20 cursor-pointer bg-black/50 xl:hidden" aria-hidden="true" onclick={() => (open = false)} transition:fade={{ duration: dur() }}></div>
@@ -90,18 +85,6 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
-      <div class="relative hidden xl:block" data-volmenu>
-        <button class="btn btn-sm btn-icon" onclick={() => (volOpen = !volOpen)} aria-haspopup="true" aria-expanded={volOpen} aria-label="Listen volume" title="Listen volume: {volPct}%" data-testid="header-volume">
-          {#if volume.level < 0.5}<Volume1 size={16} />{:else}<Volume2 size={16} />{/if}
-        </button>
-        {#if volOpen}
-          <div class="absolute right-0 z-30 mt-1 flex w-56 items-center gap-2 rounded border border-line bg-surface p-2 text-fg shadow-md">
-            <input class="min-w-0 flex-1 accent-[var(--accent)]" type="range" min="10" max="100" step="1" value={volPct} aria-label="Listen volume" data-testid="volume-slider"
-              oninput={(e) => { setVolume(+e.currentTarget.value / 100); }} />
-            <span class="w-9 text-right text-xs text-muted">{volPct}%</span>
-          </div>
-        {/if}
-      </div>
       <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
