@@ -1,6 +1,10 @@
 # CLAUDE.md
 
-Launch subagents for each task and use the cheapest adequate model each time.
+Use subagents with the cheapest appropriate model for each task:
+
+- Haiku: mechanical work: searches, renames across files, running tests and builds, screenshots, wording sweeps through docs.
+- Sonnet: coding a well-defined change ("do X in these files, test it"): most UI and docs work.
+- Do it yourself (the main session): design, judgment calls, safety and protocol code (radio hardware, anything that can put a wrong frequency or setting on the air), merge conflicts, and reviewing what subagents did. Read a subagent's diff, not just its summary.
 
 Before starting any task the user gives, ask: "Is that it, or do you have more for this commit?" Wait for the answer, then start, and put everything the user listed into one commit.
 
