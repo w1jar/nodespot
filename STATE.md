@@ -13,7 +13,7 @@ Updated 2026-12-11.
 
 ## In progress
 
-- None.
+- K4H818 OFF HOLD (owner, 2026-12-11): release as "K4H818 (Experimental)" in 1.5.2. New branch `try/k4h818-1.5.2` from main with the old branch squashed in (one commit); picker group "K4H818 (Experimental)" with "USB (SHARI RevK PiX)" / "PiHat (SHARI RevK PiHat)"; "SHARI PiHat / Pi Zero" renamed "SHARI PiHat"; K4H818.md section 9 applied except auto-detect; 5 vendor questions pending, not blockers (3 RX CTCSS tones, kHz step, COS/CSS polarity at CM108, AT+98 line, firmware-update link) with assumptions documented. In progress.
 
 ## Parked / on hold
 
@@ -21,7 +21,7 @@ Updated 2026-12-11.
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
-ON HOLD (owner, 2026-12-10). Do not work on it until the owner says so.
+Taken off hold 2026-12-11 (see In progress).
 
 - Branch `try/k4h818` at 8c4055f (docs: vendor answers), CI green, untested on hardware (the owner will get a board). Before resuming: merge main into it (main has moved a lot: HTTPS, browser PTT) and move its CHANGELOG entry from `## [1.4.8]` (shipped without it) to the release it ships in.
 - Built: package `internal/native/radio/k4h818` (reset by DTR or GPIO 19 via the kernel GPIO v2 interface, handshake with 3 attempts, echo-checked commands, read-back, last values in `/etc/nodespot/k4h818.json`); presets `k4h818-usb` and `k4h818-pihat`; programs on save, on the Program button, and at start only if the settings changed (EEPROM wear); Settings card with an "Untested on hardware" badge and Read from the module; API `GET /api/radio/k4h818`, `POST /api/radio/k4h818/read`, and `POST /api/radio/program` also programs it; packaging `DeviceAllow=char-gpiochip`, postinst adds nodespot-node to group gpio.
