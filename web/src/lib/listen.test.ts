@@ -205,13 +205,14 @@ test('oneListener: own message is ignored, not listening does nothing, announce 
 
 test('clampLevel / parseVolume', () => {
   assert.equal(clampLevel(0.4), 0.4);
-  assert.equal(clampLevel(-1), 0);
+  assert.equal(clampLevel(0), 0.1);
+  assert.equal(clampLevel(-1), 0.1);
   assert.equal(clampLevel(7), 1);
   assert.equal(clampLevel(NaN), 1);
   assert.equal(clampLevel('0.5'), 1);
-  assert.deepEqual(parseVolume(null), { level: 1, muted: false });
-  assert.deepEqual(parseVolume('nope'), { level: 1, muted: false });
-  assert.deepEqual(parseVolume('{"level":0.3,"muted":true}'), { level: 0.3, muted: true });
-  assert.deepEqual(parseVolume('{"level":9,"muted":"yes"}'), { level: 1, muted: false });
-  assert.deepEqual(parseVolume('{"muted":true}'), { level: 1, muted: true });
+  assert.deepEqual(parseVolume(null), { level: 1 });
+  assert.deepEqual(parseVolume('nope'), { level: 1 });
+  assert.deepEqual(parseVolume('{"level":0.3,"muted":true}'), { level: 0.3 });
+  assert.deepEqual(parseVolume('{"level":0}'), { level: 0.1 });
+  assert.deepEqual(parseVolume('{"level":9}'), { level: 1 });
 });

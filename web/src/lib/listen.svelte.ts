@@ -27,22 +27,21 @@ export const auto = $state({ on: false, ptt: false });
 /** The tile's PTT is armed: Listen plays on it and, under Auto Listen, Arm PTT is on (without Auto Listen, Listen on the tile arms it). */
 export const pttArmed = (slot: number): boolean => listen.slot === slot && (auto.on ? auto.ptt : true);
 
-/** The browser Listen volume (header control): level 0..1 and mute, remembered in localStorage. */
+/** The browser Listen volume (header control): level VOLUME_MIN..1, remembered (no mute: stop Listen instead) in localStorage. */
 export const volume = $state((() => {
-  try { return parseVolume(localStorage.getItem(VOLUME_KEY)); } catch { return { level: 1, muted: false }; }
+  try { return parseVolume(localStorage.getItem(VOLUME_KEY)); } catch { return { level: 1 }; }
 })());
 
 function applyVolume(): void {
   if (!gain || !ctx) return;
-  gain.gain.setTargetAtTime(volume.muted ? 0 : volume.level, ctx.currentTime, 0.02); // a short ramp: no clicks
+  gain.gain.setTargetAtTime(volume.level, ctx.currentTime, 0.02); // a short ramp: no clicks
 }
 
 function saveVolume(): void {
-  try { localStorage.setItem(VOLUME_KEY, JSON.stringify({ level: volume.level, muted: volume.muted })); } catch { /* storage blocked: not remembered */ }
+  try { localStorage.setItem(VOLUME_KEY, JSON.stringify({ level: volume.level })); } catch { /* storage blocked: not remembered */ }
 }
 
 export function setVolume(level: number): void { volume.level = clampLevel(level); saveVolume(); applyVolume(); }
-export function setMuted(m: boolean): void { volume.muted = m; saveVolume(); applyVolume(); }
 
 function save(slot: number): void {
   try { if (slot >= 0) sessionStorage.setItem(SAVED_KEY, String(slot)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage blocked: no resume */ }
@@ -143,7 +142,7 @@ async function start(slot: number): Promise<void> {
     ctx = c;
     void c.resume();
     gain = c.createGain();
-    gain.gain.value = volume.muted ? 0 : volume.level;
+    gain.gain.value = volume.level;
     gain.connect(c.destination);
     remote = { played: [], buffered: 0 };
     let worklet = false;
