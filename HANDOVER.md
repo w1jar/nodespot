@@ -62,8 +62,6 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Your own transmissions (1.5.1): browser PTT and a keyup on your radio look the same on the tile: blue (RX tone) with your own callsign ("Web · <time> left" / "Radio · sending to <mode>"), never "Local station"; the PTT button stays red. Last heard keeps Log QSO on your own call (owner: leave it, 2026-12-11).
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
-- Site not updated after a promote: check the "pages build and deployment" run; on 2026-12-11 its deploy step timed out on GitHub's side (gh-pages itself was right) and a re-run of the failed job fixed it. Re-promoting does nothing when gh-pages has no change. The owner re-runs it.
-- YSF on the air (hat in YSF mode) needs a Yaesu C4FM radio. RadioFoundry's open AnyTone firmware is DMR/dPMR only (no YSF); YSF via a DMR hat (cross-mode) works with any DMR radio on stock firmware (checked 2026-12-11).
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
 
 ## Layout cheat sheet
