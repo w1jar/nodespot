@@ -439,7 +439,7 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 				s.nw.st.Radio.TestTone = *ev.On
 			default:
 				// A local station's audio started or stopped going to
-				// the active mode: the Dashboard's "Local station".
+				// the active mode: the Dashboard's own-transmission tile.
 				s.nw.st.Radio.RxActive = *ev.On
 			}
 			s.nw.mu.Unlock()

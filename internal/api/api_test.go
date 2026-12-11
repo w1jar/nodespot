@@ -1452,7 +1452,7 @@ func TestRadioInputLevel(t *testing.T) {
 	}
 }
 
-// TestSSELocalStation: the Dashboard's "Local station" follows the node's
+// TestSSELocalStation: the Dashboard's own-transmission tile follows the node's
 // rxActive as it changes, not only when something else refreshes the
 // status.
 func TestSSELocalStation(t *testing.T) {
