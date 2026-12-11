@@ -384,9 +384,11 @@ Not needed with the site as the hub: the pairing code, UDP discovery on port 844
 
 ### 15.4 LoTW
 
+**Standing owner decision: no LoTW** ("we are not logging to lotw period"). This subsection only records how it would have to work if that ever changes.
+
 LoTW is about proof, not secrecy: each upload is signed with the user's LoTW certificate, so the ARRL knows the QSOs really come from the callsign holder. Logging programs do not sign themselves; they export ADIF and run the ARRL's TQSL program, which holds the certificate, signs and uploads.
 
-If nodespot ever uploads to LoTW, it does the same:
+If nodespot ever uploaded to LoTW, it would do the same:
 
 - TQSL is installed on the node (Debian and Raspberry Pi OS package it as `trustedqsl`), and the user imports their certificate into it once;
 - nodespot exports the QSOs not yet sent as ADIF and runs TQSL in batch mode, roughly `tqsl -x -d -u -l "<station location>" file.adi` (flags to be checked against the installed version), and reads its result;
