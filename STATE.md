@@ -7,7 +7,7 @@ Updated 2026-12-11.
 
 ## Releases
 
-- Latest release: v1.5.2 (tagged by the owner 2026-12-11 at 07bc5a1: K4H818 experimental, PiHat rename, UTC clock; PRs #59, #60). Promote after its Release run has finished, once tested on a node.
+- Latest release: v1.5.2 (tagged by the owner 2026-12-11 at 07bc5a1: K4H818 experimental, PiHat rename, UTC clock; PRs #59, #60), promoted.
 - Next release: 1.5.3.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
