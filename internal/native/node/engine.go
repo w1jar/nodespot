@@ -707,6 +707,7 @@ func (e *Engine) modeNamed(n string) *instance {
 // selectOnLocked is selectLocked on a timeslot in Split (see SelectSlot). In
 // Duplex slot is ignored. In Split an empty n on slot 0 idles both slots.
 func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode.Target, persist bool) error {
+	defer e.flushListen() // what is still queued for the listeners belongs to the call before the switch
 	n = strings.ToLower(strings.TrimSpace(n))
 	if n == "none" {
 		n = ""

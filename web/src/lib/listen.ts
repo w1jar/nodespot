@@ -121,6 +121,8 @@ export class Player {
     this.underruns = this.trims = this.playedSamples = 0;
     return c;
   }
+  /** Drop everything buffered and start over: playback waits for the target again (gain is 0 while not started, so no click). */
+  flush(): void { this.ring.discard(this.ring.length); this.rs = new Resampler(this.rate); this.started = false; }
   push(pcm: Float32Array): void { this.ring.write(this.rs.process(pcm)); }
   pull(out: Float32Array): void {
     const n = out.length;

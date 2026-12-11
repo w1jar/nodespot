@@ -79,6 +79,23 @@ test('player starts at the target, fades on underrun and never steps', () => {
   assert.ok(Math.max(...all) === 0.5);
 });
 
+test('player flush drops the buffer and waits for the target again', () => {
+  const p = new Player(8000), block = new Float32Array(256);
+  p.push(new Float32Array(3000).fill(0.5));
+  p.pull(block);
+  assert.ok(p.buffered > 0);
+  p.flush();
+  assert.equal(p.buffered, 0);
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0));
+  p.push(new Float32Array(1000).fill(0.5)); // under the 250 ms target
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0));
+  p.push(new Float32Array(1500).fill(0.5));
+  p.pull(block);
+  assert.ok(block.some((v) => v > 0));
+});
+
 test('player trims an overrun', () => {
   const p = new Player(8000), block = new Float32Array(256);
   p.push(new Float32Array(1600).fill(0.5));

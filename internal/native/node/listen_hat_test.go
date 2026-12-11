@@ -464,3 +464,22 @@ func TestHatNetCallPublishesNoStepSilence(t *testing.T) {
 		t.Fatalf("%d frames published by Step for a call carried as coded frames, want 0", n)
 	}
 }
+
+// A mode or target change drops what a slow decoder still has queued for the
+// listeners, so the old call is not played (or decoded) after the switch.
+func TestHatListenSwitchDropsBacklog(t *testing.T) {
+	e, r := hatMeterEngine(t, &toneAMBE{delay: 5 * time.Millisecond}, nil)
+	r.manual, r.noEnd = true, true // no word from the radio side: frames wait
+	l, _ := e.Listen().Add()
+	defer l.Close()
+	r.netCall(1, 2345678, 999, 60, 5)
+	if len(e.hatLvl.netJobs) == 0 {
+		t.Skip("the decoder kept up; nothing to flush")
+	}
+	e.flushListen()
+	hatWait(t, "the backlog dropped", func() bool {
+		f, _, _, _, _ := paceCount(e.hatLvl, 0)
+		return len(e.hatLvl.netJobs) == 0 && f == 0
+	})
+	quiet(t, l, 150*time.Millisecond, "the old call was flushed")
+}

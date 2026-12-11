@@ -4,7 +4,7 @@
   import { onDestroy, untrack } from 'svelte';
   import { app } from '../lib/store.svelte';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { auto, bindTile, listen, offerResume, dropResume, stopListen } from '../lib/listen.svelte';
+  import { auto, bindTile, flushAudio, listen, offerResume, dropResume, stopListen } from '../lib/listen.svelte';
   import { tiles } from '../lib/tiles.svelte';
   import { autoPick, bmWatched, heardKey, listenSlots } from '../lib/tiles';
 
@@ -27,6 +27,16 @@
       if (slot < 0 || follow) { heard = null; return; }
       if (!heard || heard.slot !== slot) heard = { slot, key: k };
       else if (heard.key !== k) { heard = null; stopListen(); }
+    });
+  });
+  // Auto Listen keeps the audio path open across changes: drop the old audio still buffered when the heard tile's mode/target/name or the bound slot changes (not on the first look).
+  let flushed: { slot: number; key: string | null } | null = null;
+  $effect(() => {
+    const k = key, slot = listen.slot, on = auto.on && listen.status !== 'off';
+    untrack(() => {
+      if (!on) { flushed = null; return; }
+      if (flushed && (flushed.slot !== slot || flushed.key !== k)) flushAudio();
+      flushed = { slot, key: k };
     });
   });
   // After a reload: offer the saved tile once the tiles are known (the node, the modes and, for BrandMeister, its statics).

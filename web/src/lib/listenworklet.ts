@@ -28,6 +28,7 @@ class ListenPlayer extends AudioWorkletProcessor {
       const d = e.data;
       if (d instanceof Float32Array) this.player.push(d);
       else if (d && d.type === 'stats') this.wantCounts = true;
+      else if (d && d.type === 'flush') this.player.flush();
     };
   }
 

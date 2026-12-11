@@ -85,11 +85,11 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'text-accent' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
+      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
       {#if armShown}
-        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt ? 'text-accent' : ''}" onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
+        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt ? 'btn-bad' : ''}" onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
         </button>
       {/if}
@@ -135,12 +135,12 @@
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
           <button class={item(false)} onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
             <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
-            <span class="text-xs {auto.on ? 'text-accent' : ''}">{auto.on ? 'On' : 'Off'}</span>
+            <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
           </button>
           {#if armShown}
             <button class={item(false)} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
               <span class="flex items-center gap-2"><Mic size={16} />Arm PTT</span>
-              <span class="text-xs {auto.ptt ? 'text-accent' : ''}">{auto.ptt ? 'On' : 'Off'}</span>
+              <span class="text-xs {auto.ptt ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt ? 'On' : 'Off'}</span>
             </button>
           {/if}
           <button class={item(false)} onclick={cycleTheme} aria-label={themeLabel}>

@@ -97,6 +97,12 @@ export function setAuto(on: boolean): void {
 /** Arm PTT on or off (only meaningful while Auto Listen is on). */
 export function setArmPtt(on: boolean): void { auto.ptt = auto.on && on; }
 
+/** Auto Listen: drop what the browser still has buffered (up to ~0.6 s of the old audio) after a mode/target change. */
+export function flushAudio(): void {
+  if (player) player.flush();
+  else node?.port.postMessage({ type: 'flush' });
+}
+
 /** Binds the heard tile under Auto Listen (-1 unbinds); the audio path stays open. */
 export function bindTile(slot: number): void { listen.slot = slot; save(slot); }
 
