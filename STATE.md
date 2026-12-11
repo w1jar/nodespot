@@ -20,8 +20,6 @@ Updated 2026-12-11.
 
 
 - Stale README line "An optional scan shows which favorites are active" (the favstats scan is unused): asked the owner whether to remove it, no answer yet.
-- Flaky test: TestAuditEndpoint once timed out (10 s waiting for the fake node) in a local `go test -race ./internal/api/` run under load; not seen in CI; not fixed.
-- Idea if "Reconnecting…" ever comes back on https: log why each SSE stream ends (the hub drops a client with a full 64-message buffer silently).
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
