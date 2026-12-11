@@ -369,7 +369,7 @@ What must be protected is who can **write** to a log: only the account's own nod
 
 ### 15.3 Sync
 
-A LAN-only version (two nodes paired directly) was built and then parked by the owner on 2026-12-11: few users run two nodes. It is on branch `try/qso-sync` (commit 16ce735, CI green, never merged; branched before 1.5.2, so its CHANGELOG lines must move to the then-next release). Its design is `docs/QSO_SYNC.md` on that branch.
+A LAN-only version (two nodes paired directly) was built and then parked by the owner on 2026-12-11: few users run two nodes. It is on branch `parked/qso-sync` (commit 16ce735, CI green, never merged; branched before 1.5.2, so its CHANGELOG lines must move to the then-next release). Its design is `docs/QSO_SYNC.md` on that branch.
 
 Carries over to account-based sync:
 
