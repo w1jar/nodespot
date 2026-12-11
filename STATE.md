@@ -19,7 +19,7 @@ Updated 2026-12-10 (later).
 - Open from the review (owner said leave/undecided): "NO MODE 00:05" timer shows on the idle tile after stopping a call in the mock (not investigated); the tile no longer shows "Your transmissions go to …" / "Connection details" (only in ModePanel's unused non-tuneOnly branch).
 - fd69e04: modes-empty screenshot without call timer. bd2e5a0: past-QSO badge inherits the callsign line's size, same mono semibold font and hover box as the callsign (fixed: it looked bigger and its hover box was taller).
 - Owner checked on devices: Add DMR+ flow, TGIF/NXDN/Beacon tuners work.
-- Release 1.5.0 pending owner: set CHANGELOG date to release day, PR try/dashboard-edit -> main (not asked yet).
+- 2026-12-11: CHANGELOG 1.5.0 dated 2026-12-11 (929eef3); PR w1jar/nodespot#54 merged into main (aad7842). Next: owner tags v1.5.0.
 
 ## Parked / on hold
 
