@@ -13,8 +13,8 @@ Updated 2026-12-11.
 
 ## In progress
 
+- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#56 (f8c20d5), own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated.
 - `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. CI green; PR w1jar/nodespot#55 open (owner: not releasing off it until later).
-- `try/own-tx-tile` (2810274, for 1.5.1): own transmissions look the same from browser PTT and from the radio: tile blue (rx tone), shows the station callsign instead of "Local station". CHANGELOG 1.5.1 Changed entry; MANUAL wording, ptt-tx/ptt-phone screenshots and the PDF updated. No PR yet; merges cleanly with #55.
 
 ## Parked / on hold
 
