@@ -17,10 +17,12 @@ Updated 2026-12-11.
 
 - UTC clock (try/qso-utc-clock, 354d7d4, CI pushed 2026-12-11, not merged): current UTC time on timeslot tiles after the call timer ("UTC HH:MM:SS"; "HH:MMZ" on phones, owner likes the Z) and in the Log QSO window. CHANGELOG line under 1.5.2 Added. Waiting for the owner to try the deb and ask for a PR.
 
+- QSO sync between two nodes on the same LAN (try/qso-sync, e4d821d, pushed 2026-12-11 overnight, not merged; branched from main 63a874b, so it does NOT contain the UTC clock). Owner said "just implement it, we will amend later" and asked not to be prompted: built without a design review. Design: docs/QSO_SYNC.md. Pairing code under Settings > Station > QSO sync; client pulls then pushes every 2 min / within 15 s of a local change / Sync now; uid + seq + tombstones (qso.db migration 2); newer updatedAt wins; same contact merges; synced QSO counts as exported; https cert pinned on first use. Restore of a backup still brings back deleted QSOs (new uid). Docs updated: API.md, MANUAL.md (PDF NOT rebuilt), CHANGELOG 1.5.2 Added. The two branches both touch CHANGELOG 1.5.2 Added: expect a trivial conflict when merging the second.
+
 ## Parked / on hold
 
 - Nothing.
 
 ## Open questions
 
-- None.
+- QSO sync (docs/QSO_SYNC.md section 9, for the owner): default https:8443 address vs offering mDNS-found nodes; 2-minute interval; last-edit-wins by the nodes' clocks (needs NTP); a synced QSO counts as exported (QRZ upload only from the logging node); open QSOs do not sync; a token in a restored backup works on another machine; UI under Settings > Station vs under the QSO log.
