@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/w1jar/nodespot/internal/native/radio/cm108"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
@@ -38,6 +39,14 @@ const (
 	// a digital radio, with no sound chip. Its settings are under
 	// station.radio.mmdvm.
 	PresetMMDVM Preset = "mmdvm"
+	// PresetK4H818USB is the SHARI RevK PiX: the SHARI USB with a Kits 4
+	// Hams K4H818 module in place of the SA818, programmed over the USB
+	// serial adapter and reset by its DTR line. Experimental, untested on
+	// hardware.
+	PresetK4H818USB Preset = "k4h818-usb"
+	// PresetK4H818PiHat is the SHARI RevK PiHat: a K4H818 on the Pi's own
+	// UART, reset by GPIO 19. Untested on hardware.
+	PresetK4H818PiHat Preset = "k4h818-pihat"
 
 	// PresetLegacySHARI is the name the SHARI USB preset had before 1.0.6.
 	// Configs that still say it keep working: it is read as PresetSHARIUSB.
@@ -48,6 +57,12 @@ const (
 
 // SA818Group is the picker group of the SA818 radio board presets.
 const SA818Group = "SA818 radio board"
+
+// K4H818Group is the picker group of the K4H818 radio board presets.
+const K4H818Group = "K4H818 (Experimental)"
+
+// IsK4H818Board reports whether p is one of the K4H818 radio board presets.
+func IsK4H818Board(p Preset) bool { return p == PresetK4H818USB || p == PresetK4H818PiHat }
 
 // Canonical returns the current name of a preset: the legacy "shari" is the
 // SHARI USB. Other names, known or not, are returned as they are.
@@ -113,6 +128,14 @@ type Interface struct {
 	// serial bridge), "uart" (the Pi's own serial port), "auto" (the bridge
 	// when one is plugged in, else the UART) or a /dev path. Empty means usb.
 	SA818Port string `json:"sa818Port,omitempty"`
+	// K4H818 is true when the interface has a K4H818 module the node
+	// programs (untested on hardware). K4H818Port is its serial port, the
+	// same choices as SA818Port, and K4H818Reset how the node resets it:
+	// "dtr" (the USB adapter), "gpio19" (the PiHat) or "auto" (dtr on a USB
+	// port, gpio19 on the Pi's UART).
+	K4H818      bool   `json:"k4h818,omitempty"`
+	K4H818Port  string `json:"k4h818Port,omitempty"`
+	K4H818Reset string `json:"k4h818Reset,omitempty"`
 }
 
 // PresetInfo describes one preset for the pickers.
@@ -135,6 +158,30 @@ func shariDefaults(p Preset, port string) Interface {
 	return Interface{Preset: p, Audio: true, PTTPin: 3, COS: cm108.SourceGPIO2, CTCSS: cm108.SourceNone, SA818: true, SA818Port: port, DefaultRxBoostOff: true}
 }
 
+// k4h818Defaults are the K4H818 boards' sound chip settings (the vendor's
+// answer, docs/K4H818.md section 8, question 14): PTT on GPIO3, the carrier
+// (COS) from the CM108's volume-down input (GPIO2); the tone detect (CSS)
+// is on its volume-up input (GPIO1). The module's pins go low on a signal,
+// as the SA818's squelch output does, and the SHARI wires that output
+// straight to volume-down and reads it as carrierfrom=usbinvert (COSActiveLow
+// false here: the HID bit is set while the pin is pulled low). The RevK
+// boards are SHARI boards with the K4H818 in the SA818's place, so the
+// presets read COS the same way; the vendor has not confirmed the wiring. A
+// carrier read the wrong way round keys the network until the timeout, the
+// worst way to be wrong. The tone detect is not read by default: ANDed with the carrier, a
+// tone detect of unknown level (with no receive tone set, say) could make
+// the node deaf. The operator can set it to GPIO1 and flip either one. There
+// is no carrier LED: the module lights its own COS and CSS LEDs (ASL3 setup
+// outline, pp. 4-6).
+func k4h818Defaults(p Preset, port, reset string) Interface {
+	in := shariDefaults(p, "")
+	in.SA818, in.SA818Port = false, ""
+	in.COS, in.COSActiveLow = cm108.SourceGPIO2, false
+	in.CTCSS, in.CTCSSActiveLow = cm108.SourceNone, false
+	in.K4H818, in.K4H818Port, in.K4H818Reset = true, port, reset
+	return in
+}
+
 // shariLED is the SHARI boards' yellow COS LED: the sound chip's GPIO4.
 const shariLED = 4
 
@@ -152,7 +199,7 @@ var presets = []PresetInfo{
 	},
 	{
 		Name:  PresetSHARIPiHat,
-		Title: "SHARI PiHat / Pi Zero",
+		Title: "SHARI PiHat",
 		Group: SA818Group,
 		Description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. " +
 			"The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. " +
@@ -166,6 +213,22 @@ var presets = []PresetInfo{
 		Description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; " +
 			"choose the SA818's serial port and the carrier polarity to match the board.",
 		Defaults: shariDefaults(PresetSA818, sa818.PortAuto),
+	},
+	{
+		Name:  PresetK4H818USB,
+		Title: "USB (SHARI RevK PiX)",
+		Group: K4H818Group,
+		Description: "Experimental, untested on hardware. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. " +
+			"PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards; the polarity is assumed, so tick Invert COS if the carrier is read the wrong way round. The module's tone detect is on GPIO1 (volume up) and is not read by default.",
+		Defaults: k4h818Defaults(PresetK4H818USB, sa818.PortUSB, k4h818.ResetDTR),
+	},
+	{
+		Name:  PresetK4H818PiHat,
+		Title: "PiHat (SHARI RevK PiHat)",
+		Group: K4H818Group,
+		Description: "Experimental, untested on hardware. The SHARI RevK PiHat with a Kits 4 Hams K4H818 radio module on the Raspberry Pi's own serial port, reset by GPIO 19. " +
+			"Pins and polarity as for the USB board (PTT GPIO3, COS GPIO2 read as on the SHARI, tone detect on GPIO1 not read by default). The Pi's serial port must be switched over once (Prepare serial port, then a restart).",
+		Defaults: k4h818Defaults(PresetK4H818PiHat, sa818.PortUART, k4h818.ResetGPIO19),
 	},
 	{
 		Name:  PresetURI,
@@ -219,6 +282,10 @@ type Overrides struct {
 	// SA818Port picks the SA818's serial port ("usb", "uart" or a /dev
 	// path); empty and "auto" keep the preset's.
 	SA818Port string
+	// K4H818Port and K4H818Reset pick the K4H818's serial port and reset
+	// method; empty and "auto" keep the preset's.
+	K4H818Port  string
+	K4H818Reset string
 }
 
 // Equal reports whether two override sets are the same.
@@ -226,7 +293,8 @@ func (o Overrides) Equal(p Overrides) bool {
 	eq := func(a, b *bool) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 	return o.PTTPin == p.PTTPin && o.COS == p.COS && o.CTCSS == p.CTCSS &&
 		eq(o.PTTActiveLow, p.PTTActiveLow) && eq(o.COSActiveLow, p.COSActiveLow) &&
-		eq(o.CTCSSActiveLow, p.CTCSSActiveLow) && eq(o.SA818, p.SA818) && o.SA818Port == p.SA818Port
+		eq(o.CTCSSActiveLow, p.CTCSSActiveLow) && eq(o.SA818, p.SA818) && o.SA818Port == p.SA818Port &&
+		o.K4H818Port == p.K4H818Port && o.K4H818Reset == p.K4H818Reset
 }
 
 // Resolve applies overrides to a preset. PresetAuto resolves to the SHARI USB
@@ -256,7 +324,7 @@ func ResolveAuto(p Preset, ov Overrides, auto Preset) (Interface, error) {
 	p = Canonical(p)
 	info, ok := LookupPreset(p)
 	if !ok {
-		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari-usb, shari-pihat, sa818, uri, mmdvm or none)", p)
+		return Interface{}, fmt.Errorf("unknown radio preset %q (use shari-usb, shari-pihat, sa818, k4h818-usb, k4h818-pihat, uri, mmdvm or none)", p)
 	}
 	in := info.Defaults
 	if p == PresetNone || p == PresetMMDVM {
@@ -286,6 +354,14 @@ func ResolveAuto(p Preset, ov Overrides, auto Preset) (Interface, error) {
 	if ov.SA818Port != "" && ov.SA818Port != sa818.PortAuto {
 		in.SA818Port = ov.SA818Port
 	}
+	if in.K4H818 {
+		if ov.K4H818Port != "" && ov.K4H818Port != sa818.PortAuto {
+			in.K4H818Port = ov.K4H818Port
+		}
+		if ov.K4H818Reset != "" && ov.K4H818Reset != k4h818.ResetAuto {
+			in.K4H818Reset = ov.K4H818Reset
+		}
+	}
 	// The LED pin is the preset's; a pin the operator moved onto it wins.
 	if in.COSLED != 0 && (in.COSLED == in.PTTPin || in.COSLED == in.COS.Pin() || in.COSLED == in.CTCSS.Pin()) {
 		in.COSLED = 0
@@ -299,6 +375,14 @@ func (in Interface) Validate() error {
 		return nil
 	}
 	var errs []error
+	if in.K4H818 && in.SA818 {
+		errs = append(errs, errors.New("an interface cannot have both an SA818 and a K4H818 module"))
+	}
+	if in.K4H818 {
+		if err := k4h818.CheckResetMethod(in.K4H818Reset); err != nil {
+			errs = append(errs, err)
+		}
+	}
 	if in.COSLED < 0 || in.COSLED > 4 {
 		errs = append(errs, errors.New("COS LED pin must be GPIO1 to GPIO4"))
 	}

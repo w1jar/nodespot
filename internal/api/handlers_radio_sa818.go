@@ -34,8 +34,10 @@ func (s *Server) sa818SerialHost(w http.ResponseWriter) SA818SerialHost {
 }
 
 // modemConfigured reports whether the radio is (or after a restart will be)
-// an MMDVM hat. The hat is on the Pi's serial port, so nothing may be sent
-// to that port as an SA818 command: the probe is skipped.
+// an MMDVM hat or a K4H818. The hat is on the Pi's serial port, so nothing
+// may be sent to that port as an SA818 command: the probe is skipped. A
+// K4H818 is not sent SA818 commands either (what it does with them is not
+// documented, docs/K4H818.md).
 func (s *Server) modemConfigured(r *http.Request) bool {
 	if s.d.Node == nil {
 		return false
@@ -46,7 +48,8 @@ func (s *Server) modemConfigured(r *http.Request) bool {
 	if err != nil {
 		return false
 	}
-	return d.Interface.Preset == radio.PresetMMDVM || (d.Resolved != nil && d.Resolved.Preset == radio.PresetMMDVM)
+	return d.Interface.Preset == radio.PresetMMDVM || (d.Resolved != nil && d.Resolved.Preset == radio.PresetMMDVM) ||
+		d.Interface.K4H818 || (d.Resolved != nil && d.Resolved.K4H818)
 }
 
 // handleSA818SerialCheck reports the Pi's serial port. ?probe=1 also sends the

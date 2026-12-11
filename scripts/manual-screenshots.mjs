@@ -5,6 +5,7 @@
 //   node scripts/manual-screenshots.mjs https    (only the Secure page picture)
 //   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
+//   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -106,6 +107,23 @@ try {
     await save(section(p, 'HTTPS'), 'https');
     await p.context().close();
     if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
+  // ---- K4H818 (Experimental): the picker with a K4H818 board chosen and the module card, with made-up settings. Nothing is saved.
+  if (!process.argv[2] || process.argv[2] === 'k4h818') {
+    const sk = await mock(); servers.push(sk);
+    const p = await newPage(browser, sk.url);
+    await sleep(1200); await login(p);
+    await go(p, sk.url, '/settings/station/radio');
+    await p.selectOption('select[id$="preset"]', 'k4h818-usb');
+    await sleep(500);
+    await p.fill('#k4-rx', '446.100').catch(() => {});
+    await p.fill('#k4-rxtone', '100.0').catch(() => {});
+    await sleep(300);
+    await save(section(p, 'Interface'), 'radio-k4h818-interface');
+    await save(section(p, 'Channel'), 'radio-k4h818-card');
+    await p.context().close();
+    if (process.argv[2] === 'k4h818') throw ONLY_DONE;
   }
 
   // ---- Push-to-talk from the browser. Mock servers: MOCK_PTT=1 starts the switch on; MOCK_INSECURE=1 forces "PTT needs HTTPS".

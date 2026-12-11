@@ -71,6 +71,7 @@ const (
 	OpRadioTune     = "radio_tune"   // {rxVolume?, txVolume?, rxBoost?} -> radio.Levels
 	OpRadioProg     = "radio_program"
 	OpRadioInfo     = "radio_info"           // -> RadioDetail
+	OpK4H818Read    = "k4h818_read"          // -> k4h818.Result (reads the K4H818, changes nothing)
 	OpModemStatus   = "modem_status"         // -> ModemInfo (never the modem's unique ID)
 	OpModemReset    = "modem_reset"          // -> ModemInfo (closes and reopens the MMDVM modem)
 	OpDisplayStatus = "display_status"       // -> display.Status
@@ -606,6 +607,8 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpK4H818Read:
+		return e.ReadK4H818()
 	case OpDirSearch:
 		var a struct {
 			Mode  string `json:"mode"`

@@ -125,8 +125,10 @@ let audioTuned = process.env.MOCK_TUNED === '1';
 const iface = (preset: string, audio: boolean, o: Record<string, unknown>) => ({ preset, audio, pttPin: 0, pttActiveLow: false, cos: 'none', cosActiveLow: false, ctcss: 'none', ctcssActiveLow: false, sa818: false, ...o });
 const presets = [
   { name: 'shari-usb', title: 'SHARI USB (Pi3/Pi4)', group: 'SA818 radio board', description: "The SHARI USB boards: the SHARI PiXX (Pi3U, Pi3V, Pi4U and Pi4V) and the SHARI USB. A CM108-family sound chip and an SA818 radio module, programmed over the board's USB serial bridge. PTT on GPIO3, carrier from GPIO2 (volume down) present when high, no CTCSS input, yellow carrier light on GPIO4.", defaults: iface('shari-usb', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'usb' }) },
-  { name: 'shari-pihat', title: 'SHARI PiHat / Pi Zero', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
+  { name: 'shari-pihat', title: 'SHARI PiHat', group: 'SA818 radio board', description: "The SHARI PiHat, the SHARI PiHat Neo and the Unistorm and 52Pi case versions: the same sound chip wiring, with the radio module on the Raspberry Pi's own serial port. The SHARI PiXX boards (Pi3U, Pi3V, Pi4U and Pi4V) are USB boards: pick SHARI USB for them. The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('shari-pihat', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'uart' }) },
   { name: 'sa818', title: 'Generic SA818 board', group: 'SA818 radio board', description: "Another CM108-family board with an SA818 module. It starts from the SHARI's settings; choose the SA818's serial port and the carrier polarity to match the board.", defaults: iface('sa818', true, { pttPin: 3, cos: 'gpio2', sa818: true, sa818Port: 'auto' }) },
+  { name: 'k4h818-usb', title: 'USB (SHARI RevK PiX)', group: 'K4H818 (Experimental)', description: "Experimental, untested on hardware. The SHARI RevK PiX USB boards (RevK Pi4, RevK Pi3/5) with a Kits 4 Hams K4H818 radio module instead of the SA818. The module is programmed over the board's USB serial adapter and reset by its DTR line. PTT on GPIO3, carrier (COS) from GPIO2 (volume down), read the same way as on the SHARI boards; the polarity is assumed, so tick Invert COS if the carrier is read the wrong way round. The module's tone detect is on GPIO1 (volume up) and is not read by default.", defaults: iface('k4h818-usb', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'usb', k4h818Reset: 'dtr' }) },
+  { name: 'k4h818-pihat', title: 'PiHat (SHARI RevK PiHat)', group: 'K4H818 (Experimental)', description: "Experimental, untested on hardware. The SHARI RevK PiHat with a Kits 4 Hams K4H818 radio module on the Raspberry Pi's own serial port, reset by GPIO 19. Pins and polarity as for the USB board (PTT GPIO3, COS GPIO2 read as on the SHARI, tone detect on GPIO1 not read by default). The Pi's serial port must be switched over once (Prepare serial port, then a restart).", defaults: iface('k4h818-pihat', true, { pttPin: 3, cos: 'gpio2', k4h818: true, k4h818Port: 'uart', k4h818Reset: 'gpio19' }) },
   { name: 'uri', title: 'USB interface (URI-style)', description: 'A CM108 or CM119 USB interface wired to an external radio, such as a URI-style or RA-style board. PTT on GPIO3, carrier from GPIO2 (volume down) present when low, no CTCSS input. Set the frequency and tones on the radio.', defaults: iface('uri', true, { pttPin: 3, cos: 'gpio2', cosActiveLow: true }) },
   { name: 'mmdvm', title: 'MMDVM hat (DMR mode only)', description: 'An MMDVM hat on the Pi\'s UART (/dev/serial0). DMR mode only: the node receives from a handheld, and sends network calls over the hat once the callsign, DMR ID and frequencies are set.', defaults: iface('mmdvm', false, {}) },
   { name: 'none', title: 'None (radioless)', description: 'No radio. The node links modes with no audio to or from a radio.', defaults: iface('none', false, {}) },
@@ -158,7 +160,26 @@ const resolved = (): Record<string, any> => {
   const name = canonical(r.preset || autoName);
   const d = (presets.find((x) => x.name === name) ?? presets[presets.length - 1]!).defaults as Record<string, any>;
   if (!d.audio) return { ...d };
-  return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818, sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port };
+  return { ...d, pttPin: r.pttGpio || d.pttPin, pttActiveLow: r.pttActiveLow ?? d.pttActiveLow, cos: r.cosSource || d.cos, cosActiveLow: r.cosActiveLow ?? d.cosActiveLow, ctcss: r.ctcssSource || d.ctcss, ctcssActiveLow: r.ctcssActiveLow ?? d.ctcssActiveLow, sa818: r.sa818 ?? d.sa818, sa818Port: r.sa818Port && r.sa818Port !== 'auto' ? r.sa818Port : d.sa818Port,
+    ...(d.k4h818 ? { k4h818Port: r.k4h818?.port && r.k4h818.port !== 'auto' ? r.k4h818.port : d.k4h818Port, k4h818Reset: r.k4h818?.reset && r.k4h818.reset !== 'auto' ? r.k4h818.reset : d.k4h818Reset } : {}) };
+};
+// The K4H818 (k4h818 presets): Program and Read answer with made-up module values.
+let k4Programmed: Record<string, any> | null = null, k4Last: Record<string, any> | null = null;
+const k4Settings = () => {
+  const k = ((station.radio as Record<string, any>).k4h818 ?? {}) as Record<string, any>;
+  const vols: Record<number, [number, number]> = { 30: [12, 13] };
+  const [v1, v2] = vols[k.volume ?? 30] ?? [12, 13];
+  const f = k.filters ?? {};
+  return { rxKHz: Math.round((k.rxMHz ?? 0) * 1000), txKHz: Math.round((k.txMHz || k.rxMHz || 0) * 1000), rxTone: k.rxTone, txTone: k.txTone, rxSte: !!k.rxSte, txSte: !!k.txSte,
+    squelch: k.squelch ?? 5, volume1: v1, volume2: v2, txGain: k.txGain ?? 11,
+    filters: { emphasis: f.emphasis !== false, voiceHighPass: f.voiceHighPass !== false, voiceLowPass: f.voiceLowPass !== false, toneLowPass: f.toneLowPass !== false, toneHighPass: f.toneHighPass !== false, rssiLowPass: f.rssiLowPass !== false } };
+};
+const k4Session = (program: boolean) => {
+  const at = new Date().toISOString();
+  const s = program ? k4Settings() : (k4Programmed?.settings ?? k4Settings());
+  if (program) k4Programmed = { at, settings: s };
+  k4Last = { firmware: '1.5.13', readBack: {}, settings: s, programmed: program, at };
+  return k4Last;
 };
 // The MMDVM hat (mmdvm preset): an idle dual hat; Prepare the Pi flips piPrepared.
 let modemReopens = 0, piPrepared = false, i2cPrepared = false;
@@ -900,7 +921,17 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           piPrepared = true;
           return json(res, 200, { model: 'Raspberry Pi 4 Model B Rev 1.5', changes, units: [{ name: 'serial-getty@ttyAMA0.service', present: true, active: changes.length > 0, enabled: changes.length > 0, disabled: changes.length > 0 }, { name: 'hciuart.service', present: false, active: false, enabled: false, disabled: false }], rebootNeeded: changes.length > 0, reasons: changes.length ? ['The boot settings changed'] : [] });
         }
+        if (p === '/radio/k4h818' && m === 'GET') {
+          const r = resolved();
+          return json(res, 200, { available: !!r.k4h818, ...(r.k4h818 ? { device: r.k4h818Port === 'uart' ? '/dev/serial0' : '/dev/ttyUSB0', port: r.k4h818Port, reset: r.k4h818Reset } : {}),
+            ...(k4Programmed ? { programmed: k4Programmed } : {}), ...(k4Last ? { last: k4Last } : {}), untested: true });
+        }
+        if (p === '/radio/k4h818/read' && m === 'POST') {
+          if (!resolved().k4h818) return err(res, 409, 'this radio interface has no K4H818', 'node_refused');
+          return json(res, 200, k4Session(false));
+        }
         if (p === '/radio/program' && m === 'POST') {
+          if (resolved().k4h818) { if (!(station.radio as Record<string, any>).k4h818?.rxMHz) return err(res, 409, 'K4H818: no receive frequency set', 'node_refused'); k4Session(true); return json(res, 200, nodeJSON()); }
           programSA818();
           return json(res, 200, nodeJSON());
         }

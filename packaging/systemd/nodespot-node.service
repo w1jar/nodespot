@@ -23,7 +23,8 @@ RestartSec=2
 RestartPreventExitStatus=78
 RuntimeDirectory=nodespot-node
 RuntimeDirectoryMode=0750
-# node.json and sa818.json are written here (0600, owned by nodespot-node).
+# node.json and sa818.json are written here (0600, owned by nodespot-node),
+# and k4h818.json, what the node last did with a K4H818 module.
 ReadWritePaths=/etc/nodespot
 # The call recordings of the level review (off by default), the node's own
 # state. systemd creates it owned by nodespot-node, mode 0700.
@@ -48,6 +49,10 @@ DeviceAllow=char-ttyUSB rw
 DeviceAllow=char-ttyAMA rw
 DeviceAllow=/dev/ttyS0 rw
 DeviceAllow=char-i2c rw
+# The Pi's GPIO chips (/dev/gpiochipN, group gpio on Raspberry Pi OS; the
+# postinst adds the node's user to it): GPIO 19 resets a K4H818 module on
+# the SHARI RevK PiHat into its setup mode.
+DeviceAllow=char-gpiochip rw
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
 ProtectKernelLogs=yes

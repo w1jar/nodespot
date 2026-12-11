@@ -344,7 +344,7 @@ export interface Station {
   essid?: string;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
-    /** "", "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
+    /** "", "shari-usb", "shari-pihat", "sa818", "k4h818-usb", "k4h818-pihat", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */
     preset?: string;
     /** The MMDVM modem, used with the mmdvm preset. */
     mmdvm?: MMDVMConfig;
@@ -360,6 +360,8 @@ export interface Station {
     sa818Volume?: number;
     /** The SA818's tail tone: true opens it, false closes it; unset sends nothing and leaves the module as it is. */
     sa818Tail?: boolean;
+    /** The K4H818 module of the K4H818 radio board presets (untested on hardware). */
+    k4h818?: K4H818Config;
   };
   id: StationId;
   advanced: StationAdvanced;
@@ -495,6 +497,32 @@ export interface RadioInterface {
   sa818Port?: string;
   /** The GPIO (1 to 4) of the board's carrier light, absent when it has none. */
   cosLed?: number;
+  /** A K4H818 module the node programs (untested on hardware), its serial port choice and reset method (auto, dtr or gpio19). */
+  k4h818?: boolean; k4h818Port?: string; k4h818Reset?: string;
+}
+/** The K4H818's audio filters, true meaning on; unset flags are on. */
+export interface K4H818Filters { emphasis?: boolean; voiceHighPass?: boolean; voiceLowPass?: boolean; toneLowPass?: boolean; toneHighPass?: boolean; rssiLowPass?: boolean }
+/** Station.radio.k4h818: what the node programs into a K4H818. Unset numbers take the vendor defaults (squelch 5, volume 30, TX gain 11). txMHz 0 or unset is rxMHz. */
+export interface K4H818Config {
+  port?: string; reset?: string;
+  rxMHz?: number; txMHz?: number; rxTone?: string; txTone?: string; rxSte?: boolean; txSte?: boolean;
+  squelch?: number; volume?: number; txGain?: number;
+  filters?: K4H818Filters;
+}
+/** K4H818 settings in the module's units (kHz, raw gains), as the node records and reads them. */
+export interface K4H818Settings {
+  rxKHz: number; txKHz: number; rxTone?: string; txTone?: string; rxSte?: boolean; txSte?: boolean;
+  squelch: number; volume1: number; volume2: number; txGain: number;
+  filters: Required<K4H818Filters>;
+}
+/** The module's registers as AT+93 returns them (the vendor's field names). */
+export type K4H818Registers = Record<string, number>;
+/** One K4H818 session: the firmware version, the configuration read back (raw and decoded) and the fields that read back differently. */
+export interface K4H818Result { firmware: string; readBack: K4H818Registers; settings: K4H818Settings; programmed: boolean; mismatch?: string[]; warnings?: string[]; at: string }
+/** GET /api/radio/k4h818. */
+export interface K4H818Info {
+  available: boolean; device?: string; deviceError?: string; port?: string; reset?: string;
+  programmed?: { at: string; settings: K4H818Settings }; last?: K4H818Result; untested: boolean;
 }
 export interface Sa818Filter { emphasis?: boolean; highPass?: boolean; lowPass?: boolean }
 /** What the SA818's filters were last programmed to (from its state file); absent when never programmed. */
@@ -523,6 +551,8 @@ export interface RadioInfo {
   guess?: string; serialBridge?: boolean; uart?: RadioUART;
   /** The SA818's serial device in use, or why none was found. */
   sa818Device?: string; sa818DeviceError?: string;
+  /** The K4H818's serial device in use, or why none was found. */
+  k4h818Device?: string; k4h818DeviceError?: string;
   /** True on a 32-bit board (armhf), where analog radio interfaces are not supported (not blocked: the pages warn). */
   audioUnsupported?: boolean; audioUnsupportedReason?: string;
 }

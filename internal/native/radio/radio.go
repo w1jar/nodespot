@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
@@ -114,6 +115,14 @@ type Config struct {
 	SA818Port      string
 	SA818StatePath string
 
+	// K4H818Port and K4H818Reset are the K4H818's serial port (the same
+	// choices as SA818Port) and reset method ("auto", "dtr", "gpio19"), for
+	// RunK4H818. K4H818StatePath is its state file (default
+	// k4h818.DefaultStatePath).
+	K4H818Port      string
+	K4H818Reset     string
+	K4H818StatePath string
+
 	// ProcRoot defaults to /proc (the kernel command line and the board
 	// model); tests point it at a fake tree.
 	ProcRoot string
@@ -155,6 +164,10 @@ type Info struct {
 	// empty without an SA818.
 	SA818Device      string `json:"sa818Device,omitempty"`
 	SA818DeviceError string `json:"sa818DeviceError,omitempty"`
+	// K4H818Device is the serial device of the K4H818 and K4H818DeviceError
+	// why none was found. Both are empty without a K4H818.
+	K4H818Device      string `json:"k4h818Device,omitempty"`
+	K4H818DeviceError string `json:"k4h818DeviceError,omitempty"`
 }
 
 // UARTInfo is what detection found on the Pi's serial port.
@@ -195,4 +208,11 @@ func (c Config) statePath() string {
 		return c.SA818StatePath
 	}
 	return sa818.DefaultStatePath
+}
+
+func (c Config) k4h818StatePath() string {
+	if c.K4H818StatePath != "" {
+		return c.K4H818StatePath
+	}
+	return k4h818.DefaultStatePath
 }
