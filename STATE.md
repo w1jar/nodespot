@@ -14,7 +14,7 @@ Updated 2026-12-11.
 ## In progress
 
 - `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. CI green; PR w1jar/nodespot#55 open (owner: not releasing off it until later).
-- `try/own-tx-tile` (92a979f, for 1.5.1): own transmissions look the same from browser PTT and from the radio: tile blue (rx tone), shows the station callsign instead of "Local station" (Dashboard tile and Modes card). CHANGELOG 1.5.1 Changed entry. No PR yet; may conflict lightly with #55 (both touch ModePanel.svelte).
+- `try/own-tx-tile` (a0cc0bd, for 1.5.1): own transmissions look the same from browser PTT and from the radio: tile blue (rx tone), shows the station callsign instead of "Local station". CHANGELOG 1.5.1 Changed entry. No PR yet; merges cleanly with #55.
 
 ## Parked / on hold
 
