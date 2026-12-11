@@ -23,6 +23,7 @@ import (
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/hostlists"
 	"github.com/w1jar/nodespot/internal/nodelist"
+	"github.com/w1jar/nodespot/internal/qsosync"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
@@ -85,6 +86,8 @@ type Deps struct {
 	Schedules *schedules.Engine
 	// HTTPS is the HTTPS listener (nil: 503 https_unavailable).
 	HTTPS HTTPSControl
+	// QSOSync is the QSO log sync with other nodes (nil: 503 qsosync_unavailable).
+	QSOSync *qsosync.Service
 }
 
 // Server is the HTTP API.
@@ -302,6 +305,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/about", s.authed(s.handleAbout))
 	m.HandleFunc("GET /api/diagnostics", s.authed(s.handleDiagnostics))
 	s.qsoRoutes()
+	s.qsoSyncRoutes()
 	s.backupRoutes()
 	s.nowCallingRoutes()
 	s.systemRoutes()

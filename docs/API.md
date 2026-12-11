@@ -183,6 +183,39 @@ Import: the ADIF 3.1.5 `.adi` format, field names in any case. A QSO with an `AP
 
 Audit entries: `qso.add`, `qso.update` (a finished QSO; the autosave of one in progress is not logged), `qso.end`, `qso.delete`, `qso.export` (format, count, whether marked), `qso.import` (imported, duplicates, skipped). The QSO log is its own database file (`qso.db`) and is part of the backup; a restore merges it (`backup.restore.qso`: added, duplicates, skipped).
 
+## QSO sync
+
+Two nodes keep one QSO log (`docs/QSO_SYNC.md`; `docs/MANUAL.md`, "QSO sync"). The node that makes a pairing code is the **host**; the node that enters the host's address and the code is the **client** and does all the work (it pushes its changes and pulls the host's). A node has at most one host and may be host for several clients. Every non-GET request needs `X-nodespot: 1` (`403 csrf` without it), also the ones the other node calls. If sync is not available in the running build, every endpoint here answers `503 qsosync_unavailable`.
+
+`SyncStatus = {"client": null | {"url": str, "hostName": str, "encrypted": bool, "lastSync"?: RFC3339, "lastError"?: str, "last"?: {"pushed": Counts, "pulled": Counts}, "syncing": bool}, "host": {"code"?: {"code": str, "expiresAt": RFC3339}, "clients": [{"id": str, "name": str, "pairedAt": RFC3339, "lastSeen"?: RFC3339}]}}`
+
+`Counts = {"added": int, "updated": int, "merged": int, "deleted": int, "skipped": int}`
+
+`client` is `null` when this node has no host. `encrypted` is `true` for an `https://` host. `lastError` is the error of the last failed run (empty after a good one). `host.code` is present only while a pairing code is valid. `host.clients` is `[]` when none.
+
+Session endpoints (the Settings page):
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| GET | `/api/qsosync` | | `200` `SyncStatus`. `503 qsosync_unavailable` |
+| POST | `/api/qsosync/code` | | `200 {"code": str, "expiresAt": RFC3339}`: a new pairing code, replacing an unused one. 20 characters of base32 (A-Z, 2-7), valid 10 minutes, single use, kept in memory only; 5 wrong tries void it. `500 internal` |
+| POST | `/api/qsosync/connect` | `{"url": str, "code": str}` | `200` `SyncStatus`: pairs with the host and starts a first sync. `url` is what the user typed: no scheme means `https://`, https without a port means port `8443`, no path, query or user (`http://` is allowed). `code` may have any case, spaces and dashes. `400 bad_request` with a message (empty or invalid address, scheme not http or https, address with a path, `the pairing code has 20 characters`). `502 sync_failed` with the reason (host not reachable, wrong or expired code, certificate changed, ...); waits at most 30 s |
+| POST | `/api/qsosync/sync` | | `200` `SyncStatus`: starts a sync in the background (`client.syncing` is `true` right after; the page polls). `409 not_paired` without a host |
+| DELETE | `/api/qsosync/host` | | `200` `SyncStatus`: forgets the host (client side). The host keeps its token until it unpairs. `500 internal` |
+| DELETE | `/api/qsosync/clients` | | `200` `SyncStatus`: revokes the tokens of all clients (host side). `500 internal` |
+
+The client syncs every 2 minutes, 15 seconds after a QSO on the client changes, and on `POST /api/qsosync/sync`.
+
+Endpoints the other node calls (no session; the first one takes a pairing code, the others the token it returned in `Authorization: Bearer <token>`). They reach nothing but the QSO log. Failures count against the caller's address in the login rate limiter (`429 rate_limited` with `Retry-After` seconds).
+
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/api/qsosync/pair` | `{"code": str, "name": str}` (`name` is the client's name) | `200 {"token": str, "name": str}`: a long-lived token (hex; the host keeps only its SHA-256) and the host's name. `403 bad_code` (wrong, expired or used code; counts as a failed attempt), `400 bad_request` (invalid JSON), `429 rate_limited`, `500 internal` |
+| GET | `/api/qsosync/changes` | query: `since` (required, number, `0` or more), `limit` (default and maximum 500) | `200 {"qsos": [Qso], "deleted": [{"uid": str, "deletedAt": RFC3339}], "next": int, "more": bool, "epoch": str}`: finished QSOs and tombstones with a change number above `since`, in order; QSOs in progress are never sent. Each `Qso` also has `uid`. `next` is the largest number returned (send it as `since` next time), `more` says another page follows, `epoch` identifies this QSO log (a client whose host's epoch changes starts over). `400 bad_request` (`since must be a number`, `invalid limit`), `401 unauthorized` (`sync token required` or `unknown sync token`), `429` |
+| POST | `/api/qsosync/changes` | `{"qsos": [Qso], "deleted": [{"uid": str, "deletedAt": RFC3339}]}` (at most 1000 of each, body at most 8 MiB; each QSO needs `uid` and `timeOff` and is validated like any QSO) | `200` `Counts`: what the host did with the changes. The newer `updatedAt` wins; a tombstone newer than a QSO's last edit deletes it; the same contact under another uid is merged. Applied QSOs keep the sender's `createdAt` and `updatedAt` and count as exported on this node. `400 bad_request` (invalid JSON, also a body over the limit), `401 unauthorized`, `413 too_large` (more than 1000 QSOs or tombstones), `429`, `500 internal` |
+
+A client keeps the host's address, token and (for https) the SHA-256 of the host's certificate seen at pairing; a changed certificate stops the sync with `lastError` until the node is paired again. Audit entries are not written for sync.
+
 ## Node lookup
 
 | Method | Path | Response |

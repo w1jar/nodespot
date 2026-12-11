@@ -122,8 +122,8 @@ func TestMoveLegacyQSOsIntoFilledLog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := q.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,created_at,updated_at) VALUES
-		('K1ABC',1000030,1000100,'tgif',1,1), ('N9OPEN',9000000,NULL,'bm',1,1)`); err != nil { // same contact (DMR, same minute); a QSO in progress
+	if _, err := q.Exec(`INSERT INTO qsos(uid,call,time_on,time_off,mode,created_at,updated_at) VALUES
+		(lower(hex(randomblob(16))),'K1ABC',1000030,1000100,'tgif',1,1), (lower(hex(randomblob(16))),'N9OPEN',9000000,NULL,'bm',1,1)`); err != nil { // same contact (DMR, same minute); a QSO in progress
 		t.Fatal(err)
 	}
 	q.Close()

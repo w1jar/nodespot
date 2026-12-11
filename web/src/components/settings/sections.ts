@@ -35,6 +35,7 @@ export const groups: SettingsGroup[] = [
     { id: 'audio', label: 'Audio', bare: true, load: () => import('./AudioTune.svelte') },
     { id: 'lookup', label: 'Caller lookup', bare: true, load: () => import('./CallerLookup.svelte') },
     { id: 'hostlists', label: 'Host lists', bare: true, load: () => import('./HostLists.svelte') },
+    { id: 'qso-sync', label: 'QSO sync', title: 'QSO sync', load: () => import('./QsoSync.svelte') },
   ] },
   { id: 'system', label: 'System', tabs: [
     { id: 'overview', label: 'Overview', title: 'Host and time', load: () => import('./Overview.svelte') },

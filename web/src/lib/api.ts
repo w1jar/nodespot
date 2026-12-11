@@ -2,7 +2,7 @@ import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
-  UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
+  UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, QsoSyncStatus, QsoSyncCode, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -274,6 +274,12 @@ export const api = {
   setWebPort: (action: 'move' | 'back' | 'confirm') => req<WebPortStatus>('PUT', '/system/web-port', { action }),
   https: () => req<HttpsStatus>('GET', '/system/https'),
   setHttps: (enabled: boolean) => req<HttpsStatus>('PUT', '/system/https', { enabled }),
+  qsoSync: () => req<QsoSyncStatus>('GET', '/qsosync'),
+  qsoSyncCode: () => req<QsoSyncCode>('POST', '/qsosync/code'),
+  qsoSyncConnect: (url: string, code: string) => req<QsoSyncStatus>('POST', '/qsosync/connect', { url, code }),
+  qsoSyncNow: () => req<QsoSyncStatus>('POST', '/qsosync/sync'),
+  qsoSyncUnpairHost: () => req<QsoSyncStatus>('DELETE', '/qsosync/host'),
+  qsoSyncUnpairClients: () => req<QsoSyncStatus>('DELETE', '/qsosync/clients'),
   wifi: () => req<WifiState>('GET', '/system/wifi'),
   wifiScan: () => req<WifiScan>('POST', '/system/wifi/scan'),
   wifiAdd: (ssid: string, password: string, hidden: boolean) => req<{ wifi: WifiState }>('POST', '/system/wifi/networks', { ssid, password, hidden }),

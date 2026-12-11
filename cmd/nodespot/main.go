@@ -33,6 +33,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/nodelist"
+	"github.com/w1jar/nodespot/internal/qsosync"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"github.com/w1jar/nodespot/internal/schedules"
 	"github.com/w1jar/nodespot/internal/store"
@@ -281,12 +282,14 @@ func run(cfgPath string, dev, demoMode bool) error {
 		Addr: cfg.HTTPSAddr(), Logger: logger,
 		Source: &tlscert.SelfSigned{Dir: filepath.Join(cfg.DataDir, "tls")},
 	}
+	qsync := &qsosync.Service{Store: st, Logger: logger, Name: func() string { h, _ := os.Hostname(); return h }}
+	bg(func() { qsync.Run(ctx) })
 	srv := api.New(api.Deps{
 		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,
 		HostLists: hl, RadioID: rid, HamDB: hdb, FavStats: favScan, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
-		Backup: bk, Restart: restart, HTTPS: httpsL,
+		Backup: bk, Restart: restart, HTTPS: httpsL, QSOSync: qsync,
 	})
 	bg(func() { srv.Run(ctx) })
 	bg(func() { cleanupSessions(ctx, st) })

@@ -775,3 +775,15 @@ export interface QsoDefaults { stationCallsign: string; gridSquare: string; freq
 export interface QsoLookup { name: string; grid: string; source?: string }
 /** The filter of the list and the export (UTC; from and to are YYYY-MM-DD or YYYY-MM-DDTHH:MM). */
 export interface QsoQuery { q?: string; /** Exactly this call (case-insensitive). */ call?: string; mode?: string; from?: string; to?: string; open?: boolean; ended?: boolean; since?: boolean; /** Only QSOs with no band. */ noband?: boolean; /** Export: leave out the QSOs with no band. */ skipNoBand?: boolean; limit?: number; offset?: number }
+
+/** Counts of one direction of a QSO sync (docs/QSO_SYNC.md). */
+export interface SyncCounts { added: number; updated: number; merged: number; deleted: number; skipped: number }
+export interface QsoSyncClient {
+  url: string; hostName: string;
+  /** https with a pinned certificate. */ encrypted: boolean;
+  lastSync?: string; lastError?: string; last?: { pushed: SyncCounts; pulled: SyncCounts }; syncing: boolean;
+}
+export interface QsoSyncPeer { id: string; name: string; pairedAt: string; lastSeen?: string }
+export interface QsoSyncCode { code: string; expiresAt: string }
+/** GET /api/qsosync. */
+export interface QsoSyncStatus { client: QsoSyncClient | null; host: { code?: QsoSyncCode; clients: QsoSyncPeer[] } }

@@ -1,7 +1,9 @@
 package store
 
 import (
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -17,7 +19,19 @@ func (e *DuplicateQSOError) Error() string {
 	return fmt.Sprintf("store: a QSO with this call and start time exists (id %d)", e.ID)
 }
 
-const qsoCols = `id,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,exported_at,grid`
+// nextSeqSQL is the next change number: one more than the largest seq of qsos and qso_tombstones together.
+const nextSeqSQL = `(SELECT MAX(m)+1 FROM (SELECT COALESCE(MAX(seq),0) AS m FROM qsos UNION ALL SELECT COALESCE(MAX(seq),0) FROM qso_tombstones))`
+
+const qsoCols = `id,uid,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,exported_at,grid`
+
+// newUID makes a random QSO uid.
+func newUID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic(err) // crypto/rand does not fail on a working system
+	}
+	return hex.EncodeToString(b[:])
+}
 
 func ms(t time.Time) int64 { return t.UnixMilli() }
 
@@ -26,7 +40,7 @@ func scanQSO(r rowScanner) (qsolog.QSO, error) {
 	var on int64
 	var off sql.NullInt64
 	var c, u, e int64
-	err := r.Scan(&q.ID, &q.Call, &on, &off, &q.Mode, &q.TG, &q.Link, &q.DMRID, &q.FreqMHz, &q.Band, &q.RSTSent, &q.RSTRcvd,
+	err := r.Scan(&q.ID, &q.UID, &q.Call, &on, &off, &q.Mode, &q.TG, &q.Link, &q.DMRID, &q.FreqMHz, &q.Band, &q.RSTSent, &q.RSTRcvd,
 		&q.Name, &q.Notes, &q.StationCallsign, &q.MyGrid, &c, &u, &e, &q.Grid)
 	if err != nil {
 		return q, err
@@ -151,8 +165,8 @@ func (s *Store) AddQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 		}
 	}
 	now := ms(time.Now())
-	res, err := s.qdb.Exec(`INSERT INTO qsos(call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,grid)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
+	res, err := s.qdb.Exec(`INSERT INTO qsos(uid,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,created_at,updated_at,grid,seq)
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,`+nextSeqSQL+`)`, newUID(), q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band,
 		q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, now, now, q.Grid)
 	if err != nil {
 		return q, err
@@ -171,7 +185,7 @@ func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 		}
 	}
 	res, err := s.qdb.Exec(`UPDATE qsos SET call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,
-		name=?,notes=?,station_callsign=?,my_grid=?,grid=?,updated_at=MAX(?, exported_at+1) WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
+		name=?,notes=?,station_callsign=?,my_grid=?,grid=?,updated_at=MAX(?, exported_at+1),seq=`+nextSeqSQL+` WHERE id=?`, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID,
 		q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd, q.Name, q.Notes, q.StationCallsign, q.MyGrid, q.Grid, ms(time.Now()), q.ID)
 	if err != nil {
 		return q, err
@@ -182,16 +196,27 @@ func (s *Store) UpdateQSO(q qsolog.QSO, force bool) (qsolog.QSO, error) {
 	return s.GetQSO(q.ID)
 }
 
-// DeleteQSO removes a QSO.
+// DeleteQSO removes a QSO and leaves a tombstone, so the delete reaches the nodes that sync the log. The tombstone gets its
+// number before the row goes: the number must stay above every number a peer may have seen.
 func (s *Store) DeleteQSO(id int64) error {
-	res, err := s.qdb.Exec(`DELETE FROM qsos WHERE id=?`, id)
+	tx, err := s.qdb.Begin()
 	if err != nil {
 		return err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
+	defer tx.Rollback()
+	var uid string
+	if err := tx.QueryRow(`SELECT uid FROM qsos WHERE id=?`, id).Scan(&uid); errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
+	} else if err != nil {
+		return err
 	}
-	return nil
+	if _, err := tx.Exec(`INSERT OR REPLACE INTO qso_tombstones(uid,deleted_at,seq) VALUES (?,?,`+nextSeqSQL+`)`, uid, ms(time.Now())); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM qsos WHERE id=?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ExportQSOs returns the finished QSOs that match f, oldest first (open ones are never exported). With mark they are
@@ -253,7 +278,7 @@ func (s *Store) LastQSOBand() (band string, freqMHz float64, err error) {
 
 // SetQSOGridIfEmpty stores grid on QSO id when it still has call and no grid; it reports whether it did.
 func (s *Store) SetQSOGridIfEmpty(id int64, call, grid string) (bool, error) {
-	res, err := s.qdb.Exec(`UPDATE qsos SET grid=?,updated_at=MAX(?, exported_at+1) WHERE id=? AND call=? AND grid=''`, grid, ms(time.Now()), id, call)
+	res, err := s.qdb.Exec(`UPDATE qsos SET grid=?,updated_at=MAX(?, exported_at+1),seq=`+nextSeqSQL+` WHERE id=? AND call=? AND grid=''`, grid, ms(time.Now()), id, call)
 	if err != nil {
 		return false, err
 	}

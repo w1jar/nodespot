@@ -22,7 +22,9 @@ func invalid(format string, a ...any) error {
 
 // QSO is one logged contact. All times are UTC.
 type QSO struct {
-	ID   int64  `json:"id"`
+	ID int64 `json:"id"`
+	// UID is the QSO's id across nodes (32 lower-case hex characters), the same on every node that syncs the log.
+	UID  string `json:"uid,omitempty"`
 	Call string `json:"call"`
 	// TimeOn is the start of the contact (the transmission), to the second.
 	TimeOn time.Time `json:"timeOn"`
@@ -55,6 +57,7 @@ type QSO struct {
 }
 
 var (
+	uidRE     = regexp.MustCompile("^[0-9a-f]{32}$")
 	callRE    = regexp.MustCompile(`^[A-Z0-9][A-Z0-9/-]{0,31}$`)
 	gridRE    = regexp.MustCompile(`^[A-R]{2}[0-9]{2}([A-X]{2}([0-9]{2})?)?$`)
 	rstRE     = regexp.MustCompile(`^[0-9A-Za-z+-]{1,8}$`)
@@ -62,6 +65,9 @@ var (
 	modeBases = map[string]bool{"allstar": true, "echolink": true, "bm": true, "dmr": true, "tgif": true, "beacon": true, "ysf": true,
 		"p25": true, "nxdn": true, "m17": true, "dstar": true, "fm": true, "rf": true, "echotest": true}
 )
+
+// ValidUID says whether s is a QSO uid: 32 lower-case hex characters.
+func ValidUID(s string) bool { return uidRE.MatchString(s) }
 
 // BaseMode is a mode name without a DMR+ connection suffix ("dmr:k3x9a2" is "dmr").
 func BaseMode(m string) string {
