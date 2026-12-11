@@ -17,6 +17,8 @@ export function fmtUtc(iso: string | undefined, seconds = true): string {
   const d = `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())} ${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}`;
   return seconds ? `${d}:${pad(t.getUTCSeconds())}` : d;
 }
+/** "14:05:32" (UTC) for a time in ms; always UTC. */
+export const utcClock = (ms: number) => { const t = new Date(ms); return `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}:${pad(t.getUTCSeconds())}`; };
 /** "2026-12-09" (UTC). */
 export const utcDate = (t: Date) => `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`;
 

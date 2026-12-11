@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_MODE, QSO_MODES, bandFor, blankQso, dayRange, elapsed, exportName, fmtTime, fmtUtc, importSummary, joinTime, lookupFill, newestOpen, parseTz, presetQuery, qsoComment, qsoFromCaller, splitTime, startMode, toInput, tzName, where } from './qso.ts';
+import { DEFAULT_MODE, QSO_MODES, bandFor, blankQso, dayRange, elapsed, exportName, fmtTime, fmtUtc, importSummary, joinTime, lookupFill, newestOpen, parseTz, presetQuery, qsoComment, qsoFromCaller, splitTime, startMode, toInput, tzName, utcClock, where } from './qso.ts';
 // The local-time tests need a known zone: one with daylight saving time, west of UTC.
 process.env.TZ = 'America/New_York';
 import type { Caller } from './nowcalling.ts';
@@ -183,4 +183,9 @@ test('the import summary names only what happened', () => {
   assert.equal(importSummary({ imported: 3, duplicates: 0, skipped: 0 }), 'Imported 3 QSOs');
   assert.equal(importSummary({ imported: 1, duplicates: 2, skipped: 0 }), 'Imported 1 QSO, 2 already in the log');
   assert.equal(importSummary({ imported: 0, duplicates: 0, skipped: 4 }), 'Imported 0 QSOs, 4 skipped');
+});
+
+test('utcClock is HH:MM:SS in UTC', () => {
+  assert.equal(utcClock(Date.UTC(2026, 11, 9, 4, 5, 9)), '04:05:09');
+  assert.equal(utcClock(Date.UTC(2026, 11, 9, 23, 59, 59, 999)), '23:59:59');
 });

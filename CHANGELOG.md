@@ -8,6 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Experimental support for the Kits 4 Hams K4H818 radio module on the SHARI RevK boards, untested on hardware. In the radio picker, group "K4H818 (Experimental)": "USB (SHARI RevK PiX)" and "PiHat (SHARI RevK PiHat)". nodespot programs the module (frequencies, CTCSS and DCS tones, squelch, volume, TX gain, filters) over its serial port, reads back and shows what it holds, and holds PTT off during the session. The carrier is taken from the sound chip's GPIO2 the same way as on the SHARI boards until the vendor confirms (Invert COS flips it); the module's CTCSS signal (GPIO1) is not read by default. Frequencies must be in 144-148, 222-225 or 420-450 MHz and a whole number of kHz, receive CTCSS must be one of the 38 known tones, and the module needs firmware 1.5.11 or later. If the module reads back a different frequency from the one sent, programming fails. Nothing is sent when a value is refused. The RF drive setting is not offered and AT+96 is never sent. See docs/K4H818.md for the known gaps.
+- The current time in UTC during a call or QSO: on a timeslot tile after the call timer ("UTC 05:36:02", "05:36Z" on a phone) and in the Log QSO window next to its timer. Always UTC, whatever clock the QSO log is set to.
 
 ### Changed
 
