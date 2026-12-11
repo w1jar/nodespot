@@ -32,7 +32,7 @@
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { onDestroy, untrack } from 'svelte';
-  import { listen, toggleListen } from '../lib/listen.svelte';
+  import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
   import { hearText, NOVOC_TEXT } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
@@ -93,7 +93,7 @@
     const up = e.type === 'keyup';
     if (up && spaceDown) { e.preventDefault(); spaceDown = false; pttUp(); return; } // always unkey, whatever has focus now
     if (keyIgnored(e.target as HTMLElement | null, !!document.querySelector('dialog[open]'), e)) return;
-    const slot = spaceTarget(pttSlots, listen.slot);
+    const slot = spaceTarget(pttSlots, pttArmed(listen.slot) ? listen.slot : -1);
     if (slot < 0) return;
     e.preventDefault(); // no page scroll, no click on a focused button
     if (up || e.repeat || spaceDown) return;
@@ -103,7 +103,7 @@
     pttDown(slot);
   }
   $effect(() => { if (!ptt.keyed && ptt.slot < 0) spaceDown = false; });
-  $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || listen.slot !== ptt.slot)) pttUp(); }); // the tile is gone, or Listen left it
+  $effect(() => { if (ptt.slot >= 0 && (!app.pttOn || !pttSlots.includes(ptt.slot) || !pttArmed(ptt.slot))) pttUp(); }); // the tile is gone, Listen left it, or PTT got unarmed (Arm PTT off)
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   // Touch is tap-to-start/tap-to-stop unless "Hold to talk on touch screens" is on (a per-browser pref); then it behaves like the mouse.
   const toggleTouch = $derived(coarse && !mic.touchHold);
@@ -118,7 +118,7 @@
   function pttPointerUp(e: PointerEvent) { if (!isToggle(e)) pttUp(); }
   // The small mic and the phone's big bar share these: a click on a button that cannot talk toggles its note (Listen off needs no note), Enter talks like a tap.
   type PttAvail = ReturnType<typeof pttOf>;
-  const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen') pttNote = pttNote === c.slot ? -1 : c.slot; };
+  const toggleNote = (c: Model, pa: PttAvail) => { if (pa.state === 'unavailable' && pa.why !== 'listen' && pa.why !== 'arm') pttNote = pttNote === c.slot ? -1 : c.slot; };
   function pttEnter(e: KeyboardEvent, c: Model, pa: PttAvail) {
     if (e.key !== 'Enter' || e.repeat) return;
     e.preventDefault();
@@ -290,7 +290,7 @@
             {:else if pa.state === 'idle'}
               <Mic size={22} aria-hidden="true" /><span class="absolute inset-x-[7px] bottom-0 flex h-[9px] items-center justify-center text-[8px] font-semibold uppercase leading-none tracking-wider text-muted" aria-hidden="true" data-testid="slot-ptt-hint">{#if !coarse && hear}Space{/if}</span>
             {:else}
-              <span class="relative" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span>
+              <span class="relative" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen' && pa.why !== 'arm'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span>
             {/if}
           </button>
           {@render pttNoteBox(c, pa, 'absolute left-0 top-full z-20 mt-1 w-64')}
@@ -326,7 +326,7 @@
             {:else if pa.state === 'idle'}
               <Mic size={22} class="shrink-0" aria-hidden="true" /><span aria-hidden="true">{toggleTouch ? 'Tap to talk' : 'Hold to talk'}</span>
             {:else}
-              <span class="relative shrink-0" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span><span class="truncate" aria-hidden="true">{pa.state === 'unavailable' && pa.why === 'listen' ? 'Turn on Listen to talk' : pa.reason}</span>
+              <span class="relative shrink-0" aria-hidden="true"><MicOff size={22} />{#if pa.state === 'unavailable' && pa.why !== 'listen' && pa.why !== 'arm'}<TriangleAlert size={11} class="absolute -right-1.5 -top-1.5 text-warn" />{/if}</span><span class="truncate" aria-hidden="true">{pa.state === 'unavailable' && pa.why === 'listen' ? 'Turn on Listen to talk' : pa.reason}</span>
             {/if}
           </button>
           {@render pttNoteBox(c, pa, 'mt-1 w-full')}

@@ -28,6 +28,7 @@ test('wanted', () => {
   assert.ok(wanted(2, 2) && wanted(1, 1) && wanted(0, 0));
   assert.ok(!wanted(1, 2) && !wanted(2, 1)); // per-slot tiles: exact, no mixing
   assert.ok(!wanted(0, 2) && !wanted(0, 1)); // a frame of a one-timeslot mode is no per-slot tile's
+  assert.ok(!wanted(0, -1) && !wanted(1, -1) && !wanted(2, -1)); // Auto Listen with no tile bound (-1) plays nothing
   assert.ok(wanted(1, 0) && wanted(2, 0)); // the one tile plays whatever arrives
 });
 
@@ -76,6 +77,23 @@ test('player starts at the target, fades on underrun and never steps', () => {
   assert.ok(all[0] < 0.05);
   assert.equal(all[all.length - 1], 0);
   assert.ok(Math.max(...all) === 0.5);
+});
+
+test('player flush drops the buffer and waits for the target again', () => {
+  const p = new Player(8000), block = new Float32Array(256);
+  p.push(new Float32Array(3000).fill(0.5));
+  p.pull(block);
+  assert.ok(p.buffered > 0);
+  p.flush();
+  assert.equal(p.buffered, 0);
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0));
+  p.push(new Float32Array(1000).fill(0.5)); // under the 250 ms target
+  p.pull(block);
+  assert.ok(block.every((v) => v === 0));
+  p.push(new Float32Array(1500).fill(0.5));
+  p.pull(block);
+  assert.ok(block.some((v) => v > 0));
 });
 
 test('player trims an overrun', () => {

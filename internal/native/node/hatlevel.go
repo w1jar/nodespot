@@ -468,7 +468,10 @@ type hatMeter struct {
 	probeAt    time.Time // worker: the last probe
 	probed     bool      // worker: a probe has run
 	probe      chan struct{}
-	once       sync.Once
+	// flush asks the worker to throw away the network frames still waiting
+	// to be decoded and the pacer's queue (flushListen).
+	flush chan struct{}
+	once  sync.Once
 }
 
 // vocBackoff is the failure state of one vocoder client.
@@ -500,7 +503,45 @@ func (m *hatMeter) backoffFor(key string) *vocBackoff {
 func newHatMeter(e *Engine) *hatMeter {
 	return &hatMeter{e: e, pace: newListenPacer(&e.listen, e.log), jobs: make(chan rf.TapEvent, hatListenQueue), calls: map[int]*hatCall{},
 		netJobs: make(chan rf.NetTapEvent, hatListenQueue), netCalls: map[int]*hatCall{}, mem: newHatMemory(HatMemoryMax),
-		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1)}
+		fol: map[int]*hatFollow{}, par: DefaultLevelParams(), probe: make(chan struct{}, 1), flush: make(chan struct{}, 1)}
+}
+
+// flushListen asks the worker to drop what the listeners would still hear
+// of the calls before a mode or target change: the network frames queued
+// for the vocoder (a slow decoder can be seconds behind) and the pacer's
+// backlog. It never blocks; requests made before the worker gets to it
+// merge into one. The radio's own frames (jobs) are kept: the level check
+// measures them and Listen never plays them.
+func (m *hatMeter) flushListen() {
+	select {
+	case m.flush <- struct{}{}:
+	default:
+	}
+}
+
+// flushNet is flushListen in the worker: queued call ends are still handled
+// (they close the calls and settle the pacer), every queued frame is
+// dropped undecoded, then the pacer is emptied.
+func (m *hatMeter) flushNet(ctx context.Context) {
+	dropped := 0
+	for {
+		select {
+		case ev := <-m.netJobs:
+			if ev.End {
+				m.handleNet(ctx, ev, m.e.now())
+				continue
+			}
+			dropped++
+			m.pace.dropFrame(m.listenTag(ev.Slot))
+			continue
+		default:
+		}
+		break
+	}
+	m.pace.flush()
+	if dropped > 0 {
+		m.e.log.Debug("listen: flushed after a switch", "dropped", dropped)
+	}
 }
 
 // netTap is the RF endpoint's hook for network calls (rf.Endpoint.SetNetTap).
@@ -562,6 +603,8 @@ func (m *hatMeter) run(ctx context.Context) {
 			m.handleNet(ctx, ev, m.e.now())
 		case <-m.probe:
 			m.probeVocoder(ctx, m.e.now())
+		case <-m.flush:
+			m.flushNet(ctx)
 		case <-tick.C:
 			now := m.e.now()
 			if m.vocMissing.Load() && now.Sub(m.probeAt) >= hatProbeEvery {
@@ -1358,6 +1401,15 @@ func (e *Engine) initHatMeter() {
 // and the leveler read: DMR, YSF or NXDN (all AMBE+2). P25 is IMBE.
 func (e *Engine) leveledHat() bool {
 	return e.dmrHat() || e.o.ModemConfig.HatMode == HatYSF || e.o.ModemConfig.HatMode == HatNXDN
+}
+
+// flushListen drops the hat's decoding backlog and Listen queue after a mode
+// or target change (hatMeter.flushListen); nothing without a hat level
+// check. Never blocks.
+func (e *Engine) flushListen() {
+	if e.hatLvl != nil {
+		e.hatLvl.flushListen()
+	}
 }
 
 // startHatMeter starts the decoding goroutine. Called from Start.

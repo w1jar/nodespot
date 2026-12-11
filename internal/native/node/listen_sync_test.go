@@ -379,3 +379,60 @@ func TestHatListenCountsEveryDiscard(t *testing.T) {
 		t.Fatalf("forgot %d, want 7", st.forgot)
 	}
 }
+
+// A switch flushes the pacer: queued frames go, and the decisions still to
+// come for the undecided ones are skipped, so they never release a frame of
+// the next call.
+func TestListenPacerFlushSkipsUndecided(t *testing.T) {
+	var h ListenHub
+	l, _ := h.Add()
+	defer l.Close()
+	p := newListenPacer(&h, nil)
+	for i := 0; i < 5; i++ {
+		f := audio.Frame{1}
+		p.push(0, 1, &f, true, time.Now())
+	}
+	p.decide(0, 1, true, 2) // two are cleared, three wait
+	p.flush()
+	q := p.q[0]
+	if len(q.f) != 0 || q.ready != 0 || q.skip != 3 || q.st.discarded != 5 {
+		t.Fatalf("frames %d ready %d skip %d discarded %d", len(q.f), q.ready, q.skip, q.st.discarded)
+	}
+	f := audio.Frame{7}
+	p.push(0, 2, &f, true, time.Now())
+	p.decide(0, 1, true, 3) // the old call's words are used up by the skip
+	if q.ready != 0 {
+		t.Fatalf("ready %d after the old words, want 0", q.ready)
+	}
+	p.decide(0, 2, true, 1)
+	p.tick(time.Now())
+	if got := <-l.C; got.PCM[0] != 7 {
+		t.Fatalf("frame %d, want 7", got.PCM[0])
+	}
+}
+
+// A frame thrown away before it decoded uses up a decision already waiting
+// for it, or skips the one still to come.
+func TestListenPacerDropFrame(t *testing.T) {
+	var h ListenHub
+	l, _ := h.Add()
+	defer l.Close()
+	p := newListenPacer(&h, nil)
+	f := audio.Frame{1}
+	p.push(0, 1, &f, true, time.Now())
+	p.flush()
+	p.q[0].skip = 0
+	p.decide(0, 1, true, 2) // words ahead of their frames
+	if q := p.q[0]; q.owed != 2 {
+		t.Fatalf("owed %d, want 2", q.owed)
+	}
+	p.dropFrame(0)
+	if q := p.q[0]; q.owed != 1 || len(q.dec) != 1 || q.dec[0].n != 1 {
+		t.Fatalf("owed %d dec %v", q.owed, q.dec)
+	}
+	p.dropFrame(0)
+	p.dropFrame(0)
+	if q := p.q[0]; q.owed != 0 || len(q.dec) != 0 || q.skip != 1 {
+		t.Fatalf("owed %d dec %d skip %d", q.owed, len(q.dec), q.skip)
+	}
+}

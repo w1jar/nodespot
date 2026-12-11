@@ -263,6 +263,49 @@ func (p *listenPacer) end(tag int, call uint64) {
 	q.skip = 0
 }
 
+// flush discards every queued frame, as when the last listener leaves, but
+// keeps the decisions in step: a frame that was still waiting for the
+// endpoint's word gets it later (its call goes on, on a timeslot the switch
+// did not touch) or never (its call ended, and end clears skip), so each one
+// becomes a skip. Called when the mode or the target changes, so the old
+// call's backlog never plays after the switch.
+func (p *listenPacer) flush() {
+	p.hub.ResetEmphasis(-1)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, q := range p.q {
+		q.st.discarded += len(q.f)
+		if q.synced {
+			q.skip += len(q.f) - q.ready
+		}
+		q.f, q.ready, q.playing = q.f[:0], 0, false
+	}
+}
+
+// dropFrame accounts for a tapped frame of tag that is thrown away before it
+// was decoded (hatMeter.flushListen): a decision already waiting for it is
+// used up, else the decision still to come is skipped.
+func (p *listenPacer) dropFrame(tag int) {
+	if !p.hub.Active() {
+		return // no decision is kept while nobody listens (decide)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	q := p.queue(tag)
+	if !q.synced {
+		return
+	}
+	if len(q.dec) > 0 {
+		d := &q.dec[0]
+		if d.n--; d.n == 0 {
+			q.dec = q.dec[1:]
+		}
+		q.owed--
+		return
+	}
+	q.skip++
+}
+
 // tick gives each tag its next frame. A synced tag releases the next frame
 // cleared for it. A tag on the clock starts once it has listenPacePre
 // frames, or when its first has waited that long (a short tail), and stops

@@ -152,3 +152,11 @@ export function heardKey(models: Pick<Model, 'slot' | 'mode' | 'cur' | 'head'>[]
   const m = models.find((x) => x.slot === slot);
   return m ? `${m.mode}|${m.cur ?? ''}|${m.head ?? ''}` : null;
 }
+
+/** The tile Auto Listen binds: the `bound` slot while that tile is still listenable (it stays, whatever else is live); else the only listenable tile, else the first listenable tile with a call in progress; -1 when none. */
+export function autoPick(models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses' | 'live'>[], bound: number): number {
+  const ok = models.filter(listenable);
+  if (bound >= 0 && ok.some((m) => m.slot === bound)) return bound;
+  if (ok.length === 1) return ok[0].slot;
+  return ok.find((m) => m.live)?.slot ?? -1;
+}

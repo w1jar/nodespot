@@ -3,7 +3,7 @@
 // blur, a hidden page and a closed socket; no TX frame goes out when unkeyed; the mic is released when the page is hidden.
 import { api } from './api';
 import { decay } from './listen';
-import { hooks, listen, sendBinary } from './listen.svelte';
+import { auto, hooks, listen, pttArmed, sendBinary } from './listen.svelte';
 import { applyMicGain, checkBlocked, CHECK_SECONDS, clampGain, clipped, loadMicPrefs, saveMicPrefs, speechLevel, type Speech, type Verdict } from './micCheck';
 import { availability, Downsampler, forTile, Framer, keyMsg, micLevel, parseState, unkeyMsg, WHY_TEXT, type PttMsg } from './ptt';
 import type { HttpsStatus } from './svcweb';
@@ -229,7 +229,7 @@ function stopFrames(): void {
 
 /** Starts the key on a tile. Call it from a user gesture (pointerdown, keydown, tap). */
 export function pttDown(slot: number): void {
-  if (ptt.slot >= 0 || listen.slot !== slot) return;
+  if (ptt.slot >= 0 || !pttArmed(slot)) return;
   stopMicCheck(false); // the key rides on the Listen socket: Listen must be on for the tile
   const my = ++gen;
   ptt.slot = slot;
@@ -326,5 +326,5 @@ function mockServer(slot: number): void {
 /** The pttDown for a keyboard/touch caller decides the busy rule itself (availability()); this is the node-side view for a tile. */
 export function stateFor(slot: number, busy: string | null, enabled: boolean) {
   const mine = ptt.slot === slot;
-  return availability({ enabled, secure: secureNow(), hasMedia: hasMedia(), listening: listen.slot === slot, micDenied: ptt.micDenied, busy: mine ? null : busy, server: mine ? ptt.server : null, keyed: mine && ptt.keyed });
+  return availability({ enabled, secure: secureNow(), hasMedia: hasMedia(), listening: listen.slot === slot, armed: !auto.on || auto.ptt, micDenied: ptt.micDenied, busy: mine ? null : busy, server: mine ? ptt.server : null, keyed: mine && ptt.keyed });
 }
