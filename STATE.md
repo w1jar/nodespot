@@ -13,13 +13,12 @@ Updated 2026-12-11.
 
 ## In progress
 
-- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#56 (f8c20d5), own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated.
-- `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. CI green; PR w1jar/nodespot#55 open (owner: not releasing off it until later).
+- Merged to main for 1.5.1 (not tagged): PR w1jar/nodespot#55 (58f4b20, ModePanel dead card view removed, no CHANGELOG entry) and PR w1jar/nodespot#56 (f8c20d5), own transmissions blue + your callsign on the tile (browser PTT and radio keyup); MANUAL, ptt-tx/ptt-phone screenshots, PDF updated.
 
 ## Parked / on hold
 
 
-- Stale README line "An optional scan shows which favorites are active" (the favstats scan is unused): asked the owner whether to remove it, no answer yet.
+- Stale README line "An optional scan shows which favorites are active": owner says remove (2026-12-11).
 
 ## On hold: K4H818 (Kits4Hams' SA818 replacement board)
 
