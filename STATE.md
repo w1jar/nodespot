@@ -17,7 +17,6 @@ Updated 2026-12-11.
 
 ## Parked / on hold
 
-- BM Parrot (2026-12-11): 1.5.0 sends 9990 as a correct private call over Homebrew (tcpdump decoded: DMRD flags private + TS2, voice LC header and terminator FLCO 3, dst 9990), from the radio and from browser PTT. BrandMeister sent no reply at all (no inbound DMRD), so the missing Parrot playback is BrandMeister's side. If it recurs, idea: log silent RX drops in homebrew/rxtx.go (traceDropLocked is Beacon-only) and dv.go busy/one-slot drops.
 
 - Stale README line "An optional scan shows which favorites are active" (the favstats scan is unused): asked the owner whether to remove it, no answer yet.
 - Flaky test: TestAuditEndpoint once timed out (10 s waiting for the fake node) in a local `go test -race ./internal/api/` run under load; not seen in CI; not fixed.
