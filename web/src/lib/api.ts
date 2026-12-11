@@ -1,6 +1,6 @@
 import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
-  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
+  AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
   UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
@@ -183,6 +183,8 @@ export const api = {
   /** The guided test of the hat's outgoing level: its state, Start (the node switches to the Parrot), Apply (saves the level) and End (Cancel or Done: the previous mode comes back). */
   radioInfo: () => req<RadioInfo>('GET', '/radio/info'),
   radioProgram: () => req<NodeJSON>('POST', '/radio/program'),
+  k4h818: () => req<K4H818Info>('GET', '/radio/k4h818'),
+  k4h818Read: () => req<K4H818Result>('POST', '/radio/k4h818/read'),
   /** The MMDVM modem (mmdvm preset); reset closes its serial port and opens it again. Admin. */
   modem: () => req<ModemInfo>('GET', '/radio/modem'),
   modemReset: () => req<ModemInfo>('POST', '/radio/modem/reset'),

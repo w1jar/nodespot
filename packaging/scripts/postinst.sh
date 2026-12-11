@@ -70,6 +70,11 @@ configure_node_user() {
 	if getent group dialout >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx dialout; then
 		adduser nodespot-node dialout >/dev/null
 	fi
+	# The Pi's GPIO chips (group gpio on Raspberry Pi OS): GPIO 19 resets a
+	# K4H818 module on the SHARI RevK PiHat. Other systems have no such group.
+	if getent group gpio >/dev/null 2>&1 && ! id -nG nodespot-node | tr ' ' '\n' | grep -qx gpio; then
+		adduser nodespot-node gpio >/dev/null
+	fi
 	if ! id -nG nodespot | tr ' ' '\n' | grep -qx nodespot-node; then
 		adduser nodespot nodespot-node >/dev/null
 	fi

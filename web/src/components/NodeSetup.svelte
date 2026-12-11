@@ -17,7 +17,7 @@
   // The channel fields show only when the chosen interface programs an SA818; an old node without info keeps the old rule.
   const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   const radio = $derived(info ? hasSA818(iface) : (app.node?.radio.present ?? true));
-  // The board the node recognized (what Automatic picks), e.g. "SHARI PiHat / Pi Zero"; '' when none.
+  // The board the node recognized (what Automatic picks), e.g. "SHARI PiHat"; '' when none.
   const board = $derived(info?.guess && info.guess !== 'none' ? (findPreset(info.presets, info.guess)?.title ?? '') : '');
 
   async function load() {

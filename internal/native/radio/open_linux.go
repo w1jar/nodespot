@@ -6,6 +6,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/radio/alsa"
 	"github.com/w1jar/nodespot/internal/native/radio/cm108"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/native/radio/sa818"
 )
 
@@ -79,6 +80,13 @@ func Open(cfg Config) (Radio, Info, error) {
 			info.SA818DeviceError = err.Error()
 		} else {
 			info.SA818Device = res.Path
+		}
+	}
+	if iface.K4H818 {
+		if res, err := SA818Port(cfg, iface.K4H818Port); err != nil {
+			info.K4H818DeviceError = err.Error()
+		} else {
+			info.K4H818Device = res.Path
 		}
 	}
 	if !iface.Audio {
@@ -164,4 +172,47 @@ func ProgramSA818(cfg Config, s sa818.Settings) error {
 // SavedSA818 returns the settings last programmed, from the state file.
 func SavedSA818(cfg Config) (sa818.State, error) {
 	return sa818.LoadState(cfg.statePath())
+}
+
+// RunK4H818 runs one K4H818 session (untested on hardware): it finds the
+// serial port (cfg.K4H818Port, resolved like the SA818's, so a UART with a
+// login console is refused), opens it, resets the module by cfg.K4H818Reset
+// (see k4h818.ResolveReset), reads the configuration and firmware, programs
+// s when s is not nil, reads back, and resets the module back into service.
+// The result is recorded in cfg.K4H818StatePath. It opens and closes the
+// port itself; the caller keeps PTT off for the whole call.
+func RunK4H818(cfg Config, s *k4h818.Settings) (k4h818.Result, error) {
+	res, err := SA818Port(cfg, cfg.K4H818Port)
+	if err != nil {
+		return k4h818.Result{}, fmt.Errorf("K4H818 serial port: %w", err)
+	}
+	method := k4h818.ResolveReset(cfg.K4H818Reset, res.Path)
+	if err := k4h818.CheckResetForPort(method, res.Path); err != nil {
+		return k4h818.Result{}, fmt.Errorf("K4H818 reset: %w", err)
+	}
+	var reset k4h818.Resetter
+	if method == k4h818.ResetGPIO19 {
+		chip, err := k4h818.FindGPIOChip(cfg.DevRoot)
+		if err != nil {
+			return k4h818.Result{}, fmt.Errorf("K4H818 reset: %w", err)
+		}
+		reset = k4h818.GPIOReset(chip, k4h818.ResetGPIO, nil)
+	}
+	port, err := k4h818.OpenSerial(res.Path)
+	if err != nil {
+		return k4h818.Result{}, fmt.Errorf("K4H818 serial port: %w", err)
+	}
+	defer port.Close()
+	kc := k4h818.Config{Port: port, Reset: reset}
+	if method == k4h818.ResetDTR {
+		// Opening the port raised DTR: that was the first reset (P L264-L266).
+		kc.Reset, kc.ResetOnOpen = port.DTRReset(nil), true
+	}
+	return k4h818.Apply(kc, s, cfg.k4h818StatePath(), nil)
+}
+
+// SavedK4H818 returns what the node last did with the K4H818, from the state
+// file. It sends nothing to the module.
+func SavedK4H818(cfg Config) (k4h818.State, error) {
+	return k4h818.LoadState(cfg.k4h818StatePath())
 }

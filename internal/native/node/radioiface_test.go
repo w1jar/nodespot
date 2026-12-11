@@ -149,7 +149,7 @@ func TestStatusAndRadioInfo(t *testing.T) {
 		t.Fatalf("status radio = %+v", st)
 	}
 	d := e.RadioInfo()
-	if d.Preset != "uri" || len(d.Presets) != 6 || d.Interface.PTTPin != 3 || !d.Interface.COSActiveLow || d.RestartRequired || d.Resolved == nil {
+	if d.Preset != "uri" || len(d.Presets) != 8 || d.Interface.PTTPin != 3 || !d.Interface.COSActiveLow || d.RestartRequired || d.Resolved == nil {
 		t.Fatalf("detail = %+v", d)
 	}
 	// Choosing another preset is a pending change.
@@ -221,7 +221,7 @@ func TestRadioInfoOp(t *testing.T) {
 	if err := json.Unmarshal(mustJSON(t, r.Data), &d); err != nil {
 		t.Fatal(err)
 	}
-	if len(d.Presets) != 6 || d.Interface.Preset != radio.PresetSHARI {
+	if len(d.Presets) != 8 || d.Interface.Preset != radio.PresetSHARI {
 		t.Fatalf("detail = %+v", d)
 	}
 }
@@ -241,7 +241,7 @@ func TestRadioInfoAudioUnsupportedOn32Bit(t *testing.T) {
 		t.Fatalf("32-bit: %+v", d)
 	}
 	// Not a hard block: the presets and the resolved interface are still reported.
-	if len(d.Presets) != 6 || d.Resolved == nil {
+	if len(d.Presets) != 8 || d.Resolved == nil {
 		t.Fatalf("detail = %+v", d)
 	}
 }

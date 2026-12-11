@@ -32,6 +32,7 @@ func (s *Server) systemRoutes() {
 	s.systemSvcRoutes()
 	s.systemNodeRoutes()
 	s.radioSA818Routes()
+	s.radioK4H818Routes()
 	s.vocoderRoutes()
 	s.systemWifiRoutes()
 	s.systemTerminalRoutes()

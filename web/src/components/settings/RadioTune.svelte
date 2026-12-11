@@ -6,11 +6,13 @@
   import { toast, toastError } from '../../lib/toast.svelte';
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
-  import { hasSA818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
+  import { k4h818Body, k4h818Error } from '../../lib/k4h818';
+  import { hasSA818, hasK4H818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
     import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
   import RadioPicker from '../RadioPicker.svelte';
+  import K4H818Card from './K4H818Card.svelte';
   import RadioTimers from './RadioTimers.svelte';
   import DisplayCard from './DisplayCard.svelte';
   import ModemCard from './ModemCard.svelte';
@@ -22,13 +24,16 @@
   const iface = $derived(st && info ? resolveInterface(st.radio, info.presets, autoPreset(info)) : undefined);
   // Without the info (an old node) the SA818 port decides, as before presets existed.
   const sa818 = $derived(info ? hasSA818(iface) : !!st?.radio.sa818Port);
+  // A K4H818 board (untested on hardware): its own card in place of the SA818 fields.
+  const k4h = $derived(hasK4H818(iface));
+  let k4Refresh = $state(0);
   // The MMDVM hat: its settings are edited in a form of their own (frequencies in MHz) and saved as radio.mmdvm.
   const mmdvm = $derived(isMMDVM(iface?.preset ?? st?.radio.preset));
   let mf = $state(mmdvmForm(undefined));
   // What the node says about the board (admin; an old node, a failure or no modem leaves it unknown).
   let modem = $state<ModemInfo | null>(null);
   async function load() {
-    try { const s = await api.station(); st = { ...s, fallbackId: s.fallbackId ?? 'station', radio: { ...s.radio }, id: { ...s.id } }; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
+    try { const s = await api.station(); st = { ...s, fallbackId: s.fallbackId ?? 'station', radio: { ...s.radio, k4h818: { ...s.radio.k4h818 } }, id: { ...s.id } }; try { modem = await api.modem(); } catch { modem = null; } mf = mmdvmForm(s.radio.mmdvm, modem); } catch (e) { toastError(e); }
     try { info = await api.radioInfo(); } catch { /* an old node has no info */ }
   }
   $effect(() => { load(); });
@@ -36,7 +41,7 @@
   async function save(ev: Event) {
     ev.preventDefault();
     if (!st) return;
-    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '');
+    err = validateStation(st, sa818) || (sa818 ? sa818VolumeError(st.radio.sa818Volume) : '') || (info ? pinError(iface) : '') || (mmdvm ? mmdvmError(mf) : '') || (k4h ? k4h818Error(st.radio.k4h818) : '');
     if (err) return;
     // Switching Duplex and Split disconnects every mode: ask first.
     if (mmdvm && timeslotsChanged(mf, st.radio.mmdvm)) { askSplit = true; return; }
@@ -48,9 +53,10 @@
     busy = true;
     try { const body = stationBody(st, sa818);
       if (sa818) body.radio = sa818Body(body.radio);
+      { const k = k4h818Body(body.radio.k4h818); if (k) body.radio.k4h818 = k; else delete body.radio.k4h818; }
       if (info) body.radio = radioBody(body.radio, info.presets, autoPreset(info));
       if (mmdvm) { const k = st.radio.mmdvm; body.radio.mmdvm = { ...mmdvmConfig(mf), ...(k?.txInvert !== undefined && { txInvert: k.txInvert }), ...(k?.rxLevel !== undefined && { rxLevel: k.rxLevel }), ...(k?.txLevel !== undefined && { txLevel: k.txLevel }) }; }
-      await api.saveStation(body); await refreshNode(); await load(); toast('Radio settings saved'); } catch (e) { toastError(e); } finally { busy = false; }
+      await api.saveStation(body); await refreshNode(); await load(); k4Refresh++; toast('Radio settings saved'); } catch (e) { toastError(e); } finally { busy = false; }
   }
   // The frequency rules as a live message (the node checks the same rules); nothing else changes while it shows.
   const mmFreqMsg = $derived.by(() => { const hz = mmdvm ? mmdvmModemFreq(mf) : null; return hz ? mmdvmFreqError(hz.rx, hz.tx, mf.duplex) : ''; });
@@ -60,7 +66,7 @@
   function setFilter(k: (typeof SA818_FILTER_KEYS)[number], on: boolean) { if (st) st.radio.sa818Filter = { ...st.radio.sa818Filter, [k]: on }; }
   async function program() {
     prog = true;
-    try { await api.radioProgram(); toast('Radio programmed'); try { info = await api.radioInfo(); } catch { /* keep the old info */ } } catch (e) { toastError(e); } finally { prog = false; }
+    try { await api.radioProgram(); toast('Radio programmed'); try { info = await api.radioInfo(); } catch { /* keep the old info */ } } catch (e) { toastError(e); } finally { prog = false; k4Refresh++; }
   }
 </script>
 
@@ -223,6 +229,8 @@
           </div>
         </fieldset>
         <p class="text-xs text-muted" data-testid="sa818-programmed">{programmedText(info ?? undefined)}</p>
+      {:else if k4h}
+        <K4H818Card bind:st refresh={k4Refresh} />
       {:else if mmdvm}
         {@render modemFields()}
       {:else}
@@ -232,8 +240,10 @@
       <div class="flex flex-wrap gap-2">
         <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
         {#if sa818}<button class="btn" type="button" onclick={program} disabled={prog}>{prog ? 'Programming…' : 'Program the SA818'}</button>{/if}
+        {#if k4h}<button class="btn" type="button" onclick={program} disabled={prog} data-testid="k4h818-program">{prog ? 'Programming…' : 'Program the K4H818'}</button>{/if}
       </div>
       <p class="text-xs text-muted">Saves this card and the Interface card together.</p>
+      {#if k4h}<p class="text-xs text-muted">Saving programs the module when a value changed. The node also programs it at start when the saved values differ from what it last wrote.</p>{/if}
       {#if sa818}<p class="text-xs text-muted">{#if info?.sa818Device}SA818 serial port in use: <span data-testid="sa818-device">{portName(info.sa818Device)}</span>{iface?.sa818Port && !iface.sa818Port.startsWith('/dev/') ? ` (${portLabel(iface.sa818Port)})` : ''}.{:else if info?.sa818DeviceError}<span class="text-warn">SA818 serial port: {info.sa818DeviceError}.</span>{:else if st.radio.sa818Port}SA818 on <span class="font-mono">{portLabel(st.radio.sa818Port)}</span>.{:else}The node finds the SA818's serial port itself.{/if} Saving programs the radio when a module value changed.</p>{/if}
     </form>
   </section>

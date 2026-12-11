@@ -554,6 +554,11 @@ func (e *Engine) SaveStation(st Station) error {
 				errs = append(errs, err)
 			}
 		}
+		if k4h818Changed(old.Radio, c.Station.Radio) && c.Station.Radio.K4H818.Configured() && e.hasK4H818() {
+			if err := e.programK4H818(c.Station.Radio); err != nil {
+				errs = append(errs, err)
+			}
+		}
 	}
 	return errors.Join(errs...)
 }
@@ -898,12 +903,15 @@ func (e *Engine) ProgramRadio() error {
 	if e.o.RadioAbsent {
 		return errors.New("no radio is connected")
 	}
-	if !e.info.Interface.SA818 {
-		return errors.New("this radio interface has no SA818 to program: set the frequency and tone on the radio")
-	}
 	e.mu.Lock()
 	r := e.cfg.Station.Radio
 	e.mu.Unlock()
+	if e.info.Interface.K4H818 {
+		return e.programK4H818(r)
+	}
+	if !e.info.Interface.SA818 {
+		return errors.New("this radio interface has no SA818 to program: set the frequency and tone on the radio")
+	}
 	return e.program(r)
 }
 
@@ -914,6 +922,21 @@ func (e *Engine) ProgramIfChanged() error {
 	e.mu.Lock()
 	r := e.cfg.Station.Radio
 	e.mu.Unlock()
+	if e.hasK4H818() {
+		// Programming at start only when the settings changed keeps the
+		// module's EEPROM writes down (docs/K4H818.md, questions).
+		if !r.K4H818.Configured() {
+			return nil
+		}
+		want, err := r.K4H818.Settings()
+		if err != nil {
+			return fmt.Errorf("K4H818: %w", err)
+		}
+		if e.k4h818UpToDate(want) {
+			return nil
+		}
+		return e.programK4H818(r)
+	}
 	if !e.hasSA818() || r.FrequencyMHz == 0 {
 		return nil
 	}
@@ -1003,6 +1026,8 @@ type RadioDetail struct {
 	// SA818Programmed is everything the channel and module values were last
 	// programmed to, from the same state file. Absent when unknown.
 	SA818Programmed *ProgrammedSA818 `json:"sa818Programmed,omitempty"`
+	// K4H818 is the saved K4H818 state, when the interface has one.
+	K4H818 *K4H818Detail `json:"k4h818,omitempty"`
 	// AudioUnsupported is true on a 32-bit board (armhf, such as the Raspberry
 	// Pi Zero W), where analog radio interfaces are not supported: a preset with
 	// audio is not blocked, but the pages warn. AudioUnsupportedReason is the
@@ -1055,6 +1080,10 @@ func (e *Engine) RadioInfo() RadioDetail {
 	}
 	if iface, err := r.InterfaceFor(e.info.AutoPreset()); err == nil {
 		d.Resolved = &iface
+	}
+	if e.hasK4H818() {
+		k := e.K4H818Detail()
+		d.K4H818 = &k
 	}
 	if e.hasSA818() {
 		// Read only: showing the saved state sends nothing to the module.

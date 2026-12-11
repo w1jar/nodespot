@@ -156,7 +156,7 @@ type Selection struct {
 // RadioConfig is the radio: which USB interface preset it is, the pins of
 // the sound chip and, when the interface has an SA818 module, its channel.
 type RadioConfig struct {
-	// Preset is "shari-usb", "shari-pihat", "sa818", "uri", "mmdvm" or "none"; the
+	// Preset is "shari-usb", "shari-pihat", "sa818", "k4h818-usb", "k4h818-pihat", "uri", "mmdvm" or "none"; the
 	// old "shari" is read as "shari-usb". Missing means the SA818 radio
 	// board detection guesses, otherwise none (the behavior before presets
 	// existed).
@@ -210,6 +210,9 @@ type RadioConfig struct {
 	SA818Tail *bool `json:"sa818Tail,omitempty"`
 	// MMDVM is the MMDVM modem, used with the mmdvm preset.
 	MMDVM *MMDVMConfig `json:"mmdvm,omitempty"`
+	// K4H818 is the K4H818 module of the K4H818 radio board presets
+	// (untested on hardware).
+	K4H818 *K4H818Config `json:"k4h818,omitempty"`
 }
 
 // SA818Filter is the SA818's three audio filters (AT+SETFILTER=emphasis,
@@ -239,13 +242,15 @@ func (r RadioConfig) Overrides() radio.Overrides {
 		COS: radio.Source(r.COSSource), COSActiveLow: r.COSActiveLow,
 		CTCSS: radio.Source(r.CTCSSSource), CTCSSActiveLow: r.CTCSSActiveLow,
 		SA818: r.SA818Enabled, SA818Port: r.SA818Port,
+		K4H818Port: r.K4H818.port(), K4H818Reset: r.K4H818.reset(),
 	}
 }
 
 // Wiring is how the radio is opened: the parts of r that take effect only
 // when the radio is opened again.
 func (r RadioConfig) Wiring() radio.Config {
-	return radio.Config{Preset: radio.Preset(r.Preset), Overrides: r.Overrides(), SA818Port: r.SA818Port}
+	return radio.Config{Preset: radio.Preset(r.Preset), Overrides: r.Overrides(), SA818Port: r.SA818Port,
+		K4H818Port: r.K4H818.port(), K4H818Reset: r.K4H818.reset()}
 }
 
 // Interface resolves the preset and overrides. shari says whether a SHARI is
@@ -682,6 +687,7 @@ func (c *Config) Validate() error {
 		}
 	}
 	errs = append(errs, r.MMDVM.validate()...)
+	errs = append(errs, r.K4H818.validate()...)
 	errs = append(errs, st.Display.validate(&st.Radio)...)
 	if r.PTTGPIO < 0 || r.PTTGPIO > 4 {
 		errs = append(errs, errors.New("radio: PTT GPIO must be 1 to 4"))

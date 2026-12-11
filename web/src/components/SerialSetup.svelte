@@ -8,7 +8,7 @@
   import { pihatSteps, type StepState } from '../lib/radio';
   import Confirm from './Confirm.svelte';
   import Check from '@lucide/svelte/icons/check';
-  let { pihat, programmed = false, onprogram, programming = false, note32 = '' }: {
+  let { pihat, programmed = false, onprogram, programming = false, note32 = '', probe = true }: {
     /** The SHARI PiHat preset (else another board with the SA818 on the Pi's serial port). */
     pihat: boolean;
     /** The radio was programmed before. */
@@ -18,6 +18,8 @@
     programming?: boolean;
     /** The note for a 32-bit board (the radio can be programmed, but there is no radio audio); empty on a 64-bit board. */
     note32?: string;
+    /** Check again also sends the SA818 one AT+DMOCONNECT; false for a K4H818, which is never sent SA818 commands. */
+    probe?: boolean;
   } = $props();
 
   let serial = $state<Sa818SerialCheck | null>(null), prep = $state<Sa818SerialPrepare | null>(null);
@@ -122,7 +124,7 @@
         <ul class="mt-3 list-disc pl-5 text-warn" role="status">{#each serial.problems as p (p)}<li>{p}</li>{/each}</ul>
       {/if}
       {#if serial.ready}
-        <button class="btn btn-sm mt-3" type="button" onclick={() => check(true)} disabled={checking}>{checking ? 'Checking…' : 'Check again'}</button>
+        <button class="btn btn-sm mt-3" type="button" onclick={() => check(probe)} disabled={checking}>{checking ? 'Checking…' : 'Check again'}</button>
       {/if}
       {@render details()}
     {/if}

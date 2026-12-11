@@ -33,6 +33,8 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/modetest"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/native/node/nodetest"
+	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/k4h818"
 	"github.com/w1jar/nodespot/internal/nodelist"
 	"github.com/w1jar/nodespot/internal/nowcalling"
 	"github.com/w1jar/nodespot/internal/radioid"
@@ -71,6 +73,10 @@ type env struct {
 	bm *bmapi.Client
 	// tgif is the node's TGIF API client (nil: a closed port).
 	tgif *tgifapi.Client
+	// radioInfo is the radio hardware the node reports; k4h818 stands in for
+	// its K4H818 sessions.
+	radioInfo *radio.Info
+	k4h818    func(radio.Config, *k4h818.Settings) (k4h818.Result, error)
 }
 
 type fakeClock struct {
@@ -122,6 +128,10 @@ type opts struct {
 	bm *bmapi.Client
 	// tgif is the node's TGIF API client (nil: a closed port).
 	tgif *tgifapi.Client
+	// radioInfo is the radio hardware the node reports; k4h818 stands in for
+	// its K4H818 sessions.
+	radioInfo *radio.Info
+	k4h818    func(radio.Config, *k4h818.Settings) (k4h818.Result, error)
 }
 
 // testNodeConfig is a station with AllStar and BrandMeister set up, the ID
@@ -148,7 +158,8 @@ func (e *env) startNode(cfg *node.Config) {
 	if cfg == nil {
 		cfg = testNodeConfig()
 	}
-	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif, StepWeb: true})
+	rig, err := nodetest.Start(cfg, nodetest.Options{Dir: e.dir, Modem: e.modem, RF: e.rf, AMBE: e.ambe, StateDir: e.state, Display: e.display, BMAPI: e.bm, TGIFAPI: e.tgif, StepWeb: true,
+		RadioInfo: e.radioInfo, K4H818: e.k4h818, RadioConfig: radio.Config{K4H818StatePath: filepath.Join(e.dir, "k4h818.json")}})
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -223,7 +234,7 @@ func newEnv(t *testing.T, o opts) *env {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(dir) })
-	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm, tgif: o.tgif}
+	e := &env{t: t, dir: dir, st: st, as: as, ck: map[string]string{}, modem: o.modem, rf: o.rf, ambe: o.ambe, state: o.state, display: o.display, bm: o.bm, tgif: o.tgif, radioInfo: o.radioInfo, k4h818: o.k4h818}
 	if !o.noNode {
 		e.startNode(o.nodeCfg)
 		t.Cleanup(e.stopNode)
@@ -885,7 +896,7 @@ func TestRadioInfoAndPreset(t *testing.T) {
 	if c := e.do("admin", "GET", "/api/radio/info", nil, &d); c != 200 {
 		t.Fatal(c)
 	}
-	if len(d.Presets) != 6 || d.Presets[0].Name != "shari-usb" || d.Interface.Preset == "" {
+	if len(d.Presets) != 8 || d.Presets[0].Name != "shari-usb" || d.Interface.Preset == "" {
 		t.Fatalf("%+v", d)
 	}
 	// A bad preset is refused with the node's words; a good one is saved.

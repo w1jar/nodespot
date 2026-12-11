@@ -4,7 +4,7 @@
   import SerialSetup from './SerialSetup.svelte';
   import {
     CARRIER_FROM, COS_SOURCES, audioWarning, CTCSS_SOURCES, PTT_PINS, SA818_PORTS, autoPreset, canonicalPreset, carrierFrom, cosActiveLowFrom,
-    detectedLabel, findPreset, groupPresets, pickPreset, pinError, presetName, resolveInterface, usesUART,
+    detectedLabel, findPreset, groupPresets, pickPreset, pinError, presetName, resolveInterface, usesUART, K4H818_RESETS, hasK4H818,
   } from '../lib/radio';
   let { st = $bindable(), info, idPrefix = 'rp', onprogram, programming = false }: {
     st: Station; info: RadioInfo; idPrefix?: string;
@@ -31,6 +31,12 @@
   const portChoice = $derived(iface?.sa818Port || 'auto');
   const customPort = $derived(SA818_PORTS.some((p) => p.value === portChoice) ? '' : portChoice);
   const onUART = $derived(!!iface?.audio && iface.sa818 && (name === 'shari-pihat' || (usesUART(portChoice) && !(portChoice === 'auto' && info.serialBridge))));
+  // The K4H818 boards: the module's serial port and how it is reset into setup mode (untested on hardware).
+  const k4h = $derived(hasK4H818(iface));
+  const k4Port = $derived(iface?.k4h818Port || 'auto');
+  const k4Custom = $derived(SA818_PORTS.some((p) => p.value === k4Port) ? '' : k4Port);
+  const k4UART = $derived(k4h && (name === 'k4h818-pihat' || (usesUART(k4Port) && !(k4Port === 'auto' && info.serialBridge))));
+  function setK4(key: 'port' | 'reset', v: string) { st.radio.k4h818 = { ...st.radio.k4h818, [key]: v }; }
 </script>
 
 <div class="space-y-3">
@@ -68,6 +74,25 @@
       </div>
     </div>
   {/if}
+  {#if k4h}
+    <div class="grid max-w-2xl gap-3 sm:grid-cols-2" data-testid="k4h818-wiring">
+      <div>
+        <label class="label" for={id('k4port')}>K4H818 serial port</label>
+        <select id={id('k4port')} class="input" value={k4Port} onchange={(e) => setK4('port', e.currentTarget.value)}>
+          {#each SA818_PORTS as p (p.value)}<option value={p.value}>{p.label}</option>{/each}
+          {#if k4Custom}<option value={k4Custom}>{k4Custom}</option>{/if}
+        </select>
+      </div>
+      <div>
+        <label class="label" for={id('k4reset')}>K4H818 reset</label>
+        <select id={id('k4reset')} class="input" value={iface?.k4h818Reset || 'auto'} onchange={(e) => setK4('reset', e.currentTarget.value)}>
+          {#each K4H818_RESETS as r (r.value)}<option value={r.value}>{r.label}</option>{/each}
+        </select>
+        <p class="mt-1 text-xs text-muted">The module takes settings only for a moment after a reset. The node resets it, programs it and resets it again.</p>
+      </div>
+    </div>
+  {/if}
+  {#if k4UART}<SerialSetup pihat={name === 'k4h818-pihat'} note32={warn32} probe={false} programmed={false} {onprogram} {programming} />{/if}
   {#if onUART}<SerialSetup pihat={name === 'shari-pihat'} note32={warn32} programmed={!!info.sa818Programmed} {onprogram} {programming} />{/if}
   {#if iface?.audio}
     <details class="rounded-md border border-border p-3">
@@ -96,7 +121,7 @@
             <label class="mt-2 flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" class={chk} checked={iface.ctcssActiveLow} disabled={iface.ctcss === 'none'} onchange={(e) => (st.radio.ctcssActiveLow = e.currentTarget.checked)} />Invert CTCSS</label>
           </div>
         </div>
-        <label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class="mt-0.5 {chk}" checked={iface.sa818} onchange={(e) => (st.radio.sa818 = e.currentTarget.checked)} /><span>Program an SA818 radio module<span class="block text-xs text-muted">Off when the radio is set up by hand; the frequency and tone are then hidden.</span></span></label>
+        {#if !k4h}<label class="flex cursor-pointer items-start gap-2 text-sm"><input type="checkbox" class="mt-0.5 {chk}" checked={iface.sa818} onchange={(e) => (st.radio.sa818 = e.currentTarget.checked)} /><span>Program an SA818 radio module<span class="block text-xs text-muted">Off when the radio is set up by hand; the frequency and tone are then hidden.</span></span></label>{/if}
         {#if bad}<p class="text-sm text-danger" role="alert">{bad}</p>{/if}
         <p class="text-xs text-muted">Pin changes take effect after the node restarts, which it does by itself when you save.</p>
       </div>
