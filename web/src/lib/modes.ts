@@ -1,6 +1,6 @@
 // The modes of the node: names, order and small helpers for the UI. Pure functions, tested in modes.test.ts.
 import { isMMDVM } from './mmdvm.ts';
-import type { Favorite, Heard, Inbound, LinkStats, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, Refused, SlotStatus, Station, Target, Vocoder } from './types';
+import type { Favorite, Heard, ModeField, ModeInfo, NodeJSON, ModeStatus, NowCall, SlotStatus, Station, Target, Vocoder } from './types';
 
 /** The kinds of mode in the order the UI lists them. The DMR+ connections ("dmr", "dmr:k3x9a2", ...) all take the place of "dmr",
  * after TGIF, in the order the node lists them (see sortModes). */
@@ -47,14 +47,6 @@ export const targetLabel = (m: ModeInfo | undefined): string => m?.targetLabel |
 /** The short label in front of a linked target on the mode card: "TG" for a talkgroup, else the target label. */
 export const targetTag = (m: ModeInfo | undefined): string => (/^talkgroup$/i.test(targetLabel(m)) ? 'TG' : targetLabel(m));
 
-/** Visible text of a Reconnect button: "Reconnect TG 92" for a talkgroup, the reflector name for a reflector, else the ID. */
-export function reconnectLabel(info: ModeInfo | undefined, t: Pick<Target, 'id' | 'name'> | undefined): string {
-  if (!t?.id) return 'Reconnect';
-  if (targetTag(info) === 'TG') return `Reconnect TG ${t.id}`;
-  const short = /reflector/i.test(targetLabel(info)) && t.name ? t.name : t.id;
-  return `Reconnect ${short}`;
-}
-
 /** What a target looks like in a line: the name when known, else its ID. */
 export function targetText(t: Target | undefined): string {
   if (!t) return '';
@@ -91,23 +83,6 @@ export const slotFor = (m: Pick<ModeInfo, 'slots'> | undefined, slot: number | u
 /** A sound-chip (analog) radio: one is present and it is not an MMDVM hat. */
 export const isAnalogRadio = (r: { present?: boolean; kind?: string; preset?: string } | undefined | null): boolean => !!r && !!r.present && r.kind !== 'mmdvm' && !isMMDVM(r.preset);
 
-export interface TxLine { text: string; warn: boolean }
-
-/**
- * Where a key-up on an analog radio goes: the active mode's tuned target. Null when the line does not apply: an MMDVM hat or no radio,
- * a mode that is not the active one, the Parrot (it has no target), a mode that is not ready, an incoming link, or a mode that keeps a talkgroup per slot.
- * With nothing tuned the line is a warning: the radio's audio is not sent anywhere.
- */
-export function txLine(info: ModeInfo | undefined, st: Pick<ModeStatus, 'target' | 'slots'> | undefined, active: boolean, analog: boolean): TxLine | null {
-  if (!analog || !active || !info || !info.configured || !hasTarget(info) || perSlotActive(info, st)) return null;
-  const t = st?.target;
-  if (t?.incoming) return null;
-  if (!t?.id) return { text: 'Nothing tuned: your transmissions are not sent', warn: true };
-  const tag = targetTag(info);
-  const what = tag === 'TG' ? `TG ${t.id}` : `${tag.toLowerCase()} ${targetText(t)}`;
-  return { text: `Your transmissions go to ${what}`, warn: false };
-}
-
 /** A target as a line: its name or ID, and the slot when the mode runs on both. "91 World · TS1". */
 export function targetLine(t: Target | undefined, m?: Pick<ModeInfo, 'slots'>): string {
   const base = targetText(t);
@@ -143,21 +118,6 @@ export function slotViews(info: Pick<ModeInfo, 'last' | 'lastSlots'> | undefined
 /** A slot's talker came in over the radio (the hat): shown in the local station's color. */
 export const slotLocal = (s: Pick<SlotStatus, 'talker'>): boolean => s.talker?.via === 'rf';
 
-
-/** The status line of the incoming ASL link listener, or '' when incoming connections are off. */
-export function inboundText(i: Inbound | undefined): string {
-  if (!i) return '';
-  return i.listening ? `Accepting incoming connections on UDP ${i.port}` : `Not accepting: ${i.reason || 'not listening'}`;
-}
-
-/** The last refused incoming link: who, when (fmt formats the time) and the rule. */
-export function refusedText(r: Refused | undefined, fmt: (d: Date) => string = (d) => d.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })): string {
-  if (!r) return '';
-  const d = new Date(r.at);
-  const when = Number.isNaN(d.getTime()) ? r.at : fmt(d);
-  const who = r.app ? (r.callsign ? `app ${r.callsign}` : 'app') : `node ${r.node}${r.name ? ` (${r.name})` : ''}`;
-  return `${r.busy ? 'Last busy' : 'Last refused'}: ${who}, ${when}${r.reason ? ` (${r.reason})` : ''}`;
-}
 
 /** The body of POST /api/connect for a typed or picked target. */
 export function targetBody(id: string, extra: Partial<Target> = {}) {
@@ -220,26 +180,8 @@ export function visibleFields(fields: ModeField[], hat?: boolean): ModeField[] {
   return fields.filter((f) => !f.managed && (!f.hatOnly || hat));
 }
 
-/** The detail line under a DV mode's status: the connection and, for a dynamic talkgroup, the minutes left. Only the BrandMeister
- * and DMR modes carry one, and only while the mode is active and connected. */
-export function detailLine(name: string, st: ModeStatus | undefined, active: boolean): string {
-  if (!active || !st || st.state !== 'connected' || (name !== 'bm' && !isDMRPlus(name))) return '';
-  const d = st.detail ?? '';
-  return d === targetText(st.target) || d === `TG ${st.target?.id}` || d === `Room ${st.target?.id}` ? '' : d; // a plain "TG 91" repeats the linked target
-}
-
-/** The note under a mode's status (a call the mode did not pass on, and why), only while the mode is active. */
-export function noteLine(st: Pick<ModeStatus, 'note'> | undefined, active: boolean): string {
-  return active ? (st?.note ?? '') : '';
-}
-
 /** The text of a select option: its label when the field gives one, else the stored value. */
 export const optionText = (f: Pick<ModeField, 'optionLabels'>, o: string): string => f.optionLabels?.[o] ?? o;
-
-/** The line for a mode a DMR radio reaches other than as it is (repacked, via the vocoder, transcoded), or "". */
-export function radioLine(info: Pick<ModeInfo, 'radio'> | undefined): string {
-  return info?.radio ? `Radio: ${info.radio}` : '';
-}
 
 /** The quality warning of a mode a DMR radio reaches through two vocoders (P25, M17 on a DMR hat), or "". */
 export function radioWarning(info: Pick<ModeInfo, 'radioWarning'> | undefined): string {
@@ -384,36 +326,6 @@ export function rfNotPassedText(m: ModeInfo | undefined, preset?: string, hat?: 
 
 /** Whether to keep polling GET /api/vocoder: an install is running. */
 export const vocoderBusy = (v: Vocoder | null): boolean => v?.job === 'running';
-
-/**
- * One compact line of the link counters, or "" without them: AllStar "rx 120+3400 · tx 0 · VNAK 0/0 · retx 0 · gaps 0",
- * EchoLink "rx 310 pkts · tx 25 pkts · late 2 · bad 1".
- */
-export function linkStatsText(l: LinkStats | undefined, notPlayed = 0): string {
-  if (!l) return '';
-  if (l.proto === 'echolink') {
-    const el = [`rx ${l.rxVoiceFull} pkts`, `tx ${l.txVoice} pkts`];
-    if (l.late) el.push(`late ${l.late}`);
-    if (l.dropped) el.push(`dropped ${l.dropped}`);
-    if (l.parseErrors) el.push(`bad ${l.parseErrors}`);
-    if (l.txErrors) el.push(`send errors ${l.txErrors}`);
-    if (notPlayed) el.push(`not played ${notPlayed}`);
-    return el.join(' · ');
-  }
-  const parts = [`rx ${l.rxVoiceFull}+${l.rxVoiceMini}`, `tx ${l.txVoice}`, `VNAK ${l.vnakSent}/${l.vnakRecv}`, `retx ${l.retransmits}`];
-  if (l.gaps) parts.push(`gaps ${l.gaps}`);
-  if (l.dropped) parts.push(`dropped ${l.dropped}`);
-  if (l.parseErrors) parts.push(`bad ${l.parseErrors}`);
-  if (notPlayed) parts.push(`not played ${notPlayed}`);
-  return parts.join(' · ');
-}
-
-/** The title of the link counters line. */
-export function linkStatsTitle(l: LinkStats | undefined): string {
-  return l?.proto === 'echolink'
-    ? 'Link counters: audio packets received and sent; late or duplicate packets dropped, frames dropped because a receive queue was full, undecodable packets, send errors, and frames not played on the radio (a local station had the receiver, or the transmit timeout) when there are any'
-    : 'Link counters: voice full+mini frames received, voice frames sent, VNAKs sent/received, retransmits; frames not played on the radio (a local station had the receiver, or the transmit timeout) when there are any';
-}
 
 /** A short line for a mode's link state, for the mode cards. */
 export function stateText(state: string | undefined, detail?: string, err?: string): string {

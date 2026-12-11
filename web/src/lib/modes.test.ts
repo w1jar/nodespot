@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isAnalogRadio, txLine, reconnectLabel, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, linkStatsText, linkStatsTitle, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, inboundText, refusedText, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
+import { isAnalogRadio, targetTag, draftOf, savePayload, missingField, dirty, targetText, targetBody, favoritesOf, recentTargets, stateText, sortModes, modeTitle, isDMRPlus, baseMode, setModeTitles, needsVocoder, radioWarning, rfNotPassedText, mmdvmWouldNeedVocoder, mmdvmDirectModes, mmdvmVocoderModes, vocoderBusy, vocoderStep, vocoderLastLine, elapsedText, vocoderStartMs, stationValue, stationHint, callsignWarning, notReadyText, notReadyShort, ECHO_CODECS, echoCodecOptions, parrotOnDMRHat, echoCodec, echoCodecValues, fieldShown, vocoderInstallText, MODE_ORDER } from './modes.ts';
 import type { ModeInfo, Favorite, Heard, NowCall, SlotStatus, ModeStatus, ModeField } from './types';
 
 const bm: ModeInfo = {
@@ -136,7 +136,6 @@ test('DMR+ connections: kind, order, titles and the checks that follow the kind'
   assert.deepEqual(names, ['bm', 'tgif', 'dmr:zzzzzz', 'dmr', 'dmr:aaaaaa', 'ysf', 'echotest']);
   assert.equal(modeTitle('dmr:k3x9a2'), 'DMR+');
   assert.equal(modeTitle('dmr:k3x9a2', [{ ...bm, name: 'dmr:k3x9a2', title: 'FreeSTAR' }]), 'FreeSTAR');
-  assert.equal(detailLine('dmr:k3x9a2', { state: 'connected', detail: 'TS2' } as ModeStatus, true), 'TS2');
   const slotField = { key: 'slot', label: 'Slot', kind: 'text' } as ModeField;
   assert.equal(fieldApplies(slotField, { name: 'dmr:k3x9a2', slots: [1, 2] }), true);
   assert.equal(fieldApplies(slotField, { name: 'tgif', slots: [1, 2] }), false);
@@ -197,7 +196,6 @@ test('Parrot on a DMR hat: the node says the radio reaches it, so no RF badge an
   const off = { installed: false, active: false, needed: [], supported: true };
   const parrot: ModeInfo = { name: 'echotest', title: 'Parrot', configured: true, active: false, needsAmbe: false, radio: 'DMR' };
   assert.equal(rfNotPassedText(parrot, 'mmdvm', 'dmr'), '');
-  assert.equal(radioLine(parrot), 'Radio: DMR');
   assert.equal(needsVocoder(parrot, off, 'mmdvm'), false);
 });
 
@@ -218,17 +216,6 @@ test('rfNotPassedText: a mode the node says the radio reaches is not marked', ()
     assert.equal(rfNotPassedText(m, 'mmdvm'), '', name);
     assert.equal(rfNotPassedText({ ...m, radio: undefined }, 'mmdvm'), 'RF calls not passed in this preview', name);
   }
-});
-
-test('radioLine and radioWarning: the radio path and the transcoding warning', () => {
-  const p25: ModeInfo = { name: 'p25', title: 'P25', configured: true, active: false, radio: 'DMR, transcoded', radioWarning: 'A DMR radio reaches P25 through two vocoders, which loses audio quality. Use a P25 radio for the best audio.' };
-  assert.equal(radioLine(p25), 'Radio: DMR, transcoded');
-  assert.match(radioWarning(p25), /two vocoders/);
-  const asl: ModeInfo = { name: 'allstar', title: 'ASL', configured: true, active: false, radio: 'DMR, via vocoder' };
-  assert.equal(radioLine(asl), 'Radio: DMR, via vocoder');
-  assert.equal(radioWarning(asl), '');
-  assert.equal(radioWarning(undefined), '');
-  assert.equal(radioLine(undefined), '');
 });
 
 const ALL = ['allstar', 'echolink', 'bm', 'dmr', 'tgif', 'ysf', 'p25', 'nxdn', 'm17', 'echotest'];
@@ -266,23 +253,6 @@ test('vocoderBusy: while the install job runs', () => {
   assert.equal(vocoderBusy({ ...v, job: 'failed' }), false);
   assert.equal(vocoderBusy(v), false);
   assert.equal(vocoderBusy(null), false);
-});
-
-test('linkStatsText is compact and hides zero extras', () => {
-  assert.equal(linkStatsText(undefined), '');
-  const base = { rxVoiceFull: 3, rxVoiceMini: 120, txVoice: 0, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 };
-  assert.equal(linkStatsText(base), 'rx 3+120 · tx 0 · VNAK 0/0 · retx 0');
-  assert.equal(linkStatsText({ ...base, gaps: 1, dropped: 30, parseErrors: 2 }), 'rx 3+120 · tx 0 · VNAK 0/0 · retx 0 · gaps 1 · dropped 30 · bad 2');
-});
-
-test('linkStatsText shows EchoLink packet counters', () => {
-  const base = { proto: 'echolink', rxVoiceFull: 310, rxVoiceMini: 0, txVoice: 25, vnakSent: 0, vnakRecv: 0, retransmits: 0, parseErrors: 0, dropped: 0, gaps: 0 };
-  assert.equal(linkStatsText(base), 'rx 310 pkts · tx 25 pkts');
-  assert.equal(linkStatsText({ ...base, late: 2, dropped: 4, parseErrors: 1, txErrors: 3 }), 'rx 310 pkts · tx 25 pkts · late 2 · dropped 4 · bad 1 · send errors 3');
-  assert.equal(linkStatsText(base, 50), 'rx 310 pkts · tx 25 pkts · not played 50');
-  assert.equal(linkStatsText(base, 0), 'rx 310 pkts · tx 25 pkts');
-  assert.match(linkStatsTitle(base), /audio packets/);
-  assert.match(linkStatsTitle({ ...base, proto: undefined }), /VNAK/);
 });
 
 // ---- The Modes page helpers.
@@ -528,7 +498,7 @@ test('savePayload, missingField, dirty and callsignWarning accept number-typed d
   assert.doesNotThrow(() => callsignWarning(m.fields![2], 5 as unknown as string));
 });
 
-import { fieldApplies, visibleFields, detailLine, radioLine, noteLine, optionText } from './modes.ts';
+import { fieldApplies, visibleFields, optionText } from './modes.ts';
 
 test('hat-only fields show only with an MMDVM hat', () => {
   const f = [
@@ -540,29 +510,11 @@ test('hat-only fields show only with an MMDVM hat', () => {
   assert.deepEqual(visibleFields(f).map((x) => x.key), ['dmrId']);
 });
 
-test('the detail line shows for an active, connected BrandMeister or DMR mode, unless it repeats the target', () => {
-  const dyn = 'Homebrew · TG 91';
-  const st = { mode: 'bm', title: 'BrandMeister', active: true, state: 'connected' as const, target: { id: '91' }, detail: dyn };
-  assert.equal(detailLine('bm', st, true), dyn);
-  assert.equal(detailLine('bm', st, false), '');
-  assert.equal(detailLine('bm', { ...st, state: 'ready' as const }, true), '');
-  assert.equal(detailLine('tgif', { ...st, mode: 'tgif' }, true), '');
-  assert.equal(detailLine('dmr', { ...st, mode: 'dmr', detail: 'TG 91' }, true), '');
-  assert.equal(detailLine('bm', undefined, true), '');
-});
-
-test('the radio line says a DMR radio reaches YSF and NXDN repacked', () => {
-  assert.equal(radioLine({ radio: 'DMR, repacked' }), 'Radio: DMR, repacked');
-  assert.equal(radioLine({}), '');
-  assert.equal(radioLine(undefined), '');
-});
-
-test('the note line shows only on the active mode', () => {
-  const st = { note: 'TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1.' };
-  assert.equal(noteLine(st, true), st.note);
-  assert.equal(noteLine(st, false), '');
-  assert.equal(noteLine({}, true), '');
-  assert.equal(noteLine(undefined, true), '');
+test('radioWarning: the transcoding warning of a mode a DMR radio reaches through two vocoders', () => {
+  const p25: ModeInfo = { name: 'p25', title: 'P25', configured: true, active: false, radio: 'DMR, transcoded', radioWarning: 'A DMR radio reaches P25 through two vocoders, which loses audio quality.' };
+  assert.match(radioWarning(p25), /two vocoders/);
+  assert.equal(radioWarning({ ...p25, radioWarning: undefined }), '');
+  assert.equal(radioWarning(undefined), '');
 });
 
 test('a select option shows its label when the field has one', () => {
@@ -571,24 +523,6 @@ test('a select option shows its label when the field has one', () => {
   assert.equal(optionText(f, '1'), 'TS1 only');
   assert.equal(optionText(f, '2'), '2');
   assert.equal(optionText({}, 'x'), 'x');
-});
-
-test('incoming ASL connections', () => {
-  assert.equal(inboundText(undefined), '');
-  assert.equal(inboundText({ listening: true, port: 4569 }), 'Accepting incoming connections on UDP 4569');
-  assert.equal(inboundText({ listening: false, port: 4569, reason: 'ASL is not the active mode' }), 'Not accepting: ASL is not the active mode');
-  assert.equal(inboundText({ listening: false, port: 4569 }), 'Not accepting: not listening');
-  const fmt = (d: Date) => d.toISOString();
-  assert.equal(refusedText(undefined), '');
-  assert.equal(refusedText({ node: '1998', name: 'N1CALL', at: '2026-11-30T12:00:00Z', reason: 'node 1998 is on the block list' }, fmt),
-    'Last refused: node 1998 (N1CALL), 2026-11-30T12:00:00.000Z (node 1998 is on the block list)');
-  assert.equal(refusedText({ node: '1998', at: '2026-11-30T12:00:00Z', reason: 'already linked', busy: true }, fmt),
-    'Last busy: node 1998, 2026-11-30T12:00:00.000Z (already linked)');
-  assert.equal(refusedText({ node: '1998', at: 'bad', reason: '' }, fmt), 'Last refused: node 1998, bad');
-  assert.equal(refusedText({ node: '', app: true, callsign: 'N0CALL', at: '2026-11-30T12:00:00Z', reason: 'callsign N0CALL is on the block list' }, fmt),
-    'Last refused: app N0CALL, 2026-11-30T12:00:00.000Z (callsign N0CALL is on the block list)');
-  assert.equal(refusedText({ node: '', app: true, at: '2026-11-30T12:00:00Z', reason: 'bad app password' }, fmt),
-    'Last refused: app, 2026-11-30T12:00:00.000Z (bad app password)');
 });
 
 test('fields shown only while another is on', () => {
@@ -643,14 +577,6 @@ test('vocoderInstallText: says what waits with an MMDVM hat', () => {
   for (const hat of ['ysf', 'nxdn', 'p25']) assert.equal(vocoderInstallText('mmdvm', hat), "Installing the AMBE vocoder. This can take a few minutes. Calls in the hat's own mode don't need it.");
 });
 
-test('reconnectLabel names the target', () => {
-  assert.equal(reconnectLabel({ targetLabel: 'Talkgroup' } as ModeInfo, { id: '92' }), 'Reconnect TG 92');
-  assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301', name: 'M17-123' }), 'Reconnect M17-123');
-  assert.equal(reconnectLabel({ targetLabel: 'Reflector' } as ModeInfo, { id: '12301' }), 'Reconnect 12301');
-  assert.equal(reconnectLabel({ targetLabel: 'Node' } as ModeInfo, { id: '1999', name: 'N0CALL' }), 'Reconnect 1999');
-  assert.equal(reconnectLabel(undefined, undefined), 'Reconnect');
-});
-
 test('parrot codec options: on a DMR hat plain is a passthrough, the rest keep their labels', () => {
   const label = (l: { value: string; label: string }[], v: string) => l.find((o) => o.value === v)?.label;
   for (const [preset, hat] of [['mmdvm', undefined], ['mmdvm', ''], ['mmdvm', 'dmr'], [' MMDVM ', 'dmr']] as const) {
@@ -680,28 +606,6 @@ test('isAnalogRadio: a present sound-chip radio, not a hat', () => {
   assert.equal(isAnalogRadio({ present: true, preset: 'mmdvm' }), false);
   assert.equal(isAnalogRadio({ present: false }), false);
   assert.equal(isAnalogRadio(undefined), false);
-});
-
-test('txLine: where a key-up goes on an analog radio', () => {
-  const bm = { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', configured: true, active: true } as ModeInfo;
-  const ysf = { name: 'ysf', title: 'YSF', targetLabel: 'Reflector', configured: true, active: true } as ModeInfo;
-  const asl = { name: 'allstar', title: 'ASL', targetLabel: 'Node', configured: true, active: true } as ModeInfo;
-  assert.deepEqual(txLine(bm, { target: { id: '91' } }, true, true), { text: 'Your transmissions go to TG 91', warn: false });
-  assert.deepEqual(txLine(asl, { target: { id: '1997' } }, true, true), { text: 'Your transmissions go to node 1997', warn: false });
-  assert.deepEqual(txLine(ysf, { target: { id: '12345', name: 'Example' } }, true, true), { text: 'Your transmissions go to reflector 12345 Example', warn: false });
-  assert.deepEqual(txLine(bm, {}, true, true), { text: 'Nothing tuned: your transmissions are not sent', warn: true });
-  assert.deepEqual(txLine(bm, undefined, true, true), { text: 'Nothing tuned: your transmissions are not sent', warn: true });
-});
-
-test('txLine: not shown on a hat, an inactive mode, the Parrot, an unready mode or an incoming link', () => {
-  const bm = { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', configured: true, active: true } as ModeInfo;
-  const t = { target: { id: '91' } };
-  assert.equal(txLine(bm, t, true, false), null);
-  assert.equal(txLine(bm, t, false, true), null);
-  assert.equal(txLine({ ...bm, name: 'echotest', title: 'Parrot' }, {}, true, true), null);
-  assert.equal(txLine({ ...bm, configured: false }, {}, true, true), null);
-  assert.equal(txLine(bm, { target: { id: '1999', incoming: true } }, true, true), null);
-  assert.equal(txLine(undefined, t, true, true), null);
 });
 
 test('Beacon is a mode of its own, listed right before the Parrot with a room target', () => {
