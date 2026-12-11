@@ -3,6 +3,9 @@
   import { router, navigate } from '../lib/router.svelte';
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, cycleTheme } from '../lib/theme.svelte';
+  import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
+  import Headphones from '@lucide/svelte/icons/headphones';
+  import Mic from '@lucide/svelte/icons/mic';
   import Radio from '@lucide/svelte/icons/radio-tower';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
@@ -51,6 +54,9 @@
   }
   const connLabel = $derived({ live: 'Live', connecting: 'Connecting…', reconnecting: 'Reconnecting…', offline: 'Offline' }[app.conn]);
   const nextTheme = $derived(theme.value === 'dark' ? 'light' : theme.value === 'light' ? 'system' : 'dark');
+  const autoLabel = $derived(`Auto Listen: ${auto.on ? 'on' : 'off'}. Keeps listening while you change reflector or mode.`);
+  const armShown = $derived(auto.on && app.pttOn); // PTT stays the Settings > Station switch's call
+  const armLabel = $derived(`Arm PTT: ${auto.ptt ? 'on' : 'off'}. Lets the push-to-talk buttons work while Auto Listen follows the tiles.`);
   const themeLabel = $derived(`Theme: ${theme.value}. Switch to ${nextTheme}.`);
 </script>
 
@@ -79,6 +85,14 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
+      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'text-accent' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
+        <Headphones size={16} />
+      </button>
+      {#if armShown}
+        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt ? 'text-accent' : ''}" onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
+          <Mic size={16} />
+        </button>
+      {/if}
       <button class="btn btn-sm btn-icon hidden xl:inline-flex" onclick={cycleTheme} aria-label={themeLabel} title={themeLabel}>
         {#if theme.value === 'dark'}<Moon size={16} />{:else if theme.value === 'light'}<Sun size={16} />{:else}<Monitor size={16} />{/if}
       </button>
@@ -119,6 +133,16 @@
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
+          <button class={item(false)} onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
+            <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
+            <span class="text-xs {auto.on ? 'text-accent' : ''}">{auto.on ? 'On' : 'Off'}</span>
+          </button>
+          {#if armShown}
+            <button class={item(false)} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
+              <span class="flex items-center gap-2"><Mic size={16} />Arm PTT</span>
+              <span class="text-xs {auto.ptt ? 'text-accent' : ''}">{auto.ptt ? 'On' : 'Off'}</span>
+            </button>
+          {/if}
           <button class={item(false)} onclick={cycleTheme} aria-label={themeLabel}>
             <span class="flex items-center gap-2">{#if theme.value === 'dark'}<Moon size={16} />{:else if theme.value === 'light'}<Sun size={16} />{:else}<Monitor size={16} />{/if}Theme</span>
             <span class="text-xs capitalize">{theme.value}</span>

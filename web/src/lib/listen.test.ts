@@ -28,6 +28,7 @@ test('wanted', () => {
   assert.ok(wanted(2, 2) && wanted(1, 1) && wanted(0, 0));
   assert.ok(!wanted(1, 2) && !wanted(2, 1)); // per-slot tiles: exact, no mixing
   assert.ok(!wanted(0, 2) && !wanted(0, 1)); // a frame of a one-timeslot mode is no per-slot tile's
+  assert.ok(!wanted(0, -1) && !wanted(1, -1) && !wanted(2, -1)); // Auto Listen with no tile bound (-1) plays nothing
   assert.ok(wanted(1, 0) && wanted(2, 0)); // the one tile plays whatever arrives
 });
 

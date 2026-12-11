@@ -1,7 +1,7 @@
 // The tile list shared by the Dashboard, the Now calling bar and the Listen keeper. Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bmWatched, heardKey, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
+import { autoPick, bmWatched, heardKey, listenable, listenSlots, tileModels, type TileActs } from './tiles.ts';
 import type { ModeInfo, NodeJSON } from './types';
 
 const acts = { unlinkSlot() {}, unlinkMode() {}, reconnectSlot() {}, followTalker: (() => undefined) as unknown as TileActs['followTalker'] } satisfies TileActs;
@@ -44,4 +44,16 @@ test('bmWatched only for a homebrew BrandMeister mode', () => {
   assert.equal(bmWatched({ active: 'bm', radio: {} } as unknown as NodeJSON, [bm] as unknown as ModeInfo[]), true);
   assert.equal(bmWatched({ active: 'asl', radio: {} } as unknown as NodeJSON, [bm, asl] as unknown as ModeInfo[]), false);
   assert.equal(bmWatched(null, []), false);
+});
+
+test('autoPick: the bound tile stays while listenable, else the only tile, else the first live one', () => {
+  const t = (slot: 0 | 1 | 2, o: object = {}) => ({ slot, mode: 'bm', ...o });
+  assert.equal(autoPick([t(1), t(2, { live: 'remote' })], 1), 1); // bound and listenable: stays even if the other is live
+  assert.equal(autoPick([t(1, { idle: true }), t(2)], 1), 2); // bound tile gone, one listenable: that one
+  assert.equal(autoPick([t(1), t(2)], -1), -1); // two listenable, none live: wait
+  assert.equal(autoPick([t(1), t(2, { live: 'remote' })], -1), 2);
+  assert.equal(autoPick([t(1, { live: 'local' }), t(2, { live: 'remote' })], -1), 1); // first in tile order
+  assert.equal(autoPick([t(1, { idle: true }), t(2, { mode: '' })], -1), -1); // nothing listenable
+  assert.equal(autoPick([t(0)], -1), 0); // single tile
+  assert.equal(autoPick([t(0)], 0), 0);
 });

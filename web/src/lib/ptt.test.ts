@@ -69,7 +69,7 @@ test('countdown reads m:ss', () => {
   assert.equal(countdown(-3), '0:00');
 });
 
-const ok = { enabled: true, secure: true, hasMedia: true, listening: true, micDenied: false, busy: null, server: null, keyed: false };
+const ok = { enabled: true, secure: true, hasMedia: true, listening: true, armed: true, micDenied: false, busy: null, server: null, keyed: false };
 test('availability: idle, busy, tx and unavailable', () => {
   assert.equal(availability(ok).state, 'idle');
   assert.deepEqual(availability({ ...ok, busy: 'N1CALL' }), { state: 'busy', talker: 'N1CALL', reason: 'Busy: N1CALL is talking' });
@@ -92,6 +92,14 @@ test('availability: PTT stays disabled until Listen is on for the tile', () => {
   assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Turn on Listen first', 'listen']);
   assert.equal(availability({ ...ok, listening: false, busy: 'X' }).why, 'listen');
   assert.equal(availability({ ...ok, listening: false, secure: false }).why, 'https');
+});
+
+test('availability: under Auto Listen PTT needs Arm PTT, with its own reason', () => {
+  const a = availability({ ...ok, armed: false });
+  assert.deepEqual([a.state, a.reason, a.why], ['unavailable', 'Arm PTT in the header first', 'arm']);
+  assert.equal(availability({ ...ok, armed: false, listening: false }).why, 'listen'); // no Listen on the tile beats "not armed"
+  assert.equal(availability({ ...ok, armed: false, secure: false }).why, 'https');
+  assert.equal(availability({ ...ok, armed: false, micDenied: true }).why, 'arm'); // armed is checked right after listening
 });
 
 test('the switch off beats HTTPS and Listen, and says where to turn it on', () => {

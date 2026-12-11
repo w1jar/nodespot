@@ -114,6 +114,8 @@ export interface AvailIn {
   micDenied: boolean;
   /** Listen is on for this tile: PTT works only then. */
   listening: boolean;
+  /** PTT is armed: always, unless Auto Listen is on and Arm PTT is not. */
+  armed: boolean;
   /** Who talks on this tile now (null when nobody; '' when somebody without a name). A talker we keyed ourselves is not passed. */
   busy: string | null;
   /** The last state message for this tile while we hold the key. */
@@ -121,14 +123,15 @@ export interface AvailIn {
   /** We are keyed (the key was sent and not released). */
   keyed: boolean;
 }
-export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?: string; talker?: string; why?: 'off' | 'https' | 'listen' | 'mic' | 'media' | Why | 'timeout' }
+export interface Avail { state: 'idle' | 'busy' | 'tx' | 'unavailable'; reason?: string; talker?: string; why?: 'off' | 'https' | 'listen' | 'arm' | 'mic' | 'media' | Why | 'timeout' }
 
-/** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, mic blocked, then the node's own word, then who talks. */
+/** What the PTT button shows. Order: switch off, no secure page, no mic API, Listen off, not armed, mic blocked, then the node's own word, then who talks. */
 export function availability(a: AvailIn): Avail {
   if (!a.enabled) return { state: 'unavailable', reason: 'Push-to-talk from the browser is off. Turn it on in Settings, Station.', why: 'off' };
   if (!a.secure) return { state: 'unavailable', reason: 'PTT needs HTTPS', why: 'https' };
   if (!a.hasMedia) return { state: 'unavailable', reason: 'This browser cannot use a microphone', why: 'media' };
   if (!a.listening) return { state: 'unavailable', reason: 'Turn on Listen first', why: 'listen' };
+  if (!a.armed) return { state: 'unavailable', reason: 'Arm PTT in the header first', why: 'arm' };
   if (a.micDenied) return { state: 'unavailable', reason: 'Microphone blocked: allow it in the browser settings', why: 'mic' };
   const s = a.server;
   if (s?.ptt === 'timeout') return { state: 'unavailable', reason: 'Time limit reached: release, then press again', why: 'timeout' };
