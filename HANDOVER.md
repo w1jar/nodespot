@@ -59,6 +59,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Bridged modes on a DMR hat (ASL/EchoLink/P25/M17): rf.Bridge's Listen tap would publish the radio's own audio per the code, but the owner heard nothing on hardware and chose to leave it alone (2026-12-10). Do not change unless asked.
 - Release numbers: after 1.4.17 the owner moved to 1.5.0 (2026-12-10); patch + 1 from there unless told otherwise.
 - Dashboard (1.5.0): no Connections page; the mode row is an explicit list edited in the Modes popup; the tile shows no "Your transmissions go to …" or "Connection details" (owner, 2026-12-11); BrandMeister TG 9990 is always a private call.
+- Your own transmissions (1.5.1): browser PTT and a keyup on your radio look the same on the tile: blue (RX tone) with your own callsign ("Web · <time> left" / "Radio · sending to <mode>"), never "Local station"; the PTT button stays red. Last heard keeps Log QSO on your own call (owner: leave it, 2026-12-11).
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
 

@@ -7,7 +7,7 @@ Updated 2026-12-11.
 
 ## Releases
 
-- Latest release: v1.5.1 (tagged 2026-12-11, 7dec2f2: own transmissions blue with your callsign, ModePanel cleanup, README line; PRs #55-#57). Promotion: not confirmed yet.
+- Latest release: v1.5.1 (tagged and promoted 2026-12-11, 7dec2f2: own transmissions blue with your callsign, ModePanel cleanup, README line; PRs #55-#57).
 - Next release: 1.5.2 (patch + 1).
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
