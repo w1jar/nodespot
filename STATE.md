@@ -13,7 +13,7 @@ Updated 2026-12-11.
 
 ## In progress
 
-- Auto Listen + Arm PTT, hat Listen backlog flush on a switch (1.5.3): merged to main by PR #62 (merge 788f474), owner-tested on a hat. A header volume control was tried and dropped (owner). Manual screenshots and PDF retaken. Ready for the owner to tag v1.5.3.
+- Auto Listen + Arm PTT, hat Listen backlog flush on a switch (1.5.3): merged to main by PR #62 (merge 788f474), owner-tested on a hat. A header volume control was tried and dropped (owner). Manual screenshots and PDF retaken. Tagged v1.5.3 2026-12-11 (beta; Release run 48864884504). Next: owner tests on a node, then Promote 1.5.3; next release 1.5.4.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the 5 open questions (RX CTCSS 3 tones, channel step, COS/CSS polarity, AT+98 line, firmware update), the first-test checklist and what is not built. Keep branch `try/k4h818`.
 
 ## Parked / on hold
