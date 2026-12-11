@@ -226,7 +226,9 @@ const echoSearch = (q: string, limit: number) => {
 // Hidden modes (an app setting). MOCK_HIDDEN=p25,nxdn starts with some hidden.
 let hiddenModes: string[] = (process.env.MOCK_HIDDEN ?? '').split(',').map((x) => x.trim()).filter(Boolean).sort();
 let modeOrder: string[] = [];
-const settingsJSON = () => ({ hiddenModes, modeOrder });
+// The mode row (an app setting): null is a node from before 1.5.0 (every mode that is not hidden shows). MOCK_EMPTY=1 is a new node with no modes added.
+let addedModes: string[] | null = process.env.MOCK_EMPTY === '1' ? [] : null;
+const settingsJSON = () => ({ hiddenModes, modeOrder, addedModes });
 interface HeardRow { mode: string; callsign: string; name: string; place: string; id?: number; target: string; start: number; end?: number }
 const heard: HeardRow[] = CALLERS.slice(0, 6).map((c, i) => ({ mode: c.mode, callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: c.target, start: Date.now() - (i + 1) * 420e3, end: Date.now() - (i + 1) * 420e3 + (4 + i) * 1000 }));
 const now = () => Date.now();
@@ -951,6 +953,13 @@ else if (a === 'redo') { if (!['results', 'summary'].includes(t.state)) return e
           const list = [...new Set((body.hiddenModes as unknown[]).map((x) => String(x).toLowerCase()))].sort();
           if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 32) return err(res, 400, 'hiddenModes: bad mode name', 'bad_request');
           hiddenModes = list; broadcast('settings', () => settingsJSON());
+          return json(res, 200, settingsJSON());
+        }
+        if (p === '/settings/added-modes' && m === 'PUT') {
+          if (!Array.isArray(body.addedModes)) return err(res, 400, 'addedModes: a list of mode names is required', 'bad_request');
+          const list = [...new Set((body.addedModes as unknown[]).map((x) => String(x).toLowerCase()))];
+          if (list.some((x) => !/^[a-z0-9]{1,32}$/.test(x)) || list.length > 64) return err(res, 400, 'addedModes: bad mode name', 'bad_request');
+          addedModes = list; broadcast('settings', () => settingsJSON());
           return json(res, 200, settingsJSON());
         }
         if (p === '/settings/mode-order' && m === 'PUT') {

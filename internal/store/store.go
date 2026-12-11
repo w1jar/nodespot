@@ -171,6 +171,9 @@ var migrations = []string{
 	CREATE INDEX qsos_call ON qsos(call, time_on);`,
 	// 13: the other station's grid square (from HamDB or typed).
 	`ALTER TABLE qsos ADD COLUMN grid TEXT NOT NULL DEFAULT '';`,
+	// 14: the Dashboard's mode row is a list of added modes (setting modes.added). A new database (no account yet) starts with an empty row;
+	// an existing one has no value, and the UI then shows every mode that was not hidden, as before.
+	`INSERT OR IGNORE INTO settings(k,v) SELECT 'modes.added','[]' WHERE NOT EXISTS (SELECT 1 FROM users);`,
 }
 
 // migrationFavSlot is migration 9: the favorites table gets a slot column and its

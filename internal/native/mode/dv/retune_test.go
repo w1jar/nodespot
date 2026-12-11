@@ -97,7 +97,7 @@ func TestRFPrivateCallDoesNotRetune(t *testing.T) {
 	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 9990}); err != nil {
 		t.Fatal(err)
 	}
-	if h := recvT(t, n.starts, "StartTX"); h.TG != 9990 {
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 9990 || !h.Private {
 		t.Errorf("StartTX %+v", h)
 	}
 	quiet(t, n.tunes, "tune")
@@ -263,5 +263,23 @@ func TestRFTalkThroughTalkgroupIsAnOrdinaryTG(t *testing.T) {
 				t.Errorf("target %q", got)
 			}
 		})
+	}
+}
+
+// A BrandMeister tune to the Parrot is a private call, whatever the favorite says.
+func TestBMParrotTuneIsPrivate(t *testing.T) {
+	m, n, _ := startFrames(t, mode.BM, mode.Target{ID: "91"}, network.CodecAMBE)
+	if err := m.Connect(context.Background(), mode.Target{ID: "9990"}); err != nil {
+		t.Fatal(err)
+	}
+	if tu := recvT(t, n.tunes, "tune"); tu.TG != 9990 || !tu.Private {
+		t.Errorf("tune %+v", tu)
+	}
+	if tg := m.Status().Target; tg == nil || !tg.Private {
+		t.Errorf("target %+v", tg)
+	}
+	d := def{name: mode.TGIF, target: targetTG}
+	if nt, err := d.netTarget(mode.Settings{}, ctl.NetConfig{}, mode.Target{ID: "9990"}); err != nil || nt.Private {
+		t.Errorf("TGIF %+v %v", nt, err)
 	}
 }

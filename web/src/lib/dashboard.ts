@@ -1,7 +1,7 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { orderModes, visibleModes, hiddenModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
@@ -27,18 +27,18 @@ export function statusOpen(o: { snap?: SchedulesSnapshot | null; nodeDown?: bool
 export interface SwitchOption { m: ModeInfo; current: boolean; other: boolean }
 
 /**
- * The modes the tuner's chip row lists, as the Connections page's mode row does: every mode in its order, the hidden ones left out unless running.
- * `slot` 1 or 2: Split timeslots, `current` is that slot's mode and `otherMode` the other slot's. Returns the lines and the number of hidden modes.
+ * The modes the Dashboard's mode row lists: the added modes in their order, and a running mode that was not added (so it can be seen and stopped).
+ * `current` is the running mode (Split: slot 1's) and `otherMode` the other slot's.
  */
-export function switchOptions(modes: ModeInfo[], hidden: readonly string[] | undefined, current: string, otherMode = '', order?: readonly string[]): { lines: SwitchOption[]; hidden: number } {
-  const list = orderModes(modes, order), running = [current, otherMode].filter(Boolean);
-  return {
-    lines: visibleModes(list, hidden, running).map((m) => ({ m, current: !!current && m.name === current, other: !!otherMode && m.name === otherMode })),
-    hidden: hiddenModes(list, hidden, running).length,
-  };
+export function switchOptions(modes: ModeInfo[], added: readonly string[], current: string, otherMode = '', order?: readonly string[]): { lines: SwitchOption[] } {
+  const running = [current, otherMode].filter(Boolean);
+  return { lines: rowModes(modes, added, running, order).map((m) => ({ m, current: !!current && m.name === current, other: !!otherMode && m.name === otherMode })) };
 }
 
 /** The dot colors of a mode chip (the tuner's and the Dashboard's mode row). */
+/** The label of a chip of a mode that is not set up yet (a cue besides the dot's colour). */
+export const SETUP_TEXT = 'Set up';
+
 export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted/50', unset: 'bg-muted/25' } as const;
 
 /** The classes of a mode chip, `sel` for the one that is selected or running. */
@@ -83,8 +83,21 @@ export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slo
 /** The elapsed "mm:ss" of the call on a tile, '' when nobody talks. */
 export const cardTimer = (call: NowCall | null | undefined, now: number): string => (call?.active ? mmss(durationSec(call, now) ?? 0) : '');
 
-/** The settings of a connection on the Connections page (the tuner's gear). */
-export const connectionHref = (mode: string): string => `#/connections?mode=${encodeURIComponent(mode)}`;
+/** A link that opens a mode's settings popup on the Dashboard (the router opens it and drops the query again). */
+export const connectionHref = (mode: string): string => `#/?mode=${encodeURIComponent(mode)}`;
+
+/** The mode a Dashboard URL asks the settings popup for (#/?mode=ysf, also what the old #/connections?mode=ysf becomes), '' for none. */
+export const settingsModeParam = (query: string): string => new URLSearchParams(query).get('mode') ?? '';
+
+/**
+ * The saved order after the shown modes were re-ordered: the hidden modes stay in their places, the shown ones fill the other places in the
+ * new order. `all` is the whole list in its current order, `shown` the shown names in their new order. Unknown names in `shown` are ignored.
+ */
+export function mergeShownOrder(all: readonly string[], shown: readonly string[]): string[] {
+  const set = new Set(shown), next = shown.filter((n) => all.includes(n));
+  let i = 0;
+  return all.map((n) => (set.has(n) ? next[i++] : n));
+}
 
 // ---- The status bar.
 
@@ -157,6 +170,22 @@ export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 
 
 /** The words of a tile's state chip (screen readers hear them too). */
 export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', error: 'Error' };
+
+/** The state word of a tile: the echo test links to nothing, so a "linked" parrot is "Ready". */
+export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : TONE_TEXT[tone]);
+
+/**
+ * The pinned favorites that show on the Dashboard: those of the modes in the mode row. The others are only hidden (they stay stored, with their
+ * place in the Pinned order), so adding the mode again brings them back in the same positions.
+ */
+export const shownPins = <T extends { mode: string }>(pins: readonly T[], rowModeNames: readonly string[]): T[] => pins.filter((p) => rowModeNames.includes(p.mode));
+
+/** The whole Pinned order after the shown pins were re-ordered: the hidden pins keep their places, the shown ones fill the others in the new order. */
+export function mergePinOrder(all: readonly number[], shown: readonly number[]): number[] {
+  const set = new Set(shown), next = shown.filter((n) => all.includes(n));
+  let i = 0;
+  return all.map((n) => (set.has(n) ? next[i++] : n));
+}
 
 /**
  * The pinned favorites of other modes a tile's channel strip offers after its own favorites (one tap switches the mode and connects).

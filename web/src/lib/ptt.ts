@@ -70,7 +70,7 @@ export class Framer {
   reset(): void { this.pend = []; }
 }
 
-export type Why = 'disabled' | 'rf' | 'net' | 'vocoder' | 'mode' | 'tone' | 'other';
+export type Why = 'disabled' | 'rf' | 'net' | 'vocoder' | 'mode' | 'target' | 'tone' | 'other';
 export interface PttMsg { ptt: 'idle' | 'tx' | 'busy' | 'denied' | 'timeout' | 'ended'; slot: number; talker?: string; why?: Why; left?: number }
 
 const STATES = ['idle', 'tx', 'busy', 'denied', 'timeout', 'ended'];
@@ -101,7 +101,7 @@ export function countdown(left: number): string {
 
 export const WHY_TEXT: Record<Why, string> = {
   disabled: 'Push-to-talk from the browser is off (Settings, Station)', rf: 'The radio is receiving', net: 'Someone is talking on the network', vocoder: "Digital voice can't be sent without the vocoder",
-  mode: "This mode can't send from the browser", tone: 'A test tone or tuning is running', other: 'The node cannot transmit now',
+  mode: "This mode can't send from the browser", target: 'Pick a talkgroup to talk on. Statics are listen-only.', tone: 'A test tone or tuning is running', other: 'The node cannot transmit now',
 };
 
 export interface AvailIn {

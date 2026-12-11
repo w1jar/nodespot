@@ -6,6 +6,7 @@
 import { api } from './api';
 import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, Player, RATE, SAVED_KEY, STATS_EVERY_MS, wanted } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
+import { oneListener, openTabChannel } from './listentabs';
 import { app } from './store.svelte';
 import { toast, toastError } from './toast.svelte';
 
@@ -66,6 +67,9 @@ export function sendBinary(data: Uint8Array): boolean {
 
 const isMock = import.meta.env.VITE_MOCK === '1';
 
+// Only one tab of this browser listens: starting here stops the others (and their resume offers, see stopListen).
+const announceListen = oneListener(openTabChannel(), crypto.randomUUID?.() ?? String(Math.random()), () => listen.slot >= 0, () => { stopListen(); dropResume(); });
+
 export function listening(slot: number): boolean { return listen.slot === slot; }
 
 /** Starts listening to a tile, or stops when it already is the one. Call it from a click. */
@@ -82,6 +86,7 @@ let pttNoticeShown = false;
 
 async function start(slot: number): Promise<void> {
   const my = ++gen;
+  announceListen();
   listen.slot = slot;
   listen.resume = -1;
   save(slot);

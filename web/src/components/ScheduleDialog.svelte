@@ -5,6 +5,7 @@
   import { DAY_NAMES, DAY_ORDER, conflictMessage, emptyInput, findConflicts, slotFieldLabel, splitSlot, validateSchedule } from '../lib/schedules';
   import { isSplit } from '../lib/hatsplit';
   import { hasSlots, modeTitle, pickerModes, targetLabel } from '../lib/modes';
+  import { added } from '../lib/modeset.svelte';
   import { settings } from '../lib/settings.svelte';
   import type { Schedule, ScheduleInput } from '../lib/types';
   import Dialog from './Dialog.svelte';
@@ -14,7 +15,7 @@
   let repeat = $state<'weekly' | 'once'>('weekly');
   let busy = $state(false), error = $state('');
   // Hidden modes are not offered, except the one an edited schedule already uses (and the active mode, the default).
-  const modes = $derived(pickerModes(app.modes, settings.hiddenModes, [schedule?.mode ?? '', ...[app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean), settings.modeOrder));
+  const modes = $derived(pickerModes(app.modes, added.names, [schedule?.mode ?? '', ...[app.node?.active ?? ''].filter((n) => app.modes.some((m) => m.name === n && m.configured))].filter(Boolean), settings.modeOrder));
   const info = $derived(app.modes.find((m) => m.name === f.mode));
   const connect = $derived(f.action === 'connect');
   // A mode that holds a talkgroup per slot: the schedule may name the slot (none: the mode's last used slot).

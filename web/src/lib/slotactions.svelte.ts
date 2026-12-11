@@ -47,9 +47,10 @@ export async function doTap(f: Favorite, radioSlot?: SlotNumber) {
 export async function switchMode(slot: 0 | SlotNumber, name: string): Promise<boolean> {
   if (slotUi.busy) return false;
   slotUi.busy = `pick${slot}`;
+  const stopped = !name && !slot && app.node?.active ? modeTitle(app.node.active, app.modes) : '';
   try {
     await api.select(name, slot ? { slot } : undefined);
-    toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : 'No mode is active');
+    toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : stopped ? `${stopped} stopped` : 'No mode is active');
     if (name && needsVocoder(app.modes.find((m) => m.name === name), vocoder.status, app.node?.radio.preset)) toast('No voice until the AMBE vocoder is installed.', 'info', 7000);
     return true;
   } catch (e) { toastError(e); return false; } finally { slotUi.busy = ''; }

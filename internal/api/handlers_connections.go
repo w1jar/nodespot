@@ -77,7 +77,7 @@ func (s *Server) handleConnectionRename(w http.ResponseWriter, r *http.Request, 
 }
 
 // handleConnectionDelete removes a connection and what the node does not
-// keep for it: its favorites, its entry in the hidden-modes list; its
+// keep for it: its favorites, its entry in the hidden, added and order lists; its
 // schedules are switched off (not deleted: the operator may want to point
 // them at another mode).
 func (s *Server) handleConnectionDelete(w http.ResponseWriter, r *http.Request, u store.User) {
@@ -116,6 +116,12 @@ func (s *Server) handleConnectionDelete(w http.ResponseWriter, r *http.Request, 
 		if h := s.settings().HiddenModes; slices.Contains(h, id) {
 			b, _ := json.Marshal(slices.DeleteFunc(slices.Clone(h), func(m string) bool { return m == id }))
 			if err := st.SetSetting(settingHiddenModes, string(b)); err == nil {
+				s.hub.broadcast(sseMsg{all: frame("settings", s.settings())})
+			}
+		}
+		if a := s.settings().AddedModes; a != nil && slices.Contains(*a, id) {
+			b, _ := json.Marshal(slices.DeleteFunc(slices.Clone(*a), func(m string) bool { return m == id }))
+			if err := st.SetSetting(settingAddedModes, string(b)); err == nil {
 				s.hub.broadcast(sseMsg{all: frame("settings", s.settings())})
 			}
 		}

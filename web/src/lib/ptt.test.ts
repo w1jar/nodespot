@@ -100,6 +100,7 @@ test('the switch off beats HTTPS and Listen, and says where to turn it on', () =
   assert.equal(a.reason, 'Push-to-talk from the browser is off. Turn it on in Settings, Station.');
   assert.equal(availability({ ...ok, secure: false, listening: false }).why, 'https');
   assert.equal(availability({ ...ok, server: { ptt: 'denied', slot: 1, why: 'disabled' } }).reason, WHY_TEXT.disabled);
+  assert.equal(availability({ ...ok, server: { ptt: 'denied', slot: 2, why: 'target' } }).reason, 'Pick a talkgroup to talk on. Statics are listen-only.');
 });
 
 test('mic level', () => {

@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
-  // active mode. A tile: the small "TS2 · BRANDMEISTER ▾" label (opens the tuner), the state chip or call timer, the target (TG number and
+  // active mode. A tile: the status ("● BrandMeister Linked", with "TS2 ·" in front on a hat; plain text), the call timer in small type after it, and at the right the mode's settings gear and the power button, the target (TG number and
   // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
   // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Tune" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
@@ -8,15 +8,15 @@
   import { app, clock, refreshFavorites } from '../lib/store.svelte';
   import { api } from '../lib/api';
   import { pastCount } from '../lib/pastqsos.svelte';
-  import { pastAria, pastLabel } from '../lib/pastqsos';
+  import { pastAria } from '../lib/pastqsos';
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { pinnedFavorites, modeTitle, stateText } from '../lib/modes';
+  import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
     import { rowIsTarget } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { cardTimer, pinLinked, tileTone, TONE_TEXT } from '../lib/dashboard';
+  import { cardTimer, pinLinked, shownPins, mergePinOrder, tileTone, toneText } from '../lib/dashboard';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
@@ -46,7 +46,9 @@
   import X from '@lucide/svelte/icons/x';
   import Power from '@lucide/svelte/icons/power';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
-  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import SettingsIcon from '@lucide/svelte/icons/settings';
+  import { openModeSettings } from '../lib/modesettings.svelte';
+  import { added } from '../lib/modeset.svelte';
   import type { Favorite, ModeInfo, ModeState, NowCall, Talker, Target } from '../lib/types';
 
   const node = $derived(app.node);
@@ -144,17 +146,19 @@
     const n = hideHeard(app.nowcalling, mems[c.slot]);
     return c.slot ? (slotHalves(n)[c.slot - 1]?.last ?? null) : (n?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null;
   };
-  const pins = $derived(pinnedFavorites(app.favorites));
-  // The PINNED row under the tiles: every pinned favorite, including those of the mode(s) a tile runs (doTap connects those, or picks the slot).
-  const rowPins = $derived(pins);
+  const allPins = $derived(pinnedFavorites(app.favorites));
+  // The PINNED row under the tiles: the pinned favorites of the modes in the mode row (added, or running), including those of the mode(s) a tile runs
+  // (doTap connects those, or picks the slot). The pins of other modes are only hidden: they stay stored in place and return when the mode is added.
+  const rowPins = $derived(shownPins(allPins, rowModes(app.modes, added.names, split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : [node?.active ?? ''].filter(Boolean)).map((m) => m.name)));
   // Re-order: the pins in a draft list the Reorder component changes; Done saves the order of the whole row with one request, Cancel drops it.
   let reordering = $state(false);
   let draft = $state<Favorite[]>([]);
   let saving = $state(false);
   function startReorder() { draft = [...rowPins]; reordering = true; }
   async function doneReorder() {
-    const ids = draft.map((f) => f.id);
-    if (sameOrder(ids, rowPins.map((f) => f.id))) { reordering = false; return; }
+    const shown = draft.map((f) => f.id);
+    if (sameOrder(shown, rowPins.map((f) => f.id))) { reordering = false; return; }
+    const ids = mergePinOrder(allPins.map((f) => f.id), shown); // the server wants every pinned favorite; the hidden ones keep their places
     saving = true;
     try { await api.reorderPinned(ids); await refreshFavorites(); reordering = false; } catch (e) { toastError(e); } finally { saving = false; }
   }
@@ -182,8 +186,10 @@
 
 <svelte:window onkeydown={onKey} onkeyup={onKey} />
 
+{#snippet pastBadge(call: string | undefined)}
+  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-flex items-center gap-0.5 rounded px-1 align-middle font-mono font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" aria-hidden="true" />{n}</button>{/if}
+{/snippet}
 {#snippet logQso(caller: Caller)}
-  {#if app.user && caller.call?.trim() && (pastCount(caller.call) ?? 0) > 0}{@const n = pastCount(caller.call)!}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5 max-sm:min-w-9" aria-label={pastAria(n, caller.call)} data-testid="slot-past-qsos" onclick={() => { pastCall = caller.call!.trim(); pastOpen = true; }}><History size={14} aria-hidden="true" /><span class="max-sm:hidden" aria-hidden="true">{pastLabel(n)}</span><span class="sm:hidden" aria-hidden="true">{n}</span></button>{/if}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
 {/snippet}
 {#snippet pttNoteBox(c: Model, pa: PttAvail, pos: string)}
@@ -222,14 +228,16 @@
   {@const own = c.favs.slice(0, FAV_CAP)}
   <article class="tile tile-{tone} rounded-md px-3 pb-3 pt-1.5" aria-label="{c.slot ? `${tsName(c.slot)}: ` : ''}{title || 'No mode'}" data-testid="slot-card" data-slot={c.slot || undefined} data-mode={c.mode || undefined} data-live={c.live} data-tone={tone}>
     <div class="flex min-h-11 items-center gap-2">
-      <button type="button" class="-ml-2 inline-flex min-h-11 min-w-0 items-center gap-1.5 rounded px-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-60"
-        aria-haspopup="dialog" disabled={!!slotUi.busy} data-testid="slot-mode-pick" aria-label="{c.mode ? title : 'No mode'}{where}. Tune: change the mode or target" onclick={() => openTuner(c.mode, c.slot)}>
-        {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}<span class="truncate">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span><ChevronDown size={14} class="shrink-0" aria-hidden="true" />
-      </button>
-      {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
-      <span class="ml-auto flex shrink-0 items-center gap-2">
-        {#if timer}<span class="font-mono text-lg font-semibold tabular-nums {tone === 'rx' ? 'text-accent' : 'text-danger'}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
-        {#if c.mode && !c.uses}<span class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider {CHIP[tone]}" data-testid="slot-state" data-state={c.state} role="img" aria-label={stateText(c.state) || 'Idle'} title={stateText(c.state) || 'Idle'}><span class="size-2 rounded-full {DOT[tone]}" aria-hidden="true"></span>{timer ? '' : TONE_TEXT[tone === 'tx' || tone === 'rx' ? 'linked' : tone]}</span>{/if}
+      <span class="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-muted" data-testid="slot-state" data-state={c.mode ? c.state : undefined}>
+        {#if c.slot}<span class="text-fg/80">{tsName(c.slot)}</span><span aria-hidden="true">·</span>{/if}
+        {#if c.mode && !c.uses}<span class="size-2 shrink-0 rounded-full {DOT[tone]}" aria-hidden="true"></span>{/if}
+        <span class="truncate {c.mode && !c.uses ? CHIP[tone] : ''}" data-testid="slot-mode">{c.mode ? title : split ? 'Nothing on' : 'No mode'}</span>
+        {#if c.mode && !c.uses}<span class="shrink-0 {CHIP[tone]}">{toneText(tone, c.mode)}</span>{/if}
+        {#if timer}<span class="shrink-0 tabular-nums {CHIP[tone]}" data-testid="slot-timer" aria-label="Call time {timer}">{timer}</span>{/if}
+      </span>
+      <span class="ml-auto flex shrink-0 items-center gap-1">
+        {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted {tone === 'tx' ? 'hover:bg-danger/10 hover:text-danger' : tone === 'rx' ? 'hover:bg-accent/10 hover:text-accent' : 'hover:bg-fg/10 hover:text-fg'}" data-testid="slot-settings" aria-label="{title} settings" title="{title} settings" onclick={() => openModeSettings(c.mode)}><SettingsIcon size={16} aria-hidden="true" /></button>{/if}
+        {#if c.mode}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-muted hover:bg-danger/10 hover:text-danger focus-visible:text-danger disabled:opacity-60" disabled={!!slotUi.busy} data-testid="slot-stop" title={stopText(c, title, where)} aria-label={stopText(c, title, where)} onclick={() => switchMode(split ? c.slot : 0, '')}><Power size={16} aria-hidden="true" /></button>{/if}
       </span>
     </div>
     {#if c.uses}
@@ -242,8 +250,8 @@
             <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
         </div>
-        {#if c.unlink}<button type="button" class="-mr-2 grid size-11 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
-        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn -mr-2 h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
+        {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
+        {#if c.reconnect}{@const rc = c.reconnect}<button type="button" class="btn h-11 min-h-11 shrink-0 rounded px-3 text-muted hover:text-fg" disabled={!!slotUi.busy} data-testid="slot-reconnect" title="Reconnect{where} to {rc.t.id}" aria-label="Reconnect{where} to {rc.t.id}" onclick={rc.fn}><RotateCw size={13} aria-hidden="true" />{rc.t.id.length <= 8 ? rc.t.id : 'Reconnect'}</button>{/if}
       </div>
       <div class="mt-2 flex min-h-[4.25rem] items-center gap-2 max-sm:flex-wrap max-sm:py-2 rounded-md {c.idle ? 'invisible' : ''} {c.live ? (tone === 'rx' ? 'bg-accent/10' : 'bg-danger/10') : 'bg-fg/5'} px-3" data-testid="slot-talker" data-live={c.live} aria-live="polite" aria-hidden={c.idle ? 'true' : undefined} inert={c.idle}>
         <span class="relative -ml-1 flex shrink-0 items-center" data-testid="slot-hear-wrap">
@@ -294,13 +302,13 @@
         {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-2xl font-semibold leading-tight">Local station</p><p class="truncate text-sm text-muted">Sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton></p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton></p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
-          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:truncate">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
+          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline max-sm:underline max-sm:decoration-dotted max-sm:decoration-1 max-sm:underline-offset-4 max-sm:decoration-current/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{@render pastBadge(callerFromNow(last, !!c.slot).call)}{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
         {/if}
-        <span class="contents max-sm:order-last max-sm:flex max-sm:basis-full max-sm:gap-2 max-sm:pl-11 max-sm:empty:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
+        <!-- Phones: no Log QSO / Past QSOs buttons here; tapping the callsign opens the caller sheet, which has both. --><span class="contents max-sm:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
       </div>
       {#if app.pttOn && !c.idle}
         <div class="relative mt-2 sm:hidden" data-testid="slot-ptt-bar-wrap">
@@ -323,9 +331,9 @@
         </div>
       {/if}
     {:else}
-      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{split ? `Nothing runs on ${tsName(c.slot)}.` : 'The radio is idle.'} Tune to pick a mode.</p>
+      <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>
     {/if}
-    {#if !c.uses}
+    {#if !c.uses && c.mode}
     <div class="mt-2 flex items-start gap-2">
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
@@ -341,15 +349,15 @@
 </div>
 {#if rowPins.length}
   <section class="mt-4" data-testid="pinned-row" aria-labelledby="pinned-h">
-    <div class="mb-2 flex items-center justify-between gap-2">
+    <div class="mb-3.5 flex items-center justify-between gap-2">
       <h2 id="pinned-h" class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Pinned</h2>
       {#if reordering}
         <span class="flex items-center gap-1">
-          <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-cancel" onclick={() => (reordering = false)}>Cancel</button>
-          <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-done" onclick={doneReorder}>Done</button>
+          <button type="button" class="-my-3 inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-cancel" onclick={() => (reordering = false)}>Cancel</button>
+          <button type="button" class="-my-3 inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline disabled:opacity-50" disabled={saving} data-testid="pinned-reorder-done" onclick={doneReorder}>Done</button>
         </span>
       {:else if rowPins.length >= 2}
-        <button type="button" class="inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline" data-testid="pinned-reorder" onclick={startReorder}>Re-order</button>
+        <button type="button" class="-my-3 inline-flex min-h-10 items-center rounded px-2 text-[13px] font-semibold text-accent hover:underline" data-testid="pinned-reorder" onclick={startReorder}>Re-order</button>
       {/if}
     </div>
     {#if reordering}

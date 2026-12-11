@@ -86,7 +86,11 @@ async function login(page) {
   await page.waitForSelector('input[type=password]', { state: 'detached' });
   await sleep(800);
 }
-async function go(page, base, hash, wait = 1800) { await page.goto(base + '#' + hash); await sleep(wait); }
+// Popups stay open across a hash change, so close any first (Escape), then go.
+async function go(page, base, hash, wait = 1800) {
+  for (let i = 0; i < 3 && await page.locator('dialog[open]').count(); i++) { await page.keyboard.press('Escape'); await sleep(250); }
+  await page.goto(base + '#' + hash); await sleep(wait);
+}
 const section = (page, label) => page.locator(`section[aria-label="${label}"]`).first();
 
 const ONLY_DONE = new Error('done'); // thrown to stop after the one picture asked for on the command line
@@ -208,10 +212,17 @@ try {
   await go(page, main.url, '/settings/station/hostlists');
   await save(page.locator('main'), 'host-lists');
 
-  // Connections (setup) and the Dashboard's tuner (#/?panel=<mode> opens it on that mode: status, connect, favorites, recent, all)
-  await go(page, main.url, '/connections?mode=allstar');
-  await save(section(page, 'Connections'), 'connections-row');
-  await save(page.locator('[data-testid=settings-section]'), 'mode-asl-settings');
+  // The Dashboard's Modes popup (the "Edit modes" button at the end of the mode row), a mode's settings popup and the Dashboard's tuner
+  // (#/?panel=<mode> opens it on that mode: the connect row and the favorites or talkgroup list)
+  await go(page, main.url, '/');
+  await page.click('[data-testid=modes-edit]');
+  await page.waitForSelector('dialog[data-testid=modes-dialog][open]');
+  await sleep(500);
+  await save(page.locator('dialog[data-testid=modes-dialog]'), 'modes-popup');
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  await go(page, main.url, '/?mode=allstar');
+  await save(page.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-asl-settings');
   await go(page, main.url, '/?panel=allstar');
   await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
 
@@ -286,10 +297,10 @@ try {
   await page.click('dialog[open] button:has-text("Discard")');
   await sleep(800);
 
-  // README shots (docs/images, not the manual's folder): the Connections page with BrandMeister's settings, and Settings, About.
+  // README shots (docs/images, not the manual's folder): BrandMeister's settings popup, and Settings, About.
   // The README reuses the manual's dashboard, phone dashboard, schedules and updates shots directly.
-  await go(page, main.url, '/connections?mode=bm');
-  await saveReadme(page.locator('[data-testid=settings-section]'), 'connections-brandmeister');
+  await go(page, main.url, '/?mode=bm');
+  await saveReadme(page.locator('dialog[data-testid=mode-settings-dialog]'), 'brandmeister-settings');
   // The mock reports a 2.0.0 install; show 1.4.0, up to date (this page only).
   const asRelease = async (route) => {
     const r = await route.fetch();
@@ -324,7 +335,7 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard, its tuner (opened from the tile's Tune pill) and the Connections page
+  // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Tune button) and the Modes popup
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
@@ -332,10 +343,41 @@ try {
   await phone.click('[data-testid=slot-more]');
   await sleep(600);
   await save(phone, 'mode-switch-phone');
-  await go(phone, main.url, '/connections?mode=allstar');
-  await save(phone, 'connections-phone');
+  await phone.keyboard.press('Escape');
+  await sleep(400);
+  await go(phone, main.url, '/');
+  await phone.click('[data-testid=modes-edit]');
+  await phone.waitForSelector('dialog[data-testid=modes-dialog][open]');
+  await sleep(600);
+  await save(phone, 'modes-phone');
   await phone.context().close();
   await page.context().close();
+
+  // ---- A new node: the mode row is empty (MOCK_EMPTY=1 saves no added modes), so the Dashboard offers only "Add mode". The Add mode picker is shown too.
+  {
+    const empty = await mock({ MOCK_EMPTY: '1' }); servers.push(empty);
+    const ep = await newPage(browser, empty.url, 1280, 700);
+    await sleep(1200); await login(ep);
+    await go(ep, empty.url, '/', 2500);
+    // The mock node runs ASL, which a new node would not: stop it, so the running mode leaves the row too.
+    await ep.click('[data-testid=slot-stop]');
+    await ep.evaluate(() => window.scrollTo(0, 0));
+    await ep.waitForSelector('[data-testid=modes-empty]', { timeout: 15000 });
+    // The mock's talker calls for 8 s of every 30: wait for a quiet moment, or the tile shows a call timer next to "No mode".
+    await ep.waitForSelector('[data-testid=slot-timer]', { state: 'detached', timeout: 35000 });
+    await sleep(600);
+    // Just the empty mode row and the tile below it.
+    const eb = await ep.evaluate(() => {
+      const a = document.querySelector('[data-testid=modes-empty]').getBoundingClientRect(), t = document.querySelector('[data-testid=slot-card]').getBoundingClientRect();
+      return { x: 0, y: Math.max(0, a.top - 16), width: window.innerWidth, height: t.bottom + 16 - Math.max(0, a.top - 16) };
+    });
+    await save({ screenshot: (o) => ep.screenshot({ ...o, clip: eb }) }, 'modes-empty');
+    await ep.click('[data-testid=add-mode]');
+    await ep.waitForSelector('dialog[data-testid=add-mode-dialog][open]');
+    await sleep(500);
+    await save(ep.locator('dialog[data-testid=add-mode-dialog]'), 'modes-add');
+    await ep.context().close();
+  }
 
   // ---- First run: the setup page (create the account or restore) and "Set up your station".
   const setup = await mock({ MOCK_SETUP: '1' }); servers.push(setup);

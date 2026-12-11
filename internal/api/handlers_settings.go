@@ -13,6 +13,7 @@ const (
 	settingFavScan     = "favstats.enabled"
 	settingHiddenModes = "modes.hidden" // a JSON array of mode names
 	settingModeOrder   = "modes.order"  // a JSON array of mode names, in the order the user wants them
+	settingAddedModes  = "modes.added"  // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
 )
 
 // maxHiddenModes bounds the hidden-modes list.
@@ -36,6 +37,11 @@ type SettingsJSON struct {
 	// built-in order). Names the list does not mention follow the listed
 	// ones in their built-in order; unknown names are ignored by clients.
 	ModeOrder []string `json:"modeOrder"`
+	// AddedModes are the modes in the Dashboard's mode row (and the mode
+	// pickers). null while the setting was never saved on a node that
+	// existed before 1.5.0: the UI then takes every mode that is not in
+	// HiddenModes. A new node starts with [].
+	AddedModes *[]string `json:"addedModes"`
 }
 
 // settings reads the global settings; unset or unreadable values fall back
@@ -61,6 +67,14 @@ func (s *Server) settings() SettingsJSON {
 		if json.Unmarshal([]byte(v), &l) == nil {
 			if l, ok := cleanModeOrder(l); ok {
 				out.ModeOrder = l
+			}
+		}
+	}
+	if v, err := s.d.Store.GetSetting(settingAddedModes); err == nil && v != "" {
+		var l []string
+		if json.Unmarshal([]byte(v), &l) == nil {
+			if l, ok := cleanModeOrder(l); ok {
+				out.AddedModes = &l
 			}
 		}
 	}
@@ -162,6 +176,36 @@ func (s *Server) handleModeOrderPut(w http.ResponseWriter, r *http.Request, u st
 		return
 	}
 	s.audit(u, "modes.order", map[string]any{"modeOrder": l})
+	out := s.settings()
+	s.hub.broadcast(sseMsg{all: frame("settings", out)})
+	writeJSON(w, 200, out)
+}
+
+// handleAddedModesPut replaces the list of added modes (the Dashboard's
+// mode row). The modes themselves, their settings, favorites and schedules
+// are not touched.
+func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in struct {
+		AddedModes *[]string `json:"addedModes"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	if in.AddedModes == nil {
+		writeErr(w, 400, "bad_request", "addedModes (a list of mode names) is required")
+		return
+	}
+	l, ok := cleanModeOrder(*in.AddedModes)
+	if !ok {
+		writeErr(w, 400, "bad_request", "addedModes must be at most 64 mode names")
+		return
+	}
+	b, _ := json.Marshal(l)
+	if err := s.d.Store.SetSetting(settingAddedModes, string(b)); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(u, "modes.added", map[string]any{"addedModes": l})
 	out := s.settings()
 	s.hub.broadcast(sseMsg{all: frame("settings", out)})
 	writeJSON(w, 200, out)

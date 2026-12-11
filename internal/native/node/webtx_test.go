@@ -526,6 +526,25 @@ func TestWebTxPerSlot(t *testing.T) {
 	wantWeb(t, h.e.WebKey(o, 1), WebBusy, WebWhyRF)
 }
 
+// A per-slot mode with only statics on a slot (no selected target) refuses
+// that slot's tile with "target", not "mode".
+func TestWebTxNoTarget(t *testing.T) {
+	h := newHatRig(t, false)
+	if err := h.e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	d := h.dv(mode.BM)
+	d.wmu.Lock()
+	d.slots[1] = mode.Target{ID: "3100"}
+	d.wmu.Unlock()
+	d.per.Store(true)
+	o := NewWebOwner()
+	wantWeb(t, h.e.WebKey(o, 2), WebDenied, WebWhyTarget)
+	if st := h.e.WebKey(o, 1); st.PTT != WebTX {
+		t.Fatalf("TS1 with a target: %+v", st)
+	}
+}
+
 // A bridged mode (AllStar on the DMR hat) takes the audio with Send.
 func TestWebTxBridged(t *testing.T) {
 	h := newHatRig(t, false)

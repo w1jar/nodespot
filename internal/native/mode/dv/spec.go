@@ -895,6 +895,9 @@ func (d def) netTarget(s mode.Settings, cfg ctl.NetConfig, t mode.Target) (ctl.T
 			return ctl.Target{}, fmt.Errorf("%q is not a talkgroup number", t.ID)
 		}
 		nt.TG = uint32(n)
+		if d.name == mode.BM && nt.TG == parrotTG {
+			nt.Private = true // BrandMeister's Parrot is always a private call
+		}
 		if d.needsHost && nt.Host == "" {
 			return ctl.Target{}, fmt.Errorf("talkgroup %d has no reflector address: add it to the reflector list", n)
 		}

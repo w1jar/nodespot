@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { callInProgress, duplexFavorites, duplexSlotTiles, hatSplitShown, isDuplexHat, singleModeSlot, usesSlotText, hostSlot, isOtherSlot, modeOnSlot, networkTag, slotChoice, slotOptionText, splitFavoriteActive, splitFavorites, stopSlot, tsName } from './hatsplit.ts';
 import { defaultDuplex, mmdvmConfig, mmdvmForm, setTimeslotMode, simplexBoard, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown } from './mmdvm.ts';
-import { fieldApplies, splitSlotNote, visibleModes } from './modes.ts';
+import { fieldApplies, splitSlotNote, rowModes } from './modes.ts';
 import { findConflicts, schedSlot, slotFieldLabel, splitSlot, emptyInput } from './schedules.ts';
 import type { Favorite, ModeField, NodeJSON, Schedule } from './types';
 
@@ -129,8 +129,8 @@ test('Modes page: Split hides the slot fields of a DMR network and notes why', (
 });
 test('Modes row keeps a hidden mode that runs on either slot', () => {
   const l = [{ name: 'bm' }, { name: 'ysf' }, { name: 'p25' }];
-  assert.deepEqual(visibleModes(l, ['bm', 'ysf', 'p25'], ['bm', 'ysf']).map((m) => m.name), ['bm', 'ysf']);
-  assert.deepEqual(visibleModes(l, ['bm'], 'bm').map((m) => m.name), ['bm', 'ysf', 'p25']);
+  assert.deepEqual(rowModes(l, [], ['bm', 'ysf']).map((m) => m.name), ['bm', 'ysf']);
+  assert.deepEqual(rowModes(l, ['ysf', 'p25'], 'bm').map((m) => m.name), ['bm', 'ysf', 'p25']);
 });
 
 const sched = (id: number, slot: number | undefined, start = '19:00', end = '20:00'): Schedule =>

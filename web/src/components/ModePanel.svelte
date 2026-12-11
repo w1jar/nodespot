@@ -14,6 +14,7 @@
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
+  import { openModeSettings } from '../lib/modesettings.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
   import { dmrStaticAvailable } from '../lib/dmr';
@@ -48,9 +49,8 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Power from '@lucide/svelte/icons/power';
 
-  import { navigate } from '../lib/router.svelte';
 
-  let { mode, slot: hatSlot = 0, onconnected }: { mode: string; slot?: 0 | 1 | 2; /** A connect went through (the tuner closes). */ onconnected?: () => void } = $props();
+  let { mode, slot: hatSlot = 0, onconnected, tuneOnly = false }: { mode: string; slot?: 0 | 1 | 2; /** The tuner: only the tuning controls (connect row, lists, codec), flat: no card, no header, no status strip (the Dashboard tile shows those). */ tuneOnly?: boolean; /** A connect went through (the tuner closes). */ onconnected?: () => void } = $props();
 
   const list = $derived(sortModes(app.modes));
   const active = $derived(app.node?.active ?? '');
@@ -140,7 +140,7 @@
   };
   const activate = () => (hatSplit ? inSlot((n) => run(async () => { await api.select(sel, { slot: n }); noVoiceWarning(); }, `${title} is active on ${tsName(n)}`, sel)) : run(async () => { await api.select(sel); noVoiceWarning(); }, `${title} is active`, sel));
   const startStop = () => (isActive ? (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), 'Parrot stopped', '') : undefined) : activate());
-  const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : 'No mode is active', '') : undefined);
+  const stop = () => (canStop ? run(() => api.select('', hatSplit ? { slot: stopOn } : undefined), hatSplit ? `${tsName(stopOn)} stopped` : `${title} stopped`, '') : undefined);
   // A disconnect can come back with a notice (BrandMeister would not remove a static talkgroup); the disconnect itself went through.
   async function disconnectCall(slot?: number) {
     const r = await api.disconnect(slot);
@@ -359,7 +359,8 @@
   {/if}
   {#if info}
     <VocoderBanner />
-    <section class="space-y-3 rounded-md border border-line bg-surface-2 p-3 sm:p-4" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+    <section class="space-y-3 {tuneOnly ? '' : 'rounded-md border border-line bg-surface-2 p-3 sm:p-4'}" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
+        {#if !tuneOnly}
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-base font-semibold">{title}</h3>
           {#if isActive}<span class="badge border-accent text-accent">Active</span>{#if hatSplit && selSlot}<span class="badge" data-testid="panel-slot-badge">on {tsName(selSlot)}</span>{/if}{/if}
@@ -376,6 +377,7 @@
             </span>
           {/if}
         </div>
+        {/if}
 
         {#if sel === 'echotest'}
           <div class="space-y-1.5" data-testid="echo-codec">
@@ -386,15 +388,16 @@
               </select>
             </div>
             {#if ambeNote}
-              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <a class="underline hover:no-underline" href="#/connections?mode=dmr">DMR+ settings</a>.</p>
+              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <button type="button" class="underline hover:no-underline" onclick={() => openModeSettings('dmr')}>DMR+ settings</button>.</p>
             {/if}
           </div>
         {/if}
 
         {#if !info.configured}
-          <p class="text-sm text-muted" data-testid="not-ready-line">This mode is not ready. <a class="text-accent underline hover:no-underline" href="#/connections?mode={encodeURIComponent(sel)}">Open its settings</a>.</p>
+          <p class="text-sm text-muted" data-testid="not-ready-line">This mode is not ready. <button type="button" class="text-accent underline hover:no-underline" onclick={() => openModeSettings(sel)}>Open its settings</button>.</p>
         {:else}
           {#snippet talkerName(t: Talker)}<CallerButton get={followTalker(t, sel, perSlotActive(info, st), talkersNow)}><b class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</b></CallerButton>{#if t.name}{' · '}{t.name}{/if}{#if t.place}{' · '}<span class="text-muted">{t.place}</span>{/if}{/snippet}
+          {#if !tuneOnly}
           <!-- Status: a slim strip (not a control): what it is linked to, who is talking, the counters, the echo test report. -->
           <div class="space-y-0.5 px-0.5" data-testid="mode-status">
             {#each views as v (v.slot)}
@@ -485,6 +488,7 @@
             {#if levels}
               <p class="text-xs {levels.warnings?.length ? 'text-warn' : 'text-muted'}" data-testid="echo-report">Last test: peak {levels.peakDb.toFixed(1)} dB, level {levels.rmsDb.toFixed(1)} dB{levels.warnings?.length ? `. ${levels.warnings.join(', ')}` : ''}</p>
             {/if}
+          {/if}
           {/if}
 
           <!-- The picker card: where a target is chosen. -->
@@ -582,7 +586,7 @@
                 </span>
               </div>
               {#if bmTrack && bmSt && !bmSt.keySet}
-                <p class="mb-1 text-xs text-muted" data-testid="bm-key-prompt">{BM_NO_KEY} <button type="button" class="underline hover:no-underline" onclick={() => { revealBmKey(); navigate('/connections?mode=bm'); }}>Set API key</button></p>
+                <p class="mb-1 text-xs text-muted" data-testid="bm-key-prompt">{BM_NO_KEY} <button type="button" class="underline hover:no-underline" onclick={() => revealBmKey()}>Set API key</button></p>
               {/if}
               {#if bmTrack && (bmShared.err || bmSt?.error)}<p class="mb-1 text-xs {bmShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="bm-error">{bmShared.err || bmSt?.error}</p>{/if}
               {#if bmTrack && bmSt?.staticsNote}<p class="mb-1 text-xs text-muted" role="status" data-testid="bm-statics-note">{bmSt.staticsNote}</p>{/if}

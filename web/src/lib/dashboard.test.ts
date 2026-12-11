@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone } from './dashboard.ts';
+import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -33,15 +33,14 @@ const m = (name: string): ModeInfo => ({ name, title: name, configured: true } a
 
 test('mode switch choices follow the mode row', () => {
   const modes = [m('ysf'), m('allstar'), m('bm'), m('m17')];
-  const o = switchOptions(modes, ['m17', 'ysf'], 'bm');
+  const o = switchOptions(modes, ['allstar', 'bm'], 'bm');
   assert.deepEqual(o.lines.map((l) => l.m.name), ['allstar', 'bm']);
-  assert.equal(o.hidden, 2);
   assert.deepEqual(o.lines.map((l) => l.current), [false, true]);
-  // Split: a hidden mode running on the other slot stays listed and is marked.
-  const s = switchOptions(modes, ['ysf'], 'bm', 'ysf');
-  assert.equal(s.hidden, 0);
+  // Split: a mode running on the other slot stays listed (even if not added) and is marked.
+  const s = switchOptions(modes, ['allstar', 'bm'], 'bm', 'ysf');
   assert.equal(s.lines.find((l) => l.m.name === 'ysf')?.other, true);
   assert.equal(s.lines.find((l) => l.m.name === 'bm')?.other, false);
+  assert.deepEqual(switchOptions(modes, [], '').lines, [], 'an empty row');
 });
 
 test('card timer and settings link', () => {
@@ -49,7 +48,7 @@ test('card timer and settings link', () => {
   assert.equal(cardTimer({ active: true, start } as NowCall, at + 75_000), '01:15');
   assert.equal(cardTimer({ active: false, start, end: start } as NowCall, at + 75_000), '');
   assert.equal(cardTimer(null, at), '');
-  assert.equal(connectionHref('dmr:k3x9a2'), '#/connections?mode=dmr%3Ak3x9a2');
+  assert.equal(connectionHref('dmr:k3x9a2'), '#/?mode=dmr%3Ak3x9a2');
 });
 
 test('station ID glyph word', () => {
@@ -159,8 +158,8 @@ test('chipTargets: nothing to reconnect after a disconnect on purpose, though la
 });
 
 test('chipAction: setup link, nothing when running, switch at once, ask a slot in Split', () => {
-  assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/connections?mode=ysf' });
-  assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/connections?mode=ysf' });
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: false, running: false }), { kind: 'setup', href: '#/?mode=ysf' });
+  assert.deepEqual(chipAction(cm({ configured: false }), { split: true, running: true }), { kind: 'setup', href: '#/?mode=ysf' });
   assert.deepEqual(chipAction(cm(), { split: false, running: true }), { kind: 'none' });
   assert.deepEqual(chipAction(cm(), { split: true, running: true }), { kind: 'none' });
   assert.deepEqual(chipAction(cm(), { split: false, running: false }), { kind: 'switch', targets: [] });
@@ -184,4 +183,34 @@ test('modeChipState: the active mode shows its link state, in Split the mode on 
   assert.equal(modeChipState(cm({ name: 'p25' }), false, node).tone, 'off');
   assert.equal(modeChipState(cm({ configured: false }), false, node).tone, 'unset');
   assert.equal(modeChipState(cm({ active: true, status: { state: 'error' } as ModeInfo['status'] }), true, node).tone, 'err');
+});
+
+test('settingsModeParam reads the mode of #/?mode=<mode> (what the old #/connections?mode=<mode> becomes)', () => {
+  assert.equal(settingsModeParam('mode=ysf'), 'ysf');
+  assert.equal(settingsModeParam('mode=dmr%3Ak3x9a2'), 'dmr:k3x9a2');
+  assert.equal(settingsModeParam('panel=bm&mode=p25'), 'p25');
+  assert.equal(settingsModeParam('panel=bm'), '');
+  assert.equal(settingsModeParam(''), '');
+});
+
+test('mergeShownOrder: the hidden modes keep their places, the shown ones fill the rest in the new order', () => {
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c', 'd'], ['d', 'c', 'a']), ['d', 'b', 'c', 'a']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['c', 'b', 'a']), ['c', 'b', 'a']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], []), ['a', 'b', 'c']);
+  assert.deepEqual(mergeShownOrder(['a', 'b', 'c'], ['b', 'x']), ['a', 'b', 'c']);
+});
+
+test('pins of modes outside the row are hidden, and re-ordering keeps their places', () => {
+  const pins = [{ id: 1, mode: 'asl' }, { id: 2, mode: 'bm' }, { id: 3, mode: 'asl' }, { id: 4, mode: 'm17' }];
+  assert.deepEqual(shownPins(pins, ['bm', 'm17']).map((p) => p.id), [2, 4]);
+  assert.deepEqual(shownPins(pins, []).map((p) => p.id), []);
+  assert.deepEqual(shownPins(pins, ['asl', 'bm', 'm17']).map((p) => p.id), [1, 2, 3, 4]); // added again: the same positions
+  assert.deepEqual(mergePinOrder([1, 2, 3, 4], [4, 2]), [1, 4, 3, 2]);
+});
+
+test('tile state words and the set-up label', () => {
+  assert.equal(toneText('linked', 'echotest'), 'Ready');
+  assert.equal(toneText('linked', 'bm'), 'Linked');
+  assert.equal(toneText('idle', 'echotest'), 'Idle');
+  assert.equal(SETUP_TEXT, 'Set up');
 });

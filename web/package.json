@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "VITE_MOCK=1 vite",
+    "dev:mock:empty": "VITE_MOCK=1 MOCK_EMPTY=1 vite",
     "dev:mock:split": "VITE_MOCK=1 MOCK_SPLIT=1 MOCK_SPLIT_TS1=ysf MOCK_TALKER=remote vite",
     "build": "vite build",
     "postbuild": "node scripts/check-no-inline-js.mjs",

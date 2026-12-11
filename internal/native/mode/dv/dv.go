@@ -361,6 +361,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if t.Name == "" {
 		t.Name = nt.Name
 	}
+	t.Private = nt.Private // the reported target agrees (BrandMeister's Parrot)
 	m.mu.Lock()
 	if m.cancel == nil {
 		m.mu.Unlock()
@@ -1226,6 +1227,9 @@ func (m *Mode) pushFrame(ev mode.FrameEvent) {
 // talkgroup other than the target's retunes the mode first, through
 // Connect as a tune from the UI does; see rfRetune.
 func (m *Mode) SendHeader(h network.CallHeader) error {
+	if m.d.name == mode.BM && h.TG == parrotTG {
+		h.Private = true // BrandMeister's Parrot is always a private call
+	}
 	if m.d.login {
 		if short, msg := m.slotBlock(h.TG, h.Private, h.Slot); msg != "" {
 			// Not passed on at all: no retune, nothing to the network.

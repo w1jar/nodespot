@@ -745,3 +745,31 @@ func TestPinnedOrder(t *testing.T) {
 		t.Fatalf("a refused reorder changed the order: %v", got)
 	}
 }
+
+func TestAddedModesMigration(t *testing.T) {
+	// A new database starts with an empty mode row; one that has an account (a node from before) keeps no value.
+	fresh := open(t)
+	if v, err := fresh.GetSetting("modes.added"); err != nil || v != "[]" {
+		t.Fatalf("new database: %q %v", v, err)
+	}
+	p := filepath.Join(t.TempDir(), "old.db")
+	old, err := OpenMain(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.db.Exec(`DELETE FROM settings WHERE k='modes.added'; DELETE FROM schema_version WHERE version=14`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := old.CreateUser("a", "h"); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s, err := OpenMain(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if v, err := s.GetSetting("modes.added"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("existing node: %q %v", v, err)
+	}
+}

@@ -13,7 +13,7 @@ function files(dir: URL, rel = ''): string[] {
   return out;
 }
 
-for (const f of ['Dashboard', 'Connections', 'ModePanel', 'NowCalling', 'Schedules']) {
+for (const f of ['Dashboard', 'ModeChips', 'ModeEditor', 'ModeSettingsDialog', 'ModePanel', 'NowCalling', 'Schedules']) {
   test(f + ' exists', () => assert.ok(files(root).includes(f + '.svelte')));
 }
 

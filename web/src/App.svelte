@@ -14,11 +14,12 @@
   import Dashboard from './components/Dashboard.svelte';
   import QsoWindow from './components/QsoWindow.svelte';
   import ListenKeeper from './components/ListenKeeper.svelte';
+  import ModeSettingsDialog from './components/ModeSettingsDialog.svelte';
 
   const settingsOpen = $derived(settingsRoute(router.path, groups.map((g) => ({ id: g.id, tabs: (g.tabs ?? []).map((t) => t.id) })), defaultGroup) !== null);
 
   // The one place that sets the tab title: callsign and short host name, live. Signed out, no host name is shown.
-  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : settingsOpen ? 'Settings' : router.path === '/connections' ? 'Connections' : '');
+  const pageName = $derived(router.path === '/schedules' ? 'Schedules' : router.path === '/qso' ? 'QSO log' : settingsOpen ? 'Settings' : '');
   $effect(() => {
     if (!app.ready) return;
     document.title = app.user ? pageTitle(app.node?.callsign, app.system?.hostname, pageName) : pageTitle('');
@@ -48,10 +49,9 @@
     {#if router.path === '/schedules'}{#await import('./components/Schedules.svelte') then m}<m.default />{/await}
     {:else if router.path === '/qso'}{#await import('./components/QsoLog.svelte') then m}<m.default />{/await}
     {:else if settingsOpen}{#await import('./components/settings/SettingsShell.svelte') then m}<m.default />{/await}
-    {:else if router.path === '/connections'}{#await import('./components/Connections.svelte') then m}<m.default />{/await}
     {:else}<Dashboard />{/if}
   </main>
 {/if}
-{#if app.user && !app.setupNeeded}<QsoWindow /><ListenKeeper />{/if}
+{#if app.user && !app.setupNeeded}<QsoWindow /><ListenKeeper /><ModeSettingsDialog />{/if}
 <Toasts />
 <RestartBanner />

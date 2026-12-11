@@ -286,7 +286,7 @@ test('linkStatsText shows EchoLink packet counters', () => {
 });
 
 // ---- The Modes page helpers.
-import { visibleModes, hiddenModes, pickerModes, toggleHidden, orderModes } from './modes.ts';
+import { addedModeNames, rowModes, notAddedModes, withAdded, pickerModes, orderModes } from './modes.ts';
 import { CONFIRM_MS, pendingOutcome, pickerKind, m17Tune, m17Split, m17Pick, targetValue, modeChip, favoritesInOrder, findFavorite, favoriteBlock, defaultFavName, validFavName, favoriteActive, pinnedFavorites, hasTarget, M17_MODULES } from './modes.ts';
 
 const fav = (id: number, mode: string, target: string, over: Partial<Favorite> = {}): Favorite => ({ id, mode, target, label: target, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...over });
@@ -394,20 +394,25 @@ test('parrot codec: choices, saved value and the values to save', () => {
   assert.deepEqual(echoCodecValues(undefined, 'imbe'), { codec: 'imbe' });
 });
 
-test('hidden modes leave the row unless active; pickers keep the mode a favorite or schedule uses', () => {
+test('the mode row lists the added modes; a node from before keeps what it showed', () => {
   const l = [{ name: 'allstar', configured: true }, { name: 'bm', configured: true }, { name: 'nxdn', configured: true }, { name: 'm17', configured: false }];
   const names = (x: { name: string }[]) => x.map((m) => m.name);
-  assert.deepEqual(names(visibleModes(l, undefined, '')), ['allstar', 'bm', 'nxdn', 'm17'], 'a fresh install shows all');
-  assert.deepEqual(names(visibleModes(l, ['bm', 'nxdn'], '')), ['allstar', 'm17']);
-  assert.deepEqual(names(visibleModes(l, ['bm', 'nxdn'], 'bm')), ['allstar', 'bm', 'm17'], 'the active mode stays visible');
-  assert.deepEqual(names(hiddenModes(l, ['bm', 'nxdn'], 'bm')), ['nxdn']);
-  assert.deepEqual(names(hiddenModes(l, [], '')), []);
-  assert.deepEqual(names(pickerModes(l, ['bm'])), ['allstar', 'nxdn'], 'hidden and not-ready modes are not offered');
-  assert.deepEqual(names(pickerModes(l, ['bm'], ['bm'])), ['allstar', 'bm', 'nxdn'], 'an existing favorite keeps its mode');
-  assert.deepEqual(toggleHidden(['nxdn'], 'bm', true), ['bm', 'nxdn']);
-  assert.deepEqual(toggleHidden(['bm', 'nxdn'], 'bm', true), ['bm', 'nxdn']);
-  assert.deepEqual(toggleHidden(['bm', 'nxdn'], 'bm', false), ['nxdn']);
-  assert.deepEqual(toggleHidden(undefined, 'bm', false), []);
+  // Migration: no saved list = every mode that is not hidden, in the saved order.
+  assert.deepEqual(addedModeNames(l, undefined, null), ['allstar', 'bm', 'nxdn', 'm17']);
+  assert.deepEqual(addedModeNames(l, ['bm'], undefined, ['nxdn']), ['nxdn', 'allstar', 'm17']);
+  // A saved list (a new node saves []) wins over the hidden list.
+  assert.deepEqual(addedModeNames(l, ['bm'], []), []);
+  assert.deepEqual(addedModeNames(l, ['bm'], ['bm', 'zzz']), ['bm'], 'unknown names are ignored');
+  assert.deepEqual(names(rowModes(l, ['nxdn', 'allstar'], '')), ['allstar', 'nxdn']);
+  assert.deepEqual(names(rowModes(l, [], '')), [], 'an empty row');
+  assert.deepEqual(names(rowModes(l, ['allstar'], 'bm')), ['allstar', 'bm'], 'a running mode that was not added still shows');
+  assert.deepEqual(names(notAddedModes(l, ['allstar'], 'bm')), ['nxdn', 'm17'], 'the picker lists what the row lacks');
+  assert.deepEqual(names(notAddedModes(l, [], '', ['m17'])), ['m17', 'allstar', 'bm', 'nxdn']);
+  assert.deepEqual(withAdded(['bm'], 'nxdn', true), ['bm', 'nxdn']);
+  assert.deepEqual(withAdded(['bm', 'nxdn'], 'bm', true), ['nxdn', 'bm']);
+  assert.deepEqual(withAdded(['bm', 'nxdn'], 'bm', false), ['nxdn']);
+  assert.deepEqual(names(pickerModes(l, ['bm', 'm17'])), ['bm'], 'not-added and not-ready modes are not offered');
+  assert.deepEqual(names(pickerModes(l, ['bm'], ['nxdn'])), ['bm', 'nxdn'], 'an existing favorite keeps its mode');
 });
 
 test('EchoLink results read as location, kind and status', async () => {
@@ -714,6 +719,6 @@ test('orderModes: listed modes first in the listed order, the rest in the built-
   assert.deepEqual(names(orderModes(l, ['m17', 'ghost', 'bm'])), ['m17', 'bm', ...base.filter((n) => n !== 'm17' && n !== 'bm')]);
   assert.deepEqual(names(orderModes(l, ['m17', 'm17'])), ['m17', ...base.filter((n) => n !== 'm17')], 'a repeated name counts once');
   assert.deepEqual(names(orderModes(l, [...base].reverse())), [...base].reverse());
-  assert.deepEqual(names(pickerModes([{ name: 'bm', configured: true }, { name: 'nxdn', configured: true }], [], [], ['nxdn'])), ['nxdn', 'bm'], 'the pickers use the order');
+  assert.deepEqual(names(pickerModes([{ name: 'bm', configured: true }, { name: 'nxdn', configured: true }], ['bm', 'nxdn'], [], ['nxdn'])), ['nxdn', 'bm'], 'the pickers use the order');
   assert.equal(l.length, 4, 'the input is not changed');
 });
