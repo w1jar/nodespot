@@ -21,6 +21,7 @@ func (s *Server) qsoSyncRoutes() {
 	m.HandleFunc("POST /api/qsosync/code", s.authed(s.handleQSOSyncCode))
 	m.HandleFunc("POST /api/qsosync/connect", s.authed(s.handleQSOSyncConnect))
 	m.HandleFunc("POST /api/qsosync/sync", s.authed(s.handleQSOSyncNow))
+	m.HandleFunc("POST /api/qsosync/find", s.authed(s.handleQSOSyncFind))
 	m.HandleFunc("DELETE /api/qsosync/host", s.authed(s.handleQSOSyncForget))
 	m.HandleFunc("DELETE /api/qsosync/clients", s.authed(s.handleQSOSyncRevoke))
 	// Called by the other node.
@@ -91,6 +92,19 @@ func (s *Server) handleQSOSyncConnect(w http.ResponseWriter, r *http.Request, u 
 		return
 	}
 	s.writeQSOSyncStatus(w, q)
+}
+
+func (s *Server) handleQSOSyncFind(w http.ResponseWriter, r *http.Request, u store.User) {
+	q := s.qsoSync(w)
+	if q == nil {
+		return
+	}
+	nodes, err := q.Find(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "find_failed", "cannot look for other nodes: "+err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"nodes": nodes})
 }
 
 func (s *Server) handleQSOSyncNow(w http.ResponseWriter, r *http.Request, u store.User) {

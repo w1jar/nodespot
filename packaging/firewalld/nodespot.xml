@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <service>
   <short>nodespot</short>
-  <description>nodespot, the web control panel of the native node (HTTP on the default port 8080, HTTPS on 8443; another port is opened by port number).</description>
+  <description>nodespot, the web control panel of the native node (HTTP on the default port 8080, HTTPS on 8443; another port is opened by port number). UDP 8443 lets another node find this one while it shows a QSO sync pairing code.</description>
   <port protocol="tcp" port="8080"/>
   <port protocol="tcp" port="8443"/>
+  <port protocol="udp" port="8443"/>
 </service>

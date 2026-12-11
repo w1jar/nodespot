@@ -90,6 +90,9 @@ func (p *pinState) verify(cs tls.ConnectionState) error {
 
 type client struct {
 	hc *http.Client
+	// skew is the host's clock minus this node's, from the Date header of the last answer (dated: one was read).
+	skew  time.Duration
+	dated bool
 }
 
 // httpClient is a client for the host: no proxy, no redirects, and over HTTPS the certificate is checked against the pin
@@ -167,7 +170,14 @@ func (c *client) do(ctx context.Context, base, method, path, token string, body,
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
+	sent := time.Now()
 	resp, err := c.hc.Do(req)
+	if err == nil {
+		if d, derr := http.ParseTime(resp.Header.Get("Date")); derr == nil {
+			got := time.Now()
+			c.skew, c.dated = d.Sub(sent.Add(got.Sub(sent)/2)), true
+		}
+	}
 	if err != nil {
 		if errors.Is(err, errCertChanged) {
 			return errCertChanged

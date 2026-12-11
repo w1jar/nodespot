@@ -971,7 +971,9 @@ Two nodes on the same network can keep one QSO log. A QSO you log, edit or delet
 **Pair the nodes.** Say node-a is the one you pair from and node-b the other one.
 
 1. On node-a open **Settings**, **Station**, **QSO sync** and press **Make pairing code**. It shows a code of 20 characters in groups of four, valid for 10 minutes and good for one pairing.
-2. On node-b open the same place. Type node-a's address (for example `192.0.2.10` or `node-a.local`) and the code, then press **Connect**. Capital letters, spaces and dashes in the code do not matter.
+2. On node-b open the same place. The card lists the nodes on the network that show a pairing code; click node-a to fill in its address. If node-a is not listed, type its address instead: node-a shows its address (for example `https://192.0.2.10:8443`) under the code. Then type the code and press **Connect**. Capital letters, spaces and dashes in the code do not matter.
+
+The list only shows nodes that show a code right now, and only the name and address; the code itself is never sent, so you still read it from node-a's screen. Another device on your network could answer the search falsely, so check that the name is the node you mean. With `https://` the certificate check below protects you after pairing.
 
 If you type only an address, nodespot uses `https://` and port 8443. Type `http://192.0.2.10` (or add a port) if node-a is served differently. With `http://` the log travels unencrypted on your network; the page says so. With `https://` node-b remembers node-a's certificate; if the certificate changes later, sync stops with an error and you pair again.
 
@@ -980,13 +982,15 @@ After pairing, node-b (the one that connected) does the syncing. It checks every
 What travels:
 
 - New, edited and deleted QSOs. A delete on one node deletes the QSO on the other.
-- If a QSO was changed on both nodes, the newer edit wins. This goes by each node's clock, so keep both on NTP.
+- If a QSO was changed on both nodes, the newer edit wins. This goes by each node's clock, so keep both on NTP (**Settings**, **System**, **Overview**, **Network time (NTP)**). At every sync node-b checks node-a's clock. If the clocks are 10 seconds or more apart, the card shows a warning: turn on NTP on both nodes.
 - The same contact logged on both nodes becomes one QSO.
 - A QSO still in progress does not sync; it does when you end it.
 
-**QRZ.** A synced QSO counts as already exported on the node that receives it. **Since last export** therefore offers a QSO only on the node where it was logged or last edited, so it is uploaded once.
+**QRZ.** Each node keeps its own export state; it is not synced. Both nodes offer every QSO for export. A QSO that arrives by sync is never exported on the receiving node, and an edit that arrives from the other node makes the QSO due again, even if you exported it on that node before. **Since last export** shows them. If you export from both nodes, the same QSO goes to QRZ twice; how QRZ.com handles that is not known yet.
 
 **Unpair.** On the node that connected, press **Unpair**: it forgets the other node. On the node that made the code, press **Unpair all** to stop every node that connected to it. QSOs already synced stay on both nodes.
+
+**Restore.** Restoring a backup unpairs QSO sync on that node, both ways: the nodes that connected to it and the node it connected to. Pair the nodes again. A node that was paired to the restored one shows an error; press **Unpair** on it and pair again. The QSOs of the backup are merged into the log as before.
 
 ### Import
 

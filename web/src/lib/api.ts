@@ -2,7 +2,7 @@ import type {
   About, BackupInfo, BackupSelection, Favorite, HostList, HostListsStatus, HostPatch, HostStatus, Heard, ManualAction, ModeInfo, ModeSettings, NodeJSON, NodeService,
   AutosetStatus, TuneAction, TuneStatus, Connection, ConnectionPreset, DMRStatic, DialPlan, DialPlanInfo, DisplayStatus, I2CPrepareResult, HatLevel, InputLevel, ModemInfo, BMState, TGIFState, NowCalling, RFDeviceCheck, RFPrepareResult, K4H818Info, K4H818Result, RadioInfo, RadioLevels, RestoreApplyResult, RestoreResult, RestoreUpload, Sa818SerialCheck, Sa818SerialPrepare, Schedule, ScheduleInput, SchedulesSnapshot, Qso, QsoInput, QsoPage, QsoImportResult, QsoDefaults, QsoLookup, QsoQuery,
   Settings, Station, SysLogs, SysNetwork, SysServices, SystemInfo, Target, TerminalSessionInfo, TerminalStatus, TerminalTicket, UpdateInfo, DevInfo, User,
-  UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, QsoSyncStatus, QsoSyncCode, WifiScan, WifiState, NodeInfo, EchoSearch,
+  UserListStatus, Vocoder, HamDBStatus, DiagPlan, AuditPage, QsoSyncStatus, QsoSyncCode, QsoSyncFound, WifiScan, WifiState, NodeInfo, EchoSearch,
 } from './types';
 import type { HttpsStatus, WebPortStatus } from './svcweb';
 import { tuneLeaveRequest } from './tuning';
@@ -276,6 +276,7 @@ export const api = {
   setHttps: (enabled: boolean) => req<HttpsStatus>('PUT', '/system/https', { enabled }),
   qsoSync: () => req<QsoSyncStatus>('GET', '/qsosync'),
   qsoSyncCode: () => req<QsoSyncCode>('POST', '/qsosync/code'),
+  qsoSyncFind: () => req<{ nodes: QsoSyncFound[] }>('POST', '/qsosync/find'),
   qsoSyncConnect: (url: string, code: string) => req<QsoSyncStatus>('POST', '/qsosync/connect', { url, code }),
   qsoSyncNow: () => req<QsoSyncStatus>('POST', '/qsosync/sync'),
   qsoSyncUnpairHost: () => req<QsoSyncStatus>('DELETE', '/qsosync/host'),

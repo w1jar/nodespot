@@ -96,6 +96,8 @@ type clientState struct {
 	LastSync    time.Time `json:"lastSync,omitzero"`
 	LastError   string    `json:"lastError,omitempty"`
 	Last        *LastRun  `json:"last,omitempty"`
+	// ClockSkew is the host's clock minus this node's in seconds, measured at the last sync (Date header, to about a second).
+	ClockSkew int64 `json:"clockSkew,omitempty"`
 }
 
 type hostClient struct {
@@ -122,14 +124,22 @@ type Service struct {
 	Now func() time.Time
 	// Dial overrides the client's dialer (tests); nil: a plain net.Dialer.
 	Dial func(ctx context.Context, network, addr string) (net.Conn, error)
+	// Ports are this node's web ports: HTTP, and HTTPS (0 while HTTPS is off). They are shown with a pairing code and sent in
+	// the discovery answer; nil: neither is offered.
+	Ports func() (http, https int)
+	// DiscoveryPort, FindTargets and Addrs override the UDP port, the broadcast addresses and the interface addresses (tests).
+	DiscoveryPort int
+	FindTargets   func() []string
+	Addrs         func() ([]net.Addr, error)
 
-	mu       sync.Mutex // guards code, the settings keys and seen
-	code     *pairCode
-	seen     map[string]time.Time // client id to last contact (kept in memory; saved now and then)
-	runMu    sync.Mutex           // one sync at a time
-	syncing  atomic.Bool
-	kickOnce sync.Once
-	kick     chan struct{}
+	mu        sync.Mutex // guards code, answering, the settings keys and seen
+	code      *pairCode
+	answering bool                 // the discovery answerer runs
+	seen      map[string]time.Time // client id to last contact (kept in memory; saved now and then)
+	runMu     sync.Mutex           // one sync at a time
+	syncing   atomic.Bool
+	kickOnce  sync.Once
+	kick      chan struct{}
 }
 
 func (s *Service) now() time.Time {
@@ -259,6 +269,10 @@ type ClientView struct {
 	LastError string     `json:"lastError,omitempty"`
 	Last      *LastRun   `json:"last,omitempty"`
 	Syncing   bool       `json:"syncing"`
+	// ClockSkew is the host's clock minus this node's (seconds); ClockWarning is set when it is large enough to matter: the
+	// newer edit wins by the nodes' clocks.
+	ClockSkew    int64  `json:"clockSkew"`
+	ClockWarning string `json:"clockWarning,omitempty"`
 }
 
 // PairedClient is a node that syncs with this one.
@@ -271,8 +285,10 @@ type PairedClient struct {
 
 // HostView is this node as a host.
 type HostView struct {
-	Code    *Code          `json:"code,omitempty"`
-	Clients []PairedClient `json:"clients"`
+	Code *Code `json:"code,omitempty"`
+	// Addresses are this node's addresses for the other node to type, shown with the code.
+	Addresses []string       `json:"addresses,omitempty"`
+	Clients   []PairedClient `json:"clients"`
 }
 
 // Status is what GET /api/qsosync returns.
@@ -292,6 +308,7 @@ func (s *Service) Status() (Status, error) {
 	}
 	if c != nil {
 		v := &ClientView{URL: c.URL, HostName: c.HostName, Encrypted: c.Fingerprint != "", LastError: c.LastError, Last: c.Last, Syncing: s.syncing.Load()}
+		v.ClockSkew, v.ClockWarning = c.ClockSkew, clockWarning(c.ClockSkew)
 		if !c.LastSync.IsZero() {
 			t := c.LastSync
 			v.LastSync = &t
@@ -300,6 +317,7 @@ func (s *Service) Status() (Status, error) {
 	}
 	if s.code != nil && s.now().Before(s.code.expires) {
 		st.Host.Code = &Code{Code: s.code.code, ExpiresAt: s.code.expires.UTC()}
+		st.Host.Addresses = s.ownAddresses()
 	}
 	cs, err := s.loadClients()
 	if err != nil {
@@ -313,6 +331,21 @@ func (s *Service) Status() (Status, error) {
 		st.Host.Clients = append(st.Host.Clients, p)
 	}
 	return st, nil
+}
+
+// maxSkew is the clock difference between the nodes that the status warns about.
+const maxSkew = 10 // seconds
+
+func clockWarning(skew int64) string {
+	if skew > -maxSkew && skew < maxSkew {
+		return ""
+	}
+	d, dir := skew, "ahead of"
+	if d < 0 {
+		d, dir = -d, "behind"
+	}
+	return fmt.Sprintf("The other node's clock is %s %s this one's. When a QSO is edited on both, the newer edit wins by these clocks: "+
+		"turn on Network time (NTP) on both nodes under Settings, System, Overview.", (time.Duration(d) * time.Second).String(), dir)
 }
 
 // ---------------------------------------------------------------- host side
@@ -330,6 +363,7 @@ func (s *Service) NewCode() (Code, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.code = &pairCode{code: c, expires: s.now().Add(codeTTL)}
+	s.startAnswerLocked()
 	return Code{Code: c, ExpiresAt: s.code.expires.UTC()}, nil
 }
 
@@ -514,6 +548,15 @@ func (s *Service) ForgetHost() error {
 	return s.saveClient(nil)
 }
 
+// ForgetPairings removes this node's pairings, both ways: after a restore of a backup (docs/QSO_SYNC.md section 6). The
+// backup's token must not let a copy of a node sync on another machine, and the cursors it holds are stale; the nodes pair again.
+func ForgetPairings(st interface{ SetSetting(key, value string) error }) error {
+	if err := st.SetSetting(keyClient, ""); err != nil {
+		return err
+	}
+	return st.SetSetting(keyClients, "")
+}
+
 // Kick asks Run for a sync soon.
 func (s *Service) Kick() {
 	select {
@@ -599,6 +642,11 @@ func (s *Service) syncOnce(ctx context.Context, c *clientState) (*LastRun, error
 	run := &LastRun{}
 	pin := &pinState{want: c.Fingerprint}
 	cl := s.httpClient(pin)
+	defer func() {
+		if cl.dated {
+			c.ClockSkew = int64(cl.skew.Round(time.Second) / time.Second)
+		}
+	}()
 	save := func() error {
 		s.mu.Lock()
 		defer s.mu.Unlock()

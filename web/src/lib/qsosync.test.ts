@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canConnect, codeLeft, countsText, groupCode, normalizeCode, secondsLeft, sumCounts } from './qsosync.ts';
+import { canConnect, foundNodes, hostAddresses, codeLeft, countsText, groupCode, normalizeCode, secondsLeft, sumCounts } from './qsosync.ts';
 
 const z = { added: 0, updated: 0, merged: 0, deleted: 0, skipped: 0 };
 
@@ -34,4 +34,15 @@ test('canConnect needs an address and a plausible code', () => {
   assert.equal(canConnect('https://192.0.2.10:8443', 'abcd efgh ijkl'), true);
   assert.equal(canConnect('  ', 'ABCDEFGHIJKL'), false);
   assert.equal(canConnect('192.0.2.10', 'ABC'), false);
+});
+
+test('foundNodes: drops blank and repeated addresses, keeps order', () => {
+  const a = { name: 'node-b', url: 'https://192.0.2.11:8443', encrypted: true };
+  const b = { name: 'node-b', url: 'http://192.0.2.11:8080', encrypted: false };
+  assert.deepEqual(foundNodes([a, { ...a, name: 'dup' }, { name: 'x', url: ' ', encrypted: false }, b]), [a, b]);
+  assert.deepEqual(foundNodes(undefined), []);
+});
+test('hostAddresses: trimmed, no blanks, no repeats', () => {
+  assert.deepEqual(hostAddresses([' https://192.0.2.10:8443 ', '', 'https://192.0.2.10:8443', 'http://192.0.2.10:8080']), ['https://192.0.2.10:8443', 'http://192.0.2.10:8080']);
+  assert.deepEqual(hostAddresses(undefined), []);
 });

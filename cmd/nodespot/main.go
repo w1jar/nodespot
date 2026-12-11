@@ -110,7 +110,8 @@ func run(cfgPath string, dev, demoMode bool) error {
 	}
 
 	// A restore stages its database; the swap happens before it is opened.
-	if swapped, err := backupsvc.ApplyStaged(cfg.DataDir); err != nil {
+	swapped, err := backupsvc.ApplyStaged(cfg.DataDir)
+	if err != nil {
 		logger.Printf("restore: %v", err)
 	} else if swapped {
 		logger.Printf("restore: the restored database is in place (the previous one is nodespot.db.pre-restore)")
@@ -121,6 +122,14 @@ func run(cfgPath string, dev, demoMode bool) error {
 		return fmt.Errorf("database: %w", err)
 	}
 	defer st.Close()
+	if swapped {
+		// A restored backup does not carry the QSO sync pairing over: the nodes pair again.
+		if err := qsosync.ForgetPairings(st); err != nil {
+			logger.Printf("restore: QSO sync: %v", err)
+		} else {
+			logger.Printf("restore: QSO sync is unpaired; pair the nodes again")
+		}
+	}
 	if res, merged, err := backupsvc.MergeStagedQSOs(st, cfg.DataDir); err != nil {
 		logger.Printf("restore: %v", err)
 	} else if merged {
@@ -282,7 +291,14 @@ func run(cfgPath string, dev, demoMode bool) error {
 		Addr: cfg.HTTPSAddr(), Logger: logger,
 		Source: &tlscert.SelfSigned{Dir: filepath.Join(cfg.DataDir, "tls")},
 	}
-	qsync := &qsosync.Service{Store: st, Logger: logger, Name: func() string { h, _ := os.Hostname(); return h }}
+	qsync := &qsosync.Service{Store: st, Logger: logger, Name: func() string { h, _ := os.Hostname(); return h },
+		Ports: func() (int, int) {
+			hs := 0
+			if t := httpsL.Status(); t.Running {
+				hs = qsosync.PortOf(t.Listen)
+			}
+			return qsosync.PortOf(cfg.Listen), hs
+		}}
 	bg(func() { qsync.Run(ctx) })
 	srv := api.New(api.Deps{
 		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,

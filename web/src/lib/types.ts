@@ -782,8 +782,12 @@ export interface QsoSyncClient {
   url: string; hostName: string;
   /** https with a pinned certificate. */ encrypted: boolean;
   lastSync?: string; lastError?: string; last?: { pushed: SyncCounts; pulled: SyncCounts }; syncing: boolean;
+  /** Seconds: the other node's clock minus this one's. */ clockSkew: number;
+  /** Set when |clockSkew| >= 10 s: a full sentence to show as is. */ clockWarning?: string;
 }
 export interface QsoSyncPeer { id: string; name: string; pairedAt: string; lastSeen?: string }
 export interface QsoSyncCode { code: string; expiresAt: string }
-/** GET /api/qsosync. */
-export interface QsoSyncStatus { client: QsoSyncClient | null; host: { code?: QsoSyncCode; clients: QsoSyncPeer[] } }
+/** A node on the LAN that shows a pairing code right now (POST /api/qsosync/find). */
+export interface QsoSyncFound { name: string; url: string; encrypted: boolean }
+/** GET /api/qsosync. `host.addresses`: what the other node should type for this node, present while a code is active. */
+export interface QsoSyncStatus { client: QsoSyncClient | null; host: { code?: QsoSyncCode; addresses?: string[]; clients: QsoSyncPeer[] } }

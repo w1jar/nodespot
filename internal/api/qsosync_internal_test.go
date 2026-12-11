@@ -142,14 +142,18 @@ func TestQSOSyncTwoNodes(t *testing.T) {
 			if ca != cb || strings.Contains(ca, "N0AAA") || !strings.Contains(ca, "N0SAME/edited") {
 				t.Fatalf("after edit and delete:\nA %s\nB %s", ca, cb)
 			}
-			// Synced QSOs are not offered again for export on the node that received them.
-			if ex, err := b.st.ExportQSOs(qsolog.Filter{SinceExport: true}, false); err != nil {
-				t.Fatal(err)
-			} else {
+			// Both nodes offer every QSO for export, A's edit included.
+			for _, n := range []*syncNode{a, b} {
+				ex, err := n.st.ExportQSOs(qsolog.Filter{SinceExport: true}, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				var got []string
 				for _, q := range ex {
-					if q.Call == "N0SAME" {
-						t.Fatalf("B offers A's edit for export: %+v", q)
-					}
+					got = append(got, q.Call)
+				}
+				if strings.Join(got, ",") != "N0BBB,N0SAME" {
+					t.Fatalf("offered for export: %v", got)
 				}
 			}
 			// The host lists the client; revoking stops the sync.

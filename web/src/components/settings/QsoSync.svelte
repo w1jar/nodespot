@@ -3,8 +3,8 @@
   import { clock } from '../../lib/store.svelte';
   import { toast, toastError } from '../../lib/toast.svelte';
   import { fmtAgoLong } from '../../lib/util';
-  import { canConnect, codeLeft, countsText, groupCode, normalizeCode, secondsLeft } from '../../lib/qsosync';
-  import type { QsoSyncStatus } from '../../lib/types';
+  import { canConnect, codeLeft, countsText, foundNodes, groupCode, hostAddresses, normalizeCode, secondsLeft } from '../../lib/qsosync';
+  import type { QsoSyncFound, QsoSyncStatus } from '../../lib/types';
   import Confirm from '../Confirm.svelte';
 
   let st = $state<QsoSyncStatus | null>(null), err = $state('');
@@ -13,6 +13,16 @@
   let askUnpair = $state(false), askUnpairAll = $state(false);
   let visible = $state(document.visibilityState !== 'hidden');
   let waitSync = $state(false);
+  let found = $state<QsoSyncFound[]>([]), finding = $state(false), findErr = $state(''), findDone = $state(false), findStarted = false;
+
+  async function find() {
+    finding = true; findErr = '';
+    try { found = foundNodes((await api.qsoSyncFind()).nodes); }
+    catch (e) { found = []; findErr = e instanceof Error ? e.message : String(e); }
+    finally { finding = false; findDone = true; }
+  }
+  // Once, when the unpaired form first shows; not on every status poll.
+  $effect(() => { if (st && !st.client && !findStarted) { findStarted = true; find(); } });
 
   async function load() {
     try { st = await api.qsoSync(); err = ''; if (!st.client?.syncing) waitSync = false; } catch (e) { err = e instanceof Error ? e.message : String(e); }
@@ -77,6 +87,7 @@
         <p class="text-muted" data-testid="qsosync-last">
           {#if c.syncing}Syncing…{:else if c.lastSync}Last sync {ago(c.lastSync)} · {countsText(c.last)}{:else}Not synced yet{/if}
         </p>
+        {#if c.clockWarning}<p class="text-warn" role="status" data-testid="qsosync-clock">{c.clockWarning}</p>{/if}
         {#if c.lastError}<p class="text-danger" role="alert" data-testid="qsosync-error">{c.lastError}</p>{/if}
       </div>
       <div class="flex flex-wrap gap-2">
@@ -85,6 +96,29 @@
       </div>
     {:else}
       <form class="space-y-3" onsubmit={connect}>
+        <div class="space-y-2" data-testid="qsosync-find" aria-live="polite">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="btn" data-testid="qsosync-find-btn" onclick={find} disabled={finding}>{finding ? 'Searching…' : 'Search again'}</button>
+            {#if finding}<span class="text-sm text-muted" role="status">Looking for nodes that show a pairing code…</span>{/if}
+          </div>
+          {#if found.length}
+            <ul class="space-y-1" data-testid="qsosync-found">
+              {#each found as n (n.url)}
+                <li>
+                  <button type="button" class="btn w-full flex-wrap justify-between gap-x-3 text-left" onclick={() => (url = n.url)}>
+                    <span class="font-semibold">{n.name}</span>
+                    <span class="min-w-0 break-all font-mono text-xs text-muted">{n.url}</span>
+                    <span class="badge {n.encrypted ? 'text-ok' : 'text-warn'}">{n.encrypted ? 'Encrypted' : 'Not encrypted'}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {:else if findErr}
+            <p class="text-sm text-danger">{findErr}</p>
+          {:else if findDone && !finding}
+            <p class="text-sm text-muted">No node found. On the other node, press Make pairing code under Settings, Station, QSO sync, then Search again, or type the address it shows.</p>
+          {/if}
+        </div>
         <div>
           <label class="label" for="qs-url">Address of the other node</label>
           <input id="qs-url" class="input font-mono" data-testid="qsosync-url" placeholder="https://192.0.2.10:8443" autocomplete="off" autocapitalize="off" spellcheck="false" bind:value={url} />
@@ -94,7 +128,7 @@
           <label class="label" for="qs-code">Pairing code</label>
           <input id="qs-code" class="input max-w-xs font-mono uppercase tracking-widest" data-testid="qsosync-code-in" placeholder="ABCD EFGH IJKL MNOP QRST" autocomplete="off" autocapitalize="characters" spellcheck="false"
             value={codeIn} oninput={(e) => (codeIn = groupCode(e.currentTarget.value))} />
-          <p class="mt-1 text-xs text-muted">Make it on the other node under Settings, QSO sync.</p>
+          <p class="mt-1 text-xs text-muted">Make it on the other node under Settings, Station, QSO sync.</p>
         </div>
         {#if connectErr}<p class="text-sm text-danger" role="alert" data-testid="qsosync-connect-error">{connectErr}</p>{/if}
         <button class="btn btn-primary" type="submit" data-testid="qsosync-connect" disabled={connecting || !canConnect(url, codeIn)}>{connecting ? 'Connecting…' : 'Connect'}</button>
@@ -108,6 +142,12 @@
       <div class="space-y-1" data-testid="qsosync-code">
         <p class="font-mono text-2xl font-semibold tracking-widest" data-testid="qsosync-code-text">{groupCode(st.host.code.code)}</p>
         <p class="text-sm text-muted">Enter it on the other node within 10 minutes. Valid for <span class="tabular-nums">{codeLeft(st.host.code.expiresAt, clock.now)}</span> more.</p>
+        {#if hostAddresses(st.host.addresses).length}
+          <div class="text-sm" data-testid="qsosync-addresses">
+            <p class="text-muted">On the other node, use this address:</p>
+            {#each hostAddresses(st.host.addresses) as a (a)}<p class="break-all font-mono">{a}</p>{/each}
+          </div>
+        {/if}
       </div>
     {/if}
     <div>

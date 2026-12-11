@@ -244,7 +244,7 @@ const (
 )
 
 func TestApplySync(t *testing.T) {
-	now := time.Now().UnixMilli()
+	now := time.Now().Add(-time.Hour).UnixMilli() // the remote edits are in the past: a local delete made now is later
 	s := open(t)
 	// add
 	r, err := s.ApplySync([]qsolog.QSO{syncQ(uidA, "K1ABC", 0, now)}, nil)
@@ -255,12 +255,12 @@ func TestApplySync(t *testing.T) {
 	for _, x := range listQ(t, s) {
 		a = x
 	}
-	if a.UID != uidA || a.UpdatedAt.UnixMilli() != now || a.ExportedAt == nil || a.ExportedAt.UnixMilli() != now || a.CreatedAt.UnixMilli() != now-1000 {
+	if a.UID != uidA || a.UpdatedAt.UnixMilli() != now || a.ExportedAt != nil || a.CreatedAt.UnixMilli() != now-1000 {
 		t.Fatalf("%+v", a)
 	}
-	// not offered by "Since last export"
-	if l, _ := s.ExportQSOs(qsolog.Filter{SinceExport: true}, false); len(l) != 0 {
-		t.Errorf("synced QSO offered for export: %+v", l)
+	// every node offers every QSO: a synced one is due for export here, until exported here
+	if l, _ := s.ExportQSOs(qsolog.Filter{SinceExport: true}, true); len(l) != 1 {
+		t.Errorf("synced QSO not offered for export: %+v", l)
 	}
 	// older and equal skipped, newer updated
 	older, newer := syncQ(uidA, "K1ABC", 0, now-5), syncQ(uidA, "K1ABC", 0, now+5)
@@ -275,6 +275,21 @@ func TestApplySync(t *testing.T) {
 	}
 	if x, _ := s.GetQSO(a.ID); x.Name != "NEW" || x.UpdatedAt.UnixMilli() != now+5 {
 		t.Fatalf("%+v", x)
+	}
+	// the other node's edit is due for export again, even when this node exported after the edit's time (clocks differ)
+	if l, _ := s.ExportQSOs(qsolog.Filter{SinceExport: true}, false); len(l) != 1 {
+		t.Errorf("edited QSO not offered for export again: %+v", l)
+	}
+	if _, err := s.ExportQSOs(qsolog.Filter{}, true); err != nil {
+		t.Fatal(err)
+	}
+	late := syncQ(uidA, "K1ABC", 0, now+6)
+	late.Name = "LATE"
+	if r, _ := s.ApplySync([]qsolog.QSO{late}, nil); r != (SyncResult{Updated: 1}) {
+		t.Fatalf("%+v", r)
+	}
+	if l, _ := s.ExportQSOs(qsolog.Filter{SinceExport: true}, false); len(l) != 1 {
+		t.Errorf("edit older than the export time not offered: %+v", l)
 	}
 	// invalid ones
 	bad := []qsolog.QSO{syncQ("nothex", "K1ABC", time.Hour, now), syncQ(uidB, "K1ABC", 2*time.Hour, now), syncQ(uidB, "K1ABC", 3*time.Hour, now), syncQ(uidB, "not a call!", 4*time.Hour, now)}

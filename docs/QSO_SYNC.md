@@ -1,6 +1,6 @@
 # QSO log sync between nodes
 
-Status: first version on `try/qso-sync` (2026-12-11), built without a design review at the owner's request ("just implement it, we will amend later"). Open questions are in section 9.
+Status: first version on `try/qso-sync` (2026-12-11), built without a design review at the owner's request ("just implement it, we will amend later"). The owner answered the open questions; one is still open (section 9).
 
 ## 1. Goal
 
@@ -13,6 +13,9 @@ Two (or more) nodes on the same network keep one QSO log: a QSO logged, edited o
 - Pairing: the client calls `POST /api/qsosync/pair` on the host with the code and its own name. The host answers with a long-lived token (32 random bytes, hex) and its own name; it stores only the SHA-256 of the token. The client stores the token, the host URL and (for HTTPS) the SHA-256 fingerprint of the host's certificate, taken at pairing (trust on first use). Later connections must present the same certificate; a changed certificate stops the sync with an error until the user pairs again.
 - A node has at most one host it syncs with (one client pairing) and may itself be host for several clients. Three nodes: B and C both pair with A; changes travel B -> A -> C.
 - Unpair on the client forgets the host. Unpair on the host revokes the tokens of all its clients.
+- Restoring a backup unpairs QSO sync on that node, both ways: its host-side paired clients and its own pairing are forgotten (`qsosync.ForgetPairings`, called from `cmd/nodespot/main.go` after the restore). The nodes pair again. A node that was paired to the restored one gets an error and has to "unpair and pair again". The QSO log merge of a restore is unchanged.
+- Finding the host (discovery): while a node shows a pairing code it answers a broadcast on UDP port 8443 with its name and web ports (HTTP and HTTPS), never the code. Nothing is answered when no code is shown. The request is padded to 512 bytes, larger than any answer (at most 400 bytes), so the answer cannot be used to amplify traffic. The other node's card sends the broadcast (`POST /api/qsosync/find`, waits about 1.5 s), lists the nodes that answered (https first, a node's own answer left out) and fills the address when one is clicked. The firewalld service "nodespot" opens UDP 8443 too.
+- While a code is shown, the node also lists its own address(es) next to it, to type on the other node: each IPv4 interface address (not loopback, not link-local) with the HTTPS port, or the HTTP port when HTTPS is off.
 - Address: what the user types. Without a scheme, `https://` is assumed; without a port on https, 8443 (the default HTTPS port of a node whose web port is not 80). `http://` works too (token and log in clear text on the LAN; the UI says so).
 
 ## 3. Data (qso.db migration 2)
@@ -37,23 +40,25 @@ For a QSO from the other node (validated like any QSO; it must have a uid and an
 2. A QSO here with the same uid: replaced when the other's `updatedAt` is newer (last edit wins), else skipped.
 3. Else the same contact here (`qsolog.SameContact`, the import rule): both become one QSO. Its uid becomes the smaller of the two uids (so both nodes pick the same one), and the fields of the newer of the two are kept.
 4. Else added.
-An added or replaced QSO keeps the other node's `createdAt` and `updatedAt` and counts as exported here (`exported_at = updatedAt`): "Since last export" offers a QSO only on the node where it was logged or last edited, so QRZ gets it once.
+An added or replaced QSO keeps the other node's `createdAt` and `updatedAt`. Its export state stays this node's own and is not synced, but both nodes offer every QSO for export: a new QSO comes in never exported here (`exported_at` 0); an edit from the other node sets `exported_at = MIN(exported_at, updatedAt - 1)`, so the QSO is due for export again ("Since last export") even if it was exported here before. A QSO never exported stays never exported. How QRZ.com treats the same QSO uploaded from both nodes is not known yet (section 9, question 4).
 
 For a tombstone: the QSO with that uid is deleted here when its `updated_at <= deleted_at` (an edit made here after the delete wins and the tombstone is dropped); the tombstone is kept.
 
-Times: `updatedAt` comes from each node's clock. Nodes use NTP; with clocks far apart, "last edit wins" can pick the wrong edit.
+Times: `updatedAt` comes from each node's clock. The OS keeps time with NTP (chrony or timesyncd, switched under Settings, System, Overview: Network time) and newer-edit-wins relies on it; with clocks far apart, "last edit wins" can pick the wrong edit. At every sync the client measures the other node's clock from the HTTP `Date` header (to about a second): `client.clockSkew` is the other node's clock minus this one's, in seconds. From 10 s apart (either way) `client.clockWarning` tells the user to turn on NTP on both nodes under Settings, System, Overview.
 
 ## 6. Security
 
 - The sync endpoints take `Authorization: Bearer <token>` instead of a session and give access to the QSO log only (read changes, apply changes). They are rate limited like the login.
 - The pairing endpoint needs a valid code; the code is 100 bits random, single use, 10 minutes, voided after 5 wrong tries.
-- The client keeps the token in the settings database (it is in backups; restoring a backup on another machine makes that machine the client).
+- The client keeps the token in the settings database (it is in backups). A restore unpairs QSO sync on the restored node, so a token or pairing in a backup does not work on another machine.
+- Discovery is unauthenticated: a node on the LAN can answer a find request falsely (a wrong name or address). That is why the code still has to be read from the other node's screen (the answer never holds it) and why the https certificate is pinned at pairing. Only a node that shows a code answers at all, and the padded request keeps the answer from amplifying traffic.
 - Request bodies are capped (8 MiB) and every QSO is validated with `Normalize` before it is stored.
 
 ## 7. API (session, for the UI)
 
-- `GET /api/qsosync`: status (see the UI and docs/API.md).
+- `GET /api/qsosync`: status (see the UI and docs/API.md), including `host.addresses` while a code is shown and `client.clockSkew` and `client.clockWarning`.
 - `POST /api/qsosync/code`: make a pairing code (replaces an unused one).
+- `POST /api/qsosync/find`: look for nodes that show a pairing code: `{"nodes": [{"name", "url", "encrypted"}]}` (about 1.5 s; `500 find_failed`).
 - `POST /api/qsosync/connect` `{url, code}`: pair with a host and sync once.
 - `POST /api/qsosync/sync`: sync now.
 - `DELETE /api/qsosync/host`: forget the host (client side).
@@ -61,14 +66,19 @@ Times: `updatedAt` comes from each node's clock. Nodes use NTP; with clocks far 
 
 ## 8. UI
 
-Settings > QSO sync: this node's status as client (host address, last sync, counts, last error, Sync now, Unpair) or a form (address, code, Connect); as host: "Make pairing code" (shows the code and its expiry) and the list of paired clients with their last contact, with "Unpair all".
+Settings > QSO sync: this node's status as client (host address, last sync, counts, last error, Sync now, Unpair) or a form (address, code, Connect; a list of the nodes found that show a code, click one to fill the address); the clock warning when the clocks differ; as host: "Make pairing code" (shows the code, its expiry and this node's address(es) under it) and the list of paired clients with their last contact, with "Unpair all".
 
-## 9. Open questions (for the owner)
+## 9. Questions for the owner
 
-1. Default address: no scheme means `https://` and port 8443. Should the form instead offer the nodes it can find on the network (mDNS `hostname.local`)?
-2. Sync interval 2 minutes (and 15 s after a local change). Fine, or should the host also notify the client?
-3. Conflicts: last edit wins by the nodes' clocks. Acceptable?
-4. QRZ: a synced QSO counts as exported on the receiving node. Is that the wanted rule (each QSO uploaded from the node where it was logged)?
-5. Should the QSO in progress (open) sync too? Now only ended QSOs travel.
-6. Pairing is per node pair; a token in a restored backup keeps working on the new machine. Acceptable?
-7. The UI is under Settings > Station > QSO sync. Is that the right place, or should it be under the QSO log?
+Answered and done:
+
+1. Finding the other node: discovery, and the address shown with the code (section 2).
+2. Sync interval: 2 minutes (and 15 s after a local change), kept.
+3. Time: NTP is relied upon; the clock check warns when the clocks differ (section 5).
+5. QSOs in progress wait until they are ended (kept).
+6. Restore: a restore unpairs QSO sync (done, section 2).
+7. The UI under Settings > Station is fine for now.
+
+Open:
+
+4. QRZ.com: both nodes now offer every QSO for export, so the same QSO can be uploaded from both nodes. How QRZ.com treats that (duplicates?) is not known; the owner will test.

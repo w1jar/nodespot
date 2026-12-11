@@ -143,18 +143,23 @@ type seqScanner struct {
 
 func (s seqScanner) Scan(dest ...any) error { return s.r.Scan(append(dest, s.seq)...) }
 
-// setQSOFieldsSQL sets every field that a QSO from another node brings; the arguments are in the order of qsoFieldArgs.
-const setQSOFieldsSQL = `uid=?,call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,name=?,notes=?,station_callsign=?,my_grid=?,grid=?,created_at=?,updated_at=?,exported_at=?`
+// setQSOFieldsSQL sets every field that a QSO from another node brings; the arguments are in the order of qsoFieldArgs. The
+// export state stays this node's own, but an edit from the other node must be offered for export here again: exported_at is
+// kept below updated_at (MIN with 0, never exported, stays 0).
+const setQSOFieldsSQL = `uid=?,call=?,time_on=?,time_off=?,mode=?,tg=?,link=?,dmr_id=?,freq_mhz=?,band=?,rst_sent=?,rst_rcvd=?,name=?,notes=?,station_callsign=?,my_grid=?,grid=?,created_at=?,updated_at=?,exported_at=MIN(exported_at,?)`
 
+// qsoFieldArgs are the arguments of setQSOFieldsSQL; the last is updated-1 (see there). A new QSO is inserted with its own last
+// argument replaced by 0: never exported here.
 func qsoFieldArgs(uid string, q qsolog.QSO, created, updated int64) []any {
 	return []any{uid, q.Call, ts(q.TimeOn), offArg(q), q.Mode, q.TG, q.Link, q.DMRID, q.FreqMHz, q.Band, q.RSTSent, q.RSTRcvd,
-		q.Name, q.Notes, q.StationCallsign, q.MyGrid, q.Grid, created, updated, updated}
+		q.Name, q.Notes, q.StationCallsign, q.MyGrid, q.Grid, created, updated, updated - 1}
 }
 
 // ApplySync applies the changes of another node in one transaction (docs/QSO_SYNC.md section 5): first the QSOs, in the order
 // given, then the tombstones. A page of the sender is ordered by seq within each kind, and a QSO and a tombstone of one uid are
 // never both current on the sender, so the two lists do not depend on each other; each side's checks (tombstone against updated_at)
-// give the same result in either order. Incoming QSOs and tombstones count as exported here (exported_at = updated_at).
+// give the same result in either order. Every node offers every QSO for export: a new one comes in never exported, an edit makes
+// a QSO due for export again (docs/QSO_SYNC.md, open question on QRZ duplicates).
 func (s *Store) ApplySync(qs []qsolog.QSO, del []Tombstone) (SyncResult, error) {
 	var res SyncResult
 	tx, err := s.qdb.Begin()
@@ -256,7 +261,7 @@ func applyQSO(tx *sql.Tx, in qsolog.QSO, res *SyncResult) error {
 	}
 	// 4. new
 	if _, err := tx.Exec(`INSERT INTO qsos(uid,call,time_on,time_off,mode,tg,link,dmr_id,freq_mhz,band,rst_sent,rst_rcvd,name,notes,station_callsign,my_grid,grid,created_at,updated_at,exported_at,seq)
-		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,`+nextSeqSQL+`)`, qsoFieldArgs(q.UID, q, created, updated)...); err != nil {
+		VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,`+nextSeqSQL+`)`, qsoFieldArgs(q.UID, q, created, updated)[:19]...); err != nil {
 		return err
 	}
 	if tombstoned { // a newer edit than the delete: the QSO is back; the tombstone goes after the insert, which took the next seq
