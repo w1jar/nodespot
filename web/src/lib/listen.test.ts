@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { oneListener, type TabChannel } from './listentabs.ts';
-import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, parseSaved, hearText, NOVOC_TEXT } from './listen.ts';
+import { backoff, meterTarget, decay, level, listenURL, meterStep, parseFrame, ListenStats, Player, Resampler, Ring, wanted, parseSaved, hearText, NOVOC_TEXT, clampLevel, parseVolume } from './listen.ts';
 
 function msg(slot: number, first: number, type = 1): ArrayBuffer {
   const b = new ArrayBuffer(322), v = new DataView(b);
@@ -201,4 +201,17 @@ test('oneListener: own message is ignored, not listening does nothing, announce 
   announce();
   assert.deepEqual(sent, [{ id: 'me' }]);
   assert.doesNotThrow(() => oneListener(null, 'me', () => true, () => {})());
+});
+
+test('clampLevel / parseVolume', () => {
+  assert.equal(clampLevel(0.4), 0.4);
+  assert.equal(clampLevel(-1), 0);
+  assert.equal(clampLevel(7), 1);
+  assert.equal(clampLevel(NaN), 1);
+  assert.equal(clampLevel('0.5'), 1);
+  assert.deepEqual(parseVolume(null), { level: 1, muted: false });
+  assert.deepEqual(parseVolume('nope'), { level: 1, muted: false });
+  assert.deepEqual(parseVolume('{"level":0.3,"muted":true}'), { level: 0.3, muted: true });
+  assert.deepEqual(parseVolume('{"level":9,"muted":"yes"}'), { level: 1, muted: false });
+  assert.deepEqual(parseVolume('{"muted":true}'), { level: 1, muted: true });
 });

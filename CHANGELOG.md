@@ -10,6 +10,7 @@ Release notes are taken from the section of the tag being released
 - Auto Listen: a headphones button in the header (in the menu on a phone) keeps browser Listen on while you change mode, reflector or talkgroup. It stays on the heard tile through those changes and calls on the other timeslot; when that tile goes away it moves to the only tile that can be heard, else to the first tile with a call, else it waits for one. Pressing the speaker of the heard tile turns Listen and Auto Listen off. Off after a page reload.
 - Arm PTT: with Auto Listen on and push-to-talk enabled in Settings, a microphone button in the header (in the menu on a phone) arms the tiles' push-to-talk, and it stays armed through reflector, talkgroup and mode changes until you turn it off. Without Auto Listen, Listen on a tile arms its push-to-talk as before.
 - When Auto Listen is on its header button is filled blue, and Arm PTT's is filled red.
+- Listen volume: on a computer, a speaker button in the header opens a volume slider and a mute button for browser Listen. It is remembered in this browser across reloads and changes nothing on the node.
 
 ### Fixed
 
