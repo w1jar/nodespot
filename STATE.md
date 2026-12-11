@@ -3,23 +3,18 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-10 (later).
+Updated 2026-12-11.
 
 ## Releases
 
-- Latest release: v1.4.17 (tagged and promoted 2026-12-10, 3732316: ASL statpost, PR #52). main is at fa822d3 (PR #53, test-only fix after 1.4.17).
-- Next release: **1.5.0** (owner: "we are done with 1.4.x"). No 1.5.0 work merged yet; the `## [1.5.0]` CHANGELOG section (Added, Changed, Fixed) exists on `try/dashboard-edit`.
+- Latest release: v1.5.0 (tagged and promoted 2026-12-11, aad7842: Connections folded into the Dashboard, PR #54).
+- Next release: 1.5.1 (patch + 1).
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
-## In progress: Connections page folded into the Dashboard (`try/dashboard-edit`, bd2e5a0)
+## In progress
 
-- Done so far: Connections page removed (#/connections?mode=x opens the settings popup); Dashboard row Edit/Done (gears replace dots, tap opens settings popup, drag reorder, X removes: just remove or remove + clear settings, running mode must be stopped first); "+ Add mode" (unused modes + DMR+, opens settings after); row is an explicit list (setting modes.added, migration 14: new installs empty, upgrades keep non-hidden modes); empty row shows only Add mode; settings popup 896px, Save reads Close when unchanged; tile header "● <Mode> <status>" text + gear top right; Tune only tunes the current mode.
-- Since then: inline edit replaced by a "Modes" popup (pencil "Edit modes" cell at the row end, blue like Tune; list with drag/dot/name/gear/X, Add mode + Close); phone row is a 3-column grid; tile header "● ASL TX 00:17" with gear + power at the right; idle tile "No mode active. Pick one in the row above." without Tune; Tune popup 960px, "Tune <Mode>" + X, only tuning controls; past-QSO badge (history icon + count) next to callsigns, Log QSO button desktop only (phones: tap the callsign).
-- 8d55349 (usability review fixes + docs): removing a running mode stops it (warning in the Remove popup); DMR+ "Delete connection"; toasts above dialogs; focus after Remove/Save; badge at callsign size, 40px tap; thin dotted underline on phone callsigns; Disconnect X and Reconnect aligned with gear/power (no negative margin); pins of modes not in the row hidden and restored in place; "Set up" cue on chips; a new mode starts after its first successful setup; Parrot tile "Ready"; Listen in one browser tab at a time (BroadcastChannel); BM TG 9990 always private (Homebrew and Rewind); browser PTT why "target" ("Pick a talkgroup to talk on. Statics are listen-only."). Docs, CHANGELOG 1.5.0, manual screenshots and PDF updated. Owner is trying it on devices.
-- Open from the review (owner said leave/undecided): "NO MODE 00:05" timer shows on the idle tile after stopping a call in the mock (not investigated). Decided: "Your transmissions go to …" / "Connection details" stay off the tile (owner, 2026-12-11).
-- fd69e04: modes-empty screenshot without call timer. bd2e5a0: past-QSO badge inherits the callsign line's size, same mono semibold font and hover box as the callsign (fixed: it looked bigger and its hover box was taller).
-- Owner checked on devices: Add DMR+ flow, TGIF/NXDN/Beacon tuners work.
-- 2026-12-11: CHANGELOG 1.5.0 dated 2026-12-11 (929eef3); PR w1jar/nodespot#54 merged into main (aad7842). Next: owner tags v1.5.0.
+- `try/modepanel-cleanup` (5c1b98c, from main after 1.5.0): ModePanel's unused card view removed (the Tune popup was its only user, always tuneOnly) with its modes.ts helpers and tests; no visible change, so no CHANGELOG entry. Waiting for CI and the owner's go for a PR.
+- Open, not investigated: "NO MODE 00:05" timer on the idle tile after stopping a call in the mock.
 
 ## Parked / on hold
 
