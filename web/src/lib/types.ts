@@ -349,6 +349,8 @@ export interface Station {
   fallbackId?: 'station' | 'zero';
   /** The station ESSID shared by every DMR mode ("01" to "99"; empty is the plain DMR ID), whatever the Timeslots. */
   essid?: string;
+  /** One mode at a time: a mode switched away from stops (no background modes). Unset is off. */
+  singleMode?: boolean;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "k4h818-usb", "k4h818-pihat", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */

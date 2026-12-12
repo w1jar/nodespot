@@ -11,6 +11,7 @@ Release notes are taken from the section of the tag being released
 - A background mode's chip in the mode row has a pale green status dot, and the chip lights up red, like the tile, while a call is heard on it.
 - Calls heard on a background mode go to Last heard (and Now calling's recent list) with the mode's name.
 - After a restart every background mode connects again to its target, and the active mode becomes active again.
+- A switch in Settings, Station, **Keep modes running in the background**, turns background modes off: then a node runs one mode at a time, as before.
 
 ### Changed
 

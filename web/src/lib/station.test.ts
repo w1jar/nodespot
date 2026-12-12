@@ -36,6 +36,12 @@ test('body upper-cases the callsign and drops empty numbers', () => {
   assert.equal(stationBody(st({}, 'n1call'), false).callsign, 'N1CALL');
 });
 
+test('singleMode is sent only when true', () => {
+  assert.equal(stationBody({ ...st({}, 'n0call'), singleMode: true }, false).singleMode, true);
+  assert.equal('singleMode' in stationBody({ ...st({}, 'n0call'), singleMode: false }, false), false);
+  assert.equal('singleMode' in stationBody(st({}, 'n0call'), true), false);
+});
+
 test('digital ID ranges', () => {
   assert.equal(digitalIdError('DMR ID', undefined, 16777215), '');
   assert.equal(digitalIdError('DMR ID', null, 16777215), '');

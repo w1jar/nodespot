@@ -122,3 +122,62 @@ func TestBackgroundSelectSameTargetNoRedial(t *testing.T) {
 		t.Fatalf("another target: connects %+v", c)
 	}
 }
+
+// One mode at a time (Station.SingleMode): a mode switched away from stops,
+// as before background modes. Turning it on stops the background modes and
+// clears the saved set, so a restart starts none.
+func TestSingleMode(t *testing.T) {
+	tp := filepath.Join(t.TempDir(), TuneFile)
+	cfg := quietConfig() // SaveStation checks every mode's settings
+	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
+		"address": "master.example.net", "connection": "homebrew"}}
+	g := newRigAt(t, cfg, tp)
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	if got := g.e.Background(); !slices.Equal(got, []string{mode.AllStar}) {
+		t.Fatalf("background %v", got)
+	}
+	st := g.e.Config().Station
+	st.SingleMode = true
+	if err := g.e.SaveStation(st); err != nil {
+		t.Fatal(err)
+	}
+	if got := g.e.Background(); len(got) != 0 {
+		t.Fatalf("background after single mode on: %v", got)
+	}
+	if g.fake(mode.AllStar).Running() {
+		t.Fatal("allstar still runs")
+	}
+	if !g.fake(mode.BM).Running() {
+		t.Fatal("the active mode stopped")
+	}
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	if g.fake(mode.BM).Running() || len(g.e.Background()) != 0 {
+		t.Fatal("bm kept running after the switch")
+	}
+	cfg = g.e.Config()
+	g.e.Close()
+	g2 := newRigAt(t, cfg, tp)
+	if got := g2.e.Background(); len(got) != 0 {
+		t.Fatalf("background after restart: %v", got)
+	}
+}
+
+// A saved background set is not started at boot on a node set to one mode
+// at a time.
+func TestSingleModeBootStartsNoBackground(t *testing.T) {
+	tp := filepath.Join(t.TempDir(), TuneFile)
+	g := newRigAt(t, quietConfig(), tp)
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	cfg := g.e.Config()
+	g.e.Close()
+	cfg.Station.SingleMode = true
+	g2 := newRigAt(t, cfg, tp)
+	if g2.fake(mode.AllStar).Running() || len(g2.e.Background()) != 0 {
+		t.Fatal("a background mode started at boot")
+	}
+	if st := g2.e.Status(); st.Active != mode.BM {
+		t.Fatalf("active %q", st.Active)
+	}
+}

@@ -721,6 +721,7 @@ export function mockApi(): Plugin {
             }
             station.callsign = String(body.callsign).toUpperCase();
             for (const [k] of ids) { if (body[k]) station[k] = Number(body[k]); else delete station[k]; }
+            if (body.singleMode === true) station.singleMode = true; else delete station.singleMode;
             if (body.radio) {
               for (const k of ['preset', 'pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818']) delete (station.radio as Record<string, unknown>)[k];
               const before = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);

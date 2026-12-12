@@ -17,17 +17,26 @@ import (
 // before any vocoder or codec sees it (mode.Muter). Selecting it again plays
 // its next frame, a call already in progress included. Powering the active
 // mode off (selecting none) stops it; Parrot always stops when left. Split
-// keeps no background modes. The set is saved in the tune file and started
+// keeps no background modes, and neither does a node set to one mode at a
+// time (Station.SingleMode, the old behavior). The set is saved in the tune file and started
 // again at boot.
 
 // keepsBackground reports whether old, being switched away from to in, stays
 // running in the background. Called with opMu.
 func (e *Engine) keepsBackground(old, in *instance, split bool) bool {
-	if split || old == nil || in == nil || old == in || !old.running || old.name == mode.EchoTest {
+	if split || e.singleMode() || old == nil || in == nil || old == in || !old.running || old.name == mode.EchoTest {
 		return false
 	}
 	_, ok := old.m.(mode.Muter)
 	return ok
+}
+
+// singleMode reports whether the node runs one mode at a time
+// (Station.SingleMode): no mode stays in the background.
+func (e *Engine) singleMode() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.cfg != nil && e.cfg.Station.SingleMode
 }
 
 // toBackground drops in's received audio from now on: it is no longer
@@ -124,8 +133,12 @@ func (e *Engine) restoreBackground(ctx context.Context) {
 	e.mu.Lock()
 	names := append([]string(nil), e.bgSaved...)
 	split := e.splitFor(e.cfg)
+	single := e.cfg != nil && e.cfg.Station.SingleMode
 	e.mu.Unlock()
-	if split {
+	if single && len(names) > 0 {
+		e.saveBackground() // one mode at a time: the saved set is dropped
+	}
+	if split || single {
 		return
 	}
 	for _, n := range names {

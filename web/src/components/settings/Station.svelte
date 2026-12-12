@@ -36,6 +36,9 @@
     <form class="space-y-3" onsubmit={save}>
       <StationFields bind:st radio={false} idToggle={false} idPrefix="stn" />
       <DigitalIdFields bind:st idPrefix="stn" essid />
+      <SwitchRow label="Keep modes running in the background" checked={!st.singleMode} testid="single-mode-switch" onchange={(on) => { if (st) st.singleMode = !on; }}>
+        <p class="text-xs text-muted">A mode you switch away from stays connected, muted, so you can see its calls. Off: switching stops the old mode. Split timeslots never keep modes in the background. Press Save to apply.</p>
+      </SwitchRow>
       {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
       <button class="btn btn-primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
     </form>
