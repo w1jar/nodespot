@@ -40,6 +40,14 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
+	if drop, warn := n.dropGoneLocked(d); drop {
+		n.traceDropLocked(d, "talkgroup unlinked")
+		n.mu.Unlock()
+		if warn {
+			n.logf("TG %d still arriving on TS%d after it was unlinked (not played)", d.Dst, d.Slot)
+		}
+		return
+	}
 	k := n.rxKey(d.Slot)
 	if cur := n.rx[k]; cur != nil && cur.slot != d.Slot {
 		// a call is in progress on the other slot: a stray packet must not
@@ -52,7 +60,7 @@ func (n *Net) handleDMRD(p []byte) {
 	if n.rx[k] == nil || n.rx[k].stream != d.Stream {
 		old := n.rx[k]
 		n.nextCall++
-		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, id: n.nextCall, rx: dmr.NewRX()}
+		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, dst: d.Dst, id: n.nextCall, rx: dmr.NewRX()}
 		if old != nil {
 			n.traceRXEnd(old, "replaced by a new stream")
 			n.mu.Unlock()
@@ -140,6 +148,23 @@ func (n *Net) dropUntunedLocked(d dmrd) bool {
 		return false
 	}
 	return !d.Private && d.Dst != t.TG
+}
+
+// dropGoneLocked reports whether d is a group call to the talkgroup unlinked
+// last on its slot (goneTG), which is not heard: the rest of the call that
+// was on air at the unlink, or a later one, when the master still has the
+// talkgroup linked. warn is true for the first later call, logged once
+// until the next tune or login, so a failed unlink shows in the log.
+func (n *Net) dropGoneLocked(d dmrd) (drop, warn bool) {
+	g := &n.gone[n.rxKey(d.Slot)]
+	if g.tg == 0 || d.Private || d.Dst != g.tg {
+		return false, false
+	}
+	if d.Stream != g.stream && !g.warned {
+		g.warned = true
+		return true, true
+	}
+	return true, false
 }
 
 // armRXLocked (re)starts the lost-end timer for rc, the call at index k.

@@ -17,6 +17,7 @@ Release notes are taken from the section of the tag being released
 
 - In Split a timeslot's tile showed the last caller heard on that timeslot in another mode (a BrandMeister TS1 caller on a DMR master's TS1 tile). It now shows only callers of its own mode.
 - A running mode's chip dot pulses red during a call again. In Split it never lit, and after a mode switch it could flash red for a call on the previous mode: it read the mode list, a copy read now and then, instead of Now calling, and with a hat it lit on the radio's PTT, which stays on while the hat sends the previous mode's call out of its buffer.
+- After disconnecting a DMR talkgroup (the X), the rest of the call that was on air when you pressed it kept playing on the radio for a few seconds and lit the tile again. The call now ends at once and that talkgroup is no longer heard on that timeslot until you tune it again; other talkgroups, statics included, still play. If the master keeps sending it afterwards (the unlink did not take), the log says "TG 91 still arriving on TS1 after it was unlinked".
 
 ## [1.6.2] - 2026-12-12
 
