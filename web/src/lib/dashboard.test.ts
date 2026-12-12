@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipLabel, chipTargets, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
-import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
+import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
   enabled: true, pausedReason: '', pausedAt: null, resumeAt: null, manualAction: null as unknown as SchedulesSnapshot['manualAction'], lastCancel: null,
@@ -105,6 +105,23 @@ test('strip pins leave out the tile mode and blocked modes', () => {
   const pins = [f(1, 'allstar'), f(2, 'bm'), f(3, 'ysf')];
   assert.deepEqual(stripPins(pins, 'bm').map((p) => p.id), [1, 3]);
   assert.deepEqual(stripPins(pins, 'bm', ['ysf']).map((p) => p.id), [1]);
+});
+
+test('pinLinked/pinTx: a background mode tuned to the pin lights it, and a call on it pulses it', () => {
+  const p = (mode: string, target: string, slot?: number) => ({ mode, target, slot }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' }, talker: { callsign: 'N1CALL', since: '' } }, { mode: 'ysf', state: 'connected', target: { id: 'US-TEST' } }] } as Pick<NodeJSON, 'background'>;
+  const src = [{ mode: 'allstar', slot: 0, cur: '1999', tx: false }, ...backgroundPinTiles(node, [])];
+  assert.equal(pinLinked(p('bm', '93'), src), true);
+  assert.equal(pinTx(p('bm', '93'), src), true);
+  assert.equal(pinLinked(p('bm', '91'), src), false);
+  assert.equal(pinLinked(p('ysf', 'US-TEST'), src), true);
+  assert.equal(pinTx(p('ysf', 'US-TEST'), src), false);
+  assert.equal(pinLinked(p('allstar', '1999'), src), true);
+  assert.equal(pinTx(p('allstar', '1999'), [{ mode: 'allstar', slot: 0, cur: '1999', tx: true }]), true);
+  const duplex = backgroundPinTiles({ background: [{ mode: 'bm', state: 'connected', slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'connected', target: { id: '91' }, talker: { callsign: 'N1CALL', since: '' } }] }] } as Pick<NodeJSON, 'background'>, [{ name: 'bm', slots: [1, 2] } as ModeInfo]);
+  assert.equal(pinLinked(p('bm', '91', 2), duplex), true);
+  assert.equal(pinTx(p('bm', '91', 2), duplex), true);
+  assert.equal(pinLinked(p('bm', '91', 1), duplex), false);
 });
 
 test('pinLinked: the pin of a linked tile', () => {
@@ -213,4 +230,42 @@ test('tile state words and the set-up label', () => {
   assert.equal(toneText('linked', 'bm'), 'Linked');
   assert.equal(toneText('idle', 'echotest'), 'Idle');
   assert.equal(SETUP_TEXT, 'Set up');
+});
+
+test('chipBackground: on while it runs in the background, talking during a call, never for the active mode', () => {
+  const bg = { ...m('bm'), background: true } as ModeInfo;
+  assert.equal(chipBackground(m('bm'), false), '');
+  assert.equal(chipBackground(bg, false), 'on');
+  assert.equal(chipLabel('BrandMeister', bg, { running: false }), 'BrandMeister: running in the background. Switch to BrandMeister');
+  // The node status, pushed live, decides over the mode list.
+  const live = { background: [{ mode: 'bm', state: 'connected', talker: { callsign: 'N0CALL', since: '' } }] };
+  assert.equal(chipBackground(bg, true, live), '');
+  assert.match(chipLabel('BrandMeister', bg, { running: false, node: live }), /running in the background, call in progress/);
+  assert.equal(chipBackground(m('bm'), false, live), 'talking');
+  assert.equal(chipBackground(bg, false, { background: [{ mode: 'bm', state: 'connected' }] }), 'on');
+  assert.equal(chipBackground(bg, false, { background: [] }), '');
+  assert.equal(chipBackground(m('tgif'), false, live), '');
+});
+
+test('modeChipClass: a background chip keeps the idle border during a call; the dot pulses red', () => {
+  assert.ok(!modeChipClass(false).includes('border-danger'));
+  assert.ok(modeChipClass(false).includes('border-transparent'));
+  assert.ok(modeChipClass(true).includes('border-accent'));
+  assert.ok(BG_TALK_DOT.includes('bg-danger') && BG_TALK_DOT.includes('animate-pulse'));
+  assert.equal(BG_DOT, 'bg-ok');
+});
+
+test('chipTx: the running mode transmits while the radio is keyed (one radio) or a network call is on its slot (Split)', () => {
+  const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio' | 'mode'>;
+  const call = { current: { callsign: 'N0CALL' } } as unknown as NowCalling;
+  assert.equal(chipTx(m('allstar'), true, false, radio(false), call), true);
+  assert.equal(chipTx(m('allstar'), true, false, { radio: { present: true, ptt: false, cos: true, rxActive: true } } as Pick<NodeJSON, 'radio' | 'mode'>, call), false);
+  assert.equal(chipTx(m('bm'), true, false, { ...radio(false), mode: { state: 'connected', talker: { callsign: 'N1CALL', since: '' } } } as Pick<NodeJSON, 'radio' | 'mode'>), true);
+  const bm = m('bm');
+  assert.equal(chipTx(bm, true, false, radio(true)), true);
+  assert.equal(chipTx(bm, true, false, radio(false)), false);
+  assert.equal(chipTx(bm, false, false, radio(true)), false);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false)), true);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '', via: 'rf' } } } as ModeInfo, true, true, radio(true)), false);
+  assert.equal(chipTx(bm, true, true, radio(true)), false);
 });

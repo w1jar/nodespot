@@ -49,6 +49,10 @@ type Status struct {
 	// both slots, TS1 first; Active, Since and Mode mirror TS2.
 	Split bool         `json:"split,omitempty"`
 	Slots []SlotStatus `json:"slots,omitempty"`
+	// Background lists the modes running in the background (connected and
+	// tuned, not the active mode), by name, each with its talker while a
+	// call is on it: the mode chips light up. Empty in Split.
+	Background []BackgroundStatus `json:"background,omitempty"`
 }
 
 // RadioStatus is the radio side.
@@ -283,7 +287,12 @@ func (e *Engine) Status() Status {
 	}
 	split, in1, since1 := e.splitFor(e.cfg), e.active1, e.since1
 	gov := e.airGovLocked()
+	bg := e.backgroundLocked()
 	e.mu.Unlock()
+	for _, b := range bg {
+		ms := b.m.Status()
+		st.Background = append(st.Background, BackgroundStatus{Mode: b.name, State: ms.State, Talker: ms.Talker, Target: ms.Target, Slots: ms.Slots})
+	}
 	if in != nil {
 		ms := in.m.Status()
 		ms.Active = true
@@ -308,6 +317,17 @@ func (e *Engine) Status() Status {
 		st.EchoTest = et.m.Status().Levels
 	}
 	return st
+}
+
+// BackgroundStatus is one mode running in the background (Status.Background).
+type BackgroundStatus struct {
+	Mode   string       `json:"mode"`
+	State  mode.State   `json:"state"`
+	Talker *mode.Talker `json:"talker,omitempty"`
+	// Target is what the mode is tuned to; Slots the two slots of a DMR
+	// mode that runs on both slots of a duplex hat (see mode.Status).
+	Target *mode.Target      `json:"target,omitempty"`
+	Slots  []mode.SlotStatus `json:"slots,omitempty"`
 }
 
 // ModeInfo describes one mode for the settings UI.
@@ -376,6 +396,10 @@ type ModeInfo struct {
 	// Saved says the mode has saved settings.
 	Saved  bool `json:"saved"`
 	Active bool `json:"active"`
+	// Background says the mode runs in the background: connected and tuned
+	// but not the active mode, its calls shown and its audio dropped. A mode
+	// stays there once switched away from, until powered off.
+	Background bool `json:"background,omitempty"`
 	// OnSlot is the timeslot the mode is selected on in Split (1 or 2), 0
 	// otherwise.
 	OnSlot int `json:"onSlot,omitempty"`
@@ -468,6 +492,7 @@ func (e *Engine) Modes() []ModeInfo {
 			ms := in.m.Status()
 			mi.Active = in == active || in == active1 && active1 != nil
 			mi.OnSlot = int(in.slot.Load())
+			mi.Background = !mi.Active && in.bg.Load()
 			ms.Active = mi.Active
 			if mi.Active {
 				e.mu.Lock()
@@ -540,6 +565,9 @@ func (e *Engine) SaveStation(st Station) error {
 		}
 	} else if err := e.commit(c, true); err != nil {
 		return err
+	}
+	if c.Station.SingleMode && !old.SingleMode {
+		e.stopAllBackground() // one mode at a time from now on
 	}
 	var errs []error
 	if e.wiringChanged(c.Station) && e.o.RadioChanged != nil {
@@ -766,6 +794,9 @@ func (e *Engine) Reload(ctx context.Context) error {
 	}
 	if same {
 		return nil
+	}
+	if c.Station.SingleMode {
+		e.stopAllBackground() // one mode at a time: nothing stays in the background
 	}
 	e.syncRF(e.activeInstance()) // a changed dial plan reaches the active mode's radio link
 	e.applyModes(c)

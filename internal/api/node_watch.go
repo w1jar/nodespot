@@ -468,6 +468,10 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		if ev.Mode == nil {
 			return
 		}
+		if ev.Background {
+			s.backgroundEvent(ev)
+			return
+		}
 		switch ev.Mode.Kind {
 		case mode.EventTalkStart:
 			if ev.Mode.Talker != nil {
@@ -508,6 +512,25 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 	case node.EventID, node.EventLog:
 		s.nodeChanged()
 		s.broadcastNodeEvent(ev)
+	}
+}
+
+// backgroundEvent folds an event of a mode running in the background: its
+// call lights its chip (the node status lists it) and, once over, goes to
+// the recent calls; it never shows in Now calling, which is the active
+// mode's.
+func (s *Server) backgroundEvent(ev node.Event) {
+	switch ev.Mode.Kind {
+	case mode.EventTalkStart:
+		s.nodeChanged()
+	case mode.EventTalkEnd:
+		if t := ev.Mode.Talker; t != nil && !t.Since.IsZero() && ev.Mode.At.Sub(t.Since) >= nowcalling.MinDuration {
+			s.nc.tr.Heard(mode.Heard{Mode: ev.Mode.Mode, Callsign: t.Callsign, Name: t.Name, Place: t.Place, ID: t.ID,
+				Target: t.Target, Slot: t.Slot, Start: t.Since, End: ev.Mode.At, Duration: ev.Mode.At.Sub(t.Since)})
+		}
+		s.nodeChanged()
+	case mode.EventState:
+		s.nodeChanged()
 	}
 }
 

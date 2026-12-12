@@ -165,6 +165,7 @@ type Mode struct {
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
 	frames bool
+	muted  bool // in the background (SetMuted): received voice is dropped undecoded
 
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
 	// 1 and 2, see rxKey), else at index 0.
@@ -177,6 +178,7 @@ type rxState struct {
 	id   uint64 // our call id
 	last time.Time
 	on   bool
+	hdr  network.CallHeader // the call's header with Call = id, replayed when the mode comes out of the background
 }
 
 // slotTune is the tune of one slot of a mode on both slots (perSlot).
@@ -927,12 +929,12 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		}
 		m.mu.Lock()
 		m.nextID++
-		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now}
-		frames, id := m.frames, m.nextID
+		hh := *h
+		hh.Call = m.nextID
+		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
+		frames, id := m.frames && !m.muted, m.nextID
 		m.mu.Unlock()
 		if frames {
-			hh := *h
-			hh.Call = id
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: id, Header: hh})
 		}
 		tgt := h.Room
@@ -954,10 +956,10 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			m.rx[k].last = now
 			id = m.rx[k].id
 		}
-		frames := m.frames
+		frames, muted := m.frames, m.muted
 		m.mu.Unlock()
-		if !ok || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
-			return
+		if !ok || muted || codecLen(f.Codec) == 0 || len(f.Data) != codecLen(f.Codec) {
+			return // in the background the voice is dropped before any vocoder sees it
 		}
 		if frames {
 			m.pushFrame(mode.FrameEvent{Kind: mode.FrameVoice, Call: id,
@@ -1205,6 +1207,36 @@ func (m *Mode) FrameCodec() (network.Codec, bool) {
 func (m *Mode) SetFrames(on bool) {
 	m.mu.Lock()
 	m.frames = on
+	m.mu.Unlock()
+}
+
+// SetMuted puts the mode in the background (on): received voice is dropped
+// before the vocoder or codec, and what is queued for decoding or for the
+// radio is dropped. Back out of it (off), a call in progress plays from the
+// next frame: on the frames path its header is sent again first, so the
+// radio gets a whole call. A frame that sees the mode unmuted is always
+// behind that header (both happen under mu).
+func (m *Mode) SetMuted(on bool) {
+	m.mu.Lock()
+	m.muted = on
+	m.Base.SetMuted(on)
+	for {
+		select {
+		case <-m.dec:
+			continue
+		case <-m.frameC:
+			continue
+		default:
+		}
+		break
+	}
+	if !on && m.frames {
+		for _, r := range m.rx {
+			if r.on {
+				m.pushFrame(mode.FrameEvent{Kind: mode.FrameHeader, Call: r.id, Header: r.hdr})
+			}
+		}
+	}
 	m.mu.Unlock()
 }
 

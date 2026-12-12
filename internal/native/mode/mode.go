@@ -296,6 +296,15 @@ type Mode interface {
 	Status() Status
 }
 
+// Muter is a Mode that can run in the background, connected and tuned but
+// not the active mode: received calls still raise talk events, and their
+// audio is dropped before any vocoder or codec sees it. Base implements
+// it; a mode that decodes before Deliver overrides it to skip the decode.
+type Muter interface {
+	SetMuted(on bool)
+	Muted() bool
+}
+
 // Background is implemented by a mode that has work to do whenever it is
 // configured, active or not: AllStar keeps its registration current so
 // that selecting it is instant. The node runs RunBackground in its own

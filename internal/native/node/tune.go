@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
@@ -74,6 +75,11 @@ func (t Tune) same(o Tune) bool {
 type tuneFile struct {
 	Version int             `json:"version"`
 	Modes   map[string]Tune `json:"modes,omitempty"`
+	// Background lists the modes left running in the background (switched
+	// away from, not powered off), sorted: they start again at boot. Kept
+	// here rather than in the config so an older nodespot, which reads the
+	// config strictly, still loads it.
+	Background []string `json:"background,omitempty"`
 }
 
 // loadTunes reads path. A missing or empty file is no memory yet. A file
@@ -107,9 +113,35 @@ func loadTunes(path string) (map[string]Tune, error) {
 	return out, nil
 }
 
+// loadBackground reads the background modes from the tune file at path
+// (see tuneFile.Background). A file that cannot be read gives none.
+func loadBackground(path string) []string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var f tuneFile
+	if json.Unmarshal(b, &f) != nil {
+		return nil
+	}
+	var out []string
+	for _, n := range f.Background {
+		if n = strings.ToLower(strings.TrimSpace(n)); n != "" && !slices.Contains(out, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 // saveTunes writes m to path atomically with mode 0600.
 func saveTunes(path string, m map[string]Tune) error {
-	b, err := json.MarshalIndent(tuneFile{Version: tuneVersion, Modes: m}, "", "  ")
+	return writeTuneFile(path, m, nil)
+}
+
+// writeTuneFile writes the tunes m and the background modes bg to path
+// atomically with mode 0600.
+func writeTuneFile(path string, m map[string]Tune, bg []string) error {
+	b, err := json.MarshalIndent(tuneFile{Version: tuneVersion, Modes: m, Background: bg}, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode tune: %w", err)
 	}
@@ -251,8 +283,9 @@ func (e *Engine) saveTunes() error {
 	for k, v := range e.tunes {
 		m[k] = v.clone()
 	}
+	bg := append([]string(nil), e.bgSaved...)
 	e.mu.Unlock()
-	return saveTunes(path, m)
+	return writeTuneFile(path, m, bg)
 }
 
 func sameTarget(a, b *mode.Target) bool {

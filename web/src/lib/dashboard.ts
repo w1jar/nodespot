@@ -5,7 +5,7 @@ import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } fr
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot, Target } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -43,7 +43,24 @@ export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: '
 
 /** The classes of a mode chip, `sel` for the one that is selected or running. */
 export const modeChipClass = (sel: boolean): string =>
-  `flex min-h-11 items-center gap-1.5 rounded border bg-surface-2 px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent' : 'border-transparent hover:bg-surface-2/70'}`;
+  `flex min-h-11 items-center gap-1.5 rounded border px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent bg-surface-2' : 'border-transparent bg-surface-2 hover:bg-surface-2/70'}`;
+
+/** The status dot of a background mode's chip: green (running, not the active mode). */
+export const BG_DOT = 'bg-ok';
+
+/** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
+export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
+
+/** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
+ * call for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
+export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current'> | null): boolean {
+  if (!running) return false;
+  const net = (s: { talker?: Talker; talkers?: Talker[]; slots?: { talker?: Talker }[] } | undefined) =>
+    [s?.talker, ...(s?.talkers ?? []), ...(s?.slots?.map((x) => x.talker) ?? [])].some((t) => !!t && t.via !== 'rf');
+  if (split) return net(m.status);
+  if (node?.radio?.ptt) return true;
+  return !node?.radio?.rxActive && (net(node?.mode) || !!nowcalling?.current);
+}
 
 /** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */
 export function modeChipState(m: ModeInfo, split: boolean, node: Pick<NodeJSON, 'active' | 'mode'> | null | undefined): Chip {
@@ -72,8 +89,18 @@ export function chipAction(m: ModeInfo, o: { split: boolean; running: boolean })
   return o.split ? { kind: 'ask', targets } : { kind: 'switch', targets };
 }
 
+/** A background mode's chip: 'talking' while a call is in progress on it, 'on' while it only runs, '' for a mode that is not in the background (or is the active one). The node status (pushed live) decides; the mode list's flag is the fallback until it arrives. */
+export function chipBackground(m: ModeInfo, running: boolean, node?: Pick<NodeJSON, 'background'> | null): '' | 'on' | 'talking' {
+  if (running) return '';
+  const b = node?.background?.find((x) => x.mode === m.name);
+  if (b) return b.talker ? 'talking' : 'on';
+  return node?.background || !m.background ? '' : 'on';
+}
+
 /** The accessible name of a Dashboard mode chip. `slot`: Split, the timeslot a running mode is on. */
-export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number }): string {
+export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number; node?: Pick<NodeJSON, 'background'> | null }): string {
+  const bg = chipBackground(m, o.running, o.node);
+  if (bg) return `${title}: running in the background${bg === 'talking' ? ', call in progress' : ''}. Switch to ${title}`;
   if (!m.configured) return `Set up ${title}`;
   if (o.running) return `${title}${slotSuffix(o.slot)} is running`;
   const targets = chipTargets(m);
@@ -194,15 +221,30 @@ export function mergePinOrder(all: readonly number[], shown: readonly number[]):
 export const stripPins = (pins: readonly Favorite[], mode: string, blocked: readonly string[] = []): Favorite[] =>
   pins.filter((p) => p.mode !== mode && !blocked.includes(p.mode));
 
-/** What a radio tile says about its link: its mode, timeslot (0: the one tile), the target id linked (if any) and the mode's info. */
-export interface PinTile { mode: string; slot: number; cur?: string; info?: Pick<ModeInfo, 'slots'> }
+/** What a radio tile (or a background mode) says about its link: its mode, timeslot (0: the one tile), the target id linked (if any) and the mode's
+ * info. `tx`: the node transmits a network call there (a background mode: a call is heard on it). */
+export interface PinTile { mode: string; slot: number; cur?: string; info?: Pick<ModeInfo, 'slots'>; tx?: boolean }
+
+/** The targets the background modes are tuned to, as PinTiles: one per linked slot of a mode on both slots of a duplex hat, else one. */
+export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | undefined, modes: readonly ModeInfo[]): PinTile[] {
+  return (node?.background ?? []).flatMap((b) => {
+    const info = modes.find((m) => m.name === b.mode);
+    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker }));
+    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker }];
+  });
+}
 
 /**
- * A pinned favorite is linked when a tile of its mode is linked to its target. On a duplex hat (the mode on two tiles, TS1 and TS2) the tile
+ * A pinned favorite is linked when a tile of its mode (or the mode in the background) is linked to its target. On a duplex hat (the mode on two tiles, TS1 and TS2) the tile
  * must also be the favorite's slot, as for `duplexFavorites`; in Split (one tile per mode) and on one tile the slot plays no part.
  */
-export function pinLinked(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean {
+const pinTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): PinTile[] => {
   const same = tiles.filter((c) => c.mode === f.mode);
-  return same.some((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
+  return same.filter((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
     && (same.length < 2 || (hasSlots(c.info) ? effectiveSlot(f.slot) : singleModeSlot(c.info)) === c.slot));
-}
+};
+
+export const pinLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).length > 0;
+
+/** A pinned favorite transmits when a tile linked to it does. */
+export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => !!c.tx);

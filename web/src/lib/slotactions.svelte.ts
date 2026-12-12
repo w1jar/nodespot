@@ -6,7 +6,7 @@ import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
 import { hostSlot, isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
-import { chipAction, chipTargets } from './dashboard';
+import { chipAction, chipBackground, chipTargets } from './dashboard';
 import type { Favorite, Target } from './types';
 
 export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickMode: string; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickMode: '', pickOptions: [] });
@@ -85,7 +85,8 @@ export async function chipSwitch(mode: string) {
     return;
   }
   if (a.kind !== 'switch') return;
-  if (!a.targets.length) { await switchMode(0, mode); return; }
+  // A background mode is linked already: it only becomes active (sending its target again would redial it).
+  if (!a.targets.length || chipBackground(m, false, node)) { await switchMode(0, mode); return; }
   for (const t of a.targets) { await reconnectSlot(mode, t, t.slot ?? 0); }
 }
 

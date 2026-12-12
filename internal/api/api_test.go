@@ -728,12 +728,15 @@ func TestSelectConnectDisconnect(t *testing.T) {
 	}
 	expectErr(t, e, "admin", "POST", "/api/disconnect", map[string]int{"slot": 3}, 400, "bad_request")
 
-	// one radio, one mode: selecting BM stops AllStar
+	// one active mode: selecting BM puts AllStar in the background, muted
 	if c := e.do("admin", "POST", "/api/select", map[string]any{"mode": "bm", "target": "91", "slot": 1}, &n); c != 200 || n.Active != mode.BM {
 		t.Fatal(c, n)
 	}
-	if as.Running() {
-		t.Fatal("AllStar still runs next to BM")
+	if !as.Running() || !as.Muted() {
+		t.Fatalf("AllStar: running %v muted %v, want both", as.Running(), as.Muted())
+	}
+	if len(n.Background) != 1 || n.Background[0].Mode != mode.AllStar {
+		t.Fatalf("background: %+v", n.Background)
 	}
 	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" || c[0].Slot != 0 { // a single-slot connection ignores the slot
 		t.Fatalf("bm connects: %+v", c)
@@ -784,7 +787,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 func TestSelectStaticOtherSlot(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})
-	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "92"}, nil) // another target: a tap on the linked one is not sent again
 	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
 	e.fake(mode.BM).ConnectFn = func(mode.Target) error { return &mode.SlotBlockedError{Msg: msg} }
 	for _, path := range []string{"/api/select", "/api/connect"} {

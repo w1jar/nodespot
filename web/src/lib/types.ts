@@ -172,8 +172,13 @@ export interface AutosetStatus {
   error?: string;
   result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean };
 }
+/** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
+export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
+
 export interface NodeJSON {
   callsign?: string; started: string;
+  /** The modes running in the background; absent when none (always in Split). */
+  background?: BackgroundMode[];
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
   notice?: string;
   radio: {
@@ -288,6 +293,8 @@ export interface ModeInfo {
   /** In Split: the timeslot (1 or 2) the mode runs on; absent when it is on neither. */
   onSlot?: number;
   active: boolean; status?: ModeStatus; error?: string;
+  /** The mode runs in the background: it stays connected and tuned while another mode is active (its calls raise talker events and reach Last heard, but no audio). */
+  background?: boolean;
 }
 
 /** A user-defined DMR+ connection: id is "dmr" (the first) or "dmr:" and a short ID; it never changes with the name. */
@@ -342,6 +349,8 @@ export interface Station {
   fallbackId?: 'station' | 'zero';
   /** The station ESSID shared by every DMR mode ("01" to "99"; empty is the plain DMR ID), whatever the Timeslots. */
   essid?: string;
+  /** One mode at a time: a mode switched away from stops (no background modes). Unset is off. */
+  singleMode?: boolean;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;
     /** "", "shari-usb", "shari-pihat", "sa818", "k4h818-usb", "k4h818-pihat", "uri", "mmdvm" or "none" ("shari" is the old name of shari-usb); empty is automatic. The settings below override the preset's; unset keeps the preset's. */

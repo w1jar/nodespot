@@ -279,8 +279,9 @@ func TestSchedulesSwitchMode(t *testing.T) {
 	if c := e.fake(mode.BM).Connects(); len(c) != 1 || c[0].ID != "91" {
 		t.Fatalf("bm: %+v", c)
 	}
-	if e.fake(mode.AllStar).Running() {
-		t.Fatal("AllStar still runs")
+	// the schedule switches the active mode; AllStar stays on in the background
+	if as := e.fake(mode.AllStar); !as.Running() || !as.Muted() {
+		t.Fatalf("AllStar: running %v muted %v, want both", as.Running(), as.Muted())
 	}
 	// a disconnect of another mode leaves the active one alone
 	if c := e.do("admin", "POST", "/api/schedules", schedBody(map[string]any{"name": "Off", "action": "disconnect", "end": "", "start": "19:10"}), nil); c != 201 {

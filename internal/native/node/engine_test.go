@@ -161,11 +161,15 @@ func TestOneModeAtATime(t *testing.T) {
 	}
 	g.sel(mode.BM, &mode.Target{ID: "91"})
 	bm := g.fake(mode.BM)
-	if as.Running() {
-		t.Fatal("allstar still running after switching to bm")
+	// The old mode stays connected in the background, its audio dropped.
+	if !as.Running() || !as.Muted() {
+		t.Fatalf("allstar after switching to bm: running=%v muted=%v, want both", as.Running(), as.Muted())
 	}
-	if _, stopped, _, _ := as.Counts(); stopped != 1 {
-		t.Fatalf("allstar stopped %d times, want 1", stopped)
+	if _, stopped, _, _ := as.Counts(); stopped != 0 {
+		t.Fatalf("allstar stopped %d times, want 0", stopped)
+	}
+	if bm.Muted() {
+		t.Fatal("the active mode is muted")
 	}
 	if !bm.Running() || len(bm.Connects()) != 1 || bm.Connects()[0].ID != "91" {
 		t.Fatalf("bm running=%v connects=%v", bm.Running(), bm.Connects())
@@ -260,9 +264,18 @@ func TestReactivateReconnectsLastTarget(t *testing.T) {
 	g.sel(mode.BM, &mode.Target{ID: "91"})
 	g.sel(mode.AllStar, nil)
 	as := g.fake(mode.AllStar)
+	// Back from the background: still linked, nothing to connect.
+	if c := as.Connects(); len(c) != 1 {
+		t.Fatalf("allstar connects %+v, want only the first", c)
+	}
+	// Powered off, it reconnects when it is activated again.
+	g.sel("", nil)
+	g.sel(mode.AllStar, nil)
 	if c := as.Connects(); len(c) != 2 || c[1].ID != "2000" {
 		t.Fatalf("allstar connects %+v, want a second connect to 2000", c)
 	}
+	g.sel(mode.BM, nil)
+	g.sel("", nil)
 	g.sel(mode.BM, nil)
 	if c := g.fake(mode.BM).Connects(); len(c) != 2 || c[1].ID != "91" {
 		t.Fatalf("bm connects %+v", c)
@@ -276,7 +289,7 @@ func TestReactivateReconnectsLastTarget(t *testing.T) {
 	if err := g.e.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	g.sel(mode.AllStar, nil)
+	g.sel("", nil)
 	g.sel(mode.BM, nil)
 	if c := g.fake(mode.BM).Connects(); len(c) != 2 {
 		t.Fatalf("bm reconnected after an explicit disconnect: %+v", c)
@@ -286,9 +299,9 @@ func TestReactivateReconnectsLastTarget(t *testing.T) {
 	}
 	// A new explicit connect remembers again.
 	g.sel(mode.BM, &mode.Target{ID: "3100"})
-	g.sel(mode.AllStar, nil)
+	g.sel("", nil)
 	g.sel(mode.BM, nil)
-	if c := g.fake(mode.BM).Connects(); c[len(c)-1].ID != "3100" {
+	if c := g.fake(mode.BM).Connects(); len(c) != 4 || c[3].ID != "3100" {
 		t.Fatalf("bm connects %+v", c)
 	}
 }

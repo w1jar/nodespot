@@ -64,12 +64,13 @@ export function validateStation(st: Station, radio: boolean): string {
 /** The body to save: the callsign upper-cased and trimmed, empty numbers and unset IDs left out. */
 export function stationBody(st: Station, radio: boolean): Station {
   const r = { ...st.radio };
-  const { dmrId: _d, nxdnId: _n, fallbackId: _f, ...rest } = st;
-  const ids: Pick<Station, 'dmrId' | 'nxdnId' | 'fallbackId'> = {};
+  const { dmrId: _d, nxdnId: _n, fallbackId: _f, singleMode: _s, ...rest } = st;
+  const ids: Pick<Station, 'dmrId' | 'nxdnId' | 'fallbackId' | 'singleMode'> = {};
   const d = digitalIdValue(st.dmrId), n = digitalIdValue(st.nxdnId);
   if (d) ids.dmrId = d;
   if (n) ids.nxdnId = n;
   if (st.fallbackId === 'zero') ids.fallbackId = 'zero';
+  if (st.singleMode === true) ids.singleMode = true;
   const { essid: _e, ...rest2 } = rest;
   const ess: Pick<Station, 'essid'> = {};
   if (normalizeEssid(st.essid)) ess.essid = normalizeEssid(st.essid);

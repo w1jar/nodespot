@@ -71,7 +71,11 @@ type Station struct {
 	// FallbackID is the source ID a bridged or cross-mode caller with no DMR
 	// ID of their own carries to a DMR radio: "" or "station" (the node's
 	// DMRID) or "zero" (0).
-	FallbackID string      `json:"fallbackId,omitempty"`
+	FallbackID string `json:"fallbackId,omitempty"`
+	// SingleMode turns background modes off: a mode switched away from
+	// stops, as before 1.6.0. Unset (the default) keeps it running in the
+	// background (see background.go).
+	SingleMode bool        `json:"singleMode,omitempty"`
 	Radio      RadioConfig `json:"radio"`
 	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
