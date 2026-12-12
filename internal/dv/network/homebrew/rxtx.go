@@ -32,21 +32,38 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
-	if n.dropUntunedLocked(d) {
-		n.traceDropLocked(d, "not the tuned talkgroup")
-		// a group call of another talkgroup (the master keeps sending the
-		// previous one for a while): not heard, and it must not take the
-		// per-call slot lock either
-		n.mu.Unlock()
-		return
-	}
-	if drop, warn := n.dropGoneLocked(d); drop {
-		n.traceDropLocked(d, "talkgroup unlinked")
-		n.mu.Unlock()
-		if warn {
-			n.logf("TG %d still arriving on TS%d after it was unlinked (not played)", d.Dst, d.Slot)
+	if n.mode == ctl.ModeDMR && n.statics.Known {
+		// the statics are known: a group call plays only when its
+		// talkgroup is tuned or static on its slot
+		if drop, first, warn := n.unwantedLocked(d); drop {
+			n.traceDropLocked(d, "not tuned or static on its slot")
+			f := n.onUnwanted
+			n.mu.Unlock()
+			if warn {
+				n.logf("TG %d not tuned or static on TS%d, not played", d.Dst, d.Slot)
+			}
+			if first && f != nil {
+				f(d.Slot, d.Dst)
+			}
+			return
 		}
-		return
+	} else {
+		if n.dropUntunedLocked(d) {
+			n.traceDropLocked(d, "not the tuned talkgroup")
+			// a group call of another talkgroup (the master keeps sending the
+			// previous one for a while): not heard, and it must not take the
+			// per-call slot lock either
+			n.mu.Unlock()
+			return
+		}
+		if drop, warn := n.dropGoneLocked(d); drop {
+			n.traceDropLocked(d, "talkgroup unlinked")
+			n.mu.Unlock()
+			if warn {
+				n.logf("TG %d still arriving on TS%d after it was unlinked (not played)", d.Dst, d.Slot)
+			}
+			return
+		}
 	}
 	k := n.rxKey(d.Slot)
 	if cur := n.rx[k]; cur != nil && cur.slot != d.Slot {
@@ -148,6 +165,97 @@ func (n *Net) dropUntunedLocked(d dmrd) bool {
 		return false
 	}
 	return !d.Private && d.Dst != t.TG
+}
+
+// SetStatics tells the network the static talkgroups of its login
+// (network.StaticsSetter). While they are known, a group call on DMR plays
+// only when its talkgroup is tuned or static on its slot.
+func (n *Net) SetStatics(st network.Statics) {
+	var c network.Statics
+	c.Known = st.Known
+	for i := range st.Slot {
+		c.Slot[i] = append([]uint32(nil), st.Slot[i]...)
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !sameStatics(n.statics, c) {
+		n.unwanted = [3]map[uint32]bool{} // log again what is still not played
+	}
+	n.statics = c
+}
+
+// OnUnwanted sets f, told once per received group call that is not played
+// because it is neither tuned nor static on its slot (network.StaticsSetter).
+func (n *Net) OnUnwanted(f func(slot int, tg uint32)) {
+	n.mu.Lock()
+	n.onUnwanted = f
+	n.mu.Unlock()
+}
+
+func sameStatics(a, b network.Statics) bool {
+	if a.Known != b.Known {
+		return false
+	}
+	for i := range a.Slot {
+		if len(a.Slot[i]) != len(b.Slot[i]) {
+			return false
+		}
+		for j := range a.Slot[i] {
+			if a.Slot[i][j] != b.Slot[i][j] {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// wantedLocked reports whether a group call to tg on slot is played: tg is
+// the talkgroup tuned on slot (with dualSlot; else the one target) or one of
+// the statics of slot (without dualSlot, of any slot).
+func (n *Net) wantedLocked(slot int, tg uint32) bool {
+	t := n.target
+	both := !n.dualSlot || (slot != 1 && slot != 2)
+	if !both {
+		t = n.slotT[slot]
+		if t == nil && n.target != nil && n.target.Slot != 1 && n.target.Slot != 2 {
+			t = n.target // tuned without a slot: on either
+		}
+	}
+	if t != nil && !t.Private && t.TG == tg {
+		return true
+	}
+	for i, l := range n.statics.Slot {
+		if i != 0 && !both && i != slot {
+			continue
+		}
+		for _, s := range l {
+			if s == tg {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// unwantedLocked reports whether d is a group call that is not played
+// (wantedLocked); first is true for the first frame of its stream seen, warn
+// the first time its talkgroup is not played on its slot since the slot's
+// last tune.
+func (n *Net) unwantedLocked(d dmrd) (drop, first, warn bool) {
+	if d.Private || n.wantedLocked(d.Slot, d.Dst) {
+		return false, false, false
+	}
+	k := n.rxKey(d.Slot)
+	first = n.unwantedStream[k] != d.Stream
+	n.unwantedStream[k] = d.Stream
+	if n.unwanted[k] == nil {
+		n.unwanted[k] = map[uint32]bool{}
+	}
+	if !n.unwanted[k][d.Dst] {
+		n.unwanted[k][d.Dst] = true
+		warn = true
+	}
+	return true, first, warn
 }
 
 // dropGoneLocked reports whether d is a group call to the talkgroup unlinked

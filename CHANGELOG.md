@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.4] - 2026-12-12
+
+### Fixed
+
+- In 1.6.3 a DMR talkgroup that had been disconnected (the X) stayed silent on its timeslot even after it was made static, and the statics stopped playing too, until the timeslot was tuned again or the node logged in again. Each timeslot now plays a group call only when its talkgroup is the one tuned there or one of that timeslot's statics; private calls always play, and a talkgroup you key up on the radio is tuned. The statics come from the BrandMeister profile (static, auto-static and timed) and from the DMR+ static talkgroups; with none known yet (and on Beacon, TGIF and DMR - Other) the filter stays as it was. A call that is not played is logged once per talkgroup until the timeslot is tuned again ("TG 3100 not tuned or static on TS2, not played"), and it makes the node read the BrandMeister profile again, so a static added on BrandMeister's website plays within about a minute. A timeslot with nothing tuned plays its statics, no longer the talkgroup tuned on the other timeslot.
+
 ## [1.6.3] - 2026-12-12
 
 ### Added

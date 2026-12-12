@@ -23,7 +23,18 @@ type bmHookFake struct {
 	dropped []int
 	facts   [][]bmapi.Subscription
 	fetched []time.Time
+	want    bool // BMWantFacts: a call was not played
 }
+
+func (f *bmHookFake) BMWantFacts() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w := f.want
+	f.want = false
+	return w
+}
+
+func (f *bmHookFake) setWant() { f.mu.Lock(); f.want = true; f.mu.Unlock() }
 
 func (f *bmHookFake) BMDropped(slot int) {
 	f.mu.Lock()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/network"
 	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
@@ -164,7 +165,64 @@ func (m *Mode) BMFacts(subs []bmapi.Subscription, fetched time.Time) {
 	m.mu.Lock()
 	m.dyn.facts = append([]bmapi.Subscription(nil), subs...)
 	m.dyn.factsAt = fetched
+	if ss, ok := m.n.(network.StaticsSetter); ok {
+		ss.SetStatics(m.staticsLocked())
+	}
 	m.mu.Unlock()
+}
+
+// staticsLocked is what the network is told of the statics: those of the DMR+
+// settings (when there are any), or of the last BrandMeister profile on a
+// Homebrew connection (static, auto-static and timed). Not known otherwise.
+func (m *Mode) staticsLocked() network.Statics {
+	var st network.Statics
+	add := func(slot int, tg uint32) {
+		if slot != 1 && slot != 2 {
+			slot = 0
+		}
+		st.Slot[slot] = append(st.Slot[slot], tg)
+	}
+	switch {
+	case m.d.hasStatics():
+		l := StaticsOf(m.s)
+		if len(l) == 0 {
+			return network.Statics{}
+		}
+		st.Known = true
+		for _, s := range l {
+			add(s.Slot, uint32(s.TG))
+		}
+	case m.dynamic && !m.dyn.factsAt.IsZero():
+		st.Known = true
+		for _, s := range m.dyn.facts {
+			switch s.Kind {
+			case bmapi.KindStatic, bmapi.KindAutoStatic, bmapi.KindTimed:
+				if s.Talkgroup > 0 {
+					add(s.Slot, uint32(s.Talkgroup))
+				}
+			}
+		}
+	}
+	return st
+}
+
+// unwanted is told by the network of a group call it did not play: neither
+// tuned nor static on its slot. The node reads the BrandMeister profile again
+// (BMWantFacts), in case a static was added elsewhere.
+func (m *Mode) unwanted(int, uint32) {
+	m.mu.Lock()
+	m.wantFacts = true
+	m.mu.Unlock()
+}
+
+// BMWantFacts reports, once, whether a call was not played since it was last
+// asked, so the BrandMeister profile should be read again.
+func (m *Mode) BMWantFacts() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	w := m.wantFacts
+	m.wantFacts = false
+	return w && m.dynamic
 }
 
 // Expiry is when a dynamic talkgroup of a BrandMeister Homebrew connection

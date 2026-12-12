@@ -161,6 +161,9 @@ type Mode struct {
 	// talkgroup that was keyed up is dynamic (dyn, guarded by mu).
 	dynamic bool
 	dyn     dynamicTimer
+	// wantFacts: the network did not play a call since BMWantFacts was last
+	// asked.
+	wantFacts bool
 
 	// frames: received calls go to frameC as coded frames, not to the
 	// decoder (guarded by mu).
@@ -304,6 +307,12 @@ func (m *Mode) Start(context.Context) error {
 	}
 	if l, ok := n.(interface{ SetLabel(string) }); ok {
 		l.SetLabel(m.d.name)
+	}
+	// A DMR network plays a group call only when it is tuned or static on
+	// its slot, once it knows the statics.
+	if ss, ok := n.(network.StaticsSetter); ok {
+		ss.OnUnwanted(m.unwanted)
+		ss.SetStatics(m.staticsLocked())
 	}
 	m.gen++
 	gen := m.gen
