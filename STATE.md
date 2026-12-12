@@ -3,11 +3,11 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.1 tagged).
+Updated 2026-12-12 (v1.6.1 tagged, not promoted).
 
 ## Releases
 
-- Latest release: v1.6.1 (PR #65, merge ccecf3d; background modes off by default on 32-bit boards), tagged 2026-12-12, not promoted yet; the owner promotes 1.6.1 (1.6.0 is not promoted). Previous promoted: v1.5.4.
+- Latest release: v1.6.1 (PR #65, merge ccecf3d; background modes off by default on 32-bit boards), tagged 2026-12-12, not promoted. The owner may hold off promoting it for now; 1.6.0 will not be promoted. The promoted (stable) release is still v1.5.4.
 - Next release: 1.6.2.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
