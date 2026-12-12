@@ -78,7 +78,7 @@ func (m *Mode) takeScan(n string) (Link, bool) {
 	sl.cancel()
 	<-sl.done
 	m.mu.Lock()
-	keyed := sl.st.State == mode.ScanKeyed
+	tracked := sl.st.State == mode.ScanKeyed
 	if m.scan.links[n] == sl {
 		delete(m.scan.links, n)
 	}
@@ -88,7 +88,8 @@ func (m *Mode) takeScan(n string) (Link, bool) {
 		return nil, false // ended meanwhile: dial as usual
 	default:
 	}
-	m.env.Logger().Info("allstar: scan link kept as the link", "node", m.node, "to", n)
+	keyed := rxKeyed(call, tracked)
+	m.env.Logger().Info("allstar: scan link kept as the link", "node", m.node, "to", n, "keyed", keyed, "tracked", tracked)
 	m.publishScan()
 	return call, keyed
 }
@@ -108,6 +109,16 @@ type scanner struct {
 	// starts their scan links.
 	handover string
 	adopt    map[string]keptCall
+}
+
+// rxKeyed is whether the far node of l is transmitting: the call's own
+// key state when it keeps one (an iax2 call), else tracked, what its key
+// events said.
+func rxKeyed(l Link, tracked bool) bool {
+	if k, ok := l.(interface{ RxKeyed() bool }); ok {
+		return k.RxKeyed()
+	}
+	return tracked
 }
 
 // keptCall is a call handed over to a scan link, and whether the far node
@@ -146,8 +157,9 @@ func (m *Mode) handOver(t mode.Target, l Link, keyed bool) bool {
 	if m.scan.adopt == nil {
 		m.scan.adopt = map[string]keptCall{}
 	}
-	m.scan.adopt[t.ID] = keptCall{l, keyed}
-	m.env.Logger().Info("allstar: link kept as a scan link", "node", m.node, "to", t.ID)
+	k := rxKeyed(l, keyed)
+	m.scan.adopt[t.ID] = keptCall{l, k}
+	m.env.Logger().Info("allstar: link kept as a scan link", "node", m.node, "to", t.ID, "keyed", k, "tracked", keyed)
 	return true
 }
 
