@@ -8,7 +8,7 @@ Updated 2026-12-12 (v1.6.0 tagged).
 ## Releases
 
 - Latest release: v1.6.0 (PR #64, merge 18424db; multiple modes connected at once), tagged 2026-12-12, not promoted yet. Previous: v1.5.4, promoted.
-- Next release: 1.6.1 (background modes off by default on 32-bit boards, branch `try/zero-w-background`). Owner will skip promoting 1.6.0 and promote 1.6.1.
+- Next release: 1.6.1 (background modes off by default on 32-bit boards), merged to main (PR #65, merge ccecf3d); owner to tag v1.6.1. Owner will skip promoting 1.6.0 and promote 1.6.1.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## In progress
