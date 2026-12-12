@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chipAction, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_TALK_DOT, chipAction, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -230,10 +230,9 @@ test('chipBackground: on while it runs in the background, talking during a call,
   assert.equal(chipBackground(m('tgif'), false, live), '');
 });
 
-test('modeChipClass: a call on a background mode lights the chip without the idle border', () => {
-  const lit = modeChipClass(false, true);
-  assert.ok(lit.includes('border-danger') && lit.includes('bg-danger/10'));
-  assert.ok(!lit.includes('border-transparent') && !lit.includes('bg-surface-2'));
+test('modeChipClass: a background chip keeps the idle border during a call; the dot pulses red', () => {
+  assert.ok(!modeChipClass(false).includes('border-danger'));
   assert.ok(modeChipClass(false).includes('border-transparent'));
   assert.ok(modeChipClass(true).includes('border-accent'));
+  assert.ok(BG_TALK_DOT.includes('bg-danger') && BG_TALK_DOT.includes('animate-pulse'));
 });
