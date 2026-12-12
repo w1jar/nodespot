@@ -14,6 +14,16 @@ export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | n
   return node?.active === 'allstar' && r && !r.registered && err ? `ASL registration: ${err}` : '';
 }
 
+/** The Dashboard's alert when a node refused our outgoing ASL link right after we registered, '' for none (or once `until` has passed). The text stays the same while it shows, so hiding it sticks. */
+export function refusedAlertText(node: Pick<NodeJSON, 'refusedOut'> | null | undefined, now: number): string {
+  const r = node?.refusedOut;
+  if (!r) return '';
+  const until = Date.parse(r.until);
+  if (Number.isNaN(until) || now >= until) return '';
+  const cause = r.cause?.trim() ? ` (${r.cause.trim()})` : '';
+  return `ASL: node ${r.node} refused the link${cause}. This node registered with AllStarLink at ${nodeParts(r.registered).time}, and other nodes may refuse it for up to ~10 min until their node lists update. Try again after ${nodeParts(r.until).time}.`;
+}
+
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
   if (!snap || snap.schedules.length === 0) return { text: '', tone: 'muted' };

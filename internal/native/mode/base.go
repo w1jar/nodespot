@@ -203,6 +203,14 @@ func (b *Base) SetRegistration(r *Registration) {
 	b.mu.Unlock()
 }
 
+// SetRefusedOut records the last link refused while the AllStar registration
+// was new (nil clears it).
+func (b *Base) SetRefusedOut(r *RefusedOut) {
+	b.mu.Lock()
+	b.st.RefusedOut = r
+	b.mu.Unlock()
+}
+
 // SetInbound records the incoming link listener's state (nil: turned off).
 func (b *Base) SetInbound(in *Inbound) {
 	b.mu.Lock()

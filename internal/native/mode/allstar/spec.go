@@ -21,6 +21,7 @@ const (
 	KeyNode         = "node"
 	KeyPassword     = "password"
 	KeyRegister     = "register"
+	KeyKeepReg      = "register_always"
 	KeyRegisterURL  = "register_url"
 	KeyIntervalS    = "register_interval_s"
 	KeyStatPost     = "statpost"
@@ -63,6 +64,8 @@ func Spec() mode.Spec {
 				Help: "Your ASL node number."},
 			{Key: KeyPassword, Label: "Node password", Kind: mode.FieldPassword, Secret: true,
 				Help: "The node password from the ASL portal. Needed to register."},
+			{Key: KeyKeepReg, Label: "Keep ASL registration active even when the mode is turned off", Kind: mode.FieldBool, Default: "true",
+				Help: "Warning: several nodes registering the same node number conflict, and AllStarLink sends incoming links to whichever registered last. Always use different node numbers (or NNX) on different nodespot instances."},
 			{Key: KeyRegister, Label: "Register with ASL", Kind: mode.FieldBool, Default: "true", Advanced: true},
 			{Key: KeyRegisterURL, Label: "Registration URL", Kind: mode.FieldText, Default: register.DefaultURL, Advanced: true},
 			{Key: KeyIntervalS, Label: "Registration interval (s)", Kind: mode.FieldNumber, Default: "60", Advanced: true},

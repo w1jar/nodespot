@@ -370,7 +370,7 @@ func TestFarEndDrops(t *testing.T) {
 }
 
 func TestRegistrationGatesLink(t *testing.T) {
-	h := newHarness(t, map[string]string{KeyLinkWaitS: "5"})
+	h := newHarness(t, map[string]string{KeyLinkWaitS: "5", KeyKeepReg: "false"})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { h.m.RunBackground(ctx); close(done) }()
@@ -410,6 +410,27 @@ func TestRegistrationGatesLink(t *testing.T) {
 	_ = h.m.Stop()
 	cancel()
 	<-done
+}
+
+// TestKeepRegistration: by default the node registers with AllStar off and
+// stays registered when the mode stops.
+func TestKeepRegistration(t *testing.T) {
+	h := newHarness(t, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { h.m.RunBackground(ctx); close(done) }()
+	waitFor(t, "registrar while AllStar is off", func() bool { return h.m.Status().Registration != nil })
+	_ = h.m.Start(context.Background())
+	_ = h.m.Stop()
+	time.Sleep(30 * time.Millisecond)
+	if h.m.Status().Registration == nil {
+		t.Fatal("registration ended with the mode")
+	}
+	cancel()
+	<-done
+	if h.m.Status().Registration != nil {
+		t.Fatal("registration outlived RunBackground")
+	}
 }
 
 func TestNoPasswordNoRegistration(t *testing.T) {
@@ -461,4 +482,32 @@ func TestHungUpErrorCarriesHint(t *testing.T) {
 	waitFor(t, "hint in status", func() bool {
 		return strings.Contains(h.m.Status().Detail+h.m.Status().Error, "registered 2 min ago")
 	})
+	ro := h.m.Status().RefusedOut
+	if ro == nil || ro.Node != "2000" || ro.Cause != "Not allowed (cause code 21)" || !ro.Until.Equal(ro.Registered.Add(newRegistration)) {
+		t.Fatalf("refusedOut %+v", ro)
+	}
+	_ = h.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	h.link(t, 2)
+	waitFor(t, "refusedOut cleared by a working link", func() bool { return h.m.Status().RefusedOut == nil })
+	_ = h.m.Stop()
+}
+
+// TestOldRegistrationNoRefusedOut: a hang-up long after registering is
+// an ordinary hang-up.
+func TestOldRegistrationNoRefusedOut(t *testing.T) {
+	h := newHarness(t, map[string]string{KeyReconnect: "false"})
+	h.reg.set(true)
+	h.reg.mu.Lock()
+	h.reg.since = time.Now().Add(-11 * time.Minute)
+	h.reg.mu.Unlock()
+	h.m.reg = h.reg
+	_ = h.m.Start(context.Background())
+	_ = h.m.Connect(context.Background(), mode.Target{ID: "2000"})
+	l := h.link(t, 1)
+	l.end(fmt.Errorf("%w: cause code 0", iax2.ErrHungUp))
+	waitFor(t, "hang-up in status", func() bool { return strings.Contains(h.m.Status().Error, "cause code 0") })
+	if ro := h.m.Status().RefusedOut; ro != nil {
+		t.Fatalf("refusedOut %+v", ro)
+	}
+	_ = h.m.Stop()
 }

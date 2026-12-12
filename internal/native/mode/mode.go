@@ -140,6 +140,19 @@ type Registration struct {
 	HTTPStatus int       `json:"httpStatus,omitempty"`
 }
 
+// RefusedOut is a link a node refused or hung up while our AllStar
+// registration was new: other nodes refuse us until their node lists
+// update, up to about 10 minutes after we register.
+type RefusedOut struct {
+	Node  string    `json:"node"`
+	Cause string    `json:"cause,omitempty"` // such as "cause code 0"
+	At    time.Time `json:"at"`
+	// Registered is when our registration started (Registration.Since);
+	// Until is when other nodes should know our address.
+	Registered time.Time `json:"registered"`
+	Until      time.Time `json:"until"`
+}
+
 // Inbound is the state of the listener for incoming AllStar links.
 type Inbound struct {
 	Listening bool `json:"listening"`
@@ -215,6 +228,9 @@ type Status struct {
 	Slots []SlotStatus `json:"slots,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
+	// RefusedOut: AllStar only. The last node that refused or hung up on a
+	// link while our registration was new, until a link works or Until.
+	RefusedOut *RefusedOut `json:"refusedOut,omitempty"`
 	// Inbound: the listener for incoming links (AllStar, when turned on).
 	Inbound *Inbound `json:"inbound,omitempty"`
 	// Link: counters of the current link (AllStar and EchoLink).

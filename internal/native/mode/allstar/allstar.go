@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -78,6 +79,7 @@ type Mode struct {
 	password string
 	callsign string
 	doReg    bool
+	keepReg  bool // register while the mode is off too
 	regURL   string
 	interval time.Duration
 	doStat   bool // send status reports to AllStarLink
@@ -125,6 +127,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	m.password = s.Get(KeyPassword, "")
 	m.callsign = env.Callsign
 	if m.doReg, err = s.Bool(KeyRegister, true); err != nil {
+		return nil, err
+	}
+	if m.keepReg, err = s.Bool(KeyKeepReg, true); err != nil {
 		return nil, err
 	}
 	m.regURL = s.Get(KeyRegisterURL, register.DefaultURL)
@@ -211,11 +216,14 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	return m, nil
 }
 
-// RunBackground keeps the node registered with AllStarLink while the mode
-// runs (active or in the background) and runs the status reporter, which
-// reports only then too, until ctx ends. A node with AllStar off does not
-// register: AllStarLink would send incoming links for the node number to
-// it, and another machine with the same node number would lose them.
+// RunBackground keeps the node registered with AllStarLink and runs the
+// status reporter, which reports only while the mode runs, until ctx ends.
+// By default the node stays registered while AllStar is off too, so other
+// nodes still know its address when it starts again. With "keep
+// registration" off it registers only while the mode runs (active or in the
+// background): then AllStarLink does not send incoming links for the node
+// number to a node with AllStar off, which matters when another machine
+// uses the same node number.
 // Without a password, or with registration turned off, it does not
 // register; with status reports off too it returns at once.
 func (m *Mode) RunBackground(ctx context.Context) {
@@ -237,7 +245,7 @@ func (m *Mode) RunBackground(ctx context.Context) {
 		m.mu.Unlock()
 	}()
 	for {
-		if m.isStarted() {
+		if m.regWanted() {
 			m.register(ctx)
 		}
 		select {
@@ -247,6 +255,9 @@ func (m *Mode) RunBackground(ctx context.Context) {
 		}
 	}
 }
+
+// regWanted reports whether the node should be registered now.
+func (m *Mode) regWanted() bool { return m.keepReg || m.isStarted() }
 
 // registers reports whether the mode registers with AllStarLink.
 func (m *Mode) registers() bool { return m.doReg && m.password != "" }
@@ -259,8 +270,8 @@ func (m *Mode) kickRun() {
 	}
 }
 
-// register keeps the registration current until the mode stops or ctx
-// ends.
+// register keeps the registration current until it is no longer wanted
+// (regWanted) or ctx ends.
 func (m *Mode) register(ctx context.Context) {
 	cfg := register.Config{
 		Node: m.node, Password: m.password, Port: m.regPort(),
@@ -300,7 +311,7 @@ func (m *Mode) register(ctx context.Context) {
 		case <-r.Changed():
 			m.updateReg(r)
 		case <-m.runKick:
-			if !m.isStarted() {
+			if !m.regWanted() {
 				return
 			}
 		}
@@ -805,6 +816,12 @@ func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
 			msg = fmt.Sprintf("link to %s: %v", t.ID, err)
 			if errors.Is(err, iax2.ErrHungUp) || errors.Is(err, iax2.ErrRejected) {
 				msg += m.registrationHint()
+				if since, _, ok := m.newReg(); ok {
+					m.SetRefusedOut(&mode.RefusedOut{
+						Node: t.ID, Cause: causeOf(err), At: m.env.Clock()(),
+						Registered: since, Until: since.Add(newRegistration),
+					})
+				}
 			}
 		}
 		m.env.Logger().Warn("allstar: "+msg, "node", m.node)
@@ -842,21 +859,41 @@ const newRegistration = 10 * time.Minute
 // registrationHint explains a refused or dropped link when our registration
 // is recent, or returns "".
 func (m *Mode) registrationHint() string {
+	_, age, ok := m.newReg()
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf(" (registered %d min ago; other nodes may refuse calls for up to ~10 min until their node lists update)", int(age/time.Minute))
+}
+
+// newReg reports whether our registration is recent enough that other
+// nodes may still refuse us, with when it started and its age.
+func (m *Mode) newReg() (since time.Time, age time.Duration, ok bool) {
 	m.mu.Lock()
 	r := m.reg
 	m.mu.Unlock()
 	if r == nil {
-		return ""
+		return time.Time{}, 0, false
 	}
-	since := r.Status().Since
+	since = r.Status().Since
 	if since.IsZero() {
-		return ""
+		return time.Time{}, 0, false
 	}
-	age := m.env.Clock()().Sub(since)
+	age = m.env.Clock()().Sub(since)
 	if age < 0 || age >= newRegistration {
-		return ""
+		return time.Time{}, 0, false
 	}
-	return fmt.Sprintf(" (registered %d min ago; other nodes may refuse calls for up to ~10 min until their node lists update)", int(age/time.Minute))
+	return since, age, true
+}
+
+// causeOf is the far node's reason in a hang-up or reject error ("cause
+// code 0"), or "".
+func causeOf(err error) string {
+	s := err.Error()
+	if i := strings.LastIndex(s, ": "); i >= 0 {
+		return s[i+2:]
+	}
+	return ""
 }
 
 // linkStats converts call counters for the status.
@@ -925,6 +962,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 	} else {
 		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
 	}
+	m.SetRefusedOut(nil) // a working link: other nodes know our address
 	m.SetState(mode.StateConnected, detail, "")
 	handed := false // the call goes on as a scan link (handOver)
 	defer func() {
