@@ -48,7 +48,8 @@ function setNode(n: NodeJSON) {
 let heardTimer: ReturnType<typeof setTimeout> | undefined;
 export function refreshHeard(now = false) {
   clearTimeout(heardTimer);
-  const go = () => { api.heard(50).then((h) => { app.heard = h ?? []; }).catch(() => {}); };
+  // The whole log (HeardMax, 200), so the Active mode filter still fills the list when background modes are busy.
+  const go = () => { api.heard(200).then((h) => { app.heard = h ?? []; }).catch(() => {}); };
   if (now) go(); else heardTimer = setTimeout(go, 800);
 }
 /** The mode list with its settings. */

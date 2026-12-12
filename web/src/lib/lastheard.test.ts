@@ -122,3 +122,22 @@ test('a call with no audio says so, from either source, and is not collapsed wit
   assert.equal(two[0].noAudio, undefined);
   assert.equal(two[1].noAudio, true);
 });
+
+test('mergeHeard: the modes filter applies before the limit, and an empty set filters nothing', () => {
+  const heard = [
+    ...[0, 1, 2].map((i) => h({ mode: 'bm', callsign: `N0BM${i}`, start: `2026-11-20T10:0${i}:00Z`, end: `2026-11-20T10:0${i}:05Z` })),
+    ...[3, 4, 5].map((i) => h({ mode: 'allstar', callsign: `N0AS${i}`, target: '1000', start: `2026-11-20T10:0${i}:00Z`, end: `2026-11-20T10:0${i}:05Z` })),
+  ];
+  const all = mergeHeard(undefined, heard, 3);
+  assert.deepEqual(all.map((r) => r.modeName), ['allstar', 'allstar', 'allstar']);
+  const bm = mergeHeard(undefined, heard, 3, () => false, new Set(['bm']));
+  assert.deepEqual(bm.map((r) => r.call), ['N0BM2', 'N0BM1', 'N0BM0']);
+  assert.equal(mergeHeard(undefined, heard, 12, () => false, ['bm', 'allstar']).length, 6);
+  assert.equal(mergeHeard(undefined, heard, 12, () => false, new Set()).length, 6);
+  assert.equal(mergeHeard(undefined, heard, 12, () => false, ['ysf']).length, 0);
+});
+
+test('items carry the raw mode name', () => {
+  assert.equal(heardItems([h()])[0].modeName, 'bm');
+  assert.equal(callItems([c()])[0].modeName, 'allstar');
+});
