@@ -750,6 +750,8 @@ You need an AllStarLink account with a node number and a node password.
 
 **The Dashboard says a node refused the link.** After the node registers with AllStarLink (after a reboot, an update or a restart), other nodes may hang up on or refuse its links for up to about 10 minutes, until their node lists update. The warning names the node, says when to try again and goes away by itself after that time, or once a link works. Wait a few minutes and connect again.
 
+![Dashboard warning: a node refused the link](images/manual/dashboard-refused.png)
+
 **Favorite dots.** Every favorite of every mode has a dot (in the favorites list, in the Pinned row on the Dashboard and in the Tune list). It shows only what your own node does, not what happens elsewhere on the network:
 
 - **green**: connected (for ASL, the node you are linked to);

@@ -454,6 +454,8 @@ const nodeJSON = () => ({
   id: hat ? { kind: 'cw-hat', enabled: !!(station.radio.mmdvm as Record<string, any> | undefined)?.cwId, owed: false, last: iso(now() - 240e3) } : { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
   configured: stationSet, running: nodeRunning, ...(nodeRunning ? {} : { error: 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
   setupNeeded: !stationSet,
+  // MOCK_REFUSED=1: node 1998 refused our link 2 min after we registered; the warning stays for ~8 more minutes (computed per request).
+  ...(process.env.MOCK_REFUSED === '1' ? { refusedOut: { node: '1998', cause: 'link rejected', registered: iso(now() - 120e3), at: iso(now()), until: iso(now() + 480e3) } } : {}),
 });
 function slotStatus(n: number) {
   const x = sp[n], d = defOf(x.mode)!;

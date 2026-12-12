@@ -7,6 +7,7 @@
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
+//   node scripts/manual-screenshots.mjs refused  (only the "node refused the link" Dashboard warning: dashboard-refused)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -121,6 +122,17 @@ try {
     await save(p.locator('dialog[data-testid=tuner]'), 'mode-beacon');
     await p.context().close();
     if (process.argv[2] === 'beacon') throw ONLY_DONE;
+  }
+
+  // ---- A node refused the link (MOCK_REFUSED): the Dashboard's warning banner.
+  if (!process.argv[2] || process.argv[2] === 'refused') {
+    const sr = await mock({ MOCK_REFUSED: '1', MOCK_TUNED: '1' }); servers.push(sr);
+    const p = await newPage(browser, sr.url);
+    await sleep(1200); await login(p);
+    await go(p, sr.url, '/', 1500);
+    await save(p.locator('[data-testid="alerts"]'), 'dashboard-refused');
+    await p.context().close();
+    if (process.argv[2] === 'refused') throw ONLY_DONE;
   }
 
   // ---- K4H818 (Experimental): the picker with a K4H818 board chosen and the module card, with made-up settings. Nothing is saved.
