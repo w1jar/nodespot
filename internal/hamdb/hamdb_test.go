@@ -123,7 +123,7 @@ func TestLookupFetchesAndCaches(t *testing.T) {
 	if w := r.step(); w >= 0 || r.f.count() != 1 {
 		t.Fatalf("w=%v hits=%d", w, r.f.count())
 	}
-	if r.f.hits[0] != "/v1/N0CALL/json/nodespot" || r.f.agents[0] != "nodespot/9.9.9" {
+	if r.f.hits[0] != "/v1/N0CALL/json/nodespot" || r.f.agents[0] != "nodespot/9.9.9 (+https://w1jar.github.io/nodespot)" {
 		t.Fatalf("%v %v", r.f.hits, r.f.agents)
 	}
 }

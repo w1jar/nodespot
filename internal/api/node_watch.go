@@ -107,6 +107,9 @@ type nodeWatch struct {
 	modes   []string // every mode name the node knows
 	allstar string   // this station's AllStar node number ("" when none)
 	perSlot map[string]bool
+	// beaconSet is true when the Beacon mode is set up (configured).
+	beaconSet bool
+	onBeacon  func() // called when beaconSet changed
 }
 
 func newNodeWatch() *nodeWatch { return &nodeWatch{err: "not connected yet"} }
@@ -144,11 +147,15 @@ func (n *nodeWatch) down(err error) {
 func (n *nodeWatch) setModes(l []node.ModeInfo) {
 	names := make([]string, 0, len(l))
 	as := ""
+	beacon := false
 	per := map[string]bool{}
 	for _, m := range l {
 		names = append(names, m.Name)
 		if len(m.Slots) == 2 {
 			per[m.Name] = true
+		}
+		if m.Name == mode.Beacon {
+			beacon = m.Configured
 		}
 		if m.Name == modeAllStar {
 			as = m.Settings.Get("node", "")
@@ -156,7 +163,13 @@ func (n *nodeWatch) setModes(l []node.ModeInfo) {
 	}
 	n.mu.Lock()
 	n.modes, n.allstar, n.perSlot = names, as, per
+	changed := n.beaconSet != beacon
+	n.beaconSet = beacon
+	cb := n.onBeacon
 	n.mu.Unlock()
+	if changed && cb != nil {
+		cb()
+	}
 }
 
 // slotMode reports whether mode m runs on both slots of the hat, with a

@@ -172,31 +172,26 @@ func TestBeaconTimeslot2Only(t *testing.T) {
 	}
 }
 
-// "Talk on" is an Advanced choice of two: TG 9 (also when missing) maps to talk_tg=9, the room number to 0;
-// anything else is refused.
-func TestBeaconTalkOn(t *testing.T) {
+// The former "Talk on" setting is gone: a talk_tg value saved by an older version is accepted, ignored and not
+// passed to the network (speech always goes to the room).
+func TestBeaconTalkOnIsLegacy(t *testing.T) {
 	d, _ := lookupDef(mode.Beacon)
-	f, ok := d.field(KeyTalkTG)
-	if !ok || f.Kind != mode.FieldSelect || !f.Advanced || f.Default != TalkOnTG9 || len(f.Options) != 2 {
-		t.Fatalf("Talk on field: %+v", f)
+	if f, ok := d.field(KeyTalkTG); ok {
+		t.Fatalf("Talk on field still offered: %+v", f)
 	}
 	env := mode.Env{Callsign: "K1ABC"}
-	for _, c := range []struct{ v, want string }{{"", "9"}, {TalkOnTG9, "9"}, {TalkOnRoom, "0"}} {
-		s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net"}}
-		if c.v != "" {
-			s.Values[KeyTalkTG] = c.v
-		}
+	for _, v := range []string{"9", "room", "8"} {
+		s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net", KeyTalkTG: v}}
 		if err := d.spec().CheckEnv(env, s); err != nil {
-			t.Fatalf("%q: %v", c.v, err)
+			t.Fatalf("%q: %v", v, err)
 		}
 		cfg, _, err := d.netConfig(env, s)
-		if err != nil || cfg.Options["talk_tg"] != c.want {
-			t.Errorf("%q: talk_tg=%q err %v, want %q", c.v, cfg.Options["talk_tg"], err, c.want)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	s := mode.Settings{Values: map[string]string{KeyDMRID: "3100001", KeyPassword: "QB1-XXXX-XXXX", KeyAddress: "beacon.example.net", KeyTalkTG: "8"}}
-	if d.spec().CheckEnv(env, s) == nil {
-		t.Error("Talk on 8 accepted")
+		if got, set := cfg.Options[KeyTalkTG]; set {
+			t.Errorf("%q: talk_tg=%q passed to the network", v, got)
+		}
 	}
 }
 
@@ -340,7 +335,7 @@ func TestBeaconAirSettings(t *testing.T) {
 
 // Talkback with "Show calls on: the room number": the radio keys up on the room the mode is tuned to (the number
 // it now shows calls on): nothing retunes and the call reaches the network, which sends it on the talk talkgroup
-// (TG 9; see homebrew TestBeaconRoomKeyUpThenTalkOnTG9).
+// (TG 9; see homebrew TestBeaconRoomKeyUpThenTalkOnRoom).
 func TestBeaconRFOnTunedRoomDoesNotRetune(t *testing.T) {
 	m, n, _ := startFrames(t, mode.Beacon, mode.Target{ID: "38306"}, network.CodecAMBE)
 	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 38306, Slot: 2}); err != nil {

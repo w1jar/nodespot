@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"net/http"
 	"os"
@@ -133,6 +134,7 @@ func devHTTPGet(ctx context.Context, url string, max int64) ([]byte, error) {
 		return nil, err
 	}
 	req.Header.Set("Cache-Control", "no-cache")
+	req.Header.Set("User-Agent", useragent.String())
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err

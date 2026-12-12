@@ -188,6 +188,8 @@ func parse(mode string, data []byte) []Item {
 		return ParseM17(data)
 	case ModeBMTG, ModeTGIFTG:
 		return ParseTalkgroups(data)
+	case ModeBeaconTG:
+		return ParseBeaconRooms(data)
 	default:
 		return ParseTG(data, "NXDN")
 	}

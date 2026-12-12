@@ -78,10 +78,10 @@ const (
 // mode refuses to start until both are set.
 const BeaconDefaultPort = 62031
 
-// BeaconTalkTG is the talkgroup a Beacon node talks on. A room is picked by keying its number once (a short
-// key-up on the room's talkgroup moves the hotspot there); all speech then goes out on TG 9. TG 4000 stops
-// Beacon sending. ASSUMPTION from QSO One's hotspot guides (Pi-Star style; WPSD uses 8), to confirm on their
-// DMR server: https://qso1.net/guides/beacon-hotspot
+// BeaconTalkTG is TG 9, the talkgroup QSO One delivers a room's calls on and the one a hotspot radio talks on
+// (Pi-Star style; WPSD uses 8). A Beacon node sends its speech to the tuned room's own number: QSO One's DMR
+// server moves the hotspot to the room of a call, so no TG 9 is needed (the room key-up on a tune still makes
+// the room's calls reach the node before it talks). TG 4000 stops Beacon sending.
 const (
 	BeaconTalkTG  = 9
 	BeaconQuietTG = 4000

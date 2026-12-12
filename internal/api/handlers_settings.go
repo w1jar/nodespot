@@ -205,6 +205,9 @@ func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u s
 		s.internal(w, err)
 		return
 	}
+	if s.d.HostLists != nil {
+		s.d.HostLists.PokeBeacon() // Beacon may have been added or removed
+	}
 	s.audit(u, "modes.added", map[string]any{"addedModes": l})
 	out := s.settings()
 	s.hub.broadcast(sseMsg{all: frame("settings", out)})

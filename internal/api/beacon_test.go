@@ -95,8 +95,8 @@ func TestBeaconHasNoSlotFields(t *testing.T) {
 	}
 }
 
-// Beacon lists the Advanced "Talk on" choice (TG 9 by default) and saves it.
-func TestBeaconTalkOnField(t *testing.T) {
+// Beacon no longer has the "Talk on" choice: a talk_tg value from an older page is accepted and dropped.
+func TestBeaconTalkOnFieldGone(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})
 	var l []node.ModeInfo
@@ -105,26 +105,19 @@ func TestBeaconTalkOnField(t *testing.T) {
 	if m == nil {
 		t.Fatal("no Beacon mode")
 	}
-	found := false
 	for _, f := range m.Fields {
 		if f.Key == "talk_tg" {
-			found = f.Kind == mode.FieldSelect && f.Advanced && f.Default == "9" && len(f.Options) == 2 && f.Options[1] == "room"
+			t.Fatalf("Talk on field still offered: %+v", f)
 		}
-	}
-	if !found {
-		t.Fatalf("Talk on field missing or wrong: %+v", m.Fields)
 	}
 	put := mode.Settings{Values: map[string]string{"dmr_id": "3100001", "callsign": "K1ABC", "address": "beacon.example.net", "password": qsoFakeKey, "talk_tg": "room"}}
 	if c := e.do("admin", "PUT", "/api/modes/"+mode.Beacon, put, nil); c != 200 {
 		t.Fatalf("save %d", c)
 	}
 	e.do("admin", "GET", "/api/modes", nil, &l)
-	if m = modeByName(l, mode.Beacon); m == nil || m.Settings.Values["talk_tg"] != "room" {
-		t.Fatalf("saved settings: %+v", m)
-	}
-	put.Values["talk_tg"] = "8"
-	var er map[string]any // refused by the mode check
-	if c := e.do("admin", "PUT", "/api/modes/"+mode.Beacon, put, &er); c != 409 {
-		t.Fatalf("talk_tg 8 saved: %d", c)
+	if m = modeByName(l, mode.Beacon); m == nil {
+		t.Fatal("no Beacon mode")
+	} else if v, ok := m.Settings.Values["talk_tg"]; ok {
+		t.Fatalf("talk_tg kept: %q", v)
 	}
 }

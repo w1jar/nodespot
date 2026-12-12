@@ -1,4 +1,4 @@
-// The BrandMeister and TGIF talkgroup name lists (GET /api/hostlists?mode=bmtg|tgiftg), fetched once per page load and shared by the
+// The BrandMeister and TGIF talkgroup name lists and the Beacon room list (GET /api/hostlists?mode=bmtg|tgiftg|beacontg), fetched once per page load and shared by the
 // input row and the Talkgroups list. A failed fetch (not downloaded yet) is tried again after a minute.
 import { api } from './api';
 import { tgListMode } from './hostlists';
@@ -7,7 +7,7 @@ import type { HostItem } from './types';
 export const tgLists = $state<{ items: Record<string, HostItem[]> }>({ items: {} });
 const asked = new Map<string, number>();
 
-/** Fetch the talkgroup list of a mode (bm, tgif) unless it is loaded or was tried a moment ago. */
+/** Fetch the talkgroup list of a mode (bm, tgif, beacon) unless it is loaded or was tried a moment ago. */
 export function loadTGList(mode: string): void {
   const key = tgListMode(mode);
   if (!key || tgLists.items[key]) return;

@@ -230,10 +230,8 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	if dst == 0 && t != nil {
 		dst, private = t.TG, t.Private
 	}
-	if n.talkTG != 0 && !private {
-		dst = n.talkTG // Beacon: the room was picked by the key-up; speech goes to the talk talkgroup
-	} else if n.mode == ctl.ModeBeacon && !private && t != nil && t.TG != 0 {
-		dst = t.TG // Beacon "talk on the room number" (talk_tg=0): speech goes to the room itself
+	if n.mode == ctl.ModeBeacon && !private && t != nil && t.TG != 0 {
+		dst = t.TG // Beacon: speech goes to the tuned room itself (also a radio's call on TG 9)
 	}
 	tx := n.newTXLocked(h.Call, src, dst, private)
 	tx.slot = n.slot
@@ -245,7 +243,7 @@ func (n *Net) StartTX(h network.CallHeader) error {
 	fs := tx.tx.Start()
 	tx.frames, tx.start = len(fs), time.Now()
 	n.mu.Unlock()
-	n.trace("beacon tx start slot=%d src=%d dst=%d private=%t talk_tg=%d", slot, src, dst, private, n.talkTG)
+	n.trace("beacon tx start slot=%d src=%d dst=%d private=%t", slot, src, dst, private)
 	return n.sendFrames(*tx, slot, fs)
 }
 

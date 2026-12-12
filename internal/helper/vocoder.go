@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"net/http"
 	"os"
@@ -207,6 +208,7 @@ func vocoderHTTPGet(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	req.Header.Set("User-Agent", useragent.String())
 	resp, err := c.Do(req)
 	if err != nil {
 		return nil, err

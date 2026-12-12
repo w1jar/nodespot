@@ -149,6 +149,11 @@ func New(d Deps) *Server {
 	}
 	s.hub = newHub(func(int) { s.updateInterval(0) })
 	s.nw = newNodeWatch()
+	s.nw.onBeacon = func() {
+		if s.d.HostLists != nil {
+			s.d.HostLists.PokeBeacon()
+		}
+	}
 	s.nwKick = make(chan struct{}, 1)
 	if d.Updates != nil && d.Updates.OS != nil {
 		d.Updates.OS.OnChange = s.broadcastUpdates

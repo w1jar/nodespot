@@ -8,6 +8,11 @@ const tg = (id: string): Target => ({ id });
 const keys = (rows: { slot: number; target: string }[]) => rows.map((r) => `${r.slot}:${r.target}`);
 
 describe('mergeRows', () => {
+  it('marks only the favorites that are rows of their own as movable', () => {
+    const rows = mergeRows([fav(1, '94', 1), fav(2, '92', 2), fav(3, '91', 1)], [{ slot: 1, tg: 91, kind: 'static' }], { slotted: true, singleSlot: 2 }, [{ target: '99', slot: 1 }]);
+    assert.deepEqual(rows.map((r) => !!r.movable), [false, true, true, false]);
+    assert.equal(rows[0].fav?.id, 3);
+  });
   const statics = [{ slot: 2, tg: 93, kind: 'static' as const }, { slot: 1, tg: 91, kind: 'static' as const }];
   it('puts statics first by slot then talkgroup, then the other favorites in order', () => {
     const favs = [fav(1, '94', 1), fav(2, '92', 2), fav(3, '91', 1)];

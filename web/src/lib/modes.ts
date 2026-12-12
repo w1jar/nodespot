@@ -360,7 +360,7 @@ export type PickerKind = 'nodes' | 'hosts' | 'talkgroups' | 'plain' | 'none';
 export function pickerKind(m: ModeInfo | undefined): PickerKind {
   if (!m || !hasTarget(m)) return 'none';
   if (m.name === 'allstar' || m.name === 'echolink') return 'nodes';
-  if (m.name === 'bm' || m.name === 'tgif') return 'talkgroups';
+  if (m.name === 'bm' || m.name === 'tgif' || m.name === 'beacon') return 'talkgroups'; // Beacon: its rooms are talkgroups
   // M17's target is a reflector plus a module, so the Go spec leaves needsHost off; it still picks from the reflector list.
   return m.needsHost || m.name === 'm17' ? 'hosts' : 'plain';
 }

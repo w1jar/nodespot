@@ -91,7 +91,7 @@ export function masterListNote(kind: Kind): string {
 
 export interface ListRow { id: string; label: string; count: number; updated: string; error: string }
 
-const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names']];
+const ROWS: [string, string][] = [['dmr', 'DMR masters'], ['ysf', 'YSF reflectors'], ['p25', 'P25 talkgroups'], ['nxdn', 'NXDN talkgroups'], ['m17', 'M17 reflectors'], ['bmtg', 'BrandMeister talkgroup names'], ['tgiftg', 'TGIF talkgroup names'], ['beacontg', 'Beacon rooms']];
 
 /** The rows of the Host lists card, AllStar nodes first. A list that was never fetched has no update time. */
 export function listRows(st: HostListsStatus | null): ListRow[] {
@@ -119,11 +119,11 @@ export function refreshWait(nextManual: string | undefined, now: number): number
   return Number.isNaN(t) ? 0 : Math.max(0, Math.ceil((t - now) / 1000));
 }
 
-// ---- Talkgroup names (BrandMeister, TGIF): the lists the node downloads once a day. Value is the number, name the description.
+// ---- Talkgroup names (BrandMeister, TGIF, Beacon rooms): the lists the node downloads once a day. Value is the number, name the description.
 
-/** The host list that names the talkgroups of a mode: bmtg for BrandMeister, tgiftg for TGIF; '' for any other mode. */
+/** The host list that names the talkgroups of a mode: bmtg for BrandMeister, tgiftg for TGIF, beacontg for Beacon (its rooms); '' for any other mode. */
 export function tgListMode(mode: string): string {
-  return mode === 'bm' ? 'bmtg' : mode === 'tgif' ? 'tgiftg' : '';
+  return mode === 'bm' ? 'bmtg' : mode === 'tgif' ? 'tgiftg' : mode === 'beacon' ? 'beacontg' : '';
 }
 
 const tgNum = (s: string) => s.trim().replace(/^0+(?=\d)/, '');
@@ -157,7 +157,7 @@ export function tgSearch(items: readonly HostItem[], text: string, limit = 50): 
   }
   const words = t.split(/\s+/).filter(Boolean);
   return items.filter((it) => {
-    const hay = `${it.value} ${it.name}`.toLowerCase();
+    const hay = `${it.value} ${it.name} ${it.detail ?? ''}`.toLowerCase(); // the detail is a Beacon room's place
     return words.every((w) => hay.includes(w));
   }).slice(0, limit);
 }

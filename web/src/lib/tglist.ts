@@ -36,7 +36,7 @@ export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDupl
 
 export type RowKind = 'static' | 'dynamic';
 /** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */
-export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; draft?: boolean; name?: string }
+export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; /** A favorite row of its own (not merged into a static row): it can be dragged to a new place. */ movable?: boolean; draft?: boolean; name?: string }
 
 const groupOf = (target: string): number => (/^\d+$/.test(target.trim()) ? Number(target.trim()) : 0);
 
@@ -75,7 +75,7 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     const had = lookup(target, f.slot, false);
     if (had) { had.fav ??= f; continue; }
     const key = `${slot}:${target}`;
-    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f });
+    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f, movable: true });
   }
   for (const x of extras) {
     const target = x.target.trim();

@@ -3,6 +3,7 @@ package statpost
 import (
 	"context"
 	"errors"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log/slog"
 	"net/http"
@@ -331,7 +332,7 @@ func (r *Reporter) get(ctx context.Context, seq uint64, pairs string) error {
 	if err != nil {
 		return errors.New("bad request")
 	}
-	req.Header.Set("User-Agent", "nodespot/"+r.cfg.Version)
+	req.Header.Set("User-Agent", useragent.For(r.cfg.Version))
 	resp, err := r.hc.Do(req)
 	if err != nil {
 		return err
