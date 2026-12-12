@@ -324,6 +324,7 @@ func linkedTo(st node.Status, m, target string) bool {
 func (s *Server) broadcastNodeStatus() {
 	f := frame("node", s.nodeJSON())
 	s.hub.broadcast(sseMsg{all: f})
+	s.bmNodeChanged()
 }
 
 // nodeChanged refreshes the cached status soon (after a command; the event

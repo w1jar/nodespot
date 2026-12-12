@@ -130,6 +130,10 @@ type Net struct {
 	// calls on the two slots run at once), else at index 0.
 	rx      [3]*rxState
 	rxTimer [3]*time.Timer
+	// gone is the talkgroup unlinked last on each rx index (see rxKey), on
+	// DMR: the master may still be sending it, and it must not be heard
+	// (dropGoneLocked). A tune of that slot or a new login clears it.
+	gone [3]goneTG
 	// dropLogged is the last dropped stream logged per slot (Beacon trace: one line per dropped stream).
 	dropLogged [4]struct {
 		stream uint32
@@ -145,9 +149,19 @@ type Net struct {
 	runCtx    context.Context
 }
 
+// goneTG is a talkgroup unlinked on a slot: tg, the call on it that was being
+// received at the unlink (stream, 0 for none), and whether a later call on it
+// was logged.
+type goneTG struct {
+	tg     uint32
+	stream uint32
+	warned bool
+}
+
 type rxState struct {
 	stream uint32
 	slot   int
+	dst    uint32 // the talkgroup or ID called
 	id     uint64
 	seq    uint32
 	rx     *dmr.RX
@@ -494,6 +508,8 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 					ok = true
 					n.mu.Lock()
 					n.ready = true
+					// a new session: the master has no dynamic talkgroup left
+					n.gone = [3]goneTG{}
 					n.mu.Unlock()
 					n.setLogin(ctl.LoginOK, "")
 					ping = time.NewTicker(n.pingEvery)
@@ -721,6 +737,7 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	}
 	n.target = &tt
 	slot := n.slot
+	n.gone[n.rxKey(slot)] = goneTG{}
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
 	// talkgroup to another logs in again, and relink() tunes the new one.
@@ -752,9 +769,11 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 // of the dynamic talkgroups).
 func (n *Net) Forget(_ context.Context) error {
 	n.mu.Lock()
+	ends := n.goneAllLocked()
 	n.target = nil
 	n.slotT = [3]*ctl.Target{}
 	n.mu.Unlock()
+	n.endGone(ends)
 	return nil
 }
 
@@ -771,9 +790,11 @@ func (n *Net) Unlink(ctx context.Context) error {
 			}
 		}
 	}
+	ends := n.goneAllLocked()
 	n.target = nil
 	n.slotT = [3]*ctl.Target{}
 	n.mu.Unlock()
+	n.endGone(ends)
 	if n.unlinkTG == 0 || !n.isReady() {
 		return nil
 	}
@@ -802,20 +823,66 @@ func (n *Net) UnlinkIdle(_ context.Context, slot int) error {
 // It reports whether slot had a target.
 func (n *Net) dropSlot(slot int) bool {
 	n.mu.Lock()
-	defer n.mu.Unlock()
 	if !n.dualSlot || (slot != 1 && slot != 2) {
 		had := n.target != nil
+		ends := n.goneAllLocked()
 		n.target = nil
 		n.slotT = [3]*ctl.Target{}
+		n.mu.Unlock()
+		n.endGone(ends)
 		return had
 	}
 	had := n.slotT[slot] != nil
+	ends := n.goneLocked(slot, n.slotT[slot], nil)
 	n.slotT[slot] = nil
 	n.target = n.slotT[3-slot]
 	if n.target != nil {
 		n.slot = 3 - slot
 	}
+	n.mu.Unlock()
+	n.endGone(ends)
 	return had
+}
+
+// goneLocked remembers t, unlinked on slot, as gone (DMR group talkgroups
+// only) and appends to ends the call being received on it, which endGone
+// ends: the master may keep sending it until the talker lets go.
+func (n *Net) goneLocked(slot int, t *ctl.Target, ends []goneEnd) []goneEnd {
+	if n.mode != ctl.ModeDMR || t == nil || t.Private || t.TG == 0 {
+		return ends
+	}
+	k := n.rxKey(slot)
+	g := goneTG{tg: t.TG}
+	if rc := n.rx[k]; rc != nil && rc.dst == t.TG {
+		g.stream = rc.stream
+		ends = append(ends, goneEnd{k, rc.stream})
+	}
+	n.gone[k] = g
+	return ends
+}
+
+// goneAllLocked is goneLocked for every tuned slot (or the single target).
+func (n *Net) goneAllLocked() []goneEnd {
+	var ends []goneEnd
+	if n.dualSlot && (n.slotT[1] != nil || n.slotT[2] != nil) {
+		for s := 1; s <= 2; s++ {
+			ends = n.goneLocked(s, n.slotT[s], ends)
+		}
+		return ends
+	}
+	return n.goneLocked(n.slot, n.target, ends)
+}
+
+type goneEnd struct {
+	k      int
+	stream uint32
+}
+
+// endGone ends the received calls goneLocked collected (without n.mu).
+func (n *Net) endGone(ends []goneEnd) {
+	for _, e := range ends {
+		n.endRX(e.k, e.stream)
+	}
 }
 
 // ForgetSlot forgets the target of one slot without sending anything (see

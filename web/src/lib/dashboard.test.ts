@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, bmDot, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -255,18 +255,27 @@ test('modeChipClass: a background chip keeps the idle border during a call; the 
   assert.equal(BG_DOT, 'bg-ok');
 });
 
-test('chipTx: the running mode transmits while the radio is keyed (one radio) or a network call is on its slot (Split)', () => {
+test('chipTx: a running mode shows a network call of its own (Now calling or its talkers), not the radio keyed for another mode', () => {
   const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio' | 'mode'>;
-  const call = { current: { callsign: 'N0CALL' } } as unknown as NowCalling;
+  const call = { current: { callsign: 'N0CALL', kind: 'allstar', active: true } } as unknown as NowCalling;
   assert.equal(chipTx(m('allstar'), true, false, radio(false), call), true);
+  // Just after a switch the current call may still be the previous mode's, or ended: not this chip's.
+  assert.equal(chipTx(m('ysf'), true, false, radio(false), call), false);
+  assert.equal(chipTx(m('allstar'), true, false, radio(false), { current: { callsign: 'N0CALL', kind: 'allstar', active: false } } as unknown as NowCalling), false);
   assert.equal(chipTx(m('allstar'), true, false, { radio: { present: true, ptt: false, cos: true, rxActive: true } } as Pick<NodeJSON, 'radio' | 'mode'>, call), false);
   assert.equal(chipTx(m('bm'), true, false, { ...radio(false), mode: { state: 'connected', talker: { callsign: 'N1CALL', since: '' } } } as Pick<NodeJSON, 'radio' | 'mode'>), true);
   const bm = m('bm');
-  assert.equal(chipTx(bm, true, false, radio(true)), true);
+  // The hat still sends the previous mode's call after a switch: PTT alone does not light the chip.
+  assert.equal(chipTx(bm, true, false, radio(true)), false);
   assert.equal(chipTx(bm, true, false, radio(false)), false);
   assert.equal(chipTx(bm, false, false, radio(true)), false);
-  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false)), true);
-  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '', via: 'rf' } } } as ModeInfo, true, true, radio(true)), false);
+  // Split: the live Now calling calls, one per timeslot; the mode list's stale status is ignored.
+  const two = { current: null, recent: [], calls: [{ kind: 'bm', slot: 1, active: true }, { kind: 'dmr:k3x9a2', slot: 2, active: true }] } as unknown as NowCalling;
+  assert.equal(chipTx(bm, true, true, radio(false), two), true);
+  assert.equal(chipTx(m('dmr:k3x9a2'), true, true, radio(false), two), true);
+  assert.equal(chipTx(m('ysf'), true, true, radio(false), two), false);
+  assert.equal(chipTx(bm, true, true, radio(false), { current: { kind: 'bm', slot: 1, active: true, via: 'rf' } } as unknown as NowCalling), false);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false), null), false);
   assert.equal(chipTx(bm, true, true, radio(true)), false);
 });
 
@@ -303,4 +312,20 @@ test('tile title: the AllStar tile shows the station node number', () => {
   assert.equal(tileTitle('allstar', modes), 'ASL 1999');
   assert.equal(tileTitle('bm', modes), 'BrandMeister');
   assert.equal(tileTitle('allstar', [{ name: 'allstar', title: 'ASL', configured: false }] as unknown as ModeInfo[]), 'ASL');
+});
+
+test('bmDot: linked, talking, followed and quiet, grey otherwise', () => {
+  const bm = { followed: [91, 262], tgs: [262] };
+  assert.deepEqual(bmDot('91', true, false, bm), { cls: BG_DOT, label: 'Linked' });
+  assert.deepEqual(bmDot('91', true, true, bm), { cls: BG_TALK_DOT, label: 'Talking' }); // linked, heard locally
+  assert.deepEqual(bmDot('262', true, false, bm), { cls: BG_DOT, label: 'Linked' }); // linked wins over a call on the network
+  assert.deepEqual(bmDot('262', false, false, bm), { cls: BG_TALK_DOT, label: 'Talking' });
+  assert.deepEqual(bmDot('91', false, false, bm), { cls: 'bg-ok/25', label: 'Idle' });
+  assert.deepEqual(bmDot('93', false, false, bm), { cls: 'bg-muted/50', label: 'Not followed' });
+  assert.equal(bmDot('91', false, true, bm).label, 'Idle'); // tx counts only when linked
+  assert.equal(bmDot('91', false, false, { followed: [], tgs: [91] }).label, 'Not followed'); // feed down
+  assert.equal(bmDot('91', false, false, null).label, 'Not followed');
+  assert.equal(bmDot('9', false, false, { followed: [9], tgs: [9] }).label, 'Not followed');
+  assert.equal(bmDot('N0CALL', false, false, bm).cls, 'bg-muted/50');
+  assert.equal(bmDot('9', true, false, bm).label, 'Linked'); // linked to the local TG: still green
 });

@@ -3,6 +3,7 @@ package node
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -146,6 +147,7 @@ type slotRig struct {
 	e    *Engine
 	fake *slotFake
 	in   *instance
+	logs logBuf
 
 	mu       sync.Mutex
 	now      time.Time
@@ -223,6 +225,7 @@ func newSlotRig(t *testing.T, key string) *slotRig {
 	cfg.Modes[mode.BM] = mode.Settings{Values: vals}
 	iface, _ := radio.Resolve(radio.PresetMMDVM, radio.Overrides{}, false)
 	opt := Options{Radio: radio.NewFake(), RadioInfo: radio.Info{Interface: iface}, BMAPI: cl, Now: r.clock,
+		Log:   slog.New(slog.NewTextHandler(&r.logs, nil)),
 		Modem: &testModem{st: radio.ModemStatus{Open: true}}, ModemConfig: mc.ResolvedFor(cfg.Station), BMKeepTick: time.Hour,
 		RF: &slotRF{slots: []int{1, 2}},
 		Build: func(n string, _ mode.Env, _ mode.Settings) (mode.Mode, error) {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hideHeard, noteTarget, tileKey, type TileMemory } from './tilelast.ts';
+import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from './tilelast.ts';
 import { slotHalves } from './nowcalling.ts';
 import type { NowCall, NowCalling } from './types';
 
@@ -40,4 +40,19 @@ test('a new caller after the switch shows normally', () => {
   let mem = noteTarget(noteTarget(undefined, tileKey('bm', '91'), nc(call('a'))), tileKey('bm', '9'), nc(call('a')));
   const n = nc(call('b'), call('a'));
   assert.equal(lastId(n, mem), 'b');
+});
+
+test('tileLast: per mode, and in Split per timeslot', () => {
+  const recent = [
+    { id: 'a', kind: 'bm', call: 'N1CALL', slot: 1 },
+    { id: 'b', kind: 'dmr:nedecen', call: 'N2CALL', slot: 1 },
+    { id: 'c', kind: 'dmr:nedecen', call: 'N3CALL', slot: 2 },
+  ] as unknown as NowCall[];
+  const n = { recent } as NowCalling;
+  assert.equal(tileLast(n, 'dmr:nedecen', 1)?.id, 'b'); // not BrandMeister's TS1 caller
+  assert.equal(tileLast(n, 'dmr:nedecen', 2)?.id, 'c');
+  assert.equal(tileLast(n, 'bm', 2), null);
+  assert.equal(tileLast(n, 'bm', 0)?.id, 'a');
+  assert.equal(tileLast({ recent: [{ id: 'x', call: 'N4CALL' }] } as unknown as NowCalling, 'ysf', 0)?.id, 'x');
+  assert.equal(tileLast(null, 'bm', 1), null);
 });

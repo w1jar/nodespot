@@ -3,6 +3,22 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.3] - 2026-12-12
+
+### Added
+
+- Every BrandMeister favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list, like the AllStar scan dot: green is linked (the tuned talkgroup or a static), pulsing red is someone talking on it anywhere on BrandMeister (or heard on the node while linked), pale green is followed and quiet, grey is not followed (BrandMeister not running, feed not connected, TG 8, 9, 4000 and 9990). It comes from BrandMeister's public last-heard feed (read only; followed only while BrandMeister runs, as the active mode or in the background). New SSE event `bmactive` with `followed` and `tgs`.
+
+### Changed
+
+- Unlinking BrandMeister (the X on a tile or a favorite) now says in the log how it went out when it did not use the API: by a call to TG 4000 and why (no API key, the mode not connected, the timeslot not linked in the node's status, the API call failed), or "nothing to unlink, nothing sent" for a timeslot the node did not see as linked.
+
+### Fixed
+
+- In Split a timeslot's tile showed the last caller heard on that timeslot in another mode (a BrandMeister TS1 caller on a DMR master's TS1 tile). It now shows only callers of its own mode.
+- A running mode's chip dot pulses red during a call again. In Split it never lit, and after a mode switch it could flash red for a call on the previous mode: it read the mode list, a copy read now and then, instead of Now calling, and with a hat it lit on the radio's PTT, which stays on while the hat sends the previous mode's call out of its buffer.
+- After disconnecting a DMR talkgroup (the X), the rest of the call that was on air when you pressed it kept playing on the radio for a few seconds and lit the tile again. The call now ends at once and that talkgroup is no longer heard on that timeslot until you tune it again; other talkgroups, statics included, still play. If the master keeps sending it afterwards (the unlink did not take), the log says "TG 91 still arriving on TS1 after it was unlinked".
+
 ## [1.6.2] - 2026-12-12
 
 ### Added

@@ -586,6 +586,15 @@ export function mockApi(): Plugin {
   const err = (res: ServerResponse, code: number, msg: string, c: string) => json(res, code, { error: msg, code: c });
   let rawBody = '';
   const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let d = ''; req.on('data', (c) => (d += c.toString('latin1'))); req.on('end', () => { rawBody = d; try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
+  // SSE "bmactive": the bm favorites the feed follows (while BrandMeister runs, active or in the background, like the server) and those with a call in progress, changing every few seconds.
+  const bmActive = () => {
+    const on = active === 'bm' || (split && sp[2].mode === 'bm') || bgMode() === 'bm';
+    if (!on) return { followed: [] as number[], tgs: [] as number[] };
+    const followed = [...new Set(favs.filter((f) => f.mode === 'bm' && !['8', '9', '4000', '9990'].includes(f.target)).map((f) => Number(f.target)).filter((n) => n > 0))].sort((a, b) => a - b);
+    const s = Math.floor(Date.now() / 1000);
+    return { followed, tgs: followed.filter((_, i) => (s + i * 4) % 14 < 6) };
+  };
+  let lastBmActive = '';
   const sse = (c: { res: ServerResponse }, ev: string, data: unknown) => c.res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
   restartClients = () => { clients.forEach((c) => c.res.end()); clients.clear(); };
   const broadcast = (ev: string, f: () => unknown) => clients.forEach((c) => { const d = f(); if (d !== undefined) sse(c, ev, d); });
@@ -646,6 +655,8 @@ export function mockApi(): Plugin {
         }
         pushNode();
         broadcast('nowcalling', () => nowCalling());
+        const bma = JSON.stringify(bmActive());
+        if (bma !== lastBmActive) { lastBmActive = bma; broadcast('bmactive', () => bmActive()); }
         if (tick % 10 === 0) broadcast('system', system);
       }, 1000);
       setInterval(() => clients.forEach((c) => c.res.write(': ping\n\n')), 15000);
@@ -690,6 +701,7 @@ export function mockApi(): Plugin {
           clients.add(c); req.on('close', () => clients.delete(c));
           sse(c, 'hello', { user, version: mockVersion, instance: mockInstance, settings: settingsJSON(), setupNeeded: !stationSet });
           sse(c, 'node', nodeJSON());
+          sse(c, 'bmactive', bmActive());
           sse(c, 'nowcalling', nowCalling());
           sse(c, 'updates', osBadge());
           sse(c, 'system', system()); sse(c, 'favorites', sortedFavs()); sse(c, 'schedules', sched.snapshot());
