@@ -33,6 +33,12 @@ import (
 // A node that ends a scan link itself (a disconnect or hangup once the
 // link is up) does not want it: it is not dialed again until the mode
 // stops or the operator adds or edits its favorite (RetryScan).
+//
+// When our link to a node ends (we disconnect, link elsewhere or the node
+// drops us), its scan link waits ScanSettle before dialing: a node still
+// tearing down the old link may hang up the new call while setting it up.
+// If that first dial fails anyway it is retried after the usual short
+// delay, not scanRedial.
 
 // scanRedial is how long a scan link waits before dialing a node again
 // after the node refused or dropped it on purpose, or is unknown: such a
@@ -53,6 +59,26 @@ type scanner struct {
 	pinned []string   // favorites to scan in the background
 	links  map[string]*scanLink
 	ended  map[string]bool // nodes that ended a scan link; not dialed again
+	// unlinked holds when our link to a node last ended (scanUnlinked),
+	// until its next scan link starts.
+	unlinked map[string]time.Time
+}
+
+// scanUnlinked records that our link to node has ended, so its next scan
+// link settles first.
+func (m *Mode) scanUnlinked(node string) {
+	m.mu.Lock()
+	if m.scan.unlinked == nil {
+		m.scan.unlinked = map[string]time.Time{}
+	}
+	now := time.Now()
+	for n, at := range m.scan.unlinked {
+		if now.Sub(at) > m.opt.ScanSettle {
+			delete(m.scan.unlinked, n) // not a favorite to scan, or long settled
+		}
+	}
+	m.scan.unlinked[node] = now
+	m.mu.Unlock()
 }
 
 // scanEndedMsg is the scan error of a node that ended its scan link.
@@ -142,6 +168,7 @@ func (m *Mode) rescan() {
 	}
 	if !m.started {
 		m.scan.ended = nil // a node that ended a scan link is tried again after a restart
+		m.scan.unlinked = nil
 	}
 	for n, sl := range m.scan.links {
 		if !want[n] {
@@ -160,11 +187,19 @@ func (m *Mode) rescan() {
 				st: mode.ScanNode{Node: n, State: mode.ScanEnded, Since: m.env.Clock()(), Error: scanEndedMsg}}
 			continue
 		}
+		var settle time.Duration
+		if at, ok := m.scan.unlinked[n]; ok {
+			delete(m.scan.unlinked, n)
+			settle = m.opt.ScanSettle - time.Since(at)
+			if settle <= 0 {
+				settle = time.Nanosecond // settled already; still the first dial after an unlink
+			}
+		}
 		ctx, cancel := context.WithCancel(context.Background())
 		sl := &scanLink{cancel: cancel, done: make(chan struct{}),
 			st: mode.ScanNode{Node: n, State: mode.ScanConnecting, Since: m.env.Clock()()}}
 		m.scan.links[n] = sl
-		go m.runScan(ctx, sl)
+		go m.runScan(ctx, sl, settle)
 	}
 	m.mu.Unlock()
 	for _, sl := range stop {
@@ -211,11 +246,21 @@ func (m *Mode) setScan(sl *scanLink, f func(st *mode.ScanNode)) {
 	}
 }
 
-// runScan keeps one scan link up until ctx ends.
-func (m *Mode) runScan(ctx context.Context, sl *scanLink) {
+// runScan keeps one scan link up until ctx ends. settle, when not zero,
+// is the wait before the first dial after our link to the node ended; that
+// dial, if it fails, is retried after the short delay.
+func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration) {
 	defer close(sl.done)
 	n := sl.st.Node
 	delay := m.opt.RetryMin
+	afterUnlink := settle > 0
+	if afterUnlink {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(settle):
+		}
+	}
 	for {
 		if !m.scanReady(ctx) {
 			return
@@ -246,7 +291,11 @@ func (m *Mode) runScan(ctx context.Context, sl *scanLink) {
 		}
 		m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanConnecting, msg })
 		wait := delay
+		first := afterUnlink
+		afterUnlink = false
 		switch {
+		case first && !up:
+			// The node may still have been dropping our old link.
 		case farEnded(err) || errors.Is(err, iax2.ErrRejected) || errors.Is(err, iax2.ErrAuth) || errors.Is(err, iax2.ErrNodeNotFound):
 			wait = scanRedial
 		case up:

@@ -426,3 +426,45 @@ func TestScanEndedStaysEndedWhenReadded(t *testing.T) {
 		t.Fatalf("state %q", s.State)
 	}
 }
+
+// After we unlink from a favorite, its scan link waits for the far node to
+// drop the old link, and a hangup on that first dial is retried soon, not
+// after scanRedial.
+func TestScanAfterDisconnectSettlesAndRetries(t *testing.T) {
+	h := newHarnessWith(t, nil, func(o *Options) { o.ScanSettle = 80 * time.Millisecond })
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2003"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+		t.Fatal(err)
+	}
+	waitScan(t, h)
+	waitFor(t, "main link", func() bool { return len(h.dialed()) == 2 })
+	h.mu.Lock()
+	h.fail = iax2.ErrHungUp
+	h.mu.Unlock()
+	start := time.Now()
+	if err := h.m.Disconnect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "scan dial", func() bool { return len(h.dialed()) == 3 })
+	if d := time.Since(start); d < 60*time.Millisecond {
+		t.Fatalf("scan dialed %v after the disconnect, want the settle first", d)
+	}
+	h.mu.Lock()
+	h.fail = nil
+	h.mu.Unlock()
+	waitFor(t, "idle again", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+}
+
+// The settle applies only after an unlink: a plain new favorite is dialed at once.
+func TestScanNewFavoriteNoSettle(t *testing.T) {
+	h := newHarnessWith(t, nil, func(o *Options) { o.ScanSettle = time.Hour })
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2003"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+}

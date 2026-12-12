@@ -59,6 +59,9 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
 	ReadyPoll time.Duration
+	// ScanSettle is how long a scan link to a node waits after our link to
+	// that node ended (3 s), so the far node has dropped the old link.
+	ScanSettle time.Duration
 	// ListenAddr overrides the incoming link listener's address (tests).
 	ListenAddr netip.AddrPort
 	// Server is the incoming link listener's template (tests: clock,
@@ -201,6 +204,9 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	}
 	if m.opt.ReadyPoll <= 0 {
 		m.opt.ReadyPoll = time.Second
+	}
+	if m.opt.ScanSettle <= 0 {
+		m.opt.ScanSettle = 3 * time.Second
 	}
 	return m, nil
 }
@@ -574,6 +580,9 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
+	if old := m.Status().Target; old != nil && !old.App && old.ID != t.ID {
+		m.scanUnlinked(old.ID)
+	}
 	m.drop()
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
@@ -614,6 +623,9 @@ func (m *Mode) drop() {
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
+	if old := m.Status().Target; old != nil && !old.App {
+		m.scanUnlinked(old.ID)
+	}
 	m.drop()
 	m.SetTarget(nil)
 	m.mu.Lock()
@@ -785,6 +797,7 @@ func (m *Mode) run(ctx context.Context, t mode.Target) {
 			// hangup). Like app_rpt we do not redial: the far operator must
 			// be able to end the link. The node clears the saved target
 			// when it sees the mode ready with none.
+			m.scanUnlinked(t.ID)
 			m.SetTarget(nil)
 			m.SetState(mode.StateReady, "node "+m.node, msg)
 			go m.rescan() // scan the node again (rescan waits for nothing of ours)

@@ -270,13 +270,14 @@ test('chipTx: the running mode transmits while the radio is keyed (one radio) or
   assert.equal(chipTx(bm, true, true, radio(true)), false);
 });
 
-test('scanDot: linked wins, then keyed, idle, and grey for the rest', () => {
+test('scanDot: linked wins, then keyed, idle, connecting with its error, and grey for the rest', () => {
   const scan = [{ node: '1', state: 'keyed' as const }, { node: '2', state: 'idle' as const }, { node: '3', state: 'connecting' as const }, { node: '4', state: 'ended' as const }];
   assert.deepEqual(scanDot('1', true, scan), { cls: BG_DOT, label: 'Linked' });
   assert.deepEqual(scanDot('1', false, scan), { cls: BG_TALK_DOT, label: 'Keyed' });
   assert.equal(scanDot('2', false, scan).label, 'Idle');
   assert.equal(scanDot('2', false, scan).cls, 'bg-ok/25');
-  assert.equal(scanDot('3', false, scan).label, 'Not scanned');
+  assert.deepEqual(scanDot('3', false, scan), { cls: 'bg-muted/50', label: 'Connecting' });
+  assert.equal(scanDot('3', false, [{ node: '3', state: 'connecting', error: 'iax2: peer hung up' }]).label, 'Connecting (last try: iax2: peer hung up)');
   assert.deepEqual(scanDot('4', false, scan), { cls: 'bg-muted/50', label: 'Not scanned: the node ended the scan link' });
   assert.equal(scanDot('9', false, scan).label, 'Not scanned');
   assert.equal(scanDot('9', false, undefined).label, 'Not scanned');

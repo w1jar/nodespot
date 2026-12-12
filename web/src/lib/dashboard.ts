@@ -59,10 +59,16 @@ export const BG_DOT = 'bg-ok';
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
 /** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
- * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, ended by the node, anything else). */
-export function scanDot(target: string, linked: boolean, scan: readonly Pick<ScanLink, 'node' | 'state'>[] | null | undefined, tx = false): { cls: string; label: 'Linked' | 'Keyed' | 'Idle' | 'Not scanned' | 'Not scanned: the node ended the scan link' } {
+ * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, ended by the node, anything else). The label says
+ * "Connecting" while the scan link dials, with the last attempt's error. */
+export function scanDot(target: string, linked: boolean, scan: readonly Pick<ScanLink, 'node' | 'state' | 'error'>[] | null | undefined, tx = false): { cls: string; label: string } {
   if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Keyed' } : { cls: BG_DOT, label: 'Linked' };
-  const st = scan?.find((s) => s.node === target)?.state;
+  const sl = scan?.find((s) => s.node === target);
+  const st = sl?.state;
+  if (st === 'connecting') {
+    const err = sl?.error?.trim();
+    return { cls: 'bg-muted/50', label: err ? `Connecting (last try: ${err})` : 'Connecting' };
+  }
   if (st === 'keyed') return { cls: BG_TALK_DOT, label: 'Keyed' };
   if (st === 'idle') return { cls: 'bg-ok/25', label: 'Idle' };
   if (st === 'ended') return { cls: 'bg-muted/50', label: 'Not scanned: the node ended the scan link' };

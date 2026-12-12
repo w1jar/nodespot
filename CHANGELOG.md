@@ -18,6 +18,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 
+- Disconnecting from an ASL favorite puts it back on its scan link: the scan link now waits about 3 seconds for the other node to drop the old link, instead of dialing at once, being hung up on, and waiting 10 minutes to try again. A favorite whose scan link is still connecting says "Connecting" and the last error in its dot's tooltip, instead of "Not scanned".
 - Switching away from BrandMeister no longer waits for BrandMeister's API to drop the dynamic talkgroups (up to 3 s per slot when it was slow): the drops run in the background, both slots at once, and BrandMeister does not start again before they end.
 - A Homebrew master (BrandMeister, TGIF, DMR+) that does not answer one login no longer shows an error: the mode keeps logging in, and only a second timeout in a row is an error.
 - Switching to ASL no longer flashes an "ASL registration" alert while the node is still registering; the alert shows only when a registration attempt fails.
