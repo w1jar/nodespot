@@ -33,10 +33,6 @@ type Status struct {
 	// RefusedOut is the last AllStar link refused while the registration
 	// was new (mode.Status.RefusedOut).
 	RefusedOut *mode.RefusedOut `json:"refusedOut,omitempty"`
-	// Scan is the AllStar scan links to favorites (mode.Status.Scan),
-	// whether AllStar is active or in the background; none while it is
-	// not started.
-	Scan []mode.ScanNode `json:"scan,omitempty"`
 	// EchoTest is the level report of the echo test's last recording, kept
 	// whether or not the echo test is the active mode.
 	EchoTest *audio.Report `json:"echoTest,omitempty"`
@@ -321,7 +317,6 @@ func (e *Engine) Status() Status {
 		as := as.m.Status()
 		st.Registration = as.Registration
 		st.RefusedOut = as.RefusedOut
-		st.Scan = as.Scan
 	}
 	if et != nil {
 		st.EchoTest = et.m.Status().Levels

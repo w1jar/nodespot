@@ -5,7 +5,7 @@ import { rowModes, hasSlots, effectiveSlot, modeChip, modeTitle, slotSuffix, typ
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, ScanLink, SchedulesSnapshot, Talker, Target } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
 export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
@@ -68,38 +68,11 @@ export const BG_DOT = 'bg-ok';
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
-/** What the server's BrandMeister last-heard feed knows (SSE "bmactive"): the talkgroups it follows and those with a call in progress. */
-export type BMLive = { followed: number[]; tgs: number[] };
-
-/** The status dot in front of a BrandMeister favorite, like scanDot: green when the node is linked to the talkgroup (pulsing red while someone is heard on it
- * locally, tx), pulsing red when a call is in progress on it, very pale green when the feed follows it and it is quiet, grey otherwise (not followed: BrandMeister
- * not running, feed down or connecting, TG 8, 9, 4000, 9990, not a number). */
-export function bmDot(target: string, linked: boolean, tx: boolean, bm: Partial<BMLive> | null | undefined): { cls: string; label: string } {
-  const n = /^\d+$/.test(target) ? Number(target) : 0;
-  const tg = [8, 9, 4000, 9990].includes(n) ? 0 : n; // the server never follows these
-  if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Talking' } : { cls: BG_DOT, label: 'Linked' };
-  if (tg > 0 && bm?.followed?.includes(tg)) {
-    if (bm.tgs?.includes(tg)) return { cls: BG_TALK_DOT, label: 'Talking' };
-    return { cls: 'bg-ok/25', label: 'Idle' };
-  }
-  return { cls: 'bg-muted/50', label: 'Not followed' };
-}
-
-/** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
- * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, ended by the node, anything else). The label says
- * "Connecting" while the scan link dials, with the last attempt's error. */
-export function scanDot(target: string, linked: boolean, scan: readonly Pick<ScanLink, 'node' | 'state' | 'error'>[] | null | undefined, tx = false): { cls: string; label: string } {
-  if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Keyed' } : { cls: BG_DOT, label: 'Linked' };
-  const sl = scan?.find((s) => s.node === target);
-  const st = sl?.state;
-  if (st === 'connecting') {
-    const err = sl?.error?.trim();
-    return { cls: 'bg-muted/50', label: err ? `Connecting (last try: ${err})` : 'Connecting' };
-  }
-  if (st === 'keyed') return { cls: BG_TALK_DOT, label: 'Keyed' };
-  if (st === 'idle') return { cls: 'bg-ok/25', label: 'Idle' };
-  if (st === 'ended') return { cls: 'bg-muted/50', label: 'Not scanned: the node ended the scan link' };
-  return { cls: 'bg-muted/50', label: 'Not scanned' };
+/** The status dot of a favorite (tuner row, dashboard favorite or pin), by our own node only: grey when it is not connected, green when it is (the tuned target,
+ * or a DMR static of the slot), pulsing red while a call comes through our node on it. `tx` counts only when `linked`. The label is the dot's accessible name. */
+export function favStatusDot(linked: boolean, tx: boolean): { cls: string; label: string } {
+  if (!linked) return { cls: 'bg-muted/50', label: 'Not connected' };
+  return tx ? { cls: BG_TALK_DOT, label: 'Call in progress' } : { cls: BG_DOT, label: 'Connected' };
 }
 
 /** Whether a running mode's chip shows a call: a network call of that mode is in progress (Now calling, live; one per timeslot in Split) or, with one

@@ -71,7 +71,6 @@ type Node interface {
 	Reload(ctx context.Context) (node.Status, error)
 	SearchDirectory(ctx context.Context, name, q string, limit int) (mode.DirResult, error)
 	Subscribe(ctx context.Context) (node.Status, <-chan node.Event, error)
-	SetScan(ctx context.Context, l node.ScanLists) error
 }
 
 var _ Node = (*node.Client)(nil)
@@ -324,7 +323,6 @@ func linkedTo(st node.Status, m, target string) bool {
 func (s *Server) broadcastNodeStatus() {
 	f := frame("node", s.nodeJSON())
 	s.hub.broadcast(sseMsg{all: f})
-	s.bmNodeChanged()
 }
 
 // nodeChanged refreshes the cached status soon (after a command; the event
@@ -384,7 +382,6 @@ func (s *Server) watchNode(ctx context.Context) {
 		// (for validating favorites and schedules) are known.
 		s.refreshModes(ctx)
 		s.nw.set(st)
-		s.pushScan(ctx) // the node may have restarted: it keeps the lists in memory only
 		if h, err := s.d.Node.LastHeard(ctx, 2*nowcalling.RecentMax); err == nil {
 			s.nc.tr.Seed(h)
 		}
@@ -496,9 +493,6 @@ func (s *Server) nodeEvent(ctx context.Context, ev node.Event) {
 		}
 	case node.EventSelect:
 		s.nc.tr.TalkEnd("")
-		s.nodeChanged()
-	case node.EventScan:
-		// A scan link to a favorite came up, dropped, keyed or unkeyed.
 		s.nodeChanged()
 	case node.EventConfig:
 		s.refreshModes(ctx)

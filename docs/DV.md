@@ -91,7 +91,7 @@ Turn on *Stay logged in when not in BrandMeister mode* to keep the old behavior 
 
 **Upgrade from 1.x.** Nothing of the old bridge program is imported: pick the master and enter the password once on the BrandMeister card.
 
-**Talking now.** Every BrandMeister favorite has a dot, like the scan dot of an ASL favorite: green when the node is linked to the talkgroup (tuned or static), pulsing red when someone is talking on it anywhere on BrandMeister (or, when linked, is heard on the node), pale green when it is followed and quiet, grey when it is not followed. The node reads this from BrandMeister's public last-heard feed at api.brandmeister.network, read only, and follows it only while BrandMeister runs, as the active mode or in the background, and there is a BrandMeister favorite. TG 8, 9, 4000 and 9990 are never followed.
+**Favorite dots.** Every favorite has a dot (in the favorites list, in the Pinned row on the Dashboard and in the Tune dialog list), and it shows only what your own node does: grey when it is not connected to the talkgroup, green when it is (the talkgroup it is tuned to, or, while the mode runs, one of the statics of the timeslot), pulsing red while a call to it comes through your node. A static counts as connected, so it is green even when nothing is tuned; it pulses red only for a call to that talkgroup.
 
 ### BrandMeister connection with an MMDVM hat
 

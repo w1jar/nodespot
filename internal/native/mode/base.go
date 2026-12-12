@@ -189,13 +189,6 @@ func (b *Base) SetLinks(l []string) {
 	b.mu.Unlock()
 }
 
-// SetScanNodes records the scan links (nil: none).
-func (b *Base) SetScanNodes(l []ScanNode) {
-	b.mu.Lock()
-	b.st.Scan = append([]ScanNode(nil), l...)
-	b.mu.Unlock()
-}
-
 // SetRegistration records the AllStar registration.
 func (b *Base) SetRegistration(r *Registration) {
 	b.mu.Lock()
@@ -446,9 +439,6 @@ func (b *Base) Status() Status {
 		st.Inbound = &in
 	}
 	st.Links = append([]string(nil), st.Links...)
-	if st.Scan != nil {
-		st.Scan = append([]ScanNode(nil), st.Scan...)
-	}
 	if st.Levels != nil {
 		r := *st.Levels
 		r.Warnings = append([]string(nil), r.Warnings...)

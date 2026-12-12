@@ -268,7 +268,7 @@ cd web && npm run dev:mock   # UI dev server with a mock API
 
 Layout: `cmd/` (binaries), `internal/` (packages: `astconf`, `ami`, `rpt`, `api`, `auth`, `store`, `updates`, `helper`, ...), `web/` (UI), `packaging/` (nfpm config, systemd units, `install.sh`, `publish-apt.sh`), `docs/` (design, API and handover notes), `tools/`.
 
-Known problems and workarounds: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md). Read [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred).
+Known problems and workarounds: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md). Read [docs/DESIGN.md](docs/DESIGN.md) and [docs/API.md](docs/API.md). Planned work: [docs/PLAN-dev-builds.md](docs/PLAN-dev-builds.md) (developer builds, deferred). Removed and parked features: [docs/REMOVED-asl-scan.md](docs/REMOVED-asl-scan.md) (ASL scan links, removed in 1.6.6) and [docs/PARKED-bm-lastheard.md](docs/PARKED-bm-lastheard.md) (BrandMeister last-heard dots, parked in 1.6.6).
 
 ### Releasing
 

@@ -192,7 +192,7 @@ func (s *Server) handleFavCreate(w http.ResponseWriter, r *http.Request, _ store
 		s.favErr(w, err)
 		return
 	}
-	s.broadcastFavorites(scanRetry(f)...)
+	s.broadcastFavorites()
 	writeJSON(w, 201, s.favJSON(f))
 }
 
@@ -257,7 +257,7 @@ func (s *Server) handleFavUpdate(w http.ResponseWriter, r *http.Request, _ store
 		s.favErr(w, err)
 		return
 	}
-	s.broadcastFavorites(scanRetry(f)...)
+	s.broadcastFavorites()
 	writeJSON(w, 200, s.favJSON(f))
 }
 

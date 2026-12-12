@@ -177,15 +177,10 @@ export interface AutosetStatus {
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
-/** One live scan link to an AllStar favorite node, in NodeJSON.scan. */
-export interface ScanLink { node: string; state: 'connecting' | 'idle' | 'keyed' | 'ended'; since: string; lastKeyed?: string; error?: string }
-
 export interface NodeJSON {
   callsign?: string; started: string;
   /** The modes running in the background; absent when none (always in Split). */
   background?: BackgroundMode[];
-  /** The live scan links to AllStar favorite nodes (absent when none). */
-  scan?: ScanLink[];
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
   notice?: string;
   radio: {

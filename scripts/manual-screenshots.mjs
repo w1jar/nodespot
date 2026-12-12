@@ -261,22 +261,15 @@ try {
   await save(page.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-asl-settings');
   await go(page, main.url, '/?panel=allstar');
   await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
-  // The ASL favorites with their scan dots (green linked, red keyed, pale green idle, grey connecting or ended): the rows around the dots.
+  // The favorites with their dots (green connected, red call in progress, grey not connected): the rows around the dots.
   {
     const b = await page.evaluate(() => {
-      const dots = [...document.querySelectorAll('dialog[data-testid=tuner] [data-testid=scan-dot]')];
+      const dots = [...document.querySelectorAll('dialog[data-testid=tuner] [data-testid=fav-dot]')];
       const rows = dots.map((d) => d.closest('li') ?? d.parentElement.parentElement.parentElement).map((e) => e.getBoundingClientRect());
       const x = Math.min(...rows.map((r) => r.left)) - 8, y = Math.min(...rows.map((r) => r.top)) - 8;
       return { x, y, width: Math.max(...rows.map((r) => r.right)) + 8 - x, height: Math.max(...rows.map((r) => r.bottom)) + 8 - y };
     });
-    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'asl-scan-dots');
-  }
-  // The ASL setting "Never scan these nodes" (the field, filled with a placeholder node).
-  await go(page, main.url, '/?mode=allstar');
-  {
-    const ta = page.locator('dialog[data-testid=mode-settings-dialog] textarea').first();
-    await ta.fill('2002');
-    await save(ta.locator('xpath=..'), 'asl-never-scan');
+    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'favorite-dots');
   }
 
   for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
