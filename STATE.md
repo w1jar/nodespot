@@ -3,11 +3,11 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.2 tagged; try/asl-scan notes dropped, decisions moved to HANDOVER.md).
+Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; try/asl-scan merged and deleted).
 
 ## Releases
 
-- Latest release: v1.6.2 (PR #66, merge 5b25806; AllStar scan links), tagged 2026-12-12, not promoted; its Release run was in progress at the time of writing. Promote only after that run finishes. The promoted (stable) release is still v1.5.4; 1.6.0 and 1.6.1 will not be promoted unless the owner says so.
+- Latest release: v1.6.2 (PR #66, merge 5b25806; AllStar scan links), tagged 2026-12-12 (Release run https://github.com/w1jar/nodespot/actions/runs/48941209475 was still running at the time of writing; check it finished before promoting). Not promoted: the owner is holding the 1.6 promote until later (2026-12-12). The promoted (stable) release is still v1.5.4. When the owner asks, promote v1.6.2 (not 1.6.0 or 1.6.1).
 - Next release: 1.6.3.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
