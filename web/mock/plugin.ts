@@ -586,9 +586,9 @@ export function mockApi(): Plugin {
   const err = (res: ServerResponse, code: number, msg: string, c: string) => json(res, code, { error: msg, code: c });
   let rawBody = '';
   const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let d = ''; req.on('data', (c) => (d += c.toString('latin1'))); req.on('end', () => { rawBody = d; try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
-  // SSE "bmactive": the bm favorites with a call in progress on the network, changing every few seconds; empty unless BrandMeister is active (like the server).
+  // SSE "bmactive": the bm favorites with a call in progress on the network, changing every few seconds; empty unless BrandMeister runs, active or in the background (like the server).
   const bmActive = () => {
-    const on = active === 'bm' || (split && sp[2].mode === 'bm');
+    const on = active === 'bm' || (split && sp[2].mode === 'bm') || bgMode() === 'bm';
     if (!on) return { tgs: [] as number[] };
     const tgs = favs.filter((f) => f.mode === 'bm' && !['8', '9', '4000', '9990'].includes(f.target)).map((f) => Number(f.target)).filter((n) => n > 0);
     const s = Math.floor(Date.now() / 1000);

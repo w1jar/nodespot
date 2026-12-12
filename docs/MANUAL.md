@@ -785,7 +785,7 @@ If the EchoLink directory refuses the login, the mode shows a message such as "E
 
 ### DMR: BrandMeister, TGIF and DMR (other master)
 
-**Talking now.** A favorite talkgroup shows a pulsing red dot while someone is talking on it anywhere on BrandMeister (in the favorites list, in the Pinned row on the Dashboard and in the Tune dialog list). The node reads this from BrandMeister's public last-heard feed at api.brandmeister.network, read only, and follows it only while BrandMeister is the active mode and there is a BrandMeister favorite. TG 8, 9, 4000 and 9990 never show the dot.
+**Talking now.** A favorite talkgroup shows a pulsing red dot while someone is talking on it anywhere on BrandMeister (in the favorites list, in the Pinned row on the Dashboard and in the Tune dialog list). The node reads this from BrandMeister's public last-heard feed at api.brandmeister.network, read only, and follows it only while BrandMeister runs, as the active mode or in the background, and there is a BrandMeister favorite. TG 8, 9, 4000 and 9990 never show the dot.
 
 You need a DMR ID (your station settings have the field) and, for BrandMeister and TGIF, the **hotspot security password** from your account on that network. Install the software AMBE vocoder first.
 

@@ -82,9 +82,13 @@ func TestBMFeedFollowsModeAndFavorites(t *testing.T) {
 		return fe
 	}
 	t.Cleanup(s.Shutdown)
-	setMode := func(active string, running bool) {
+	setMode := func(active string, running bool, bg ...string) {
+		var background []node.BackgroundStatus
+		for _, m := range bg {
+			background = append(background, node.BackgroundStatus{Mode: m})
+		}
 		s.nw.mu.Lock()
-		s.nw.st = node.Status{Active: active}
+		s.nw.st = node.Status{Active: active, Background: background}
 		s.nw.running = running
 		s.nw.mu.Unlock()
 		s.broadcastNodeStatus()
@@ -144,9 +148,17 @@ func TestBMFeedFollowsModeAndFavorites(t *testing.T) {
 		t.Fatalf("initial frame when stopped: %q", got)
 	}
 
+	// BrandMeister in the background of another active mode: the feed runs;
+	// with the background emptied it stops again.
+	setMode(mode.AllStar, true, mode.BM)
+	waitFor(t, "feed running in background", func() bool { return fe != first && running() })
+	bg := fe
+	setMode(mode.AllStar, true)
+	waitFor(t, "feed stopped without background", func() bool { r, _ := bg.state(); return !r })
+
 	// Back to BrandMeister: a new feed; node down: stopped again.
 	setMode(mode.BM, true)
-	waitFor(t, "feed restarted", func() bool { return fe != first && running() })
+	waitFor(t, "feed restarted", func() bool { return fe != bg && running() })
 	second := fe
 	setMode(mode.BM, false)
 	waitFor(t, "stopped with node down", func() bool { r, _ := second.state(); return !r })

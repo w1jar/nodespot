@@ -25,9 +25,10 @@ func (s *Server) defaultBMFeed(onChange func([]int64)) bmFeed {
 	return f
 }
 
-// bmState runs the last-heard feed while BrandMeister is the active mode and
-// there is a BrandMeister favorite, and tells the browsers (SSE "bmactive")
-// which favorite talkgroups have a call in progress.
+// bmState runs the last-heard feed while BrandMeister runs (active, on a
+// Split slot or in the background) and there is a BrandMeister favorite, and
+// tells the browsers (SSE "bmactive") which favorite talkgroups have a call
+// in progress.
 type bmState struct {
 	// NewFeed builds the feed (a field so tests need no network).
 	newFeed func(onChange func([]int64)) bmFeed
@@ -36,7 +37,7 @@ type bmState struct {
 	base    context.Context
 	cancel  context.CancelFunc
 	feed    bmFeed
-	modeOn  bool // BrandMeister was the active mode at the last check
+	modeOn  bool // BrandMeister was running at the last check
 	stopped bool // Shutdown ran
 
 	mu     sync.Mutex // guards cur and active
@@ -66,8 +67,9 @@ func bmFrame(tgs []int64) []byte {
 	return frame("bmactive", map[string]any{"tgs": tgs})
 }
 
-// bmModeActive reports whether BrandMeister is the node's active mode (on
-// either slot in Split) and the node is reachable.
+// bmModeActive reports whether BrandMeister runs on the node (as the active
+// mode, on either slot in Split, or in the background) and the node is
+// reachable.
 func (s *Server) bmModeActive() bool {
 	st, running := s.nw.status()
 	if !running {
@@ -78,6 +80,11 @@ func (s *Server) bmModeActive() bool {
 	}
 	for _, ss := range st.Slots {
 		if ss.Active == mode.BM {
+			return true
+		}
+	}
+	for _, bg := range st.Background {
+		if bg.Mode == mode.BM {
 			return true
 		}
 	}
@@ -117,7 +124,8 @@ func (s *Server) bmWanted() []int64 {
 }
 
 // bmEval starts, stops or retargets the feed: it runs only while BrandMeister
-// is the active mode and a BrandMeister favorite exists.
+// runs (active, on a Split slot or in the background) and a BrandMeister
+// favorite exists.
 func (s *Server) bmEval() {
 	b := &s.bm
 	b.evalMu.Lock()
