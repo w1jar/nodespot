@@ -3,12 +3,12 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; BrandMeister last-heard dot on try/bm-lastheard).
+Updated 2026-12-12 (v1.6.4 tagged; 1.6.5 on try/release-1.6.5; TGIF last-heard research started).
 
 ## Releases
 
 - Latest release: v1.6.2 (PR #66, merge 5b25806; AllStar scan links), tagged 2026-12-12 (Release run https://github.com/w1jar/nodespot/actions/runs/48941209475 was still running at the time of writing; check it finished before promoting). Not promoted: the owner is holding the 1.6 promote until later (2026-12-12). The promoted (stable) release is still v1.5.4. When the owner asks, promote v1.6.2 (not 1.6.0 or 1.6.1).
-- Latest release: v1.6.3 (tagged by the owner 2026-12-12). Next release: 1.6.4.
+- Latest release: v1.6.4 (tagged by the owner 2026-12-12; release run 49 succeeded, pre-release, promote is the owner's step). Next release: 1.6.5.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## In progress
@@ -17,7 +17,10 @@ Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; BrandMeister l
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 - 1.6.4 MERGED to main: PR https://github.com/w1jar/nodespot/pull/68, merge commit 36861b4 (from try/release-1.6.4, which merged try/dmr-rx-wanted, try/static-dots and try/tune-dialog-rows). CI green. Owner tagged v1.6.4; release workflow (run 49) succeeded: GitHub pre-release with 3 debs + apt repo; promoting is the owner's step (promote.yml). The owner was testing on the Pi when they asked to merge; no result reported yet. Owner: a non-tuned, non-static favorite pulsing red comes from the BM feed, keep as is.
-- Branch `try/flaky-tune-guided` (from main 36861b4), commit bcc4dd9, for a LATER release (owner's call): test-only fixes for two CI flakes: TestRadioTuneGuided (internal/api waitNode/fake poll limit 5 s -> 30 s) and TestStatLinksConnecting (allstar: set regBG so the not-ready registrar really holds the link). No CHANGELOG entry (tests only).
+- 1.6.5 candidate: branch `try/release-1.6.5` (merge of try/asl-keep-registration 4a2dd7c + try/flaky-tune-guided bcc4dd9), pushed, CI https://github.com/w1jar/nodespot/actions/runs/49021242643. No PR yet: the owner does a once-over first.
+  - try/asl-keep-registration (4a2dd7c): ASL setting "Keep ASL registration active even when the mode is turned off" (register_always, default on, visible) restores pre-1.6.2 behaviour (owner hit cause code 0 refusals after stopping all modes for an update: registration lapsed, other nodes refuse up to ~10 min). Plus a Dashboard alert (status field refusedOut) when a node refuses/hangs up on our link within 10 min of registering (reboot/update). CHANGELOG 1.6.5, docs, manual retaken.
+  - try/flaky-tune-guided (bcc4dd9): test-only fixes for TestRadioTuneGuided (poll limit 5 s -> 30 s) and TestStatLinksConnecting (regBG). No CHANGELOG entry.
+- TGIF last heard (owner 2026-12-12): nodespot has none today; owner wants to build it, like the BM feed. Research first (is there an API/socket better than scraping), on branch try/tgif-lastheard; no code until the owner picks an approach.
 
 ## Open questions
 
