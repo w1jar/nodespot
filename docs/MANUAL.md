@@ -180,6 +180,8 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 - **Pinned**: your pinned favorites of every mode, under the tiles. The linked one has a green dot and a blue border, and so does a pin a background mode is tuned to; the dot pulses red while the node transmits a call on it (a background mode's pin: while a call is heard on it). On a phone the buttons sit two to a row, on a computer as many as fit, and more pins wrap onto further rows (the row never scrolls sideways). An ASL pin also has a scan dot (see [Scanning your favorites](#asl)). One tap connects it; in Split a tap asks which timeslot, unless the mode already runs on one. With two or more pins, **Re-order** at the right of the Pinned line lets you put them in your own order, across modes: drag a pin by its handle (or focus the handle and press the arrow keys), then press **Done** to save, or **Cancel** to keep the old order. A newly pinned favorite goes to the end.
 - **Last heard**: a history of the stations heard, newest first: callsign, name and place, the target, the mode and how long ago. Past calls are listed one after another; it is not a list of live calls. A switch above the list chooses **Active mode** (the default: only the calls of the mode you are using; in Split, the modes on the two slots) or **All modes** (background modes too); the browser remembers the choice. Press a callsign for the caller details. Next to it the past-QSO badge shows how many QSOs you logged with that call and opens them, and on a computer **Log QSO** starts a QSO (on a phone, the caller details have both).
 
+![The Dashboard's Last heard list, with the Active mode and All modes switch above it at the right](images/manual/last-heard.png)
+
 Press **Tune** on the tile to open the **tuner**, the one place to change what a tile listens to. On a phone it fills the screen; on a computer it is a dialog. Its title is **Tune** and the mode, for example "Tune BrandMeister" (**Tune TS2 BrandMeister** on a hat), with **X** to close. It tunes the mode of the tile you opened it from (to change the mode, use the mode row above the tiles) and holds only the controls for choosing a target; the status, the talker and **Stop** are on the tile:
 
 - the search field and the connect row: type a number, callsign or name; while you type, the matching entries of the mode's directory (talkgroups, reflectors) show below as search results. **Connect** connects to what you typed. On a DMR mode on a duplex hat, **TS1** and **TS2** pick the slot (in Split the tile fixes it);
@@ -740,7 +742,7 @@ You need an AllStarLink account with a node number and a node password.
 
 1. Open the settings of **ASL** (Dashboard, **Edit modes** in the mode row, its gear).
 2. Fill in **Node number** and **Node password**. (**Advanced** has the **Registration server**; leave it alone.)
-3. Press **Save**. While ASL is the active mode or runs in the background, the node registers by itself; the mode shows **Registered** or the reason it is not. With ASL off the node does not register. After you switch to ASL it can take a few seconds to register, and a link you start waits for that. The node also reports its status to stats.allstarlink.org (on by default; **Report status to AllStarLink** in **Advanced** turns it off), so AllStarLink's node pages show it online with its links.
+3. Press **Save**. While ASL is the active mode or runs in the background, the node registers by itself; the mode shows **Registered** or the reason it is not. The ASL tile on the Dashboard shows your node number in its title ("ASL 1999"). With ASL off the node does not register. After you switch to ASL it can take a few seconds to register, and a link you start waits for that. The node also reports its status to stats.allstarlink.org (on by default; **Report status to AllStarLink** in **Advanced** turns it off), so AllStarLink's node pages show it online with its links.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** next to the linked node, or the **X** on the Dashboard tile, to leave the node.
 
@@ -752,6 +754,12 @@ You need an AllStarLink account with a node number and a node password.
 - **pulsing red**: the node is keyed now, the one you are linked to included;
 - **pale green**: scanned and idle;
 - **grey**: not scanned, or still connecting (hover over it to see why: "Connecting" with the last try's error, or that the node ended the scan link).
+
+![The ASL favorites with their scan dots: green for the linked node, red for a keyed one, pale green for an idle one, grey for nodes not scanned or still connecting](images/manual/asl-scan-dots.png)
+
+The **Never scan these nodes** setting (in the ASL settings) takes the node numbers to leave out, separated by commas:
+
+![The ASL setting Never scan these nodes, filled with one node number](images/manual/asl-never-scan.png)
 
 > **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so ASL shows **Needs vocoder** (in its settings) until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 

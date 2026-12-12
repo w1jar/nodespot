@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -293,4 +293,14 @@ test('ASL registration alert only after a failed attempt', () => {
   assert.equal(regAlertText({ active: 'allstar', registration: reg({ registered: true, lastError: 'old' }) }), '');
   assert.equal(regAlertText({ active: 'bm', registration: reg({ lastError: 'HTTP 401' }) }), '');
   assert.equal(regAlertText(null), '');
+});
+
+test('tile title: the AllStar tile shows the station node number', () => {
+  const modes = [
+    { name: 'allstar', title: 'ASL', configured: true, settings: { values: { node: '1999' } } },
+    { name: 'bm', title: 'BrandMeister', configured: true, settings: { values: { node: '1998' } } },
+  ] as unknown as ModeInfo[];
+  assert.equal(tileTitle('allstar', modes), 'ASL 1999');
+  assert.equal(tileTitle('bm', modes), 'BrandMeister');
+  assert.equal(tileTitle('allstar', [{ name: 'allstar', title: 'ASL', configured: false }] as unknown as ModeInfo[]), 'ASL');
 });

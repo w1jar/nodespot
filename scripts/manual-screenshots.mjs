@@ -9,7 +9,7 @@
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
-// N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
+// N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
 // (device scale factor 2, cropped to the card or element). When the UI changes, rerun this script, then
 // "make manual" to rebuild the PDF. Needs Playwright with Chromium (found in node_modules or the global node root) and web/node_modules.
 //
@@ -231,6 +231,10 @@ try {
   await sleep(500);
   await save(page, 'dashboard');
   await page.setViewportSize({ width: 1280, height: 1500 });
+  {
+    const b = await section(page, 'Last heard').evaluate((e) => { const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left - 12), y: Math.max(0, r.top - 8), width: r.width + 24, height: r.height + 16 }; });
+    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'last-heard');
+  }
 
   // Settings, Station
   await go(page, main.url, '/settings/station/station');
@@ -257,6 +261,23 @@ try {
   await save(page.locator('dialog[data-testid=mode-settings-dialog]'), 'mode-asl-settings');
   await go(page, main.url, '/?panel=allstar');
   await save(page.locator('dialog[data-testid=tuner]'), 'mode-asl');
+  // The ASL favorites with their scan dots (green linked, red keyed, pale green idle, grey connecting or ended): the rows around the dots.
+  {
+    const b = await page.evaluate(() => {
+      const dots = [...document.querySelectorAll('dialog[data-testid=tuner] [data-testid=scan-dot]')];
+      const rows = dots.map((d) => d.closest('li') ?? d.parentElement.parentElement.parentElement).map((e) => e.getBoundingClientRect());
+      const x = Math.min(...rows.map((r) => r.left)) - 8, y = Math.min(...rows.map((r) => r.top)) - 8;
+      return { x, y, width: Math.max(...rows.map((r) => r.right)) + 8 - x, height: Math.max(...rows.map((r) => r.bottom)) + 8 - y };
+    });
+    await save({ screenshot: (o) => page.screenshot({ ...o, clip: b }) }, 'asl-scan-dots');
+  }
+  // The ASL setting "Never scan these nodes" (the field, filled with a placeholder node).
+  await go(page, main.url, '/?mode=allstar');
+  {
+    const ta = page.locator('dialog[data-testid=mode-settings-dialog] textarea').first();
+    await ta.fill('2002');
+    await save(ta.locator('xpath=..'), 'asl-never-scan');
+  }
 
   for (const [mode, name] of [['echolink', 'echolink'], ['bm', 'brandmeister'], ['ysf', 'ysf'], ['p25', 'p25'], ['nxdn', 'nxdn'], ['m17', 'm17']]) {
     await go(page, main.url, `/?panel=${mode}`, 1500);
@@ -501,7 +522,7 @@ try {
   await save(page.locator('[data-testid=au-hat-filters]'), 'listen-emphasis');
   await page.context().close();
 
-  // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 1000); the shots are the tile,
+  // ---- Listen in the browser: the speaker button in a tile's talker row. A fresh mock (ASL linked to node 2000); the shots are the tile,
   // idle (the speaker with a cross and "Last heard"), listening (the waving speaker and the level meter; the mock makes a voice-like
   // sound), and disconnected (the talker row is hidden, its space kept). The mock's caller talks for 8 s of every 30 s, so each shot waits
   // for the idle row first.

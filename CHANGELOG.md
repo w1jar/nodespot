@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 - The Dashboard's Last heard list shows only the active mode's calls by default; a switch above it shows all modes, background ones included. The browser remembers the choice.
 - Registration with AllStarLink runs only while AllStar runs (active or in the background), not whenever AllStar is configured. Switching to AllStar can take a few seconds to register; a link waits for it, up to the link wait. AllStarLink sends incoming links to the machine that registered the node number last, and a machine with AllStar off refused them. Each machine needs its own node number to run AllStar at the same time.
 - The favorites activity scan that polled stats.allstarlink.org is gone, with `GET /api/favorites/stats`, `PUT /api/favorites/scan` and the Favorites scan setting; the scan links replace it. A `[favstats]` section in nodespot.conf is ignored.
+- The ASL tile's title shows your node number ("ASL 1999").
 
 ### Fixed
 

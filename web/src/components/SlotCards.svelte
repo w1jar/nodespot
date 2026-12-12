@@ -16,7 +16,7 @@
     import { rowIsTarget } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { BG_TALK_DOT, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTone, toneText } from '../lib/dashboard';
+  import { BG_TALK_DOT, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
@@ -221,7 +221,7 @@
 {#if models.length}
 <div class="grid grid-cols-1 gap-2 {models.length > 1 ? 'md:grid-cols-2' : ''}" data-testid="slot-cards">
   {#each models as c (c.slot)}
-  {@const title = c.mode ? modeTitle(c.mode, app.modes) : ''}
+  {@const title = c.mode ? tileTitle(c.mode, app.modes) : ''}
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
   {@const webTx = ptt.keyed && ptt.slot === c.slot}

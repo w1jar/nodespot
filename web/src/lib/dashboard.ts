@@ -1,7 +1,7 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasSlots, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
@@ -223,6 +223,13 @@ export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 
 export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', error: 'Error' };
 
 /** The state word of a tile: the echo test links to nothing, so a "linked" parrot is "Ready". */
+/** The title of a radio tile: the mode's title; the AllStar mode's carries this station's node number ("ASL 1999"). */
+export function tileTitle(name: string, list?: ModeInfo[]): string {
+  const t = modeTitle(name, list);
+  const node = name === 'allstar' ? list?.find((m) => m.name === name)?.settings?.values?.node?.trim() : '';
+  return node ? `${t} ${node}` : t;
+}
+
 export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : TONE_TEXT[tone]);
 
 /**
