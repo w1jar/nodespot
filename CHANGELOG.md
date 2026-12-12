@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.4] - 2026-12-12
+
+### Fixed
+
+- The dot of a static talkgroup's favorite on a tile and on the Dashboard's Pinned row now follows the tile: solid green while it is a static of the tile's timeslot, pulsing red only while the node plays a call to that talkgroup. It no longer pulses red with BrandMeister's last-heard feed, ahead of the delayed audio. The pill's highlight and what a tap does are unchanged.
+
 ## [1.6.3] - 2026-12-12
 
 ### Added
