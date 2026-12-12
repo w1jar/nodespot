@@ -53,6 +53,37 @@ type scanLink struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	st     mode.ScanNode
+	call   Link // the answered call, while scanOnce reads it (under m.mu)
+	keep   bool // takeScan: end without hanging up the call (under m.mu)
+}
+
+// takeScan stops node n's scan link and returns its call, still up, for
+// the main link (Connect), as app_rpt turns a monitor link into a
+// transceive link without redialing: some nodes hang up a link from a node
+// that has just left them. Nil when no scan link to n is up.
+func (m *Mode) takeScan(n string) (Link, bool) {
+	m.scan.opMu.Lock()
+	defer m.scan.opMu.Unlock()
+	m.mu.Lock()
+	sl := m.scan.links[n]
+	if sl == nil || sl.call == nil {
+		m.mu.Unlock()
+		return nil, false
+	}
+	sl.keep = true
+	call, keyed := sl.call, sl.st.State == mode.ScanKeyed
+	delete(m.scan.links, n)
+	m.mu.Unlock()
+	sl.cancel()
+	<-sl.done
+	select {
+	case <-call.Done():
+		return nil, false // ended meanwhile: dial as usual
+	default:
+	}
+	m.env.Logger().Info("allstar: scan link kept as the link", "node", m.node, "to", n)
+	m.publishScan()
+	return call, keyed
 }
 
 // scanner is the AllStar mode's set of scan links.
@@ -418,12 +449,25 @@ func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func(), kept Link)
 		}
 	}
 	up()
+	m.mu.Lock()
+	sl.call = l
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		sl.call = nil
+		m.mu.Unlock()
+	}()
 	m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanIdle, "" })
 	recv, events := l.Recv(), l.Events()
 	for {
 		select {
 		case <-ctx.Done():
-			_ = l.Hangup()
+			m.mu.Lock()
+			keep := sl.keep
+			m.mu.Unlock()
+			if !keep {
+				_ = l.Hangup()
+			}
 			return nil
 		case _, ok := <-recv:
 			// The audio is never played: drop it.

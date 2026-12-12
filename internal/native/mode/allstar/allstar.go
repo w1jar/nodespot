@@ -584,6 +584,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		m.leaving(old)
 	}
 	m.drop()
+	kept, keyed := m.takeScan(t.ID)
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
 	m.cancel = cancel
@@ -600,7 +601,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.running = true
 	m.mu.Unlock()
 	m.wg.Add(1)
-	go m.run(lctx, tt)
+	go m.run(lctx, tt, kept, keyed)
 	m.rescan()
 	return nil
 }
@@ -772,16 +773,28 @@ func (m *Mode) regWait(ctx context.Context, onWait func()) bool {
 	}
 }
 
-func (m *Mode) run(ctx context.Context, t mode.Target) {
+// run keeps the link to t until ctx ends. kept, if not nil, is the
+// node's scan link call (takeScan), used instead of the first dial; keyed
+// says the node was sending on it.
+func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
 	defer m.wg.Done()
 	defer m.release()
 	delay := m.opt.RetryMin
 	for {
-		if !m.waitReady(ctx) {
-			return
+		var err error
+		if kept != nil {
+			if keyed {
+				m.TalkStart(mode.Talker{Callsign: t.ID, Name: t.Name, Target: t.ID})
+			}
+			err = m.pump(ctx, t, kept)
+			kept = nil
+		} else {
+			if !m.waitReady(ctx) {
+				return
+			}
+			m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
+			err = m.linkOnce(ctx, t)
 		}
-		m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
-		err := m.linkOnce(ctx, t)
 		if ctx.Err() != nil {
 			return
 		}

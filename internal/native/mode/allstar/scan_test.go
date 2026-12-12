@@ -2,6 +2,7 @@ package allstar
 
 import (
 	"context"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -427,8 +428,8 @@ func TestScanEndedStaysEndedWhenReadded(t *testing.T) {
 	}
 }
 
-// linkedToFavorite starts the mode scanning 2003 and links to it: dials are
-// the scan link (1) and the main link (2).
+// linkedToFavorite starts the mode scanning 2003 (and more) and links to
+// 2003, which takes over its scan link's call: no dial for the link.
 func linkedToFavorite(t *testing.T, mod func(*Options), more ...string) (*harness, *fakeLink) {
 	t.Helper()
 	h := newHarnessWith(t, nil, mod)
@@ -440,9 +441,11 @@ func linkedToFavorite(t *testing.T, mod func(*Options), more ...string) (*harnes
 	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
 		t.Fatal(err)
 	}
-	waitFor(t, "main link", func() bool { return len(h.dialed()) == 2+len(more) })
-	main := h.link(t, len(h.dialed()))
 	waitFor(t, "connected", func() bool { return h.m.Status().State == mode.StateConnected })
+	main := h.linkTo(t, "2003")
+	if main.isHungUp() {
+		t.Fatal("scan call hung up on connect")
+	}
 	return h, main
 }
 
@@ -459,8 +462,8 @@ func TestScanDisconnectHandsCallOver(t *testing.T) {
 	if main.isHungUp() {
 		t.Fatal("main call hung up")
 	}
-	if n := len(h.dialed()); n != 2 {
-		t.Fatalf("dials %d, want 2 (no redial)", n)
+	if n := len(h.dialed()); n != 1 {
+		t.Fatalf("dials %v, want only the first scan dial", h.dialed())
 	}
 	main.mu.Lock()
 	keys := append([]bool(nil), main.keys...)
@@ -489,7 +492,7 @@ func TestScanConnectElsewhereHandsCallOver(t *testing.T) {
 	if main.isHungUp() {
 		t.Fatal("old call hung up")
 	}
-	for _, n := range h.dialed()[2:] {
+	for _, n := range h.dialed()[1:] {
 		if n == "2003" {
 			t.Fatal("2003 dialed again")
 		}
@@ -527,7 +530,7 @@ func TestScanAfterDroppedSettlesAndRetries(t *testing.T) {
 	h.mu.Unlock()
 	start := time.Now()
 	main.end(iax2.ErrHungUp)
-	waitFor(t, "scan dial", func() bool { return len(h.dialed()) == 3 })
+	waitFor(t, "scan dial", func() bool { return len(h.dialed()) == 2 })
 	if d := time.Since(start); d < 60*time.Millisecond {
 		t.Fatalf("scan dialed %v after the drop, want the settle first", d)
 	}
@@ -566,4 +569,57 @@ func TestScanDisconnectFromIAXPortRedials(t *testing.T) {
 	}
 	waitFor(t, "scan dial", func() bool { return len(h.dialed()) == 2 })
 	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+}
+
+// Connecting to a scanned favorite takes over its scan link's call: no
+// hangup, no dial; the link keys on that call, and a node keyed on the scan
+// link is the talker at once.
+func TestScanConnectTakesScanCall(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2003"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+	scan := h.linkTo(t, "2003")
+	scan.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
+	waitFor(t, "keyed", func() bool { s, _ := scanState(h, "2003"); return s.State == mode.ScanKeyed })
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "connected", func() bool { return h.m.Status().State == mode.StateConnected })
+	if scan.isHungUp() || len(h.dialed()) != 1 {
+		t.Fatalf("hung up %v, dials %v", scan.isHungUp(), h.dialed())
+	}
+	if len(h.m.Status().Scan) != 0 {
+		t.Fatalf("scan %v while linked", h.m.Status().Scan)
+	}
+	waitFor(t, "talker", func() bool { tk := h.m.Status().Talker; return tk != nil && tk.Callsign == "2003" })
+	h.m.Send(audio.Frame{})
+	waitFor(t, "keyed out", func() bool { scan.mu.Lock(); defer scan.mu.Unlock(); return len(scan.keys) > 0 && scan.keys[0] })
+}
+
+// A scan call that ended is not taken: the link dials.
+func TestScanConnectDialsWhenScanCallEnded(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2003"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+	h.mu.Lock()
+	h.fail = iax2.ErrRejected // the scan link stays down
+	h.mu.Unlock()
+	h.linkTo(t, "2003").end(errors.New("lost"))
+	waitFor(t, "scan down", func() bool { s, _ := scanState(h, "2003"); return s.State == mode.ScanConnecting })
+	h.mu.Lock()
+	h.fail = nil
+	h.mu.Unlock()
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "connected", func() bool { return h.m.Status().State == mode.StateConnected })
+	if n := len(h.dialed()); n < 2 {
+		t.Fatalf("dials %v, want a new dial for the link", h.dialed())
+	}
 }
