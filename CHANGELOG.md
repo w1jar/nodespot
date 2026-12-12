@@ -12,7 +12,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 
 - In Split a timeslot's tile showed the last caller heard on that timeslot in another mode (a BrandMeister TS1 caller on a DMR master's TS1 tile). It now shows only callers of its own mode.
-- A running mode's chip dot pulses red during a call again. In Split it never lit, and after a mode switch it could flash red for a call on the previous mode: it read the mode list, a copy read now and then, instead of Now calling.
+- A running mode's chip dot pulses red during a call again. In Split it never lit, and after a mode switch it could flash red for a call on the previous mode: it read the mode list, a copy read now and then, instead of Now calling, and with a hat it lit on the radio's PTT, which stays on while the hat sends the previous mode's call out of its buffer.
 
 ## [1.6.2] - 2026-12-12
 

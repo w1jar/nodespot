@@ -255,7 +255,7 @@ test('modeChipClass: a background chip keeps the idle border during a call; the 
   assert.equal(BG_DOT, 'bg-ok');
 });
 
-test('chipTx: the running mode transmits while the radio is keyed (one radio) or a network call is on its slot (Split)', () => {
+test('chipTx: a running mode shows a network call of its own (Now calling or its talkers), not the radio keyed for another mode', () => {
   const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio' | 'mode'>;
   const call = { current: { callsign: 'N0CALL', kind: 'allstar', active: true } } as unknown as NowCalling;
   assert.equal(chipTx(m('allstar'), true, false, radio(false), call), true);
@@ -265,7 +265,8 @@ test('chipTx: the running mode transmits while the radio is keyed (one radio) or
   assert.equal(chipTx(m('allstar'), true, false, { radio: { present: true, ptt: false, cos: true, rxActive: true } } as Pick<NodeJSON, 'radio' | 'mode'>, call), false);
   assert.equal(chipTx(m('bm'), true, false, { ...radio(false), mode: { state: 'connected', talker: { callsign: 'N1CALL', since: '' } } } as Pick<NodeJSON, 'radio' | 'mode'>), true);
   const bm = m('bm');
-  assert.equal(chipTx(bm, true, false, radio(true)), true);
+  // The hat still sends the previous mode's call after a switch: PTT alone does not light the chip.
+  assert.equal(chipTx(bm, true, false, radio(true)), false);
   assert.equal(chipTx(bm, true, false, radio(false)), false);
   assert.equal(chipTx(bm, false, false, radio(true)), false);
   // Split: the live Now calling calls, one per timeslot; the mode list's stale status is ignored.

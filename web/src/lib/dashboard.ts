@@ -92,15 +92,15 @@ export function scanDot(target: string, linked: boolean, scan: readonly Pick<Sca
   return { cls: 'bg-muted/50', label: 'Not scanned' };
 }
 
-/** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): a network call of that mode is in progress (Now calling, live; one per
- * timeslot in Split) or, with one radio, the radio is keyed or the node's mode has a network talker, unless the local station has the receiver.
- * The mode list's status (m.status) is a snapshot read now and then, so it is not used: it missed calls and kept old ones. */
+/** Whether a running mode's chip shows a call: a network call of that mode is in progress (Now calling, live; one per timeslot in Split) or, with one
+ * radio, the node's mode has a network talker, unless the local station has the receiver. Both follow the air per mode. The radio's PTT is not
+ * used: after a switch the hat still sends the previous mode's call out of its buffer, which lit the new mode's chip. The mode list's status
+ * (m.status) is a snapshot read now and then, so it is not used either: it missed calls and kept old ones. */
 export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current' | 'calls'> | null): boolean {
   if (!running) return false;
   const calls = nowcalling?.calls?.length ? nowcalling.calls : nowcalling?.current ? [nowcalling.current] : [];
   const call = calls.some((c) => c.active !== false && c.kind === m.name && c.via !== 'rf');
   if (split) return call;
-  if (node?.radio?.ptt) return true;
   const t = node?.mode;
   const net = [t?.talker, ...(t?.talkers ?? []), ...(t?.slots?.map((x) => x.talker) ?? [])].some((x) => !!x && x.via !== 'rf');
   return !node?.radio?.rxActive && (net || call);
