@@ -92,16 +92,18 @@ export function scanDot(target: string, linked: boolean, scan: readonly Pick<Sca
   return { cls: 'bg-muted/50', label: 'Not scanned' };
 }
 
-/** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
- * call of that mode, for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
-export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current'> | null): boolean {
+/** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): a network call of that mode is in progress (Now calling, live; one per
+ * timeslot in Split) or, with one radio, the radio is keyed or the node's mode has a network talker, unless the local station has the receiver.
+ * The mode list's status (m.status) is a snapshot read now and then, so it is not used: it missed calls and kept old ones. */
+export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current' | 'calls'> | null): boolean {
   if (!running) return false;
-  const net = (s: { talker?: Talker; talkers?: Talker[]; slots?: { talker?: Talker }[] } | undefined) =>
-    [s?.talker, ...(s?.talkers ?? []), ...(s?.slots?.map((x) => x.talker) ?? [])].some((t) => !!t && t.via !== 'rf');
-  if (split) return net(m.status);
+  const calls = nowcalling?.calls?.length ? nowcalling.calls : nowcalling?.current ? [nowcalling.current] : [];
+  const call = calls.some((c) => c.active !== false && c.kind === m.name && c.via !== 'rf');
+  if (split) return call;
   if (node?.radio?.ptt) return true;
-  const cur = nowcalling?.current;
-  return !node?.radio?.rxActive && (net(node?.mode) || (!!cur && cur.active !== false && cur.kind === m.name));
+  const t = node?.mode;
+  const net = [t?.talker, ...(t?.talkers ?? []), ...(t?.slots?.map((x) => x.talker) ?? [])].some((x) => !!x && x.via !== 'rf');
+  return !node?.radio?.rxActive && (net || call);
 }
 
 /** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */

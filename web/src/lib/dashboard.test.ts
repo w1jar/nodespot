@@ -268,8 +268,13 @@ test('chipTx: the running mode transmits while the radio is keyed (one radio) or
   assert.equal(chipTx(bm, true, false, radio(true)), true);
   assert.equal(chipTx(bm, true, false, radio(false)), false);
   assert.equal(chipTx(bm, false, false, radio(true)), false);
-  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false)), true);
-  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '', via: 'rf' } } } as ModeInfo, true, true, radio(true)), false);
+  // Split: the live Now calling calls, one per timeslot; the mode list's stale status is ignored.
+  const two = { current: null, recent: [], calls: [{ kind: 'bm', slot: 1, active: true }, { kind: 'dmr:k3x9a2', slot: 2, active: true }] } as unknown as NowCalling;
+  assert.equal(chipTx(bm, true, true, radio(false), two), true);
+  assert.equal(chipTx(m('dmr:k3x9a2'), true, true, radio(false), two), true);
+  assert.equal(chipTx(m('ysf'), true, true, radio(false), two), false);
+  assert.equal(chipTx(bm, true, true, radio(false), { current: { kind: 'bm', slot: 1, active: true, via: 'rf' } } as unknown as NowCalling), false);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false), null), false);
   assert.equal(chipTx(bm, true, true, radio(true)), false);
 });
 
