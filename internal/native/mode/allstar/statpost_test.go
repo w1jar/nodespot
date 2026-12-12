@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/audio"
-	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/statpost"
 )
@@ -129,45 +128,5 @@ func TestStatPostSpecDefaults(t *testing.T) {
 	}
 	if !onField.Advanced || !urlField.Advanced || !ivField.Advanced {
 		t.Fatal("statpost fields must be Advanced")
-	}
-}
-
-// Connected scan links are reported as monitor links after the real link;
-// one coming up or going down kicks a link post, a keyup does not.
-func TestStatLinksScanMonitor(t *testing.T) {
-	h := newHarness(t, nil)
-	stop := runBackground(t, h)
-	defer stop()
-	waitFor(t, "reporter started", func() bool { s, _, _ := h.stat.snapshot(); return s })
-	_ = h.m.Start(context.Background())
-	defer func() { _ = h.m.Stop() }()
-	h.reg.set(true)
-	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
-		t.Fatal(err)
-	}
-	h.link(t, 1)
-	waitFor(t, "connected", func() bool { return h.m.State() == mode.StateConnected })
-	h.m.SetScan([]string{"2000", "2001", "2003"}, nil)
-	want := []statpost.Link{
-		{Node: "2003", Mode: statpost.ModeTransceive},
-		{Node: "2000", Mode: statpost.ModeMonitor},
-		{Node: "2001", Mode: statpost.ModeMonitor},
-	}
-	waitFor(t, "scan links reported", func() bool { return slices.Equal(h.m.statLinks(), want) })
-	kicks := func() int { h.stat.mu.Lock(); defer h.stat.mu.Unlock(); return h.stat.kicks }
-	k := kicks()
-	l := h.linkTo(t, "2000")
-	l.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
-	waitFor(t, "keyed", func() bool { s, _ := scanState(h, "2000"); return s.State == mode.ScanKeyed })
-	if got := kicks(); got != k {
-		t.Fatalf("a scan keyup kicked a link post (%d -> %d)", k, got)
-	}
-	if !slices.Equal(h.m.statLinks(), want) {
-		t.Fatalf("keyed: %v", h.m.statLinks())
-	}
-	h.m.SetScan([]string{"2001"}, nil)
-	waitFor(t, "dropped link unreported", func() bool { return slices.Equal(h.m.statLinks(), []statpost.Link{want[0], want[2]}) })
-	if kicks() == k {
-		t.Fatal("dropping a scan link did not kick a link post")
 	}
 }

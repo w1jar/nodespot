@@ -35,6 +35,7 @@ const (
 	KeyInboundAllow = "inbound_allow"
 	KeyInboundBlock = "inbound_block"
 	KeyInboundApps  = "inbound_apps"
+	KeyScanSkip     = "scan_skip"
 	defaultLinkWait = 90
 )
 
@@ -73,6 +74,8 @@ func Spec() mode.Spec {
 			{Key: KeyLinkWaitS, Label: "Wait for registration (s)", Kind: mode.FieldNumber, Default: "90", Advanced: true,
 				Help: "How long a link waits for the registration and DNS record before dialing anyway."},
 			{Key: KeyReconnect, Label: "Reconnect dropped links", Kind: mode.FieldBool, Default: "true", Advanced: true},
+			{Key: KeyScanSkip, Label: "Never scan these nodes", Kind: mode.FieldList,
+				Help: "Node numbers of favorites that get no scan link, such as parrot nodes (55553). Separate with commas."},
 			{Key: KeyInbound, Label: "Accept incoming connections", Kind: mode.FieldBool, Default: "false",
 				Help: "Lets other ASL nodes link to this node while ASL is active and not linked. Needs UDP 4569 (or the local IAX2 port) open and forwarded to this device."},
 			{Key: KeyInboundWho, Label: "Who can connect", Kind: mode.FieldSelect, Default: WhoAnyone,
@@ -131,6 +134,9 @@ func validate(s mode.Settings) error {
 	if _, err := ParseList(s.Get(KeyInboundBlock, "")); err != nil {
 		errs = append(errs, fmt.Errorf("block list: %w", err))
 	}
+	if _, err := ParseNodes(s.Get(KeyScanSkip, "")); err != nil {
+		errs = append(errs, fmt.Errorf("never scan: %w", err))
+	}
 	on, _ := s.Bool(KeyInbound, false)
 	if on && err == nil && strings.EqualFold(s.Get(KeyInboundWho, WhoAnyone), WhoAllow) && len(allow) == 0 {
 		errs = append(errs, errors.New("the allow list is empty: add the nodes or callsigns that may connect, or choose who can connect"))
@@ -169,6 +175,25 @@ func ParseList(s string) ([]string, error) {
 		return nil, fmt.Errorf("at most %d entries", maxListEntries)
 	}
 	return out, nil
+}
+
+// ParseNodes parses a list of node numbers separated by commas, spaces or
+// new lines; duplicates are dropped.
+func ParseNodes(s string) ([]string, error) {
+	l, err := ParseList(s)
+	if err != nil {
+		return nil, err
+	}
+	var bad []string
+	for _, n := range l {
+		if !ValidNode(n) && len(bad) < 3 {
+			bad = append(bad, fmt.Sprintf("%q", n))
+		}
+	}
+	if len(bad) > 0 {
+		return nil, fmt.Errorf("%s is not a node number (4 to 7 digits)", strings.Join(bad, ", "))
+	}
+	return l, nil
 }
 
 func allDigits(s string) bool {

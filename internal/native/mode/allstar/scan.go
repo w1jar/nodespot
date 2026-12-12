@@ -6,13 +6,11 @@ import (
 	"net/netip"
 	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/iax2"
 	"github.com/w1jar/nodespot/internal/native/mode"
-	"github.com/w1jar/nodespot/internal/native/statpost"
 )
 
 // Scan links: one receive-only link per favorite node, so the favorites
@@ -23,14 +21,14 @@ import (
 // tell the far node about the link mode, so the far node sees a normal
 // link and sends its traffic (its local receiver and its other links)
 // whenever it carries any; we only read the key state. Scan links are not
-// in our link list, but connected ones are reported to the AllStarLink
-// status server as monitor links ("R"), as app_rpt reports its monitor
-// links.
+// reported in our link list or to the AllStarLink status server, so they
+// never show as our node's links.
 //
 // While AllStar is the active mode every AllStar favorite is scanned;
 // while it runs in the background only the pinned ones; when it is not
 // started, none. The node we are linked to is not scanned (the link
-// carries the same traffic).
+// carries the same traffic), nor are the nodes on the "never scan" list
+// (KeyScanSkip), such as parrots.
 //
 // A node that ends a scan link itself (a disconnect or hangup once the
 // link is up) does not want it: it is not dialed again until the mode
@@ -55,7 +53,6 @@ type scanner struct {
 	pinned []string   // favorites to scan in the background
 	links  map[string]*scanLink
 	ended  map[string]bool // nodes that ended a scan link; not dialed again
-	posted string          // connected scan links last told to statpost
 }
 
 // scanEndedMsg is the scan error of a node that ended its scan link.
@@ -112,7 +109,7 @@ func (m *Mode) scanWanted() map[string]bool {
 		linked = t.ID
 	}
 	for _, n := range list {
-		if scannable(n) && n != m.node && n != linked {
+		if scannable(n) && n != m.node && n != linked && !m.scanSkip[n] {
 			want[n] = true
 		}
 	}
@@ -186,42 +183,13 @@ func (m *Mode) publishScan() {
 	for _, sl := range m.scan.links {
 		l = append(l, sl.st)
 	}
-	sort.Slice(l, func(i, j int) bool { return l[i].Node < l[j].Node })
-	var up strings.Builder
-	for _, st := range l {
-		if scanUp(st.State) {
-			up.WriteString(st.Node + ",")
-		}
-	}
-	// Only a link coming up or going down changes the status report;
-	// keyups do not.
-	kick := up.String() != m.scan.posted
-	m.scan.posted = up.String()
 	m.mu.Unlock()
+	sort.Slice(l, func(i, j int) bool { return l[i].Node < l[j].Node })
 	if len(l) == 0 {
 		l = nil
 	}
 	m.SetScanNodes(l)
 	m.Emit(mode.Event{Kind: mode.EventScan})
-	if kick {
-		m.statKick()
-	}
-}
-
-// scanUp reports whether a scan link in this state is connected.
-func scanUp(s string) bool { return s == mode.ScanIdle || s == mode.ScanKeyed }
-
-// scanStatLinks is the connected scan links for the status report, as
-// monitor links, sorted by node.
-func (m *Mode) scanStatLinks() []statpost.Link {
-	st := m.Status()
-	var l []statpost.Link
-	for _, sn := range st.Scan {
-		if scanUp(sn.State) {
-			l = append(l, statpost.Link{Node: sn.Node, Mode: statpost.ModeMonitor})
-		}
-	}
-	return l
 }
 
 // setScan changes one scan link's state, if it is still running.

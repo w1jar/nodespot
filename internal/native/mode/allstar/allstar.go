@@ -83,9 +83,10 @@ type Mode struct {
 	linkWait time.Duration
 	retry    bool
 	iaxPort  int
-	inbound  bool        // accept incoming links
-	apps     bool        // and phone apps and the Web Transceiver
-	policy   iax2.Policy // who may link in
+	inbound  bool            // accept incoming links
+	apps     bool            // and phone apps and the Web Transceiver
+	policy   iax2.Policy     // who may link in
+	scanSkip map[string]bool // favorites never scanned (KeyScanSkip)
 	opt      Options
 
 	// opMu orders Start, Stop, Connect, Disconnect and accepting an
@@ -156,6 +157,16 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	m.policy = policy(s)
+	skip, err := ParseNodes(s.Get(KeyScanSkip, ""))
+	if err != nil {
+		return nil, fmt.Errorf("never scan: %w", err)
+	}
+	for _, n := range skip {
+		if m.scanSkip == nil {
+			m.scanSkip = map[string]bool{}
+		}
+		m.scanSkip[n] = true
+	}
 	if m.inbound {
 		m.SetInbound(&mode.Inbound{Port: m.listenPort(), Reason: reasonInactive})
 	}
@@ -351,22 +362,18 @@ func (m *Mode) isStarted() bool {
 	return m.started
 }
 
-// statLinks is the link list for the status report: the current link,
-// "T" once up and "C" while it is being dialed or retried, then the
-// connected scan links as monitor links ("R"), as app_rpt lists its
-// monitor links.
+// statLinks is the current link for the status report: "T" once up, "C"
+// while it is being dialed or retried, none when idle.
 func (m *Mode) statLinks() []statpost.Link {
 	st := m.Status()
-	var l []statpost.Link
-	if st.Target != nil && st.Target.ID != "" {
-		lm := rune(statpost.ModeConnecting)
-		if st.State == mode.StateConnected {
-			lm = statpost.ModeTransceive
-		}
-		l = append(l, statpost.Link{Node: st.Target.ID, Mode: lm})
+	if st.Target == nil || st.Target.ID == "" {
+		return nil
 	}
-	l = append(l, m.scanStatLinks()...)
-	return l
+	lm := rune(statpost.ModeConnecting)
+	if st.State == mode.StateConnected {
+		lm = statpost.ModeTransceive
+	}
+	return []statpost.Link{{Node: st.Target.ID, Mode: lm}}
 }
 
 func (m *Mode) updateReg(r Registrar) {

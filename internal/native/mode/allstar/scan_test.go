@@ -171,6 +171,34 @@ func TestScanExcludesOwnLinkedAndOutOfRange(t *testing.T) {
 	}
 }
 
+func TestScanSkipList(t *testing.T) {
+	h := newHarness(t, map[string]string{KeyScanSkip: "2001, 2005"})
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000", "2001", "2005"}, []string{"2001"})
+	waitScan(t, h, "2000")
+	time.Sleep(30 * time.Millisecond)
+	for _, n := range h.dialed() {
+		if n != "2000" {
+			t.Fatalf("dialed skipped node %s", n)
+		}
+	}
+	h.m.SetMuted(true) // only 2001 is pinned, and it is skipped
+	waitScan(t, h)
+}
+
+func TestScanSkipListChecked(t *testing.T) {
+	s := mode.Settings{Values: map[string]string{KeyNode: "1999", KeyScanSkip: "55553, N0CALL"}}
+	if err := Spec().Check(s); err == nil || !strings.Contains(err.Error(), "never scan") {
+		t.Fatalf("err = %v", err)
+	}
+	s.Values[KeyScanSkip] = "55553 2000,55553"
+	if err := Spec().Check(s); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestScanKeyedIdleAndEvents(t *testing.T) {
 	h := newHarness(t, nil)
 	_ = h.m.Start(context.Background())

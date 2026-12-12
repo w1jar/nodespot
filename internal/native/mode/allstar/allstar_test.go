@@ -68,7 +68,6 @@ type fakeStat struct {
 	started bool
 	stopped bool
 	keys    []bool
-	kicks   int
 }
 
 func (f *fakeStat) Start(context.Context) error {
@@ -79,7 +78,7 @@ func (f *fakeStat) Start(context.Context) error {
 }
 func (f *fakeStat) Stop()         { f.mu.Lock(); f.stopped = true; f.mu.Unlock() }
 func (f *fakeStat) Keyed(on bool) { f.mu.Lock(); f.keys = append(f.keys, on); f.mu.Unlock() }
-func (f *fakeStat) LinksChanged() { f.mu.Lock(); f.kicks++; f.mu.Unlock() }
+func (f *fakeStat) LinksChanged() {}
 func (f *fakeStat) snapshot() (bool, bool, []bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
