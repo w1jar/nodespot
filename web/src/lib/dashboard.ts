@@ -41,9 +41,9 @@ export const SETUP_TEXT = 'Set up';
 
 export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: 'bg-muted/50', unset: 'bg-muted/25' } as const;
 
-/** The classes of a mode chip, `sel` for the one that is selected or running; `talking`: a call is on a background mode (the chip lights). */
+/** The classes of a mode chip, `sel` for the one that is selected or running; `talking`: a call is on a background mode (the chip lights red, like a tile receiving a call). */
 export const modeChipClass = (sel: boolean, talking = false): string =>
-  `flex min-h-11 items-center gap-1.5 rounded border px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent bg-surface-2' : talking ? 'border-accent bg-accent/15' : 'border-transparent bg-surface-2 hover:bg-surface-2/70'}`;
+  `flex min-h-11 items-center gap-1.5 rounded border px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent bg-surface-2' : talking ? 'border-danger bg-danger/10' : 'border-transparent bg-surface-2 hover:bg-surface-2/70'}`;
 
 /** The status dot of a background mode's chip: pale green (running, not the active mode). */
 export const BG_DOT = 'bg-ok/45';

@@ -232,7 +232,7 @@ test('chipBackground: on while it runs in the background, talking during a call,
 
 test('modeChipClass: a call on a background mode lights the chip without the idle border', () => {
   const lit = modeChipClass(false, true);
-  assert.ok(lit.includes('border-accent') && lit.includes('bg-accent/15'));
+  assert.ok(lit.includes('border-danger') && lit.includes('bg-danger/10'));
   assert.ok(!lit.includes('border-transparent') && !lit.includes('bg-surface-2'));
   assert.ok(modeChipClass(false).includes('border-transparent'));
   assert.ok(modeChipClass(true).includes('border-accent'));
