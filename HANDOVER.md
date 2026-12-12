@@ -39,7 +39,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 
 ## Working agreements
 
-- `CLAUDE.md`: launch subagents for each task and use the cheapest adequate model. Use Haiku for small, well-defined jobs (doc edits, small fixes, version bumps) and Sonnet for multi-file features; review security-relevant work carefully, lighter review for low-risk changes.
+- `CLAUDE.md`: subagents with the cheapest adequate model: Haiku for mechanical work (searches, tests, builds, screenshots, wording sweeps), Sonnet for well-defined coding and most UI/docs; the main session does design, judgment calls, radio/protocol/safety code and merge conflicts, and reviews subagent diffs (the diff, not the summary). Don't edit `web/src` while `make manual` runs: the dev server reloads and the screenshot pass fails.
 - The repository is public. Bug reports go to its issues; security reports via GitHub private vulnerability reporting.
 - Never commit real secrets or IPs. Docs, screenshots and the mock use placeholders (N0CALL, node numbers 1997 to 2002, 192.0.2.x).
 - Before starting a task, ask "Is that it, or do you have more for this commit?" and put everything listed into one commit (CLAUDE.md).
@@ -62,6 +62,9 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Your own transmissions (1.5.1): browser PTT and a keyup on your radio look the same on the tile: blue (RX tone) with your own callsign ("Web · <time> left" / "Radio · sending to <mode>"), never "Local station"; the PTT button stays red. Last heard keeps Log QSO on your own call (owner: leave it, 2026-12-11).
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
+- Beacon room names (1.5.4): scraped from qso1.net/guides/beacon-rooms with the QSO One developer's OK, on these terms: only while a Beacon connection is added, first fetch when it is added, then once a day at a random per-node time, never within 24 h of the last attempt. Beacon talks on the room's own number (no TG 9 switch).
+- User-Agent (1.5.4): every request sends `nodespot/<version> (+https://w1jar.github.io/nodespot)`, except the AllStar registration, which keeps the Asterisk one.
+- Tune dialog (1.5.4): favorites are re-ordered by dragging a handle and saved on drop; no Re-order button there.
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
 
 ## Layout cheat sheet
