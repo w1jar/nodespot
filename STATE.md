@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list added, for 1.6.2).
+Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list, Last heard filter, for 1.6.2).
 
 ## Releases
 
@@ -13,7 +13,7 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list added
 
 ## In progress
 
-- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47; CI green through d7e1a6e, b52de47 https://github.com/w1jar/nodespot/actions/runs/48928609787), for 1.6.2, no PR yet:
+- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47, 0004dcf; CI green through b52de47), for 1.6.2, no PR yet:
   - ASL scan links: live monitor-style links to AllStar favorites (all while ASL is active, pinned only in the background, none when ASL is off; audio thrown away). Node status `scan`, control op `scan`.
   - Dots on every ASL favorite (favorites table, Pinned row, Tune dialog): green linked, pulsing red keyed, pale green scanned and idle, grey not scanned.
   - The stats.allstarlink.org favorites scan (favstats) is removed completely (owner: "clunky and inaccurate").
@@ -22,8 +22,9 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list added
   - Owner chose: a node that ends a scan link itself (e.g. parrot 55553) is not scanned again until ASL restarts or its favorite is added/edited (state `ended`, grey dot).
   - Scan links were reported to AllStarLink as `R` links (14fea45); the owner had it rolled back in b52de47 ("looks wrong"). Only the real link is reported.
   - ASL setting "Never scan these nodes" (`scan_skip`, node numbers, empty by default): those favorites get no scan link. Auto-skip of nodes that end a scan link is kept (owner).
+  - Dashboard Last heard: switch "Active mode" (default; Split: both slots' modes) / "All modes", remembered in localStorage `lastHeardAll`; heard log fetched with limit 200 (0004dcf). Owner: "too much for many active modes in the background".
   - Hat air view: the same AllStar talker keying again during one hat transmission now resumes the aired call (fixes the tile losing its talker a minute into a long ASL transmission). Owner will report if it recurs.
-  - Before tagging: no screenshot shows the scan dots; MANUAL PDF (`make manual`) is out of date.
+  - Before tagging: no screenshot shows the scan dots or the Last heard switch; MANUAL PDF (`make manual`) is out of date.
 - BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
