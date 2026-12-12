@@ -62,6 +62,12 @@ const isConfigured = (m: ModeDef) => missingOf(m).length === 0;
 // What each mode remembers: the last target, or an explicit unlink. It is reconnected when the mode becomes active.
 let dialPlan: Record<string, any> = {};
 const tunes: Record<string, { target?: string; unlinked?: boolean; slot?: number }> = { bm: { target: '91' } };
+// MOCK_BEACON=1: Beacon is set up (made-up server and key) and remembers room 38306, for the manual's picture of the Beacon tuner.
+if (process.env.MOCK_BEACON) {
+  values.beacon = { id: '1234567', address: 'beacon.example.net' };
+  secrets.beacon = { password: true };
+  tunes.beacon = { target: '38306' };
+}
 // MOCK_HAT=1: a duplex MMDVM hat on BrandMeister (Homebrew), the scenario for the README shot of both timeslots. BrandMeister is the
 // active mode, TG 91 is static on TS1 and TG 93 dynamic on TS2, favorites are TGs 91-98, and N1CALL is talking on TS2 all the time.
 // MOCK_NOVOC=1: the software vocoder is missing (radio.vocoderMissing), so the Dashboard's speaker button shows its warning and install popover.

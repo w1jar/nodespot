@@ -6,6 +6,7 @@
 //   node scripts/manual-screenshots.mjs ptt      (only the push-to-talk pictures: ptt-https, ptt-idle, ptt-tx, ptt-phone, ptt-switch)
 //   node scripts/manual-screenshots.mjs browser-mic (only the Browser mic card picture)
 //   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
+//   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 1000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -107,6 +108,19 @@ try {
     await save(section(p, 'HTTPS'), 'https');
     await p.context().close();
     if (process.argv[2] === 'https') throw ONLY_DONE;
+  }
+
+  // ---- Beacon set up (MOCK_BEACON): its tuner, with the room list's names and places.
+  if (!process.argv[2] || process.argv[2] === 'beacon') {
+    const sb = await mock({ MOCK_BEACON: '1' }); servers.push(sb);
+    const p = await newPage(browser, sb.url);
+    await sleep(1200); await login(p);
+    await go(p, sb.url, '/?panel=beacon', 1500);
+    await p.locator('dialog[data-testid=tuner] input').first().fill('rag'); // a name search: the matching rooms, with their places
+    await sleep(800);
+    await save(p.locator('dialog[data-testid=tuner]'), 'mode-beacon');
+    await p.context().close();
+    if (process.argv[2] === 'beacon') throw ONLY_DONE;
   }
 
   // ---- K4H818 (Experimental): the picker with a K4H818 board chosen and the module card, with made-up settings. Nothing is saved.

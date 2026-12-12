@@ -808,6 +808,8 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 **Room names.** With a Beacon connection added, nodespot downloads QSO One's list of rooms (qso1.net/guides/beacon-rooms, with the developer's permission) so the tuner can search rooms by name and place and the tile shows the room's name. It is fetched as soon as you add the connection, then once a day at a random time that is different for every node, and never more than once in 24 hours, also when you press Refresh or restart. Without a Beacon connection it is never fetched. It shows as **Beacon rooms** with the other lists.
 
+![The Beacon tuner: a search for "rag" finds the room 38305 Ragchew by its name](images/manual/mode-beacon.png)
+
 **ID for app callers.** QSO One sends the calls of its app users (people with no DMR ID) under your own DMR ID. Under **Advanced**, **ID for app callers** chooses what your radio shows as the source: **My station ID** (the default) or **0 (none)**; some radios show 0 or a blank, so test it on your radio. Your own echo in an echo room keeps your ID, and only what the radio shows changes.
 
 **Show calls on.** Under **Advanced**, **Show calls on** chooses the talkgroup your radio shows for the room's calls: **TG 9** (the default, where QSO One delivers them) or **The room number**, such as 38306, for the room you are tuned to. With the room number, the radio's RX group list must hold the rooms you use (or allow all talkgroups, or use digital monitor), since most radios only unmute for talkgroups in the list. With no room selected the calls stay on TG 9. Private calls and other talkgroups are not changed.
