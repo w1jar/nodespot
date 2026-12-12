@@ -264,6 +264,12 @@ func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, erro
 	if slot == 0 && len(slots) == 0 {
 		return "", e.disconnectAllLocked(ctx, in)
 	}
+	if len(slots) == 0 {
+		// Success with nothing sent: say so, or an unlink that seems to do
+		// nothing leaves no trace.
+		e.log.Info(in.name+": nothing to unlink on TS"+strconv.Itoa(slot)+", nothing sent",
+			"why", "nothing is linked there in the node's status (state "+string(st.State)+")")
+	}
 	var notes []string
 	for _, s := range slots {
 		if n := e.bmUnstaticOn(ctx, in, s); n != "" {
@@ -388,11 +394,20 @@ func (e *Engine) disconnectAllLocked(ctx context.Context, in *instance) error {
 // be used.
 func (e *Engine) bmQuietDisconnectSlot(ctx context.Context, in *instance, sm slotMode, slot int) (bool, error) {
 	bt, _, bslot, ok := e.bmGroupOn(in, slot)
-	if !ok || bt.key == "" || !e.bmDrop(ctx, bt, bslot) {
+	if !ok || bt.key == "" {
+		if in.name == mode.BM {
+			why := e.bmNoAPIWhy(in, func(st mode.Status) *mode.Target { return slotTarget(st, slot) })
+			e.log.Info("BrandMeister: unlinking TS"+strconv.Itoa(slot)+" with a call to TG 4000, not the API", "why", why)
+		}
+		return false, nil
+	}
+	if !e.bmDrop(ctx, bt, bslot) {
+		e.log.Info("BrandMeister: unlinking TS" + strconv.Itoa(slot) + " with a call to TG 4000, the API drop failed")
 		return false, nil
 	}
 	err := sm.DisconnectQuietSlot(ctx, slot)
 	if errors.Is(err, dv.ErrNoQuietDisconnect) {
+		e.log.Info("BrandMeister: unlinking TS" + strconv.Itoa(slot) + " with a call to TG 4000 as well, the connection cannot unlink quietly")
 		return false, nil
 	}
 	return true, err

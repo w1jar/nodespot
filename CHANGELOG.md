@@ -9,6 +9,10 @@ Release notes are taken from the section of the tag being released
 
 - Every BrandMeister favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list, like the AllStar scan dot: green is linked (the tuned talkgroup or a static), pulsing red is someone talking on it anywhere on BrandMeister (or heard on the node while linked), pale green is followed and quiet, grey is not followed (BrandMeister not running, feed not connected, TG 8, 9, 4000 and 9990). It comes from BrandMeister's public last-heard feed (read only; followed only while BrandMeister runs, as the active mode or in the background). New SSE event `bmactive` with `followed` and `tgs`.
 
+### Changed
+
+- Unlinking BrandMeister (the X on a tile or a favorite) now says in the log how it went out when it did not use the API: by a call to TG 4000 and why (no API key, the mode not connected, the timeslot not linked in the node's status, the API call failed), or "nothing to unlink, nothing sent" for a timeslot the node did not see as linked.
+
 ### Fixed
 
 - In Split a timeslot's tile showed the last caller heard on that timeslot in another mode (a BrandMeister TS1 caller on a DMR master's TS1 tile). It now shows only callers of its own mode.

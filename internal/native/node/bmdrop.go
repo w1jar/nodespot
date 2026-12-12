@@ -90,6 +90,49 @@ func (e *Engine) bmGroupStatus(in *instance, pick func(mode.Status) *mode.Target
 	return t, cur, slot, ok
 }
 
+// bmNoAPIWhy says, for the log, why an unlink of the BrandMeister target
+// pick chooses cannot go through the API: the reasons bmGroupFor and a
+// missing key give. It is "" when the API can be used.
+func (e *Engine) bmNoAPIWhy(in *instance, pick func(mode.Status) *mode.Target) string {
+	if in == nil || in.name != mode.BM || !in.running {
+		return "the mode is not running"
+	}
+	e.mu.Lock()
+	active := e.isHostLocked(in)
+	e.mu.Unlock()
+	if !active {
+		return "the mode is not on the radio"
+	}
+	st := in.m.Status()
+	tg := pick(st)
+	switch {
+	case tg == nil:
+		return "nothing is linked there in the node's status (state " + string(st.State) + ")"
+	case st.State != mode.StateConnected:
+		return "the mode is " + string(st.State) + ", not connected"
+	case tg.Private:
+		return "the target is a private call"
+	case tg.Incoming:
+		return "the target is an incoming call"
+	case tg.App:
+		return "the target is an app"
+	}
+	if n, err := strconv.Atoi(tg.ID); err != nil || n < 1 {
+		return "the target " + strconv.Quote(tg.ID) + " is not a talkgroup"
+	}
+	t, err := e.bmTarget()
+	if err != nil {
+		return err.Error()
+	}
+	if t.key == "" {
+		return "no API key"
+	}
+	if _, ok := bmSlotOf(t, *tg); !ok {
+		return "the target has no timeslot"
+	}
+	return ""
+}
+
 // bmSlotOf is the BrandMeister slot of target c on device t.
 func bmSlotOf(t bmTarget, c mode.Target) (int, bool) {
 	if !t.duplex {
@@ -156,11 +199,20 @@ func (e *Engine) bmQuietDisconnect(ctx context.Context, in *instance) (bool, err
 		return false, nil
 	}
 	bt, _, slot, ok := e.bmLinked(in)
-	if !ok || !e.bmDrop(ctx, bt, slot) {
+	if !ok {
+		if in.name == mode.BM {
+			why := e.bmNoAPIWhy(in, func(st mode.Status) *mode.Target { return st.Target })
+			e.log.Info("BrandMeister: unlinking with a call to TG 4000, not the API", "why", why)
+		}
+		return false, nil
+	}
+	if !e.bmDrop(ctx, bt, slot) {
+		e.log.Info("BrandMeister: unlinking with a call to TG 4000, the API drop failed")
 		return false, nil
 	}
 	err := q.DisconnectQuiet(ctx)
 	if errors.Is(err, dv.ErrNoQuietDisconnect) {
+		e.log.Info("BrandMeister: unlinking with a call to TG 4000 as well, the connection cannot unlink quietly")
 		return false, nil
 	}
 	return true, err
