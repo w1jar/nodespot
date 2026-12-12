@@ -183,7 +183,7 @@ The **Dashboard** opens. It is where you operate the radio, laid out like a radi
 Press **Tune** on the tile to open the **tuner**, the one place to change what a tile listens to. On a phone it fills the screen; on a computer it is a dialog. Its title is **Tune** and the mode, for example "Tune BrandMeister" (**Tune TS2 BrandMeister** on a hat), with **X** to close. It tunes the mode of the tile you opened it from (to change the mode, use the mode row above the tiles) and holds only the controls for choosing a target; the status, the talker and **Stop** are on the tile:
 
 - the search field and the connect row: type a number, callsign or name; while you type, the matching entries of the mode's directory (talkgroups, reflectors) show below as search results. **Connect** connects to what you typed. On a DMR mode on a duplex hat, **TS1** and **TS2** pick the slot (in Split the tile fixes it);
-- one list of the mode's favorites (on BrandMeister, TGIF and DMR+ with the static talkgroups), each with **Connect** or **Disconnect**, a star, a lock for statics and, on a favorite, three small buttons: **Edit** (name or group), **Pin** or **Unpin** (the dashboard) and **Remove** (asks first). With two or more favorites, **Re-order** above the list switches to a view with a drag handle on each row: drag a row by its handle (or focus the handle and press the arrow keys), then press **Done** to save the order, or **Cancel** to go back to the old one. Then the **Recent** targets.
+- one list of the mode's favorites (on BrandMeister, TGIF and DMR+ with the static talkgroups), each with **Connect** or **Disconnect**, a star, a lock for statics and, on a favorite, three small buttons: **Edit** (name or group), **Pin** or **Unpin** (the dashboard) and **Remove** (asks first). A favorite that is a row of its own (not also a static) has a drag handle at its left when the list has two or more of them: drag it with the mouse or a finger (or focus the handle and press the arrow keys) and the new position is saved the moment you drop it. A favorite that is also a static stays in the statics' order, and with the timeslots split each table is ordered on its own. Then the **Recent** targets.
 
 Connecting closes the tuner and, in Split, goes to the tile's timeslot. To change the mode's settings, use the gear on the tile.
 
@@ -910,7 +910,7 @@ On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner list
 1. To save a target, press the star on its row. Or press **Add** by **Favorites** to type one in. You can also put it in a group.
 2. Press a favorite to connect (in the tuner, or on the Dashboard tile). This also switches to its mode.
 3. **Pin** on a favorite's row (the pin button) shows it on the Dashboard tile whatever mode is running, and under **★ Pinned** in the tuner; one tap switches the mode and connects.
-4. The row also has **Edit** (name or group) and **Remove**; **Re-order** above the list changes the order of the favorites by dragging.
+4. The row also has **Edit** (name or group) and **Remove**; drag a favorite by the handle at the left of its row to change the order; dropping it saves the position at once.
 
 ![The Add favorite dialog](images/manual/favorite-dialog.png)
 

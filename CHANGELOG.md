@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 
 - Beacon talks on the room's own number. QSO One's server now moves a hotspot to the room of a call, so the switch to TG 9 is gone, and so is the Talk on setting (a saved value is ignored).
 - Every request nodespot makes sends its own User-Agent, `nodespot/<version> (+https://w1jar.github.io/nodespot)`. The AllStar registration keeps the one the AllStar servers expect.
+- Tune dialog: the Re-order button is gone; drag a favorite by its handle and the new position is saved when you drop it.
 
 ## [1.5.3] - 2026-12-11
 

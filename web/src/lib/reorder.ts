@@ -60,3 +60,13 @@ export const sameOrder = (a: readonly number[], b: readonly number[]): boolean =
 
 /** The screen reader text after an item moved: "Main hub, position 2 of 5". */
 export const moveAnnouncement = (name: string, index: number, n: number): string => `${name}, position ${index + 1} of ${n}`;
+
+/**
+ * The full id order after a subset was re-ordered: the ids of `oldSub` (a subset of `all`) keep their positions in `all` as a set, and
+ * `newSub` (the same ids in their new sequence) fills those positions in order. Ids outside the subset stay where they are.
+ */
+export function replaceInPlace(all: readonly number[], oldSub: readonly number[], newSub: readonly number[]): number[] {
+  const inSub = new Set(oldSub);
+  let k = 0;
+  return all.map((id) => (inSub.has(id) && k < newSub.length ? newSub[k++] : id));
+}
