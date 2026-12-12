@@ -13,7 +13,7 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list, Last
 
 ## In progress
 
-- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47, 0004dcf, 7ed47e9, 82ec418; CI green through 0004dcf; 7ed47e9's run was cancelled by the next push; 82ec418 run 48931199234), for 1.6.2, no PR yet:
+- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47, 0004dcf, 7ed47e9, 82ec418, 8d7a6d3; CI green through 82ec418; 8d7a6d3 run 48932715781), for 1.6.2, no PR yet:
   - ASL scan links: live monitor-style links to AllStar favorites (all while ASL is active, pinned only in the background, none when ASL is off; audio thrown away). Node status `scan`, control op `scan`.
   - Dots on every ASL favorite (favorites table, Pinned row, Tune dialog): green linked, pulsing red keyed, pale green scanned and idle, grey not scanned.
   - The stats.allstarlink.org favorites scan (favstats) is removed completely (owner: "clunky and inaccurate").
@@ -24,7 +24,7 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list, Last
   - ASL setting "Never scan these nodes" (`scan_skip`, node numbers, empty by default): those favorites get no scan link. Auto-skip of nodes that end a scan link is kept (owner).
   - Dashboard Last heard: switch "Active mode" (default; Split: both slots' modes) / "All modes", remembered in localStorage `lastHeardAll`; heard log fetched with limit 200 (0004dcf). Owner: "too much for many active modes in the background".
   - Faster switches (7ed47e9): BM stop-drops run in the background, both slots at once, BM start waits for them (bmStopDrops); ASL registration alert only on lastError (no flash while registering); one Homebrew login timeout keeps LoginPending, second in a row is LoginFailed.
-  - Favorite back to scan after disconnect (82ec418): cause was the far node hanging up the instant redial (cause 16) -> scanRedial 10 min. Now ScanSettle 3 s after our link to the node ends, and that first dial's failure retries on RetryMin. Scan dot says "Connecting (last try: err)". Owner should add 55553 to Never scan (it shows ended).
+  - Favorite back to scan after disconnect (82ec418): cause was the far node hanging up the instant redial (cause 16) -> scanRedial 10 min. Now ScanSettle 3 s after our link to the node ends, and that first dial's failure retries on RetryMin. Scan dot says "Connecting (last try: err)". Owner added 55553 to Never scan. On 82ec418 ECR (27339) still hung up both redials -> 8d7a6d3: Disconnect/Connect-elsewhere keeps the dialed call and hands it to the scan link (handOver, like ASL3 transceive->monitor); not when the call is from the fixed IAX port (inbound off) or incoming. Owner to verify on 8d7a6d3.
   - Hat air view: the same AllStar talker keying again during one hat transmission now resumes the aired call (fixes the tile losing its talker a minute into a long ASL transmission). Owner will report if it recurs.
   - Before tagging: no screenshot shows the scan dots or the Last heard switch; MANUAL PDF (`make manual`) is out of date.
 - BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
