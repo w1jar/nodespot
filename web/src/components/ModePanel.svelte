@@ -225,12 +225,18 @@
   const linkKeys = $derived(new Map([...linkMap].map(([r, t]) => [r.key, t] as const)));
   const rowLinked = (r: ListRow): Target | undefined => linkMap.get(r) ?? linkKeys.get(r.key);
   /** The mode runs on our node (active, on a Split slot or in the background): only then are its statics connected. */
-  const modeRuns = $derived(isActive || !!app.node?.background?.some((b) => b.mode === sel));
+  const bgSt = $derived(isActive ? undefined : app.node?.background?.find((b) => b.mode === sel));
+  const modeRuns = $derived(isActive || !!bgSt);
+  /** A background mode's tuned target(s), for the dots only (its rows keep their Connect buttons: a tap switches to the mode). */
+  const bgLinked = $derived(bgSt ? (bgSt.slots?.length ? bgSt.slots.flatMap((x) => (x.target ? [{ id: x.target.id, slot: x.slot }] : [])) : bgSt.target ? [{ id: bgSt.target.id, slot: 0 }] : []) : []);
+  const bgLinks = (r: ListRow): boolean => bgLinked.some((t) => rowIsTarget(r.target, t.id, sel === 'm17') && (!rowsSlot || !t.slot || t.slot === r.slot));
   /** The dot of a favorite row, by our own node: green when linked or a static of the running mode, red while a network call comes through our node on it (the tuned target's, or the static's own talkgroup). */
   const rowDot = (r: ListRow, lk: Target | undefined) => {
-    const t = rowsSlot ? (st?.slots?.find((x) => x.slot === r.slot)?.talker ?? (st?.talker && (!st.talker.slot || st.talker.slot === r.slot) ? st.talker : undefined)) : st?.talker;
-    const call = !!t && !t.via && (t.target ? rowIsTarget(r.target, t.target, sel === 'm17') : !!lk);
-    return favStatusDot(!!lk || (modeRuns && r.kind === 'static'), call);
+    const ds = bgSt ?? st;
+    const on = !!lk || bgLinks(r);
+    const t = rowsSlot ? (ds?.slots?.find((x) => x.slot === r.slot)?.talker ?? (ds?.talker && (!ds.talker.slot || ds.talker.slot === r.slot) ? ds.talker : undefined)) : (ds?.talker ?? ds?.slots?.find((x) => x.talker)?.talker);
+    const call = !!t && !t.via && (t.target ? rowIsTarget(r.target, t.target, sel === 'm17') : on);
+    return favStatusDot(on || (modeRuns && r.kind === 'static'), call);
   };
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
   const rowName = (r: ListRow) => (r.fav?.label && r.fav.label !== r.fav.target ? r.fav.label : r.name || (kind === 'talkgroups' ? tgName(tgs, r.target) : ''));

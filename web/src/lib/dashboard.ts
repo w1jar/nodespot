@@ -3,9 +3,9 @@
 import { evLabel, nodeParts } from './schedules.ts';
 import { rowModes, hasSlots, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
-import { rowIsTarget } from './tglist.ts';
+import { modeStatics, rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
+import type { BMState, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
 export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
@@ -265,12 +265,16 @@ export interface PinTile {
   liveTg?: string;
 }
 
-/** The targets the background modes are tuned to, as PinTiles: one per linked slot of a mode on both slots of a duplex hat, else one. */
-export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | undefined, modes: readonly ModeInfo[]): PinTile[] {
+/** The targets the background modes are tuned to, as PinTiles: one per linked slot of a mode on both slots of a duplex hat, else one. Each carries
+ * the statics of its slot (modeStatics: BrandMeister's need `bm`, DMR+'s come with the mode) and the talkgroup of the call heard on it, so the pins'
+ * dots follow a background mode as they follow a tile. */
+export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | undefined, modes: readonly ModeInfo[], bm: Pick<BMState, 'subscriptions'> | null = null): PinTile[] {
   return (node?.background ?? []).flatMap((b) => {
     const info = modes.find((m) => m.name === b.mode);
-    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker }));
-    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker }];
+    const st = modeStatics(info, bm);
+    const tgs = (slot: number): number[] => [...new Set(st.filter((x) => !slot || x.slot === slot).map((x) => x.tg))];
+    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker, statics: tgs(s.slot), liveTg: s.talker?.target }));
+    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker, statics: tgs(0), liveTg: b.talker?.target }];
   });
 }
 

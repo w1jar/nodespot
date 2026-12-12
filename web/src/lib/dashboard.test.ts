@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
-import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
+import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
   enabled: true, pausedReason: '', pausedAt: null, resumeAt: null, manualAction: null as unknown as SchedulesSnapshot['manualAction'], lastCancel: null,
@@ -123,6 +123,21 @@ test('pinLinked/pinTx: a background mode tuned to the pin lights it, and a call 
   assert.equal(pinLinked(p('bm', '91', 2), duplex), true);
   assert.equal(pinTx(p('bm', '91', 2), duplex), true);
   assert.equal(pinLinked(p('bm', '91', 1), duplex), false);
+});
+
+test('pinDotLinked/pinDotTx: BrandMeister in the background lights its statics, and a call to one pulses that one only', () => {
+  const p = (target: string) => ({ mode: 'bm', target }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const bm = { subscriptions: [{ slot: 0, talkgroup: 3100, kind: 'static' }, { slot: 0, talkgroup: 91, kind: 'static' }] } as Pick<BMState, 'subscriptions'>;
+  const info = [{ name: 'bm', connection: 'homebrew' } as ModeInfo];
+  const node = (tg?: string) => ({ background: [{ mode: 'bm', state: 'connected', ...(tg ? { talker: { callsign: 'N1CALL', since: '', target: tg } } : {}) }] }) as Pick<NodeJSON, 'background'>;
+  const idle = backgroundPinTiles(node(), info, bm);
+  assert.equal(pinDotLinked(p('3100'), idle), true);
+  assert.equal(pinDotTx(p('3100'), idle), false);
+  assert.equal(pinDotLinked(p('93'), idle), false);
+  const call = backgroundPinTiles(node('3100'), info, bm);
+  assert.equal(pinDotTx(p('3100'), call), true);
+  assert.equal(pinDotTx(p('91'), call), false);
+  assert.equal(pinDotLinked(p('3100'), backgroundPinTiles(node(), info, null)), false); // the statics not read yet
 });
 
 test('pinLinked: the pin of a linked tile', () => {

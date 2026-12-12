@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- Every favorite and every pinned favorite, in every mode, has a dot that shows only what your own node does: grey when it is not connected, green when it is (a DMR static talkgroup counts as connected), pulsing red while a call comes through your node on it. The dot has a text label for screen readers and on hover ("Not connected", "Connected", "Call in progress").
+- Every favorite and every pinned favorite, in every mode, has a dot that shows only what your own node does: grey when it is not connected, green when it is (a DMR static talkgroup counts as connected), pulsing red while a call comes through your node on it. The dot has a text label for screen readers and on hover ("Not connected", "Connected", "Call in progress"). A mode running in the background counts too: with BrandMeister in the background, its tuned talkgroup and its statics are green and a call on one turns that one red, on the Dashboard pins and in the mode's list.
 
 ### Removed
 

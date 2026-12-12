@@ -18,6 +18,7 @@
   import { router, navigate } from '../lib/router.svelte';
   import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
+  import { bmShared, trackBM } from '../lib/bmstate.svelte';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
@@ -132,7 +133,10 @@
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
   // What the pinned favorites are matched against: the tiles (red while they transmit a network call) and the modes running in the background.
-  const pinSources = $derived([...models.map((c) => ({ ...c, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg })), ...backgroundPinTiles(app.node, app.modes)]);
+  // BrandMeister in the background: its statics (GET /api/bm) make its pins' dots green, and red while a call comes in on one.
+  const bmBehind = $derived(!!app.node?.background?.some((b) => b.mode === 'bm' && app.modes.find((m) => m.name === 'bm')?.connection === 'homebrew'));
+  $effect(() => { if (bmBehind) return trackBM(); });
+  const pinSources = $derived([...models.map((c) => ({ ...c, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg })), ...backgroundPinTiles(app.node, app.modes, bmBehind ? bmShared.st : null)]);
 
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
