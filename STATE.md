@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.4 tagged; 1.6.5 on try/release-1.6.5; TGIF last-heard research started).
+Updated 2026-12-12 (1.6.5 merged, not tagged; 1.6.6 candidate try/scrap-remote-dots: ASL scan links removed, BM last heard parked).
 
 ## Releases
 
@@ -18,7 +18,8 @@ Updated 2026-12-12 (v1.6.4 tagged; 1.6.5 on try/release-1.6.5; TGIF last-heard r
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 - 1.6.4 MERGED to main: PR https://github.com/w1jar/nodespot/pull/68, merge commit 36861b4 (from try/release-1.6.4, which merged try/dmr-rx-wanted, try/static-dots and try/tune-dialog-rows). CI green. Owner tagged v1.6.4; release workflow (run 49) succeeded: GitHub pre-release with 3 debs + apt repo; promoting is the owner's step (promote.yml). The owner was testing on the Pi when they asked to merge; no result reported yet. Owner: a non-tuned, non-static favorite pulsing red comes from the BM feed, keep as is.
 - 1.6.5 MERGED to main: PR https://github.com/w1jar/nodespot/pull/69, merge commit 63b0d48 (try/release-1.6.5 = try/asl-keep-registration 4a2dd7c + try/flaky-tune-guided bcc4dd9, 55fc94e). CI green (run 49021881651). Waiting for the owner to tag v1.6.5. Contents: ASL "Keep ASL registration active even when the mode is turned off" (register_always, default on); Dashboard alert refusedOut for links refused within 10 min of registering; test flake fixes (TestRadioTuneGuided, TestStatLinksConnecting, TestScanAfterDroppedSettlesAndRetries: failOnce).
-- TGIF last heard (owner 2026-12-12): nodespot has none today; owner wants to build it, like the BM feed. Research done: docs/PLAN-tgif-lastheard.md on branch try/tgif-lastheard (49216d2). Finding: TGIF's own anonymous Socket.IO feed wss://tgif.network/socket.io/ (handshake with empty token, then 42["lastheard",{...}] for the whole network, ~3.5/s; no rooms, filter by talkgroup client-side; key on streamid; end of call inferred, unverified). Static-TG API is not for this; scraping pointless. Waiting on owner: undocumented feed OK or ask TGIF; dots only or who is talking; follow favorites only or also statics/tuned; generalise bmState per network. Traffic estimate given to owner: ~1.5-2 KB/s while connected (~150-200 MB/day 24h, less with ws compression or off-peak); offered a 10-min measured capture.
+- TGIF last heard: DROPPED by the owner (2026-12-12). Research kept on try/tgif-lastheard (49216d2), not pursued.
+- 1.6.6 candidate: try/scrap-remote-dots b5df0f5 (one commit, pushed; CI run 49037641758). Owner decision: ASL scan links REMOVED (private node owners would pay bandwidth for monitor audio nobody hears; no return to stats.allstarlink.org polling either), BrandMeister last-heard feed PARKED. Docs: docs/REMOVED-asl-scan.md, docs/PARKED-bm-lastheard.md. New dot rule for every favorite and pin in every mode, our node only: grey not connected, green connected (DMR statics of a running mode count), red call coming through our node. scan_skip is a Legacy key (ignored, dropped on save). Disconnect hangs up again. CHANGELOG 1.6.6 (Changed, Removed), MANUAL/API/NATIVE_NODE/DV, screenshots and PDF regenerated (new favorite-dots.png). Not merged; no PR yet. Needs v1.6.5 tagged first or the numbers shift.
 
 ## Open questions
 
