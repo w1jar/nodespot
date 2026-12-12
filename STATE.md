@@ -3,12 +3,12 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (1.6.0 merged, waiting for the tag).
+Updated 2026-12-12 (v1.6.0 tagged).
 
 ## Releases
 
-- Latest release: v1.5.4 (PR #63, merge 6394593; Beacon room names and talk on the room number, own User-Agent, Tune dialog drag-to-reorder), promoted.
-- Next release: 1.6.0 (multiple modes connected at once), merged to main (PR #64, merge 18424db); owner to tag v1.6.0.
+- Latest release: v1.6.0 (PR #64, merge 18424db; multiple modes connected at once), tagged 2026-12-12, not promoted yet. Previous: v1.5.4, promoted.
+- Next release: 1.6.1.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## In progress
