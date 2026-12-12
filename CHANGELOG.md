@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- AllStar scan links: while AllStar runs, the node keeps a silent link to each AllStar favorite and knows at once whether that node is keyed, without listening. Received audio is thrown away, the far node's radio stays quiet, and scan links are not shown in the link list or reported to AllStarLink. With AllStar active every AllStar favorite is scanned; in the background only the pinned ones; with AllStar off none. Your own node, the node you are linked to, EchoLink numbers and numbers below 2000 are not scanned. A node that ends a scan link itself is not scanned again until AllStar restarts or its favorite is edited.
+- AllStar scan links: while AllStar runs, the node keeps a silent link to each AllStar favorite and knows at once whether that node is keyed, without listening. Received audio is thrown away, the far node's radio stays quiet, and scan links are not shown in the link list. Connected scan links are reported to AllStarLink as monitor links, as app_rpt reports its monitor links, so the stats page lists them next to the real link. With AllStar active every AllStar favorite is scanned; in the background only the pinned ones; with AllStar off none. Your own node, the node you are linked to, EchoLink numbers and numbers below 2000 are not scanned. A node that ends a scan link itself is not scanned again until AllStar restarts or its favorite is edited.
 - Every AllStar favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list: green is linked, pulsing red is keyed, pale green is scanned and idle, grey is not scanned.
 
 ### Changed

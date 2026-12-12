@@ -351,18 +351,22 @@ func (m *Mode) isStarted() bool {
 	return m.started
 }
 
-// statLinks is the current link for the status report: "T" once up, "C"
-// while it is being dialed or retried, none when idle.
+// statLinks is the link list for the status report: the current link,
+// "T" once up and "C" while it is being dialed or retried, then the
+// connected scan links as monitor links ("R"), as app_rpt lists its
+// monitor links.
 func (m *Mode) statLinks() []statpost.Link {
 	st := m.Status()
-	if st.Target == nil || st.Target.ID == "" {
-		return nil
+	var l []statpost.Link
+	if st.Target != nil && st.Target.ID != "" {
+		lm := rune(statpost.ModeConnecting)
+		if st.State == mode.StateConnected {
+			lm = statpost.ModeTransceive
+		}
+		l = append(l, statpost.Link{Node: st.Target.ID, Mode: lm})
 	}
-	lm := rune(statpost.ModeConnecting)
-	if st.State == mode.StateConnected {
-		lm = statpost.ModeTransceive
-	}
-	return []statpost.Link{{Node: st.Target.ID, Mode: lm}}
+	l = append(l, m.scanStatLinks()...)
+	return l
 }
 
 func (m *Mode) updateReg(r Registrar) {
