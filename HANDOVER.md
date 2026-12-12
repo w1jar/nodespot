@@ -63,6 +63,9 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
+- Favorite dots (1.6.6): every favorite and pin in every mode shows only what our own node does: grey not connected, green connected (a DMR static of a running mode counts, background modes included), pulsing red while a call comes through our node on it. No network-wide activity.
+- AllStar scan links REMOVED (1.6.6): no monitor links to favorites, and no going back to polling stats.allstarlink.org. Owner: "It's one thing to scrape a public page for websocket and another is to ask private node owners to bear the expense for our users convenience." History and code pointers: docs/REMOVED-asl-scan.md.
+- BrandMeister last-heard feed PARKED (1.6.6), not deleted: docs/PARKED-bm-lastheard.md says how to bring it back (restore from 63b0d48). TGIF last heard DROPPED (research kept on try/tgif-lastheard, 49216d2).
 
 ## Layout cheat sheet
 
