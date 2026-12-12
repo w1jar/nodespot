@@ -218,15 +218,30 @@ export function mergePinOrder(all: readonly number[], shown: readonly number[]):
 export const stripPins = (pins: readonly Favorite[], mode: string, blocked: readonly string[] = []): Favorite[] =>
   pins.filter((p) => p.mode !== mode && !blocked.includes(p.mode));
 
-/** What a radio tile says about its link: its mode, timeslot (0: the one tile), the target id linked (if any) and the mode's info. */
-export interface PinTile { mode: string; slot: number; cur?: string; info?: Pick<ModeInfo, 'slots'> }
+/** What a radio tile (or a background mode) says about its link: its mode, timeslot (0: the one tile), the target id linked (if any) and the mode's
+ * info. `tx`: the node transmits a network call there (a background mode: a call is heard on it). */
+export interface PinTile { mode: string; slot: number; cur?: string; info?: Pick<ModeInfo, 'slots'>; tx?: boolean }
+
+/** The targets the background modes are tuned to, as PinTiles: one per linked slot of a mode on both slots of a duplex hat, else one. */
+export function backgroundPinTiles(node: Pick<NodeJSON, 'background'> | null | undefined, modes: readonly ModeInfo[]): PinTile[] {
+  return (node?.background ?? []).flatMap((b) => {
+    const info = modes.find((m) => m.name === b.mode);
+    if (b.slots?.length) return b.slots.map((s) => ({ mode: b.mode, slot: s.slot, cur: s.target?.id, info, tx: !!s.talker }));
+    return [{ mode: b.mode, slot: 0, cur: b.target?.id, info, tx: !!b.talker }];
+  });
+}
 
 /**
- * A pinned favorite is linked when a tile of its mode is linked to its target. On a duplex hat (the mode on two tiles, TS1 and TS2) the tile
+ * A pinned favorite is linked when a tile of its mode (or the mode in the background) is linked to its target. On a duplex hat (the mode on two tiles, TS1 and TS2) the tile
  * must also be the favorite's slot, as for `duplexFavorites`; in Split (one tile per mode) and on one tile the slot plays no part.
  */
-export function pinLinked(f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean {
+const pinTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): PinTile[] => {
   const same = tiles.filter((c) => c.mode === f.mode);
-  return same.some((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
+  return same.filter((c) => !!c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')
     && (same.length < 2 || (hasSlots(c.info) ? effectiveSlot(f.slot) : singleModeSlot(c.info)) === c.slot));
-}
+};
+
+export const pinLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).length > 0;
+
+/** A pinned favorite transmits when a tile linked to it does. */
+export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => !!c.tx);

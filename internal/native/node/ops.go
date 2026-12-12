@@ -291,7 +291,7 @@ func (e *Engine) Status() Status {
 	e.mu.Unlock()
 	for _, b := range bg {
 		ms := b.m.Status()
-		st.Background = append(st.Background, BackgroundStatus{Mode: b.name, State: ms.State, Talker: ms.Talker})
+		st.Background = append(st.Background, BackgroundStatus{Mode: b.name, State: ms.State, Talker: ms.Talker, Target: ms.Target, Slots: ms.Slots})
 	}
 	if in != nil {
 		ms := in.m.Status()
@@ -324,6 +324,10 @@ type BackgroundStatus struct {
 	Mode   string       `json:"mode"`
 	State  mode.State   `json:"state"`
 	Talker *mode.Talker `json:"talker,omitempty"`
+	// Target is what the mode is tuned to; Slots the two slots of a DMR
+	// mode that runs on both slots of a duplex hat (see mode.Status).
+	Target *mode.Target      `json:"target,omitempty"`
+	Slots  []mode.SlotStatus `json:"slots,omitempty"`
 }
 
 // ModeInfo describes one mode for the settings UI.

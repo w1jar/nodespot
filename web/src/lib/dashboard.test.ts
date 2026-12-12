@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -105,6 +105,23 @@ test('strip pins leave out the tile mode and blocked modes', () => {
   const pins = [f(1, 'allstar'), f(2, 'bm'), f(3, 'ysf')];
   assert.deepEqual(stripPins(pins, 'bm').map((p) => p.id), [1, 3]);
   assert.deepEqual(stripPins(pins, 'bm', ['ysf']).map((p) => p.id), [1]);
+});
+
+test('pinLinked/pinTx: a background mode tuned to the pin lights it, and a call on it pulses it', () => {
+  const p = (mode: string, target: string, slot?: number) => ({ mode, target, slot }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const node = { background: [{ mode: 'bm', state: 'connected', target: { id: '93' }, talker: { callsign: 'N1CALL', since: '' } }, { mode: 'ysf', state: 'connected', target: { id: 'US-TEST' } }] } as Pick<NodeJSON, 'background'>;
+  const src = [{ mode: 'allstar', slot: 0, cur: '1999', tx: false }, ...backgroundPinTiles(node, [])];
+  assert.equal(pinLinked(p('bm', '93'), src), true);
+  assert.equal(pinTx(p('bm', '93'), src), true);
+  assert.equal(pinLinked(p('bm', '91'), src), false);
+  assert.equal(pinLinked(p('ysf', 'US-TEST'), src), true);
+  assert.equal(pinTx(p('ysf', 'US-TEST'), src), false);
+  assert.equal(pinLinked(p('allstar', '1999'), src), true);
+  assert.equal(pinTx(p('allstar', '1999'), [{ mode: 'allstar', slot: 0, cur: '1999', tx: true }]), true);
+  const duplex = backgroundPinTiles({ background: [{ mode: 'bm', state: 'connected', slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'connected', target: { id: '91' }, talker: { callsign: 'N1CALL', since: '' } }] }] } as Pick<NodeJSON, 'background'>, [{ name: 'bm', slots: [1, 2] } as ModeInfo]);
+  assert.equal(pinLinked(p('bm', '91', 2), duplex), true);
+  assert.equal(pinTx(p('bm', '91', 2), duplex), true);
+  assert.equal(pinLinked(p('bm', '91', 1), duplex), false);
 });
 
 test('pinLinked: the pin of a linked tile', () => {

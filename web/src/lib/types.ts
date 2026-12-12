@@ -173,7 +173,7 @@ export interface AutosetStatus {
   result?: { step: number; steps: number; db: number | null; speechDb: number; peakDb: number; estimated?: boolean };
 }
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
-export interface BackgroundMode { mode: string; state: string; talker?: Talker }
+export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
 export interface NodeJSON {
   callsign?: string; started: string;

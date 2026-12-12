@@ -16,7 +16,7 @@
     import { rowIsTarget } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { cardTimer, pinLinked, shownPins, mergePinOrder, tileTone, toneText } from '../lib/dashboard';
+  import { BG_TALK_DOT, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
@@ -131,6 +131,8 @@
   const active = $derived(node?.active ?? '');
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
+  // What the pinned favorites are matched against: the tiles (red while they transmit a network call) and the modes running in the background.
+  const pinSources = $derived([...models.map((c) => ({ ...c, tx: c.live === 'remote' })), ...backgroundPinTiles(app.node, app.modes)]);
 
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
@@ -202,12 +204,12 @@
     </div>
   {/if}
 {/snippet}
-{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false)}
+{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false)}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     {#if sub}
-      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>
+      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{#if on}<span class="size-1.5 shrink-0 rounded-full {tx ? BG_TALK_DOT : 'bg-ok'}" data-talking={tx || undefined} aria-hidden="true"></span>{/if}<span class="truncate">{sub}</span></span>
     {:else}
-      <span class="flex min-w-0 items-center gap-1">{#if on}<span class="size-1.5 shrink-0 rounded-full bg-ok" aria-hidden="true"></span>{/if}<span class="truncate text-[15px] font-semibold">{label}</span></span>
+      <span class="flex min-w-0 items-center gap-1">{#if on}<span class="size-1.5 shrink-0 rounded-full {tx ? BG_TALK_DOT : 'bg-ok'}" data-talking={tx || undefined} aria-hidden="true"></span>{/if}<span class="truncate text-[15px] font-semibold">{label}</span></span>
     {/if}
   </button>
 {/snippet}
@@ -371,7 +373,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, models), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin')}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources))}
       {/each}
     </div>
     {/if}

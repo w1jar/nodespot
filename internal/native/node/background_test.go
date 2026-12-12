@@ -107,6 +107,9 @@ func TestBackgroundSelectSameTargetNoRedial(t *testing.T) {
 	g := newRig(t, quietConfig())
 	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
 	g.sel(mode.BM, &mode.Target{ID: "91"})
+	if bg := g.e.Status().Background; len(bg) != 1 || bg[0].Mode != mode.AllStar || bg[0].Target == nil || bg[0].Target.ID != "2000" {
+		t.Fatalf("background status %+v: want AllStar tuned to 2000", bg)
+	}
 	as := g.fake(mode.AllStar)
 	n := len(as.Connects())
 	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
