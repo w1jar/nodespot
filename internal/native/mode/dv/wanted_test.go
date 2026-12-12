@@ -15,8 +15,8 @@ type staticsNet struct {
 	got []network.Statics
 }
 
-func (s *staticsNet) SetStatics(st network.Statics)  { s.got = append(s.got, st) }
-func (s *staticsNet) OnUnwanted(func(int, uint32)) {}
+func (s *staticsNet) SetStatics(st network.Statics) { s.got = append(s.got, st) }
+func (s *staticsNet) OnUnwanted(func(int, uint32))  {}
 
 // The BrandMeister profile tells the network its statics: static,
 // auto-static and timed, by slot (no slot: index 0); dynamics are not.
