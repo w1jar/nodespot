@@ -13,7 +13,6 @@ Updated 2026-12-12 (1.6.0 merged, waiting for the tag).
 
 ## In progress
 
-- 1.6.0: merged (PR #64). Rollback to 1.5.4 on a node: `sudo apt install --allow-downgrades ./<1.5.4 deb>`; if `singleMode: true` was saved, turn the switch back on and Save first (1.5.4's config loader refuses unknown fields). Move this to HANDOVER as a lasting line if it should outlive the release notes.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
