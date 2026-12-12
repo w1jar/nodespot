@@ -19,6 +19,7 @@ Release notes are taken from the section of the tag being released
 
 - AllStarLink status reports are sent only while AllStar runs (active or in the background). A nodespot with AllStar configured but off no longer reports, so it no longer overwrites another machine's stats for the same node number.
 - A link change is reported to AllStarLink about 200 ms later, as app_rpt does, instead of at the next interval.
+- On a hat, a long AllStar transmission no longer loses its talker on the Dashboard while it is still on the air. When the far node paused for about half a second and went on, AllStar counted a new keyup but the hat carried on in the same transmission, and a minute later the tile showed "Last heard" with the audio still playing. The same talker keying again now continues the call on the air.
 
 ## [1.6.1] - 2026-12-12
 

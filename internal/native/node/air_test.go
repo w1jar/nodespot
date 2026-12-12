@@ -313,3 +313,74 @@ func TestAirNonePassesThrough(t *testing.T) {
 		t.Error("talker removed")
 	}
 }
+
+// An AllStar talker who unkeys for half a second and keys again while the
+// hat carries on in the same transmission stays on the air: no AirOn comes
+// for the new keyup, and the call is not ended a minute later.
+func TestAirResumedOnTheAir(t *testing.T) {
+	r := newAirRig(t)
+	r.e.cfg = &Config{}
+	r.e.airLinked.Store(true)
+	r.e.active = &instance{name: mode.AllStar}
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(500)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 10000)
+	a2 := a
+	a2.Since = r.at(10600)
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a2, 10600)
+	for drained := false; !drained; {
+		select {
+		case <-r.evs:
+		default:
+			drained = true
+		}
+	}
+	r.e.air.tick(r.at(10000).Add(2 * airStuck))
+	r.none()
+	st := mode.Status{}
+	r.e.air.apply(mode.AllStar, airHat, &st)
+	if st.Talker == nil || st.Talker.Callsign != "2001" || !st.Talker.Since.Equal(r.at(500)) {
+		t.Fatalf("not on the air after the keyup: %+v", st.Talker)
+	}
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a2, 200000)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(201000)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	if h := r.e.Heard(5); len(h) != 1 || !h[0].Start.Equal(r.at(500)) || !h[0].End.Equal(r.at(201000)) {
+		t.Fatalf("heard %+v", h)
+	}
+	if r.e.air.holds(mode.AllStar) {
+		t.Fatal("a call is still held")
+	}
+}
+
+// When the hat does end the transmission of a resumed call while the
+// network still sends it, the talker goes on with the next transmission,
+// with its name.
+func TestAirResumedHandsOver(t *testing.T) {
+	r := newAirRig(t)
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(500)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 10000)
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 10600)
+	talkEvent(t, r.next(), mode.EventTalkStart) // the resumed call, unchanged
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(11000)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(6, 0, 2), At: r.at(11500)})
+	got := talkEvent(t, r.next(), mode.EventTalkStart)
+	if got.Callsign != "2001" || got.Name != "Hub" || !got.Since.Equal(r.at(11500)) {
+		t.Fatalf("next transmission %+v", got)
+	}
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 20000)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(6, 0, 2), At: r.at(20500)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	if h := r.e.Heard(5); len(h) != 2 {
+		t.Fatalf("heard %+v", h)
+	}
+	if r.e.air.holds(mode.AllStar) {
+		t.Fatal("a call is still held")
+	}
+}

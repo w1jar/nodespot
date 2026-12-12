@@ -78,6 +78,7 @@ type airCall struct {
 	doneAt  time.Time   //
 	hdr     uint64      // the network call id, from the air report (0 until one)
 	fromAir bool        // made from an air report before the network's talk event
+	resumed bool        // the network keyed it again while it was on the air
 }
 
 // airView holds the active mode's network calls until they are on the air.
@@ -188,6 +189,18 @@ func (v *airView) netStart(m string, slot int, t mode.Talker, gov airGov, keyed 
 			return
 		}
 	}
+	// The same talker keying again while the call is still on the air: the
+	// network paused briefly (an AllStar unkey after half a second of
+	// silence) and the radio carried on in the same transmission, so no new
+	// AirOn will come. The call goes on; if the radio does end the
+	// transmission, its AirOff hands the talker to the next one.
+	for _, c := range v.calls {
+		if c.aired && !c.done && c.netEnd && !c.fromAir && c.mode == m && c.slot == slot && sameTalker(c.t, t) {
+			c.netEnd, c.ended, c.resumed = false, time.Time{}, true
+			v.update(c, t)
+			return
+		}
+	}
 	c := &airCall{mode: m, t: t, slot: slot}
 	v.calls = append(v.calls, c)
 	if gov == airPTT && keyed {
@@ -267,6 +280,12 @@ func (v *airView) onAir(ev rf.AirEvent) {
 		for _, c := range v.calls {
 			if c.aired && !c.done && c.hdr == ev.Hdr.Call && c.mode == ev.Mode {
 				v.end(c, ev.At)
+				if c.resumed && !c.netEnd {
+					// The network still sends the call it resumed: the
+					// radio's next transmission carries it.
+					c.netEnd = true
+					v.calls = append(v.calls, &airCall{mode: c.mode, t: c.t, slot: c.slot})
+				}
 			}
 		}
 	case rf.AirSilent, rf.AirSkip:
