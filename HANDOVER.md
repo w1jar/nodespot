@@ -62,9 +62,6 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Your own transmissions (1.5.1): browser PTT and a keyup on your radio look the same on the tile: blue (RX tone) with your own callsign ("Web · <time> left" / "Radio · sending to <mode>"), never "Local station"; the PTT button stays red. Last heard keeps Log QSO on your own call (owner: leave it, 2026-12-11).
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
-- Beacon room names (1.5.4): scraped from qso1.net/guides/beacon-rooms with the QSO One developer's OK, on these terms: only while a Beacon connection is added, first fetch when it is added, then once a day at a random per-node time, never within 24 h of the last attempt. Beacon talks on the room's own number (no TG 9 switch).
-- User-Agent (1.5.4): every request sends `nodespot/<version> (+https://w1jar.github.io/nodespot)`, except the AllStar registration, which keeps the Asterisk one.
-- Tune dialog (1.5.4): favorites are re-ordered by dragging a handle and saved on drop; no Re-order button there.
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
 
 ## Layout cheat sheet
