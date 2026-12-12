@@ -70,7 +70,7 @@ export function stationBody(st: Station, radio: boolean): Station {
   if (d) ids.dmrId = d;
   if (n) ids.nxdnId = n;
   if (st.fallbackId === 'zero') ids.fallbackId = 'zero';
-  if (st.singleMode === true) ids.singleMode = true;
+  if (typeof st.singleMode === 'boolean') ids.singleMode = st.singleMode; // left out: the board's default
   const { essid: _e, ...rest2 } = rest;
   const ess: Pick<Station, 'essid'> = {};
   if (normalizeEssid(st.essid)) ess.essid = normalizeEssid(st.essid);

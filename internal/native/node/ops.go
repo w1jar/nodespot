@@ -566,7 +566,7 @@ func (e *Engine) SaveStation(st Station) error {
 	} else if err := e.commit(c, true); err != nil {
 		return err
 	}
-	if c.Station.SingleMode && !old.SingleMode {
+	if c.Station.OneMode() && !old.OneMode() {
 		e.stopAllBackground() // one mode at a time from now on
 	}
 	var errs []error
@@ -795,7 +795,7 @@ func (e *Engine) Reload(ctx context.Context) error {
 	if same {
 		return nil
 	}
-	if c.Station.SingleMode {
+	if c.Station.OneMode() {
 		e.stopAllBackground() // one mode at a time: nothing stays in the background
 	}
 	e.syncRF(e.activeInstance()) // a changed dial plan reaches the active mode's radio link

@@ -717,7 +717,7 @@ export function mockApi(): Plugin {
           return json(res, 200, modeList());
         }
         if (p === '/station') {
-          if (m === 'GET') return json(res, 200, { ...station, active: active ? { mode: active, target: target ? { id: target } : undefined } : undefined });
+          if (m === 'GET') return json(res, 200, { ...station, singleMode: station.singleMode ?? board32, active: active ? { mode: active, target: target ? { id: target } : undefined } : undefined });
           if (m === 'PUT') {
             if (!/^[A-Za-z0-9/]{3,12}$/.test(String(body.callsign ?? ''))) return err(res, 400, 'enter the station callsign', 'bad_request');
             const ids: [string, number][] = [['dmrId', 16777215], ['nxdnId', 65535]];
@@ -727,7 +727,7 @@ export function mockApi(): Plugin {
             }
             station.callsign = String(body.callsign).toUpperCase();
             for (const [k] of ids) { if (body[k]) station[k] = Number(body[k]); else delete station[k]; }
-            if (body.singleMode === true) station.singleMode = true; else delete station.singleMode;
+            if (typeof body.singleMode === 'boolean') station.singleMode = body.singleMode; else delete station.singleMode; // unset: the board's default (off on 32-bit)
             if (body.radio) {
               for (const k of ['preset', 'pttGpio', 'pttActiveLow', 'cosSource', 'cosActiveLow', 'ctcssSource', 'ctcssActiveLow', 'sa818']) delete (station.radio as Record<string, unknown>)[k];
               const before = JSON.stringify([station.radio.frequencyMHz, station.radio.tone, station.radio.squelch, station.radio.narrow, station.radio.sa818Volume ?? 8, station.radio.sa818Tail, station.radio.sa818Filter]);

@@ -282,6 +282,8 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 		return e.Modes(), nil
 	case OpConfig:
 		c := e.Config()
+		one := c.Station.OneMode() // the board default filled in, for the settings page
+		c.Station.SingleMode = &one
 		return c.Station, nil
 	case OpSaveStation:
 		var a struct {

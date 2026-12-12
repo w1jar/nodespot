@@ -36,9 +36,9 @@ test('body upper-cases the callsign and drops empty numbers', () => {
   assert.equal(stationBody(st({}, 'n1call'), false).callsign, 'N1CALL');
 });
 
-test('singleMode is sent only when true', () => {
+test('singleMode is sent when set, left out (the board default) when not', () => {
   assert.equal(stationBody({ ...st({}, 'n0call'), singleMode: true }, false).singleMode, true);
-  assert.equal('singleMode' in stationBody({ ...st({}, 'n0call'), singleMode: false }, false), false);
+  assert.equal(stationBody({ ...st({}, 'n0call'), singleMode: false }, false).singleMode, false);
   assert.equal('singleMode' in stationBody(st({}, 'n0call'), true), false);
 });
 
