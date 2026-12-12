@@ -338,3 +338,63 @@ func TestScanNodeNotFoundWaitsLong(t *testing.T) {
 		t.Fatalf("state %q", s.State)
 	}
 }
+
+// endedScan starts the mode, scans node 2000 and has the far end hang up
+// the answered link; it returns once the scan state is ended.
+func endedScan(t *testing.T) *harness {
+	t.Helper()
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanIdle })
+	h.linkTo(t, "2000").end(iax2.ErrHungUp)
+	waitFor(t, "ended", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanEnded })
+	return h
+}
+
+func TestScanFarEndEndsLinkNoRedial(t *testing.T) {
+	h := endedScan(t)
+	time.Sleep(60 * time.Millisecond) // well beyond RetryMin/RetryMax
+	if n := len(h.dialed()); n != 1 {
+		t.Fatalf("dials %d, want 1 (no redial)", n)
+	}
+	s, _ := scanState(h, "2000")
+	if s.State != mode.ScanEnded || s.Error != "the node ended the scan link" {
+		t.Fatalf("scan %+v", s)
+	}
+}
+
+func TestScanRetryScanRedials(t *testing.T) {
+	h := endedScan(t)
+	h.m.RetryScan([]string{"2000"})
+	waitFor(t, "second dial", func() bool { return len(h.dialed()) == 2 })
+	waitFor(t, "idle again", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanIdle })
+}
+
+func TestScanStopStartRedials(t *testing.T) {
+	h := endedScan(t)
+	_ = h.m.Stop()
+	if len(h.m.Status().Scan) != 0 {
+		t.Fatalf("scan after stop: %v", h.m.Status().Scan)
+	}
+	_ = h.m.Start(context.Background())
+	waitFor(t, "second dial", func() bool { return len(h.dialed()) == 2 })
+	waitFor(t, "idle again", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanIdle })
+}
+
+func TestScanEndedStaysEndedWhenReadded(t *testing.T) {
+	h := endedScan(t)
+	h.m.SetScan(nil, nil)
+	waitScan(t, h)
+	h.m.SetScan([]string{"2000"}, nil)
+	waitScan(t, h, "2000")
+	time.Sleep(60 * time.Millisecond)
+	if n := len(h.dialed()); n != 1 {
+		t.Fatalf("dials %d, want 1", n)
+	}
+	if s, _ := scanState(h, "2000"); s.State != mode.ScanEnded {
+		t.Fatalf("state %q", s.State)
+	}
+}

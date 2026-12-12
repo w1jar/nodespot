@@ -109,8 +109,10 @@ func (h *hub) closeAll() {
 	}
 }
 
-func (s *Server) broadcastFavorites() {
-	go s.pushScan(context.Background()) // the scan links follow the favorites
+// broadcastFavorites sends the favorites to the browsers and the scan lists
+// to the node. retry: AllStar nodes whose favorite was added or edited.
+func (s *Server) broadcastFavorites(retry ...string) {
+	go s.pushScan(context.Background(), retry...) // the scan links follow the favorites
 	favs, err := s.favoritesJSON("")
 	if err != nil {
 		s.d.Logger.Printf("favorites broadcast: %v", err)

@@ -176,7 +176,7 @@ export interface AutosetStatus {
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
 /** One live scan link to an AllStar favorite node, in NodeJSON.scan. */
-export interface ScanLink { node: string; state: 'connecting' | 'idle' | 'keyed'; since: string; lastKeyed?: string; error?: string }
+export interface ScanLink { node: string; state: 'connecting' | 'idle' | 'keyed' | 'ended'; since: string; lastKeyed?: string; error?: string }
 
 export interface NodeJSON {
   callsign?: string; started: string;

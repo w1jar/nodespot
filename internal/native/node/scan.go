@@ -9,10 +9,13 @@ import (
 // ScanLists are the AllStar favorites to keep scan links to (OpScan): All
 // while AllStar is the active mode, Pinned while it runs in the background
 // (allstar/scan.go). The web app sends them at start and on every change of
-// the favorites; the node keeps them in memory only.
+// the favorites; the node keeps them in memory only. Retry lists nodes whose
+// favorite was just added or edited: a node among them that ended a scan
+// link is scanned again.
 type ScanLists struct {
 	All    []string `json:"all"`
 	Pinned []string `json:"pinned"`
+	Retry  []string `json:"retry,omitempty"`
 }
 
 // SetScan records the favorites to scan and hands them to the AllStar
@@ -27,6 +30,9 @@ func (e *Engine) SetScan(l ScanLists) {
 	}
 	if sc, ok := in.m.(mode.Scanner); ok {
 		sc.SetScan(l.All, l.Pinned)
+		if len(l.Retry) > 0 {
+			sc.RetryScan(l.Retry)
+		}
 	}
 }
 

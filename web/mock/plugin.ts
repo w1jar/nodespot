@@ -443,12 +443,13 @@ const tuneStatus = () => {
     ...(t.previous ? { previous: t.previous } : {}), ...(t.undone ? { undone: true } : {}),
   };
 };
-// Scan links to AllStar favorites (placeholder nodes): a mix of idle, keyed and connecting.
+// Scan links to AllStar favorites (placeholder nodes): a mix of idle, keyed, connecting and ended.
 const scanLinks = () => [
   { node: '1000', state: 'idle', since: iso(now() - 900e3), lastKeyed: iso(now() - 300e3) },
   { node: '1037', state: 'keyed', since: iso(now() - 900e3), lastKeyed: iso(now() - 5e3) },
   { node: '1997', state: 'idle', since: iso(now() - 600e3) },
   { node: '1998', state: 'connecting', since: iso(now() - 20e3) },
+  { node: '2001', state: 'ended', since: iso(now() - 480e3), error: 'the node ended the scan link' },
   { node: '2002', state: 'connecting', since: iso(now() - 120e3), error: 'no answer' },
 ];
 const nodeJSON = () => ({

@@ -746,12 +746,12 @@ You need an AllStarLink account with a node number and a node password.
 
 > **Two machines.** AllStarLink sends incoming links to the machine that registered the node number last. Each machine that runs ASL at the same time needs its own node number.
 
-**Scanning your favorites.** While ASL runs, the node keeps a silent link to your AllStar favorites, so it knows at once whether a node is keyed. It does not play what it receives, the other node's radio stays quiet, and these links are not shown in your links or reported to AllStarLink. When ASL is the active mode every ASL favorite is scanned; when ASL runs in the background only the pinned ones; when ASL is off none. Your own node, the node you are linked to, EchoLink numbers and node numbers below 2000 are not scanned. A node that does not answer is tried again with growing pauses, and one that refuses the link is tried again after 10 minutes. Every ASL favorite has a dot (in the favorites list, in the Pinned row on the Dashboard and in the Tune list):
+**Scanning your favorites.** While ASL runs, the node keeps a silent link to your AllStar favorites, so it knows at once whether a node is keyed. It does not play what it receives, the other node's radio stays quiet, and these links are not shown in your links or reported to AllStarLink. When ASL is the active mode every ASL favorite is scanned; when ASL runs in the background only the pinned ones; when ASL is off none. Your own node, the node you are linked to, EchoLink numbers and node numbers below 2000 are not scanned. A node that does not answer is tried again with growing pauses, one that refuses the link or is unknown is tried again after 10 minutes, and one that ends the scan link itself (a parrot node, for example) is not scanned again until ASL restarts or you edit its favorite. Every ASL favorite has a dot (in the favorites list, in the Pinned row on the Dashboard and in the Tune list):
 
 - **green**: linked (the node you are linked to);
 - **pulsing red**: the node is keyed now;
 - **pale green**: scanned and idle;
-- **grey**: not scanned.
+- **grey**: not scanned (also a node that ended the scan link itself).
 
 > **On an MMDVM hat.** A DMR radio reaches ASL through the software AMBE vocoder, so ASL shows **Needs vocoder** (in its settings) until you install it. You can also link a node from the radio by making a group call to the node number (see [The DMR dial plan](#the-dmr-dial-plan)).
 

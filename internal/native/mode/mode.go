@@ -233,6 +233,7 @@ const (
 	ScanConnecting = "connecting" // being dialed, or waiting to dial again
 	ScanIdle       = "idle"       // linked, nothing heard right now
 	ScanKeyed      = "keyed"      // linked, the node is sending traffic
+	ScanEnded      = "ended"      // the node ended the scan link: not dialed again
 )
 
 // ScanNode is one AllStar scan link: a receive-only link to a favorite
@@ -253,6 +254,9 @@ type ScanNode struct {
 // those to scan while it runs in the background.
 type Scanner interface {
 	SetScan(all, pinned []string)
+	// RetryScan lets nodes that ended a scan link be scanned again (their
+	// favorite was added or edited).
+	RetryScan(nodes []string)
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex

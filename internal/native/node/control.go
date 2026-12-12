@@ -95,7 +95,7 @@ const (
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
-	OpScan          = "scan"                 // {all, pinned} (the AllStar favorites to keep scan links to)
+	OpScan          = "scan"                 // {all, pinned, retry} (the AllStar favorites to keep scan links to)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
 

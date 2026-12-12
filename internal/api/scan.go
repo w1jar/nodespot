@@ -6,14 +6,16 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/store"
 )
 
 // pushScan sends the AllStar favorites to the node for its scan links:
 // all of them (scanned while AllStar is the active mode) and the pinned
 // ones (scanned while it runs in the background). Called when the node
 // stream comes up and on every change of the favorites; the node keeps
-// the lists in memory only.
-func (s *Server) pushScan(ctx context.Context) {
+// the lists in memory only. retry: nodes whose favorite was added or
+// edited, scanned again even if they ended a scan link.
+func (s *Server) pushScan(ctx context.Context, retry ...string) {
 	if s.d.Node == nil || s.d.Store == nil {
 		return
 	}
@@ -26,7 +28,7 @@ func (s *Server) pushScan(ctx context.Context) {
 		s.d.Logger.Printf("scan lists: %v", err)
 		return
 	}
-	l := node.ScanLists{All: []string{}, Pinned: []string{}}
+	l := node.ScanLists{All: []string{}, Pinned: []string{}, Retry: retry}
 	for _, f := range list {
 		l.All = append(l.All, f.Target)
 		if f.Pinned {
@@ -41,3 +43,12 @@ func (s *Server) pushScan(ctx context.Context) {
 }
 
 var scanPushMu sync.Mutex
+
+// scanRetry is the node of an AllStar favorite that was added or edited,
+// to scan again if it ended a scan link.
+func scanRetry(f store.Favorite) []string {
+	if f.Mode != modeAllStar {
+		return nil
+	}
+	return []string{f.Target}
+}

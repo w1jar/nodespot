@@ -28,6 +28,10 @@ import (
 // while it runs in the background only the pinned ones; when it is not
 // started, none. The node we are linked to is not scanned (the link
 // carries the same traffic).
+//
+// A node that ends a scan link itself (a disconnect or hangup once the
+// link is up) does not want it: it is not dialed again until the mode
+// stops or the operator adds or edits its favorite (RetryScan).
 
 // scanRedial is how long a scan link waits before dialing a node again
 // after the node refused or dropped it on purpose, or is unknown: such a
@@ -47,6 +51,27 @@ type scanner struct {
 	all    []string   // favorites to scan while active
 	pinned []string   // favorites to scan in the background
 	links  map[string]*scanLink
+	ended  map[string]bool // nodes that ended a scan link; not dialed again
+}
+
+// scanEndedMsg is the scan error of a node that ended its scan link.
+const scanEndedMsg = "the node ended the scan link"
+
+// RetryScan lets the given nodes be scanned again after they ended a scan
+// link (their favorite was added or edited).
+func (m *Mode) RetryScan(nodes []string) {
+	m.mu.Lock()
+	for _, n := range nodes {
+		if !m.scan.ended[n] {
+			continue
+		}
+		delete(m.scan.ended, n)
+		if sl := m.scan.links[n]; sl != nil && sl.st.State == mode.ScanEnded {
+			delete(m.scan.links, n) // its goroutine is gone; rescan starts a new one
+		}
+	}
+	m.mu.Unlock()
+	m.rescan()
 }
 
 // SetScan sets the favorites to scan (mode.Scanner).
@@ -114,6 +139,9 @@ func (m *Mode) rescan() {
 	if m.scan.links == nil {
 		m.scan.links = map[string]*scanLink{}
 	}
+	if !m.started {
+		m.scan.ended = nil // a node that ended a scan link is tried again after a restart
+	}
 	for n, sl := range m.scan.links {
 		if !want[n] {
 			stop = append(stop, sl)
@@ -122,6 +150,13 @@ func (m *Mode) rescan() {
 	}
 	for n := range want {
 		if _, ok := m.scan.links[n]; ok {
+			continue
+		}
+		if m.scan.ended[n] {
+			done := make(chan struct{})
+			close(done)
+			m.scan.links[n] = &scanLink{cancel: func() {}, done: done,
+				st: mode.ScanNode{Node: n, State: mode.ScanEnded, Since: m.env.Clock()(), Error: scanEndedMsg}}
 			continue
 		}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -194,6 +229,20 @@ func (m *Mode) runScan(ctx context.Context, sl *scanLink) {
 			msg = err.Error()
 		}
 		m.env.Logger().Debug("allstar: scan link", "node", n, "err", msg)
+		if up && farEnded(err) {
+			m.env.Logger().Info("allstar: node ended the scan link; not scanned again until AllStar restarts or its favorite is edited", "node", n)
+			m.mu.Lock()
+			current := m.scan.links[n] == sl
+			if current {
+				if m.scan.ended == nil {
+					m.scan.ended = map[string]bool{}
+				}
+				m.scan.ended[n] = true
+			}
+			m.mu.Unlock()
+			m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanEnded, scanEndedMsg })
+			return
+		}
 		m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanConnecting, msg })
 		wait := delay
 		switch {
