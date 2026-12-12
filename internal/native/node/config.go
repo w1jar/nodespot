@@ -73,9 +73,10 @@ type Station struct {
 	// DMRID) or "zero" (0).
 	FallbackID string `json:"fallbackId,omitempty"`
 	// SingleMode turns background modes off: a mode switched away from
-	// stops, as before 1.6.0. Unset (the default) keeps it running in the
-	// background (see background.go).
-	SingleMode bool        `json:"singleMode,omitempty"`
+	// stops, as before 1.6.0. False keeps it running in the background (see
+	// background.go). Unset is the board's default: off on a 32-bit board
+	// (Is32Bit: single core, little memory), on elsewhere; see OneMode.
+	SingleMode *bool       `json:"singleMode,omitempty"`
 	Radio      RadioConfig `json:"radio"`
 	ID         IDConfig    `json:"id"`
 	// Active is the mode restored at boot. Its target is read from older
@@ -800,6 +801,17 @@ func (c *Config) Validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// OneMode reports whether the node runs one mode at a time: SingleMode when
+// it is set, else true on a 32-bit board only. Background modes cost a
+// network connection each and the voice they receive is still parsed, too
+// much to turn on unasked on a single-core board such as the Pi Zero W.
+func (s Station) OneMode() bool {
+	if s.SingleMode != nil {
+		return *s.SingleMode
+	}
+	return Is32Bit
 }
 
 // Clone returns a deep copy (through JSON, which is the file format).

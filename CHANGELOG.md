@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.1] - 2026-12-12
+
+### Changed
+
+- On a 32-bit board (armhf, such as the original Raspberry Pi Zero W) background modes are off by default: a mode switched away from stops, as before 1.6.0. Turn on **Keep modes running in the background** in Settings, Station, Radio to use them. A node that never saved that switch gets the new default, so a 32-bit node updated from 1.6.0 stops its background modes. Other boards are unchanged.
+
 ## [1.6.0] - 2026-12-12
 
 ### Added

@@ -183,6 +183,9 @@ export function detectedLabel(i: { chip?: string; usbId?: string } | undefined):
 export const isShari = (info: Pick<RadioInfo, 'shari'> | null | undefined): boolean => !!info?.shari;
 
 /** The note for an SA818 radio board on a 32-bit board: the radio can still be programmed, but there is no radio audio. */
+/** Under the background-modes switch on a 32-bit board, where the switch starts off. */
+export const BG_32BIT_NOTE = 'On this 32-bit board it starts off: each background mode keeps a network connection open on a slow, single-core board. Turn it on if the node keeps up.';
+
 export const SA818_32BIT_NOTE = "This Pi runs the 32-bit system. nodespot can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS.";
 
 /** The warning to show for the picked preset on a 32-bit board, or ''. Only presets with audio (an analog radio interface) are affected; "None (radioless)" is fine. An SA818 board gets its own short note. */

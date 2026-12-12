@@ -7,7 +7,7 @@
   import { stationBody, validateStation } from '../../lib/station';
   import { SA818_FILTER_KEYS, TAIL_CHOICES, filterOn, programmedText, sa818Body, sa818VolumeError, tailChoice, tailValue } from '../../lib/audio';
   import { k4h818Body, k4h818Error } from '../../lib/k4h818';
-  import { hasSA818, hasK4H818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
+  import { BG_32BIT_NOTE, hasSA818, hasK4H818, autoPreset, pinError, portLabel, portName, radioBody, resolveInterface } from '../../lib/radio';
   import { CWID_LEVEL_DEFAULT, CWID_LEVEL_HELP, AIR_STEP_MS, CALL_GAP_DEFAULT, CALL_GAP_HELP, CALL_GAP_MAX, RADIO_DELAY_DEFAULT, RADIO_DELAY_HELP, RADIO_DELAY_MAX, MMDVM_BAUDS, MMDVM_DEFAULT_DEVICE, TIMESLOTS_CONFIRM, TIMESLOTS_CONFIRM_TITLE, TIMESLOTS_HELP, TIMESLOTS_SIMPLEX_ONLY, TIMESLOT_CHOICES, timeslotDisabled, timeslotMode, timeslotsChanged, timeslotsShown, setTimeslotMode, simplexBoard, MMDVM_HAT_MODES, hatLabel, hatSelectable, isMMDVM, mmdvmConfig, mmdvmError, mmdvmForm, mmdvmModemFreq, mmdvmFreqError } from '../../lib/mmdvm';
     import type { ModemInfo, RadioInfo, Station } from '../../lib/types';
   import StationFields from '../StationFields.svelte';
@@ -195,7 +195,7 @@
       </div>
     {/if}
     <SwitchRow label="Keep modes running in the background" checked={!splitOn && !st.singleMode} disabled={splitOn} testid="single-mode-switch" onchange={(on) => { if (st) st.singleMode = !on; }}>
-      <p class="text-xs text-muted">{splitOn ? 'Split timeslots run one mode on each slot: none stays in the background.' : 'A mode you switch away from stays connected, muted, so you can see its calls. Off: switching stops the old mode. Press Save to apply.'}</p>
+      <p class="text-xs text-muted">{splitOn ? 'Split timeslots run one mode on each slot: none stays in the background.' : 'A mode you switch away from stays connected, muted, so you can see its calls. Off: switching stops the old mode. Press Save to apply.'}{#if !splitOn && info.audioUnsupported} {BG_32BIT_NOTE}{/if}</p>
     </SwitchRow>
     {#if info.restartRequired}<p class="text-sm text-muted">The node restarts to use the saved interface settings.</p>{/if}
     {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}

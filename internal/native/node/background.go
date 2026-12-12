@@ -18,7 +18,7 @@ import (
 // its next frame, a call already in progress included. Powering the active
 // mode off (selecting none) stops it; Parrot always stops when left. Split
 // keeps no background modes, and neither does a node set to one mode at a
-// time (Station.SingleMode, the old behavior). The set is saved in the tune file and started
+// time (Station.OneMode: SingleMode, or a 32-bit board by default; the old behavior). The set is saved in the tune file and started
 // again at boot.
 
 // keepsBackground reports whether old, being switched away from to in, stays
@@ -36,7 +36,7 @@ func (e *Engine) keepsBackground(old, in *instance, split bool) bool {
 func (e *Engine) singleMode() bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	return e.cfg != nil && e.cfg.Station.SingleMode
+	return e.cfg != nil && e.cfg.Station.OneMode()
 }
 
 // toBackground drops in's received audio from now on: it is no longer
@@ -133,7 +133,7 @@ func (e *Engine) restoreBackground(ctx context.Context) {
 	e.mu.Lock()
 	names := append([]string(nil), e.bgSaved...)
 	split := e.splitFor(e.cfg)
-	single := e.cfg != nil && e.cfg.Station.SingleMode
+	single := e.cfg != nil && e.cfg.Station.OneMode()
 	e.mu.Unlock()
 	if single && len(names) > 0 {
 		e.saveBackground() // one mode at a time: the saved set is dropped

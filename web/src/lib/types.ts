@@ -349,7 +349,7 @@ export interface Station {
   fallbackId?: 'station' | 'zero';
   /** The station ESSID shared by every DMR mode ("01" to "99"; empty is the plain DMR ID), whatever the Timeslots. */
   essid?: string;
-  /** One mode at a time: a mode switched away from stops (no background modes). Unset is off. */
+  /** One mode at a time: a mode switched away from stops (no background modes). Unset is the board's default: true on a 32-bit board, false elsewhere; GET /api/station fills it in. */
   singleMode?: boolean;
   radio: {
     frequencyMHz?: number; tone?: string; squelch?: number; narrow?: boolean; rxVolume?: number; txVolume?: number;

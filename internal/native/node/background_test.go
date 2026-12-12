@@ -146,7 +146,8 @@ func TestSingleMode(t *testing.T) {
 		t.Fatalf("background %v", got)
 	}
 	st := g.e.Config().Station
-	st.SingleMode = true
+	on := true
+	st.SingleMode = &on
 	if err := g.e.SaveStation(st); err != nil {
 		t.Fatal(err)
 	}
@@ -180,12 +181,50 @@ func TestSingleModeBootStartsNoBackground(t *testing.T) {
 	g.sel(mode.BM, &mode.Target{ID: "91"})
 	cfg := g.e.Config()
 	g.e.Close()
-	cfg.Station.SingleMode = true
+	on := true
+	cfg.Station.SingleMode = &on
 	g2 := newRigAt(t, cfg, tp)
 	if g2.fake(mode.AllStar).Running() || len(g2.e.Background()) != 0 {
 		t.Fatal("a background mode started at boot")
 	}
 	if st := g2.e.Status(); st.Active != mode.BM {
 		t.Fatalf("active %q", st.Active)
+	}
+}
+
+// On a 32-bit board background modes are off unless SingleMode is set to
+// false; elsewhere they are on unless it is set to true.
+func TestOneModeBoardDefault(t *testing.T) {
+	was := Is32Bit
+	t.Cleanup(func() { Is32Bit = was })
+	f, tr := false, true
+	for _, c := range []struct {
+		bit32 bool
+		set   *bool
+		want  bool
+	}{{false, nil, false}, {true, nil, true}, {true, &f, false}, {false, &tr, true}} {
+		Is32Bit = c.bit32
+		if got := (Station{SingleMode: c.set}).OneMode(); got != c.want {
+			t.Errorf("32-bit %v, set %v: one mode %v, want %v", c.bit32, c.set, got, c.want)
+		}
+	}
+	Is32Bit = true
+	cfg := quietConfig() // SaveStation checks every mode's settings
+	cfg.Modes[mode.BM] = mode.Settings{Values: map[string]string{"dmr_id": "1234567", "password": "test-bm-secret",
+		"address": "master.example.net", "connection": "homebrew"}}
+	g := newRig(t, cfg)
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	if got := g.e.Background(); len(got) != 0 || g.fake(mode.AllStar).Running() {
+		t.Fatalf("32-bit board, unset: background %v", got)
+	}
+	st := g.e.Config().Station
+	st.SingleMode = &f
+	if err := g.e.SaveStation(st); err != nil {
+		t.Fatal(err)
+	}
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	if got := g.e.Background(); !slices.Equal(got, []string{mode.BM}) {
+		t.Fatalf("32-bit board, turned on: background %v", got)
 	}
 }

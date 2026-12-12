@@ -53,7 +53,7 @@ nodespot works with two kinds of radio. Pick the row that matches yours; the las
 
 Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, but then you need a YSF, NXDN or P25 radio. These three hat modes are not tested on the air yet, so the hat settings offer DMR for normal use.
 
-> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. nodespot installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. If you have a Pi Zero 2 W or newer, use the 64-bit system.
+> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. nodespot installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Station, Radio**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
 ## Preparing the SD card
 
@@ -315,7 +315,7 @@ Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interfa
 
 Pick your board from the list if it is wrong. The two subsections below cover the analog boards and the MMDVM hat.
 
-The same card has the switch **Keep modes running in the background** (on by default), which controls background modes (see **Background modes** in the Dashboard section); press **Save** to apply it. With a hat set to **Split** timeslots it shows off and cannot be changed: Split runs one mode on each slot.
+The same card has the switch **Keep modes running in the background** (on by default; off by default on a 32-bit board such as the original Pi Zero W, where you can turn it on), which controls background modes (see **Background modes** in the Dashboard section); press **Save** to apply it. With a hat set to **Split** timeslots it shows off and cannot be changed: Split runs one mode on each slot.
 
 | Your hardware | Pick |
 | --- | --- |
