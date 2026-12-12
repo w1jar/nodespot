@@ -18,6 +18,9 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 
+- Switching away from BrandMeister no longer waits for BrandMeister's API to drop the dynamic talkgroups (up to 3 s per slot when it was slow): the drops run in the background, both slots at once, and BrandMeister does not start again before they end.
+- A Homebrew master (BrandMeister, TGIF, DMR+) that does not answer one login no longer shows an error: the mode keeps logging in, and only a second timeout in a row is an error.
+- Switching to ASL no longer flashes an "ASL registration" alert while the node is still registering; the alert shows only when a registration attempt fails.
 - AllStarLink status reports are sent only while AllStar runs (active or in the background). A nodespot with AllStar configured but off no longer reports, so it no longer overwrites another machine's stats for the same node number.
 - A link change is reported to AllStarLink about 200 ms later, as app_rpt does, instead of at the next interval.
 - On a hat, a long AllStar transmission no longer loses its talker on the Dashboard while it is still on the air. When the far node paused for about half a second and went on, AllStar counted a new keyup but the hat carried on in the same transmission, and a minute later the tile showed "Last heard" with the audio still playing. The same talker keying again now continues the call on the air.

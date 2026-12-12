@@ -7,6 +7,13 @@ import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
 import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, ScanLink, SchedulesSnapshot, Talker, Target } from './types';
 
+/** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
+export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
+  const r = node?.registration;
+  const err = r?.lastError?.trim() ?? '';
+  return node?.active === 'allstar' && r && !r.registered && err ? `ASL registration: ${err}` : '';
+}
+
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
   if (!snap || snap.schedules.length === 0) return { text: '', tone: 'muted' };

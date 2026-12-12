@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -282,4 +282,14 @@ test('scanDot: linked wins, then keyed, idle, and grey for the rest', () => {
   assert.equal(scanDot('9', false, undefined).label, 'Not scanned');
   assert.equal(scanDot('2', true, scan).label, 'Linked');
   assert.deepEqual(scanDot('1', true, scan, true), { cls: BG_TALK_DOT, label: 'Keyed' }); // linked, a call heard on the link
+});
+
+test('ASL registration alert only after a failed attempt', () => {
+  const reg = (o: object) => ({ registered: false, ready: false, dnsOk: true, ...o });
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({}) }), '');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ lastError: '  ' }) }), '');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ lastError: 'HTTP 401' }) }), 'ASL registration: HTTP 401');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ registered: true, lastError: 'old' }) }), '');
+  assert.equal(regAlertText({ active: 'bm', registration: reg({ lastError: 'HTTP 401' }) }), '');
+  assert.equal(regAlertText(null), '');
 });

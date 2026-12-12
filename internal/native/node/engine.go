@@ -215,13 +215,16 @@ type Engine struct {
 	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
 	started     time.Time
 
-	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
-	tgif  tgifCache // the TGIF statics card's cache (tgifcard.go)
-	heard heardLog
-	hub   hub
-	wg    sync.WaitGroup
-	ctx   context.Context
-	stop  context.CancelFunc
+	bm bmCache // the BrandMeister card's cache (bmcard.go)
+	// bmStopDrops counts the API drops of a stopped BrandMeister mode still
+	// running (bmDropOnStop); BrandMeister does not start again before they end.
+	bmStopDrops sync.WaitGroup
+	tgif        tgifCache // the TGIF statics card's cache (tgifcard.go)
+	heard       heardLog
+	hub         hub
+	wg          sync.WaitGroup
+	ctx         context.Context
+	stop        context.CancelFunc
 }
 
 // New returns an engine with cfg. Call Start to bring the modes up.
@@ -582,6 +585,16 @@ func (e *Engine) closeInstance(in *instance) {
 }
 
 // stopMode stops in's mode, bounded by StopTimeout.
+// startMode starts in. The BrandMeister mode first waits for the API drops of
+// its last stop (bmDropOnStop, at most bmStopDropTimeout), so a late drop
+// cannot clear the talkgroup it links to now. Called with opMu.
+func (e *Engine) startMode(ctx context.Context, in *instance) error {
+	if in.name == mode.BM {
+		e.bmStopDrops.Wait()
+	}
+	return in.m.Start(ctx)
+}
+
 func (e *Engine) stopMode(in *instance) {
 	in.running = false
 	done := make(chan error, 1)
@@ -832,7 +845,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		return nil
 	}
 	if !in.running {
-		if err := in.m.Start(ctx); err != nil {
+		if err := e.startMode(ctx, in); err != nil {
 			return fmt.Errorf("starting %s: %w", n, err)
 		}
 		in.running = true
@@ -842,7 +855,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		// mode selected out of the background restarts as if it was off.
 		e.stopBackground(in)
 		wasBG = false
-		if err := in.m.Start(ctx); err != nil {
+		if err := e.startMode(ctx, in); err != nil {
 			return fmt.Errorf("starting %s: %w", n, err)
 		}
 		in.running = true

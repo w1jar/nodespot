@@ -315,6 +315,7 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 	n.sink, n.runCtx = s, ctx
 	n.mu.Unlock()
 	bk := n.bkMin
+	timeouts := 0 // login timeouts in a row
 	for ctx.Err() == nil {
 		ok, err := n.session(ctx)
 		if ctx.Err() != nil {
@@ -322,6 +323,20 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 		}
 		if ok { // was logged in: restart the backoff
 			bk = n.bkMin
+			timeouts = 0
+		}
+		if errors.Is(err, errLoginTimeout) && !ok {
+			timeouts++
+			if timeouts == 1 {
+				// A master that misses one login (as BrandMeister sometimes
+				// does right after a logout) is not an error yet: the
+				// mode stays "logging in" for the next try.
+				n.logf("login not answered in time, trying again")
+				n.setLogin(ctl.LoginPending, "")
+				err = nil
+			}
+		} else if err != nil {
+			timeouts = 0
 		}
 		if errors.Is(err, errPlanned) {
 			// the operator retuned: log in again at once, quietly
@@ -352,6 +367,9 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 }
 
 var errClosed = errors.New("closed")
+
+// errLoginTimeout ends a login the master did not answer in time.
+var errLoginTimeout = errors.New("login timeout")
 
 // errPlanned ends a session for a planned reconnect.
 var errPlanned = errors.New("planned reconnect")
@@ -442,7 +460,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 			return ok, nil
 		case <-deadline.C:
 			if st != stReady {
-				return ok, fmt.Errorf("login timeout")
+				return ok, errLoginTimeout
 			}
 		case <-n.relogin:
 			if st == stReady {
