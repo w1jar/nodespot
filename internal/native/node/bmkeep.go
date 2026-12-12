@@ -142,6 +142,12 @@ func (e *Engine) bmKeepStep(ctx context.Context, in *instance, k *bmKeeper) {
 		e.bmStaticsStep(ctx, k, login)
 		e.bmExpiryStep(ctx, in, k)
 		e.bmKeyStep(ctx, in, k, login)
+		// A call that was not played (neither tuned nor static on its
+		// slot): read the profile again, through the cache, in case a static
+		// was added elsewhere (on BrandMeister's website).
+		if w, ok := in.m.(interface{ BMWantFacts() bool }); ok && w.BMWantFacts() {
+			e.bmState(ctx, false)
+		}
 	} else {
 		k.syncDue, k.hadKey = time.Time{}, false
 		k.exp, k.keyed, k.tgs, k.reread, k.follow = nil, nil, nil, time.Time{}, nil

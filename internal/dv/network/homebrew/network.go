@@ -134,6 +134,16 @@ type Net struct {
 	// DMR: the master may still be sending it, and it must not be heard
 	// (dropGoneLocked). A tune of that slot or a new login clears it.
 	gone [3]goneTG
+	// statics are the static talkgroups the node told (SetStatics). While
+	// they are known, a group call on DMR plays only when its talkgroup is
+	// tuned or static on its slot (wantedLocked), and gone is not used.
+	statics network.Statics
+	// unwanted is, per rx index, the talkgroups already logged as not played
+	// since the slot's last tune (or the login, or a change of the statics),
+	// and the last stream not played (onUnwanted is told once per stream).
+	unwanted       [3]map[uint32]bool
+	unwantedStream [3]uint32
+	onUnwanted     func(slot int, tg uint32)
 	// dropLogged is the last dropped stream logged per slot (Beacon trace: one line per dropped stream).
 	dropLogged [4]struct {
 		stream uint32
@@ -510,6 +520,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 					n.ready = true
 					// a new session: the master has no dynamic talkgroup left
 					n.gone = [3]goneTG{}
+					n.unwanted = [3]map[uint32]bool{}
 					n.mu.Unlock()
 					n.setLogin(ctl.LoginOK, "")
 					ping = time.NewTicker(n.pingEvery)
@@ -738,6 +749,11 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.target = &tt
 	slot := n.slot
 	n.gone[n.rxKey(slot)] = goneTG{}
+	if n.dualSlot && slot != 1 && slot != 2 {
+		n.unwanted = [3]map[uint32]bool{}
+	} else {
+		n.unwanted[n.rxKey(slot)] = nil
+	}
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
 	// talkgroup to another logs in again, and relink() tunes the new one.
