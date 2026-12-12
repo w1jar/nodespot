@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.1 tagged, not promoted).
+Updated 2026-12-12 (try/asl-scan pushed for 1.6.2).
 
 ## Releases
 
@@ -13,7 +13,14 @@ Updated 2026-12-12 (v1.6.1 tagged, not promoted).
 
 ## In progress
 
-- Next unit of work (owner, 2026-12-12): monitor ASL nodes, and scrape BrandMeister last heard. Not started; scope to be agreed with the owner first.
+- `try/asl-scan` (commit 66b501c, CI https://github.com/w1jar/nodespot/actions/runs/48918175215), for 1.6.2, no PR yet:
+  - ASL scan links: live monitor-style links to AllStar favorites (all while ASL is active, pinned only in the background, none when ASL is off; audio thrown away). Node status `scan`, control op `scan`.
+  - Dots on every ASL favorite (favorites table, Pinned row, Tune dialog): green linked, pulsing red keyed, pale green scanned and idle, grey not scanned.
+  - The stats.allstarlink.org favorites scan (favstats) is removed completely (owner: "clunky and inaccurate").
+  - Fixed: statpost and registration only while ASL runs. Found because the owner's Shari (1.5.4, ASL configured but off, same node number) overwrote the main node's stats page with "no links", and could take its incoming links. Link post now goes out 200 ms after a link change, as app_rpt does.
+  - Owner agreed: register only while ASL runs; separate node numbers per machine are the right setup.
+  - Before tagging: no screenshot shows the scan dots; MANUAL PDF (`make manual`) is out of date.
+- BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
