@@ -13,12 +13,13 @@ Updated 2026-12-12 (try/asl-scan pushed for 1.6.2).
 
 ## In progress
 
-- `try/asl-scan` (commit 66b501c, CI https://github.com/w1jar/nodespot/actions/runs/48918175215), for 1.6.2, no PR yet:
+- `try/asl-scan` (commits 66b501c, 286f7bb; CI https://github.com/w1jar/nodespot/actions/runs/48920486247), for 1.6.2, no PR yet:
   - ASL scan links: live monitor-style links to AllStar favorites (all while ASL is active, pinned only in the background, none when ASL is off; audio thrown away). Node status `scan`, control op `scan`.
   - Dots on every ASL favorite (favorites table, Pinned row, Tune dialog): green linked, pulsing red keyed, pale green scanned and idle, grey not scanned.
   - The stats.allstarlink.org favorites scan (favstats) is removed completely (owner: "clunky and inaccurate").
   - Fixed: statpost and registration only while ASL runs. Found because the owner's Shari (1.5.4, ASL configured but off, same node number) overwrote the main node's stats page with "no links", and could take its incoming links. Link post now goes out 200 ms after a link change, as app_rpt does.
   - Owner agreed: register only while ASL runs; separate node numbers per machine are the right setup.
+  - Owner chose: a node that ends a scan link itself (e.g. parrot 55553) is not scanned again until ASL restarts or its favorite is added/edited (state `ended`, grey dot).
   - Before tagging: no screenshot shows the scan dots; MANUAL PDF (`make manual`) is out of date.
 - BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
 
