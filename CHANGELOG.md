@@ -7,7 +7,12 @@ Release notes are taken from the section of the tag being released
 
 ### Added
 
-- BrandMeister favorites (favorites table, Pinned row and Tune list) show a pulsing red dot while someone is talking on that talkgroup anywhere on BrandMeister, from BrandMeister's public last-heard feed (read only; only while BrandMeister runs, as the active mode or in the background; not for TG 8, 9, 4000 and 9990). New SSE event `bmactive`.
+- Every BrandMeister favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list, like the AllStar scan dot: green is linked (the tuned talkgroup or a static), pulsing red is someone talking on it anywhere on BrandMeister (or heard on the node while linked), pale green is followed and quiet, grey is not followed (BrandMeister not running, feed not connected, TG 8, 9, 4000 and 9990). It comes from BrandMeister's public last-heard feed (read only; followed only while BrandMeister runs, as the active mode or in the background). New SSE event `bmactive` with `followed` and `tgs`.
+
+### Fixed
+
+- In Split a timeslot's tile showed the last caller heard on that timeslot in another mode (a BrandMeister TS1 caller on a DMR master's TS1 tile). It now shows only callers of its own mode.
+- After switching from a mode with a call in progress to a quiet one, the new mode's chip dot flashed pulsing red until Now calling caught up.
 
 ## [1.6.2] - 2026-12-12
 

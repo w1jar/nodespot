@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/bmlh"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/store"
@@ -20,7 +21,7 @@ type fakeBMFeed struct {
 	want     []int64
 	running  bool
 	started  int
-	onChange func([]int64)
+	onChange func(bmlh.State)
 }
 
 func (f *fakeBMFeed) SetWant(tgs []int64) {
@@ -38,7 +39,7 @@ func (f *fakeBMFeed) Run(ctx context.Context) {
 	f.mu.Lock()
 	f.running = false
 	f.mu.Unlock()
-	f.onChange(nil) // like the real feed: clear on the way out
+	f.onChange(bmlh.State{}) // like the real feed: clear on the way out
 }
 
 func (f *fakeBMFeed) state() (running bool, want []int64) {
@@ -77,7 +78,7 @@ func TestBMFeedFollowsModeAndFavorites(t *testing.T) {
 	t.Cleanup(func() { db.Close() })
 	s := New(Deps{Store: db, Logger: log.New(io.Discard, "", 0)})
 	var fe *fakeBMFeed
-	s.bm.newFeed = func(on func([]int64)) bmFeed {
+	s.bm.newFeed = func(on func(bmlh.State)) bmFeed {
 		fe = &fakeBMFeed{onChange: on}
 		return fe
 	}
@@ -128,12 +129,17 @@ func TestBMFeedFollowsModeAndFavorites(t *testing.T) {
 		t.Fatalf("want %v", w)
 	}
 
-	// The feed reports a call: broadcast; a new client gets it on connect.
-	fe.onChange([]int64{91})
-	if got := lastFrame(c); !strings.Contains(got, "event: bmactive") || !strings.Contains(got, `{"tgs":[91]}`) {
+	// The feed joins its rooms, then reports a call: each is broadcast; a
+	// new client gets the state on connect.
+	fe.onChange(bmlh.State{Followed: []int64{91}})
+	if got := lastFrame(c); !strings.Contains(got, "event: bmactive") || !strings.Contains(got, `{"followed":[91],"tgs":[]}`) {
+		t.Fatalf("broadcast followed: %q", got)
+	}
+	fe.onChange(bmlh.State{Followed: []int64{91}, Active: []int64{91}})
+	if got := lastFrame(c); !strings.Contains(got, `{"followed":[91],"tgs":[91]}`) {
 		t.Fatalf("broadcast: %q", got)
 	}
-	if got := string(s.bmActiveFrame()); !strings.Contains(got, `{"tgs":[91]}`) {
+	if got := string(s.bmActiveFrame()); !strings.Contains(got, `{"followed":[91],"tgs":[91]}`) {
 		t.Fatalf("initial frame: %q", got)
 	}
 
@@ -141,10 +147,10 @@ func TestBMFeedFollowsModeAndFavorites(t *testing.T) {
 	first := fe
 	setMode(mode.AllStar, true)
 	waitFor(t, "feed stopped", func() bool { r, _ := first.state(); return !r })
-	if got := lastFrame(c); !strings.Contains(got, `{"tgs":[]}`) {
+	if got := lastFrame(c); !strings.Contains(got, `{"followed":[],"tgs":[]}`) {
 		t.Fatalf("after stop: %q", got)
 	}
-	if got := string(s.bmActiveFrame()); !strings.Contains(got, `{"tgs":[]}`) {
+	if got := string(s.bmActiveFrame()); !strings.Contains(got, `{"followed":[],"tgs":[]}`) {
 		t.Fatalf("initial frame when stopped: %q", got)
 	}
 

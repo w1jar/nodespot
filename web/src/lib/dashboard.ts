@@ -58,10 +58,21 @@ export const BG_DOT = 'bg-ok';
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
-/** A BrandMeister favorite's row or pill shows the red dot while someone talks on its talkgroup (SSE "bmactive"). */
-export function bmDotOn(mode: string, target: string, active: readonly number[] | null | undefined): boolean {
-  if (mode !== 'bm' || !/^\d+$/.test(target)) return false;
-  return !!active && active.includes(Number(target));
+/** What the server's BrandMeister last-heard feed knows (SSE "bmactive"): the talkgroups it follows and those with a call in progress. */
+export type BMLive = { followed: number[]; tgs: number[] };
+
+/** The status dot in front of a BrandMeister favorite, like scanDot: green when the node is linked to the talkgroup (pulsing red while someone is heard on it
+ * locally, tx), pulsing red when a call is in progress on it, very pale green when the feed follows it and it is quiet, grey otherwise (not followed: BrandMeister
+ * not running, feed down or connecting, TG 8, 9, 4000, 9990, not a number). */
+export function bmDot(target: string, linked: boolean, tx: boolean, bm: Partial<BMLive> | null | undefined): { cls: string; label: string } {
+  const n = /^\d+$/.test(target) ? Number(target) : 0;
+  const tg = [8, 9, 4000, 9990].includes(n) ? 0 : n; // the server never follows these
+  if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Talking' } : { cls: BG_DOT, label: 'Linked' };
+  if (tg > 0 && bm?.followed?.includes(tg)) {
+    if (bm.tgs?.includes(tg)) return { cls: BG_TALK_DOT, label: 'Talking' };
+    return { cls: 'bg-ok/25', label: 'Idle' };
+  }
+  return { cls: 'bg-muted/50', label: 'Not followed' };
 }
 
 /** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
@@ -82,14 +93,15 @@ export function scanDot(target: string, linked: boolean, scan: readonly Pick<Sca
 }
 
 /** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
- * call for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
+ * call of that mode, for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
 export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current'> | null): boolean {
   if (!running) return false;
   const net = (s: { talker?: Talker; talkers?: Talker[]; slots?: { talker?: Talker }[] } | undefined) =>
     [s?.talker, ...(s?.talkers ?? []), ...(s?.slots?.map((x) => x.talker) ?? [])].some((t) => !!t && t.via !== 'rf');
   if (split) return net(m.status);
   if (node?.radio?.ptt) return true;
-  return !node?.radio?.rxActive && (net(node?.mode) || !!nowcalling?.current);
+  const cur = nowcalling?.current;
+  return !node?.radio?.rxActive && (net(node?.mode) || (!!cur && cur.active !== false && cur.kind === m.name));
 }
 
 /** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */

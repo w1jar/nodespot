@@ -18,7 +18,7 @@
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
-  import { bmDotOn, BG_TALK_DOT, scanDot } from '../lib/dashboard';
+  import { bmDot, scanDot } from '../lib/dashboard';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf, wrongSlotText } from '../lib/bm';
   import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, hasStatics, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowSlotName, rowsSlotted, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
@@ -485,7 +485,7 @@
                                 {#if sel === 'allstar'}
                                   {#if r.fav}{@const sd = scanDot(r.target, !!lk, app.node?.scan, !!lk && !!st?.talker && !st.talker.via)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
                                 {:else if sel === 'bm' && r.fav}
-                                  {#if bmDotOn('bm', r.target, app.bmActive)}<span class="size-2 shrink-0 rounded-full {BG_TALK_DOT}" title="Someone is talking on this talkgroup" role="img" aria-label="Someone is talking on this talkgroup" data-testid="bm-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
+                                  {@const bd = bmDot(r.target, !!lk, !!lk && !!st?.talker && !st.talker.via, app.bm)}<span class="size-2 shrink-0 rounded-full {bd.cls}" title={bd.label} role="img" aria-label={bd.label} data-testid="bm-dot"></span>
                                 {/if}
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">{rowSlotName(r.slot)}</span>{/if}

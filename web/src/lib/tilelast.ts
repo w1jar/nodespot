@@ -1,4 +1,4 @@
-import type { NowCalling } from './types';
+import type { NowCall, NowCalling } from './types';
 
 /** What a tile remembers: the target it was last linked to, and the calls heard before it moved to another one. */
 export interface TileMemory { key: string; hidden: ReadonlySet<string> }
@@ -20,4 +20,10 @@ export function noteTarget(mem: TileMemory | undefined, key: string, n: NowCalli
 export function hideHeard(n: NowCalling | null, mem: TileMemory | undefined): NowCalling | null {
   if (!n || !mem?.hidden.size) return n;
   return { ...n, recent: n.recent.filter((c) => !mem.hidden.has(c.id)) };
+}
+
+/** The last caller heard on a tile: the latest recent call of its mode (a call without a kind counts) and, in Split (slot 1 or 2), on its timeslot
+ * (a call without a slot is on TS2). */
+export function tileLast(n: Pick<NowCalling, 'recent'> | null | undefined, mode: string, slot: number): NowCall | null {
+  return (n?.recent ?? []).find((x) => (!slot || (x.slot === 1 ? 1 : 2) === slot) && (!x.kind || x.kind === mode)) ?? null;
 }

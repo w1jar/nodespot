@@ -16,7 +16,7 @@
     import { rowIsTarget } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { BG_TALK_DOT, bmDotOn, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
+  import { BG_TALK_DOT, bmDot, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
@@ -26,7 +26,7 @@
   import type { Caller } from '../lib/nowcalling';
   import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
   import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
-  import { hideHeard, noteTarget, tileKey, type TileMemory } from '../lib/tilelast';
+  import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from '../lib/tilelast';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
@@ -137,7 +137,7 @@
   // The call on a tile (its timer) and the last one when idle: per slot from the Now Calling halves, the one tile from the strip state.
   const strip = $derived(stripState(app.nowcalling));
   const callOf = (c: Model): NowCall | null => (c.slot ? (halves[c.slot - 1]?.call ?? null) : strip.mode === 'talking' ? strip.call : null);
-  // The last caller heard on a tile: calls heard before its target changed are hidden (lib/tilelast.ts).
+  // The last caller heard on a tile, of its mode (and in Split its timeslot): calls heard before its target changed are hidden (lib/tilelast.ts).
   let mems = $state<Record<number, TileMemory>>({});
   $effect(() => {
     for (const c of models) {
@@ -147,7 +147,7 @@
   });
   const lastOf = (c: Model): NowCall | null => {
     const n = hideHeard(app.nowcalling, mems[c.slot]);
-    return c.slot ? (slotHalves(n)[c.slot - 1]?.last ?? null) : (n?.recent ?? []).find((x) => !x.kind || x.kind === c.mode) ?? null;
+    return tileLast(n, c.mode, c.slot);
   };
   const allPins = $derived(pinnedFavorites(app.favorites));
   // The PINNED row under the tiles: the pinned favorites of the modes in the mode row (added, or running), including those of the mode(s) a tile runs
@@ -205,18 +205,17 @@
   {/if}
 {/snippet}
 {#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false, asl = '', bm = '')}
-  {@const lit = !!bm && bmDotOn('bm', bm, app.bmActive)}
-  {@const sd = lit ? { cls: BG_TALK_DOT, label: '' } : asl ? scanDot(asl, on, app.node?.scan, tx) : on ? { cls: tx ? BG_TALK_DOT : 'bg-ok', label: '' } : null}
+  {@const sd = bm ? bmDot(bm, on, tx, app.bm) : asl ? scanDot(asl, on, app.node?.scan, tx) : on ? { cls: tx ? BG_TALK_DOT : 'bg-ok', label: '' } : null}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     {#if sub}
-      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(sd, tx, lit)}<span class="truncate">{sub}</span></span>
+      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(sd, tx, !!bm)}<span class="truncate">{sub}</span></span>
     {:else}
-      <span class="flex min-w-0 items-center gap-1">{@render dot(sd, tx, lit)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
+      <span class="flex min-w-0 items-center gap-1">{@render dot(sd, tx, !!bm)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
     {/if}
   </button>
 {/snippet}
 {#snippet dot(sd: { cls: string; label: string } | null, tx: boolean, bm = false)}
-  {#if sd}{#if sd.label}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" data-talking={tx || undefined} data-testid={bm ? 'bm-dot' : undefined} aria-hidden="true"></span>{/if}{/if}
+  {#if sd}{#if sd.label}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid={bm ? 'bm-dot' : 'scan-dot'}></span>{:else}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" data-talking={tx || undefined} aria-hidden="true"></span>{/if}{/if}
 {/snippet}
 
 {#if models.length}

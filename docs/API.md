@@ -716,7 +716,7 @@ Requires a session. Each message has an `event:` name and a JSON `data:` line. O
 | `updates` | Admin clients only: `{"nodespot": bool, "nodespotVersion": str, "os": n, "security": n, "reboot": bool}`: counts for the header badge, never package names. Sent on connect and whenever they change. |
 | `favorites` | `[Favorite]`: favorites changed (any client) |
 | `nowcalling` | `{current, recent}`: the Now Calling strip (see "Now Calling and the radioid.net user list"); sent on connect and when it changes |
-| `bmactive` | `{"tgs": [int, ...]}`: the BrandMeister favorite talkgroups with a group call in progress on the network (BrandMeister's public last-heard feed), sorted; sent on connect and when it changes. Empty unless BrandMeister runs (as the active mode or in the background); TGs 8, 9, 4000 and 9990 are never listed |
+| `bmactive` | `{"followed": [int, ...], "tgs": [int, ...]}`, both always arrays, sorted: `followed` are the BrandMeister favorite talkgroups whose rooms the node's connection to BrandMeister's public last-heard feed has joined (empty while it is down or connecting), `tgs` those of them with a group call in progress on the network. Sent on connect and when either changes. Both are empty unless BrandMeister runs (as the active mode or in the background); TGs 8, 9, 4000 and 9990 are never listed |
 | `schedules` | `Snapshot` (see Schedules): sent after every change (create, edit, delete, switch, pause) and after each executed event. Not part of the initial state: fetch `GET /api/schedules` after login. |
 
 The server sends a comment line (`: ping`) every 15 s. While at least one client is connected the server polls node status about once per second; otherwise it slows down.

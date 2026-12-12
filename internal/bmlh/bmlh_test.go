@@ -138,3 +138,32 @@ func TestTrackerClear(t *testing.T) {
 	}
 	eq(t, tr)
 }
+
+func TestFeedStateFollowedAndActive(t *testing.T) {
+	var got []State
+	f := NewFeed("t", func(s State) { got = append(got, s) })
+	f.SetWant([]int64{91, 262})
+	if len(got) != 0 {
+		t.Fatalf("state reported before joining: %v", got)
+	}
+	f.apply(func() { f.joined = []int64{91, 262} })
+	f.message([]byte(`["mqtt",{"topic":"LH","payload":` + fmt.Sprintf("%q", lh("Session-Start", "a", 91)) + `}]`))
+	f.SetWant([]int64{91}) // 262 dropped before the rejoin: no longer followed
+	want := []State{
+		{Followed: []int64{91, 262}, Active: []int64{}},
+		{Followed: []int64{91, 262}, Active: []int64{91}},
+		{Followed: []int64{91}, Active: []int64{91}},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if !got[i].equal(want[i]) {
+			t.Fatalf("report %d = %v, want %v", i, got[i], want[i])
+		}
+	}
+	f.apply(func() { f.t.Clear(); f.joined = nil })
+	if last := got[len(got)-1]; len(last.Followed) != 0 || len(last.Active) != 0 || last.Followed == nil {
+		t.Fatalf("after loss: %v", last)
+	}
+}

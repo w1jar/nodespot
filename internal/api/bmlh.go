@@ -18,8 +18,8 @@ type bmFeed interface {
 	Run(ctx context.Context)
 }
 
-// newBMFeed builds a feed reporting the active talkgroups to onChange.
-func (s *Server) defaultBMFeed(onChange func([]int64)) bmFeed {
+// defaultBMFeed builds a feed reporting its state to onChange.
+func (s *Server) defaultBMFeed(onChange func(bmlh.State)) bmFeed {
 	f := bmlh.NewFeed(useragent.String(), onChange)
 	f.Logf = s.d.Logger.Printf
 	return f
@@ -27,11 +27,12 @@ func (s *Server) defaultBMFeed(onChange func([]int64)) bmFeed {
 
 // bmState runs the last-heard feed while BrandMeister runs (active, on a
 // Split slot or in the background) and there is a BrandMeister favorite, and
-// tells the browsers (SSE "bmactive") which favorite talkgroups have a call
-// in progress.
+// tells the browsers (SSE "bmactive") which favorite talkgroups it follows
+// (the feed is joined to their rooms) and which of those have a call in
+// progress.
 type bmState struct {
 	// NewFeed builds the feed (a field so tests need no network).
-	newFeed func(onChange func([]int64)) bmFeed
+	newFeed func(onChange func(bmlh.State)) bmFeed
 
 	evalMu  sync.Mutex // serializes start/stop decisions
 	base    context.Context
@@ -40,9 +41,10 @@ type bmState struct {
 	modeOn  bool // BrandMeister was running at the last check
 	stopped bool // Shutdown ran
 
-	mu     sync.Mutex // guards cur and active
-	cur    bmFeed     // the feed whose reports count
-	active []int64
+	mu       sync.Mutex // guards cur, followed and active
+	cur      bmFeed     // the feed whose reports count
+	followed []int64
+	active   []int64
 }
 
 // setBMBase sets the context feeds run under (the server's).
@@ -57,14 +59,17 @@ func (s *Server) setBMBase(ctx context.Context) {
 func (s *Server) bmActiveFrame() []byte {
 	s.bm.mu.Lock()
 	defer s.bm.mu.Unlock()
-	return bmFrame(s.bm.active)
+	return bmFrame(s.bm.followed, s.bm.active)
 }
 
-func bmFrame(tgs []int64) []byte {
+func bmFrame(followed, tgs []int64) []byte {
+	if followed == nil {
+		followed = []int64{}
+	}
 	if tgs == nil {
 		tgs = []int64{}
 	}
-	return frame("bmactive", map[string]any{"tgs": tgs})
+	return frame("bmactive", map[string]any{"followed": followed, "tgs": tgs})
 }
 
 // bmModeActive reports whether BrandMeister runs on the node (as the active
@@ -141,7 +146,7 @@ func (s *Server) bmEval() {
 	}
 	if b.feed == nil {
 		var f bmFeed
-		f = b.newFeed(func(tgs []int64) { s.bmReport(f, tgs) })
+		f = b.newFeed(func(st bmlh.State) { s.bmReport(f, st) })
 		base := b.base
 		if base == nil {
 			base = context.Background()
@@ -156,7 +161,7 @@ func (s *Server) bmEval() {
 	b.feed.SetWant(want)
 }
 
-// bmStopLocked stops the feed (evalMu held) and clears the active list.
+// bmStopLocked stops the feed (evalMu held) and clears both lists.
 func (s *Server) bmStopLocked() {
 	b := &s.bm
 	if b.feed == nil {
@@ -166,30 +171,34 @@ func (s *Server) bmStopLocked() {
 	b.feed, b.cancel = nil, nil
 	b.mu.Lock()
 	b.cur = nil
-	s.bmSetActive(nil)
+	s.bmSetState(bmlh.State{})
 	b.mu.Unlock()
 }
 
-// bmReport is the feed's OnChange: f's active list, ignored once f is stopped.
-func (s *Server) bmReport(f bmFeed, tgs []int64) {
+// bmReport is the feed's OnChange: f's state, ignored once f is stopped.
+func (s *Server) bmReport(f bmFeed, st bmlh.State) {
 	s.bm.mu.Lock()
 	defer s.bm.mu.Unlock()
 	if s.bm.cur != f {
 		return
 	}
-	s.bmSetActive(tgs)
+	s.bmSetState(st)
 }
 
-// bmSetActive stores and broadcasts the list if it changed (bm.mu held).
-func (s *Server) bmSetActive(tgs []int64) {
-	if len(tgs) == 0 {
-		tgs = nil
+// bmSetState stores and broadcasts the state if it changed (bm.mu held).
+func (s *Server) bmSetState(st bmlh.State) {
+	f, a := st.Followed, st.Active
+	if len(f) == 0 {
+		f = nil
 	}
-	if slices.Equal(tgs, s.bm.active) {
+	if len(a) == 0 {
+		a = nil
+	}
+	if slices.Equal(f, s.bm.followed) && slices.Equal(a, s.bm.active) {
 		return
 	}
-	s.bm.active = slices.Clone(tgs)
-	s.hub.broadcast(sseMsg{all: bmFrame(s.bm.active)})
+	s.bm.followed, s.bm.active = slices.Clone(f), slices.Clone(a)
+	s.hub.broadcast(sseMsg{all: bmFrame(s.bm.followed, s.bm.active)})
 }
 
 // bmShutdown stops the feed for good.

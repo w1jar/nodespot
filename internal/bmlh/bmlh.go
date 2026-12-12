@@ -155,24 +155,38 @@ func (t *Tracker) Active() []int64 {
 	return out
 }
 
+// State is what the feed knows: Followed, the talkgroups whose rooms the
+// live connection has joined (empty while disconnected), and Active, those
+// with a group call in progress. Both sorted, never nil.
+type State struct {
+	Followed []int64
+	Active   []int64
+}
+
+func (s State) equal(o State) bool {
+	return slices.Equal(s.Followed, o.Followed) && slices.Equal(s.Active, o.Active)
+}
+
 // Feed connects to the last-heard feed and keeps a Tracker up to date.
 type Feed struct {
 	URL       string
 	UserAgent string
-	// OnChange is called with the active talkgroups each time they change,
-	// and with an empty list when the feed is lost. Calls are serialized
-	// and in order; it must not call back into the Feed.
-	OnChange func(active []int64)
+	// OnChange is called with the state each time it changes (on joining,
+	// on each call starting or ending, and with empty lists when the feed
+	// is lost). Calls are serialized and in order; it must not call back
+	// into the Feed.
+	OnChange func(State)
 	// Logf, if set, logs connection problems.
 	Logf func(format string, args ...any)
 
 	mu     sync.Mutex
 	t      *Tracker
+	joined []int64       // rooms joined on the live connection
 	rejoin chan struct{} // the followed talkgroups changed
 }
 
 // NewFeed follows no talkgroup until SetWant.
-func NewFeed(userAgent string, onChange func([]int64)) *Feed {
+func NewFeed(userAgent string, onChange func(State)) *Feed {
 	return &Feed{URL: DefaultURL, UserAgent: userAgent, OnChange: onChange,
 		t: NewTracker(), rejoin: make(chan struct{}, 1)}
 }
@@ -182,11 +196,10 @@ func NewFeed(userAgent string, onChange func([]int64)) *Feed {
 // documented "leave"). With none, Run stays disconnected.
 func (f *Feed) SetWant(tgs []int64) {
 	var changed bool
-	f.apply(func() bool {
+	f.apply(func() {
 		before := f.t.Want()
-		r := f.t.SetWant(tgs)
+		f.t.SetWant(tgs)
 		changed = !slices.Equal(before, f.t.Want())
-		return r
 	})
 	if changed {
 		select {
@@ -204,18 +217,32 @@ func (f *Feed) want() []int64 {
 
 var errRejoin = errors.New("talkgroups changed")
 
-// apply runs fn on the tracker and, if Active changed, reports it while
+// state is the current State (f.mu held): a joined room counts only while
+// still wanted (SetWant may have dropped it before the rejoin).
+func (f *Feed) state() State {
+	st := State{Followed: []int64{}, Active: f.t.Active()}
+	for _, tg := range f.joined {
+		if f.t.want[tg] {
+			st.Followed = append(st.Followed, tg)
+		}
+	}
+	return st
+}
+
+// apply runs fn under the lock and, if the State changed, reports it while
 // still holding the lock so OnChange sees changes in order.
-func (f *Feed) apply(fn func() bool) {
+func (f *Feed) apply(fn func()) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if fn() && f.OnChange != nil {
-		f.OnChange(f.t.Active())
+	before := f.state()
+	fn()
+	if after := f.state(); !after.equal(before) && f.OnChange != nil {
+		f.OnChange(after)
 	}
 }
 
 // Run connects and reconnects (backing off up to a minute) until ctx ends.
-// On return the active list has been cleared.
+// On return the state has been cleared.
 func (f *Feed) Run(ctx context.Context) {
 	backoff := 2 * time.Second
 	for ctx.Err() == nil {
@@ -234,9 +261,12 @@ func (f *Feed) Run(ctx context.Context) {
 		start := time.Now()
 		err := f.session(ctx, tgs)
 		if err == errRejoin {
-			continue // calls on kept talkgroups stay; SetWant dropped the rest
+			// Calls on kept talkgroups stay, and so do their rooms until
+			// the new connection joins (no grey flash); SetWant dropped
+			// the rest.
+			continue
 		}
-		f.apply(f.t.Clear)
+		f.apply(func() { f.t.Clear(); f.joined = nil })
 		if ctx.Err() != nil {
 			return
 		}
@@ -285,7 +315,7 @@ func (f *Feed) session(ctx context.Context, tgs []int64) error {
 				cancel(errRejoin)
 				return
 			case now := <-tk.C:
-				f.apply(func() bool { return f.t.Expire(now) })
+				f.apply(func() { f.t.Expire(now) })
 			}
 		}
 	}()
@@ -319,6 +349,9 @@ func (f *Feed) session(ctx context.Context, tgs []int64) error {
 					break
 				}
 			}
+			if err == nil {
+				f.apply(func() { f.joined = slices.Clone(tgs) })
+			}
 		case strings.HasPrefix(s, "41"), s == "1": // disconnect / close
 			return errors.New("closed by server")
 		case strings.HasPrefix(s, "42"):
@@ -343,5 +376,5 @@ func (f *Feed) message(b []byte) {
 	if json.Unmarshal(arr[1], &m) != nil || m.Topic != "LH" {
 		return
 	}
-	f.apply(func() bool { return f.t.Handle([]byte(m.Payload), time.Now()) })
+	f.apply(func() { f.t.Handle([]byte(m.Payload), time.Now()) })
 }

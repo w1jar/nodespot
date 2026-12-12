@@ -586,13 +586,13 @@ export function mockApi(): Plugin {
   const err = (res: ServerResponse, code: number, msg: string, c: string) => json(res, code, { error: msg, code: c });
   let rawBody = '';
   const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let d = ''; req.on('data', (c) => (d += c.toString('latin1'))); req.on('end', () => { rawBody = d; try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
-  // SSE "bmactive": the bm favorites with a call in progress on the network, changing every few seconds; empty unless BrandMeister runs, active or in the background (like the server).
+  // SSE "bmactive": the bm favorites the feed follows (while BrandMeister runs, active or in the background, like the server) and those with a call in progress, changing every few seconds.
   const bmActive = () => {
     const on = active === 'bm' || (split && sp[2].mode === 'bm') || bgMode() === 'bm';
-    if (!on) return { tgs: [] as number[] };
-    const tgs = favs.filter((f) => f.mode === 'bm' && !['8', '9', '4000', '9990'].includes(f.target)).map((f) => Number(f.target)).filter((n) => n > 0);
+    if (!on) return { followed: [] as number[], tgs: [] as number[] };
+    const followed = [...new Set(favs.filter((f) => f.mode === 'bm' && !['8', '9', '4000', '9990'].includes(f.target)).map((f) => Number(f.target)).filter((n) => n > 0))].sort((a, b) => a - b);
     const s = Math.floor(Date.now() / 1000);
-    return { tgs: [...new Set(tgs.filter((_, i) => (s + i * 4) % 14 < 6))].sort((a, b) => a - b) };
+    return { followed, tgs: followed.filter((_, i) => (s + i * 4) % 14 < 6) };
   };
   let lastBmActive = '';
   const sse = (c: { res: ServerResponse }, ev: string, data: unknown) => c.res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
