@@ -175,10 +175,15 @@ export interface AutosetStatus {
 /** A mode running in the background (connected and tuned, not the active mode): its talker while a call is on it. */
 export interface BackgroundMode { mode: string; state: string; talker?: Talker; target?: Target; slots?: SlotStatus[] }
 
+/** One live scan link to an AllStar favorite node, in NodeJSON.scan. */
+export interface ScanLink { node: string; state: 'connecting' | 'idle' | 'keyed'; since: string; lastKeyed?: string; error?: string }
+
 export interface NodeJSON {
   callsign?: string; started: string;
   /** The modes running in the background; absent when none (always in Split). */
   background?: BackgroundMode[];
+  /** The live scan links to AllStar favorite nodes (absent when none). */
+  scan?: ScanLink[];
   /** Only in the answer of POST /api/disconnect: a remark on the disconnect (BrandMeister would not remove a static talkgroup). */
   notice?: string;
   radio: {
@@ -611,7 +616,7 @@ export interface About {
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
 /** modeOrder: the order the user put the modes in (the rest follow in the built-in order). GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes hidden before 1.5.0 (only read while addedModes is null). addedModes: the modes in the Dashboard's mode row and the pickers; null on a node from before 1.5.0 that never saved it (every mode not hidden counts), [] on a new node. */
-export interface Settings { favoritesScan?: boolean; hiddenModes?: string[]; modeOrder?: string[]; addedModes?: string[] | null; [key: string]: unknown }
+export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; addedModes?: string[] | null; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }

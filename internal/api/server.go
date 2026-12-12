@@ -18,7 +18,6 @@ import (
 	"github.com/w1jar/nodespot/internal/backupsvc"
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/diag"
-	"github.com/w1jar/nodespot/internal/favstats"
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/hostlists"
@@ -75,10 +74,6 @@ type Deps struct {
 	// restore (nil: no restart, demo mode).
 	Backup  *backupsvc.Service
 	Restart func()
-	// FavStats is the favorites activity scan of the AllStar favorites
-	// (nil: feature unavailable). New wires its sources and update
-	// broadcast.
-	FavStats *favstats.Service
 	// Schedules runs the scheduled connects (nil: feature unavailable, 503
 	// schedules_unavailable). New wires its link controller (unless set) and
 	// its change broadcast.
@@ -147,7 +142,7 @@ func New(d Deps) *Server {
 		NodeRetry: 2 * time.Second,
 		stop:      make(chan struct{}),
 	}
-	s.hub = newHub(func(int) { s.updateInterval(0) })
+	s.hub = newHub(func(int) {})
 	s.nw = newNodeWatch()
 	s.nw.onBeacon = func() {
 		if s.d.HostLists != nil {
@@ -159,7 +154,6 @@ func New(d Deps) *Server {
 		d.Updates.OS.OnChange = s.broadcastUpdates
 	}
 	s.initNowCalling()
-	s.initFavStats()
 	s.initSchedules()
 	if d.HamDB != nil {
 		d.HamDB.SetOnChange(s.hamdbChanged)
@@ -173,9 +167,6 @@ func (s *Server) Run(ctx context.Context) {
 	go s.systemLoop(ctx)
 	go s.watchNode(ctx)
 	go s.terminalLoop(ctx)
-	if s.d.FavStats != nil {
-		go s.d.FavStats.Run(ctx)
-	}
 	if s.d.Schedules != nil {
 		go s.d.Schedules.Run(ctx)
 	}
@@ -278,8 +269,6 @@ func (s *Server) routes() {
 	s.audioRoutes()
 	// favorites
 	m.HandleFunc("GET /api/favorites", s.authed(s.handleFavList))
-	m.HandleFunc("GET /api/favorites/stats", s.authed(s.handleFavStats))
-	m.HandleFunc("PUT /api/favorites/scan", s.authed(s.handleFavScan))
 	m.HandleFunc("POST /api/favorites", s.authed(s.handleFavCreate))
 	m.HandleFunc("POST /api/favorites/reorder", s.authed(s.handleFavReorder))
 	m.HandleFunc("POST /api/favorites/pinned-order", s.authed(s.handleFavPinnedOrder))

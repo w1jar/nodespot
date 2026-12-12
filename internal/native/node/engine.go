@@ -173,6 +173,7 @@ type Engine struct {
 	buildErr     map[string]string
 	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
 	bgSaved      []string                   // the background modes saved in the tune file, sorted (background.go)
+	scan         ScanLists                  // the AllStar favorites to scan (scan.go)
 	bmm          bmMemState                 // the remembered timeslots of the BrandMeister statics (see bmstatics.go)
 	autoStat     AutosetStatus              // the last receive auto-set outcome
 	active       *instance                  // the selected mode; in Split the mode on TS2
@@ -538,6 +539,9 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
+	if sc, ok := m.(mode.Scanner); ok {
+		sc.SetScan(e.scan.All, e.scan.Pinned) // not started yet: only records them
+	}
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
 	} else if r, ok := m.(mode.Retuner); ok {
@@ -601,6 +605,11 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 		case <-ctx.Done():
 			return
 		case ev := <-evs:
+			if ev.Kind == mode.EventScan {
+				// The scan links changed (Status.Scan), active or not.
+				e.hub.publish(Event{Kind: EventScan, At: ev.At})
+				continue
+			}
 			e.mu.Lock()
 			active := e.isHostLocked(in)
 			gov, keyed := e.airGovLocked(), e.sx.ptt

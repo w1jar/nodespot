@@ -71,6 +71,11 @@ type Config struct {
 	Version string
 	// Links returns the current adjacent links. Nil: none.
 	Links func() []Link
+	// Running reports whether the node is running. A node that is not
+	// sends no reports, like a stopped app_rpt, so that it does not
+	// overwrite the reports of another machine with the same node number.
+	// Nil: always running.
+	Running func() bool
 
 	HTTPClient *http.Client // default: 10 s timeout, default transport
 	Clock      Clock
@@ -97,7 +102,14 @@ type Reporter struct {
 	keyups  int
 	txTotal time.Duration
 	failing bool // the last report failed (a failure streak)
+
+	kick chan struct{} // LinksChanged: link post soon
 }
+
+// LinkPostDelay is how soon after LinksChanged the link post goes out, as
+// app_rpt's LINKPOSTSHORTTIME: short enough that the stats page follows a
+// link at once, long enough to fold a burst of changes into one post.
+const LinkPostDelay = 200 * time.Millisecond
 
 // New validates cfg and returns a stopped Reporter.
 func New(cfg Config) (*Reporter, error) {
@@ -114,7 +126,7 @@ func New(cfg Config) (*Reporter, error) {
 	if cfg.Version == "" {
 		cfg.Version = "dev"
 	}
-	r := &Reporter{cfg: cfg, cl: cfg.Clock, hc: cfg.HTTPClient, log: cfg.Logger}
+	r := &Reporter{cfg: cfg, cl: cfg.Clock, hc: cfg.HTTPClient, log: cfg.Logger, kick: make(chan struct{}, 1)}
 	if r.cl == nil {
 		r.cl = realClock{}
 	}
@@ -161,12 +173,38 @@ func (r *Reporter) Stop() {
 func (r *Reporter) loop(ctx context.Context) {
 	defer r.wg.Done()
 	for {
-		r.send(ctx, r.linkPairs())
+		if r.running() {
+			r.send(ctx, r.linkPairs())
+		}
 		select {
 		case <-ctx.Done():
 			return
 		case <-r.cl.After(r.cfg.Interval):
+		case <-r.kick:
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(LinkPostDelay):
+			}
+			select { // changes during the wait are in this post
+			case <-r.kick:
+			default:
+			}
 		}
+	}
+}
+
+func (r *Reporter) running() bool {
+	return r.cfg.Running == nil || r.cfg.Running()
+}
+
+// LinksChanged tells the reporter that the links changed. Like app_rpt, it
+// sends the link post LinkPostDelay later instead of at the next interval,
+// and the interval restarts from there. It never blocks.
+func (r *Reporter) LinksChanged() {
+	select {
+	case r.kick <- struct{}{}:
+	default:
 	}
 }
 

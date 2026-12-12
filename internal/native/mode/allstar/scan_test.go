@@ -1,0 +1,340 @@
+package allstar
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/iax2"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// scanNodes lists the nodes in Status().Scan, in order.
+func scanNodes(h *harness) []string {
+	var l []string
+	for _, s := range h.m.Status().Scan {
+		l = append(l, s.Node)
+	}
+	return l
+}
+
+func scanState(h *harness, node string) (mode.ScanNode, bool) {
+	for _, s := range h.m.Status().Scan {
+		if s.Node == node {
+			return s, true
+		}
+	}
+	return mode.ScanNode{}, false
+}
+
+// dialed lists the nodes dialed so far, in order.
+func (h *harness) dialed() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var l []string
+	for _, c := range h.dials {
+		l = append(l, c.RemoteNode)
+	}
+	return l
+}
+
+// linkTo returns the fake link of the first dial to node (every dial must
+// have succeeded, so links and dials match up).
+func (h *harness) linkTo(t *testing.T, node string) *fakeLink {
+	t.Helper()
+	waitFor(t, "dial to "+node, func() bool {
+		for _, n := range h.dialed() {
+			if n == node {
+				return true
+			}
+		}
+		return false
+	})
+	h.mu.Lock()
+	idx := -1
+	for i, c := range h.dials {
+		if c.RemoteNode == node {
+			idx = i
+			break
+		}
+	}
+	h.mu.Unlock()
+	return h.link(t, idx+1)
+}
+
+func waitScan(t *testing.T, h *harness, want ...string) {
+	t.Helper()
+	waitFor(t, "scan list "+strings.Join(want, ","), func() bool {
+		return reflect.DeepEqual(scanNodes(h), want)
+	})
+}
+
+func (l *fakeLink) isHungUp() bool { l.mu.Lock(); defer l.mu.Unlock(); return l.hungup }
+
+func TestScanNotStarted(t *testing.T) {
+	h := newHarness(t, nil)
+	h.m.SetScan([]string{"2000", "2001"}, []string{"2000"})
+	time.Sleep(50 * time.Millisecond)
+	if len(h.dialed()) != 0 || len(h.m.Status().Scan) != 0 {
+		t.Fatalf("scanned while not started: dials %v scan %v", h.dialed(), h.m.Status().Scan)
+	}
+	// Started later: the stored lists take effect.
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	waitScan(t, h, "2000", "2001")
+}
+
+func TestScanActiveScansAll(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2010", "2000", "2005"}, []string{"2000"})
+	waitScan(t, h, "2000", "2005", "2010") // sorted
+	waitFor(t, "all idle", func() bool {
+		for _, s := range h.m.Status().Scan {
+			if s.State != mode.ScanIdle {
+				return false
+			}
+		}
+		return len(h.m.Status().Scan) == 3
+	})
+	// Dial config: ephemeral port, own node as local node.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.dials {
+		if c.LocalNode != "1999" || c.ListenAddr.IsValid() {
+			t.Fatalf("dial config %+v", c)
+		}
+	}
+}
+
+func TestScanMutedScansPinnedOnly(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(true)
+	h.m.SetScan([]string{"2000", "2001", "2005"}, []string{"2001"})
+	waitScan(t, h, "2001")
+	// Back to active: everything; muted again: only pinned, others hung up.
+	h.m.SetMuted(false)
+	waitScan(t, h, "2000", "2001", "2005")
+	l := h.linkTo(t, "2005")
+	h.m.SetMuted(true)
+	waitScan(t, h, "2001")
+	if !l.isHungUp() {
+		t.Fatal("dropped scan link not hung up")
+	}
+}
+
+func TestScanExcludesOwnLinkedAndOutOfRange(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+		t.Fatal(err)
+	}
+	h.m.SetScan([]string{
+		"1999",    // own node
+		"2003",    // linked node
+		"1234",    // private, below 2000
+		"1999999", // public, below the EchoLink range
+		"3000000", // EchoLink range
+		"3500000", // EchoLink range
+		"3999999", // EchoLink range
+		"4000000", // above EchoLink range
+		"abc",     // not a node
+		"2000",
+	}, nil)
+	waitScan(t, h, "1999999", "2000", "4000000")
+	for _, n := range h.dialed() {
+		switch n {
+		case "1999", "1234", "3000000", "3500000", "3999999", "abc":
+			t.Fatalf("dialed excluded node %s", n)
+		}
+	}
+	// 2003 was dialed once only: as the main link.
+	h.linkTo(t, "2003")
+	time.Sleep(30 * time.Millisecond)
+	cnt := 0
+	for _, n := range h.dialed() {
+		if n == "2003" {
+			cnt++
+		}
+	}
+	if cnt != 1 {
+		t.Fatalf("2003 dialed %d times", cnt)
+	}
+}
+
+func TestScanKeyedIdleAndEvents(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanIdle })
+	s0, _ := scanState(h, "2000")
+	if !s0.LastKeyed.IsZero() {
+		t.Fatalf("LastKeyed set before any key: %v", s0.LastKeyed)
+	}
+	// Drain earlier events, then key.
+	for drained := false; !drained; {
+		select {
+		case <-h.m.Events():
+		default:
+			drained = true
+		}
+	}
+	l := h.linkTo(t, "2000")
+	l.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
+	waitFor(t, "keyed", func() bool { s, _ := scanState(h, "2000"); return s.State == mode.ScanKeyed })
+	s1, _ := scanState(h, "2000")
+	if s1.LastKeyed.IsZero() {
+		t.Fatal("LastKeyed not recorded")
+	}
+	gotScan := false
+	for done := false; !done; {
+		select {
+		case ev := <-h.m.Events():
+			if ev.Kind == mode.EventScan {
+				gotScan = true
+			}
+		default:
+			done = true
+		}
+	}
+	if !gotScan {
+		t.Fatal("no EventScan on key")
+	}
+	// Audio is dropped and an unkey returns it to idle.
+	l.recv <- audio.Frame{}
+	l.events <- iax2.Event{Kind: iax2.EventLinkList, Links: iax2.ParseLinkList("T2001")}
+	l.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: false}
+	waitFor(t, "idle again", func() bool { s, _ := scanState(h, "2000"); return s.State == mode.ScanIdle })
+	s2, _ := scanState(h, "2000")
+	if s2.LastKeyed.Before(s1.LastKeyed) || s2.LastKeyed.IsZero() {
+		t.Fatalf("LastKeyed %v then %v", s1.LastKeyed, s2.LastKeyed)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.sent != 0 || len(l.keys) != 0 {
+		t.Fatalf("scan link sent %d frames, keys %v", l.sent, l.keys)
+	}
+}
+
+func TestScanStopEndsAll(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000", "2001"}, nil)
+	waitScan(t, h, "2000", "2001")
+	a, b := h.linkTo(t, "2000"), h.linkTo(t, "2001")
+	_ = h.m.Stop()
+	if !a.isHungUp() || !b.isHungUp() {
+		t.Fatal("scan links not hung up by Stop")
+	}
+	if len(h.m.Status().Scan) != 0 {
+		t.Fatalf("scan after Stop: %v", h.m.Status().Scan)
+	}
+	n := len(h.dialed())
+	time.Sleep(60 * time.Millisecond) // several retry periods
+	if len(h.dialed()) != n {
+		t.Fatal("redialed after Stop")
+	}
+}
+
+func TestScanSetScanAddsAndDrops(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000", "2001"}, nil)
+	waitScan(t, h, "2000", "2001")
+	l0 := h.linkTo(t, "2000")
+	l1 := h.linkTo(t, "2001")
+	h.m.SetScan([]string{"2001", "2002x", "2004"}, nil)
+	waitScan(t, h, "2001", "2004")
+	if !l0.isHungUp() {
+		t.Fatal("dropped node's link not hung up")
+	}
+	if l1.isHungUp() {
+		t.Fatal("kept node's link was restarted")
+	}
+	n := 0
+	for _, d := range h.dialed() {
+		if d == "2001" {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("2001 dialed %d times", n)
+	}
+	h.m.SetScan(nil, nil)
+	waitScan(t, h)
+	if !l1.isHungUp() {
+		t.Fatal("link not hung up on empty list")
+	}
+}
+
+func TestScanRetriesThenRedialsSlowlyAfterRefusal(t *testing.T) {
+	h := newHarness(t, nil)
+	h.mu.Lock()
+	h.fail = iax2.ErrRejected
+	h.mu.Unlock()
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000"}, nil)
+	waitFor(t, "dial", func() bool { return len(h.dialed()) >= 1 })
+	waitFor(t, "error shown", func() bool {
+		s, ok := scanState(h, "2000")
+		return ok && s.State == mode.ScanConnecting && s.Error != ""
+	})
+	time.Sleep(100 * time.Millisecond) // RetryMin is 10 ms: a plain error would have retried
+	if n := len(h.dialed()); n != 1 {
+		t.Fatalf("redialed %d times after a rejection", n)
+	}
+	if scanRedial < time.Minute {
+		t.Fatalf("scanRedial %v", scanRedial)
+	}
+}
+
+func TestScanRetriesAfterPlainFailure(t *testing.T) {
+	h := newHarness(t, nil)
+	h.mu.Lock()
+	h.fail = context.DeadlineExceeded
+	h.mu.Unlock()
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2000"}, nil)
+	waitFor(t, "retries", func() bool { return len(h.dialed()) >= 3 })
+	h.mu.Lock()
+	h.fail = nil
+	h.mu.Unlock()
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2000"); return ok && s.State == mode.ScanIdle })
+	if s, _ := scanState(h, "2000"); s.Error != "" {
+		t.Fatalf("error not cleared: %q", s.Error)
+	}
+}
+
+func TestScanNodeNotFoundWaitsLong(t *testing.T) {
+	h := newHarness(t, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2002"}, nil) // the harness resolver says not found
+	waitFor(t, "error shown", func() bool { s, ok := scanState(h, "2002"); return ok && s.Error != "" })
+	time.Sleep(100 * time.Millisecond)
+	if n := len(h.dialed()); n != 0 {
+		t.Fatalf("dialed %d times", n)
+	}
+	if s, _ := scanState(h, "2002"); s.State != mode.ScanConnecting {
+		t.Fatalf("state %q", s.State)
+	}
+}

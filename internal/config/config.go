@@ -45,14 +45,6 @@ type Config struct {
 	// serves latest.json with release notes ([updates] url). Empty disables
 	// release notes.
 	UpdatesURL string
-
-	// FavStatsURL is the base URL of the stats API used by the favorites
-	// activity scan ([favstats] url); FavStatsRate its requests per minute
-	// ([favstats] rate, 1..25); FavStatsLog logs one line per stats request
-	// ([favstats] log, default false).
-	FavStatsURL  string
-	FavStatsRate int
-	FavStatsLog  bool
 }
 
 // Defaults returns the built-in defaults.
@@ -66,8 +58,6 @@ func Defaults() Config {
 		NodelistRefresh: 24 * time.Hour,
 		HelperSocket:    "/run/nodespot/helper.sock",
 		UpdatesURL:      "https://w1jar.github.io/nodespot",
-		FavStatsURL:     "https://stats.allstarlink.org",
-		FavStatsRate:    20,
 	}
 }
 
@@ -156,23 +146,6 @@ func Load(path string) (Config, error) {
 	}
 	if v, ok := get("updates", "url"); ok {
 		c.UpdatesURL = strings.TrimRight(v, "/")
-	}
-	if v, ok := get("favstats", "url"); ok && v != "" {
-		c.FavStatsURL = strings.TrimRight(v, "/")
-	}
-	if v, ok := get("favstats", "rate"); ok && v != "" {
-		r, err := strconv.Atoi(v)
-		if err != nil || r < 1 || r > 25 {
-			return c, fmt.Errorf("config: invalid favstats rate %q (1..25)", v)
-		}
-		c.FavStatsRate = r
-	}
-	if v, ok := get("favstats", "log"); ok && v != "" {
-		b, err := strconv.ParseBool(v)
-		if err != nil {
-			return c, fmt.Errorf("config: invalid favstats log %q (true or false)", v)
-		}
-		c.FavStatsLog = b
 	}
 	return c, nil
 }

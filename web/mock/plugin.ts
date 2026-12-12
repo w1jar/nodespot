@@ -443,8 +443,16 @@ const tuneStatus = () => {
     ...(t.previous ? { previous: t.previous } : {}), ...(t.undone ? { undone: true } : {}),
   };
 };
+// Scan links to AllStar favorites (placeholder nodes): a mix of idle, keyed and connecting.
+const scanLinks = () => [
+  { node: '1000', state: 'idle', since: iso(now() - 900e3), lastKeyed: iso(now() - 300e3) },
+  { node: '1037', state: 'keyed', since: iso(now() - 900e3), lastKeyed: iso(now() - 5e3) },
+  { node: '1997', state: 'idle', since: iso(now() - 600e3) },
+  { node: '1998', state: 'connecting', since: iso(now() - 20e3) },
+  { node: '2002', state: 'connecting', since: iso(now() - 120e3), error: 'no answer' },
+];
 const nodeJSON = () => ({
-  callsign: station.callsign || undefined, started,
+  callsign: station.callsign || undefined, started, scan: scanLinks(),
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
   radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
@@ -486,6 +494,10 @@ const modeList = () => MODES.map((d) => ({
 let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; pinPosition?: number; slot?: number }[] = [
   { id: 1, mode: 'allstar', target: '1000', label: 'Main hub', group: 'Hubs', position: 0, pinned: true },
   { id: 2, mode: 'allstar', target: '1037', label: 'Club repeater', group: 'Hubs', position: 1, pinned: false },
+  { id: 12, mode: 'allstar', target: '1997', label: 'Test net', group: 'Hubs', position: 2, pinned: false },
+  { id: 13, mode: 'allstar', target: '1998', label: 'Test repeater', group: 'Hubs', position: 3, pinned: true },
+  { id: 14, mode: 'allstar', target: '2001', label: 'Test link', group: 'Hubs', position: 4, pinned: false },
+  { id: 15, mode: 'allstar', target: '2002', label: 'Unreachable', group: 'Hubs', position: 5, pinned: false },
   { id: 3, mode: 'bm', target: '91', label: 'World-wide', group: 'DMR', position: 0, pinned: true },
   { id: 4, mode: 'bm', target: '3100', label: 'USA', group: 'DMR', position: 1, pinned: false },
   { id: 10, mode: 'bm', target: '92', label: 'Test TS1', group: 'DMR', position: 2, pinned: false, slot: 1 },

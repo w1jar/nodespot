@@ -95,6 +95,7 @@ const (
 	OpBMKey         = "bm_key"               // {key?, clear?} -> BMState (saves or removes the BrandMeister API key; never returned)
 	OpDialPlan      = "dialplan"             // -> DialPlanInfo
 	OpSaveDialPlan  = "save_dialplan"        // {plan} -> DialPlanInfo (checked; the active mode uses it at once)
+	OpScan          = "scan"                 // {all, pinned} (the AllStar favorites to keep scan links to)
 	OpSubscribe     = "subscribe"            // the connection then streams Event lines
 )
 
@@ -296,6 +297,13 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return e.Status(), nil
+	case OpScan:
+		var a ScanLists
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		e.SetScan(a)
+		return nil, nil
 	case OpDialPlan:
 		return e.DialPlanInfo(), nil
 	case OpSaveDialPlan:

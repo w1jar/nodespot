@@ -25,7 +25,6 @@ import (
 	"github.com/w1jar/nodespot/internal/config"
 	"github.com/w1jar/nodespot/internal/demo"
 	"github.com/w1jar/nodespot/internal/diag"
-	"github.com/w1jar/nodespot/internal/favstats"
 	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/helper"
 	"github.com/w1jar/nodespot/internal/hostlists"
@@ -261,14 +260,6 @@ func run(cfgPath string, dev, demoMode bool) error {
 	bk := backupsvc.New(backupsvc.Options{Helper: bkHelper, Store: st, DataDir: cfg.DataDir, ConfPath: confPath,
 		Version: version, Logger: logger, Demo: demoMode})
 	bg(func() { backupMaintenance(ctx, bk, nodeClient) })
-	fsOpts := favstats.Options{BaseURL: cfg.FavStatsURL, UserAgent: useragent.For(version), Logger: logger, LogRequests: cfg.FavStatsLog}
-	if demoMode {
-		// No real service to protect: a request every 2 s, each taking 0.8 s.
-		fsOpts.Fetch = favstats.WithLatency(favstats.DemoFetcher(time.Now), 800*time.Millisecond)
-		fsOpts.Interval = 2 * time.Second
-	}
-	favScan := favstats.New(fsOpts)
-	favScan.SetRate(cfg.FavStatsRate)
 	// Schedules: the API wires the engine's link controller and broadcast.
 	sched := &schedules.Engine{Store: st, Logger: logger, StartDelay: 5 * time.Second}
 	hlOpts := hostlists.Options{Dir: filepath.Join(cfg.DataDir, "hostlists"), Version: version, Settings: st, Logger: logger}
@@ -292,7 +283,7 @@ func run(cfgPath string, dev, demoMode bool) error {
 	}
 	srv := api.New(api.Deps{
 		Auth: as, Store: st, Node: nodeClient, Nodelist: nl, System: sys, Updates: upd, Power: power, SysHost: sysHost,
-		HostLists: hl, RadioID: rid, HamDB: hdb, FavStats: favScan, Schedules: sched, Version: version,
+		HostLists: hl, RadioID: rid, HamDB: hdb, Schedules: sched, Version: version,
 		UI: webui.Handler(), AllowedOrigins: origins, Logger: logger,
 		Log: ring, Config: cfg, ConfigPath: cfgPath, Firewall: firewall,
 		Backup: bk, Restart: restart, HTTPS: httpsL,

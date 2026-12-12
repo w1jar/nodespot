@@ -1,0 +1,277 @@
+package allstar
+
+import (
+	"context"
+	"errors"
+	"net/netip"
+	"sort"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/native/iax2"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// Scan links: one receive-only link per favorite node, so the favorites
+// show at once whether a node is keyed, without polling a stats service.
+//
+// A scan link is an ordinary IAX2 link that never keys and whose audio is
+// dropped unread, like app_rpt's local monitor (ilink 8): app_rpt does not
+// tell the far node about the link mode, so the far node sees a normal
+// link and sends its traffic (its local receiver and its other links)
+// whenever it carries any; we only read the key state. Scan links are not
+// reported in our link list or to the AllStarLink status server, so they
+// never show as our node's links.
+//
+// While AllStar is the active mode every AllStar favorite is scanned;
+// while it runs in the background only the pinned ones; when it is not
+// started, none. The node we are linked to is not scanned (the link
+// carries the same traffic).
+
+// scanRedial is how long a scan link waits before dialing a node again
+// after the node refused or dropped it on purpose, or is unknown: such a
+// node is not hammered.
+const scanRedial = 10 * time.Minute
+
+// scanLink is one running scan link.
+type scanLink struct {
+	cancel context.CancelFunc
+	done   chan struct{}
+	st     mode.ScanNode
+}
+
+// scanner is the AllStar mode's set of scan links.
+type scanner struct {
+	opMu   sync.Mutex // orders rescans
+	all    []string   // favorites to scan while active
+	pinned []string   // favorites to scan in the background
+	links  map[string]*scanLink
+}
+
+// SetScan sets the favorites to scan (mode.Scanner).
+func (m *Mode) SetScan(all, pinned []string) {
+	m.mu.Lock()
+	m.scan.all = append([]string(nil), all...)
+	m.scan.pinned = append([]string(nil), pinned...)
+	m.mu.Unlock()
+	m.rescan()
+}
+
+// SetMuted moves the mode between active and background (mode.Muter):
+// the background scans only the pinned favorites.
+func (m *Mode) SetMuted(on bool) {
+	m.Base.SetMuted(on)
+	m.rescan()
+}
+
+// scanWanted is the set of nodes to scan now.
+func (m *Mode) scanWanted() map[string]bool {
+	m.mu.Lock()
+	started := m.started
+	list := m.scan.all
+	if m.Muted() {
+		list = m.scan.pinned
+	}
+	m.mu.Unlock()
+	want := map[string]bool{}
+	if !started {
+		return want
+	}
+	linked := ""
+	if t := m.Status().Target; t != nil && !t.App {
+		linked = t.ID
+	}
+	for _, n := range list {
+		if scannable(n) && n != m.node && n != linked {
+			want[n] = true
+		}
+	}
+	return want
+}
+
+// scannable reports whether n is a public AllStar node number: private
+// nodes (below 2000) and EchoLink numbers (3000000 to 3999999) have no
+// address to dial.
+func scannable(n string) bool {
+	if !ValidNode(n) {
+		return false
+	}
+	v, err := strconv.Atoi(n)
+	if err != nil {
+		return false
+	}
+	return v >= 2000 && (v < 3000000 || v > 3999999)
+}
+
+// rescan starts and stops scan links to match scanWanted.
+func (m *Mode) rescan() {
+	m.scan.opMu.Lock()
+	defer m.scan.opMu.Unlock()
+	want := m.scanWanted()
+	var stop []*scanLink
+	m.mu.Lock()
+	if m.scan.links == nil {
+		m.scan.links = map[string]*scanLink{}
+	}
+	for n, sl := range m.scan.links {
+		if !want[n] {
+			stop = append(stop, sl)
+			delete(m.scan.links, n)
+		}
+	}
+	for n := range want {
+		if _, ok := m.scan.links[n]; ok {
+			continue
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		sl := &scanLink{cancel: cancel, done: make(chan struct{}),
+			st: mode.ScanNode{Node: n, State: mode.ScanConnecting, Since: m.env.Clock()()}}
+		m.scan.links[n] = sl
+		go m.runScan(ctx, sl)
+	}
+	m.mu.Unlock()
+	for _, sl := range stop {
+		sl.cancel()
+	}
+	for _, sl := range stop {
+		<-sl.done
+	}
+	m.publishScan()
+}
+
+// publishScan copies the scan links into the status and tells the node.
+func (m *Mode) publishScan() {
+	m.mu.Lock()
+	l := make([]mode.ScanNode, 0, len(m.scan.links))
+	for _, sl := range m.scan.links {
+		l = append(l, sl.st)
+	}
+	m.mu.Unlock()
+	sort.Slice(l, func(i, j int) bool { return l[i].Node < l[j].Node })
+	if len(l) == 0 {
+		l = nil
+	}
+	m.SetScanNodes(l)
+	m.Emit(mode.Event{Kind: mode.EventScan})
+}
+
+// setScan changes one scan link's state, if it is still running.
+func (m *Mode) setScan(sl *scanLink, f func(st *mode.ScanNode)) {
+	m.mu.Lock()
+	if m.scan.links[sl.st.Node] != sl {
+		m.mu.Unlock()
+		return
+	}
+	prev := sl.st
+	f(&sl.st)
+	if sl.st.State != prev.State {
+		sl.st.Since = m.env.Clock()()
+	}
+	changed := sl.st != prev
+	m.mu.Unlock()
+	if changed {
+		m.publishScan()
+	}
+}
+
+// runScan keeps one scan link up until ctx ends.
+func (m *Mode) runScan(ctx context.Context, sl *scanLink) {
+	defer close(sl.done)
+	n := sl.st.Node
+	delay := m.opt.RetryMin
+	for {
+		if !m.scanReady(ctx) {
+			return
+		}
+		up := false
+		err := m.scanOnce(ctx, sl, func() { up = true })
+		if ctx.Err() != nil {
+			return
+		}
+		msg := "link dropped"
+		if err != nil {
+			msg = err.Error()
+		}
+		m.env.Logger().Debug("allstar: scan link", "node", n, "err", msg)
+		m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanConnecting, msg })
+		wait := delay
+		switch {
+		case farEnded(err) || errors.Is(err, iax2.ErrRejected) || errors.Is(err, iax2.ErrAuth) || errors.Is(err, iax2.ErrNodeNotFound):
+			wait = scanRedial
+		case up:
+			delay = m.opt.RetryMin // it was up: start over from the short delay
+			wait = delay
+		default:
+			delay *= 2
+			if delay > m.opt.RetryMax {
+				delay = m.opt.RetryMax
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+	}
+}
+
+// scanReady holds a scan link until the registration is ready, as
+// waitReady does for the main link, without changing the mode's state.
+func (m *Mode) scanReady(ctx context.Context) bool { return m.regWait(ctx, nil) }
+
+// scanOnce dials one scan link and reads its key state until it ends.
+// up is called once the far node answers.
+func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func()) error {
+	n := sl.st.Node
+	addr, err := m.opt.Resolve(ctx, n)
+	if err != nil {
+		return err
+	}
+	// Always from an ephemeral port: the IAX port belongs to the main link
+	// or the listener (app_rpt checks only the IP).
+	cfg := iax2.Config{LocalNode: m.node, RemoteNode: n, Addr: addr,
+		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(),
+		ListenAddr: netip.AddrPort{}}
+	l, err := m.opt.Dial(ctx, cfg)
+	if err != nil {
+		return err
+	}
+	up()
+	m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanIdle, "" })
+	recv, events := l.Recv(), l.Events()
+	for {
+		select {
+		case <-ctx.Done():
+			_ = l.Hangup()
+			return nil
+		case _, ok := <-recv:
+			// The audio is never played: drop it.
+			if !ok {
+				recv = nil
+			}
+		case ev, ok := <-events:
+			if !ok {
+				events = nil
+				continue
+			}
+			if ev.Kind != iax2.EventRxKey {
+				continue
+			}
+			keyed := ev.Keyed
+			m.setScan(sl, func(st *mode.ScanNode) {
+				st.LastKeyed = m.env.Clock()()
+				if keyed {
+					st.State = mode.ScanKeyed
+				} else {
+					st.State = mode.ScanIdle
+				}
+			})
+		case <-l.Done():
+			if err := l.Err(); err != nil {
+				return err
+			}
+			return errors.New("call ended")
+		}
+	}
+}

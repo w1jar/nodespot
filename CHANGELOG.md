@@ -3,6 +3,23 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.2] - 2026-12-12
+
+### Added
+
+- AllStar scan links: while AllStar runs, the node keeps a silent link to each AllStar favorite and knows at once whether that node is keyed, without listening. Received audio is thrown away, the far node's radio stays quiet, and scan links are not shown in the link list or reported to AllStarLink. With AllStar active every AllStar favorite is scanned; in the background only the pinned ones; with AllStar off none. Your own node, the node you are linked to, EchoLink numbers and numbers below 2000 are not scanned.
+- Every AllStar favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list: green is linked, pulsing red is keyed, pale green is scanned and idle, grey is not scanned.
+
+### Changed
+
+- Registration with AllStarLink runs only while AllStar runs (active or in the background), not whenever AllStar is configured. Switching to AllStar can take a few seconds to register; a link waits for it, up to the link wait. AllStarLink sends incoming links to the machine that registered the node number last, and a machine with AllStar off refused them. Each machine needs its own node number to run AllStar at the same time.
+- The favorites activity scan that polled stats.allstarlink.org is gone, with `GET /api/favorites/stats`, `PUT /api/favorites/scan` and the Favorites scan setting; the scan links replace it. A `[favstats]` section in nodespot.conf is ignored.
+
+### Fixed
+
+- AllStarLink status reports are sent only while AllStar runs (active or in the background). A nodespot with AllStar configured but off no longer reports, so it no longer overwrites another machine's stats for the same node number.
+- A link change is reported to AllStarLink about 200 ms later, as app_rpt does, instead of at the next interval.
+
 ## [1.6.1] - 2026-12-12
 
 ### Changed

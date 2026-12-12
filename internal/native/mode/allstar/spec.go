@@ -1,7 +1,7 @@
 // Package allstar is the AllStar mode: an IAX2 link to one AllStar node,
 // placed by us or, when turned on, accepted from a node that calls us, with
-// the node kept registered with AllStarLink in the background whenever
-// AllStar is configured.
+// the node kept registered with AllStarLink while the mode runs, active or
+// in the background.
 package allstar
 
 import (

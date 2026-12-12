@@ -42,6 +42,7 @@ type StatPost interface {
 	Start(ctx context.Context) error
 	Stop()
 	Keyed(on bool)
+	LinksChanged()
 }
 
 // Options are injectable for tests. Zero values use the real network.
@@ -92,23 +93,28 @@ type Mode struct {
 	opMu    sync.Mutex
 	mu      sync.Mutex
 	started bool
-	srv     *iax2.Server // the incoming link listener, while started
-	running bool         // a link (or an attempt at one) owns the mode
+	runKick chan struct{} // Start and Stop: RunBackground checks started
+	srv     *iax2.Server  // the incoming link listener, while started
+	running bool          // a link (or an attempt at one) owns the mode
 	reg     Registrar
+	regBG   bool               // RunBackground runs and registers while started
 	sp      StatPost           // the status reporter, while RunBackground runs
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
 	link    Link
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
+	scan    scanner   // the scan links to favorites (scan.go)
 }
 
 var _ mode.Mode = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
+var _ mode.Scanner = (*Mode)(nil)
+var _ mode.Muter = (*Mode)(nil)
 
 // New builds the mode from its settings.
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
-	m := &Mode{env: env, opt: opt}
+	m := &Mode{env: env, opt: opt, runKick: make(chan struct{}, 1)}
 	m.Init(mode.AllStar, "AllStar", env.Clock())
 	var err error
 	m.node = s.Get(KeyNode, "")
@@ -188,20 +194,57 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	return m, nil
 }
 
-// RunBackground keeps the node registered and reporting its status to
-// AllStarLink until ctx ends. Without a password, or with registration
-// turned off, it does not register; with status reports off too it returns
-// at once.
+// RunBackground keeps the node registered with AllStarLink while the mode
+// runs (active or in the background) and runs the status reporter, which
+// reports only then too, until ctx ends. A node with AllStar off does not
+// register: AllStarLink would send incoming links for the node number to
+// it, and another machine with the same node number would lose them.
+// Without a password, or with registration turned off, it does not
+// register; with status reports off too it returns at once.
 func (m *Mode) RunBackground(ctx context.Context) {
 	if m.doStat {
 		defer m.startStatPost(ctx)()
 	}
-	if !m.doReg || m.password == "" {
+	if !m.registers() {
 		if m.doStat {
 			<-ctx.Done()
 		}
 		return
 	}
+	m.mu.Lock()
+	m.regBG = true
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		m.regBG = false
+		m.mu.Unlock()
+	}()
+	for {
+		if m.isStarted() {
+			m.register(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.runKick:
+		}
+	}
+}
+
+// registers reports whether the mode registers with AllStarLink.
+func (m *Mode) registers() bool { return m.doReg && m.password != "" }
+
+// kickRun tells RunBackground that the mode started or stopped.
+func (m *Mode) kickRun() {
+	select {
+	case m.runKick <- struct{}{}:
+	default:
+	}
+}
+
+// register keeps the registration current until the mode stops or ctx
+// ends.
+func (m *Mode) register(ctx context.Context) {
 	cfg := register.Config{
 		Node: m.node, Password: m.password, Port: m.regPort(),
 		URL: m.regURL, Interval: m.interval,
@@ -213,7 +256,9 @@ func (m *Mode) RunBackground(ctx context.Context) {
 		m.SetRegistration(&mode.Registration{LastError: err.Error()})
 		return
 	}
-	if err := r.Start(ctx); err != nil {
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if err := r.Start(rctx); err != nil {
 		m.env.Logger().Warn("allstar: registration not started", "err", err)
 		return
 	}
@@ -228,6 +273,8 @@ func (m *Mode) RunBackground(ctx context.Context) {
 			m.reg = nil
 		}
 		m.mu.Unlock()
+		m.SetRegistration(nil)
+		m.Emit(mode.Event{Kind: mode.EventState, State: m.State()})
 	}()
 	for {
 		select {
@@ -235,6 +282,10 @@ func (m *Mode) RunBackground(ctx context.Context) {
 			return
 		case <-r.Changed():
 			m.updateReg(r)
+		case <-m.runKick:
+			if !m.isStarted() {
+				return
+			}
 		}
 	}
 }
@@ -244,7 +295,7 @@ func (m *Mode) RunBackground(ctx context.Context) {
 func (m *Mode) startStatPost(ctx context.Context) (stop func()) {
 	sp, err := m.opt.NewStatPost(statpost.Config{
 		Node: m.node, URL: m.statURL, Interval: m.statIv, Version: m.env.Version,
-		Links: m.statLinks, Logger: m.env.Logger(),
+		Links: m.statLinks, Running: m.isStarted, Logger: m.env.Logger(),
 	})
 	if err == nil {
 		err = sp.Start(ctx)
@@ -268,6 +319,36 @@ func (m *Mode) startStatPost(ctx context.Context) (stop func()) {
 		m.mu.Unlock()
 		sp.Stop()
 	}
+}
+
+// SetTarget and SetState change what statLinks reports, so they tell the
+// status reporter, which then posts the links at once as app_rpt does.
+func (m *Mode) SetTarget(t *mode.Target) {
+	m.Base.SetTarget(t)
+	m.statKick()
+}
+
+func (m *Mode) SetState(s mode.State, detail, err string) {
+	m.Base.SetState(s, detail, err)
+	m.statKick()
+}
+
+func (m *Mode) statKick() {
+	m.mu.Lock()
+	sp := m.sp
+	m.mu.Unlock()
+	if sp != nil {
+		sp.LinksChanged()
+	}
+}
+
+// isStarted reports whether the mode runs, active or in the background.
+// Status reports are sent only then: a node with AllStar off is not on
+// AllStarLink's stats page.
+func (m *Mode) isStarted() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.started
 }
 
 // statLinks is the current link for the status report: "T" once up, "C"
@@ -333,10 +414,12 @@ func (m *Mode) Start(context.Context) error {
 	m.mu.Lock()
 	m.started = true
 	m.mu.Unlock()
+	m.kickRun() // register
 	m.SetState(mode.StateReady, "node "+m.node, "")
 	if m.inbound {
 		m.listen()
 	}
+	m.rescan()
 	return nil
 }
 
@@ -436,6 +519,7 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	m.SetTarget(&t)
 	m.SetLinkStats(nil)
 	m.SetLinks(nil)
+	m.rescan()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
@@ -452,6 +536,7 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 		m.SetTarget(nil)
 		m.SetLinks(nil)
 		m.SetState(mode.StateReady, "node "+m.node, "")
+		m.rescan()
 	}()
 }
 
@@ -496,6 +581,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.mu.Unlock()
 	m.wg.Add(1)
 	go m.run(lctx, tt)
+	m.rescan()
 	return nil
 }
 
@@ -525,6 +611,7 @@ func (m *Mode) Disconnect(context.Context) error {
 	if started {
 		m.SetState(mode.StateReady, "node "+m.node, "")
 	}
+	m.rescan()
 	return nil
 }
 
@@ -535,10 +622,12 @@ func (m *Mode) Stop() error {
 	m.mu.Lock()
 	m.started = false // refuse incoming links from here
 	m.mu.Unlock()
+	m.kickRun() // stop registering
 	m.drop()
 	m.unlisten()
 	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
+	m.rescan() // not started: stops every scan link
 	return nil
 }
 
@@ -620,13 +709,26 @@ func (m *Mode) keyer(l Link, c <-chan bool, stop <-chan struct{}) {
 // waitReady holds a link until the registrar says DNS is ready, up to
 // linkWait. It returns false when ctx ends.
 func (m *Mode) waitReady(ctx context.Context) bool {
-	m.mu.Lock()
-	r := m.reg
-	m.mu.Unlock()
-	if r == nil || r.Ready() || m.linkWait <= 0 {
+	return m.regWait(ctx, func() { m.SetState(mode.StateConnecting, "waiting for registration", "") })
+}
+
+// regWait waits, up to linkWait, until the registration is ready, so that
+// the far node can link back. The registrar starts with the mode, so right
+// after Start it may not be there yet. onWait, if not nil, is called once
+// before a wait. False: ctx ended.
+func (m *Mode) regWait(ctx context.Context, onWait func()) bool {
+	ready := func() bool {
+		m.mu.Lock()
+		r, bg := m.reg, m.regBG
+		m.mu.Unlock()
+		return !bg || (r != nil && r.Ready()) // no RunBackground: no registrar to wait for
+	}
+	if !m.registers() || m.linkWait <= 0 || ready() {
 		return ctx.Err() == nil
 	}
-	m.SetState(mode.StateConnecting, "waiting for registration", "")
+	if onWait != nil {
+		onWait()
+	}
 	deadline := time.NewTimer(m.linkWait)
 	defer deadline.Stop()
 	tick := time.NewTicker(m.opt.ReadyPoll)
@@ -639,7 +741,7 @@ func (m *Mode) waitReady(ctx context.Context) bool {
 			m.env.Logger().Warn("allstar: registration not ready, dialing anyway", "node", m.node)
 			return true
 		case <-tick.C:
-			if r.Ready() {
+			if ready() {
 				return true
 			}
 		}
@@ -674,6 +776,7 @@ func (m *Mode) run(ctx context.Context, t mode.Target) {
 			// when it sees the mode ready with none.
 			m.SetTarget(nil)
 			m.SetState(mode.StateReady, "node "+m.node, msg)
+			go m.rescan() // scan the node again (rescan waits for nothing of ours)
 			return
 		}
 		m.SetState(mode.StateError, "", msg)

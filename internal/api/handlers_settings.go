@@ -10,7 +10,6 @@ import (
 )
 
 const (
-	settingFavScan     = "favstats.enabled"
 	settingHiddenModes = "modes.hidden" // a JSON array of mode names
 	settingModeOrder   = "modes.order"  // a JSON array of mode names, in the order the user wants them
 	settingAddedModes  = "modes.added"  // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
@@ -27,8 +26,6 @@ const maxModeOrder = 64
 // before Connect" on, "Disconnect before Monitor" off) are fixed in the UI and
 // are not settings; a user's own choice is kept in their browser.
 type SettingsJSON struct {
-	// FavoritesScan is the favorites activity scan switch (default off).
-	FavoritesScan bool `json:"favoritesScan"`
 	// HiddenModes are the modes the user hid from the Modes row and the
 	// mode pickers (default none). Hiding keeps a mode's settings, its
 	// favorites and its schedules.
@@ -50,9 +47,6 @@ func (s *Server) settings() SettingsJSON {
 	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}}
 	if s.d.Store == nil {
 		return out
-	}
-	if v, err := s.d.Store.GetSetting(settingFavScan); err == nil {
-		out.FavoritesScan = v == "true"
 	}
 	if v, err := s.d.Store.GetSetting(settingHiddenModes); err == nil && v != "" {
 		var l []string

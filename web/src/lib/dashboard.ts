@@ -5,7 +5,7 @@ import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } fr
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, ScanLink, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -50,6 +50,16 @@ export const BG_DOT = 'bg-ok';
 
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
+
+/** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
+ * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, anything else). */
+export function scanDot(target: string, linked: boolean, scan: readonly Pick<ScanLink, 'node' | 'state'>[] | null | undefined, tx = false): { cls: string; label: 'Linked' | 'Keyed' | 'Idle' | 'Not scanned' } {
+  if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Keyed' } : { cls: BG_DOT, label: 'Linked' };
+  const st = scan?.find((s) => s.node === target)?.state;
+  if (st === 'keyed') return { cls: BG_TALK_DOT, label: 'Keyed' };
+  if (st === 'idle') return { cls: 'bg-ok/25', label: 'Idle' };
+  return { cls: 'bg-muted/50', label: 'Not scanned' };
+}
 
 /** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
  * call for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */

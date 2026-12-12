@@ -110,9 +110,7 @@ func (h *hub) closeAll() {
 }
 
 func (s *Server) broadcastFavorites() {
-	if s.d.FavStats != nil {
-		s.d.FavStats.Refresh() // the next node to scan may have changed
-	}
+	go s.pushScan(context.Background()) // the scan links follow the favorites
 	favs, err := s.favoritesJSON("")
 	if err != nil {
 		s.d.Logger.Printf("favorites broadcast: %v", err)
@@ -130,14 +128,6 @@ func (s *Server) broadcastSchedules() {
 	}
 	f := frame("schedules", s.d.Schedules.Snapshot())
 	s.hub.broadcast(sseMsg{all: f})
-}
-
-// updateInterval follows the number of SSE clients; the argument is
-// ignored.
-func (s *Server) updateInterval(int) {
-	if s.d.FavStats != nil {
-		s.d.FavStats.SetViewers(s.hub.count())
-	}
 }
 
 // systemLoop pushes System to clients every SystemInterval while any are
