@@ -12,18 +12,18 @@ import { AMBE_MODES, handleVocoder } from './vocoder.ts';
 type Info = { node: string; callsign: string; description: string; location: string };
 const places = ['Exampleton, ST', 'Sampleburg, ST', 'Testville, ST', 'Demoton, ST', 'Mockville, ST'];
 const descs = ['Hub', 'Repeater 146.520', 'Simplex node', 'Net control', 'Club repeater', 'Linked UHF'];
-const NODES: Info[] = Array.from({ length: 12 }, (_, i) => ({ node: String(1000 + i * 37), callsign: 'TEST' + String(i + 1).padStart(2, '0'), description: `${descs[i % descs.length]} (fake)`, location: places[i % places.length] }));
+const NODES: Info[] = ['2000', '1997', '1998', '2001', '2002', '1999'].map((node, i) => ({ node, callsign: 'TEST' + String(i + 1).padStart(2, '0'), description: `${descs[i % descs.length]} (fake)`, location: places[i % places.length] }));
 const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; neverBackup?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; neverBackup?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
 const MODES: ModeDef[] = [
-  { name: 'allstar', title: 'ASL', targetLabel: 'Node number', targetHelp: 'An ASL node number, for example 1000.', targets: ['1000', '1037', '1185'],
-    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }] },
+  { name: 'allstar', title: 'ASL', targetLabel: 'Node number', targetHelp: 'An ASL node number, for example 2000.', targets: ['2000', '1997', '1998'],
+    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }, { key: 'scan_skip', label: 'Never scan these nodes', kind: 'list', help: 'Node numbers of favorites that get no scan link, such as parrot nodes (55553). Separate with commas.' }] },
   { name: 'echolink', title: 'EchoLink', targetLabel: 'Callsign or node', targetHelp: 'An EchoLink node number or callsign with -L or -R.', targets: ['N1CALL-L', '123456'],
     fields: [{ key: 'nodetype', label: 'Node type', kind: 'select', default: 'Simplex link (-L)', options: ['Simplex link (-L)', 'Repeater (-R)'], help: 'A node with a radio logs in as CALLSIGN-L (simplex link) or CALLSIGN-R (repeater).' }, cs('-L'), pw('password', 'EchoLink password'), { key: 'location', label: 'Location text', kind: 'text', advanced: true }] },
   { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup number, for example 91.', targets: ['91', '3100', '9'],
@@ -199,7 +199,7 @@ const mockModem = () => {
     buildDate: '2023-11-15', duplexCapable: true, modes: ['dstar', 'dmr', 'ysf', 'p25', 'nxdn', 'pocsag', 'm17'], state: 'idle', space: [10, 25], lastStatus: new Date().toISOString() };
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
-let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
+let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '2000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
 // One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 91 (its pin lights up) while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
 const bgMode = () => (!hat && !split && active !== 'bm' && active !== 'echotest' ? 'bm' : '');
 let bgTalking = false;
@@ -214,8 +214,8 @@ let talker: { callsign: string; name: string; place: string; id?: number; since:
 
 interface Call { callsign: string; name: string; place: string; id?: number; mode: string; target: string; node?: string; desc?: string }
 const CALLERS: Call[] = [
-  { callsign: 'TEST01', name: 'Pat Example', place: 'Exampleton, ST', mode: 'allstar', target: '1000', node: '1000', desc: 'Hub (fake)' },
-  { callsign: 'TEST02', name: 'Sam Example', place: 'Sampleburg, ST', mode: 'allstar', target: '1037', node: '1037', desc: 'Repeater (fake)' },
+  { callsign: 'TEST01', name: 'Pat Example', place: 'Exampleton, ST', mode: 'allstar', target: '2000', node: '2000', desc: 'Hub (fake)' },
+  { callsign: 'TEST02', name: 'Sam Example', place: 'Sampleburg, ST', mode: 'allstar', target: '1997', node: '1997', desc: 'Repeater (fake)' },
   { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX', id: 1234567, mode: 'bm', target: '91' },
   { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: 1234568, mode: 'bm', target: hat ? '94' : '3100' },
   { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: 'YSF-TEST' },
@@ -443,8 +443,15 @@ const tuneStatus = () => {
     ...(t.previous ? { previous: t.previous } : {}), ...(t.undone ? { undone: true } : {}),
   };
 };
+// Scan links to AllStar favorites (placeholder nodes): a mix of idle, keyed, connecting and ended.
+const scanLinks = () => [
+  { node: '1997', state: 'keyed', since: iso(now() - 900e3), lastKeyed: iso(now() - 5e3) },
+  { node: '1998', state: 'idle', since: iso(now() - 600e3), lastKeyed: iso(now() - 300e3) },
+  { node: '2001', state: 'ended', since: iso(now() - 480e3), error: 'the node ended the scan link' },
+  { node: '2002', state: 'connecting', since: iso(now() - 120e3), error: 'no answer' },
+];
 const nodeJSON = () => ({
-  callsign: station.callsign || undefined, started,
+  callsign: station.callsign || undefined, started, scan: scanLinks(),
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
   radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
@@ -484,8 +491,11 @@ const modeList = () => MODES.map((d) => ({
 
 // ---- Favorites.
 let favs: { id: number; mode: string; target: string; label: string; group: string; position: number; pinned: boolean; pinPosition?: number; slot?: number }[] = [
-  { id: 1, mode: 'allstar', target: '1000', label: 'Main hub', group: 'Hubs', position: 0, pinned: true },
-  { id: 2, mode: 'allstar', target: '1037', label: 'Club repeater', group: 'Hubs', position: 1, pinned: false },
+  { id: 1, mode: 'allstar', target: '2000', label: 'Main hub', group: 'Hubs', position: 0, pinned: true },
+  { id: 12, mode: 'allstar', target: '1997', label: 'Test net', group: 'Hubs', position: 2, pinned: false },
+  { id: 13, mode: 'allstar', target: '1998', label: 'Test repeater', group: 'Hubs', position: 3, pinned: true },
+  { id: 14, mode: 'allstar', target: '2001', label: 'Test link', group: 'Hubs', position: 4, pinned: false },
+  { id: 15, mode: 'allstar', target: '2002', label: 'Unreachable', group: 'Hubs', position: 5, pinned: false },
   { id: 3, mode: 'bm', target: '91', label: 'World-wide', group: 'DMR', position: 0, pinned: true },
   { id: 4, mode: 'bm', target: '3100', label: 'USA', group: 'DMR', position: 1, pinned: false },
   { id: 10, mode: 'bm', target: '92', label: 'Test TS1', group: 'DMR', position: 2, pinned: false, slot: 1 },

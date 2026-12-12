@@ -38,7 +38,8 @@ type dropRig struct {
 	mu       sync.Mutex
 	calls    []string // API paths, in order
 	failDrop bool
-	subs     string // profile body
+	subs     string        // profile body
+	hold     chan struct{} // when set, a drop answers once it is closed
 }
 
 func (r *dropRig) paths() []string {
@@ -72,10 +73,13 @@ func newDropRigMC(t *testing.T, duplex bool, mc *MMDVMConfig, key string) *dropR
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		r.mu.Lock()
 		r.calls = append(r.calls, req.URL.Path)
-		fail, subs := r.failDrop, r.subs
+		fail, subs, hold := r.failDrop, r.subs, r.hold
 		r.mu.Unlock()
 		switch {
 		case strings.Contains(req.URL.Path, "/action/"):
+			if hold != nil {
+				<-hold
+			}
 			if fail {
 				w.WriteHeader(500)
 				return
@@ -298,12 +302,51 @@ func TestBMStopDropsDynamics(t *testing.T) {
 		if err := r.e.Select(context.Background(), tc.to, nil); err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
+		r.e.bmStopDrops.Wait()
 		if d := r.drops(); !eq(d, tc.want) {
 			t.Errorf("%s: drops %v", tc.name, d)
 		}
 		if n := discs(r.fake); n != 0 {
 			t.Errorf("%s: plain disconnects (TG 4000) %d", tc.name, n)
 		}
+	}
+}
+
+// Leaving BrandMeister does not wait for the API drop: the switch returns
+// while BrandMeister is still answering. Starting BrandMeister again waits for
+// it, so the late drop cannot clear the talkgroup the new start links to.
+func TestBMStopDropDoesNotHoldTheSwitch(t *testing.T) {
+	r := newDropRig(t, true, dropKey)
+	r.tune(t, "91", 1)
+	hold := make(chan struct{})
+	r.mu.Lock()
+	r.hold = hold
+	r.mu.Unlock()
+	t0 := time.Now()
+	if err := r.e.Select(context.Background(), "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if d := time.Since(t0); d > time.Second {
+		t.Fatalf("the switch waited %v for the drop", d)
+	}
+	back := make(chan error, 1)
+	go func() { back <- r.e.Select(context.Background(), mode.BM, nil) }()
+	select {
+	case err := <-back:
+		t.Fatalf("BrandMeister started before the drop ended (err %v)", err)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(hold)
+	select {
+	case err := <-back:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("BrandMeister did not start after the drop")
+	}
+	if d := r.drops(); !eq(d, []string{"1"}) {
+		t.Fatalf("drops %v", d)
 	}
 }
 
@@ -314,6 +357,7 @@ func TestBMStopSimplexAndNothingLinked(t *testing.T) {
 	if err := r.e.Select(context.Background(), "", nil); err != nil {
 		t.Fatal(err)
 	}
+	r.e.bmStopDrops.Wait()
 	if d := r.drops(); !eq(d, []string{"0"}) {
 		t.Fatalf("drops %v", d)
 	}

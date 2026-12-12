@@ -31,7 +31,8 @@ func (n *modemNode) status() node.Status {
 	return node.Status{Radio: node.RadioStatus{Kind: "mmdvm", Modem: m}}
 }
 
-func (n *modemNode) Status(context.Context) (node.Status, error) { return n.status(), nil }
+func (n *modemNode) Status(context.Context) (node.Status, error)   { return n.status(), nil }
+func (n *modemNode) SetScan(context.Context, node.ScanLists) error { return nil }
 
 func (n *modemNode) Subscribe(context.Context) (node.Status, <-chan node.Event, error) {
 	return n.status(), n.events, nil

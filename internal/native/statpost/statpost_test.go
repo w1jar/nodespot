@@ -331,3 +331,72 @@ func (w syncWriter) Write(p []byte) (int, error) {
 	defer w.mu.Unlock()
 	return w.b.Write(p)
 }
+
+func TestRunningFalseSendsNoLinkPosts(t *testing.T) {
+	srv := newServer(t)
+	var mu sync.Mutex
+	running := false
+	r, clk := start(t, Config{URL: srv.URL, Interval: time.Hour,
+		Running: func() bool { mu.Lock(); defer mu.Unlock(); return running }})
+	srv.none(t) // the first post at Start is skipped
+	clk.tick(t, time.Hour)
+	srv.none(t) // so is the one after an interval
+
+	mu.Lock()
+	running = true
+	mu.Unlock()
+	r.LinksChanged()
+	req := srv.next(t)
+	if !strings.Contains(req.URL.RawQuery, "&nodes=") {
+		t.Fatalf("not a link post: %s", req.URL)
+	}
+	srv.none(t)
+}
+
+func TestRunningNilAlwaysSends(t *testing.T) {
+	srv := newServer(t)
+	start(t, Config{URL: srv.URL})
+	srv.next(t)
+}
+
+func TestLinksChangedPostsSoon(t *testing.T) {
+	srv := newServer(t)
+	var mu sync.Mutex
+	links := []Link{{Node: "2000"}}
+	r, _ := start(t, Config{URL: srv.URL, Interval: time.Hour,
+		Links: func() []Link { mu.Lock(); defer mu.Unlock(); return append([]Link(nil), links...) }})
+	if q := srv.next(t).URL.Query().Get("nodes"); q != "T2000" {
+		t.Fatalf("first nodes=%q", q)
+	}
+	idle(t, r)
+	mu.Lock()
+	links = []Link{{Node: "2000"}, {Node: "2001", Mode: ModeMonitor}}
+	mu.Unlock()
+	t0 := time.Now()
+	r.LinksChanged()
+	req := srv.next(t)
+	if d := time.Since(t0); d < LinkPostDelay/2 || d > 3*time.Second {
+		t.Fatalf("post after %v, want about %v", d, LinkPostDelay)
+	}
+	if q := req.URL.Query().Get("nodes"); q != "T2000,R2001" {
+		t.Fatalf("nodes=%q", q)
+	}
+}
+
+func TestLinksChangedBurstOnePost(t *testing.T) {
+	srv := newServer(t)
+	r, _ := start(t, Config{URL: srv.URL, Interval: time.Hour})
+	srv.next(t) // the post at Start
+	idle(t, r)
+	for i := 0; i < 5; i++ {
+		r.LinksChanged()
+		time.Sleep(10 * time.Millisecond)
+	}
+	srv.next(t)
+	// Kicks that arrived during the wait were folded in: no second post.
+	select {
+	case req := <-srv.reqs:
+		t.Fatalf("second post %s", req.URL)
+	case <-time.After(2*LinkPostDelay + 100*time.Millisecond):
+	}
+}

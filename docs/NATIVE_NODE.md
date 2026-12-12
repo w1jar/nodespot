@@ -50,7 +50,7 @@ nodespot touches many files but does little with them: about 4 AMI actions, 10 C
 | Services | `asterisk` restart and journal; allmon3, apache2, cockpit only switched off | `internal/helper/` |
 | Audio tuning | chan\_simpleusb's tune menu over the CLI (`susb tune menu-support`, `susb tune save`) | `internal/susb/` |
 | DV bridge node | chan\_usrp over loopback UDP, a rpt.conf stanza, a permanent `ilink 13` link | `internal/dv/usrp/`, `internal/astconf/bridge.go` |
-| Node list and stats | Node directory download and public stats polling; never registration, extnodes or astdb | `internal/nodelist/`, `internal/favstats/` |
+| Node list | Node directory download; never registration, extnodes or astdb | `internal/nodelist/` |
 
 nodespot never sends `rpt fun`, `rpt macro`, playback or DTMF commands. It only reads status and issues ilink, which keeps the control surface a replacement must offer very narrow. The DV bridge already sits behind a small USRP interface, so it is the easiest piece to move.
 
@@ -189,9 +189,9 @@ A node that registers only when it starts can be refused by other nodes for 5–
 
 ## Registration design for our native node
 
-Our node registers the way ASL3 does, continuously, so no other node ever caches it as unknown. HTTP registration is small (a few hundred lines of Go) and easy to test, because the DNS record either appears or it does not.
+Our node registers the way ASL3 does, continuously while ASL runs, so no other node ever caches it as unknown. HTTP registration is small (a few hundred lines of Go) and easy to test, because the DNS record either appears or it does not.
 
-- **Always registered.** Register over HTTPS from service start and refresh every 60 s (ASL3's default; its shipped config uses 180 s), even with no links up. Mirror `res/res_rpt_http_registrations.c` in ASL3; the wire format is in Registration spec below.
+- **Registered while ASL runs.** Register over HTTPS from the moment ASL runs, active or in the background, and refresh every 60 s (ASL3's default; its shipped config uses 180 s), even with no links up. A node with ASL configured but off does not register: AllStarLink sends incoming links to the machine that registered the node number last, and a machine with ASL off would refuse them. Two machines that run ASL at the same time need a node number each. Switching to ASL may take a few seconds to register; a link waits for the registration, up to the link wait. Mirror `res/res_rpt_http_registrations.c` in ASL3; the wire format is in Registration spec below.
 - **One IP for everything.** Registration and IAX2 run in one process and leave from the same public address. Re-register at once when the public IP changes.
 - **No links before DNS.** At startup, query our own SRV record on the authoritative Route 53 server. Until it shows our current IP, the UI shows "registering…" and outgoing links wait, so no node caches "not found" for us.
 - **Keep the existing node number.** Replacing ASL3 on the same node number and IP means the record already exists and matches, so cutover adds no delay.
@@ -376,9 +376,20 @@ The password is the public default, so it proves nothing on its own; the real ch
 The ASL mode reports its status to AllStarLink the way stock app_rpt does (its `statpost_url` and `statpost_time`), so stats.allstarlink.org shows the node online instead of "Node is not reporting statistical data or is offline".
 
 - **What.** An HTTP GET to the Status report URL (default `https://stats.allstarlink.org/uhandler`) with `node`, `time` (Unix seconds) and `seqno` (1, 2, 3, ... per process), plus pairs. The link post carries `nodes` (the adjacent link as `T<node>` when up or `C<node>` while dialing or retrying; empty when idle), `apprptvers` (nodespot's own version), `apprptuptime`, `totalkerchunks`, `totalkeyups`, `totaltxtime`, `timeouts`, `totalexecdcommands`, `keyed` and `keytime`. The kerchunk, timeout and command counters are always 0. The node password is never sent.
-- **When.** A link post right at start and then every Status report interval (default 60 s, limited to 30 to 600 s). Every key-up and un-key of the local node (the radio or the Web Transceiver sending to the link) also sends a short post with `keyed` and `keytime` (0 at that moment). The reply body is ignored; a non-2xx answer or a transport error is a failure.
+- **When.** A link post right at start, about 200 ms after a link changes (as app_rpt does) and then every Status report interval (default 60 s, limited to 30 to 600 s). Every key-up and un-key of the local node (the radio or the Web Transceiver sending to the link) also sends a short post with `keyed` and `keytime` (0 at that moment). The reply body is ignored; a non-2xx answer or a transport error is a failure.
 - **Behavior.** In the background, one request at a time (a tick that finds one still running is skipped), 10 s timeout, User-Agent `nodespot/<version> (+https://w1jar.github.io/nodespot)`, through the system proxy settings. The first failure of a streak is logged as a warning, and one info line when reports work again.
-- **On by default.** Turn it off with "Report status to AllStarLink" in the ASL mode's Advanced settings (`statpost` false). It runs while the node runs with an ASL node number set, also without a node password.
+- **On by default.** Turn it off with "Report status to AllStarLink" in the ASL mode's Advanced settings (`statpost` false). It runs only while ASL runs (active or in the background) with an ASL node number set, also without a node password. With ASL configured but off nothing is sent, so the node does not overwrite the reports of another machine with the same node number.
+
+## Scan links
+
+The ASL mode keeps a live, monitor-style link to each AllStar favorite, so the favorites show at once whether a node is keyed, without listening. The code is `internal/native/mode/allstar/scan.go`. It replaces the favorites activity scan that polled stats.allstarlink.org.
+
+- **What a scan link is.** An ordinary IAX2 link that never keys. Received audio is dropped unread. app\_rpt does not tell the far node the link mode, so the far node sees a normal link and its air stays silent for it. Scan links go out from a free port (the IAX port belongs to the main link or the listener), and wait for the registration like the main link. They are not in our link list and not in the status reports to AllStarLink.
+- **What is scanned.** ASL active: every AllStar favorite. ASL in the background: the pinned AllStar favorites only. ASL not running: none. Never scanned: our own node, the node we are linked to (that link carries the same traffic), EchoLink numbers (3000000 to 3999999), numbers below 2000 and the nodes on the "Never scan these nodes" list in the ASL settings (`scan_skip`), meant for parrots and other nodes that should not get a scan link.
+- **Lists.** The web server sends `{"all": [...], "pinned": [...]}` to the node over the control socket (op `scan`, `node.ScanLists`) at start and on every change of favorites or pins. The mode adds and drops links as the lists, the mode and the linked node change.
+- **Redial.** A link that fails or drops is dialed again after the retry delay, doubling up to the maximum. A node that refuses the link, fails the login or is not found is tried again after 10 minutes. A link that was up starts over with the short delay. A node that ends the link itself once it was answered (disconnect or hangup) is not dialed again: its entry stays `ended` (error "the node ended the scan link") until the mode stops (Stop clears it) or its favorite is added or edited (the web server sends `retry: [node]` with the lists; `RetryScan` clears it and redials). Dropping the node from the lists and adding it back does not clear it.
+- **Status.** The node status has `scan`: `[{node, state, since, lastKeyed?, error?}]` ordered by node number. `state` is `connecting` (dialing or waiting to dial again, `error` says why the last try failed), `idle`, `keyed` or `ended` (the node ended the scan link; not dialed again). The node's event stream has an event kind `scan` when it changes.
+- **UI.** Every AllStar favorite has a dot (favorites table, the Dashboard's Pinned row, the Tune dialog list): green is linked, pulsing red is keyed, pale green is scanned and idle, grey is not scanned (or the node ended the scan link).
 
 ## Mode settings
 

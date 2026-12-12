@@ -1,11 +1,18 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasSlots, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, ScanLink, SchedulesSnapshot, Talker, Target } from './types';
+
+/** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
+export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
+  const r = node?.registration;
+  const err = r?.lastError?.trim() ?? '';
+  return node?.active === 'allstar' && r && !r.registered && err ? `ASL registration: ${err}` : '';
+}
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -50,6 +57,23 @@ export const BG_DOT = 'bg-ok';
 
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
+
+/** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
+ * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, ended by the node, anything else). The label says
+ * "Connecting" while the scan link dials, with the last attempt's error. */
+export function scanDot(target: string, linked: boolean, scan: readonly Pick<ScanLink, 'node' | 'state' | 'error'>[] | null | undefined, tx = false): { cls: string; label: string } {
+  if (linked) return tx ? { cls: BG_TALK_DOT, label: 'Keyed' } : { cls: BG_DOT, label: 'Linked' };
+  const sl = scan?.find((s) => s.node === target);
+  const st = sl?.state;
+  if (st === 'connecting') {
+    const err = sl?.error?.trim();
+    return { cls: 'bg-muted/50', label: err ? `Connecting (last try: ${err})` : 'Connecting' };
+  }
+  if (st === 'keyed') return { cls: BG_TALK_DOT, label: 'Keyed' };
+  if (st === 'idle') return { cls: 'bg-ok/25', label: 'Idle' };
+  if (st === 'ended') return { cls: 'bg-muted/50', label: 'Not scanned: the node ended the scan link' };
+  return { cls: 'bg-muted/50', label: 'Not scanned' };
+}
 
 /** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
  * call for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
@@ -199,6 +223,13 @@ export function tileTone(o: { mode: string; state?: ModeState; live?: 'local' | 
 export const TONE_TEXT: Record<TileTone, string> = { off: 'Off', idle: 'Idle', linked: 'Linked', busy: 'Connecting', tx: 'TX', rx: 'RX', error: 'Error' };
 
 /** The state word of a tile: the echo test links to nothing, so a "linked" parrot is "Ready". */
+/** The title of a radio tile: the mode's title; the AllStar mode's carries this station's node number ("ASL 1999"). */
+export function tileTitle(name: string, list?: ModeInfo[]): string {
+  const t = modeTitle(name, list);
+  const node = name === 'allstar' ? list?.find((m) => m.name === name)?.settings?.values?.node?.trim() : '';
+  return node ? `${t} ${node}` : t;
+}
+
 export const toneText = (tone: TileTone, mode = ''): string => (tone === 'linked' && mode === 'echotest' ? 'Ready' : TONE_TEXT[tone]);
 
 /**

@@ -75,7 +75,7 @@ func (e *Engine) startBackground(ctx context.Context, n string) error {
 	}
 	mu.SetMuted(true) // before Start: nothing it receives plays
 	in.bg.Store(true)
-	if err := in.m.Start(ctx); err != nil {
+	if err := e.startMode(ctx, in); err != nil {
 		in.bg.Store(false)
 		mu.SetMuted(false)
 		return fmt.Errorf("starting %s: %w", n, err)

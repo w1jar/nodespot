@@ -110,6 +110,7 @@ const (
 	EventState     EventKind = "state"      // State, Target or Detail changed
 	EventError     EventKind = "error"      // Err is a problem worth showing
 	EventText      EventKind = "text"       // Text arrived (EchoLink chat, AllStar text)
+	EventScan      EventKind = "scan"       // Status.Scan changed (AllStar scan links)
 )
 
 // Event is something a mode reports. Events are for display: the node does
@@ -222,6 +223,40 @@ type Status struct {
 	Links []string `json:"links,omitempty"`
 	// Levels: the level report of the last recording (echo test only).
 	Levels *audio.Report `json:"levels,omitempty"`
+	// Scan: the AllStar scan links (receive-only links to favorites that
+	// only report whether the node is keyed), ordered by node number.
+	Scan []ScanNode `json:"scan,omitempty"`
+}
+
+// Scan link states (ScanNode.State).
+const (
+	ScanConnecting = "connecting" // being dialed, or waiting to dial again
+	ScanIdle       = "idle"       // linked, nothing heard right now
+	ScanKeyed      = "keyed"      // linked, the node is sending traffic
+	ScanEnded      = "ended"      // the node ended the scan link: not dialed again
+)
+
+// ScanNode is one AllStar scan link: a receive-only link to a favorite
+// node whose audio is dropped; it only shows whether the node is keyed.
+type ScanNode struct {
+	Node  string    `json:"node"`
+	State string    `json:"state"` // ScanConnecting, ScanIdle or ScanKeyed
+	Since time.Time `json:"since"` // when State was entered
+	// LastKeyed is when the node last sent traffic (zero: not since the
+	// scan link came up).
+	LastKeyed time.Time `json:"lastKeyed,omitempty"`
+	// Error is why the last attempt failed, while connecting again.
+	Error string `json:"error,omitempty"`
+}
+
+// Scanner is a mode that keeps scan links to favorite nodes (AllStar):
+// all lists the favorites to scan while it is the active mode, pinned
+// those to scan while it runs in the background.
+type Scanner interface {
+	SetScan(all, pinned []string)
+	// RetryScan lets nodes that ended a scan link be scanned again (their
+	// favorite was added or edited).
+	RetryScan(nodes []string)
 }
 
 // SlotStatus is one slot of a DMR mode that runs on both slots of a duplex
@@ -306,8 +341,8 @@ type Muter interface {
 }
 
 // Background is implemented by a mode that has work to do whenever it is
-// configured, active or not: AllStar keeps its registration current so
-// that selecting it is instant. The node runs RunBackground in its own
+// configured, active or not: AllStar registers with AllStarLink and sends
+// status reports while it runs and watches for it to start. The node runs RunBackground in its own
 // goroutine until ctx ends (the settings changed or the node stops).
 type Background interface {
 	RunBackground(ctx context.Context)

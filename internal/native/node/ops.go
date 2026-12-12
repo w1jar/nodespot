@@ -27,9 +27,13 @@ type Status struct {
 	Active string       `json:"active,omitempty"`
 	Since  time.Time    `json:"since,omitempty"`
 	Mode   *mode.Status `json:"mode,omitempty"`
-	// Registration is the AllStar registration, kept up whenever AllStar
-	// is configured, active or not.
+	// Registration is the AllStar registration, kept up while AllStar
+	// runs, active or in the background.
 	Registration *mode.Registration `json:"registration,omitempty"`
+	// Scan is the AllStar scan links to favorites (mode.Status.Scan),
+	// whether AllStar is active or in the background; none while it is
+	// not started.
+	Scan []mode.ScanNode `json:"scan,omitempty"`
 	// EchoTest is the level report of the echo test's last recording, kept
 	// whether or not the echo test is the active mode.
 	EchoTest *audio.Report `json:"echoTest,omitempty"`
@@ -311,7 +315,9 @@ func (e *Engine) Status() Status {
 		st.Slots = []SlotStatus{ts1, {Slot: 2, Active: st.Active, Since: st.Since, Mode: st.Mode}}
 	}
 	if as != nil {
-		st.Registration = as.m.Status().Registration
+		as := as.m.Status()
+		st.Registration = as.Registration
+		st.Scan = as.Scan
 	}
 	if et != nil {
 		st.EchoTest = et.m.Status().Levels

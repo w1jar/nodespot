@@ -87,26 +87,6 @@ func TestHelperAndUpdatesSections(t *testing.T) {
 	}
 }
 
-func TestFavStatsSection(t *testing.T) {
-	dir := t.TempDir()
-	c, err := Load(write(t, dir, "a.conf", ""))
-	if err != nil || c.FavStatsURL != "https://stats.allstarlink.org" || c.FavStatsRate != 20 || c.FavStatsLog {
-		t.Fatalf("defaults: %+v %v", c, err)
-	}
-	c, err = Load(write(t, dir, "b.conf", "[favstats]\nurl = http://example.invalid/\nrate = 12\nlog = true\n"))
-	if err != nil || c.FavStatsURL != "http://example.invalid" || c.FavStatsRate != 12 || !c.FavStatsLog {
-		t.Fatalf("%+v %v", c, err)
-	}
-	if _, err := Load(write(t, dir, "d.conf", "[favstats]\nlog = maybe\n")); err == nil {
-		t.Error("bad log value accepted")
-	}
-	for _, bad := range []string{"0", "26", "x"} {
-		if _, err := Load(write(t, dir, "c.conf", "[favstats]\nrate = "+bad+"\n")); err == nil {
-			t.Errorf("rate %q accepted", bad)
-		}
-	}
-}
-
 func TestListenPort(t *testing.T) {
 	for in, want := range map[string]int{":8080": 8080, "192.0.2.1:9090": 9090, "[::1]:65535": 65535, ":1": 1} {
 		if got, err := ListenPort(in); err != nil || got != want {

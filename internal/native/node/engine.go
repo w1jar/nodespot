@@ -173,6 +173,7 @@ type Engine struct {
 	buildErr     map[string]string
 	tunes        map[string]Tune            // what each mode reconnects to (see Tune)
 	bgSaved      []string                   // the background modes saved in the tune file, sorted (background.go)
+	scan         ScanLists                  // the AllStar favorites to scan (scan.go)
 	bmm          bmMemState                 // the remembered timeslots of the BrandMeister statics (see bmstatics.go)
 	autoStat     AutosetStatus              // the last receive auto-set outcome
 	active       *instance                  // the selected mode; in Split the mode on TS2
@@ -214,13 +215,16 @@ type Engine struct {
 	webHat      atomic.Uint32 // the hat's slot calls for webtx, as stepHat last read them (webHatSnap)
 	started     time.Time
 
-	bm    bmCache   // the BrandMeister card's cache (bmcard.go)
-	tgif  tgifCache // the TGIF statics card's cache (tgifcard.go)
-	heard heardLog
-	hub   hub
-	wg    sync.WaitGroup
-	ctx   context.Context
-	stop  context.CancelFunc
+	bm bmCache // the BrandMeister card's cache (bmcard.go)
+	// bmStopDrops counts the API drops of a stopped BrandMeister mode still
+	// running (bmDropOnStop); BrandMeister does not start again before they end.
+	bmStopDrops sync.WaitGroup
+	tgif        tgifCache // the TGIF statics card's cache (tgifcard.go)
+	heard       heardLog
+	hub         hub
+	wg          sync.WaitGroup
+	ctx         context.Context
+	stop        context.CancelFunc
 }
 
 // New returns an engine with cfg. Call Start to bring the modes up.
@@ -538,6 +542,9 @@ func (e *Engine) build(n string, c *Config, env mode.Env) (*instance, error) {
 	ctx, cancel := context.WithCancel(e.ctx)
 	in := &instance{name: n, m: m, settings: s, env: env, cancel: cancel, done: make(chan struct{})}
 	e.modes[n] = in
+	if sc, ok := m.(mode.Scanner); ok {
+		sc.SetScan(e.scan.All, e.scan.Pinned) // not started yet: only records them
+	}
 	if r, ok := m.(mode.SlotRetuner); ok {
 		r.OnSlotRetune(func(slot int, t *mode.Target) { go e.retunedSlot(in, slot, t) })
 	} else if r, ok := m.(mode.Retuner); ok {
@@ -578,6 +585,16 @@ func (e *Engine) closeInstance(in *instance) {
 }
 
 // stopMode stops in's mode, bounded by StopTimeout.
+// startMode starts in. The BrandMeister mode first waits for the API drops of
+// its last stop (bmDropOnStop, at most bmStopDropTimeout), so a late drop
+// cannot clear the talkgroup it links to now. Called with opMu.
+func (e *Engine) startMode(ctx context.Context, in *instance) error {
+	if in.name == mode.BM {
+		e.bmStopDrops.Wait()
+	}
+	return in.m.Start(ctx)
+}
+
 func (e *Engine) stopMode(in *instance) {
 	in.running = false
 	done := make(chan error, 1)
@@ -601,6 +618,11 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 		case <-ctx.Done():
 			return
 		case ev := <-evs:
+			if ev.Kind == mode.EventScan {
+				// The scan links changed (Status.Scan), active or not.
+				e.hub.publish(Event{Kind: EventScan, At: ev.At})
+				continue
+			}
 			e.mu.Lock()
 			active := e.isHostLocked(in)
 			gov, keyed := e.airGovLocked(), e.sx.ptt
@@ -644,6 +666,9 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 				}
 				if ev.Mode == "" {
 					ev.Mode = in.name
+				}
+				if ev.Kind == mode.EventState && ev.Target != nil {
+					e.air.retarget(in.name, ev.Target.ID, e.now())
 				}
 				if e.air.take(in.name, slot, ev, gov, keyed, e.now()) {
 					continue // shown when it is on the air
@@ -823,7 +848,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		return nil
 	}
 	if !in.running {
-		if err := in.m.Start(ctx); err != nil {
+		if err := e.startMode(ctx, in); err != nil {
 			return fmt.Errorf("starting %s: %w", n, err)
 		}
 		in.running = true
@@ -833,7 +858,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		// mode selected out of the background restarts as if it was off.
 		e.stopBackground(in)
 		wasBG = false
-		if err := in.m.Start(ctx); err != nil {
+		if err := e.startMode(ctx, in); err != nil {
 			return fmt.Errorf("starting %s: %w", n, err)
 		}
 		in.running = true

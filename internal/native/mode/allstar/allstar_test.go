@@ -78,6 +78,7 @@ func (f *fakeStat) Start(context.Context) error {
 }
 func (f *fakeStat) Stop()         { f.mu.Lock(); f.stopped = true; f.mu.Unlock() }
 func (f *fakeStat) Keyed(on bool) { f.mu.Lock(); f.keys = append(f.keys, on); f.mu.Unlock() }
+func (f *fakeStat) LinksChanged() {}
 func (f *fakeStat) snapshot() (bool, bool, []bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -155,7 +156,9 @@ func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *h
 			return l, nil
 		},
 		NewRegistrar: func(cfg register.Config) (Registrar, error) {
+			h.reg.mu.Lock()
 			h.reg.cfg = cfg
+			h.reg.mu.Unlock()
 			return h.reg, nil
 		},
 		NewStatPost: func(cfg statpost.Config) (StatPost, error) {
@@ -371,11 +374,18 @@ func TestRegistrationGatesLink(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { h.m.RunBackground(ctx); close(done) }()
-	waitFor(t, "registrar", func() bool { return h.m.Status().Registration != nil })
-	if h.reg.cfg.Node != "1999" || h.reg.cfg.Password != "secret1" {
-		t.Fatalf("registrar config %+v", h.reg.cfg)
+	time.Sleep(30 * time.Millisecond)
+	if h.m.Status().Registration != nil {
+		t.Fatal("registered while AllStar is off")
 	}
 	_ = h.m.Start(context.Background())
+	waitFor(t, "registrar", func() bool { return h.m.Status().Registration != nil })
+	h.reg.mu.Lock()
+	cfg := h.reg.cfg
+	h.reg.mu.Unlock()
+	if cfg.Node != "1999" || cfg.Password != "secret1" {
+		t.Fatalf("registrar config %+v", cfg)
+	}
 	_ = h.m.Connect(context.Background(), mode.Target{ID: "2000"})
 	time.Sleep(30 * time.Millisecond)
 	h.mu.Lock()
@@ -393,6 +403,10 @@ func TestRegistrationGatesLink(t *testing.T) {
 		r := h.m.Status().Registration
 		return r != nil && r.Registered && r.PublicIP == "203.0.113.5"
 	})
+	_ = h.m.Stop()
+	waitFor(t, "registration ends with the mode", func() bool { return h.m.Status().Registration == nil })
+	_ = h.m.Start(context.Background())
+	waitFor(t, "registers again", func() bool { return h.m.Status().Registration != nil })
 	_ = h.m.Stop()
 	cancel()
 	<-done

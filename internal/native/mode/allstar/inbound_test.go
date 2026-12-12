@@ -145,7 +145,9 @@ func TestInboundRegistrationPort(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan struct{})
 		go func() { h.m.RunBackground(ctx); close(done) }()
+		_ = h.m.Start(context.Background())
 		waitFor(t, "registrar", func() bool { return h.m.Status().Registration != nil })
+		_ = h.m.Stop()
 		cancel()
 		<-done
 		if h.reg.cfg.Port != tc.want {

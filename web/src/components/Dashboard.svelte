@@ -8,8 +8,9 @@
   import { toastError } from '../lib/toast.svelte';
   import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
   import { hasSlots, modeTitle } from '../lib/modes';
+  import { regAlertText } from '../lib/dashboard';
   import { mergeHeard } from '../lib/lastheard';
-  import { isSplit } from '../lib/hatsplit';
+  import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { slotUi } from '../lib/slotactions.svelte';
   import { trackVocoder } from '../lib/vocoder.svelte';
   import ModeChips from './ModeChips.svelte';
@@ -23,8 +24,15 @@
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
   const node = $derived(app.node);
-  const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k))));
   const hatSplit = $derived(isSplit(node));
+  // Last heard: the active mode's calls (in Split, the modes on both slots) or every mode's, background ones included; remembered in this browser.
+  const HEARD_KEY = 'lastHeardAll';
+  const loadHeardAll = (): boolean => { try { return localStorage.getItem(HEARD_KEY) === '1'; } catch { return false; } };
+  const saveHeardAll = (v: boolean): void => { try { localStorage.setItem(HEARD_KEY, v ? '1' : '0'); } catch { /* storage may be blocked */ } };
+  let heardAll = $state(loadHeardAll());
+  const activeModes = $derived(hatSplit ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : [node?.active ?? ''].filter(Boolean));
+  const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k)), heardAll ? undefined : activeModes));
+  const heardChoice = (v: boolean) => { heardAll = v; saveHeardAll(v); };
   $effect(() => trackVocoder());
 
   // Alerts: one line each with where to fix it; × hides that alert, remembered in this browser until its text changes.
@@ -33,7 +41,8 @@
     if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node', act: 'Open' });
     if (hatSplit) { const c = node?.slots?.find((x) => x.slot === 1); if (c?.active && c.mode?.state === 'error') a.push({ key: 'mode1', text: `TS1 ${modeTitle(c.active, app.modes)}: ${c.mode.error || c.mode.detail || 'error'}`, href: `/?mode=${encodeURIComponent(c.active)}`, act: 'Fix' }); }
     if (node?.mode?.state === 'error') a.push({ key: 'mode', text: `${hatSplit ? 'TS2 ' : ''}${modeTitle(node.active ?? '', app.modes)}: ${node.mode.error || node.mode.detail || 'error'}`, href: `/?mode=${encodeURIComponent(node.active ?? '')}`, act: 'Fix' });
-    if (node?.registration && !node.registration.registered && node.active === 'allstar') a.push({ key: 'reg', text: `ASL registration: ${node.registration.lastError || 'not registered yet'}`, href: '/?mode=allstar', act: 'Fix' });
+    const reg = regAlertText(node);
+    if (reg) a.push({ key: 'reg', text: reg, href: '/?mode=allstar', act: 'Fix' });
     return a;
   });
   let hidden = $state(loadDismissed());
@@ -96,9 +105,17 @@
     </section>
 
     <section aria-label="Last heard" class="pt-1">
-      <h2 class="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Last heard</h2>
+      <div class="mb-0.5 flex items-center justify-between gap-2">
+        <h2 class="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Last heard</h2>
+        {#if app.modes.length > 1}
+          <div class="flex gap-2 text-[11px] text-muted" role="group" aria-label="Last heard modes">
+            <button type="button" class="px-1 {heardAll ? 'hover:text-fg' : 'font-semibold text-fg underline underline-offset-2'}" aria-pressed={!heardAll} data-testid="heard-filter-active" onclick={() => heardChoice(false)}>Active mode</button>
+            <button type="button" class="px-1 {heardAll ? 'font-semibold text-fg underline underline-offset-2' : 'hover:text-fg'}" aria-pressed={heardAll} data-testid="heard-filter-all" onclick={() => heardChoice(true)}>All modes</button>
+          </div>
+        {/if}
+      </div>
       {#if feed.length === 0}
-        <p class="py-4 text-sm text-muted" data-testid="activity-empty">Nothing heard yet.</p>
+        <p class="py-4 text-sm text-muted" data-testid="activity-empty">{heardAll || activeModes.length === 0 ? 'Nothing heard yet.' : 'Nothing heard on the active mode yet.'}</p>
       {:else}
         <HeardList rows={feed} testid="activity" tag={hatSplit} />
       {/if}

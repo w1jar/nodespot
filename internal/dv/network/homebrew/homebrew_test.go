@@ -350,6 +350,22 @@ func TestLoginTimeoutBackoff(t *testing.T) {
 	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
 }
 
+// One login the master does not answer is not an error: the state stays
+// pending (no LoginFailed) and the next try logs in. A second timeout in a
+// row is (TestLoginTimeoutBackoff).
+func TestOneLoginTimeoutIsNotAnError(t *testing.T) {
+	m := newMaster(t)
+	m.setSilent(true)
+	_, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{
+		"login_timeout_ms": "300", "backoff_min_ms": "10"})
+	waitFor(t, "first login", func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.rptlSeen >= 1 })
+	m.setSilent(false) // the first RPTL went unanswered; the next is answered
+	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if s.hasLogin(ctl.LoginFailed) {
+		t.Fatal("one login timeout was reported as a failure")
+	}
+}
+
 func TestKeepaliveAndLoss(t *testing.T) {
 	m := newMaster(t)
 	// three missed pongs drop the session; pings far enough apart that a

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -268,4 +268,39 @@ test('chipTx: the running mode transmits while the radio is keyed (one radio) or
   assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false)), true);
   assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '', via: 'rf' } } } as ModeInfo, true, true, radio(true)), false);
   assert.equal(chipTx(bm, true, true, radio(true)), false);
+});
+
+test('scanDot: linked wins, then keyed, idle, connecting with its error, and grey for the rest', () => {
+  const scan = [{ node: '1', state: 'keyed' as const }, { node: '2', state: 'idle' as const }, { node: '3', state: 'connecting' as const }, { node: '4', state: 'ended' as const }];
+  assert.deepEqual(scanDot('1', true, scan), { cls: BG_DOT, label: 'Linked' });
+  assert.deepEqual(scanDot('1', false, scan), { cls: BG_TALK_DOT, label: 'Keyed' });
+  assert.equal(scanDot('2', false, scan).label, 'Idle');
+  assert.equal(scanDot('2', false, scan).cls, 'bg-ok/25');
+  assert.deepEqual(scanDot('3', false, scan), { cls: 'bg-muted/50', label: 'Connecting' });
+  assert.equal(scanDot('3', false, [{ node: '3', state: 'connecting', error: 'iax2: peer hung up' }]).label, 'Connecting (last try: iax2: peer hung up)');
+  assert.deepEqual(scanDot('4', false, scan), { cls: 'bg-muted/50', label: 'Not scanned: the node ended the scan link' });
+  assert.equal(scanDot('9', false, scan).label, 'Not scanned');
+  assert.equal(scanDot('9', false, undefined).label, 'Not scanned');
+  assert.equal(scanDot('2', true, scan).label, 'Linked');
+  assert.deepEqual(scanDot('1', true, scan, true), { cls: BG_TALK_DOT, label: 'Keyed' }); // linked, a call heard on the link
+});
+
+test('ASL registration alert only after a failed attempt', () => {
+  const reg = (o: object) => ({ registered: false, ready: false, dnsOk: true, ...o });
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({}) }), '');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ lastError: '  ' }) }), '');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ lastError: 'HTTP 401' }) }), 'ASL registration: HTTP 401');
+  assert.equal(regAlertText({ active: 'allstar', registration: reg({ registered: true, lastError: 'old' }) }), '');
+  assert.equal(regAlertText({ active: 'bm', registration: reg({ lastError: 'HTTP 401' }) }), '');
+  assert.equal(regAlertText(null), '');
+});
+
+test('tile title: the AllStar tile shows the station node number', () => {
+  const modes = [
+    { name: 'allstar', title: 'ASL', configured: true, settings: { values: { node: '1999' } } },
+    { name: 'bm', title: 'BrandMeister', configured: true, settings: { values: { node: '1998' } } },
+  ] as unknown as ModeInfo[];
+  assert.equal(tileTitle('allstar', modes), 'ASL 1999');
+  assert.equal(tileTitle('bm', modes), 'BrandMeister');
+  assert.equal(tileTitle('allstar', [{ name: 'allstar', title: 'ASL', configured: false }] as unknown as ModeInfo[]), 'ASL');
 });

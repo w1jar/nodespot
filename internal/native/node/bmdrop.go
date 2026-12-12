@@ -213,7 +213,10 @@ const bmStopDropTimeout = 3 * time.Second
 // and the master keeps the dynamics (the card would show them linked while
 // nothing is). It drops each linked slot of a mode with a talkgroup per slot,
 // else the one linked slot. Quiet: nothing is sent over the air, and a
-// failure is only logged. Called with opMu before the mode is stopped. A
+// failure is only logged. Called with opMu before the mode is stopped: it
+// reads the linked slots now and drops them in the background, both at once,
+// so a switch to another mode does not wait for BrandMeister's API; the
+// BrandMeister mode does not start again before they end (startMode). A
 // Timeslots switch drops through quietDropBM first, which forgets the target,
 // so nothing is dropped twice.
 func (e *Engine) bmDropOnStop(ctx context.Context, in *instance) {
@@ -246,10 +249,16 @@ func (e *Engine) bmDropOnStop(ctx context.Context, in *instance) {
 	} else if t, _, bslot, ok := e.bmGroupStatus(in, func(st mode.Status) *mode.Target { return st.Target }); ok {
 		add(t, bslot)
 	}
+	// The switch's own context ends with its request; the drops outlive it.
+	ctx = context.WithoutCancel(ctx)
 	for _, d := range drops {
-		dctx, cancel := context.WithTimeout(ctx, bmStopDropTimeout)
-		e.bmDrop(dctx, d.t, d.slot)
-		cancel()
+		e.bmStopDrops.Add(1)
+		go func() {
+			defer e.bmStopDrops.Done()
+			dctx, cancel := context.WithTimeout(ctx, bmStopDropTimeout)
+			defer cancel()
+			e.bmDrop(dctx, d.t, d.slot)
+		}()
 	}
 }
 
@@ -262,4 +271,5 @@ func (e *Engine) bmDropHostsOnStop() {
 	for _, in := range hosts {
 		e.bmDropOnStop(context.Background(), in)
 	}
+	e.bmStopDrops.Wait()
 }

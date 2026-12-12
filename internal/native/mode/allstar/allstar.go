@@ -42,6 +42,7 @@ type StatPost interface {
 	Start(ctx context.Context) error
 	Stop()
 	Keyed(on bool)
+	LinksChanged()
 }
 
 // Options are injectable for tests. Zero values use the real network.
@@ -58,6 +59,9 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
 	ReadyPoll time.Duration
+	// ScanSettle is how long a scan link to a node waits after our link to
+	// that node ended (3 s), so the far node has dropped the old link.
+	ScanSettle time.Duration
 	// ListenAddr overrides the incoming link listener's address (tests).
 	ListenAddr netip.AddrPort
 	// Server is the incoming link listener's template (tests: clock,
@@ -82,9 +86,10 @@ type Mode struct {
 	linkWait time.Duration
 	retry    bool
 	iaxPort  int
-	inbound  bool        // accept incoming links
-	apps     bool        // and phone apps and the Web Transceiver
-	policy   iax2.Policy // who may link in
+	inbound  bool            // accept incoming links
+	apps     bool            // and phone apps and the Web Transceiver
+	policy   iax2.Policy     // who may link in
+	scanSkip map[string]bool // favorites never scanned (KeyScanSkip)
 	opt      Options
 
 	// opMu orders Start, Stop, Connect, Disconnect and accepting an
@@ -92,23 +97,28 @@ type Mode struct {
 	opMu    sync.Mutex
 	mu      sync.Mutex
 	started bool
-	srv     *iax2.Server // the incoming link listener, while started
-	running bool         // a link (or an attempt at one) owns the mode
+	runKick chan struct{} // Start and Stop: RunBackground checks started
+	srv     *iax2.Server  // the incoming link listener, while started
+	running bool          // a link (or an attempt at one) owns the mode
 	reg     Registrar
+	regBG   bool               // RunBackground runs and registers while started
 	sp      StatPost           // the status reporter, while RunBackground runs
 	cancel  context.CancelFunc // the current link attempt
 	wg      sync.WaitGroup
 	link    Link
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
+	scan    scanner   // the scan links to favorites (scan.go)
 }
 
 var _ mode.Mode = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
+var _ mode.Scanner = (*Mode)(nil)
+var _ mode.Muter = (*Mode)(nil)
 
 // New builds the mode from its settings.
 func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
-	m := &Mode{env: env, opt: opt}
+	m := &Mode{env: env, opt: opt, runKick: make(chan struct{}, 1)}
 	m.Init(mode.AllStar, "AllStar", env.Clock())
 	var err error
 	m.node = s.Get(KeyNode, "")
@@ -150,6 +160,16 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	m.policy = policy(s)
+	skip, err := ParseNodes(s.Get(KeyScanSkip, ""))
+	if err != nil {
+		return nil, fmt.Errorf("never scan: %w", err)
+	}
+	for _, n := range skip {
+		if m.scanSkip == nil {
+			m.scanSkip = map[string]bool{}
+		}
+		m.scanSkip[n] = true
+	}
 	if m.inbound {
 		m.SetInbound(&mode.Inbound{Port: m.listenPort(), Reason: reasonInactive})
 	}
@@ -185,23 +205,63 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	if m.opt.ReadyPoll <= 0 {
 		m.opt.ReadyPoll = time.Second
 	}
+	if m.opt.ScanSettle <= 0 {
+		m.opt.ScanSettle = 3 * time.Second
+	}
 	return m, nil
 }
 
-// RunBackground keeps the node registered and reporting its status to
-// AllStarLink until ctx ends. Without a password, or with registration
-// turned off, it does not register; with status reports off too it returns
-// at once.
+// RunBackground keeps the node registered with AllStarLink while the mode
+// runs (active or in the background) and runs the status reporter, which
+// reports only then too, until ctx ends. A node with AllStar off does not
+// register: AllStarLink would send incoming links for the node number to
+// it, and another machine with the same node number would lose them.
+// Without a password, or with registration turned off, it does not
+// register; with status reports off too it returns at once.
 func (m *Mode) RunBackground(ctx context.Context) {
 	if m.doStat {
 		defer m.startStatPost(ctx)()
 	}
-	if !m.doReg || m.password == "" {
+	if !m.registers() {
 		if m.doStat {
 			<-ctx.Done()
 		}
 		return
 	}
+	m.mu.Lock()
+	m.regBG = true
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		m.regBG = false
+		m.mu.Unlock()
+	}()
+	for {
+		if m.isStarted() {
+			m.register(ctx)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-m.runKick:
+		}
+	}
+}
+
+// registers reports whether the mode registers with AllStarLink.
+func (m *Mode) registers() bool { return m.doReg && m.password != "" }
+
+// kickRun tells RunBackground that the mode started or stopped.
+func (m *Mode) kickRun() {
+	select {
+	case m.runKick <- struct{}{}:
+	default:
+	}
+}
+
+// register keeps the registration current until the mode stops or ctx
+// ends.
+func (m *Mode) register(ctx context.Context) {
 	cfg := register.Config{
 		Node: m.node, Password: m.password, Port: m.regPort(),
 		URL: m.regURL, Interval: m.interval,
@@ -213,7 +273,9 @@ func (m *Mode) RunBackground(ctx context.Context) {
 		m.SetRegistration(&mode.Registration{LastError: err.Error()})
 		return
 	}
-	if err := r.Start(ctx); err != nil {
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	if err := r.Start(rctx); err != nil {
 		m.env.Logger().Warn("allstar: registration not started", "err", err)
 		return
 	}
@@ -228,6 +290,8 @@ func (m *Mode) RunBackground(ctx context.Context) {
 			m.reg = nil
 		}
 		m.mu.Unlock()
+		m.SetRegistration(nil)
+		m.Emit(mode.Event{Kind: mode.EventState, State: m.State()})
 	}()
 	for {
 		select {
@@ -235,6 +299,10 @@ func (m *Mode) RunBackground(ctx context.Context) {
 			return
 		case <-r.Changed():
 			m.updateReg(r)
+		case <-m.runKick:
+			if !m.isStarted() {
+				return
+			}
 		}
 	}
 }
@@ -244,7 +312,7 @@ func (m *Mode) RunBackground(ctx context.Context) {
 func (m *Mode) startStatPost(ctx context.Context) (stop func()) {
 	sp, err := m.opt.NewStatPost(statpost.Config{
 		Node: m.node, URL: m.statURL, Interval: m.statIv, Version: m.env.Version,
-		Links: m.statLinks, Logger: m.env.Logger(),
+		Links: m.statLinks, Running: m.isStarted, Logger: m.env.Logger(),
 	})
 	if err == nil {
 		err = sp.Start(ctx)
@@ -268,6 +336,36 @@ func (m *Mode) startStatPost(ctx context.Context) (stop func()) {
 		m.mu.Unlock()
 		sp.Stop()
 	}
+}
+
+// SetTarget and SetState change what statLinks reports, so they tell the
+// status reporter, which then posts the links at once as app_rpt does.
+func (m *Mode) SetTarget(t *mode.Target) {
+	m.Base.SetTarget(t)
+	m.statKick()
+}
+
+func (m *Mode) SetState(s mode.State, detail, err string) {
+	m.Base.SetState(s, detail, err)
+	m.statKick()
+}
+
+func (m *Mode) statKick() {
+	m.mu.Lock()
+	sp := m.sp
+	m.mu.Unlock()
+	if sp != nil {
+		sp.LinksChanged()
+	}
+}
+
+// isStarted reports whether the mode runs, active or in the background.
+// Status reports are sent only then: a node with AllStar off is not on
+// AllStarLink's stats page.
+func (m *Mode) isStarted() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.started
 }
 
 // statLinks is the current link for the status report: "T" once up, "C"
@@ -333,10 +431,12 @@ func (m *Mode) Start(context.Context) error {
 	m.mu.Lock()
 	m.started = true
 	m.mu.Unlock()
+	m.kickRun() // register
 	m.SetState(mode.StateReady, "node "+m.node, "")
 	if m.inbound {
 		m.listen()
 	}
+	m.rescan()
 	return nil
 }
 
@@ -436,11 +536,12 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	m.SetTarget(&t)
 	m.SetLinkStats(nil)
 	m.SetLinks(nil)
+	m.rescan()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		defer m.release()
-		err := m.pump(ctx, t, c)
+		err := m.pump(ctx, t, c, false)
 		if ctx.Err() != nil {
 			return
 		}
@@ -452,6 +553,7 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 		m.SetTarget(nil)
 		m.SetLinks(nil)
 		m.SetState(mode.StateReady, "node "+m.node, "")
+		m.rescan()
 	}()
 }
 
@@ -478,7 +580,12 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
+	m.holdScan()
+	if old := m.Status().Target; old != nil && old.ID != t.ID {
+		m.leaving(old)
+	}
 	m.drop()
+	kept, keyed := m.takeScan(t.ID)
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
 	m.cancel = cancel
@@ -495,7 +602,8 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.running = true
 	m.mu.Unlock()
 	m.wg.Add(1)
-	go m.run(lctx, tt)
+	go m.run(lctx, tt, kept, keyed)
+	m.releaseScan()
 	return nil
 }
 
@@ -509,6 +617,9 @@ func (m *Mode) drop() {
 		cancel()
 	}
 	m.wg.Wait()
+	m.mu.Lock()
+	m.scan.handover = "" // the link is gone, handed over or not
+	m.mu.Unlock()
 	m.TalkEnd()
 	m.Flush()
 }
@@ -517,6 +628,8 @@ func (m *Mode) drop() {
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
+	m.holdScan()
+	m.leaving(m.Status().Target)
 	m.drop()
 	m.SetTarget(nil)
 	m.mu.Lock()
@@ -525,6 +638,7 @@ func (m *Mode) Disconnect(context.Context) error {
 	if started {
 		m.SetState(mode.StateReady, "node "+m.node, "")
 	}
+	m.releaseScan()
 	return nil
 }
 
@@ -535,10 +649,12 @@ func (m *Mode) Stop() error {
 	m.mu.Lock()
 	m.started = false // refuse incoming links from here
 	m.mu.Unlock()
+	m.kickRun() // stop registering
 	m.drop()
 	m.unlisten()
 	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
+	m.rescan() // not started: stops every scan link
 	return nil
 }
 
@@ -620,13 +736,26 @@ func (m *Mode) keyer(l Link, c <-chan bool, stop <-chan struct{}) {
 // waitReady holds a link until the registrar says DNS is ready, up to
 // linkWait. It returns false when ctx ends.
 func (m *Mode) waitReady(ctx context.Context) bool {
-	m.mu.Lock()
-	r := m.reg
-	m.mu.Unlock()
-	if r == nil || r.Ready() || m.linkWait <= 0 {
+	return m.regWait(ctx, func() { m.SetState(mode.StateConnecting, "waiting for registration", "") })
+}
+
+// regWait waits, up to linkWait, until the registration is ready, so that
+// the far node can link back. The registrar starts with the mode, so right
+// after Start it may not be there yet. onWait, if not nil, is called once
+// before a wait. False: ctx ended.
+func (m *Mode) regWait(ctx context.Context, onWait func()) bool {
+	ready := func() bool {
+		m.mu.Lock()
+		r, bg := m.reg, m.regBG
+		m.mu.Unlock()
+		return !bg || (r != nil && r.Ready()) // no RunBackground: no registrar to wait for
+	}
+	if !m.registers() || m.linkWait <= 0 || ready() {
 		return ctx.Err() == nil
 	}
-	m.SetState(mode.StateConnecting, "waiting for registration", "")
+	if onWait != nil {
+		onWait()
+	}
 	deadline := time.NewTimer(m.linkWait)
 	defer deadline.Stop()
 	tick := time.NewTicker(m.opt.ReadyPoll)
@@ -639,23 +768,35 @@ func (m *Mode) waitReady(ctx context.Context) bool {
 			m.env.Logger().Warn("allstar: registration not ready, dialing anyway", "node", m.node)
 			return true
 		case <-tick.C:
-			if r.Ready() {
+			if ready() {
 				return true
 			}
 		}
 	}
 }
 
-func (m *Mode) run(ctx context.Context, t mode.Target) {
+// run keeps the link to t until ctx ends. kept, if not nil, is the
+// node's scan link call (takeScan), used instead of the first dial; keyed
+// says the node was sending on it.
+func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
 	defer m.wg.Done()
 	defer m.release()
 	delay := m.opt.RetryMin
 	for {
-		if !m.waitReady(ctx) {
-			return
+		var err error
+		if kept != nil {
+			if keyed {
+				m.TalkStart(mode.Talker{Callsign: t.ID, Name: t.Name, Target: t.ID})
+			}
+			err = m.pump(ctx, t, kept, keyed)
+			kept = nil
+		} else {
+			if !m.waitReady(ctx) {
+				return
+			}
+			m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
+			err = m.linkOnce(ctx, t)
 		}
-		m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
-		err := m.linkOnce(ctx, t)
 		if ctx.Err() != nil {
 			return
 		}
@@ -672,8 +813,10 @@ func (m *Mode) run(ctx context.Context, t mode.Target) {
 			// hangup). Like app_rpt we do not redial: the far operator must
 			// be able to end the link. The node clears the saved target
 			// when it sees the mode ready with none.
+			m.scanUnlinked(t.ID)
 			m.SetTarget(nil)
 			m.SetState(mode.StateReady, "node "+m.node, msg)
+			go m.rescan() // scan the node again (rescan waits for nothing of ours)
 			return
 		}
 		m.SetState(mode.StateError, "", msg)
@@ -734,6 +877,10 @@ func farEnded(err error) bool {
 	return errors.Is(err, iax2.ErrDisconnected) || errors.Is(err, iax2.ErrHungUp)
 }
 
+// fixedPort reports whether outgoing links leave from the IAX port: they
+// do while incoming links are off and a port is set.
+func (m *Mode) fixedPort() bool { return m.iaxPort > 0 && !m.inbound }
+
 // linkOnce dials and pumps one call until it ends or ctx ends.
 func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	addr, err := m.opt.Resolve(ctx, t.ID)
@@ -745,18 +892,20 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	// The listener owns the local port while incoming links are on, so
 	// outgoing calls then leave from a free port (app_rpt checks only the
 	// IP).
-	if m.iaxPort > 0 && !m.inbound {
+	if m.fixedPort() {
 		cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.iaxPort))
 	}
 	l, err := m.opt.Dial(ctx, cfg)
 	if err != nil {
 		return err
 	}
-	return m.pump(ctx, t, l)
+	return m.pump(ctx, t, l, false)
 }
 
 // pump runs one call, outgoing or incoming, until it ends or ctx ends.
-func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
+// rx is whether the far node is transmitting already (a scan link's call
+// taken over mid-transmission: its keyup was read there).
+func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 	keyc, stop := make(chan bool, 1), make(chan struct{})
 	var kwg sync.WaitGroup
 	kwg.Add(1)
@@ -777,6 +926,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
 	}
 	m.SetState(mode.StateConnected, detail, "")
+	handed := false // the call goes on as a scan link (handOver)
 	defer func() {
 		m.mu.Lock()
 		m.link = nil
@@ -792,6 +942,9 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		// returns and the keyer sees stop.
 		close(stop)
 		kwg.Wait()
+		if handed && was {
+			_ = l.Key(false) // a scan link never keys
+		}
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
@@ -810,6 +963,10 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		case <-statTick:
 			m.SetLinkStats(linkStats(sl.Stats()))
 		case <-ctx.Done():
+			if m.handOver(t, l, rx) {
+				handed = true
+				return nil
+			}
 			_ = l.Hangup()
 			return nil
 		case f, ok := <-recv:
@@ -822,6 +979,9 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 			if !ok {
 				events = nil
 				continue
+			}
+			if ev.Kind == iax2.EventRxKey {
+				rx = ev.Keyed
 			}
 			m.handle(t, ev)
 		case <-l.Done():

@@ -146,6 +146,7 @@ const (
 	// active mode (Status.Radio.RxActive).
 	EventRx     EventKind = "rx"
 	EventSelect EventKind = "select" // Text: the active mode changed (empty: idle)
+	EventScan   EventKind = "scan"   // the AllStar scan links changed (Status.Scan)
 	EventID     EventKind = "id"     // Text: the station ID started (why)
 	EventConfig EventKind = "config" // the config was saved or reloaded
 	EventLog    EventKind = "log"    // Text: a problem worth showing

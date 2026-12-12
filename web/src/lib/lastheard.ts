@@ -11,6 +11,8 @@ export interface HeardItem {
   call: string;
   /** "AllStar", "BrandMeister", "YSF", ... */
   mode: string;
+  /** The raw mode name the row came from ("allstar", "bm", "dmr:k3x9a2"); what the Last heard filter matches against the active modes. */
+  modeName: string;
   /** "TG 91 · TS2", "YSF-TEST" (the Mode column says YSF), "Node 2001"; '' when not known. */
   target: string;
   /** When it was heard (ms); 0 when unknown. */
@@ -61,6 +63,7 @@ export function heardItems(heard: Heard[] | undefined, slotsOf: SlotsOf = () => 
       key: `h:${i}:${h.start}`,
       call: call || (h.id ? `ID ${h.id}` : 'Unknown'),
       mode: modeTitle(h.mode),
+      modeName: h.mode,
       target: targetCell(h.mode, h.target),
       at: parseAt(h.end || h.start),
       start: parseAt(h.start),
@@ -83,6 +86,7 @@ export function callItems(recent: NowCall[] | undefined, slotsOf: SlotsOf = () =
       key: `c:${c.id}`,
       call: call || (c.dmrId ? `ID ${c.dmrId}` : c.node ? `Node ${c.node}` : 'Unknown'),
       mode: modeTitle(c.kind),
+      modeName: c.kind,
       target: targetCell(c.kind, c.target),
       at: parseAt(c.end || c.start),
       start: parseAt(c.start),
@@ -129,8 +133,9 @@ export function collapseHeard(rows: HeardItem[]): HeardItem[] {
   return out;
 }
 
-/** The one Last heard list: the node's heard log and the strip's recent calls, newest first, each transmission once, repeats collapsed. */
-export function mergeHeard(recent: NowCall[] | undefined, heard: Heard[] | undefined, limit = 12, slotsOf: SlotsOf = () => false): HeardItem[] {
-  const all = [...callItems(recent, slotsOf), ...heardItems(heard, slotsOf)].sort((a, b) => b.at - a.at);
+/** The one Last heard list: the node's heard log and the strip's recent calls, newest first, each transmission once, repeats collapsed. With `modes` (raw mode names) only the rows of those modes are kept, before the limit; absent or empty keeps every row. */
+export function mergeHeard(recent: NowCall[] | undefined, heard: Heard[] | undefined, limit = 12, slotsOf: SlotsOf = () => false, modes?: ReadonlySet<string> | string[]): HeardItem[] {
+  const keep = modes ? new Set(modes) : null;
+  const all = [...callItems(recent, slotsOf), ...heardItems(heard, slotsOf)].filter((r) => !keep?.size || keep.has(r.modeName)).sort((a, b) => b.at - a.at);
   return collapseHeard(dedupeHeard(all)).slice(0, limit);
 }

@@ -3,6 +3,31 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.2] - 2026-12-12
+
+### Added
+
+- AllStar scan links: while AllStar runs, the node keeps a silent link to each AllStar favorite and knows at once whether that node is keyed, without listening. Received audio is thrown away, the far node's radio stays quiet, and scan links are not shown in the link list or reported to AllStarLink. With AllStar active every AllStar favorite is scanned; in the background only the pinned ones; with AllStar off none. Your own node, the node you are linked to, EchoLink numbers, numbers below 2000 and the nodes in the new ASL setting "Never scan these nodes" (for parrots and the like) are not scanned. A node that ends a scan link itself is not scanned again until AllStar restarts or its favorite is edited.
+- Every AllStar favorite has a dot in the favorites table, the Dashboard's Pinned row and the Tune dialog list: green is linked, pulsing red is keyed, pale green is scanned and idle, grey is not scanned.
+
+### Changed
+
+- The Dashboard's Last heard list shows only the active mode's calls by default; a switch above it shows all modes, background ones included. The browser remembers the choice.
+- Registration with AllStarLink runs only while AllStar runs (active or in the background), not whenever AllStar is configured. Switching to AllStar can take a few seconds to register; a link waits for it, up to the link wait. AllStarLink sends incoming links to the machine that registered the node number last, and a machine with AllStar off refused them. Each machine needs its own node number to run AllStar at the same time.
+- The favorites activity scan that polled stats.allstarlink.org is gone, with `GET /api/favorites/stats`, `PUT /api/favorites/scan` and the Favorites scan setting; the scan links replace it. A `[favstats]` section in nodespot.conf is ignored.
+- The ASL tile's title shows your node number ("ASL 1999").
+
+### Fixed
+
+- Disconnecting from an ASL favorite (or linking to another node) puts it back on its scan link at once, and linking to a scanned favorite takes over its scan link: the call stays up and changes role, as ASL3 goes between transceive and monitor, instead of hanging up and redialing, which some nodes hung up on (cause code 16), leaving the favorite unscanned for 10 minutes. When the link cannot be kept (the node dropped it, or incoming links are off), the scan link waits about 3 seconds before dialing and retries soon if that dial fails. A favorite whose scan link is still connecting says "Connecting" and the last error in its dot's tooltip, instead of "Not scanned".
+- Switching away from BrandMeister no longer waits for BrandMeister's API to drop the dynamic talkgroups (up to 3 s per slot when it was slow): the drops run in the background, both slots at once, and BrandMeister does not start again before they end.
+- A Homebrew master (BrandMeister, TGIF, DMR+) that does not answer one login no longer shows an error: the mode keeps logging in, and only a second timeout in a row is an error.
+- Switching to ASL no longer flashes an "ASL registration" alert while the node is still registering; the alert shows only when a registration attempt fails.
+- AllStarLink status reports are sent only while AllStar runs (active or in the background). A nodespot with AllStar configured but off no longer reports, so it no longer overwrites another machine's stats for the same node number.
+- A link change is reported to AllStarLink about 200 ms later, as app_rpt does, instead of at the next interval.
+- Switching ASL favorites while one is transmitting keeps the right talker and dots. Linking to a favorite in the middle of its transmission shows its TX and callsign at once (a keyup could be lost during the takeover of its scan link, and the call then showed "Someone"), the favorite left mid-transmission pulses red at once instead of reading Idle until its next keyup, and on a hat the new node's callsign replaces the old one while the radio carries on in the same transmission. On a hat, switching from a node that was talking to an idle one no longer shows the old node's callsign and TX on the new one (and pulses its dot) for the second or two the hat plays the old call out. The linked favorite's dot in the tile's favorites row and the Tune list now pulses red during a call, as on the Pinned row.
+- On a hat, a long AllStar transmission no longer loses its talker on the Dashboard while it is still on the air. When the far node paused for about half a second and went on, AllStar counted a new keyup but the hat carried on in the same transmission, and a minute later the tile showed "Last heard" with the audio still playing. The same talker keying again now continues the call on the air.
+
 ## [1.6.1] - 2026-12-12
 
 ### Changed
