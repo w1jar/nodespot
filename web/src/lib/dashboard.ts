@@ -303,8 +303,12 @@ const pinTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly
 
 export const pinLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).length > 0;
 
-/** A pinned favorite transmits when a tile linked to it does. */
-export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => !!c.tx);
+/** The tuned target plays a call when its tile plays a network call that is on it: a call to a static of the slot is not. A call with no talkgroup
+ * known (and a background mode) counts, as before. */
+const tunedTalking = (f: Pick<Favorite, 'target'>, c: Pick<PinTile, 'tx' | 'liveTg'>, m17 = false): boolean => !!c.tx && (!c.liveTg || rowIsTarget(f.target, c.liveTg, m17));
+
+/** A pinned favorite transmits when a tile linked to it plays a call to it. */
+export const pinTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean => pinTiles(f, tiles).some((c) => tunedTalking(f, c, f.mode === 'm17'));
 
 /** The tiles where the favorite's talkgroup is a static of the tile's slot (same slot rule as pinTiles). */
 const staticTiles = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): PinTile[] => {
@@ -325,7 +329,7 @@ export const pinDotTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: r
 
 /** The dot of a favorite under one tile: linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
 export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'>): { linked: boolean; tx: boolean } {
-  if (c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')) return { linked: true, tx: !!c.tx };
+  if (c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')) return { linked: true, tx: tunedTalking(f, c, f.mode === 'm17') };
   if (c.statics?.some((t) => String(t) === f.target)) return { linked: true, tx: staticTalking(f, c) };
   return { linked: false, tx: false };
 }

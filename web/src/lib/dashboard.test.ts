@@ -352,6 +352,18 @@ test('favDot: tuned or static of the tile', () => {
   assert.deepEqual(favDot(f('91'), { statics: [91] }), { linked: true, tx: false });
   assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true });
   assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: false });
-  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true });
+  // A call to the static does not light the tuned talkgroup; a call to it does, and so does one with no talkgroup known.
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: false });
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: true });
+  assert.deepEqual(favDot(f('93'), { cur: '93', tx: true }), { linked: true, tx: true });
   assert.deepEqual(favDot(f('262'), { cur: '93', statics: [91], tx: true, liveTg: '262' }), { linked: false, tx: false });
+});
+
+test('pinTx: the tuned pin pulses only for a call to it (or one with no talkgroup known)', () => {
+  const p = (target: string) => ({ mode: 'bm', target, slot: 0 });
+  const tile = (liveTg?: string) => [{ mode: 'bm', slot: 0, cur: '93', tx: true, statics: [91], liveTg }];
+  assert.equal(pinTx(p('93'), tile('91')), false);
+  assert.equal(pinTx(p('93'), tile('93')), true);
+  assert.equal(pinTx(p('93'), tile()), true);
+  assert.equal(pinDotTx(p('91'), tile('91')), true);
 });

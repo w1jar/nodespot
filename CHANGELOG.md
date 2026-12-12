@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 
-- The dot of a static talkgroup's favorite on a tile and on the Dashboard's Pinned row now follows the tile: solid green while it is a static of the tile's timeslot, pulsing red only while the node plays a call to that talkgroup. It no longer pulses red with BrandMeister's last-heard feed, ahead of the delayed audio. The pill's highlight and what a tap does are unchanged.
+- The dot of a static talkgroup's favorite on a tile and on the Dashboard's Pinned row now follows the tile: solid green while it is a static of the tile's timeslot, pulsing red only while the node plays a call to that talkgroup. It no longer pulses red with BrandMeister's last-heard feed, ahead of the delayed audio. Likewise the tuned talkgroup's dot (on the tile, a pin and the Tune dialog) pulses red only for a call to it, no longer for a call to a static on the same timeslot. The pill's highlight and what a tap does are unchanged.
 
 ## [1.6.3] - 2026-12-12
 
