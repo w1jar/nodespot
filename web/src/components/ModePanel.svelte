@@ -40,6 +40,8 @@
   import Unplug from '@lucide/svelte/icons/unplug';
   import Lock from '@lucide/svelte/icons/lock';
   import LockOpen from '@lucide/svelte/icons/lock-open';
+  import Ellipsis from '@lucide/svelte/icons/ellipsis';
+  import Menu from './Menu.svelte';
   import Star from '@lucide/svelte/icons/star';
   import Pencil from '@lucide/svelte/icons/pencil';
   import Pin from '@lucide/svelte/icons/pin';
@@ -470,6 +472,9 @@
                               {@const lk = rowLinked(r)}
                               {@const badge = rowBadgeText(r)}
                               {@const nm = rowName(r)}
+                              {@const f = r.fav}
+                              {@const lockWhy = lockShown && r.tg ? lockOff(r) : ''}
+                              {@const menuOff = f ? false : !(lockShown && r.tg && !lockWhy) && busy}
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                               <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -489,11 +494,35 @@
                                 {/if}
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">{rowSlotName(r.slot)}</span>{/if}
-                                <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
+                                <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={nm !== r.target ? nm : undefined} data-testid="row-name">{nm !== r.target ? nm : ''}</span>
+                                {#if splitOn && f?.pinned}<Pin size={12} class="shrink-0 fill-accent text-accent" role="img" aria-label="Pinned to the dashboard" data-testid="row-pinned" />{/if}
                                 {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}
                                 {#if rowWrong(r)}<span class="badge border-warn text-warn" data-testid="row-wrong-slot" title={rowWrong(r)}>Not delivered</span><span class="w-full text-xs text-warn" data-testid="row-wrong-slot-note">{rowWrong(r)}</span>{/if}
-                                <!-- The buttons stay together and wrap below the name on a narrow card, so nothing sticks out. -->
+                                <!-- Split by timeslot (two narrow tables): the row actions live in one menu, so the name keeps the room. One table: they are icons. Connect / Disconnect stays visible. -->
                                 <div class="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1 [&>*]:shrink-0">
+                                {#if splitOn}
+                                <Menu label="More for {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" btnClass="btn btn-icon min-h-10 min-w-10" align="right" disabled={menuOff} testid="row-more">
+                                  {#snippet trigger()}<Ellipsis size={14} aria-hidden="true" />{/snippet}
+                                  {#snippet items(close)}
+                                    {#if lockShown && r.tg}
+                                      <!-- svelte-ignore a11y_role_supports_aria_props -->
+                                      <button type="button" role="menuitem" class="btn h-auto w-full whitespace-nowrap flex-col items-start justify-start border-transparent py-1.5 text-left disabled:opacity-60" disabled={!!lockWhy} aria-pressed={r.kind === 'static'} data-testid="row-lock" onclick={() => { close(); toggleLock(r); }}>
+                                        <span class="flex items-center gap-2">{#if r.kind !== 'dynamic'}<LockOpen size={14} aria-hidden="true" />{:else}<Lock size={14} aria-hidden="true" />{/if}{r.kind !== 'dynamic' ? 'Make dynamic' : `Make static${rowsSlot ? ` on TS${r.slot}` : ''}`}</span>
+                                        {#if lockWhy}<span class="text-xs font-normal text-muted" data-testid="row-lock-why">{lockWhy}</span>{/if}
+                                      </button>
+                                    {/if}
+                                    {#if !f}
+                                      <!-- svelte-ignore a11y_role_supports_aria_props -->
+                                      <button type="button" role="menuitem" class="btn w-full justify-start whitespace-nowrap border-transparent" disabled={busy} aria-pressed="false" data-testid="row-star" onclick={() => { close(); toggleStar(r); }}><Star size={14} class="text-muted" aria-hidden="true" />Save as a favorite</button>
+                                    {:else}
+                                      <button type="button" role="menuitem" class="btn w-full justify-start whitespace-nowrap border-transparent" data-testid="fav-edit" onclick={() => { close(); editing = f; dlg = true; }}><Pencil size={14} class="text-muted" aria-hidden="true" />Edit name or group</button>
+                                      <!-- svelte-ignore a11y_role_supports_aria_props -->
+                                      <button type="button" role="menuitem" class="btn w-full justify-start whitespace-nowrap border-transparent" data-testid="fav-pin" aria-pressed={f.pinned} onclick={() => { close(); pin(f); }}><Pin size={14} class={f.pinned ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" />{f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'}</button>
+                                      <button type="button" role="menuitem" class="btn w-full justify-start whitespace-nowrap border-transparent text-danger" data-testid="fav-remove" onclick={() => { close(); delFav = f; delOpen = true; }}><Trash2 size={14} aria-hidden="true" />Remove from the favorites</button>
+                                    {/if}
+                                  {/snippet}
+                                </Menu>
+                                {:else}
                                 {#if lockShown && r.tg}
                                   <button type="button" class="btn btn-icon min-h-10 min-w-10 {r.kind === 'static' ? 'border-accent text-accent' : ''}" disabled={!!lockOff(r)} aria-pressed={r.kind === 'static'} aria-describedby={lockOff(r) ? `lock-why-${r.slot}-${r.tg}` : undefined} data-testid="row-lock" aria-label="Static {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" title={lockTip(r)} onclick={() => toggleLock(r)}>{#if r.kind !== 'dynamic'}<Lock size={14} aria-hidden="true" />{:else}<LockOpen size={14} aria-hidden="true" />{/if}</button>{#if lockOff(r)}<span id="lock-why-{r.slot}-{r.tg}" class="sr-only">{lockOff(r)}</span>{/if}
                                 {/if}
@@ -506,9 +535,10 @@
                                     <button type="button" class="btn btn-icon min-h-10 min-w-10" data-testid="fav-pin" aria-pressed={f.pinned} aria-label="{f.pinned ? 'Unpin' : 'Pin'} {f.label || f.target}" title={f.pinned ? 'Unpin from the dashboard' : 'Pin to the dashboard'} onclick={() => pin(f)}><Pin size={14} class={f.pinned ? 'fill-accent text-accent' : 'text-muted'} aria-hidden="true" /></button>
                                     <button type="button" class="btn btn-icon min-h-10 min-w-10 text-danger" data-testid="fav-remove" aria-label="Remove {f.label || f.target}" title="Remove from the favorites" onclick={() => { delFav = f; delOpen = true; }}><Trash2 size={14} aria-hidden="true" /></button>
                                   {/if}
-                                  {#if act === 'none'}<span class="btn min-h-10 px-3 invisible" aria-hidden="true">Connect</span>
-                                  {:else if act === 'disconnect'}<button type="button" class="btn min-h-10 px-3 btn-bad-outline" disabled={busy} data-testid="row-disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={12} aria-hidden="true" />Disconnect</button>
-                                  {:else}<button type="button" class="btn min-h-10 px-3 btn-accent-outline" disabled={busy} data-testid="row-connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}>Connect</button>{/if}
+                                {/if}
+                                  {#if act === 'none'}<span class="btn btn-icon min-h-10 min-w-10 invisible" aria-hidden="true"><Plug size={18} /></span>
+                                  {:else if act === 'disconnect'}<button type="button" class="btn btn-icon min-h-10 min-w-10 btn-bad-outline" disabled={busy} data-testid="row-disconnect" title="Disconnect" aria-label="Disconnect {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => (views.length ? disconnectSlot(r.slot) : disconnect())}><Unplug size={18} aria-hidden="true" /></button>
+                                  {:else}<button type="button" class="btn btn-icon min-h-10 min-w-10 btn-accent-outline" disabled={busy} data-testid="row-connect" title="Connect" aria-label="Connect {title} to {rowTag(r)}{rowsSlot ? ` on TS${r.slot}` : ''}" onclick={() => connect(r.target, nm && nm !== r.target ? nm : '', r.slot || undefined)}><Plug size={18} aria-hidden="true" /></button>{/if}
                                 </div>
                               </li>
                             {/each}

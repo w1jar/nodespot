@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.4] - 2026-12-12
+
+### Changed
+
+- The Tune dialog rows: **Connect** and **Disconnect** are icon buttons (a plug, an unplug), the same size as the others. With **Split by timeslot** on, the two tables are narrow, so the other actions move into a **⋯** menu (Make static or dynamic, with the reason when it cannot; Save as a favorite; Edit, Pin or Unpin, Remove) and a pinned favorite shows a small pin after its name; with one table they stay icons.
+
 ## [1.6.3] - 2026-12-12
 
 ### Added
