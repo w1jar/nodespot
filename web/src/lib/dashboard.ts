@@ -45,11 +45,19 @@ export const MODE_DOT = { ok: 'bg-ok', err: 'bg-danger', warn: 'bg-warn', off: '
 export const modeChipClass = (sel: boolean): string =>
   `flex min-h-11 items-center gap-1.5 rounded border px-3.5 text-sm font-semibold text-fg disabled:opacity-40 ${sel ? 'border-accent bg-surface-2' : 'border-transparent bg-surface-2 hover:bg-surface-2/70'}`;
 
-/** The status dot of a background mode's chip: pale green (running, not the active mode). */
-export const BG_DOT = 'bg-ok/45';
+/** The status dot of a background mode's chip: green (running, not the active mode). */
+export const BG_DOT = 'bg-ok';
 
-/** The status dot of a background mode's chip while a call is heard on it: pulsing red. */
+/** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
+
+/** Whether a running mode's chip shows it transmitting: the node keys the radio (one radio), or a network call is on the mode's timeslot (Split). */
+export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio'> | null | undefined): boolean {
+  if (!running) return false;
+  if (!split) return !!node?.radio?.ptt;
+  const s = m.status;
+  return [s?.talker, ...(s?.talkers ?? [])].some((t) => !!t && t.via !== 'rf');
+}
 
 /** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */
 export function modeChipState(m: ModeInfo, split: boolean, node: Pick<NodeJSON, 'active' | 'mode'> | null | undefined): Chip {

@@ -8,7 +8,7 @@ Release notes are taken from the section of the tag being released
 ### Added
 
 - Background modes: a mode you switch away from stays connected and tuned in the background, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; a background mode's voice is dropped before it is decoded. Switching back to it starts decoding at once, also in the middle of a call.
-- A background mode's chip in the mode row has a pale green status dot, which pulses red while a call is heard on it.
+- A background mode's chip in the mode row has a green status dot. A mode's dot pulses red while it transmits, the active mode's too (a background mode's while a call is heard on it).
 - Calls heard on a background mode go to Last heard (and Now calling's recent list) with the mode's name.
 - After a restart every background mode connects again to its target, and the active mode becomes active again.
 - A switch in Settings, Station, **Keep modes running in the background**, turns background modes off: then a node runs one mode at a time, as before.

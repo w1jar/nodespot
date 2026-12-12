@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_TALK_DOT, chipAction, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -235,4 +235,16 @@ test('modeChipClass: a background chip keeps the idle border during a call; the 
   assert.ok(modeChipClass(false).includes('border-transparent'));
   assert.ok(modeChipClass(true).includes('border-accent'));
   assert.ok(BG_TALK_DOT.includes('bg-danger') && BG_TALK_DOT.includes('animate-pulse'));
+  assert.equal(BG_DOT, 'bg-ok');
+});
+
+test('chipTx: the running mode transmits while the radio is keyed (one radio) or a network call is on its slot (Split)', () => {
+  const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio'>;
+  const bm = m('bm');
+  assert.equal(chipTx(bm, true, false, radio(true)), true);
+  assert.equal(chipTx(bm, true, false, radio(false)), false);
+  assert.equal(chipTx(bm, false, false, radio(true)), false);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '' } } } as ModeInfo, true, true, radio(false)), true);
+  assert.equal(chipTx({ ...bm, status: { state: 'connected', talker: { callsign: 'N0CALL', since: '', via: 'rf' } } } as ModeInfo, true, true, radio(true)), false);
+  assert.equal(chipTx(bm, true, true, radio(true)), false);
 });
