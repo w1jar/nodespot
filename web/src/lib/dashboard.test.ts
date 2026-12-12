@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, bmDotOn, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -303,4 +303,14 @@ test('tile title: the AllStar tile shows the station node number', () => {
   assert.equal(tileTitle('allstar', modes), 'ASL 1999');
   assert.equal(tileTitle('bm', modes), 'BrandMeister');
   assert.equal(tileTitle('allstar', [{ name: 'allstar', title: 'ASL', configured: false }] as unknown as ModeInfo[]), 'ASL');
+});
+
+test('bmDotOn: only a BrandMeister talkgroup in the active list', () => {
+  assert.equal(bmDotOn('bm', '91', [91, 262]), true);
+  assert.equal(bmDotOn('bm', '93', [91, 262]), false);
+  assert.equal(bmDotOn('bm', '91', []), false);
+  assert.equal(bmDotOn('bm', '91', null), false);
+  assert.equal(bmDotOn('tgif', '91', [91]), false);
+  assert.equal(bmDotOn('bm', 'N0CALL', [91]), false);
+  assert.equal(bmDotOn('bm', '', [0]), false);
 });

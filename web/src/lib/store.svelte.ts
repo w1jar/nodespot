@@ -14,6 +14,8 @@ export const app = $state<{
   instance: string;
   node: NodeJSON | null; modes: ModeInfo[]; heard: Heard[]; events: NodeEvent[];
   favorites: Favorite[]; schedules: SchedulesSnapshot | null; nowcalling: NowCalling | null; system: SystemInfo | null;
+  /** BrandMeister favorite talkgroups with a call in progress on the network (SSE "bmactive"); empty until the stream says. */
+  bmActive: number[];
   conn: 'connecting' | 'live' | 'reconnecting' | 'offline'; stateAt: number; version: string; haveFavorites: boolean;
   /** Set while an nodespot update is installing; cleared when the server returns with a new version. */
   updating: { from: string; target: string } | null;
@@ -26,7 +28,7 @@ export const app = $state<{
   /** Settings > Station: push-to-talk from the browser is on (GET /api/audio/ptt); off until read. */
   pttOn: boolean;
 }>({
-  ready: false, setupNeeded: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null,
+  ready: false, setupNeeded: false, user: null, instance: '', node: null, modes: [], heard: [], events: [], favorites: [], schedules: null, nowcalling: null, system: null, bmActive: [],
   conn: 'offline', stateAt: Date.now(), version: '', haveFavorites: false, updating: null,
   updates: { nodespot: false, nodespotVersion: '', os: 0, security: 0, reboot: false }, restarting: null,
   hotspot: false, pttOn: false,
@@ -98,6 +100,7 @@ export function startEvents() {
   stopEvents();
   app.conn = retry === 0 ? 'connecting' : 'reconnecting';
   es = new EventSource('/api/events');
+  app.bmActive = []; // the new stream sends the current list first
   const parse = <T>(e: Event) => JSON.parse((e as MessageEvent).data) as T;
   es.addEventListener('hello', (e) => {
     retry = 0; app.conn = 'live';
@@ -139,6 +142,7 @@ export function startEvents() {
   es.addEventListener('system', (e) => { app.system = parse<SystemInfo>(e); });
   es.addEventListener('favorites', (e) => { app.favorites = parse<Favorite[]>(e); app.haveFavorites = true; });
   es.addEventListener('schedules', (e) => { app.schedules = parse<SchedulesSnapshot>(e); });
+  es.addEventListener('bmactive', (e) => { app.bmActive = parse<{ tgs?: number[] }>(e).tgs ?? []; });
   es.addEventListener('nowcalling', (e) => { app.nowcalling = parse<NowCalling>(e); });
   es.onerror = () => {
     es?.close(); es = null;
@@ -169,7 +173,7 @@ export async function refreshFavorites() { app.favorites = (await api.favorites(
 
 export async function logout() {
   try { await api.logout(); } catch { /* ignore */ }
-  stopEvents(); app.user = null; app.node = null; setModeTitles([]); app.modes = []; app.heard = []; app.events = []; app.favorites = []; app.schedules = null; app.nowcalling = null; app.haveFavorites = false;
+  stopEvents(); app.user = null; app.node = null; setModeTitles([]); app.modes = []; app.heard = []; app.events = []; app.favorites = []; app.schedules = null; app.nowcalling = null; app.bmActive = []; app.haveFavorites = false;
   navigate('/login');
 }
 

@@ -113,6 +113,7 @@ func (h *hub) closeAll() {
 // to the node. retry: AllStar nodes whose favorite was added or edited.
 func (s *Server) broadcastFavorites(retry ...string) {
 	go s.pushScan(context.Background(), retry...) // the scan links follow the favorites
+	s.bmEval()
 	favs, err := s.favoritesJSON("")
 	if err != nil {
 		s.d.Logger.Printf("favorites broadcast: %v", err)
@@ -186,7 +187,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, u store.Us
 		!write(frame("node", nj)) {
 		return
 	}
-	if !write(frame("nowcalling", s.nc.tr.Snapshot())) {
+	if !write(s.bmActiveFrame()) || !write(frame("nowcalling", s.nc.tr.Snapshot())) {
 		return
 	}
 	if s.d.Updates != nil && !write(frame("updates", s.updatesBadge())) {

@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.3] - 2026-12-12
+
+### Added
+
+- BrandMeister favorites (favorites table, Pinned row and Tune list) show a pulsing red dot while someone is talking on that talkgroup anywhere on BrandMeister, from BrandMeister's public last-heard feed (read only; only while BrandMeister is the active mode; not for TG 8, 9, 4000 and 9990). New SSE event `bmactive`.
+
 ## [1.6.2] - 2026-12-12
 
 ### Added

@@ -16,7 +16,7 @@
     import { rowIsTarget } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
-  import { BG_TALK_DOT, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
+  import { BG_TALK_DOT, bmDotOn, scanDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { followNow, openCaller } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
@@ -204,18 +204,19 @@
     </div>
   {/if}
 {/snippet}
-{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false, asl = '')}
-  {@const sd = asl ? scanDot(asl, on, app.node?.scan, tx) : on ? { cls: tx ? BG_TALK_DOT : 'bg-ok', label: '' } : null}
+{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false, asl = '', bm = '')}
+  {@const lit = !!bm && bmDotOn('bm', bm, app.bmActive)}
+  {@const sd = lit ? { cls: BG_TALK_DOT, label: '' } : asl ? scanDot(asl, on, app.node?.scan, tx) : on ? { cls: tx ? BG_TALK_DOT : 'bg-ok', label: '' } : null}
   <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     {#if sub}
-      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(sd, tx)}<span class="truncate">{sub}</span></span>
+      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(sd, tx, lit)}<span class="truncate">{sub}</span></span>
     {:else}
-      <span class="flex min-w-0 items-center gap-1">{@render dot(sd, tx)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
+      <span class="flex min-w-0 items-center gap-1">{@render dot(sd, tx, lit)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
     {/if}
   </button>
 {/snippet}
-{#snippet dot(sd: { cls: string; label: string } | null, tx: boolean)}
-  {#if sd}{#if sd.label}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" data-talking={tx || undefined} aria-hidden="true"></span>{/if}{/if}
+{#snippet dot(sd: { cls: string; label: string } | null, tx: boolean, bm = false)}
+  {#if sd}{#if sd.label}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-1.5 shrink-0 rounded-full {sd.cls}" data-talking={tx || undefined} data-testid={bm ? 'bm-dot' : undefined} aria-hidden="true"></span>{/if}{/if}
 {/snippet}
 
 {#if models.length}
@@ -346,7 +347,7 @@
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
-          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', c.mode === 'allstar' ? f.target : '')}
+          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', c.mode === 'allstar' ? f.target : '', c.mode === 'bm' ? f.target : '')}
         {/each}
       </div>
       <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
@@ -377,7 +378,7 @@
     {:else}
     <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Pinned favorites">
       {#each rowPins as f (f.id)}
-        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), f.mode === 'allstar' ? f.target : '')}
+        {@render pill(f.label || f.target, modeTitle(f.mode, app.modes), pinLinked(f, pinSources), `${runs(f.mode) ? 'Connect' : 'Switch to'} ${modeTitle(f.mode, app.modes)} ${runs(f.mode) ? 'to' : 'and connect to'} ${f.label || f.target}`, () => doTap(f), 'slot-pin', false, pinTx(f, pinSources), f.mode === 'allstar' ? f.target : '', f.mode === 'bm' ? f.target : '')}
       {/each}
     </div>
     {/if}

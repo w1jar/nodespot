@@ -58,6 +58,12 @@ export const BG_DOT = 'bg-ok';
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
+/** A BrandMeister favorite's row or pill shows the red dot while someone talks on its talkgroup (SSE "bmactive"). */
+export function bmDotOn(mode: string, target: string, active: readonly number[] | null | undefined): boolean {
+  if (mode !== 'bm' || !/^\d+$/.test(target)) return false;
+  return !!active && active.includes(Number(target));
+}
+
 /** The status dot in front of an AllStar favorite: green when we are linked to it (pulsing red while a call is heard on the link, tx), pulsing red
  * when its scan link is keyed, very pale green when the scan link is idle, grey otherwise (not scanned, connecting, ended by the node, anything else). The label says
  * "Connecting" while the scan link dials, with the last attempt's error. */

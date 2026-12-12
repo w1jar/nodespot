@@ -91,6 +91,8 @@ Turn on *Stay logged in when not in BrandMeister mode* to keep the old behavior 
 
 **Upgrade from 1.x.** Nothing of the old bridge program is imported: pick the master and enter the password once on the BrandMeister card.
 
+**Talking now.** A favorite talkgroup shows a pulsing red dot while someone is talking on it anywhere on BrandMeister. The node reads this from BrandMeister's public last-heard feed at api.brandmeister.network, read only, and follows it only while BrandMeister is the active mode and there is a BrandMeister favorite. TG 8, 9, 4000 and 9990 never show the dot.
+
 ### BrandMeister connection with an MMDVM hat
 
 With an MMDVM hat fitted, the BrandMeister mode has a *Connection* setting, *Homebrew* or *Rewind* (stored as `connection`). Left on Automatic, a hat, simplex or duplex, uses Homebrew, so static talkgroups and the Talkgroups list work on a simplex hat too. Without a hat the setting is hidden and ignored, and the mode always uses Rewind: BrandMeister restricts Homebrew logins from nodes without an MMDVM hat, and audio can stop after the first transmission.
