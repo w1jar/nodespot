@@ -23,7 +23,7 @@ const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', labe
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
 const MODES: ModeDef[] = [
   { name: 'allstar', title: 'ASL', targetLabel: 'Node number', targetHelp: 'An ASL node number, for example 2000.', targets: ['2000', '1997', '1998'],
-    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'register_always', label: 'Keep ASL registration active even when the mode is turned off', kind: 'bool', default: 'true', help: 'Warning: several nodes registering the same node number conflict, and AllStarLink sends incoming links to whichever registered last. Always use different node numbers (or NNX) on different nodespot instances.' }, { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }, { key: 'scan_skip', label: 'Never scan these nodes', kind: 'list', help: 'Node numbers of favorites that get no scan link, such as parrot nodes (55553). Separate with commas.' }] },
+    fields: [{ key: 'node', label: 'Node number', kind: 'text', required: true, default: '1999' }, pw('password', 'Node password'), { key: 'register_always', label: 'Keep ASL registration active even when the mode is turned off', kind: 'bool', default: 'true', help: 'Warning: several nodes registering the same node number conflict, and AllStarLink sends incoming links to whichever registered last. Always use different node numbers (or NNX) on different nodespot instances.' }, { key: 'server', label: 'Registration server', kind: 'text', advanced: true, default: 'register.example.net' }] },
   { name: 'echolink', title: 'EchoLink', targetLabel: 'Callsign or node', targetHelp: 'An EchoLink node number or callsign with -L or -R.', targets: ['N1CALL-L', '123456'],
     fields: [{ key: 'nodetype', label: 'Node type', kind: 'select', default: 'Simplex link (-L)', options: ['Simplex link (-L)', 'Repeater (-R)'], help: 'A node with a radio logs in as CALLSIGN-L (simplex link) or CALLSIGN-R (repeater).' }, cs('-L'), pw('password', 'EchoLink password'), { key: 'location', label: 'Location text', kind: 'text', advanced: true }] },
   { name: 'bm', title: 'BrandMeister', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup number, for example 91.', targets: ['91', '3100', '9'],
@@ -443,15 +443,8 @@ const tuneStatus = () => {
     ...(t.previous ? { previous: t.previous } : {}), ...(t.undone ? { undone: true } : {}),
   };
 };
-// Scan links to AllStar favorites (placeholder nodes): a mix of idle, keyed, connecting and ended.
-const scanLinks = () => [
-  { node: '1997', state: 'keyed', since: iso(now() - 900e3), lastKeyed: iso(now() - 5e3) },
-  { node: '1998', state: 'idle', since: iso(now() - 600e3), lastKeyed: iso(now() - 300e3) },
-  { node: '2001', state: 'ended', since: iso(now() - 480e3), error: 'the node ended the scan link' },
-  { node: '2002', state: 'connecting', since: iso(now() - 120e3), error: 'no answer' },
-];
 const nodeJSON = () => ({
-  callsign: station.callsign || undefined, started, scan: scanLinks(),
+  callsign: station.callsign || undefined, started,
   echoTest: { at: iso(now() - 30e3), frames: 160, durationMs: 3200, peakDb: -9.4, rmsDb: -21.8, voicedFrames: 142, clipped: 0, p56Db: -22.6, p56Activity: 0.7 },
   radio: { ...(process.env.MOCK_NOVOC ? { vocoderMissing: true } : {}), present: radioPresent && resolved().audio, level: (({ lastRx: _l, levels: _v, hat: _h, ...l }) => l)(inputLevel() as any), ...(hat ? { lastRx: hatLastRx(), hatTrend: 'quiet', hatMode: 'dmr', kind: 'mmdvm', modem: process.env.MOCK_MODEM || 'ready' } : radioPresent ? { lastRx: lastRx() } : {}), ptt, cos: cos || mockRx, needsTuning: radioPresent && resolved().audio && !audioTuned, preset: resolved().preset, ...usbChip, detected: radioPresent, sa818: resolved().sa818, ...(testTone ? { testTone: true } : {}), ...(tune && ['taking', 'measuring', 'results', 'reference', 'summary'].includes(tune.state) ? { tuneRunning: true } : {}), ...(mockTalker === 'local' && active ? { rxActive: true } : {}) },
   active: active || undefined, since: active ? since : undefined,
@@ -461,6 +454,8 @@ const nodeJSON = () => ({
   id: hat ? { kind: 'cw-hat', enabled: !!(station.radio.mmdvm as Record<string, any> | undefined)?.cwId, owed: false, last: iso(now() - 240e3) } : { enabled: station.id.enabled, owed: false, last: iso(now() - 240e3) },
   configured: stationSet, running: nodeRunning, ...(nodeRunning ? {} : { error: 'dial unix /run/nodespot-node/control.sock: connect: no such file or directory' }),
   setupNeeded: !stationSet,
+  // MOCK_REFUSED=1: node 1998 refused our link 2 min after we registered; the warning stays for ~8 more minutes (computed per request).
+  ...(process.env.MOCK_REFUSED === '1' ? { refusedOut: { node: '1998', cause: 'link rejected', registered: iso(now() - 120e3), at: iso(now()), until: iso(now() + 480e3) } } : {}),
 });
 function slotStatus(n: number) {
   const x = sp[n], d = defOf(x.mode)!;
@@ -586,15 +581,6 @@ export function mockApi(): Plugin {
   const err = (res: ServerResponse, code: number, msg: string, c: string) => json(res, code, { error: msg, code: c });
   let rawBody = '';
   const readBody = (req: IncomingMessage) => new Promise<any>((ok) => { let d = ''; req.on('data', (c) => (d += c.toString('latin1'))); req.on('end', () => { rawBody = d; try { ok(d ? JSON.parse(d) : {}); } catch { ok({}); } }); });
-  // SSE "bmactive": the bm favorites the feed follows (while BrandMeister runs, active or in the background, like the server) and those with a call in progress, changing every few seconds.
-  const bmActive = () => {
-    const on = active === 'bm' || (split && sp[2].mode === 'bm') || bgMode() === 'bm';
-    if (!on) return { followed: [] as number[], tgs: [] as number[] };
-    const followed = [...new Set(favs.filter((f) => f.mode === 'bm' && !['8', '9', '4000', '9990'].includes(f.target)).map((f) => Number(f.target)).filter((n) => n > 0))].sort((a, b) => a - b);
-    const s = Math.floor(Date.now() / 1000);
-    return { followed, tgs: followed.filter((_, i) => (s + i * 4) % 14 < 6) };
-  };
-  let lastBmActive = '';
   const sse = (c: { res: ServerResponse }, ev: string, data: unknown) => c.res.write(`event: ${ev}\ndata: ${JSON.stringify(data)}\n\n`);
   restartClients = () => { clients.forEach((c) => c.res.end()); clients.clear(); };
   const broadcast = (ev: string, f: () => unknown) => clients.forEach((c) => { const d = f(); if (d !== undefined) sse(c, ev, d); });
@@ -655,8 +641,6 @@ export function mockApi(): Plugin {
         }
         pushNode();
         broadcast('nowcalling', () => nowCalling());
-        const bma = JSON.stringify(bmActive());
-        if (bma !== lastBmActive) { lastBmActive = bma; broadcast('bmactive', () => bmActive()); }
         if (tick % 10 === 0) broadcast('system', system);
       }, 1000);
       setInterval(() => clients.forEach((c) => c.res.write(': ping\n\n')), 15000);
@@ -701,7 +685,6 @@ export function mockApi(): Plugin {
           clients.add(c); req.on('close', () => clients.delete(c));
           sse(c, 'hello', { user, version: mockVersion, instance: mockInstance, settings: settingsJSON(), setupNeeded: !stationSet });
           sse(c, 'node', nodeJSON());
-          sse(c, 'bmactive', bmActive());
           sse(c, 'nowcalling', nowCalling());
           sse(c, 'updates', osBadge());
           sse(c, 'system', system()); sse(c, 'favorites', sortedFavs()); sse(c, 'schedules', sched.snapshot());

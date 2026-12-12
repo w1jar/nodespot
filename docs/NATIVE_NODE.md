@@ -380,16 +380,9 @@ The ASL mode reports its status to AllStarLink the way stock app_rpt does (its `
 - **Behavior.** In the background, one request at a time (a tick that finds one still running is skipped), 10 s timeout, User-Agent `nodespot/<version> (+https://w1jar.github.io/nodespot)`, through the system proxy settings. The first failure of a streak is logged as a warning, and one info line when reports work again.
 - **On by default.** Turn it off with "Report status to AllStarLink" in the ASL mode's Advanced settings (`statpost` false). It runs only while ASL runs (active or in the background) with an ASL node number set, also without a node password. With ASL configured but off nothing is sent, so the node does not overwrite the reports of another machine with the same node number.
 
-## Scan links
+## Scan links (removed)
 
-The ASL mode keeps a live, monitor-style link to each AllStar favorite, so the favorites show at once whether a node is keyed, without listening. The code is `internal/native/mode/allstar/scan.go`. It replaces the favorites activity scan that polled stats.allstarlink.org.
-
-- **What a scan link is.** An ordinary IAX2 link that never keys. Received audio is dropped unread. app\_rpt does not tell the far node the link mode, so the far node sees a normal link and its air stays silent for it. Scan links go out from a free port (the IAX port belongs to the main link or the listener), and wait for the registration like the main link. They are not in our link list and not in the status reports to AllStarLink.
-- **What is scanned.** ASL active: every AllStar favorite. ASL in the background: the pinned AllStar favorites only. ASL not running: none. Never scanned: our own node, the node we are linked to (that link carries the same traffic), EchoLink numbers (3000000 to 3999999), numbers below 2000 and the nodes on the "Never scan these nodes" list in the ASL settings (`scan_skip`), meant for parrots and other nodes that should not get a scan link.
-- **Lists.** The web server sends `{"all": [...], "pinned": [...]}` to the node over the control socket (op `scan`, `node.ScanLists`) at start and on every change of favorites or pins. The mode adds and drops links as the lists, the mode and the linked node change.
-- **Redial.** A link that fails or drops is dialed again after the retry delay, doubling up to the maximum. A node that refuses the link, fails the login or is not found is tried again after 10 minutes. A link that was up starts over with the short delay. A node that ends the link itself once it was answered (disconnect or hangup) is not dialed again: its entry stays `ended` (error "the node ended the scan link") until the mode stops (Stop clears it) or its favorite is added or edited (the web server sends `retry: [node]` with the lists; `RetryScan` clears it and redials). Dropping the node from the lists and adding it back does not clear it.
-- **Status.** The node status has `scan`: `[{node, state, since, lastKeyed?, error?}]` ordered by node number. `state` is `connecting` (dialing or waiting to dial again, `error` says why the last try failed), `idle`, `keyed` or `ended` (the node ended the scan link; not dialed again). The node's event stream has an event kind `scan` when it changes.
-- **UI.** Every AllStar favorite has a dot (favorites table, the Dashboard's Pinned row, the Tune dialog list): green is linked, pulsing red is keyed, pale green is scanned and idle, grey is not scanned (or the node ended the scan link).
+The ASL scan links to favorites (1.6.2 to 1.6.5) were removed in 1.6.6: see [REMOVED-asl-scan.md](REMOVED-asl-scan.md). A saved `scan_skip` setting is ignored and dropped at the next save.
 
 ## Mode settings
 

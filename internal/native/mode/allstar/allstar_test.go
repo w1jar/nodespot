@@ -518,3 +518,18 @@ func TestOldRegistrationNoRefusedOut(t *testing.T) {
 	}
 	_ = h.m.Stop()
 }
+
+// The "Never scan these nodes" list of 1.6.2 to 1.6.5 is ignored: a saved
+// value, even one that list rejected, still passes, builds the mode and is
+// dropped at the next save.
+func TestScanSkipIgnored(t *testing.T) {
+	h := newHarness(t, map[string]string{keyScanSkip: "55553, not-a-node"})
+	if h.m == nil {
+		t.Fatal("no mode")
+	}
+	old := mode.Settings{Values: map[string]string{KeyNode: "1999", KeyPassword: "secret1", keyScanSkip: "55553"}}
+	got := Spec().Merge(old, mode.Settings{Values: map[string]string{KeyNode: "1999"}})
+	if _, ok := got.Values[keyScanSkip]; ok {
+		t.Fatalf("scan_skip kept: %v", got.Values)
+	}
+}

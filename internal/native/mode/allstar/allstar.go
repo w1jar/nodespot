@@ -60,9 +60,6 @@ type Options struct {
 	RetryMin, RetryMax time.Duration
 	// ReadyPoll is how often a waiting link checks the registrar (1 s).
 	ReadyPoll time.Duration
-	// ScanSettle is how long a scan link to a node waits after our link to
-	// that node ended (3 s), so the far node has dropped the old link.
-	ScanSettle time.Duration
 	// ListenAddr overrides the incoming link listener's address (tests).
 	ListenAddr netip.AddrPort
 	// Server is the incoming link listener's template (tests: clock,
@@ -88,10 +85,9 @@ type Mode struct {
 	linkWait time.Duration
 	retry    bool
 	iaxPort  int
-	inbound  bool            // accept incoming links
-	apps     bool            // and phone apps and the Web Transceiver
-	policy   iax2.Policy     // who may link in
-	scanSkip map[string]bool // favorites never scanned (KeyScanSkip)
+	inbound  bool        // accept incoming links
+	apps     bool        // and phone apps and the Web Transceiver
+	policy   iax2.Policy // who may link in
 	opt      Options
 
 	// opMu orders Start, Stop, Connect, Disconnect and accepting an
@@ -110,12 +106,10 @@ type Mode struct {
 	link    Link
 	keyed   bool
 	keyc    chan bool // the wanted key state for the current link's keyer
-	scan    scanner   // the scan links to favorites (scan.go)
 }
 
 var _ mode.Mode = (*Mode)(nil)
 var _ mode.Background = (*Mode)(nil)
-var _ mode.Scanner = (*Mode)(nil)
 var _ mode.Muter = (*Mode)(nil)
 
 // New builds the mode from its settings.
@@ -165,16 +159,6 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 		return nil, err
 	}
 	m.policy = policy(s)
-	skip, err := ParseNodes(s.Get(KeyScanSkip, ""))
-	if err != nil {
-		return nil, fmt.Errorf("never scan: %w", err)
-	}
-	for _, n := range skip {
-		if m.scanSkip == nil {
-			m.scanSkip = map[string]bool{}
-		}
-		m.scanSkip[n] = true
-	}
 	if m.inbound {
 		m.SetInbound(&mode.Inbound{Port: m.listenPort(), Reason: reasonInactive})
 	}
@@ -209,9 +193,6 @@ func New(env mode.Env, s mode.Settings, opt Options) (*Mode, error) {
 	}
 	if m.opt.ReadyPoll <= 0 {
 		m.opt.ReadyPoll = time.Second
-	}
-	if m.opt.ScanSettle <= 0 {
-		m.opt.ScanSettle = 3 * time.Second
 	}
 	return m, nil
 }
@@ -447,7 +428,6 @@ func (m *Mode) Start(context.Context) error {
 	if m.inbound {
 		m.listen()
 	}
-	m.rescan()
 	return nil
 }
 
@@ -547,12 +527,11 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	m.SetTarget(&t)
 	m.SetLinkStats(nil)
 	m.SetLinks(nil)
-	m.rescan()
 	m.wg.Add(1)
 	go func() {
 		defer m.wg.Done()
 		defer m.release()
-		err := m.pump(ctx, t, c, false)
+		err := m.pump(ctx, t, c)
 		if ctx.Err() != nil {
 			return
 		}
@@ -564,7 +543,6 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 		m.SetTarget(nil)
 		m.SetLinks(nil)
 		m.SetState(mode.StateReady, "node "+m.node, "")
-		m.rescan()
 	}()
 }
 
@@ -591,12 +569,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
-	m.holdScan()
-	if old := m.Status().Target; old != nil && old.ID != t.ID {
-		m.leaving(old)
-	}
 	m.drop()
-	kept, keyed := m.takeScan(t.ID)
 	lctx, cancel := context.WithCancel(context.Background())
 	m.mu.Lock()
 	m.cancel = cancel
@@ -613,8 +586,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.running = true
 	m.mu.Unlock()
 	m.wg.Add(1)
-	go m.run(lctx, tt, kept, keyed)
-	m.releaseScan()
+	go m.run(lctx, tt)
 	return nil
 }
 
@@ -628,9 +600,6 @@ func (m *Mode) drop() {
 		cancel()
 	}
 	m.wg.Wait()
-	m.mu.Lock()
-	m.scan.handover = "" // the link is gone, handed over or not
-	m.mu.Unlock()
 	m.TalkEnd()
 	m.Flush()
 }
@@ -639,8 +608,6 @@ func (m *Mode) drop() {
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
-	m.holdScan()
-	m.leaving(m.Status().Target)
 	m.drop()
 	m.SetTarget(nil)
 	m.mu.Lock()
@@ -649,7 +616,6 @@ func (m *Mode) Disconnect(context.Context) error {
 	if started {
 		m.SetState(mode.StateReady, "node "+m.node, "")
 	}
-	m.releaseScan()
 	return nil
 }
 
@@ -665,7 +631,6 @@ func (m *Mode) Stop() error {
 	m.unlisten()
 	m.SetTarget(nil)
 	m.SetState(mode.StateIdle, "", "")
-	m.rescan() // not started: stops every scan link
 	return nil
 }
 
@@ -786,28 +751,17 @@ func (m *Mode) regWait(ctx context.Context, onWait func()) bool {
 	}
 }
 
-// run keeps the link to t until ctx ends. kept, if not nil, is the
-// node's scan link call (takeScan), used instead of the first dial; keyed
-// says the node was sending on it.
-func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
+// run keeps the link to t until ctx ends.
+func (m *Mode) run(ctx context.Context, t mode.Target) {
 	defer m.wg.Done()
 	defer m.release()
 	delay := m.opt.RetryMin
 	for {
-		var err error
-		if kept != nil {
-			if keyed {
-				m.TalkStart(mode.Talker{Callsign: t.ID, Name: t.Name, Target: t.ID})
-			}
-			err = m.pump(ctx, t, kept, keyed)
-			kept = nil
-		} else {
-			if !m.waitReady(ctx) {
-				return
-			}
-			m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
-			err = m.linkOnce(ctx, t)
+		if !m.waitReady(ctx) {
+			return
 		}
+		m.SetState(mode.StateConnecting, "linking to "+t.ID, "")
+		err := m.linkOnce(ctx, t)
 		if ctx.Err() != nil {
 			return
 		}
@@ -830,10 +784,8 @@ func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
 			// hangup). Like app_rpt we do not redial: the far operator must
 			// be able to end the link. The node clears the saved target
 			// when it sees the mode ready with none.
-			m.scanUnlinked(t.ID)
 			m.SetTarget(nil)
 			m.SetState(mode.StateReady, "node "+m.node, msg)
-			go m.rescan() // scan the node again (rescan waits for nothing of ours)
 			return
 		}
 		m.SetState(mode.StateError, "", msg)
@@ -936,13 +888,11 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	if err != nil {
 		return err
 	}
-	return m.pump(ctx, t, l, false)
+	return m.pump(ctx, t, l)
 }
 
 // pump runs one call, outgoing or incoming, until it ends or ctx ends.
-// rx is whether the far node is transmitting already (a scan link's call
-// taken over mid-transmission: its keyup was read there).
-func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
+func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	keyc, stop := make(chan bool, 1), make(chan struct{})
 	var kwg sync.WaitGroup
 	kwg.Add(1)
@@ -964,7 +914,6 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 	}
 	m.SetRefusedOut(nil) // a working link: other nodes know our address
 	m.SetState(mode.StateConnected, detail, "")
-	handed := false // the call goes on as a scan link (handOver)
 	defer func() {
 		m.mu.Lock()
 		m.link = nil
@@ -980,9 +929,6 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 		// returns and the keyer sees stop.
 		close(stop)
 		kwg.Wait()
-		if handed && was {
-			_ = l.Key(false) // a scan link never keys
-		}
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
@@ -1001,10 +947,6 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 		case <-statTick:
 			m.SetLinkStats(linkStats(sl.Stats()))
 		case <-ctx.Done():
-			if m.handOver(t, l, rx) {
-				handed = true
-				return nil
-			}
 			_ = l.Hangup()
 			return nil
 		case f, ok := <-recv:
@@ -1017,9 +959,6 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 			if !ok {
 				events = nil
 				continue
-			}
-			if ev.Kind == iax2.EventRxKey {
-				rx = ev.Keyed
 			}
 			m.handle(t, ev)
 		case <-l.Done():

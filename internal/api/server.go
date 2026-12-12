@@ -114,9 +114,6 @@ type Server struct {
 	nc       *ncState      // "Now calling" (nowcalling.go)
 	qsoGrids qsoGridWaits  // QSOs awaiting a hamdb.org grid (handlers_qso.go)
 
-	// bm follows BrandMeister's last-heard feed for the favorites (bmlh.go).
-	bm bmState
-
 	stop     chan struct{}
 	stopOnce sync.Once
 	// voc2 is the state of the second vocoder copy's worker (vocoder2.go).
@@ -153,7 +150,6 @@ func New(d Deps) *Server {
 		}
 	}
 	s.nwKick = make(chan struct{}, 1)
-	s.bm.newFeed = s.defaultBMFeed
 	if d.Updates != nil && d.Updates.OS != nil {
 		d.Updates.OS.OnChange = s.broadcastUpdates
 	}
@@ -168,7 +164,6 @@ func New(d Deps) *Server {
 
 // Run starts background loops (system pushes) until ctx is done.
 func (s *Server) Run(ctx context.Context) {
-	s.setBMBase(ctx)
 	go s.systemLoop(ctx)
 	go s.watchNode(ctx)
 	go s.terminalLoop(ctx)
@@ -182,7 +177,6 @@ func (s *Server) Run(ctx context.Context) {
 // Shutdown closes SSE streams (so http.Server.Shutdown can finish).
 func (s *Server) Shutdown() {
 	s.stopOnce.Do(func() { close(s.stop) })
-	s.bmShutdown()
 	s.hub.closeAll()
 }
 

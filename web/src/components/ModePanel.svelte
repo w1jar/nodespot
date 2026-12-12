@@ -18,7 +18,7 @@
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
-  import { bmDot, scanDot } from '../lib/dashboard';
+  import { favStatusDot } from '../lib/dashboard';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf, wrongSlotText } from '../lib/bm';
   import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, hasStatics, rowIsTarget, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowSlotName, rowsSlotted, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
@@ -224,6 +224,20 @@
   const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: sel === 'm17' }));
   const linkKeys = $derived(new Map([...linkMap].map(([r, t]) => [r.key, t] as const)));
   const rowLinked = (r: ListRow): Target | undefined => linkMap.get(r) ?? linkKeys.get(r.key);
+  /** The mode runs on our node (active, on a Split slot or in the background): only then are its statics connected. */
+  const bgSt = $derived(isActive ? undefined : app.node?.background?.find((b) => b.mode === sel));
+  const modeRuns = $derived(isActive || !!bgSt);
+  /** A background mode's tuned target(s), for the dots only (its rows keep their Connect buttons: a tap switches to the mode). */
+  const bgLinked = $derived(bgSt ? (bgSt.slots?.length ? bgSt.slots.flatMap((x) => (x.target ? [{ id: x.target.id, slot: x.slot }] : [])) : bgSt.target ? [{ id: bgSt.target.id, slot: 0 }] : []) : []);
+  const bgLinks = (r: ListRow): boolean => bgLinked.some((t) => rowIsTarget(r.target, t.id, sel === 'm17') && (!rowsSlot || !t.slot || t.slot === r.slot));
+  /** The dot of a favorite row, by our own node: green when linked or a static of the running mode, red while a network call comes through our node on it (the tuned target's, or the static's own talkgroup). */
+  const rowDot = (r: ListRow, lk: Target | undefined) => {
+    const ds = bgSt ?? st;
+    const on = !!lk || bgLinks(r);
+    const t = rowsSlot ? (ds?.slots?.find((x) => x.slot === r.slot)?.talker ?? (ds?.talker && (!ds.talker.slot || ds.talker.slot === r.slot) ? ds.talker : undefined)) : (ds?.talker ?? ds?.slots?.find((x) => x.talker)?.talker);
+    const call = !!t && !t.via && (t.target ? rowIsTarget(r.target, t.target, sel === 'm17') : on);
+    return favStatusDot(on || (modeRuns && r.kind === 'static'), call);
+  };
   const rowTag = (r: ListRow) => (isTG ? `TG ${r.target}` : r.target);
   const rowName = (r: ListRow) => (r.fav?.label && r.fav.label !== r.fav.target ? r.fav.label : r.name || (kind === 'talkgroups' ? tgName(tgs, r.target) : ''));
   const rowDetail = (r: ListRow) => (rowsSlot ? views.find((v) => v.slot === r.slot)?.linked?.detail : st?.detail);
@@ -487,11 +501,7 @@
                                       <GripVertical size={16} aria-hidden="true" /></button>
                                   {:else}<span class="-ml-2 w-9 shrink-0" aria-hidden="true"></span>{/if}
                                 {/if}
-                                {#if sel === 'allstar'}
-                                  {#if r.fav}{@const sd = scanDot(r.target, !!lk, app.node?.scan, !!lk && !!st?.talker && !st.talker.via)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
-                                {:else if sel === 'bm' && r.fav}
-                                  {@const bd = bmDot(r.target, !!lk, !!lk && !!st?.talker && !st.talker.via && (!st.talker.target || rowIsTarget(r.target, st.talker.target)), app.bm)}<span class="size-2 shrink-0 rounded-full {bd.cls}" title={bd.label} role="img" aria-label={bd.label} data-testid="bm-dot"></span>
-                                {/if}
+                                {#if r.fav}{@const sd = rowDot(r, lk)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="fav-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">{rowSlotName(r.slot)}</span>{/if}
                                 <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={nm !== r.target ? nm : undefined} data-testid="row-name">{nm !== r.target ? nm : ''}</span>

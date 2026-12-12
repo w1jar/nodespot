@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.6] - 2026-12-12
+
+### Changed
+
+- Every favorite and every pinned favorite, in every mode, has a dot that shows only what your own node does: grey when it is not connected, green when it is (a DMR static talkgroup counts as connected), pulsing red while a call comes through your node on it. The dot has a text label for screen readers and on hover ("Not connected", "Connected", "Call in progress"). A mode running in the background counts too: with BrandMeister in the background, its tuned talkgroup and its statics are green and a call on one turns that one red, on the Dashboard pins and in the mode's list.
+
+### Removed
+
+- The AllStar scan links to favorites (1.6.2 to 1.6.5) and the AllStar setting **Never scan these nodes** (a saved list is ignored). The pale green "scanned and idle" dot is gone, and **Disconnect** hangs up the far node again, instead of keeping the call as a scan link. A scan link is a monitor link to someone else's node that streams its audio all day, so owners of private nodes would pay bandwidth for audio nobody hears.
+- The BrandMeister last-heard feed and its red "busy on the network" dot (1.6.3 to 1.6.5). It is parked, not deleted: see docs/PARKED-bm-lastheard.md (and docs/REMOVED-asl-scan.md for the scan links).
+
 ## [1.6.5] - 2026-12-12
 
 ### Added
