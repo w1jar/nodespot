@@ -172,10 +172,14 @@ func (e *env) stopNode() {
 	}
 }
 
+// waitLimit bounds the polls for the node: generous, as the package's tests run in parallel and under -race on a busy CI
+// runner the node has taken over 5 s to connect (TestRadioTuneGuided). A ready node still returns at once.
+const waitLimit = 30 * time.Second
+
 // fake returns the fake mode n, waiting for the engine to build it.
 func (e *env) fake(n string) *modetest.Fake {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(waitLimit)
 	for time.Now().Before(deadline) {
 		if f := e.node.Fake(n); f != nil {
 			return f
@@ -199,7 +203,7 @@ func (e *env) nodeJSON() api.NodeJSON {
 // waitNode waits until GET /api/node satisfies pred.
 func (e *env) waitNode(what string, pred func(api.NodeJSON) bool) api.NodeJSON {
 	e.t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(waitLimit)
 	for {
 		n := e.nodeJSON()
 		if pred(n) {

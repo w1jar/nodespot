@@ -30,6 +30,9 @@ type Status struct {
 	// Registration is the AllStar registration, kept up while AllStar
 	// runs, active or in the background.
 	Registration *mode.Registration `json:"registration,omitempty"`
+	// RefusedOut is the last AllStar link refused while the registration
+	// was new (mode.Status.RefusedOut).
+	RefusedOut *mode.RefusedOut `json:"refusedOut,omitempty"`
 	// Scan is the AllStar scan links to favorites (mode.Status.Scan),
 	// whether AllStar is active or in the background; none while it is
 	// not started.
@@ -317,6 +320,7 @@ func (e *Engine) Status() Status {
 	if as != nil {
 		as := as.m.Status()
 		st.Registration = as.Registration
+		st.RefusedOut = as.RefusedOut
 		st.Scan = as.Scan
 	}
 	if et != nil {

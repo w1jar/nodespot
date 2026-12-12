@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.5] - 2026-12-12
+
+### Added
+
+- The Dashboard warns when a node hangs up on or refuses our AllStar link within 10 minutes of this node registering with AllStarLink (for example after a reboot or an update): other nodes refuse it until their node lists update. The alert names the node, says when this node registered and when to try again, and goes away by itself after the 10 minutes or when a link works. The node status carries it as `refusedOut`.
+
+### Changed
+
+- The node stays registered with AllStarLink while the AllStar mode is off, as before 1.6.2, so other nodes always know it. The new AllStar setting **Keep ASL registration active even when the mode is turned off** (on by default) turns this off; the node then registers only while AllStar runs, active or in the background, as in 1.6.2 to 1.6.4. Several nodespot instances that register the same node number conflict (AllStarLink sends incoming links to the one that registered last): always use different node numbers (or NNX) on different instances.
+
 ## [1.6.4] - 2026-12-12
 
 ### Changed

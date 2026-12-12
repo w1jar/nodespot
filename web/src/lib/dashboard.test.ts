@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, bmDot, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, bmDot, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -303,6 +303,20 @@ test('ASL registration alert only after a failed attempt', () => {
   assert.equal(regAlertText({ active: 'allstar', registration: reg({ registered: true, lastError: 'old' }) }), '');
   assert.equal(regAlertText({ active: 'bm', registration: reg({ lastError: 'HTTP 401' }) }), '');
   assert.equal(regAlertText(null), '');
+});
+
+test('refused-link alert shows until the 10 minute window ends', () => {
+  const reg = Date.parse('2026-12-12T10:00:00Z');
+  const ro = (o: object = {}) => ({ refusedOut: { node: '1999', cause: 'cause code 0', at: '2026-12-12T10:02:00Z', registered: '2026-12-12T10:00:00Z', until: '2026-12-12T10:10:00Z', ...o } });
+  assert.equal(refusedAlertText({}, reg), '');
+  assert.equal(refusedAlertText(null, reg), '');
+  assert.equal(refusedAlertText(undefined, reg), '');
+  assert.equal(refusedAlertText(ro(), reg + 10 * 60000), '');
+  assert.equal(refusedAlertText(ro({ until: 'junk' }), reg), '');
+  const want = 'ASL: node 1999 refused the link (cause code 0). This node registered with AllStarLink at 10:00, and other nodes may refuse it for up to ~10 min until their node lists update. Try again after 10:10.';
+  assert.equal(refusedAlertText(ro(), reg + 2 * 60000), want);
+  assert.equal(refusedAlertText(ro(), reg + 9 * 60000), want, 'the text does not change while it shows, so hiding it sticks');
+  assert.equal(refusedAlertText(ro({ cause: '' }), reg + 2 * 60000), want.replace(' (cause code 0)', ''));
 });
 
 test('tile title: the AllStar tile shows the station node number', () => {

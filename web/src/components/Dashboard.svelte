@@ -8,7 +8,7 @@
   import { toastError } from '../lib/toast.svelte';
   import { isDismissed, loadDismissed, saveDismissed, withDismissed } from '../lib/dismissed';
   import { hasSlots, modeTitle } from '../lib/modes';
-  import { regAlertText } from '../lib/dashboard';
+  import { regAlertText, refusedAlertText } from '../lib/dashboard';
   import { mergeHeard } from '../lib/lastheard';
   import { isSplit, modeOnSlot } from '../lib/hatsplit';
   import { slotUi } from '../lib/slotactions.svelte';
@@ -36,6 +36,8 @@
   $effect(() => trackVocoder());
 
   // Alerts: one line each with where to fix it; × hides that alert, remembered in this browser until its text changes.
+  let nowMs = $state(Date.now());
+  $effect(() => { const t = setInterval(() => { nowMs = Date.now(); }, 30000); return () => clearInterval(t); });
   const alerts = $derived.by(() => {
     const a: { key: string; text: string; href: string; act: string }[] = [];
     if (node && !node.running) a.push({ key: 'node', text: `The node is not running${node.error ? `: ${node.error}` : ''}`, href: '/settings/system/node', act: 'Open' });
@@ -43,6 +45,8 @@
     if (node?.mode?.state === 'error') a.push({ key: 'mode', text: `${hatSplit ? 'TS2 ' : ''}${modeTitle(node.active ?? '', app.modes)}: ${node.mode.error || node.mode.detail || 'error'}`, href: `/?mode=${encodeURIComponent(node.active ?? '')}`, act: 'Fix' });
     const reg = regAlertText(node);
     if (reg) a.push({ key: 'reg', text: reg, href: '/?mode=allstar', act: 'Fix' });
+    const refused = refusedAlertText(node, nowMs);
+    if (refused) a.push({ key: 'refused', text: refused, href: '/?mode=allstar', act: 'Open' });
     return a;
   });
   let hidden = $state(loadDismissed());

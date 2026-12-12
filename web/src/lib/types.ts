@@ -54,9 +54,11 @@ export interface Refused { node: string; name?: string; app?: boolean; callsign?
 export interface Inbound { listening: boolean; port: number; reason?: string; lastRefused?: Refused }
 /** One timeslot of the hat in Split: the mode running on it (absent: empty). Not to be confused with SlotStatus, a talkgroup slot of one mode. */
 export interface HatSlot { slot: number; active?: string; since?: string; mode?: ModeStatus }
+/** A node that hung up on or refused our outgoing AllStar link shortly after our ASL registration started (it may not know us yet). Times are ISO; `until` is registered + 10 min. */
+export interface RefusedOut { node: string; cause?: string; at: string; registered: string; until: string }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
-  detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; link?: LinkStats; links?: string[];
+  detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; refusedOut?: RefusedOut; link?: LinkStats; links?: string[];
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
@@ -211,7 +213,7 @@ export interface NodeJSON {
     hatTrend?: string;
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
-  active?: string; since?: string; mode?: ModeStatus; registration?: Registration;
+  active?: string; since?: string; mode?: ModeStatus; registration?: Registration; refusedOut?: RefusedOut;
   /** True when each timeslot of the hat runs its own mode (Settings > Radio, Timeslots: Split). `slots` then holds TS1 and TS2; `active`, `since` and `mode` above mirror TS2. */
   split?: boolean; slots?: HatSlot[];
   /** The last echo test report, when one was recorded. */

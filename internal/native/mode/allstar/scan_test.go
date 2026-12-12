@@ -642,7 +642,7 @@ func TestScanDisconnectHangsUpUnscanned(t *testing.T) {
 func TestScanAfterDroppedSettlesAndRetries(t *testing.T) {
 	h, main := linkedToFavorite(t, func(o *Options) { o.ScanSettle = 80 * time.Millisecond })
 	h.mu.Lock()
-	h.fail = iax2.ErrHungUp
+	h.failOnce = iax2.ErrHungUp // the first scan dial fails; the quick retry works
 	h.mu.Unlock()
 	start := time.Now()
 	main.end(iax2.ErrHungUp)
@@ -650,9 +650,6 @@ func TestScanAfterDroppedSettlesAndRetries(t *testing.T) {
 	if d := time.Since(start); d < 60*time.Millisecond {
 		t.Fatalf("scan dialed %v after the drop, want the settle first", d)
 	}
-	h.mu.Lock()
-	h.fail = nil
-	h.mu.Unlock()
 	waitFor(t, "idle again", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
 }
 

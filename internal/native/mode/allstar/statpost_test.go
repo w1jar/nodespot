@@ -97,7 +97,8 @@ func TestStatLinksConnecting(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	h.m.mu.Lock()
-	h.m.reg = h.reg // a registrar that is not ready holds the link in "connecting"
+	h.m.reg = h.reg  // a registrar that is not ready holds the link in "connecting"
+	h.m.regBG = true // as while RunBackground runs: without it nothing waits for the registrar, and the link can come up before the check
 	h.m.mu.Unlock()
 	_ = h.m.Connect(ctx, mode.Target{ID: "2000"})
 	got := h.m.statLinks()
