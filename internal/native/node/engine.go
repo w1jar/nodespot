@@ -667,6 +667,9 @@ func (e *Engine) pump(ctx context.Context, in *instance) {
 				if ev.Mode == "" {
 					ev.Mode = in.name
 				}
+				if ev.Kind == mode.EventState && ev.Target != nil {
+					e.air.retarget(in.name, ev.Target.ID, e.now())
+				}
 				if e.air.take(in.name, slot, ev, gov, keyed, e.now()) {
 					continue // shown when it is on the air
 				}

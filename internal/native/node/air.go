@@ -79,6 +79,7 @@ type airCall struct {
 	hdr     uint64      // the network call id, from the air report (0 until one)
 	fromAir bool        // made from an air report before the network's talk event
 	resumed bool        // the network keyed it again while it was on the air
+	cut     bool        // ended by a move of the link while the hat still plays it out
 }
 
 // airView holds the active mode's network calls until they are on the air.
@@ -211,10 +212,14 @@ func (v *airView) netStart(m string, slot int, t mode.Talker, gov airGov, keyed 
 	// next one if the hat ends it while the network still sends).
 	if m == mode.AllStar && gov == airHat {
 		for _, c := range v.calls {
-			if c.aired && !c.done && c.netEnd && !c.fromAir && c.mode == m && c.slot == slot {
+			if (c.aired && !c.done && c.netEnd || c.cut) && !c.fromAir && c.mode == m && c.slot == slot {
 				n := &airCall{mode: m, t: t, slot: slot, hdr: c.hdr, resumed: true}
 				v.calls = append(v.calls, n)
-				v.end(c, now)
+				if c.cut {
+					c.cut = false
+				} else {
+					v.end(c, now)
+				}
 				v.start(n, now)
 				return
 			}
@@ -225,6 +230,25 @@ func (v *airView) netStart(m string, slot int, t mode.Talker, gov airGov, keyed 
 	if gov == airPTT && keyed {
 		v.endSlotLocked(m, slot, c, now)
 		v.start(c, now)
+	}
+}
+
+// retarget records that the AllStar link of mode m moved to node id. The
+// calls of other nodes that the network has ended are over for the view at
+// once, though the hat may still play their last second out: they would
+// otherwise show as the new node's talker. Each remembers its transmission
+// (cut), which a talker of the new node takes over (netStart).
+func (v *airView) retarget(m, id string, now time.Time) {
+	if m != mode.AllStar {
+		return
+	}
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	for _, c := range v.calls {
+		if c.aired && !c.done && c.netEnd && !c.fromAir && c.mode == m && c.t.Target != id {
+			v.end(c, now)
+			c.cut = true
+		}
 	}
 }
 
@@ -303,6 +327,9 @@ func (v *airView) onAir(ev rf.AirEvent) {
 		v.start(c, ev.At)
 	case rf.AirOff:
 		for _, c := range v.calls {
+			if c.cut && c.hdr == ev.Hdr.Call && c.mode == ev.Mode {
+				c.cut = false // the transmission it was cut from is over
+			}
 			if c.aired && !c.done && c.hdr == ev.Hdr.Call && c.mode == ev.Mode {
 				v.end(c, ev.At)
 				if c.resumed && !c.netEnd {

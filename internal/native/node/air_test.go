@@ -437,3 +437,67 @@ func TestAirNamelessAllStarClaimed(t *testing.T) {
 		t.Fatalf("claimed %+v", got)
 	}
 }
+
+// When the AllStar link moves to another node while the hat still plays out
+// the last node's call, that call ends at once: it is not the new node's
+// talker. If the new node is talking, it takes the transmission over.
+func TestAirRetargetEndsOldNode(t *testing.T) {
+	r := newAirRig(t)
+	r.e.cfg = &Config{}
+	r.e.airLinked.Store(true)
+	r.e.active = &instance{name: mode.AllStar}
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(500)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 10000) // the link moves: drop ends the talker
+	r.e.air.retarget(mode.AllStar, "2002", r.at(10000))
+	if got := talkEvent(t, r.next(), mode.EventTalkEnd); got.Callsign != "2001" {
+		t.Fatalf("ended %+v, want 2001", got)
+	}
+	st := mode.Status{}
+	r.e.air.apply(mode.AllStar, airHat, &st)
+	if st.Talker != nil {
+		t.Fatalf("on the air %+v, want nobody", st.Talker)
+	}
+	// The new node keys while the hat still carries the old transmission.
+	b := mode.Talker{Callsign: "2002", Name: "Other", Target: "2002", Since: r.at(10100)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, b, 10100)
+	if got := talkEvent(t, r.next(), mode.EventTalkStart); got.Callsign != "2002" {
+		t.Fatalf("talker %+v, want 2002", got)
+	}
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, b, 20000)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(20500)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	if h := r.e.Heard(5); len(h) != 2 || h[0].Callsign != "2002" || h[1].Callsign != "2001" {
+		t.Fatalf("heard %+v", h)
+	}
+}
+
+// After the hat ends the cut transmission, the new node's keyup waits for
+// its own AirOn.
+func TestAirRetargetThenAirOff(t *testing.T) {
+	r := newAirRig(t)
+	r.e.cfg = &Config{}
+	r.e.airLinked.Store(true)
+	r.e.active = &instance{name: mode.AllStar}
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(500)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 10000)
+	r.e.air.retarget(mode.AllStar, "2002", r.at(10000))
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(11000)})
+	b := mode.Talker{Callsign: "2002", Name: "Other", Target: "2002", Since: r.at(15000)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, b, 15000)
+	st := mode.Status{}
+	r.e.air.apply(mode.AllStar, airHat, &st)
+	if st.Talker != nil {
+		t.Fatalf("on the air %+v before its AirOn", st.Talker)
+	}
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 3), At: r.at(15300)})
+	if got := talkEvent(t, r.next(), mode.EventTalkStart); got.Callsign != "2002" {
+		t.Fatalf("talker %+v, want 2002", got)
+	}
+}
