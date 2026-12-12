@@ -120,6 +120,9 @@ type harness struct {
 	links []*fakeLink
 	dials []iax2.Config
 	fail  error
+	// failOnce fails the next dial only (then clears itself), so a test
+	// need not race the mode's quick redial to clear fail.
+	failOnce error
 }
 
 func newHarness(t *testing.T, vals map[string]string) *harness {
@@ -148,6 +151,10 @@ func newHarnessWith(t *testing.T, vals map[string]string, mod func(*Options)) *h
 			h.mu.Lock()
 			defer h.mu.Unlock()
 			h.dials = append(h.dials, cfg)
+			if err := h.failOnce; err != nil {
+				h.failOnce = nil
+				return nil, err
+			}
 			if h.fail != nil {
 				return nil, h.fail
 			}
