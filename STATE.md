@@ -3,11 +3,11 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.6 tagged).
+Updated 2026-12-12 (v1.6.6 promoted; branches cleaned up: remote has main, gh-pages, claude/state, parked/qso-sync, try/k4h818).
 
 ## Releases
 
-- Latest release: v1.6.6 (tagged by the owner 2026-12-12 on fdd771a, the merge of PR #70; release run 49038843328; promote is the owner's step). Next release: 1.6.7.
+- Latest release: v1.6.6 (tagged 2026-12-12 on fdd771a, PR #70; promoted to stable by the owner). Next release: 1.6.7.
 
 ## In progress
 
