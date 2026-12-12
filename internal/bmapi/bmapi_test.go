@@ -60,7 +60,7 @@ func TestUserAgentAndNoKeyOnReads(t *testing.T) {
 	if q.URL.Path != "/v2/device/123456701" || q.Method != "GET" {
 		t.Errorf("%s %s", q.Method, q.URL.Path)
 	}
-	if ua := q.Header.Get("User-Agent"); ua != "nodespot/1.2.3" {
+	if ua := q.Header.Get("User-Agent"); ua != "nodespot/1.2.3 (+https://w1jar.github.io/nodespot)" {
 		t.Errorf("User-Agent %q", ua)
 	}
 	if q.Header.Get("Authorization") != "" {

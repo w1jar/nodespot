@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log"
 	"net/http"
@@ -255,7 +256,7 @@ func (d *DB) download(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "nodespot-nodelist")
+	req.Header.Set("User-Agent", useragent.String())
 	resp, err := d.opt.Client.Do(req)
 	if err != nil {
 		return fmt.Errorf("download: %w", err)

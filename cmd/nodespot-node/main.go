@@ -38,6 +38,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/radio"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"github.com/w1jar/nodespot/internal/tgifapi"
+	"github.com/w1jar/nodespot/internal/useragent"
 )
 
 var version = "dev"
@@ -55,6 +56,7 @@ const webUser = "nodespot"
 func main() { os.Exit(run(os.Args[1:], os.Stderr)) }
 
 func run(args []string, stderr io.Writer) (code int) {
+	useragent.SetVersion(version)
 	if len(args) > 0 && args[0] == "calibrate" {
 		return runCalibrate(args[1:], os.Stdin, os.Stdout, stderr)
 	}

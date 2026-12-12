@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log"
 	"math/rand"
@@ -67,19 +68,24 @@ var Modes = []string{"dmr", "ysf", "p25", "nxdn", "m17"}
 const (
 	ModeBMTG   = "bmtg"
 	ModeTGIFTG = "tgiftg"
+	// ModeBeaconTG is the room list of the QSO One Beacon network, scraped
+	// from its guide page (see beacon.go for the schedule).
+	ModeBeaconTG = "beacontg"
 
 	// BMTalkgroupsURL and TGIFTalkgroupsURL are where the lists come from.
 	BMTalkgroupsURL   = "https://api.brandmeister.network/v2/talkgroup"
 	TGIFTalkgroupsURL = "https://api.tgif.network/dmr/talkgroups/json"
+	// BeaconRoomsURL is the QSO One Beacon room guide (HTML).
+	BeaconRoomsURL = "https://qso1.net/guides/beacon-rooms"
 )
 
 // TGModes are the talkgroup lists, after Modes in the status.
-var TGModes = []string{ModeBMTG, ModeTGIFTG}
+var TGModes = []string{ModeBMTG, ModeTGIFTG, ModeBeaconTG}
 
 // allModes is Modes then TGModes.
 var allModes = append(append([]string{}, Modes...), TGModes...)
 
-func isTG(mode string) bool { return mode == ModeBMTG || mode == ModeTGIFTG }
+func isTG(mode string) bool { return mode == ModeBMTG || mode == ModeTGIFTG || mode == ModeBeaconTG }
 
 var files = map[string]string{
 	"dmr":  "DMR_Hosts.txt",
@@ -90,9 +96,11 @@ var files = map[string]string{
 	// The talkgroup lists are kept as served (JSON).
 	ModeBMTG:   "BM_Talkgroups.json",
 	ModeTGIFTG: "TGIF_Talkgroups.json",
+	// The Beacon room list is the guide page as served (HTML).
+	ModeBeaconTG: "Beacon_Rooms.html",
 }
 
-// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, bmtg, tgiftg.
+// ValidMode reports whether m is one of dmr, ysf, p25, nxdn, m17, bmtg, tgiftg, beacontg.
 func ValidMode(m string) bool { _, ok := files[m]; return ok }
 
 var (
@@ -135,8 +143,16 @@ type Options struct {
 	RetryMin time.Duration
 	// OnChange is called after the status changed.
 	OnChange func()
+	// BeaconWanted says whether the Beacon room list is wanted at all (a
+	// Beacon connection is set up and added to the mode row); when it returns
+	// false no request for the list is made, by any route. Nil: always.
+	// Call PokeBeacon when its answer may have changed.
+	BeaconWanted func() bool
+	// BeaconPoll is how often the Beacon schedule is looked at (default
+	// one minute).
+	BeaconPoll time.Duration
 	// TGURLs overrides where the talkgroup lists are downloaded from (keys
-	// ModeBMTG, ModeTGIFTG). Without an entry the real URL is used, except
+	// ModeBMTG, ModeTGIFTG, ModeBeaconTG). Without an entry the real URL is used, except
 	// when the base URL is overridden (a mirror, a test server): then
 	// the talkgroup list is not downloaded.
 	TGURLs map[string]string
@@ -164,6 +180,9 @@ type fileMeta struct {
 	LastModified string    `json:"lastModified,omitempty"`
 	Updated      time.Time `json:"updated,omitempty"`
 	Checked      time.Time `json:"checked,omitempty"`
+	// Slot is used by the Beacon room list only: the node's random second of
+	// the UTC day for its daily check.
+	Slot *int `json:"slot,omitempty"`
 }
 
 type loaded struct {
@@ -183,6 +202,9 @@ type Manager struct {
 	errs       map[string]string
 	busy       bool
 	lastManual time.Time
+
+	beaconAttempt time.Time // see lastBeaconAttempt
+	beaconPoke    chan struct{}
 }
 
 // New returns a Manager; Run loads the files and keeps them fresh.
@@ -211,7 +233,7 @@ func New(o Options) *Manager {
 	if o.RetryMin > o.Retry {
 		o.RetryMin = o.Retry
 	}
-	return &Manager{o: o, lists: map[string]*loaded{}, meta: map[string]fileMeta{}, errs: map[string]string{}}
+	return &Manager{o: o, lists: map[string]*loaded{}, meta: map[string]fileMeta{}, errs: map[string]string{}, beaconPoke: make(chan struct{}, 1)}
 }
 
 func (m *Manager) path(mode string) string { return filepath.Join(m.o.Dir, files[mode]) }
@@ -250,8 +272,11 @@ func (m *Manager) tgURL(mode string) string {
 	if m.baseURL() != DefaultBaseURL {
 		return ""
 	}
-	if mode == ModeBMTG {
+	switch mode {
+	case ModeBMTG:
 		return BMTalkgroupsURL
+	case ModeBeaconTG:
+		return BeaconRoomsURL
 	}
 	return TGIFTalkgroupsURL
 }
@@ -262,6 +287,9 @@ func load(mode string, data []byte) (*loaded, error) {
 	items := parse(mode, data)
 	if len(items) == 0 {
 		return nil, errors.New("the list has no usable entries")
+	}
+	if mode == ModeBeaconTG && len(items) < minBeaconRooms {
+		return nil, fmt.Errorf("the page lists only %d rooms (looks wrong)", len(items))
 	}
 	limit := Max
 	if isTG(mode) {
@@ -301,6 +329,15 @@ func (m *Manager) Load() {
 		}
 		m.mu.Unlock()
 	}
+	// The Beacon schedule's slot survives even when the list is missing.
+	m.mu.Lock()
+	if cur := m.meta[ModeBeaconTG]; cur.Slot == nil {
+		if mt, ok := meta[ModeBeaconTG]; ok && mt.Slot != nil {
+			cur.Slot = mt.Slot
+			m.meta[ModeBeaconTG] = cur
+		}
+	}
+	m.mu.Unlock()
 	m.changed()
 }
 
@@ -463,6 +500,7 @@ func (m *Manager) retryWait(n int) time.Duration {
 // list is on disk a failure is retried after Retry.
 func (m *Manager) Run(ctx context.Context) {
 	m.Load()
+	go m.runBeacon(ctx)
 	d := m.o.FirstDelay
 	if m.missing() {
 		d = 0
@@ -507,6 +545,13 @@ func (m *Manager) RefreshIfMissing(mode string) bool {
 	missing := m.lists[mode] == nil
 	busy := m.busy
 	m.mu.Unlock()
+	if mode == ModeBeaconTG {
+		// Only this list, and not within BeaconRetry of a failed attempt.
+		if missing && !busy && m.beaconDue() {
+			go func() { _ = m.refreshModes(context.Background(), false, []string{ModeBeaconTG}) }()
+		}
+		return missing
+	}
 	if missing && !busy && m.enabled() {
 		go func() { _ = m.refresh(context.Background(), false) }()
 	}
@@ -553,6 +598,19 @@ func (m *Manager) Refresh(ctx context.Context) error {
 // refresh downloads every list; the first error is returned, the others are
 // kept in the status. force skips the conditional headers.
 func (m *Manager) refresh(ctx context.Context, force bool) error {
+	modes := make([]string, 0, len(allModes))
+	for _, mode := range allModes {
+		// The Beacon list has its own schedule: only a missing one is fetched here.
+		if mode == ModeBeaconTG && !m.beaconMissingDue() {
+			continue
+		}
+		modes = append(modes, mode)
+	}
+	return m.refreshModes(ctx, force, modes)
+}
+
+// refreshModes downloads the given lists (see refresh).
+func (m *Manager) refreshModes(ctx context.Context, force bool, modes []string) error {
 	m.mu.Lock()
 	if m.busy {
 		m.mu.Unlock()
@@ -580,14 +638,16 @@ func (m *Manager) refresh(ctx context.Context, force bool) error {
 		return err
 	}
 	var first error
-	for _, mode := range allModes {
+	for _, mode := range modes {
 		if isTG(mode) && m.tgURL(mode) == "" {
 			continue
 		}
 		err := m.fetch(ctx, mode, force)
 		m.mu.Lock()
 		if err != nil {
-			m.errs[mode] = err.Error()
+			if !errors.Is(err, errBeaconTooSoon) && !errors.Is(err, errBeaconNotWanted) { // a refusal is not a failure of the list
+				m.errs[mode] = err.Error()
+			}
 		} else {
 			delete(m.errs, mode)
 		}
@@ -611,6 +671,16 @@ func (m *Manager) fetch(ctx context.Context, mode string, force bool) error {
 	mt := m.meta[mode]
 	have := m.lists[mode] != nil
 	m.mu.Unlock()
+	if mode == ModeBeaconTG {
+		// The hard rule: never more than one request per BeaconMinGap, whoever
+		// asks. The attempt is recorded before the request goes out.
+		if !m.beaconWanted() {
+			return errBeaconNotWanted
+		}
+		if err := m.beaconReserve(); err != nil {
+			return err
+		}
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
@@ -622,7 +692,7 @@ func (m *Manager) fetch(ctx context.Context, mode string, force bool) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "nodespot/"+m.o.Version)
+	req.Header.Set("User-Agent", useragent.For(m.o.Version))
 	if !force && have {
 		if mt.ETag != "" {
 			req.Header.Set("If-None-Match", mt.ETag)
@@ -685,7 +755,7 @@ func (m *Manager) fetch(ctx context.Context, mode string, force bool) error {
 	}
 	m.mu.Lock()
 	m.lists[mode] = l
-	m.meta[mode] = fileMeta{ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified"), Updated: now, Checked: now}
+	m.meta[mode] = fileMeta{ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified"), Updated: now, Checked: now, Slot: mt.Slot}
 	m.mu.Unlock()
 	return nil
 }

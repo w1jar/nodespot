@@ -151,7 +151,7 @@ func TestLinkPostFormat(t *testing.T) {
 	if got := req.URL.RequestURI(); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
-	if ua := req.Header.Get("User-Agent"); ua != "nodespot/1.4.17" {
+	if ua := req.Header.Get("User-Agent"); ua != "nodespot/1.4.17 (+https://w1jar.github.io/nodespot)" {
 		t.Fatalf("user agent %q", ua)
 	}
 	if req.Method != http.MethodGet {

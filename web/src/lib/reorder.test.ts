@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { moveItem, targetIndex, shifts, keyTarget, sameOrder, moveAnnouncement, type Box } from './reorder.ts';
+import { moveItem, targetIndex, shifts, keyTarget, sameOrder, moveAnnouncement, replaceInPlace, type Box } from './reorder.ts';
 
 // A phone's Pinned row: two columns, 100x40 boxes with a 10 px gap, five items (the last one alone).
 const grid: Box[] = [0, 1, 2, 3, 4].map((i) => ({ x: (i % 2) * 110, y: Math.floor(i / 2) * 50, w: 100, h: 40 }));
@@ -84,4 +84,11 @@ test('sameOrder and the announcement', () => {
   assert.ok(!sameOrder([1, 2, 3], [1, 3, 2]));
   assert.ok(!sameOrder([1, 2], [1, 2, 3]));
   assert.equal(moveAnnouncement('Main hub', 1, 5), 'Main hub, position 2 of 5');
+});
+
+test('replaceInPlace puts the new sequence into the positions of the subset', () => {
+  assert.deepEqual(replaceInPlace([1, 2, 3, 4, 5], [2, 4, 5], [5, 2, 4]), [1, 5, 3, 2, 4]);
+  assert.deepEqual(replaceInPlace([1, 2, 3], [1, 2, 3], [3, 1, 2]), [3, 1, 2]);
+  assert.deepEqual(replaceInPlace([1, 2, 3], [], []), [1, 2, 3]);
+  assert.deepEqual(replaceInPlace([7, 8], [8], [8]), [7, 8]);
 });

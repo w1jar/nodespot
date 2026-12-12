@@ -51,11 +51,12 @@ func checkKeyUp(t *testing.T, ds []dmrd, tg uint32) {
 	}
 }
 
-// Picking a room sends a short key-up on the room's talkgroup; speech then goes to TG 9, never to the room's
-// number; TG 4000 (quiet) is a key-up too.
-func TestBeaconRoomKeyUpThenTalkOnTG9(t *testing.T) {
+// Picking a room sends a short key-up on the room's talkgroup; speech then goes to the room's own number, also
+// when the radio keys TG 9, and a talk_tg option saved by an older version is ignored; TG 4000 (quiet) is a
+// key-up too.
+func TestBeaconRoomKeyUpThenTalkOnRoom(t *testing.T) {
 	m := newMaster(t)
-	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, nil)
+	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, map[string]string{"talk_tg": "9"})
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
 	ctx := context.Background()
 	base := len(dmrdTo(m, 0))
@@ -76,8 +77,8 @@ func TestBeaconRoomKeyUpThenTalkOnTG9(t *testing.T) {
 		t.Fatalf("target %+v", tgt)
 	}
 
-	// A call from the radio on the room's number, or with none, goes out on TG 9.
-	for i, tg := range []uint32{38306, 0} {
+	// A call from the radio on the room's number, with none, or on TG 9 goes out on the room.
+	for i, tg := range []uint32{38306, 0, ctl.BeaconTalkTG} {
 		base = len(dmrdTo(m, 0))
 		id := uint64(10 + i)
 		if err := n.StartTX(network.CallHeader{Call: id, SrcID: 1234567, TG: tg}); err != nil {
@@ -91,8 +92,8 @@ func TestBeaconRoomKeyUpThenTalkOnTG9(t *testing.T) {
 			return len(ds) > base && ds[len(ds)-1].DType == dtTerminator
 		})
 		for _, d := range dmrdTo(m, 0)[base:] {
-			if d.Dst != ctl.BeaconTalkTG {
-				t.Fatalf("call (TG %d) went to %d, want %d", tg, d.Dst, ctl.BeaconTalkTG)
+			if d.Dst != 38306 || d.Slot != 2 {
+				t.Fatalf("call (TG %d) went to %d slot %d, want the room 38306 on slot 2", tg, d.Dst, d.Slot)
 			}
 		}
 	}
@@ -307,8 +308,8 @@ func TestBeaconTraceLines(t *testing.T) {
 
 	out := strings.ReplaceAll(lb.String(), `\"`, `"`) // the text handler quotes the message
 	for _, want := range []string{
-		"beacon tx start slot=2 src=1234567 dst=9 private=false",
-		"beacon tx end slot=2 src=1234567 dst=9 frames=",
+		"beacon tx start slot=2 src=1234567 dst=38001 private=false",
+		"beacon tx end slot=2 src=1234567 dst=38001 frames=",
 		"beacon rx start slot=1 src=1234567 dst=38001 private=false",
 		"stream=51",
 		"beacon rx end slot=1 stream=51 reason=terminator frames=",
@@ -339,49 +340,4 @@ func TestNoBeaconTraceInOtherModes(t *testing.T) {
 	if strings.Contains(lb.String(), "beacon ") {
 		t.Fatalf("trace in TGIF:\n%s", lb.String())
 	}
-}
-
-// With talk_tg=0 ("talk on the room number") speech goes to the room's talkgroup, also when the radio keys TG 9;
-// the key-up and the 4000 unlink are as before, and an explicit 0 is not replaced by the default 9.
-func TestBeaconTalkOnRoom(t *testing.T) {
-	m := newMaster(t)
-	n, s, _, _ := start(t, ctl.ModeBeacon, m, testPW, map[string]string{"talk_tg": "0"})
-	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
-	if n.talkTG != 0 {
-		t.Fatalf("talkTG %d", n.talkTG)
-	}
-	base := len(dmrdTo(m, 0))
-	if err := n.Tune(context.Background(), ctl.Target{TG: 38306}); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "key-up", func() bool {
-		ds := keyUpTo(m, base, 38306)
-		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
-	})
-	checkKeyUp(t, keyUpTo(m, base, 38306), 38306)
-	for i, tg := range []uint32{0, ctl.BeaconTalkTG, 38306} {
-		base = len(dmrdTo(m, 0))
-		id := uint64(20 + i)
-		if err := n.StartTX(network.CallHeader{Call: id, SrcID: 1234567, TG: tg}); err != nil {
-			t.Fatal(err)
-		}
-		if err := n.EndTX(id); err != nil {
-			t.Fatal(err)
-		}
-		waitFor(t, "call", func() bool { return len(dmrdTo(m, 0)) > base })
-		for _, d := range dmrdTo(m, 0)[base:] {
-			if d.Dst != 38306 || d.Slot != 2 {
-				t.Fatalf("call (TG %d) went to %d slot %d, want the room 38306 on slot 2", tg, d.Dst, d.Slot)
-			}
-		}
-	}
-	base = len(dmrdTo(m, 0))
-	if err := n.Unlink(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	waitFor(t, "unlink", func() bool {
-		ds := keyUpTo(m, base, 4000)
-		return len(ds) > 0 && ds[len(ds)-1].DType == dtTerminator
-	})
-	checkKeyUp(t, keyUpTo(m, base, 4000), 4000)
 }

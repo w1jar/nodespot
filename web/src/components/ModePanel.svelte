@@ -4,10 +4,11 @@
   // `onconnected` (the tuner closes).
   // `slot`: Split timeslots, the hat slot the tile is for (connect goes there without asking); Duplex, the TS toggle starts there.
   import { api } from '../lib/api';
+  import { tick } from 'svelte';
   import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
-    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, m17Pick, modeTitle, favoriteTargetText,
+    CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, m17Pick, modeTitle,
     needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
     isAnalogRadio, targetLabel, targetTag, echoCodecOptions, echoCodec, echoCodecValues,
   } from '../lib/modes';
@@ -26,15 +27,14 @@
   import VocoderBanner from './VocoderBanner.svelte';
   import { trackVocoder, vocoder } from '../lib/vocoder.svelte';
   import type { Pending } from '../lib/modes';
-  import { sameOrder } from '../lib/reorder';
-  import Reorder from './Reorder.svelte';
+  import { keyTarget, moveAnnouncement, moveItem, replaceInPlace, shifts, sameOrder, targetIndex, type Box } from '../lib/reorder';
   import type { BMState, EchoStation, Favorite, HostItem, HostList, NodeInfo, Target } from '../lib/types';
   import FavoriteDialog from './FavoriteDialog.svelte';
   import Confirm from './Confirm.svelte';
   import NodePicker from './NodePicker.svelte';
   import { emptyListNote, tgLabel, tgName, tgSearch } from '../lib/hostlists';
   import { loadTGList, tgItems } from '../lib/tglists.svelte';
-  import ArrowUpDown from '@lucide/svelte/icons/arrow-up-down';
+  import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Plug from '@lucide/svelte/icons/plug';
   import Unplug from '@lucide/svelte/icons/unplug';
   import Lock from '@lucide/svelte/icons/lock';
@@ -145,7 +145,14 @@
   const disconnectSlot = (n: number) => run(() => disconnectCall(n), `Disconnected TS${n}`);
 
   const recent = $derived(recentTargets(app.heard, app.nowcalling?.recent ?? [], sel).filter((t) => !app.favorites.some((f) => f.mode === sel && f.target === t)));
-  const favs = $derived(favoritesInOrder(app.favorites, sel));
+  // While a drop is being saved, `order` holds the new id order so the rows do not snap back; it is cleared when the favorites are reloaded.
+  let order = $state<number[] | null>(null);
+  const favs = $derived.by(() => {
+    const l = favoritesInOrder(app.favorites, sel);
+    if (!order) return l;
+    const o = order;
+    return [...l].sort((a, b) => o.indexOf(a.id) - o.indexOf(b.id));
+  });
 
   // ---- The one list of the mode: its favorites and, on BrandMeister (Homebrew) and DMR+, its static talkgroups. The star saves a favorite, the lock makes a
   // talkgroup static (BrandMeister's API with a key; DMR+ saves it in the settings and logs in again). The statics come from BrandMeister's profile (the
@@ -281,18 +288,76 @@
   async function pin(f: Favorite) {
     try { await api.updateFavorite(f.id, { pinned: !f.pinned }); await refreshFavorites(); toast(f.pinned ? 'Removed from the dashboard' : 'Pinned to the dashboard'); } catch (e) { toastError(e); }
   }
-  // Re-order: the favorites of this mode in a draft list the Reorder component changes; Done saves it with one request, Cancel drops it.
-  let reordering = $state(false);
-  let draft = $state<Favorite[]>([]);
-  let reorderSaving = $state(false);
-  function startReorder() { draft = [...favs]; reordering = true; }
-  async function doneReorder() {
-    const ids = draft.map((f) => f.id);
-    if (sameOrder(ids, favs.map((f) => f.id))) { reordering = false; return; }
-    reorderSaving = true;
-    try { await api.reorder(sel, ids); await refreshFavorites(); reordering = false; } catch (e) { toastError(e); } finally { reorderSaving = false; }
+  // Drag to re-order: each movable favorite row (a row of its own, not merged into a static) has a handle (Pointer Events, or the arrow keys on the focused
+  // handle). The drop place comes from the measured boxes of the movable rows of that table (lib/reorder.ts). A drop or key move saves at once.
+  interface Drag { tid: string; ids: number[]; ul: HTMLElement; from: number; to: number; dx: number; dy: number; boxes: Box[]; sx: number; sy: number; scroll: number }
+  let drag = $state<Drag | null>(null);
+  let dragAnnounce = $state('');
+  let orderSaving = false;
+  const favName = (f: Favorite) => f.label || f.target;
+  function measureRows(ul: HTMLElement): Box[] {
+    return [...ul.querySelectorAll<HTMLElement>(':scope > li[data-movable]')].map((c) => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight }));
   }
-  $effect(() => { void sel; reordering = false; }); // another mode: leave the reorder view
+  async function saveOrder(oldIds: number[], newIds: number[]) {
+    if (orderSaving || busy || sameOrder(oldIds, newIds)) return;
+    orderSaving = true;
+    order = replaceInPlace(favs.map((f) => f.id), oldIds, newIds);
+    try { await api.reorder(sel, order); } catch (e) { toastError(e); }
+    try { await refreshFavorites(); } catch { /* the next refresh shows the truth */ }
+    order = null; orderSaving = false;
+  }
+  function dragDown(e: PointerEvent, tid: string, ids: number[], i: number) {
+    if (drag || busy || orderSaving || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const el = e.currentTarget as HTMLElement, ul = el.closest('ul');
+    if (!ul) return;
+    const boxes = measureRows(ul);
+    if (boxes.length !== ids.length) return;
+    e.preventDefault();
+    el.setPointerCapture(e.pointerId);
+    drag = { tid, ids, ul, from: i, to: i, dx: 0, dy: 0, boxes, sx: e.clientX, sy: e.clientY, scroll: window.scrollY };
+    dragAnnounce = `Picked up ${favName(favs.find((f) => f.id === ids[i])!)}`;
+  }
+  function dragMove(e: PointerEvent) {
+    const d = drag;
+    if (!d) return;
+    const r = d.ul.getBoundingClientRect();
+    const to = targetIndex({ x: e.clientX - r.left - d.ul.clientLeft, y: e.clientY - r.top - d.ul.clientTop }, d.boxes);
+    drag = { ...d, to: to < 0 ? d.from : to, dx: e.clientX - d.sx, dy: e.clientY - d.sy + (window.scrollY - d.scroll) };
+    if (e.clientY < 60) window.scrollBy(0, -14);
+    else if (e.clientY > window.innerHeight - 60) window.scrollBy(0, 14);
+  }
+  function dragUp(e: PointerEvent) {
+    const d = drag;
+    if (!d) return;
+    drag = null;
+    const el = e.currentTarget as HTMLElement;
+    if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+    const nm = favName(favs.find((f) => f.id === d.ids[d.from])!);
+    dragAnnounce = d.to !== d.from ? `${moveAnnouncement(nm, d.to, d.ids.length)}, saved` : `${nm} dropped, position ${d.from + 1} of ${d.ids.length}`;
+    void saveOrder(d.ids, moveItem(d.ids, d.from, d.to));
+  }
+  function dragCancel() { if (drag) { dragAnnounce = 'Move cancelled'; drag = null; } }
+  async function dragKey(e: KeyboardEvent, ids: number[], i: number) {
+    if (e.key === 'Escape' && drag) { e.preventDefault(); dragCancel(); return; }
+    if (!e.key.startsWith('Arrow')) return;
+    e.preventDefault();
+    const j = keyTarget(e.key, i, ids.length);
+    if (j === null || drag) return;
+    const id = ids[i], nm = favName(favs.find((f) => f.id === id)!);
+    dragAnnounce = moveAnnouncement(nm, j, ids.length);
+    const ul = (e.currentTarget as HTMLElement).closest('ul');
+    await saveOrder(ids, moveItem(ids, i, j));
+    await tick();
+    ul?.querySelector<HTMLElement>(`[data-fav-id="${id}"] [data-testid="row-handle"]`)?.focus();
+  }
+  const dragShifts = $derived(drag ? shifts(drag.boxes, drag.from, drag.to) : []);
+  function dragStyle(d: Drag | null, tid: string, i: number): string {
+    if (!d || d.tid !== tid) return '';
+    if (i === d.from) return `transform: translate(${d.dx}px, ${d.dy}px) scale(1.03); transition: none;`;
+    const s = dragShifts[i];
+    return s && (s.dx || s.dy) ? `transform: translate(${s.dx}px, ${s.dy}px); transition: transform 150ms ease;` : 'transition: transform 150ms ease;';
+  }
+  $effect(() => { void sel; drag = null; order = null; });
   async function remove() {
     const f = delFav; if (!f) return;
     try { await api.deleteFavorite(f.id); await refreshFavorites(); toast('Favorite removed'); } catch (e) { toastError(e); }
@@ -397,15 +462,25 @@
           {/if}
 
           {#snippet rowTable(list: ListRow[], tid: string, lbl: string)}
-                          <ul class="divide-y divide-line rounded-md border border-line" data-testid={tid} aria-label={lbl}>
+                          {@const mids = list.filter((x) => x.movable && x.fav).map((x) => x.fav!.id)}
+                          <ul class="relative divide-y divide-line rounded-md border border-line" data-testid={tid} aria-label={lbl}>
                             {#each list as r (r.key)}
+                              {@const mi = r.movable && r.fav ? mids.indexOf(r.fav.id) : -1}
                               {@const lk = rowLinked(r)}
                               {@const badge = rowBadgeText(r)}
                               {@const nm = rowName(r)}
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                               <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface' : ''}" onclick={rowClick} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface' : ''} {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" onclick={rowClick} style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? '' : undefined} data-fav-id={mi >= 0 ? r.fav?.id : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                                {#if mids.length >= 2}
+                                  {#if mi >= 0}
+                                    <button type="button" data-testid="row-handle" class="-ml-2 flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent {drag?.tid === tid && drag.from === mi ? '!cursor-grabbing' : ''}"
+                                      aria-label="Move {r.fav ? favName(r.fav) : r.target}, position {mi + 1} of {mids.length}. Drag, or use the arrow keys." title="Drag to move"
+                                      onclick={(e) => e.stopPropagation()} onpointerdown={(e) => dragDown(e, tid, mids, mi)} onpointermove={dragMove} onpointerup={dragUp} onpointercancel={dragCancel} onlostpointercapture={dragCancel} onkeydown={(e) => dragKey(e, mids, mi)}>
+                                      <GripVertical size={16} aria-hidden="true" /></button>
+                                  {:else}<span class="-ml-2 w-9 shrink-0" aria-hidden="true"></span>{/if}
+                                {/if}
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">{rowSlotName(r.slot)}</span>{/if}
                                 <span class="min-w-0 flex-1 truncate text-xs text-muted" data-testid="row-name">{nm !== r.target ? nm : ''}</span>
@@ -431,6 +506,10 @@
                                 </div>
                               </li>
                             {/each}
+                            {#if drag && drag.tid === tid}
+                              {@const b = drag.boxes[drag.to]}
+                              <li class="pointer-events-none absolute rounded border-2 border-dashed border-accent/60 bg-accent/5" style="left: {b.x}px; top: {b.y}px; width: {b.w}px; height: {b.h}px;" data-testid="reorder-placeholder" aria-hidden="true"></li>
+                            {/if}
                           </ul>
           {/snippet}
           <!-- The one list of this mode: its favorites and, on BrandMeister (Homebrew) and DMR+, its static talkgroups. -->
@@ -439,15 +518,9 @@
               <div class="mb-1 flex flex-wrap items-center gap-2">
                 <h3 class="text-[11px] font-semibold uppercase tracking-wide text-muted">{listTitle}</h3>
                 <span class="ml-auto flex flex-wrap items-center gap-2">
-                  {#if reordering}
-                    <button type="button" class="btn min-h-10 px-3" disabled={reorderSaving} data-testid="reorder-cancel" onclick={() => (reordering = false)}>Cancel</button>
-                    <button type="button" class="btn btn-primary min-h-10 px-3" disabled={reorderSaving} data-testid="reorder-done" onclick={doneReorder}>Done</button>
-                  {:else}
-                  {#if favs.length >= 2}<button type="button" class="btn min-h-10 px-3" data-testid="reorder-start" onclick={startReorder}><ArrowUpDown size={13} aria-hidden="true" />Re-order</button>{/if}
                   {#if rowsSlot}<label class="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={splitPref} onchange={(e) => setSplit(e.currentTarget.checked)} data-testid="split-ts" />Split by timeslot</label>{/if}
                   {#if bmTrack && bmSt}<button type="button" class="btn min-h-10 px-3" disabled={lockBusy || !bmSt.keySet} data-testid="bm-drop" title={bmSt.keySet ? 'Drop the dynamic talkgroups' : BM_NO_KEY} onclick={dropDynamics}>Drop dynamics</button>{/if}
                   <button class="btn min-h-10 px-3" data-testid="fav-add" onclick={() => { editing = null; dlg = true; }}><Plus size={13} aria-hidden="true" />Add</button>
-                  {/if}
                 </span>
               </div>
               {#if bmTrack && bmSt && !bmSt.keySet}
@@ -466,15 +539,8 @@
               {/if}
               {#if tgifTrack && (tgifShared.err || tgifSt?.error)}<p class="mb-1 text-xs {tgifShared.err ? 'text-danger' : 'text-warn'}" role="status" data-testid="tgif-error">{tgifShared.err || tgifSt?.error}</p>{/if}
               {#if lockErr}<p class="mb-1 break-words text-xs text-danger" role="alert" data-testid="lock-error">{lockErr}</p>{/if}
-              {#if reordering}
-                <Reorder bind:items={draft} itemKey={(f) => f.id} name={(f) => f.label || f.target} label="{listTitle} of {title}, in order" containerClass="divide-y divide-line rounded-md border border-line" cellClass="px-1 py-1">
-                  {#snippet children(f)}
-                    <span class="shrink-0 font-mono text-sm" data-testid="reorder-target">{favoriteTargetText(f)}</span>
-                    <span class="ml-2 min-w-0 flex-1 truncate text-xs text-muted">{f.label && f.label !== f.target ? f.label : ''}</span>
-                  {/snippet}
-                </Reorder>
-                <p class="mt-1 text-xs text-muted">Drag the handle, or focus it and press the arrow keys. Press Done to save.</p>
-              {:else if splitOn}
+              <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{dragAnnounce}</div>
+              {#if splitOn}
                 <div class="@container">
                 <div class="grid grid-cols-1 gap-2 @min-[720px]:grid-cols-2 @min-[720px]:gap-3">
                 {#each [1, 2] as n (n)}

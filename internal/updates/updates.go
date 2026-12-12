@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"net/http"
 	"regexp"
@@ -409,6 +410,7 @@ func HTTPLatest(baseURL string, client *http.Client) FetchFunc {
 			return Notes{}, err
 		}
 		req.Header.Set("Cache-Control", "no-cache")
+		req.Header.Set("User-Agent", useragent.String())
 		resp, err := client.Do(req)
 		if err != nil {
 			return Notes{}, err

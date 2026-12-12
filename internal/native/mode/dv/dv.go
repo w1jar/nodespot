@@ -419,9 +419,9 @@ func describe(t mode.Target) string {
 }
 
 // tgName is the name the talkgroup lists give tg on this mode's network (the
-// BrandMeister and TGIF modes only); "" when unknown.
+// BrandMeister, TGIF and Beacon modes only); "" when unknown.
 func (m *Mode) tgName(tg string) string {
-	if m.env.TGName == nil || (m.d.name != mode.BM && m.d.name != mode.TGIF) {
+	if m.env.TGName == nil || (m.d.name != mode.BM && m.d.name != mode.TGIF && m.d.name != mode.Beacon) {
 		return ""
 	}
 	if _, err := strconv.Atoi(tg); err != nil {

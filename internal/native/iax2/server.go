@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log/slog"
 	"math"
@@ -988,6 +989,7 @@ func (s *Server) checkApp(ctx context.Context, name string) (string, error) {
 	if err != nil {
 		return "", errors.New("app check failed: bad check URL")
 	}
+	req.Header.Set("User-Agent", useragent.String())
 	resp, err := s.cfg.HTTPClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("app check failed: %v", stripURL(err))

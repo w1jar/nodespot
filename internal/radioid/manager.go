@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/w1jar/nodespot/internal/useragent"
 	"io"
 	"log"
 	"net/http"
@@ -311,7 +312,7 @@ func (g *Manager) run(ctx context.Context, force bool) (err error) {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "nodespot/"+g.o.Version)
+	req.Header.Set("User-Agent", useragent.For(g.o.Version))
 	if !force && have {
 		if m.ETag != "" {
 			req.Header.Set("If-None-Match", m.ETag)
