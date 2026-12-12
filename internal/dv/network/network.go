@@ -118,6 +118,31 @@ type Forgetter interface {
 	Forget(ctx context.Context) error
 }
 
+// Statics are the static talkgroups of a network's login, per slot, as the
+// node knows them.
+type Statics struct {
+	// Known is false when the node does not know them (nothing learned yet,
+	// or a network whose statics it never learns): the network then filters
+	// as it did before it was told.
+	Known bool
+	// Slot holds the static talkgroups of slot 1 and 2 at their index; index
+	// 0 holds those without a slot (a simplex login, an auto-static), which
+	// count on either slot.
+	Slot [3][]uint32
+}
+
+// StaticsSetter is implemented by a network that plays a received group call
+// only when its talkgroup is the one tuned on its slot or one of that slot's
+// statics (the Homebrew client on a DMR master). SetStatics tells it the
+// statics, again whenever they change. OnUnwanted sets f, called (outside the
+// network's locks) once per received call it does not play for that reason,
+// so the caller can learn the statics again: one may have been added
+// elsewhere.
+type StaticsSetter interface {
+	SetStatics(Statics)
+	OnUnwanted(f func(slot int, tg uint32))
+}
+
 // SlotUnlinker is implemented by a network that keeps one target per slot
 // (the Homebrew client on both slots of a duplex hat): a Tune with a slot
 // replaces only that slot's target, and these drop one slot's target and

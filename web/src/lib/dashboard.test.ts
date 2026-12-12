@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, bmDot, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, bmDot, scanDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import type { PinTile } from './dashboard.ts';
 import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
@@ -328,4 +329,41 @@ test('bmDot: linked, talking, followed and quiet, grey otherwise', () => {
   assert.equal(bmDot('9', false, false, { followed: [9], tgs: [9] }).label, 'Not followed');
   assert.equal(bmDot('N0CALL', false, false, bm).cls, 'bg-muted/50');
   assert.equal(bmDot('9', true, false, bm).label, 'Linked'); // linked to the local TG: still green
+});
+
+test('pinDotLinked/pinDotTx: a static of the tile counts for the dot only', () => {
+  const p = (target: string) => ({ mode: 'bm', target, slot: undefined }) as Pick<Favorite, 'mode' | 'target' | 'slot'>;
+  const tile = (o: Partial<PinTile> = {}): PinTile[] => [{ mode: 'bm', slot: 0, cur: undefined, statics: [91], tx: false, ...o }];
+  assert.equal(pinDotLinked(p('91'), tile()), true);
+  assert.equal(pinDotTx(p('91'), tile()), false, 'green with no call');
+  assert.equal(pinDotTx(p('91'), tile({ tx: true, liveTg: '91' })), true, 'red while a call to that TG plays');
+  assert.equal(pinDotTx(p('91'), tile({ tx: true, liveTg: '262' })), false, 'green while another TG plays');
+  assert.equal(pinDotTx(p('91'), tile({ tx: true })), false, 'unknown call TG: statics not lit');
+  assert.equal(pinLinked(p('91'), tile()), false, 'the highlight is not set by a static');
+  assert.equal(pinDotLinked(p('262'), tile()), false, 'neither tuned nor static: the feed decides');
+  assert.deepEqual(bmDot('262', false, false, { followed: [262], tgs: [262] }), { cls: BG_TALK_DOT, label: 'Talking' });
+  assert.equal(pinDotLinked(p('91'), [{ mode: 'bm', slot: 1, statics: [91], info: { slots: [1, 2] } }, { mode: 'bm', slot: 2, statics: [], info: { slots: [1, 2] } }]), false, 'no slot is TS2; the static is on TS1');
+  assert.equal(pinDotLinked({ mode: 'bm', target: '91', slot: 1 }, [{ mode: 'bm', slot: 1, statics: [91], info: { slots: [1, 2] } }, { mode: 'bm', slot: 2, statics: [], info: { slots: [1, 2] } }]), true);
+  assert.equal(pinDotLinked({ mode: 'bm', target: '91', slot: 2 }, [{ mode: 'bm', slot: 1, statics: [91], info: { slots: [1, 2] } }, { mode: 'bm', slot: 2, statics: [], info: { slots: [1, 2] } }]), false, 'static on the other slot');
+});
+
+test('favDot: tuned or static of the tile', () => {
+  const f = (target: string) => ({ mode: 'bm', target });
+  assert.deepEqual(favDot(f('91'), { statics: [91] }), { linked: true, tx: false });
+  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true });
+  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: false });
+  // A call to the static does not light the tuned talkgroup; a call to it does, and so does one with no talkgroup known.
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: false });
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: true });
+  assert.deepEqual(favDot(f('93'), { cur: '93', tx: true }), { linked: true, tx: true });
+  assert.deepEqual(favDot(f('262'), { cur: '93', statics: [91], tx: true, liveTg: '262' }), { linked: false, tx: false });
+});
+
+test('pinTx: the tuned pin pulses only for a call to it (or one with no talkgroup known)', () => {
+  const p = (target: string) => ({ mode: 'bm', target, slot: 0 });
+  const tile = (liveTg?: string) => [{ mode: 'bm', slot: 0, cur: '93', tx: true, statics: [91], liveTg }];
+  assert.equal(pinTx(p('93'), tile('91')), false);
+  assert.equal(pinTx(p('93'), tile('93')), true);
+  assert.equal(pinTx(p('93'), tile()), true);
+  assert.equal(pinDotTx(p('91'), tile('91')), true);
 });

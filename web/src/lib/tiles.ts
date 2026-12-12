@@ -22,6 +22,8 @@ export interface Model {
   talker?: Talker; local: boolean; get?: ReturnType<typeof followTalker>;
   localTx: boolean; now?: NowCalling['current'];
   live?: 'local' | 'remote'; favs: Favorite[];
+  /** The talkgroups that are statics of this tile's slot, and the talkgroup of the call it plays now (when known): for the favorites' status dots. */
+  statics?: number[]; liveTg?: string;
 }
 
 /** The things a tile can do and the data it is built from. */
@@ -74,6 +76,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
           ...(linked && (!bmLine || bmLine.disconnect) ? { unlink: { label: bmLine?.disconnect ?? 'Disconnect', fn: () => unlinkSlot(c.slot) } } : {}),
           talker: st?.talker, local: st?.talker?.via === 'rf', get: st?.talker ? followTalker(st.talker, c.mode, false, () => ours) : undefined, localTx: false,
           live: st?.talker ? (st.talker.via === 'rf' ? 'local' : 'remote') : undefined,
+          statics: bmStatics, liveTg: st?.talker?.target,
           favs: c.mode ? splitFavorites(favorites, c.mode) : [],
         } satisfies Model;
       });
@@ -97,6 +100,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
         ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, reTarget.slot ?? 0) } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
+        statics: staticTgs(0), liveTg: t ? t.target : nowcalling?.current?.target,
       }];
     }
     const info = modeInfo;
@@ -123,6 +127,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
           ...(reTarget ? { reconnect: { t: reTarget, fn: () => reconnectSlot(active, reTarget, slot) } } : {}),
           talker: sr?.talker, local: !!sr && slotLocal(sr), get: sr?.talker ? followTalker(sr.talker, active, true, talkersNow) : undefined,
           live: sr?.talker ? (slotLocal(sr) ? 'local' : 'remote') : undefined,
+          statics: staticTgs(slot), liveTg: sr?.talker?.target,
         };
       }
       if (slot !== only) return { ...base, uses: usesSlotText(modeTitle(active, modes), only) };
@@ -137,6 +142,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
         ...(showSingle ? (single.disconnect ? { unlink: { label: single.disconnect, fn: unlinkMode } } : {}) : linked ? { unlink: { label: 'Disconnect', fn: unlinkMode } } : {}),
         talker: t, local: t?.via === 'rf', get: t ? followTalker(t, active, false, talkersNow) : undefined, localTx, now: t ? undefined : nowcalling?.current,
         live: localTx ? 'local' : t || nowcalling?.current ? 'remote' : undefined,
+        statics: staticTgs(0), liveTg: t ? t.target : nowcalling?.current?.target,
       };
     });
 }

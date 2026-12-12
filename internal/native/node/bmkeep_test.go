@@ -396,3 +396,35 @@ func TestTuneStaticOtherSlotRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A call the mode did not play (neither tuned nor static on its slot) reads
+// the profile again, on a simplex hat too, through the cache: a static added
+// on BrandMeister's website plays within about a minute.
+func TestBMKeepRereadOnUnwanted(t *testing.T) {
+	r := newKeepRig(t, keepOpts{})
+	var k bmKeeper
+	r.step(&k)
+	before := r.fetches()
+	r.step(&k)
+	if r.fetches() != before {
+		t.Fatalf("fetched with nothing dropped: %d, was %d", r.fetches(), before)
+	}
+	r.fake.setWant()
+	r.advance(bmCacheTTL)
+	r.step(&k)
+	if r.fetches() != before+1 {
+		t.Fatalf("no read after a dropped call: %d, was %d", r.fetches(), before)
+	}
+	r.fake.setWant()
+	r.advance(bmCacheTTL / 2)
+	r.step(&k)
+	if r.fetches() != before+1 {
+		t.Fatalf("read within the cache: %d", r.fetches())
+	}
+	r.advance(bmCacheTTL)
+	r.fake.setWant()
+	r.step(&k)
+	if r.fetches() != before+2 {
+		t.Fatalf("no read after the cache: %d", r.fetches())
+	}
+}

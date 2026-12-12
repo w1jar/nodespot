@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.4] - 2026-12-12
+
+### Changed
+
+- The Tune dialog rows: **Connect** and **Disconnect** are icon buttons (a plug, an unplug), the same size as the others. With **Split by timeslot** on, the two tables are narrow, so the other actions move into a **⋯** menu (Make static or dynamic, with the reason when it cannot; Save as a favorite; Edit, Pin or Unpin, Remove) and a pinned favorite shows a small pin after its name; with one table they stay icons.
+
+### Fixed
+
+- In 1.6.3 a DMR talkgroup that had been disconnected (the X) stayed silent on its timeslot even after it was made static, and the statics stopped playing too, until the timeslot was tuned again or the node logged in again. Each timeslot now plays a group call only when its talkgroup is the one tuned there or one of that timeslot's statics; private calls always play, and a talkgroup you key up on the radio is tuned. The statics come from the BrandMeister profile (static, auto-static and timed) and from the DMR+ static talkgroups; with none known yet (and on Beacon, TGIF and DMR - Other) the filter stays as it was. A call that is not played is logged once per talkgroup until the timeslot is tuned again ("TG 3100 not tuned or static on TS2, not played"), and it makes the node read the BrandMeister profile again, so a static added on BrandMeister's website plays within about a minute. A timeslot with nothing tuned plays its statics, no longer the talkgroup tuned on the other timeslot.
+- The dot of a static talkgroup's favorite on a tile and on the Dashboard's Pinned row now follows the tile: solid green while it is a static of the tile's timeslot, pulsing red only while the node plays a call to that talkgroup. It no longer pulses red with BrandMeister's last-heard feed, ahead of the delayed audio. Likewise the tuned talkgroup's dot (on the tile, a pin and the Tune dialog) pulses red only for a call to it, no longer for a call to a static on the same timeslot. The pill's highlight and what a tap does are unchanged.
+
 ## [1.6.3] - 2026-12-12
 
 ### Added
