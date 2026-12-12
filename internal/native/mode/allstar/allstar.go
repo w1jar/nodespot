@@ -580,8 +580,8 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
-	if old := m.Status().Target; old != nil && !old.App && old.ID != t.ID {
-		m.scanUnlinked(old.ID)
+	if old := m.Status().Target; old != nil && old.ID != t.ID {
+		m.leaving(old)
 	}
 	m.drop()
 	lctx, cancel := context.WithCancel(context.Background())
@@ -615,6 +615,9 @@ func (m *Mode) drop() {
 		cancel()
 	}
 	m.wg.Wait()
+	m.mu.Lock()
+	m.scan.handover = "" // the link is gone, handed over or not
+	m.mu.Unlock()
 	m.TalkEnd()
 	m.Flush()
 }
@@ -623,9 +626,7 @@ func (m *Mode) drop() {
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
-	if old := m.Status().Target; old != nil && !old.App {
-		m.scanUnlinked(old.ID)
-	}
+	m.leaving(m.Status().Target)
 	m.drop()
 	m.SetTarget(nil)
 	m.mu.Lock()
@@ -861,6 +862,10 @@ func farEnded(err error) bool {
 	return errors.Is(err, iax2.ErrDisconnected) || errors.Is(err, iax2.ErrHungUp)
 }
 
+// fixedPort reports whether outgoing links leave from the IAX port: they
+// do while incoming links are off and a port is set.
+func (m *Mode) fixedPort() bool { return m.iaxPort > 0 && !m.inbound }
+
 // linkOnce dials and pumps one call until it ends or ctx ends.
 func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	addr, err := m.opt.Resolve(ctx, t.ID)
@@ -872,7 +877,7 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	// The listener owns the local port while incoming links are on, so
 	// outgoing calls then leave from a free port (app_rpt checks only the
 	// IP).
-	if m.iaxPort > 0 && !m.inbound {
+	if m.fixedPort() {
 		cfg.ListenAddr = netip.AddrPortFrom(netip.IPv4Unspecified(), uint16(m.iaxPort))
 	}
 	l, err := m.opt.Dial(ctx, cfg)
@@ -904,6 +909,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		m.env.Logger().Info("allstar: linked", "node", m.node, "to", t.ID)
 	}
 	m.SetState(mode.StateConnected, detail, "")
+	handed := false // the call goes on as a scan link (handOver)
 	defer func() {
 		m.mu.Lock()
 		m.link = nil
@@ -919,6 +925,9 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		// returns and the keyer sees stop.
 		close(stop)
 		kwg.Wait()
+		if handed && was {
+			_ = l.Key(false) // a scan link never keys
+		}
 		m.TalkEnd()
 	}()
 	recv, events := l.Recv(), l.Events()
@@ -937,6 +946,10 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		case <-statTick:
 			m.SetLinkStats(linkStats(sl.Stats()))
 		case <-ctx.Done():
+			if m.handOver(t, l) {
+				handed = true
+				return nil
+			}
 			_ = l.Hangup()
 			return nil
 		case f, ok := <-recv:

@@ -34,11 +34,14 @@ import (
 // link is up) does not want it: it is not dialed again until the mode
 // stops or the operator adds or edits its favorite (RetryScan).
 //
-// When our link to a node ends (we disconnect, link elsewhere or the node
-// drops us), its scan link waits ScanSettle before dialing: a node still
-// tearing down the old link may hang up the new call while setting it up.
-// If that first dial fails anyway it is retried after the usual short
-// delay, not scanRedial.
+// When we disconnect from a node we dialed, or link elsewhere, and the node
+// is to be scanned, the call is not hung up: it goes on as the node's scan
+// link (handOver), as app_rpt turns a transceive link into a monitor link
+// without redialing. Some nodes hang up a link from a node that has just
+// left them. Otherwise (the node dropped us, the link was incoming, or it
+// left from the IAX port, which the next link needs) the
+// scan link waits ScanSettle before dialing, and if that first dial fails
+// it is retried after the usual short delay, not scanRedial.
 
 // scanRedial is how long a scan link waits before dialing a node again
 // after the node refused or dropped it on purpose, or is unknown: such a
@@ -62,6 +65,45 @@ type scanner struct {
 	// unlinked holds when our link to a node last ended (scanUnlinked),
 	// until its next scan link starts.
 	unlinked map[string]time.Time
+	// handover is the node whose call pump hands to its scan link instead
+	// of hanging up (leaving); adopt holds handed-over calls until rescan
+	// starts their scan links.
+	handover string
+	adopt    map[string]Link
+}
+
+// leaving prepares the end of our link to t (Connect, Disconnect): its
+// scan link settles first, and when we dialed it and it is to be scanned,
+// the call is handed to the scan link instead of hung up.
+func (m *Mode) leaving(t *mode.Target) {
+	if t == nil || t.App {
+		return
+	}
+	m.scanUnlinked(t.ID)
+	// A call from the IAX port is not kept: the next link needs the port.
+	if t.Incoming || m.fixedPort() || !m.scanWants(t.ID, false) {
+		return
+	}
+	m.mu.Lock()
+	m.scan.handover = t.ID
+	m.mu.Unlock()
+}
+
+// handOver keeps the ending call l to t for t's scan link, if leaving asked
+// for it. False: hang it up.
+func (m *Mode) handOver(t mode.Target, l Link) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t.Incoming || m.scan.handover != t.ID {
+		return false
+	}
+	m.scan.handover = ""
+	if m.scan.adopt == nil {
+		m.scan.adopt = map[string]Link{}
+	}
+	m.scan.adopt[t.ID] = l
+	m.env.Logger().Info("allstar: link kept as a scan link", "node", m.node, "to", t.ID)
+	return true
 }
 
 // scanUnlinked records that our link to node has ended, so its next scan
@@ -142,6 +184,29 @@ func (m *Mode) scanWanted() map[string]bool {
 	return want
 }
 
+// scanWants reports whether node n is to be scanned once we are not linked
+// to it: a favorite on the current list that may be scanned and has not
+// ended a scan link. withEnded counts a node that ended one too.
+func (m *Mode) scanWants(n string, withEnded bool) bool {
+	m.mu.Lock()
+	started := m.started
+	list := m.scan.all
+	if m.Muted() {
+		list = m.scan.pinned
+	}
+	ended := m.scan.ended[n]
+	m.mu.Unlock()
+	if !started || (ended && !withEnded) || !scannable(n) || n == m.node || m.scanSkip[n] {
+		return false
+	}
+	for _, x := range list {
+		if x == n {
+			return true
+		}
+	}
+	return false
+}
+
 // scannable reports whether n is a public AllStar node number: private
 // nodes (below 2000) and EchoLink numbers (3000000 to 3999999) have no
 // address to dial.
@@ -170,6 +235,7 @@ func (m *Mode) rescan() {
 		m.scan.ended = nil // a node that ended a scan link is tried again after a restart
 		m.scan.unlinked = nil
 	}
+	var orphans []Link // handed-over calls no scan link takes
 	for n, sl := range m.scan.links {
 		if !want[n] {
 			stop = append(stop, sl)
@@ -188,7 +254,11 @@ func (m *Mode) rescan() {
 			continue
 		}
 		var settle time.Duration
-		if at, ok := m.scan.unlinked[n]; ok {
+		kept := m.scan.adopt[n]
+		if kept != nil {
+			delete(m.scan.adopt, n)
+			delete(m.scan.unlinked, n) // nothing to settle: the call is up
+		} else if at, ok := m.scan.unlinked[n]; ok {
 			delete(m.scan.unlinked, n)
 			settle = m.opt.ScanSettle - time.Since(at)
 			if settle <= 0 {
@@ -199,9 +269,16 @@ func (m *Mode) rescan() {
 		sl := &scanLink{cancel: cancel, done: make(chan struct{}),
 			st: mode.ScanNode{Node: n, State: mode.ScanConnecting, Since: m.env.Clock()()}}
 		m.scan.links[n] = sl
-		go m.runScan(ctx, sl, settle)
+		go m.runScan(ctx, sl, settle, kept)
+	}
+	for n, l := range m.scan.adopt {
+		orphans = append(orphans, l)
+		delete(m.scan.adopt, n)
 	}
 	m.mu.Unlock()
+	for _, l := range orphans {
+		_ = l.Hangup()
+	}
 	for _, sl := range stop {
 		sl.cancel()
 	}
@@ -248,8 +325,9 @@ func (m *Mode) setScan(sl *scanLink, f func(st *mode.ScanNode)) {
 
 // runScan keeps one scan link up until ctx ends. settle, when not zero,
 // is the wait before the first dial after our link to the node ended; that
-// dial, if it fails, is retried after the short delay.
-func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration) {
+// dial, if it fails, is retried after the short delay. kept, if not nil, is
+// a call handed over by the main link, used instead of the first dial.
+func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration, kept Link) {
 	defer close(sl.done)
 	n := sl.st.Node
 	delay := m.opt.RetryMin
@@ -266,7 +344,8 @@ func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration) 
 			return
 		}
 		up := false
-		err := m.scanOnce(ctx, sl, func() { up = true })
+		err := m.scanOnce(ctx, sl, func() { up = true }, kept)
+		kept = nil
 		if ctx.Err() != nil {
 			return
 		}
@@ -319,22 +398,24 @@ func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration) 
 // waitReady does for the main link, without changing the mode's state.
 func (m *Mode) scanReady(ctx context.Context) bool { return m.regWait(ctx, nil) }
 
-// scanOnce dials one scan link and reads its key state until it ends.
-// up is called once the far node answers.
-func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func()) error {
+// scanOnce dials one scan link, or takes over the call kept, and reads
+// its key state until it ends. up is called once the far node answers.
+func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func(), kept Link) error {
 	n := sl.st.Node
-	addr, err := m.opt.Resolve(ctx, n)
-	if err != nil {
-		return err
-	}
-	// Always from an ephemeral port: the IAX port belongs to the main link
-	// or the listener (app_rpt checks only the IP).
-	cfg := iax2.Config{LocalNode: m.node, RemoteNode: n, Addr: addr,
-		Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(),
-		ListenAddr: netip.AddrPort{}}
-	l, err := m.opt.Dial(ctx, cfg)
-	if err != nil {
-		return err
+	l := kept
+	if l == nil {
+		addr, err := m.opt.Resolve(ctx, n)
+		if err != nil {
+			return err
+		}
+		// Always from an ephemeral port: the IAX port belongs to the main
+		// link or the listener (app_rpt checks only the IP).
+		cfg := iax2.Config{LocalNode: m.node, RemoteNode: n, Addr: addr,
+			Secret: m.password, Callsign: m.callsign, Logger: m.env.Logger(),
+			ListenAddr: netip.AddrPort{}}
+		if l, err = m.opt.Dial(ctx, cfg); err != nil {
+			return err
+		}
 	}
 	up()
 	m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanIdle, "" })
