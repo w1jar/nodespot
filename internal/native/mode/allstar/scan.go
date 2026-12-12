@@ -71,11 +71,18 @@ func (m *Mode) takeScan(n string) (Link, bool) {
 		return nil, false
 	}
 	sl.keep = true
-	call, keyed := sl.call, sl.st.State == mode.ScanKeyed
-	delete(m.scan.links, n)
+	call := sl.call
 	m.mu.Unlock()
+	// Listed until scanOnce stops, so a key event it reads meanwhile still
+	// sets the state read here.
 	sl.cancel()
 	<-sl.done
+	m.mu.Lock()
+	keyed := sl.st.State == mode.ScanKeyed
+	if m.scan.links[n] == sl {
+		delete(m.scan.links, n)
+	}
+	m.mu.Unlock()
 	select {
 	case <-call.Done():
 		return nil, false // ended meanwhile: dial as usual
@@ -100,7 +107,14 @@ type scanner struct {
 	// of hanging up (leaving); adopt holds handed-over calls until rescan
 	// starts their scan links.
 	handover string
-	adopt    map[string]Link
+	adopt    map[string]keptCall
+}
+
+// keptCall is a call handed over to a scan link, and whether the far node
+// was transmitting then.
+type keptCall struct {
+	l     Link
+	keyed bool
 }
 
 // leaving prepares the end of our link to t (Connect, Disconnect): its
@@ -122,7 +136,7 @@ func (m *Mode) leaving(t *mode.Target) {
 
 // handOver keeps the ending call l to t for t's scan link, if leaving asked
 // for it. False: hang it up.
-func (m *Mode) handOver(t mode.Target, l Link) bool {
+func (m *Mode) handOver(t mode.Target, l Link, keyed bool) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if t.Incoming || m.scan.handover != t.ID {
@@ -130,9 +144,9 @@ func (m *Mode) handOver(t mode.Target, l Link) bool {
 	}
 	m.scan.handover = ""
 	if m.scan.adopt == nil {
-		m.scan.adopt = map[string]Link{}
+		m.scan.adopt = map[string]keptCall{}
 	}
-	m.scan.adopt[t.ID] = l
+	m.scan.adopt[t.ID] = keptCall{l, keyed}
 	m.env.Logger().Info("allstar: link kept as a scan link", "node", m.node, "to", t.ID)
 	return true
 }
@@ -285,8 +299,8 @@ func (m *Mode) rescan() {
 			continue
 		}
 		var settle time.Duration
-		kept := m.scan.adopt[n]
-		if kept != nil {
+		kept, adopted := m.scan.adopt[n]
+		if adopted {
 			delete(m.scan.adopt, n)
 			delete(m.scan.unlinked, n) // nothing to settle: the call is up
 		} else if at, ok := m.scan.unlinked[n]; ok {
@@ -302,8 +316,8 @@ func (m *Mode) rescan() {
 		m.scan.links[n] = sl
 		go m.runScan(ctx, sl, settle, kept)
 	}
-	for n, l := range m.scan.adopt {
-		orphans = append(orphans, l)
+	for n, k := range m.scan.adopt {
+		orphans = append(orphans, k.l)
 		delete(m.scan.adopt, n)
 	}
 	m.mu.Unlock()
@@ -356,9 +370,9 @@ func (m *Mode) setScan(sl *scanLink, f func(st *mode.ScanNode)) {
 
 // runScan keeps one scan link up until ctx ends. settle, when not zero,
 // is the wait before the first dial after our link to the node ended; that
-// dial, if it fails, is retried after the short delay. kept, if not nil, is
+// dial, if it fails, is retried after the short delay. kept, if its call is set, is
 // a call handed over by the main link, used instead of the first dial.
-func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration, kept Link) {
+func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration, kept keptCall) {
 	defer close(sl.done)
 	n := sl.st.Node
 	delay := m.opt.RetryMin
@@ -376,7 +390,7 @@ func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration, 
 		}
 		up := false
 		err := m.scanOnce(ctx, sl, func() { up = true }, kept)
-		kept = nil
+		kept = keptCall{}
 		if ctx.Err() != nil {
 			return
 		}
@@ -431,9 +445,9 @@ func (m *Mode) scanReady(ctx context.Context) bool { return m.regWait(ctx, nil) 
 
 // scanOnce dials one scan link, or takes over the call kept, and reads
 // its key state until it ends. up is called once the far node answers.
-func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func(), kept Link) error {
+func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func(), kept keptCall) error {
 	n := sl.st.Node
-	l := kept
+	l := kept.l
 	if l == nil {
 		addr, err := m.opt.Resolve(ctx, n)
 		if err != nil {
@@ -457,7 +471,12 @@ func (m *Mode) scanOnce(ctx context.Context, sl *scanLink, up func(), kept Link)
 		sl.call = nil
 		m.mu.Unlock()
 	}()
-	m.setScan(sl, func(st *mode.ScanNode) { st.State, st.Error = mode.ScanIdle, "" })
+	m.setScan(sl, func(st *mode.ScanNode) {
+		st.State, st.Error = mode.ScanIdle, ""
+		if kept.keyed { // handed over mid-transmission: no key-up comes
+			st.State, st.LastKeyed = mode.ScanKeyed, m.env.Clock()()
+		}
+	})
 	recv, events := l.Recv(), l.Events()
 	for {
 		select {

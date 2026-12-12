@@ -481,6 +481,41 @@ func TestScanDisconnectHandsCallOver(t *testing.T) {
 	waitFor(t, "hung up on stop", main.isHungUp)
 }
 
+// Leaving a favorite while it transmits: its scan link starts keyed, as no
+// new key-up comes until the next transmission.
+func TestScanDisconnectWhileKeyedStartsKeyed(t *testing.T) {
+	h, main := linkedToFavorite(t, nil)
+	main.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
+	waitFor(t, "talker", func() bool { return h.m.Status().Talker != nil })
+	if err := h.m.Disconnect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "keyed at once", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanKeyed })
+	main.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: false}
+	waitFor(t, "idle after the unkey", func() bool { s, _ := scanState(h, "2003"); return s.State == mode.ScanIdle })
+}
+
+// Linking to a favorite while it transmits shows its talker at once, and a
+// key event the scan link reads during the takeover is not lost.
+func TestScanConnectWhileKeyedShowsTalker(t *testing.T) {
+	for i := 0; i < 20; i++ {
+		h := newHarnessWith(t, nil, nil)
+		_ = h.m.Start(context.Background())
+		h.m.SetMuted(false)
+		h.m.SetScan([]string{"2003"}, nil)
+		waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+		scan := h.linkTo(t, "2003")
+		// Sent just before the takeover: read by the scan link or the main link,
+		// the talker shows either way.
+		go func() { scan.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true} }()
+		if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "talker", func() bool { return h.m.Status().Talker != nil })
+		_ = h.m.Stop()
+	}
+}
+
 // Linking elsewhere hands the old favorite's call over too.
 func TestScanConnectElsewhereHandsCallOver(t *testing.T) {
 	h, main := linkedToFavorite(t, nil)

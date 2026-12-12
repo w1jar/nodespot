@@ -384,3 +384,56 @@ func TestAirResumedHandsOver(t *testing.T) {
 		t.Fatal("a call is still held")
 	}
 }
+
+// Linking to another AllStar node while the hat carries on in the same
+// transmission: the new node's talker takes the transmission over, with no
+// new AirOn, and the old one is listed as heard.
+func TestAirOtherNodeTakesOver(t *testing.T) {
+	r := newAirRig(t)
+	r.e.cfg = &Config{}
+	r.e.airLinked.Store(true)
+	r.e.active = &instance{name: mode.AllStar}
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(500)})
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, a, 10000)
+	b := mode.Talker{Callsign: "2002", Name: "Other", Target: "2002", Since: r.at(10200)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, b, 10200)
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	if got := talkEvent(t, r.next(), mode.EventTalkStart); got.Callsign != "2002" {
+		t.Fatalf("talker %+v, want 2002", got)
+	}
+	st := mode.Status{}
+	r.e.air.apply(mode.AllStar, airHat, &st)
+	if st.Talker == nil || st.Talker.Callsign != "2002" {
+		t.Fatalf("on the air %+v", st.Talker)
+	}
+	r.talk(mode.EventTalkEnd, mode.AllStar, -1, b, 20000)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(20500)})
+	talkEvent(t, r.next(), mode.EventTalkEnd)
+	if h := r.e.Heard(5); len(h) != 2 || h[0].Callsign != "2002" || h[1].Callsign != "2001" {
+		t.Fatalf("heard %+v", h)
+	}
+	if r.e.air.holds(mode.AllStar) {
+		t.Fatal("a call is still held")
+	}
+}
+
+// AllStar audio that reached the hat before the node's keyup goes on the
+// air with no callsign; the keyup that follows names it.
+func TestAirNamelessAllStarClaimed(t *testing.T) {
+	r := newAirRig(t)
+	r.e.cfg = &Config{}
+	r.e.airLinked.Store(true)
+	r.e.active = &instance{name: mode.AllStar}
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Mode: mode.AllStar, Hdr: hdr(5, 0, 2), At: r.at(0)})
+	if got := talkEvent(t, r.next(), mode.EventTalkStart); got.Callsign != "" {
+		t.Fatalf("talker %+v", got)
+	}
+	a := mode.Talker{Callsign: "2001", Name: "Hub", Target: "2001", Since: r.at(300)}
+	r.talk(mode.EventTalkStart, mode.AllStar, -1, a, 300)
+	if got := talkEvent(t, r.next(), mode.EventTalkStart); got.Callsign != "2001" || got.Target != "2001" || !got.Since.Equal(r.at(0)) {
+		t.Fatalf("claimed %+v", got)
+	}
+}

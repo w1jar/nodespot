@@ -483,7 +483,7 @@
                                   {:else}<span class="-ml-2 w-9 shrink-0" aria-hidden="true"></span>{/if}
                                 {/if}
                                 {#if sel === 'allstar'}
-                                  {#if r.fav}{@const sd = scanDot(r.target, !!lk, app.node?.scan)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
+                                  {#if r.fav}{@const sd = scanDot(r.target, !!lk, app.node?.scan, !!lk && !!st?.talker && !st.talker.via)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="scan-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
                                 {/if}
                                 <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
                                 {#if rowsSlot && !splitOn}<span class="shrink-0 font-mono text-xs text-muted" data-testid="row-slot">{rowSlotName(r.slot)}</span>{/if}

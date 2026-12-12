@@ -923,6 +923,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	}
 	m.SetState(mode.StateConnected, detail, "")
 	handed := false // the call goes on as a scan link (handOver)
+	rx := false     // the far node is transmitting
 	defer func() {
 		m.mu.Lock()
 		m.link = nil
@@ -959,7 +960,7 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 		case <-statTick:
 			m.SetLinkStats(linkStats(sl.Stats()))
 		case <-ctx.Done():
-			if m.handOver(t, l) {
+			if m.handOver(t, l, rx) {
 				handed = true
 				return nil
 			}
@@ -975,6 +976,9 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 			if !ok {
 				events = nil
 				continue
+			}
+			if ev.Kind == iax2.EventRxKey {
+				rx = ev.Keyed
 			}
 			m.handle(t, ev)
 		case <-l.Done():
