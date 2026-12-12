@@ -3,22 +3,17 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (after the 1.5.4 promote).
+Updated 2026-12-12 (1.6.0 merged, waiting for the tag).
 
 ## Releases
 
 - Latest release: v1.5.4 (PR #63, merge 6394593; Beacon room names and talk on the room number, own User-Agent, Tune dialog drag-to-reorder), promoted.
-- Next release: 1.6.0 (multiple modes connected at once), on `try/multi-mode`.
+- Next release: 1.6.0 (multiple modes connected at once), merged to main (PR #64, merge 18424db); owner to tag v1.6.0.
 - Idea parked by the owner: a "Run workflow" button on release.yml so releases can start from the Actions tab (owner said not now).
 
 ## In progress
 
-- 1.6.0 multi-mode on `try/multi-mode` (main with 1.5.4 merged in at b6a50a4; no PR yet, open it when the owner says). What it does is in CHANGELOG [1.6.0]. Owner-test rounds so far:
-  - Background chips: solid green dot; any mode's chip dot pulses red while it transmits (active mode: same rule as its tile's TX), a background one while a call is heard on it (da01e79).
-  - Pinned: a pin a background mode is tuned to is highlighted; pin dots pulse red on TX. Node status `background[]` now carries `target` and `slots` (f346968).
-  - No redial when a pin/favorite/typed target is already linked (active or background, same slot; linkedTo slot-aware); chip TX follows the tile's TX rule; the background switch moved to Settings › Station › Radio (Interface card), off and disabled in Split; screenshots and PDF retaken (9c7fb60).
-  - Before the PR: set the CHANGELOG [1.6.0] date to the release day, check CI on the last push.
-  - Rollback from 1.6.0 to 1.5.4 on a node: `sudo apt install --allow-downgrades ./<1.5.4 deb>`; if `singleMode: true` was saved, turn the switch back on and Save first (1.5.4's config loader refuses unknown fields).
+- 1.6.0: merged (PR #64). Rollback to 1.5.4 on a node: `sudo apt install --allow-downgrades ./<1.5.4 deb>`; if `singleMode: true` was saved, turn the switch back on and Save first (1.5.4's config loader refuses unknown fields). Move this to HANDOVER as a lasting line if it should outlive the release notes.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
