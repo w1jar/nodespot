@@ -13,7 +13,7 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list, Last
 
 ## In progress
 
-- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47, 0004dcf; CI green through b52de47), for 1.6.2, no PR yet:
+- `try/asl-scan` (commits 66b501c, 286f7bb, 14fea45, d7e1a6e, b52de47, 0004dcf, 7ed47e9; CI green through 0004dcf, 7ed47e9 run 48930412681), for 1.6.2, no PR yet:
   - ASL scan links: live monitor-style links to AllStar favorites (all while ASL is active, pinned only in the background, none when ASL is off; audio thrown away). Node status `scan`, control op `scan`.
   - Dots on every ASL favorite (favorites table, Pinned row, Tune dialog): green linked, pulsing red keyed, pale green scanned and idle, grey not scanned.
   - The stats.allstarlink.org favorites scan (favstats) is removed completely (owner: "clunky and inaccurate").
@@ -23,6 +23,8 @@ Updated 2026-12-12 (try/asl-scan: R reporting rolled back, never-scan list, Last
   - Scan links were reported to AllStarLink as `R` links (14fea45); the owner had it rolled back in b52de47 ("looks wrong"). Only the real link is reported.
   - ASL setting "Never scan these nodes" (`scan_skip`, node numbers, empty by default): those favorites get no scan link. Auto-skip of nodes that end a scan link is kept (owner).
   - Dashboard Last heard: switch "Active mode" (default; Split: both slots' modes) / "All modes", remembered in localStorage `lastHeardAll`; heard log fetched with limit 200 (0004dcf). Owner: "too much for many active modes in the background".
+  - Faster switches (7ed47e9): BM stop-drops run in the background, both slots at once, BM start waits for them (bmStopDrops); ASL registration alert only on lastError (no flash while registering); one Homebrew login timeout keeps LoginPending, second in a row is LoginFailed.
+  - Open: owner reports disconnecting a favorite drops it entirely instead of going back to the scan (monitor) link. Not started.
   - Hat air view: the same AllStar talker keying again during one hat transmission now resumes the aired call (fixes the tile losing its talker a minute into a long ASL transmission). Owner will report if it recurs.
   - Before tagging: no screenshot shows the scan dots or the Last heard switch; MANUAL PDF (`make manual`) is out of date.
 - BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
