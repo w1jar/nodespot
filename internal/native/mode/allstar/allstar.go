@@ -541,7 +541,7 @@ func (m *Mode) acceptIncoming(c *iax2.Call) {
 	go func() {
 		defer m.wg.Done()
 		defer m.release()
-		err := m.pump(ctx, t, c)
+		err := m.pump(ctx, t, c, false)
 		if ctx.Err() != nil {
 			return
 		}
@@ -786,7 +786,7 @@ func (m *Mode) run(ctx context.Context, t mode.Target, kept Link, keyed bool) {
 			if keyed {
 				m.TalkStart(mode.Talker{Callsign: t.ID, Name: t.Name, Target: t.ID})
 			}
-			err = m.pump(ctx, t, kept)
+			err = m.pump(ctx, t, kept, keyed)
 			kept = nil
 		} else {
 			if !m.waitReady(ctx) {
@@ -897,11 +897,13 @@ func (m *Mode) linkOnce(ctx context.Context, t mode.Target) error {
 	if err != nil {
 		return err
 	}
-	return m.pump(ctx, t, l)
+	return m.pump(ctx, t, l, false)
 }
 
 // pump runs one call, outgoing or incoming, until it ends or ctx ends.
-func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
+// rx is whether the far node is transmitting already (a scan link's call
+// taken over mid-transmission: its keyup was read there).
+func (m *Mode) pump(ctx context.Context, t mode.Target, l Link, rx bool) error {
 	keyc, stop := make(chan bool, 1), make(chan struct{})
 	var kwg sync.WaitGroup
 	kwg.Add(1)
@@ -923,7 +925,6 @@ func (m *Mode) pump(ctx context.Context, t mode.Target, l Link) error {
 	}
 	m.SetState(mode.StateConnected, detail, "")
 	handed := false // the call goes on as a scan link (handOver)
-	rx := false     // the far node is transmitting
 	defer func() {
 		m.mu.Lock()
 		m.link = nil

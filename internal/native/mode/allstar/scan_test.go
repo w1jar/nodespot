@@ -516,6 +516,28 @@ func TestScanConnectWhileKeyedShowsTalker(t *testing.T) {
 	}
 }
 
+// Linking to a favorite mid-transmission and then away from it: it is
+// still transmitting, so its scan link starts keyed.
+func TestScanTakenKeyedHandsBackKeyed(t *testing.T) {
+	h := newHarnessWith(t, nil, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	h.m.SetScan([]string{"2003", "2004"}, nil)
+	waitFor(t, "idle", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanIdle })
+	scan := h.linkTo(t, "2003")
+	scan.events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
+	waitFor(t, "keyed", func() bool { s, _ := scanState(h, "2003"); return s.State == mode.ScanKeyed })
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2003"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "talker", func() bool { return h.m.Status().Talker != nil })
+	if err := h.m.Connect(context.Background(), mode.Target{ID: "2004"}); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "keyed again at once", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanKeyed })
+}
+
 // Linking elsewhere hands the old favorite's call over too.
 func TestScanConnectElsewhereHandsCallOver(t *testing.T) {
 	h, main := linkedToFavorite(t, nil)
