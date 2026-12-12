@@ -109,6 +109,28 @@ type scanner struct {
 	// starts their scan links.
 	handover string
 	adopt    map[string]keptCall
+	// held: Connect or Disconnect is moving the link (holdScan), and
+	// rescans wait for its own at the end. In between, the status still
+	// names the old target: a rescan would hang up the call handed back
+	// to its scan link and dial the node being linked.
+	held bool
+}
+
+// holdScan stops rescans until releaseScan, which rescans. It waits for
+// a rescan in progress, which may have read the status before the hold.
+func (m *Mode) holdScan() {
+	m.scan.opMu.Lock()
+	defer m.scan.opMu.Unlock()
+	m.mu.Lock()
+	m.scan.held = true
+	m.mu.Unlock()
+}
+
+func (m *Mode) releaseScan() {
+	m.mu.Lock()
+	m.scan.held = false
+	m.mu.Unlock()
+	m.rescan()
 }
 
 // rxKeyed is whether the far node of l is transmitting: the call's own
@@ -282,6 +304,12 @@ func scannable(n string) bool {
 func (m *Mode) rescan() {
 	m.scan.opMu.Lock()
 	defer m.scan.opMu.Unlock()
+	m.mu.Lock()
+	held := m.scan.held
+	m.mu.Unlock()
+	if held {
+		return // releaseScan rescans
+	}
 	want := m.scanWanted()
 	var stop []*scanLink
 	m.mu.Lock()
@@ -325,6 +353,13 @@ func (m *Mode) rescan() {
 		ctx, cancel := context.WithCancel(context.Background())
 		sl := &scanLink{cancel: cancel, done: make(chan struct{}),
 			st: mode.ScanNode{Node: n, State: mode.ScanConnecting, Since: m.env.Clock()()}}
+		if adopted { // the call is up: its state at once, no "connecting" flash
+			sl.call = kept.l // takeScan can take it before runScan starts
+			sl.st.State = mode.ScanIdle
+			if kept.keyed {
+				sl.st.State, sl.st.LastKeyed = mode.ScanKeyed, sl.st.Since
+			}
+		}
 		m.scan.links[n] = sl
 		go m.runScan(ctx, sl, settle, kept)
 	}
@@ -386,6 +421,20 @@ func (m *Mode) setScan(sl *scanLink, f func(st *mode.ScanNode)) {
 // a call handed over by the main link, used instead of the first dial.
 func (m *Mode) runScan(ctx context.Context, sl *scanLink, settle time.Duration, kept keptCall) {
 	defer close(sl.done)
+	defer func() {
+		// Stopped before scanOnce took the handed-over call: hang it up,
+		// unless takeScan keeps it as the link.
+		if kept.l == nil {
+			return
+		}
+		m.mu.Lock()
+		keep := sl.keep
+		sl.call = nil
+		m.mu.Unlock()
+		if !keep {
+			_ = kept.l.Hangup()
+		}
+	}()
 	n := sl.st.Node
 	delay := m.opt.RetryMin
 	afterUnlink := settle > 0

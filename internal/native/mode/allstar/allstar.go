@@ -580,6 +580,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 		return errors.New("ASL: mode is not started")
 	}
 	m.mu.Unlock()
+	m.holdScan()
 	if old := m.Status().Target; old != nil && old.ID != t.ID {
 		m.leaving(old)
 	}
@@ -602,7 +603,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.mu.Unlock()
 	m.wg.Add(1)
 	go m.run(lctx, tt, kept, keyed)
-	m.rescan()
+	m.releaseScan()
 	return nil
 }
 
@@ -627,6 +628,7 @@ func (m *Mode) drop() {
 func (m *Mode) Disconnect(context.Context) error {
 	m.opMu.Lock()
 	defer m.opMu.Unlock()
+	m.holdScan()
 	m.leaving(m.Status().Target)
 	m.drop()
 	m.SetTarget(nil)
@@ -636,7 +638,7 @@ func (m *Mode) Disconnect(context.Context) error {
 	if started {
 		m.SetState(mode.StateReady, "node "+m.node, "")
 	}
-	m.rescan()
+	m.releaseScan()
 	return nil
 }
 

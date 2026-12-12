@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -536,6 +537,64 @@ func TestScanTakenKeyedHandsBackKeyed(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "keyed again at once", func() bool { s, ok := scanState(h, "2003"); return ok && s.State == mode.ScanKeyed })
+}
+
+// Switching between two favorites while rescans come from elsewhere (a
+// favorites update): the call handed back is never hung up and redialed,
+// so the favorite left mid-transmission stays keyed, and no scan link is
+// dialed to the node being linked.
+func TestScanSwitchDuringRescans(t *testing.T) {
+	h := newHarnessWith(t, nil, nil)
+	_ = h.m.Start(context.Background())
+	t.Cleanup(func() { _ = h.m.Stop() })
+	h.m.SetMuted(false)
+	list := []string{"2003", "2004"}
+	h.m.SetScan(list, nil)
+	for _, n := range list {
+		waitFor(t, "idle "+n, func() bool { s, ok := scanState(h, n); return ok && s.State == mode.ScanIdle })
+	}
+	calls := map[string]*fakeLink{"2003": h.linkTo(t, "2003"), "2004": h.linkTo(t, "2004")}
+	for _, n := range list {
+		calls[n].events <- iax2.Event{Kind: iax2.EventRxKey, Keyed: true}
+		waitFor(t, "keyed "+n, func() bool { s, _ := scanState(h, n); return s.State == mode.ScanKeyed })
+	}
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+				h.m.SetScan(list, nil)
+			}
+		}
+	}()
+	for i := 0; i < 30; i++ {
+		to, from := list[i%2], list[(i+1)%2]
+		if err := h.m.Connect(context.Background(), mode.Target{ID: to}); err != nil {
+			t.Fatal(err)
+		}
+		if i > 0 {
+			if s, ok := scanState(h, from); !ok || s.State != mode.ScanKeyed {
+				close(stop)
+				wg.Wait()
+				t.Fatalf("switch %d: %s left mid-transmission reads %+v", i, from, s)
+			}
+		}
+	}
+	close(stop)
+	wg.Wait()
+	for n, c := range calls {
+		if c.isHungUp() {
+			t.Errorf("%s call hung up", n)
+		}
+	}
+	if d := h.dialed(); len(d) != 2 {
+		t.Errorf("dials %v, want the two first scan dials only", d)
+	}
 }
 
 // Linking elsewhere hands the old favorite's call over too.
