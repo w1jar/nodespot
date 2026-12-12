@@ -15,6 +15,7 @@
   import K4H818Card from './K4H818Card.svelte';
   import RadioTimers from './RadioTimers.svelte';
   import DisplayCard from './DisplayCard.svelte';
+  import SwitchRow from './SwitchRow.svelte';
   import ModemCard from './ModemCard.svelte';
   import DialPlanCard from './DialPlanCard.svelte';
   import Confirm from '../Confirm.svelte';
@@ -60,6 +61,8 @@
   }
   // The frequency rules as a live message (the node checks the same rules); nothing else changes while it shows.
   const mmFreqMsg = $derived.by(() => { const hz = mmdvm ? mmdvmModemFreq(mf) : null; return hz ? mmdvmFreqError(hz.rx, hz.tx, mf.duplex) : ''; });
+  // Split runs one mode per slot: the background switch shows off and cannot be changed (the saved value stays).
+  const splitOn = $derived(mmdvm && timeslotsShown(mf) && timeslotMode(mf) === 'split');
   const chk = 'mt-0.5 size-4 accent-[var(--accent)]';
   const FLAG_LABELS = { emphasis: 'Pre/de-emphasis', highPass: 'High-pass (removes PL tone)', lowPass: 'Low-pass' } as const;
   const FLAG_HELP = { emphasis: 'Off by default.', highPass: 'On by default.', lowPass: 'On by default.' } as const;
@@ -191,6 +194,9 @@
         {#if simplexBoard(modem)}<p class="mt-1 text-xs text-muted" data-testid="mm-ts-simplex-only">{TIMESLOTS_SIMPLEX_ONLY}</p>{/if}
       </div>
     {/if}
+    <SwitchRow label="Keep modes running in the background" checked={!splitOn && !st.singleMode} disabled={splitOn} testid="single-mode-switch" onchange={(on) => { if (st) st.singleMode = !on; }}>
+      <p class="text-xs text-muted">{splitOn ? 'Split timeslots run one mode on each slot: none stays in the background.' : 'A mode you switch away from stays connected, muted, so you can see its calls. Off: switching stops the old mode. Press Save to apply.'}</p>
+    </SwitchRow>
     {#if info.restartRequired}<p class="text-sm text-muted">The node restarts to use the saved interface settings.</p>{/if}
     {#if err}<p class="text-sm text-danger" role="alert">{err}</p>{/if}
     <div class="flex flex-wrap gap-2">

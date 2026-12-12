@@ -38,7 +38,7 @@
         {@const title = modeTitle(m.name, app.modes)}
         {@const label = chipLabel(title, m, { running, slot, node })}
         {@const bg = chipBackground(m, running, node)}
-        {@const tx = chipTx(m, running, split, node)}
+        {@const tx = chipTx(m, running, split, node, app.nowcalling)}
         {#if chipAction(m, { split, running }).kind === 'setup'}
           <button type="button" class="{modeChipClass(false)} {cell}" aria-label={label} data-testid="mode-chip" data-mode={m.name} onclick={() => openModeSettings(m.name)}>
             <SettingsIcon size={13} class="shrink-0 text-muted" aria-hidden="true" /><span class="flex min-w-0 flex-col leading-tight"><span class="truncate">{title}</span><span class="text-[10px] font-normal text-muted" data-testid="chip-setup">{SETUP_TEXT}</span></span>

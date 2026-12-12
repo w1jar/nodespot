@@ -5,7 +5,7 @@ import { rowModes, hasSlots, effectiveSlot, modeChip, slotSuffix, type Chip } fr
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { rowIsTarget } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, SchedulesSnapshot, Target } from './types';
+import type { Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The status line's short schedule text, '' with no schedules: "Running: Net until 20:30", "Paused", "Next 07:00". */
 export function scheduleBrief(snap: SchedulesSnapshot | null | undefined): { text: string; tone: 'ok' | 'warn' | 'muted' } {
@@ -51,12 +51,15 @@ export const BG_DOT = 'bg-ok';
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
-/** Whether a running mode's chip shows it transmitting: the node keys the radio (one radio), or a network call is on the mode's timeslot (Split). */
-export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio'> | null | undefined): boolean {
+/** Whether a running mode's chip shows it transmitting, as its tile does ("TX"): the radio is keyed or a network call is on it (Now calling's current
+ * call for a mode without talkers), unless the local station has the receiver; in Split a network call on the mode's timeslot. */
+export function chipTx(m: ModeInfo, running: boolean, split: boolean, node: Pick<NodeJSON, 'radio' | 'mode'> | null | undefined, nowcalling?: Pick<NowCalling, 'current'> | null): boolean {
   if (!running) return false;
-  if (!split) return !!node?.radio?.ptt;
-  const s = m.status;
-  return [s?.talker, ...(s?.talkers ?? [])].some((t) => !!t && t.via !== 'rf');
+  const net = (s: { talker?: Talker; talkers?: Talker[]; slots?: { talker?: Talker }[] } | undefined) =>
+    [s?.talker, ...(s?.talkers ?? []), ...(s?.slots?.map((x) => x.talker) ?? [])].some((t) => !!t && t.via !== 'rf');
+  if (split) return net(m.status);
+  if (node?.radio?.ptt) return true;
+  return !node?.radio?.rxActive && (net(node?.mode) || !!nowcalling?.current);
 }
 
 /** The status dot of a mode's chip: in Split a mode is running when it is on a slot, else when it is the node's active one. */

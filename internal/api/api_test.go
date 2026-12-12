@@ -787,7 +787,7 @@ func TestSelectConnectDisconnect(t *testing.T) {
 func TestSelectStaticOtherSlot(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})
-	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, nil)
+	e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "92"}, nil) // another target: a tap on the linked one is not sent again
 	msg := "TG 91 is static on TS1; not sent on TS2. Set the radio channel to TS1."
 	e.fake(mode.BM).ConnectFn = func(mode.Target) error { return &mode.SlotBlockedError{Msg: msg} }
 	for _, path := range []string{"/api/select", "/api/connect"} {

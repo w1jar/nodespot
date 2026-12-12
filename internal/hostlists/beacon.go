@@ -18,6 +18,12 @@ import (
 // developer allows one request a day at a random time per node, so unlike the
 // other lists it has its own schedule (see beaconNext) and is left alone by the
 // normal refresh loop and the manual refresh, unless it is missing.
+//
+// These terms were agreed with QSO One's developer (2026-12): fetch only while
+// a Beacon connection is added, the first time when it is added, then once a
+// day at a random per-node time, and never twice within BeaconMinGap. Do not
+// loosen them (more often, more pages, other triggers) without asking the
+// owner, who asks the developer.
 const (
 	// minBeaconRooms is the least rooms a page must list to be accepted
 	// (the real one has several hundred); a page with fewer is some other page.

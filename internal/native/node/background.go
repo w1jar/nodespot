@@ -189,6 +189,8 @@ func linkedTo(st mode.Status, t *mode.Target) bool {
 	on := st.Target
 	if t.Slot != 0 && len(st.Slots) > 0 {
 		on = slotTarget(st, t.Slot)
+	} else if on != nil && t.Slot != on.Slot {
+		return false // the same talkgroup on the other slot is another link
 	}
 	return on != nil && strings.EqualFold(on.ID, t.ID)
 }

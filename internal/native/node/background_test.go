@@ -119,6 +119,11 @@ func TestBackgroundSelectSameTargetNoRedial(t *testing.T) {
 	if as.Muted() {
 		t.Fatal("still muted")
 	}
+	// The active mode, tapped again on the target it is linked to: no redial.
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	if c := as.Connects(); len(c) != n {
+		t.Fatalf("active mode redialed its own target: connects %+v", c)
+	}
 	g.sel(mode.BM, nil)
 	g.sel(mode.AllStar, &mode.Target{ID: "2001"})
 	if c := as.Connects(); len(c) != n+1 || c[n].ID != "2001" {

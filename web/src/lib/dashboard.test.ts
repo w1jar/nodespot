@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BG_DOT, BG_TALK_DOT, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, statusGlyphs, statusOpen, stripPins, switchOptions, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
-import type { Favorite, ModeInfo, NodeJSON, NowCall, SchedulesSnapshot } from './types';
+import type { Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
 const snap = (o: Partial<SchedulesSnapshot> = {}): SchedulesSnapshot => ({
   enabled: true, pausedReason: '', pausedAt: null, resumeAt: null, manualAction: null as unknown as SchedulesSnapshot['manualAction'], lastCancel: null,
@@ -256,7 +256,11 @@ test('modeChipClass: a background chip keeps the idle border during a call; the 
 });
 
 test('chipTx: the running mode transmits while the radio is keyed (one radio) or a network call is on its slot (Split)', () => {
-  const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio'>;
+  const radio = (ptt: boolean) => ({ radio: { present: true, ptt, cos: false } }) as Pick<NodeJSON, 'radio' | 'mode'>;
+  const call = { current: { callsign: 'N0CALL' } } as unknown as NowCalling;
+  assert.equal(chipTx(m('allstar'), true, false, radio(false), call), true);
+  assert.equal(chipTx(m('allstar'), true, false, { radio: { present: true, ptt: false, cos: true, rxActive: true } } as Pick<NodeJSON, 'radio' | 'mode'>, call), false);
+  assert.equal(chipTx(m('bm'), true, false, { ...radio(false), mode: { state: 'connected', talker: { callsign: 'N1CALL', since: '' } } } as Pick<NodeJSON, 'radio' | 'mode'>), true);
   const bm = m('bm');
   assert.equal(chipTx(bm, true, false, radio(true)), true);
   assert.equal(chipTx(bm, true, false, radio(false)), false);

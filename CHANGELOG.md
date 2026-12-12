@@ -12,11 +12,12 @@ Release notes are taken from the section of the tag being released
 - A pinned favorite a background mode is tuned to is highlighted like one on the active mode. A pin's dot pulses red while it transmits (a background mode's pin while a call is heard on it).
 - Calls heard on a background mode go to Last heard (and Now calling's recent list) with the mode's name.
 - After a restart every background mode connects again to its target, and the active mode becomes active again.
-- A switch in Settings, Station, **Keep modes running in the background**, turns background modes off: then a node runs one mode at a time, as before.
+- A switch in Settings, Station, Radio (Interface card), **Keep modes running in the background**, turns background modes off: then a node runs one mode at a time, as before. With a hat on Split timeslots it is off and cannot be changed.
 
 ### Changed
 
 - Switching modes no longer stops the old mode; the power button on the tile stops the active mode. After the upgrade only the active mode is on: a mode joins the background once you switch away from it.
+- A tap on a pin, a favorite or a typed target the mode is already linked to (the active mode or one in the background) no longer dials it again; a link that dropped is dialed again.
 - Parrot always stops when you switch away from it. In Split timeslots there are no background modes; switching works as before.
 
 ## [1.5.4] - 2026-12-12

@@ -200,10 +200,10 @@ const mockModem = () => {
 };
 const started = new Date(Date.now() - 5 * 3600e3).toISOString();
 let active = hat ? 'bm' : 'allstar', target = hat ? '93' : '1000', state: 'idle' | 'connecting' | 'connected' = 'connected', since = new Date(Date.now() - 1800e3).toISOString();
-// One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 93 while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
+// One mode runs in the background (the default, non-hat mock): BrandMeister stays connected on TG 91 (its pin lights up) while AllStar is active; N1CALL talks on it for 6 s of every 30 s.
 const bgMode = () => (!hat && !split && active !== 'bm' && active !== 'echotest' ? 'bm' : '');
 let bgTalking = false;
-const bgStatus = (name: string) => ({ mode: name, title: defOf(name)!.title, active: false, state: 'connected', target: { id: '93' }, since: iso(now() - 900e3), ...(bgTalking ? { talker: enrich({ callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: CALLERS.find((x) => x.callsign === 'N1CALL')?.id }, name) } : {}) });
+const bgStatus = (name: string) => ({ mode: name, title: defOf(name)!.title, active: false, state: 'connected', target: { id: '91' }, since: iso(now() - 900e3), ...(bgTalking ? { talker: enrich({ callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', id: CALLERS.find((x) => x.callsign === 'N1CALL')?.id }, name) } : {}) });
 let nodeRunning = true, ptt = false, cos = false;
 // The test tone (POST /api/radio/tone): keyed until the timer ends it or DELETE stops it.
 let testTone: ReturnType<typeof setTimeout> | null = null;
@@ -631,7 +631,7 @@ export function mockApi(): Plugin {
         if (bgNow !== bgTalking) {
           bgTalking = bgNow;
           const c = CALLERS.find((x) => x.callsign === 'N1CALL')!;
-          if (bgNow) heard.push({ mode: 'bm', callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: '93', start: now() });
+          if (bgNow) heard.push({ mode: 'bm', callsign: c.callsign, name: c.name, place: c.place, id: c.id, target: '91', start: now() });
           else { const h = [...heard].reverse().find((x) => x.mode === 'bm' && !x.end); if (h) h.end = now(); }
         }
         pushNode();
