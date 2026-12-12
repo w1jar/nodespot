@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; try/asl-scan merged and deleted).
+Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; BrandMeister last-heard dot on try/bm-lastheard).
 
 ## Releases
 
@@ -13,7 +13,7 @@ Updated 2026-12-12 (v1.6.2 tagged; 1.6 promote held by the owner; try/asl-scan m
 
 ## In progress
 
-- BrandMeister last-heard scraping: not started; scope to be agreed with the owner.
+- BrandMeister last-heard dot (for 1.6.3): branch `try/bm-lastheard`, commit a34d606, CI https://github.com/w1jar/nodespot/actions/runs/48997496503. Owner's scope: BM favorites show the pulsing red dot (like ASL scan) while someone talks on that TG anywhere on BM; dot only, no callsign; server side; only while BM is the active mode. Feed: Socket.IO at wss://api.brandmeister.network/lh/ (EIO=4), join one room `dst_<TG>` per favorite (the brandmeister.network/#/lh filter does the same; `everything` is the whole network, ~15 KB/s); events mqtt/LH Session-Start/-Update (every 2-3 s)/-Stop, 15 s expiry. TG 8, 9, 4000, 9990 not followed. Waiting for the owner to test on the Pi; then PR to main. Manual screenshots/PDF not regenerated.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
