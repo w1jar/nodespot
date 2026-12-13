@@ -128,6 +128,12 @@ func (n *Net) handleDMRD(p []byte) {
 	seq := rc.seq
 	if isVoice {
 		rc.seq += 3
+		for i := range res.Voice {
+			rc.gain.Add(res.Voice[i])
+			if rc.gain.LastSpeech() {
+				rc.speech++
+			}
+		}
 	}
 	if end || res.End {
 		end = true
@@ -348,14 +354,21 @@ func (n *Net) arbDropLocked(d dmrd) string {
 	return ""
 }
 
+// hangMinSpeech is how many speech frames (voice frames above
+// dmr.SpeechFloorDb on the gain index, 20 ms each) a call needs to start the
+// call hang: a kerchunk, or a call of silence or noise only, does not hold
+// the slot (a hang that is running goes on).
+const hangMinSpeech = 10
+
 // hangLocked starts the call hang of index k after rc, a call that ended
-// by its terminator or the rx timeout: a group call holds its talkgroup on
-// the slot for hangFor.
+// by its terminator or the rx timeout: a group call with speech holds its
+// talkgroup on the slot for hangFor (HangAired restarts it when the radio
+// has played the call out).
 func (n *Net) hangLocked(k int, rc *rxState) {
-	if !n.arb || n.hangFor <= 0 || rc.private || rc.dst == 0 {
+	if !n.arb || n.hangFor <= 0 || rc.private || rc.dst == 0 || rc.speech < hangMinSpeech {
 		return
 	}
-	n.hang[k] = hangTG{tg: rc.dst, slot: rc.slot, until: time.Now().Add(n.hangFor)}
+	n.hang[k] = hangTG{tg: rc.dst, slot: rc.slot, until: time.Now().Add(n.hangFor), call: rc.id}
 }
 
 // endRXHang is endRX for a call whose end was lost (the rx timeout): it

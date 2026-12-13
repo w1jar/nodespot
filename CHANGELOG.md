@@ -11,10 +11,12 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- During a call hang the tile counts it down after Listening ("Listening · TG 91 hang 7 s"), and the favorite pill of that talkgroup pulses blue.
+- While a static or the talkgroup of a call hang is heard, the tile says "TG 91 · receiving" instead of Listening; during the call hang that follows it counts down ("TG 91 · hang 10 s"), and the favorite pill of that talkgroup pulses blue.
+- A call with no speech (a kerchunk, or only silence) starts no call hang, and a running hang is kept as it was.
 
 ### Fixed
 
+- On a hat the call hang starts when the node has finished playing the call on the air, after the leveler and the hat buffer, not when the network's stream ends. Before, the hang left on the tile was a few seconds short (7 s instead of 10).
 - Push-to-talk from the browser during a call hang was refused with "Tune a talkgroup to talk": like a keyup on the radio, it now goes to the talkgroup heard last and tunes it.
 
 ## [1.6.8] - 2026-12-13

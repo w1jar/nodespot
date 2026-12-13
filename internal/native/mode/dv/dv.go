@@ -182,9 +182,13 @@ type Mode struct {
 	// while a keyup tunes the call hang's talkgroup (hangTune, with its
 	// slot); noTuneNoted, once a transmission with nothing to go to was told
 	// so (NoTuneNote).
-	held        [3]time.Time
-	hangTuning  bool
-	hangTune    mode.Target
+	held       [3]time.Time
+	hangTuning bool
+	hangTune   mode.Target
+	// netCalls maps our recent call ids to the network's (a ring), for
+	// CallAired: the radio plays a call out after the network ended it.
+	netCalls    [8]idPair
+	netCallN    int
 	noTuneNoted bool
 }
 
@@ -196,6 +200,9 @@ type rxState struct {
 	on   bool
 	hdr  network.CallHeader // the call's header with Call = id, replayed when the mode comes out of the background
 }
+
+// idPair is one of our call ids and the network's call id of that call.
+type idPair struct{ id, call uint64 }
 
 // slotTune is the tune of one slot of a mode on both slots (perSlot).
 type slotTune struct {
@@ -975,6 +982,8 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 		hh := *h
 		hh.Call = m.nextID
 		m.rx[k] = rxState{on: true, call: h.Call, id: m.nextID, last: now, hdr: hh}
+		m.netCalls[m.netCallN%len(m.netCalls)] = idPair{id: m.nextID, call: h.Call}
+		m.netCallN++
 		frames, id := m.frames && !m.muted, m.nextID
 		m.mu.Unlock()
 		if frames {
@@ -1021,6 +1030,29 @@ func (m *Mode) onNet(ctx context.Context, ev netEvent) {
 			m.cutRXKey(k)
 		}
 	}
+}
+
+// CallAired tells the mode that its call id (FrameEvent.Call) finished
+// playing on the node's radio at at: the network's call hang that call
+// started runs from then (network.HangAirer). The status is read again, so
+// the hang's new end shows.
+func (m *Mode) CallAired(id uint64, at time.Time) {
+	m.mu.Lock()
+	n := m.n
+	var call uint64
+	for _, p := range m.netCalls {
+		if p.id == id && id != 0 {
+			call = p.call
+		}
+	}
+	m.mu.Unlock()
+	h, ok := n.(network.HangAirer)
+	if !ok || call == 0 || !m.arbitrates() {
+		return
+	}
+	h.HangAired(call, at)
+	st := m.Status()
+	m.Emit(mode.Event{Kind: mode.EventState, State: st.State, Text: st.Detail})
 }
 
 func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {

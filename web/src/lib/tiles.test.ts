@@ -71,6 +71,17 @@ test('hang: passed through only while the tile is listening', () => {
   assert.equal('hang' in linked, false);
 });
 
+test('rx: the talkgroup of the talker while the tile is listening', () => {
+  const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
+  const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
+  const talker = (target: string) => ({ since: '2026-01-01T00:00:00Z', target });
+  assert.equal(one({ state: 'connected', talker: talker('91') }).rx, 91);
+  assert.equal('rx' in one({ state: 'connected' }), false);
+  assert.equal('rx' in one({ state: 'connected', talker: talker('abc') }), false);
+  assert.equal('rx' in one({ state: 'connected', target: { id: '91' }, talker: talker('91') }), false);
+  assert.equal('rx' in one({ state: 'connected', talker: { ...talker('91'), via: 'rf' } }), false); // our own radio's call
+});
+
 test('the static order of the mode drives the statics title and list; unlisted ones follow by number', () => {
   const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }, { slot: 2, group: 3125 }, { slot: 2, group: 3181 }] };
   const tile = (staticOrder?: Record<string, number[]>) => tileModels({ ...inp({ active: 'dmr', mode: { state: 'connected' }, radio: {} }, [dmr]), staticOrder }, acts)[0];

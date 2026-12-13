@@ -307,9 +307,18 @@ export function staticsAnalogWarning(info: Pick<ModeInfo, 'name' | 'connection' 
   return modeStatics(info, bm).length >= STATICS_WARN_MIN ? ANALOG_STATICS_WARNING : '';
 }
 
-/** The call hang of a Listening tile: "TG 3100 hang 7 s" (seconds left, rounded up), or '' when there is none or it is over. */
+/** The call hang of a Listening tile: "TG 3100 · hang 7 s" (seconds left, rounded up), or '' when there is none or it is over. */
 export function hangText(h: Hang | undefined, nowMs: number): string {
   if (!h) return '';
   const left = Math.ceil((Date.parse(h.until) - nowMs) / 1000);
-  return left > 0 ? `TG ${h.tg} hang ${left} s` : '';
+  return left > 0 ? `TG ${h.tg} · hang ${left} s` : '';
+}
+
+/**
+ * The status line of a Listening tile: "TG 91 · receiving" while a call plays on talkgroup `rxTg`
+ * (wins over a hang), else the running call hang ("TG 91 · hang 7 s"), else "Listening".
+ */
+export function listenText(rxTg: number | undefined, h: Hang | undefined, nowMs: number): string {
+  if (rxTg !== undefined) return `TG ${rxTg} · receiving`;
+  return hangText(h, nowMs) || 'Listening';
 }

@@ -21,6 +21,19 @@ type arbNet struct {
 	hangSlot int
 	left     time.Duration
 	released chan int
+	aired    []airedCall
+	sink     network.Sink // set by startArb
+}
+
+type airedCall struct {
+	call uint64
+	at   time.Time
+}
+
+func (n *arbNet) HangAired(call uint64, at time.Time) {
+	n.mu.Lock()
+	n.aired = append(n.aired, airedCall{call, at})
+	n.mu.Unlock()
 }
 
 func (n *arbNet) HangTG(int) (uint32, int, time.Duration) {
@@ -72,6 +85,7 @@ func startArb(t *testing.T, name string, target mode.Target) (*Mode, *arbNet, *f
 	}
 	t.Cleanup(func() { _ = m.Stop() })
 	sink := recvT(t, n.ran, "network run")
+	n.sink = sink
 	sink.Login(ctl.LoginOK, "")
 	waitFor(t, "login", func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.loggedIn })
 	if target.ID != "" {
@@ -258,5 +272,45 @@ func TestTuneKeepsCallOnItsTalkgroup(t *testing.T) {
 	}
 	if m.Talking() {
 		t.Error("call on TG 91 not cut by the tune to TG 93")
+	}
+}
+
+// CallAired passes the end of a call on the radio to the network under the
+// network's call id, and asks for the status again.
+func TestCallAired(t *testing.T) {
+	m, n, clk := startArb(t, mode.TGIF, mode.Target{})
+	n.sink.Header(network.CallHeader{Call: 77, SrcID: 1234567, TG: 91, Slot: 2})
+	var id uint64
+	waitFor(t, "call", func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		for _, r := range m.rx {
+			if r.on {
+				id = r.id
+			}
+		}
+		return id != 0
+	})
+	for len(m.Events()) > 0 {
+		<-m.Events()
+	}
+	m.CallAired(id+100, clk.Now()) // not a call of the mode
+	at := clk.Now().Add(3 * time.Second)
+	m.CallAired(id, at)
+	n.mu.Lock()
+	got := append([]airedCall(nil), n.aired...)
+	n.mu.Unlock()
+	if len(got) != 1 || got[0].call != 77 || !got[0].at.Equal(at) {
+		t.Fatalf("HangAired %+v, want call 77 at %s", got, at)
+	}
+	for {
+		select {
+		case ev := <-m.Events():
+			if ev.Kind == mode.EventState {
+				return
+			}
+		case <-time.After(time.Second):
+			t.Fatal("no state event for the status to be read again")
+		}
 	}
 }
