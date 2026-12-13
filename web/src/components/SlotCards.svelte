@@ -31,7 +31,7 @@
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
-  import Link from '@lucide/svelte/icons/link';
+  import Plug from '@lucide/svelte/icons/plug';
   import { onDestroy, untrack } from 'svelte';
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
@@ -370,7 +370,7 @@
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
         {/each}
       </div>
-      <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Connect{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><Link size={16} aria-hidden="true" />Connect</button>
+      <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Connect{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><Plug size={16} aria-hidden="true" />Connect</button>
     </div>
     {/if}
   </article>

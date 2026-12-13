@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- The tile's **Tune** button is now **Connect**, with a link icon, and the dialog it opens is titled "Connect BrandMeister" (or the mode at hand). The sliders icon was easy to mistake for audio settings; "Tune" stays for audio tuning only.
+- The tile's **Tune** button is now **Connect**, with the plug icon of the Connect buttons in its dialog, and the dialog it opens is titled "Connect BrandMeister" (or the mode at hand). The sliders icon was easy to mistake for audio settings; "Tune" stays for audio tuning only.
 
 ## [1.7.0] - 2026-12-13
 
