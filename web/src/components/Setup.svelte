@@ -25,7 +25,7 @@
   }
 </script>
 <main class="mx-auto flex min-h-dvh {choice === 'restore' ? 'max-w-2xl' : 'max-w-sm'} flex-col justify-center px-4 py-8">
-  <div class="mb-6 flex items-center gap-2"><Logo size={28} /><h1 class="text-2xl font-bold tracking-tight">node<span class="text-accent">spot</span> setup</h1></div>
+  <div class="mb-6 flex items-center gap-2"><Logo size={28} /><h1 class="text-2xl font-bold tracking-tight">nodespot setup</h1></div>
   <div class="mb-3 grid grid-cols-2 gap-1 rounded-md border border-line bg-surface-2/40 p-1" role="tablist" aria-label="Setup choice">
     <button type="button" role="tab" aria-selected={choice === 'create'} class="btn {choice === 'create' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (choice = 'create')}>Create account</button>
     <button type="button" role="tab" aria-selected={choice === 'restore'} class="btn {choice === 'restore' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (choice = 'restore')}>Restore from a backup</button>
