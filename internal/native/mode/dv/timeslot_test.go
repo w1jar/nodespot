@@ -1,0 +1,178 @@
+package dv
+
+import (
+	"context"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/network"
+	"github.com/w1jar/nodespot/internal/native/audio"
+	"github.com/w1jar/nodespot/internal/native/mode"
+)
+
+// arbNet is chanNet with a call hang and ReleaseSlot, as the Homebrew
+// client has them.
+type arbNet struct {
+	*chanNet
+	mu       sync.Mutex
+	hang     uint32
+	hangSlot int
+	left     time.Duration
+	released chan int
+}
+
+func (n *arbNet) HangTG(int) (uint32, int, time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.hang, n.hangSlot, n.left
+}
+
+func (n *arbNet) ReleaseSlot(_ context.Context, slot int) error {
+	n.released <- slot
+	return nil
+}
+
+func (n *arbNet) setHang(tg uint32, slot int, left time.Duration) {
+	n.mu.Lock()
+	n.hang, n.hangSlot, n.left = tg, slot, left
+	n.mu.Unlock()
+}
+
+// fakeClock is a settable mode.Env.Now.
+type fakeClock struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *fakeClock) Now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.now }
+func (c *fakeClock) add(d time.Duration) {
+	c.mu.Lock()
+	c.now = c.now.Add(d)
+	c.mu.Unlock()
+}
+
+// startArb starts mode name on an arbNet, logged in and tuned to target
+// (none when target.ID is "").
+func startArb(t *testing.T, name string, target mode.Target) (*Mode, *arbNet, *fakeClock) {
+	t.Helper()
+	n := &arbNet{chanNet: newChanNet(network.CodecAMBE), released: make(chan int, 4)}
+	clk := &fakeClock{now: time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)}
+	s := mode.Settings{Values: base[name], Reflectors: reflectors}
+	m, err := New(name, mode.Env{Callsign: "N0CALL", Now: clk.Now}, s, Options{
+		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
+		AMBE:       fakeAMBE{}, TxTimeout: time.Hour, RxSilence: time.Hour,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Stop() })
+	sink := recvT(t, n.ran, "network run")
+	sink.Login(ctl.LoginOK, "")
+	waitFor(t, "login", func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.loggedIn })
+	if target.ID != "" {
+		if err := m.Connect(context.Background(), target); err != nil {
+			t.Fatal(err)
+		}
+		recvT(t, n.tunes, "tune")
+	}
+	return m, n, clk
+}
+
+// A tune with no keyup for 15 minutes ends quietly: the network releases
+// it (no unlink), the mode is Ready and the node is told. A keyup holds it
+// for another 15 minutes.
+func TestTuneLapses(t *testing.T) {
+	for _, name := range []string{mode.DMR, mode.TGIF} {
+		t.Run(name, func(t *testing.T) {
+			m, n, clk := startArb(t, name, mode.Target{ID: "3100"})
+			var mu sync.Mutex
+			var told []*mode.Target
+			m.OnRetune(func(tg *mode.Target) { mu.Lock(); told = append(told, tg); mu.Unlock() })
+			if d := m.Status().Detail; d != "TG 3100 · tuned 15 min" {
+				t.Errorf("detail %q", d)
+			}
+
+			clk.add(14 * time.Minute)
+			if err := m.SendHeader(network.CallHeader{SrcID: 1234567, TG: 3100, Slot: 2}); err != nil {
+				t.Fatal(err)
+			}
+			recvT(t, n.starts, "StartTX")
+			_ = m.EndFrames()
+			recvT(t, n.ends, "EndTX")
+			clk.add(14 * time.Minute)
+			quiet(t, n.released, "release after a keyup")
+			if d := m.Status().Detail; d != "TG 3100 · tuned 1 min" {
+				t.Errorf("detail %q", d)
+			}
+
+			clk.add(time.Minute + time.Second)
+			if s := recvT(t, n.released, "release"); s != 0 {
+				t.Errorf("released slot %d", s)
+			}
+			waitFor(t, "ready", func() bool { return m.Status().State == mode.StateReady && m.Status().Target == nil })
+			waitFor(t, "told", func() bool { mu.Lock(); defer mu.Unlock(); return len(told) == 1 && told[0] == nil })
+			quiet(t, n.unl, "unlink")
+			quiet(t, n.released, "a second release")
+		})
+	}
+}
+
+// BrandMeister over Rewind does not arbitrate: its tune never lapses.
+func TestRewindTuneDoesNotLapse(t *testing.T) {
+	m, n, clk := startArb(t, mode.BM, mode.Target{ID: "3100"})
+	if m.arbitrates() {
+		t.Fatal("BrandMeister over Rewind arbitrates")
+	}
+	clk.add(time.Hour)
+	quiet(t, n.released, "release")
+	if m.Status().Target == nil {
+		t.Fatal("tune ended")
+	}
+}
+
+// Audio with nothing tuned: during the call hang it tunes the talkgroup
+// heard last; without one it is told to tune a talkgroup.
+func TestUntunedKeyUp(t *testing.T) {
+	m, n, _ := startArb(t, mode.TGIF, mode.Target{})
+	m.Send(audio.Frame{})
+	if note := m.Status().Note; note != NoTuneNote {
+		t.Errorf("note %q", note)
+	}
+	quiet(t, n.tunes, "tune")
+	m.EndTx()
+
+	n.setHang(3100, 2, 7*time.Second)
+	if d := m.Status().Detail; d != "TG 3100 · hang 7 s" {
+		t.Errorf("detail %q", d)
+	}
+	m.Send(audio.Frame{})
+	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
+		t.Errorf("tune %+v", tu)
+	}
+	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
+	m.Send(audio.Frame{})
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
+		t.Errorf("StartTX %+v", h)
+	}
+}
+
+// An RF call without a talkgroup during the call hang tunes it and goes to
+// it.
+func TestRFKeyUpDuringHang(t *testing.T) {
+	m, n, _ := startArb(t, mode.DMR, mode.Target{})
+	n.setHang(3100, 2, 7*time.Second)
+	if err := m.SendHeader(network.CallHeader{SrcID: 1234567, Slot: 2}); err != nil {
+		t.Fatal(err)
+	}
+	if tu := recvT(t, n.tunes, "retune"); tu.TG != 3100 {
+		t.Errorf("tune %+v", tu)
+	}
+	if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
+		t.Errorf("StartTX %+v", h)
+	}
+}

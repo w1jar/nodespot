@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/w1jar/nodespot/internal/bmapi"
-	"github.com/w1jar/nodespot/internal/native/mode"
 )
 
 const staticOn2 = `{"staticSubscriptions":[{"talkgroup":91,"slot":2}],"dynamicSubscriptions":{},"timedSubscriptions":{},"autoStatic":null}`
@@ -24,9 +23,10 @@ func (r *slotRig) removals() (n []string) {
 	return
 }
 
-// Disconnect of a slot whose talkgroup is static in the profile removes the
-// static, and still disconnects (quietly, through the API).
-func TestDisconnectRemovesStatic(t *testing.T) {
+// Disconnect of a slot whose talkgroup is static in the profile only ends
+// the tune: the static stays (docs/DMR_STATICS.md), and the slot still
+// disconnects (quietly, through the API).
+func TestDisconnectKeepsStatic(t *testing.T) {
 	r := newSlotRig(t, dropKey)
 	r.mu.Lock()
 	r.profile = staticOn2
@@ -36,7 +36,7 @@ func TestDisconnectRemovesStatic(t *testing.T) {
 	if err != nil || note != "" {
 		t.Fatalf("note %q err %v", note, err)
 	}
-	if got := r.removals(); !eq(got, []string{"2/91"}) {
+	if got := r.removals(); len(got) != 0 {
 		t.Fatalf("removals %v", got)
 	}
 	if _, b := r.slotIDs(); b != "" {
@@ -89,29 +89,6 @@ func TestDisconnectNoKeyNoRemove(t *testing.T) {
 	}
 	if got := r.removals(); len(got) != 0 {
 		t.Fatalf("removals %v", got)
-	}
-}
-
-// A refused removal is reported and does not block the disconnect.
-func TestDisconnectRemoveFailureReported(t *testing.T) {
-	r := newSlotRig(t, dropKey)
-	r.mu.Lock()
-	r.profile = staticOn2
-	r.failRemove = true
-	r.mu.Unlock()
-	r.tune(t, "91", 2)
-	note, err := r.e.DisconnectSlotNote(context.Background(), 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(note, "TG 91 on TS2 is still static") || !strings.Contains(note, "not allowed") {
-		t.Fatalf("note %q", note)
-	}
-	if _, b := r.slotIDs(); b != "" {
-		t.Fatalf("TS2 still linked to %q", b)
-	}
-	if tu, _ := r.e.tuneOf(mode.BM); tu.Target == nil {
-		t.Fatal("tune lost")
 	}
 }
 

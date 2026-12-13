@@ -3,6 +3,24 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.7] - 2026-12-13
+
+### Added
+
+- **Call hang** (BrandMeister over Homebrew, TGIF, DMR+): after a group call ends on a timeslot with nothing tuned, only that talkgroup plays there for the hang time (default 10 seconds, a new call on it starts the time again), so a net is followed through its pauses instead of the next static cutting in. A keyup with no talkgroup during the hang (an analog radio, or a radio on an MMDVM hat set to no talkgroup) goes to that talkgroup and tunes it. The setting is **Call hang (s)** in each of those modes (0 turns it off). The tile shows it: "TG 3100 · hang 7 s".
+- Static talkgroup rows in the Tune dialog have **Connect** (a static is tuned like any talkgroup: only it then plays on its timeslot) and, while tuned, **Disconnect**, which only ends the tune.
+- A tune ends by itself 15 minutes after the last keyup or tune on its timeslot, for a dynamic and a static talkgroup alike; nothing is sent to the master (a static stays static). The tile shows the time left: "tuned 14 min". A keyup to TG 4000 or the X still ends it at once.
+
+### Changed
+
+- **A tuned talkgroup now mutes the statics on its timeslot** (BrandMeister over Homebrew, TGIF, DMR+): while a talkgroup is tuned, only it and private calls play there, until the tune ends (15 minutes without a keyup), TG 4000 or X. Before, the statics played as well. On TGIF the tuned talkgroup now filters too.
+- **Disconnect (X) on a tuned BrandMeister static no longer removes the static** from the BrandMeister profile: it only ends the tune, and the static keeps playing. Remove a static with its lock.
+- A keyup with no talkgroup (an analog radio) on a timeslot with nothing tuned and no call hang is refused with "Tune a talkgroup to talk".
+
+### Fixed
+
+- Two talkgroups talking at the same time on one timeslot (two statics, or a static and the tuned talkgroup) no longer take turns packet by packet, which chopped the audio and filled Last heard with very short calls: the first call holds the timeslot until it ends (or 1.5 seconds pass without packets), then the next one plays. BrandMeister over Rewind and Beacon are unchanged.
+
 ## [1.6.6] - 2026-12-12
 
 ### Changed

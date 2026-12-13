@@ -163,6 +163,22 @@ type IdleUnlinker interface {
 	UnlinkIdle(ctx context.Context, slot int) error
 }
 
+// Releaser is implemented by a network that can drop the target of a slot
+// as a lapsed tune (the Homebrew client): nothing is sent to the master and
+// the talkgroup is not treated as unlinked, so it plays again like any other
+// call. A slot other than 1 or 2 drops every target.
+type Releaser interface {
+	ReleaseSlot(ctx context.Context, slot int) error
+}
+
+// Hanger is implemented by a network with a call hang (the Homebrew client
+// on DMR and TGIF): after a group call ends on a slot, only its talkgroup
+// plays there for a while. HangTG reports that talkgroup, its slot and the
+// time left; tg is 0 when no hang is running on slot.
+type Hanger interface {
+	HangTG(slot int) (tg uint32, tgSlot int, left time.Duration)
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

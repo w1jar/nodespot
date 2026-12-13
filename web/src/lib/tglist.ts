@@ -227,11 +227,10 @@ export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?
 
 // ---- The action button of a list row.
 
-/** What a row's button does: Connect, Disconnect (a linked dynamic row), or no button (a static row). */
+/** What a row's button does: Connect (tunes the row's talkgroup, a static too: only it then plays on its timeslot) or Disconnect (the row is the tuned target; on a static it only ends the tune, the static stays). */
 export type RowAction = 'connect' | 'disconnect' | 'none';
 
 export function rowAction(o: { kind: RowKind; linked: boolean }): RowAction {
-  if (o.kind === 'static') return 'none';
   return o.linked ? 'disconnect' : 'connect';
 }
 
