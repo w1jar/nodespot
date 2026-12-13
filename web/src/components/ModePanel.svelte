@@ -95,7 +95,7 @@
   let text = $state(''), module = $state('C'), pickedName = $state('');
   $effect(() => { void sel; text = ''; pickedName = ''; tsel = null; lockErr = ''; });
   // The timeslot of a mode that runs on both slots: the choice on the TS1/TS2 switch, else the slot last used on the mode (TS2 at first).
-  // The TS1/TS2 switch (in the tuner's heading) shows where the rows have a slot (rowsSlot), not in Split: there the tile fixes the timeslot (the title says "Tune TS2").
+  // The TS1/TS2 switch (in the tuner's heading) shows where the rows have a slot (rowsSlot), not in Split: there the tile fixes the timeslot (the title says "Connect TS2").
   const slot = $derived(tsel ?? (!hatSplit && hatSlot ? hatSlot : defaultSlot(info)));
   const value = $derived(targetValue(sel, text, module));
   let hostLists = $state<Record<string, HostList>>({});

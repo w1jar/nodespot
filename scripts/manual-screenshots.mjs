@@ -408,7 +408,7 @@ try {
   await go(page, main.url, '/settings/maintenance/diagnostics');
   await save(page.locator('main'), 'diagnostics');
 
-  // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Tune button) and the Modes popup
+  // A phone-size view of the dashboard (the mode row is a grid of three columns), its tuner (opened from the tile's Connect button) and the Modes popup
   const phone = await newPage(browser, main.url, 390, 900);
   await sleep(1200); await login(phone);
   await go(phone, main.url, '/');
@@ -515,7 +515,7 @@ try {
   optimize(readme);
   made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
 
-  // The Tune dialog on the same hat (opened from the tile's Tune button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
+  // The Connect dialog on the same hat (opened from the tile's Connect button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
   await page.locator('[data-testid=slot-more]').first().click();
   await page.waitForSelector('dialog[data-testid=tuner][open] [data-testid=slot-toggle]', { timeout: 15000 });
   const ts1 = page.locator('[data-testid=slot-toggle] button[data-slot="1"]');
@@ -609,7 +609,7 @@ try {
     page = await newPage(browser, bm.url, 1280, 900);
     await sleep(1200); await login(page);
     await go(page, bm.url, '/', 3500);
-    await page.locator('[data-testid=slot-more]').first().click(); // the Tune dialog holds the Talkgroups list
+    await page.locator('[data-testid=slot-more]').first().click(); // the Connect dialog holds the Talkgroups list
     await page.waitForSelector('[data-testid=target-list]', { timeout: 15000 });
     await sleep(1500);
     // One list (slot-0 statics have no timeslot, so no TS1/TS2 switch), cut after the first rows: the note or the flagged row is on top.

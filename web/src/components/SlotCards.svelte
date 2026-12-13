@@ -2,7 +2,7 @@
   // The Dashboard's radio tiles, the front panel of the radio. A Split or Duplex hat has one tile per timeslot; every other radio one tile for the
   // active mode. A tile: the status ("● BrandMeister Linked", with "TS2 ·" in front on a hat; plain text), the call timer in small type after it, and at the right the mode's settings gear and the power button, the target (TG number and
   // name) in a medium size with a quiet × to disconnect or Reconnect, the live talker as the largest line with activity bars and TX/RX (or "Last heard …" when idle), and the
-  // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Tune" (the tuner; full width on a phone). Every pinned favorite, the
+  // channel strip: on a computer the mode's favorites as wrapping pills (hidden on a phone), one tap connects, then "Connect" (the tuner; full width on a phone). Every pinned favorite, the
   // running mode's too, sits in one PINNED row under the tiles; a tap connects it (or switches the mode first; Split asks which timeslot unless the mode runs on one).
   // Split: each slot runs its own mode and its tuner changes that slot. Duplex: one mode on both slots, each tile its own talkgroup. Actions live in lib/slotactions.svelte.ts.
   import { app, clock, refreshFavorites } from '../lib/store.svelte';
@@ -31,7 +31,7 @@
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+  import Plug from '@lucide/svelte/icons/plug';
   import { onDestroy, untrack } from 'svelte';
   import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
@@ -185,7 +185,7 @@
   const stopText = (c: Model, title: string, where: string): string => (c.slot && !split ? `Stop ${title} (both timeslots)` : `Stop ${title}${where}`);
   const runs = (mode: string): boolean => (split ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].includes(mode) : mode === active);
 
-  // ---- The tuner: the tile label and "Tune" open it on the tile's mode and slot.
+  // ---- The tuner: the tile label and "Connect" open it on the tile's mode and slot.
   let tunerOpen = $state(false), tunerMode = $state(''), tunerSlot = $state<0 | 1 | 2>(0);
   function openTuner(mode: string, slot: 0 | 1 | 2) { tunerMode = mode; tunerSlot = slot; tunerOpen = true; }
   // #/?panel=<mode>&slot=<n> (the Now Calling strip's links) opens the tuner on that mode; closing it drops the query again.
@@ -359,7 +359,7 @@
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>
     {/if}
     {#if !c.uses && c.mode === 'echotest'}
-    <!-- Parrot has nothing to tune: its one setting, the codec, sits on the tile instead of a Tune button. -->
+    <!-- Parrot has nothing to tune: its one setting, the codec, sits on the tile instead of a Connect button. -->
     <div class="mt-2" data-testid="slot-echo-codec"><EchoCodec id="echo-codec-tile-{c.slot}" /></div>
     {:else if !c.uses && c.mode}
     <div class="mt-2 flex items-start gap-2">
@@ -370,7 +370,7 @@
           {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
         {/each}
       </div>
-      <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
+      <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Connect{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><Plug size={16} aria-hidden="true" />Connect</button>
     </div>
     {/if}
   </article>

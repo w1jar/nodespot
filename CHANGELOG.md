@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.1] - 2026-12-13
+
+### Changed
+
+- The tile's **Tune** button is now **Connect**, with the plug icon of the Connect buttons in its dialog, and the dialog it opens is titled "Connect BrandMeister" (or the mode at hand). The sliders icon was easy to mistake for audio settings; "Tune" stays for audio tuning only.
+
 ## [1.7.0] - 2026-12-13
 
 ### Added

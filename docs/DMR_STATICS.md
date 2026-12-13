@@ -33,7 +33,7 @@ A call holds its timeslot until its terminator or the receive timeout (`rx_timeo
 | --- | --- | --- | --- |
 | **Open** | nothing tuned, no hang | the statics (every group call when the statics are not known), one call at a time | nowhere: refused, "Tune a talkgroup to talk" |
 | **Hang** | a group call with speech on talkgroup X ended while Open | only X, for H seconds; another call on X restarts the H seconds | X, and the keyup tunes X |
-| **Tuned** | a keyup on a talkgroup, or a tap on its pin, favorite or the Connect button of its Tune dialog row | only the tuned talkgroup | the tuned talkgroup |
+| **Tuned** | a keyup on a talkgroup, or a tap on its pin, favorite or the Connect button of its row in the tuner | only the tuned talkgroup | the tuned talkgroup |
 
 - Private calls play in every state (they still wait for a call that is playing).
 - **H** is a setting of each of those modes (**Call hang**, seconds, default 10, 0 turns the hang off).
@@ -53,7 +53,7 @@ A call holds its timeslot until its terminator or the receive timeout (`rx_timeo
 - TGIF is treated as auto-static until TGIF says otherwise: TGIF keeps a link until it is changed or unlinked, with no timeout (it calls it dynamic, but it does not expire). So a TGIF tune never times out; it ends with another tune, TG 4000 or the X, and it mutes the statics while it lasts (the owner chose this over "the link plays like one more static").
 - Tunes that time out do not come back after a restart: BrandMeister over Homebrew and DMR+ start Open, so the node does not come up muting its statics for 15 minutes with an old tune. The node already drops BrandMeister's dynamics on a clean stop (an install restarts the service cleanly) and at login on a slot with nothing tuned. A dynamic you want back is one tap (Reconnect) or a keyup.
 - Ending a tune of a BrandMeister static with the X no longer removes the static through the API (it did before 1.6.7, when the X was the only way to stop hearing a static); the lock removes it.
-- Static rows in the Tune dialog get a Tune action, so "only this talkgroup" can be chosen there.
+- Static rows in the tuner get a Tune action, so "only this talkgroup" can be chosen there.
 
 ## Upgrade note
 

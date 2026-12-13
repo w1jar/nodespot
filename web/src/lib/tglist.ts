@@ -53,7 +53,7 @@ export function staticCompare(order?: readonly number[]): (a: number, b: number)
 /** The distinct talkgroups in the user's order: the listed ones first (in the list's order), the rest by number. */
 export const orderTgs = (tgs: readonly number[], order?: readonly number[]): number[] => [...new Set(tgs)].sort(staticCompare(order));
 
-/** The favorites in the order the tile shows them: for a mode with a talkgroup order (Settings.staticOrder, the shared order of Tune on a mode with statics) the favorite
+/** The favorites in the order the tile shows them: for a mode with a talkgroup order (Settings.staticOrder, the shared order of Connect on a mode with statics) the favorite
  * talkgroups it lists come first in that order, the rest keep the server's order; other modes keep the server's order. */
 export function orderFavorites(favs: readonly Favorite[], order?: Record<string, readonly number[]>): Favorite[] {
   const out = [...favs];
