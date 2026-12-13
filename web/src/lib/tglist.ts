@@ -140,12 +140,25 @@ export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups
 
 // ---- The compact slot line.
 
-/** "Static TG 91", "Static TG 91, TG 93", truncated to `max` talkgroups with "+N" for the rest. */
-export function staticsText(tgs: readonly number[], max = 2): string {
+/** The most statics the title lists before "+N". */
+export const STATICS_MAX = 4;
+
+/** "Static 91", "Static 91, 93", truncated to `max` (default 4) talkgroups with "+N" for the rest: "Static 91, 93, 94, 95 +1". */
+export function staticsText(tgs: readonly number[], max = STATICS_MAX): string {
   if (!tgs.length) return '';
-  const shown = tgs.slice(0, max).map((t, i) => (i === 0 ? `Static TG ${t}` : `TG ${t}`)).join(', ');
+  const shown = `Static ${tgs.slice(0, max).join(', ')}`;
   return tgs.length > max ? `${shown} +${tgs.length - max}` : shown;
 }
+
+/** What a statics-only slot line is made of, so a tile can list fewer statics when the title is narrow: the lead ("TS1 · ") and the statics. */
+export interface StaticsFit { lead: string; tgs: number[] }
+/** The pieces of a statics-only slot line (kind "statics"), or undefined for any other line. */
+export function staticsFit(l: Pick<SlotLine, 'kind' | 'text' | 'others'>): StaticsFit | undefined {
+  if (l.kind !== 'statics') return undefined;
+  return { lead: l.text.slice(0, l.text.length - staticsText(l.others).length), tgs: l.others };
+}
+/** The title of a statics-only line listing `n` talkgroups (at least 1) before "+N". */
+export const staticsHead = (f: StaticsFit, n: number): string => f.lead + staticsText(f.tgs, Math.max(1, n));
 
 /** Is the mode logged in (it can carry statics)? */
 export const loggedIn = (state: ModeState | undefined): boolean => state === 'ready' || state === 'connected' || state === 'connecting';

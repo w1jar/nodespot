@@ -13,7 +13,7 @@
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
   import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
-    import { rowIsTarget } from '../lib/tglist';
+    import { rowIsTarget, staticsHead } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
@@ -33,6 +33,7 @@
   import Tuner from './Tuner.svelte';
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
   import { onDestroy, untrack } from 'svelte';
+  import StaticsTitle from './StaticsTitle.svelte';
   import { listen, pttArmed, toggleListen } from '../lib/listen.svelte';
   import { hearText, NOVOC_TEXT } from '../lib/listen';
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
@@ -259,7 +260,7 @@
     {:else if c.mode}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}">{c.head}</p>
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit ? staticsHead(c.fit, Infinity) : undefined}>{#if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
           {#if c.name || c.badge || c.others || c.listening}
             <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}

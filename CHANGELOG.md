@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.8] - 2026-12-13
+
+### Changed
+
+- The statics title on a Dashboard tile drops the "TG" and lists up to four: "Static 3125, 3181, 3100, 3127 +1". On a narrow tile it lists as many as fit on its one line and puts the rest in "+N" ("Static 3125, 3181 +2").
+- The **Arm PTT** button in the header (and its menu item) is always shown while push-to-talk is on in Settings, so the other buttons no longer move; it is disabled until Auto Listen is on.
+
 ## [1.6.7] - 2026-12-13
 
 ### Added
