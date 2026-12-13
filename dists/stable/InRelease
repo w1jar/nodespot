@@ -4,13 +4,13 @@ Hash: SHA512
 Architectures: arm64 amd64 armhf
 Codename: stable
 Components: main
-Date: Sun, 13 Dec 2026 18:04:00 +0000
+Date: Sun, 13 Dec 2026 18:44:57 +0000
 Description: nodespot packages for Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (stable)
 Label: nodespot
 Origin: nodespot
 Suite: stable
 MD5Sum:
- 999c3d5c8963c45d44bac4100d373532             3383 Release
+ f96386189916610bcc6b5ab756513607             3383 Release
  1f82e4aa8b7a0349dc4c556b5da2b785             4760 main/binary-amd64/Packages
  e57a78769e5a8de64318a796818702ab             1436 main/binary-amd64/Packages.gz
  edd29c2c19da0171365a6901463633b2             4760 main/binary-arm64/Packages
@@ -18,7 +18,7 @@ MD5Sum:
  d40f84a9983a00fd7b7e70883c0a4430             4760 main/binary-armhf/Packages
  9b9433167c808b55b014d8f9dc5f9a6a             1438 main/binary-armhf/Packages.gz
 SHA1:
- 0bcb7e11e7ee8caa373740fb67d0757be8534b29             3383 Release
+ 7b2f5125c0d904fd0b8c79e9111917e111fa8110             3383 Release
  2176c9303b630173b552a469e694d8235251966f             4760 main/binary-amd64/Packages
  c80361c75bbcb3b2e77df5da3a5ad1873a9a1e01             1436 main/binary-amd64/Packages.gz
  a5225929ffa7ce8ed67436476e373f17d9ac35ca             4760 main/binary-arm64/Packages
@@ -26,7 +26,7 @@ SHA1:
  b947a0360eaa06ab4493d04961bfe641d33af5cb             4760 main/binary-armhf/Packages
  872474ebfa8179e087c2f1437968298c5b5211f7             1438 main/binary-armhf/Packages.gz
 SHA256:
- 3ee89b5f50017848acbe18ef0595877291db4c5f0775181673fc6963a1b1fcdc             3383 Release
+ 540e1c82ddf58c218f59fd8f93f360402383eec0b50b527bc22525446541a12f             3383 Release
  5f3b66b05ddd8c02c258604204ffc68c347b863a6e4734982d0eaeeb05f70dd5             4760 main/binary-amd64/Packages
  a95389c1e36dd9e50981e62a45a64f592ed6d68d9f5bd8e34a98d9f1a635a151             1436 main/binary-amd64/Packages.gz
  e971fceb91522b77ef07328ad4125aa6f05aff5a160d4ad67f4c263872219088             4760 main/binary-arm64/Packages
@@ -34,7 +34,7 @@ SHA256:
  5e9fe7e9908a0373e6aad759fc69658c8d8cdda3934413b206329330a1c91ede             4760 main/binary-armhf/Packages
  7838812078a64a6f81e2d057eeb828433637384db0db0f65da19e396543aad8a             1438 main/binary-armhf/Packages.gz
 SHA512:
- 8b4900c1f2b78138d36e5f19e191e7ec70823a348bdebce991a1b0becbb18f66aa1d3ca37e56fa73e8e8ef934b4d8793eac0132e0d5700cc18db549d4e3feda9             3383 Release
+ b167fe227dcdc18a7ac0b2cf1dcde515f0444a17185dd1788550344a9a2ec9a33aac2a587f1e956fcdba0d7038714740fa07b64967451390040f5bd3a6469db5             3383 Release
  00cedaad659c0bd1b896793ddca00c06f33b4c5ed82b235c337e4e51bebe3606f0c8086e88dabe30fdd0697360b8a7d6fbdb47b2a3dbac18b616585c2fae414c             4760 main/binary-amd64/Packages
  9a461f91eb98d3ecd05a3e897da2837d4331998940350e38daa52822df60292d5b0e7624ad533d18b6fc9772f1974dafca4e70a68acb4c1edccf9fa787138e93             1436 main/binary-amd64/Packages.gz
  9db8e302dd70ea28b3216d964e846f639b3d4d7e88e7c72f5ed8957a0c9ffa0638f5cfef2b5d0c21173e36f57c22970bc4c78bcadb6ff613ab9f21e68827d507             4760 main/binary-arm64/Packages
@@ -43,17 +43,17 @@ SHA512:
  e4f3701a9e97e152996e99f35d91dc13efad8b4291f34a07e6690ae47c6a88737d96d8db954e71c4bfd2858a5db7a1a1b8fe498f65a768e084b39cb39a1624b9             1438 main/binary-armhf/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEyoHafOo3lhfNC43vMvfQfHNDMYIFAmse3hAACgkQMvfQfHND
-MYJxJRAAzYSswz2jLvnpLxZraqG12JgmN42dcsZCGD2yE9muz8ZaOujo24Zgc9Uy
-k/xdtwWnZ7lbpY64kOT64IZilz+bnDl+RycIVzG4xIToSBh8RR7l8qEM/jP70Akx
-dROHZqr62KGRRhqI9qn0qB1UFsrGwcEdGQNbBK6cFp5njv0TcXEBdL+9k6652hbJ
-xgEpcrPHMq8vrMZOqFMxSzO8MaloG/GEo86i8s2njPxeDLazE3GNtYXO5+fV9lNZ
-Jt2ED5GLZjibeXq0guFF5UqYFap9LPmVBCvCDUwZuE3Zm8WA+g5d8OpayGiilsdu
-k+TK11gN02dVBwGq4YYMs1IdYZ9yTCw97tOfWVRZBkYupELRIrLuddPcS3YuXCvI
-4/bqo7n9mCi6FAdyRhyDHHjKVEgL2hzGF5F/hUF8qbyYrV8NTAt769UQ5IkI/L3+
-ANmdq2VQuQupPiT7dreHqIRiHbWLmE6gejA4IJsILOlUdRBRBfgf+WXaxZq0WQzl
-/FI4tZcS4j8GK2JPhlyEKvW3mQMoeUPE0ZRj/QgTdCrPCp0Zsbzl7CVbXM9z9/Z5
-JyImB2plQgWqsceNlXZSN2kGTqU1SRiXQRlKsExkgM2HYd9FHrM3kls5n26xUM5l
-2lCnpk7C2/vVKQbc5NKd9pk9wXaVtiV38Fhy2YI9dyh4/lTPz2I=
-=zVXV
+iQIzBAEBCgAdFiEEyoHafOo3lhfNC43vMvfQfHNDMYIFAmse56kACgkQMvfQfHND
+MYLGtxAAjXFOibiZqFjfQwKlhUaI4I36WrEMy6u9w80xlq9PgULN62qtnJd8gBMj
+k9DLRQ4yVCMR5UHJnqNlQUO0XnxC56Eiip1bsrQluA7PqSyxYAIw7e/KMgJ8mMGF
+tioKWUuf3v/FNIiXal9VRfNJ7uOVkiC3JUwkxARo5+Qhm/yJkaKjhGTzi8n9z5kK
+DPvMqBPBxhOv+JcTsPss3aKHjHlXjR2XPitUEgSPBdDUoJeTLrLj65UzLMbWyLIv
+0bUsvNDSNiBQkarxembXJfzPft/I/jzagZVXNDV9IEU7Synr/QuZKLJofy3LfiD4
+XhNVC98tIeuT9N17JcGvPyUDTL6t6TUOSr93sutAsMZzOvMHfobNsPVcSJF+zibk
+m5PyZ+dH3KLenadbVqMZhKBNwR4HGatRUv6VPoLAtEZmydDbAuOo47o13n0m21Ua
+mVPvASpGGT6cw3JXZLJFcuuOyBl+NQLo7N1/uAiuG8bIEHBM0cNIIVI//dDkAYJo
+AtPfdZkgjDCZtSjO9XP7QbACJhDHUSiaSm4apCoZA9AqcMIsAGzL4NzjLPp1MkcE
+rle6+GJJtijwKGBNGEoF3V+dHMhJxdl8Fjaxcf17jwMS2JUXFpAchLDOhX8/I3sU
+wr2mSR189hbPy8nnuF/n5KU5lCAWXlyEst410vqAGIyFC5/I8TY=
+=gbEt
 -----END PGP SIGNATURE-----
