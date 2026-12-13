@@ -430,8 +430,11 @@ func (m *Mode) tune(ctx context.Context, n network.Network, t mode.Target, nt ct
 	if m.d.login {
 		// A master has no per-talkgroup answer: tuned is connected.
 		m.SetState(mode.StateConnected, m.describe(t), "")
-		if m.cfg.Options["tune_kerchunk"] != "false" {
-			m.noteKeyUp(nt.TG, nt.Slot, nt.Private)
+		m.mu.Lock()
+		static := !nt.Private && m.staticsLocked().Has(nt.Slot, nt.TG)
+		m.mu.Unlock()
+		if m.cfg.Options["tune_kerchunk"] != "false" && !static {
+			m.noteKeyUp(nt.TG, nt.Slot, nt.Private) // a static gets no kerchunk
 		}
 	}
 	return nil

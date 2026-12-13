@@ -723,12 +723,15 @@ func (n *Net) relink() {
 	if len(links) == 0 && n.target != nil {
 		links = append(links, link{*n.target, n.slot})
 	}
+	sts := n.statics
 	n.mu.Unlock()
 	if !n.kerchunk {
 		return
 	}
 	for _, l := range links {
-		_ = n.kerchunkTo(l.t.TG, l.slot, l.t.Private)
+		if l.t.Private || !sts.Has(l.slot, l.t.TG) {
+			_ = n.kerchunkTo(l.t.TG, l.slot, l.t.Private)
+		}
 	}
 }
 
@@ -763,8 +766,11 @@ func (n *Net) WaitTuned(ctx context.Context) error {
 }
 
 // Tune remembers the target and, if tune_kerchunk, links the dynamic TG by
-// sending a short header+terminator to it. With dualSlot a target with a
-// slot replaces only that slot's target: the other slot stays tuned.
+// sending a short header+terminator to it. A talkgroup that is a known static
+// on the slot gets none: the master already sends it, and a kerchunk would be
+// a keyup on it (in its last heard, or doubling a call in progress). With
+// dualSlot a target with a slot replaces only that slot's target: the other
+// slot stays tuned.
 func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.mu.Lock()
 	old := n.target
@@ -788,8 +794,10 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	// DMR+ keeps a talkgroup the operator activated for about 15 minutes and
 	// ignores the unlink for it; a fresh login drops it. So a retune from one
 	// talkgroup to another logs in again, and relink() tunes the new one.
+	// A static was never activated (no kerchunk), so leaving it needs no login.
+	static := !t.Private && n.statics.Has(slot, t.TG)
 	reconnect := n.mode == ctl.ModeDMR && n.ready && old != nil && !old.Private && old.TG != 0 &&
-		!t.Private && t.TG != old.TG
+		!t.Private && t.TG != old.TG && !n.statics.Has(slot, old.TG)
 	if reconnect && n.settle == nil {
 		n.settle = make(chan struct{})
 	}
@@ -801,7 +809,7 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 		}
 		return nil
 	}
-	if !n.kerchunk {
+	if !n.kerchunk || static {
 		return nil
 	}
 	if err := n.kerchunkTo(t.TG, slot, t.Private); err != nil && n.isReady() {

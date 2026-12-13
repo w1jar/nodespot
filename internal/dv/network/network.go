@@ -131,6 +131,25 @@ type Statics struct {
 	Slot [3][]uint32
 }
 
+// Has reports whether tg is a known static on slot: one of that slot's, or
+// one without a slot. With no slot (not 1 or 2), a static of either counts.
+func (s Statics) Has(slot int, tg uint32) bool {
+	if !s.Known || tg == 0 {
+		return false
+	}
+	for i, l := range s.Slot {
+		if i != 0 && (slot == 1 || slot == 2) && i != slot {
+			continue
+		}
+		for _, x := range l {
+			if x == tg {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // StaticsSetter is implemented by a network that plays a received group call
 // only when its talkgroup is the one tuned on its slot or one of that slot's
 // statics (the Homebrew client on a DMR master). SetStatics tells it the
