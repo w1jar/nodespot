@@ -7,7 +7,7 @@ Updated 2026-12-13 (v1.6.11 tagged; 1.6.9 to 1.6.11 notes dropped).
 
 ## Releases
 
-- Latest stable: v1.6.8 (promoted). Tagged as beta, not yet promoted: v1.6.9 (PR #73), v1.6.10 (PR #74), v1.6.11 (PR #75, merge 6ccde11). Next release: 1.6.12.
+- Latest stable: v1.6.8 (promoted). Tagged as beta, not yet promoted: v1.6.9 (PR #73), v1.6.10 (PR #74), v1.6.11 (PR #75, merge 6ccde11; release run 49147832695 green, beta published; first tag was mistyped v.1.6.11, owner to delete it). Next release: 1.6.12.
 
 ## In progress
 
