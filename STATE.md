@@ -8,6 +8,7 @@ Updated 2026-12-12 (v1.6.6 promoted; branches cleaned up: remote has main, gh-pa
 ## Releases
 
 - Latest release: v1.6.6 (tagged 2026-12-12 on fdd771a, PR #70; promoted to stable by the owner). Next release: 1.6.7.
+- 1.6.7 merged to main 2026-12-13: PR #71 (try/1.6.7), merge commit f128e3d. Manual screenshots/PDF retaken, API.md updated. Waiting for the owner to tag v1.6.7. Owner keeps the untested items open (list below).
 
 ## In progress
 
