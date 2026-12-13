@@ -462,6 +462,7 @@ func (m *Mode) slotStatus(st mode.Status) []mode.SlotStatus {
 			case mode.StateConnected, mode.StateConnecting, mode.StateReady:
 				ss.State = mode.StateReady
 				ss.Detail = m.arbDetail(mode.Status{State: mode.StateReady}, ctl.Target{}, s)
+				ss.Hang = m.hangInfo(mode.Status{State: mode.StateReady}, s)
 			default:
 				ss.State = st.State
 			}

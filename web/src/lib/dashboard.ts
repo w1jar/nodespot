@@ -3,9 +3,9 @@
 import { evLabel, nodeParts } from './schedules.ts';
 import { rowModes, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
-import { hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
+import { hangText, hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
-import type { BMState, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
+import type { BMState, Favorite, Hang, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
 /** The Dashboard's ASL registration alert text, '' for none: only a failed registration attempt (a lastError) raises it, not the moment before the first one lands. */
 export function regAlertText(node: Pick<NodeJSON, 'active' | 'registration'> | null | undefined): string {
@@ -332,9 +332,10 @@ export const pinDotLinked = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tile
 export const pinDotTx = (f: Pick<Favorite, 'mode' | 'target' | 'slot'>, tiles: readonly PinTile[]): boolean =>
   pinTx(f, tiles) || staticTiles(f, tiles).some((c) => staticTalking(f, c, f.mode === 'm17'));
 
-/** The dot of a favorite under one tile: linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
-export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'>): { linked: boolean; tx: boolean } {
-  if (c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')) return { linked: true, tx: tunedTalking(f, c, f.mode === 'm17') };
-  if (c.statics?.some((t) => String(t) === f.target)) return { linked: true, tx: staticTalking(f, c) };
-  return { linked: false, tx: false };
+/** The dot of a favorite under one tile (hang: the tile's call hang is on this favorite's talkgroup, so its dot pulses): linked when tuned or a static of the tile; red when tuned and the tile plays a network call (tx), or a static and the call is its talkgroup. */
+export function favDot(f: Pick<Favorite, 'mode' | 'target'>, c: Pick<PinTile, 'cur' | 'tx' | 'statics' | 'liveTg'> & { hang?: Hang; nowMs?: number }): { linked: boolean; tx: boolean; hang: boolean } {
+  const dot = (linked: boolean, tx: boolean) => ({ linked, tx, hang: !tx && !!c.hang && String(c.hang.tg) === f.target && hangText(c.hang, c.nowMs ?? Date.now()) !== '' });
+  if (c.cur && rowIsTarget(f.target, c.cur, f.mode === 'm17')) return dot(true, tunedTalking(f, c, f.mode === 'm17'));
+  if (c.statics?.some((t) => String(t) === f.target)) return dot(true, staticTalking(f, c));
+  return dot(false, false);
 }

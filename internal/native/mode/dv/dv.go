@@ -179,10 +179,12 @@ type Mode struct {
 
 	// The timeslot arbitration (timeslot.go), guarded by mu. held is, per
 	// rx index, when its tune was made or last keyed up; hangTuning is set
-	// while a keyup tunes the call hang's talkgroup; noTuneNoted, once a
-	// transmission with nothing to go to was told so (NoTuneNote).
+	// while a keyup tunes the call hang's talkgroup (hangTune, with its
+	// slot); noTuneNoted, once a transmission with nothing to go to was told
+	// so (NoTuneNote).
 	held        [3]time.Time
 	hangTuning  bool
+	hangTune    mode.Target
 	noTuneNoted bool
 }
 
@@ -1244,6 +1246,11 @@ func (m *Mode) Status() mode.Status {
 	st.Detail = m.statusDetail(st)
 	if m.perSlot {
 		st.Slots = m.slotStatus(st)
+	} else {
+		m.mu.Lock()
+		slot := m.nt.Slot
+		m.mu.Unlock()
+		st.Hang = m.hangInfo(st, slot)
 	}
 	return st
 }

@@ -57,3 +57,16 @@ test('autoPick: the bound tile stays while listenable, else the only tile, else 
   assert.equal(autoPick([t(0)], -1), 0); // single tile
   assert.equal(autoPick([t(0)], 0), 0);
 });
+
+test('hang: passed through only while the tile is listening', () => {
+  const hang = { tg: 3100, until: '2026-01-01T00:00:10Z' };
+  const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
+  const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
+  const on = one({ state: 'connected', hang });
+  assert.equal(on.listening, true);
+  assert.deepEqual(on.hang, hang);
+  assert.equal('hang' in one({ state: 'connected' }), false);
+  const linked = one({ state: 'connected', target: { id: '91' }, hang });
+  assert.equal(linked.listening, false);
+  assert.equal('hang' in linked, false);
+});

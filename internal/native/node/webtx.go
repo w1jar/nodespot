@@ -99,6 +99,12 @@ type webSender interface {
 	EndSlotTx()
 }
 
+// hangTargeter is a mode with a call hang (dv.Mode): the talkgroup a keyup on
+// slot with nothing tuned goes to, or nil.
+type hangTargeter interface {
+	HangTarget(slot int) *mode.Target
+}
+
 func (e *Engine) webSend(in *instance, slot int, f audio.Frame) {
 	if e.parrotRadio(in.name) {
 		// The Parrot on a DMR hat: its playback is a DMR call (rf.Parrot),
@@ -324,6 +330,13 @@ func (e *Engine) webKeyLocked(o *WebOwner, slot int, hat uint32, now time.Time) 
 		tgt = slotTarget(st, slot)
 	}
 	if tgt == nil {
+		// Nothing tuned: during the call hang the talkgroup heard last
+		// takes the transmission, and the mode tunes it (dv.Mode.HangTarget).
+		if h, ok := in.m.(hangTargeter); ok {
+			tgt = h.HangTarget(slot)
+		}
+	}
+	if tgt == nil {
 		if per {
 			// A DMR slot with statics only: nothing selected to talk on.
 			return refuse(WebDenied, WebWhyTarget, "")
@@ -455,6 +468,9 @@ func (e *Engine) stepWeb(now time.Time, rfActive bool, p stepParams) bool {
 		tgt := st.Target
 		if _, per := perSlot(w.in); per && (w.slot == 1 || w.slot == 2) {
 			tgt = slotTarget(st, w.slot)
+		}
+		if h, ok := w.in.m.(hangTargeter); ok && tgt == nil {
+			tgt = h.HangTarget(w.slot) // keyed during the call hang: the tune is on its way
 		}
 		if tgt == nil {
 			e.webEndLocked(now, WebEnded, WebWhyMode)

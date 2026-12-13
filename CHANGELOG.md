@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.9] - 2026-12-13
+
+### Changed
+
+- During a call hang the tile counts it down after Listening ("Listening · TG 91 hang 7 s"), and the favorite pill of that talkgroup pulses blue.
+
+### Fixed
+
+- Push-to-talk from the browser during a call hang was refused with "Tune a talkgroup to talk": like a keyup on the radio, it now goes to the talkgroup heard last and tunes it.
+
 ## [1.6.8] - 2026-12-13
 
 ### Changed

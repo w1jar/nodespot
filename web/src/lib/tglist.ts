@@ -5,7 +5,7 @@
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
 import { effectiveSlot, hasSlots, isDMRPlus, targetText } from './modes.ts';
-import type { BMState, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+import type { BMState, Hang, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
 export interface StaticEntry { slot: number; tg: number; kind: 'static' }
@@ -291,4 +291,11 @@ export const ANALOG_STATICS_WARNING = "Static talkgroups are receive-only on an 
 export function staticsAnalogWarning(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, analog: boolean): string {
   if (!analog || !hasStatics(info)) return '';
   return modeStatics(info, bm).length >= STATICS_WARN_MIN ? ANALOG_STATICS_WARNING : '';
+}
+
+/** The call hang of a Listening tile: "TG 3100 hang 7 s" (seconds left, rounded up), or '' when there is none or it is over. */
+export function hangText(h: Hang | undefined, nowMs: number): string {
+  if (!h) return '';
+  const left = Math.ceil((Date.parse(h.until) - nowMs) / 1000);
+  return left > 0 ? `TG ${h.tg} hang ${left} s` : '';
 }

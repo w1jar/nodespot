@@ -167,18 +167,45 @@ func TestUntunedKeyUp(t *testing.T) {
 	m.EndTx()
 
 	n.setHang(3100, 2, 7*time.Second)
-	if d := m.Status().Detail; d != "TG 3100 · hang 7 s" {
-		t.Errorf("detail %q", d)
+	st := m.Status()
+	if st.Detail != "TG 3100 · hang 7 s" {
+		t.Errorf("detail %q", st.Detail)
+	}
+	// The status carries the hang for the tile's countdown.
+	if h := st.Hang; h == nil || h.TG != 3100 || h.Slot != 2 || h.Until.Sub(m.Now()) != 7*time.Second {
+		t.Errorf("hang %+v", h)
 	}
 	m.Send(audio.Frame{})
 	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
 		t.Errorf("tune %+v", tu)
 	}
 	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
+	if h := m.Status().Hang; h != nil {
+		t.Errorf("hang while tuned: %+v", h)
+	}
 	m.Send(audio.Frame{})
 	if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
 		t.Errorf("StartTX %+v", h)
 	}
+}
+
+// HangTarget names the call hang's talkgroup while nothing is tuned (the
+// browser's push-to-talk asks it), and nil without a hang; the browser's
+// audio then tunes it as a radio keyup does.
+func TestHangTarget(t *testing.T) {
+	m, n, _ := startArb(t, mode.TGIF, mode.Target{})
+	if ht := m.HangTarget(0); ht != nil {
+		t.Fatalf("no hang: %+v", ht)
+	}
+	n.setHang(3100, 2, 7*time.Second)
+	if ht := m.HangTarget(0); ht == nil || ht.ID != "3100" {
+		t.Fatalf("hang: %+v", ht)
+	}
+	m.SendSlot(0, audio.Frame{})
+	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
+		t.Errorf("tune %+v", tu)
+	}
+	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
 }
 
 // An RF call without a talkgroup during the call hang tunes it and goes to

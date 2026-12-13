@@ -353,14 +353,14 @@ test('pinDotLinked/pinDotTx: a static of the tile counts for the dot only', () =
 
 test('favDot: tuned or static of the tile', () => {
   const f = (target: string) => ({ mode: 'bm', target });
-  assert.deepEqual(favDot(f('91'), { statics: [91] }), { linked: true, tx: false });
-  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true });
-  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: false });
+  assert.deepEqual(favDot(f('91'), { statics: [91] }), { linked: true, tx: false, hang: false });
+  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true, hang: false });
+  assert.deepEqual(favDot(f('91'), { statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: false, hang: false });
   // A call to the static does not light the tuned talkgroup; a call to it does, and so does one with no talkgroup known.
-  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: false });
-  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: true });
-  assert.deepEqual(favDot(f('93'), { cur: '93', tx: true }), { linked: true, tx: true });
-  assert.deepEqual(favDot(f('262'), { cur: '93', statics: [91], tx: true, liveTg: '262' }), { linked: false, tx: false });
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: false, hang: false });
+  assert.deepEqual(favDot(f('93'), { cur: '93', statics: [91], tx: true, liveTg: '93' }), { linked: true, tx: true, hang: false });
+  assert.deepEqual(favDot(f('93'), { cur: '93', tx: true }), { linked: true, tx: true, hang: false });
+  assert.deepEqual(favDot(f('262'), { cur: '93', statics: [91], tx: true, liveTg: '262' }), { linked: false, tx: false, hang: false });
 });
 
 test('pinTx: the tuned pin pulses only for a call to it (or one with no talkgroup known)', () => {
@@ -374,10 +374,10 @@ test('pinTx: the tuned pin pulses only for a call to it (or one with no talkgrou
 
 test('favDot: a static of the slot is connected, red only for its own call', () => {
   const f = { mode: 'dmr', target: '91' };
-  assert.deepEqual(favDot(f, { cur: '262', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true });
-  assert.deepEqual(favDot(f, { cur: '262', statics: [91], tx: true, liveTg: '262' }), { linked: true, tx: false });
-  assert.deepEqual(favDot(f, { cur: '91', statics: [], tx: true, liveTg: '91' }), { linked: true, tx: true });
-  assert.deepEqual(favDot(f, { cur: '262', statics: [], tx: true, liveTg: '262' }), { linked: false, tx: false });
+  assert.deepEqual(favDot(f, { cur: '262', statics: [91], tx: true, liveTg: '91' }), { linked: true, tx: true, hang: false });
+  assert.deepEqual(favDot(f, { cur: '262', statics: [91], tx: true, liveTg: '262' }), { linked: true, tx: false, hang: false });
+  assert.deepEqual(favDot(f, { cur: '91', statics: [], tx: true, liveTg: '91' }), { linked: true, tx: true, hang: false });
+  assert.deepEqual(favDot(f, { cur: '262', statics: [], tx: true, liveTg: '262' }), { linked: false, tx: false, hang: false });
 });
 
 test('chipIdle: on and connected with nothing tuned and no statics is idle (pale green dot)', () => {
@@ -407,4 +407,14 @@ test('chipIdle: on and connected with nothing tuned and no statics is idle (pale
   assert.equal(chipIdle(cm(), { running: false, split: false, node: bgNode }), true);
   assert.equal(chipIdle(cm(), { running: false, split: false, node: { background: [{ mode: 'ysf', state: 'connected', target: { id: 'r' } }] } as unknown as NodeJSON }), false);
   assert.equal(chipIdle(cm(), { running: false, split: false, node: up() }), false);
+});
+
+test('favDot: hang is set for the favorite of the hang talkgroup while it runs', () => {
+  const f = (target: string) => ({ mode: 'dmr', target });
+  const hang = { tg: 91, until: '2026-01-01T00:00:10Z' }, t0 = Date.parse(hang.until);
+  assert.equal(favDot(f('91'), { statics: [91], hang, nowMs: t0 - 5000 }).hang, true);
+  assert.equal(favDot(f('93'), { statics: [91, 93], hang, nowMs: t0 - 5000 }).hang, false);
+  assert.equal(favDot(f('91'), { statics: [91], hang, nowMs: t0 }).hang, false);
+  assert.equal(favDot(f('91'), { statics: [91], tx: true, liveTg: '91', hang, nowMs: t0 - 5000 }).hang, false);
+  assert.equal(favDot(f('91'), { statics: [91] }).hang, false);
 });

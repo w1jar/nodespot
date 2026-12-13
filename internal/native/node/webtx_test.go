@@ -344,6 +344,13 @@ type webDV struct {
 	slots map[int]mode.Target
 	sends []int // the slot of each SendSlot
 	ends  int
+	hang  *mode.Target // HangTarget's answer
+}
+
+func (d *webDV) HangTarget(int) *mode.Target {
+	d.wmu.Lock()
+	defer d.wmu.Unlock()
+	return d.hang
 }
 
 func (d *webDV) VocoderDown() bool                              { return d.voc.Load() }
@@ -542,6 +549,36 @@ func TestWebTxNoTarget(t *testing.T) {
 	wantWeb(t, h.e.WebKey(o, 2), WebDenied, WebWhyTarget)
 	if st := h.e.WebKey(o, 1); st.PTT != WebTX {
 		t.Fatalf("TS1 with a target: %+v", st)
+	}
+}
+
+// A slot with nothing tuned takes the browser's transmission during the call
+// hang: it goes to the hang's talkgroup (the mode tunes it), and it is not
+// ended while the tune is on its way.
+func TestWebTxDuringHang(t *testing.T) {
+	h := newHatRig(t, false)
+	if err := h.e.Select(context.Background(), mode.BM, &mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	d := h.dv(mode.BM)
+	d.per.Store(true)
+	o := NewWebOwner()
+	wantWeb(t, h.e.WebKey(o, 2), WebDenied, WebWhyTarget)
+	d.wmu.Lock()
+	d.hang = &mode.Target{ID: "3100", Slot: 2}
+	d.wmu.Unlock()
+	if st := h.e.WebKey(o, 2); st.PTT != WebTX {
+		t.Fatalf("key during the hang: %+v", st)
+	}
+	h.talk(o, 2, 100) // two seconds: past the once-a-second link check
+	if st := lastWeb(o); st.PTT != WebTX {
+		t.Fatalf("ended during the hang: %+v", st)
+	}
+	if s, _ := d.sent(); len(s) == 0 || s[0] != 2 {
+		t.Fatalf("sends %v, want slot 2", s)
+	}
+	if hd := h.e.Heard(1); len(hd) == 0 || hd[0].Via != mode.ViaWeb || hd[0].Target != "3100" {
+		t.Fatalf("heard %+v", hd)
 	}
 }
 

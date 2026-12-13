@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts } from './tglist.ts';
+import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -387,5 +387,20 @@ describe('slotLine in pieces (the tuner status row)', () => {
     assert.equal(only.head, undefined);
     assert.deepEqual(only.others, [91]);
     assert.deepEqual(slotLine({ slot: 0, statics: [], state: 'ready' }).others, []);
+  });
+});
+
+describe('hangText', () => {
+  const until = '2026-01-01T00:00:10Z', t0 = Date.parse(until);
+  it('counts the seconds left, rounded up', () => {
+    assert.equal(hangText({ tg: 3100, until }, t0 - 7000), 'TG 3100 hang 7 s');
+    assert.equal(hangText({ tg: 3100, until }, t0 - 6100), 'TG 3100 hang 7 s');
+    assert.equal(hangText({ tg: 3100, until }, t0 - 1), 'TG 3100 hang 1 s');
+  });
+  it('is empty when over, missing or unparseable', () => {
+    assert.equal(hangText({ tg: 3100, until }, t0), '');
+    assert.equal(hangText({ tg: 3100, until }, t0 + 5000), '');
+    assert.equal(hangText(undefined, t0), '');
+    assert.equal(hangText({ tg: 3100, until: 'soon' }, t0), '');
   });
 });

@@ -13,7 +13,7 @@
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
   import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
-    import { rowIsTarget, staticsHead } from '../lib/tglist';
+    import { hangText, rowIsTarget, staticsHead } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
@@ -133,6 +133,14 @@
   const active = $derived(node?.active ?? '');
   const halves = $derived(slotHalves(app.nowcalling));
   const models = $derived(tiles.list);
+  let nowMs = $state(Date.now()); // ticks each second while a tile shows a call hang: the status is pushed on changes only
+  const hanging = $derived(models.some((m) => !!m.hang));
+  $effect(() => {
+    if (!hanging) return;
+    nowMs = Date.now();
+    const t = setInterval(() => { nowMs = Date.now(); }, 1000);
+    return () => clearInterval(t);
+  });
   // What the pinned favorites are matched against: the tiles (red while they transmit a network call) and the modes running in the background.
   // BrandMeister in the background: its statics (GET /api/bm) make its pins' dots green, and red while a call comes in on one.
   const bmBehind = $derived(!!app.node?.background?.some((b) => b.mode === 'bm' && app.modes.find((m) => m.name === 'bm')?.connection === 'homebrew'));
@@ -209,15 +217,16 @@
     </div>
   {/if}
 {/snippet}
-{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false, dotOn: boolean | undefined = undefined, dotTx: boolean | undefined = undefined)}
+{#snippet pill(label: string, sub: string, on: boolean, title: string, onclick: () => void, testid: string, disabled = false, tx = false, dotOn: boolean | undefined = undefined, dotTx: boolean | undefined = undefined, hangLabel = '')}
   {@const lk = dotOn ?? on}
   {@const dtx = dotTx ?? tx}
   {@const sd = favStatusDot(lk, lk && dtx)}
-  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} {title} aria-label={title} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
+  {@const ttl = hangLabel ? `${title} · ${hangLabel}` : title}
+  <button type="button" class="flex min-h-12 max-w-[12rem] shrink-0 flex-col justify-center rounded border bg-surface-2 px-4 text-left leading-tight transition-colors disabled:opacity-45 {on || hangLabel ? 'border-accent' : 'border-transparent hover:bg-line/60'}" disabled={disabled || !!slotUi.busy} title={ttl} aria-label={ttl} aria-pressed={on} aria-current={on ? 'true' : undefined} data-testid={testid} {onclick}>
     {#if sub}
-      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(sd)}<span class="truncate">{sub}</span></span>
+      <span class="truncate text-[15px] font-semibold">{label}</span><span class="flex min-w-0 items-center gap-1 text-[11px] text-muted">{@render dot(hangLabel ? { cls: 'bg-accent animate-pulse', label: hangLabel } : sd)}<span class="truncate">{sub}</span></span>
     {:else}
-      <span class="flex min-w-0 items-center gap-1">{@render dot(sd)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
+      <span class="flex min-w-0 items-center gap-1">{@render dot(hangLabel ? { cls: 'bg-accent animate-pulse', label: hangLabel } : sd)}<span class="truncate text-[15px] font-semibold">{label}</span></span>
     {/if}
   </button>
 {/snippet}
@@ -262,7 +271,7 @@
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
           <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit ? staticsHead(c.fit, Infinity) : undefined}>{#if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
           {#if c.name || c.badge || c.others || c.listening}
-            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
+            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening{#if hangText(c.hang, nowMs)} · <span class="tabular-nums" data-testid="slot-hang">{hangText(c.hang, nowMs)}</span>{/if}</span>{/if}</p>
           {/if}
         </div>
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
@@ -353,8 +362,8 @@
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
           {@const on = !!c.cur && rowIsTarget(f.target, c.cur, c.mode === 'm17')}
-          {@const fd = favDot(f, { cur: c.cur, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg })}
-          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx)}
+          {@const fd = favDot(f, { cur: c.cur, tx: c.live === 'remote', statics: c.statics, liveTg: c.liveTg, hang: c.hang, nowMs })}
+          {@render pill(f.label || f.target, f.label && f.label !== f.target ? f.target : '', on, `Connect ${title} to ${f.label || f.target}${where}`, () => (split ? tap(f) : doTap(f)), 'slot-fav', false, on && c.live === 'remote', fd.linked, fd.tx, fd.hang ? hangText(c.hang, nowMs) : '')}
         {/each}
       </div>
       <button type="button" class="flex min-h-12 w-full items-center justify-center gap-1.5 rounded px-3.5 text-[15px] font-semibold text-accent ring-1 ring-inset ring-accent/50 hover:bg-accent/10 sm:w-auto sm:shrink-0" aria-haspopup="dialog" data-testid="slot-more" aria-label="Tune{where}: modes, talkgroups, favorites{c.favs.length > FAV_CAP ? ` (${c.favs.length - FAV_CAP} more favorites)` : ''}" onclick={() => openTuner(c.mode, c.slot)}><SlidersHorizontal size={16} aria-hidden="true" />Tune</button>
