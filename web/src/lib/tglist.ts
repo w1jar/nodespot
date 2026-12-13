@@ -171,7 +171,7 @@ export interface SlotLine {
   tunedStatic: boolean;
   /** "Listening": the slot has statics and nothing tuned. */
   listening: boolean;
-  /** The Disconnect button's label: a tuned dynamic talkgroup can be disconnected (a static is removed with its lock). */
+  /** The Disconnect button's label: a tuned talkgroup can always be disconnected; a tuned static stays static (only the tune ends, the lock removes the static). */
   disconnect?: string;
   /** The last target to offer Reconnect for: it was dynamic (not a static) and nothing is tuned. */
   reconnect?: Target;
@@ -193,7 +193,7 @@ export function slotLine(i: SlotLineIn): SlotLine {
     const others = staticsText(i.statics.filter((t) => t !== group));
     const badge = tunedStatic ? 'Static' : i.tgif ? TGIF_LINKED : 'Dynamic';
     const text = `${lead}${name} ${badge}${others ? ` · ${others}` : ''}`;
-    return { text, kind: 'tuned', tunedStatic, listening: false, head: name, badge, others: i.statics.filter((t) => t !== group), ...(group && i.statics.includes(group) ? {} : { disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' }) };
+    return { text, kind: 'tuned', tunedStatic, listening: false, head: name, badge, others: i.statics.filter((t) => t !== group), disconnect: group ? `Disconnect TG ${group}` : 'Disconnect' };
   }
   if (up && i.statics.length) return { text: `${lead}${staticsText(i.statics)}`, kind: 'statics', tunedStatic: false, listening: true, others: [...i.statics], ...(lastDynamic ? { reconnect: lastDynamic } : {}) };
   return { text: i.slot ? `Not connected · TS${i.slot}` : 'Not connected', kind: 'idle', tunedStatic: false, listening: false, others: [], ...(lastDynamic && !(up && i.statics.length) ? { reconnect: lastDynamic } : {}) };

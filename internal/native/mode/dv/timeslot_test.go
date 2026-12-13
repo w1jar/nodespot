@@ -87,9 +87,12 @@ func startArb(t *testing.T, name string, target mode.Target) (*Mode, *arbNet, *f
 // it (no unlink), the mode is Ready and the node is told. A keyup holds it
 // for another 15 minutes.
 func TestTuneLapses(t *testing.T) {
-	for _, name := range []string{mode.DMR, mode.TGIF} {
+	for _, name := range []string{mode.DMR} {
 		t.Run(name, func(t *testing.T) {
 			m, n, clk := startArb(t, name, mode.Target{ID: "3100"})
+			if m.StartsOpen() != (name == mode.DMR) {
+				t.Errorf("StartsOpen %v", m.StartsOpen())
+			}
 			var mu sync.Mutex
 			var told []*mode.Target
 			m.OnRetune(func(tg *mode.Target) { mu.Lock(); told = append(told, tg); mu.Unlock() })
@@ -122,10 +125,27 @@ func TestTuneLapses(t *testing.T) {
 	}
 }
 
+// TGIF's tune is auto-static: it never lapses and shows no countdown, and
+// the mode reconnects it on activation (it does not start Open).
+func TestTGIFTuneDoesNotLapse(t *testing.T) {
+	m, n, clk := startArb(t, mode.TGIF, mode.Target{ID: "3100"})
+	if m.StartsOpen() {
+		t.Error("TGIF starts Open")
+	}
+	if d := m.Status().Detail; d != "TG 3100" {
+		t.Errorf("detail %q", d)
+	}
+	clk.add(time.Hour)
+	quiet(t, n.released, "release")
+	if m.Status().Target == nil {
+		t.Fatal("tune ended")
+	}
+}
+
 // BrandMeister over Rewind does not arbitrate: its tune never lapses.
 func TestRewindTuneDoesNotLapse(t *testing.T) {
 	m, n, clk := startArb(t, mode.BM, mode.Target{ID: "3100"})
-	if m.arbitrates() {
+	if m.arbitrates() || m.StartsOpen() {
 		t.Fatal("BrandMeister over Rewind arbitrates")
 	}
 	clk.add(time.Hour)

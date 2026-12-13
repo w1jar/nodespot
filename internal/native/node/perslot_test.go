@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,9 +32,12 @@ type slotFake struct {
 	slotDiscs  []int
 	slotQuiets []int
 	onSlot     func(int, *mode.Target)
+	open       atomic.Bool // StartsOpen (mode.OpenStarter)
 }
 
 func (f *slotFake) PerSlot() bool { return true }
+
+func (f *slotFake) StartsOpen() bool { return f.open.Load() }
 
 func (f *slotFake) Connect(ctx context.Context, t mode.Target) error {
 	if err := f.Fake.Connect(ctx, t); err != nil {
@@ -475,6 +479,34 @@ func TestPerSlotRemembered(t *testing.T) {
 	got := r.fake.Connects()[n:]
 	if len(got) != 2 || got[0].ID != "3100" || got[0].Slot != 1 || got[1].ID != "91" || got[1].Slot != 2 {
 		t.Fatalf("connects %+v", got)
+	}
+}
+
+// A mode that starts Open (it arbitrates its timeslots) reconnects nothing
+// on activation, and keeps both slots' targets for display and Reconnect.
+// An explicit tune still connects.
+func TestPerSlotStartsOpen(t *testing.T) {
+	r := newSlotRig(t, "")
+	r.tune(t, "3100", 1)
+	r.tune(t, "91", 2)
+	r.fake.open.Store(true)
+	ctx := context.Background()
+	if err := r.e.Select(ctx, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	n := len(r.fake.Connects())
+	if err := r.e.Select(ctx, mode.BM, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.fake.Connects()[n:]; len(got) != 0 {
+		t.Fatalf("connects %+v", got)
+	}
+	if tu, _ := r.e.tuneOf(mode.BM); tuneSlots(tu) != "3100@1,91@2" || tu.Unlinked {
+		t.Fatalf("remembered %+v", tu)
+	}
+	r.tune(t, "3101", 1)
+	if got := r.fake.Connects()[n:]; len(got) != 1 || got[0].ID != "3101" {
+		t.Fatalf("explicit tune: connects %+v", got)
 	}
 }
 

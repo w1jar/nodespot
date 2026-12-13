@@ -44,14 +44,15 @@ function setNode(n: NodeJSON) {
   app.node = n; app.stateAt = Date.now();
 }
 
-/** Re-read the Last heard rows (after a talker ends) at most once a second. */
+/** Re-read the Last heard rows (after a call ends) at most once a second. A pending re-read is not pushed back by later calls, so a busy node still gets one. */
 let heardTimer: ReturnType<typeof setTimeout> | undefined;
 export function refreshHeard(now = false) {
-  clearTimeout(heardTimer);
   // The whole log (HeardMax, 200), so the Active mode filter still fills the list when background modes are busy.
-  const go = () => { api.heard(200).then((h) => { app.heard = h ?? []; }).catch(() => {}); };
-  if (now) go(); else heardTimer = setTimeout(go, 800);
+  const go = () => { heardTimer = undefined; api.heard(200).then((h) => { app.heard = h ?? []; }).catch(() => {}); };
+  if (now) { clearTimeout(heardTimer); go(); } else if (!heardTimer) heardTimer = setTimeout(go, 800);
 }
+/** The newest finished call of Now calling's recent list: when it changes, a call ended and the node's log has a new row. */
+let lastRecent = '';
 /** The mode list with its settings. */
 export async function refreshModes() { const l = (await api.modes()) ?? []; setModeTitles(l); app.modes = l; }
 trackModeTitles(() => { void app.modes; });
@@ -132,14 +133,19 @@ export function startEvents() {
     // The TGIF card changed (a read finished) or the config was saved (a token set or removed): read the card again once a mode sheet has loaded it.
     if (ev.kind === 'tgif' || ev.kind === 'config') { if (tgifShared.st) void loadTGIF(); if (ev.kind === 'tgif') return; }
     app.events = [ev, ...app.events].slice(0, 50);
-    if (ev.kind === 'talk_end') refreshHeard();
   });
   es.addEventListener('settings', (e) => { applySettings(parse<Settings>(e)); });
   es.addEventListener('updates', (e) => { app.updates = parse<UpdatesBadge>(e); });
   es.addEventListener('system', (e) => { app.system = parse<SystemInfo>(e); });
   es.addEventListener('favorites', (e) => { app.favorites = parse<Favorite[]>(e); app.haveFavorites = true; });
   es.addEventListener('schedules', (e) => { app.schedules = parse<SchedulesSnapshot>(e); });
-  es.addEventListener('nowcalling', (e) => { app.nowcalling = parse<NowCalling>(e); });
+  es.addEventListener('nowcalling', (e) => {
+    app.nowcalling = parse<NowCalling>(e);
+    // A call ended (of any mode): read the log again, else the row lives only as long as it stays in the short recent list.
+    const r = app.nowcalling?.recent?.[0];
+    const k = r ? `${r.id}|${r.end ?? ''}` : '';
+    if (k !== lastRecent) { lastRecent = k; refreshHeard(); }
+  });
   es.onerror = () => {
     es?.close(); es = null;
     app.conn = 'reconnecting';

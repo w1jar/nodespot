@@ -219,13 +219,8 @@
   const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: sel === 'm17' }));
   const linkKeys = $derived(new Map([...linkMap].map(([r, t]) => [r.key, t] as const)));
   const rowLinked = (r: ListRow): Target | undefined => linkMap.get(r) ?? linkKeys.get(r.key);
-  /** A slot is linked or has a call, by our own node (what the dots of the rows use): the heading's dot on the switch button of the slot not shown. */
-  const slotBusy = (n: number) => linkedNow.some((t) => t.slot === n) || bgLinked.some((t) => t.slot === n) || !!(bgSt ?? st)?.slots?.some((x) => x.slot === n && (x.target || (x.talker && !x.talker.via)));
   $effect(() => {
     tuneBar.shown = rowsSlot; tuneBar.slot = slot === 1 ? 1 : 2; tuneBar.busy = busy;
-    const c = splitBySlot(rows.filter((r) => !r.draft));
-    tuneBar.counts = [c.ts1.length, c.ts2.length];
-    tuneBar.dots = [slotBusy(1), slotBusy(2)];
   });
   $effect(() => () => { tuneBar.shown = false; });
   /** The mode runs on our node (active, on a Split slot or in the background): only then are its statics connected. */

@@ -15,8 +15,9 @@ import (
 // BrandMeister over Homebrew and TGIF; docs/DMR_STATICS.md). The network plays
 // one call per slot at a time, keeps the slot for the talkgroup heard last
 // during the call hang, and plays only the tuned talkgroup while one is
-// tuned. The mode adds the end of a tune: one with no keyup and no new tune
-// for TuneHold lapses, and the slot plays every talkgroup again.
+// tuned. The mode adds the end of a dynamic tune (not TGIF's): one with no
+// keyup and no new tune for TuneHold lapses, and the slot plays every
+// talkgroup again.
 
 // DefaultTuneHold is how long a tune lasts without a keyup (Options.TuneHold).
 const DefaultTuneHold = 15 * time.Minute
@@ -29,6 +30,17 @@ const NoTuneNote = "Tune a talkgroup to talk"
 func (m *Mode) arbitrates() bool {
 	return m.cfg.Mode == ctl.ModeDMR || m.cfg.Mode == ctl.ModeTGIF
 }
+
+// dynamicTunes reports whether a tune is a dynamic talkgroup the master
+// drops after a while (BrandMeister over Homebrew and DMR+, ctl.ModeDMR).
+// TGIF keeps a link until it is changed or unlinked, with no timeout: its
+// tune is treated as auto-static, so it never lapses and comes back on
+// activation like the other modes' targets.
+func (m *Mode) dynamicTunes() bool { return m.cfg.Mode == ctl.ModeDMR }
+
+// StartsOpen is mode.OpenStarter: a mode with dynamic tunes starts with
+// nothing tuned, as after a tune lapses.
+func (m *Mode) StartsOpen() bool { return m.dynamicTunes() }
 
 // holdLocked notes a tune or keyup on slot: its tune lasts TuneHold from now.
 func (m *Mode) holdLocked(slot int) {
@@ -49,7 +61,7 @@ func (m *Mode) tunedKeyLocked(k int) bool {
 // received on it, no transmission). Their held time is cleared, so each is
 // released once (releaseTune).
 func (m *Mode) lapsedLocked(now time.Time) []int {
-	if !m.arbitrates() || m.opt.TuneHold <= 0 || m.pending || !m.loggedIn || m.tx != 0 {
+	if !m.dynamicTunes() || m.opt.TuneHold <= 0 || m.pending || !m.loggedIn || m.tx != 0 {
 		return nil
 	}
 	var out []int
@@ -204,7 +216,7 @@ func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 	held, tuned := m.held[k], m.tunedKeyLocked(k)
 	m.mu.Unlock()
 	switch {
-	case tuned && st.State == mode.StateConnected && !nt.Private && nt.TG != 0 && !held.IsZero() && m.opt.TuneHold > 0:
+	case tuned && m.dynamicTunes() && st.State == mode.StateConnected && !nt.Private && nt.TG != 0 && !held.IsZero() && m.opt.TuneHold > 0:
 		left := m.opt.TuneHold - now.Sub(held)
 		mins := int((left + time.Minute - 1) / time.Minute)
 		return fmt.Sprintf("tuned %d min", max(mins, 1))

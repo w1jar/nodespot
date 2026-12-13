@@ -37,21 +37,24 @@ A call holds its timeslot until its terminator or the receive timeout (`rx_timeo
 
 - Private calls play in every state (they still wait for a call that is playing).
 - **H** is a setting of each of those modes (**Call hang**, seconds, default 10, 0 turns the hang off).
-- **A tune ends** 15 minutes after the last keyup or tune on that timeslot, dynamic and static talkgroups alike, or at once on a keyup to TG 4000 or the X in the web UI. An expiry keeps a running call hang: the talkgroup heard last still holds the timeslot until its hang runs out, then the timeslot is Open (a tune itself, a TG 4000 or X clears the hang). An expired tune is forgotten quietly (nothing is sent to the master, like an RF TG 4000 handled by the BrandMeister expiry check). Ending a tune of a static only untunes it: the static stays.
+- **A tune ends** at once on a keyup to TG 4000 or the X in the web UI. On BrandMeister over Homebrew and DMR+ it also ends 15 minutes after the last keyup or tune on that timeslot, dynamic and static talkgroups alike. A TGIF tune does not time out (see below). An expiry keeps a running call hang: the talkgroup heard last still holds the timeslot until its hang runs out, then the timeslot is Open (a tune itself, a TG 4000 or X clears the hang). An expired tune is forgotten quietly (nothing is sent to the master, like an RF TG 4000 handled by the BrandMeister expiry check). Ending a tune of a static only untunes it: the static stays.
 - A keyup on another talkgroup during Hang or Tuned tunes that talkgroup: the radio's choice wins.
 - The tile says which state a timeslot is in, so an analog user knows where a keyup goes.
+- **Start.** BrandMeister over Homebrew and DMR+ start Open: activating the mode (a restart, an install, a mode switch) does not tune the talkgroups remembered from before. They stay on the tile for display and Reconnect. TGIF and every other mode reconnect their remembered targets as before.
 
 ### Decisions
 
 - No talkgroup stickiness beyond the hang (owner first did not want a hang timer, then chose a short configurable one so analog keyups have a target).
 - The hang lives in each Homebrew mode's settings, not in Settings > Station ("no better place", owner).
 - A static tune ends like a dynamic one after 15 minutes without a keyup; the alternative "a static stays until TG 4000 or X" was rejected.
+- TGIF is treated as auto-static until TGIF says otherwise: TGIF keeps a link until it is changed or unlinked, with no timeout (it calls it dynamic, but it does not expire). So a TGIF tune never times out; it ends with another tune, TG 4000 or the X, and it mutes the statics while it lasts (the owner chose this over "the link plays like one more static").
+- Tunes that time out do not come back after a restart: BrandMeister over Homebrew and DMR+ start Open, so the node does not come up muting its statics for 15 minutes with an old tune. The node already drops BrandMeister's dynamics on a clean stop (an install restarts the service cleanly) and at login on a slot with nothing tuned. A dynamic you want back is one tap (Reconnect) or a keyup.
 - Ending a tune of a BrandMeister static with the X no longer removes the static through the API (it did before 1.6.7, when the X was the only way to stop hearing a static); the lock removes it.
 - Static rows in the Tune dialog get a Tune action, so "only this talkgroup" can be chosen there.
 
 ## Upgrade note
 
-A node with a talkgroup tuned plus statics heard both before 1.6.7; afterwards it hears only the tuned talkgroup until the tune ends (15 minutes after the last keyup or tune), TG 4000 or X.
+A node with a talkgroup tuned plus statics heard both before 1.6.7; afterwards it hears only the tuned talkgroup until the tune ends: 15 minutes after the last keyup or tune (not on TGIF), TG 4000 or X. After the upgrade, BrandMeister over Homebrew and DMR+ start with nothing tuned.
 
 ## Open
 

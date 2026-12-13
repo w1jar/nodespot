@@ -69,7 +69,7 @@ export const BG_DOT = 'bg-ok';
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
 
 /** The status dot of a mode's chip while the mode is on and connected but waiting: nothing is tuned and it has no statics (pale green). */
-export const IDLE_DOT = 'bg-ok-pale';
+export const IDLE_DOT = 'bg-ok/25';
 
 /**
  * Whether a mode that is on (the running one, or one in the background) is logged in (ready or connected) with nothing to listen to: no target is tuned (on any slot) and the mode

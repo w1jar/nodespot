@@ -151,11 +151,11 @@ describe('slotLine', () => {
     assert.equal(l.tunedStatic, false);
     assert.equal(slotLine({ slot: 2, statics: [], tuned: tg('92'), state: up }).text, 'TS2 · TG 92 Dynamic');
   });
-  it('a tuned static reads Static, with no Disconnect', () => {
+  it('a tuned static reads Static, and can still be disconnected', () => {
     const l = slotLine({ slot: 2, statics: [93, 94], tuned: tg('93'), state: up });
     assert.equal(l.text, 'TS2 · TG 93 Static · Static TG 94');
     assert.equal(l.tunedStatic, true);
-    assert.equal(l.disconnect, undefined);
+    assert.equal(l.disconnect, 'Disconnect TG 93');
   });
   it('is Not connected only without statics or when the mode is not logged in', () => {
     assert.equal(slotLine({ slot: 1, statics: [], state: 'ready' }).text, 'Not connected · TS1');
@@ -229,11 +229,11 @@ describe('linkedRows', () => {
 
 describe('slot line of a connected BrandMeister talkgroup', () => {
   const up = 'connected' as const;
-  it('offers Disconnect for a tuned non-static talkgroup, not for a static', () => {
+  it('offers Disconnect for a tuned talkgroup, static or not', () => {
     const a = slotLine({ slot: 0, statics: [91], tuned: tg('5'), state: up });
     assert.equal(a.disconnect, 'Disconnect TG 5');
     assert.equal(a.tunedStatic, false);
-    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('91'), state: up }).disconnect, undefined);
+    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('91'), state: up }).disconnect, 'Disconnect TG 91');
   });
   it('offers Reconnect for a non-static last talkgroup', () => {
     assert.deepEqual(slotLine({ slot: 0, statics: [91], state: up, last: tg('5') }).reconnect, tg('5'));

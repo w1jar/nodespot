@@ -182,6 +182,9 @@ func TestBMHomebrewStatusTimer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !m.StartsOpen() {
+		t.Error("BrandMeister over Homebrew does not start Open")
+	}
 	if err := m.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

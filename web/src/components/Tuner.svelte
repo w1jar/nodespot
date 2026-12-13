@@ -24,13 +24,13 @@
   const title = $derived(target ? `Tune ${split && slot ? `${tsName(slot)} ` : ''}${modeTitle(target, app.modes)}` : 'Tune');
 </script>
 
-<Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-[min(960px,92vw)]" testid="tuner">
+<Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-[min(960px,92vw)]" testid="tuner" headerCenter>
   {#snippet header()}
     {#if target && tuneBar.shown}
       <div class="relative inline-flex shrink-0 rounded border border-line" role="group" aria-label="Timeslot" title="The DMR timeslot to list and connect on" data-testid="slot-toggle">
         {#each [1, 2] as n (n)}
           <button type="button" class="min-h-9 px-3 text-sm font-medium first:rounded-l last:rounded-r {tuneBar.slot === n ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface'}" aria-pressed={tuneBar.slot === n} data-slot={n} disabled={tuneBar.busy} onclick={() => (tsel = n as 1 | 2)}>
-            TS{n} · {tuneBar.counts[n - 1]}{#if tuneBar.slot !== n && tuneBar.dots[n - 1]}<span class="ml-1.5 inline-block size-2 rounded-full bg-ok align-middle" role="img" aria-label="TS{n} is linked or has a call" data-testid="slot-dot"></span>{/if}
+            TS{n}
           </button>
         {/each}
       </div>

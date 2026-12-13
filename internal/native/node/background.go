@@ -81,6 +81,9 @@ func (e *Engine) startBackground(ctx context.Context, n string) error {
 		return fmt.Errorf("starting %s: %w", n, err)
 	}
 	in.running = true
+	if startsOpen(in) {
+		return nil // nothing tuned: the statics play (muted, in the background)
+	}
 	t := e.lastTarget(n)
 	e.connectOtherSlots(ctx, in)
 	if t = e.withSlot(in, t); t != nil {

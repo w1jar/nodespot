@@ -381,7 +381,7 @@ test('favDot: a static of the slot is connected, red only for its own call', () 
 });
 
 test('chipIdle: on and connected with nothing tuned and no statics is idle (pale green dot)', () => {
-  assert.equal(IDLE_DOT, 'bg-ok-pale');
+  assert.equal(IDLE_DOT, 'bg-ok/25');
   const up = (o: object = {}) => ({ mode: { state: 'connected', ...o }, background: undefined }) as unknown as NodeJSON;
   const run = { running: true, split: false };
   assert.equal(chipIdle(cm(), { ...run, node: up() }), true);
