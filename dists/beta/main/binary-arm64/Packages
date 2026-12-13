@@ -1,17 +1,17 @@
 Package: nodespot
 Architecture: arm64
-Version: 1.6.2
+Version: 1.6.10
 Priority: optional
 Section: net
 Maintainer: nodespot <noreply@users.noreply.github.com>
 Installed-Size: 35713
 Depends: systemd, adduser
-Filename: pool/beta/a/nodespot/nodespot_1.6.2_arm64.deb
-Size: 12644202
-MD5sum: 279bc4f70c572dac218763434cb324b0
-SHA1: 74d21b849b53f12a4617003bc1e684006450441a
-SHA256: 6476e8732442ed89c93ccd8190c173ba990fbda5407b0767db2d6fa96d0efb41
-SHA512: 5490e253456ecf72acf314e3a3133776014cd3cdaa45803a34af5b777f37b161bc9b37c7bcc650904df624cb9ae23f088933560ea32fb4b86890105848cbe424
+Filename: pool/beta/a/nodespot/nodespot_1.6.10_arm64.deb
+Size: 12662196
+MD5sum: 7aabe3d5f90c15a2fe7c6e0d2c383573
+SHA1: 5e9498f8a887ce019c43b4eb0155fb425e9b5776
+SHA256: 78513004e7201efb9858940dc3eb044a2959570cb7b3929c0c3423b497a45dc5
+SHA512: a1467023dbecfc01da5c3fb7e5619159ca42d396dbfdc68e18e28ea307f58afad407ccf8f956b977330b8717b31dc99e564f1aae294a78f3513efc2804f54c5c
 Homepage: https://w1jar.github.io/nodespot/
 Description: Native radio node with a web control panel.
  One radio, one network mode at a time (AllStarLink, EchoLink or a digital
