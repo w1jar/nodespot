@@ -36,11 +36,11 @@ export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDupl
 
 export type RowKind = 'static' | 'dynamic';
 /** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */
-export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; /** A favorite row of its own (not merged into a static row): it can be dragged to a new place. */ movable?: boolean; /** A static row of a displayed slot that lists two or more: it can be dragged among them. */ staticMovable?: boolean; draft?: boolean; name?: string }
+export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; /** A favorite row of its own (not merged into a static row): it can be dragged to a new place. */ movable?: boolean; /** tgOrder mode: a row that takes part in the shared talkgroup order (saved in `staticOrder`), also when it is alone on its slot. */ tgOrderable?: boolean; /** tgOrder mode: a talkgroup row (static, or a favorite of its own) of a displayed slot with two or more such rows: it can be dragged among them. */ tgMovable?: boolean; draft?: boolean; name?: string }
 
 const groupOf = (target: string): number => (/^\d+$/.test(target.trim()) ? Number(target.trim()) : 0);
 
-export interface MergeOpts { slotted: boolean; /** M17: a row target may carry a module ("M17-123 B"), so an extra "M17-123" is that row. */ m17?: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number; /** The user's order of the statics of the mode (Settings.staticOrder): the listed ones first, in this order, the rest by number. */ staticOrder?: readonly number[] }
+export interface MergeOpts { slotted: boolean; /** M17: a row target may carry a module ("M17-123 B"), so an extra "M17-123" is that row. */ m17?: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number; /** The user's order of the statics of the mode (Settings.staticOrder): the listed ones first, in this order, the rest by number. */ staticOrder?: readonly number[]; /** The mode has statics: then statics and favorite talkgroups share one order, `staticOrder`. */ tgOrder?: boolean }
 
 /** A comparator of talkgroup numbers: those in `order` first, in its order, the rest by number. */
 export function staticCompare(order?: readonly number[]): (a: number, b: number) => number {
@@ -53,13 +53,29 @@ export function staticCompare(order?: readonly number[]): (a: number, b: number)
 /** The distinct talkgroups in the user's order: the listed ones first (in the list's order), the rest by number. */
 export const orderTgs = (tgs: readonly number[], order?: readonly number[]): number[] => [...new Set(tgs)].sort(staticCompare(order));
 
+/** The favorites in the order the tile shows them: for a mode with a talkgroup order (Settings.staticOrder, the shared order of Tune on a mode with statics) the favorite
+ * talkgroups it lists come first in that order, the rest keep the server's order; other modes keep the server's order. */
+export function orderFavorites(favs: readonly Favorite[], order?: Record<string, readonly number[]>): Favorite[] {
+  const out = [...favs];
+  for (const [mode, l] of Object.entries(order ?? {})) {
+    if (!l?.length) continue;
+    const at = out.flatMap((f, i) => (f.mode === mode ? [i] : []));
+    const rank = (f: Favorite): number => { const t = f.target.trim(), r = /^\d+$/.test(t) ? l.indexOf(Number(t)) : -1; return r >= 0 ? r : l.length; };
+    const mine = at.map((i, k) => ({ f: out[i], k })).sort((a, b) => rank(a.f) - rank(b.f) || a.k - b.k);
+    at.forEach((i, k) => { out[i] = mine[k].f; });
+  }
+  return out;
+}
+
 /** A target that is not a favorite or a static but belongs in the list: the one linked now, or the one typed in the input row (draft). */
 export interface Extra { target: string; /** The slot, when the target has one (a linked target on a mode with no slot has none). */ slot?: number; name?: string; draft?: boolean }
 
 /**
- * The favorites plus the statics, one row per slot and target. Order: the statics first (by slot, then `opts.staticOrder`, unlisted ones by number), then the other favorites in the
- * order given (pinned first, as the server keeps them), then the extras (linked, then typed) that are in neither. A static row (merged with a favorite or not)
- * is `staticMovable` when its displayed slot lists two or more; a favorite row of its own is `movable`.
+ * The favorites plus the statics, one row per slot and target. Default order: the statics first (by slot, then `opts.staticOrder`, unlisted ones by number), then the other favorites in the
+ * order given (pinned first, as the server keeps them), then the extras (linked, then typed) that are in neither. A favorite row of its own is `movable`.
+ * With `opts.tgOrder` (the mode has statics) the statics and the favorite talkgroups (all digits) share one order instead: per displayed slot, the talkgroups listed in
+ * `staticOrder` come first in its order, then the rest in the default order, and the extras (never orderable) last. Those rows are `tgMovable` when their slot has two or more
+ * (and `movable` is not set).
  */
 export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEntry[], opts: MergeOpts, extras: readonly Extra[] = []): ListRow[] {
   const show = (apiSlot: number) => (opts.slotted ? apiSlot : 0);
@@ -73,7 +89,6 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     rows.set(key, { key, slot, apiSlot: s.slot, target: String(s.tg), tg: s.tg, kind: s.kind });
   }
   const statRows = [...rows.values()];
-  for (const r of statRows) if (statRows.filter((x) => x.slot === r.slot).length >= 2) r.staticMovable = true;
   // The row a favorite or extra belongs to: with no slot, the static row of the talkgroup on any slot, else the default-slot row. Extras also match
   // an M17 row that carries a module.
   const lookup = (target: string, rawSlot: number | undefined, extra: boolean): ListRow | undefined => {
@@ -89,7 +104,7 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     const had = lookup(target, f.slot, false);
     if (had) { had.fav ??= f; continue; }
     const key = `${slot}:${target}`;
-    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f, movable: true });
+    rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', fav: f, ...(opts.tgOrder ? {} : { movable: true }) });
   }
   for (const x of extras) {
     const target = x.target.trim();
@@ -100,7 +115,16 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     rows.set(key, { key, slot, apiSlot: opts.slotted ? slot : opts.singleSlot, target, tg: groupOf(target), kind: 'dynamic', ...(x.draft ? { draft: true } : {}), ...(x.name ? { name: x.name } : {}) });
   }
   const isStatRow = (r: ListRow) => statRows.includes(r);
-  return [...statRows, ...[...rows.values()].filter((r) => !isStatRow(r))];
+  const base = [...statRows, ...[...rows.values()].filter((r) => !isStatRow(r))];
+  if (!opts.tgOrder) return base;
+  const order = opts.staticOrder ?? [], rank = new Map<number, number>();
+  order.forEach((t, i) => { if (!rank.has(t)) rank.set(t, i); });
+  const orderable = (r: ListRow) => !r.draft && (isStatRow(r) || (!!r.fav && /^\d+$/.test(r.target)));
+  const key = new Map<ListRow, number>();
+  base.forEach((r, i) => key.set(r, orderable(r) ? (rank.get(r.tg) ?? order.length + i) : 1e9 + i));
+  const out = base.map((r, i) => ({ r, i })).sort((a, b) => a.r.slot - b.r.slot || key.get(a.r)! - key.get(b.r)! || a.i - b.i).map((x) => x.r);
+  for (const r of out) if (orderable(r)) { r.tgOrderable = true; if (out.filter((x) => x.slot === r.slot && orderable(x)).length >= 2) r.tgMovable = true; }
+  return out;
 }
 
 /** The plural of a target label for the list heading: "Talkgroup" is "Talkgroups", "Node" is "Nodes". */

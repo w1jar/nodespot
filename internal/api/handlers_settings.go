@@ -13,7 +13,7 @@ const (
 	settingHiddenModes = "modes.hidden"  // a JSON array of mode names
 	settingModeOrder   = "modes.order"   // a JSON array of mode names, in the order the user wants them
 	settingAddedModes  = "modes.added"   // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
-	settingStaticOrder = "statics.order" // a JSON object: mode name to its static talkgroups in the user's order
+	settingStaticOrder = "statics.order" // a JSON object: mode name to the user's order of its talkgroups in Tune (statics and favorite talkgroups)
 )
 
 // maxStaticOrder bounds one mode's static-order list, and maxStaticModes the
@@ -47,11 +47,12 @@ type SettingsJSON struct {
 	// existed before 1.5.0: the UI then takes every mode that is not in
 	// HiddenModes. A new node starts with [].
 	AddedModes *[]string `json:"addedModes"`
-	// StaticOrder is the order the user put each mode's static talkgroups in
-	// (mode name to talkgroup numbers; default none: by number). Statics a
-	// list does not name follow the listed ones by number; a listed
-	// talkgroup that is no longer a static is skipped by clients. The
-	// network's own profile is not touched.
+	// StaticOrder is the order the user put each mode's talkgroups in Tune
+	// in (statics and favorite talkgroups share it; mode name to talkgroup
+	// numbers; default none). Talkgroups a list does not name follow the
+	// listed ones in the default order; a listed talkgroup that is neither a
+	// static nor a favorite any more is skipped by clients. The network's
+	// own profile is not touched.
 	StaticOrder map[string][]uint32 `json:"staticOrder"`
 }
 
@@ -99,7 +100,8 @@ func (s *Server) settings() SettingsJSON {
 	return out
 }
 
-// cleanStaticOrder dedupes talkgroups but keeps their order (the first
+// cleanStaticOrder cleans a user's talkgroup order (statics and favorite
+// talkgroups): it dedupes talkgroups but keeps their order (the first
 // mention wins); ok is false for a talkgroup outside 1 to 16777215 or too
 // many of them.
 func cleanStaticOrder(in []uint32) ([]uint32, bool) {
@@ -250,8 +252,9 @@ func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u s
 	writeJSON(w, 200, out)
 }
 
-// handleStaticOrderPut replaces the static-talkgroup order of one mode
-// ({mode, order}; an empty order goes back to the order by number). The
+// handleStaticOrderPut replaces the user's talkgroup order (statics and favorite
+// talkgroups) of one mode
+// ({mode, order}; an empty order goes back to the default order). The
 // statics themselves, on the node and on the network, are not touched.
 func (s *Server) handleStaticOrderPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {

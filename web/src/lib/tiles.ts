@@ -1,7 +1,7 @@
 // The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
 // when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
 import { effectiveSlot, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
-import { canReconnect, modeStatics, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
+import { canReconnect, modeStatics, orderFavorites, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
 import type { BMState, Hang, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
 import type { followTalker } from './callsheet.svelte';
@@ -50,7 +50,8 @@ export function bmWatched(node: NodeJSON | null | undefined, modes: ModeInfo[]):
 }
 
 export function tileModels(inp: TileInput, acts: TileActs): Model[] {
-  const { node, modes, favorites, nowcalling } = inp;
+  const { node, modes, nowcalling } = inp;
+  const favorites = orderFavorites(inp.favorites, inp.staticOrder);
   const { unlinkSlot, unlinkMode, reconnectSlot, followTalker } = acts;
   const split = isSplit(node);
   const duplex = duplexSlotTiles(node, modes, node?.active);
