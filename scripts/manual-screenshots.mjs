@@ -8,6 +8,7 @@
 //   node scripts/manual-screenshots.mjs k4h818   (only the K4H818 pictures: radio-k4h818-interface, radio-k4h818-card)
 //   node scripts/manual-screenshots.mjs beacon   (only the Beacon tuner picture: mode-beacon)
 //   node scripts/manual-screenshots.mjs refused  (only the "node refused the link" Dashboard warning: dashboard-refused)
+//   node scripts/manual-screenshots.mjs parrot   (only the Parrot tile: mode-parrot)
 //
 // It starts and stops the mock servers itself (no real node needed; the mock shows only placeholder data such as
 // N0CALL, node 2000 and *.example.net), signs in as admin/pass in the dark theme and writes docs/images/manual/*.png
@@ -133,6 +134,22 @@ try {
     await save(p.locator('[data-testid="alerts"]'), 'dashboard-refused');
     await p.context().close();
     if (process.argv[2] === 'refused') throw ONLY_DONE;
+  }
+
+  // ---- Parrot: it has no tuner, its tile carries the Codec picker. Taken between the mock caller's calls (it talks on any active mode,
+  // 8 s of every 30 s), so the talker row shows the last call, not a live one.
+  if (!process.argv[2] || process.argv[2] === 'parrot') {
+    const sq = await mock(); servers.push(sq);
+    const p = await newPage(browser, sq.url, 1280, 940);
+    await sleep(1200); await login(p);
+    await go(p, sq.url, '/', 2000);
+    await p.click('[data-testid=mode-chip][data-mode=echotest]');
+    await p.waitForSelector('[data-testid=slot-card][data-mode=echotest] [data-testid=slot-echo-codec]', { timeout: 15000 });
+    await p.waitForSelector('[data-testid=slot-talker]:not([data-live=true]) [data-testid=slot-last]', { timeout: 60000 });
+    await sleep(600);
+    await save(p.locator('[data-testid=slot-card]').first(), 'mode-parrot');
+    await p.context().close();
+    if (process.argv[2] === 'parrot') throw ONLY_DONE;
   }
 
   // ---- K4H818 (Experimental): the picker with a K4H818 board chosen and the module card, with made-up settings. Nothing is saved.
@@ -288,8 +305,6 @@ try {
     await go(page, main.url, `/?panel=${mode}`, 1500);
     await save(page.locator('dialog[data-testid=tuner]'), `mode-${name}`);
   }
-  await go(page, main.url, '/?panel=echotest');
-  await save(page.locator('dialog[data-testid=tuner]'), 'mode-parrot');
 
   // Favorites dialog (from the tuner's ASL favorites)
   await go(page, main.url, '/?panel=allstar');
