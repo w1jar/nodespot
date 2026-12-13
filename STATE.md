@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (1.6.8 statics title + Arm PTT pushed; try/statics-title debs; choppy caller VU2EHB analysis).
+Updated 2026-12-13 (PR #72 merged for 1.6.8; choppy caller VU2EHB analysis).
 
 ## Releases
 
@@ -11,7 +11,7 @@ Updated 2026-12-13 (1.6.8 statics title + Arm PTT pushed; try/statics-title debs
 
 ## In progress
 
-- 1.6.8 work on branch `claude/modest-goldberg-bhu3dc` (commit aadaf72, pushed; no PR yet; also on try/statics-title for debs, CI run 49075129280 started by workflow_dispatch because pushing an existing commit to a new branch skips CI via paths-ignore): statics tile title "Static 3125, 3181, 3100, 3127 +1" fitted to one line ("+N" for what does not fit); header Arm PTT button always shown while browser PTT is on, disabled until Auto Listen is on (it used to appear with Auto Listen and shift the header). CHANGELOG has a [1.6.8] section.
+- 1.6.8 on main so far: PR #72 merged (a525d84): statics tile title "Static 3125, 3181, 3100, 3127 +1" fitted to one line; header Arm PTT always shown while browser PTT is on, disabled until Auto Listen is on. CHANGELOG [1.6.8] section exists. Before tagging: retake screenshots/manual (statics title and header changed), date the CHANGELOG section.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 
