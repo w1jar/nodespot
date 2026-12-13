@@ -1,5 +1,5 @@
 {
-  "version": "1.6.8",
-  "notes": "### Changed\n\n- The statics title on a Dashboard tile drops the \"TG\" and lists up to four: \"Static 3125, 3181, 3100, 3127 +1\". On a narrow tile it lists as many as fit on its one line and puts the rest in \"+N\" (\"Static 3125, 3181 +2\").\n- The **Arm PTT** button in the header (and its menu item) is always shown while push-to-talk is on in Settings, so the other buttons no longer move; it is disabled until Auto Listen is on.",
+  "version": "1.6.11",
+  "notes": "### Changed\n\n- The DMR modes (BrandMeister, TGIF, Beacon, DMR+) list their settings in the same order: DMR ID, the server, the password, then Timeslots and Call hang side by side on a line of their own (Call hang alone when Timeslots is not shown). Under Advanced the callsign comes first, then Timeslot. TGIF's Master server is no longer under Advanced (leave it empty for tgif.network).\n- Tune is as wide as the mode settings window.\n\n### Fixed\n\n- On a mode with one timeslot the close button (X) of Tune sat in the middle of the title bar; it is at the right again.",
   "date": "2026-12-13"
 }
