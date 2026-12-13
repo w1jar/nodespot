@@ -11,7 +11,7 @@ Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
 
 ## In progress
 
-- Branding (branch `design/branding`, commit de0f7cf, proposals only, no app code): six logo concepts in docs/branding/ (index.html preview, README.md, SVGs; wordmark text not yet outlined). Waiting for the owner's choice; recommended 4 Monogram n, runner-up 3 Spot pin. Today the header shows a lucide Radio icon; favicon.svg is only in web/index.html. Next: refine the chosen concept, outline text, ship as favicon + header logo.
+- 1.6.12 work on branch try/new-logo (no PR yet; head 8b76e21, CI run 49150805889): new logo = round-two concept 1 (hotspot with stub antenna) recoloured blue (#0ea5e9). Favicon: mark on the blue tile; header, login and setup: tile-less mark in the accent colour (Logo.svelte), name shown as node + accent spot. Proposals stay on `design/branding` (af9fc5d; round1/ inside). Manual screenshots show the old header icon: rebuild before release.
 - Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
