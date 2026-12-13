@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ type Node interface {
 	SelectAnnounced(ctx context.Context, name string, t *mode.Target) (node.Status, error)
 	SelectSlot(ctx context.Context, slot int, name string, t *mode.Target) (node.Status, error)
 	SelectSlotAnnounced(ctx context.Context, slot int, name string, t *mode.Target) (node.Status, error)
+	StopBackground(ctx context.Context, name string) (node.Status, error)
 	Connect(ctx context.Context, t mode.Target) (node.Status, error)
 	ConnectSlot(ctx context.Context, slot int, t mode.Target) (node.Status, error)
 	Disconnect(ctx context.Context) (node.Status, error)
@@ -353,6 +355,27 @@ func (s *Server) setAndBroadcast(st node.Status) {
 	s.broadcastNodeStatus()
 }
 
+// dropHiddenBackground stops every mode that runs in the background but is
+// not in the Dashboard's mode row (addedModes, see st): a mode taken off the
+// row is not left connected to its network out of sight. A node that never
+// saved the row (from before 1.5.0) keeps them all. An error leaves the mode
+// running until the next try (the next change of the row, or the node
+// connecting again).
+func (s *Server) dropHiddenBackground(ctx context.Context, st node.Status) {
+	a := s.settings().AddedModes
+	if a == nil || s.d.Node == nil {
+		return
+	}
+	for _, b := range st.Background {
+		if slices.Contains(*a, b.Mode) {
+			continue
+		}
+		if nst, err := s.d.Node.StopBackground(ctx, b.Mode); err == nil {
+			s.adopt(nst)
+		}
+	}
+}
+
 // watchNode follows the node's event stream until ctx is done, and
 // subscribes again (with backoff) whenever the stream ends.
 func (s *Server) watchNode(ctx context.Context) {
@@ -382,6 +405,7 @@ func (s *Server) watchNode(ctx context.Context) {
 		// (for validating favorites and schedules) are known.
 		s.refreshModes(ctx)
 		s.nw.set(st)
+		s.dropHiddenBackground(ctx, st) // a mode taken off the row before this release may still run
 		if h, err := s.d.Node.LastHeard(ctx, 2*nowcalling.RecentMax); err == nil {
 			s.nc.tr.Seed(h)
 		}

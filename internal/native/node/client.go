@@ -462,6 +462,13 @@ func (c *Client) DeleteConnection(ctx context.Context, id string) error {
 	return c.Call(ctx, OpDeleteConn, map[string]any{"id": id}, nil)
 }
 
+// StopBackground stops mode name if it runs in the background.
+func (c *Client) StopBackground(ctx context.Context, name string) (Status, error) {
+	var out Status
+	err := c.Call(ctx, OpStopBG, map[string]any{"mode": name}, &out)
+	return out, err
+}
+
 // BMKey saves the BrandMeister API key, or removes it with clear.
 func (c *Client) BMKey(ctx context.Context, key string, clear bool) (BMState, error) {
 	var out BMState

@@ -15,10 +15,11 @@ Release notes are taken from the section of the tag being released
 - The line under the current page in the header no longer touches the header's bottom border.
 - After a page reload the speaker you were listening to no longer pulses with a ring offering to resume; every speaker starts off, as in a new tab.
 - The keyboard focus ring is thinner (1.5 px instead of 2 px).
-- Turning off the active mode (the power button on the tile, or removing it in **Edit modes**) makes the first mode running in the background active, still linked, instead of leaving no mode active. With no background mode, no mode is active as before. Split timeslots are unchanged.
+- Turning off the active mode (the power button on the tile, or removing it in **Edit modes**) makes the first mode of the mode row running in the background active, still linked, instead of leaving no mode active. With no background mode, no mode is active as before. Split timeslots are unchanged.
 
 ### Fixed
 
+- Removing a mode from the mode row while it ran in the background left it connected to its network, out of sight (and it started again at boot). It now stops when it leaves the row; a mode left running that way by an earlier release stops when the node starts.
 - On a phone the page name in the header sat slightly higher than the name nodespot; they now line up.
 - The Parrot settings dialog (the gear) only pointed elsewhere for the codec. The **Codec** picker is now on the Parrot tile, in place of its **Tune** button, and in the settings dialog.
 - After you clicked Auto Listen, Arm PTT or a speaker button, Space or Enter pressed it again (Space, meant as push-to-talk, turned Auto Listen off when PTT was not armed). These buttons now let go of the focus after a click or tap; from the keyboard they keep it.

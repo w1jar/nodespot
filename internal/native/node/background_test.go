@@ -75,6 +75,26 @@ func TestBackgroundPowerAndParrot(t *testing.T) {
 	}
 }
 
+// StopBackground stops a background mode and forgets it for the next boot;
+// the active mode is never stopped by it.
+func TestStopBackground(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	g.e.StopBackground(mode.BM)
+	g.e.StopBackground("nosuchmode")
+	if bm := g.fake(mode.BM); !bm.Running() || bm.Muted() {
+		t.Fatal("StopBackground stopped the active mode")
+	}
+	g.e.StopBackground(mode.AllStar)
+	if g.fake(mode.AllStar).Running() || len(g.e.Background()) != 0 {
+		t.Fatalf("allstar still in the background: %v", g.e.Background())
+	}
+	if st := g.e.Status(); st.Active != mode.BM {
+		t.Fatalf("active %q", st.Active)
+	}
+}
+
 // After a restart the active mode is active again and every background mode
 // runs again on its target, muted.
 func TestBackgroundRestoredAtBoot(t *testing.T) {

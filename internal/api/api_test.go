@@ -695,6 +695,37 @@ func TestModesSettingsAndSecrets(t *testing.T) {
 	}
 }
 
+// A mode taken off the Dashboard's mode row stops running in the background;
+// the active mode and the background modes still in the row keep running.
+func TestAddedModesStopsHiddenBackground(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var n api.NodeJSON
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "allstar", "target": "2000"}, &n); c != 200 {
+		t.Fatal(c)
+	}
+	if c := e.do("admin", "POST", "/api/select", map[string]string{"mode": "bm", "target": "91"}, &n); c != 200 || len(n.Background) != 1 {
+		t.Fatal(c, n)
+	}
+	as, bm := e.fake(mode.AllStar), e.fake(mode.BM)
+	if c := e.do("admin", "PUT", "/api/settings/added-modes", map[string]any{"addedModes": []string{"allstar", "bm"}}, nil); c != 200 {
+		t.Fatal(c)
+	}
+	if !as.Running() {
+		t.Fatal("AllStar stopped while still in the row")
+	}
+	if c := e.do("admin", "PUT", "/api/settings/added-modes", map[string]any{"addedModes": []string{"echolink"}}, nil); c != 200 {
+		t.Fatal(c)
+	}
+	if as.Running() {
+		t.Fatal("AllStar still runs in the background after leaving the row")
+	}
+	if !bm.Running() || bm.Muted() {
+		t.Fatalf("the active mode: running %v muted %v", bm.Running(), bm.Muted())
+	}
+	e.waitNode("no background modes", func(n api.NodeJSON) bool { return n.Active == mode.BM && len(n.Background) == 0 })
+}
+
 func TestSelectConnectDisconnect(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t, opts{})

@@ -1,7 +1,7 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { orderModes, rowModes, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
 import { hangText, hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
@@ -142,11 +142,12 @@ export function chipBackground(m: ModeInfo, running: boolean, node?: Pick<NodeJS
   return node?.background || !m.background ? '' : 'on';
 }
 
-/** The mode to make active when the active mode `except` is turned off: the first mode in the row order (`order`) that runs in the background, or '' (no mode).
- * Only the node status counts (a mode only flagged for the background but not running is not one); the parrot never stays in the background. */
-export function firstBackground(modes: ModeInfo[], order: readonly string[] | undefined, node: Pick<NodeJSON, 'background'> | null | undefined, except: string): string {
+/** The mode to make active when the active mode `except` is turned off: the first mode of the mode row (`row`, the added modes in their order) that runs
+ * in the background, or '' (no mode). A mode taken off the row never comes back this way. Only the node status counts (a mode only flagged for the
+ * background but not running is not one); the parrot never stays in the background. */
+export function firstBackground(row: readonly string[], node: Pick<NodeJSON, 'background'> | null | undefined, except: string): string {
   const bg = new Set((node?.background ?? []).map((b) => b.mode));
-  return orderModes(modes, order).find((m) => m.name !== except && m.name !== 'echotest' && bg.has(m.name))?.name ?? '';
+  return row.find((n) => n !== except && n !== 'echotest' && bg.has(n)) ?? '';
 }
 
 /** The accessible name of a Dashboard mode chip. `slot`: Split, the timeslot a running mode is on. */

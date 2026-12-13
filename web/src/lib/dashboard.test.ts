@@ -248,16 +248,16 @@ test('tile state words and the set-up label', () => {
   assert.equal(SETUP_TEXT, 'Set up');
 });
 
-test('firstBackground: the first background mode in row order, never the stopped one or the parrot', () => {
-  const modes = ['asl', 'echolink', 'bm', 'nedecn', 'ysf', 'echotest'].map(m);
-  const node = { background: [{ mode: 'ysf', state: 'connected' }, { mode: 'nedecn', state: 'connected' }, { mode: 'echotest', state: 'connected' }] };
-  const order = ['asl', 'echolink', 'bm', 'nedecn', 'ysf', 'echotest'];
-  assert.equal(firstBackground(modes, order, node, 'echotest'), 'nedecn');
-  assert.equal(firstBackground(modes, ['ysf', 'nedecn'], node, 'echotest'), 'ysf');
-  assert.equal(firstBackground(modes, order, node, 'nedecn'), 'ysf');
-  assert.equal(firstBackground(modes, order, { background: [{ mode: 'echotest', state: 'connected' }] }, 'bm'), '');
-  assert.equal(firstBackground(modes, order, {}, 'bm'), '');
-  assert.equal(firstBackground(modes, order, null, 'bm'), '');
+test('firstBackground: the first background mode of the row, never the stopped one, the parrot or a mode taken off the row', () => {
+  const node = { background: [{ mode: 'ysf', state: 'connected' }, { mode: 'nedecn', state: 'connected' }, { mode: 'echotest', state: 'connected' }, { mode: 'tgif', state: 'connected' }] };
+  const row = ['asl', 'echolink', 'bm', 'nedecn', 'ysf', 'echotest'];
+  assert.equal(firstBackground(row, node, 'echotest'), 'nedecn');
+  assert.equal(firstBackground(['ysf', 'nedecn', 'echotest'], node, 'echotest'), 'ysf');
+  assert.equal(firstBackground(row, node, 'nedecn'), 'ysf');
+  assert.equal(firstBackground(['asl', 'echotest'], node, 'echotest'), '', 'tgif runs but is not in the row');
+  assert.equal(firstBackground(row, { background: [{ mode: 'echotest', state: 'connected' }] }, 'bm'), '');
+  assert.equal(firstBackground(row, {}, 'bm'), '');
+  assert.equal(firstBackground(row, null, 'bm'), '');
 });
 
 test('chipBackground: on while it runs in the background, talking during a call, never for the active mode', () => {
