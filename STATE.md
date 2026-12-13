@@ -3,13 +3,16 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (v1.6.11 tagged; 1.6.9 to 1.6.11 notes dropped).
+Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
 
 ## Releases
 
-- Latest stable: v1.6.8 (promoted). Tagged as beta, not yet promoted: v1.6.9 (PR #73), v1.6.10 (PR #74), v1.6.11 (PR #75, merge 6ccde11; release run 49147832695 green, beta published; first tag was mistyped v.1.6.11, owner to delete it). Next release: 1.6.12.
+- Latest release: v1.6.11 (tagged on 6ccde11, PR #75; promoted to stable by the owner; it includes 1.6.9 and 1.6.10, never promoted on their own). Next release: 1.6.12. The mistyped tag v.1.6.11 (same commit) can be deleted by the owner.
 
 ## In progress
+
+- Branding (branch `design/branding`, commit de0f7cf, proposals only, no app code): six logo concepts in docs/branding/ (index.html preview, README.md, SVGs; wordmark text not yet outlined). Waiting for the owner's choice; recommended 4 Monogram n, runner-up 3 Spot pin. Today the header shows a lucide Radio icon; favicon.svg is only in web/index.html. Next: refine the chosen concept, outline text, ship as favicon + header logo.
+- Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
