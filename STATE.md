@@ -3,15 +3,15 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (PR #72 merged for 1.6.8; choppy caller VU2EHB analysis).
+Updated 2026-12-13 (v1.6.8 tagged; choppy caller VU2EHB analysis).
 
 ## Releases
 
-- Latest release: v1.6.7 (tagged 2026-12-13 on f128e3d, PR #71; promoted to stable by the owner). Next release: 1.6.8.
+- Latest release: v1.6.8 (tagged 2026-12-13 on a525d84, PR #72; beta, Release run 49075518877; promote only after that run finishes). Next release: 1.6.9.
 
 ## In progress
 
-- 1.6.8 on main so far: PR #72 merged (a525d84): statics tile title "Static 3125, 3181, 3100, 3127 +1" fitted to one line; header Arm PTT always shown while browser PTT is on, disabled until Auto Listen is on. CHANGELOG [1.6.8] section exists. Before tagging: retake screenshots/manual (statics title and header changed), date the CHANGELOG section.
+- Docs stale after 1.6.8 (fix for 1.6.9): docs/MANUAL.md line ~240 still says Arm PTT "appears while Auto Listen is on" (now always shown, disabled until Auto Listen); manual screenshots/PDF not retaken for the statics title and header.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 
