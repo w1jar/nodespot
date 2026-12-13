@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.11] - 2026-12-13
+
+### Fixed
+
+- On a mode with one timeslot the close button (X) of Tune sat in the middle of the title bar; it is at the right again.
+
 ## [1.6.10] - 2026-12-13
 
 ### Fixed
