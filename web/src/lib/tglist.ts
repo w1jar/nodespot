@@ -219,7 +219,10 @@ export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?
   const label = o.label && o.label !== t.id ? o.label : '';
   const g = rowGroup(t), ln = o.line;
   if (ln?.kind === 'tuned' && g) {
-    const badge = ln.tunedStatic ? 'Static' : o.bm ? '' : compactBadge(keepText(o.detail, false));
+    let badge = ln.tunedStatic ? 'Static' : o.bm ? '' : compactBadge(keepText(o.detail, false));
+    // The node's "tuned 14 min" countdown (time left of the dynamic tune, or of the tune over a static) rides on the badge.
+    const left = /tuned (\d+) min/.exec(o.detail ?? '');
+    if (left) badge = `${badge ? `${badge} · ` : ''}tuned ${left[1]} min`;
     return { head: `TG ${g}`, name: label || own, badge, others: ln.text.split(' · ').slice(1).join(' · ') };
   }
   return { head: t.id, name: label || own, badge: '', others: '' };

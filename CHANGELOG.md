@@ -17,13 +17,15 @@ Release notes are taken from the section of the tag being released
 - BrandMeister over Homebrew and DMR+ start with nothing tuned (after a restart, an update or a mode switch), so the statics play; the last talkgroup stays on the tile with Reconnect. Before, the node tuned the last talkgroup again, which now would mute the statics for 15 minutes. TGIF and the other modes still reconnect.
 - **Disconnect (X) on a tuned BrandMeister static no longer removes the static** from the BrandMeister profile: it only ends the tune, and the static keeps playing. Remove a static with its lock.
 - A keyup with no talkgroup (an analog radio) on a timeslot with nothing tuned and no call hang is refused with "Tune a talkgroup to talk".
-- The Tune dialog lists one timeslot at a time, chosen by the **TS1** / **TS2** switch in the middle of its title bar (which also picks the timeslot **Connect** uses). The **Split by timeslot** option is gone. On a phone the row actions (Make static or dynamic, favorite, edit, pin, remove) are in the **...** menu; from the sm width up they are icon buttons.
+- The Tune dialog lists one timeslot at a time, chosen by the large **TS1** / **TS2** switch in the middle of its title bar (which also picks the timeslot **Connect** uses). The **Split by timeslot** option is gone. On a phone the row actions (Make static or dynamic, favorite, edit, pin, remove) are in the **...** menu; from the sm width up they are icon buttons.
 - The status dot of a mode in the mode row is pale green while the mode is on and connected but has nothing to listen to: no talkgroup or target is tuned and it has no static talkgroups. It turns plain green once something is tuned or a static exists.
 
 ### Fixed
 
 - A tuned talkgroup that is also a static had no Disconnect (X) on its Dashboard tile; it has one now, and it only ends the tune.
 - Calls disappeared from Last heard a few seconds after they ended, sooner the busier the other modes: the page read the node's log only when it loaded. It now reads it again after every call.
+- Tuning the talkgroup that was playing (tapping the favorite of a static mid-call) cut its audio until the next call; the call now keeps playing.
+- A Dashboard tile with only static talkgroups (nothing tuned) showed grey **Idle** with no outline while the statics played; it shows green **Linked** with the green outline now.
 - Two talkgroups talking at the same time on one timeslot (two statics, or a static and the tuned talkgroup) no longer take turns packet by packet, which chopped the audio and filled Last heard with very short calls: the first call holds the timeslot until it ends (or 1.5 seconds pass without packets), then the next one plays. BrandMeister over Rewind and Beacon are unchanged.
 - The **Now calling** bar on the other pages listed the callers of every mode, background modes included. It now shows only the callers of the active mode (in Split timeslots, of the mode on each slot); calls heard on a background mode stay in **Last heard**.
 - The **...** row menu in the Tune dialog (on a phone) and the same menu elsewhere (Schedules) is no longer cut off by the list or the dialog: its items are always all visible, and the menu opens upward when there is more room above the button.

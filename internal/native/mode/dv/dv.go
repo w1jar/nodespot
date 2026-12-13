@@ -409,7 +409,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	m.holdLocked(nt.Slot)
 	m.mu.Unlock()
 	m.noteTune(nt.Slot)
-	m.cutRXFor(nt.Slot)
+	m.cutRXForTune(nt)
 	m.SetTarget(&tt)
 	m.SetNote("")
 	if !in {
@@ -1110,6 +1110,29 @@ func (m *Mode) cutRXFor(slot int) {
 		return
 	}
 	m.cutRX()
+}
+
+// cutRXForTune ends the received call on the slot of a new tune nt,
+// unless that call is to nt's talkgroup: tuning the static that is playing
+// keeps playing it. A cut call is not picked up again (its frames have no
+// header), so it would go silent until the next call.
+func (m *Mode) cutRXForTune(nt ctl.Target) {
+	keys := []int{m.rxKey(nt.Slot)}
+	if keys[0] == 0 {
+		keys = keys[:0]
+		for k := range m.rx {
+			keys = append(keys, k) // one tune: every received call, as cutRX
+		}
+	}
+	for _, k := range keys {
+		m.mu.Lock()
+		r := m.rx[k]
+		keep := r.on && nt.TG != 0 && r.hdr.TG == nt.TG && r.hdr.Private == nt.Private
+		m.mu.Unlock()
+		if !keep {
+			m.cutRXKey(k)
+		}
+	}
 }
 
 // cutRXKey ends the received call at index k of rx.

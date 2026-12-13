@@ -231,7 +231,7 @@
   {@const call = callOf(c)}
   {@const timer = cardTimer(call, clock.now)}
   {@const webTx = ptt.keyed && ptt.slot === c.slot}
-  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || (c.mode === 'echotest' && c.state === 'connected') })}
+  {@const tone = webTx ? 'rx' : tileTone({ mode: c.mode, state: c.state, live: c.live, linked: !!c.cur || c.listening || (c.mode === 'echotest' && c.state === 'connected') })}
   {@const pa = pttOf(c)}
   {@const where = c.slot ? ` on ${tsName(c.slot)}` : ''}
   {@const last = lastOf(c)}
@@ -261,7 +261,7 @@
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
           <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}">{c.head}</p>
           {#if c.name || c.badge || c.others || c.listening}
-            <p class="truncate text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
+            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening">Listening</span>{/if}</p>
           {/if}
         </div>
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}

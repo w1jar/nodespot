@@ -196,3 +196,36 @@ func TestRFKeyUpDuringHang(t *testing.T) {
 		t.Errorf("StartTX %+v", h)
 	}
 }
+
+// Tuning the talkgroup that is playing (a static's favorite) keeps its call:
+// a cut call is never picked up again, so it went silent until the next
+// one. Tuning another talkgroup still cuts it.
+func TestTuneKeepsCallOnItsTalkgroup(t *testing.T) {
+	m, n, sink := startFrames(t, mode.DMR, mode.Target{ID: "3100"}, network.CodecAMBE)
+	m.SetFrames(true)
+	sink.Header(network.CallHeader{Call: 50, SrcID: 2345678, TG: 91, Slot: 2})
+	if ev := recvT(t, m.RecvFrames(), "header"); ev.Kind != mode.FrameHeader {
+		t.Fatalf("event %+v", ev)
+	}
+	if err := m.Connect(context.Background(), mode.Target{ID: "91"}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tune 91")
+	if !m.Talking() {
+		t.Fatal("call on TG 91 cut by the tune to TG 91")
+	}
+	sink.Voice(network.VoiceFrame{Call: 50, Data: ambeFrame(1)})
+	if ev := recvT(t, m.RecvFrames(), "voice"); ev.Kind != mode.FrameVoice {
+		t.Fatalf("after the tune: event %+v", ev)
+	}
+	if err := m.Connect(context.Background(), mode.Target{ID: "93"}); err != nil {
+		t.Fatal(err)
+	}
+	recvT(t, n.tunes, "tune 93")
+	if ev := recvT(t, m.RecvFrames(), "end"); ev.Kind != mode.FrameEnd {
+		t.Fatalf("event %+v", ev)
+	}
+	if m.Talking() {
+		t.Error("call on TG 91 not cut by the tune to TG 93")
+	}
+}

@@ -27,9 +27,9 @@
 <Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-[min(960px,92vw)]" testid="tuner" headerCenter>
   {#snippet header()}
     {#if target && tuneBar.shown}
-      <div class="relative inline-flex shrink-0 rounded border border-line" role="group" aria-label="Timeslot" title="The DMR timeslot to list and connect on" data-testid="slot-toggle">
+      <div class="relative inline-flex shrink-0 overflow-hidden rounded-md border-2 border-accent" role="group" aria-label="Timeslot" title="The DMR timeslot to list and connect on" data-testid="slot-toggle">
         {#each [1, 2] as n (n)}
-          <button type="button" class="min-h-9 px-3 text-sm font-medium first:rounded-l last:rounded-r {tuneBar.slot === n ? 'bg-accent/10 text-accent' : 'text-muted hover:bg-surface'}" aria-pressed={tuneBar.slot === n} data-slot={n} disabled={tuneBar.busy} onclick={() => (tsel = n as 1 | 2)}>
+          <button type="button" class="min-h-11 min-w-14 px-3 text-base font-semibold sm:min-w-24 {tuneBar.slot === n ? 'bg-accent text-accent-fg' : 'bg-transparent text-accent hover:bg-accent/10'}" aria-pressed={tuneBar.slot === n} data-slot={n} disabled={tuneBar.busy} onclick={() => (tsel = n as 1 | 2)}>
             TS{n}
           </button>
         {/each}
