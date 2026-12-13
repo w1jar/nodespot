@@ -3,11 +3,11 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (v1.6.8 tagged; choppy caller VU2EHB analysis).
+Updated 2026-12-13 (v1.6.8 promoted; choppy caller VU2EHB analysis).
 
 ## Releases
 
-- Latest release: v1.6.8 (tagged 2026-12-13 on a525d84, PR #72; beta, Release run 49075518877; promote only after that run finishes). Next release: 1.6.9.
+- Latest release: v1.6.8 (tagged 2026-12-13 on a525d84, PR #72; promoted to stable by the owner). Next release: 1.6.9.
 
 ## In progress
 
