@@ -4,6 +4,7 @@
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, cycleTheme } from '../lib/theme.svelte';
   import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
+  import { releaseAfterPointer } from '../lib/focusmode';
   import Headphones from '@lucide/svelte/icons/headphones';
   import Mic from '@lucide/svelte/icons/mic';
   import Logo from './Logo.svelte';
@@ -86,11 +87,11 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
+      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
       {#if armShown}
-        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
+        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
         </button>
       {/if}
@@ -134,12 +135,12 @@
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
-          <button class={item(false)} onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
+          <button class={item(false)} onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
             <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
             <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
           </button>
           {#if armShown}
-            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
+            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
               <span class="flex items-center gap-2"><Mic size={16} />Arm PTT</span>
               <span class="text-xs {auto.ptt && !armOff ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt && !armOff ? 'On' : 'Off'}</span>
             </button>

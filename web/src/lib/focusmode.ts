@@ -13,3 +13,12 @@ export function initFocusMode(doc: Document = document): void {
   doc.addEventListener('pointerdown', () => root.classList.add('mouse'), true);
   doc.addEventListener('keydown', (e) => { if (movesFocus(e.key)) root.classList.remove('mouse'); }, true);
 }
+
+/** The click came from a mouse or a tap (a click made with Enter or Space has detail 0). */
+export const pointerClick = (e: { detail: number }): boolean => e.detail > 0;
+
+/** After a mouse click or a tap, the button lets go of focus, so a later Space or Enter does not press it again (the Listen, Auto Listen and
+ *  Arm PTT toggles: Space is push-to-talk). A button pressed from the keyboard keeps focus. */
+export function releaseAfterPointer(e: MouseEvent): void {
+  if (pointerClick(e)) (e.currentTarget as HTMLElement | null)?.blur();
+}
