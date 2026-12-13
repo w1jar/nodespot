@@ -11,6 +11,9 @@ Updated 2026-12-13 (v1.6.7 tagged; try/1.6.7, try/ts-first-call and try/ui-calli
 
 ## In progress
 
+- Open tasks for 1.6.8 (owner, 2026-12-13):
+  - Statics tile title: "Static TG 3125, TG 3181 +1" repeats "TG"; drop "TG" there entirely: "Static 3125, 3181 +1".
+  - Tile call row: when auto-listen starts, the push-to-talk (arm) mic button appears and shifts everything in the row. Show it always instead, disabled until it can be used, so nothing moves.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 
