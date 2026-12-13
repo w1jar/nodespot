@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- New nodespot logo: a hotspot with a stub antenna sending radio waves, on a blue tile. It is the browser tab icon and sits next to the name in the header, the login page and setup; "spot" is in the accent colour.
+- New nodespot logo: a hotspot with a stub antenna sending radio waves. The browser tab icon shows it on a blue tile; the header, the login page and setup show it in the accent colour next to the name, with "spot" in the accent colour.
 
 ## [1.6.11] - 2026-12-13
 

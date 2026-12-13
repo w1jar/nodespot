@@ -70,7 +70,7 @@
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
   <div class="relative">
   <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 xl:gap-3">
-    <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Logo size={22} /><span class="text-base">node<span class="text-accent">spot</span></span></a>
+    <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Logo size={20} /><span class="text-base">node<span class="text-accent">spot</span></span></a>
     <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
     <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
       {#each nav as [path, label]}
