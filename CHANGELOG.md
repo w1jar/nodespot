@@ -13,6 +13,7 @@ Release notes are taken from the section of the tag being released
 
 - While a static or the talkgroup of a call hang is heard, the tile says "TG 91 · receiving" instead of Listening; during the call hang that follows it counts down ("TG 91 · hang 10 s"), and the favorite pill of that talkgroup pulses blue.
 - A call with no speech (a kerchunk, or only silence) starts no call hang, and a running hang is kept as it was.
+- In Tune a tap on the name of a talkgroup or favorite no longer connects it: only its Connect button does.
 
 ### Fixed
 

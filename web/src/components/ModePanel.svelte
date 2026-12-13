@@ -211,11 +211,6 @@
   // Where the rows have a slot, the list shows one timeslot at a time: the one on the TS1/TS2 switch in the tuner's heading (the draft row is not counted there).
   const split = $derived(splitBySlot(rows));
   const shown = $derived(rowsSlot ? (slot === 1 ? split.ts1 : split.ts2) : rows);
-  // Row click: forward to the row's own Connect button (absent on static and linked rows; disabled while busy). Clicks on any inner button or menu are left alone.
-  function rowClick(e: MouseEvent & { currentTarget: HTMLElement }) {
-    if ((e.target as Element).closest('button, a, [role="menu"]')) return;
-    e.currentTarget.querySelector<HTMLButtonElement>('[data-testid="row-connect"]')?.click();
-  }
   /** The linked target each row is: one row per link, so a link never has two Disconnect buttons. */
   const linkMap = $derived(linkedRows(rows, linkedNow, { slotted: rowsSlot, m17: sel === 'm17' }));
   const linkKeys = $derived(new Map([...linkMap].map(([r, t]) => [r.key, t] as const)));
@@ -505,9 +500,7 @@
                               {@const lockWhy = lockShown && r.tg ? lockOff(r) : ''}
                               {@const menuOff = f ? false : !(lockShown && r.tg && !lockWhy) && busy}
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
-                              <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
-                              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface' : ''} {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" onclick={rowClick} style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? dk : undefined} data-fav-id={mi >= 0 && dk === 'fav' ? r.fav?.id : undefined} data-static-tg={mi >= 0 && dk === 'static' ? r.tg : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? dk : undefined} data-fav-id={mi >= 0 && dk === 'fav' ? r.fav?.id : undefined} data-static-tg={mi >= 0 && dk === 'static' ? r.tg : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
                                 {#if mids.length >= 2 || sids.length >= 2}
                                   {#if mi >= 0}
                                     <button type="button" data-testid="row-handle" class="-ml-2 flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent {drag?.tid === tid && drag.from === mi ? '!cursor-grabbing' : ''}"

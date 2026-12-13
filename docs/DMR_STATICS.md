@@ -33,7 +33,7 @@ A call holds its timeslot until its terminator or the receive timeout (`rx_timeo
 | --- | --- | --- | --- |
 | **Open** | nothing tuned, no hang | the statics (every group call when the statics are not known), one call at a time | nowhere: refused, "Tune a talkgroup to talk" |
 | **Hang** | a group call with speech on talkgroup X ended while Open | only X, for H seconds; another call on X restarts the H seconds | X, and the keyup tunes X |
-| **Tuned** | a keyup on a talkgroup, or a tap on its pin, favorite or Tune dialog row | only the tuned talkgroup | the tuned talkgroup |
+| **Tuned** | a keyup on a talkgroup, or a tap on its pin, favorite or the Connect button of its Tune dialog row | only the tuned talkgroup | the tuned talkgroup |
 
 - Private calls play in every state (they still wait for a call that is playing).
 - **H** is a setting of each of those modes (**Call hang**, seconds, default 10, 0 turns the hang off).
