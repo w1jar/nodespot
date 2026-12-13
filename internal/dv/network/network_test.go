@@ -18,3 +18,22 @@ func TestCallHeaderCallsign(t *testing.T) {
 		}
 	}
 }
+
+func TestStaticsHas(t *testing.T) {
+	s := Statics{Known: true, Slot: [3][]uint32{0: {9}, 1: {262}, 2: {91}}}
+	for _, c := range []struct {
+		slot int
+		tg   uint32
+		want bool
+	}{
+		{2, 91, true}, {1, 91, false}, {1, 262, true}, {2, 262, false},
+		{1, 9, true}, {2, 9, true}, {0, 262, true}, {0, 91, true}, {2, 3100, false}, {2, 0, false},
+	} {
+		if got := s.Has(c.slot, c.tg); got != c.want {
+			t.Errorf("Has(%d, %d) = %v", c.slot, c.tg, got)
+		}
+	}
+	if (Statics{Slot: s.Slot}).Has(2, 91) {
+		t.Error("unknown statics count")
+	}
+}

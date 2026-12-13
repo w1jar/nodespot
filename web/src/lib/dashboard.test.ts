@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -378,4 +378,33 @@ test('favDot: a static of the slot is connected, red only for its own call', () 
   assert.deepEqual(favDot(f, { cur: '262', statics: [91], tx: true, liveTg: '262' }), { linked: true, tx: false });
   assert.deepEqual(favDot(f, { cur: '91', statics: [], tx: true, liveTg: '91' }), { linked: true, tx: true });
   assert.deepEqual(favDot(f, { cur: '262', statics: [], tx: true, liveTg: '262' }), { linked: false, tx: false });
+});
+
+test('chipIdle: on and connected with nothing tuned and no statics is idle (pale green dot)', () => {
+  assert.equal(IDLE_DOT, 'bg-ok/25');
+  const up = (o: object = {}) => ({ mode: { state: 'connected', ...o }, background: undefined }) as unknown as NodeJSON;
+  const run = { running: true, split: false };
+  assert.equal(chipIdle(cm(), { ...run, node: up() }), true);
+  assert.equal(chipIdle(cm(), { ...run, node: up({ state: 'ready' }) }), true);
+  assert.equal(chipIdle(cm(), { ...run, node: up({ state: 'idle' }) }), false);
+  assert.equal(chipIdle(cm(), { ...run, node: up({ target: { id: 'x' } }) }), false);
+  assert.equal(chipIdle(cm(), { ...run, node: up({ slots: [{ slot: 1, state: 'ready' }, { slot: 2, state: 'connected', target: { id: '91' } }] }) }), false);
+  assert.equal(chipIdle(cm(), { ...run, node: { mode: { state: 'connecting' } } as unknown as NodeJSON }), false);
+  assert.equal(chipIdle(cm({ name: 'echotest' }), { ...run, node: up() }), false);
+  assert.equal(chipIdle(cm({ configured: false }), { ...run, node: up() }), false);
+  // statics: DMR+ has them in the mode list, BrandMeister Homebrew in /api/bm (unknown until loaded), TGIF with a token
+  assert.equal(chipIdle(cm({ name: 'dmr' }), { ...run, node: up() }), true);
+  assert.equal(chipIdle(cm({ name: 'dmr', statics: [{ slot: 2, group: 91 }] } as Partial<ModeInfo>), { ...run, node: up() }), false);
+  const hb = cm({ name: 'bm', connection: 'homebrew' } as Partial<ModeInfo>);
+  assert.equal(chipIdle(hb, { ...run, node: up(), bm: null }), false);
+  assert.equal(chipIdle(hb, { ...run, node: up(), bm: { subscriptions: [] } }), true);
+  assert.equal(chipIdle(hb, { ...run, node: up(), bm: { subscriptions: [{ kind: 'static', slot: 2, talkgroup: 91 }] } as never }), false);
+  assert.equal(chipIdle(cm({ name: 'tgif' }), { ...run, node: up(), tgif: null }), false);
+  assert.equal(chipIdle(cm({ name: 'tgif' }), { ...run, node: up(), tgif: { tokenSet: false, known: false, statics: [] } }), true);
+  // Split: the mode's own status; a background mode: its entry in node.background
+  assert.equal(chipIdle(cm({ status: { state: 'connected' } as ModeInfo['status'] }), { running: true, split: true, node: up() }), true);
+  const bgNode = { mode: { state: 'connected' }, background: [{ mode: 'ysf', state: 'connected' }] } as unknown as NodeJSON;
+  assert.equal(chipIdle(cm(), { running: false, split: false, node: bgNode }), true);
+  assert.equal(chipIdle(cm(), { running: false, split: false, node: { background: [{ mode: 'ysf', state: 'connected', target: { id: 'r' } }] } as unknown as NodeJSON }), false);
+  assert.equal(chipIdle(cm(), { running: false, split: false, node: up() }), false);
 });

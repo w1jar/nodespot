@@ -81,6 +81,12 @@ type SlotRetuner interface {
 	OnSlotRetune(f func(slot int, t *Target))
 }
 
+// OpenStarter is a Mode that starts with nothing tuned when StartsOpen
+// is true: activating it does not reconnect the remembered targets (they
+// stay for display and Reconnect). BrandMeister over Homebrew and DMR+
+// start Open, so the statics play (docs/DMR_STATICS.md).
+type OpenStarter interface{ StartsOpen() bool }
+
 // SlotBlockedError is a tune the mode refuses because of the slot (a
 // talkgroup that is static on the other slot, or a slot that is switched
 // off). Its text is the message for the operator, shown as it is.

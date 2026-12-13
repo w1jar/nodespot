@@ -131,6 +131,25 @@ type Statics struct {
 	Slot [3][]uint32
 }
 
+// Has reports whether tg is a known static on slot: one of that slot's, or
+// one without a slot. With no slot (not 1 or 2), a static of either counts.
+func (s Statics) Has(slot int, tg uint32) bool {
+	if !s.Known || tg == 0 {
+		return false
+	}
+	for i, l := range s.Slot {
+		if i != 0 && (slot == 1 || slot == 2) && i != slot {
+			continue
+		}
+		for _, x := range l {
+			if x == tg {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // StaticsSetter is implemented by a network that plays a received group call
 // only when its talkgroup is the one tuned on its slot or one of that slot's
 // statics (the Homebrew client on a DMR master). SetStatics tells it the
@@ -161,6 +180,22 @@ type SlotUnlinker interface {
 // nothing when the network is not logged in.
 type IdleUnlinker interface {
 	UnlinkIdle(ctx context.Context, slot int) error
+}
+
+// Releaser is implemented by a network that can drop the target of a slot
+// as a lapsed tune (the Homebrew client): nothing is sent to the master and
+// the talkgroup is not treated as unlinked, so it plays again like any other
+// call. A slot other than 1 or 2 drops every target.
+type Releaser interface {
+	ReleaseSlot(ctx context.Context, slot int) error
+}
+
+// Hanger is implemented by a network with a call hang (the Homebrew client
+// on DMR and TGIF): after a group call ends on a slot, only its talkgroup
+// plays there for a while. HangTG reports that talkgroup, its slot and the
+// time left; tg is 0 when no hang is running on slot.
+type Hanger interface {
+	HangTG(slot int) (tg uint32, tgSlot int, left time.Duration)
 }
 
 // Factory builds a network from its config.

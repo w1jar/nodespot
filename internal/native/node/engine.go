@@ -869,7 +869,7 @@ func (e *Engine) selectOnLocked(ctx context.Context, slot int, n string, t *mode
 		e.hub.publish(Event{Kind: EventSelect, At: e.now(), Text: n})
 	}
 	explicit := t != nil
-	if !explicit && old != in && !wasBG { // a background mode is tuned already
+	if !explicit && old != in && !wasBG && !startsOpen(in) { // a background mode is tuned already
 		t = e.lastTarget(n) // activated: pick up where it was
 		e.connectOtherSlots(ctx, in)
 	}
@@ -926,6 +926,13 @@ func (e *Engine) setSinceLocked(slot int) {
 	} else {
 		e.since = e.now()
 	}
+}
+
+// startsOpen reports whether in starts with nothing tuned
+// (mode.OpenStarter): activating it reconnects no remembered target.
+func startsOpen(in *instance) bool {
+	o, ok := in.m.(mode.OpenStarter)
+	return ok && o.StartsOpen()
 }
 
 // connectOtherSlots connects, on activation, the remembered targets of the

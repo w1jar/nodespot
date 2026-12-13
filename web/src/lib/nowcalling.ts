@@ -136,6 +136,16 @@ export function sinceSec(c: NowCall, now: number): number {
   return Number.isFinite(t) ? Math.max(0, (now - t) / 1000) : 0;
 }
 
+/** Now Calling reduced to the calls of the active mode(s) `modes` (the node's active mode; in Split the mode on each slot). Calls heard on modes in the background are left out;
+ * with no active mode only a call with no mode ("rf", the radio heard with nothing selected) stays. */
+export function forModes(n: NowCalling | null, modes: readonly string[]): NowCalling | null {
+  if (!n) return n;
+  const keep = (c: NowCall) => (modes.length ? modes.includes(c.kind) : c.kind === 'rf');
+  const calls = n.calls?.filter(keep);
+  const current = n.current && keep(n.current) ? n.current : (calls?.find((c) => c.active !== false) ?? null);
+  return { current, recent: n.recent.filter(keep), ...(calls && calls.length ? { calls } : {}) };
+}
+
 /** `calls` is set only while two calls run at once (one per DMR slot), ordered by slot. */
 export type StripState = { mode: 'none' } | { mode: 'talking'; call: NowCall; calls?: NowCall[] } | { mode: 'idle'; call: NowCall };
 

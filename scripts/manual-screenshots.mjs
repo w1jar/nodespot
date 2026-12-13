@@ -500,6 +500,17 @@ try {
   optimize(readme);
   made.push(`../brandmeister-timeslots-dark.png (${Math.round(statSync(readme).size / 1024)} KB)`);
 
+  // The Tune dialog on the same hat (opened from the tile's Tune button): TS1 / TS2 in the title bar, the list headed "TALKGROUPS · TS1".
+  await page.locator('[data-testid=slot-more]').first().click();
+  await page.waitForSelector('dialog[data-testid=tuner][open] [data-testid=slot-toggle]', { timeout: 15000 });
+  const ts1 = page.locator('[data-testid=slot-toggle] button[data-slot="1"]');
+  if ((await ts1.getAttribute('aria-pressed')) !== 'true') await ts1.click();
+  await page.waitForSelector('[data-testid=target-list]', { timeout: 15000 });
+  await sleep(1500);
+  await save(page.locator('dialog[data-testid=tuner]'), 'tune-timeslots');
+  await page.keyboard.press('Escape');
+  await sleep(400);
+
   // ---- The same hat on the Audio page: the leveler (Target loudness, Play sample) and the hat's guided test at Listen, Talk
   // and Results. The mock's tune simulation answers the steps; its Talk step produces takes every few seconds.
   await go(page, duplex.url, '/settings/station/audio', 2500);
@@ -586,9 +597,7 @@ try {
     await page.locator('[data-testid=slot-more]').first().click(); // the Tune dialog holds the Talkgroups list
     await page.waitForSelector('[data-testid=target-list]', { timeout: 15000 });
     await sleep(1500);
-    // One list (no TS1/TS2 columns: slot-0 statics have no timeslot), cut after the first rows: the note or the flagged row is on top.
-    const split = page.locator('[data-testid=split-ts]').first();
-    if (await split.count() && await split.isChecked()) { await split.uncheck(); await sleep(600); }
+    // One list (slot-0 statics have no timeslot, so no TS1/TS2 switch), cut after the first rows: the note or the flagged row is on top.
     const box = await page.locator('[data-testid=target-list]').first().boundingBox();
     const file = join(out, name + '.png');
     await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 330) } });

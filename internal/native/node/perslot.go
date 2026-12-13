@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/w1jar/nodespot/internal/bmapi"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 )
@@ -272,9 +271,6 @@ func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, erro
 	}
 	var notes []string
 	for _, s := range slots {
-		if n := e.bmUnstaticOn(ctx, in, s); n != "" {
-			notes = append(notes, n)
-		}
 		quiet, err := e.bmQuietDisconnectSlot(ctx, in, sm, s)
 		if err == nil && !quiet {
 			err = sm.DisconnectSlot(ctx, s)
@@ -291,57 +287,6 @@ func (e *Engine) DisconnectSlotNote(ctx context.Context, slot int) (string, erro
 	}
 	e.rememberSlotsLocked(in)
 	return note, e.persistInstance(in)
-}
-
-// bmUnstaticOn removes the static that slot's linked talkgroup is in the
-// BrandMeister profile, before the slot is disconnected. It does nothing (and
-// returns "") without an API key, when the slot is not linked to a group
-// talkgroup, or when the talkgroup is not a static on that slot (a dynamic one
-// is dropped by the disconnect itself). It returns a notice when the profile
-// cannot be read or BrandMeister refuses the removal. Called with opMu.
-func (e *Engine) bmUnstaticOn(ctx context.Context, in *instance, slot int) string {
-	t, cur, bslot, ok := e.bmGroupOn(in, slot)
-	if !ok || t.key == "" {
-		return ""
-	}
-	tg, err := strconv.Atoi(cur.ID)
-	if err != nil {
-		return ""
-	}
-	name := "TG " + cur.ID + " on " + bmSlotName(bslot)
-	st := e.bmState(ctx, false)
-	c := &e.bm
-	c.mu.Lock()
-	known := c.profileOK && c.id == t.id
-	c.mu.Unlock()
-	if !known {
-		msg := "could not read the BrandMeister profile to check whether " + name + " is static"
-		if st.Error != "" {
-			msg += ": " + st.Error
-		}
-		e.log.Warn("BrandMeister: " + msg)
-		return "Disconnected, but " + msg + "."
-	}
-	static := false
-	for _, s := range st.Subscriptions {
-		if s.Kind == bmapi.KindStatic && s.Talkgroup == tg && s.Slot == bslot {
-			static = true
-		}
-	}
-	if !static {
-		return ""
-	}
-	dctx, cancel := context.WithTimeout(ctx, bmDropTimeout)
-	defer cancel()
-	err = e.bmClient().RemoveStatic(dctx, t.key, t.id, bslot, tg)
-	e.bm.invalidate()
-	if err != nil {
-		e.log.Warn("BrandMeister: could not remove a static on disconnect", "slot", bslot, "tg", tg, "err", err)
-		return "Disconnected, but " + name + " is still static: " + err.Error() + "."
-	}
-	e.log.Info("BrandMeister: removed static " + name + " on disconnect")
-	e.bmState(dctx, true) // tell the mode the static is gone
-	return ""
 }
 
 // disconnectSplitLocked is DisconnectSlot in Split: slot 1 or 2 drops the

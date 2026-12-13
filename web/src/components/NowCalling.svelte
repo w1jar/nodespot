@@ -2,7 +2,7 @@
   // Each live caller opens the one details sheet (NowCallingSheet).
   import { app, clock } from '../lib/store.svelte';
   import { followNow as follow } from '../lib/callsheet.svelte';
-  import { ariaLabel, halfLink, halvesLabel, slotHalves, durationSec, idleLine, modeHref, mainLine, mmss, noModeNote, sourceLabel, stripState } from '../lib/nowcalling';
+  import { ariaLabel, forModes, halfLink, halvesLabel, slotHalves, durationSec, idleLine, modeHref, mainLine, mmss, noModeNote, sourceLabel, stripState } from '../lib/nowcalling';
   import { hasSlots, perSlotActive } from '../lib/modes';
   import { isDuplexHat, isSplit, modeOnSlot } from '../lib/hatsplit';
   import { router } from '../lib/router.svelte';
@@ -16,11 +16,14 @@
   // In Split timeslots the slot is the hat's: every call names it, next to its network (the source line starts with the mode).
   const hatSplit = $derived(isSplit(app.node));
   const slots = (c: NowCall) => hatSplit || hasSlots(app.modes.find((m) => m.name === c.kind));
-  const st = $derived(stripState(app.nowcalling));
+  // Only the active mode's callers: calls heard on a background mode are not shown here (Split: the mode of each slot).
+  const active = $derived((hatSplit ? [modeOnSlot(app.node, 1), modeOnSlot(app.node, 2)] : [app.node?.active ?? '']).filter(Boolean));
+  const nc = $derived(forModes(app.nowcalling, active));
+  const st = $derived(stripState(nc));
   const now = $derived(clock.now);
   // The active mode keeps a talkgroup per slot: the bar is two fixed halves, TS1 and TS2, whatever is talking.
   const split = $derived(!!app.node?.active && perSlotActive(app.modes.find((m) => m.name === app.node?.active), app.node?.mode));
-  const halves = $derived(slotHalves(app.nowcalling));
+  const halves = $derived(slotHalves(nc));
   // Split timeslots: the same two halves, each with its own mode (the source names the mode and network, the link goes to the slot's mode).
   const twoHalves = $derived(hatSplit || split);
   const linkOf = (h: (typeof halves)[number]) => halfLink(h, hatSplit ? modeOnSlot(app.node, h.slot) : null, app.node?.active);

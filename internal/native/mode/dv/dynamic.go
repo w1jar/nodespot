@@ -394,6 +394,18 @@ func (m *Mode) statusDetail(st mode.Status) string {
 			d = text
 		}
 	}
+	if !m.perSlot {
+		m.mu.Lock()
+		nt := m.nt
+		m.mu.Unlock()
+		if a := m.arbDetail(st, nt, nt.Slot); a != "" {
+			if d == "" || st.State != mode.StateConnected {
+				d = a
+			} else {
+				d += " · " + a
+			}
+		}
+	}
 	if c := m.connName(); c != "" && st.State != mode.StateIdle {
 		if d == "" {
 			return c
@@ -449,6 +461,7 @@ func (m *Mode) slotStatus(st mode.Status) []mode.SlotStatus {
 			switch st.State {
 			case mode.StateConnected, mode.StateConnecting, mode.StateReady:
 				ss.State = mode.StateReady
+				ss.Detail = m.arbDetail(mode.Status{State: mode.StateReady}, ctl.Target{}, s)
 			default:
 				ss.State = st.State
 			}
@@ -465,6 +478,9 @@ func (m *Mode) slotStatus(st mode.Status) []mode.SlotStatus {
 		}
 		if ss.Detail == "" && st.State == mode.StateConnected {
 			ss.Detail = m.describe(t)
+		}
+		if a := m.arbDetail(mode.Status{State: ss.State}, tu.nt, s); a != "" && ss.State == mode.StateConnected {
+			ss.Detail += " · " + a
 		}
 		out = append(out, ss)
 	}

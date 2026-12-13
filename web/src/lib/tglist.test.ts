@@ -151,11 +151,11 @@ describe('slotLine', () => {
     assert.equal(l.tunedStatic, false);
     assert.equal(slotLine({ slot: 2, statics: [], tuned: tg('92'), state: up }).text, 'TS2 · TG 92 Dynamic');
   });
-  it('a tuned static reads Static, with no Disconnect', () => {
+  it('a tuned static reads Static, and can still be disconnected', () => {
     const l = slotLine({ slot: 2, statics: [93, 94], tuned: tg('93'), state: up });
     assert.equal(l.text, 'TS2 · TG 93 Static · Static TG 94');
     assert.equal(l.tunedStatic, true);
-    assert.equal(l.disconnect, undefined);
+    assert.equal(l.disconnect, 'Disconnect TG 93');
   });
   it('is Not connected only without statics or when the mode is not logged in', () => {
     assert.equal(slotLine({ slot: 1, statics: [], state: 'ready' }).text, 'Not connected · TS1');
@@ -176,9 +176,9 @@ describe('rowAction', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
     assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
-  it('gives a static row no button, linked or not', () => {
-    assert.equal(rowAction({ kind: 'static', linked: false }), 'none');
-    assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
+  it('connects and disconnects a static row the same way as a dynamic one', () => {
+    assert.equal(rowAction({ kind: 'static', linked: false }), 'connect');
+    assert.equal(rowAction({ kind: 'static', linked: true }), 'disconnect');
   });
   it('connects an unlinked dynamic row and disconnects a linked one', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
@@ -229,11 +229,11 @@ describe('linkedRows', () => {
 
 describe('slot line of a connected BrandMeister talkgroup', () => {
   const up = 'connected' as const;
-  it('offers Disconnect for a tuned non-static talkgroup, not for a static', () => {
+  it('offers Disconnect for a tuned talkgroup, static or not', () => {
     const a = slotLine({ slot: 0, statics: [91], tuned: tg('5'), state: up });
     assert.equal(a.disconnect, 'Disconnect TG 5');
     assert.equal(a.tunedStatic, false);
-    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('91'), state: up }).disconnect, undefined);
+    assert.equal(slotLine({ slot: 0, statics: [91], tuned: tg('91'), state: up }).disconnect, 'Disconnect TG 91');
   });
   it('offers Reconnect for a non-static last talkgroup', () => {
     assert.deepEqual(slotLine({ slot: 0, statics: [91], state: up, last: tg('5') }).reconnect, tg('5'));
@@ -313,6 +313,15 @@ describe('compactBadge and targetParts', () => {
     const t = { id: '91' };
     assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' }) }).badge, 'Static');
     assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' }) }).badge, 'Dynamic');
+  });
+  it('appends the "tuned N min" countdown to the badge', () => {
+    const t = { id: '91' };
+    const st = slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' });
+    assert.equal(targetParts(t, { line: st, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'Static · tuned 14 min');
+    const dyn = slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' });
+    assert.equal(targetParts(t, { line: dyn, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'tuned 14 min');
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 · tuned 3 min' }).badge, 'Dynamic · tuned 3 min');
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91' }).badge, 'Dynamic');
   });
   it('keeps the id of other modes and never repeats it as the name', () => {
     assert.deepEqual(targetParts({ id: 'US-KCWide', name: '32453' }, {}), { head: 'US-KCWide', name: '32453', badge: '', others: '' });
