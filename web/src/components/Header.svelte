@@ -71,12 +71,12 @@
   <div class="relative">
   <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 xl:gap-3">
     <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Logo size={20} /><span class="text-base">nodespot</span></a>
-    <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
+    <span class="relative top-0.5 min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
     <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
       {#each nav as [path, label]}
         {@const here = isHere(path)}
         <a href={'#' + path} aria-current={here ? 'page' : undefined}
-          class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-0 h-0.5 bg-accent" aria-hidden="true"></span>{/if}</a>
+          class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-1 h-0.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}</a>
       {/each}
     </nav>
     <div class="flex items-center gap-1.5 xl:ml-auto">

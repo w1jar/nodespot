@@ -8,6 +8,11 @@ Release notes are taken from the section of the tag being released
 ### Changed
 
 - New nodespot logo: a hotspot with a stub antenna sending radio waves. The browser tab icon shows it on a blue tile; the header, the login page and setup show it in the accent colour next to the name.
+- The line under the current page in the header no longer touches the header's bottom border.
+
+### Fixed
+
+- On a phone the page name in the header sat slightly higher than the name nodespot; they now line up.
 
 ## [1.6.11] - 2026-12-13
 
