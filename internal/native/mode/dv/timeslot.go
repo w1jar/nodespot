@@ -266,9 +266,10 @@ func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 // hangInfo is the call hang of slot for the status (Status.Hang,
 // SlotStatus.Hang): while the mode is logged in (st is ready) with nothing
 // tuned on slot, the talkgroup heard last there and when its hang ends;
-// nil when no hang runs or the mode does not arbitrate.
+// nil when no hang runs or the mode does not arbitrate, and while st
+// carries a call (Talker): the hang starts again when that call ends.
 func (m *Mode) hangInfo(st mode.Status, slot int) *mode.Hang {
-	if !m.arbitrates() || st.State != mode.StateReady {
+	if !m.arbitrates() || st.State != mode.StateReady || st.Talker != nil {
 		return nil
 	}
 	m.mu.Lock()

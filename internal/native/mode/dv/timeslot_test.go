@@ -175,6 +175,10 @@ func TestUntunedKeyUp(t *testing.T) {
 	if h := st.Hang; h == nil || h.TG != 3100 || h.Slot != 2 || h.Until.Sub(m.Now()) != 7*time.Second {
 		t.Errorf("hang %+v", h)
 	}
+	// A call playing hides the hang: it starts again when the call ends.
+	if h := m.hangInfo(mode.Status{State: mode.StateReady, Talker: &mode.Talker{Callsign: "N1CALL"}}, 0); h != nil {
+		t.Errorf("hang during a call: %+v", h)
+	}
 	m.Send(audio.Frame{})
 	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
 		t.Errorf("tune %+v", tu)
