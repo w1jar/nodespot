@@ -1,9 +1,9 @@
 // Pure helpers of the Dashboard (the radio's front panel): the status bar glyphs and when they ask for a look, the radio tiles' tone, timer and
 // channel strip, the tuner (its mode chips) and the activity list.
 import { evLabel, nodeParts } from './schedules.ts';
-import { rowModes, hasSlots, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
+import { rowModes, hasSlots, hasTarget, effectiveSlot, modeChip, modeTitle, slotSuffix, type Chip } from './modes.ts';
 import { agoText, durationSec, mmss } from './nowcalling.ts';
-import { modeStatics, rowIsTarget } from './tglist.ts';
+import { hasStatics, modeStatics, rowIsTarget, staticsKnown, type TGIFLike } from './tglist.ts';
 import { singleModeSlot } from './hatsplit.ts';
 import type { BMState, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, SchedulesSnapshot, Talker, Target } from './types';
 
@@ -67,6 +67,24 @@ export const BG_DOT = 'bg-ok';
 
 /** The status dot of a mode's chip while it transmits (a background mode: while a call is heard on it): pulsing red. */
 export const BG_TALK_DOT = 'bg-danger motion-safe:animate-pulse';
+
+/** The status dot of a mode's chip while the mode is on and connected but waiting: nothing is tuned and it has no statics (pale green). */
+export const IDLE_DOT = 'bg-ok-pale';
+
+/**
+ * Whether a mode that is on (the running one, or one in the background) is logged in (ready or connected) with nothing to listen to: no target is tuned (on any slot) and the mode
+ * has no statics (BrandMeister Homebrew, DMR+, TGIF with a token keep them). A mode with no targets at all (Parrot) is never idle. When the statics cannot be
+ * told yet (BrandMeister's or TGIF's are not loaded) the answer is false, so the dot stays plain green rather than claiming "no statics".
+ */
+export function chipIdle(m: ModeInfo, o: { running: boolean; split: boolean; node: Pick<NodeJSON, 'mode' | 'background'> | null | undefined; bm?: Pick<BMState, 'subscriptions'> | null; tgif?: TGIFLike | null }): boolean {
+  if (!m.configured || !hasTarget(m)) return false;
+  const b = o.running ? undefined : o.node?.background?.find((x) => x.mode === m.name);
+  const st = o.running ? (o.split ? m.status : o.node?.mode) : b;
+  if (!st || (st.state !== 'ready' && st.state !== 'connected')) return false; // ready: logged in, nothing linked
+  if (st.target || st.slots?.some((x) => !!x.target)) return false;
+  if (m.name === 'tgif' ? !o.tgif : hasStatics(m, o.tgif) && !staticsKnown(m, o.bm, o.tgif)) return false;
+  return modeStatics(m, o.bm, o.tgif).length === 0;
+}
 
 /** The status dot of a favorite (tuner row, dashboard favorite or pin), by our own node only: grey when it is not connected, green when it is (the tuned target,
  * or a DMR static of the slot), pulsing red while a call comes through our node on it. `tx` counts only when `linked`. The label is the dot's accessible name. */
