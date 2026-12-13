@@ -1,7 +1,7 @@
 // The Dashboard's radio tiles as plain data, shared by the tiles (SlotCards), the Now Calling bar's Listen buttons and the keeper that stops Listen
 // when its tile goes away (ListenKeeper): one computation, so they always agree. Actions (disconnect, reconnect, follow a caller) are passed in.
 import { effectiveSlot, favoritesInOrder, modeTitle, perSlotActive, slotLocal, slotViews, targetTag, targetText } from './modes.ts';
-import { canReconnect, modeStatics, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
+import { canReconnect, modeStatics, orderTgs, rowIsTarget, slotLine, staticsFit, staticsKnown, targetParts, type SlotLine, type StaticsFit } from './tglist.ts';
 import { duplexFavorites, duplexSlotTiles, isSplit, singleModeSlot, slotCards, splitFavorites, usesSlotText } from './hatsplit.ts';
 import type { BMState, Hang, Favorite, ModeInfo, ModeState, NodeJSON, NowCall, NowCalling, Talker, Target } from './types';
 import type { followTalker } from './callsheet.svelte';
@@ -29,7 +29,7 @@ export interface Model {
 }
 
 /** The things a tile can do and the data it is built from. */
-export interface TileInput { node: NodeJSON | null | undefined; modes: ModeInfo[]; favorites: Favorite[]; bm: BMState | null; nowcalling: NowCalling | null | undefined }
+export interface TileInput { node: NodeJSON | null | undefined; modes: ModeInfo[]; favorites: Favorite[]; bm: BMState | null; nowcalling: NowCalling | null | undefined; /** Settings.staticOrder: the user's order of each mode's statics. */ staticOrder?: Record<string, number[]> }
 export interface TileActs {
   unlinkSlot(slot: number): void; unlinkMode(): void; reconnectSlot(mode: string, t: Target, slot: number): void;
   followTalker: typeof followTalker;
@@ -53,7 +53,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
   const bmWatch = bmWatched(node, modes);
   const statics = modeStatics(modeInfo, bmWatch ? inp.bm : null);
   const known = !!active && staticsKnown(modeInfo, bmWatch ? inp.bm : null);
-  const staticTgs = (slot: number): number[] => [...new Set(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg))].sort((a, b) => a - b);
+  const staticTgs = (slot: number): number[] => orderTgs(statics.filter((x) => !slot || x.slot === slot).map((x) => x.tg), inp.staticOrder?.[active]);
   const talkersNow = () => [node?.mode?.talker, ...(node?.mode?.talkers ?? []), ...(node?.mode?.slots?.map((s) => s.talker) ?? [])];
   /** The label of the favorite that names this target on the mode (the one of this slot first). */
   const favLabel = (mode: string, t: Target | undefined, slot: number): string => {
@@ -67,7 +67,7 @@ export function tileModels(inp: TileInput, acts: TileActs): Model[] {
         const st = c.status;
         const linked = !!st?.target && (st.state === 'connected' || st.state === 'connecting');
         const bmCard = c.mode === 'bm' && c.info?.connection === 'homebrew';
-        const bmStatics = bmCard ? [...new Set(modeStatics(c.info, inp.bm).map((x) => x.tg))].sort((a, b) => a - b) : [];
+        const bmStatics = bmCard ? orderTgs(modeStatics(c.info, inp.bm).map((x) => x.tg), inp.staticOrder?.[c.mode]) : [];
         const bmLine = bmCard && staticsKnown(c.info, inp.bm) ? slotLine({ slot: 0, statics: bmStatics, tuned: linked ? st?.target : undefined, last: c.info?.last, state: st?.state }) : undefined;
         const ours = [st?.talker, ...(st?.talkers ?? [])];
         const showLine = bmLine && bmLine.kind !== 'idle';

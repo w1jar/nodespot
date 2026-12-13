@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { tick } from 'svelte';
   import { app, refreshFavorites, refreshModes } from '../lib/store.svelte';
+  import { settings } from '../lib/settings.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
   import {
     CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, m17Pick, modeTitle,
@@ -21,7 +22,7 @@
   import { favStatusDot } from '../lib/dashboard';
   import { dmrStaticAvailable } from '../lib/dmr';
   import { bmDetailKey, parseGroup, slotsOf, wrongSlotText } from '../lib/bm';
-  import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, hasStatics, rowIsTarget, linkedRows, lockLabel, mergeRows, modeStatics, pluralLabel, rowAction, rowBadge, rowsSlotted, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
+  import { BM_NO_KEY, DMR_LOCK_TIP, TGIF_NO_TOKEN, tgifLockOff, emptyListText, hasStatics, rowIsTarget, linkedRows, lockLabel, mergeRows, modeStatics, orderTgs, pluralLabel, rowAction, rowBadge, rowsSlotted, splitBySlot, staticsAnalogWarning, staticsKnown } from '../lib/tglist';
   import type { ListRow } from '../lib/tglist';
   import { tuneBar } from '../lib/tunebar.svelte';
   import CallerButton from './CallerButton.svelte';
@@ -203,7 +204,7 @@
   const lockShown = $derived(sel === 'bm' ? bmTrack : sel === 'tgif' ? !!tgifSt?.tokenSet : dmrStaticAvailable(info));
   const linkedNow = $derived(isActive && (st?.state === 'connected' || st?.state === 'connecting') ? linkedTargets(st).filter((t) => !t.incoming && !t.app && !t.private) : []);
   const draftOk = $derived(!!value && (isTG || sel === 'beacon' ? /^\d+$/.test(value) : !!pickedName || kind !== 'nodes'));
-  const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17' }, [
+  const rows = $derived(mergeRows(favs, statics, { slotted: rowsSlot, singleSlot, m17: sel === 'm17', staticOrder: settings.staticOrder?.[sel] }, [
     ...linkedNow.map((t) => ({ target: t.id, slot: t.slot, ...(t.name && t.name !== t.id ? { name: t.name } : {}) })),
     ...(draftOk ? [{ target: value, slot, name: pickedName, draft: true }] : []),
   ]));
@@ -306,13 +307,16 @@
   }
   // Drag to re-order: each movable favorite row (a row of its own, not merged into a static) has a handle (Pointer Events, or the arrow keys on the focused
   // handle). The drop place comes from the measured boxes of the movable rows of that table (lib/reorder.ts). A drop or key move saves at once.
-  interface Drag { tid: string; ids: number[]; ul: HTMLElement; from: number; to: number; dx: number; dy: number; boxes: Box[]; sx: number; sy: number; scroll: number }
+  interface Drag { tid: string; kind: DragKind; ids: number[]; ul: HTMLElement; from: number; to: number; dx: number; dy: number; boxes: Box[]; sx: number; sy: number; scroll: number }
+  /** What a handle moves: a favorite (ids are favorite ids) or a static talkgroup (ids are TG numbers) of one timeslot's table. */
+  type DragKind = 'fav' | 'static';
   let drag = $state<Drag | null>(null);
   let dragAnnounce = $state('');
   let orderSaving = false;
   const favName = (f: Favorite) => f.label || f.target;
-  function measureRows(ul: HTMLElement): Box[] {
-    return [...ul.querySelectorAll<HTMLElement>(':scope > li[data-movable]')].map((c) => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight }));
+  const dragName = (kind: DragKind, id: number) => (kind === 'static' ? `TG ${id}` : favName(favs.find((f) => f.id === id)!));
+  function measureRows(ul: HTMLElement, kind: DragKind): Box[] {
+    return [...ul.querySelectorAll<HTMLElement>(`:scope > li[data-movable="${kind}"]`)].map((c) => ({ x: c.offsetLeft, y: c.offsetTop, w: c.offsetWidth, h: c.offsetHeight }));
   }
   async function saveOrder(oldIds: number[], newIds: number[]) {
     if (orderSaving || busy || sameOrder(oldIds, newIds)) return;
@@ -322,16 +326,32 @@
     try { await refreshFavorites(); } catch { /* the next refresh shows the truth */ }
     order = null; orderSaving = false;
   }
-  function dragDown(e: PointerEvent, tid: string, ids: number[], i: number) {
+  // A static drop saves the mode's whole order: the moved slot's statics in their new order, then the rest of the previous order (the other slot's statics, ...).
+  // The settings store takes it at once and rolls back when the save fails.
+  async function saveStaticOrder(oldIds: number[], newIds: number[]) {
+    if (orderSaving || busy || sameOrder(oldIds, newIds)) return;
+    orderSaving = true;
+    const mode = sel, prevAll = settings.staticOrder, prev = prevAll?.[mode] ?? [];
+    const prevEff = orderTgs(statics.map((x) => x.tg), prev);
+    const next = [...newIds, ...prevEff.filter((t) => !newIds.includes(t))];
+    settings.staticOrder = { ...prevAll, [mode]: next };
+    try {
+      const s = await api.setStaticOrder(mode, next);
+      settings.staticOrder = s.staticOrder ?? {};
+    } catch (e) { settings.staticOrder = prevAll; toastError(e); }
+    orderSaving = false;
+  }
+  const saveMove = (kind: DragKind, oldIds: number[], newIds: number[]) => (kind === 'static' ? saveStaticOrder(oldIds, newIds) : saveOrder(oldIds, newIds));
+  function dragDown(e: PointerEvent, tid: string, kind: DragKind, ids: number[], i: number) {
     if (drag || busy || orderSaving || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const el = e.currentTarget as HTMLElement, ul = el.closest('ul');
     if (!ul) return;
-    const boxes = measureRows(ul);
+    const boxes = measureRows(ul, kind);
     if (boxes.length !== ids.length) return;
     e.preventDefault();
     el.setPointerCapture(e.pointerId);
-    drag = { tid, ids, ul, from: i, to: i, dx: 0, dy: 0, boxes, sx: e.clientX, sy: e.clientY, scroll: window.scrollY };
-    dragAnnounce = `Picked up ${favName(favs.find((f) => f.id === ids[i])!)}`;
+    drag = { tid, kind, ids, ul, from: i, to: i, dx: 0, dy: 0, boxes, sx: e.clientX, sy: e.clientY, scroll: window.scrollY };
+    dragAnnounce = `Picked up ${dragName(kind, ids[i])}`;
   }
   function dragMove(e: PointerEvent) {
     const d = drag;
@@ -348,23 +368,23 @@
     drag = null;
     const el = e.currentTarget as HTMLElement;
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
-    const nm = favName(favs.find((f) => f.id === d.ids[d.from])!);
+    const nm = dragName(d.kind, d.ids[d.from]);
     dragAnnounce = d.to !== d.from ? `${moveAnnouncement(nm, d.to, d.ids.length)}, saved` : `${nm} dropped, position ${d.from + 1} of ${d.ids.length}`;
-    void saveOrder(d.ids, moveItem(d.ids, d.from, d.to));
+    void saveMove(d.kind, d.ids, moveItem(d.ids, d.from, d.to));
   }
   function dragCancel() { if (drag) { dragAnnounce = 'Move cancelled'; drag = null; } }
-  async function dragKey(e: KeyboardEvent, ids: number[], i: number) {
+  async function dragKey(e: KeyboardEvent, kind: DragKind, ids: number[], i: number) {
     if (e.key === 'Escape' && drag) { e.preventDefault(); dragCancel(); return; }
     if (!e.key.startsWith('Arrow')) return;
     e.preventDefault();
     const j = keyTarget(e.key, i, ids.length);
     if (j === null || drag) return;
-    const id = ids[i], nm = favName(favs.find((f) => f.id === id)!);
+    const id = ids[i], nm = dragName(kind, id);
     dragAnnounce = moveAnnouncement(nm, j, ids.length);
     const ul = (e.currentTarget as HTMLElement).closest('ul');
-    await saveOrder(ids, moveItem(ids, i, j));
+    await saveMove(kind, ids, moveItem(ids, i, j));
     await tick();
-    ul?.querySelector<HTMLElement>(`[data-fav-id="${id}"] [data-testid="row-handle"]`)?.focus();
+    ul?.querySelector<HTMLElement>(`[data-${kind === 'static' ? 'static-tg' : 'fav-id'}="${id}"] [data-testid="row-handle"]`)?.focus();
   }
   const dragShifts = $derived(drag ? shifts(drag.boxes, drag.from, drag.to) : []);
   function dragStyle(d: Drag | null, tid: string, i: number): string {
@@ -472,9 +492,12 @@
 
           {#snippet rowTable(list: ListRow[], tid: string, lbl: string)}
                           {@const mids = list.filter((x) => x.movable && x.fav).map((x) => x.fav!.id)}
+                          {@const sids = list.filter((x) => x.staticMovable).map((x) => x.tg)}
                           <ul class="relative divide-y divide-line rounded-md border border-line" data-testid={tid} aria-label={lbl}>
                             {#each list as r (r.key)}
-                              {@const mi = r.movable && r.fav ? mids.indexOf(r.fav.id) : -1}
+                              {@const dk = r.staticMovable ? 'static' : r.movable && r.fav ? 'fav' : ''}
+                              {@const dids = dk === 'static' ? sids : mids}
+                              {@const mi = dk === 'static' ? sids.indexOf(r.tg) : dk ? mids.indexOf(r.fav!.id) : -1}
                               {@const lk = rowLinked(r)}
                               {@const badge = rowBadgeText(r)}
                               {@const nm = rowName(r)}
@@ -484,12 +507,12 @@
                               {@const act = rowAction({ kind: r.kind, linked: !!lk })}
                               <!-- The row click is a mouse/touch convenience only: it forwards to the Connect button, which stays the keyboard and screen-reader path. -->
                               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface' : ''} {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" onclick={rowClick} style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? '' : undefined} data-fav-id={mi >= 0 ? r.fav?.id : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
-                                {#if mids.length >= 2}
+                              <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {act === 'connect' && !busy ? 'cursor-pointer hover:bg-surface' : ''} {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" onclick={rowClick} style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? dk : undefined} data-fav-id={mi >= 0 && dk === 'fav' ? r.fav?.id : undefined} data-static-tg={mi >= 0 && dk === 'static' ? r.tg : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
+                                {#if mids.length >= 2 || sids.length >= 2}
                                   {#if mi >= 0}
                                     <button type="button" data-testid="row-handle" class="-ml-2 flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent {drag?.tid === tid && drag.from === mi ? '!cursor-grabbing' : ''}"
-                                      aria-label="Move {r.fav ? favName(r.fav) : r.target}, position {mi + 1} of {mids.length}. Drag, or use the arrow keys." title="Drag to move"
-                                      onclick={(e) => e.stopPropagation()} onpointerdown={(e) => dragDown(e, tid, mids, mi)} onpointermove={dragMove} onpointerup={dragUp} onpointercancel={dragCancel} onlostpointercapture={dragCancel} onkeydown={(e) => dragKey(e, mids, mi)}>
+                                      aria-label="Move {dk === 'static' ? `TG ${r.tg}` : favName(r.fav!)}, position {mi + 1} of {dids.length}. Drag, or use the arrow keys." title="Drag to move"
+                                      onclick={(e) => e.stopPropagation()} onpointerdown={(e) => dragDown(e, tid, dk as DragKind, dids, mi)} onpointermove={dragMove} onpointerup={dragUp} onpointercancel={dragCancel} onlostpointercapture={dragCancel} onkeydown={(e) => dragKey(e, dk as DragKind, dids, mi)}>
                                       <GripVertical size={16} aria-hidden="true" /></button>
                                   {:else}<span class="-ml-2 w-9 shrink-0" aria-hidden="true"></span>{/if}
                                 {/if}

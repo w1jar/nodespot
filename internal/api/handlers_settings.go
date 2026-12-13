@@ -10,9 +10,17 @@ import (
 )
 
 const (
-	settingHiddenModes = "modes.hidden" // a JSON array of mode names
-	settingModeOrder   = "modes.order"  // a JSON array of mode names, in the order the user wants them
-	settingAddedModes  = "modes.added"  // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
+	settingHiddenModes = "modes.hidden"  // a JSON array of mode names
+	settingModeOrder   = "modes.order"   // a JSON array of mode names, in the order the user wants them
+	settingAddedModes  = "modes.added"   // a JSON array of mode names: the modes in the Dashboard's mode row; unset on a node from before 1.5.0
+	settingStaticOrder = "statics.order" // a JSON object: mode name to its static talkgroups in the user's order
+)
+
+// maxStaticOrder bounds one mode's static-order list, and maxStaticModes the
+// number of modes that have one.
+const (
+	maxStaticOrder = 256
+	maxStaticModes = 32
 )
 
 // maxHiddenModes bounds the hidden-modes list.
@@ -39,12 +47,18 @@ type SettingsJSON struct {
 	// existed before 1.5.0: the UI then takes every mode that is not in
 	// HiddenModes. A new node starts with [].
 	AddedModes *[]string `json:"addedModes"`
+	// StaticOrder is the order the user put each mode's static talkgroups in
+	// (mode name to talkgroup numbers; default none: by number). Statics a
+	// list does not name follow the listed ones by number; a listed
+	// talkgroup that is no longer a static is skipped by clients. The
+	// network's own profile is not touched.
+	StaticOrder map[string][]uint32 `json:"staticOrder"`
 }
 
 // settings reads the global settings; unset or unreadable values fall back
 // to their defaults.
 func (s *Server) settings() SettingsJSON {
-	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}}
+	out := SettingsJSON{HiddenModes: []string{}, ModeOrder: []string{}, StaticOrder: map[string][]uint32{}}
 	if s.d.Store == nil {
 		return out
 	}
@@ -72,7 +86,35 @@ func (s *Server) settings() SettingsJSON {
 			}
 		}
 	}
+	if v, err := s.d.Store.GetSetting(settingStaticOrder); err == nil && v != "" {
+		var m map[string][]uint32
+		if json.Unmarshal([]byte(v), &m) == nil {
+			for k, l := range m {
+				if l, ok := cleanStaticOrder(l); ok && reModeName.MatchString(k) && len(l) > 0 {
+					out.StaticOrder[k] = l
+				}
+			}
+		}
+	}
 	return out
+}
+
+// cleanStaticOrder dedupes talkgroups but keeps their order (the first
+// mention wins); ok is false for a talkgroup outside 1 to 16777215 or too
+// many of them.
+func cleanStaticOrder(in []uint32) ([]uint32, bool) {
+	seen := map[uint32]bool{}
+	out := []uint32{}
+	for _, tg := range in {
+		if tg == 0 || tg > 0xFFFFFF {
+			return nil, false
+		}
+		if !seen[tg] {
+			seen[tg] = true
+			out = append(out, tg)
+		}
+	}
+	return out, len(out) <= maxStaticOrder
 }
 
 // cleanModeOrder lower-cases and dedupes mode names but keeps their order
@@ -203,6 +245,48 @@ func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u s
 		s.d.HostLists.PokeBeacon() // Beacon may have been added or removed
 	}
 	s.audit(u, "modes.added", map[string]any{"addedModes": l})
+	out := s.settings()
+	s.hub.broadcast(sseMsg{all: frame("settings", out)})
+	writeJSON(w, 200, out)
+}
+
+// handleStaticOrderPut replaces the static-talkgroup order of one mode
+// ({mode, order}; an empty order goes back to the order by number). The
+// statics themselves, on the node and on the network, are not touched.
+func (s *Server) handleStaticOrderPut(w http.ResponseWriter, r *http.Request, u store.User) {
+	var in struct {
+		Mode  string    `json:"mode"`
+		Order *[]uint32 `json:"order"`
+	}
+	if !decode(w, r, &in, false) {
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(in.Mode))
+	if !reModeName.MatchString(mode) || in.Order == nil {
+		writeErr(w, 400, "bad_request", "mode (a mode name) and order (a list of talkgroups) are required")
+		return
+	}
+	l, ok := cleanStaticOrder(*in.Order)
+	if !ok {
+		writeErr(w, 400, "bad_request", "order must be at most 256 talkgroups from 1 to 16777215")
+		return
+	}
+	all := s.settings().StaticOrder
+	if len(l) == 0 {
+		delete(all, mode)
+	} else {
+		all[mode] = l
+	}
+	if len(all) > maxStaticModes {
+		writeErr(w, 400, "bad_request", "too many modes with a static order")
+		return
+	}
+	b, _ := json.Marshal(all)
+	if err := s.d.Store.SetSetting(settingStaticOrder, string(b)); err != nil {
+		s.internal(w, err)
+		return
+	}
+	s.audit(u, "statics.order", map[string]any{"mode": mode, "order": l})
 	out := s.settings()
 	s.hub.broadcast(sseMsg{all: frame("settings", out)})
 	writeJSON(w, 200, out)

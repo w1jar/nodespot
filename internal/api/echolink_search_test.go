@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -132,6 +133,34 @@ func TestModeOrder(t *testing.T) {
 	}
 	expectErr(t, e, "admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": many}, 400, "bad_request")
 	if c := e.do("admin", "PUT", "/api/settings/mode-order", map[string]any{"modeOrder": []string{}}, &s); c != 200 || len(s.ModeOrder) != 0 {
+		t.Fatalf("reset: %d %+v", c, s)
+	}
+}
+
+func TestStaticOrder(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, opts{})
+	var s api.SettingsJSON
+	if c := e.do("admin", "GET", "/api/settings", nil, &s); c != 200 || s.StaticOrder == nil || len(s.StaticOrder) != 0 {
+		t.Fatalf("fresh install has no order: %d %+v", c, s)
+	}
+	// One mode at a time, kept as given; the first mention wins.
+	body := map[string]any{"mode": "BM", "order": []uint32{3125, 91, 3125, 3100}}
+	if c := e.do("admin", "PUT", "/api/settings/static-order", body, &s); c != 200 || fmt.Sprint(s.StaticOrder["bm"]) != "[3125 91 3100]" {
+		t.Fatalf("put: %d %+v", c, s)
+	}
+	e.do("admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "tgif", "order": []uint32{31665}}, &s)
+	s = api.SettingsJSON{}
+	if e.do("admin", "GET", "/api/settings", nil, &s); fmt.Sprint(s.StaticOrder) != "map[bm:[3125 91 3100] tgif:[31665]]" {
+		t.Fatalf("persisted: %+v", s)
+	}
+	expectErr(t, e, "admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "bm"}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "Bad Name!", "order": []uint32{91}}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "bm", "order": []uint32{0}}, 400, "bad_request")
+	expectErr(t, e, "admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "bm", "order": []uint32{16777216}}, 400, "bad_request")
+	// An empty order goes back to the order by number.
+	s = api.SettingsJSON{}
+	if c := e.do("admin", "PUT", "/api/settings/static-order", map[string]any{"mode": "bm", "order": []uint32{}}, &s); c != 200 || fmt.Sprint(s.StaticOrder) != "map[tgif:[31665]]" {
 		t.Fatalf("reset: %d %+v", c, s)
 	}
 }

@@ -1,13 +1,32 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText } from './tglist.ts';
+import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
 const tg = (id: string): Target => ({ id });
 const keys = (rows: { slot: number; target: string }[]) => rows.map((r) => `${r.slot}:${r.target}`);
 
+describe('static order', () => {
+  it('orderTgs puts the listed ones first in list order, the rest by number, skipping duplicates', () => {
+    assert.deepEqual(orderTgs([91, 93, 94, 93, 92], [94, 99, 91]), [94, 91, 92, 93]);
+    assert.deepEqual(orderTgs([93, 91], undefined), [91, 93]);
+  });
+  it('mergeRows orders the statics of a slot by it, then marks them movable when a slot lists two', () => {
+    const st = [{ slot: 1, tg: 91, kind: 'static' as const }, { slot: 1, tg: 93, kind: 'static' as const }, { slot: 1, tg: 95, kind: 'static' as const }, { slot: 2, tg: 92, kind: 'static' as const }];
+    const rows = mergeRows([fav(1, '93', 1)], st, { slotted: true, singleSlot: 2, staticOrder: [95, 92, 93] });
+    assert.deepEqual(keys(rows), ['1:95', '1:93', '1:91', '2:92']);
+    assert.deepEqual(rows.map((r) => !!r.staticMovable), [true, true, true, false]);
+    assert.equal(rows[1].fav?.id, 1); // a favorite that is also a static keeps the static's place
+    assert.equal(rows[1].movable, undefined);
+  });
+  it('mergeRows without an order sorts by number', () => {
+    const rows = mergeRows([], [{ slot: 2, tg: 93, kind: 'static' }, { slot: 2, tg: 91, kind: 'static' }], { slotted: false, singleSlot: 2 });
+    assert.deepEqual(keys(rows), ['0:91', '0:93']);
+    assert.ok(rows.every((r) => r.staticMovable));
+  });
+});
 describe('mergeRows', () => {
   it('marks only the favorites that are rows of their own as movable', () => {
     const rows = mergeRows([fav(1, '94', 1), fav(2, '92', 2), fav(3, '91', 1)], [{ slot: 1, tg: 91, kind: 'static' }], { slotted: true, singleSlot: 2 }, [{ target: '99', slot: 1 }]);

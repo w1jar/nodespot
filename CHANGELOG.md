@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.6.9] - 2026-12-13
 
+### Added
+
+- Static talkgroups can be re-ordered in Tune by dragging (or with the arrow keys). The order is kept on the node and never sent to the network, and the statics title on the tile follows it.
+
 ### Changed
 
 - During a call hang the tile counts it down after Listening ("Listening · TG 91 hang 7 s"), and the favorite pill of that talkgroup pulses blue.
