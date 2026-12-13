@@ -11,6 +11,8 @@ Updated 2026-12-13 (v1.6.8 promoted; choppy caller VU2EHB analysis).
 
 ## In progress
 
+- 1.6.9 work on branch claude/modest-goldberg-bhu3dc (21ac238, pushed, no PR yet): browser PTT during the call hang goes to the hang TG and tunes it (was refused "Tune a talkgroup to talk"); mode/slot status carries `hang {tg, slot, until}`; tile shows "Listening · TG 91 hang 7 s" countdown and the hang TG's favorite pill pulses blue. CHANGELOG [1.6.9], DMR_STATICS.md, API.md updated. Go + web tests pass.
+- Asked by owner: mark releases "security"/"required". Proposed: CHANGELOG `### Security` section / "(required)" heading marker -> latest.json `securityFrom` / `requiredFrom` thresholds -> UI badge/notice. Awaiting owner's go and which commit.
 - Docs stale after 1.6.8 (fix for 1.6.9): docs/MANUAL.md line ~240 still says Arm PTT "appears while Auto Listen is on" (now always shown, disabled until Auto Listen); manual screenshots/PDF not retaken for the statics title and header.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
