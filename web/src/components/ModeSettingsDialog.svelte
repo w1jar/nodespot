@@ -14,6 +14,7 @@
   import Dialog from './Dialog.svelte';
   import ModeSettings from './ModeSettings.svelte';
   import VocoderBanner from './VocoderBanner.svelte';
+  import EchoCodec from './EchoCodec.svelte';
 
   // #/?mode=<mode> opens the popup and drops the query again.
   $effect(() => {
@@ -55,7 +56,7 @@
       </div>
       <VocoderBanner />
       {#if sel === 'echotest'}
-        <p class="text-xs text-muted">The echo test has no settings of its own. Its codec is picked in its sheet on the Dashboard.</p>
+        <EchoCodec id="echo-codec-settings" />
       {:else}
         {#key sel}<ModeSettings {info} vocoder={voc} {preset} onvocoder={setVocoder} onclose={() => (modeSettings.open = false)} />{/key}
       {/if}

@@ -500,7 +500,7 @@ Parrot plays your voice back to you. It needs no network and no account, so it p
 
 1. On the Dashboard tap **Parrot** in the mode row. The tile shows the parrot running. (On the Audio tab, **Switch to parrot** does the same.) If Parrot is not in the row, add it with **Edit modes**, **Add mode**.
 2. Key your radio, say a few words and unkey.
-3. A moment later you hear yourself. **Tune** on the tile has the **Codec** the parrot uses.
+3. A moment later you hear yourself. The **Codec** the parrot uses is picked on the tile (the Parrot tile has no **Tune** button) or with the gear, **Parrot settings**.
 4. Press the power button on the tile (**Stop Parrot**) when you are done.
 
 ![Parrot](images/manual/mode-parrot.png)

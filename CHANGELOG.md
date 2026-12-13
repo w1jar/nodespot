@@ -19,6 +19,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 
 - On a phone the page name in the header sat slightly higher than the name nodespot; they now line up.
+- The Parrot settings dialog (the gear) only pointed elsewhere for the codec. The **Codec** picker is now on the Parrot tile, in place of its **Tune** button, and in the settings dialog.
 - After you clicked Auto Listen, Arm PTT or a speaker button, Space or Enter pressed it again (Space, meant as push-to-talk, turned Auto Listen off when PTT was not armed). These buttons now let go of the focus after a click or tap; from the keyboard they keep it.
 - The drag handles in Re-order and in the tuner's list showed a focus ring after a mouse click followed by Esc; like other buttons, they now show it only when you move with the keyboard.
 

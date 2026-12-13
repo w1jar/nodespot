@@ -43,6 +43,7 @@
   import type { Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
   import { releaseAfterPointer } from '../lib/focusmode';
+  import EchoCodec from './EchoCodec.svelte';
   import Mic from '@lucide/svelte/icons/mic';
   import MicOff from '@lucide/svelte/icons/mic-off';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -357,7 +358,10 @@
     {:else}
       <p class="py-2 text-[15px] text-muted" data-testid="slot-empty">{#if split}No mode active on {tsName(c.slot)}. Pick one in the row above.{:else if !added.names.length}No modes yet. Add one in the mode row above.{:else}No mode active. Pick one in the row above.{/if}</p>
     {/if}
-    {#if !c.uses && c.mode}
+    {#if !c.uses && c.mode === 'echotest'}
+    <!-- Parrot has nothing to tune: its one setting, the codec, sits on the tile instead of a Tune button. -->
+    <div class="mt-2" data-testid="slot-echo-codec"><EchoCodec id="echo-codec-tile-{c.slot}" /></div>
+    {:else if !c.uses && c.mode}
     <div class="mt-2 flex items-start gap-2">
       <div class="hidden min-w-0 flex-1 flex-wrap gap-2 sm:flex" role="group" aria-label="Channels{where}" data-testid="slot-favorites">
         {#each own as f (f.id)}
