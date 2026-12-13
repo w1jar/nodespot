@@ -17,14 +17,36 @@ describe('static order', () => {
     const st = [{ slot: 1, tg: 91, kind: 'static' as const }, { slot: 1, tg: 93, kind: 'static' as const }, { slot: 1, tg: 95, kind: 'static' as const }, { slot: 2, tg: 92, kind: 'static' as const }];
     const rows = mergeRows([fav(1, '93', 1)], st, { slotted: true, singleSlot: 2, staticOrder: [95, 92, 93] });
     assert.deepEqual(keys(rows), ['1:95', '1:93', '1:91', '2:92']);
-    assert.deepEqual(rows.map((r) => !!r.staticMovable), [true, true, true, false]);
     assert.equal(rows[1].fav?.id, 1); // a favorite that is also a static keeps the static's place
     assert.equal(rows[1].movable, undefined);
   });
   it('mergeRows without an order sorts by number', () => {
     const rows = mergeRows([], [{ slot: 2, tg: 93, kind: 'static' }, { slot: 2, tg: 91, kind: 'static' }], { slotted: false, singleSlot: 2 });
     assert.deepEqual(keys(rows), ['0:91', '0:93']);
-    assert.ok(rows.every((r) => r.staticMovable));
+  });
+});
+describe('mergeRows with tgOrder', () => {
+  const st = (slot: number, tg: number) => ({ slot, tg, kind: 'static' as const });
+  const o = (staticOrder?: number[]) => ({ slotted: true, singleSlot: 2, tgOrder: true, staticOrder });
+  it('puts a favorite above a static when the order lists it so', () => {
+    const rows = mergeRows([fav(1, '94', 2)], [st(2, 93)], o([94, 93]));
+    assert.deepEqual(keys(rows), ['2:94', '2:93']);
+    assert.deepEqual(rows.map((r) => !!r.tgMovable), [true, true]);
+    assert.ok(rows.every((r) => r.movable === undefined));
+  });
+  it('keeps unlisted rows in the default order after the listed ones', () => {
+    const rows = mergeRows([fav(1, '96', 2), fav(2, '95', 2)], [st(2, 93), st(2, 91)], o([95]));
+    assert.deepEqual(keys(rows), ['2:95', '2:91', '2:93', '2:96']);
+  });
+  it('puts a linked or draft extra last and not movable', () => {
+    const rows = mergeRows([fav(1, '94', 2)], [st(2, 93)], o([94, 93]), [{ target: '99', slot: 2 }, { target: '98', slot: 2, draft: true }]);
+    assert.deepEqual(keys(rows), ['2:94', '2:93', '2:99', '2:98']);
+    assert.deepEqual(rows.map((r) => !!r.tgMovable), [true, true, false, false]);
+  });
+  it('needs two orderable rows in a slot to make them movable', () => {
+    const rows = mergeRows([fav(1, '94', 1)], [st(2, 93), st(2, 91)], o());
+    assert.deepEqual(keys(rows), ['1:94', '2:91', '2:93']);
+    assert.deepEqual(rows.map((r) => !!r.tgMovable), [false, true, true]);
   });
 });
 describe('mergeRows', () => {

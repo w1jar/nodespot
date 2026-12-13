@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.10] - 2026-12-13
+
+### Fixed
+
+- In Tune, statics and favorite talkgroups can be dragged into any order: a static no longer has to stay above the favorites.
+
 ## [1.6.9] - 2026-12-13
 
 ### Added
