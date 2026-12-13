@@ -10,6 +10,7 @@ Release notes are taken from the section of the tag being released
 - **Call hang** (BrandMeister over Homebrew, TGIF, DMR+): after a group call ends on a timeslot with nothing tuned, only that talkgroup plays there for the hang time (default 10 seconds, a new call on it starts the time again), so a net is followed through its pauses instead of the next static cutting in. A keyup with no talkgroup during the hang (an analog radio, or a radio on an MMDVM hat set to no talkgroup) goes to that talkgroup and tunes it. The setting is **Call hang (s)** in each of those modes (0 turns it off). The tile shows it: "TG 3100 · hang 7 s".
 - Static talkgroup rows in the Tune dialog have **Connect** (a static is tuned like any talkgroup: only it then plays on its timeslot) and, while tuned, **Disconnect**, which only ends the tune.
 - On BrandMeister over Homebrew and DMR+, a tune ends by itself 15 minutes after the last keyup or tune on its timeslot, for a dynamic and a static talkgroup alike; nothing is sent to the master (a static stays static). The tile shows the time left: "tuned 14 min". A keyup to TG 4000 or the X still ends it at once. A TGIF tune does not time out, as TGIF keeps the link.
+- The caller on a Dashboard tile shows the talkgroup of the call after the callsign ("N0CALL · TG 91"), so with two statics on a timeslot you can see which one is playing.
 
 ### Changed
 
