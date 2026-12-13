@@ -53,6 +53,20 @@ export function staticCompare(order?: readonly number[]): (a: number, b: number)
 /** The distinct talkgroups in the user's order: the listed ones first (in the list's order), the rest by number. */
 export const orderTgs = (tgs: readonly number[], order?: readonly number[]): number[] => [...new Set(tgs)].sort(staticCompare(order));
 
+/** The favorites in the order the tile shows them: for a mode with a talkgroup order (Settings.staticOrder, the shared order of Tune on a mode with statics) the favorite
+ * talkgroups it lists come first in that order, the rest keep the server's order; other modes keep the server's order. */
+export function orderFavorites(favs: readonly Favorite[], order?: Record<string, readonly number[]>): Favorite[] {
+  const out = [...favs];
+  for (const [mode, l] of Object.entries(order ?? {})) {
+    if (!l?.length) continue;
+    const at = out.flatMap((f, i) => (f.mode === mode ? [i] : []));
+    const rank = (f: Favorite): number => { const t = f.target.trim(), r = /^\d+$/.test(t) ? l.indexOf(Number(t)) : -1; return r >= 0 ? r : l.length; };
+    const mine = at.map((i, k) => ({ f: out[i], k })).sort((a, b) => rank(a.f) - rank(b.f) || a.k - b.k);
+    at.forEach((i, k) => { out[i] = mine[k].f; });
+  }
+  return out;
+}
+
 /** A target that is not a favorite or a static but belongs in the list: the one linked now, or the one typed in the input row (draft). */
 export interface Extra { target: string; /** The slot, when the target has one (a linked target on a mode with no slot has none). */ slot?: number; name?: string; draft?: boolean }
 

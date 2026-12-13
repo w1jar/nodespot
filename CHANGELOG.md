@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Fixed
 
-- In Tune, statics and favorite talkgroups can be dragged into any order: a static no longer has to stay above the favorites.
+- In Tune, statics and favorite talkgroups can be dragged into any order: a static no longer has to stay above the favorites. The favorites on the tile follow that order.
 
 ## [1.6.9] - 2026-12-13
 

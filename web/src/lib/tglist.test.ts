@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, listenText } from './tglist.ts';
+import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, listenText, orderFavorites } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -458,5 +458,14 @@ describe('listenText', () => {
   it('falls back to Listening', () => {
     assert.equal(listenText(undefined, undefined, t0), 'Listening');
     assert.equal(listenText(undefined, { tg: 91, until }, t0), 'Listening');
+  });
+});
+
+describe('orderFavorites', () => {
+  const fav = (id: number, mode: string, target: string) => ({ id, mode, target }) as unknown as Favorite;
+  it('orders a mode\'s favorite talkgroups by its talkgroup order and leaves other modes alone', () => {
+    const l = [fav(1, 'dmr', '759'), fav(2, 'asl', '2000'), fav(3, 'dmr', '8801'), fav(4, 'dmr', '91')];
+    assert.deepEqual(orderFavorites(l, { dmr: [8801, 759] }).map((f) => f.id), [3, 2, 1, 4]);
+    assert.deepEqual(orderFavorites(l, {}).map((f) => f.id), [1, 2, 3, 4]);
   });
 });
