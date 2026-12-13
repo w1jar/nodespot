@@ -4,9 +4,10 @@
   import { isSettingsPath } from '../lib/sysnav';
   import { theme, cycleTheme } from '../lib/theme.svelte';
   import { auto, setArmPtt, setAuto } from '../lib/listen.svelte';
+  import { releaseAfterPointer } from '../lib/focusmode';
   import Headphones from '@lucide/svelte/icons/headphones';
   import Mic from '@lucide/svelte/icons/mic';
-  import Radio from '@lucide/svelte/icons/radio-tower';
+  import Logo from './Logo.svelte';
   import Sun from '@lucide/svelte/icons/sun';
   import Moon from '@lucide/svelte/icons/moon';
   import Monitor from '@lucide/svelte/icons/monitor';
@@ -70,13 +71,13 @@
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
   <div class="relative">
   <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 xl:gap-3">
-    <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Radio size={18} class="text-accent" /><span class="text-base">nodespot</span></a>
-    <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
+    <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Logo size={20} /><span class="text-base">nodespot</span></a>
+    <span class="relative top-0.5 min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
     <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
       {#each nav as [path, label]}
         {@const here = isHere(path)}
         <a href={'#' + path} aria-current={here ? 'page' : undefined}
-          class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-0 h-0.5 bg-accent" aria-hidden="true"></span>{/if}</a>
+          class="relative flex items-center px-2.5 text-sm font-semibold {here ? 'text-accent' : 'text-muted hover:text-fg'}">{label}{#if here}<span class="absolute inset-x-1 bottom-1 h-0.5 rounded-full bg-accent" aria-hidden="true"></span>{/if}</a>
       {/each}
     </nav>
     <div class="flex items-center gap-1.5 xl:ml-auto">
@@ -86,11 +87,11 @@
       <span class="badge {app.conn === 'live' ? 'text-ok' : 'text-warn'}" role="status" aria-label="Connection: {connLabel}">
         {#if app.conn === 'live'}<Wifi size={13} />{:else}<WifiOff size={13} />{/if}{connLabel}
       </span>
-      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
+      <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.on ? 'btn-primary' : ''}" onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="header-auto">
         <Headphones size={16} />
       </button>
       {#if armShown}
-        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
+        <button class="btn btn-sm btn-icon hidden xl:inline-flex {auto.ptt && !armOff ? 'btn-bad' : ''}" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="header-arm">
           <Mic size={16} />
         </button>
       {/if}
@@ -134,12 +135,12 @@
           </div>
         </nav>
         <div class="mt-2 border-t border-line pt-2 sm:ml-auto sm:max-w-xs">
-          <button class={item(false)} onclick={() => setAuto(!auto.on)} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
+          <button class={item(false)} onclick={(e) => { setAuto(!auto.on); releaseAfterPointer(e); }} aria-pressed={auto.on} aria-label="Auto Listen" title={autoLabel} data-testid="menu-auto">
             <span class="flex items-center gap-2"><Headphones size={16} />Auto Listen</span>
             <span class="text-xs {auto.on ? 'rounded-full bg-accent px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.on ? 'On' : 'Off'}</span>
           </button>
           {#if armShown}
-            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={() => setArmPtt(!auto.ptt)} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
+            <button class="{item(false)} disabled:cursor-not-allowed disabled:opacity-45" disabled={armOff} onclick={(e) => { setArmPtt(!auto.ptt); releaseAfterPointer(e); }} aria-pressed={auto.ptt && !armOff} aria-label="Arm PTT" title={armLabel} data-testid="menu-arm">
               <span class="flex items-center gap-2"><Mic size={16} />Arm PTT</span>
               <span class="text-xs {auto.ptt && !armOff ? 'rounded-full bg-danger px-2 py-0.5 font-medium text-accent-fg' : ''}">{auto.ptt && !armOff ? 'On' : 'Off'}</span>
             </button>

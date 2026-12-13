@@ -1,10 +1,10 @@
 // Listen: play the node's audio in this browser (docs/API.md "Listen in the
 // browser"). One WebSocket and one AudioContext serve the one tile that is
 // being listened to; starting another tile switches to it. Nothing starts by
-// itself: the AudioContext is created in the click (autoplay rules) and the
-// only the tile is remembered (sessionStorage) so that a reload offers one tap to resume (listen.resume).
+// itself: the AudioContext is created in the click (autoplay rules), and a
+// page reload starts with Listen off.
 import { api } from './api';
-import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, parseSaved, Player, RATE, SAVED_KEY, STATS_EVERY_MS, wanted } from './listen';
+import { backoff, decay, FRAME, ListenStats, listenURL, meterTarget, parseFrame, Player, RATE, STATS_EVERY_MS, wanted } from './listen';
 import listenWorkletUrl from './listenworklet.ts?worker&url';
 import { oneListener, openTabChannel } from './listentabs';
 import { app } from './store.svelte';
@@ -17,8 +17,6 @@ export const listen = $state({
   status: 'off' as 'off' | 'connecting' | 'on',
   /** The level of what is being played out, 0..1, for the meter (falls with a ~150 ms release). */
   level: 0,
-  /** After a page reload: the tile that was heard before, offered as "tap to resume" (-1 none). Nothing plays until it is tapped. */
-  resume: -1,
 });
 
 /** Auto Listen keeps the audio path open and follows the tiles (ListenKeeper picks the tile); Arm PTT keeps PTT armed while it hops. Per page load only: a reload starts with both off. */
@@ -26,23 +24,6 @@ export const auto = $state({ on: false, ptt: false });
 
 /** The tile's PTT is armed: Listen plays on it and, under Auto Listen, Arm PTT is on (without Auto Listen, Listen on the tile arms it). */
 export const pttArmed = (slot: number): boolean => listen.slot === slot && (auto.on ? auto.ptt : true);
-
-function save(slot: number): void {
-  try { if (slot >= 0) sessionStorage.setItem(SAVED_KEY, String(slot)); else sessionStorage.removeItem(SAVED_KEY); } catch { /* storage blocked: no resume */ }
-}
-
-/** Once, after the page loads: offers the tile saved before the reload for a tap, when it is still listenable (`slots`). The audio is not started. */
-export function offerResume(slots: number[]): void {
-  let saved = -1;
-  try { saved = parseSaved(sessionStorage.getItem(SAVED_KEY)); } catch { /* storage blocked */ }
-  if (saved < 0 || listen.status !== 'off') return; // the audio path is open (Listen or Auto Listen): no offer
-  if (slots.includes(saved)) listen.resume = saved; else save(-1);
-}
-
-/** Drops the offer to resume (the tile went away or the saved tile is no longer listenable). */
-export function dropResume(): void {
-  if (listen.resume >= 0) { listen.resume = -1; save(-1); }
-}
 
 let ctx: AudioContext | null = null;
 let player: Player | null = null; // plain http: the player runs here, pulled by the ScriptProcessorNode
@@ -73,16 +54,15 @@ export function sendBinary(data: Uint8Array): boolean {
 
 const isMock = import.meta.env.VITE_MOCK === '1';
 
-// Only one tab of this browser listens: starting here stops the others (and their resume offers, see stopListen).
-const announceListen = oneListener(openTabChannel(), crypto.randomUUID?.() ?? String(Math.random()), () => listen.status !== 'off', () => { stopListen(); dropResume(); });
+// Only one tab of this browser listens: starting here stops the others (see stopListen).
+const announceListen = oneListener(openTabChannel(), crypto.randomUUID?.() ?? String(Math.random()), () => listen.status !== 'off', stopListen);
 
 export function listening(slot: number): boolean { return listen.slot === slot; }
 
 /** Starts listening to a tile, or stops when it already is the one. Call it from a click. */
 export function toggleListen(slot: number): void {
   if (listen.slot === slot) { stopListen(); return; }
-  listen.resume = -1;
-  if (listen.status !== 'off') { listen.slot = slot; save(slot); return; } // switch the tile (or bind one under Auto Listen); the audio path stays
+  if (listen.status !== 'off') { listen.slot = slot; return; } // switch the tile (or bind one under Auto Listen); the audio path stays
   if (!app.pttOn && !pttNoticeShown) { pttNoticeShown = true; toast('Listening, PTT is not enabled in Settings', 'info'); }
   void start(slot);
 }
@@ -104,7 +84,7 @@ export function flushAudio(): void {
 }
 
 /** Binds the heard tile under Auto Listen (-1 unbinds); the audio path stays open. */
-export function bindTile(slot: number): void { listen.slot = slot; save(slot); }
+export function bindTile(slot: number): void { listen.slot = slot; }
 
 /** The "PTT is off" notice is shown once per page load. */
 let pttNoticeShown = false;
@@ -113,8 +93,6 @@ async function start(slot: number): Promise<void> {
   const my = ++gen;
   announceListen();
   listen.slot = slot; // -1 under Auto Listen: the path opens with no tile bound
-  listen.resume = -1;
-  save(slot);
   listen.status = 'connecting';
   try {
     // Two paths. On a secure context (https, localhost) an AudioWorkletNode runs the jitter buffer on the audio
@@ -274,6 +252,4 @@ export function stopListen(): void {
   auto.on = auto.ptt = false; // the header never shows Auto Listen on with no audio path
   listen.status = 'off';
   listen.level = 0;
-  listen.resume = -1;
-  save(-1);
 }

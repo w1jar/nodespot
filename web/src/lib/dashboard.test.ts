@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
+import { BG_DOT, BG_TALK_DOT, favStatusDot, chipAction, chipTx, chipBackground, firstBackground, chipLabel, chipTargets, modeChipClass, modeChipState, chipIdle, IDLE_DOT, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, backgroundPinTiles, connectionHref, mergeShownOrder, settingsModeParam, idShort, schedShort, scheduleBrief, regAlertText, refusedAlertText, statusGlyphs, statusOpen, stripPins, switchOptions, tileTitle, tileTone, toneText, shownPins, mergePinOrder, SETUP_TEXT } from './dashboard.ts';
 import type { PinTile } from './dashboard.ts';
 import type { BMState, Favorite, ModeInfo, NodeJSON, NowCall, NowCalling, SchedulesSnapshot } from './types';
 
@@ -246,6 +246,18 @@ test('tile state words and the set-up label', () => {
   assert.equal(toneText('linked', 'bm'), 'Linked');
   assert.equal(toneText('idle', 'echotest'), 'Idle');
   assert.equal(SETUP_TEXT, 'Set up');
+});
+
+test('firstBackground: the first background mode of the row, never the stopped one, the parrot or a mode taken off the row', () => {
+  const node = { background: [{ mode: 'ysf', state: 'connected' }, { mode: 'nedecn', state: 'connected' }, { mode: 'echotest', state: 'connected' }, { mode: 'tgif', state: 'connected' }] };
+  const row = ['asl', 'echolink', 'bm', 'nedecn', 'ysf', 'echotest'];
+  assert.equal(firstBackground(row, node, 'echotest'), 'nedecn');
+  assert.equal(firstBackground(['ysf', 'nedecn', 'echotest'], node, 'echotest'), 'ysf');
+  assert.equal(firstBackground(row, node, 'nedecn'), 'ysf');
+  assert.equal(firstBackground(['asl', 'echotest'], node, 'echotest'), '', 'tgif runs but is not in the row');
+  assert.equal(firstBackground(row, { background: [{ mode: 'echotest', state: 'connected' }] }, 'bm'), '');
+  assert.equal(firstBackground(row, {}, 'bm'), '');
+  assert.equal(firstBackground(row, null, 'bm'), '');
 });
 
 test('chipBackground: on while it runs in the background, talking during a call, never for the active mode', () => {

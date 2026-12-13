@@ -220,8 +220,8 @@ func (s *Server) handleModeOrderPut(w http.ResponseWriter, r *http.Request, u st
 }
 
 // handleAddedModesPut replaces the list of added modes (the Dashboard's
-// mode row). The modes themselves, their settings, favorites and schedules
-// are not touched.
+// mode row). The modes' settings, favorites and schedules are not touched; a
+// mode taken off the row that runs in the background is stopped.
 func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u store.User) {
 	var in struct {
 		AddedModes *[]string `json:"addedModes"`
@@ -245,6 +245,11 @@ func (s *Server) handleAddedModesPut(w http.ResponseWriter, r *http.Request, u s
 	}
 	if s.d.HostLists != nil {
 		s.d.HostLists.PokeBeacon() // Beacon may have been added or removed
+	}
+	if cur, ok := s.nw.status(); ok {
+		ctx, cancel := nodeCtx(r)
+		s.dropHiddenBackground(ctx, cur) // a mode taken off the row stops running in the background
+		cancel()
 	}
 	s.audit(u, "modes.added", map[string]any{"addedModes": l})
 	out := s.settings()

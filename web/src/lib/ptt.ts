@@ -160,6 +160,12 @@ export function keyIgnored(t: KeyTarget | null | undefined, dialogOpen: boolean,
 }
 export const spaceIgnored = keyIgnored;
 
+/** Esc stops Listen when nothing else wants it: Listen (or Auto Listen) is on, nothing handled the key already (a drag cancel, a locked dialog),
+ *  no dialog, menu or list is open (`open`), the focus is not in a field, and it is no repeat and no Ctrl, Alt or Meta chord. */
+export function escStopsListen(e: { key?: string; repeat?: boolean; defaultPrevented?: boolean; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }, t: KeyTarget | null | undefined, listening: boolean, open: boolean): boolean {
+  return e.key === 'Escape' && listening && !e.repeat && !e.defaultPrevented && !keyIgnored(t, open, e);
+}
+
 /** The tile a number key toggles Listen on: "1" the TS1 tile, "2" the TS2 tile; with a single tile either key picks it. `tiles` are the slot numbers shown; -1 when the key picks none. Numpad digits count. */
 export function listenKeyTarget(e: { key?: string; code?: string }, tiles: number[]): number {
   const k = e.code === 'Numpad1' || e.code === 'Numpad2' ? e.code.slice(-1) : e.key;

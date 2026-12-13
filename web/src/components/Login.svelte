@@ -2,7 +2,7 @@
   import { api } from '../lib/api';
   import { onLoggedIn } from '../lib/store.svelte';
   import { navigate } from '../lib/router.svelte';
-  import Radio from '@lucide/svelte/icons/radio-tower';
+  import Logo from './Logo.svelte';
   let username = $state(''), password = $state(''), busy = $state(false), err = $state('');
   async function submit(e: Event) {
     e.preventDefault(); busy = true; err = '';
@@ -12,7 +12,7 @@
   }
 </script>
 <main class="mx-auto flex min-h-dvh max-w-sm flex-col justify-center px-4">
-  <div class="mb-6 flex items-center gap-2"><Radio class="text-accent" size={28} /><h1 class="text-2xl font-bold tracking-tight">nodespot</h1></div>
+  <div class="mb-6 flex items-center gap-2"><Logo size={28} /><h1 class="text-2xl font-bold tracking-tight">nodespot</h1></div>
   <form class="card space-y-4 p-5" onsubmit={submit}>
     <h2 class="text-lg font-semibold">Sign in</h2>
     <div><label class="label" for="u">Username</label><input id="u" class="input" bind:value={username} autocomplete="username" required /></div>

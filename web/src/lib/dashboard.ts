@@ -142,6 +142,14 @@ export function chipBackground(m: ModeInfo, running: boolean, node?: Pick<NodeJS
   return node?.background || !m.background ? '' : 'on';
 }
 
+/** The mode to make active when the active mode `except` is turned off: the first mode of the mode row (`row`, the added modes in their order) that runs
+ * in the background, or '' (no mode). A mode taken off the row never comes back this way. Only the node status counts (a mode only flagged for the
+ * background but not running is not one); the parrot never stays in the background. */
+export function firstBackground(row: readonly string[], node: Pick<NodeJSON, 'background'> | null | undefined, except: string): string {
+  const bg = new Set((node?.background ?? []).map((b) => b.mode));
+  return row.find((n) => n !== except && n !== 'echotest' && bg.has(n)) ?? '';
+}
+
 /** The accessible name of a Dashboard mode chip. `slot`: Split, the timeslot a running mode is on. */
 export function chipLabel(title: string, m: ModeInfo, o: { running: boolean; slot?: number; node?: Pick<NodeJSON, 'background'> | null }): string {
   const bg = chipBackground(m, o.running, o.node);

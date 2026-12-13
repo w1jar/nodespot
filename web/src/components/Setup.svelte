@@ -3,7 +3,7 @@
   import { app, onLoggedIn } from '../lib/store.svelte';
   import { navigate, router } from '../lib/router.svelte';
   import RestoreFlow from './RestoreFlow.svelte';
-  import Radio from '@lucide/svelte/icons/radio-tower';
+  import Logo from './Logo.svelte';
   // A setup link looks like #/setup?code=XXXX; prefill (and hide) the code.
   const linkCode = new URLSearchParams(router.query).get('code')?.trim() ?? '';
   let code = $state(linkCode), showCode = $state(!linkCode), username = $state('admin'), password = $state(''), confirm = $state(''), busy = $state(false), err = $state(''), choice = $state<'create' | 'restore'>('create');
@@ -25,7 +25,7 @@
   }
 </script>
 <main class="mx-auto flex min-h-dvh {choice === 'restore' ? 'max-w-2xl' : 'max-w-sm'} flex-col justify-center px-4 py-8">
-  <div class="mb-6 flex items-center gap-2"><Radio class="text-accent" size={28} /><h1 class="text-2xl font-bold tracking-tight">nodespot setup</h1></div>
+  <div class="mb-6 flex items-center gap-2"><Logo size={28} /><h1 class="text-2xl font-bold tracking-tight">nodespot setup</h1></div>
   <div class="mb-3 grid grid-cols-2 gap-1 rounded-md border border-line bg-surface-2/40 p-1" role="tablist" aria-label="Setup choice">
     <button type="button" role="tab" aria-selected={choice === 'create'} class="btn {choice === 'create' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (choice = 'create')}>Create account</button>
     <button type="button" role="tab" aria-selected={choice === 'restore'} class="btn {choice === 'restore' ? 'btn-primary' : 'border-transparent bg-transparent'}" onclick={() => (choice = 'restore')}>Restore from a backup</button>

@@ -91,8 +91,8 @@
 
 <style>
   .nc-tx { background: var(--row-tx); color: var(--row-fg); }
-  .nc-who:focus-visible, .nc-strip a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  .nc-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+  .nc-who:focus-visible, .nc-strip a:focus-visible { outline: 1.5px solid currentColor; outline-offset: 2px; }
+  .nc-strip:focus-visible { outline: 1.5px solid var(--accent); outline-offset: -3px; }
   .nc-tx:focus-visible { outline-color: #fff; }
   .nc-tx :global([data-testid='bar-hear']) { color: var(--row-fg); outline-color: currentColor; }
   .nc-dot { width: 10px; height: 10px; border-radius: 9999px; background: #fff; }

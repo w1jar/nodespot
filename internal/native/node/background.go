@@ -104,6 +104,21 @@ func (e *Engine) stopBackground(in *instance) {
 	e.heard.end(in.name, e.now())
 }
 
+// StopBackground stops mode n when it runs in the background (a mode taken
+// off the Dashboard's mode row), and saves that it no longer does, so it does
+// not start again at boot. The active mode, and a mode that is not running,
+// are left as they are.
+func (e *Engine) StopBackground(n string) {
+	e.opMu.Lock()
+	defer e.opMu.Unlock()
+	in := e.modeNamed(n)
+	if in == nil || !in.bg.Load() {
+		return
+	}
+	e.stopBackground(in)
+	e.saveBackground()
+}
+
 // backgroundLocked lists the modes running in the background, by name.
 // Called with mu.
 func (e *Engine) backgroundLocked() []*instance {

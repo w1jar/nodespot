@@ -60,6 +60,7 @@ const (
 	OpSaveMode      = "save_mode"    // {mode, settings} -> ModeInfo list
 	OpDeleteMode    = "delete_mode"  // {mode}
 	OpSelect        = "select"       // {mode, target?, announce?, slot?} -> Status ("" or "none": idle; slot: Split only)
+	OpStopBG        = "stop_bg"      // {mode} -> Status (stops the mode if it runs in the background; the active mode is left alone)
 	OpConnect       = "connect"      // {target, slot?} on the active mode -> Status (slot: Split only)
 	OpDisconnect    = "disconnect"   // {slot?} -> Status (slot 1 or 2: that slot only)
 	OpLastHeard     = "last_heard"   // {limit?} -> []mode.Heard
@@ -329,6 +330,15 @@ func (s *Server) do(ctx context.Context, req Request) (any, error) {
 			return nil, err
 		}
 		return nil, e.DeleteMode(ctx, a.Mode)
+	case OpStopBG:
+		var a struct {
+			Mode string `json:"mode"`
+		}
+		if err := args(req.Args, &a); err != nil {
+			return nil, err
+		}
+		e.StopBackground(a.Mode)
+		return e.Status(), nil
 	case OpSelect:
 		var a struct {
 			Mode     string       `json:"mode"`

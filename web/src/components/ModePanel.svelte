@@ -11,12 +11,13 @@
   import {
     CONFIRM_MS, isDMRPlus, defaultFavName, defaultSlot, hasSlots, perSlotActive, slotViews, slotFor, favoritesInOrder, hasTarget, linkedTargets, m17Pick, modeTitle,
     needsVocoder, pendingOutcome, pickerKind, recentTargets, M17_MODULES, sortModes, targetBody, targetPlaceholder, targetValue,
-    isAnalogRadio, targetLabel, targetTag, echoCodecOptions, echoCodec, echoCodecValues,
+    isAnalogRadio, targetLabel, targetTag,
   } from '../lib/modes';
   import { hostSlot, isSplit, slotChoice, stopSlot, tsName, type SlotNumber, type SlotOption } from '../lib/hatsplit';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import { bmKey, revealBmKey } from '../lib/bmkey.svelte';
   import { openModeSettings } from '../lib/modesettings.svelte';
+  import EchoCodec from './EchoCodec.svelte';
   import { bmShared, loadBM, setBM, trackBM } from '../lib/bmstate.svelte';
   import { tgifShared, loadTGIF, setTGIF } from '../lib/tgifstate.svelte';
   import { favStatusDot } from '../lib/dashboard';
@@ -401,21 +402,6 @@
   $effect(() => { if (!app.modes.length) refreshModes().catch(() => {}); });
 
   const voc = $derived(vocoder.status);
-  // ---- The echo test's codec: saved at once, used by the next recording (the node restarts the echo test on a save).
-  let codecBusy = $state(false);
-  const codec = $derived(echoCodec(info));
-  const codecOptions = $derived(echoCodecOptions(app.node?.radio.preset, app.node?.radio.hatMode));
-  const ambeNote = $derived(sel === 'echotest' && codec !== 'plain' && needsVocoder(info, voc, app.node?.radio.preset));
-  async function setCodec(ev: Event) {
-    const el = ev.currentTarget as HTMLSelectElement, v = el.value;
-    if (codecBusy || v === codec) return;
-    codecBusy = true;
-    try {
-      await api.saveMode('echotest', { values: echoCodecValues(info, v) });
-      await refreshModes();
-      toast(`Parrot codec: ${codecOptions.find((o) => o.value === v)?.label ?? v}. The next recording uses it.`);
-    } catch (e) { el.value = codec; toastError(e); } finally { codecBusy = false; }
-  }
   const preset = $derived(app.node?.radio.preset);
   const analog = $derived(isAnalogRadio(app.node?.radio));
   const staticsWarn = $derived(staticsAnalogWarning(info, bmSt, analog));
@@ -439,19 +425,7 @@
   {#if info}
     <VocoderBanner />
     <section class="space-y-3" aria-label="{title} controls" data-testid="mode-panel" data-mode={sel}>
-        {#if sel === 'echotest'}
-          <div class="space-y-1.5" data-testid="echo-codec">
-            <div class="flex flex-wrap items-center gap-2">
-              <label class="label !mb-0" for="echo-codec">Codec</label>
-              <select id="echo-codec" class="input !min-h-9 !w-auto min-w-0 max-w-full py-1" value={codec} disabled={codecBusy} onchange={setCodec}>
-                {#each codecOptions as o (o.value)}<option value={o.value}>{o.label}</option>{/each}
-              </select>
-            </div>
-            {#if ambeNote}
-              <p class="text-xs text-warn" role="status" data-testid="echo-ambe-note">This codec needs the software AMBE vocoder. Until it is installed the playback is not coded. Install it in the <button type="button" class="underline hover:no-underline" onclick={() => openModeSettings('dmr')}>DMR+ settings</button>.</p>
-            {/if}
-          </div>
-        {/if}
+        {#if sel === 'echotest'}<EchoCodec />{/if}
 
         {#if !info.configured}
           <p class="text-sm text-muted" data-testid="not-ready-line">This mode is not ready. <button type="button" class="text-accent underline hover:no-underline" onclick={() => openModeSettings(sel)}>Open its settings</button>.</p>
@@ -508,7 +482,7 @@
                               <li class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>span.badge]:shrink-0 {mi >= 0 && drag?.tid === tid && drag.from === mi ? 'relative z-20 select-none bg-surface shadow-lg ring-2 ring-accent' : ''}" style={mi >= 0 ? dragStyle(drag, tid, mi) : ''} data-movable={mi >= 0 ? dk : undefined} data-fav-id={mi >= 0 && dk === 'fav' ? r.fav?.id : undefined} data-tg={mi >= 0 && dk === 'tg' ? r.tg : undefined} data-testid="tg-row" data-target={r.target} data-slot={r.slot || undefined} data-linked={!!lk} data-kind={r.kind}>
                                 {#if mids.length >= 2 || sids.length >= 2}
                                   {#if mi >= 0}
-                                    <button type="button" data-testid="row-handle" class="-ml-2 flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent {drag?.tid === tid && drag.from === mi ? '!cursor-grabbing' : ''}"
+                                    <button type="button" data-testid="row-handle" class="-ml-2 flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg {drag?.tid === tid && drag.from === mi ? '!cursor-grabbing' : ''}"
                                       aria-label="Move {dragName(dk as DragKind, dk === 'tg' ? r.tg : r.fav!.id)}, position {mi + 1} of {dids.length}. Drag, or use the arrow keys." title="Drag to move"
                                       onclick={(e) => e.stopPropagation()} onpointerdown={(e) => dragDown(e, tid, dk as DragKind, dids, mi)} onpointermove={dragMove} onpointerup={dragUp} onpointercancel={dragCancel} onlostpointercapture={dragCancel} onkeydown={(e) => dragKey(e, dk as DragKind, dids, mi)}>
                                       <GripVertical size={16} aria-hidden="true" /></button>
