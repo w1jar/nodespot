@@ -20,7 +20,7 @@ Updated 2026-12-12 (v1.6.6 promoted; branches cleaned up: remote has main, gh-pa
 - try/1.6.7 commit b4908f5: tune to the playing TG keeps the call (cutRXForTune); tile shows "tuned N min" badge; big TS1/TS2 switch; statics-only tile is Linked/green. Owner asked: no manual rebuilds while fixing; manual screenshots (tune-timeslots.png etc.) must be retaken once before the release. Owner confirmed 1, 2, 4.
 - try/1.6.7 commit 233f32cc: TS1/TS2 switch back to the old look, only longer pills (owner confirmed).
 - try/1.6.7 commit d44ba848: no tune kerchunk to a TG that is a static on its slot (BM/DMR+ Homebrew; relink too; DMR+ leaving a static needs no relogin). Owner asked for it ("that shouldn't happen on statics"); awaiting on-air test.
-- try/1.6.7 commits 8081966d + bbd38145: caller line on a tile shows "CALL · TG 91 ⟲n" (talkgroup of the call after the callsign) so with two statics the playing one is visible. Owner asked for this layout.
+- try/1.6.7 commits 8081966d + bbd38145: caller line on a tile shows "CALL · TG 91 ⟲n" (talkgroup of the call after the callsign) so with two statics the playing one is visible. Owner asked for this layout and confirmed it.
 
 ## Open questions
 
