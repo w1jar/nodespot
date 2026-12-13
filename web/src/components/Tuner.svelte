@@ -24,7 +24,7 @@
   const title = $derived(target ? `Tune ${split && slot ? `${tsName(slot)} ` : ''}${modeTitle(target, app.modes)}` : 'Tune');
 </script>
 
-<Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-[min(960px,92vw)]" testid="tuner" headerCenter={!!(target && tuneBar.shown)}>
+<Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-4xl" testid="tuner" headerCenter={!!(target && tuneBar.shown)}>
   {#snippet header()}
     {#if target && tuneBar.shown}
       <div class="relative inline-flex shrink-0 rounded border border-line" role="group" aria-label="Timeslot" title="The DMR timeslot to list and connect on" data-testid="slot-toggle">
