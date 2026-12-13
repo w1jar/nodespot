@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (1.6.8 statics title + Arm PTT pushed on claude/modest-goldberg-bhu3dc; choppy caller VU2EHB).
+Updated 2026-12-13 (1.6.8 statics title + Arm PTT pushed; try/statics-title debs; choppy caller VU2EHB analysis).
 
 ## Releases
 
@@ -11,13 +11,13 @@ Updated 2026-12-13 (1.6.8 statics title + Arm PTT pushed on claude/modest-goldbe
 
 ## In progress
 
-- 1.6.8 work on branch `claude/modest-goldberg-bhu3dc` (commit aadaf72, pushed; no PR yet; CI builds debs only for try/**, so no debs zip from this branch): statics tile title "Static 3125, 3181, 3100, 3127 +1" fitted to one line ("+N" for what does not fit); header Arm PTT button always shown while browser PTT is on, disabled until Auto Listen is on (it used to appear with Auto Listen and shift the header). CHANGELOG has a [1.6.8] section.
+- 1.6.8 work on branch `claude/modest-goldberg-bhu3dc` (commit aadaf72, pushed; no PR yet; also on try/statics-title for debs, CI run 49075129280 started by workflow_dispatch because pushing an existing commit to a new branch skips CI via paths-ignore): statics tile title "Static 3125, 3181, 3100, 3127 +1" fitted to one line ("+N" for what does not fit); header Arm PTT button always shown while browser PTT is on, disabled until Auto Listen is on (it used to appear with Auto Listen and shift the header). CHANGELOG has a [1.6.8] section.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 
 ## Open questions
 
-- Choppy web audio for some callers (owner, 2026-12-13, after v1.6.7): in Listen in the browser, one caller of a QSO is consistently very choppy while the other plays fine. Not investigated yet. Owner: browser only (the radio plays that caller fine); BrandMeister on the DMR hat, TG 91; callsign VU2EHB (owner, 2026-12-13, heard live: consistently choppy with clicks in the browser). Owner asked to capture `listen stats` lines (localStorage.listenDebug=1, restart Listen): normal rx/s with underruns = bunched arrival; low rx/s = frames lost before the browser. Likely: that caller's packets arrive bunched (jittery path); the hat's buffer evens them out, the browser Listen path does not hold enough. Check the Listen jitter buffer against bursty arrival. To find out: does it happen on the radio too or only on the web; which mode/TG; that caller's station (hotspot, network path, jitter); frame timing of that stream (gaps, late or lost packets) vs the other caller; there is no per-frame trace for BM/TGIF yet (Homebrew trace logs Beacon only), so a debug option may be needed.
+- Choppy web audio for some callers (owner, 2026-12-13, after v1.6.7): in Listen in the browser, one caller of a QSO is consistently very choppy while the other plays fine. Not investigated yet. Owner: browser only (the radio plays that caller fine); BrandMeister on the DMR hat, TG 91; callsign VU2EHB (owner, 2026-12-13, heard live: consistently choppy with clicks in the browser, perfect on the radio; DMR hat, TS1). Browser listen stats during the QSO: rx/s 50 and played/s 50 on slot 1, at most 1 underrun per 5 s line (at over edges): the browser jitter buffer is NOT the cause. Radio decodes the hat's AMBE itself; the browser gets the node's software decode -> listenPacer -> listenAGC (noise gate at -50 dB, listen.go), so the damage is on that path. First suspect: the listen AGC noise gate fluttering on a quiet/variable caller (choppy + clicks, caller-specific, no underruns). Next time VU2EHB is on (owner will catch him): run nodespot-node with -debug (systemctl edit drop-in adding -debug to ExecStart), grep journal for `listen:` lines (from=, failed/timeouts/lost/cut/dropped) and `hat leveler`, copy /run/nodespot-node/listen-slot1.wav right after his over. WAV choppy = node side; clean = browser side. Side note: slot2 showed a steady 50 rx/s with nobody talking; check why.
 - 1.6.7 not yet tested on air (owner keeps open): call hang, first call wins, tuned TG muting statics, keyup restarting the countdown, TGIF (no expiry, mutes, restored at start), DMR+, analog keyup refused with "Tune a talkgroup to talk".
 
 - Analog keyup on an Open timeslot (nothing tuned, no call hang) is refused with "Tune a talkgroup to talk"; a UI to choose where it goes is not designed.
