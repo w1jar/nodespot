@@ -3,11 +3,11 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (v1.6.7 tagged; try/1.6.7, try/ts-first-call and try/ui-calling-dot are merged and can be deleted when the owner says so).
+Updated 2026-12-13 (v1.6.7 promoted; branches cleaned up: remote has main, gh-pages, claude/state, parked/qso-sync, try/k4h818).
 
 ## Releases
 
-- Latest release: v1.6.7 (tagged 2026-12-13 on f128e3d, PR #71; pre-release until the owner promotes it, after the Release run). Next release: 1.6.8.
+- Latest release: v1.6.7 (tagged 2026-12-13 on f128e3d, PR #71; promoted to stable by the owner). Next release: 1.6.8.
 
 ## In progress
 
