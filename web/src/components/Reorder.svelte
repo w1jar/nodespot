@@ -92,7 +92,7 @@
 <div bind:this={box} class="relative {containerClass}" role="list" aria-label={label} data-testid="reorder-list">
   {#each items as it, i (itemKey(it))}
     <div role="listitem" data-reorder-cell data-reorder-key={itemKey(it)} class="flex select-none items-stretch {cellClass} {drag?.from === i ? 'relative z-20 bg-surface shadow-lg ring-2 ring-accent' : ''}" style={style(i)}>
-      <button type="button" data-reorder-handle data-testid="reorder-handle" class="flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg focus-visible:ring-2 focus-visible:ring-accent {drag?.from === i ? 'cursor-grabbing' : ''}"
+      <button type="button" data-reorder-handle data-testid="reorder-handle" class="flex min-h-10 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded text-muted hover:text-fg {drag?.from === i ? 'cursor-grabbing' : ''}"
         aria-label="Move {name(it)}, position {i + 1} of {items.length}. Drag, or use the arrow keys." title="Drag to move"
         onpointerdown={(e) => down(e, i)} onpointermove={move} onpointerup={up} onpointercancel={cancel} onlostpointercapture={cancel} onkeydown={(e) => key(e, i)}>
         <GripVertical size={16} aria-hidden="true" />

@@ -9,10 +9,13 @@ Release notes are taken from the section of the tag being released
 
 - New nodespot logo: a hotspot with a stub antenna sending radio waves. The browser tab icon shows it on a blue tile; the header, the login page and setup show it in the accent colour next to the name.
 - The line under the current page in the header no longer touches the header's bottom border.
+- After a page reload the speaker you were listening to no longer pulses with a ring offering to resume; every speaker starts off, as in a new tab.
+- The keyboard focus ring is thinner (1.5 px instead of 2 px).
 
 ### Fixed
 
 - On a phone the page name in the header sat slightly higher than the name nodespot; they now line up.
+- The drag handles in Re-order and in the tuner's list showed a focus ring after a mouse click followed by Esc; like other buttons, they now show it only when you move with the keyboard.
 
 ## [1.6.11] - 2026-12-13
 
