@@ -13,9 +13,12 @@ Updated 2026-12-12 (v1.6.6 promoted; branches cleaned up: remote has main, gh-pa
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
-- Timeslot arbitration (planned for 1.6.7, branch try/ts-first-call; owner decisions 2026-12-12). Homebrew client on DMR+, TGIF and BrandMeister-Homebrew (not Beacon, not Rewind). Per timeslot: first call wins (holds the slot until terminator or rx timeout; no other stream meanwhile, as MMDVMHost). States: Open (statics play, first call wins); Hang (after a call on TG X ends, only X plays for H s, a new X call restarts it; a keyup, analog too, goes to X); Tuned (keyup or tap on pin/favorite/Tune dialog row; only that TG plays; ends 15 min after last keyup or tune, static or dynamic alike, or on TG 4000 / X; ending a tuned static only untunes it). Private calls pass Hang and Tuned. H: a field in each of those modes, default 10 s, 0 = off. Tune dialog static rows get a tune action. Analog keyup in Open: refused, "Tune a talkgroup to talk".
+- Timeslot arbitration for 1.6.7: pushed, branch try/ts-first-call (commit 656996d), no PR yet. Design and decisions in docs/DMR_STATICS.md. First call wins per slot; call hang (per-mode "Call hang (s)", default 10); tuned TG mutes statics; tunes expire 15 min after the last keyup (static too); static rows get Connect/Disconnect; X on a tuned BM static now only untunes (no API removal). Owner to confirm: the BM "tuned N min" detail (an earlier decision had removed BM's dynamic countdown; this is nodespot's own timer).
+- UI fixes for 1.6.7: pushed, branch try/ui-calling-dot (commit 7525866), no PR yet. Now calling shows only the active mode; pale green mode dot when on with nothing tuned and no statics; the Tune dialog lists one timeslot at a time (TS1/TS2 switch with counts in the dialog heading, "TALKGROUPS · TS2"), "Split by timeslot" removed, row actions in the "..." menu on phones; Menu is position-fixed and flips up. Both branches add a "## [1.6.7]" CHANGELOG heading: expect a merge conflict. Before tagging: refresh the Tune dialog and mode-row screenshots and the MANUAL PDF.
 
 ## Open questions
+
+- Analog keyup on an Open timeslot (nothing tuned, no call hang) is refused with "Tune a talkgroup to talk"; a UI to choose where it goes is not designed.
 
 - Multi-mode: a way to turn off a background mode without switching to it first (today: switch to it, then the tile's power button). Owner: fine for now, decide later.
 - Multi-mode in Split: owner to think about background modes in Split; for now Split works as before.
