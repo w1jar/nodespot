@@ -248,6 +248,7 @@ export const api = {
   search: (text: string, limit = 50) => req<NodeInfo[]>('GET', `/lookup?q=${q(text)}&limit=${limit}`),
   echolinkSearch: (text: string, limit = 50) => req<EchoSearch>('GET', `/echolink/search?q=${q(text)}&limit=${limit}`),
   settings: () => req<Settings>('GET', '/settings'),
+  setStaticOrder: (mode: string, order: number[]) => req<Settings>('PUT', '/settings/static-order', { mode, order }),
   setModeOrder: (modeOrder: string[]) => req<Settings>('PUT', '/settings/mode-order', { modeOrder }),
   setAddedModes: (addedModes: string[]) => req<Settings>('PUT', '/settings/added-modes', { addedModes }),
   system: () => req<SystemInfo>('GET', '/system'),

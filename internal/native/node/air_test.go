@@ -501,3 +501,37 @@ func TestAirRetargetThenAirOff(t *testing.T) {
 		t.Fatalf("talker %+v, want 2002", got)
 	}
 }
+
+// airedMode is a mode that records CallAired (dv.Mode).
+type airedMode struct {
+	mode.Mode
+	got chan [2]any
+}
+
+func (m airedMode) CallAired(id uint64, at time.Time) { m.got <- [2]any{id, at} }
+
+// The end of a call on the hat's air goes to its mode under the mode's call
+// id (the header's), so the call hang runs from what the radio played.
+func TestAirOffTellsTheMode(t *testing.T) {
+	r := newAirRig(t)
+	m := airedMode{got: make(chan [2]any, 1)}
+	r.e.modes = map[string]*instance{mode.BM: {name: mode.BM, m: m}}
+	a := mode.Talker{Callsign: "N0CALL", ID: 1234567, Target: "91", Slot: 2, Since: r.at(0)}
+	r.talk(mode.EventTalkStart, mode.BM, 2, a, 0)
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOn, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(2100)})
+	r.talk(mode.EventTalkEnd, mode.BM, 2, a, 5000)
+	select {
+	case got := <-m.got:
+		t.Fatalf("CallAired %v before the air ended", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+	r.e.air.onAir(rf.AirEvent{Kind: rf.AirOff, Slot: 2, Mode: mode.BM, Hdr: hdr(7, 1234567, 2), At: r.at(7200)})
+	select {
+	case got := <-m.got:
+		if got[0] != uint64(7) || !got[1].(time.Time).Equal(r.at(7200)) {
+			t.Fatalf("CallAired %v, want call 7 at the air's end", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no CallAired after AirOff")
+	}
+}

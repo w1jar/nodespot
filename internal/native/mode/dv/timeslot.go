@@ -153,6 +153,34 @@ func (m *Mode) hangOf(n network.Network, slot int) (tg uint32, tgSlot int) {
 	return tg, tgSlot
 }
 
+// HangTarget is the talkgroup a keyup on slot with nothing tuned goes to:
+// while such a keyup tunes it, that talkgroup (untunedKeyUp), else the call
+// hang's (hangOf), as a target (with its slot on a per-slot login), or nil
+// when there is none or the mode does not arbitrate. The browser's
+// push-to-talk asks it before it refuses a slot with nothing tuned, and while
+// it transmits with nothing tuned yet; its audio tunes the talkgroup in
+// SendSlot (untunedKeyUp), as a keyup from the radio does.
+func (m *Mode) HangTarget(slot int) *mode.Target {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.n == nil || !m.arbitrates() || !m.loggedIn || m.pending {
+		return nil
+	}
+	if m.hangTuning && (!m.perSlot || slot != 1 && slot != 2 || m.hangTune.Slot == slot) {
+		t := m.hangTune
+		return &t
+	}
+	tg, tgSlot := m.hangOf(m.n, slot)
+	if tg == 0 {
+		return nil
+	}
+	t := mode.Target{ID: strconv.FormatUint(uint64(tg), 10)}
+	if m.perSlot {
+		t.Slot = tgSlot
+	}
+	return &t
+}
+
 // untunedKeyUp is a keyup with nothing tuned to send it to (Send, SendSlot):
 // during the call hang it tunes the talkgroup heard last (in the
 // background; the audio before the link is lost), else it shows NoTuneNote,
@@ -171,19 +199,19 @@ func (m *Mode) untunedKeyUp(slot int) {
 		m.SetNote(NoTuneNote)
 		return
 	}
-	m.hangTuning = true
+	t := mode.Target{ID: strconv.FormatUint(uint64(tg), 10)}
+	rslot := 0
+	if m.perSlot {
+		t.Slot, rslot = tgSlot, tgSlot
+	}
+	m.hangTuning, m.hangTune = true, t
 	m.mu.Unlock()
 	go func() {
 		defer func() {
 			m.mu.Lock()
-			m.hangTuning = false
+			m.hangTuning, m.hangTune = false, mode.Target{}
 			m.mu.Unlock()
 		}()
-		t := mode.Target{ID: strconv.FormatUint(uint64(tg), 10)}
-		rslot := 0
-		if m.perSlot {
-			t.Slot, rslot = tgSlot, tgSlot
-		}
 		m.env.Logger().Info(m.d.name+": keyup during the call hang, tuned", "to", describe(t))
 		if err := m.Connect(context.Background(), t); err != nil {
 			m.env.Logger().Info(m.d.name+": tune at keyup failed", "err", err)
@@ -212,7 +240,7 @@ func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 		return ""
 	}
 	m.mu.Lock()
-	n, k, now := m.n, m.rxKey(slot), m.Now()
+	k, now := m.rxKey(slot), m.Now()
 	held, tuned := m.held[k], m.tunedKeyLocked(k)
 	m.mu.Unlock()
 	switch {
@@ -220,20 +248,40 @@ func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 		left := m.opt.TuneHold - now.Sub(held)
 		mins := int((left + time.Minute - 1) / time.Minute)
 		return fmt.Sprintf("tuned %d min", max(mins, 1))
-	case !tuned && st.State == mode.StateReady && n != nil:
-		h, ok := n.(network.Hanger)
-		if !ok {
+	case !tuned:
+		h := m.hangInfo(st, slot)
+		if h == nil {
 			return ""
 		}
-		tg, ts, left := h.HangTG(slot)
-		if tg == 0 {
-			return ""
-		}
-		s := fmt.Sprintf("TG %d", tg)
+		s := fmt.Sprintf("TG %d", h.TG)
 		if m.env.RFBothSlots {
-			s += " · TS" + strconv.Itoa(ts)
+			s += " · TS" + strconv.Itoa(h.Slot)
 		}
+		left := h.Until.Sub(now)
 		return s + fmt.Sprintf(" · hang %d s", int((left+time.Second-1)/time.Second))
 	}
 	return ""
+}
+
+// hangInfo is the call hang of slot for the status (Status.Hang,
+// SlotStatus.Hang): while the mode is logged in (st is ready) with nothing
+// tuned on slot, the talkgroup heard last there and when its hang ends;
+// nil when no hang runs or the mode does not arbitrate, and while st
+// carries a call (Talker): the hang starts again when that call ends.
+func (m *Mode) hangInfo(st mode.Status, slot int) *mode.Hang {
+	if !m.arbitrates() || st.State != mode.StateReady || st.Talker != nil {
+		return nil
+	}
+	m.mu.Lock()
+	n, tuned, now := m.n, m.tunedKeyLocked(m.rxKey(slot)), m.Now()
+	m.mu.Unlock()
+	h, ok := n.(network.Hanger)
+	if tuned || !ok {
+		return nil
+	}
+	tg, ts, left := h.HangTG(slot)
+	if tg == 0 {
+		return nil
+	}
+	return &mode.Hang{TG: tg, Slot: ts, Until: now.Add(left)}
 }

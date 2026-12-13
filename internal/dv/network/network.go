@@ -198,6 +198,14 @@ type Hanger interface {
 	HangTG(slot int) (tg uint32, tgSlot int, left time.Duration)
 }
 
+// HangAirer is implemented by a network whose call hang can follow the
+// node's radio (the Homebrew client): HangAired tells it that the call with
+// id call (CallHeader.Call) finished playing on the radio at at, so the hang
+// that call started runs from then.
+type HangAirer interface {
+	HangAired(call uint64, at time.Time)
+}
+
 // Factory builds a network from its config.
 type Factory func(cfg ctl.NetConfig, id ctl.Identity) (Network, error)
 

@@ -225,6 +225,9 @@ type Status struct {
 	// duplex hat, each with its own tune (set only for such a mode).
 	// Target is then the slot tuned last.
 	Slots []SlotStatus `json:"slots,omitempty"`
+	// Hang: the call hang of a DMR mode with statics while nothing is
+	// tuned (with a tune per slot, in Slots instead).
+	Hang *Hang `json:"hang,omitempty"`
 	// Registration: AllStar only.
 	Registration *Registration `json:"registration,omitempty"`
 	// RefusedOut: AllStar only. The last node that refused or hung up on a
@@ -252,6 +255,17 @@ type SlotStatus struct {
 	State  State   `json:"state"`
 	Detail string  `json:"detail,omitempty"`
 	Talker *Talker `json:"talker,omitempty"`
+	// Hang: the call hang of a slot with nothing tuned (see Status.Hang).
+	Hang *Hang `json:"hang,omitempty"`
+}
+
+// Hang is a running call hang: after a group call ends on a slot with
+// nothing tuned, only its talkgroup plays there, and a keyup goes to it,
+// until Until.
+type Hang struct {
+	TG    uint32    `json:"tg"`
+	Slot  int       `json:"slot,omitempty"` // the talkgroup's timeslot
+	Until time.Time `json:"until"`
 }
 
 // Heard is one finished (or, with a zero End, ongoing) call, in the one

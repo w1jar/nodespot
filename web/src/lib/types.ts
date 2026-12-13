@@ -56,9 +56,13 @@ export interface Inbound { listening: boolean; port: number; reason?: string; la
 export interface HatSlot { slot: number; active?: string; since?: string; mode?: ModeStatus }
 /** A node that hung up on or refused our outgoing AllStar link shortly after our ASL registration started (it may not know us yet). Times are ISO; `until` is registered + 10 min. */
 export interface RefusedOut { node: string; cause?: string; at: string; registered: string; until: string }
+/** A DMR call hang: the talkgroup that still has the channel after a call, its timeslot (when known) and when it ends (RFC3339). The status is not pushed each second: count down from `until`. */
+export interface Hang { tg: number; slot?: number; until: string }
 export interface ModeStatus {
   mode: string; title: string; active: boolean; state: ModeState; target?: Target; since?: string;
   detail?: string; error?: string; /** A remark that is not an error, such as a call the mode did not pass on and why. */ note?: string; talker?: Talker; registration?: Registration; refusedOut?: RefusedOut; link?: LinkStats; links?: string[];
+  /** The call hang of a DMR mode with statics while nothing is tuned (with a tune per slot, in `slots`). */
+  hang?: Hang;
   inbound?: Inbound;
   /** The echo test's last level report. */
   levels?: EchoReport;
@@ -68,7 +72,7 @@ export interface ModeStatus {
   talkers?: Talker[];
 }
 /** One slot of a mode that holds a talkgroup per slot. No target: the slot is not linked. state is the mode's state for a linked slot, else ready (or starting). */
-export interface SlotStatus { slot: number; target?: Target; state: ModeState; detail?: string; talker?: Talker }
+export interface SlotStatus { slot: number; target?: Target; state: ModeState; detail?: string; talker?: Talker; hang?: Hang }
 /** The level report of one echo test recording. Warnings are "clipping" and "too quiet". */
 export interface EchoReport {
   at: string; frames: number; durationMs: number; peakDb: number; rmsDb: number; voicedFrames: number; clipped: number; warnings?: string[];
@@ -613,7 +617,7 @@ export interface About {
   platform: { os: string; arch: string; model: string; distro: string; kernel: string; hardware: string };
 }
 /** modeOrder: the order the user put the modes in (the rest follow in the built-in order). GET /api/settings (and the SSE hello and settings events). hiddenModes: the modes hidden before 1.5.0 (only read while addedModes is null). addedModes: the modes in the Dashboard's mode row and the pickers; null on a node from before 1.5.0 that never saved it (every mode not hidden counts), [] on a new node. */
-export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; addedModes?: string[] | null; [key: string]: unknown }
+export interface Settings { hiddenModes?: string[]; modeOrder?: string[]; /** The user's order of each mode's static talkgroups (mode name to TG numbers; the rest follow by number). Kept on the node only. */ staticOrder?: Record<string, number[]>; addedModes?: string[] | null; [key: string]: unknown }
 
 // ---- Backup and restore (docs/BACKUP.md, /api/backup/*, /api/restore/*). Admin only (the restore upload also with a setup code).
 export interface BackupInfo { node: boolean; secrets: boolean; sa818: boolean }

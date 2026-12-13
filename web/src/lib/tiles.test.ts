@@ -57,3 +57,36 @@ test('autoPick: the bound tile stays while listenable, else the only tile, else 
   assert.equal(autoPick([t(0)], -1), 0); // single tile
   assert.equal(autoPick([t(0)], 0), 0);
 });
+
+test('hang: passed through only while the tile is listening', () => {
+  const hang = { tg: 3100, until: '2026-01-01T00:00:10Z' };
+  const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
+  const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
+  const on = one({ state: 'connected', hang });
+  assert.equal(on.listening, true);
+  assert.deepEqual(on.hang, hang);
+  assert.equal('hang' in one({ state: 'connected' }), false);
+  const linked = one({ state: 'connected', target: { id: '91' }, hang });
+  assert.equal(linked.listening, false);
+  assert.equal('hang' in linked, false);
+});
+
+test('rx: the talkgroup of the talker while the tile is listening', () => {
+  const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
+  const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
+  const talker = (target: string) => ({ since: '2026-01-01T00:00:00Z', target });
+  assert.equal(one({ state: 'connected', talker: talker('91') }).rx, 91);
+  assert.equal('rx' in one({ state: 'connected' }), false);
+  assert.equal('rx' in one({ state: 'connected', talker: talker('abc') }), false);
+  assert.equal('rx' in one({ state: 'connected', target: { id: '91' }, talker: talker('91') }), false);
+  assert.equal('rx' in one({ state: 'connected', talker: { ...talker('91'), via: 'rf' } }), false); // our own radio's call
+});
+
+test('the static order of the mode drives the statics title and list; unlisted ones follow by number', () => {
+  const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }, { slot: 2, group: 3125 }, { slot: 2, group: 3181 }] };
+  const tile = (staticOrder?: Record<string, number[]>) => tileModels({ ...inp({ active: 'dmr', mode: { state: 'connected' }, radio: {} }, [dmr]), staticOrder }, acts)[0];
+  assert.equal(tile().head, 'Static 3100, 3125, 3181');
+  const t = tile({ dmr: [3181, 3100], bm: [3125] });
+  assert.equal(t.head, 'Static 3181, 3100, 3125');
+  assert.deepEqual(t.statics, [3181, 3100, 3125]);
+});

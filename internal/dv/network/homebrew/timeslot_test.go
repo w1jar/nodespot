@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/dv/ctl"
+	"github.com/w1jar/nodespot/internal/dv/dmr"
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
 
@@ -15,6 +16,38 @@ func setHang(n *Net, d time.Duration) {
 	n.mu.Lock()
 	n.hangFor = d
 	n.mu.Unlock()
+}
+
+// speechAMBE is a steady voice frame well above dmr.SpeechFloorDb: pitch
+// index 40 and a mid-scale gain index.
+func speechAMBE() dmr.AMBE {
+	var f dmr.AMBE
+	for _, p := range []int{8, 11, 2, 4} {
+		f[p>>3] |= 0x80 >> (p & 7)
+	}
+	return f
+}
+
+// sendFrames plays a group call of n frames of f from the master.
+func sendFrames(m *fakeMaster, slot int, stream, tg uint32, f dmr.AMBE, n int, terminate bool) {
+	tx := dmr.NewTX(dmr.TXConfig{Src: 1234567, Dst: tg, CC: 1})
+	fs := tx.Start()
+	for range n {
+		fs = append(fs, tx.Write(f)...)
+	}
+	if terminate {
+		fs = append(fs, tx.End()...)
+	}
+	for i, b := range fs {
+		d := dmrd{Seq: byte(i), Src: 1234567, Dst: tg, Repeater: testRID, Slot: slot, FrameTyp: int(b.FrameType),
+			DType: int(b.DTypeVSeq), Stream: stream, Payload: b.Burst}
+		m.reply(d.marshal())
+	}
+}
+
+// sendSpeech plays a group call with speech enough for the call hang.
+func sendSpeech(m *fakeMaster, slot int, stream, tg uint32, terminate bool) {
+	sendFrames(m, slot, stream, tg, speechAMBE(), 2*hangMinSpeech, terminate)
 }
 
 // Two statics on one slot at once: the first call plays to its end and the
@@ -51,13 +84,13 @@ func TestCallHang(t *testing.T) {
 	const hang = 600 * time.Millisecond
 	setHang(n, hang)
 
-	sendCall(m, 2, 1, 91, 3, true)
+	sendSpeech(m, 2, 1, 91, true)
 	waitFor(t, "91", func() bool { return s.nEnd() == 1 })
 	if tg, slot, left := n.HangTG(2); tg != 91 || slot != 2 || left <= 0 || left > hang {
 		t.Fatalf("HangTG = %d, TS%d, %s", tg, slot, left)
 	}
-	sendCall(m, 2, 2, 3100, 3, true)
-	sendCall(m, 1, 3, 91, 3, true) // the same number on the other slot is another talkgroup
+	sendSpeech(m, 2, 2, 3100, true)
+	sendSpeech(m, 1, 3, 91, true) // the same number on the other slot is another talkgroup
 	time.Sleep(100 * time.Millisecond)
 	if s.nHdr() != 1 {
 		t.Fatal("another talkgroup played during the call hang")
@@ -67,17 +100,17 @@ func TestCallHang(t *testing.T) {
 
 	// 91 again, late in the hang: it plays and the hang starts again
 	time.Sleep(hang - 250*time.Millisecond)
-	sendCall(m, 2, 5, 91, 3, true)
+	sendSpeech(m, 2, 5, 91, true)
 	waitFor(t, "91 again", func() bool { return s.nEnd() == 3 })
 	time.Sleep(300 * time.Millisecond) // past the first hang
-	sendCall(m, 2, 6, 3100, 3, true)
+	sendSpeech(m, 2, 6, 3100, true)
 	time.Sleep(100 * time.Millisecond)
 	if s.nHdr() != 3 {
 		t.Fatal("the hang did not start again with the new call on its talkgroup")
 	}
 
 	waitFor(t, "hang over", func() bool { tg, _, _ := n.HangTG(2); return tg == 0 })
-	sendCall(m, 2, 7, 3100, 3, true)
+	sendSpeech(m, 2, 7, 3100, true)
 	waitFor(t, "3100", func() bool { return s.nEnd() == 4 })
 }
 
@@ -87,7 +120,7 @@ func TestCallHangAfterTimeout(t *testing.T) {
 	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, nil)
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
 	setHang(n, 2*time.Second)
-	sendCall(m, 2, 1, 91, 3, false)
+	sendSpeech(m, 2, 1, 91, false)
 	waitFor(t, "timeout", func() bool { return s.nEnd() == 1 })
 	if tg, _, _ := n.HangTG(2); tg != 91 {
 		t.Fatalf("HangTG = %d after a lost end", tg)
@@ -104,7 +137,7 @@ func TestTuneReleaseAndHang(t *testing.T) {
 	ctx := context.Background()
 	setHang(n, 5*time.Second)
 
-	sendCall(m, 2, 1, 91, 3, true)
+	sendSpeech(m, 2, 1, 91, true)
 	waitFor(t, "91", func() bool { return s.nEnd() == 1 })
 	if err := n.Tune(ctx, ctl.Target{TG: 3100}); err != nil {
 		t.Fatal(err)
@@ -112,12 +145,12 @@ func TestTuneReleaseAndHang(t *testing.T) {
 	if tg, _, _ := n.HangTG(2); tg != 0 {
 		t.Fatal("a tune left the hang running")
 	}
-	sendCall(m, 2, 2, 91, 3, true)
+	sendSpeech(m, 2, 2, 91, true)
 	time.Sleep(100 * time.Millisecond)
 	if s.nHdr() != 1 {
 		t.Fatal("a static played while another talkgroup is tuned")
 	}
-	sendCall(m, 2, 3, 3100, 3, true)
+	sendSpeech(m, 2, 3, 3100, true)
 	waitFor(t, "tuned", func() bool { return s.nEnd() == 2 })
 
 	before := len(m.tags())
@@ -127,12 +160,12 @@ func TestTuneReleaseAndHang(t *testing.T) {
 	if tg, _, _ := n.HangTG(2); tg != 3100 {
 		t.Fatalf("hang %d after a release, want 3100's to run on", tg)
 	}
-	sendCall(m, 2, 4, 91, 3, true)
+	sendSpeech(m, 2, 4, 91, true)
 	time.Sleep(100 * time.Millisecond)
 	if s.nHdr() != 2 {
 		t.Fatal("a static played during the hang of the released talkgroup")
 	}
-	sendCall(m, 2, 5, 3100, 3, true) // not gone: it plays
+	sendSpeech(m, 2, 5, 3100, true) // not gone: it plays
 	waitFor(t, "released talkgroup plays", func() bool { return s.nEnd() == 3 })
 	if after := len(m.tags()); after != before {
 		t.Fatalf("ReleaseSlot sent %v", m.tags()[before:])
@@ -153,9 +186,9 @@ func TestCallHangDualSlot(t *testing.T) {
 	n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{"rf_slots": "3", "tune_kerchunk": "false"})
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
 	setHang(n, 5*time.Second)
-	sendCall(m, 1, 1, 91, 3, true)
+	sendSpeech(m, 1, 1, 91, true)
 	waitFor(t, "TS1", func() bool { return s.nEnd() == 1 })
-	sendCall(m, 2, 2, 3100, 3, true) // TS2 has no hang
+	sendSpeech(m, 2, 2, 3100, true) // TS2 has no hang
 	waitFor(t, "TS2", func() bool { return s.nEnd() == 2 })
 	if tg, _, _ := n.HangTG(1); tg != 91 {
 		t.Fatalf("TS1 hang %d", tg)
@@ -197,5 +230,73 @@ func TestCallHangOption(t *testing.T) {
 		if !n.arb || n.hangFor != c.want {
 			t.Errorf("%s call_hang=%q: arb %t hang %s, want %s", c.mode, c.v, n.arb, n.hangFor, c.want)
 		}
+	}
+}
+
+// A call without speech (a kerchunk, silence or noise) starts no call hang,
+// and leaves one that runs as it is.
+func TestNoHangWithoutSpeech(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{"tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	setHang(n, 5*time.Second)
+	sendFrames(m, 2, 1, 91, dmr.SilenceAMBE, 30, true)
+	waitFor(t, "silence", func() bool { return s.nEnd() == 1 })
+	sendFrames(m, 2, 2, 92, speechAMBE(), hangMinSpeech/2, true) // a kerchunk
+	waitFor(t, "kerchunk", func() bool { return s.nEnd() == 2 })
+	if tg, _, _ := n.HangTG(2); tg != 0 {
+		t.Fatalf("hang %d after calls without speech", tg)
+	}
+	sendSpeech(m, 2, 3, 3100, true)
+	waitFor(t, "speech", func() bool { return s.nEnd() == 3 })
+	_, _, left := n.HangTG(2)
+	sendFrames(m, 2, 4, 3100, dmr.SilenceAMBE, 30, true)
+	waitFor(t, "silence on the hang talkgroup", func() bool { return s.nEnd() == 4 })
+	if tg, _, l := n.HangTG(2); tg != 3100 || l > left {
+		t.Fatalf("hang %d %s after a silent call, want 3100's, not restarted (%s)", tg, l, left)
+	}
+}
+
+// HangAired restarts the hang of the call that started it from when the
+// radio played it out; another call's id, a later hang or a call to
+// another talkgroup arriving leave it.
+func TestHangAired(t *testing.T) {
+	m := newMaster(t)
+	n, s, _, _ := start(t, ctl.ModeDMR, m, testPW, map[string]string{"tune_kerchunk": "false"})
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	const hang = 2 * time.Second
+	setHang(n, hang)
+	sendSpeech(m, 2, 1, 91, true)
+	waitFor(t, "91", func() bool { return s.nEnd() == 1 })
+	s.mu.Lock()
+	call := s.hdrs[0].Call
+	s.mu.Unlock()
+
+	n.HangAired(call+1, time.Now().Add(time.Second)) // not this hang's call
+	if _, _, left := n.HangTG(2); left > hang {
+		t.Fatalf("another call moved the hang: %s left", left)
+	}
+	n.HangAired(call, time.Now().Add(-time.Second)) // never earlier
+	if _, _, left := n.HangTG(2); left < hang-500*time.Millisecond {
+		t.Fatalf("an earlier air end shortened the hang: %s left", left)
+	}
+	n.HangAired(call, time.Now().Add(time.Second))
+	if tg, _, left := n.HangTG(2); tg != 91 || left <= hang || left > hang+time.Second {
+		t.Fatalf("HangTG = %d, %s left: want 91 for about %s", tg, left, hang+time.Second)
+	}
+
+	// a call to another talkgroup arriving (the hang had run out): no revival
+	setHang(n, 50*time.Millisecond)
+	sendSpeech(m, 2, 2, 91, true)
+	waitFor(t, "91 again", func() bool { return s.nEnd() == 2 })
+	waitFor(t, "hang over", func() bool { tg, _, _ := n.HangTG(2); return tg == 0 })
+	s.mu.Lock()
+	call = s.hdrs[1].Call
+	s.mu.Unlock()
+	sendSpeech(m, 2, 3, 3100, false)
+	waitFor(t, "3100", func() bool { return s.nHdr() == 3 })
+	n.HangAired(call, time.Now())
+	if tg, _, _ := n.HangTG(2); tg != 0 {
+		t.Fatal("HangAired revived a hang while another talkgroup plays")
 	}
 }

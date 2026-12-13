@@ -5,7 +5,7 @@
 import { rowGroup, keepText } from './bm.ts';
 import { dmrDuplex, dmrSlot } from './dmr.ts';
 import { effectiveSlot, hasSlots, isDMRPlus, targetText } from './modes.ts';
-import type { BMState, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
+import type { BMState, Hang, TGIFState, Favorite, ModeInfo, ModeState, Target } from './types.ts';
 
 /** A static of a mode: `slot` is the slot the API takes (BrandMeister's simplex slot, or DMR+'s TS2 on a simplex hat). */
 export interface StaticEntry { slot: number; tg: number; kind: 'static' }
@@ -36,23 +36,36 @@ export const rowsSlotted = (info: Pick<ModeInfo, 'name' | 'slots' | 'staticsDupl
 
 export type RowKind = 'static' | 'dynamic';
 /** One row: `slot` is the displayed slot (0 for none), `apiSlot` the one the static API takes, `target` the favorite's target text, `tg` its group number (0 when not a number). */
-export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; /** A favorite row of its own (not merged into a static row): it can be dragged to a new place. */ movable?: boolean; draft?: boolean; name?: string }
+export interface ListRow { key: string; slot: number; apiSlot: number; target: string; tg: number; kind: RowKind; fav?: Favorite; /** A favorite row of its own (not merged into a static row): it can be dragged to a new place. */ movable?: boolean; /** A static row of a displayed slot that lists two or more: it can be dragged among them. */ staticMovable?: boolean; draft?: boolean; name?: string }
 
 const groupOf = (target: string): number => (/^\d+$/.test(target.trim()) ? Number(target.trim()) : 0);
 
-export interface MergeOpts { slotted: boolean; /** M17: a row target may carry a module ("M17-123 B"), so an extra "M17-123" is that row. */ m17?: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number }
+export interface MergeOpts { slotted: boolean; /** M17: a row target may carry a module ("M17-123 B"), so an extra "M17-123" is that row. */ m17?: boolean; /** The API slot of a row that is not a static (a favorite or the typed target) on a mode with no per-slot rows. */ singleSlot: number; /** The user's order of the statics of the mode (Settings.staticOrder): the listed ones first, in this order, the rest by number. */ staticOrder?: readonly number[] }
+
+/** A comparator of talkgroup numbers: those in `order` first, in its order, the rest by number. */
+export function staticCompare(order?: readonly number[]): (a: number, b: number) => number {
+  const rank = new Map<number, number>();
+  (order ?? []).forEach((t, i) => { if (!rank.has(t)) rank.set(t, i); });
+  const r = (t: number) => rank.get(t) ?? rank.size;
+  return (a, b) => r(a) - r(b) || a - b;
+}
+
+/** The distinct talkgroups in the user's order: the listed ones first (in the list's order), the rest by number. */
+export const orderTgs = (tgs: readonly number[], order?: readonly number[]): number[] => [...new Set(tgs)].sort(staticCompare(order));
 
 /** A target that is not a favorite or a static but belongs in the list: the one linked now, or the one typed in the input row (draft). */
 export interface Extra { target: string; /** The slot, when the target has one (a linked target on a mode with no slot has none). */ slot?: number; name?: string; draft?: boolean }
 
 /**
- * The favorites plus the statics, one row per slot and target. Order: the statics first (by slot, then talkgroup), then the other favorites in the
- * order given (pinned first, as the server keeps them), then the extras (linked, then typed) that are in neither.
+ * The favorites plus the statics, one row per slot and target. Order: the statics first (by slot, then `opts.staticOrder`, unlisted ones by number), then the other favorites in the
+ * order given (pinned first, as the server keeps them), then the extras (linked, then typed) that are in neither. A static row (merged with a favorite or not)
+ * is `staticMovable` when its displayed slot lists two or more; a favorite row of its own is `movable`.
  */
 export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEntry[], opts: MergeOpts, extras: readonly Extra[] = []): ListRow[] {
   const show = (apiSlot: number) => (opts.slotted ? apiSlot : 0);
   const rows = new Map<string, ListRow>();
-  const sorted = [...statics].sort((a, b) => show(a.slot) - show(b.slot) || a.tg - b.tg || a.slot - b.slot);
+  const cmp = staticCompare(opts.staticOrder);
+  const sorted = [...statics].sort((a, b) => show(a.slot) - show(b.slot) || cmp(a.tg, b.tg) || a.slot - b.slot);
   for (const s of sorted) {
     const slot = show(s.slot), key = `${slot}:${s.tg}`;
     const had = rows.get(key);
@@ -60,6 +73,7 @@ export function mergeRows(favs: readonly Favorite[], statics: readonly StaticEnt
     rows.set(key, { key, slot, apiSlot: s.slot, target: String(s.tg), tg: s.tg, kind: s.kind });
   }
   const statRows = [...rows.values()];
+  for (const r of statRows) if (statRows.filter((x) => x.slot === r.slot).length >= 2) r.staticMovable = true;
   // The row a favorite or extra belongs to: with no slot, the static row of the talkgroup on any slot, else the default-slot row. Extras also match
   // an M17 row that carries a module.
   const lookup = (target: string, rawSlot: number | undefined, extra: boolean): ListRow | undefined => {
@@ -291,4 +305,20 @@ export const ANALOG_STATICS_WARNING = "Static talkgroups are receive-only on an 
 export function staticsAnalogWarning(info: Pick<ModeInfo, 'name' | 'connection' | 'statics' | 'staticsDuplex'> | undefined, bm: Pick<BMState, 'subscriptions'> | null | undefined, analog: boolean): string {
   if (!analog || !hasStatics(info)) return '';
   return modeStatics(info, bm).length >= STATICS_WARN_MIN ? ANALOG_STATICS_WARNING : '';
+}
+
+/** The call hang of a Listening tile: "TG 3100 · hang 7 s" (seconds left, rounded up), or '' when there is none or it is over. */
+export function hangText(h: Hang | undefined, nowMs: number): string {
+  if (!h) return '';
+  const left = Math.ceil((Date.parse(h.until) - nowMs) / 1000);
+  return left > 0 ? `TG ${h.tg} · hang ${left} s` : '';
+}
+
+/**
+ * The status line of a Listening tile: "TG 91 · receiving" while a call plays on talkgroup `rxTg`
+ * (wins over a hang), else the running call hang ("TG 91 · hang 7 s"), else "Listening".
+ */
+export function listenText(rxTg: number | undefined, h: Hang | undefined, nowMs: number): string {
+  if (rxTg !== undefined) return `TG ${rxTg} · receiving`;
+  return hangText(h, nowMs) || 'Listening';
 }

@@ -184,11 +184,13 @@ type goneTG struct {
 	warned bool
 }
 
-// hangTG is the call hang of an rx index: until is when it ends.
+// hangTG is the call hang of an rx index: until is when it ends, call the
+// id of the call that started it (CallHeader.Call).
 type hangTG struct {
 	tg    uint32
 	slot  int
 	until time.Time
+	call  uint64
 }
 
 type rxState struct {
@@ -201,6 +203,11 @@ type rxState struct {
 	rx      *dmr.RX
 	frames  int       // DMRD frames received (Beacon trace)
 	start   time.Time // first frame (Beacon trace)
+	// gain reads the gain index of the call's voice frames; speech counts
+	// those above dmr.SpeechFloorDb (a call with fewer than hangMinSpeech
+	// starts no call hang).
+	gain   dmr.GainMeter
+	speech int
 }
 
 type txState struct {
@@ -1001,7 +1008,37 @@ func (n *Net) HangTG(slot int) (tg uint32, tgSlot int, left time.Duration) {
 	return h.tg, h.slot, left
 }
 
+// HangAired restarts the call hang that call started (network.HangAirer)
+// from at, when the call finished playing on the node's radio: the hang
+// then runs its full length after the last word the radio played, not after
+// the master's end of the call, which the radio plays out later (the hat's
+// buffer, the leveler's hold). It only moves the end later, and changes
+// nothing when another call started a hang since, the slot was tuned or
+// logged in again (which clears the hang), or a call to another talkgroup
+// is arriving on the slot.
+func (n *Net) HangAired(call uint64, at time.Time) {
+	if call == 0 {
+		return
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for k := range n.hang {
+		h := &n.hang[k]
+		if h.tg == 0 || h.call != call {
+			continue
+		}
+		if rc := n.rx[k]; rc != nil && (rc.private || rc.dst != h.tg) {
+			return
+		}
+		if u := at.Add(n.hangFor); u.After(h.until) {
+			h.until = u
+		}
+		return
+	}
+}
+
 var (
+	_ network.HangAirer    = (*Net)(nil)
 	_ network.SlotUnlinker = (*Net)(nil)
 	_ network.IdleUnlinker = (*Net)(nil)
 	_ network.Releaser     = (*Net)(nil)

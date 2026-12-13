@@ -418,6 +418,30 @@ func (v *airView) end(c *airCall, at time.Time) {
 	c.done, c.doneAt = true, at
 	v.e.heard.endAt(c.mode, c.airAt, at)
 	v.publishTalk(mode.EventTalkEnd, c, at)
+	if c.hdr != 0 {
+		// The call hang runs from the end of what the radio played, not
+		// from the network's end of the call (dv.Mode.CallAired). Not
+		// under the endpoint's and the view's locks.
+		go v.e.callAired(c.mode, c.hdr, at)
+	}
+}
+
+// callAirer is a mode whose call hang follows the radio (dv.Mode).
+type callAirer interface {
+	CallAired(id uint64, at time.Time)
+}
+
+// callAired tells mode m that its call id finished playing on the radio.
+func (e *Engine) callAired(m string, id uint64, at time.Time) {
+	e.mu.Lock()
+	in := e.modes[m]
+	e.mu.Unlock()
+	if in == nil {
+		return
+	}
+	if a, ok := in.m.(callAirer); ok {
+		a.CallAired(id, at)
+	}
 }
 
 // heard lists c, which never reached the air, as heard (noAudio: it had no

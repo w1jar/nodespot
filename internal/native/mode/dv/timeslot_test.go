@@ -21,6 +21,19 @@ type arbNet struct {
 	hangSlot int
 	left     time.Duration
 	released chan int
+	aired    []airedCall
+	sink     network.Sink // set by startArb
+}
+
+type airedCall struct {
+	call uint64
+	at   time.Time
+}
+
+func (n *arbNet) HangAired(call uint64, at time.Time) {
+	n.mu.Lock()
+	n.aired = append(n.aired, airedCall{call, at})
+	n.mu.Unlock()
 }
 
 func (n *arbNet) HangTG(int) (uint32, int, time.Duration) {
@@ -72,6 +85,7 @@ func startArb(t *testing.T, name string, target mode.Target) (*Mode, *arbNet, *f
 	}
 	t.Cleanup(func() { _ = m.Stop() })
 	sink := recvT(t, n.ran, "network run")
+	n.sink = sink
 	sink.Login(ctl.LoginOK, "")
 	waitFor(t, "login", func() bool { m.mu.Lock(); defer m.mu.Unlock(); return m.loggedIn })
 	if target.ID != "" {
@@ -167,18 +181,49 @@ func TestUntunedKeyUp(t *testing.T) {
 	m.EndTx()
 
 	n.setHang(3100, 2, 7*time.Second)
-	if d := m.Status().Detail; d != "TG 3100 · hang 7 s" {
-		t.Errorf("detail %q", d)
+	st := m.Status()
+	if st.Detail != "TG 3100 · hang 7 s" {
+		t.Errorf("detail %q", st.Detail)
+	}
+	// The status carries the hang for the tile's countdown.
+	if h := st.Hang; h == nil || h.TG != 3100 || h.Slot != 2 || h.Until.Sub(m.Now()) != 7*time.Second {
+		t.Errorf("hang %+v", h)
+	}
+	// A call playing hides the hang: it starts again when the call ends.
+	if h := m.hangInfo(mode.Status{State: mode.StateReady, Talker: &mode.Talker{Callsign: "N1CALL"}}, 0); h != nil {
+		t.Errorf("hang during a call: %+v", h)
 	}
 	m.Send(audio.Frame{})
 	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
 		t.Errorf("tune %+v", tu)
 	}
 	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
+	if h := m.Status().Hang; h != nil {
+		t.Errorf("hang while tuned: %+v", h)
+	}
 	m.Send(audio.Frame{})
 	if h := recvT(t, n.starts, "StartTX"); h.TG != 3100 {
 		t.Errorf("StartTX %+v", h)
 	}
+}
+
+// HangTarget names the call hang's talkgroup while nothing is tuned (the
+// browser's push-to-talk asks it), and nil without a hang; the browser's
+// audio then tunes it as a radio keyup does.
+func TestHangTarget(t *testing.T) {
+	m, n, _ := startArb(t, mode.TGIF, mode.Target{})
+	if ht := m.HangTarget(0); ht != nil {
+		t.Fatalf("no hang: %+v", ht)
+	}
+	n.setHang(3100, 2, 7*time.Second)
+	if ht := m.HangTarget(0); ht == nil || ht.ID != "3100" {
+		t.Fatalf("hang: %+v", ht)
+	}
+	m.SendSlot(0, audio.Frame{})
+	if tu := recvT(t, n.tunes, "tune to the hang"); tu.TG != 3100 || tu.Private {
+		t.Errorf("tune %+v", tu)
+	}
+	waitFor(t, "tuned", func() bool { return targetID(m) == "3100" })
 }
 
 // An RF call without a talkgroup during the call hang tunes it and goes to
@@ -227,5 +272,45 @@ func TestTuneKeepsCallOnItsTalkgroup(t *testing.T) {
 	}
 	if m.Talking() {
 		t.Error("call on TG 91 not cut by the tune to TG 93")
+	}
+}
+
+// CallAired passes the end of a call on the radio to the network under the
+// network's call id, and asks for the status again.
+func TestCallAired(t *testing.T) {
+	m, n, clk := startArb(t, mode.TGIF, mode.Target{})
+	n.sink.Header(network.CallHeader{Call: 77, SrcID: 1234567, TG: 91, Slot: 2})
+	var id uint64
+	waitFor(t, "call", func() bool {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		for _, r := range m.rx {
+			if r.on {
+				id = r.id
+			}
+		}
+		return id != 0
+	})
+	for len(m.Events()) > 0 {
+		<-m.Events()
+	}
+	m.CallAired(id+100, clk.Now()) // not a call of the mode
+	at := clk.Now().Add(3 * time.Second)
+	m.CallAired(id, at)
+	n.mu.Lock()
+	got := append([]airedCall(nil), n.aired...)
+	n.mu.Unlock()
+	if len(got) != 1 || got[0].call != 77 || !got[0].at.Equal(at) {
+		t.Fatalf("HangAired %+v, want call 77 at %s", got, at)
+	}
+	for {
+		select {
+		case ev := <-m.Events():
+			if ev.Kind == mode.EventState {
+				return
+			}
+		case <-time.After(time.Second):
+			t.Fatal("no state event for the status to be read again")
+		}
 	}
 }
