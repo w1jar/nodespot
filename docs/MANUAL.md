@@ -927,7 +927,9 @@ The link announcements are built from word clips: `linked_to.pcm`, `unlinked.pcm
 
 Every mode has its own favorites in the Dashboard's tuner, under the search field. On BrandMeister (Homebrew) and DMR+ the tuner also lists the static talkgroups under **Always on**; **Make always on** and **Remove from always on** in a row's **⋯** menu add or remove one. TGIF does too once you set a **TGIF API token** in its settings (Advanced): the statics TGIF holds for your hotspot show under **Always on**. The node reads them once after each login (and when you press Refresh), never on a timer; the locks are off while TGIF is not logged in. Without a token the TGIF list holds favorites only. See [DV.md](DV.md).
 
-On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner lists the talkgroups of one timeslot: the tile's, or the one picked with **TS1** and **TS2** above the search field. A talkgroup you add goes to that timeslot.
+On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner lists the talkgroups of one timeslot: the tile's, or the one picked with **TS1** and **TS2** in the dialog's title bar. Each shows how many talkgroups it holds ("TS1 · 4"), and a dot marks a call on the other timeslot. The list title names the timeslot shown ("TALKGROUPS · TS2"). A talkgroup you add goes to that timeslot. On a phone, a row's actions are in its **⋯** menu.
+
+![The Tune dialog on a duplex hat: TS1 and TS2 in the title bar, the list shows TS1's talkgroups](images/manual/tune-timeslots.png)
 
 **One call at a time on a timeslot** (BrandMeister over Homebrew, TGIF, DMR+). When the master sends several talkgroups on one timeslot (statics, the tuned talkgroup), the first call holds the timeslot until it ends; the others are not heard meanwhile. Each timeslot is in one of three states, shown on its tile:
 
