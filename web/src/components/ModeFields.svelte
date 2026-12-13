@@ -55,7 +55,9 @@
   {#if f.kind === 'bool'}
     <label class="flex cursor-pointer items-start gap-2 text-sm sm:col-span-2"><input type="checkbox" class="mt-0.5 {chk}" checked={draft[f.key] === 'true'} onchange={(e) => (draft[f.key] = e.currentTarget.checked ? 'true' : 'false')} /><span>{f.label}{#if f.help}<span class="block text-xs text-muted">{f.help}</span>{/if}</span></label>
   {:else}
-    <div>
+    <!-- Timeslots starts a row, so it and Call hang share a line in every DMR mode;
+         with no Timeslots shown, Call hang starts the row itself and is never beside the password. -->
+    <div class={f.key === 'timeslots' || (f.key === 'call_hang' && !basic.some((b) => b.key === 'timeslots')) ? 'sm:col-start-1' : undefined}>
       <label class="label" for={id(f.key)}>{f.label}{#if f.required && !f.stationDefault}<span class="text-danger" aria-hidden="true"> *</span>{/if}</label>
       {#if f.kind === 'select'}
         <select id={id(f.key)} class="input" bind:value={draft[f.key]}>{#if !f.default}<option value="">Automatic</option>{/if}{#each f.options ?? [] as o}<option value={o}>{optionText(f, o)}</option>{/each}</select>

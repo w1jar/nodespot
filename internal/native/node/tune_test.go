@@ -36,7 +36,7 @@ func TestModesReadiness(t *testing.T) {
 	// and password, YSF is ready.
 	for name, want := range map[string][]string{
 		mode.EchoLink: {"password"},
-		mode.BM:       {"dmr_id", "password", "address"},
+		mode.BM:       {"dmr_id", "address", "password"},
 		mode.TGIF:     {"dmr_id", "password"},
 		mode.NXDN:     {"nxdn_id"},
 		mode.AllStar:  {"node"},
@@ -63,7 +63,7 @@ func TestModesReadiness(t *testing.T) {
 	if mi := modeInfo(t, g, mode.TGIF); mi.Configured || !reflect.DeepEqual(mi.Missing, []string{"password"}) {
 		t.Errorf("tgif without a password %+v", mi)
 	}
-	if mi := modeInfo(t, g, mode.BM); mi.Configured || !reflect.DeepEqual(mi.Missing, []string{"password", "address"}) {
+	if mi := modeInfo(t, g, mode.BM); mi.Configured || !reflect.DeepEqual(mi.Missing, []string{"address", "password"}) {
 		t.Errorf("bm %+v", mi)
 	}
 

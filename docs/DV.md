@@ -202,7 +202,7 @@ REST paths, the SSE event name and the settings keys keep their 1.x names for no
 
 TGIF is a native Homebrew (MMDVM) client: the engine logs in to a TGIF master with your DMR ID and the hotspot security password of your TGIF profile.
 
-- *Master server* (advanced): empty uses the TGIF master, `tgif.network` port 62031. Type a host or host:port to use another master (port 62031 when none is given). The password is never taken from a list.
+- *Master server*: empty uses the TGIF master, `tgif.network` port 62031. Type a host or host:port to use another master (port 62031 when none is given). The password is never taken from a list.
 - *Password*: write-only, like the BrandMeister password; the page shows only "Password set" and a Change button.
 - *Advanced*: the repeater ID, color code, link by short key-up, unlink talkgroup, frequencies, location, description, URL and the keep-alive, timeout and back-off timers. A blank value uses the engine default. There is no *Extra network options* field for TGIF (or BrandMeister): one saved by an earlier version is ignored. The *Timeslot* setting (default 2) is hidden on a duplex hat, where the hat's *Timeslots* setting picks the slot.
 - *Enable* needs the password and the identity (callsign and DMR ID). The card shows the login state.

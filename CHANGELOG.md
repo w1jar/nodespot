@@ -3,6 +3,17 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.11] - 2026-12-13
+
+### Changed
+
+- The DMR modes (BrandMeister, TGIF, Beacon, DMR+) list their settings in the same order: DMR ID, the server, the password, then Timeslots and Call hang side by side on a line of their own (Call hang alone when Timeslots is not shown). Under Advanced the callsign comes first, then Timeslot. TGIF's Master server is no longer under Advanced (leave it empty for tgif.network).
+- Tune is as wide as the mode settings window.
+
+### Fixed
+
+- On a mode with one timeslot the close button (X) of Tune sat in the middle of the title bar; it is at the right again.
+
 ## [1.6.10] - 2026-12-13
 
 ### Fixed
