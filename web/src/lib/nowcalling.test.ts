@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
 import { setModeTitles } from './modes.ts';
 import type { ModeInfo, NowCall } from './types';
 
@@ -291,4 +291,17 @@ test('the source label names the DMR+ connection', () => {
     assert.equal(sourceShort(c, true), 'FreeSTAR TG 320 · TS2');
     assert.equal(sourceLabel({ ...c, kind: 'dmr:zzzzzz' }, true), 'DMR+ · TG 320 · TS2');
   } finally { setModeTitles([]); }
+});
+
+test('forModes keeps only the calls of the active mode(s)', () => {
+  const bm = { ...base, id: 'a', kind: 'bm' }, ysf = { ...base, id: 'b', kind: 'ysf' }, rf = { ...base, id: 'c', kind: 'rf', noMode: true };
+  const old = { ...base, id: 'd', kind: 'ysf', active: false };
+  const n = { current: ysf, recent: [old, { ...bm, active: false }], calls: [bm, ysf] };
+  assert.equal(forModes(null, ['bm']), null);
+  assert.deepEqual(forModes(n, ['bm']), { current: bm, recent: [{ ...bm, active: false }], calls: [bm] });
+  assert.deepEqual(forModes(n, ['ysf']), { current: ysf, recent: [old], calls: [ysf] });
+  assert.deepEqual(forModes(n, ['bm', 'ysf'])?.calls, [bm, ysf]);
+  assert.deepEqual(forModes({ current: ysf, recent: [old] }, ['bm']), { current: null, recent: [] });
+  assert.deepEqual(forModes({ current: rf, recent: [] }, []), { current: rf, recent: [] });
+  assert.deepEqual(forModes({ current: ysf, recent: [] }, []), { current: null, recent: [] });
 });

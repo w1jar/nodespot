@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.6.7] - 2026-12-13
+
+### Changed
+
+- The Tune dialog lists one timeslot at a time, chosen by the **TS1** / **TS2** switch in its heading (which also picks the timeslot **Connect** uses; each button shows how many talkgroups the slot has, and a dot when the other slot is linked or has a call). The **Split by timeslot** option is gone. On a phone the row actions (Make static or dynamic, favorite, edit, pin, remove) are in the **...** menu; from the sm width up they are icon buttons.
+- The status dot of a mode in the mode row is pale green while the mode is on and connected but has nothing to listen to: no talkgroup or target is tuned and it has no static talkgroups. It turns plain green once something is tuned or a static exists.
+
+### Fixed
+
+- The **Now calling** bar on the other pages listed the callers of every mode, background modes included. It now shows only the callers of the active mode (in Split timeslots, of the mode on each slot); calls heard on a background mode stay in **Last heard**.
+- The **...** row menu in the Tune dialog (on a phone) and the same menu elsewhere (Schedules) is no longer cut off by the list or the dialog: its items are always all visible, and the menu opens upward when there is more room above the button.
+
 ## [1.6.6] - 2026-12-12
 
 ### Changed

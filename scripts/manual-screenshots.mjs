@@ -586,9 +586,7 @@ try {
     await page.locator('[data-testid=slot-more]').first().click(); // the Tune dialog holds the Talkgroups list
     await page.waitForSelector('[data-testid=target-list]', { timeout: 15000 });
     await sleep(1500);
-    // One list (no TS1/TS2 columns: slot-0 statics have no timeslot), cut after the first rows: the note or the flagged row is on top.
-    const split = page.locator('[data-testid=split-ts]').first();
-    if (await split.count() && await split.isChecked()) { await split.uncheck(); await sleep(600); }
+    // One list (slot-0 statics have no timeslot, so no TS1/TS2 switch), cut after the first rows: the note or the flagged row is on top.
     const box = await page.locator('[data-testid=target-list]').first().boundingBox();
     const file = join(out, name + '.png');
     await page.screenshot({ path: file, clip: { x: box.x, y: box.y, width: box.width, height: Math.min(box.height, 330) } });
