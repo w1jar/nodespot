@@ -65,6 +65,16 @@ func (n *Net) handleDMRD(p []byte) {
 			return
 		}
 	}
+	if reason := n.arbDropLocked(d); reason != "" {
+		// another talkgroup is tuned on this slot, or the call hang keeps
+		// it for the talkgroup heard last: dropped without a log line, it
+		// is expected (docs/DMR_STATICS.md). After the filters above, so a
+		// talkgroup neither tuned nor static is still logged and told to
+		// OnUnwanted (the BrandMeister profile is read again).
+		n.traceDropLocked(d, reason)
+		n.mu.Unlock()
+		return
+	}
 	k := n.rxKey(d.Slot)
 	if cur := n.rx[k]; cur != nil && cur.slot != d.Slot {
 		// a call is in progress on the other slot: a stray packet must not
@@ -73,11 +83,19 @@ func (n *Net) handleDMRD(p []byte) {
 		n.mu.Unlock()
 		return
 	}
+	if cur := n.rx[k]; n.arb && cur != nil && cur.stream != d.Stream {
+		// first call wins: the call on air keeps the slot until its
+		// terminator or the rx timeout; another stream meanwhile is not
+		// heard (it used to replace it, and two calls took turns)
+		n.traceDropLocked(d, "slot busy")
+		n.mu.Unlock()
+		return
+	}
 	var hdr *network.CallHeader
 	if n.rx[k] == nil || n.rx[k].stream != d.Stream {
 		old := n.rx[k]
 		n.nextCall++
-		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, dst: d.Dst, id: n.nextCall, rx: dmr.NewRX()}
+		n.rx[k] = &rxState{stream: d.Stream, slot: d.Slot, dst: d.Dst, private: d.Private, id: n.nextCall, rx: dmr.NewRX()}
 		if old != nil {
 			n.traceRXEnd(old, "replaced by a new stream")
 			n.mu.Unlock()
@@ -115,6 +133,7 @@ func (n *Net) handleDMRD(p []byte) {
 		end = true
 		n.traceRXEnd(rc, "terminator")
 		n.rx[k] = nil
+		n.hangLocked(k, rc)
 		if n.rxTimer[k] != nil {
 			n.rxTimer[k].Stop()
 		}
@@ -288,8 +307,66 @@ func (n *Net) armRXLocked(k int, rc *rxState) {
 			return
 		}
 		n.mu.Unlock()
-		n.endRX(k, stream)
+		n.endRXHang(k, stream)
 	})
+}
+
+// tunedLocked is the group talkgroup tuned on slot (with dualSlot, that
+// slot's; a target without a slot counts on either), or 0.
+func (n *Net) tunedLocked(slot int) uint32 {
+	t := n.target
+	if n.dualSlot && (slot == 1 || slot == 2) {
+		t = n.slotT[slot]
+		if t == nil && n.target != nil && n.target.Slot != 1 && n.target.Slot != 2 {
+			t = n.target
+		}
+	}
+	if t == nil || t.Private {
+		return 0
+	}
+	return t.TG
+}
+
+// arbDropLocked is the timeslot arbitration of DMR and TGIF
+// (docs/DMR_STATICS.md): it returns why the group call d is not played, or ""
+// when it may be. A slot tuned to a talkgroup plays only that one; else,
+// during the call hang, only the talkgroup heard last. Private calls pass.
+func (n *Net) arbDropLocked(d dmrd) string {
+	if !n.arb || d.Private {
+		return ""
+	}
+	if tg := n.tunedLocked(d.Slot); tg != 0 {
+		if d.Dst != tg {
+			return "another talkgroup is tuned"
+		}
+		return ""
+	}
+	h := n.hang[n.rxKey(d.Slot)]
+	if h.tg != 0 && time.Now().Before(h.until) && (d.Dst != h.tg || d.Slot != h.slot) {
+		return "call hang"
+	}
+	return ""
+}
+
+// hangLocked starts the call hang of index k after rc, a call that ended
+// by its terminator or the rx timeout: a group call holds its talkgroup on
+// the slot for hangFor.
+func (n *Net) hangLocked(k int, rc *rxState) {
+	if !n.arb || n.hangFor <= 0 || rc.private || rc.dst == 0 {
+		return
+	}
+	n.hang[k] = hangTG{tg: rc.dst, slot: rc.slot, until: time.Now().Add(n.hangFor)}
+}
+
+// endRXHang is endRX for a call whose end was lost (the rx timeout): it
+// ends naturally, so the call hang starts.
+func (n *Net) endRXHang(k int, stream uint32) {
+	n.mu.Lock()
+	if rc := n.rx[k]; rc != nil && rc.stream == stream {
+		n.hangLocked(k, rc)
+	}
+	n.mu.Unlock()
+	n.endRX(k, stream)
 }
 
 // endRX ends the received call at index k (every one if k < 0; any stream

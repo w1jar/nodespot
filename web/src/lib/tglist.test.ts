@@ -176,9 +176,9 @@ describe('rowAction', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');
     assert.equal(rowAction({ kind: 'dynamic', linked: true }), 'disconnect');
   });
-  it('gives a static row no button, linked or not', () => {
-    assert.equal(rowAction({ kind: 'static', linked: false }), 'none');
-    assert.equal(rowAction({ kind: 'static', linked: true }), 'none');
+  it('connects and disconnects a static row the same way as a dynamic one', () => {
+    assert.equal(rowAction({ kind: 'static', linked: false }), 'connect');
+    assert.equal(rowAction({ kind: 'static', linked: true }), 'disconnect');
   });
   it('connects an unlinked dynamic row and disconnects a linked one', () => {
     assert.equal(rowAction({ kind: 'dynamic', linked: false }), 'connect');

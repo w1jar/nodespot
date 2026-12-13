@@ -55,6 +55,9 @@ type Options struct {
 	LoginWait time.Duration
 	// Tick is the housekeeping interval (20 ms).
 	Tick time.Duration
+	// TuneHold is how long a tune of a mode with timeslot arbitration
+	// lasts without a keyup or a new tune (DefaultTuneHold; < 0: forever).
+	TuneHold time.Duration
 }
 
 // netEvent is what the network's Sink reports, queued for the mode's loop.
@@ -173,6 +176,14 @@ type Mode struct {
 	// RX (network calls), guarded by mu: one per slot with perSlot (index
 	// 1 and 2, see rxKey), else at index 0.
 	rx [3]rxState
+
+	// The timeslot arbitration (timeslot.go), guarded by mu. held is, per
+	// rx index, when its tune was made or last keyed up; hangTuning is set
+	// while a keyup tunes the call hang's talkgroup; noTuneNoted, once a
+	// transmission with nothing to go to was told so (NoTuneNote).
+	held        [3]time.Time
+	hangTuning  bool
+	noTuneNoted bool
 }
 
 // rxState is one received network call.
@@ -256,6 +267,9 @@ func New(name string, env mode.Env, s mode.Settings, opt Options) (*Mode, error)
 	}
 	if opt.Tick <= 0 {
 		opt.Tick = audio.FrameDuration
+	}
+	if opt.TuneHold == 0 {
+		opt.TuneHold = DefaultTuneHold
 	}
 	m := &Mode{d: d, env: env, s: s.Clone(), cfg: cfg, id: id, opt: opt,
 		netEv: make(chan netEvent, 512), enc: make(chan job, 64), dec: make(chan job, 64),
@@ -392,6 +406,7 @@ func (m *Mode) Connect(ctx context.Context, t mode.Target) error {
 	if !in {
 		m.loginAt = m.Now()
 	}
+	m.holdLocked(nt.Slot)
 	m.mu.Unlock()
 	m.noteTune(nt.Slot)
 	m.cutRXFor(nt.Slot)
@@ -489,6 +504,7 @@ func (m *Mode) disconnect(ctx context.Context, quiet bool) error {
 	n := m.n
 	m.target, m.pending = nil, false
 	m.tunes = nil
+	m.held = [3]time.Time{}
 	in := m.loggedIn
 	m.mu.Unlock()
 	m.cutRX()
@@ -657,6 +673,7 @@ func (m *Mode) SendSlot(slot int, f audio.Frame) { m.send(slot, f, true) }
 // mode is not cut by the end of the browser's.
 func (m *Mode) EndSlotTx() {
 	m.mu.Lock()
+	m.noTuneNoted = false
 	if m.rfTalk {
 		m.mu.Unlock()
 		return
@@ -688,20 +705,31 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 	m.mu.Lock()
 	n := m.n
 	if n == nil || m.target == nil || m.pending || web && m.rfTalk {
+		untuned := n != nil && m.target == nil && !m.pending && m.tx == 0
 		m.mu.Unlock()
+		if untuned {
+			m.untunedKeyUp(want)
+		}
 		return
 	}
 	base := m.nt
 	if web && m.perSlot && (want == 1 || want == 2) {
 		st, ok := m.tunes[want]
 		if !ok {
+			untuned := m.tx == 0
 			m.mu.Unlock()
+			if untuned {
+				m.untunedKeyUp(want)
+			}
 			return // nothing linked on that slot
 		}
 		base = st.nt
 	}
 	now := m.Now()
 	start := m.tx == 0
+	if start {
+		m.holdLocked(base.Slot)
+	}
 	if start {
 		m.nextID++
 		m.tx, m.txSeq = m.nextID, 0
@@ -739,6 +767,7 @@ func (m *Mode) send(want int, f audio.Frame, web bool) {
 // it never blocks.
 func (m *Mode) EndTx() {
 	m.mu.Lock()
+	m.noTuneNoted = false
 	id := m.tx
 	m.tx = 0
 	n := m.n
@@ -1122,9 +1151,13 @@ func (m *Mode) housekeeping() {
 	if loginLate {
 		m.loginAt = time.Time{}
 	}
+	lapsed := m.lapsedLocked(now)
 	m.mu.Unlock()
 	for _, k := range rxStale {
 		m.cutRXKey(k)
+	}
+	for _, k := range lapsed {
+		m.releaseTune(k)
 	}
 	if txStale {
 		m.EndTx()
@@ -1279,6 +1312,23 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 			return mode.ErrCallConsumed
 		}
 	}
+	if h.TG == 0 && m.d.login && m.arbitrates() {
+		// A keyup with no talkgroup and nothing tuned goes to the call
+		// hang's talkgroup, which it tunes (rfRetune).
+		m.mu.Lock()
+		n, untuned := m.n, !m.tunedKeyLocked(m.rxKey(h.Slot))
+		m.mu.Unlock()
+		if untuned {
+			if tg, ts := m.hangOf(n, h.Slot); tg != 0 {
+				h.TG, h.Private = tg, false
+				if m.perSlot {
+					h.Slot = ts
+				}
+			} else {
+				m.SetNote(NoTuneNote)
+			}
+		}
+	}
 	retuned, err := m.rfRetune(h)
 	if err != nil {
 		return err
@@ -1324,6 +1374,7 @@ func (m *Mode) SendHeader(h network.CallHeader) error {
 		hdr.Slot = h.Slot
 	}
 	m.txSlot = hdr.Slot
+	m.holdLocked(hdr.Slot)
 	m.mu.Unlock()
 	m.noteKeyUp(hdr.TG, hdr.Slot, hdr.Private)
 	m.cutRXFor(hdr.Slot)

@@ -248,6 +248,9 @@ func fastOpts(extra map[string]string) map[string]string {
 	o := map[string]string{
 		"ping_interval_ms": "20", "login_timeout_ms": "1000", "backoff_min_ms": "10",
 		"backoff_max_ms": "80", "rx_timeout_ms": "300", "missed_pongs": "25",
+		// no call hang unless a test asks for one (timeslot_test.go): the
+		// tests send calls on several talkgroups back to back
+		"call_hang": "0",
 	}
 	for k, v := range extra {
 		o[k] = v
@@ -847,7 +850,9 @@ func TestDMRTunedTalkgroupFilter(t *testing.T) {
 	}
 }
 
-func TestTGIFNotFilteredByTune(t *testing.T) {
+// TGIF tuned to a talkgroup plays only that one (it used to play every
+// talkgroup the master sent): a tuned talkgroup mutes the statics.
+func TestTGIFTunedPlaysOnlyTuned(t *testing.T) {
 	m := newMaster(t)
 	n, s, _, _ := start(t, ctl.ModeTGIF, m, testPW, nil)
 	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
@@ -855,7 +860,14 @@ func TestTGIFNotFilteredByTune(t *testing.T) {
 		t.Fatal(err)
 	}
 	sendCallTo(m, 2, 96, 3100, false, 6)
-	waitFor(t, "played", func() bool { return s.nEnd() == 1 })
+	time.Sleep(100 * time.Millisecond)
+	if s.nHdr() != 0 {
+		t.Fatal("an untuned talkgroup played while 91 is tuned")
+	}
+	sendCallTo(m, 2, 97, 91, false, 6)
+	waitFor(t, "tuned played", func() bool { return s.nEnd() == 1 })
+	sendCallTo(m, 2, 98, 1234, true, 6) // a private call passes
+	waitFor(t, "private played", func() bool { return s.nEnd() == 2 })
 }
 
 // tags lists the packets the master got, as short tags (DMRD with its

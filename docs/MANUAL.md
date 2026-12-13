@@ -929,7 +929,15 @@ Every mode has its own favorites in the Dashboard's tuner, under the search fiel
 
 On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner lists the talkgroups of one timeslot: the tile's, or the one picked with **TS1** and **TS2** above the search field. A talkgroup you add goes to that timeslot.
 
-> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup only, never to a static one you only heard: statics are receive-only. With two or more statics the list shows a warning: "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it." Prefer at most one static, and tune a talkgroup in the web page or by DTMF (`*791#` tunes TG 91, see [Switching modes and dialing by DTMF](#switching-modes-and-dialing-by-dtmf)). A node with an MMDVM hat is not affected.
+**One call at a time on a timeslot** (BrandMeister over Homebrew, TGIF, DMR+). When the master sends several talkgroups on one timeslot (statics, the tuned talkgroup), the first call holds the timeslot until it ends; the others are not heard meanwhile. Each timeslot is in one of three states, shown on its tile:
+
+- **Open** (nothing tuned): the statics play, one call at a time.
+- **Hang** ("TG 3100 · hang 7 s"): a group call just ended, and for **Call hang (s)** seconds (a setting of the mode, default 10, 0 for off) only that talkgroup plays; a new call on it starts the time again. A keyup with no talkgroup goes to it and tunes it.
+- **Tuned** ("tuned 14 min"): after a keyup on a talkgroup or a tap on a favorite, pin or row, only that talkgroup (and private calls) plays. The tune ends 15 minutes after the last keyup or tune, static talkgroups included (a static stays static, only the tune ends), or at once on TG 4000 or the X.
+
+Private calls play in every state. See [DMR_STATICS.md](DMR_STATICS.md) for the details.
+
+> **Analog node.** A radio on a sound chip sends no talkgroup, so your key-up goes to the tuned talkgroup, or during a call hang to the talkgroup just heard; with nothing tuned and no hang it is refused ("Tune a talkgroup to talk"). Statics alone are receive-only. With two or more statics the list shows a warning: "Static talkgroups are receive-only on an analog radio: you hear calls you can't answer. Tune a talkgroup to talk on it." Prefer at most one static, and tune a talkgroup in the web page or by DTMF (`*791#` tunes TG 91, see [Switching modes and dialing by DTMF](#switching-modes-and-dialing-by-dtmf)). A node with an MMDVM hat is not affected.
 
 1. To save a target, press the star on its row. Or press **Add** by **Favorites** to type one in. You can also put it in a group.
 2. Press a favorite to connect (in the tuner, or on the Dashboard tile). This also switches to its mode.

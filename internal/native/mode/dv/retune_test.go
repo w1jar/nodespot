@@ -52,7 +52,7 @@ func TestRFRetune(t *testing.T) {
 			if got := targetID(m); got != "3100" {
 				t.Errorf("target %q after retune", got)
 			}
-			if st := m.Status(); st.State != mode.StateConnected || st.Detail != "TG 3100" {
+			if st := m.Status(); st.State != mode.StateConnected || st.Detail != "TG 3100" && st.Detail != "TG 3100 · tuned 15 min" {
 				t.Errorf("status %+v", st)
 			}
 			mu.Lock()

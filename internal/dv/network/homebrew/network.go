@@ -20,6 +20,13 @@ import (
 	"github.com/w1jar/nodespot/internal/dv/network"
 )
 
+// DefaultCallHang is the call_hang option's default, in seconds, and
+// MaxCallHang its largest value (see Net.hangFor).
+const (
+	DefaultCallHang = 10
+	MaxCallHang     = 300
+)
+
 // TGIF defaults (public master).
 const (
 	TGIFAddress = ctl.TGIFAddress
@@ -110,6 +117,12 @@ type Net struct {
 	// both slots are delivered, and a call goes out on the slot its header
 	// names.
 	dualSlot bool
+	// arb: one call at a time per slot, the first one plays to its end
+	// (DMR and TGIF; see docs/DMR_STATICS.md). hangFor is the call hang (the
+	// call_hang option, in seconds): after a group call ends, only its
+	// talkgroup plays on that slot for this long. 0 turns it off.
+	arb     bool
+	hangFor time.Duration
 
 	relogin chan struct{} // a planned reconnect (DMR - Other retune), capacity 1
 	settle  chan struct{} // open while a planned reconnect is not yet linked again (guarded by mu)
@@ -134,6 +147,9 @@ type Net struct {
 	// DMR: the master may still be sending it, and it must not be heard
 	// (dropGoneLocked). A tune of that slot or a new login clears it.
 	gone [3]goneTG
+	// hang is, per rx index, the talkgroup of the group call that ended
+	// last and until when only it plays there (hangFor; arb only).
+	hang [3]hangTG
 	// statics are the static talkgroups the node told (SetStatics). While
 	// they are known, a group call on DMR plays only when its talkgroup is
 	// tuned or static on its slot (wantedLocked), and gone is not used.
@@ -168,15 +184,23 @@ type goneTG struct {
 	warned bool
 }
 
+// hangTG is the call hang of an rx index: until is when it ends.
+type hangTG struct {
+	tg    uint32
+	slot  int
+	until time.Time
+}
+
 type rxState struct {
-	stream uint32
-	slot   int
-	dst    uint32 // the talkgroup or ID called
-	id     uint64
-	seq    uint32
-	rx     *dmr.RX
-	frames int       // DMRD frames received (Beacon trace)
-	start  time.Time // first frame (Beacon trace)
+	stream  uint32
+	slot    int
+	dst     uint32 // the talkgroup or ID called
+	private bool
+	id      uint64
+	seq     uint32
+	rx      *dmr.RX
+	frames  int       // DMRD frames received (Beacon trace)
+	start   time.Time // first frame (Beacon trace)
 }
 
 type txState struct {
@@ -259,6 +283,11 @@ func New(cfg ctl.NetConfig, id ctl.Identity) (*Net, error) {
 	n.bkMax = optMS(o, "backoff_max_ms", 60000)
 	n.rxTO = optMS(o, "rx_timeout_ms", 1500)
 	n.rxAnySlot = optBool(o, "rx_any_slot", n.mode == ctl.ModeDMR || n.mode == ctl.ModeBeacon)
+	if n.mode == ctl.ModeDMR || n.mode == ctl.ModeTGIF {
+		n.arb = true
+		h := optInt(o, "call_hang", DefaultCallHang)
+		n.hangFor = time.Duration(min(max(h, 0), MaxCallHang)) * time.Second
+	}
 	slots := byte('4')
 	if o["rf_slots"] == "3" && n.mode != ctl.ModeBeacon { // Beacon is timeslot 2 only, never on both slots
 		n.dualSlot, n.rxAnySlot, slots = true, true, '3'
@@ -459,6 +488,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 		n.mu.Lock()
 		n.conn, n.ready = nil, false
 		n.txCall = nil
+		n.hang = [3]hangTG{}
 		n.mu.Unlock()
 		n.endRX(-1, 0)
 		stop()
@@ -749,6 +779,7 @@ func (n *Net) Tune(ctx context.Context, t ctl.Target) error {
 	n.target = &tt
 	slot := n.slot
 	n.gone[n.rxKey(slot)] = goneTG{}
+	n.hang[n.rxKey(slot)] = hangTG{}
 	if n.dualSlot && slot != 1 && slot != 2 {
 		n.unwanted = [3]map[uint32]bool{}
 	} else {
@@ -849,6 +880,7 @@ func (n *Net) dropSlot(slot int) bool {
 		return had
 	}
 	had := n.slotT[slot] != nil
+	n.hang[n.rxKey(slot)] = hangTG{}
 	ends := n.goneLocked(slot, n.slotT[slot], nil)
 	n.slotT[slot] = nil
 	n.target = n.slotT[3-slot]
@@ -868,6 +900,7 @@ func (n *Net) goneLocked(slot int, t *ctl.Target, ends []goneEnd) []goneEnd {
 		return ends
 	}
 	k := n.rxKey(slot)
+	n.hang[k] = hangTG{}
 	g := goneTG{tg: t.TG}
 	if rc := n.rx[k]; rc != nil && rc.dst == t.TG {
 		g.stream = rc.stream
@@ -880,6 +913,7 @@ func (n *Net) goneLocked(slot int, t *ctl.Target, ends []goneEnd) []goneEnd {
 // goneAllLocked is goneLocked for every tuned slot (or the single target).
 func (n *Net) goneAllLocked() []goneEnd {
 	var ends []goneEnd
+	n.hang = [3]hangTG{}
 	if n.dualSlot && (n.slotT[1] != nil || n.slotT[2] != nil) {
 		for s := 1; s <= 2; s++ {
 			ends = n.goneLocked(s, n.slotT[s], ends)
@@ -921,9 +955,49 @@ func (n *Net) UnlinkSlot(_ context.Context, slot int) error {
 	return n.kerchunkTo(n.unlinkTG, slot, false)
 }
 
+// ReleaseSlot forgets the target of slot (every target when slot is not 1
+// or 2, or without dualSlot) without telling the master and without marking
+// it gone: the tune has lapsed, the talkgroup may still be linked on the
+// master and plays again like any other call (network.Releaser). A call
+// hang keeps running: a net still on the talkgroup holds the slot a little
+// longer, then it is open.
+func (n *Net) ReleaseSlot(_ context.Context, slot int) error {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !n.dualSlot || (slot != 1 && slot != 2) {
+		n.target = nil
+		n.slotT = [3]*ctl.Target{}
+		n.unwanted = [3]map[uint32]bool{}
+		return nil
+	}
+	n.slotT[slot] = nil
+	n.target = n.slotT[3-slot]
+	if n.target != nil {
+		n.slot = 3 - slot
+	}
+	n.unwanted[n.rxKey(slot)] = nil
+	return nil
+}
+
+// HangTG reports the call hang of slot (network.Hanger): the talkgroup of
+// the group call that ended last there, its slot, and how long only it
+// still plays. tg is 0 when no hang is running.
+func (n *Net) HangTG(slot int) (tg uint32, tgSlot int, left time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	h := n.hang[n.rxKey(slot)]
+	left = time.Until(h.until)
+	if h.tg == 0 || left <= 0 {
+		return 0, 0, 0
+	}
+	return h.tg, h.slot, left
+}
+
 var (
 	_ network.SlotUnlinker = (*Net)(nil)
 	_ network.IdleUnlinker = (*Net)(nil)
+	_ network.Releaser     = (*Net)(nil)
+	_ network.Hanger       = (*Net)(nil)
 )
 
 // SetLogger sets the logger of the login options line (the node's logger).

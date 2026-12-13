@@ -13,7 +13,8 @@ import (
 )
 
 // With the statics known, a group call plays only when its talkgroup is the
-// one tuned on its slot or a static of that slot. A talkgroup unlinked and
+// one tuned on its slot or a static of that slot, and while a talkgroup is
+// tuned, only it plays (docs/DMR_STATICS.md). A talkgroup unlinked and
 // then made static plays (the regression of the unlinked-talkgroup list); a
 // dynamic still arriving after its unlink stays quiet, on any stream; a
 // slot with nothing tuned plays its statics only; the drop is logged once
@@ -45,12 +46,11 @@ func TestWantedTalkgroups(t *testing.T) {
 	}
 	sendCall(m, 1, 10, 3125, 3, true)
 	waitFor(t, "tuned", func() bool { return s.nHdr() == 1 && s.nEnd() == 1 })
-	sendCall(m, 1, 11, 91, 3, true)
-	waitFor(t, "static", func() bool { return s.nHdr() == 2 && s.nEnd() == 2 })
+	sendCall(m, 1, 11, 91, 3, true)   // the static is muted while 3125 is tuned
 	sendCall(m, 1, 12, 3100, 3, true) // neither
 	time.Sleep(100 * time.Millisecond)
-	if s.nHdr() != 2 {
-		t.Fatal("a talkgroup neither tuned nor static played")
+	if s.nHdr() != 1 {
+		t.Fatal("a talkgroup other than the tuned one played")
 	}
 
 	// X 3125: it stays quiet on every later call, logged once.
@@ -60,7 +60,7 @@ func TestWantedTalkgroups(t *testing.T) {
 	sendCall(m, 1, 13, 3125, 3, true)
 	sendCall(m, 1, 14, 3125, 3, true)
 	time.Sleep(100 * time.Millisecond)
-	if s.nHdr() != 2 {
+	if s.nHdr() != 1 {
 		t.Fatal("the unlinked dynamic played")
 	}
 	if c := strings.Count(lb.String(), "TG 3125 not tuned or static on TS1, not played"); c != 1 {
@@ -70,12 +70,12 @@ func TestWantedTalkgroups(t *testing.T) {
 		t.Fatalf("OnUnwanted told %d times, want 3", nTold())
 	}
 	sendCall(m, 1, 15, 91, 3, true) // the static still plays with nothing tuned
-	waitFor(t, "static untuned", func() bool { return s.nHdr() == 3 })
+	waitFor(t, "static untuned", func() bool { return s.nHdr() == 2 })
 
 	// TS2, untuned, does not take TS1's talkgroup or statics.
 	sendCall(m, 2, 16, 91, 3, true)
 	time.Sleep(100 * time.Millisecond)
-	if s.nHdr() != 3 {
+	if s.nHdr() != 2 {
 		t.Fatal("TS1's static played on TS2")
 	}
 
@@ -83,11 +83,11 @@ func TestWantedTalkgroups(t *testing.T) {
 	st.Slot[1] = []uint32{91, 3125}
 	n.SetStatics(st)
 	sendCall(m, 1, 17, 3125, 3, true)
-	waitFor(t, "made static", func() bool { return s.nHdr() == 4 })
+	waitFor(t, "made static", func() bool { return s.nHdr() == 3 })
 
 	// A private call always plays.
 	sendCallTo(m, 2, 18, 1234567, true, 3)
-	waitFor(t, "private", func() bool { return s.nHdr() == 5 })
+	waitFor(t, "private", func() bool { return s.nHdr() == 4 })
 
 	// A tune logs again what is then not played.
 	if err := n.Tune(ctx, ctl.Target{TG: 3100, Slot: 2}); err != nil {

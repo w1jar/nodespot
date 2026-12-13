@@ -160,6 +160,25 @@ func OnlySlot(s mode.Settings) int {
 	return 0
 }
 
+// KeyCallHang is the call hang of the Homebrew modes with statics, in seconds
+// (docs/DMR_STATICS.md): after a group call ends, only its talkgroup plays on
+// that slot for this long.
+const KeyCallHang = "call_hang"
+
+// callHangField is KeyCallHang's field. BrandMeister has it only on the
+// Homebrew connection (with a hat): Rewind has no statics to arbitrate.
+func callHangField(bm bool) mode.Field {
+	f := mode.Field{Key: KeyCallHang, Label: "Call hang (s)", Kind: mode.FieldNumber, Default: "10",
+		Help: "After a call ends, only its talkgroup plays on that timeslot for this many seconds, so a net is not cut by a static, and a keyup goes to it. 0 turns it off."}
+	if bm {
+		// (not ShowIf connection=homebrew: an unset connection is Homebrew
+		// with a hat, and the form would hide the field)
+		f.HatOnly = true
+		f.Help += " Homebrew connection only."
+	}
+	return f
+}
+
 var defs = []def{
 	{
 		ambe: true, name: mode.BM, title: "BrandMeister", ctlMode: ctl.ModeBM, login: true, target: targetTG,
@@ -170,6 +189,7 @@ var defs = []def{
 			bmConnectionField,
 			timeslotsField,
 			bmAPIKeyField,
+			callHangField(true),
 			{Key: KeyPassword, Label: "Hotspot password", Kind: mode.FieldPassword, Required: true, Secret: true,
 				Help: "The hotspot security password from your BrandMeister self-care page."},
 			{Key: KeyAddress, Label: "Master server", Kind: mode.FieldText, Required: true, HostList: mode.HostListBM,
@@ -192,6 +212,7 @@ var defs = []def{
 			tgifTokenField,
 			timeslotsField,
 			slotField,
+			callHangField(false),
 		},
 	},
 	{
@@ -235,6 +256,7 @@ var defs = []def{
 			dmrSlotField,
 			optionsFormatField,
 			staticsField,
+			callHangField(false),
 			advanced("colour_code", "Color code", mode.FieldNumber, "1", ""),
 			advanced("options", "Extra network options", mode.FieldText, "", "Comma-separated key=value options. Static talkgroups (TS1_1=11, TS2_1=21) typed here move to the Talkgroups list on the Modes page when you save."),
 		},
