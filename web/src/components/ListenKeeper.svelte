@@ -2,6 +2,7 @@
   // Listen lives on every page, not on the Dashboard tiles: this component (mounted once while signed in) ends it when its tile is gone, disconnected or
   // changed (a mode or target change from here, another tab or a schedule), and when you sign out. A page reload starts with Listen off (the audio never starts by itself).
   import { onDestroy, untrack } from 'svelte';
+  import { escStopsListen } from '../lib/ptt';
   import { app } from '../lib/store.svelte';
   import { trackBM } from '../lib/bmstate.svelte';
   import { auto, bindTile, flushAudio, listen, stopListen } from '../lib/listen.svelte';
@@ -40,4 +41,13 @@
     });
   });
   onDestroy(stopListen); // signing out
+  // Esc stops Listen on every page (and turns Auto Listen and Arm PTT off, like the heard tile's speaker), unless a dialog, a menu or an open list
+  // wants the key (it is still marked open while this runs), a drag took it (preventDefault), or the focus is in a field.
+  function onEsc(e: KeyboardEvent) {
+    const open = !!document.querySelector('dialog[open], [aria-expanded="true"]');
+    if (!escStopsListen(e, e.target as HTMLElement | null, listen.status !== 'off', open)) return;
+    e.preventDefault();
+    stopListen();
+  }
 </script>
+<svelte:window onkeydown={onEsc} />

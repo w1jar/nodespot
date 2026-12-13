@@ -5,6 +5,10 @@ Release notes are taken from the section of the tag being released
 
 ## [1.7.0] - 2026-12-13
 
+### Added
+
+- Esc stops Listen on any page, like pressing the speaker of the tile you hear (Auto Listen and Arm PTT go off too). When a dialog, a menu or an open list is showing, Esc closes that first.
+
 ### Changed
 
 - New nodespot logo: a hotspot with a stub antenna sending radio waves. The browser tab icon shows it on a blue tile; the header, the login page and setup show it in the accent colour next to the name.

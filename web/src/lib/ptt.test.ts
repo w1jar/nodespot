@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
+import { WHY_TEXT, availability, countdown, Downsampler, Framer, keyMsg, micLevel, listenKeyTarget, parseState, escStopsListen, spaceIgnored, spaceTarget, unkeyMsg } from './ptt.ts';
 
 const sine = (hz: number, rate: number, secs: number) => Float32Array.from({ length: Math.round(rate * secs) }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / rate));
 const rms = (a: Float32Array, skip = 200) => { let s = 0; for (let i = skip; i < a.length - skip; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length - 2 * skip)); };
@@ -151,4 +151,18 @@ test('1 and 2 pick the TS1 and TS2 tile; one tile answers to both; numpad counts
   assert.equal(listenKeyTarget({ key: 'ArrowDown', code: 'Numpad2' }, [1, 2]), 2);
   assert.equal(listenKeyTarget({ key: '2' }, [1]), 1);
   assert.equal(listenKeyTarget({ key: '1' }, []), -1);
+});
+
+test('escStopsListen: Esc stops Listen only when nothing else wants the key', () => {
+  const btn = { tagName: 'BUTTON' }, esc = { key: 'Escape' };
+  assert.equal(escStopsListen(esc, btn, true, false), true);
+  assert.equal(escStopsListen(esc, null, true, false), true);
+  assert.equal(escStopsListen(esc, btn, false, false), false, 'not listening');
+  assert.equal(escStopsListen(esc, btn, true, true), false, 'a dialog or menu is open');
+  assert.equal(escStopsListen({ key: 'Escape', defaultPrevented: true }, btn, true, false), false, 'a drag cancel took it');
+  assert.equal(escStopsListen({ key: 'Escape', repeat: true }, btn, true, false), false);
+  assert.equal(escStopsListen({ key: 'Escape', ctrlKey: true }, btn, true, false), false);
+  assert.equal(escStopsListen(esc, { tagName: 'INPUT' }, true, false), false, 'typing in a field');
+  assert.equal(escStopsListen(esc, { tagName: 'DIV', isContentEditable: true }, true, false), false);
+  assert.equal(escStopsListen({ key: 'Enter' }, btn, true, false), false);
 });
