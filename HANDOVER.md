@@ -63,6 +63,7 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Promote only after the tag's Release run has finished: both share the publish-apt concurrency group, and a newer waiting run cancels the older waiting one.
 - K4H818 (on main for 1.5.2, experimental, untested on hardware): research and next steps in docs/K4H818.md section 10 "Next round"; full history on branch `try/k4h818` (keep it). COS default is GPIO2 not inverted (as SHARI), CSS off by default, a frequency read-back mismatch is an error. Radio-behavior code (presets, programming, PTT) is main-session work; review line by line.
 - Accepted: radioHeardBack returns false for all Reflector calls since 9199a08 (NXDN own-ID echo not matched); parrots are covered by parrotCall. The owner has no NXDN parrot to test.
+- DMR timeslots (1.6.7, owner, 2026-12-13; design in docs/DMR_STATICS.md): first call wins per slot; call hang 10 s; a tuned TG mutes the statics; BM Homebrew and DMR+ start with nothing tuned and tunes end 15 min after the last keyup (nodespot timer, countdown on the tile); TGIF tunes never expire; X on a tuned BM static only untunes (never edits the profile); no tune kerchunk to a static on its slot; the tile caller line reads "CALL · TG 91 ⟲n". While fixing, do not rebuild the manual; retake it once before the release.
 
 ## Layout cheat sheet
 
