@@ -13,6 +13,7 @@
   import { MODE_DOT, mergeShownOrder, modeChipState, type switchOptions } from '../lib/dashboard';
   import { openModeSettings } from '../lib/modesettings.svelte';
   import { setModeAdded } from '../lib/modeset.svelte';
+  import { stopActive } from '../lib/slotactions.svelte';
   import type { NodeJSON } from '../lib/types';
   import AddMode from './AddMode.svelte';
   import Dialog from './Dialog.svelte';
@@ -39,12 +40,15 @@
     removing = name;
     removeOpen = true;
   }
-  async function stopMode(name: string, onSlot?: number) {
-    if (!isRunning(name)) return;
+  /** Returns the background mode that became active (one radio), or ''. */
+  async function stopMode(name: string, onSlot?: number): Promise<string> {
+    if (!isRunning(name)) return '';
     if (isSplit(node)) {
       const slot = stopSlot(node, name, onSlot);
       if (slot) await api.select('', { slot });
-    } else await api.select('');
+      return '';
+    }
+    return stopActive();
   }
   async function doRemove(clear: boolean) {
     const name = removing;
@@ -53,7 +57,7 @@
     const title = removeTitle, conn = !!removeInfo?.conn;
     const next = focusAfterRemove(lines.map((o) => o.m.name), name);
     try {
-      await stopMode(name, removeInfo?.onSlot);
+      const now = await stopMode(name, removeInfo?.onSlot);
       if (clear && conn) await api.deleteConnection(name);
       else {
         if (clear) await api.deleteMode(name);
@@ -61,7 +65,7 @@
       }
       await refreshModes();
       removeOpen = false;
-      toast(clear && conn ? `${title} deleted` : clear ? `${title} removed, settings cleared` : `${title} removed`);
+      toast((clear && conn ? `${title} deleted` : clear ? `${title} removed, settings cleared` : `${title} removed`) + (now ? `, ${modeTitle(now, app.modes)} is active` : ''));
       await tick();
       await tick();
       // The dialogs closing hand the focus back to the removed row's X, which is gone: put it on the next row's gear, else on the dashboard's Add mode.

@@ -6,7 +6,8 @@ import { toast, toastError } from './toast.svelte';
 import { modeTitle, needsVocoder, slotFor, targetBody } from './modes';
 import { hostSlot, isSplit, slotChoice, tsName, type SlotNumber, type SlotOption } from './hatsplit';
 import { vocoder } from './vocoder.svelte';
-import { chipAction, chipBackground, chipTargets } from './dashboard';
+import { chipAction, chipBackground, chipTargets, firstBackground } from './dashboard';
+import { settings } from './settings.svelte';
 import type { Favorite, Target } from './types';
 
 export const slotUi = $state<{ busy: string; pickOpen: boolean; pickFav: Favorite | null; pickMode: string; pickOptions: SlotOption[] }>({ busy: '', pickOpen: false, pickFav: null, pickMode: '', pickOptions: [] });
@@ -49,11 +50,21 @@ export async function switchMode(slot: 0 | SlotNumber, name: string): Promise<bo
   slotUi.busy = `pick${slot}`;
   const stopped = !name && !slot && app.node?.active ? modeTitle(app.node.active, app.modes) : '';
   try {
-    await api.select(name, slot ? { slot } : undefined);
-    toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : stopped ? `${stopped} stopped` : 'No mode is active');
+    const next = !name && !slot ? await stopActive() : (await api.select(name, slot ? { slot } : undefined), '');
+    toast(name ? (slot ? `${modeTitle(name, app.modes)} on ${tsName(slot)}` : `${modeTitle(name, app.modes)} is active`) : slot ? `${tsName(slot)} stopped` : next ? `${stopped || 'Mode'} stopped, ${modeTitle(next, app.modes)} is active` : stopped ? `${stopped} stopped` : 'No mode is active');
     if (name && needsVocoder(app.modes.find((m) => m.name === name), vocoder.status, app.node?.radio.preset)) toast('No voice until the AMBE vocoder is installed.', 'info', 7000);
     return true;
   } catch (e) { toastError(e); return false; } finally { slotUi.busy = ''; }
+}
+
+/** Turn the active mode off (one radio; in Split it idles both slots). A mode running in the background then becomes active, still connected (the first in
+ * the row order, see firstBackground), so the radio is not left on no mode; the stopped mode does not go to the background. Returns that mode, or ''. */
+export async function stopActive(): Promise<string> {
+  const node = app.node;
+  const next = isSplit(node) || !node?.active ? '' : firstBackground(app.modes, settings.modeOrder, node, node.active);
+  await api.select('');
+  if (next) await api.select(next);
+  return next;
 }
 
 /** Duplex: disconnect the mode's one target (a mode that does not hold a talkgroup per slot). */

@@ -15,6 +15,7 @@ Release notes are taken from the section of the tag being released
 - The line under the current page in the header no longer touches the header's bottom border.
 - After a page reload the speaker you were listening to no longer pulses with a ring offering to resume; every speaker starts off, as in a new tab.
 - The keyboard focus ring is thinner (1.5 px instead of 2 px).
+- Turning off the active mode (the power button on the tile, or removing it in **Edit modes**) makes the first mode running in the background active, still linked, instead of leaving no mode active. With no background mode, no mode is active as before. Split timeslots are unchanged.
 
 ### Fixed
 
