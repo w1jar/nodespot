@@ -21,7 +21,7 @@
   const split = $derived(isSplit(app.node));
   const current = $derived(split ? (slot ? modeOnSlot(app.node, slot) : '') : (app.node?.active ?? ''));
   const target = $derived(mode || current);
-  const title = $derived(target ? `Tune ${split && slot ? `${tsName(slot)} ` : ''}${modeTitle(target, app.modes)}` : 'Tune');
+  const title = $derived(target ? `Connect ${split && slot ? `${tsName(slot)} ` : ''}${modeTitle(target, app.modes)}` : 'Connect');
 </script>
 
 <Dialog bind:open {title} sheet wide full fullWidth="sm:max-w-4xl" testid="tuner" headerCenter={!!(target && tuneBar.shown)}>

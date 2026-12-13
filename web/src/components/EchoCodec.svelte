@@ -1,6 +1,6 @@
 <script lang="ts">
   // The Parrot (echo test) codec: saved at once, used by the next recording (the node restarts the echo test on a save).
-  // Shown on the Parrot tile, in its Tune panel and in its settings dialog.
+  // Shown on the Parrot tile, in its Connect panel and in its settings dialog.
   import { api } from '../lib/api';
   import { app, refreshModes } from '../lib/store.svelte';
   import { toast, toastError } from '../lib/toast.svelte';
