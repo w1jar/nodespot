@@ -21,6 +21,7 @@ Updated 2026-12-12 (v1.6.6 promoted; branches cleaned up: remote has main, gh-pa
 - try/1.6.7 commit 233f32cc: TS1/TS2 switch back to the old look, only longer pills (owner confirmed).
 - try/1.6.7 commit d44ba848: no tune kerchunk to a TG that is a static on its slot (BM/DMR+ Homebrew; relink too; DMR+ leaving a static needs no relogin). Owner asked for it ("that shouldn't happen on statics"); owner confirmed on air (no keyup on static).
 - try/1.6.7 commits 8081966d + bbd38145: caller line on a tile shows "CALL · TG 91 ⟲n" (talkgroup of the call after the callsign) so with two statics the playing one is visible. Owner asked for this layout and confirmed it.
+- 1.6.7 on-air checks (2026-12-13): confirmed tune expiry after 15 min, X on tuned BM static keeps it in the profile, dynamic TG still links with one keyup. Still untested: call hang, first call wins, tuned TG mutes statics, keyup restarts countdown, Tune dialog static Connect/Disconnect, phone row menu, TGIF (no expiry, mutes, restored), DMR+, analog keyup refused, Now calling active mode only.
 
 ## Open questions
 
