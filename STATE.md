@@ -16,6 +16,7 @@ Updated 2026-12-13 (v1.6.7 tagged; try/1.6.7, try/ts-first-call and try/ui-calli
 
 ## Open questions
 
+- Choppy web audio for some callers (owner, 2026-12-13, after v1.6.7): in Listen in the browser, one caller of a QSO is consistently very choppy while the other plays fine. Not investigated yet. To find out: does it happen on the radio too or only on the web; which mode/TG; that caller's station (hotspot, network path, jitter); node log or `debug_frames` timing for that stream (gaps, late frames, lost packets) vs the other caller.
 - 1.6.7 not yet tested on air (owner keeps open): call hang, first call wins, tuned TG muting statics, keyup restarting the countdown, TGIF (no expiry, mutes, restored at start), DMR+, analog keyup refused with "Tune a talkgroup to talk".
 
 - Analog keyup on an Open timeslot (nothing tuned, no call hang) is refused with "Tune a talkgroup to talk"; a UI to choose where it goes is not designed.
