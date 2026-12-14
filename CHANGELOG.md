@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.5] - 2026-12-14
+
+### Changed
+- Dashboard: a DMR tile waiting for traffic shows its statics as the head ("91, 93, 3100") with "Static" on the line under it, instead of "Static 91, 93, 3100".
+
 ## [1.7.4] - 2026-12-14
 
 ### Changed

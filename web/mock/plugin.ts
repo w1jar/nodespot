@@ -75,9 +75,12 @@ if (process.env.MOCK_BEACON) {
 const split = process.env.MOCK_SPLIT === '1';
 const hat = process.env.MOCK_HAT === '1' || split;
 const hatSlots = [{ slot: 1, tg: '91', kind: 'static' as const }, { slot: 2, tg: '93', kind: 'dynamic' as const }];
+// MOCK_BM_STATICS=1:3181,1:3125,2:8804 (with MOCK_HAT=1): these statics (slot:talkgroup) in place of TG 91 on TS1, for the pictures of the static pills.
+const bmStatics = (process.env.MOCK_BM_STATICS ?? '').split(',').filter(Boolean).map((x) => { const [sl, tg] = x.split(':'); return { slot: +sl, talkgroup: +tg, kind: 'static' as const }; });
 if (hat) tunes.bm = { target: '93', slot: 2 };
 // Duplex: the talkgroup linked on each slot now (TS1 static, TS2 dynamic). Disconnect on TS2 clears it; a connect with a slot sets it.
 const dup: Record<number, string> = { 1: '91', 2: '93' };
+if (process.env.MOCK_BM_STATICS) dup[1] = ''; // nothing tuned on TS1: the tile lists its statics
 // How the hat's DMR radio reaches the other modes (ModeInfo.radio); with it the mode buttons carry no "RF calls not passed" chip.
 const HAT_RADIO: Record<string, string> = { allstar: 'DMR, via vocoder', echolink: 'DMR, via vocoder', p25: 'DMR, transcoded', m17: 'DMR, transcoded', ysf: 'DMR, repacked', nxdn: 'DMR, repacked', echotest: 'DMR, repacked' };
 // With the MMDVM hat the DMR networks run on both slots: a target has a timeslot (TS1 or TS2, TS2 by default).
@@ -703,7 +706,7 @@ export function mockApi(): Plugin {
           subscriptions: [{ slot: 0, talkgroup: 91, kind: 'static' }, { slot: 0, talkgroup: 3100, kind: 'static' }],
           staticsNote: 'BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2).' });
         if (p === '/bm' && m === 'GET' && hat) return json(res, 200, { deviceId: 123456701, duplex: true, simplexSlot: 0, keySet: true, fetchedAt: iso(now()), info: { id: 123456701, callsign: 'N0CALL', status: 'Connected', master: 'bm-master2.example.net' },
-          subscriptions: hatSlots.filter((h) => h.kind === 'static' || !!dup[h.slot]).map((h) => ({ slot: h.slot, talkgroup: +(h.kind === 'dynamic' ? dup[h.slot] : h.tg), kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })) });
+          subscriptions: hatSlots.filter((h) => (h.kind === 'static' && !bmStatics.length) || (h.kind === 'dynamic' && !!dup[h.slot])).map((h) => ({ slot: h.slot, talkgroup: +(h.kind === 'dynamic' ? dup[h.slot] : h.tg), kind: h.kind, ...(h.kind === 'dynamic' ? { expiresAt: iso(now() + 14 * 60e3) } : {}) })).concat(bmStatics) });
         if (p === '/modes' && m === 'GET') return json(res, 200, modeList());
         if ((mm = /^\/modes\/([a-z0-9]+)$/.exec(p)) && (m === 'PUT' || m === 'DELETE')) {
           const d = defOf(mm[1]); if (!d) return err(res, 404, 'unknown mode', 'not_found');

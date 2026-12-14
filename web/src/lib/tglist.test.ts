@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, tileState, orderFavorites } from './tglist.ts';
+import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, staticsList, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, tileState, orderFavorites } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -168,14 +168,20 @@ describe('slotLine', () => {
   it('fits the statics title to n talkgroups', () => {
     const fit = staticsFit(slotLine({ slot: 1, statics: [3125, 3181, 3100, 3127, 3129], state: up }))!;
     assert.deepEqual(fit, { lead: 'TS1 · ', tgs: [3125, 3181, 3100, 3127, 3129] });
-    assert.equal(staticsHead(fit, 4), 'TS1 · Static 3125, 3181, 3100, 3127 +1');
-    assert.equal(staticsHead(fit, 2), 'TS1 · Static 3125, 3181 +3');
-    assert.equal(staticsHead(fit, 0), 'TS1 · Static 3125 +4');
+    assert.equal(staticsHead(fit, 4), 'TS1 · 3125, 3181, 3100, 3127 +1');
+    assert.equal(staticsHead(fit, 2), 'TS1 · 3125, 3181 +3');
+    assert.equal(staticsHead(fit, 0), 'TS1 · 3125 +4');
     const w = (px: number) => (t: string) => t.length * 10 <= px;
     assert.equal(fitCount(fit, w(1000)), 4);
-    assert.equal(fitCount(fit, w(280)), 2);
+    assert.equal(fitCount(fit, w(240)), 2);
     assert.equal(fitCount(fit, w(10)), 1);
     assert.equal(staticsFit(slotLine({ slot: 1, statics: [91], tuned: tg('92'), state: up })), undefined);
+  });
+  it('lists the statics without the word, truncated', () => {
+    assert.equal(staticsList([91, 93]), '91, 93');
+    assert.equal(staticsList([91, 93, 94, 95, 96]), '91, 93, 94, 95 +1');
+    assert.equal(staticsList([91, 93, 94], 2), '91, 93 +1');
+    assert.equal(staticsList([]), '');
   });
   it('words the statics, truncated', () => {
     assert.equal(staticsText([91]), 'Static 91');

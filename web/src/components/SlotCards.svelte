@@ -281,8 +281,10 @@
       {@const name = ts?.tg !== undefined ? tgLabelOf(c, ts.tg) : c.name}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? staticsHead(c.fit, Infinity) : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
-          {#if name || ts}
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? `Static ${staticsHead(c.fit, Infinity)}` : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
+          {#if c.fit && !ts}
+            <p class="text-sm text-muted"><span class="text-xs text-muted" data-testid="slot-state-text" data-state="static">Static</span></p>
+          {:else if name || ts}
             <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}</p>
           {/if}
         </div>
