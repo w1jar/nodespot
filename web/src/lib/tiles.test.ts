@@ -90,3 +90,22 @@ test('the static order of the mode drives the statics title and list; unlisted o
   assert.equal(t.head, 'Static 3181, 3100, 3125');
   assert.deepEqual(t.statics, [3181, 3100, 3125]);
 });
+
+test('callTarget: the call target shows only when the slot could carry more than one', async () => {
+  const { callTarget } = await import('./tiles.ts');
+  // AllStar linked to 2000, the call comes through it: nothing new to say.
+  assert.equal(callTarget('2000', '2000', [], 'Node'), '');
+  // BrandMeister tuned to TG 91 with no statics: the call can only be on 91.
+  assert.equal(callTarget('91', '91', [], 'TG'), '');
+  // A single static and nothing tuned.
+  assert.equal(callTarget('93', undefined, [93], 'TG'), '');
+  // Tuned 91 plus static 93: which one plays is worth showing.
+  assert.equal(callTarget('93', '91', [93], 'TG'), 'TG 93');
+  assert.equal(callTarget('91', '91', [93], 'TG'), 'TG 91');
+  // Two statics.
+  assert.equal(callTarget('3100', undefined, [3100, 3181], 'TG'), 'TG 3100');
+  // A call from somewhere the tile does not know (nothing linked, or another target): shown, "TG" only on talkgroup modes.
+  assert.equal(callTarget('91', undefined, [], 'TG'), 'TG 91');
+  assert.equal(callTarget('2001', '2000', [], 'Node'), '2001');
+  assert.equal(callTarget('', '91', [93], 'TG'), '');
+});

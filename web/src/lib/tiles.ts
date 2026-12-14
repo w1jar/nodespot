@@ -176,3 +176,18 @@ export function autoPick(models: Pick<Model, 'slot' | 'mode' | 'idle' | 'uses' |
   if (ok.length === 1) return ok[0].slot;
   return ok.find((m) => m.live)?.slot ?? -1;
 }
+
+/**
+ * The target shown after a caller's callsign in the tile ("N0CALL · TG 91"), or '' when it says nothing new:
+ * the slot can carry only one target (the linked one, or its single static) and the call is on it. It shows when
+ * the call could have come from more than one place (a tuned talkgroup plus statics, several statics), or from
+ * somewhere the tile does not know. "TG" goes in front only on a talkgroup mode (`tag` is targetTag of the mode).
+ */
+export function callTarget(target: string | undefined, cur: string | undefined, statics: number[] | undefined, tag: string): string {
+  const t = (target ?? '').trim();
+  if (!t) return '';
+  const known = new Set((statics ?? []).map(String));
+  if (cur) known.add(cur.trim());
+  if (known.size === 1 && known.has(t)) return '';
+  return tag === 'TG' ? `TG ${t}` : t;
+}

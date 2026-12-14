@@ -8,6 +8,9 @@ Release notes are taken from the section of the tag being released
 ### Changed
 - The web app uses each device's own fonts again, as before 1.7.2 (Segoe UI and Consolas on Windows, Roboto on Android, San Francisco on iPhone and Mac): the bundled Inter and JetBrains Mono looked too condensed. The header's "nodespot" and page name stay lined up on their baseline whatever the font.
 
+### Fixed
+- The tile's caller line showed "TG" and the target after every callsign, even on AllStar ("N0CALL · TG 2000"). It now shows the target only when the call could have come from more than one place: a connected talkgroup plus statics, several statics, or a target the tile does not know ("N0CALL · TG 93"). With one link and no statics it is left out, since the line above already says where the call goes. "TG" is used only on talkgroup modes.
+
 ## [1.7.2] - 2026-12-14
 
 ### Changed
