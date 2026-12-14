@@ -106,7 +106,8 @@
   let osBusy = $state(false), osOpen = $state(false), rebootOpen = $state(false), osDone = $state(false);
   const osChecked = $derived(os?.checkedAt ? fmtAgoLong((nowMs - new Date(os.checkedAt).getTime()) / 1000) : 'not checked yet');
   const secCount = $derived(os ? os.packages.filter((p) => p.security).length : 0);
-  const hasNodespotPkg = $derived(!!os?.packages.some((p) => p.name === 'nodespot'));
+  // The system list leaves nodespot out (its card above has it), but "apt-get upgrade" still installs it when the card has an update.
+  const hasNodespotPkg = $derived(!!upd?.upgradable);
   const osRunning = $derived(os?.job === 'running');
   const aptBusy = $derived(osRunning || upd?.job === 'running' || !!app.updating);
   async function osCheck() {
@@ -284,7 +285,7 @@
 <Dialog bind:open={osOpen} title="Install {os?.packages.length ?? 0} system update{os?.packages.length === 1 ? '' : 's'}?">
   <div class="space-y-3 text-sm">
     {#if hasNodespotPkg}
-      <p class="rounded border border-warn/60 p-2 text-warn" role="alert">The nodespot package is in this list. The panel restarts for a few seconds; this page reloads by itself.</p>
+      <p class="rounded border border-warn/60 p-2 text-warn" role="alert">nodespot {upd?.candidate} is installed with these updates. The panel restarts for a few seconds; this page reloads by itself.</p>
     {/if}
     <ul class="max-h-60 divide-y divide-line overflow-auto rounded border border-line text-xs" aria-label="Packages to upgrade">
       {#each os?.packages ?? [] as p}

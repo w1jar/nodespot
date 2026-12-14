@@ -1,6 +1,6 @@
 # Multi-node view (parked)
 
-> Removed: this describes a feature of the archived aslcp 2.x that needed Asterisk. nodespot runs its own node; see [NATIVE_NODE.md](NATIVE_NODE.md). Kept for reference.
+> Removed: this describes a feature of the archived aslcp 2.x that needed Asterisk. **nodespot** runs its own node; see [NATIVE_NODE.md](NATIVE_NODE.md). Kept for reference.
 
 Status: **parked**. Not scheduled. The owner decided to skip it for 1.3.x and revisit later. Nothing here is built.
 
@@ -8,7 +8,7 @@ Node numbers below are placeholders: nodes 2001, 2002 and 2003, host `node2001`,
 
 ## 1. Why
 
-Large networks (ECR is one) and hub operators publish one public page that shows several of their nodes. Usually this is Supermon's `link.php?nodes=2001,2002,2003`. nodespot shows only the local node.
+Large networks (ECR is one) and hub operators publish one public page that shows several of their nodes. Usually this is Supermon's `link.php?nodes=2001,2002,2003`. **nodespot** shows only the local node.
 
 ## 2. What the existing tools do
 
@@ -37,7 +37,7 @@ Research done in Nov 2026. Part of it is **unconfirmed**. The ASL3 docs site (al
 
 ### stats.allstarlink.org
 
-It already shows status and links for nodes that opt in (`statpost_url` in `rpt.conf`). nodespot reports there too since 1.4.17 (ASL mode setting "Report status to AllStarLink", on by default).
+It already shows status and links for nodes that opt in (`statpost_url` in `rpt.conf`). **nodespot** reports there too since 1.4.17 (ASL mode setting "Report status to AllStarLink", on by default).
 
 ### Evidence
 
@@ -49,9 +49,9 @@ Remote control needs each node's AMI on TCP 5038. AMI logins and commands are pl
 
 ## 4. Proposed design if revived
 
-A read-only multi-node page. nodespot no longer has a public (logged-out) status page, so this would need a new read-only endpoint on each peer, behind its own opt-in setting.
+A read-only multi-node page. **nodespot** no longer has a public (logged-out) status page, so this would need a new read-only endpoint on each peer, behind its own opt-in setting.
 
-- The admin lists peer nodes that run nodespot, one URL per peer, for example `https://node2001.example/`.
+- The admin lists peer nodes that run **nodespot**, one URL per peer, for example `https://node2001.example/`.
 - The page gets each peer's own public status over HTTP(S).
 - Local nodes on the same host come from the local Asterisk, as today.
 - No AMI over the network. No remote control.
@@ -60,7 +60,7 @@ A read-only multi-node page. nodespot no longer has a public (logged-out) status
 
 ### Fetch options
 
-| | Browser fetches peers (CORS) | Local nodespot fetches (server-side) |
+| | Browser fetches peers (CORS) | Local **nodespot** fetches (server-side) |
 |---|---|---|
 | CORS | Each peer must send CORS headers. | Not needed. |
 | Viewer IP | Seen by every peer. | Hidden from peers. |
@@ -73,5 +73,5 @@ The leaning is server-side, because of CORS and viewer privacy. It is not decide
 ## 5. Open questions
 
 - Server-side or browser fetch?
-- Peers that do not run nodespot: use stats.allstarlink.org as a fallback source?
+- Peers that do not run **nodespot**: use stats.allstarlink.org as a fallback source?
 - Refresh rate and caching. SSE per peer, or polling?

@@ -150,10 +150,13 @@ img.shot { max-width: 100%; max-height: 4.6in; width: auto; height: auto; }
 img.imager { width: 44%; height: auto; margin-bottom: .08in; }
 p:has(+ p > img.imager), p:has(+ img.imager) { break-after: avoid; }
 h2#contents + ol { list-style: none; padding-left: 0; counter-reset: c; }
-h2#contents + ol li { display: flex; align-items: baseline; counter-increment: c; margin: 0 0 .05in; }
-h2#contents + ol li::before { content: counter(c) "."; width: .3in; }
-h2#contents + ol li a { flex: none; }
-h2#contents + ol li::after { content: ""; order: 1; }
+h2#contents + ol > li { display: flex; flex-wrap: wrap; align-items: baseline; counter-increment: c; margin: 0 0 .05in; }
+h2#contents + ol > li::before { content: counter(c) "."; width: .3in; }
+h2#contents + ol > li > a { flex: none; }
+h2#contents + ol > li::after { content: ""; order: 1; }
+/* Sub-entries (### sections): a line each under their entry, indented, with no number or page. */
+h2#contents + ol > li > :is(ul, ol) { order: 4; flex-basis: 100%; list-style: none; margin: .03in 0 0; padding-left: .3in; }
+h2#contents + ol > li > :is(ul, ol) > li { margin: 0 0 .03in; }
 .dots { order: 2; flex: 1; border-bottom: 1px dotted #94a3b8; margin: 0 6px; transform: translateY(-3px); }
 .pg { order: 3; }
 `;
@@ -196,8 +199,8 @@ try {
       next += pageCount(await render(part));
     }
     // Pass 2: the whole manual, Contents with numbers and links.
-    const withNumbers = parts.map((part, k) => k ? part : part.replace(/<li><a href="#([^"]+)">(.*?)<\/a>\s*<\/li>/g,
-      (m, id, t) => start[id] ? `<li><a href="#${id}">${t}</a><span class="dots"></span><a class="pg" href="#${id}">${start[id]}</a></li>` : m)).join('');
+    const withNumbers = parts.map((part, k) => k ? part : part.replace(/<li><a href="#([^"]+)">(.*?)<\/a>/g,
+      (m, id, t) => start[id] ? `<li><a href="#${id}">${t}</a><span class="dots"></span><a class="pg" href="#${id}">${start[id]}</a>` : m)).join('');
     const pdf = await render(withNumbers);
     writeFileSync(outPdf, pdf);
     console.log(`Sections start on pages: ${Object.entries(start).map(([k, v]) => `${k}=${v}`).join(', ')}; total ${pageCount(pdf)}`);

@@ -41,6 +41,7 @@ type fakeMaster struct {
 	nakTag    string // answer this packet type with MSTNAK
 	holdLogin bool   // drop RPTL/RPTK unanswered, so the node cannot log in
 	rptlSeen  int
+	rptlPorts []int // source port of every RPTL
 	done      chan struct{}
 }
 
@@ -77,6 +78,9 @@ func (m *fakeMaster) loop() {
 		p := append([]byte(nil), buf[:n]...)
 		m.mu.Lock()
 		m.peer = from
+		if hasTag(p, "RPTL") {
+			m.rptlPorts = append(m.rptlPorts, from.Port)
+		}
 		silent := m.silent
 		if !silent {
 			m.pkts = append(m.pkts, p)
@@ -1232,4 +1236,103 @@ func TestDMRTuneStaticNoKerchunk(t *testing.T) {
 		ds := dmrdTo(m, 0)
 		return len(ds) > 0 && ds[len(ds)-1].Dst == 262 && ds[len(ds)-1].DType == dtTerminator
 	})
+}
+
+func (m *fakeMaster) ports() []int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]int(nil), m.rptlPorts...)
+}
+
+// A login the master does not answer is retried from the same local port, as
+// MMDVMHost does.
+func TestUnansweredLoginKeepsPort(t *testing.T) {
+	m := newMaster(t)
+	m.setSilent(true)
+	start(t, ctl.ModeBM, m, testPW, map[string]string{"login_timeout_ms": "100"})
+	waitFor(t, "three logins", func() bool { return len(m.ports()) >= 3 })
+	p := m.ports()
+	for _, q := range p[1:] {
+		if q != p[0] {
+			t.Fatalf("unanswered logins came from ports %v, want one port", p)
+		}
+	}
+}
+
+// After a session the master answered, the next login takes a new port: a late
+// packet of the old session must not reach it.
+func TestAnsweredSessionNewPort(t *testing.T) {
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeBM, m, testPW, map[string]string{"login_timeout_ms": "100"})
+	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	first := m.ports()[0]
+	m.setSilent(true) // keepalive lost, then logins unanswered
+	waitFor(t, "relogin", func() bool { return len(m.ports()) >= 3 })
+	p := m.ports()
+	if p[1] == first {
+		t.Fatalf("login after the lost session reused port %d: %v", first, p)
+	}
+	if p[2] != p[1] {
+		t.Fatalf("unanswered logins after it changed port: %v", p)
+	}
+}
+
+// NetConfig.Package names the hat's hardware in the RPTC package field. It is
+// asked at each login, so a name the modem reports later is used from the
+// next login; a name that does not start with MMDVM (which BrandMeister
+// refuses) keeps the default.
+func TestConfigPacketHatPackage(t *testing.T) {
+	m := newMaster(t)
+	var mu sync.Mutex
+	pkg := "MMDVM"
+	n, err := New(ctl.NetConfig{Mode: ctl.ModeDMR, Enabled: true, Address: "127.0.0.1", Port: m.port(), Password: testPW,
+		Options: fastOpts(nil), Package: func() string { mu.Lock(); defer mu.Unlock(); return pkg }}, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &recSink{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { n.Run(ctx, s); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	// The config packets, without RPTCL (which shares the tag).
+	configs := func() [][]byte {
+		var out [][]byte
+		for _, c := range m.all("RPTC") {
+			if len(c) > 100 {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	pkgOf := func(i int) string {
+		var c []byte
+		waitFor(t, "config packet", func() bool {
+			if cs := configs(); len(cs) > i {
+				c = cs[i]
+				return true
+			}
+			return false
+		})
+		return strings.TrimSpace(string(c[len(c)-40:]))
+	}
+
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if got := pkgOf(0); got != "MMDVM" {
+		t.Fatalf("first package %q, want MMDVM", got)
+	}
+	mu.Lock()
+	pkg = "MMDVM_MMDVM_HS"
+	mu.Unlock()
+	m.reply([]byte("MSTNAK\x00\x00\x00\x00"))
+	if got := pkgOf(1); got != "MMDVM_MMDVM_HS" {
+		t.Fatalf("second package %q, want MMDVM_MMDVM_HS", got)
+	}
+	mu.Lock()
+	pkg = "HS_Hat"
+	mu.Unlock()
+	m.reply([]byte("MSTNAK\x00\x00\x00\x00"))
+	if got := pkgOf(2); got != "MMDVM_nodespot" {
+		t.Fatalf("third package %q, want the default MMDVM_nodespot", got)
+	}
 }

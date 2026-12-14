@@ -397,6 +397,7 @@ func (e *Engine) env(c *Config) mode.Env {
 		RFSplit:        e.splitFor(c),
 		ESSID:          e.essidFor(c),
 		Hat:            e.hatFor(c),
+		HatPackage:     e.hatPackageFor(c),
 		IsBMMaster:     e.o.IsBMMaster,
 		BMDropDynamics: e.bmDropNetSlot,
 		TGName:         e.o.TGName,

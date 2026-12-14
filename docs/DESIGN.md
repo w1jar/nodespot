@@ -1,6 +1,6 @@
 # nodespot Design Document
 
-nodespot is a modern web control panel for AllStarLink 3 (ASL3) nodes. ASL3 is Asterisk (22 as of ASL3 3.10; earlier releases used 20 LTS) plus `app_rpt`, the amateur-radio linking system. This document describes goals, architecture, the configuration engine, safety model, packaging, and the v1 scope.
+**nodespot** is a modern web control panel for AllStarLink 3 (ASL3) nodes. ASL3 is Asterisk (22 as of ASL3 3.10; earlier releases used 20 LTS) plus `app_rpt`, the amateur-radio linking system. This document describes goals, architecture, the configuration engine, safety model, packaging, and the v1 scope.
 
 Items marked **To verify** are assumptions that need confirmation on real hardware or against upstream sources.
 
@@ -16,13 +16,13 @@ Items marked **To verify** are assumptions that need confirmation on real hardwa
 
 **Targets.** Raspberry Pi 3, 4, 5 and Zero 2 W on Debian 12 (bookworm) or 13 (trixie) and Raspberry Pi OS, arm64, plus amd64. 32-bit armhf (built with GOARM=6, so it runs on the Raspberry Pi Zero W and every other armhf board) is a hotspot and network node only: no software AMBE vocoder, no analog radio audio (the radio presets with audio show a warning). `install.sh` accepts armhf with a note and refuses armel (ARMv5).
 
-**Prior art.** AllScan (PHP: connects and manages favorite nodes; the main inspiration for nodespot's dashboard) and Allmon3 (ASL's monitor, widely used for public status pages). nodespot covers AllScan's role, coexists with Allmon3 and other AMI clients, and goes much further on configuration.
+**Prior art.** AllScan (PHP: connects and manages favorite nodes; the main inspiration for **nodespot**'s dashboard) and Allmon3 (ASL's monitor, widely used for public status pages). **nodespot** covers AllScan's role, coexists with Allmon3 and other AMI clients, and goes much further on configuration.
 
 ## 2. Scope and non-goals
 
-> nodespot replaced Asterisk and ASL3 with its own node; see [NATIVE_NODE.md](NATIVE_NODE.md). This document describes the aslcp 2.x design and is kept for reference.
+> **nodespot** replaced Asterisk and ASL3 with its own node; see [NATIVE_NODE.md](NATIVE_NODE.md). This document describes the aslcp 2.x design and is kept for reference.
 
-In aslcp 2.x, the panel was installed after ASL3 was present. nodespot needs neither ASL3 nor Asterisk.
+In aslcp 2.x, the panel was installed after ASL3 was present. **nodespot** needs neither ASL3 nor Asterisk.
 
 **Non-goals**
 
@@ -79,8 +79,8 @@ Allow/deny lists live in AstDB and are managed through AMI database actions (UI 
 - WebSocket (terminal): a browser cannot send the CSRF header on a handshake, so the page POSTs (session cookie plus the custom header) for a one-time ticket (30 seconds, single use, tied to the user and the login session) and passes it as `?ticket=`. The upgrade also requires the cookie, the admin role and an `Origin` that matches the host (a missing one is refused). The CSP names the host's `ws://` and `wss://` in `connect-src`.
 - WebSocket (Listen and push-to-talk, `/api/audio/listen`): the same ticket pattern (`POST /api/audio/ticket`) and `Origin` check, signed-in users, at most 4 listeners. Push-to-talk from the browser is off by default (Settings, Station, switch `ptt.web`), enforced by the server, network only (it never keys the local radio), and the browser needs a secure page for the microphone. Design and decisions: [SECURE_ACCESS.md](SECURE_ACCESS.md).
 - Login rate limiting.
-- Optional HTTPS (Settings, System, Secure page): a second listener (`https_listen`; 8443 by default, 443 when HTTP is on port 80) with a self-signed certificate that nodespot generates itself (`internal/tlscert`). The HTTP listener stays up. There is no upload of your own certificate and no internal CA: self-signed only (owner decision, 2026-12-10). A browser-trusted certificate through nodespot.link is tabled; see [SECURE_ACCESS.md](SECURE_ACCESS.md).
-- Default port 8080, configurable, so nodespot coexists with Allmon3 and Cockpit. With Apache off, Settings, System can move nodespot to port 80 (a systemd drop-in with `CAP_NET_BIND_SERVICE`, a 60 s revert timer if the new address is not opened) and the ASL services switch can stop and disable Cockpit, Apache and Allmon3 (never uninstall).
+- Optional HTTPS (Settings, System, Secure page): a second listener (`https_listen`; 8443 by default, 443 when HTTP is on port 80) with a self-signed certificate that **nodespot** generates itself (`internal/tlscert`). The HTTP listener stays up. There is no upload of your own certificate and no internal CA: self-signed only (owner decision, 2026-12-10). A browser-trusted certificate through nodespot.link is tabled; see [SECURE_ACCESS.md](SECURE_ACCESS.md).
+- Default port 8080, configurable, so **nodespot** coexists with Allmon3 and Cockpit. With Apache off, Settings, System can move **nodespot** to port 80 (a systemd drop-in with `CAP_NET_BIND_SERVICE`, a 60 s revert timer if the new address is not opened) and the ASL services switch can stop and disable Cockpit, Apache and Allmon3 (never uninstall).
 
 ### 3.4 Privilege separation
 
@@ -100,8 +100,8 @@ The web process runs as the dedicated `nodespot` user, never root. A small separ
 - **Why a separate watchdog.** The hotspot exists for the case where the node cannot reach any network, which includes a web server that has not started or has crashed. A goroutine inside `nodespot` would not run then. So the check is a oneshot `nodespot-wifi-watchdog.service` started every 30 seconds by a timer, running the helper binary's `wifi-watchdog` subcommand. The decision is a pure function (`WatchDecide`) of WiFi state, Ethernet link, time without a network and saved networks, and is unit tested. State is in `/run/nodespot/wifi-watchdog.json`; a file lock and an in-process mutex keep it from racing the web-driven ops.
 - **Rules.** Start after 3 minutes (30 to 3600 s, adjustable) with no active connection and no Ethernet link; stop as soon as a saved network connects. One radio cannot be an access point and a client at once, so while the hotspot is up with no clients, the watchdog stops it every 10 minutes to try the saved networks again.
 - **On by default.** The hotspot fallback is on by default, as decided in review (plan sections 9.4 and 15). It can be turned off, and the choice is stored in `/var/lib/nodespot-wifi/hotspot.json`.
-- **Open network.** There is no WiFi password; protection is the nodespot login or the one-time setup code. Anyone in range can sniff the login, so the page warns while a visitor is connected through the hotspot (`GET /api/setup` returns `hotspot`).
-- **No NAT, no forwarding.** The profile uses NetworkManager `ipv4.method shared` only to get a DHCP server and the fixed address `10.42.0.1`; `shared` normally means NAT, so this is limited three ways: the profile is `never-default`, the hotspot is up only when the node has no uplink (so there is nothing to forward to), and the watchdog stops it when a network connects. If firewalld is present, a zone `nodespot-hotspot` (target DROP, only the nodespot port, DHCP and DNS allowed, forwarding removed) is bound to the interface. **To verify** on a node: the exact firewalld commands, and that no forwarding or NAT rule remains. Without firewalld the hotspot is still offered and the page says it is not isolated.
+- **Open network.** There is no WiFi password; protection is the **nodespot** login or the one-time setup code. Anyone in range can sniff the login, so the page warns while a visitor is connected through the hotspot (`GET /api/setup` returns `hotspot`).
+- **No NAT, no forwarding.** The profile uses NetworkManager `ipv4.method shared` only to get a DHCP server and the fixed address `10.42.0.1`; `shared` normally means NAT, so this is limited three ways: the profile is `never-default`, the hotspot is up only when the node has no uplink (so there is nothing to forward to), and the watchdog stops it when a network connects. If firewalld is present, a zone `nodespot-hotspot` (target DROP, only the **nodespot** port, DHCP and DNS allowed, forwarding removed) is bound to the interface. **To verify** on a node: the exact firewalld commands, and that no forwarding or NAT rule remains. Without firewalld the hotspot is still offered and the page says it is not isolated.
 
 **The browser terminal (1.3.4).** `login` is the security boundary: nothing starts a shell for the web user or for root, so a person still has to authenticate to PAM with a Linux account, and the shell runs as that account. A session is a transient systemd unit `nodespot-term-<id>` whose main process is `nodespot-helper term-host`. term-host owns the PTY master and runs `/bin/login -p` on the slave; the helper is only a relay between the web server and term-host's socket; the unprivileged web server relays bytes between the WebSocket and the helper.
 
@@ -128,7 +128,7 @@ as an argument vector, no shell (`terminal_unit.go`, tested). The unit has no sa
 
 **utmp and `who`.** `login(1)` writes the utmp and wtmp records for its own line, so `who`, `w` and `last` show the session as for any login on a `pts` (the unit-level `TTYPath`, `UtmpIdentifier` and `UtmpMode` of the earlier design are gone). If a term-host dies without `login` cleaning up, the record is left stale until the next boot, as for any killed login. The Linux user for the audit record is the owner of the first non-root process in `/sys/fs/cgroup/system.slice/nodespot-term-<id>.service/cgroup.procs` (the v1 path is tried too), falling back to the utmp record of the line `pts/N`.
 
-**Residual risks.** term-host runs as root and unsandboxed by design (it must hold the PTY and start `login`); its attack surface is its argument vector (validated, set only by the helper), its socket (root only, one frame parser) and nothing else. If the helper is compromised it already is root. A session left detached while `apt` hangs holds for 2 hours at most. Updating nodespot from the terminal is now supported; it is still to be tested on a node (PLAN-1.3.0 "Still open").
+**Residual risks.** term-host runs as root and unsandboxed by design (it must hold the PTY and start `login`); its attack surface is its argument vector (validated, set only by the helper), its socket (root only, one frame parser) and nothing else. If the helper is compromised it already is root. A session left detached while `apt` hangs holds for 2 hours at most. Updating **nodespot** from the terminal is now supported; it is still to be tested on a node (PLAN-1.3.0 "Still open").
 
 On other platforms the operation answers "terminal not available". `--demo` mode has a pretend login that never lets anyone in.
 
@@ -224,7 +224,7 @@ A rename is one guided transaction covering all of them, or none.
 
 ### 4.5 Other AMI clients
 
-Other tools may use the same AMI login: Allmon3, AllScan, Supermon. nodespot does not depend on any of them. It detects which are installed (packages, services, config files) and, when the AMI credentials in `manager.conf` change, either updates their configuration or shows exactly which tools will stop working until updated. Detection details are **To verify** (section 13).
+Other tools may use the same AMI login: Allmon3, AllScan, Supermon. **nodespot** does not depend on any of them. It detects which are installed (packages, services, config files) and, when the AMI credentials in `manager.conf` change, either updates their configuration or shows exactly which tools will stop working until updated. Detection details are **To verify** (section 13).
 
 ## 5. Secrets handling
 
@@ -241,7 +241,7 @@ Secrets are spread across `manager.conf`, `iax.conf`, `echolink.conf`, `voter.co
 Every apply follows the same sequence:
 
 1. **Validate**: parse, schema and cross-file checks.
-2. **Snapshot**: keep a copy of the current `/etc/asterisk` with author and message. (Historical design: the config history was removed with the Asterisk config editor; nodespot no longer snapshots or runs git on the node.)
+2. **Snapshot**: keep a copy of the current `/etc/asterisk` with author and message. (Historical design: the config history was removed with the Asterisk config editor; **nodespot** no longer snapshots or runs git on the node.)
 3. **Atomic write** through the helper.
 4. **Targeted reload** using the per-key reload requirement; restart only when needed.
 5. **Health check** via AMI: Asterisk responds, node is registered and up.
@@ -361,7 +361,7 @@ docs/
 | Topic | Question |
 |---|---|
 | Reload semantics | Which settings take effect with `module reload app_rpt.so`, `iax2 reload`, `dialplan reload`, usb channel driver reload, versus full restart? Verify on hardware; record per key in the schema. |
-| `asl3-menu` and `custom/` | How does `asl3-menu` consume `custom/` and the `;MENU:` comments? Should nodespot coexist with it, and what happens if both edit the same file? |
+| `asl3-menu` and `custom/` | How does `asl3-menu` consume `custom/` and the `;MENU:` comments? Should **nodespot** coexist with it, and what happens if both edit the same file? |
 | AMI clients | Exact config locations and formats of Allmon3 (believed `/etc/allmon3/`), AllScan and Supermon; whether `allmon.ini.php` is Allmon2/Supermon format as believed. Update their credentials automatically or only warn? |
 | Node list source | Source, format, size, and update cadence of the ASL node list for lookup; local caching and offline behavior. |
 | armhf support | Resolved: armhf was dropped while the stack needed ASL3 (arm64 and amd64 only). The native node has no such limit, so armhf is back (1.0.3) as a hotspot and network node for the Raspberry Pi Zero W: GOARM=6 build, published, promoted and pruned like the other architectures; no vocoder and no analog audio. |

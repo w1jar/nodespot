@@ -39,12 +39,12 @@ A PDF version of this manual is in [docs/nodespot-manual.pdf](nodespot-manual.pd
   - a **URI-type CM108 USB interface** wired to your own radio,
   - or an **MMDVM hat** on the Pi's GPIO header, used with a digital radio (see below).
 - **A power supply** for the Pi, and either an Ethernet cable or your Wi-Fi name and password.
-- **A computer** on the same network, to prepare the card and to use the nodespot web page. No monitor or keyboard is needed for the Pi.
+- **A computer** on the same network, to prepare the card and to use the **nodespot** web page. No monitor or keyboard is needed for the Pi.
 - **Accounts for the networks you want**, for example an AllStarLink node number and password, or an EchoLink registration. You can add these later, one mode at a time.
 
 ### Pick your radio
 
-nodespot works with two kinds of radio. Pick the row that matches yours; the last column says which parts of this manual you need.
+**nodespot** works with two kinds of radio. Pick the row that matches yours; the last column says which parts of this manual you need.
 
 | You have | Your radio is | Read |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ nodespot works with two kinds of radio. Pick the row that matches yours; the las
 
 Everything else (Imager, installing, first-run setup, favorites, schedules, backup, updates) is the same for both. The hat can also be set to YSF, NXDN or P25, but then you need a YSF, NXDN or P25 radio. These three hat modes are not tested on the air yet, so the hat settings offer DMR for normal use.
 
-> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. nodespot installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Station, Radio**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
+> **32-bit boards.** An older Raspberry Pi, such as the original Pi Zero W, can only run the 32-bit operating system. **nodespot** installs there as a hotspot and network node: the digital networks work, but the software AMBE vocoder and radio audio through a local radio interface are not supported. The radio board can still be programmed. Background modes start off there (you can turn them on in **Settings, Station, Radio**). If you have a Pi Zero 2 W or newer, use the 64-bit system.
 
 ## Preparing the SD card
 
@@ -96,7 +96,7 @@ You write the operating system to the card with the free Raspberry Pi Imager pro
 
    ![Imager, remote access](images/manual/imager-9-remote-access.png)
 
-10. **Customisation: Raspberry Pi Connect.** This is optional and nodespot does not need it. You can leave it off.
+10. **Customisation: Raspberry Pi Connect.** This is optional and **nodespot** does not need it. You can leave it off.
 11. **Writing.** Click **Write**, then confirm the warning that the card will be erased. Wait until Imager has finished both writing and verifying.
 12. When Imager says it is done, eject the card in your operating system before you remove it, because Imager does not always unmount the card itself. On Windows use "Safely Remove Hardware", or right-click the drive and choose Eject. On a Mac, eject it in Finder.
 13. Put the card in the Pi, plug in Ethernet if you use it, and connect the power. **Wait about five minutes.** The first start does some setup of its own and may restart once.
@@ -128,7 +128,7 @@ You type one line on the Pi, from your computer.
    curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
    ```
 
-   It adds the signed nodespot software source, installs nodespot and prints a **one-time setup link** at the end. This takes a few minutes.
+   It adds the signed **nodespot** software source, installs **nodespot** and prints a **one-time setup link** at the end. This takes a few minutes.
 
    If the installer says the system is still finishing its first start, wait a while and run it again. It will not change anything until the Pi is ready.
 
@@ -211,7 +211,7 @@ A node has one account, and it has full access. To change its password, use **Se
 
 ### Listen in the browser
 
-You can hear the node's audio in the browser you use for the Dashboard, on a computer or a phone, with no extra software. Every radio tile has a **speaker button** at the left of its call row (the row that shows the caller during a call). While nothing is heard, the same row says "Last heard TEST01 · 12 s ago" (or "just now" for the first few seconds), or "Nothing heard yet" on a fresh start. It also works when you open nodespot over plain HTTP.
+You can hear the node's audio in the browser you use for the Dashboard, on a computer or a phone, with no extra software. Every radio tile has a **speaker button** at the left of its call row (the row that shows the caller during a call). While nothing is heard, the same row says "Last heard TEST01 · 12 s ago" (or "just now" for the first few seconds), or "Nothing heard yet" on a fresh start. It also works when you open **nodespot** over plain HTTP.
 
 ![A linked tile with the speaker button off: a speaker with a cross, and the Last heard line](images/manual/listen-tile-idle.png)
 
@@ -226,7 +226,7 @@ On an MMDVM hat the audio is flat, so Listen would sound duller than an analog r
 What you hear:
 
 - the audio that goes to the radio: the network's callers, tones and your station ID;
-- the return of a parrot (YSF reflector 22022, the DMR echo talkgroup, nodespot's own Parrot mode, on a hat too), which goes to your radio like any other call. Your own transmissions are not played;
+- the return of a parrot (YSF reflector 22022, the DMR echo talkgroup, **nodespot**'s own Parrot mode, on a hat too), which goes to your radio like any other call. Your own transmissions are not played;
 - on a DMR hat, the calls of BrandMeister, TGIF, YSF and NXDN, which the node decodes first (see below).
 
 A few things to know:
@@ -235,7 +235,7 @@ A few things to know:
 - **Keys 1 and 2 turn Listen on and off.** On a duplex hat, **1** toggles Listen on the TS1 tile and **2** on the TS2 tile; with a single tile either key toggles it. A small **1** or **2** under the speaker icon reminds you while Listen is off (on a computer or other fine pointer only). The keys do nothing while you type in a field or a dialog is open, on key repeat, or together with Ctrl, Alt or Meta.
 - **Esc stops Listen, on any page.** It works like pressing the speaker of the tile you hear, so it also turns Auto Listen and Arm PTT off. When a dialog, a menu or an open list is showing, Esc closes that first; press it again to stop Listen. Esc does nothing to Listen while you type in a field or drag in Re-order.
 - **Listen keeps playing on other pages.** Go to Settings, Schedules or the QSO log and the audio goes on. The **Now calling** bar at the top of every page has the same speaker button at the left of each call, where the tiles have theirs (one per timeslot on a duplex hat), to turn Listen on or off from anywhere; on the Dashboard the tiles have their own buttons. Signing out stops Listen.
-- **It never starts by itself.** Opening the page, signing in again or reloading it plays nothing until you tap a speaker. Each browser you use has its own button, and nodespot accepts up to four listeners at the same time.
+- **It never starts by itself.** Opening the page, signing in again or reloading it plays nothing until you tap a speaker. Each browser you use has its own button, and **nodespot** accepts up to four listeners at the same time.
 - **Listening stops by itself** when you change the mode, tune to another target, or the tile disconnects. Press the speaker again afterwards, or use Auto Listen (next point).
 - **Auto Listen keeps listening while you hop.** The headphones button in the header (on a computer, next to the theme button; on a phone, **Auto Listen** in the header menu) turns it on. Listening then no longer stops when you change the mode, reflector or talkgroup of the heard tile, or when a call comes in on the other timeslot: it stays on that tile. When the heard tile is disconnected or gone, Auto Listen moves to the only tile that can be heard, else to the first tile with a call in progress, else it waits (nothing plays) and picks a tile when a call appears. Pressing the speaker (or **1** / **2**) on another tile moves it there; pressing the speaker of the heard tile stops Listen and turns Auto Listen off, as does the header button. When push-to-talk is on in Settings, **Arm PTT** (the microphone button next to Auto Listen, or in the header menu on a phone) is always shown, so the header buttons do not move; it is grey until Auto Listen is on. With Auto Listen on, a tile's microphone button works only while Arm PTT is on, and Arm PTT stays on through every hop until you turn it off or turn off Auto Listen. Without Auto Listen, Listen on a tile arms its push-to-talk as before. Both switches are per page load: after a reload they are off.
 - **A tile that is not connected** shows no call row. The space stays empty so that the tiles do not jump around.
@@ -258,14 +258,14 @@ If you hear nothing: check that the browser tab is not muted and the volume is u
 
 You can talk to the network from the Dashboard with the microphone of your computer or phone. Every radio tile has a **microphone button** next to the speaker button. It sends your voice to the mode the tile is linked to (a DMR talkgroup, a reflector, an ASL node and so on) as your station callsign.
 
-**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is nodespot's own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On a DMR hat this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
+**It goes to the network only.** It never keys your radio, never plays on the radio and is not heard on the radio's channel. It is not for talking on the air. The one exception is **nodespot**'s own **Parrot** mode: it records what you say from the browser and plays it back after its playback delay, on the radio and in Listen, so you can test the whole chain without a network. On a DMR hat this needs the [software AMBE vocoder](#the-software-ambe-vocoder).
 
 #### Turn it on
 
 Push-to-talk is off until you turn it on, and while it is off the microphone button is hidden. Turning on Listen then shows a one-time notice, "Listening, PTT is not enabled in Settings", until the page is reloaded. Once it is on, the button is grey until the other steps are done. The button checks them in this order, and its note (press it, or hover over it on a computer) tells you the first one that is missing:
 
 1. **The switch.** In **Settings, Station**, turn on **Push-to-talk from the browser**. The node enforces it: with the switch off, nothing a browser sends is accepted. Turning it off again stops anyone who is talking at once. Turning the switch on asks the browser for the microphone at once (on the secure page), so the first press does not stop at the browser's prompt.
-2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened nodespot with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
+2. **A secure page.** Browsers allow the microphone only on a secure page. If you opened **nodespot** with plain `http://`, the button says **PTT needs HTTPS** and its note has a link to the secure address. Open that address instead and sign in there; see [Secure page (HTTPS)](#secure-page-https).
 3. **Listen on for that tile.** The button says **Turn on Listen first** until the tile's speaker is on. Push-to-talk never turns Listen on by itself. With Auto Listen on, the button says **Arm PTT in the header first** until **Arm PTT** is on. See [Listen in the browser](#listen-in-the-browser).
 4. **The microphone.** The first time you press the button, the browser asks to use the microphone. Choose **Allow**. If you blocked it, the button says "Microphone blocked: allow it in the browser settings"; change it in the browser's site settings for the node's address.
 
@@ -311,7 +311,7 @@ Use a **headset**. With the computer's speakers on, your microphone hears the ne
 
 ## Radio setup
 
-Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interface** list. **Automatic** works for most people: the line under the list tells you what nodespot found ("Detected: ...") and what it thinks the board is ("Looks like: ...").
+Go to **Settings, Station, Radio**. The **Interface** card has a **Radio interface** list. **Automatic** works for most people: the line under the list tells you what **nodespot** found ("Detected: ...") and what it thinks the board is ("Looks like: ...").
 
 ![Settings, Radio, Interface](images/manual/radio-interface.png)
 
@@ -342,7 +342,7 @@ This part is for the SHARI boards and URI-type interfaces. If you use an MMDVM h
 
 #### SHARI PiHat
 
-The PiHat's radio module talks to the Pi's own serial port. The Pi normally uses that port for a text login screen, so nodespot has to switch it over once. A card with three steps guides you.
+The PiHat's radio module talks to the Pi's own serial port. The Pi normally uses that port for a text login screen, so **nodespot** has to switch it over once. A card with three steps guides you.
 
 1. Choose **SHARI PiHat** (or leave **Automatic** on). The card **Set up your SHARI PiHat** appears.
 2. **Step 1, Turn on the Pi's serial port:** press **Prepare serial port**.
@@ -358,7 +358,7 @@ If something goes wrong, open **Details** in the card. It lists the port and wha
 #### URI-type interfaces
 
 1. Plug the interface into a USB port and choose **USB interface (URI-style)**.
-2. Set the frequency, tones and squelch on the radio itself. nodespot only keys the radio (PTT) and listens for the carrier.
+2. Set the frequency, tones and squelch on the radio itself. **nodespot** only keys the radio (PTT) and listens for the carrier.
 3. If the node hears a carrier only when the channel is quiet, open **Advanced: pins and polarity** and tick **Invert COS (low is carrier)**.
 
 #### The channel (SHARI and other SA818 boards)
@@ -369,11 +369,11 @@ The **Channel** card sets the radio module:
 
 - **Frequency (MHz)**, **CTCSS / DCS** (a tone such as `100.0`, or a DCS code such as `D023N`; empty for none) and **Squelch (0 to 8)**.
 - **Narrow channel (12.5 kHz)**, **Volume (1 to 8)**, **Tail tone** and the **Filters**. The defaults are fine to start with.
-- Press **Save**. nodespot programs the module when a value has changed. **Program the SA818** programs it again by hand.
+- Press **Save**. **nodespot** programs the module when a value has changed. **Program the SA818** programs it again by hand.
 
 #### SHARI RevK boards (K4H818, experimental)
 
-The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. nodespot can program it, but this support has **not been tried on a real module yet**. It follows the vendor's programming tool. Check the frequency and the output with a meter or a second radio before you use the node on the air. If you have a RevK board, please report how it went.
+The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA818. **nodespot** can program it, but this support has **not been tried on a real module yet**. It follows the vendor's programming tool. Check the frequency and the output with a meter or a second radio before you use the node on the air. If you have a RevK board, please report how it went.
 
 1. In the **K4H818 (Experimental)** group choose **USB (SHARI RevK PiX)** for the USB board, or **PiHat (SHARI RevK PiHat)** for the PiHat. Automatic does not pick these boards: choose them yourself.
 ![Settings, Radio, Interface, with a K4H818 board](images/manual/radio-k4h818-interface.png)
@@ -386,16 +386,16 @@ The SHARI RevK boards carry a Kits 4 Hams K4H818 radio module instead of the SA8
 
 The **K4H818 radio module** card has:
 
-- **Receive frequency (MHz)** and **Transmit frequency (MHz)**: 144-148, 222-225 or 420-450 MHz, a whole number of kHz (146.5125 is refused, not rounded). An empty transmit frequency is the same as the receive one. With no receive frequency, nodespot leaves the module as it is.
+- **Receive frequency (MHz)** and **Transmit frequency (MHz)**: 144-148, 222-225 or 420-450 MHz, a whole number of kHz (146.5125 is refused, not rounded). An empty transmit frequency is the same as the receive one. With no receive frequency, **nodespot** leaves the module as it is.
 - **Receive tone** and **Transmit tone**: one of the 38 CTCSS tones such as `100.0` (any other receive CTCSS is refused as not supported yet) or a DCS code such as `D023N` (`I` at the end for inverted); empty for none. **Squelch tail elimination (STE)** needs a tone.
 - **Squelch (0 to 15)**, default 5. **Volume (0 to 39)**, default 30. **TX gain (0 to 15)**, default 11.
 - **Filters**: emphasis, voice high-pass and low-pass, tone high-pass and low-pass, RSSI low-pass. All on by default.
 
-Press **Save**. nodespot programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what nodespot last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
+Press **Save**. **nodespot** programs the module when a value changed, and **Program the K4H818** programs it again by hand. **Read from the module** shows the firmware version and the settings the module holds, without changing them, next to what **nodespot** last wrote. Differences show as a warning, except a frequency: if the module reads back a different frequency from the one sent, programming fails with an error. Do not transmit until it has been programmed again.
 
-Programming takes the radio off the air for a few seconds: the module is reset into its setup mode, receives nothing and cannot transmit, and is reset back into service at the end. nodespot never keys the radio during that time. At start the node programs the module only if the saved values differ from what it last wrote, to spare the module's memory.
+Programming takes the radio off the air for a few seconds: the module is reset into its setup mode, receives nothing and cannot transmit, and is reset back into service at the end. **nodespot** never keys the radio during that time. At start the node programs the module only if the saved values differ from what it last wrote, to spare the module's memory.
 
-The module's firmware must be 1.5.11 or later; with an older one nodespot stops and says to update it (ask Kits4Hams). If programming fails, the card says why in plain words, for example that the module did not announce itself after a reset (check the board, the serial port and the reset choice) or that it refused the transmit frequency (out of the band of the board's filter).
+The module's firmware must be 1.5.11 or later; with an older one **nodespot** stops and says to update it (ask Kits4Hams). If programming fails, the card says why in plain words, for example that the module did not announce itself after a reset (check the board, the serial port and the reset choice) or that it refused the transmit frequency (out of the band of the board's filter).
 
 On the PiHat the node needs the Pi's GPIO 19. The package adds the node's user to the `gpio` group; restart the Pi once after installing if the card says it has no permission to use the GPIO.
 
@@ -480,12 +480,12 @@ The **Browser mic** card, under **Your radio on the network** on **Settings, Sta
 ![The Browser mic card with a mic check result](images/manual/browser-mic.png)
 
 - **Use a headset.** Speakers cause echo, because the microphone hears the network's voices.
-- **Choose the microphone.** nodespot uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
+- **Choose the microphone.** **nodespot** uses the microphone the browser gives it. To use another one, change it in the browser's site settings for the node's address (the padlock or the icon next to the address), or choose the input device and set its level in your system's sound settings.
 - **Browser auto-gain** (on by default) lets the browser raise a quiet microphone and lower a loud one. Turn it off if your voice pumps up and down, or when you want to set the level yourself with the slider. The browser's echo cancellation and noise suppression stay on. After you change it, the microphone is opened again the next time you press the microphone button.
 - **Mic gain** moves your voice up or down by up to 12 dB in 1 dB steps (0 by default). It is applied whether auto-gain is on or off, and loud peaks are limited so a boost does not clip.
 - **Mic check** tests your microphone without transmitting anything. Press **Start mic check** and talk normally for 5 seconds; a level meter moves while you talk. The result is **Good**, **Too quiet: raise by N dB** or **Too loud: lower by N dB**, measured on your speech only (the pauses and the room noise are left out) against the node's leveling target (the radio-input target of the mode's audio path, -22 dBFS by default). With the radio AGC on (the node levels your voice itself), anything from 12 dB under the target upwards is **Good**, and it never says too loud; only a voice that is too quiet is flagged. With the radio AGC off, your level is sent as it is, so **Good** means within 3 dB of the target. If the peaks reach full scale, the result is **Peaks are clipping: lower by 6 dB**, whatever the level. **Apply** moves the mic gain slider by that much (up to its limit). With browser auto-gain on, the browser adjusts the level itself while you talk, so the result is only approximate; turn auto-gain off for an exact reading. The check needs the secure page and permission to use the microphone, like push-to-talk.
 
-**On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and nodespot in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
+**On a phone or tablet.** Locking the screen or switching to another app stops the transmission and releases the microphone, on purpose. Keep the screen on and **nodespot** in front while you talk. On an iPhone or iPad without a headset, the sound may come out of the earpiece instead of the loudspeaker while the microphone is in use; plug in or connect a headset, or hold the phone to your ear.
 
 **If it does not work.**
 
@@ -578,7 +578,7 @@ With an MMDVM hat in DMR mode, the **Interface** card, under the hat picker, has
 
 - **Simplex:** one timeslot (slot 2), any band. Use it for a hat with one radio chip.
 - **Duplex:** both timeslots, one mode. Needs a dual-chip hat and takes UHF only. This is the default for a dual-chip hat, and for a hat the node can't identify.
-- **ESSID:** in Settings > Station, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, Nodespot unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not touched by that, but they follow the login type (see [BrandMeister](#dmr-brandmeister-tgif-and-dmr-other-master)): switching to or from Split moves them between the timeslots and the simplex slot when an API key is set.
+- **ESSID:** in Settings > Station, next to the DMR ID, there is an **ESSID** field, 01 to 99 or empty (the default), shared by every DMR mode and used for every login whatever the Timeslots setting. The DMR ID times 100 plus the ESSID is the hotspot ID the networks see; empty uses the plain DMR ID. Older configs are converted when loaded: BrandMeister's ESSID wins, else TGIF's, then DMR+'s. When TGIF or BrandMeister stops, **nodespot** unlinks the hotspot: a call to 4000 for TGIF, and for BrandMeister either a drop of the dynamic talkgroups through the API (with a BrandMeister API key) or, without a key, the same call to 4000. Both are also done at login on a slot with nothing to tune. BrandMeister statics are not touched by that, but they follow the login type (see [BrandMeister](#dmr-brandmeister-tgif-and-dmr-other-master)): switching to or from Split moves them between the timeslots and the simplex slot when an API key is set.
 - **Same network twice:** in Split two modes on the same DMR network at once (BrandMeister on TS1 and DMR+ pointed at a BrandMeister master on TS2) would share one login ID, so the second one is refused with a message naming the first. Stop it first, or use a mode on another network.
 - **Split:** a different mode on each timeslot. Each network sees a simplex hotspot, so a network such as BrandMeister and another mode can be on the air at once. One mode can't be on both timeslots. Beacon can only be on TS2: the node refuses it on TS1 (a schedule, a radio mode switch or a saved TS1 choice included), and tapping Beacon puts it on TS2 without asking.
 
@@ -603,7 +603,7 @@ No screenshots were added for this section yet.
 
 #### Timeslot, color code and frequencies
 
-- **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. nodespot refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
+- **Receive frequency** and **Transmit frequency (MHz):** the channel of your hotspot. A simplex hat uses the same frequency for both. **nodespot** refuses frequencies outside the allowed bands. Set the receive frequency first; with it empty the node does not listen.
 - **Color code:** 0 to 15, default 1. The radio's channel must use the same color code as the hat, or the hat ignores the radio.
 - **Timeslot:** on a simplex hat, calls go out on **TS2** unless the mode's **Timeslot** setting says TS1. This is the convention for hotspots, so set your radio's hotspot channel to slot 2. On a duplex hat a mode on one slot (its **Timeslot** setting, a DMR network set to **TS1 only** or **TS2 only** with **Timeslots**, or Beacon, which is TS2 only) hears your radio on either slot, and answers on the slot you last used, so the radio channel can be on TS1 or TS2. One call is heard at a time: a second radio call on the other slot is ignored. The Timeslot setting is in each mode's settings under **Advanced**.
 - **RF power (%):** default 100. For the first test, set a low value such as 5.
@@ -676,7 +676,7 @@ Saving the card takes effect at once; you do not restart the node.
 
 ## The modes
 
-nodespot has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
+**nodespot** has one radio and works in **one active mode at a time**: ASL, EchoLink, BrandMeister, TGIF, Beacon, DMR (other master), YSF, P25, NXDN, M17 or Parrot. Whatever mode is active, its audio goes out on the radio. Networks are never bridged to each other.
 
 **Background modes.** A mode you switch away from is not stopped: it stays connected to its target in the **background**, so you can see where the action is. Only the active mode plays audio, goes out on the radio, takes push-to-talk and uses the vocoder; the voice of a background mode is dropped without being decoded. Its chip in the mode row has a green status dot, which pulses red while someone talks on it, and its calls are listed in **Last heard** with the mode's name. A tap on the chip makes it the active mode again, still linked (it does not dial its target again, and neither does a tap on a pin or favorite of the target a mode is already linked to); if a call is going on there, you hear it from that moment. To turn a mode off, make it active and press the power button on the tile: the first mode in the row that runs in the background then becomes the active mode, still linked (with none, no mode is active). Removing the active mode in **Edit modes** does the same, and removing a mode that runs in the background stops it (a mode that is not in the row never runs in the background). After an upgrade only the active mode is on; the others join the background once you have switched to them and away. After a restart every background mode connects again and the active mode becomes active again. **Parrot** always stops when you switch away from it. In **Split** timeslots there are no background modes: a switch stops the old mode as before. To turn background modes off, go to **Settings, Station, Radio** and, in the **Interface** card, switch off **Keep modes running in the background**, then press **Save**: the node then runs one mode at a time, as before 1.6.0. Switching stops the old mode, saving the setting stops every background mode, and none start at boot. Connecting a mode in the background keeps its login on the network: two modes on the same DMR network with the same hotspot ID will fight over it, and a talkgroup a network drops after a while without traffic is dropped in the background too.
 
@@ -746,7 +746,7 @@ You need an AllStarLink account with a node number and a node password.
 4. In the input row, type a node number, a callsign or a name. The search lists matching ASL nodes. Press **Connect**.
 5. Press **Disconnect** next to the linked node, or the **X** on the Dashboard tile, to leave the node.
 
-> **Two machines.** AllStarLink sends incoming links to the machine that registered the node number last. Several nodespot instances that register the same node number conflict, so always use a different node number (or NNX) on each instance. With **Keep ASL registration active even when the mode is turned off** on (the default), a machine registers even while ASL is off.
+> **Two machines.** AllStarLink sends incoming links to the machine that registered the node number last. Several **nodespot** instances that register the same node number conflict, so always use a different node number (or NNX) on each instance. With **Keep ASL registration active even when the mode is turned off** on (the default), a machine registers even while ASL is off.
 
 **The Dashboard says a node refused the link.** After the node registers with AllStarLink (after a reboot, an update or a restart), other nodes may hang up on or refuse its links for up to about 10 minutes, until their node lists update. The warning names the node, says when to try again and goes away by itself after that time, or once a link works. Wait a few minutes and connect again.
 
@@ -773,9 +773,9 @@ A radio node needs its own EchoLink registration. It logs in as your callsign fo
 1. Open the settings of **EchoLink** (Dashboard, **Edit modes** in the mode row, its gear).
 2. **Node type:** choose **Simplex link (-L)** (the default) for a node with one radio on one frequency, or **Repeater (-R)** if the node works as a repeater.
 3. **EchoLink callsign:** leave it empty to log in as your station callsign plus the suffix of the node type, for example `N0CALL-L`. The box shows that name in gray as a placeholder ("from station: N0CALL-L"), and it changes when you change the node type. If you type a callsign, it is used exactly as typed and the node type is ignored.
-4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; nodespot does not block the login.
+4. If your own callsign has no **-L** or **-R**, a warning says: "Without -L or -R this is a single-user login; EchoLink expects a radio node to use -L or -R." It is only a warning; **nodespot** does not block the login.
 5. **EchoLink password:** the password of that node registration (the `-L` or `-R` one, not the phone app's).
-6. Press **Save** (the button then reads **Close**), then tap **EchoLink** in the mode row. nodespot logs in to EchoLink.
+6. Press **Save** (the button then reads **Close**), then tap **EchoLink** in the mode row. **nodespot** logs in to EchoLink.
 7. Search for a callsign or node number in the input row and press **Connect**. The directory search works only after EchoLink has logged in; a number or callsign you type in full still connects.
 
 > **On an MMDVM hat.** EchoLink works the same way as ASL: through the software AMBE vocoder ("Radio: DMR, via vocoder"). From the radio, make a group call to the node number to link it.
@@ -802,7 +802,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 > **On an MMDVM hat.** BrandMeister has a **Connection** setting. **Homebrew** logs in like a hotspot, with your SelfCare hotspot security password: both time slots, static talkgroups from SelfCare, and dynamic talkgroups made by keying up. **Rewind** carries one talkgroup on one slot and needs no SelfCare setup. Left on **Automatic**, a hat uses Homebrew. Without a hat the mode always uses Rewind. On a duplex hat, TS1 and TS2 each hold their own talkgroup, and **Timeslots** can limit the mode to one slot. Now calling and Last heard show the callsign of the radio that keyed up (looked up from its DMR ID), marked "via RF".
 
-**Statics follow the login type.** BrandMeister keeps a duplex hotspot's static talkgroups per timeslot (TS1 and TS2) and a simplex hotspot's on a single slot, and it does not send statics stored on the other kind's slots. The node logs in as simplex on a simplex hat and in **Split** timeslots (each network sees a simplex hotspot), and as duplex otherwise. With a **BrandMeister API key** set (Advanced, saved on its own), nodespot looks after this by itself after each login: when you switch to Split or a simplex hat it moves your statics from TS1 and TS2 to the simplex slot (a talkgroup that was on both slots appears once), and when you switch back it puts each one on the timeslot it had before (a talkgroup that was on both goes on both again). Statics you add while simplex go to TS2 when you switch back; ones you remove while simplex are forgotten. The node learns each static's timeslot whenever it reads the list on a duplex login (statics you add in SelfCare count) and keeps it in `bmstatics.json` next to `node.json`, so it survives a restart; the file is not part of a backup. A note under the Talkgroups list says what was moved ("BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2)."), and the log has one line per move. If BrandMeister refuses or cannot be reached nothing is forgotten, and the move is tried again at the next login and every 5 minutes. **Without an API key nothing is moved**: a static on the wrong slot is marked "Not delivered" in the Talkgroups list with "BrandMeister doesn't send this while the hotspot is simplex" (or "duplex"); set a key, or move it in SelfCare.
+**Statics follow the login type.** BrandMeister keeps a duplex hotspot's static talkgroups per timeslot (TS1 and TS2) and a simplex hotspot's on a single slot, and it does not send statics stored on the other kind's slots. The node logs in as simplex on a simplex hat and in **Split** timeslots (each network sees a simplex hotspot), and as duplex otherwise. With a **BrandMeister API key** set (Advanced, saved on its own), **nodespot** looks after this by itself after each login: when you switch to Split or a simplex hat it moves your statics from TS1 and TS2 to the simplex slot (a talkgroup that was on both slots appears once), and when you switch back it puts each one on the timeslot it had before (a talkgroup that was on both goes on both again). Statics you add while simplex go to TS2 when you switch back; ones you remove while simplex are forgotten. The node learns each static's timeslot whenever it reads the list on a duplex login (statics you add in SelfCare count) and keeps it in `bmstatics.json` next to `node.json`, so it survives a restart; the file is not part of a backup. A note under the Talkgroups list says what was moved ("BrandMeister moved 2 statics to the simplex slot: TG 91 (TS1), TG 3100 (TS2)."), and the log has one line per move. If BrandMeister refuses or cannot be reached nothing is forgotten, and the move is tried again at the next login and every 5 minutes. **Without an API key nothing is moved**: a static on the wrong slot is marked "Not delivered" in the Talkgroups list with "BrandMeister doesn't send this while the hotspot is simplex" (or "duplex"); set a key, or move it in SelfCare.
 
 ![BrandMeister Talkgroups list after the node moved the statics to the simplex slot, with the note under the title](images/manual/bm-statics-moved.png)
 
@@ -816,21 +816,21 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 ### Beacon (QSO One)
 
-**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. Nodespot signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account to get a hotspot key.
+**Beacon** is the mode for [QSO One](https://qso1.net) Beacon rooms, public rooms you reach from AllStarLink, EchoLink, a hotspot or an app. **nodespot** signs in to QSO One's DMR server the way a hotspot does, so Beacon is a mode of its own next to TGIF. Only DMR is supported here; QSO One's other networks are not offered. You need a free QSO One account to get a hotspot key.
 
-1. On qso1.net, sign in and open **My hotspots**. Press **Make a hotspot key** (up to 5 per account). The key looks like `QB1-XXXX-XXXX`. Then enter your DMR ID on that hotspot: it must be the same DMR ID this node uses (the settings page shows it). Only after that does the page show the **server address** and **port** for the key. They are different for each user, so nodespot has no built-in server. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
+1. On qso1.net, sign in and open **My hotspots**. Press **Make a hotspot key** (up to 5 per account). The key looks like `QB1-XXXX-XXXX`. Then enter your DMR ID on that hotspot: it must be the same DMR ID this node uses (the settings page shows it). Only after that does the page show the **server address** and **port** for the key. They are different for each user, so **nodespot** has no built-in server. The same steps are shown on the Beacon settings page, above the fields, until Beacon is set up.
 2. Open the settings of **Beacon** (Dashboard, **Edit modes** in the mode row, its gear). Enter your **DMR ID** (for example `3100001`), paste the **Hotspot key**, and type the **Server address** and **Server port** from My hotspots (the port starts at 62031). Press **Save**. Until the address, the port and the key are set, Beacon will not start and says so, pointing to My hotspots.
-3. Pick a room by typing its number in the input row, for example `38306` (Worldwide), `38305` (Ragchew) or `38001` (Echo), and press **Connect**, or tap a favorite. Public room numbers run from 38001 to 40999. Look a room's number up on the [Beacon rooms list](https://qso1.net/guides/beacon-rooms); nodespot shows the room names from that list as you type. The tile shows **Room 38306**.
+3. Pick a room by typing its number in the input row, for example `38306` (Worldwide), `38305` (Ragchew) or `38001` (Echo), and press **Connect**, or tap a favorite. Public room numbers run from 38001 to 40999. Look a room's number up on the [Beacon rooms list](https://qso1.net/guides/beacon-rooms); **nodespot** shows the room names from that list as you type. The tile shows **Room 38306**.
 
-**How a room is picked.** When you pick a room, nodespot sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon runs on timeslot 2 only (in Split too: it cannot be put on TS1, and asking for it there is refused with "Beacon runs on timeslot 2 only"): it has no Timeslot or Timeslots setting, and it never uses both slots of a duplex hat; an old saved slot value is ignored. A radio on a duplex hat reaches Beacon on TS2.
+**How a room is picked.** When you pick a room, **nodespot** sends a short key-up (a voice header, a few frames of silence and the terminator) on the room's number to the server, so the room's calls reach you, and your voice goes out on the room's own number. QSO One's DMR server moves you to the room of a call, so there is no switching to talkgroup 9. **Disconnect** sends the same key-up on TG 4000, which stops Beacon sending to you. A DMR radio on an MMDVM hat can do the same: key up a group call on a room's number to move there (the node sends the room key-up for you, so the tile shows the new room, and that first call is heard in the room, even while a call is being received); a group call on TG 9 (or with no talkgroup) talks in the room you are in; a call on the room you are already in just talks; and 4000 stops. A private call keeps its own destination. Beacon runs on timeslot 2 only (in Split too: it cannot be put on TS1, and asking for it there is refused with "Beacon runs on timeslot 2 only"): it has no Timeslot or Timeslots setting, and it never uses both slots of a duplex hat; an old saved slot value is ignored. A radio on a duplex hat reaches Beacon on TS2.
 
-**One key per node.** Use one hotspot key for one node only; QSO One asks for this. Nodespot has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
+**One key per node.** Use one hotspot key for one node only; QSO One asks for this. **nodespot** has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
 
 **The key is never shown again.** The key is kept only in this node's own settings. After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. **Backups never hold it, even with "include passwords" ticked.** After you restore a backup onto a node that has no key, Beacon shows **Set up** again: paste the key once more (a node that already has a key keeps it).
 
 **Talk on is gone.** Earlier versions had a **Talk on** setting (TG 9 or the room number). Speech now always goes to the room, and a saved Talk on value is ignored.
 
-**Room names.** With a Beacon connection added, nodespot downloads QSO One's list of rooms (qso1.net/guides/beacon-rooms, with the developer's permission) so the tuner can search rooms by name and place and the tile shows the room's name. It is fetched as soon as you add the connection, then once a day at a random time that is different for every node, and never more than once in 24 hours, also when you press Refresh or restart. Without a Beacon connection it is never fetched. It shows as **Beacon rooms** with the other lists.
+**Room names.** With a Beacon connection added, **nodespot** downloads QSO One's list of rooms (qso1.net/guides/beacon-rooms, with the developer's permission) so the tuner can search rooms by name and place and the tile shows the room's name. It is fetched as soon as you add the connection, then once a day at a random time that is different for every node, and never more than once in 24 hours, also when you press Refresh or restart. Without a Beacon connection it is never fetched. It shows as **Beacon rooms** with the other lists.
 
 ![The Beacon tuner: a search for "rag" finds the room 38305 Ragchew by its name](images/manual/mode-beacon.png)
 
@@ -971,7 +971,7 @@ The node has one radio and one mode, so two schedules cannot overlap; the dialog
 
 ## QSO log
 
-nodespot can keep a log of your contacts. It is meant for the odd QSO you want on record, not as a contest logger. On the **QSO log** page times show in your browser's **local time zone** by default; a **Local / UTC** switch in the page header shows UTC instead, and the page remembers the choice in that browser. The header says which: "times are local (America/New_York)" or "times are UTC". The log keeps, and the exports write, UTC. The QSO window shows the start time in the same clock.
+**nodespot** can keep a log of your contacts. It is meant for the odd QSO you want on record, not as a contest logger. On the **QSO log** page times show in your browser's **local time zone** by default; a **Local / UTC** switch in the page header shows UTC instead, and the page remembers the choice in that browser. The header says which: "times are local (America/New_York)" or "times are UTC". The log keeps, and the exports write, UTC. The QSO window shows the start time in the same clock.
 
 ### Logging a QSO
 
@@ -995,7 +995,7 @@ What is prefilled:
 
 ### The QSO log page
 
-The QSO log is kept in its own database file, `qso.db`, next to the nodespot database. Updating from an older version moves your QSOs there by itself.
+The QSO log is kept in its own database file, `qso.db`, next to the **nodespot** database. Updating from an older version moves your QSOs there by itself.
 
 **QSO log** in the menu lists the QSOs, newest first, 50 to a page. Search by call, filter by mode and by a date range (the dates are in the clock the **Local / UTC** switch shows; a local day is converted to the right UTC range). **Add** opens a dialog to log a finished QSO by hand: pick the **Mode** (it starts with the mode of your newest QSO), type the call, and set the start and end time (both start as now), the band and the rest; a call and a band are needed. The Call field fills an empty Name and Grid when you leave it, as in the QSO window. The Add dialog has no DMR ID field (a QSO logged from a DMR call carries the caller's ID, and **Edit** shows it). **Edit** changes any field, including the times (shown in the clock of the switch, and saved as UTC); **Delete** asks first. A QSO in progress is marked **In progress** and has an **End** button. A QSO with no band shows an amber **no band** marker, and the **Only QSOs with no band** checkbox lists just those; use **Edit** to set the band. Editing a finished QSO needs a band too.
 
@@ -1007,11 +1007,11 @@ If the node's clock is not synchronized (NTP), the page and the QSO window show 
 
 ### Import
 
-**Import** reads an ADIF file (`.adi`) into the log: your own earlier export, or the log of another program. Choose the file and press **Import**. The dialog then says how many QSOs were imported, how many were already in the log and how many records were skipped, with the reason for each of the first ones (for example a record without a call, or a mode nodespot does not have, such as SSB).
+**Import** reads an ADIF file (`.adi`) into the log: your own earlier export, or the log of another program. Choose the file and press **Import**. The dialog then says how many QSOs were imported, how many were already in the log and how many records were skipped, with the reason for each of the first ones (for example a record without a call, or a mode **nodespot** does not have, such as SSB).
 
 ![The import dialog](images/manual/qso-import.png)
 
-A QSO is already in the log when it has the same call, starts in the same minute, is in the same mode family (all DMR networks count as one, and AllStar, EchoLink and FM as one) and, when both have a band, has the same band. Such QSOs are skipped, so you can import the same file twice. The imported QSOs count as exported, because they come from a log that already has them: **Since last export** does not offer them again. A file exported by nodespot keeps its exact mode (BrandMeister, TGIF and so on).
+A QSO is already in the log when it has the same call, starts in the same minute, is in the same mode family (all DMR networks count as one, and AllStar, EchoLink and FM as one) and, when both have a band, has the same band. Such QSOs are skipped, so you can import the same file twice. The imported QSOs count as exported, because they come from a log that already has them: **Since last export** does not offer them again. A file exported by **nodespot** keeps its exact mode (BrandMeister, TGIF and so on).
 
 ### Export
 
@@ -1028,7 +1028,7 @@ QRZ.com drops records without a band. If some of the QSOs in the range have none
 
 The ADIF file sets the mode like this:
 
-| nodespot mode | ADIF MODE | SUBMODE |
+| **nodespot** mode | ADIF MODE | SUBMODE |
 |---|---|---|
 | BrandMeister, TGIF, DMR+, Beacon | DIGITALVOICE | DMR |
 | YSF | DIGITALVOICE | C4FM |
@@ -1037,7 +1037,7 @@ The ADIF file sets the mode like this:
 | P25, NXDN | DIGITALVOICE | none; the network is in the comment |
 | AllStar, EchoLink | FM | none |
 
-The exact nodespot mode is also in the extra field `APP_NODESPOT_MODE`, which is how an import tells BrandMeister from TGIF again.
+The exact **nodespot** mode is also in the extra field `APP_NODESPOT_MODE`, which is how an import tells BrandMeister from TGIF again.
 
 Contacts over the Internet are marked as such (`PROP_MODE` INTERNET), and the ADIF `COMMENT` (the CSV column `comment`) says how the QSO went: the network and where, then your notes, on one line. For example "BrandMeister TG 91", "YSF YSF-TEST", "AllStar 52879 (*FIRESIDE*)" or "P25 TG 10200 - nice signal". QRZ shows it. A QSO with no network name (radio only) has just your notes in it. `NOTES` holds only your notes (with their line breaks). The talkgroup, link and DMR ID are also in extra `APP_NODESPOT_` fields that other programs ignore.
 
@@ -1055,9 +1055,9 @@ A backup is one file with your station, your mode settings, the radio module set
 
 ![Backup](images/manual/backup.png)
 
-> **Unless you encrypt it, the backup file is not encrypted.** It holds the nodespot password hashes and, if you ticked the box, your network passwords. Keep it like a password and do not share it.
+> **Unless you encrypt it, the backup file is not encrypted.** It holds the **nodespot** password hashes and, if you ticked the box, your network passwords. Keep it like a password and do not share it.
 
-To encrypt the file, tick **Encrypt with my password** and type your nodespot password before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your nodespot password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
+To encrypt the file, tick **Encrypt with my password** and type your **nodespot** password before you press **Download backup**. The file then ends in `.tar.gz.enc`. **The backup can only be restored with this password. If you forget it, the backup cannot be opened.** Changing your **nodespot** password later does not change the password of a backup you already made. When you restore an encrypted backup, the page asks for the **Password the backup was made with**.
 
 A backup does not include Wi-Fi, the hostname, the time zone or your Pi user accounts. Set those in Imager again.
 
@@ -1082,10 +1082,10 @@ After the restart, sign in with your old account. A mode whose password was not 
 
 ## Updates
 
-nodespot tells you when an update is ready: a count shows next to **Settings** and on the Updates tab.
+**nodespot** tells you when an update is ready: a count shows next to **Settings** and on the Updates tab.
 
 1. Go to **Settings, System, Updates**.
-2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. nodespot restarts, the active link drops for a moment and the page reconnects by itself.
+2. Under **nodespot**, press **Check now**. If a new version is found, press **Update to <version>** and confirm. **nodespot** restarts, the active link drops for a moment and the page reconnects by itself.
 3. Under **System packages**, press **Install <n> updates** to update the Pi's operating system. If it says a reboot is required, press **Reboot now** when you can spare a minute.
 4. **Update channel:** **Release** gets versions after testing. **Beta** gets new versions sooner and may be less stable.
 
@@ -1095,7 +1095,7 @@ You can also update on the Pi itself with `sudo apt update && sudo apt upgrade`.
 
 ## Secure page (HTTPS)
 
-Besides the normal address, nodespot answers over HTTPS on port 8443 (443 if you moved nodespot to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
+Besides the normal address, **nodespot** answers over HTTPS on port 8443 (443 if you moved **nodespot** to port 80). Browsers only allow the microphone, needed for [push-to-talk in the browser](#push-to-talk-from-the-browser), on a secure page. The normal `http://` address keeps working and is never redirected.
 
 1. Go to **Settings, System, Secure page** and press the link under **Secure address**, for example `https://nodespot.local:8443/`. You can also type it yourself.
 2. The browser warns that the connection is not private. The node made its own certificate, which no browser knows. Compare the **SHA-256 fingerprint** shown in the settings with the one the browser shows (in Chrome: **Not secure**, **Certificate details**; in Firefox: **Advanced**, **View Certificate**). If they match, choose **Advanced** and **Proceed** (Firefox: **Accept the Risk and Continue**).
@@ -1117,7 +1117,7 @@ A fresh card does its first-start setup and may restart. Wait 20 to 30 minutes a
 On the Pi, run `sudo nodespot admin setup-code` to show the setup link code again. To set a new password, run `sudo nodespot admin reset-password <user>`. `sudo nodespot admin list` shows the account.
 
 **The page does not open.**
-nodespot uses port 8080 unless you chose another one. Use `http://nodespot.local:8080`. If the node still does not answer, restart it from the footer (**Restart nodespot**) or power-cycle the Pi.
+**nodespot** uses port 8080 unless you chose another one. Use `http://nodespot.local:8080`. If the node still does not answer, restart it from the footer (**Restart nodespot**) or power-cycle the Pi.
 
 **The Dashboard says "Your radio audio hasn't been tuned yet."**
 Do the steps in [Tuning the audio and levels](#tuning-the-audio-and-levels), or press **Dismiss** if you do not want the reminder.
@@ -1138,7 +1138,7 @@ Open the mode's settings and press **Install** in the yellow box. See [The softw
 It is missing a required value, usually a password or an ID. Open its settings and fill in the fields marked with a red star. For DMR, add your DMR ID in **Settings, Station, Station**.
 
 **EchoLink does not log in.**
-The message names the callsign nodespot used ("EchoLink refused the login for N0CALL-L"). Check that this exact callsign (the `-L` or `-R` one) is validated at echolink.org and that the password is the one for it, not your phone app's. To log in as the other kind, change **Node type** (with the callsign box empty) or type the full callsign. Make EchoLink the active mode; the directory search only works once it has logged in.
+The message names the callsign **nodespot** used ("EchoLink refused the login for N0CALL-L"). Check that this exact callsign (the `-L` or `-R` one) is validated at echolink.org and that the password is the one for it, not your phone app's. To log in as the other kind, change **Node type** (with the callsign box empty) or type the full callsign. Make EchoLink the active mode; the directory search only works once it has logged in.
 
 **The reflector or talkgroup list is empty.**
 The lists download once a day. Open **Settings, Station, Host lists** and press **Refresh**. The node needs internet access.
@@ -1177,7 +1177,7 @@ Go to **Settings, Maintenance, Diagnostics**. Leave **Hide my callsign and publi
 
 ## Getting help
 
-Ask a question or report a problem on the nodespot issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Settings, About, Report a bug** in nodespot: it opens the form with your versions already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
+Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Settings, About, Report a bug** in **nodespot**: it opens the form with your versions already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
 
 ---
 

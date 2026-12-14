@@ -203,6 +203,42 @@ func TestHatDetailsForHomebrew(t *testing.T) {
 	}
 }
 
+// The hat's package name for the Homebrew login is read from the modem when
+// asked: plain MMDVM until the modem has answered, then its hardware name;
+// none without a hat.
+func TestHatPackageForHomebrew(t *testing.T) {
+	tm := &testModem{}
+	e := &Engine{o: Options{Modem: tm}}
+	c := quietConfig()
+	if f := e.hatPackageFor(c); f != nil {
+		t.Fatalf("no hat: package %q", f())
+	}
+	c.Station.Radio = RadioConfig{Preset: "mmdvm", MMDVM: &MMDVMConfig{RXFreqHz: 438800000, TXFreqHz: 431200000}}
+	f := e.hatPackageFor(c)
+	if f == nil {
+		t.Fatal("hat: no package lookup")
+	}
+	if got := f(); got != "MMDVM" {
+		t.Errorf("before the modem answers: %q, want MMDVM", got)
+	}
+	tm.mu.Lock()
+	tm.st.Description = "MMDVM_HS-v1.6.1 20231115 14.7456MHz dual ADF7021 FW by AUTHORS. GitID #7e16099"
+	tm.mu.Unlock()
+	if got := f(); got != "MMDVM_MMDVM_HS" {
+		t.Errorf("after: %q, want MMDVM_MMDVM_HS", got)
+	}
+	tm.mu.Lock()
+	tm.st.Description = "MMDVM 20200101 TCXO"
+	tm.mu.Unlock()
+	if got := f(); got != "MMDVM" {
+		t.Errorf("full modem, duplex: %q, want MMDVM", got)
+	}
+	c.Station.Radio.MMDVM.Duplex = bp(false)
+	if got := e.hatPackageFor(c)(); got != "MMDVM_DMO" {
+		t.Errorf("full modem, simplex: %q, want MMDVM_DMO", got)
+	}
+}
+
 func lastConnect(t *testing.T, f *modetest.Fake) mode.Target {
 	t.Helper()
 	c := f.Connects()

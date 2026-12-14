@@ -3,6 +3,18 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.4] - 2026-12-14
+
+### Changed
+- When a DMR master never answers the login, the tile and the log now say "login failed: no answer from the master" instead of "login refused: login timeout", and the log names the master's address. Nothing came back, so nothing was refused: try another master. A real refusal still names the step the master refused ("login failed: master refused the password"); "login refused" is now "login failed" for every login error.
+- On BrandMeister, DMR+, TGIF and other Homebrew masters, a login retried because the master did not answer now comes from the same UDP port each time, as MMDVMHost and Pi-Star do, instead of a new port on every try. After a session the master did answer, the next login still takes a new port.
+- The log has a "logged out" line when a DMR network session ends because the mode was turned off or switched, and a "session ended, logging in again" line when a session ends and the node logs in again, so the log shows how the last session ended.
+- The Homebrew login (BrandMeister with a hat, DMR+, TGIF) names the MMDVM hat's hardware in the package field, as other hotspot software does: `MMDVM_` and the board family from the modem's version text, with MMDVMHost's names (`MMDVM_MMDVM_HS`, `MMDVM_MMDVM_HS_Hat`, `MMDVM_ZUMspot`, `MMDVM_DVMega`, and `MMDVM` or `MMDVM_DMO` for a full-size modem). BrandMeister's dashboard showed nodespot as the hardware ("nodespot (MMDVM)"); nodespot stays in the software field (`YYYYMMDD_nodespot`). The name is read at each login: until the modem has answered, right after the node starts, the package is `MMDVM` alone. Without a hat it stays `MMDVM_nodespot`.
+- The warning for the DMR+ mode on a BrandMeister master with no MMDVM hat now says what happens: "BrandMeister keeps Homebrew logins for hotspots and repeaters with a radio, and refuses a login with no frequencies, as a node without an MMDVM hat sends. Use the BrandMeister mode instead." docs/DV.md and docs/MMDVM.md link BrandMeister's own statement of the rule (https://wiki.brandmeister.network/index.php/Homebrew_repeater_protocol).
+
+### Fixed
+- Updates: **System packages** no longer lists or counts the nodespot package. It was shown twice (in the nodespot card and in System packages), and after installing it from the nodespot card it stayed listed under System packages until the next daily check. Installing system updates still installs a pending nodespot update too, and the dialog then says so (the panel restarts).
+
 ## [1.7.3] - 2026-12-14
 
 ### Changed

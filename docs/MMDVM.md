@@ -4,18 +4,18 @@ Design notes, 2026-11-27. Nothing here is built yet. The MMDVM serial protocol s
 
 ## Origin
 
-This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the hotspot software gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because nodespot is no longer an Asterisk add-on. The differences:
+This document supersedes the aslcp plan on branch `try/mmdvm-hybrid` (`docs/PLAN-mmdvm-hybrid.md`). Most of the research there still holds: the hotspot software gap list, the modem protocol notes, routing and contention, regulatory and safety rules, the test plan and the research list. The architecture does not, because **nodespot** is no longer an Asterisk add-on. The differences:
 
-- **No Asterisk, USRP or bridge node.** The old plan put the hat behind an Asterisk node and a DV bridge. nodespot has a native node (`nodespot-node`), so the hat becomes the node's radio.
-- **No split between an ASL mode and a hotspot mode.** nodespot already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
-- **No second product.** The old plan sold a separate hotspot product under its own name. Here it is one nodespot install with a different radio preset.
+- **No Asterisk, USRP or bridge node.** The old plan put the hat behind an Asterisk node and a DV bridge. **nodespot** has a native node (`nodespot-node`), so the hat becomes the node's radio.
+- **No split between an ASL mode and a hotspot mode.** **nodespot** already has modes (ASL, EchoLink, BrandMeister, DMR+, TGIF, Beacon, YSF, P25, NXDN, M17, Parrot). The hat is a new kind of radio, not a new product mode.
+- **No second product.** The old plan sold a separate hotspot product under its own name. Here it is one **nodespot** install with a different radio preset.
 - **No separate DV engine.** The old aslcp-dv engine is now `nodespot-node` plus `internal/native/mode/dv` and `internal/dv/...`, which already speak the networks.
 - **Milestones restarted.** The old M0 to M19 list is replaced by the phases below, ordered so the owner's gear can test each one.
 - **Dropped:** radio control of the node by DMR private call (it may come back later as an ASL control feature), the engine rename, the release shape and the old product questions, which are all settled.
 
 ## Goal
 
-Run nodespot on a Raspberry Pi with an MMDVM hat and use it the way people use other hotspot software: a DMR handheld talks to the hat, the hat talks to the active network. Setup stays the nodespot way: one Station page, modes that apply live, a backup that restores the whole node.
+Run **nodespot** on a Raspberry Pi with an MMDVM hat and use it the way people use other hotspot software: a DMR handheld talks to the hat, the hat talks to the active network. Setup stays the **nodespot** way: one Station page, modes that apply live, a backup that restores the whole node.
 
 ### Scope
 
@@ -28,14 +28,14 @@ Run nodespot on a Raspberry Pi with an MMDVM hat and use it the way people use o
 ### Non-goals
 
 - No DMRGateway, YSFGateway or any other hotspot software component (see Decision).
-- No firmware builds in nodespot. Flashing, if it ever comes, uses a vendor image the owner supplies.
+- No firmware builds in **nodespot**. Flashing, if it ever comes, uses a vendor image the owner supplies.
 - No bridging of two networks. The rule stays one active mode per slot, and RF is always the local end.
 - No analog FM on the hat. An analog node keeps the SHARI or URI.
-- No clone of another hotspot's web UI. The features map onto nodespot pages.
+- No clone of another hotspot's web UI. The features map onto **nodespot** pages.
 
 ## Decision: our own Go driver
 
-**Decided by the owner:** the MMDVM modem driver is written natively in Go inside nodespot. The hotspot has no external project dependencies at runtime or build time: no DMRGateway, YSFGateway or other hotspot software parts. The only external piece is the existing software AMBE vocoder, and only cross-mode calls need it.
+**Decided by the owner:** the MMDVM modem driver is written natively in Go inside **nodespot**. The hotspot has no external project dependencies at runtime or build time: no DMRGateway, YSFGateway or other hotspot software parts. The only external piece is the existing software AMBE vocoder, and only cross-mode calls need it.
 
 The reasons:
 
@@ -47,9 +47,9 @@ The MMDVM firmware source and the usual hotspot host software are protocol refer
 
 ## Feature parity with other hotspot software
 
-Status: **have** means nodespot already has it, **M*n*** is the milestone below, **later** is planned with no milestone yet, and **never** is out of scope.
+Status: **have** means **nodespot** already has it, **M*n*** is the milestone below, **later** is planned with no milestone yet, and **never** is out of scope.
 
-| Hotspot feature | nodespot status |
+| Hotspot feature | **nodespot** status |
 | --- | --- |
 | DMR to BrandMeister | have (bm mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
 | DMR to TGIF | have (tgif mode); RF side M3 (receive) and M4 (transmit, tested on the owner's hat with the Parrot) |
@@ -176,7 +176,7 @@ The node rule is one active mode, and it owns the radio. A simplex hat has one s
 Notes on the networks:
 
 - The Homebrew client (`internal/dv/network/homebrew`) logs in once for both slots on a duplex hat and transmits on the slot of each call. The timeslot of a target is chosen in the input row.
-- BrandMeister has two connections, chosen by the BrandMeister mode's *Connection* setting when a hat is fitted (verified on air). *Rewind* (Open DMR Terminal) is one talkgroup on one slot with an explicit subscription and no timeout. *Homebrew* is a login to the BrandMeister master on port 62031 with the SelfCare hotspot security password and the hat's details, like TGIF and DMR - Other: both slots, static talkgroups from SelfCare, and dynamic ones created by a local key-up that BrandMeister drops about 15 minutes after the last one on a duplex hotspot. Left on Automatic, a hat (simplex or duplex) uses Homebrew. Without a hat the mode always uses Rewind, because BrandMeister restricts Homebrew logins that have no RF (audio can stop after the first transmission); the DMR+ mode on a BrandMeister master with no hat shows a warning that says so. The status line counts the dynamic talkgroup down from the last local key-up. See docs/DV.md, "BrandMeister connection with an MMDVM hat".
+- BrandMeister has two connections, chosen by the BrandMeister mode's *Connection* setting when a hat is fitted (verified on air). *Rewind* (Open DMR Terminal) is one talkgroup on one slot with an explicit subscription and no timeout. *Homebrew* is a login to the BrandMeister master on port 62031 with the SelfCare hotspot security password and the hat's details, like TGIF and DMR - Other: both slots, static talkgroups from SelfCare, and dynamic ones created by a local key-up that BrandMeister drops about 15 minutes after the last one on a duplex hotspot. Left on Automatic, a hat (simplex or duplex) uses Homebrew. Without a hat the mode always uses Rewind, because BrandMeister reserves Homebrew for repeaters and hotspots with a radio ([BrandMeister wiki: Homebrew repeater protocol](https://wiki.brandmeister.network/index.php/Homebrew_repeater_protocol)) and refuses a login with no frequencies; the DMR+ mode on a BrandMeister master with no hat shows a warning that says so. The status line counts the dynamic talkgroup down from the last local key-up. See docs/DV.md, "BrandMeister connection with an MMDVM hat".
 
 ## MMDVM serial protocol, first subset
 
@@ -222,8 +222,8 @@ A SET_FREQ with a bad frequency is NAKed with reason 4 (bad length or data). The
 
 - **Bands.** In 144 to 148 MHz, 219 to 225 MHz, 420 to 475 MHz or 842 to 950 MHz, minimum inclusive, maximum exclusive. RX and TX pass if either one is in a band. The POCSAG frequency must itself be in a band.
 - **Banned ranges.** 145.8 to 146.0 MHz and 435 to 438 MHz, both ends inclusive. RX, TX and the POCSAG frequency must all be outside them.
-- **POCSAG field is checked, and 0 is refused.** The 17-byte form always carries it, so a host that has no POCSAG frequency must still send a valid one. nodespot sends TX there when `Freq.POCSAG` is 0.
-- **Short form.** If the POCSAG field is omitted, the firmware uses TX as the POCSAG frequency. nodespot always sends the 17-byte form.
+- **POCSAG field is checked, and 0 is refused.** The 17-byte form always carries it, so a host that has no POCSAG frequency must still send a valid one. **nodespot** sends TX there when `Freq.POCSAG` is 0.
+- **Short form.** If the POCSAG field is omitted, the firmware uses TX as the POCSAG frequency. **nodespot** always sends the 17-byte form.
 - **Duplex board.** On a dual ADF7021 duplex board (not dual band), RX or TX below 420 MHz is also refused, so only UHF works. A dual-band board takes VHF or UHF.
 - **As built.** `mmdvm.SetFreq` sends TX in the POCSAG field when `Freq.POCSAG` is 0. The fake modem (`internal/native/radio/mmdvm/fake`) applies these checks by default and NAKs reason 4 like the hat (`Options.AnyFrequency` turns them off, `Options.DualBand` allows VHF); its tests use placeholder UHF frequencies outside the banned range. The node's own sanity range (`MinMMDVMFreqHz` to `MaxMMDVMFreqHz`, 100 to 1000 MHz) is still checked first. M3 added a frequency-check helper, `mmdvm.CheckFreq(rx, tx, FreqRules)` (`freqcheck.go`), which says in plain words why the firmware would NAK: a banned range, a TX frequency in no band (the POCSAG field carries TX), or, with `UHFOnly`, a frequency below 420 MHz. `mmdvm.Accepts` is the firmware's own test, and the fake modem uses it, so a grid test keeps `CheckFreq` and the fake in step. The node applies `UHFOnly` when the `duplex` setting is on (the default, for a dual-chip hat), and saving settings with a frequency the helper rejects fails with that message. A dual-chip hat set to simplex with a VHF frequency passes the check and is still NAKed by the modem; the modem card then shows the NAK with the band hint. The same rules are mirrored in `web/src/lib/mmdvm.ts` and shown in the settings form as messages only. The helper pre-checks nothing on the wire: the driver still sends what the node tells it, and a NAK of SET_FREQ is reported with the band hint.
 
@@ -257,7 +257,7 @@ That is the exact shape `internal/dv/dmr` already produces and parses, so no new
 ### Timing
 
 - A DMR burst covers 30 ms of air time per slot, one burst every 60 ms per slot; a voice superframe is 6 bursts (360 ms) carrying 18 AMBE frames of 20 ms.
-- The modem buffers TX. The host polls GET_STATUS every 250 ms (as the usual hotspot software does), writes at most one frame per mode every 10 ms, and only while the reported free space is above 1, counting it down per frame written until the next status reply. A full FIFO gives NAK 5. nodespot also subtracts the frames written after a GET_STATUS was sent from the space its reply reports, so a reply in flight cannot overstate the space.
+- The modem buffers TX. The host polls GET_STATUS every 250 ms (as the usual hotspot software does), writes at most one frame per mode every 10 ms, and only while the reported free space is above 1, counting it down per frame written until the next status reply. A full FIFO gives NAK 5. **nodespot** also subtracts the frames written after a GET_STATUS was sent from the space its reply reports, so a reply in flight cannot overstate the space.
 - Network jitter is absorbed in the RF endpoint, not the modem: it waits for a short prebuffer before the header goes out and fills gaps with `dmr.SilenceAMBE`.
 - The host reads continuously. The usual hotspot software waits for an ACK or NAK for up to 30 reads of 10 ms. If no status reply arrives for 2 seconds, the modem is treated as gone: close and reopen.
 
@@ -456,7 +456,7 @@ Many hats wire the STM32 boot and reset pins to Pi GPIO. The MMDVM_HS flash scri
 ### Firmware
 
 - Detection only: GET_VERSION gives the protocol version, the firmware version and the board description, shown in Settings > Station > Radio.
-- No flashing in nodespot for now. If the firmware is too old for the driver, the UI says which minimum is needed. Flashing could come later as a helper op that runs a vendor image through the STM32 serial bootloader, never by default.
+- No flashing in **nodespot** for now. If the firmware is too old for the driver, the UI says which minimum is needed. Flashing could come later as a helper op that runs a vendor image through the STM32 serial bootloader, never by default.
 
 ### Helper ops
 
@@ -580,7 +580,7 @@ The software vocoder path matters only when a mode needs it: calls in the hat's 
 
 ### Hotspot backup import (later)
 
-Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a nodespot backup. Passwords are optional, as in our backups. `txHold` is set after an import too, so the hat transmits only after the user saves.
+Read a hotspot software backup zip: its modem host config for frequencies, color code, duplex, offsets and power; the DMRGateway config for which network is on which slot; and the BrandMeister and TGIF settings. Map them into the Station page and modes and show a preview before apply, the same way as a **nodespot** backup. Passwords are optional, as in our backups. `txHold` is set after an import too, so the hat transmits only after the user saves.
 
 ## Split timeslots
 
@@ -655,7 +655,7 @@ Each milestone ends with a test on the owner's gear (Pi 3B+, the dual-slot hat, 
 The hat cannot hear a handheld in duplex until it transmits (see "Receive: duplex versus simplex"), so M3 sets the hat up in simplex and receives only. Duplex moves to M4, together with transmit.
 
 - SET_FREQ (power 0), SET_CONFIG with the simplex bit and SET_MODE DMR, with TX off; RF RX on slot 2 to the active DMR network.
-- **Test:** AT-D868UV on the hotspot channel (placeholder frequency, matching color code, slot 2), group call to a test talkgroup. The call reaches BrandMeister or TGIF (seen on the network's own last-heard page) and shows in nodespot's Last heard as N0CALL 1234567 via RF. Record RX fixtures.
+- **Test:** AT-D868UV on the hotspot channel (placeholder frequency, matching color code, slot 2), group call to a test talkgroup. The call reaches BrandMeister or TGIF (seen on the network's own last-heard page) and shows in **nodespot**'s Last heard as N0CALL 1234567 via RF. Record RX fixtures.
 - **As built:**
   - **Driver.** `mmdvm.Settings.RXOnly` makes the driver configure and listen but never transmit: it forces `AllowTX` off, `Modem.Duplex` off and `Freq.Power` 0, sends SET_FREQ (TX offsets and all), SET_CONFIG with the simplex bit and then SET_MODE DMR, and starts the status poll. `DetectOnly` (the M2 mode) clears `RXOnly`. `Driver.StartTX` returns `ErrTXInhibited`, and the serial writer drops any DMR_DATA1, DMR_DATA2, DMR_START or DMR_SHORTLC frame with a warning and counts it (`BlockedTX()`); tests assert the counter stays 0 and that the fake modem saw no such frame. A NAK of SET_FREQ (a frequency the board refuses) is reported with the band hint and the driver reopens the port as before.
   - **RX path.** `ModemStatus` gains `Receive` and `RXCall` (slot, source, destination, private, since). The driver decodes the burst stream into a call as before: header, voice, terminator, or DMR_LOST (the call ends as lost), and the AMBE frames go to the sink unchanged.
@@ -689,7 +689,7 @@ sudo nodespot-node calibrate [-sweep] [-from -2000 -to 2000 -step 250] [-config 
 sudo nodespot-node calibrate -rxfreq 433500000 [-txfreq Hz] [-offset Hz] [-cc 1] [-baud 115200] [-dev /dev/serial0] [-sweep ...]
 ```
 
-- **Standalone form.** With `-rxfreq` (Hz, for example 433500000) no config is read, so it works on a Pi with no nodespot installed, only the hat on `/dev/serial0`. The modem is set up in simplex on that frequency (`-txfreq` defaults to it, and is checked with the same frequency rules), RF power 0, receive only, color code `-cc` (default 1), `-baud` (default 115200), starting at `-offset` Hz (default 0). It still needs root for the serial port. The service is stopped only if `nodespot-node.service` exists and is running; with no unit (or no systemctl) nothing is stopped or started. Saving is off: `s` and the end of a sweep print `standalone: set the RX offset to N Hz in Settings > Station > Radio` instead of writing a file, and a sweep never asks to save. `-txfreq`, `-offset`, `-cc` and `-baud` without `-rxfreq` are refused.
+- **Standalone form.** With `-rxfreq` (Hz, for example 433500000) no config is read, so it works on a Pi with no **nodespot** installed, only the hat on `/dev/serial0`. The modem is set up in simplex on that frequency (`-txfreq` defaults to it, and is checked with the same frequency rules), RF power 0, receive only, color code `-cc` (default 1), `-baud` (default 115200), starting at `-offset` Hz (default 0). It still needs root for the serial port. The service is stopped only if `nodespot-node.service` exists and is running; with no unit (or no systemctl) nothing is stopped or started. Saving is off: `s` and the end of a sweep print `standalone: set the RX offset to N Hz in Settings > Station > Radio` instead of writing a file, and a sweep never asks to save. `-txfreq`, `-offset`, `-cc` and `-baud` without `-rxfreq` are refused.
 
 - **Setup.** The `mmdvm` preset with a receive frequency (for example 433.500 MHz), a handheld on the hotspot channel with the same color code, slot 2. It must run as root because it stops `nodespot-node.service` (the node owns the serial port) and rewrites the config. The service is started again on exit, on every path except SIGKILL, and only if the command stopped it. The modem is put back to idle before the service starts.
 - **Manual mode** (default). Key up the handheld and watch the live BER (the last second), the call BER and the offset. Keys: `+` and `-` (or `=` and `_`) change the offset by 50 Hz, `]` and `[` by 500 Hz, `0` returns to the saved offset, `s` saves, `l` lists, `?` or `h` shows help, `q` or Ctrl-C quits. Each change retunes the modem at once.
@@ -781,7 +781,7 @@ Stop at once and check the wiring and the settings if the hat stays keyed, the h
 
 ## Owner decisions
 
-1. **Networks:** all of the DMR networks nodespot already has: BrandMeister, TGIF and DMR - Other (Homebrew masters, including DMR+). Each slot can be linked to any of them.
+1. **Networks:** all of the DMR networks **nodespot** already has: BrandMeister, TGIF and DMR - Other (Homebrew masters, including DMR+). Each slot can be linked to any of them.
 2. **Duplex:** the dual-slot hat runs duplex, with both slots in use. Because a duplex hat hears nothing from a handheld until it transmits, M3 receives in simplex and duplex arrives with transmit in M4 (built, to test on air).
 
 Smaller design choices (a CW ID on RF, a separate DMR hang time) are noted where they arise and decided when the milestone is built.

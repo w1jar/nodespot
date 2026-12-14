@@ -2,11 +2,11 @@
 
 All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
-nodespot continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install nodespot fresh.
+**nodespot** continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install **nodespot** fresh.
 
-nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board such as the SHARI USB (including the SHARI PiXX boards) or the SHARI PiHat (including the PiHat Neo and the Unistorm and 52Pi case versions), or, experimental and untested on hardware, a SHARI RevK board with a Kits 4 Hams K4H818 module; or another USB radio interface; or an MMDVM hat, DMR mode only: a DMR handheld talks through it, in simplex or duplex, to the active mode, and the hat transmits once the callsign, DMR ID and frequencies are set) and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk or AllStarLink 3 (ASL3) and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+**nodespot** runs its own node (`nodespot-node`): one radio (an SA818 radio board such as the SHARI USB (including the SHARI PiXX boards) or the SHARI PiHat (including the PiHat Neo and the Unistorm and 52Pi case versions), or, experimental and untested on hardware, a SHARI RevK board with a Kits 4 Hams K4H818 module; or another USB radio interface; or an MMDVM hat, DMR mode only: a DMR handheld talks through it, in simplex or duplex, to the active mode, and the hat transmits once the callsign, DMR ID and frequencies are set) and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk or AllStarLink 3 (ASL3) and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
 
-> nodespot is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
+> **nodespot** is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
 
 ![nodespot Dashboard on a desktop screen: AllStarLink linked to one node, with one call in progress](docs/images/manual/dashboard.png)
 
@@ -21,7 +21,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Live dashboard** for the node: the active mode, its target, who is talking right now and for how long, and the last heard list, updated about once a second.
 - **Connect and disconnect** the active mode's target (a node, reflector or talkgroup). One mode runs at a time, so two networks are never bridged by accident.
 - **Dashboard** (operating the radio), laid out like a radio's front panel: a compact status line (callsign, radio, PTT/COS/ID, schedules; tap it for levels, schedule controls and system status), then a tile for the active mode (one per timeslot on a duplex or split DMR hat) with the target, who is talking, the call timer and a glow for RX, TX and errors. Large buttons on the tile connect a favorite or a pin in one tap; **Connect** opens the tuner for the tile's mode (the connect row with search, then favorites, always-on talkgroups and recent targets, with a ⋯ menu per row). The tile's gear opens the mode's settings and its power button stops the mode. A badge with the number of QSOs you logged with a caller sits next to the callsign and opens them; **Log QSO** is beside it on a computer (on a phone, tap the callsign). Last heard follows.
-- **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Station; it needs the secure HTTPS page, Settings, System, Secure page) talks to the connected network from your computer or phone. It never keys the local radio (nodespot's own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. A Browser mic card in Settings, Station, Audio checks your microphone level.
+- **Listen and push-to-talk in the browser**: a speaker button on each tile plays the node's audio, and an optional microphone button (Settings, Station; it needs the secure HTTPS page, Settings, System, Secure page) talks to the connected network from your computer or phone. It never keys the local radio (**nodespot**'s own Parrot plays it back, for a test). Keys 1 and 2 toggle Listen on the TS1 and TS2 tiles. A Browser mic card in Settings, Station, Audio checks your microphone level.
 - **Mode row** (Dashboard): a button for each mode you added (AllStar, EchoLink, BrandMeister, TGIF, Beacon, DMR+ connections, YSF, P25, NXDN, M17 and the echo test); a tap switches to it, the active one is highlighted and not-ready ones are marked. The blue **Edit modes** button at its end opens the Modes popup: drag to re-order, a gear for a mode's settings (with the AMBE vocoder install for the modes that need it), X to remove a mode (keeping or clearing its settings) and **Add mode** (also a new DMR+ connection). A new node starts with an empty row. `#/?mode=<mode>` opens a mode's settings; the old `#/connections` pages redirect to the Dashboard (`/connections?mode=<mode>`, `/modes` and `/settings/modes/<mode>` open that mode's settings).
 - **Favorites** with groups and ordering; import from AllScan.
 - **Node search** by number, callsign, description or location in the connect bar and favorites, using the AllStarLink node list.
@@ -31,7 +31,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 - **Radio tune**: receive and transmit levels and the SA818 channel, tones, squelch and filters.
 - **Backup and restore** (Settings, Maintenance): download one file with the node settings, the SA818 settings, the account, favorites and schedules. Network passwords are only included when you ask. Restore it on a freshly installed node during setup or later.
 - **Settings** (the Settings item in the top bar, with Station, System, Maintenance, About and Account; mode settings are no longer here, they are in the Dashboard's Modes popup): CPU temperature, load, uptime, node service status and restart, ASL services, web port, WiFi, a browser terminal, updates and diagnostics.
-- **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the nodespot database are never included. Read it before posting it publicly.
+- **Diagnostics**: download one `.tar.gz` with versions, recent logs, network summary, disk and memory, service states and your config files, to ask for help. Secrets are replaced by `<redacted>`; a checkbox (on by default) also hides your callsign and public IP. Password files, private keys and the **nodespot** database are never included. Read it before posting it publicly.
 - **One account**: the node has a single account with full access, with rate-limited login and CSRF protection.
 - **Updates from the web page**: Settings, System, Updates shows the installed and available version with release notes, lets you pick the release or beta channel, and installs updates on request.
 - **Built-in bug reporting**: Settings, About has a prefilled issue form, and Settings, Maintenance, Diagnostics has a diagnostics download that removes private data.
@@ -50,7 +50,7 @@ nodespot runs its own node (`nodespot-node`): one radio (an SA818 radio board su
 ## Requirements
 
 - Debian 12 (bookworm) or Debian 13 (trixie), or Raspberry Pi OS based on either. A fresh Raspberry Pi OS Lite 64-bit works.
-- No AllStarLink 3 or Asterisk: nodespot runs its own node. On a card that already runs ASL3, stop Asterisk (`sudo systemctl disable --now asterisk`) so the native node can use the radio.
+- No AllStarLink 3 or Asterisk: **nodespot** runs its own node. On a card that already runs ASL3, stop Asterisk (`sudo systemctl disable --now asterisk`) so the native node can use the radio.
 - A 64-bit system (recommended): an ARM board (arm64) or a PC (amd64). A Raspberry Pi Zero 2 W or newer running Raspberry Pi OS Lite (64-bit) is plenty and gets every feature.
 - A 32-bit ARM board (armhf), such as the original Raspberry Pi Zero W (ARMv6, single core, 512 MB) running Raspberry Pi OS Lite (32-bit), is supported as a hotspot and network node: digital modes and networks work. The software AMBE vocoder (cross-mode) is not available, and analog radio interfaces (USB sound cards, SA818 audio, ASL or EchoLink voice through a local radio) are not supported on 32-bit boards (the SA818 can still be programmed). The installer prints this note on armhf. Background modes are off by default there (they can be turned on). A Raspberry Pi Zero 2 W or newer should use the 64-bit OS. ARMv5 (armel) is not supported.
 - Root access (sudo) for the installation.
@@ -63,7 +63,7 @@ On the node:
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
 ```
 
-The script adds the signed nodespot apt repository, installs the `nodespot` package and prints a one-time setup link. Then open `http://<your-node>:8080` (8080 is the default port; see [Web port](#web-port)).
+The script adds the signed **nodespot** apt repository, installs the `nodespot` package and prints a one-time setup link. Then open `http://<your-node>:8080` (8080 is the default port; see [Web port](#web-port)).
 
 On a freshly flashed card, wait for the first-boot setup to finish before installing. The installer checks this (first-boot services, another running apt/dpkg or a held dpkg lock) and refuses to change anything until it is done; just run it again later. `NODESPOT_SKIP_PREFLIGHT=1` skips the check. A pending reboot only produces a warning. Package operations started from the web UI wait up to 10 minutes for the apt lock instead of failing.
 
@@ -100,7 +100,7 @@ curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo sh
 sudo nodespot admin setup-code
 ```
 
-Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi OS (such as a Raspberry Pi Zero W) nodespot installs as a hotspot and network node, with no software vocoder and no analog radio audio; see Requirements.
+Any Raspberry Pi that runs 64-bit Raspberry Pi OS works. On 32-bit Raspberry Pi OS (such as a Raspberry Pi Zero W) **nodespot** installs as a hotspot and network node, with no software vocoder and no analog radio audio; see Requirements.
 
 ### Digital modes at install
 
@@ -114,7 +114,7 @@ The software AMBE vocoder, which DMR, YSF and NXDN voice need, is normally insta
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_VOCODER=1 sh
 ```
 
-It uses the same code as the mode settings' Install button (`nodespot-helper vocoder-install --wait`) and runs after nodespot is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from a mode's settings. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
+It uses the same code as the mode settings' Install button (`nodespot-helper vocoder-install --wait`) and runs after **nodespot** is installed and started; it can take a few minutes. If the vocoder cannot be installed (unsupported system, no network, apt error) the installer prints a warning and still finishes successfully; install it later from a mode's settings. It cannot be combined with `NODESPOT_TAKEOVER=undo`.
 
 ### First login
 
@@ -128,35 +128,35 @@ sudo nodespot admin reset-password <user>
 
 ### Web port
 
-nodespot listens on TCP port 8080 by default. To pick another port when installing, set `NODESPOT_PORT` (1024-65535, or exactly 80; nodespot runs without privileges, so other lower ports, 443 included, are refused):
+**nodespot** listens on TCP port 8080 by default. To pick another port when installing, set `NODESPOT_PORT` (1024-65535, or exactly 80; **nodespot** runs without privileges, so other lower ports, 443 included, are refused):
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_PORT=8181 sh
 ```
 
-The installer writes it to `listen` in `/etc/nodespot/nodespot.conf` (`listen = :8181`, or `listen = 192.0.2.10:8181` to bind one address), restarts nodespot and warns if another program already uses the port. To change it later, rerun the installer the same way, or edit `listen` and run `sudo systemctl restart nodespot`. Port 80 needs a systemd drop-in granting `CAP_NET_BIND_SERVICE`; the installer writes it for `NODESPOT_PORT=80` (only then; default installs stay unchanged), or let nodespot write it for you in the System tab (below). nodespot serves plain HTTP, so 443 is not offered.
+The installer writes it to `listen` in `/etc/nodespot/nodespot.conf` (`listen = :8181`, or `listen = 192.0.2.10:8181` to bind one address), restarts **nodespot** and warns if another program already uses the port. To change it later, rerun the installer the same way, or edit `listen` and run `sudo systemctl restart nodespot`. Port 80 needs a systemd drop-in granting `CAP_NET_BIND_SERVICE`; the installer writes it for `NODESPOT_PORT=80` (only then; default installs stay unchanged), or let **nodespot** write it for you in the System tab (below). **nodespot** serves plain HTTP, so 443 is not offered.
 
 #### Port 80
 
-You can move nodespot to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if Apache runs, turn it off first in **Settings, System, ASL web services**. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts nodespot. The page shows the new address; open it within 60 seconds to confirm. If you do not, nodespot goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it. While nodespot is on port 80, Apache cannot be turned back on.
+You can move **nodespot** to port 80 in **Settings, System, Web port**, so the panel answers on `http://<your-node>/`. Port 80 must be free: if Apache runs, turn it off first in **Settings, System, ASL web services**. The move writes a systemd drop-in (`/etc/systemd/system/nodespot.service.d/port80.conf`) and changes `listen`, then restarts **nodespot**. The page shows the new address; open it within 60 seconds to confirm. If you do not, **nodespot** goes back to its old port by itself, so you cannot lock yourself out. The old port is closed after the move (old bookmarks stop working), and **Move back** undoes it. While **nodespot** is on port 80, Apache cannot be turned back on.
 
 #### Port 80 and the other ASL web services at install (`NODESPOT_TAKEOVER`)
 
-To make nodespot the only web UI of the node, on port 80, run the installer with `NODESPOT_TAKEOVER=1` (`yes` and `true` work too; any other value is refused):
+To make **nodespot** the only web UI of the node, on port 80, run the installer with `NODESPOT_TAKEOVER=1` (`yes` and `true` work too; any other value is refused):
 
 ```sh
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_TAKEOVER=1 sh
 ```
 
-It implies `NODESPOT_PORT=80` unless you give `NODESPOT_PORT` yourself. After the package is installed, the installer stops and disables the ASL web services that would compete with nodespot, but only those that exist on the node and are enabled or running, and prints each one:
+It implies `NODESPOT_PORT=80` unless you give `NODESPOT_PORT` yourself. After the package is installed, the installer stops and disables the ASL web services that would compete with **nodespot**, but only those that exist on the node and are enabled or running, and prints each one:
 
 - Allmon3 (`allmon3.service`);
 - the web server of the ASL web UIs: `apache2.service`, `lighttpd.service` or `nginx.service`, whichever is there (the ASL3 appliance image uses Apache for its landing page and for asl-web-ui);
 - the asl-web-ui backend (`asl-web-ui.service`) and Supermon (`supermon.service`, `supermon2.service`, `supermon-ng.service`), if they run as services.
 
-Asterisk and app_rpt keep running, and so does everything else the node needs to stay on the air; the node is not taken off the air. Cockpit (port 9090) does not compete with nodespot and is left as it is; turn it off in **Settings, System, ASL web services** if you want to. Nothing is uninstalled.
+Asterisk and app_rpt keep running, and so does everything else the node needs to stay on the air; the node is not taken off the air. Cockpit (port 9090) does not compete with **nodespot** and is left as it is; turn it off in **Settings, System, ASL web services** if you want to. Nothing is uninstalled.
 
-Then nodespot moves to port 80 (drop-in `/etc/systemd/system/nodespot.service.d/port80.conf` with `AmbientCapabilities` and `CapabilityBoundingSet` = `CAP_NET_BIND_SERVICE`, `listen = :80`, port 80 opened in firewalld) and the panel is at `http://<your-node>/`. If another program still holds port 80 after the takeover (for example a web server the installer does not know), the installer names it, does not move nodespot, finishes on the old port and exits with status 1; the services it turned off stay off until you undo.
+Then **nodespot** moves to port 80 (drop-in `/etc/systemd/system/nodespot.service.d/port80.conf` with `AmbientCapabilities` and `CapabilityBoundingSet` = `CAP_NET_BIND_SERVICE`, `listen = :80`, port 80 opened in firewalld) and the panel is at `http://<your-node>/`. If another program still holds port 80 after the takeover (for example a web server the installer does not know), the installer names it, does not move **nodespot**, finishes on the old port and exits with status 1; the services it turned off stay off until you undo.
 
 What was turned off is recorded in `/var/lib/nodespot/takeover.list`. To undo, run the installer once more:
 
@@ -164,7 +164,7 @@ What was turned off is recorded in `/var/lib/nodespot/takeover.list`. To undo, r
 curl -fsSL https://w1jar.github.io/nodespot/install.sh | sudo NODESPOT_TAKEOVER=undo sh
 ```
 
-nodespot moves back to the port it had before (8080 unless you set another), then exactly the recorded units are enabled and started again. Apache and Allmon3 are also recorded in the list in Settings, System, ASL web services, so `apt purge nodespot` turns them back on; the other units are only restored by the undo command.
+**nodespot** moves back to the port it had before (8080 unless you set another), then exactly the recorded units are enabled and started again. Apache and Allmon3 are also recorded in the list in Settings, System, ASL web services, so `apt purge nodespot` turns them back on; the other units are only restored by the undo command.
 
 #### ASL3 telemetry
 
@@ -177,17 +177,17 @@ sudo systemctl mask asl-telemetry.timer asl-telemetry.service
 
 ### ASL services (Cockpit, Apache, Allmon3)
 
-**Settings, System, ASL web services** has one switch each for Cockpit, Apache and Allmon3. A switch only stops and disables the service (`systemctl disable --now`); nothing is uninstalled, so the ASL3 Pi appliance package keeps working, and turning it on again is one click. nodespot asks first and says what you lose (Cockpit is a fallback terminal and WiFi settings if nodespot ever breaks: keep it until you are sure SSH works). Turning Apache off offers to turn Allmon3 off too, because Allmon3 answers on ports 16080 and 16700+ on every address even without Apache. The page lists which of ports 80, 443, 9090, 16080 and 16700+ are really listening, and can close or reopen the matching firewalld services. nodespot never touches these services during an install or update, unless you ask for it with `NODESPOT_TAKEOVER=1` (above). `apt purge nodespot` turns back on the services nodespot itself had turned off (and no others); `apt remove` leaves everything as it is.
+**Settings, System, ASL web services** has one switch each for Cockpit, Apache and Allmon3. A switch only stops and disables the service (`systemctl disable --now`); nothing is uninstalled, so the ASL3 Pi appliance package keeps working, and turning it on again is one click. **nodespot** asks first and says what you lose (Cockpit is a fallback terminal and WiFi settings if **nodespot** ever breaks: keep it until you are sure SSH works). Turning Apache off offers to turn Allmon3 off too, because Allmon3 answers on ports 16080 and 16700+ on every address even without Apache. The page lists which of ports 80, 443, 9090, 16080 and 16700+ are really listening, and can close or reopen the matching firewalld services. **nodespot** never touches these services during an install or update, unless you ask for it with `NODESPOT_TAKEOVER=1` (above). `apt purge nodespot` turns back on the services **nodespot** itself had turned off (and no others); `apt remove` leaves everything as it is.
 
 ### Firewall
 
-If firewalld is running, the package and the installer open the configured port for you: the firewalld service `nodespot` for 8080, a plain TCP port for any other port. If you edit `listen` by hand, open the new port yourself (`sudo firewall-cmd --permanent --add-port=<port>/tcp && sudo firewall-cmd --reload`); a package upgrade also opens the configured port. With another firewall (ufw, nftables, a router), allow the TCP port from your LAN yourself. nodespot also answers over HTTPS on port 8443 (`https_listen` in `nodespot.conf`; the firewalld service `nodespot` covers it) with a self-signed certificate; see the manual, "Secure page (HTTPS)". Do not expose the port to the internet without a reverse proxy that provides TLS.
+If firewalld is running, the package and the installer open the configured port for you: the firewalld service `nodespot` for 8080, a plain TCP port for any other port. If you edit `listen` by hand, open the new port yourself (`sudo firewall-cmd --permanent --add-port=<port>/tcp && sudo firewall-cmd --reload`); a package upgrade also opens the configured port. With another firewall (ufw, nftables, a router), allow the TCP port from your LAN yourself. **nodespot** also answers over HTTPS on port 8443 (`https_listen` in `nodespot.conf`; the firewalld service `nodespot` covers it) with a self-signed certificate; see the manual, "Secure page (HTTPS)". Do not expose the port to the internet without a reverse proxy that provides TLS.
 
-**Incoming AllStar links (optional).** With "Accept incoming connections" turned on in the ASL mode settings, other AllStar nodes can link to yours while ASL is active and idle. nodespot opens UDP 4569 in firewalld itself (service `nodespot-iax`) while it listens. On a home router, forward UDP 4569 (or the "Local IAX2 port" you set) to the device. Behind carrier-grade NAT (CGNAT, common on mobile and some fiber or satellite connections) no port forward is possible and incoming links cannot work; outgoing links still do.
+**Incoming AllStar links (optional).** With "Accept incoming connections" turned on in the ASL mode settings, other AllStar nodes can link to yours while ASL is active and idle. **nodespot** opens UDP 4569 in firewalld itself (service `nodespot-iax`) while it listens. On a home router, forward UDP 4569 (or the "Local IAX2 port" you set) to the device. Behind carrier-grade NAT (CGNAT, common on mobile and some fiber or satellite connections) no port forward is possible and incoming links cannot work; outgoing links still do.
 
 ## Digital modes
 
-nodespot has its own built-in digital voice support, so a node can talk on digital networks. Supported modes:
+**nodespot** has its own built-in digital voice support, so a node can talk on digital networks. Supported modes:
 
 - **BrandMeister**, **TGIF** and **Beacon** (QSO One's Beacon rooms) (DMR), and **DMR - Other** for any other Homebrew master, including DMR+ (pick a master from the list or type its address).
 - **YSF** (System Fusion) reflectors, **P25** and **NXDN** talkgroups. P25 and NXDN are tested against recorded traffic but not yet on air.
@@ -223,11 +223,11 @@ sudo apt remove nodespot     # keeps the account and favorites in /var/lib/nodes
 sudo apt purge nodespot      # also deletes them
 ```
 
-`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`) and nodespot's digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
+`apt purge` also deletes the config history left by earlier versions (`/var/lib/nodespot-config-history`) and **nodespot**'s digital modes state (`/var/lib/nodespot-dvstate`, `/var/lib/nodespot-dvstate-history`). Your Asterisk config stays.
 
 ## Reporting bugs
 
-Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Settings, About, Report a bug** in nodespot: it opens the form with your versions and hardware already filled in.
+Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Settings, About, Report a bug** in **nodespot**: it opens the form with your versions and hardware already filled in.
 
 Add logs if you can, either of:
 
@@ -244,15 +244,15 @@ Please report vulnerabilities privately, not in public issues. See [SECURITY.md]
 
 ## Acknowledgements
 
-nodespot's dashboard and favorites design is inspired by [AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V). nodespot is an independent implementation and is not affiliated with or endorsed by the AllScan project.
+**nodespot**'s dashboard and favorites design is inspired by [AllScan](https://github.com/davidgsd/AllScan) by David Gleason (NR9V). **nodespot** is an independent implementation and is not affiliated with or endorsed by the AllScan project.
 
 ## License
 
-nodespot is free software, licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+**nodespot** is free software, licensed under the GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
 
 ## Development
 
-nodespot is a Go server (`cmd/nodespot`, plus the root helper `cmd/nodespot-helper`) with a Svelte 5 + Vite + Tailwind web UI (`web/`) embedded in the binary. This repository holds the source, the releases and, on the `gh-pages` branch, the signed apt repository served at <https://w1jar.github.io/nodespot>.
+**nodespot** is a Go server (`cmd/nodespot`, plus the root helper `cmd/nodespot-helper`) with a Svelte 5 + Vite + Tailwind web UI (`web/`) embedded in the binary. This repository holds the source, the releases and, on the `gh-pages` branch, the signed apt repository served at <https://w1jar.github.io/nodespot>.
 
 Requirements: Go (version in `go.mod`), Node 22 and npm for the web UI, `make`. Building the packages also needs network access the first time (nfpm is fetched with `go run`).
 
