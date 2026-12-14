@@ -140,7 +140,7 @@ func TestDMRBrandMeisterNoHatWarning(t *testing.T) {
 	isBM := func(h string) bool { return h == "bm.example.net" }
 	bm := mode.Settings{Values: map[string]string{KeyDMRID: "1234567", KeyPassword: "pw", KeyAddress: "bm.example.net"}}
 	other := mode.Settings{Values: map[string]string{KeyDMRID: "1234567", KeyAddress: "other.example.net"}}
-	want := "BrandMeister limits Homebrew logins from nodes without an MMDVM hat: audio can stop after the first transmission. Use the BrandMeister mode instead."
+	want := "BrandMeister keeps Homebrew logins for hotspots and repeaters with a radio, and refuses a login with no frequencies, as a node without an MMDVM hat sends. Use the BrandMeister mode instead."
 	if w := sp.Warnings(mode.Env{IsBMMaster: isBM}, bm); len(w) != 1 || w[0] != want {
 		t.Errorf("warnings %v", w)
 	}

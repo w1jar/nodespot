@@ -32,10 +32,13 @@ const (
 	TGIFAddress = ctl.TGIFAddress
 	TGIFPort    = ctl.TGIFPort
 
-	// packageID is the RPTC package field. BrandMeister refuses the config
-	// (MSTNAK) unless it starts with "MMDVM" (the Homebrew/MMDVM protocol
-	// family); the rest names nodespot, so the client is not passed off as
-	// other hotspot software or DMRGateway.
+	// packageID is the RPTC package field without an MMDVM hat (with one,
+	// NetConfig.Package names the hat's hardware, as other hotspot software
+	// does). BrandMeister refused nodespot's config (MSTNAK) unless it started
+	// with "MMDVM" (the Homebrew/MMDVM protocol family), and lists such a
+	// login as an "MMDVM Host" (docs/DV.md); the rest names nodespot,
+	// so the client is not passed off as other hotspot software or
+	// DMRGateway. BrandMeister's dashboard shows it as "nodespot (MMDVM)".
 	packageID = "MMDVM_nodespot"
 
 	// fallbackDate is the software date when the binary carries no VCS time.
@@ -627,6 +630,11 @@ func (n *Net) advance(st stage, p []byte) (stage, error) {
 		return stAuth, n.send(pkt)
 	case stAuth:
 		info := n.info
+		if n.cfg.Package != nil {
+			if p := n.cfg.Package(); strings.HasPrefix(p, "MMDVM") {
+				info.Package = p
+			}
+		}
 		n.mu.Lock()
 		info.Slots = n.slotsByte()
 		n.mu.Unlock()

@@ -151,3 +151,52 @@ func ModeName(m byte) string {
 	}
 	return "mode " + strconv.Itoa(int(m))
 }
+
+// PackageName is the Homebrew login's package field (RPTC) for a modem
+// with GET_VERSION description desc, as MMDVMHost named it from 2017 to
+// 2026 and BrandMeister's dashboard shows it as the hotspot's hardware:
+// "MMDVM_" and the board family, so "MMDVM_HS-v1.6.1 ..." gives
+// "MMDVM_MMDVM_HS". A full-size MMDVM modem is "MMDVM" in duplex and
+// "MMDVM_DMO" in simplex. A board MMDVMHost did not know gives "MMDVM_" and
+// the first word of its description (letters, digits, '_' and '.'), and an
+// empty or unreadable description gives "MMDVM", the protocol family alone,
+// as current DMRGateway sends. The result is at most 40 bytes, the field's
+// size, and always starts with "MMDVM", which BrandMeister requires.
+func PackageName(desc string, duplex bool) string {
+	d := strings.TrimSpace(desc)
+	if strings.HasPrefix(d, "MMDVM ") {
+		if duplex {
+			return "MMDVM"
+		}
+		return "MMDVM_DMO"
+	}
+	// The order and prefixes are MMDVMHost's (Modem.cpp, before 2026-05):
+	// "MMDVM_HS_Hat" and "MMDVM_HS_Dual_Hat" before the shorter "MMDVM_HS-".
+	for _, k := range []struct{ prefix, name string }{
+		{"DVMEGA", "MMDVM_DVMega"},
+		{"ZUMspot", "MMDVM_ZUMspot"},
+		{"MMDVM_HS_Hat", "MMDVM_MMDVM_HS_Hat"},
+		{"MMDVM_HS_Dual_Hat", "MMDVM_MMDVM_HS_Dual_Hat"},
+		{"Nano_hotSPOT", "MMDVM_Nano_hotSPOT"},
+		{"Nano_DV", "MMDVM_Nano_DV"},
+		{"D2RG_MMDVM_HS", "MMDVM_D2RG_MMDVM_HS"},
+		{"MMDVM_HS-", "MMDVM_MMDVM_HS"},
+		{"OpenGD77_HS", "MMDVM_OpenGD77_HS"},
+		{"SkyBridge", "MMDVM_SkyBridge"},
+	} {
+		if strings.HasPrefix(d, k.prefix) {
+			return k.name
+		}
+	}
+	name := ParseBoard(d).Name
+	if name == "" || !rePackageWord.MatchString(name) {
+		return "MMDVM"
+	}
+	p := "MMDVM_" + name
+	if len(p) > 40 {
+		p = p[:40]
+	}
+	return p
+}
+
+var rePackageWord = regexp.MustCompile(`^[A-Za-z0-9_.]+$`)

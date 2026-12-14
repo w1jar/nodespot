@@ -347,6 +347,11 @@ type NetConfig struct {
 	// nil: the mode's default (config.Validate fills it: on for BM, unless
 	// the option stay_logged_in is "true"; off for the others).
 	OnDemand *bool `json:"onDemand,omitempty"`
+	// Package, when set, gives the Homebrew login's package field (RPTC),
+	// asked at each login: the MMDVM hat's hardware name, which the modem
+	// reports only once it has opened. "" or nil: the client's default.
+	// It stays in the process (not in JSON).
+	Package func() string `json:"-"`
 }
 
 // OptStayLoggedIn is the BM option that keeps its session open outside BM mode.
