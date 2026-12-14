@@ -28,13 +28,13 @@ type person struct {
 }
 
 // placeText is "City, Region, Country" with the empty parts left out. The
-// region is the two-letter code for a US state and the state as given
-// elsewhere; the country is always included (the web's dashboard tile drops
+// region is the full state name for a US caller ("MA" becomes
+// "Massachusetts") and the state as given elsewhere; the country is always included (the web's dashboard tile drops
 // it, the flag stands for it).
 func placeText(city, state, country string) string {
 	region := strings.TrimSpace(state)
 	if strings.EqualFold(placename.Country(strings.TrimSpace(country)), "United States") {
-		region = placename.StateAbbrev(state)
+		region = placename.StateName(state)
 	}
 	var p []string
 	for _, x := range []string{city, region, country} {

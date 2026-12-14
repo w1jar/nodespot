@@ -3,26 +3,26 @@ import type { Heard, NowCall, NowCalling, Talker } from './types';
 import { isDMRPlus, modeTitle } from './modes.ts';
 
 const US: Record<string, string> = {
-  alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
-  'district of columbia': 'DC', florida: 'FL', georgia: 'GA', hawaii: 'HI', idaho: 'ID', illinois: 'IL', indiana: 'IN', iowa: 'IA',
-  kansas: 'KS', kentucky: 'KY', louisiana: 'LA', maine: 'ME', maryland: 'MD', massachusetts: 'MA', michigan: 'MI', minnesota: 'MN',
-  mississippi: 'MS', missouri: 'MO', montana: 'MT', nebraska: 'NE', nevada: 'NV', 'new hampshire': 'NH', 'new jersey': 'NJ',
-  'new mexico': 'NM', 'new york': 'NY', 'north carolina': 'NC', 'north dakota': 'ND', ohio: 'OH', oklahoma: 'OK', oregon: 'OR',
-  pennsylvania: 'PA', 'rhode island': 'RI', 'south carolina': 'SC', 'south dakota': 'SD', tennessee: 'TN', texas: 'TX', utah: 'UT',
-  vermont: 'VT', virginia: 'VA', washington: 'WA', 'west virginia': 'WV', wisconsin: 'WI', wyoming: 'WY',
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware',
+  DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa', KS: 'Kansas',
+  KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi',
+  MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey', NM: 'New Mexico', NY: 'New York',
+  NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina',
+  SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia', WA: 'Washington', WV: 'West Virginia',
+  WI: 'Wisconsin', WY: 'Wyoming', PR: 'Puerto Rico', VI: 'U.S. Virgin Islands', GU: 'Guam', AS: 'American Samoa', MP: 'Northern Mariana Islands',
 };
 const US_NAMES = new Set(['united states', 'united states of america', 'usa', 'us']);
 
-/** "Texas" -> "TX"; anything else is returned as it came. */
-export function stateAbbrev(state: string | undefined): string {
+/** "TX" -> "Texas" (a two-letter US code, any case, the states, DC and the territories); anything else, a full name included, is returned trimmed, as it came. */
+export function stateName(state: string | undefined): string {
   const s = (state ?? '').trim();
-  return US[s.toLowerCase()] ?? s;
+  return US[s.toUpperCase()] ?? s;
 }
 
-/** "City, Region, Country" with the empty parts left out: the region is the two-letter code for a US state, the state as given elsewhere; the country keeps its spelling and is shown for US callers too. The node's `location` when none of the three is known. */
+/** "City, Region, Country" with the empty parts left out: the region is the full state name for a US caller (a two-letter code is spelled out), the state as given elsewhere; the country keeps its spelling and is shown for US callers too. The node's `location` when none of the three is known. */
 export function placeText(c: Pick<NowCall, 'city' | 'state' | 'country' | 'location'>): string {
   const city = (c.city ?? '').trim(), country = (c.country ?? '').trim();
-  const region = country === '' || US_NAMES.has(country.toLowerCase()) ? stateAbbrev(c.state) : (c.state ?? '').trim();
+  const region = country === '' || US_NAMES.has(country.toLowerCase()) ? stateName(c.state) : (c.state ?? '').trim();
   const out = [city, region, country].filter(Boolean).join(', ');
   return out || (c.location ?? '').trim();
 }
@@ -49,7 +49,7 @@ export function who(c: Pick<NowCall, 'call' | 'dmrId' | 'node'>): string {
   return (c.call ?? '').trim() || (c.dmrId ? `ID ${c.dmrId}` : c.node ? `Node ${c.node}` : 'Unknown');
 }
 
-/** "N0CALL · Alex · Springfield, IL" with the empty parts left out. AllStar: "N0CALL · description · location" (the node list, no person). */
+/** "N0CALL · Alex · Springfield, Illinois" with the empty parts left out. AllStar: "N0CALL · description · location" (the node list, no person). */
 export function mainLine(c: NowCall): string {
   if (c.kind === 'allstar') return [who(c), (c.desc ?? '').trim(), (c.location ?? '').trim()].filter(Boolean).join(' · ');
   return [who(c), firstName(c), placeText(c)].filter(Boolean).join(' · ');
