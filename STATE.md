@@ -12,7 +12,7 @@ Updated 2026-12-14 (v1.7.3 promoted).
 
 ## In progress
 
-- PR #83 (try/release-skip-tests, b13004d5): the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
+- PR #83 (try/release-skip-tests, b13004d5) MERGED as 6e53c4a5: the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
 - Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
