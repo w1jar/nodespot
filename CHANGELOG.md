@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.7.3] - 2026-12-14
 
 ### Changed
-- Text is back to each device's own font (Segoe UI on Windows, Roboto on Android, San Francisco on iPhone and Mac), as before 1.7.2: Inter looked too condensed. Callsigns and numbers now use Roboto Mono, which ships with the app (no internet needed), so they look the same on every device, and its slashed zero keeps a 0 in a callsign apart from the letter O. The header stays lined up on its baseline whatever the font.
+- The web app uses each device's own fonts again, as before 1.7.2 (Segoe UI and Consolas on Windows, Roboto on Android, San Francisco on iPhone and Mac): the bundled Inter and JetBrains Mono looked too condensed. The header's "nodespot" and page name stay lined up on their baseline whatever the font.
 
 ## [1.7.2] - 2026-12-14
 
