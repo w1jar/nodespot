@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.7.3] - 2026-12-14
 
 ### Changed
-- The web app's fonts are now Roboto for text and Roboto Mono for callsigns and numbers (in place of Inter and JetBrains Mono, which looked too condensed on Windows). They still ship with the app, so every device shows the same letters, offline too. Roboto Mono's zero has a slash, so a 0 in a callsign never reads as the letter O.
+- Text is back to each device's own font (Segoe UI on Windows, Roboto on Android, San Francisco on iPhone and Mac), as before 1.7.2: Inter looked too condensed. Callsigns and numbers now use Roboto Mono, which ships with the app (no internet needed), so they look the same on every device, and its slashed zero keeps a 0 in a callsign apart from the letter O. The header stays lined up on its baseline whatever the font.
 
 ## [1.7.2] - 2026-12-14
 
