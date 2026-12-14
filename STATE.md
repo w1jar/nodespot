@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-14 (nodespot.link tabled; notes removed).
+Updated 2026-12-14.
 
 ## Releases
 
