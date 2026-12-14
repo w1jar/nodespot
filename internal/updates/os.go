@@ -167,6 +167,37 @@ func (m *OSManager) persistLocked() {
 	}
 }
 
+// ownPackage is this program's own package. The nodespot card has its own
+// updater, so listing it among the system packages counted it twice and left
+// a stale row there after it was installed from the card. It is therefore
+// dropped from the OS side whenever the cached result is read (so results
+// persisted before this filter are cleaned too). Apply is still a plain
+// "apt-get upgrade", so it upgrades nodespot too when the card has an update;
+// the web warns about the restart from the card's own state.
+const ownPackage = "nodespot"
+
+// withoutOwn returns a new slice without the nodespot package.
+func withoutOwn(pkgs []helper.OSPackage) []helper.OSPackage {
+	out := make([]helper.OSPackage, 0, len(pkgs))
+	for _, p := range pkgs {
+		if p.Name != ownPackage {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// keptBackWithoutOwn is withoutOwn for the kept-back package names.
+func keptBackWithoutOwn(names []string) []string {
+	out := make([]string, 0, len(names))
+	for _, n := range names {
+		if n != ownPackage {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
 func norm[T any](s []T) []T {
 	if s == nil {
 		return []T{}
@@ -186,7 +217,7 @@ func (m *OSManager) Info(ctx context.Context) OSInfo {
 	m.mu.Lock()
 	m.loadLocked()
 	in := OSInfo{Available: herr == nil, Checking: m.checking, Job: helper.JobIdle,
-		Packages: norm(m.res.Packages), KeptBack: norm(m.res.KeptBack), RebootRequired: m.res.Reboot, RebootPkgs: norm(m.res.RebootPkgs), Warnings: norm(m.res.Warnings)}
+		Packages: norm(withoutOwn(m.res.Packages)), KeptBack: norm(keptBackWithoutOwn(m.res.KeptBack)), RebootRequired: m.res.Reboot, RebootPkgs: norm(m.res.RebootPkgs), Warnings: norm(m.res.Warnings)}
 	if herr != nil {
 		in.Reason = ptr(reasonFor(herr))
 	} else {
@@ -247,8 +278,9 @@ func (m *OSManager) Counts() OSCounts {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.loadLocked()
-	c := OSCounts{Count: len(m.res.Packages), Reboot: m.res.Reboot}
-	for _, p := range m.res.Packages {
+	pkgs := withoutOwn(m.res.Packages)
+	c := OSCounts{Count: len(pkgs), Reboot: m.res.Reboot}
+	for _, p := range pkgs {
 		if p.Security {
 			c.Security++
 		}
@@ -463,5 +495,5 @@ func joinNames(pkgs []helper.OSPackage, max int) []string {
 func (m *OSManager) Names(max int) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return joinNames(m.res.Packages, max)
+	return joinNames(withoutOwn(m.res.Packages), max)
 }

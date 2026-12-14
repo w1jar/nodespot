@@ -10,6 +10,9 @@ Release notes are taken from the section of the tag being released
 - On BrandMeister, DMR+, TGIF and other Homebrew masters, a login retried because the master did not answer now comes from the same UDP port each time, as MMDVMHost and Pi-Star do, instead of a new port on every try. After a session the master did answer, the next login still takes a new port.
 - The log has a "logged out" line when a DMR network session ends because the mode was turned off or switched, and a "session ended, logging in again" line when a session ends and the node logs in again, so the log shows how the last session ended.
 
+### Fixed
+- Updates: **System packages** no longer lists or counts the nodespot package. It was shown twice (in the nodespot card and in System packages), and after installing it from the nodespot card it stayed listed under System packages until the next daily check. Installing system updates still installs a pending nodespot update too, and the dialog then says so (the panel restarts).
+
 ## [1.7.3] - 2026-12-14
 
 ### Changed

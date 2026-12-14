@@ -327,3 +327,66 @@ func TestOSRebootKeptOnHelperError(t *testing.T) {
 		t.Fatalf("flipped on helper error (changes=%d)", n.Load())
 	}
 }
+
+// checkFake returns a fixed check result.
+type checkFake struct {
+	osFake
+	st helper.OSStatus
+}
+
+func (f *checkFake) OSCheck(context.Context) (helper.OSStatus, error) { return f.st, nil }
+
+func TestOSHidesOwnPackage(t *testing.T) {
+	f := &checkFake{st: helper.OSStatus{
+		Packages: []helper.OSPackage{
+			{Name: "nodespot", From: "1.7.2", To: "1.7.3", Security: true},
+			{Name: "nodespot-extra", From: "1", To: "2"},
+			{Name: "libssl3", From: "1", To: "2", Security: true},
+		},
+		KeptBack: []string{"nodespot", "raspi-firmware"},
+	}}
+	m := fastOS(f, &memSettings{})
+	if err := m.CheckNow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	in := m.Info(context.Background())
+	if len(in.Packages) != 2 || in.Packages[0].Name != "nodespot-extra" || in.Packages[1].Name != "libssl3" {
+		t.Fatalf("packages: %+v", in.Packages)
+	}
+	if len(in.KeptBack) != 1 || in.KeptBack[0] != "raspi-firmware" {
+		t.Fatalf("keptBack: %v", in.KeptBack)
+	}
+	if c := m.Counts(); c.Count != 2 || c.Security != 1 {
+		t.Fatalf("counts: %+v", c)
+	}
+	if n := m.Names(10); len(n) != 2 || n[0] != "nodespot-extra" || n[1] != "libssl3" {
+		t.Fatalf("names: %v", n)
+	}
+}
+
+func TestOSOnlyOwnPackage(t *testing.T) {
+	f := &checkFake{st: helper.OSStatus{Packages: []helper.OSPackage{{Name: "nodespot", From: "1.7.2", To: "1.7.3", Security: true}}, KeptBack: []string{"nodespot"}}}
+	m := fastOS(f, &memSettings{})
+	if err := m.CheckNow(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	in := m.Info(context.Background())
+	if in.Packages == nil || len(in.Packages) != 0 || in.KeptBack == nil || len(in.KeptBack) != 0 {
+		t.Fatalf("%+v", in)
+	}
+	if c := m.Counts(); c.Count != 0 || c.Security != 0 {
+		t.Fatalf("counts: %+v", c)
+	}
+	if n := m.Names(10); len(n) != 0 {
+		t.Fatalf("names: %v", n)
+	}
+}
+
+func TestOSHidesOwnPackageFromPersistedResult(t *testing.T) {
+	s := &memSettings{m: map[string]string{keyOSChecked: time.Now().UTC().Format(time.RFC3339),
+		keyOSResult: `{"packages":[{"name":"nodespot","from":"1","to":"2"}],"keptBack":[]}`}}
+	m := fastOS(&osFake{}, s)
+	if c := m.Counts(); c.Count != 0 {
+		t.Fatalf("%+v", c)
+	}
+}
