@@ -52,6 +52,7 @@ jobs:
         with:
           path: code
           fetch-depth: 0
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - name: Check out the apt repository (gh-pages branch)
         env:
           GH_TOKEN: ${{ github.token }}

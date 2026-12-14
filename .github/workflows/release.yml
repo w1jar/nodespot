@@ -28,22 +28,78 @@ env:
   APT_REPO: nodespot
   APT_URL: https://w1jar.github.io/nodespot
 
+# Two parallel jobs, as in CI: "test" (the same checks and tests as CI) and "build"
+# (the debs). "publish" waits for both, so nothing untested is published.
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Restore (never save) the Go cache CI saved for this commit on main, or the newest one: without it everything compiles from scratch (minutes). A cache saved from a tag run could only be read by that tag, so saving would be wasted time.
+      - name: Go build and module cache (restore only)
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-test-${{ runner.os }}-
+            go-${{ runner.os }}-
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - name: go vet
+        run: go vet ./...
+      - name: web check and test
+        run: |
+          cd web
+          npm ci
+          npm run check
+          npm test
+      - name: go test -race
+        run: go test -race ./...
+
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+          cache: false
+      # Restore (never save) the Go cache CI saved for this commit on main, or the newest one: without it everything compiles from scratch (minutes). A cache saved from a tag run could only be read by that tag, so saving would be wasted time.
+      - name: Go build and module cache (restore only)
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: |
+            go-build-${{ runner.os }}-${{ hashFiles('go.sum') }}-
+            go-build-${{ runner.os }}-
+            go-${{ runner.os }}-
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - run: go vet ./... && go test -race ./...
       - name: Build web and debs
         run: make debs
       - name: Check that all three debs were built
@@ -61,7 +117,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write # GitHub release, and the push to the gh-pages branch (apt repository)
@@ -75,6 +131,7 @@ jobs:
         with:
           path: code
           fetch-depth: 0
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - name: Make sure the tag annotation is available
         run: git -C code fetch --force --tags
       - uses: actions/download-artifact@v7
