@@ -12,6 +12,7 @@ Updated 2026-12-14 (v1.7.3 promoted).
 
 ## In progress
 
+- try/bm-login-diag (for 1.7.4): DMR login errors say "login failed: no answer from the master" (was "login refused: login timeout"); Homebrew keeps one UDP port across unanswered logins (new port after an answered session); "logged out" / "session ended, logging in again" log lines. Owner asked for it 2026-12-14 after BM 3104 went silent for a while (their glitch, not ours).
 - PR #83 (try/release-skip-tests, b13004d5) MERGED as 6e53c4a5: the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
 - Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
@@ -19,7 +20,6 @@ Updated 2026-12-14 (v1.7.3 promoted).
 
 ## Open questions
 
-- BrandMeister login timeout (owner, 2026-12-14): master 162.248.88.117 never answered RPTL (tcpdump: only outgoing 8-byte RPTL, new source port per retry); another master worked. Not a node bug. Offered, not yet asked for: log/tile wording "did not answer the login" instead of "login refused: login timeout", and keep one UDP source port across login retries (as MMDVMHost).
 - Choppy web audio for some callers (owner, 2026-12-13, after v1.6.7): in Listen in the browser, one caller of a QSO is consistently very choppy while the other plays fine. Not investigated yet. Owner: browser only (the radio plays that caller fine); BrandMeister on the DMR hat, TG 91; callsign VU2EHB (owner, 2026-12-13, heard live: consistently choppy with clicks in the browser, perfect on the radio; DMR hat, TS1). Browser listen stats during the QSO: rx/s 50 and played/s 50 on slot 1, at most 1 underrun per 5 s line (at over edges): the browser jitter buffer is NOT the cause. Radio decodes the hat's AMBE itself; the browser gets the node's software decode -> listenPacer -> listenAGC (noise gate at -50 dB, listen.go), so the damage is on that path. First suspect: the listen AGC noise gate fluttering on a quiet/variable caller (choppy + clicks, caller-specific, no underruns). Next time VU2EHB is on (owner will catch him): run nodespot-node with -debug (systemctl edit drop-in adding -debug to ExecStart), grep journal for `listen:` lines (from=, failed/timeouts/lost/cut/dropped) and `hat leveler`, copy /run/nodespot-node/listen-slot1.wav right after his over. WAV choppy = node side; clean = browser side. Side note: slot2 showed a steady 50 rx/s with nobody talking; check why.
 - 1.6.7 not yet tested on air (owner keeps open): call hang, first call wins, tuned TG muting statics, keyup restarting the countdown, TGIF (no expiry, mutes, restored at start), DMR+, analog keyup refused with "Tune a talkgroup to talk".
 
