@@ -1,5 +1,5 @@
 {
-  "version": "1.7.1",
-  "notes": "### Changed\n\n- The tile's **Tune** button is now **Connect**, with the plug icon of the Connect buttons in its dialog, and the dialog it opens is titled \"Connect BrandMeister\" (or the mode at hand). The sliders icon was easy to mistake for audio settings; \"Tune\" stays for audio tuning only.",
+  "version": "1.7.2",
+  "notes": "### Changed\n\n- The web app ships its own fonts, Inter for text and JetBrains Mono for callsigns and numbers, served by the node (no internet needed). Every phone and computer now shows the same letters, and the header's \"nodespot\" and page name now line up on their baseline on every device (on some phones the page name sat a little low).",
   "date": "2026-12-14"
 }
