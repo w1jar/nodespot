@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # full history (and tags), for the package version
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -78,6 +79,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # full history (and tags), for the package version
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod

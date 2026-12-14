@@ -54,6 +54,7 @@ jobs:
         with:
           path: code
           fetch-depth: 0
+          filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
       - name: Release notes of the tagged version
         run: |
           git -C code fetch --force --tags
