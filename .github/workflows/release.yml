@@ -28,22 +28,63 @@ env:
   APT_REPO: nodespot
   APT_URL: https://w1jar.github.io/nodespot
 
-# Two parallel jobs, as in CI: "test" (the same checks and tests as CI) and "build"
-# (the debs). "publish" waits for both, so nothing untested is published.
+# Two parallel jobs, as in CI: "test" (the same checks and tests as CI, skipped when
+# CI already passed them on this commit) and "build" (the debs). "publish" waits
+# for both, so nothing untested is published.
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # to read CI's runs of this commit
     steps:
-      - uses: actions/checkout@v5
+      # CI runs the same checks and tests on every push. When its "test" job already
+      # passed on this exact commit (a push or manual run, on any branch), the tests
+      # are not run again: they are the slowest part of a release. A CI run of this
+      # commit still going (a tag right after a merge) is waited for, up to 20 min.
+      # No CI run (a docs-only commit, which CI skips), or one that failed or was
+      # cancelled: the tests run here as before.
+      - name: Did CI already pass this commit?
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 80); do
+            pending=0
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=50" \
+              --jq '.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | "\(.id) \(.status)"') || runs=""
+            while read -r id status; do
+              [ -n "$id" ] || continue
+              job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=50" \
+                --jq '.jobs[] | select(.name == "test") | .status + " " + (.conclusion // "")') || job=""
+              case "$job" in
+                "completed success")
+                  echo "CI run $id passed the tests on $SHA: not running them again."
+                  echo "passed=true" >> "$GITHUB_OUTPUT"
+                  exit 0 ;;
+                completed*) ;;
+                *) [ "$status" = completed ] || pending=1 ;;
+              esac
+            done <<< "$runs"
+            [ "$pending" = 1 ] || break
+            echo "CI on $SHA is still running; waiting."
+            sleep 15
+          done
+          echo "No CI test job passed on $SHA: running the tests here."
+      - if: steps.ci.outputs.passed != 'true'
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
           filter: blob:none # history without file contents: the gh-pages history holds every deb ever published (GBs)
-      - uses: actions/setup-go@v6
+      - if: steps.ci.outputs.passed != 'true'
+        uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: false
       # Restore (never save) the Go cache CI saved for this commit on main, or the newest one: without it everything compiles from scratch (minutes). A cache saved from a tag run could only be read by that tag, so saving would be wasted time.
-      - name: Go build and module cache (restore only)
+      - if: steps.ci.outputs.passed != 'true'
+        name: Go build and module cache (restore only)
         uses: actions/cache/restore@v5
         with:
           path: |
@@ -54,22 +95,27 @@ jobs:
             go-test-${{ runner.os }}-${{ hashFiles('go.sum') }}-
             go-test-${{ runner.os }}-
             go-${{ runner.os }}-
-      - uses: actions/setup-node@v5
+      - if: steps.ci.outputs.passed != 'true'
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: gofmt
+      - if: steps.ci.outputs.passed != 'true'
+        name: gofmt
         run: test -z "$(gofmt -l .)"
-      - name: go vet
+      - if: steps.ci.outputs.passed != 'true'
+        name: go vet
         run: go vet ./...
-      - name: web check and test
+      - if: steps.ci.outputs.passed != 'true'
+        name: web check and test
         run: |
           cd web
           npm ci
           npm run check
           npm test
-      - name: go test -race
+      - if: steps.ci.outputs.passed != 'true'
+        name: go test -race
         run: go test -race ./...
 
   build:
