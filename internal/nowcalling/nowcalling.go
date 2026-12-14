@@ -37,6 +37,8 @@ type Call struct {
 	City    string `json:"city,omitempty"`
 	State   string `json:"state,omitempty"`
 	Country string `json:"country,omitempty"`
+	// CC is the ISO 3166-1 alpha-2 code of the country (the web's flag).
+	CC string `json:"cc,omitempty"`
 	// Location is free text (the node's report, or the AllStar node list)
 	// when the place is not split into city and state.
 	Location string `json:"location,omitempty"`

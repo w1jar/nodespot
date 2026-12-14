@@ -32,7 +32,7 @@ export type ModeState = 'idle' | 'starting' | 'ready' | 'connecting' | 'connecte
 export interface Target { id: string; name?: string; host?: string; port?: number; slot?: number; private?: boolean; incoming?: boolean;
   /** An incoming phone app or Web Transceiver connection; id and name are its callsign. */
   app?: boolean }
-export interface Talker { callsign?: string; name?: string; place?: string; id?: number; target?: string; since: string; via?: string; slot?: number }
+export interface Talker { callsign?: string; name?: string; place?: string; country?: string; cc?: string; id?: number; target?: string; since: string; via?: string; slot?: number }
 export interface Registration {
   registered: boolean; ready: boolean; publicIp?: string; dnsOk: boolean;
   lastAttempt?: string; lastSuccess?: string; since?: string; lastError?: string; httpStatus?: number;
@@ -708,7 +708,7 @@ export interface TerminalSessionInfo { id: string; owner: string; mine: boolean;
 /** One call of the Now Calling strip (GET /api/nowcalling, SSE "nowcalling"). `kind` is the mode name. */
 export interface NowCall {
   id: string; kind: string; call?: string; first?: string; name?: string;
-  city?: string; state?: string; country?: string; location?: string; dmrId?: string;
+  city?: string; state?: string; country?: string; /** ISO 3166-1 alpha-2 code of the country, for the flag. */ cc?: string; location?: string; dmrId?: string;
   /** AllStar: the node and its node list entry. */
   node?: string; desc?: string;
   /** The talkgroup, room or reflector, and its name when known. */

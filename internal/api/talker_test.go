@@ -57,7 +57,7 @@ func TestTalkerLookup(t *testing.T) {
 	// What the network sent is kept.
 	f.KeyTalker(mode.Talker{ID: 1234567, Callsign: "N0CALL", Name: "Radio Name", Target: "91"})
 	n = e.waitNode("the second talker", func(n api.NodeJSON) bool { return talkerOf(n) != nil && talkerOf(n).ID == 1234567 })
-	if tk := talkerOf(n); tk.Name != "Radio Name" || tk.Place != "Springfield, ST" {
+	if tk := talkerOf(n); tk.Name != "Radio Name" || tk.Place != "Springfield, ST, United States" {
 		t.Fatalf("partly sent talker: %+v", tk)
 	}
 	// An unknown ID stays as it is (the UI shows "ID …").

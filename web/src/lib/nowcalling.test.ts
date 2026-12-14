@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, tilePlace, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateAbbrev, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
 import { setModeTitles } from './modes.ts';
 import type { ModeInfo, NowCall } from './types';
 
@@ -14,9 +14,21 @@ test('state abbreviations', () => {
   assert.equal(stateAbbrev(undefined), '');
 });
 
-test('place: city, ST in the US, city, country elsewhere', () => {
-  assert.equal(placeText(base), 'Springfield, IL');
-  assert.equal(placeText({ city: 'Anytown', state: 'Bavaria', country: 'Germany' }), 'Anytown, Germany');
+test('tilePlace: drops the trailing country, keeps anything else', () => {
+  assert.equal(tilePlace('Springfield, MA, United States', 'United States'), 'Springfield, MA');
+  assert.equal(tilePlace('Anytown, Germany', 'germany'), 'Anytown');
+  assert.equal(tilePlace(' Springfield, MA ', 'United States'), 'Springfield, MA');
+  assert.equal(tilePlace('Springfield, MA', 'United States'), 'Springfield, MA');
+  assert.equal(tilePlace('Germany', 'Germany'), 'Germany');
+  assert.equal(tilePlace('Springfield, MA, United States', ''), 'Springfield, MA, United States');
+  assert.equal(tilePlace(undefined, 'Germany'), '');
+});
+
+test('place: city, region, country (US state as a code)', () => {
+  assert.equal(placeText(base), 'Springfield, IL, United States');
+  assert.equal(placeText({ city: 'Anytown', state: 'Bavaria', country: 'Germany' }), 'Anytown, Bavaria, Germany');
+  assert.equal(placeText({ city: 'Anytown', country: 'Germany' }), 'Anytown, Germany');
+  assert.equal(placeText({ city: 'Anytown', state: 'Texas', country: 'USA' }), 'Anytown, TX, USA');
   assert.equal(placeText({ city: 'Anytown', state: 'TX' }), 'Anytown, TX');
   assert.equal(placeText({ country: 'Canada' }), 'Canada');
   assert.equal(placeText({ location: 'Example Hill' }), 'Example Hill');
@@ -38,7 +50,7 @@ test('mode titles and targets in the source labels', () => {
 });
 
 test('main line leaves out what is unknown', () => {
-  assert.equal(mainLine(base), 'N0CALL · Alex · Springfield, IL');
+  assert.equal(mainLine(base), 'N0CALL · Alex · Springfield, IL, United States');
   assert.equal(mainLine({ id: 'x', kind: 'allstar', node: '1000', start: base.start, active: true }), 'Node 1000');
   const asl = { id: 'x', kind: 'allstar', call: 'N0CALL', node: '1037', start: base.start, active: true };
   assert.equal(mainLine({ ...asl, desc: 'Example hub', location: 'Example Hill' }), 'N0CALL · Example hub · Example Hill');
@@ -91,7 +103,7 @@ test('strip state and idle line', () => {
   assert.match(ariaLabel(idle, now), /^Last: N0CALL/);
   const talk = stripState({ current: base, recent: [done] });
   assert.equal(talk.mode, 'talking');
-  assert.match(ariaLabel(talk, Date.parse(base.start) + 65000), /Now calling: N0CALL · Alex · Springfield, IL, BrandMeister · 91, 01:05/);
+  assert.match(ariaLabel(talk, Date.parse(base.start) + 65000), /Now calling: N0CALL · Alex · Springfield, IL, United States, BrandMeister · 91, 01:05/);
 });
 
 test('a station on an analog radio says local radio', () => {

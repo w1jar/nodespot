@@ -14,3 +14,17 @@ func TestCountry(t *testing.T) {
 		}
 	}
 }
+
+func TestStateAbbrev(t *testing.T) {
+	for in, want := range map[string]string{
+		"Massachusetts": "MA", " texas ": "TX", "DISTRICT OF COLUMBIA": "DC", "New York": "NY",
+		"MA": "MA", "XX": "XX", " Bavaria ": "Bavaria", "": "",
+	} {
+		if got := StateAbbrev(in); got != want {
+			t.Errorf("StateAbbrev(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if len(usStates) != 51 {
+		t.Errorf("%d states, want 51", len(usStates))
+	}
+}

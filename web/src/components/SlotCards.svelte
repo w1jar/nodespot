@@ -27,9 +27,10 @@
   import History from '@lucide/svelte/icons/history';
   import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
-  import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState } from '../lib/nowcalling';
+  import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState, tilePlace } from '../lib/nowcalling';
   import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from '../lib/tilelast';
+  import Flag from './Flag.svelte';
   import CallerButton from './CallerButton.svelte';
   import SlotPickDialog from './SlotPickDialog.svelte';
   import Tuner from './Tuner.svelte';
@@ -340,9 +341,9 @@
         {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Radio · sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton><Flag cc={t.cc} country={t.country} />{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{tilePlace(t.place, t.country)}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton><Flag cc={n.cc} country={n.country} />{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}
           <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline max-sm:underline max-sm:decoration-dotted max-sm:decoration-1 max-sm:underline-offset-4 max-sm:decoration-current/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{@render pastBadge(callerFromNow(last, !!c.slot).call)}{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
         {/if}

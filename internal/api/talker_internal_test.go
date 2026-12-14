@@ -1,21 +1,30 @@
 package api
 
 import (
+	"fmt"
 	"io"
 	"log"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/w1jar/nodespot/internal/hamdb"
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
 	"github.com/w1jar/nodespot/internal/nodelist"
+	"github.com/w1jar/nodespot/internal/nowcalling"
+	"github.com/w1jar/nodespot/internal/radioid"
 )
 
 func TestPlaceText(t *testing.T) {
 	for _, tt := range []struct{ city, state, country, want string }{
-		{"Springfield", "ST", "United States", "Springfield, ST"},
+		{"Springfield", "Massachusetts", "United States", "Springfield, MA, United States"},
+		{"Springfield", "XX", "United States", "Springfield, XX, United States"},
+		{"Springfield", "massachusetts", "united states", "Springfield, MA, united states"},
 		{"Exampleton", "ON", "Canada", "Exampleton, ON, Canada"},
 		{"Sampleburg", "", "Germany", "Sampleburg, Germany"},
+		{" Sampleburg ", " Bavaria ", "Germany", "Sampleburg, Bavaria, Germany"},
 		{"", "", "Japan", "Japan"},
 		{"", "", "", ""},
 	} {
@@ -70,5 +79,61 @@ func TestNodeJSONEnrichesSlots(t *testing.T) {
 	}
 	if ms.Talker.Callsign != "1997" {
 		t.Errorf("cached status changed: %+v", ms.Talker)
+	}
+}
+
+// The caller's country and its code come from the radioid.net list and from
+// hamdb.org; a fully named talker still gets them, and an unknown country has
+// no code.
+func TestEnrichCountry(t *testing.T) {
+	dir := t.TempDir()
+	csv := radioid.Header + "\n" +
+		"1234568,N1CALL,Sam,Example,Sampleburg,BY,Germany\n" +
+		"1234569,N2CALL,Kim,Example,Exampleton,XX,Atlantis\n"
+	if err := os.WriteFile(filepath.Join(dir, radioid.FileName), []byte(csv), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rid := radioid.New(radioid.Options{Dir: dir, Logger: log.New(io.Discard, "", 0)})
+	rid.Load()
+
+	hdir := t.TempDir()
+	cache := fmt.Sprintf(`{"entries":{"N3CALL":{"f":true,"fn":"Pat","n":"Pat Example","s":"PR","co":"United States","at":%d}}}`, time.Now().Unix())
+	if err := os.WriteFile(filepath.Join(hdir, hamdb.FileName), []byte(cache), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	hdb := hamdb.New(hamdb.Options{Dir: hdir})
+	s := &Server{d: Deps{RadioID: rid, HamDB: hdb}}
+
+	tk := s.enrichTalker(mode.BM, &mode.Talker{ID: 1234568})
+	if tk.Country != "Germany" || tk.CC != "DE" {
+		t.Errorf("radioid talker: %+v", tk)
+	}
+	// Name and place already known: the flag is still added.
+	tk = s.enrichTalker(mode.BM, &mode.Talker{ID: 1234568, Callsign: "N1CALL", Name: "Sam", Place: "Sampleburg"})
+	if tk.CC != "DE" {
+		t.Errorf("named talker: %+v", tk)
+	}
+	tk = s.enrichTalker(mode.YSF, &mode.Talker{Callsign: "N3CALL"})
+	if tk.Country != "United States" || tk.CC != "PR" {
+		t.Errorf("hamdb talker: %+v", tk)
+	}
+	tk = s.enrichTalker(mode.BM, &mode.Talker{ID: 1234569})
+	if tk.Callsign != "N2CALL" || tk.CC != "" {
+		t.Errorf("unknown country: %+v", tk)
+	}
+	c := &nowcalling.Call{Kind: mode.BM, DMRID: "1234568"}
+	s.ncResolve(c)
+	if c.Country != "Germany" || c.CC != "DE" {
+		t.Errorf("now calling, radioid: %+v", c)
+	}
+	c = &nowcalling.Call{Kind: mode.YSF, Call: "N3CALL"}
+	s.ncResolve(c)
+	if c.CC != "PR" {
+		t.Errorf("now calling, hamdb: %+v", c)
+	}
+	l := []mode.Heard{{Mode: mode.BM, ID: 1234568}}
+	s.enrichHeard(l)
+	if l[0].Country != "Germany" || l[0].CC != "DE" {
+		t.Errorf("heard: %+v", l[0])
 	}
 }

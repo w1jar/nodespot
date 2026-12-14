@@ -7,6 +7,7 @@ import (
 
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/nowcalling"
+	"github.com/w1jar/nodespot/internal/placename"
 	"github.com/w1jar/nodespot/internal/radioid"
 	"github.com/w1jar/nodespot/internal/store"
 )
@@ -73,6 +74,7 @@ func (s *Server) ncResolve(c *nowcalling.Call) {
 		c.Call = u.Callsign
 	}
 	c.First, c.Name, c.City, c.State, c.Country = u.First, u.Name(), u.City, u.State, u.Country
+	c.CC = placename.Code(u.Country, u.State)
 	c.Location = ""
 }
 
@@ -98,6 +100,7 @@ func (s *Server) ncHamDB(c *nowcalling.Call) bool {
 		return false
 	}
 	c.First, c.Name, c.City, c.State, c.Country, c.Source = in.First, in.Name, in.City, in.State, in.Country, "hamdb.org"
+	c.CC = placename.Code(in.Country, in.State)
 	c.Location = ""
 	return true
 }

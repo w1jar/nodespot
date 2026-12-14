@@ -215,7 +215,7 @@ let testTone: ReturnType<typeof setTimeout> | null = null;
 const sp: Record<number, { mode: string; target: string; state: 'connecting' | 'connected' }> = { 1: process.env.MOCK_SPLIT_TS1 === 'ysf' ? { mode: 'ysf', target: 'US-WolfDen', state: 'connected' } : { mode: '', target: '', state: 'connected' }, 2: { mode: 'bm', target: '93', state: 'connected' } };
 let talker: { callsign: string; name: string; place: string; id?: number; since: string } | null = null;
 
-interface Call { callsign: string; name: string; place: string; id?: number; mode: string; target: string; node?: string; desc?: string }
+interface Call { callsign: string; name: string; place: string; country?: string; cc?: string; id?: number; mode: string; target: string; node?: string; desc?: string }
 const CALLERS: Call[] = [
   { callsign: 'TEST01', name: 'Pat Example', place: 'Exampleton, ST', mode: 'allstar', target: '2000', node: '2000', desc: 'Hub (fake)' },
   { callsign: 'TEST02', name: 'Sam Example', place: 'Sampleburg, ST', mode: 'allstar', target: '1997', node: '1997', desc: 'Repeater (fake)' },
@@ -229,9 +229,12 @@ const CALLERS: Call[] = [
 ];
 // What the server's talker lookup (radioid by DMR ID, then hamdb) answers. Fills only empty fields; AllStar is untouched.
 const RADIOID: Record<number, { callsign: string; name: string; place: string }> = { 1234567: { callsign: 'N0CALL', name: 'Pat Example', place: 'Springfield, XX' }, 1234568: { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX' } };
+// The country and its code of a made-up place (keyed by the place as stored, "City, ST"): Springfield is in Germany, so the pictures show two flags. Like the server, enrich() then gives the talker the full place, "City, ST, Country".
+const COUNTRY: Record<string, { country: string; cc: string }> = { 'Shelbyville, XX': { country: 'United States', cc: 'US' }, 'Springfield, XX': { country: 'Germany', cc: 'DE' } };
 const enrich = <T extends { callsign: string; name: string; place: string; id?: number }>(t: T, mode: string): T => {
   const r = mode !== 'allstar' && mode !== 'echotest' && t.id ? RADIOID[t.id] : undefined;
-  return r ? { ...t, callsign: t.callsign || r.callsign, name: t.name || r.name, place: t.place || r.place } : t;
+  const u = r ? { ...t, callsign: t.callsign || r.callsign, name: t.name || r.name, place: t.place || r.place } : t;
+  return mode !== 'allstar' && mode !== 'echotest' && COUNTRY[u.place] ? { ...u, ...COUNTRY[u.place], place: `${u.place}, ${COUNTRY[u.place].country}` } : u;
 };
 // MOCK_TALKER=remote keeps a talker on the active mode (the ID-only one on BrandMeister); MOCK_TALKER=local keys the
 // local station (radio.rxActive). Unset: a talker for 8 s of every 30 s.
@@ -465,7 +468,7 @@ function slotStatus(n: number) {
   return { mode: x.mode, title: d.title, active: true, state: x.target ? x.state : 'ready', ...(x.target ? { target: { id: x.target, slot: n } } : {}), ...(x.target && x.mode === 'bm' ? { detail: 'Dynamic' } : {}), since,
     ...(n === 2 && talker ? { talker: enrich({ callsign: talker.callsign, name: talker.name, place: talker.place, id: talker.id, since: talker.since }, x.mode) } : {}),
     // MOCK_SPLIT_TS1=ysf: the TS1 talker of the Now calling bar (ts1Call) is on the slot's status too, so its card shows the caller.
-    ...(n === 1 && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', since: iso(now() - 12e3) } } : {}) };
+    ...(n === 1 && ts1Call() ? { talker: { callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], since: iso(now() - 12e3) } } : {}) };
 }
 function modeStatus(name: string) {
   const d = defOf(name)!, on = name === active;
@@ -515,11 +518,11 @@ const pinEnd = () => favs.reduce((n, f) => (f.pinned ? Math.max(n, (f.pinPositio
 let nextFav = 30;
 const sortedFavs = () => [...favs].sort((a, b) => a.mode.localeCompare(b.mode) || a.group.localeCompare(b.group) || a.position - b.position).map((f) => ({ ...f, pinPosition: f.pinned ? f.pinPosition ?? 0 : 0, info: f.mode === 'allstar' ? allstarInfo(f.target) : null }));
 
-// ---- Now calling (the lookup strip).
-const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, location: c.place, ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
+// ---- Now calling (the lookup strip). A call with a country (enrich() made its place "City, ST, Country") sends city, state and country like the server, so the bar reads the place once; any other sends only its location.
+const callOf = (c: Call, active_: boolean, start: number, end?: number) => ({ id: `${c.mode}-${c.callsign}-${start}`, kind: c.mode, call: c.callsign, name: c.name, ...(c.cc ? { city: c.place.split(', ')[0], state: c.place.split(', ')[1], country: c.country, cc: c.cc } : { location: c.place }), ...(c.id ? { dmrId: String(c.id) } : {}), ...(c.node ? { node: c.node, desc: c.desc } : {}), target: c.target, start: iso(start), ...(end ? { end: iso(end) } : {}), active: active_ });
 const callFor = (h: HeardRow): Call => enrich({ callsign: h.callsign, name: h.name, place: h.place, id: h.id, mode: h.mode, target: h.target }, h.mode);
 // Split with MOCK_SPLIT_TS1=ysf: a YSF talker on TS1 all the time (every call in Split carries its hat slot).
-const ts1Call = () => (split && process.env.MOCK_SPLIT_TS1 === 'ysf' && sp[1].mode === 'ysf' ? { ...callOf({ callsign: 'N1CALL', name: 'Sam Example', place: 'Shelbyville, XX', mode: 'ysf', target: sp[1].target }, true, now() - 12e3), slot: 1 } : null);
+const ts1Call = () => (split && process.env.MOCK_SPLIT_TS1 === 'ysf' && sp[1].mode === 'ysf' ? { ...callOf({ callsign: 'N1CALL', name: 'Sam Example', place: `Shelbyville, XX, ${COUNTRY['Shelbyville, XX'].country}`, ...COUNTRY['Shelbyville, XX'], mode: 'ysf', target: sp[1].target }, true, now() - 12e3), slot: 1 } : null);
 const nowCalling = () => {
   const n = nowCalling0(), t1 = ts1Call();
   if (!t1) return n;

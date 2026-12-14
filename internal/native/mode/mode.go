@@ -85,8 +85,12 @@ type Talker struct {
 	Callsign string `json:"callsign,omitempty"`
 	Name     string `json:"name,omitempty"`
 	Place    string `json:"place,omitempty"`
-	ID       uint32 `json:"id,omitempty"`     // DMR or NXDN radio id, when the network sends one
-	Target   string `json:"target,omitempty"` // talkgroup or room the call is on
+	// Country is the country name and CC its ISO 3166-1 alpha-2 code; the API
+	// fills them from the caller lists.
+	Country string `json:"country,omitempty"`
+	CC      string `json:"cc,omitempty"`
+	ID      uint32 `json:"id,omitempty"`     // DMR or NXDN radio id, when the network sends one
+	Target  string `json:"target,omitempty"` // talkgroup or room the call is on
 	// Via is "local" for a station on an analog radio (see ViaLocal), "web"
 	// for the web app's push-to-talk (see ViaWeb), "rf" when the talker is on this node's own radio (a handheld
 	// on the MMDVM modem) and empty when the network sent the call. Slot is
@@ -275,6 +279,8 @@ type Heard struct {
 	Callsign string        `json:"callsign,omitempty"`
 	Name     string        `json:"name,omitempty"`
 	Place    string        `json:"place,omitempty"`
+	Country  string        `json:"country,omitempty"` // filled by the API like Talker's
+	CC       string        `json:"cc,omitempty"`
 	ID       uint32        `json:"id,omitempty"`
 	Target   string        `json:"target,omitempty"`
 	Via      string        `json:"via,omitempty"` // "rf" (hat) or "local" (analog radio): heard on the node's own radio; "web": the web app's push-to-talk
