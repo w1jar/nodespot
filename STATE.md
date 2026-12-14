@@ -3,17 +3,16 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-14 (v1.7.3 promoted).
+Updated 2026-12-14 (v1.7.4 tagged).
 
 ## Releases
 
-- Latest release: v1.7.3 (tagged on c35cd73b, PR #82; promoted to stable by the owner 2026-12-14). Next release: 1.7.4 unless the owner says otherwise.
+- Latest release: v1.7.4 (tagged by the owner 2026-12-14 on 8bd8dea, the merge of PR #84; Release run https://github.com/w1jar/nodespot/actions/runs/49328202161). v1.7.3 is the stable one until the owner promotes 1.7.4. Next release: 1.7.5 unless the owner says otherwise.
 - v1.7.3 timing, tag to Pages deployed: ~6:00 (build 0:59, test 2:57 of which go test -race 2:20, publish 0:57, Pages 1:23). The faster Release workflow (#80) is proven.
 
 ## In progress
 
-- 1.7.4 merged to main by PR #84 (merge commit 8bd8dea, 2026-12-14): BM login diagnostics, hat hardware name in the RPTC package (owner confirmed BM shows "MMDVM_HS (MMDVM)"), System packages without nodespot, bold **nodespot** in docs prose, manual PDF Contents fix. Ready to tag v1.7.4; before tagging: MANUAL.md still says "For nodespot 1.7.3" (PDF footer too). Branches try/1.7.4, try/bm-login-diag, try/sys-updates-skip-nodespot, try/bm-hardware-name are merged (kept, not deleted).
-- PR #83 (try/release-skip-tests, b13004d5) MERGED as 6e53c4a5: the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
+- PR #83 (try/release-skip-tests, b13004d5) MERGED as 6e53c4a5: the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. v1.7.4 is the first tag with it (tagged while main's CI was still running, so the test job should wait for it): check the Release run log says "CI run ... passed the tests" and the timings.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
