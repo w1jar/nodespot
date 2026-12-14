@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.3] - 2026-12-14
+
+### Changed
+- The web app uses each device's own fonts again, as before 1.7.2 (Segoe UI and Consolas on Windows, Roboto on Android, San Francisco on iPhone and Mac): the bundled Inter and JetBrains Mono looked too condensed. The header's "nodespot" and page name stay lined up on their baseline whatever the font.
+
 ## [1.7.2] - 2026-12-14
 
 ### Changed
