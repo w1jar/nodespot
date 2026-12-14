@@ -13,7 +13,7 @@ export interface HeardItem {
   mode: string;
   /** The raw mode name the row came from ("allstar", "bm", "dmr:k3x9a2"); what the Last heard filter matches against the active modes. */
   modeName: string;
-  /** "TG 91 · TS2", "YSF-TEST" (the Mode column says YSF), "Node 2001"; '' when not known. */
+  /** "91 · TS2", "YSF-TEST", "2001" (the Mode column says which); '' when not known. */
   target: string;
   /** When it was heard (ms); 0 when unknown. */
   at: number;
@@ -46,13 +46,9 @@ export { lookupCall };
 
 const parseAt = (s: string | undefined): number => { const t = s ? Date.parse(s.replace(' ', 'T')) : NaN; return Number.isFinite(t) ? t : 0; };
 
-/** The "target" cell: a talkgroup reads "TG 91", an AllStar node "Node 2001", others as they are. */
-export function targetCell(mode: string, target: string | undefined): string {
-  const t = (target ?? '').trim();
-  if (!t) return '';
-  if (mode === 'bm' || isDMRPlus(mode) || mode === 'tgif' || mode === 'beacon') return `TG ${t}`;
-  if (mode === 'allstar' && /^\d+$/.test(t)) return `Node ${t}`;
-  return t;
+/** The "target" cell: as the node gives it, a talkgroup "91" (no "TG") and an AllStar node "2001" (no "Node"): the Mode column says which. */
+export function targetCell(_mode: string, target: string | undefined): string {
+  return (target ?? '').trim();
 }
 
 /** GET /api/heard rows (every mode) as table rows. */

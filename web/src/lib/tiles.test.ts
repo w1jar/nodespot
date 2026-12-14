@@ -71,14 +71,18 @@ test('hang: passed through only while the tile is listening', () => {
   assert.equal('hang' in linked, false);
 });
 
-test('rx: the talkgroup of the talker while the tile is listening', () => {
+test('rx: the talkgroup of the network talker on a tile with statics or a connected talkgroup', () => {
   const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
   const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
   const talker = (target: string) => ({ since: '2026-01-01T00:00:00Z', target });
   assert.equal(one({ state: 'connected', talker: talker('91') }).rx, 91);
   assert.equal('rx' in one({ state: 'connected' }), false);
   assert.equal('rx' in one({ state: 'connected', talker: talker('abc') }), false);
-  assert.equal('rx' in one({ state: 'connected', target: { id: '91' }, talker: talker('91') }), false);
+  // A connected talkgroup says receiving too (the tile is marked tuned).
+  const tuned = one({ state: 'connected', target: { id: '91' }, talker: talker('91') });
+  assert.equal(tuned.rx, 91);
+  assert.equal(tuned.tuned, true);
+  assert.equal(one({ state: 'connected' }).tuned, false);
   assert.equal('rx' in one({ state: 'connected', talker: { ...talker('91'), via: 'rf' } }), false); // our own radio's call
 });
 
@@ -89,23 +93,4 @@ test('the static order of the mode drives the statics title and list; unlisted o
   const t = tile({ dmr: [3181, 3100], bm: [3125] });
   assert.equal(t.head, 'Static 3181, 3100, 3125');
   assert.deepEqual(t.statics, [3181, 3100, 3125]);
-});
-
-test('callTarget: the call target shows only when the slot could carry more than one', async () => {
-  const { callTarget } = await import('./tiles.ts');
-  // AllStar linked to 2000, the call comes through it: nothing new to say.
-  assert.equal(callTarget('2000', '2000', [], 'Node'), '');
-  // BrandMeister tuned to TG 91 with no statics: the call can only be on 91.
-  assert.equal(callTarget('91', '91', [], 'TG'), '');
-  // A single static and nothing tuned.
-  assert.equal(callTarget('93', undefined, [93], 'TG'), '');
-  // Tuned 91 plus static 93: which one plays is worth showing.
-  assert.equal(callTarget('93', '91', [93], 'TG'), 'TG 93');
-  assert.equal(callTarget('91', '91', [93], 'TG'), 'TG 91');
-  // Two statics.
-  assert.equal(callTarget('3100', undefined, [3100, 3181], 'TG'), 'TG 3100');
-  // A call from somewhere the tile does not know (nothing linked, or another target): shown, "TG" only on talkgroup modes.
-  assert.equal(callTarget('91', undefined, [], 'TG'), 'TG 91');
-  assert.equal(callTarget('2001', '2000', [], 'Node'), '2001');
-  assert.equal(callTarget('', '91', [93], 'TG'), '');
 });

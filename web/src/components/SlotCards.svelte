@@ -12,9 +12,10 @@
   import { toastError } from '../lib/toast.svelte';
   import { sameOrder } from '../lib/reorder';
   import Reorder from './Reorder.svelte';
-  import { pinnedFavorites, rowModes, modeTitle, stateText, targetTag } from '../lib/modes';
-  import { callTarget } from '../lib/tiles';
-    import { hangText, listenText, rowIsTarget, staticsHead } from '../lib/tglist';
+  import { pinnedFavorites, rowModes, modeTitle, stateText } from '../lib/modes';
+  import { loadTGList, tgItems } from '../lib/tglists.svelte';
+  import { tgName } from '../lib/hostlists';
+    import { hangText, rowIsTarget, staticsHead, tileState } from '../lib/tglist';
   import { hostSlot, isSplit, modeOnSlot, tsName } from '../lib/hatsplit';
   import { router, navigate } from '../lib/router.svelte';
   import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
@@ -144,6 +145,13 @@
     const t = setInterval(() => { nowMs = Date.now(); }, 1000);
     return () => clearInterval(t);
   });
+  // The name of the talkgroup a call or call hang is on when the tile shows it instead of its statics ("91 / World-wide · receiving"):
+  // the label of a favorite, else the mode's talkgroup list (BrandMeister, TGIF), loaded once per page.
+  $effect(() => { for (const m of models) if (m.mode) loadTGList(m.mode); });
+  const tgLabelOf = (c: (typeof models)[number], tg: number): string => {
+    const f = c.favs.find((x) => x.target.trim() === String(tg) && x.label && x.label !== x.target);
+    return f?.label || tgName(tgItems(c.mode), tg);
+  };
   // What the pinned favorites are matched against: the tiles (red while they transmit a network call) and the modes running in the background.
   // BrandMeister in the background: its statics (GET /api/bm) make its pins' dots green, and red while a call comes in on one.
   const bmBehind = $derived(!!app.node?.background?.some((b) => b.mode === 'bm' && app.modes.find((m) => m.name === 'bm')?.connection === 'homebrew'));
@@ -269,11 +277,13 @@
     {#if c.uses}
       <p class="pb-2 text-sm text-muted" data-testid="slot-uses">{c.uses}</p>
     {:else if c.mode}
+      {@const ts = tileState(c, nowMs)}
+      {@const name = ts?.tg !== undefined ? tgLabelOf(c, ts.tg) : c.name}
       <div class="flex items-start gap-1" data-testid="slot-card-target" title={c.others ? `${c.head} ${c.name} · ${c.others}` : undefined}>
         <div class="min-h-[2.8125rem] min-w-0 flex-1">
-          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit ? staticsHead(c.fit, Infinity) : undefined}>{#if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
-          {#if c.name || c.badge || c.others || c.listening}
-            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{c.name}{#if c.badge}<span class="{c.name ? 'ml-2 ' : ''}text-[11px] font-semibold uppercase tracking-wider text-accent" data-testid="slot-badge">{c.badge}</span>{/if}{#if c.others}<span class="{c.name || c.badge ? 'ml-2 ' : ''}text-xs text-muted">{c.others}</span>{/if}{#if c.listening}<span class="{c.name || c.badge || c.others ? 'ml-2 ' : ''}text-xs text-muted" data-testid="slot-listening"><span class="tabular-nums" data-testid={c.rx !== undefined ? 'slot-receiving' : hangText(c.hang, nowMs) ? 'slot-hang' : undefined}>{listenText(c.rx, c.hang, nowMs)}</span></span>{/if}</p>
+          <p class="truncate {c.mono ? 'font-mono text-xl font-bold leading-tight tracking-tight' : c.mode === 'echotest' && c.state === 'connected' ? 'text-xl font-semibold leading-tight' : 'text-lg font-medium leading-[1.5625rem] text-muted'}" title={c.fit && ts?.tg === undefined ? staticsHead(c.fit, Infinity) : undefined}>{#if ts?.tg !== undefined}{ts.tg}{:else if c.fit}<StaticsTitle fit={c.fit} />{:else}{c.head}{/if}</p>
+          {#if name || ts}
+            <p class="line-clamp-2 break-words text-sm {c.mono ? 'text-fg/80' : 'text-muted'}">{name}{#if ts}{#if name}{' '}{/if}<span class="text-xs text-muted" data-testid="slot-state-text" data-state={ts.accent ? 'hang-connect' : ts.text === 'receiving' ? 'receiving' : 'hang'}>{#if name}·{' '}{/if}<span class="tabular-nums {ts.accent ? 'font-semibold text-accent' : ''}">{ts.text}</span></span>{/if}</p>
           {/if}
         </div>
         {#if c.unlink}<button type="button" class="grid size-9 shrink-0 place-items-center rounded text-danger hover:bg-danger/10 focus-visible:bg-danger/10" disabled={!!slotUi.busy} data-testid="slot-unlink" title={c.unlink.label} aria-label="{c.unlink.label}{where}" onclick={c.unlink.fn}><X size={20} aria-hidden="true" /></button>{/if}
@@ -327,8 +337,8 @@
           <div class="min-w-0 flex-1" data-testid="ptt-denied"><p class="truncate text-xl font-semibold leading-tight">Not sent</p><p class="truncate text-sm text-muted">{pa.reason}</p></div>
         {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Radio · sending to {title}</p></div>
-        {:else if c.talker}{@const t = c.talker}{@const tgt = callTarget(t.target, c.cur, c.statics, targetTag(app.modes.find((m) => m.name === c.mode)))}
-          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton>{#if tgt}<span class="ml-2 align-middle font-mono text-xl font-semibold text-muted" data-testid="talker-tg"><span class="mr-1.5 font-sans" aria-hidden="true">·</span>{tgt}</span>{/if}{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
+        {:else if c.talker}{@const t = c.talker}
+          <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted">{t.place}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else}

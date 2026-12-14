@@ -24,16 +24,16 @@ test('place: city, ST in the US, city, country elsewhere', () => {
 });
 
 test('mode titles and targets in the source labels', () => {
-  assert.equal(sourceLabel(base), 'BrandMeister · TG 91');
+  assert.equal(sourceLabel(base), 'BrandMeister · 91');
   assert.equal(sourceLabel({ ...base, kind: 'p25', target: '10100' }), 'P25 · 10100');
   assert.equal(sourceLabel({ ...base, kind: 'nxdn', target: '65000' }), 'NXDN · 65000');
   assert.equal(sourceLabel({ ...base, kind: 'ysf', target: 'YSF-TEST' }), 'YSF · YSF-TEST');
   assert.equal(sourceLabel({ ...base, kind: 'allstar', target: '' }), 'ASL');
-  assert.equal(sourceShort(base), 'BrandMeister TG 91');
+  assert.equal(sourceShort(base), 'BrandMeister 91');
   assert.equal(sourceShort({ ...base, kind: 'm17', target: 'M17-XXX C' }), 'M17 M17-XXX C');
   assert.equal(sourceShort({ ...base, kind: 'm17', target: '' }), 'M17');
-  assert.equal(sourceDetail(base), 'BrandMeister · TG 91 Example');
-  assert.equal(sourceDetail({ ...base, targetName: '' }), 'BrandMeister · TG 91');
+  assert.equal(sourceDetail(base), 'BrandMeister · 91 Example');
+  assert.equal(sourceDetail({ ...base, targetName: '' }), 'BrandMeister · 91');
   assert.equal(sourceDetail({ id: 'n', kind: 'allstar', start: base.start, active: true }), 'ASL');
 });
 
@@ -87,26 +87,26 @@ test('strip state and idle line', () => {
   const idle = stripState({ current: null, recent: [done] });
   assert.equal(idle.mode, 'idle');
   const now = Date.parse('2026-11-21T10:05:10Z');
-  assert.equal(idleLine(done, now), 'Last: N0CALL · BrandMeister TG 91 · 5 min ago');
+  assert.equal(idleLine(done, now), 'Last: N0CALL · BrandMeister 91 · 5 min ago');
   assert.match(ariaLabel(idle, now), /^Last: N0CALL/);
   const talk = stripState({ current: base, recent: [done] });
   assert.equal(talk.mode, 'talking');
-  assert.match(ariaLabel(talk, Date.parse(base.start) + 65000), /Now calling: N0CALL · Alex · Springfield, IL, BrandMeister · TG 91, 01:05/);
+  assert.match(ariaLabel(talk, Date.parse(base.start) + 65000), /Now calling: N0CALL · Alex · Springfield, IL, BrandMeister · 91, 01:05/);
 });
 
 test('a station on an analog radio says local radio', () => {
   const l = { ...base, via: 'local' };
-  assert.equal(sourceLabel(l), 'BrandMeister · TG 91 · local radio');
-  assert.equal(sourceShort(l), 'BrandMeister TG 91 local radio');
+  assert.equal(sourceLabel(l), 'BrandMeister · 91 · local radio');
+  assert.equal(sourceShort(l), 'BrandMeister 91 local radio');
 });
 
 test('a call heard on the radio says via RF', () => {
   const rf = { ...base, via: 'rf', slot: 2 };
-  assert.equal(sourceLabel(rf), 'BrandMeister · TG 91 · via RF');
-  assert.match(sourceDetail(rf), /TG 91 Example · via RF$/);
-  assert.equal(sourceShort(rf), 'BrandMeister TG 91 via RF');
-  assert.equal(sourceLabel(base), 'BrandMeister · TG 91');
-  assert.equal(sourceShort(base), 'BrandMeister TG 91');
+  assert.equal(sourceLabel(rf), 'BrandMeister · 91 · via RF');
+  assert.match(sourceDetail(rf), /91 Example · via RF$/);
+  assert.equal(sourceShort(rf), 'BrandMeister 91 via RF');
+  assert.equal(sourceLabel(base), 'BrandMeister · 91');
+  assert.equal(sourceShort(base), 'BrandMeister 91');
 });
 
 test('an RF call heard with no mode selected says it is not passed on', () => {
@@ -115,8 +115,8 @@ test('an RF call heard with no mode selected says it is not passed on', () => {
   assert.equal(noModeNote({ ...rf, active: false }), '');
   assert.equal(noModeNote(base), '');
   assert.equal(noModeNote(null), '');
-  assert.equal(sourceLabel(rf), 'No mode · TG 91 · via RF');
-  assert.equal(sourceShort(rf), 'No mode TG 91 via RF');
+  assert.equal(sourceLabel(rf), 'No mode · 91 · via RF');
+  assert.equal(sourceShort(rf), 'No mode 91 via RF');
   const talk = stripState({ current: rf, recent: [] });
   assert.match(ariaLabel(talk, Date.parse(rf.start) + 5000), /00:05\. No mode selected: this call is not passed on\.$/);
   assert.doesNotMatch(ariaLabel(stripState({ current: base, recent: [] }), Date.parse(base.start)), /No mode/);
@@ -128,8 +128,8 @@ test('two calls at once (one per slot): strip state and label name both slots', 
   const s = stripState({ current: c2, recent: [], calls: [c1, c2] });
   assert.equal(s.mode === 'talking' && s.calls?.length, 2);
   const label = ariaLabel(s, now);
-  assert.match(label, /TG 3100 · TS1/);
-  assert.match(label, /TG 91 · TS2/);
+  assert.match(label, /3100 · TS1/);
+  assert.match(label, /91 · TS2/);
   const one = stripState({ current: c2, recent: [], calls: [c2] });
   assert.equal(one.mode === 'talking' && one.calls, undefined);
   assert.equal(stripState({ current: c2, recent: [] }).mode === 'talking' && (stripState({ current: c2, recent: [] }) as { calls?: unknown }).calls, undefined);
@@ -155,7 +155,7 @@ test('sheet rows: everything known, in order', () => {
   assert.deepEqual(labels(rows), ['Name', 'Location', 'DMR ID', 'Mode', 'Talkgroup', 'Timeslot', 'Via', 'When', 'Duration']);
   assert.equal(val(rows, 'Name'), 'Alex Example');
   assert.equal(val(rows, 'Location'), 'Springfield, Illinois, United States');
-  assert.equal(val(rows, 'Talkgroup'), 'TG 91 Example');
+  assert.equal(val(rows, 'Talkgroup'), '91 Example');
   assert.equal(val(rows, 'Timeslot'), 'TS2');
   assert.equal(val(rows, 'Via'), 'RF');
   assert.equal(val(rows, 'Duration'), '12 s');
@@ -248,13 +248,13 @@ test('split: one call ends, the other slot stays lit', () => {
 });
 
 test('split: the source names mode and network, the slot is the half', () => {
-  assert.equal(sourceLabel(bm1, false), 'BrandMeister · TG 91');
+  assert.equal(sourceLabel(bm1, false), 'BrandMeister · 91');
   assert.equal(sourceLabel(ysf2, false), 'YSF · US-WolfDen');
   const h = slotHalves({ current: ysf2, calls: [bm1, ysf2], recent: [] });
   const label = halvesLabel(h, Date.parse('2026-11-21T10:00:05Z'), false);
-  assert.match(label, /TS1: N0CALL.*BrandMeister · TG 91, 00:05/);
+  assert.match(label, /TS1: N0CALL.*BrandMeister · 91, 00:05/);
   assert.match(label, /TS2: N1CALL.*YSF · US-WolfDen, 00:05/);
-  assert.doesNotMatch(label, /TG 91 · TS1/);
+  assert.doesNotMatch(label, /91 · TS1/);
 });
 
 test('split: a half links to its slot mode; a slot with no mode links nowhere', () => {
@@ -287,9 +287,9 @@ test('the source label names the DMR+ connection', () => {
   try {
     setModeTitles([{ name: 'dmr:k3x9a2', title: 'FreeSTAR' } as ModeInfo]);
     const c: NowCall = { id: 'x', kind: 'dmr:k3x9a2', call: 'N0CALL', target: '320', slot: 2, start: '2026-01-01T00:00:00Z', active: true };
-    assert.equal(sourceLabel(c, true), 'FreeSTAR · TG 320 · TS2');
-    assert.equal(sourceShort(c, true), 'FreeSTAR TG 320 · TS2');
-    assert.equal(sourceLabel({ ...c, kind: 'dmr:zzzzzz' }, true), 'DMR+ · TG 320 · TS2');
+    assert.equal(sourceLabel(c, true), 'FreeSTAR · 320 · TS2');
+    assert.equal(sourceShort(c, true), 'FreeSTAR 320 · TS2');
+    assert.equal(sourceLabel({ ...c, kind: 'dmr:zzzzzz' }, true), 'DMR+ · 320 · TS2');
   } finally { setModeTitles([]); }
 });
 
