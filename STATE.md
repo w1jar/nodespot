@@ -3,11 +3,12 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-14 (v1.7.4 tagged).
+Updated 2026-12-14 (v1.7.4 promoted, old pre-releases cleaned up).
 
 ## Releases
 
-- Latest release: v1.7.4 (tagged by the owner 2026-12-14 on 8bd8dea, the merge of PR #84; Release run https://github.com/w1jar/nodespot/actions/runs/49328202161). v1.7.3 is the stable one until the owner promotes 1.7.4. Next release: 1.7.5 unless the owner says otherwise.
+- Latest release: v1.7.4 (tagged 2026-12-14 on 8bd8dea, PR #84; promoted to stable by the owner 2026-12-14). Next release: 1.7.5 unless the owner says otherwise.
+- Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
 
 ## In progress
 
