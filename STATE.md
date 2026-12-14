@@ -3,7 +3,7 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-14 (tab-title TX dot on try/tab-tx-dot).
+Updated 2026-12-14 (tab-title TX marker dropped).
 
 ## Releases
 
@@ -12,7 +12,6 @@ Updated 2026-12-14 (tab-title TX dot on try/tab-tx-dot).
 
 ## In progress
 
-- 1.7.5: studio microphone (🎙️) at the front of the tab title while any Dashboard tile is red (owner chose it after 🔴 showed hatched on the Windows taskbar and • was too small; no blink, no favicon). Node-wide switch in Settings > Station (ui.tab_tx_dot, PUT /api/settings/tab-tx-dot, on by default). Branch `try/tab-tx-dot` (5 commits, head 8a77198; owner: leave unsquashed); CHANGELOG [1.7.5], MANUAL, API.md done; manual PDF not rebuilt. Owner testing; then PR to main.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
