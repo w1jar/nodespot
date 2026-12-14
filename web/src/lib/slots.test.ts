@@ -91,11 +91,11 @@ test('a favorite is active on its own slot only', () => {
 
 test('now calling names the slot when both are in use', () => {
   const call: NowCall = { id: 'a', kind: 'bm', call: 'N0CALL', target: '91', start: '2026-11-21T10:00:00Z', active: true, slot: 1 };
-  assert.equal(sourceLabel(call), 'BrandMeister · TG 91');
-  assert.equal(sourceLabel(call, true), 'BrandMeister · TG 91 · TS1');
-  assert.equal(sourceShort(call, true), 'BrandMeister TG 91 · TS1');
-  assert.equal(sourceDetail(call, true), 'BrandMeister · TG 91 · TS1');
-  assert.equal(sourceLabel({ ...call, slot: undefined }, true), 'BrandMeister · TG 91');
+  assert.equal(sourceLabel(call), 'BrandMeister · 91');
+  assert.equal(sourceLabel(call, true), 'BrandMeister · 91 · TS1');
+  assert.equal(sourceShort(call, true), 'BrandMeister 91 · TS1');
+  assert.equal(sourceDetail(call, true), 'BrandMeister · 91 · TS1');
+  assert.equal(sourceLabel({ ...call, slot: undefined }, true), 'BrandMeister · 91');
   assert.equal(sourceLabel({ ...call, kind: 'ysf', target: 'Room' }, true), 'YSF · Room');
 });
 

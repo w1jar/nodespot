@@ -49,11 +49,11 @@ export function mainLine(c: NowCall): string {
   return [who(c), firstName(c), placeText(c)].filter(Boolean).join(' · ');
 }
 
-/** The target of a call as the UI shows it: "TG 91", "Room", "2001". */
+/** The target of a call as the UI shows it: "91" (no "TG"), "Room", "2001". */
 function targetPart(c: Pick<NowCall, 'kind' | 'target' | 'slot'>, slots = false): string {
   const t = (c.target ?? '').trim();
   if (!t) return '';
-  if (c.kind === 'bm' || isDMRPlus(c.kind) || c.kind === 'tgif' || c.kind === 'beacon' || c.kind === 'rf') return `TG ${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
+  if (c.kind === 'bm' || isDMRPlus(c.kind) || c.kind === 'tgif' || c.kind === 'beacon' || c.kind === 'rf') return `${t}${slots && (c.slot === 1 || c.slot === 2) ? ` · TS${c.slot}` : ''}`;
   return t;
 }
 
@@ -65,17 +65,17 @@ export function noModeNote(c: Pick<NowCall, 'noMode' | 'active'> | null | undefi
   return c?.noMode && c.active ? 'No mode selected: this call is not passed on' : '';
 }
 
-/** "AllStar", "BrandMeister · TG 91", "YSF · Room". `slots` (the mode runs on both slots) adds the slot: "BrandMeister · TG 91 · TS1". The target name is left to sourceDetail. A call heard on the hat adds "via RF". */
+/** "AllStar", "BrandMeister · 91", "YSF · Room". `slots` (the mode runs on both slots) adds the slot: "BrandMeister · 91 · TS1". The target name is left to sourceDetail. A call heard on the hat adds "via RF". */
 export function sourceLabel(c: NowCall, slots = false): string {
   return [modeTitle(c.kind), targetPart(c, slots), viaTag(c.via)].filter(Boolean).join(' · ');
 }
 
-/** The full source for the details sheet: "AllStar · 2001 Example hub", "BrandMeister · TG 91 Example". */
+/** The full source for the details sheet: "AllStar · 2001 Example hub", "BrandMeister · 91 Example". */
 export function sourceDetail(c: NowCall, slots = false): string {
   return [modeTitle(c.kind), [targetPart(c, slots), (c.targetName ?? '').trim()].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' · ');
 }
 
-/** The short form for the idle line: "AllStar", "BrandMeister TG 91". */
+/** The short form for the idle line: "AllStar", "BrandMeister 91". */
 export function sourceShort(c: NowCall, slots = false): string {
   return [[modeTitle(c.kind), targetPart(c, slots)].filter(Boolean).join(' '), viaTag(c.via)].filter(Boolean).join(' ');
 }
@@ -166,7 +166,7 @@ export function slotHalves(n: NowCalling | null): SlotHalf[] {
   return ([1, 2] as const).map((slot) => ({ slot, call: all.find((c) => c.active !== false && slotOf(c) === slot) ?? null, last: n?.recent?.find((c) => slotOf(c) === slot) ?? null }));
 }
 
-/** The spoken label of the halves bar. `slots` (default) puts the slot in each source ("TG 91 · TS1"); in Split timeslots the label already starts with the slot. `idle` is the text of a slot that runs no mode, by slot. */
+/** The spoken label of the halves bar. `slots` (default) puts the slot in each source ("91 · TS1"); in Split timeslots the label already starts with the slot. `idle` is the text of a slot that runs no mode, by slot. */
 export function halvesLabel(h: SlotHalf[], now: number, slots = true, idle: (slot: number) => string = () => ''): string {
   const part = (x: SlotHalf) => (x.call ? `TS${x.slot}: ${mainLine(x.call)}, ${sourceLabel(x.call, slots)}, ${mmss(durationSec(x.call, now) ?? 0)}` : idle(x.slot) ? `TS${x.slot}: ${idle(x.slot)}` : x.last ? `TS${x.slot}: last ${who(x.last)}, ${agoText(sinceSec(x.last, now))}` : `TS${x.slot}: nobody is talking`);
   return `Now calling: ${h.map(part).join('; ')}.`;

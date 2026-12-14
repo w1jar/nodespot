@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { fitCount } from './fitstatics.ts';
-import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, listenText, orderFavorites } from './tglist.ts';
+import { staticsHead, staticsFit, rowSlotName, staticsAnalogWarning, ANALOG_STATICS_WARNING, emptyListText, lockLabel, mergeRows, orderTgs, modeStatics, pluralLabel, rowBadge, slotLine, staticsText, hasStatics, staticsKnown, tgifLockOff, rowsSlotted, rowAction, linkedRows, canReconnect, splitBySlot, compactBadge, targetParts, hangText, tileState, orderFavorites } from './tglist.ts';
 import type { Favorite, Target } from './types.ts';
 
 const fav = (id: number, target: string, slot?: number, label = target): Favorite => ({ id, mode: 'bm', target, label, group: '', position: id, pinned: false, pinPosition: 0, info: null, ...(slot ? { slot } : {}) });
@@ -352,32 +352,25 @@ describe('compactBadge and targetParts', () => {
     assert.equal(compactBadge('Dynamic, may have dropped'), 'Dynamic · may have dropped');
     assert.equal(compactBadge('Dynamic'), 'Dynamic');
   });
-  it('splits a tuned talkgroup into head, name and badge', () => {
+  it('splits a connected talkgroup into the number, the name and the countdown (no Static, Dynamic or other statics)', () => {
     const t = { id: '91' };
     const line = slotLine({ slot: 0, statics: [93], tuned: t, state: 'connected' });
-    const p = targetParts(t, { line, detail: 'TG 91 (dynamic, may have dropped)', label: 'Worldwide' });
-    assert.deepEqual(p, { head: 'TG 91', name: 'Worldwide', badge: 'Dynamic · may have dropped', others: 'Static 93' });
+    assert.deepEqual(targetParts(t, { line, bm: true, detail: 'TG 91 · hang 14 min', label: 'Worldwide' }), { head: '91', name: 'Worldwide', badge: 'hang 14 min', others: '' });
+    assert.deepEqual(targetParts(t, { line, bm: true, detail: 'TG 91' }), { head: '91', name: '', badge: '', others: '' });
+    // A connected static counts down too.
+    assert.equal(targetParts({ id: '93' }, { line: slotLine({ slot: 0, statics: [93], tuned: { id: '93' }, state: 'connected' }), bm: true, detail: 'TG 93 · hang 3 min' }).badge, 'hang 3 min');
   });
-  it('shows a connected BrandMeister talkgroup with no badge, and a static as Static', () => {
+  it('reads the countdown of a node before 1.7.3 ("tuned N min")', () => {
     const t = { id: '91' };
-    const line = slotLine({ slot: 0, statics: [93], tuned: t, state: 'connected' });
-    const p = targetParts(t, { line, bm: true, detail: 'TG 91 (auto-static)', label: 'Worldwide' });
-    assert.deepEqual(p, { head: 'TG 91', name: 'Worldwide', badge: '', others: 'Static 93' });
-    assert.equal(targetParts({ id: '93' }, { line: slotLine({ slot: 0, statics: [93], tuned: { id: '93' }, state: 'connected' }), bm: true }).badge, 'Static');
-  });
-  it('tells Static from Dynamic', () => {
-    const t = { id: '91' };
-    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' }) }).badge, 'Static');
-    assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' }) }).badge, 'Dynamic');
-  });
-  it('appends the "tuned N min" countdown to the badge', () => {
-    const t = { id: '91' };
-    const st = slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' });
-    assert.equal(targetParts(t, { line: st, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'Static · tuned 14 min');
     const dyn = slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' });
-    assert.equal(targetParts(t, { line: dyn, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'tuned 14 min');
-    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 · tuned 3 min' }).badge, 'Dynamic · tuned 3 min');
-    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91' }).badge, 'Dynamic');
+    assert.equal(targetParts(t, { line: dyn, bm: true, detail: 'TG 91 · tuned 3 min' }).badge, 'hang 3 min');
+  });
+  it('keeps the "may have dropped" warning of DMR+ and TGIF', () => {
+    const t = { id: '91' };
+    const dyn = slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' });
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 (dynamic, may have dropped)' }).badge, 'may have dropped');
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 (dynamic, may have dropped) · hang 2 min' }).badge, 'may have dropped · hang 2 min');
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91' }).badge, '');
   });
   it('keeps the id of other modes and never repeats it as the name', () => {
     assert.deepEqual(targetParts({ id: 'US-KCWide', name: '32453' }, {}), { head: 'US-KCWide', name: '32453', badge: '', others: '' });
@@ -446,18 +439,26 @@ describe('hangText', () => {
   });
 });
 
-describe('listenText', () => {
+describe('tileState', () => {
   const until = '2026-01-01T00:00:10Z', t0 = Date.parse(until);
-  it('shows the receiving talkgroup, even during a hang', () => {
-    assert.equal(listenText(91, undefined, t0), 'TG 91 · receiving');
-    assert.equal(listenText(91, { tg: 3100, until }, t0 - 5000), 'TG 91 · receiving');
+  it('names the receiving talkgroup on a slot with nothing connected, even during a hang', () => {
+    assert.deepEqual(tileState({ rx: 91 }, t0), { tg: 91, text: 'receiving', accent: false });
+    assert.deepEqual(tileState({ rx: 91, hang: { tg: 3100, until } }, t0 - 5000), { tg: 91, text: 'receiving', accent: false });
   });
-  it('shows the running hang', () => {
-    assert.equal(listenText(undefined, { tg: 91, until }, t0 - 7000), 'TG 91 · hang 7 s');
+  it('says receiving on a connected slot without naming another talkgroup', () => {
+    assert.deepEqual(tileState({ rx: 91, tuned: true, badge: 'hang 14 min' }, t0), { text: 'receiving', accent: false });
   });
-  it('falls back to Listening', () => {
-    assert.equal(listenText(undefined, undefined, t0), 'Listening');
-    assert.equal(listenText(undefined, { tg: 91, until }, t0), 'Listening');
+  it('shows the running call hang', () => {
+    assert.deepEqual(tileState({ hang: { tg: 91, until } }, t0 - 7000), { tg: 91, text: 'hang 7 s', accent: false });
+    assert.deepEqual(tileState({ hang: { tg: 91, until } }, t0 - 6100), { tg: 91, text: 'hang 7 s', accent: false });
+  });
+  it('shows the connect countdown in the accent color', () => {
+    assert.deepEqual(tileState({ tuned: true, badge: 'hang 15 min' }, t0), { text: 'hang 15 min', accent: true });
+  });
+  it('says nothing while the statics wait for a call', () => {
+    assert.equal(tileState({}, t0), null);
+    assert.equal(tileState({ hang: { tg: 91, until } }, t0), null);
+    assert.equal(tileState({ tuned: true }, t0), null);
   });
 });
 

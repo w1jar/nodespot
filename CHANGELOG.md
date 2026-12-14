@@ -7,6 +7,13 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 - The web app uses each device's own fonts again, as before 1.7.2 (Segoe UI and Consolas on Windows, Roboto on Android, San Francisco on iPhone and Mac): the bundled Inter and JetBrains Mono looked too condensed. The header's "nodespot" and page name stay lined up on their baseline whatever the font.
+- On BrandMeister and DMR+ the 15-minute countdown after a keyup or Connect now reads "hang 14 min" instead of "tuned 14 min", since there is no Tune button any more. The manual and docs/DMR_STATICS.md call it a hang too: a slot is Open, or holds one talkgroup for a while (the call hang after a call, or the 15 minutes after a connect). The status `detail` in the API changes the same way.
+
+- The DMR tile shows the timeslot's state under the talkgroup, in small lowercase type: "91" over "World-wide · receiving" while a call plays, "World-wide · hang 10 s" during the call hang, and "World-wide · hang 15 min" in blue after a Connect or a tap on a talkgroup. With nobody talking and only statics it shows "Static 91, 93" with no second line (the Standby line, the Static and Dynamic badges and the list of other statics are gone).
+- "TG" is gone before talkgroup numbers on the tile, in the Connect dialog, in the caller sheet ("Talkgroup 91"), in the Now calling bar and in Last Heard. On AllStar, Last Heard no longer puts "Node" before the node number.
+
+### Fixed
+- The tile's caller line showed "TG" and the target after every callsign, even on AllStar ("N0CALL · TG 2000"). It now shows the callsign only; the line above says which talkgroup is playing.
 
 ## [1.7.2] - 2026-12-14
 

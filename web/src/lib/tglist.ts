@@ -260,8 +260,9 @@ export function compactBadge(keep: string): string {
 
 /**
  * What a tuned slot says on its card, split into parts. `name` is the label of a matching favorite, else the name the target carries (never the id itself).
- * With a slot line of kind "tuned" the head is "TG 91", the badge is Static, or Dynamic (none with `bm`: BrandMeister's talkgroup shows plain), and the other statics follow in `others`;
- * without one (other modes) the head is the target id and there is no badge. An incoming link keeps its whole text as the head.
+ * With a slot line of kind "tuned" the head is the talkgroup number ("91", no "TG"), and the badge is the node's countdown of the connect ("hang 14 min"),
+ * after "may have dropped" when the node says the talkgroup may have dropped (DMR+, TGIF). Static, Dynamic and the other statics are not shown;
+ * without a tuned line (other modes) the head is the target id and there is no badge. An incoming link keeps its whole text as the head.
  */
 export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?: string; bm?: boolean; label?: string }): TargetParts {
   if (!t) return { head: '', name: '', badge: '', others: '' };
@@ -270,11 +271,11 @@ export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?
   const label = o.label && o.label !== t.id ? o.label : '';
   const g = rowGroup(t), ln = o.line;
   if (ln?.kind === 'tuned' && g) {
-    let badge = ln.tunedStatic ? 'Static' : o.bm ? '' : compactBadge(keepText(o.detail, false));
-    // The node's "tuned 14 min" countdown (time left of the dynamic tune, or of the tune over a static) rides on the badge.
-    const left = /tuned (\d+) min/.exec(o.detail ?? '');
-    if (left) badge = `${badge ? `${badge} · ` : ''}tuned ${left[1]} min`;
-    return { head: `TG ${g}`, name: label || own, badge, others: ln.text.split(' · ').slice(1).join(' · ') };
+    const dropped = !ln.tunedStatic && !o.bm && keepText(o.detail, false) !== 'Dynamic' ? 'may have dropped' : '';
+    // The node's "hang 14 min" countdown (time left of the connect, a static's too). Nodes before 1.7.3 send "tuned 14 min".
+    const left = /(?:hang|tuned) (\d+) min/.exec(o.detail ?? '');
+    const badge = [dropped, left ? `hang ${left[1]} min` : ''].filter(Boolean).join(' · ');
+    return { head: String(g), name: label || own, badge, others: '' };
   }
   return { head: t.id, name: label || own, badge: '', others: '' };
 }
@@ -338,11 +339,25 @@ export function hangText(h: Hang | undefined, nowMs: number): string {
   return left > 0 ? `TG ${h.tg} · hang ${left} s` : '';
 }
 
+/** The small state after a DMR tile's talkgroup name ("91 / World-wide · receiving"). */
+export interface TileState {
+  /** The talkgroup the tile names instead of its statics: the one of the call or call hang on a slot with nothing connected. */
+  tg?: number;
+  text: string;
+  /** The connect's countdown ("hang 14 min") is shown in the accent color. */
+  accent: boolean;
+}
+
 /**
- * The status line of a Listening tile: "TG 91 · receiving" while a call plays on talkgroup `rxTg`
- * (wins over a hang), else the running call hang ("TG 91 · hang 7 s"), else "Listening".
+ * The state of a DMR tile: "receiving" while a network call plays on talkgroup `rx` (wins), else on a slot with nothing connected the running call hang
+ * ("hang 7 s"), else on a connected slot the badge (the connect's countdown, "hang 14 min"). null when there is nothing to say (the statics wait for a call).
  */
-export function listenText(rxTg: number | undefined, h: Hang | undefined, nowMs: number): string {
-  if (rxTg !== undefined) return `TG ${rxTg} · receiving`;
-  return hangText(h, nowMs) || 'Listening';
+export function tileState(o: { rx?: number; hang?: Hang; badge?: string; tuned?: boolean }, nowMs: number): TileState | null {
+  if (o.rx !== undefined) return { ...(o.tuned ? {} : { tg: o.rx }), text: 'receiving', accent: false };
+  if (!o.tuned && o.hang) {
+    const left = Math.ceil((Date.parse(o.hang.until) - nowMs) / 1000);
+    if (left > 0) return { tg: o.hang.tg, text: `hang ${left} s`, accent: false };
+  }
+  if (o.tuned && o.badge) return { text: o.badge, accent: true };
+  return null;
 }

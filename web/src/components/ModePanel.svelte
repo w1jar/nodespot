@@ -489,7 +489,7 @@
                                   {:else}<span class="-ml-2 w-9 shrink-0" aria-hidden="true"></span>{/if}
                                 {/if}
                                 {#if r.fav}{@const sd = rowDot(r, lk)}<span class="size-2 shrink-0 rounded-full {sd.cls}" title={sd.label} role="img" aria-label={sd.label} data-testid="fav-dot"></span>{:else}<span class="size-2 shrink-0" aria-hidden="true"></span>{/if}
-                                <span class="shrink-0 font-mono text-sm">{rowTag(r)}</span>
+                                <span class="shrink-0 font-mono text-sm">{r.target}</span>
                                 <span class="min-w-0 flex-1 basis-0 truncate text-xs text-muted" title={nm !== r.target ? nm : undefined} data-testid="row-name">{nm !== r.target ? nm : ''}</span>
                                 {#if f?.pinned}<Pin size={12} class="shrink-0 sm:hidden fill-accent text-accent" role="img" aria-label="Pinned to the dashboard" data-testid="row-pinned" />{/if}
                                 {#if badge}<span class="badge {r.kind === 'static' ? BADGE.static : lk ? 'text-ok' : ''}" data-testid="row-badge">{badge}</span>{/if}

@@ -233,7 +233,7 @@ func (m *Mode) untunedKeyUp(slot int) {
 }
 
 // arbDetail is the arbitration's part of the detail line: how long the tune
-// of nt lasts without a keyup ("tuned 14 min"), or with no tune the call
+// of nt lasts without a keyup ("hang 14 min"), or with no tune the call
 // hang ("TG 3100 · hang 7 s"). "" when there is nothing to show.
 func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 	if !m.arbitrates() {
@@ -247,7 +247,7 @@ func (m *Mode) arbDetail(st mode.Status, nt ctl.Target, slot int) string {
 	case tuned && m.dynamicTunes() && st.State == mode.StateConnected && !nt.Private && nt.TG != 0 && !held.IsZero() && m.opt.TuneHold > 0:
 		left := m.opt.TuneHold - now.Sub(held)
 		mins := int((left + time.Minute - 1) / time.Minute)
-		return fmt.Sprintf("tuned %d min", max(mins, 1))
+		return fmt.Sprintf("hang %d min", max(mins, 1))
 	case !tuned:
 		h := m.hangInfo(st, slot)
 		if h == nil {

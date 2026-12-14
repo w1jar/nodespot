@@ -71,14 +71,18 @@ test('hang: passed through only while the tile is listening', () => {
   assert.equal('hang' in linked, false);
 });
 
-test('rx: the talkgroup of the talker while the tile is listening', () => {
+test('rx: the talkgroup of the network talker on a tile with statics or a connected talkgroup', () => {
   const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }] };
   const one = (mode: object) => tileModels(inp({ active: 'dmr', mode, radio: {} }, [dmr]), acts)[0];
   const talker = (target: string) => ({ since: '2026-01-01T00:00:00Z', target });
   assert.equal(one({ state: 'connected', talker: talker('91') }).rx, 91);
   assert.equal('rx' in one({ state: 'connected' }), false);
   assert.equal('rx' in one({ state: 'connected', talker: talker('abc') }), false);
-  assert.equal('rx' in one({ state: 'connected', target: { id: '91' }, talker: talker('91') }), false);
+  // A connected talkgroup says receiving too (the tile is marked tuned).
+  const tuned = one({ state: 'connected', target: { id: '91' }, talker: talker('91') });
+  assert.equal(tuned.rx, 91);
+  assert.equal(tuned.tuned, true);
+  assert.equal(one({ state: 'connected' }).tuned, false);
   assert.equal('rx' in one({ state: 'connected', talker: { ...talker('91'), via: 'rf' } }), false); // our own radio's call
 });
 

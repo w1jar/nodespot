@@ -7,9 +7,9 @@ const h = (o: Partial<Heard> = {}): Heard => ({ mode: 'bm', callsign: 'N0CALL', 
 const c = (o: Partial<NowCall> = {}): NowCall => ({ id: 'a', kind: 'allstar', call: 'N1CALL', target: '1000', start: '2026-11-20T10:05:00Z', end: '2026-11-20T10:05:09Z', active: false, ...o });
 
 test('targetCell formats by mode', () => {
-  assert.equal(targetCell('bm', '91'), 'TG 91');
-  assert.equal(targetCell('dmr:k3x9a2', '91'), 'TG 91');
-  assert.equal(targetCell('allstar', '1000'), 'Node 1000');
+  assert.equal(targetCell('bm', '91'), '91');
+  assert.equal(targetCell('dmr:k3x9a2', '91'), '91');
+  assert.equal(targetCell('allstar', '1000'), '1000');
   assert.equal(targetCell('ysf', 'YSF-TEST'), 'YSF-TEST');
   assert.equal(targetCell('bm', undefined), '');
 });
@@ -18,7 +18,7 @@ test('heardItems: one row per heard entry with the mode title and links', () => 
   const [r] = heardItems([h({ id: 1234567, name: 'Pat Example', place: 'Springfield, XX' })]);
   assert.equal(r.call, 'N0CALL');
   assert.equal(r.mode, 'BrandMeister');
-  assert.equal(r.target, 'TG 91');
+  assert.equal(r.target, '91');
   assert.equal(r.person, 'Pat Example · Springfield, XX');
   assert.equal(r.qrz, 'https://www.qrz.com/db/N0CALL');
   assert.notEqual(r.radioid, '');
@@ -30,7 +30,7 @@ test('callItems: ASL rows show the node description', () => {
   const [r] = callItems([c({ desc: 'Hub (fake)', node: '1000' })]);
   assert.equal(r.mode, 'ASL');
   assert.equal(r.person, 'Hub (fake)');
-  assert.equal(r.target, 'Node 1000');
+  assert.equal(r.target, '1000');
 });
 
 test('mergeHeard: newest first, the same call from both sources once, limited', () => {
@@ -77,7 +77,7 @@ test('collapseHeard: consecutive repeats become one row with a count; another st
   assert.equal(rows[2].at, Date.parse('2026-11-20T10:02:05Z'));
   const one = [rows[0]];
   assert.equal(collapseHeard(one)[0].count, undefined);
-  assert.equal(collapseHeard([rows[0], { ...rows[0], target: 'Node 2000' }]).length, 2);
+  assert.equal(collapseHeard([rows[0], { ...rows[0], target: '2000' }]).length, 2);
 });
 
 test('rows heard on an analog radio carry the local radio tag', () => {
