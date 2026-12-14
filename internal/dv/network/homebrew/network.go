@@ -34,8 +34,9 @@ const (
 
 	// packageID is the RPTC package field without an MMDVM hat (with one,
 	// NetConfig.Package names the hat's hardware, as other hotspot software
-	// does). BrandMeister refuses the config (MSTNAK) unless it starts with
-	// "MMDVM" (the Homebrew/MMDVM protocol family); the rest names nodespot,
+	// does). BrandMeister refused nodespot's config (MSTNAK) unless it started
+	// with "MMDVM" (the Homebrew/MMDVM protocol family), and lists such a
+	// login as an "MMDVM Host" (docs/DV.md); the rest names nodespot,
 	// so the client is not passed off as other hotspot software or
 	// DMRGateway. BrandMeister's dashboard shows it as "nodespot (MMDVM)".
 	packageID = "MMDVM_nodespot"
