@@ -12,7 +12,7 @@ Updated 2026-12-14 (tab-title TX dot on try/tab-tx-dot).
 
 ## In progress
 
-- 1.7.5: steady red dot at the front of the tab title while any Dashboard tile is red (owner: no blink, no favicon, no RX/green); node-wide switch in Settings > Station (setting ui.tab_tx_dot, PUT /api/settings/tab-tx-dot, on by default). Branch `try/tab-tx-dot` (3 commits, head 4a35b54); CHANGELOG [1.7.5], MANUAL, API.md done; manual PDF not rebuilt. Waiting for owner test; then PR to main.
+- 1.7.5: steady plain dot (•, owner: Windows taskbar shows the red emoji as a hatched circle) at the front of the tab title while any Dashboard tile is red (owner: no blink, no favicon, no RX/green); node-wide switch in Settings > Station (setting ui.tab_tx_dot, PUT /api/settings/tab-tx-dot, on by default). Branch `try/tab-tx-dot` (4 commits, head 6833c31; owner: leave unsquashed); CHANGELOG [1.7.5], MANUAL, API.md done; manual PDF not rebuilt. Waiting for owner test; then PR to main.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
