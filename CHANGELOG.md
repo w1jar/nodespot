@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.4] - 2026-12-14
+
+### Changed
+- When a DMR master never answers the login, the tile and the log now say "login failed: no answer from the master" instead of "login refused: login timeout", and the log names the master's address. Nothing came back, so nothing was refused: try another master. A real refusal still names the step the master refused ("login failed: master refused the password"); "login refused" is now "login failed" for every login error.
+- On BrandMeister, DMR+, TGIF and other Homebrew masters, a login retried because the master did not answer now comes from the same UDP port each time, as MMDVMHost and Pi-Star do, instead of a new port on every try. After a session the master did answer, the next login still takes a new port.
+- The log has a "logged out" line when a DMR network session ends because the mode was turned off or switched, and a "session ended, logging in again" line when a session ends and the node logs in again, so the log shows how the last session ended.
+
 ## [1.7.3] - 2026-12-14
 
 ### Changed

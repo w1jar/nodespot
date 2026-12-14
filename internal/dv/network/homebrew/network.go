@@ -130,6 +130,7 @@ type Net struct {
 	kcMu   sync.Mutex // serialises kerchunks (Tune/Unlink vs the session's relink)
 	mu     sync.Mutex
 	conn   net.Conn
+	lport  network.LocalPort // the local UDP port, kept across unanswered logins (Run's goroutine only)
 	sink   network.Sink
 	login  ctl.LoginState
 	detail string
@@ -381,6 +382,11 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 		if ctx.Err() != nil {
 			break
 		}
+		if !errors.Is(err, errLoginTimeout) || ok {
+			// the master answered this session: a late packet of it must not
+			// reach the next login, so that one takes a new port
+			n.lport.Reset()
+		}
 		if ok { // was logged in: restart the backoff
 			bk = n.bkMin
 			timeouts = 0
@@ -391,7 +397,7 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 				// A master that misses one login (as BrandMeister sometimes
 				// does right after a logout) is not an error yet: the
 				// mode stays "logging in" for the next try.
-				n.logf("login not answered in time, trying again")
+				n.logf("no answer from the master %s, trying again", n.addr)
 				n.setLogin(ctl.LoginPending, "")
 				err = nil
 			}
@@ -428,8 +434,9 @@ func (n *Net) Run(ctx context.Context, s network.Sink) error {
 
 var errClosed = errors.New("closed")
 
-// errLoginTimeout ends a login the master did not answer in time.
-var errLoginTimeout = errors.New("login timeout")
+// errLoginTimeout ends a login the master did not answer in time. Nothing
+// came back at all: not a refusal (that is a MSTNAK, see refusal).
+var errLoginTimeout = errors.New("no answer from the master")
 
 // errPlanned ends a session for a planned reconnect.
 var errPlanned = errors.New("planned reconnect")
@@ -455,8 +462,7 @@ func (n *Net) session(ctx context.Context) (ok bool, err error) {
 	case <-n.relogin:
 	default:
 	}
-	var d net.Dialer
-	c, err := d.DialContext(ctx, "udp", n.addr)
+	c, err := n.lport.DialUDP(ctx, n.addr)
 	if err != nil {
 		return false, err
 	}

@@ -384,7 +384,7 @@ func TestLoginFailure(t *testing.T) {
 	waitFor(t, "login wait error", func() bool { return strings.Contains(m.Status().Error, "not logged in yet") })
 	fn.sink.Login(ctl.LoginFailed, "bad password")
 	waitFor(t, "login failed", func() bool { return m.Status().State == mode.StateError })
-	if e := m.Status().Error; e != "login refused: bad password" {
+	if e := m.Status().Error; e != "login failed: bad password" {
 		t.Fatalf("error %q", e)
 	}
 	_ = m.Stop()

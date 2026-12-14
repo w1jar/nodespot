@@ -114,7 +114,7 @@ const (
 var (
 	errBadPassword = errors.New("authentication refused")
 	errLost        = errors.New("connection lost")
-	errLoginTO     = errors.New("login timeout")
+	errLoginTO     = errors.New("no answer from the master")
 )
 
 func init() {
@@ -380,6 +380,9 @@ func (n *Net) session(ctx context.Context, s network.Sink) (loggedIn bool, err e
 	if err != nil {
 		return false, err
 	}
+	// A new local port each try, unlike Homebrew: a master that still holds
+	// a session for the old address echoes the keep-alive without a
+	// challenge, and this login waits for one.
 	conn, err := net.DialUDP("udp", nil, raddr)
 	if err != nil {
 		return false, err
