@@ -13,7 +13,7 @@ Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
 
 - 1.7.0 (owner chose 1.7.0) PR #76 on try/new-logo MERGED 2026-12-13 as 8b51824 (head e362947), owner tested all OK; owner tagged v1.7.0, then deleted the tag/release to refresh docs. PR #77 (try/docs-1.7.0, 8f1311e, CI ok): manual screenshots + PDF rebuilt, Parrot picture = tile with Codec, MANUAL version line 1.4.0 -> 1.7.0. #77 merged as 0cb30b6. v1.7.0 tagged by owner.
 - 1.7.1: PR #78 (try/connect-button, tile's Tune button renamed Connect with plug icon, docs/screenshots/PDF updated) merged as 06b974b9. Tagged `v1.7.1` on 06b974b9 and released (promoted, not a prerelease) 2026-12-13.
-- 1.7.2: PR #79 (try/bundled-fonts: Inter + JetBrains Mono bundled via @fontsource-variable, header name/page name on one baseline instead of a 2 px nudge, screenshots/PDF retaken, MANUAL line 3 = 1.7.2) merged as 3c3cd894. Awaiting owner tag `v1.7.2` (CHANGELOG date 2026-12-14).
+- 1.7.2: PR #79 (try/bundled-fonts: Inter + JetBrains Mono bundled via @fontsource-variable, header name/page name on one baseline instead of a 2 px nudge, screenshots/PDF retaken, MANUAL line 3 = 1.7.2) merged as 3c3cd894. Tagged `v1.7.2` and released (promoted) 2026-12-14. Nothing open; design/branding is the only unmerged branch.
 - Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
