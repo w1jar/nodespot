@@ -35,7 +35,7 @@ alternative to ask about), передача / приём (TX / RX), позывн
 
 **Not translated (by design):** server API error messages, log output, config
 file contents, node numbers, callsigns, node descriptions, favorites group
-names, product/tech names (nodespot, AllStarLink, Asterisk, AMI, EchoLink, apt,
+names, product/tech names (**nodespot**, AllStarLink, Asterisk, AMI, EchoLink, apt,
 systemd, file names), labels built from server keys (Tune and node-stats key
 names), and the pre-filled "Edit …" commit message in the config apply dialog.
 

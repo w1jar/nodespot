@@ -4,9 +4,9 @@ Research notes, 2026-11-26. Sizes and times are estimates, not measured from a p
 
 ## Goal
 
-> **Update:** the design is now *modes*. AllStar, EchoLink, BrandMeister, DMR (other Homebrew masters), YSF, P25, NXDN and M17 are equal modes, exactly one active at a time. The radio (an SA818 radio board such as the SHARI, or a fake radio on a radioless node) is the one fixed local end: the active mode's audio goes out to the radio and the radio's audio goes out to it. Networks are never bridged. There is no ASL3 import and no rollback to Asterisk: nodespot is a fresh install. Where the notes below say otherwise (USRP, a DV bridge, ASL3 upgrades, running beside Asterisk), the modes design wins.
+> **Update:** the design is now *modes*. AllStar, EchoLink, BrandMeister, DMR (other Homebrew masters), YSF, P25, NXDN and M17 are equal modes, exactly one active at a time. The radio (an SA818 radio board such as the SHARI, or a fake radio on a radioless node) is the one fixed local end: the active mode's audio goes out to the radio and the radio's audio goes out to it. Networks are never bridged. There is no ASL3 import and no rollback to Asterisk: **nodespot** is a fresh install. Where the notes below say otherwise (USRP, a DV bridge, ASL3 upgrades, running beside Asterisk), the modes design wins.
 
-Register on AllStarLink, get a node number, install nodespot, enter a few numbers and passwords, and be on AllStar and EchoLink. DV setup stays as it is today.
+Register on AllStarLink, get a node number, install **nodespot**, enter a few numbers and passwords, and be on AllStar and EchoLink. DV setup stays as it is today.
 
 | Field | From |
 | --- | --- |
@@ -38,9 +38,9 @@ Replacing ASL3 entirely is a large project: about 12k–21k lines of Go plus 5k�
 
 ## What nodespot uses from ASL3 today
 
-nodespot touches many files but does little with them: about 4 AMI actions, 10 CLI strings, 1 event family, 9 config files, 2 systemd units and one UDP bridge. About 3,500 lines of nodespot Go exist only to talk to or configure Asterisk. All radio, linking, audio and EchoLink behavior lives in Asterisk.
+**nodespot** touches many files but does little with them: about 4 AMI actions, 10 CLI strings, 1 event family, 9 config files, 2 systemd units and one UDP bridge. About 3,500 lines of **nodespot** Go exist only to talk to or configure Asterisk. All radio, linking, audio and EchoLink behavior lives in Asterisk.
 
-| Area | What nodespot uses | Where |
+| Area | What **nodespot** uses | Where |
 | --- | --- | --- |
 | AMI transport | Login, `Command` action, `Events: call` filter, credentials from manager.conf | `internal/ami/` |
 | Status | `RptLocalNodes`, `RptStatus` (RptStat, XStat, SawStat, NodeStat), `RPT_*` events | `internal/rpt/client.go`, `events.go`, `monitor.go` |
@@ -52,7 +52,7 @@ nodespot touches many files but does little with them: about 4 AMI actions, 10 C
 | DV bridge node | chan\_usrp over loopback UDP, a rpt.conf stanza, a permanent `ilink 13` link | `internal/dv/usrp/`, `internal/astconf/bridge.go` |
 | Node list | Node directory download; never registration, extnodes or astdb | `internal/nodelist/` |
 
-nodespot never sends `rpt fun`, `rpt macro`, playback or DTMF commands. It only reads status and issues ilink, which keeps the control surface a replacement must offer very narrow. The DV bridge already sits behind a small USRP interface, so it is the easiest piece to move.
+**nodespot** never sends `rpt fun`, `rpt macro`, playback or DTMF commands. It only reads status and issues ilink, which keeps the control surface a replacement must offer very narrow. The DV bridge already sits behind a small USRP interface, so it is the easiest piece to move.
 
 ## Replacement pieces
 
@@ -68,10 +68,10 @@ IAX2 linking is the largest and riskiest piece; the radio side is bounded and we
 | Registration and node lookup (stats posting later, opt-in) | S–M | 500–900 | Low; stats posting is opt-in and comes later |
 | Radioless node and link mixer | S | 300–500 | Low: one link at a time, no hub mixing |
 | DV bridge integration | S | 200–400 | Low |
-| nodespot migration (new state source, config, backup) | L | 2,500–5,000 changed, 3,500 deleted | UI and API mostly kept |
+| **nodespot** migration (new state source, config, backup) | L | 2,500–5,000 changed, 3,500 deleted | UI and API mostly kept |
 | Tests, fakes, captures, soak | L | 6,000–9,000 | Realistically the larger half of the work |
 
-Left out on purpose: remote base and autopatch. Lost unless rebuilt: the app\_rpt web transceiver, Allmon3 and Supermon compatibility (they read AMI; not needed, nodespot replaces them), and community troubleshooting knowledge.
+Left out on purpose: remote base and autopatch. Lost unless rebuilt: the app\_rpt web transceiver, Allmon3 and Supermon compatibility (they read AMI; not needed, **nodespot** replaces them), and community troubleshooting knowledge.
 
 ## Middle paths
 
@@ -85,7 +85,7 @@ Path A also builds pieces a later IAX2 slice needs: the audio device, resampler,
 
 ## Minimum native node
 
-nodespot needs a small part of what Asterisk and app\_rpt offer: AllStar linking, EchoLink, one radio and the DV bridge. It is an end-user node with one link at a time, not a hub. Everything else stays out.
+**nodespot** needs a small part of what Asterisk and app\_rpt offer: AllStar linking, EchoLink, one radio and the DV bridge. It is an end-user node with one link at a time, not a hub. Everything else stays out.
 
 **Must have**
 
@@ -140,9 +140,9 @@ The pins are the chip's four GPIOs, which the HID input byte reports as volume u
 | SHARI PiHat | `shari-pihat` | `uart`: the Pi's own serial port on the GPIO header (`/dev/serial0`, else `/dev/ttyAMA0`, else `/dev/ttyS0`; on a Raspberry Pi 5 `/dev/ttyAMA0` only, because `serial0` points to the debug port there), 9600 8N1 | a CM108-family chip, no CH340, and an SA818 answering on the Pi's serial port |
 | Generic SA818 board (other makers) | `sa818` | `auto` (the USB bridge when one is plugged in, else the Pi's serial port), `usb`, `uart` or a `/dev` path | never guessed: pick it |
 
-`station.radio.sa818Port` overrides the preset's port with `auto`, `usb`, `uart` or a device path such as `/dev/ttyUSB1`; empty (or `auto` on a preset with its own port) keeps the preset's. Configs saved with `"preset": "shari"` and audio tunes remembered as `shari:<USB id>` keep working: the node reads them as `shari-usb` and does not rewrite the file, so an older nodespot can still read it. The node status and the radio info now report the preset as `shari-usb`.
+`station.radio.sa818Port` overrides the preset's port with `auto`, `usb`, `uart` or a device path such as `/dev/ttyUSB1`; empty (or `auto` on a preset with its own port) keeps the preset's. Configs saved with `"preset": "shari"` and audio tunes remembered as `shari:<USB id>` keep working: the node reads them as `shari-usb` and does not rewrite the file, so an older **nodespot** can still read it. The node status and the radio info now report the preset as `shari-usb`.
 
-**Setting up a SHARI PiHat.** On the PiHat the radio module is connected to the Pi's own serial port. The Pi uses that port for a text login screen by default, so nodespot needs to switch it over once. It takes one restart. In the web page (Settings, Radio, or the first-run setup) pick SHARI PiHat. A card titled "Set up your SHARI PiHat" then shows three steps, each marked done, current or to do:
+**Setting up a SHARI PiHat.** On the PiHat the radio module is connected to the Pi's own serial port. The Pi uses that port for a text login screen by default, so **nodespot** needs to switch it over once. It takes one restart. In the web page (Settings, Radio, or the first-run setup) pick SHARI PiHat. A card titled "Set up your SHARI PiHat" then shows three steps, each marked done, current or to do:
 
 1. **Turn on the Pi's serial port.** Press **Prepare serial port**.
 2. **Restart the Pi.** Press **Restart** and confirm. It takes about a minute, and the page reconnects by itself.
@@ -156,11 +156,11 @@ The PiHat check at startup is careful with the serial port, because a Pi's seria
 
 **RX Boost.** For the SA818 presets (`shari-usb`, `shari-pihat`, `sa818`) the module's RX Boost is off unless the user sets it; a value set by the user is always kept.
 
-**32-bit boards.** On a 32-bit board nodespot can program the SA818 but does not support radio audio. The radio card shows: "This Pi runs the 32-bit system. nodespot can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS." Nothing is blocked.
+**32-bit boards.** On a 32-bit board **nodespot** can program the SA818 but does not support radio audio. The radio card shows: "This Pi runs the 32-bit system. **nodespot** can program the radio but doesn't support radio audio on 32-bit boards. Use a Raspberry Pi Zero 2 W or newer with the 64-bit Raspberry Pi OS." Nothing is blocked.
 
 **Preparing the Pi's serial port (PiHat).** Raspberry Pi OS ships the serial port off or with a login console on it. In the web UI, pick SHARI PiHat; the radio card then shows the port's state and a **Prepare serial port** button when it is not ready. The helper (`sa818-serial-prepare`) runs `raspi-config nonint do_serial_hw 0` and `raspi-config nonint do_serial_cons 1` when raspi-config is installed, and in any case makes sure `config.txt` has `enable_uart=1` (on a Raspberry Pi 5, `dtparam=uart0=on` instead) and `cmdline.txt` has no `console=serial0` (or `ttyAMA0`/`ttyAMA10`/`ttyS0`) argument, keeping the original next to each file it edits as `<file>.nodespot-orig` (`/boot/firmware`, else `/boot`). **A reboot is needed** afterward. By hand it is the same: `sudo raspi-config` → Interface Options → Serial Port → login shell *No*, hardware *Yes*, then reboot. On boards that put Bluetooth on the PL011, `serial0` is the mini UART (`ttyS0`); at the SA818's 9600 baud that is fine, so Bluetooth does not need to be turned off. **Raspberry Pi 5.** `serial0` points to the 3-pin debug UART (`ttyAMA10`), not to the header. The header pins 8 and 10 are UART0, `/dev/ttyAMA0`, which is off until `dtparam=uart0=on` is in `config.txt` (`enable_uart=1` does not turn it on). The node detects a Pi 5 from the device tree model, uses `ttyAMA0`, and treats a console on any `ttyAMA*` (including `ttyAMA10`) as a console on the port, so it never probes or programs a port with a console on it. This is from Raspberry Pi's UART documentation and raspi-config; whether a console on the debug port is stripped is the conservative choice, not something the sources require. The node service runs with the `dialout` group and its unit allows `/dev/ttyAMA*` (which covers `ttyAMA0` and `ttyAMA10`) and `/dev/ttyS0` (`DeviceAllow`); the package adds `nodespot-node` to `dialout`. `sa818-serial-check` (`GET /api/radio/sa818/serial`) reports the state: device and target, enabled, console configured and running, whether the node can open it, and with `?probe=1` whether the SA818 answers.
 
-**Carrier polarity (`carrierfrom`).** chan\_simpleusb computes `keyed = !(hid_input & cos_bit)`: with `carrierfrom=usb` a carrier is present when the chip's input pin reads **low**, and with `carrierfrom=usbinvert` when it reads **high**. nodespot uses the same pin-level meaning: "Invert COS (low is carrier)" (`cosActiveLow`) is `carrierfrom=usb`. The SHARI boards (from Kits 4 Hams) use `usbinvert`: their pin reads high while a carrier is present. Some documents call `usb` "active high": that describes the radio's COS line before the interface's inverting input stage, not the pin the chip reads, so both statements agree. If a generic board reports a carrier only when the channel is quiet, switch the polarity.
+**Carrier polarity (`carrierfrom`).** chan\_simpleusb computes `keyed = !(hid_input & cos_bit)`: with `carrierfrom=usb` a carrier is present when the chip's input pin reads **low**, and with `carrierfrom=usbinvert` when it reads **high**. **nodespot** uses the same pin-level meaning: "Invert COS (low is carrier)" (`cosActiveLow`) is `carrierfrom=usb`. The SHARI boards (from Kits 4 Hams) use `usbinvert`: their pin reads high while a carrier is present. Some documents call `usb` "active high": that describes the radio's COS line before the interface's inverting input stage, not the pin the chip reads, so both statements agree. If a generic board reports a carrier only when the channel is quiet, switch the polarity.
 
 ## Lessons from QSO One
 
@@ -326,7 +326,7 @@ Untested on real hardware or networks: registration against AllStarLink and the 
 - [x] Answered: either works. The protocol is the same; the callsign, with or without -L, is just a setting.
 - [x] Answered: one. This is an end-user node, not a hub.
 - [x] Answered: our SHARI's sound chip is a CM108B (USB ID 0d8c:0012, already on chan\_simpleusb's supported list). Pins are stock: COS from the chip's inverted input (carrierfrom = usbinvert), CTCSS input off, PTT not inverted.
-- [x] Answered: no. nodespot does not use them at run time; it only switches Allmon3 off, can back up its config, and can import favorites from an AllScan or Supermon install.
+- [x] Answered: no. **nodespot** does not use them at run time; it only switches Allmon3 off, can back up its config, and can import favorites from an AllScan or Supermon install.
 
 ## Incoming ASL connections
 
@@ -341,7 +341,7 @@ An opt-in setting lets other ASL nodes link to ours for an ad-hoc QSO, and a sec
 - **Status.** The card shows "Accepting incoming connections on UDP 4569" or "Not accepting: <reason>" (ASL is not the active mode; the port is in use by another program), and the last refused or busy attempt (node, or "app" and its callsign once known; time; rule).
 - **Outgoing links with the setting on** leave from a free port, because the listener holds the local port. app\_rpt compares only the caller's IP, so this changes nothing for the far node.
 - **Registration.** With the setting on, the registration body names the listening port (4569 or the local IAX2 port), so other nodes' DNS records send calls there.
-- **Router and firewall.** Behind a home router, UDP 4569 must be forwarded to the device (README). Behind CGNAT incoming links cannot work. With firewalld, nodespot enables the packaged `nodespot-iax` service (UDP 4569) while the node listens on 4569 and disables it otherwise: the web process watches the node status and calls the helper's fixed `iax-firewall-open` and `iax-firewall-close` operations (no arguments). A different local IAX2 port is the user's to open. Without firewalld nothing is changed. Removing the package removes the rule.
+- **Router and firewall.** Behind a home router, UDP 4569 must be forwarded to the device (README). Behind CGNAT incoming links cannot work. With firewalld, **nodespot** enables the packaged `nodespot-iax` service (UDP 4569) while the node listens on 4569 and disables it otherwise: the web process watches the node status and calls the helper's fixed `iax-firewall-open` and `iax-firewall-close` operations (no arguments). A different local IAX2 port is the user's to open. Without firewalld nothing is changed. Removing the package removes the rule.
 
 **Call setup (the answering side of app\_rpt).** A stock ASL3 node dials `radio@<our ip>:<port>/<our node>`:
 
@@ -375,7 +375,7 @@ The password is the public default, so it proves nothing on its own; the real ch
 
 The ASL mode reports its status to AllStarLink the way stock app_rpt does (its `statpost_url` and `statpost_time`), so stats.allstarlink.org shows the node online instead of "Node is not reporting statistical data or is offline".
 
-- **What.** An HTTP GET to the Status report URL (default `https://stats.allstarlink.org/uhandler`) with `node`, `time` (Unix seconds) and `seqno` (1, 2, 3, ... per process), plus pairs. The link post carries `nodes` (the adjacent link as `T<node>` when up or `C<node>` while dialing or retrying; empty when idle), `apprptvers` (nodespot's own version), `apprptuptime`, `totalkerchunks`, `totalkeyups`, `totaltxtime`, `timeouts`, `totalexecdcommands`, `keyed` and `keytime`. The kerchunk, timeout and command counters are always 0. The node password is never sent.
+- **What.** An HTTP GET to the Status report URL (default `https://stats.allstarlink.org/uhandler`) with `node`, `time` (Unix seconds) and `seqno` (1, 2, 3, ... per process), plus pairs. The link post carries `nodes` (the adjacent link as `T<node>` when up or `C<node>` while dialing or retrying; empty when idle), `apprptvers` (**nodespot**'s own version), `apprptuptime`, `totalkerchunks`, `totalkeyups`, `totaltxtime`, `timeouts`, `totalexecdcommands`, `keyed` and `keytime`. The kerchunk, timeout and command counters are always 0. The node password is never sent.
 - **When.** A link post right at start, about 200 ms after a link changes (as app_rpt does) and then every Status report interval (default 60 s, limited to 30 to 600 s). Every key-up and un-key of the local node (the radio or the Web Transceiver sending to the link) also sends a short post with `keyed` and `keytime` (0 at that moment). The reply body is ignored; a non-2xx answer or a transport error is a failure.
 - **Behavior.** In the background, one request at a time (a tick that finds one still running is skipped), 10 s timeout, User-Agent `nodespot/<version> (+https://w1jar.github.io/nodespot)`, through the system proxy settings. The first failure of a streak is logged as a warning, and one info line when reports work again.
 - **On by default.** Turn it off with "Report status to AllStarLink" in the ASL mode's Advanced settings (`statpost` false). It runs only while ASL runs (active or in the background) with an ASL node number set, also without a node password. With ASL configured but off nothing is sent, so the node does not overwrite the reports of another machine with the same node number.
@@ -400,7 +400,7 @@ Each mode's settings are in its settings popup on the Dashboard (the gear on the
 
 ## Host lists and master pickers
 
-nodespot (the web app, not the node) downloads the host files once a day (about every 24 hours, plus or minus an hour, the first check 60 seconds after the start; a failed check, for example with no network or an unset clock at boot, is tried again after 10 minutes): `DMR_Hosts.txt`, `YSF_Hosts.txt`, `P25_Hosts.txt`, `NXDN_Hosts.txt` and `M17_Hosts.txt` from `https://www.pistar.uk/downloads/` (the setting `hostlists.base_url` overrides the base). They are kept in `<datadir>/hostlists` with conditional requests. The AllStar node list (`internal/nodelist`) is downloaded separately, from `[nodelist] url`.
+**nodespot** (the web app, not the node) downloads the host files once a day (about every 24 hours, plus or minus an hour, the first check 60 seconds after the start; a failed check, for example with no network or an unset clock at boot, is tried again after 10 minutes): `DMR_Hosts.txt`, `YSF_Hosts.txt`, `P25_Hosts.txt`, `NXDN_Hosts.txt` and `M17_Hosts.txt` from `https://www.pistar.uk/downloads/` (the setting `hostlists.base_url` overrides the base). They are kept in `<datadir>/hostlists` with conditional requests. The AllStar node list (`internal/nodelist`) is downloaded separately, from `[nodelist] url`.
 
 - **Settings > Station > Host lists** shows one row per list (AllStar nodes, DMR, YSF, P25, NXDN, M17) with its entry count, the time it was last replaced and the last error. The Refresh button downloads all of them now, host lists first, then the node list. The host lists allow a manual refresh once every 10 minutes (one that downloaded nothing does not count); a refused refresh (too soon, or one already running) shows the server's message and fetches nothing. A list that fails to download keeps its last good copy and shows its error in the row. `GET /api/hostlists/status` (operator) and `POST /api/hostlists/refresh` (admin) are in docs/API.md.
 - **BrandMeister master.** The setting is a type-to-search field over the BrandMeister masters in the DMR list (entries named `BM_<id>_<Country>`, shown as "3104 – United States", sorted by id; `GET /api/hostlists?mode=bm`). Typing filters the list by name, host or country (every word must match), arrow keys and Enter pick, Escape closes it, and any other text (`host` or `host:port`) is kept as typed. A line under the field says "From the list: <name>" when the value is a list entry and "Not in the list: used as typed." otherwise. A pick saves the bare host name, exactly as the former dropdown did. The list's port is the Homebrew port and is never used: the native BrandMeister client (`internal/dv/network/bm`) dials the address it is given and uses port 54006 when the address has none, so only a typed `host:port` changes the port. With no list downloaded the field is plain text with a note.
@@ -418,7 +418,7 @@ The hat leveler (docs/MMDVM.md) needs the vocoder too: the node checks for it at
 
 ## Sources
 
-Code references point into the nodespot repository; size estimates are rough and not measured from a prototype.
+Code references point into the **nodespot** repository; size estimates are rough and not measured from a prototype.
 
 - [AllStarLink/app\_rpt](https://github.com/AllStarLink/app_rpt) — `apps/app_rpt.c`, `apps/app_rpt/rpt_config.c`, `res/res_rpt_http_registrations.c`, `configs/rpt/extensions.conf`
 - [asl3-update-nodelist](https://github.com/AllStarLink/asl3-update-nodelist)
@@ -508,7 +508,7 @@ Listen on an MMDVM hat: the hat's Listen audio (decoded network and RF calls, br
 
 Audio processing order. Receive (radio to network): PL filter, software de-emphasis (when on), receive gain, AGC. Transmit (network to radio): transmit gain, software pre-emphasis (when on), AGC. The core runs at 8 kHz in 20 ms frames; the filters are designed for that rate (`internal/native/audio/dsp.go`). The static gain is exact (a power of ten of the dB value) and soft-limited. The emphasis filters are the two-way radio curve, as in AllStarLink's simpleusb: de-emphasis is a first-order low-pass with a 300 Hz corner (time constant about 530 microseconds), so the audio falls 6 dB per octave across the voice band, and pre-emphasis is its exact inverse, a high-pass rising 6 dB per octave. Both are normalized to 0 dB at 1 kHz and follow the analog curve within 0.3 dB from 300 Hz to 3 kHz at 8 kHz (pre-emphasis is -7.8 dB at 300 Hz and +9.2 dB at 3 kHz). Pre-emphasis output is soft-clipped and saturated, so full-scale speech cannot wrap; no separate limiter is needed. Software emphasis is for a radio whose own emphasis is off. For a SHARI or other SA818 radio, use the SA818 filters' emphasis off and software emphasis on, or the SA818's emphasis on and software emphasis off, but never both: the audio would get emphasis twice (Settings shows a warning when both are on). The PL filter is a 4th-order Butterworth at 300 Hz (about -3 dB at 300 Hz and more than 20 dB down at 100 Hz).
 
-SA818 filters: the module's command is `AT+SETFILTER=<emphasis>,<highpass>,<lowpass>`, where 1 bypasses that filter and 0 turns it on (the programming manual's `AT+SETFILTER=0,0,0` turns all three on). The `radio.sa818Filter` flags mean "on" in the config, the API and Settings, and the node writes the inverse to the wire. An unset flag takes the default: emphasis off, high-pass on, low-pass on (`AT+SETFILTER=1,0,0`). The high-pass removes the PL tone from the received audio. The flags are written to the module with the rest of its values: by the Program button, when a save changes the channel, volume, tail tone or filters, and at boot when any of these differs from what the state file records. Volume is `AT+DMOSETVOLUME=<1 to 8>`. The tail tone is `AT+SETTAIL=1` (open) or `AT+SETTAIL=0` (closed), sent after the filters and only when `radio.sa818Tail` is set; unset, nodespot never touches the module's tail. Settings shows the squelch, volume, tail tone and filters recorded in `/etc/nodespot/sa818.json` when the module was last programmed (filters as "on" flags), or "unknown until programmed". The state file is version 3, which adds the tail tone. A version 2 file still reads (its tail is unset, as nodespot never sent one then), so an upgrade does not program the module again. A version 1 file was written by builds that sent the flags inverted, so it reads as unknown and the module is programmed again at boot. On an SA818 radio the PL filter is off unless set.
+SA818 filters: the module's command is `AT+SETFILTER=<emphasis>,<highpass>,<lowpass>`, where 1 bypasses that filter and 0 turns it on (the programming manual's `AT+SETFILTER=0,0,0` turns all three on). The `radio.sa818Filter` flags mean "on" in the config, the API and Settings, and the node writes the inverse to the wire. An unset flag takes the default: emphasis off, high-pass on, low-pass on (`AT+SETFILTER=1,0,0`). The high-pass removes the PL tone from the received audio. The flags are written to the module with the rest of its values: by the Program button, when a save changes the channel, volume, tail tone or filters, and at boot when any of these differs from what the state file records. Volume is `AT+DMOSETVOLUME=<1 to 8>`. The tail tone is `AT+SETTAIL=1` (open) or `AT+SETTAIL=0` (closed), sent after the filters and only when `radio.sa818Tail` is set; unset, **nodespot** never touches the module's tail. Settings shows the squelch, volume, tail tone and filters recorded in `/etc/nodespot/sa818.json` when the module was last programmed (filters as "on" flags), or "unknown until programmed". The state file is version 3, which adds the tail tone. A version 2 file still reads (its tail is unset, as **nodespot** never sent one then), so an upgrade does not program the module again. A version 1 file was written by builds that sent the flags inverted, so it reads as unknown and the module is programmed again at boot. On an SA818 radio the PL filter is off unless set.
 
 Delays: with a receive-on delay, a carrier must be present for `rxOnDelayMs` before the node starts passing receive audio, so that much of the start of a transmission is dropped. The key-up delay holds network audio for `txOnDelayMs` after the node keys PTT, so the transmitter (an SA818 takes a moment) is up before the first word; the audio waits in the queue, none of it is dropped. It applies only when PTT goes up: a transmission that starts during the hang plays at once. The transmit-off delay is added to the hang time before PTT is released.
 

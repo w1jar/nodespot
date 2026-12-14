@@ -73,18 +73,18 @@ The time uses the Pi's timezone. Go reads it once, so after changing the timezon
 
 ## Nextion (serial screen)
 
-A Nextion is a serial touch screen with its own page layouts. nodespot writes text to fields of a layout that you flash on the screen. **Not tested on hardware**: no Nextion was available. The instructions, page names and box names were checked against the source of the public MMDVM-Display program and its layout readme files (github.com/g4klx/MMDVM-Display), and the code that sends them is written from scratch.
+A Nextion is a serial touch screen with its own page layouts. **nodespot** writes text to fields of a layout that you flash on the screen. **Not tested on hardware**: no Nextion was available. The instructions, page names and box names were checked against the source of the public MMDVM-Display program and its layout readme files (github.com/g4klx/MMDVM-Display), and the code that sends them is written from scratch.
 
 ### Wiring
 
 Two ways:
 
-1. **Through the MMDVM hat (`modem`).** Most hats have a 4 pin Nextion header (5 V, GND, TX, RX) wired to the modem's serial port. Plug the screen in and set the port to `modem`. nodespot sends the screen's bytes through the hat's serial passthrough command, so no Pi UART is used. This works only with the MMDVM radio, and the transfer is low priority and best effort: when the hat is busy with voice, an update waits or is skipped and the next one repaints. Buttons pressed on the screen are read and ignored.
+1. **Through the MMDVM hat (`modem`).** Most hats have a 4 pin Nextion header (5 V, GND, TX, RX) wired to the modem's serial port. Plug the screen in and set the port to `modem`. **nodespot** sends the screen's bytes through the hat's serial passthrough command, so no Pi UART is used. This works only with the MMDVM radio, and the transfer is low priority and best effort: when the hat is busy with voice, an update waits or is skipped and the next one repaints. Buttons pressed on the screen are read and ignored.
 2. **A serial port of the Pi.** Screen 5 V to pin 2 or 4, GND to pin 6, screen RX to Pi TX (GPIO 14, pin 8), screen TX to Pi RX (GPIO 15, pin 10). The Pi's pins are 3.3 V, which the screen's RX accepts. The port is `/dev/ttyAMA0`, `/dev/ttyS0`, `/dev/serial0` or a USB serial adapter `/dev/ttyUSB0`. The port must be free: the serial console must be off (Prepare the Pi does this for the hat's port; `raspi-config`, Interface Options, Serial Port, login shell No, hardware Yes, otherwise) and it must **not** be the MMDVM modem's own port. Saving is refused with that message when it is.
 
 ### Flash a layout
 
-The screen shows nothing useful until a layout is flashed with a `.tft` file. nodespot ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Hotspot users know the last two as the L2 and L3 layouts.
+The screen shows nothing useful until a layout is flashed with a `.tft` file. **nodespot** ships none. The layouts are in the Nextion layout folders in the github.com/g4klx/MMDVM-Display repository: the standard ones, and the L2 and L3 ones (each with `.HMI` sources and compiled `.tft` files per screen size; the folder readmes describe them). Hotspot users know the last two as the L2 and L3 layouts.
 
 Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file), power the screen with the card in it and wait for "update successful", then remove the card and power it again. Pick the **same layout** in the card.
 
@@ -100,11 +100,11 @@ Put the `.tft` for your screen size on a FAT32 microSD card (formatted, one file
 
 ### What is sent
 
-Every instruction ends with three `0xFF` bytes. When the connection opens nodespot sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
+Every instruction ends with three `0xFF` bytes. When the connection opens **nodespot** sends an empty instruction, then `bkcmd=0` (no replies; whatever the screen sends is read and dropped), and for `l3` status 0.
 
 | Page | When | Boxes |
 | --- | --- | --- |
-| `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, nodespot has no value for them), `t31` the mode (the layout's box for the place; there is no box for the mode); `l3` also `t4` callsign and `t5` |
+| `MMDVM` | idle | `t2` date and time, `t1` status, `t0` callsign, `t3` address (or `(ip unknown)`), `t30` and `t32` the frequencies and `t20` to `t22`, `cpuload` (`?`, **nodespot** has no value for them), `t31` the mode (the layout's box for the place; there is no box for the mode); `l3` also `t4` callsign and `t5` |
 | `DMR` | a DMR call | slot 1: `t0` ("1 R CALL"), `t1` ("TG91"), alias `t8`; slot 2: `t2`, `t3`, alias `t9`. The other slot shows "N Listening". `l3` also `t13` callsign, `t19` (slot 1) or `t14` (slot 2) name, `t15` place |
 | `DStar`, `P25`, `NXDN` | a call in that mode | `t0` caller; `P25` and `NXDN` also `t1` ("TG91"); `l3` NXDN also `t18` callsign and `t19` name |
 | `YSF` | a YSF call, and any mode without a page of its own | `t0` caller; `t1` (the DG-ID box, shows the mode name for modes without a page) |
@@ -122,7 +122,7 @@ MMDVM page (idle)            DMR page (call)               YSF page (call)
 
 ### Through the modem
 
-The hat's serial port is reached with the MMDVM `SERIAL_DATA` command (`0x80`): a frame `0xE0, length, 0x80` and the screen's bytes, with the same command coming back for what the screen sends. nodespot keeps the frames small (48 bytes) and spaces them, so voice is not delayed.
+The hat's serial port is reached with the MMDVM `SERIAL_DATA` command (`0x80`): a frame `0xE0, length, 0x80` and the screen's bytes, with the same command coming back for what the screen sends. **nodespot** keeps the frames small (48 bytes) and spaces them, so voice is not delayed.
 
 ### Not done
 

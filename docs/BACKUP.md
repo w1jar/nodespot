@@ -1,22 +1,22 @@
 # Backup and restore (format 2)
 
-Goal: download one file from a working node, re-image the SD card, install nodespot, upload the file, and end up with the same node: the same station and mode settings, the same SA818 channel, the same nodespot account, favorites, schedules and settings.
+Goal: download one file from a working node, re-image the SD card, install **nodespot**, upload the file, and end up with the same node: the same station and mode settings, the same SA818 channel, the same **nodespot** account, favorites, schedules and settings.
 
-nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md)), so a backup no longer holds any Asterisk files.
+**nodespot** runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md)), so a backup no longer holds any Asterisk files.
 
 ## What a backup contains
 
 | Part | Source | Archive path | Notes |
 |---|---|---|---|
-| nodespot database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. The account (password hash), favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
-| QSO log | `/var/lib/nodespot/qso.db` | `nodespot/qso.db` | Always (manifest `parts.qso`). Every QSO, including one in progress. Snapshot with `VACUUM INTO`. Backups made before nodespot 1.4.8 have no such file; their QSOs are inside `nodespot/nodespot.db`. |
-| nodespot config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
+| **nodespot** database | `/var/lib/nodespot/nodespot.db` | `nodespot/nodespot.db` | Always. The account (password hash), favorites per mode, schedules, settings, audit log. Snapshot with `VACUUM INTO`. Sessions are not restored (everyone logs in again). |
+| QSO log | `/var/lib/nodespot/qso.db` | `nodespot/qso.db` | Always (manifest `parts.qso`). Every QSO, including one in progress. Snapshot with `VACUUM INTO`. Backups made before **nodespot** 1.4.8 have no such file; their QSOs are inside `nodespot/nodespot.db`. |
+| **nodespot** config file | `/etc/nodespot/nodespot.conf` | `nodespot/nodespot.conf` | Always. The web port (`listen` in `[server]`) is not restored: the node keeps its own. |
 | Node config | `/etc/nodespot/node.json` | `node/node.json` | When present. Station (callsign, radio, IDs, active mode) and the settings of every mode. The remembered targets (`tune.json`) and the remembered BrandMeister static timeslots (`bmstatics.json`, relearned from BrandMeister at the next duplex login) are not part of the backup. Mode passwords are left out unless the person creating the backup asks for them (`parts.secrets`). The MMDVM modem settings (`station.radio.mmdvm`) are included; a restore always sets their `txHold`, so the hat only listens until you press Save in Settings > Radio. |
 | K4H818 settings | `/etc/nodespot/k4h818.json` | not included | Not in backups. It only records what the node last programmed into the K4H818 (experimental). The settings themselves are in `node.json` (`station.radio.k4h818`), so a restored node programs the module again when it starts, or from the radio settings. |
 | SA818 settings | `/etc/nodespot/sa818.json` | `node/sa818.json` | When present. The SA818 keeps its channel in its own memory, which cannot be read back; this file is the only copy. |
 | Update channel | suite in `/etc/apt/sources.list.d/nodespot.list` | manifest `channel` | Recorded and shown in the preview; not changed by a restore. |
 
-**Not included** (listed on the restore page as "set up separately"): network and WiFi, hostname, timezone, SSH keys and OS user accounts, other software, firewall rules other than nodespot's own.
+**Not included** (listed on the restore page as "set up separately"): network and WiFi, hostname, timezone, SSH keys and OS user accounts, other software, firewall rules other than **nodespot**'s own.
 
 ## File format
 
@@ -25,13 +25,13 @@ nodespot runs its own node (`nodespot-node`, see [NATIVE_NODE.md](NATIVE_NODE.md
 `manifest.json`: `format` (2), `created`, `createdBy`, `nodespotVersion`, `hostname`, `timezone`, `arch`, `osId`, `osCodename`, `osName` (from `/etc/os-release`), `callsign`, `channel`, `parts` (`node`, `sa818`, `secrets`, `qso`), `skipped`, and one entry per file: path, type, size, sha256, owner and group name, mode.
 
 - Format 1 (aslcp 2.x, an Asterisk node) is refused with a message that says to set the node up again.
-- A format newer than 2 is refused ("update nodespot first").
+- A format newer than 2 is refused ("update **nodespot** first").
 
-**Encryption is optional.** An unencrypted backup made with passwords holds every network password of the node in plain text, and every backup holds the nodespot password hashes. Store it like a password, or encrypt it (see [Encrypted backups](#encrypted-backups)).
+**Encryption is optional.** An unencrypted backup made with passwords holds every network password of the node in plain text, and every backup holds the **nodespot** password hashes. Store it like a password, or encrypt it (see [Encrypted backups](#encrypted-backups)).
 
 ## Encrypted backups
 
-"Encrypt with my password" on the backup screen encrypts the whole archive with the password of the signed-in nodespot account. The server checks that password like a login (same hash check and rate limit) before it builds anything; a wrong one is `403 bad_password`. The file is then `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz.enc` (`application/octet-stream`).
+"Encrypt with my password" on the backup screen encrypts the whole archive with the password of the signed-in **nodespot** account. The server checks that password like a login (same hash check and rate limit) before it builds anything; a wrong one is `403 bad_password`. The file is then `nodespot-backup-<hostname>-<YYYYMMDD-HHMM>.tar.gz.enc` (`application/octet-stream`).
 
 **The backup can only be restored with this password. If you forget it, the backup cannot be opened**: there is no recovery key and no way around it. Changing the account password later does not change the password of backups already made; a restore asks for the password the backup was made with, which is never compared with the current account.
 
@@ -73,7 +73,7 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
 ### Steps
 
 1. **Upload and check.** An encrypted backup (it starts with `NSBKENC`) is decrypted first with the password it was made with (multipart field `backupPassword`): without one the server answers `400 backup_password_required` and the page asks for it ("Password the backup was made with"), a wrong one is `403 bad_backup_password`, a damaged or cut file `400 bad_backup`. The decrypted archive then goes through the same steps as an unencrypted one. The server checks the manifest, every sha256, the paths (only the fixed archive paths above), the sizes and the versions. A different architecture or Debian release is a warning only.
-2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, nodespot version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
+2. **Preview** (the helper runs the restore as a dry run first). The page shows the backup (hostname, date, **nodespot** version, callsign), this node, the account after the restore, the number of favorites and schedules, the modes that will be set up, the SA818 channel (bandwidth, RX and TX frequency, tones, squelch), which parts are present, warnings and the "set up separately" checklist.
    - Warning codes: `os_release`, `arch`, `skipped_files`, `no_secrets` (the backup has no passwords), `missing_secrets` (modes that will be left out, see below), `no_node` (the backup has no node config).
 3. **Apply** (helper `backup-restore`; the request body is `{"code": "..."}`, the setup code on a fresh install):
    1. **Restore node settings.** A blank password in the backup is filled from this node's current config. A mode that still lacks a required password is left out and named in `missingSecrets`; if it was the active mode, the node starts with no active mode. The result is validated before it is written (0600, owned by `nodespot-node`).
@@ -81,7 +81,7 @@ Settings, Maintenance, Backup and restore. The request body is `{"secrets": true
    3. **Restore nodespot.conf**, keeping this node's `listen` port.
    4. **Restart the node** (`systemctl restart nodespot-node`).
    5. The server stages `nodespot.db.restore` (and `qso.db.restore`, when the backup has a QSO log) and restarts itself; on start it swaps the database in (the previous one is kept as `nodespot.db.pre-restore`) and runs migrations forward, then merges the QSO log (below).
-4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old nodespot account. Set up again the modes listed in `missingSecrets`.
+4. **Result.** After the restart the page reconnects and shows the health check and the checklist. Log in with the old **nodespot** account. Set up again the modes listed in `missingSecrets`.
 
 ### The QSO log is merged, never replaced
 
@@ -92,7 +92,7 @@ The QSO log is its own database, `qso.db`, and a restore does not swap it. After
 - The other QSOs are added with their times, including when they were exported. A QSO that you **deleted after making the backup comes back**; delete it again if you do not want it.
 - Only one QSO can be in progress. A QSO that was in progress in the backup is added only when none is in progress on the node; otherwise it is left out and counted as skipped.
 - The result (added, duplicates, skipped) is written to the log and to the audit entry `backup.restore.qso`. The staged file is removed after the merge; a merge that fails is retried at the next start.
-- A backup from nodespot 1.4.7 or earlier has its QSOs in a `qsos` table inside `nodespot.db`. After the swap, the move that every upgrade does (below) merges that table into `qso.db` with the same rules.
+- A backup from **nodespot** 1.4.7 or earlier has its QSOs in a `qsos` table inside `nodespot.db`. After the swap, the move that every upgrade does (below) merges that table into `qso.db` with the same rules.
 
 ### Upgrade from nodespot 1.4.7
 
