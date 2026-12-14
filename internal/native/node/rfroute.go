@@ -13,6 +13,7 @@ import (
 	"github.com/w1jar/nodespot/internal/native/mode/dv"
 	"github.com/w1jar/nodespot/internal/native/mode/echotest"
 	"github.com/w1jar/nodespot/internal/native/radio"
+	"github.com/w1jar/nodespot/internal/native/radio/mmdvm"
 	"github.com/w1jar/nodespot/internal/native/rf"
 )
 
@@ -56,6 +57,25 @@ func (e *Engine) hatFor(c *Config) mode.Hat {
 		h.PowerPct = min(max(s.RFPower, 0), 99)
 	}
 	return h
+}
+
+// hatPackageFor is the Homebrew package name of the MMDVM hat, read from
+// the modem's GET_VERSION description at each login: "MMDVM_MMDVM_HS" for
+// an MMDVM_HS board, as other hotspot software names it. Before the modem
+// has answered it is "MMDVM", the protocol family alone. Nil with no hat.
+func (e *Engine) hatPackageFor(c *Config) func() string {
+	h := e.hatFor(c)
+	if !h.Set {
+		return nil
+	}
+	duplex := h.TXHz != h.RXHz
+	m := e.o.Modem
+	return func() string {
+		if m == nil {
+			return mmdvm.PackageName("", duplex)
+		}
+		return mmdvm.PackageName(m.Status().Description, duplex)
+	}
 }
 
 func (e *Engine) bothSlots(c *Config, name string, env mode.Env) bool {

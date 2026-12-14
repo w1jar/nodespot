@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.4] - 2026-12-14
+
+### Changed
+- The Homebrew login (BrandMeister with a hat, DMR+, TGIF) names the MMDVM hat's hardware in the package field, as other hotspot software does: `MMDVM_` and the board family from the modem's version text, with MMDVMHost's names (`MMDVM_MMDVM_HS`, `MMDVM_MMDVM_HS_Hat`, `MMDVM_ZUMspot`, `MMDVM_DVMega`, and `MMDVM` or `MMDVM_DMO` for a full-size modem). BrandMeister's dashboard showed nodespot as the hardware ("nodespot (MMDVM)"); nodespot stays in the software field (`YYYYMMDD_nodespot`). The name is read at each login: until the modem has answered, right after the node starts, the package is `MMDVM` alone. Without a hat it stays `MMDVM_nodespot`.
+- The warning for the DMR+ mode on a BrandMeister master with no MMDVM hat now says what happens: "BrandMeister keeps Homebrew logins for hotspots and repeaters with a radio, and refuses a login with no frequencies, as a node without an MMDVM hat sends. Use the BrandMeister mode instead." docs/DV.md and docs/MMDVM.md link BrandMeister's own statement of the rule (https://wiki.brandmeister.network/index.php/Homebrew_repeater_protocol).
+
 ## [1.7.3] - 2026-12-14
 
 ### Changed

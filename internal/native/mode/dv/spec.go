@@ -380,8 +380,10 @@ const (
 )
 
 // BMHatWarning is shown when the DMR mode logs in to a BrandMeister master
-// and the node has no MMDVM hat.
-const BMHatWarning = "BrandMeister limits Homebrew logins from nodes without an MMDVM hat: audio can stop after the first transmission. Use the BrandMeister mode instead."
+// and the node has no MMDVM hat. BrandMeister reserves Homebrew for RF
+// devices (https://wiki.brandmeister.network/index.php/Homebrew_repeater_protocol)
+// and answers a config with zero frequencies with MSTNAK.
+const BMHatWarning = "BrandMeister keeps Homebrew logins for hotspots and repeaters with a radio, and refuses a login with no frequencies, as a node without an MMDVM hat sends. Use the BrandMeister mode instead."
 
 // bmMaster reports whether the DMR mode's address is a BrandMeister master.
 func (d def) bmMaster(env mode.Env, s mode.Settings) bool {
@@ -778,6 +780,7 @@ func (d def) netConfig(env mode.Env, s mode.Settings) (ctl.NetConfig, ctl.Identi
 	if (cm == ctl.ModeTGIF || cm == ctl.ModeBeacon || cm == ctl.ModeDMR) && env.Hat.Set {
 		// The hotspot details of the login come from the MMDVM hat.
 		h := env.Hat
+		cfg.Package = env.HatPackage // the hat's hardware name, as other hotspot software sends it
 		cfg.Options["rx_freq"] = strconv.FormatUint(uint64(h.RXHz), 10)
 		cfg.Options["tx_freq"] = strconv.FormatUint(uint64(h.TXHz), 10)
 		cfg.Options["colour_code"] = strconv.Itoa(h.ColorCode)

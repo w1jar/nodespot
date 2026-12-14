@@ -23,9 +23,17 @@ func TestHatToNetworkOptions(t *testing.T) {
 				t.Errorf("%s: option %s = %q, want %q", name, k, got, want)
 			}
 		}
-		cfg, _, err = d.netConfig(mode.Env{Callsign: "N0CALL"}, s)
+		// the hat's hardware name is asked at login, only with a hat
+		cfg, _, _ = d.netConfig(mode.Env{Callsign: "N0CALL", Hat: hat, HatPackage: func() string { return "MMDVM_MMDVM_HS" }}, s)
+		if cfg.Package == nil || cfg.Package() != "MMDVM_MMDVM_HS" {
+			t.Errorf("%s: hat package not passed on", name)
+		}
+		cfg, _, err = d.netConfig(mode.Env{Callsign: "N0CALL", HatPackage: func() string { return "MMDVM_MMDVM_HS" }}, s)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if cfg.Package != nil {
+			t.Errorf("%s: no hat but a package lookup", name)
 		}
 		for _, k := range []string{"rx_freq", "tx_freq", "power"} {
 			if v, ok := cfg.Options[k]; ok {

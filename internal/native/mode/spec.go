@@ -229,6 +229,12 @@ type Env struct {
 	// Hat is the node's MMDVM hat, for the Homebrew login details (zero
 	// value: no hat).
 	Hat Hat
+	// HatPackage is the hat's hardware name for the Homebrew login's package
+	// field ("MMDVM_MMDVM_HS"), asked at each login because the modem
+	// reports it only once it has opened. Nil or "": the client's default.
+	// Not compared when the modes are rebuilt: a new name is used from the
+	// next login.
+	HatPackage func() string
 	// Title is the name the operator gave a DMR+ connection, for the mode
 	// built from it (empty for any other mode, which has a fixed title).
 	Title string

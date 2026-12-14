@@ -1233,3 +1233,63 @@ func TestDMRTuneStaticNoKerchunk(t *testing.T) {
 		return len(ds) > 0 && ds[len(ds)-1].Dst == 262 && ds[len(ds)-1].DType == dtTerminator
 	})
 }
+
+// NetConfig.Package names the hat's hardware in the RPTC package field. It is
+// asked at each login, so a name the modem reports later is used from the
+// next login; a name that does not start with MMDVM (which BrandMeister
+// refuses) keeps the default.
+func TestConfigPacketHatPackage(t *testing.T) {
+	m := newMaster(t)
+	var mu sync.Mutex
+	pkg := "MMDVM"
+	n, err := New(ctl.NetConfig{Mode: ctl.ModeDMR, Enabled: true, Address: "127.0.0.1", Port: m.port(), Password: testPW,
+		Options: fastOpts(nil), Package: func() string { mu.Lock(); defer mu.Unlock(); return pkg }}, testID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &recSink{}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { n.Run(ctx, s); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	// The config packets, without RPTCL (which shares the tag).
+	configs := func() [][]byte {
+		var out [][]byte
+		for _, c := range m.all("RPTC") {
+			if len(c) > 100 {
+				out = append(out, c)
+			}
+		}
+		return out
+	}
+	pkgOf := func(i int) string {
+		var c []byte
+		waitFor(t, "config packet", func() bool {
+			if cs := configs(); len(cs) > i {
+				c = cs[i]
+				return true
+			}
+			return false
+		})
+		return strings.TrimSpace(string(c[len(c)-40:]))
+	}
+
+	waitFor(t, "ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	if got := pkgOf(0); got != "MMDVM" {
+		t.Fatalf("first package %q, want MMDVM", got)
+	}
+	mu.Lock()
+	pkg = "MMDVM_MMDVM_HS"
+	mu.Unlock()
+	m.reply([]byte("MSTNAK\x00\x00\x00\x00"))
+	if got := pkgOf(1); got != "MMDVM_MMDVM_HS" {
+		t.Fatalf("second package %q, want MMDVM_MMDVM_HS", got)
+	}
+	mu.Lock()
+	pkg = "HS_Hat"
+	mu.Unlock()
+	m.reply([]byte("MSTNAK\x00\x00\x00\x00"))
+	if got := pkgOf(2); got != "MMDVM_nodespot" {
+		t.Fatalf("third package %q, want the default MMDVM_nodespot", got)
+	}
+}
