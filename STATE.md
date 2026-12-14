@@ -13,6 +13,7 @@ Updated 2026-12-14.
 ## In progress
 
 - 1.7.5 on main (2026-12-14): PR #85 merged (c68d3d5): statics tile head "91, 93, 3100" over "Static"; caller country flag (SVG, country-flag-icons; US territories own flag) on the tile; tile place is city, region, Last Heard / Now calling city, region, country (US too). Manual and PDF retaken. Ready for the owner to tag v1.7.5; node hardware display place text left unchanged.
+- Unmerged follow-up on try/static-pills (pushed, owner said no PR yet): ed9cbcf flags switched to flag-icons 7.8.0 (official colours, bundled, one lazy file per flag), flag inside the caller button (tappable), US states spelled out in full; c47934c flag 15% taller than the capitals, centred, square, no outline; dcc860f even hover padding on the caller button; 20c917b / bb9d98d manual retakes. If 1.7.5 is tagged from main without these, move their CHANGELOG lines to the next release.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
