@@ -3,19 +3,16 @@
 Working notes between sessions; nothing here ships. Read HANDOVER.md (same branch) first.
 Only open work lives here. When a release is tagged, drop its notes (CHANGELOG and the PRs are the record) and move any lasting decision to HANDOVER.md as one line.
 
-Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
+Updated 2026-12-14 (v1.7.3 promoted).
 
 ## Releases
 
-- Latest release: v1.6.11 (tagged on 6ccde11, PR #75; promoted to stable by the owner; it includes 1.6.9 and 1.6.10, never promoted on their own). Next release: 1.7.0 (owner). The mistyped tag v.1.6.11 (same commit) can be deleted by the owner.
+- Latest release: v1.7.3 (tagged on c35cd73b, PR #82; promoted to stable by the owner 2026-12-14). Next release: 1.7.4 unless the owner says otherwise.
+- v1.7.3 timing, tag to Pages deployed: ~6:00 (build 0:59, test 2:57 of which go test -race 2:20, publish 0:57, Pages 1:23). The faster Release workflow (#80) is proven.
 
 ## In progress
 
-- 1.7.0 (owner chose 1.7.0) PR #76 on try/new-logo MERGED 2026-12-13 as 8b51824 (head e362947), owner tested all OK; owner tagged v1.7.0, then deleted the tag/release to refresh docs. PR #77 (try/docs-1.7.0, 8f1311e, CI ok): manual screenshots + PDF rebuilt, Parrot picture = tile with Codec, MANUAL version line 1.4.0 -> 1.7.0. #77 merged as 0cb30b6. v1.7.0 tagged by owner.
-- 1.7.1: PR #78 (try/connect-button, tile's Tune button renamed Connect with plug icon, docs/screenshots/PDF updated) merged as 06b974b9. Tagged `v1.7.1` on 06b974b9 and released (promoted, not a prerelease) 2026-12-13.
-- 1.7.2: PR #79 (try/bundled-fonts: Inter + JetBrains Mono bundled via @fontsource-variable, header name/page name on one baseline instead of a 2 px nudge, screenshots/PDF retaken, MANUAL line 3 = 1.7.2) merged as 3c3cd894. Tagged `v1.7.2` and released (promoted) 2026-12-14. The owner disliked Inter on Windows (too condensed) and also rejected Open Sans.
-- 1.7.3: PR #81 (try/roboto-fonts: no bundled fonts, 1.7.1 system stacks back, header baseline fix kept) merged as be68e961. Before the owner tags: docs screenshots/PDF were taken with Inter (1.7.2) and MANUAL line 3 still says 1.7.2. v1.7.3 is the first tag through the faster Release workflow (#80).
-- PR #80 (try/faster-release: Release restores CI Go cache + parallel test/build jobs; blob:none checkouts, 22 s -> 2 s) merged as 87cf8c74. The Release part is first proven by the v1.7.3 tag.
+- PR #83 (try/release-skip-tests, b13004d5): the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
 - Docs name styling (owner decided option 2, see HANDOVER Decisions): bold **nodespot** in prose across docs/*.md, README and the manual; not started, not yet asked to do.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
@@ -28,6 +25,3 @@ Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
 - Multi-mode: a way to turn off a background mode without switching to it first (today: switch to it, then the tile's power button). Owner: fine for now, decide later.
 - Multi-mode in Split: owner to think about background modes in Split; for now Split works as before.
 - Multi-mode (owner: "leave it as is although it is annoying"): switching to a mode with a call in progress shows the tile green for about a second until the hat reports the call on the air, then red.
-
-- v1.7.3 tagged by the owner and released to beta (Release run 49208922814 ok). Tag to Pages deployed: ~6:00 (build 0:59, test 2:57 of which go test -race 2:20, publish 0:57, Pages 1:23).
-- try/release-skip-tests b13004d5: Release test job skips the tests when CI's test job already passed on the tagged commit (waits up to 20 min for a running CI; else runs tests). Script checked locally against c35cd73b (skips) and 027c8fe1 (runs tests). Unproven until the next tag. Awaiting owner: PR/merge.
