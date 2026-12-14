@@ -12,6 +12,7 @@ Updated 2026-12-14.
 
 ## In progress
 
+- Statics tile head (2026-12-14): try/static-pills b101209: a DMR tile waiting for traffic shows "91, 93, 3100" over "Static" (owner's layout; lock pills with tap-to-remove were tried and dropped). CHANGELOG 1.7.5 entry in. Waiting for the owner's test; then PR. Before tagging, retake the manual screenshots (make manual).
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
