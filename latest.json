@@ -1,5 +1,5 @@
 {
-  "version": "1.6.11",
-  "notes": "### Changed\n\n- The DMR modes (BrandMeister, TGIF, Beacon, DMR+) list their settings in the same order: DMR ID, the server, the password, then Timeslots and Call hang side by side on a line of their own (Call hang alone when Timeslots is not shown). Under Advanced the callsign comes first, then Timeslot. TGIF's Master server is no longer under Advanced (leave it empty for tgif.network).\n- Tune is as wide as the mode settings window.\n\n### Fixed\n\n- On a mode with one timeslot the close button (X) of Tune sat in the middle of the title bar; it is at the right again.",
-  "date": "2026-12-13"
+  "version": "1.7.1",
+  "notes": "### Changed\n\n- The tile's **Tune** button is now **Connect**, with the plug icon of the Connect buttons in its dialog, and the dialog it opens is titled \"Connect BrandMeister\" (or the mode at hand). The sliders icon was easy to mistake for audio settings; \"Tune\" stays for audio tuning only.",
+  "date": "2026-12-14"
 }
