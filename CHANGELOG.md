@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.4] - 2026-12-14
+
+### Fixed
+- Updates: **System packages** no longer lists or counts the nodespot package. It was shown twice (in the nodespot card and in System packages), and after installing it from the nodespot card it stayed listed under System packages until the next daily check. Installing system updates still installs a pending nodespot update too, and the dialog then says so (the panel restarts).
+
 ## [1.7.3] - 2026-12-14
 
 ### Changed

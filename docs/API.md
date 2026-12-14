@@ -426,8 +426,8 @@ OSUpdates = {
   "checkedAt": "2026-11-16T04:10:00Z" | null,   // last finished check, persisted across restarts
   "checking": false,                        // a check is running (apt-get update can take minutes)
   "error": null,                            // text of the last failed check, e.g. "apt is busy, try again later"
-  "packages": [{"name": "libssl3", "from": "3.0.11-1", "to": "3.0.13-1", "security": true}],   // upgradable; security when the apt origin contains "security"
-  "keptBack": ["raspi-firmware"],           // not installed by a plain upgrade
+  "packages": [{"name": "libssl3", "from": "3.0.11-1", "to": "3.0.13-1", "security": true}],   // upgradable; security when the apt origin contains "security"; never the nodespot package (the nodespot update above covers it, though os-apply's plain upgrade still installs it when it is upgradable)
+  "keptBack": ["raspi-firmware"],           // not installed by a plain upgrade; never nodespot
   "rebootRequired": false, "rebootPkgs": [],   // /var/run/reboot-required and .pkgs
   "warnings": [],                           // non-fatal notes of the last check, e.g. that the vocoder package repository could not be refreshed (the check still succeeded)
   "job": "idle" | "running" | "succeeded" | "failed" | "noop", "jobLog": "..."   // the upgrade unit
