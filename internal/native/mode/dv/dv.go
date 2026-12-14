@@ -637,6 +637,9 @@ func (m *Mode) Stop() error {
 	if cancel == nil {
 		return nil
 	}
+	if wasIn { // a session that ends cleanly leaves a line too
+		m.env.Logger().Info(m.d.name + ": logged out")
+	}
 	if tx != 0 && n != nil {
 		_ = n.EndTX(tx)
 	}
@@ -1086,18 +1089,25 @@ func (m *Mode) onLogin(ctx context.Context, st ctl.LoginState, detail string) {
 	case ctl.LoginPending:
 		if m.d.login {
 			m.mu.Lock()
+			was := m.loggedIn
 			m.loggedIn = false
 			if m.target != nil {
 				m.pending = true
 				m.loginAt = m.Now()
 			}
 			m.mu.Unlock()
+			if was { // the session ended (a planned relogin on a DMR+ retune, or a lost Rewind session): say so
+				m.env.Logger().Info(m.d.name + ": session ended, logging in again")
+			}
 			m.SetState(mode.StateStarting, "logging in", "")
 		} else if tgt != nil {
 			m.SetState(mode.StateConnecting, "linking to "+m.describe(*tgt), "")
 		}
 	case ctl.LoginFailed:
-		msg := "login refused"
+		// "failed", not "refused": the detail says whether the master
+		// refused a step ("master refused the password") or never answered
+		// ("no answer from the master").
+		msg := "login failed"
 		if !m.d.login {
 			msg = "link failed"
 		}

@@ -41,6 +41,7 @@ type fakeMaster struct {
 	nakTag    string // answer this packet type with MSTNAK
 	holdLogin bool   // drop RPTL/RPTK unanswered, so the node cannot log in
 	rptlSeen  int
+	rptlPorts []int // source port of every RPTL
 	done      chan struct{}
 }
 
@@ -77,6 +78,9 @@ func (m *fakeMaster) loop() {
 		p := append([]byte(nil), buf[:n]...)
 		m.mu.Lock()
 		m.peer = from
+		if hasTag(p, "RPTL") {
+			m.rptlPorts = append(m.rptlPorts, from.Port)
+		}
 		silent := m.silent
 		if !silent {
 			m.pkts = append(m.pkts, p)
@@ -1232,4 +1236,43 @@ func TestDMRTuneStaticNoKerchunk(t *testing.T) {
 		ds := dmrdTo(m, 0)
 		return len(ds) > 0 && ds[len(ds)-1].Dst == 262 && ds[len(ds)-1].DType == dtTerminator
 	})
+}
+
+func (m *fakeMaster) ports() []int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]int(nil), m.rptlPorts...)
+}
+
+// A login the master does not answer is retried from the same local port, as
+// MMDVMHost does.
+func TestUnansweredLoginKeepsPort(t *testing.T) {
+	m := newMaster(t)
+	m.setSilent(true)
+	start(t, ctl.ModeBM, m, testPW, map[string]string{"login_timeout_ms": "100"})
+	waitFor(t, "three logins", func() bool { return len(m.ports()) >= 3 })
+	p := m.ports()
+	for _, q := range p[1:] {
+		if q != p[0] {
+			t.Fatalf("unanswered logins came from ports %v, want one port", p)
+		}
+	}
+}
+
+// After a session the master answered, the next login takes a new port: a late
+// packet of the old session must not reach it.
+func TestAnsweredSessionNewPort(t *testing.T) {
+	m := newMaster(t)
+	_, s, _, _ := start(t, ctl.ModeBM, m, testPW, map[string]string{"login_timeout_ms": "100"})
+	waitFor(t, "login ok", func() bool { return s.hasLogin(ctl.LoginOK) })
+	first := m.ports()[0]
+	m.setSilent(true) // keepalive lost, then logins unanswered
+	waitFor(t, "relogin", func() bool { return len(m.ports()) >= 3 })
+	p := m.ports()
+	if p[1] == first {
+		t.Fatalf("login after the lost session reused port %d: %v", first, p)
+	}
+	if p[2] != p[1] {
+		t.Fatalf("unanswered logins after it changed port: %v", p)
+	}
 }
