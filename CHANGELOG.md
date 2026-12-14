@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.2] - 2026-12-14
+
+### Changed
+
+- The web app ships its own fonts, Inter for text and JetBrains Mono for callsigns and numbers, served by the node (no internet needed). Every phone and computer now shows the same letters, and the header's "nodespot" and page name now line up on their baseline on every device (on some phones the page name sat a little low).
+
 ## [1.7.1] - 2026-12-13
 
 ### Changed
