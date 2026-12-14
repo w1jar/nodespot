@@ -7,13 +7,10 @@ Updated 2026-12-14.
 
 ## Releases
 
-- Latest release: v1.7.4 (tagged 2026-12-14 on 8bd8dea, PR #84; promoted to stable by the owner 2026-12-14). Next release: 1.7.5 unless the owner says otherwise.
+- Latest release: v1.7.5 (tagged 2026-12-14, PRs #85 and #86). Next release: 1.7.6 unless the owner says otherwise.
 - Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
 
 ## In progress
-
-- 1.7.5 on main (2026-12-14): PR #85 merged (c68d3d5): statics tile head "91, 93, 3100" over "Static"; caller country flag (SVG, country-flag-icons; US territories own flag) on the tile; tile place is city, region, Last Heard / Now calling city, region, country (US too). Manual and PDF retaken. Ready for the owner to tag v1.7.5; node hardware display place text left unchanged.
-- PR #86 merged (456d5ab, 2026-12-14): flags on flag-icons 7.8.0 (official colours, bundled, lazy per flag), flag inside the caller button (tappable), 15% taller than the capitals, centred, square, no outline; US states spelled out in full; even hover padding on the caller button; manual and PDF retaken. 1.7.5 ready for the owner to tag.
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
