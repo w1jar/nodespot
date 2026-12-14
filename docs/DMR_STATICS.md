@@ -27,20 +27,20 @@ Before 1.6.7 a new stream on a timeslot replaced the call playing there. Two sta
 
 A call holds its timeslot until its terminator or the receive timeout (`rx_timeout_ms`, 1.5 s). Packets of any other stream on that timeslot are dropped meanwhile, private calls included. The next call can start at once afterwards.
 
-### Three states per timeslot
+### States per timeslot
 
 | State | Entered by | Plays | A keyup with no talkgroup (analog radio) goes to |
 | --- | --- | --- | --- |
 | **Open** | nothing tuned, no hang | the statics (every group call when the statics are not known), one call at a time | nowhere: refused, "Tune a talkgroup to talk" |
-| **Hang** | a group call with speech on talkgroup X ended while Open | only X, for H seconds; another call on X restarts the H seconds | X, and the keyup tunes X |
-| **Tuned** | a keyup on a talkgroup, or a tap on its pin, favorite or the Connect button of its row in the tuner | only the tuned talkgroup | the tuned talkgroup |
+| **Hang** (call) | a group call with speech on talkgroup X ended while Open | only X, for H seconds; another call on X restarts the H seconds | X, and the keyup tunes X |
+| **Hang** (connected, "hang 14 min") | a keyup on a talkgroup, or a tap on its pin, favorite or the Connect button of its row in the tuner | only the tuned talkgroup | the tuned talkgroup |
 
 - Private calls play in every state (they still wait for a call that is playing).
 - **H** is a setting of each of those modes (**Call hang**, seconds, default 10, 0 turns the hang off).
 - **When the hang starts.** On a hat the H seconds count from the end of what the node played on the air (the leveler holds a new station for about a second and paces the audio, so this is a few seconds after the network's stream ended). With a sound-chip radio or without a radio they count from the end of the network's stream.
 - **No hang without speech.** A call with less than 0.2 s of speech (a kerchunk, or a stream of only silence) starts no hang; a running hang is kept as it was.
-- **A tune ends** at once on a keyup to TG 4000 or the X in the web UI. On BrandMeister over Homebrew and DMR+ it also ends 15 minutes after the last keyup or tune on that timeslot, dynamic and static talkgroups alike. A TGIF tune does not time out (see below). An expiry keeps a running call hang: the talkgroup heard last still holds the timeslot until its hang runs out, then the timeslot is Open (a tune itself, a TG 4000 or X clears the hang). An expired tune is forgotten quietly (nothing is sent to the master, like an RF TG 4000 handled by the BrandMeister expiry check). Ending a tune of a static only untunes it: the static stays.
-- A keyup on another talkgroup during Hang or Tuned tunes that talkgroup: the radio's choice wins.
+- **A tune** (the connected hang, "hang N min" on the tile; "tuned N min" before 1.7.3) **ends** at once on a keyup to TG 4000 or the X in the web UI. On BrandMeister over Homebrew and DMR+ it also ends 15 minutes after the last keyup or tune on that timeslot, dynamic and static talkgroups alike. A TGIF tune does not time out (see below). An expiry keeps a running call hang: the talkgroup heard last still holds the timeslot until its hang runs out, then the timeslot is Open (a tune itself, a TG 4000 or X clears the hang). An expired tune is forgotten quietly (nothing is sent to the master, like an RF TG 4000 handled by the BrandMeister expiry check). Ending a tune of a static only untunes it: the static stays.
+- A keyup on another talkgroup during either hang tunes that talkgroup: the radio's choice wins.
 - A keyup includes the browser's push-to-talk: during Hang it goes to X and tunes X, like a radio keyup.
 - The tile says which state a timeslot is in, so an analog user knows where a keyup goes. While a call on a static or on X plays it says "TG 91 · receiving" instead of Listening, during Hang it counts down ("TG 91 · hang 10 s") and the favorite pill of X pulses blue; the status carries the hang (`hang`: talkgroup, slot, end time) so the browser counts down without a status each second.
 - **Start.** BrandMeister over Homebrew and DMR+ start Open: activating the mode (a restart, an install, a mode switch) does not tune the talkgroups remembered from before. They stay on the tile for display and Reconnect. TGIF and every other mode reconnect their remembered targets as before.

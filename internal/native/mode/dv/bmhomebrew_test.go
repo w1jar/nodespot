@@ -175,7 +175,7 @@ func TestBMHomebrewStatusTimer(t *testing.T) {
 	m, err := New(mode.BM, env, bmSettings(""), Options{
 		NewNetwork: func(ctl.NetConfig, ctl.Identity) (network.Network, error) { return n, nil },
 		AMBE:       noAMBE{t}, TxTimeout: time.Hour, RxSilence: time.Hour,
-		// no tune hold: its "tuned N min" (timeslot_test.go) is the node's
+		// no tune hold: its "hang N min" (timeslot_test.go) is the node's
 		// own, not BrandMeister's dynamic timer
 		TuneHold: -1,
 	})

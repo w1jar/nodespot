@@ -110,7 +110,7 @@ func TestTuneLapses(t *testing.T) {
 			var mu sync.Mutex
 			var told []*mode.Target
 			m.OnRetune(func(tg *mode.Target) { mu.Lock(); told = append(told, tg); mu.Unlock() })
-			if d := m.Status().Detail; d != "TG 3100 · tuned 15 min" {
+			if d := m.Status().Detail; d != "TG 3100 · hang 15 min" {
 				t.Errorf("detail %q", d)
 			}
 
@@ -123,7 +123,7 @@ func TestTuneLapses(t *testing.T) {
 			recvT(t, n.ends, "EndTX")
 			clk.add(14 * time.Minute)
 			quiet(t, n.released, "release after a keyup")
-			if d := m.Status().Detail; d != "TG 3100 · tuned 1 min" {
+			if d := m.Status().Detail; d != "TG 3100 · hang 1 min" {
 				t.Errorf("detail %q", d)
 			}
 

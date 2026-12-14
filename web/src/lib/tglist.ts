@@ -271,9 +271,10 @@ export function targetParts(t: Target | undefined, o: { line?: SlotLine; detail?
   const g = rowGroup(t), ln = o.line;
   if (ln?.kind === 'tuned' && g) {
     let badge = ln.tunedStatic ? 'Static' : o.bm ? '' : compactBadge(keepText(o.detail, false));
-    // The node's "tuned 14 min" countdown (time left of the dynamic tune, or of the tune over a static) rides on the badge.
-    const left = /tuned (\d+) min/.exec(o.detail ?? '');
-    if (left) badge = `${badge ? `${badge} · ` : ''}tuned ${left[1]} min`;
+    // The node's "hang 14 min" countdown (time left of the dynamic connect, or of the connect over a static) rides on the badge.
+    // Nodes before 1.7.3 send "tuned 14 min".
+    const left = /(?:hang|tuned) (\d+) min/.exec(o.detail ?? '');
+    if (left) badge = `${badge ? `${badge} · ` : ''}hang ${left[1]} min`;
     return { head: `TG ${g}`, name: label || own, badge, others: ln.text.split(' · ').slice(1).join(' · ') };
   }
   return { head: t.id, name: label || own, badge: '', others: '' };

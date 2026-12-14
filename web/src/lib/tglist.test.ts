@@ -370,13 +370,13 @@ describe('compactBadge and targetParts', () => {
     assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' }) }).badge, 'Static');
     assert.equal(targetParts(t, { line: slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' }) }).badge, 'Dynamic');
   });
-  it('appends the "tuned N min" countdown to the badge', () => {
+  it('appends the "hang N min" countdown to the badge', () => {
     const t = { id: '91' };
     const st = slotLine({ slot: 0, statics: [91], tuned: t, state: 'connected' });
-    assert.equal(targetParts(t, { line: st, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'Static · tuned 14 min');
+    assert.equal(targetParts(t, { line: st, bm: true, detail: 'TG 91 · hang 14 min' }).badge, 'Static · hang 14 min');
     const dyn = slotLine({ slot: 0, statics: [], tuned: t, state: 'connected' });
-    assert.equal(targetParts(t, { line: dyn, bm: true, detail: 'TG 91 · tuned 14 min' }).badge, 'tuned 14 min');
-    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 · tuned 3 min' }).badge, 'Dynamic · tuned 3 min');
+    assert.equal(targetParts(t, { line: dyn, bm: true, detail: 'TG 91 · hang 14 min' }).badge, 'hang 14 min');
+    assert.equal(targetParts(t, { line: dyn, detail: 'TG 91 · tuned 3 min' }).badge, 'Dynamic · hang 3 min'); // a node before 1.7.3
     assert.equal(targetParts(t, { line: dyn, detail: 'TG 91' }).badge, 'Dynamic');
   });
   it('keeps the id of other modes and never repeats it as the name', () => {

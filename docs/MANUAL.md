@@ -931,13 +931,14 @@ On a DMR mode where each talkgroup has a timeslot (a duplex hat), the tuner list
 
 ![The tuner on a duplex hat: TS1 and TS2 in the title bar, the list shows TS1's talkgroups](images/manual/tune-timeslots.png)
 
-**One call at a time on a timeslot** (BrandMeister over Homebrew, TGIF, DMR+). When the master sends several talkgroups on one timeslot (statics, the tuned talkgroup), the first call holds the timeslot until it ends; the others are not heard meanwhile. Each timeslot is in one of three states, shown on its tile:
+**One call at a time on a timeslot** (BrandMeister over Homebrew, TGIF, DMR+). When the master sends several talkgroups on one timeslot (statics, the tuned talkgroup), the first call holds the timeslot until it ends; the others are not heard meanwhile. Each timeslot is in one of two states, shown on its tile:
 
-- **Open** (nothing tuned): the statics play, one call at a time.
-- **Hang** ("TG 3100 · hang 7 s"): a group call just ended, and for **Call hang (s)** seconds (a setting of the mode, default 10, 0 for off) only that talkgroup plays; a new call on it starts the time again. A keyup with no talkgroup goes to it and tunes it.
-- **Tuned** ("tuned 14 min", shown on the tile after the talkgroup, for example "STATIC · TUNED 14 MIN"): after a keyup on a talkgroup or a tap on a favorite, pin or row, only that talkgroup (and private calls) plays. The tune ends at once on TG 4000 or the X (a static stays static, only the tune ends). On BrandMeister and DMR+ it also ends 15 minutes after the last keyup or tune, static talkgroups included. A TGIF tune does not time out (TGIF keeps a link until it is changed), so it shows no minutes.
+- **Open** (nothing connected): the statics play, one call at a time.
+- **Hang**: only one talkgroup (and private calls) plays, for a while:
+  - after a group call ends ("TG 3100 · hang 7 s"), for **Call hang (s)** seconds (a setting of the mode, default 10, 0 for off); a new call on it starts the time again, and a keyup with no talkgroup goes to it and connects it;
+  - after a keyup on a talkgroup or a tap on a favorite, pin or row ("hang 14 min", shown on the tile after the talkgroup, for example "STATIC · HANG 14 MIN"): on BrandMeister and DMR+ for 15 minutes after the last keyup or connect, static talkgroups included. TG 4000 or the X ends it at once (a static stays static, only the hang ends). A TGIF connect does not time out (TGIF keeps a link until it is changed), so it shows no minutes.
 
-BrandMeister (over Homebrew) and DMR+ start Open: after a restart, an update or a mode switch, nothing is tuned and the statics play. The last talkgroup stays on the tile with **Reconnect**. TGIF and the other modes reconnect their last target as before.
+BrandMeister (over Homebrew) and DMR+ start Open: after a restart, an update or a mode switch, nothing is connected and the statics play. The last talkgroup stays on the tile with **Reconnect**. TGIF and the other modes reconnect their last target as before.
 
 Private calls play in every state. See [DMR_STATICS.md](DMR_STATICS.md) for the details.
 
