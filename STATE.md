@@ -28,3 +28,5 @@ Updated 2026-12-13 (v1.6.11 promoted; branding proposals).
 - Multi-mode: a way to turn off a background mode without switching to it first (today: switch to it, then the tile's power button). Owner: fine for now, decide later.
 - Multi-mode in Split: owner to think about background modes in Split; for now Split works as before.
 - Multi-mode (owner: "leave it as is although it is annoying"): switching to a mode with a call in progress shows the tile green for about a second until the hat reports the call on the air, then red.
+
+- 1.7.3 docs branch try/docs-1.7.3: 762beb56 (manual says 1.7.3), 19507ff5 (tile caller line shows the target only when ambiguous, "TG" only on talkgroup modes), d1375bbf (owner chose HANG: node detail and tile badge say "hang N min" instead of "tuned N min"; web accepts both; manual/DMR_STATICS/API/CHANGELOG updated). Still to do before the tag: full `make manual` (screenshots + PDF), then PR and merge on the owner's word.
