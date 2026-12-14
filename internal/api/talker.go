@@ -1,15 +1,17 @@
 package api
 
 import (
-	"github.com/w1jar/nodespot/internal/hamdb"
+	"strings"
+
 	"github.com/w1jar/nodespot/internal/native/mode"
 	"github.com/w1jar/nodespot/internal/native/node"
+	"github.com/w1jar/nodespot/internal/placename"
 )
 
 // The talker of the node status (GET /api/node, the SSE event "node") and
 // the rows of the last-heard list (GET /api/heard) carry only what the
 // network sent: a BrandMeister call often has a DMR ID and nothing else.
-// The API fills in the callsign, name and place from the same lists as "Now
+// The API fills in the callsign, name, place and country from the same lists as "Now
 // calling" (nowcalling.go, ncResolve): the radioid.net list by DMR ID, then
 // by callsign, then the cache of hamdb.org. Every lookup is local and never
 // waits: the radioid.net index keeps a small cache of the IDs it read, and
@@ -21,12 +23,26 @@ import (
 // person is who a DMR ID or callsign belongs to.
 type person struct {
 	Callsign, Name, Place string
+	// Country is the country name, CC its ISO code (the web's flag).
+	Country, CC string
 }
 
-// placeText is "City, ST" for a US caller and "City, State, Country"
-// otherwise, the rule of hamdb.Info.Place.
+// placeText is "City, Region, Country" with the empty parts left out. The
+// region is the two-letter code for a US state and the state as given
+// elsewhere; the country is always included (the web's dashboard tile drops
+// it, the flag stands for it).
 func placeText(city, state, country string) string {
-	return hamdb.Info{City: city, State: state, Country: country}.Place()
+	region := strings.TrimSpace(state)
+	if strings.EqualFold(placename.Country(strings.TrimSpace(country)), "United States") {
+		region = placename.StateAbbrev(state)
+	}
+	var p []string
+	for _, x := range []string{city, region, country} {
+		if x = strings.TrimSpace(x); x != "" {
+			p = append(p, x)
+		}
+	}
+	return strings.Join(p, ", ")
 }
 
 // lookupPerson finds the person behind id or call ("" and 0 skip a key).
@@ -35,18 +51,18 @@ func (s *Server) lookupPerson(id uint32, call string) (person, bool) {
 	if s.d.RadioID != nil {
 		if id != 0 {
 			if u, ok := s.d.RadioID.ByID(id); ok {
-				return person{u.Callsign, u.Name(), placeText(u.City, u.State, u.Country)}, true
+				return person{u.Callsign, u.Name(), placeText(u.City, u.State, u.Country), u.Country, placename.Code(u.Country, u.State)}, true
 			}
 		}
 		if call != "" {
 			if u, ok := s.d.RadioID.ByCallsign(call); ok {
-				return person{u.Callsign, u.Name(), placeText(u.City, u.State, u.Country)}, true
+				return person{u.Callsign, u.Name(), placeText(u.City, u.State, u.Country), u.Country, placename.Code(u.Country, u.State)}, true
 			}
 		}
 	}
 	if s.d.HamDB != nil && call != "" {
 		if in, ok := s.d.HamDB.Lookup(call); ok {
-			return person{call, in.Name, in.Place()}, true
+			return person{call, in.Name, placeText(in.City, in.State, in.Country), in.Country, placename.Code(in.Country, in.State)}, true
 		}
 	}
 	return person{}, false
@@ -75,8 +91,8 @@ func (s *Server) allstarNode(call string) (callsign, desc string, ok bool) {
 	return firstWord(in.Callsign), in.Description, true
 }
 
-// fill sets the empty ones of callsign, name and place from p.
-func (p person) fill(callsign, name, place *string) {
+// fill sets the empty ones of callsign, name, place, country and cc from p.
+func (p person) fill(callsign, name, place, country, cc *string) {
 	if *callsign == "" {
 		*callsign = p.Callsign
 	}
@@ -85,6 +101,12 @@ func (p person) fill(callsign, name, place *string) {
 	}
 	if *place == "" {
 		*place = p.Place
+	}
+	if *country == "" {
+		*country = p.Country
+	}
+	if *cc == "" {
+		*cc = p.CC
 	}
 }
 
@@ -99,7 +121,7 @@ func (s *Server) enrichTalker(m string, t *mode.Talker) *mode.Talker {
 		}
 		return t
 	}
-	if t == nil || !enrichable(m) || (t.Callsign != "" && t.Name != "" && t.Place != "") || (t.ID == 0 && t.Callsign == "") {
+	if t == nil || !enrichable(m) || (t.Callsign != "" && t.Name != "" && t.Place != "" && t.CC != "") || (t.ID == 0 && t.Callsign == "") {
 		return t
 	}
 	p, ok := s.lookupPerson(t.ID, t.Callsign)
@@ -107,7 +129,7 @@ func (s *Server) enrichTalker(m string, t *mode.Talker) *mode.Talker {
 		return t
 	}
 	c := *t
-	p.fill(&c.Callsign, &c.Name, &c.Place)
+	p.fill(&c.Callsign, &c.Name, &c.Place, &c.Country, &c.CC)
 	return &c
 }
 
@@ -165,11 +187,11 @@ func (s *Server) enrichHeard(l []mode.Heard) {
 			}
 			continue
 		}
-		if !enrichable(h.Mode) || (h.Callsign != "" && h.Name != "" && h.Place != "") || (h.ID == 0 && h.Callsign == "") {
+		if !enrichable(h.Mode) || (h.Callsign != "" && h.Name != "" && h.Place != "" && h.CC != "") || (h.ID == 0 && h.Callsign == "") {
 			continue
 		}
 		if p, ok := s.lookupPerson(h.ID, h.Callsign); ok {
-			p.fill(&h.Callsign, &h.Name, &h.Place)
+			p.fill(&h.Callsign, &h.Name, &h.Place, &h.Country, &h.CC)
 		}
 	}
 }

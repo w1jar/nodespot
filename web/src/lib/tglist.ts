@@ -181,11 +181,16 @@ export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups
 /** The most statics the title lists before "+N". */
 export const STATICS_MAX = 4;
 
-/** "Static 91", "Static 91, 93", truncated to `max` (default 4) talkgroups with "+N" for the rest: "Static 91, 93, 94, 95 +1". */
-export function staticsText(tgs: readonly number[], max = STATICS_MAX): string {
+/** "91", "91, 93", truncated to `max` (default 4) talkgroups with "+N" for the rest: "91, 93, 94, 95 +1". Empty for no statics. */
+export function staticsList(tgs: readonly number[], max = STATICS_MAX): string {
   if (!tgs.length) return '';
-  const shown = `Static ${tgs.slice(0, max).join(', ')}`;
+  const shown = tgs.slice(0, max).join(', ');
   return tgs.length > max ? `${shown} +${tgs.length - max}` : shown;
+}
+
+/** "Static 91, 93" (see staticsList): the statics as they read in a slot line. */
+export function staticsText(tgs: readonly number[], max = STATICS_MAX): string {
+  return tgs.length ? `Static ${staticsList(tgs, max)}` : '';
 }
 
 /** What a statics-only slot line is made of, so a tile can list fewer statics when the title is narrow: the lead ("TS1 · ") and the statics. */
@@ -195,8 +200,8 @@ export function staticsFit(l: Pick<SlotLine, 'kind' | 'text' | 'others'>): Stati
   if (l.kind !== 'statics') return undefined;
   return { lead: l.text.slice(0, l.text.length - staticsText(l.others).length), tgs: l.others };
 }
-/** The title of a statics-only line listing `n` talkgroups (at least 1) before "+N". */
-export const staticsHead = (f: StaticsFit, n: number): string => f.lead + staticsText(f.tgs, Math.max(1, n));
+/** The head of a statics-only tile listing `n` talkgroups (at least 1) before "+N": the lead and the list, without the word "Static" (the tile shows that on the line under). */
+export const staticsHead = (f: StaticsFit, n: number): string => f.lead + staticsList(f.tgs, Math.max(1, n));
 
 /** Is the mode logged in (it can carry statics)? */
 export const loggedIn = (state: ModeState | undefined): boolean => state === 'ready' || state === 'connected' || state === 'connecting';

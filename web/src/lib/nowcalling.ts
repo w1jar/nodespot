@@ -19,13 +19,19 @@ export function stateAbbrev(state: string | undefined): string {
   return US[s.toLowerCase()] ?? s;
 }
 
-/** "City, ST" for the US, "City, Country" elsewhere; whatever is known otherwise. */
+/** "City, Region, Country" with the empty parts left out: the region is the two-letter code for a US state, the state as given elsewhere; the country keeps its spelling and is shown for US callers too. The node's `location` when none of the three is known. */
 export function placeText(c: Pick<NowCall, 'city' | 'state' | 'country' | 'location'>): string {
   const city = (c.city ?? '').trim(), country = (c.country ?? '').trim();
-  const us = country === '' || US_NAMES.has(country.toLowerCase());
-  const region = us && (c.state ?? '').trim() ? stateAbbrev(c.state) : country;
-  const out = [city, region].filter(Boolean).join(', ');
+  const region = country === '' || US_NAMES.has(country.toLowerCase()) ? stateAbbrev(c.state) : (c.state ?? '').trim();
+  const out = [city, region, country].filter(Boolean).join(', ');
   return out || (c.location ?? '').trim();
+}
+
+/** The place for the dashboard tile: the talker's place without the trailing ", Country" (the flag next to the callsign stands for it). A place that is only the country, or does not end in it, stays as it is. */
+export function tilePlace(place?: string, country?: string): string {
+  const p = (place ?? '').trim(), c = (country ?? '').trim();
+  if (!c || p.length <= c.length + 2) return p;
+  return p.slice(p.length - c.length - 2).toLowerCase() === `, ${c}`.toLowerCase() ? p.slice(0, p.length - c.length - 2).trimEnd() : p;
 }
 
 /** The full place for the details sheet: city, state, country. */
