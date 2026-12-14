@@ -3,6 +3,11 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.3] - 2026-12-14
+
+### Changed
+- The web app's fonts are now Roboto for text and Roboto Mono for callsigns and numbers (in place of Inter and JetBrains Mono, which looked too condensed on Windows). They still ship with the app, so every device shows the same letters, offline too. Roboto Mono's zero has a slash, so a 0 in a callsign never reads as the letter O.
+
 ## [1.7.2] - 2026-12-14
 
 ### Changed

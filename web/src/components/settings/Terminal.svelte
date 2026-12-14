@@ -116,7 +116,7 @@
     try {
       const [{ Terminal }, { FitAddon }, t] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit'), api.terminalTicket(session)]);
       if (!host) { phase = 'idle'; return; }
-      term = new Terminal({ cursorBlink: true, fontFamily: '"JetBrains Mono Variable", ui-monospace, Menlo, Consolas, monospace', fontSize: 14, scrollback: 2000, convertEol: false });
+      term = new Terminal({ cursorBlink: true, fontFamily: '"Roboto Mono Variable", ui-monospace, Menlo, Consolas, monospace', fontSize: 14, scrollback: 2000, convertEol: false });
       fit = new FitAddon();
       term.loadAddon(fit);
       host.replaceChildren();
