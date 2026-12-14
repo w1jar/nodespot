@@ -1,6 +1,6 @@
 # nodespot installation and configuration manual
 
-For nodespot 1.7.0
+For nodespot 1.7.2
 
 <!-- The line above is the one place the version is written. scripts/manual-pdf.mjs reads it for the PDF footer.
      When the UI changes, run `make manual` to retake the screenshots and rebuild docs/nodespot-manual.pdf. -->

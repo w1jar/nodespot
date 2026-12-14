@@ -71,8 +71,11 @@
 <header class="sticky top-0 z-30 border-b border-line bg-surface/90 backdrop-blur">
   <div class="relative">
   <div class="mx-auto flex max-w-[1100px] items-center gap-2 px-3 py-1 sm:px-4 xl:gap-3">
-    <a href="#/" class="flex shrink-0 items-center gap-1.5 font-bold tracking-tight"><Logo size={20} /><span class="text-base">nodespot</span></a>
-    <span class="relative top-0.5 min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
+    <!-- The name and the page name sit on one baseline (items-baseline), whatever the font's metrics; the logo is centred on the name. -->
+    <div class="flex min-w-0 flex-1 items-baseline gap-2 xl:flex-none">
+      <a href="#/" class="flex shrink-0 items-baseline gap-1.5 font-bold tracking-tight"><Logo size={20} class="self-center text-accent" /><span class="text-base">nodespot</span></a>
+      <span class="min-w-0 flex-1 truncate text-sm font-medium text-muted xl:hidden" data-pagename>{pageName}</span>
+    </div>
     <nav class="-my-1 hidden items-stretch gap-0.5 self-stretch xl:flex" aria-label="Main">
       {#each nav as [path, label]}
         {@const here = isHere(path)}
