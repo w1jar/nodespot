@@ -19,9 +19,10 @@ import (
 
 func TestPlaceText(t *testing.T) {
 	for _, tt := range []struct{ city, state, country, want string }{
-		{"Springfield", "Massachusetts", "United States", "Springfield, MA, United States"},
+		{"Springfield", "MA", "United States", "Springfield, Massachusetts, United States"},
+		{"Springfield", "Massachusetts", "United States", "Springfield, Massachusetts, United States"},
 		{"Springfield", "XX", "United States", "Springfield, XX, United States"},
-		{"Springfield", "massachusetts", "united states", "Springfield, MA, united states"},
+		{"Pembroke", " nc ", "united states", "Pembroke, North Carolina, united states"},
 		{"Exampleton", "ON", "Canada", "Exampleton, ON, Canada"},
 		{"Sampleburg", "", "Germany", "Sampleburg, Germany"},
 		{" Sampleburg ", " Bavaria ", "Germany", "Sampleburg, Bavaria, Germany"},

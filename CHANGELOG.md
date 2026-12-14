@@ -6,10 +6,10 @@ Release notes are taken from the section of the tag being released
 ## [1.7.5] - 2026-12-14
 
 ### Added
-- Dashboard: the caller's country flag next to the callsign on the tile, with the country name on mouse-over (from the radioid.net list or hamdb.org).
+- Dashboard: the caller's country flag next to the callsign on the tile, with the country name on mouse-over (from the radioid.net list or hamdb.org; official colours, flag-icons). Tap the flag, like the callsign, for the caller's details.
 
 ### Changed
-- Dashboard: the caller's place on the tile is the city and region only (the flag next to the callsign shows the country; hover the place for the full text). Last Heard and Now calling show city, region and country, for US callers too (US states as two-letter codes).
+- Dashboard: the caller's place on the tile is the city and region only (the flag next to the callsign shows the country; hover the place for the full text). Last Heard and Now calling show city, region and country, for US callers too (US states spelled out in full, such as "Pembroke, North Carolina, United States").
 - Dashboard: a DMR tile waiting for traffic shows its statics as the head ("91, 93, 3100") with "Static" on the line under it, instead of "Static 91, 93, 3100".
 
 ## [1.7.4] - 2026-12-14

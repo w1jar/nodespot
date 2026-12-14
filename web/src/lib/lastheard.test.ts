@@ -42,9 +42,9 @@ test('mergeHeard: newest first, the same call from both sources once, limited', 
   assert.deepEqual(mergeHeard(undefined, undefined), []);
 });
 
-test('callItems: the place is "City, Region, Country" (US state as a code), else the location', () => {
+test('callItems: the place is "City, Region, Country" (US state spelled out), else the location', () => {
   const [us] = callItems([c({ kind: 'bm', call: 'N0CALL', first: 'Pat', city: 'Springfield', state: 'Illinois', country: 'United States' })]);
-  assert.match(us.person, /Springfield, IL, United States/);
+  assert.match(us.person, /Springfield, Illinois, United States/);
   const [intl] = callItems([c({ kind: 'bm', call: 'N1CALL', first: 'Sam', city: 'Exampleton', state: 'Ontario', country: 'Canada' })]);
   assert.match(intl.person, /Exampleton, Ontario, Canada/);
   const [loc] = callItems([c({ kind: 'ysf', call: 'N1CALL', first: 'Sam', location: 'Sampleburg, ST' })]);
