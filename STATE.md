@@ -12,12 +12,8 @@ Updated 2026-12-14 (v1.7.3 promoted).
 
 ## In progress
 
-- try/1.7.4 (pushed 2026-12-14; owner confirmed BM shows "MMDVM_HS (MMDVM)" for an MMDVM_HS hat): main + the three branches below merged, one [1.7.4] CHANGELOG section (Changed: login wording, UDP port, logged out lines, hardware name, warning; Fixed: System packages). Full go test, vet, svelte-check, npm test pass. This is the branch to PR/tag for 1.7.4; the three below are kept as-is.
-- try/sys-updates-skip-nodespot (d24649f, for 1.7.4): System packages no longer lists/counts nodespot (filtered at read in internal/updates/os.go); install dialog's restart warning follows the nodespot card's upgradable flag.
-- try/bm-hardware-name (6364e36, for 1.7.4): with a hat the RPTC package is MMDVM_<board> from GET_VERSION (MMDVMHost's pre-2026 names; asked per login via NetConfig.Package, plain MMDVM until the modem answers; no hat keeps MMDVM_nodespot). DMR+ no-hat BM warning now says BM refuses a login with no frequencies; docs cite wiki.brandmeister.network Homebrew_repeater_protocol (Homebrew reserved for RF devices).
-- try/bm-login-diag (for 1.7.4): DMR login errors say "login failed: no answer from the master" (was "login refused: login timeout"); Homebrew keeps one UDP port across unanswered logins (new port after an answered session); "logged out" / "session ended, logging in again" log lines. Owner asked for it 2026-12-14 after BM 3104 went silent for a while (their glitch, not ours).
+- 1.7.4 merged to main by PR #84 (merge commit 8bd8dea, 2026-12-14): BM login diagnostics, hat hardware name in the RPTC package (owner confirmed BM shows "MMDVM_HS (MMDVM)"), System packages without nodespot, bold **nodespot** in docs prose, manual PDF Contents fix. Ready to tag v1.7.4; before tagging: MANUAL.md still says "For nodespot 1.7.3" (PDF footer too). Branches try/1.7.4, try/bm-login-diag, try/sys-updates-skip-nodespot, try/bm-hardware-name are merged (kept, not deleted).
 - PR #83 (try/release-skip-tests, b13004d5) MERGED as 6e53c4a5: the Release test job skips the checks and tests when CI's `test` job already passed on the tagged commit (waits up to 20 min for a CI run still going; no run, failed or cancelled: tests run). Expected ~4 min tag to Pages. Proven only by the next tag: check the Release run log says "CI run ... passed the tests" and the timings.
-- Docs name styling: done on try/1.7.4 (bold **nodespot** in prose in README, docs/*.md and the manual + PDF; PLAN/PARKED/REMOVED notes left as they are).
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
