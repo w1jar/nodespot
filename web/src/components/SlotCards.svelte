@@ -21,13 +21,13 @@
   import { favStatusDot, backgroundPinTiles, cardTimer, pinLinked, pinTx, pinDotLinked, pinDotTx, favDot, shownPins, mergePinOrder, tileTitle, tileTone, toneText } from '../lib/dashboard';
   import { utcClock } from '../lib/qso';
   import { bmShared, trackBM } from '../lib/bmstate.svelte';
-  import { followNow, openCaller } from '../lib/callsheet.svelte';
+  import { followNow } from '../lib/callsheet.svelte';
   import { startQso } from '../lib/qso.svelte';
   import NotebookPen from '@lucide/svelte/icons/notebook-pen';
   import History from '@lucide/svelte/icons/history';
   import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
-  import { agoText, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState, tilePlace } from '../lib/nowcalling';
+  import { agoShort, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState, tilePlace } from '../lib/nowcalling';
   import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from '../lib/tilelast';
   import Flag from './Flag.svelte';
@@ -346,8 +346,10 @@
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{tilePlace(t.place, t.country)}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span><Flag cc={n.cc} country={n.country} /></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
+        {:else if last}{@const lc = callerFromNow(last, !!c.slot)}
+          <div class="min-w-0 flex-1" data-testid="slot-last"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(last))}" data-testid="slot-last-call">{#if hasCaller(lc)}<CallerButton get={() => callerFromNow(last, !!c.slot)}><span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} /></CallerButton>{@render pastBadge(lc.call)}{:else}<span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} />{/if}</p><p class="truncate text-base text-fg/80">{#if lc.name}{lc.name}{' · '}{/if}<span class="text-muted">{agoShort(sinceSec(last, clock.now))}</span></p></div>
         {:else}
-          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2">{#if last}<span data-testid="slot-last">Last heard {#if hasCaller(callerFromNow(last, !!c.slot))}<button type="button" class="rounded font-mono font-semibold text-fg/80 hover:underline max-sm:underline max-sm:decoration-dotted max-sm:decoration-1 max-sm:underline-offset-4 max-sm:decoration-current/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current" aria-label="Details for {who(last)}" data-testid="slot-last-call" onclick={() => openCaller(() => callerFromNow(last, !!c.slot))}>{who(last)}</button>{@render pastBadge(callerFromNow(last, !!c.slot).call)}{:else}<b class="font-mono font-semibold text-fg/80">{who(last)}</b>{/if} · {agoText(sinceSec(last, clock.now))}</span>{:else}<span data-testid="slot-nothing-heard">Nothing heard yet</span>{/if}</p>
+          <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>
         {/if}
         <!-- Phones: no Log QSO / Past QSOs buttons here; tapping the callsign opens the caller sheet, which has both. --><span class="contents max-sm:hidden">{#if webTx || c.localTx}{:else if c.talker}{@render logQso(c.get!())}{:else if c.now}{@render logQso(followNow(c.now, false)())}{:else if last}{@render logQso(callerFromNow(last, !!c.slot))}{/if}</span>
       </div>

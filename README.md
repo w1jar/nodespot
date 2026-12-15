@@ -227,7 +227,7 @@ sudo apt purge nodespot      # also deletes them
 
 ## Reporting bugs
 
-Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Settings, About, Report a bug** in **nodespot**: it opens the form with your versions and hardware already filled in.
+Please [open a bug report](https://github.com/w1jar/nodespot/issues/new?template=bug_report.yml). The quickest way is **Report a bug** in **nodespot** (Settings, About, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in.
 
 Add logs if you can, either of:
 

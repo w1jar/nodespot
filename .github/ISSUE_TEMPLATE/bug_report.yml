@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting. Tip: **Settings, About, Report a bug** in nodespot opens this form with the versions and hardware filled in.
+        Thanks for reporting. Tip: **Report a bug** in nodespot (Settings, About, or the station sheet on the Dashboard) opens this form with the version, hardware, radio and OS filled in.
         Security problems: do not use this form, see [SECURITY.md](https://github.com/w1jar/nodespot/blob/main/SECURITY.md).
   - type: input
     id: version
@@ -16,23 +16,17 @@ body:
     validations:
       required: true
   - type: input
-    id: asl
-    attributes:
-      label: ASL3 / Asterisk version
-      description: Settings, About, or `asterisk -rx "core show version"`.
-      placeholder: "22.10.1+asl3-3.10.8-1.deb12"
-  - type: dropdown
     id: hardware
     attributes:
       label: Hardware
-      options:
-        - Raspberry Pi 5
-        - Raspberry Pi 4
-        - Raspberry Pi 3
-        - Raspberry Pi Zero 2 W
-        - Other ARM board
-        - PC (amd64)
-        - Other
+      description: The board or computer. Report a bug in nodespot fills this in.
+      placeholder: "Raspberry Pi 4 Model B Rev 1.5"
+  - type: input
+    id: radio
+    attributes:
+      label: Radio
+      description: The MMDVM hat, the radio board or USB interface, or none. Report a bug in nodespot fills this in.
+      placeholder: "MMDVM hat, DMR duplex / SHARI USB (CM108B 0d8c:0012) / None (radioless)"
   - type: input
     id: os
     attributes:

@@ -1,7 +1,7 @@
 // Run with `npm test`. Placeholder data only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, tilePlace, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
+import { callerAria, callerFromHeard, callerFromNow, callerFromTalker, callerLinks, callerRows, callerTitle, hasCaller, lookupCall, modeHref, agoText, agoShort, ariaLabel, durationSec, durText, idleLine, mainLine, mmss, noModeNote, placeText, tilePlace, qrzUrl, radioidUrl, sourceDetail, sourceLabel, sourceShort, stateName, stripState, halfLink, halvesLabel, slotHalves, slotLastText, forModes } from './nowcalling.ts';
 import { setModeTitles } from './modes.ts';
 import type { ModeInfo, NowCall } from './types';
 
@@ -81,6 +81,12 @@ test('time text', () => {
   assert.equal(agoText(300), '5 min ago');
   assert.equal(agoText(7300), '2 h ago');
   assert.equal(agoText(90000), '1 d ago');
+  assert.equal(agoShort(2), 'just now');
+  assert.equal(agoShort(-3), 'just now');
+  assert.equal(agoShort(57.9), '57s ago');
+  assert.equal(agoShort(300), '5m ago');
+  assert.equal(agoShort(7300), '2h ago');
+  assert.equal(agoShort(3 * 86400 + 5), '3d ago');
   assert.equal(mmss(65), '01:05');
   assert.equal(mmss(3725), '1:02:05');
   assert.equal(mmss(-3), '00:00');

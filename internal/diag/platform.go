@@ -6,8 +6,8 @@ import (
 	"strings"
 )
 
-// Hardware choices of the bug report form's "hardware" dropdown (the labels
-// must match .github/ISSUE_TEMPLATE/bug_report.yml).
+// The kind of computer, for diagnostics and the bug report's Hardware field
+// when the board has no device-tree model.
 const (
 	HWPi5     = "Raspberry Pi 5"
 	HWPi4     = "Raspberry Pi 4"
@@ -67,7 +67,7 @@ func ParseOSRelease(s string) string {
 	return ""
 }
 
-// HardwareChoice maps the device-tree model and GOARCH to a dropdown label.
+// HardwareChoice maps the device-tree model and GOARCH to a kind of computer.
 func HardwareChoice(model, goarch string) string {
 	m := strings.ToLower(model)
 	switch {
