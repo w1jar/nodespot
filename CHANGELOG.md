@@ -6,7 +6,7 @@ Release notes are taken from the section of the tag being released
 ## [1.7.6] - 2026-12-15
 
 ### Changed
-- Bug report form: the ASL3 / Asterisk version field is gone (nodespot runs its own node), and a Radio field is new. Report a bug fills in the version, hardware (the board's model), radio (the MMDVM hat and its mode, the radio board or USB interface with its sound chip, or none) and OS; Hardware is now a text field, because GitHub does not fill in drop-downs.
+- Bug report form: the ASL3 / Asterisk version field is gone (nodespot runs its own node), and a Radio field is new. Settings, About shows the radio, and Report a bug fills in the version, hardware (the board's model), radio (the MMDVM hat and its mode, the radio board or USB interface with its sound chip, or none) and OS; Hardware is now a text field, because GitHub does not fill in drop-downs.
 
 ### Fixed
 - Report a bug in the Dashboard's station sheet filled in only the version; it now fills in the same fields as Settings, About.

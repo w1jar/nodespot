@@ -2,7 +2,7 @@
   import { app } from '../../lib/store.svelte';
   import { toastError } from '../../lib/toast.svelte';
   import type { About } from '../../lib/types';
-  import { bugReportFor, featureRequestUrl, releasesUrl } from '../../lib/util';
+  import { bugReportFor, featureRequestUrl, radioReportText, releasesUrl } from '../../lib/util';
   import { loadAbout as fetchAbout } from '../../lib/about';
 
   let about = $state<About | null>(null);
@@ -18,6 +18,7 @@
     <dt class="text-muted">nodespot</dt><dd class="font-mono">{about?.version || app.version || '…'}</dd>
     <dt class="text-muted">Platform</dt><dd class="break-words">{about ? platformText : '…'}</dd>
     <dt class="text-muted">OS</dt><dd class="break-words">{about ? about.platform.distro || 'n/a' : '…'}</dd>
+    <dt class="text-muted">Radio</dt><dd class="break-words">{app.node ? radioReportText(app.node.radio) : '…'}</dd>
   </dl>
   <div class="flex flex-wrap gap-2">
     <a class="btn" href={reportUrl} target="_blank" rel="noopener noreferrer">Report a bug</a>
