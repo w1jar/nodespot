@@ -7,7 +7,7 @@ Updated 2026-12-15.
 
 ## Releases
 
-- Latest release: v1.7.7 (tagged 2026-12-15). Next release: 1.7.8 unless the owner says otherwise.
+- Latest release: v1.7.7 (tagged and promoted to stable 2026-12-15). Next release: 1.7.8 unless the owner says otherwise.
 - Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
 
 ## In progress
