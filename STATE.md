@@ -7,12 +7,11 @@ Updated 2026-12-15.
 
 ## Releases
 
-- Latest release: v1.7.5 (tagged 2026-12-14, PRs #85 and #86). Next release: 1.7.6 unless the owner says otherwise.
+- Latest release: v1.7.6 (tagged 2026-12-15). Next release: 1.7.7 unless the owner says otherwise.
 - Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
 
 ## In progress
 
-- 1.7.6 ready to tag: PR #87 merged (dc73d54): bug report form (live on main now), About Radio line, last heard in the Now calling bar and tile. Manual retaken.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
