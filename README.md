@@ -4,7 +4,30 @@ All-in-one multi-mode radio node for Raspberry Pi and mini PCs.
 
 **nodespot** continues the archived [aslcp](https://github.com/w1jar/aslcp) project (final release 2.4). It is a fresh start with new package, service and path names, and there is no upgrade path from aslcp: install **nodespot** fresh.
 
-**nodespot** runs its own node (`nodespot-node`): one radio (an SA818 radio board such as the SHARI USB (including the SHARI PiXX boards) or the SHARI PiHat (including the PiHat Neo and the Unistorm and 52Pi case versions), or, experimental and untested on hardware, a SHARI RevK board with a Kits 4 Hams K4H818 module; or another USB radio interface; or an MMDVM hat, DMR mode only: a DMR handheld talks through it, in simplex or duplex, to the active mode, and the hat transmits once the callsign, DMR ID and frequencies are set) and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk or AllStarLink 3 (ASL3) and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+**nodespot** runs its own node (`nodespot-node`): one radio and one network mode at a time, AllStarLink, EchoLink or a digital mode (DMR, YSF, P25, NXDN, M17). Whatever mode is active, its audio goes out on the radio; networks are never bridged to each other. It does not need Asterisk, AllStarLink 3 (ASL3) or any hotspot software, and never installs them. The web page picks the mode and target, shows who is calling, keeps favorites per mode, runs schedules, tunes the radio and backs up and restores the node.
+
+## Supported hardware
+
+**MMDVM_HS compatible hats: DMR, simplex and duplex**
+- A DMR handheld talks through the hat to BrandMeister, TGIF, DMR+ and other Homebrew masters.
+- Duplex hats get both timeslots with a talkgroup each, or **Split**: a different mode on each timeslot.
+- Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through the built-in software AMBE vocoder. Link a node or reflector with a group call to its number.
+- nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.
+- YSF, NXDN and P25 on the hat are coming.
+
+**Analog radio boards (SA818)**
+- SHARI USB, including the SHARI PiXX boards (Pi3U, Pi3V, Pi4U, Pi4V)
+- SHARI PiHat, including the PiHat Neo and the Unistorm and 52Pi case versions
+- Other boards with a CM108-type sound chip and an SA818 module
+
+**Your own radio**
+- A URI-type CM108 or CM119 USB interface
+
+**Experimental** (untested on hardware)
+- SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module
+
+**No radio**
+- A network-only node
 
 > **nodespot** is a new design. Parts of this README below the install section still describe the aslcp 2.x panel for ASL3 and are being rewritten.
 
