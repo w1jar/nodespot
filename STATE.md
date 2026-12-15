@@ -12,7 +12,7 @@ Updated 2026-12-15.
 
 ## In progress
 
-- Bug report form (1.7.6, try/bug-report 8fb3a56, pushed, no PR yet; owner testing before the manual retake and PR): ASL3/Asterisk field dropped, Radio field added, Hardware a text field (GitHub prefills only text fields); both Report a bug links (Settings, About and the station sheet) fill version, hardware, radio, OS; About shows a Radio line. Same branch: Now calling bar and Dashboard tile show the last caller like a live call ("57s ago" style), and pressing a call in the bar opens the Caller card. To do after the owner tests: make manual (README About shot needs the Radio row), PR, merge (makes the form live).
+- 1.7.6 ready to tag: PR #87 merged (dc73d54): bug report form (live on main now), About Radio line, last heard in the Now calling bar and tile. Manual retaken.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
