@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { api } from '../../lib/api';
   import { app } from '../../lib/store.svelte';
   import { toastError } from '../../lib/toast.svelte';
   import type { About } from '../../lib/types';
-  import { bugReportUrl, featureRequestUrl, releasesUrl } from '../../lib/util';
+  import { bugReportFor, featureRequestUrl, releasesUrl } from '../../lib/util';
+  import { loadAbout as fetchAbout } from '../../lib/about';
 
   let about = $state<About | null>(null);
-  async function loadAbout() { try { about = await api.about(); } catch (e) { toastError(e); } }
+  async function loadAbout() { try { about = await fetchAbout(); } catch (e) { toastError(e); } }
   const platformText = $derived(about ? [about.platform.model, `${about.platform.os}/${about.platform.arch}`].filter(Boolean).join(', ') : '');
-  const reportUrl = $derived(bugReportUrl({ version: about?.version || app.version, hardware: about?.platform.hardware, os: about?.platform.distro }));
+  const reportUrl = $derived(bugReportFor(about, app.node?.radio, app.version));
   $effect(() => { loadAbout(); });
 </script>
 

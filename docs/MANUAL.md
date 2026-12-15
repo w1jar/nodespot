@@ -1177,7 +1177,7 @@ Go to **Settings, Maintenance, Diagnostics**. Leave **Hide my callsign and publi
 
 ## Getting help
 
-Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Settings, About, Report a bug** in **nodespot**: it opens the form with your versions already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
+Ask a question or report a problem on the **nodespot** issues page: <https://github.com/w1jar/nodespot/issues>. The quickest way is **Report a bug** in **nodespot** (Settings, About, or the station sheet on the Dashboard): it opens the form with your version, hardware, radio and OS already filled in. Add the diagnostics file if you can. Never paste passwords into an issue.
 
 ---
 

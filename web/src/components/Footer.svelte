@@ -2,9 +2,13 @@
   import { app, awaitRestart } from '../lib/store.svelte';
   import { api, lostConnection } from '../lib/api';
   import { toast, toastError } from '../lib/toast.svelte';
-  import { cToF, fmtUptime, bugReportUrl } from '../lib/util';
+  import { cToF, fmtUptime, bugReportFor } from '../lib/util';
+  import { loadAbout } from '../lib/about';
+  import type { About } from '../lib/types';
   import Confirm from './Confirm.svelte';
   const s = $derived(app.system);
+  let about = $state<About | null>(null);
+  $effect(() => { loadAbout().then((a) => (about = a), () => {}); });
   let restartNode = $state(false), restartNodespot = $state(false);
   async function doRestartNode() {
     try { await api.restartNodeService(); toast('The node is restarting; the active mode reconnects when it is up', 'info'); } catch (e) { toastError(e); }
@@ -21,7 +25,7 @@
     <span title="Host uptime">Up: <span class="tabular-nums">{fmtUptime(s.uptime)}</span></span>
     <span class={s.node.running ? '' : 'text-danger'} title={s.node.error ?? ''}>Node: {s.node.running ? 'running' : 'down'}</span>
   {:else}<span class="text-muted">Loading system status…</span>{/if}
-  <a class="text-xs text-muted underline hover:text-fg" href={bugReportUrl({ version: app.version })} target="_blank" rel="noopener noreferrer">Report a bug</a>
+  <a class="text-xs text-muted underline hover:text-fg" href={bugReportFor(about, app.node?.radio, app.version)} target="_blank" rel="noopener noreferrer">Report a bug</a>
   <span class="ml-auto flex gap-2">
       <button class="btn btn-sm btn-danger" disabled={!!app.restarting} onclick={() => (restartNodespot = true)}>Restart nodespot</button>
       <button class="btn btn-sm btn-danger" onclick={() => (restartNode = true)}>Restart node</button>

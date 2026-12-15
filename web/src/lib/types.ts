@@ -194,6 +194,8 @@ export interface NodeJSON {
     netDropped?: number;
     /** The preset in use and the interface found (chip name, USB id). */
     preset?: string; hatMode?: string;
+    /** A DMR hat with two timeslots. */
+    duplex?: boolean;
     /** A DMR, YSF or NXDN hat while the software vocoder is missing or not answering: digital voice cannot be decoded (Listen shows a warning). */
     vocoderMissing?: boolean;
     /** "mmdvm" when the node runs an MMDVM hat (present is then false), and the hat's state. With the hat, ptt is on while a
