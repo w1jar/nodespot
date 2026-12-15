@@ -12,6 +12,7 @@ Updated 2026-12-14.
 
 ## In progress
 
+- Bug report form (1.7.6, try/bug-report 45815af, pushed, no PR yet): ASL3/Asterisk field dropped, Radio field added, Hardware a text field (GitHub prefills only text fields); both Report a bug links (Settings, About and the station sheet) fill version, hardware, radio, OS.
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
