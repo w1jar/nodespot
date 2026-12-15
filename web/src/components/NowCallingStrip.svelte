@@ -32,14 +32,14 @@
   {@const hit = !!get && hasCaller(get())}
   {@const mc = tx ? 'text-[15px] font-bold leading-tight' : 'text-[15px] font-bold leading-tight text-fg'}
   {@const sc = `text-[11px] font-semibold uppercase tracking-wide ${tx ? 'opacity-90' : 'text-muted'}`}
-  {@const tc = 'min-w-12 shrink-0 whitespace-nowrap text-right font-mono text-sm font-semibold tabular-nums'}
+  {@const tc = `min-w-12 shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums ${tx ? 'font-mono' : ''}`}
   {#if hit}
-    <button type="button" class="nc-hit flex min-w-0 flex-1 items-center gap-2 self-stretch rounded text-left {tx ? 'hover:bg-white/10' : 'hover:bg-fg/5'}" aria-label={callerAria(get!())} onclick={() => openCaller(get!)}>
+    <button type="button" class="nc-hit flex min-w-0 flex-1 items-center gap-2 self-stretch rounded px-2 text-left {tx ? 'hover:bg-white/10' : 'hover:bg-fg/5'}" aria-label={callerAria(get!())} onclick={() => openCaller(get!)}>
       <span class="min-w-0 flex-1"><span class="block truncate {sc}">{source}</span><span class="block truncate {mc}">{main}</span>{#if note}<span class="block truncate text-[11px] font-semibold opacity-90" data-testid="nc-note">{note}</span>{/if}</span>
       <span class={tc} data-testid={tx ? undefined : 'nc-last'}>{secs}</span>
     </button>
   {:else}
-    <span class="flex min-w-0 flex-1 items-center gap-2">
+    <span class="flex min-w-0 flex-1 items-center gap-2 px-2">
       <span class="min-w-0 flex-1">{@render src(source, to, sc)}<span class="block truncate {mc}">{main}</span>{#if note}<span class="block truncate text-[11px] font-semibold opacity-90" data-testid="nc-note">{note}</span>{/if}</span>
       <span class={tc} data-testid={tx ? undefined : 'nc-last'}>{secs}</span>
     </span>
