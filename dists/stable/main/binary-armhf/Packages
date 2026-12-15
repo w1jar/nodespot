@@ -1,26 +1,5 @@
 Package: nodespot
 Architecture: armhf
-Version: 1.7.1
-Priority: optional
-Section: net
-Maintainer: nodespot <noreply@users.noreply.github.com>
-Installed-Size: 35905
-Depends: systemd, adduser
-Filename: pool/main/a/nodespot/nodespot_1.7.1_armhf.deb
-Size: 12872034
-MD5sum: 2796f6ca2216a8bf15a9a6d33bba2627
-SHA1: 6dd2fbe8b017c4592b9f207d5c51fd44eaa7e486
-SHA256: ed0bfc4945ccc491dec6d6b182c53e946b38f7fdf2011416cb0b6ef8b44b71f5
-SHA512: b34252a1941a865e24f02e35546bf456ed2ecdbd062775374c8de9136ddf473476f3560dde41c12daa33c7b23bf558ed78190458039f39f732357e02bf2d4690
-Homepage: https://w1jar.github.io/nodespot/
-Description: Native radio node with a web control panel.
- One radio, one network mode at a time (AllStarLink, EchoLink or a digital
- mode), chosen and watched from a browser. The node (nodespot-node) runs on its
- own, without Asterisk; the panel talks to it over a local socket. A small
- root helper performs package updates and backups on request.
-
-Package: nodespot
-Architecture: armhf
 Version: 1.7.2
 Priority: optional
 Section: net
@@ -96,6 +75,27 @@ MD5sum: 74289124e980ea7fd82865566e42ccde
 SHA1: e5c742ebdca3192be77ea38d6ed22df8bbfa41c4
 SHA256: d8ca6a30c6a50c0426356c60d48e92d90f93d34c4c571484a82f2ec26548df54
 SHA512: 0444f058dae9829f0c4f33f7b6fb1ab0dad049f6b64c2d3021dab8cd18226d979eb2fa75b6687887483dbb48f57df84592406916ec09ce2e12460c309a8a7d75
+Homepage: https://w1jar.github.io/nodespot/
+Description: Native radio node with a web control panel.
+ One radio, one network mode at a time (AllStarLink, EchoLink or a digital
+ mode), chosen and watched from a browser. The node (nodespot-node) runs on its
+ own, without Asterisk; the panel talks to it over a local socket. A small
+ root helper performs package updates and backups on request.
+
+Package: nodespot
+Architecture: armhf
+Version: 1.7.6
+Priority: optional
+Section: net
+Maintainer: nodespot <noreply@users.noreply.github.com>
+Installed-Size: 38210
+Depends: systemd, adduser
+Filename: pool/main/a/nodespot/nodespot_1.7.6_armhf.deb
+Size: 13581980
+MD5sum: a4e28eb8603d954406d1cfba46cf06cc
+SHA1: 82e7926e134f80ef7e25ab7187ee79b7bf2238c7
+SHA256: 2bb4efed7fe21444ef42a5b7b62b238e758423257cc197ba6d2dee3e2d3395ae
+SHA512: 1f897dc3b5127b871ccb2a08adf687023f54c70e5a65f99083cbe848207d3cfc1b3fb7d4c77e0f50faf7599536858cdfe0e8038bcc222c0d0d00f106b346c7b7
 Homepage: https://w1jar.github.io/nodespot/
 Description: Native radio node with a web control panel.
  One radio, one network mode at a time (AllStarLink, EchoLink or a digital
