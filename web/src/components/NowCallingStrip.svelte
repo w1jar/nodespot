@@ -23,7 +23,7 @@
 
 {#snippet cell(source: string, main: string, secs: string, get: (() => Caller) | undefined, tx: boolean, note = '')}
   {@const hit = !!get && hasCaller(get())}
-  {@const mc = tx ? 'text-[15px] font-bold leading-tight' : 'text-[15px] font-bold leading-tight text-fg'}
+  {@const mc = tx ? 'text-[15px] font-bold leading-tight' : 'text-[15px] leading-tight text-fg'}
   {@const sc = `text-[11px] font-semibold uppercase tracking-wide ${tx ? 'opacity-90' : 'text-muted'}`}
   {@const tc = `min-w-12 shrink-0 whitespace-nowrap text-right text-sm tabular-nums ${tx ? 'font-mono font-semibold' : ''}`}
   {#if hit}
