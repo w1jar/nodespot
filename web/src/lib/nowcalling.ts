@@ -110,6 +110,16 @@ export function agoText(sec: number): string {
   return `${Math.floor(sec / 86400)} d ago`;
 }
 
+/** The short form of agoText for tight spots: "just now", "57s ago", "5m ago", "2h ago", "3d ago". */
+export function agoShort(sec: number): string {
+  sec = Math.max(0, Math.floor(sec));
+  if (sec < 5) return 'just now';
+  if (sec < 60) return `${sec}s ago`;
+  if (sec < 3600) return `${Math.floor(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.floor(sec / 3600)}h ago`;
+  return `${Math.floor(sec / 86400)}d ago`;
+}
+
 /** Seconds -> "m:ss" (minutes keep growing past 59; "h:mm:ss" from one hour). */
 export function mmss(sec: number): string {
   sec = Math.max(0, Math.floor(sec));
