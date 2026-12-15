@@ -12,7 +12,7 @@ Updated 2026-12-15.
 
 ## In progress
 
-- Supported hardware list (1.7.7, try/hardware-list, pushed, no PR yet): README section and install page card (packaging/publish-apt.sh, goes live with the next release).
+- Supported hardware list (1.7.7, PR #88 merged): README section and install page card (packaging/publish-apt.sh, goes live with the next release).
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
