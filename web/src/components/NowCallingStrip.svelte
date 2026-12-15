@@ -2,7 +2,6 @@
   // The Now Calling strip: a full-width bar under the header. Talking (red) and idle with a last-heard call (normal colors) share one two-line layout: source line, main line, and the timer or the age on the right.
   // A call (or half) with a caller to look up is one button that opens the details sheet; nothing else in the bar is clickable (the Listen buttons aside).
   // On a per-slot mode each half has its own caller. Plain display props only.
-  import Clock from '@lucide/svelte/icons/clock';
   import { callerAria, hasCaller } from '../lib/nowcalling';
   import type { Caller } from '../lib/nowcalling';
   import { openCaller } from '../lib/callsheet.svelte';
@@ -58,7 +57,7 @@
       {:else}
       <span class="flex min-w-0 items-center gap-2 px-2" data-testid="nc-half" data-slot={h.slot}>
         {#if hear.includes(h.slot)}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={h.slot} /></span>{/if}
-        <span class="min-w-0 flex-1 text-muted">
+        <span class="min-w-0 flex-1 px-2 text-muted">
           <span class="block truncate text-[11px] font-semibold uppercase tracking-wide">TS{h.slot}</span>
           <span class="block truncate text-[15px] leading-tight">{h.none || 'Nobody is talking'}</span>
         </span>
@@ -68,25 +67,24 @@
     {/each}
   </span>
   {:else}
-  <span class="mx-auto flex max-w-[1100px] items-center gap-3 px-3 sm:px-4 {calls.length > 1 ? 'min-h-[104px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[52px]'} {mode === 'talking' || main ? 'py-1.5' : ''}">
-    {#if mode === 'talking'}
-      {#if hear.length}<span class="-ml-2 -mr-2.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<span class="nc-dot shrink-0" aria-hidden="true"></span>{/if}
-      {#if calls.length > 1}
-        <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
-          {#each calls as c, i (i)}
-            <span class="flex min-w-0 flex-1 items-center" data-testid="nc-call">{@render cell(c.source, c.main, c.secs, c.caller, true)}</span>
-          {/each}
-        </span>
-      {:else}
-      {@render cell(`Now calling · ${source}`, main, secs, caller, true, note)}
-      {/if}
+  <span class="mx-auto flex max-w-[1100px] px-3 sm:px-4 {calls.length > 1 ? 'min-h-[112px] sm:min-h-[64px]' : note ? 'min-h-[64px]' : 'h-[56px] sm:h-[64px]'}">
+    <span class="flex min-w-0 flex-1 items-center gap-2 px-2 {calls.length > 1 || note ? 'py-1.5' : ''}">
+    {#if hear.length}<span class="-ml-1.5 -mr-1.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else if mode === 'talking'}<span class="nc-dot shrink-0" aria-hidden="true"></span>{:else if main}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
+    {#if mode === 'talking' && calls.length > 1}
+      <span class="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4" data-testid="nc-calls">
+        {#each calls as c, i (i)}
+          <span class="flex min-w-0 flex-1 items-center" data-testid="nc-call">{@render cell(c.source, c.main, c.secs, c.caller, true)}</span>
+        {/each}
+      </span>
+    {:else if mode === 'talking'}
+      {@render cell(source, main, secs, caller, true, note)}
     {:else if main}
-      {#if hear.length}<span class="-ml-2 -mr-2.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<span class="w-2.5 shrink-0" aria-hidden="true"></span>{/if}
-      {@render cell(`Last heard · ${source}`, main, secs, caller, false)}
+      {@render cell(source, main, secs, caller, false)}
     {:else}
-      {#if hear.length}<span class="-ml-2 -mr-2.5 flex shrink-0"><HearButton slot={hear[0]} /></span>{:else}<Clock size={15} class="shrink-0" aria-hidden="true" />{/if}
-      <span class="min-w-0 flex-1 truncate text-[13px]">{idle}</span>
+      <span class="block min-w-0 flex-1 truncate px-2 text-[15px] leading-tight text-muted">{idle}</span>
+      <span class="min-w-12 shrink-0"></span>
     {/if}
+    </span>
   </span>
   {/if}
 </div>

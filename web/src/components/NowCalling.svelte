@@ -37,7 +37,7 @@
 </script>
 
 {#if !cardsShown && twoHalves}
-  <NowCallingStrip {hear} mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now, !hatSplit, noneText)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel(h.call, !hatSplit), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0), caller: follow(h.call, true) } : null, last: h.call || !h.last || linkOf(h).none ? null : lastLine(h.last, !hatSplit, true), none: linkOf(h).none }))} />
+  <NowCallingStrip {hear} mode={halves.some((h) => h.call) ? 'talking' : 'idle'} label={halvesLabel(halves, now, !hatSplit, noneText)} halves={halves.map((h) => ({ slot: h.slot, call: h.call ? { source: sourceLabel({ ...h.call, slot: h.slot }, !hatSplit), main: mainLine(h.call), secs: mmss(durationSec(h.call, now) ?? 0), caller: follow(h.call, true) } : null, last: h.call || !h.last || linkOf(h).none ? null : lastLine({ ...h.last, slot: h.slot }, !hatSplit, true), none: linkOf(h).none }))} />
 {:else if !cardsShown && st.mode === 'talking'}
   <NowCallingStrip {hear} mode="talking" label={ariaLabel(st, now)} calls={st.calls ? st.calls.map((c) => ({ source: sourceLabel(c, true), main: mainLine(c), secs: mmss(durationSec(c, now) ?? 0), caller: follow(c, true) })) : []} source={sourceLabel(st.call, slots(st.call))} main={mainLine(st.call)} note={noModeNote(st.call)} caller={follow(st.call, slots(st.call))} secs={mmss(durationSec(st.call, now) ?? 0)} />
 {:else if !cardsShown && st.mode === 'idle'}
