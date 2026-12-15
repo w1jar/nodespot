@@ -376,7 +376,7 @@ read -r -d '' page <<'EOH' || true
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>nodespot - native radio node and web control panel</title>
-<meta name="description" content="Install nodespot, a native radio node (AllStarLink, EchoLink and digital modes, no Asterisk) with a web control panel, from the signed apt repository.">
+<meta name="description" content="Install nodespot, a native radio node (AllStarLink, EchoLink and digital modes, no Asterisk) for MMDVM_HS hats in DMR and SHARI SA818 boards, with a web control panel, from the signed apt repository.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230ea5e9'/%3E%3Cpath d='M8 22a11 11 0 0 1 16 0M11.5 18.5a6 6 0 0 1 9 0' stroke='%23fff' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='23' r='2' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#f3f5f8;--surface:#fff;--surface-2:#e9edf2;--line:#cfd6df;--fg:#0f172a;--muted:#566274;--accent:#0369a1;--accent-fg:#fff;--ok:#15803d;--warn:#a16207;--danger:#b91c1c;
@@ -456,12 +456,36 @@ footer{padding:8px 0 40px;font-size:13px;color:var(--muted)}
 <main class="wrap" id="top">
 <section class="hero">
 <h1>A native radio node with a web control panel</h1>
-<p class="lead">nodespot lets you connect, monitor and manage favorites with live status from any browser, and it can set up digital modes for you. It runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (64-bit arm64 and amd64, and 32-bit armhf for the Raspberry Pi Zero W).</p>
+<p class="lead"><strong>A DMR hotspot on MMDVM_HS hats and an analog node on SHARI boards, in one install.</strong> nodespot lets you connect, monitor and manage favorites with live status from any browser, and it can set up digital modes for you. It runs on Debian 12 (bookworm), Debian 13 (trixie) and Raspberry Pi OS (64-bit arm64 and amd64, and 32-bit armhf for the Raspberry Pi Zero W).</p>
 <ul class="badges">
 <li class="badge">Latest release <b>@STABLE@</b></li>
 <li class="badge">Latest beta <b>@BETA@</b>@BETA_NOTE@</li>
 </ul>
 <p class="muted">New to this? The <a href="https://github.com/w1jar/nodespot/blob/main/docs/MANUAL.md">installation and configuration manual</a> (also as a <a href="https://github.com/w1jar/nodespot/blob/main/docs/nodespot-manual.pdf">PDF</a>) walks you through it, from writing the SD card to your first connection. Source and bug reports are on <a href="https://github.com/w1jar/nodespot">GitHub</a>.</p>
+</section>
+
+<section class="card" aria-labelledby="h-hw">
+<h2 id="h-hw">Supported hardware</h2>
+<h3>MMDVM_HS compatible hats: DMR, simplex and duplex</h3>
+<ul class="plain">
+<li>A DMR handheld talks through the hat to BrandMeister, TGIF, DMR+ and other Homebrew masters.</li>
+<li>Duplex hats get both timeslots with a talkgroup each, or <strong>Split</strong>: a different mode on each timeslot.</li>
+<li>Cross-mode from your DMR radio: YSF and NXDN directly (the same voice data), AllStarLink, EchoLink, P25 and M17 through the built-in software AMBE vocoder. Link a node or reflector with a group call to its number.</li>
+<li>nodespot's own MMDVM driver: no MMDVMHost, DMRGateway, Pi-Star or other hotspot software.</li>
+<li>YSF, NXDN and P25 on the hat are coming.</li>
+</ul>
+<h3>Analog radio boards (SA818)</h3>
+<ul class="plain">
+<li>SHARI USB, including the SHARI PiXX boards (Pi3U, Pi3V, Pi4U, Pi4V)</li>
+<li>SHARI PiHat, including the PiHat Neo and the Unistorm and 52Pi case versions</li>
+<li>Other boards with a CM108-type sound chip and an SA818 module</li>
+</ul>
+<h3>Your own radio</h3>
+<ul class="plain"><li>A URI-type CM108 or CM119 USB interface</li></ul>
+<h3>Experimental (untested on hardware)</h3>
+<ul class="plain"><li>SHARI RevK PiX and PiHat with the Kits 4 Hams K4H818 module</li></ul>
+<h3>No radio</h3>
+<ul class="plain"><li>A network-only node</li></ul>
 </section>
 
 <section class="card" aria-labelledby="h-quick">

@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.7] - 2026-12-15
+
+### Changed
+
+- The install page and the README list the supported hardware up front: MMDVM_HS compatible hats (DMR, simplex and duplex), the SHARI SA818 boards, URI-type interfaces, the experimental K4H818 boards and radioless.
+
 ## [1.7.6] - 2026-12-15
 
 ### Changed
