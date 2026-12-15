@@ -12,8 +12,6 @@ Updated 2026-12-15.
 
 ## In progress
 
-- w1jar.net home page (repo w1jar/w1jar.github.io, publishes from main): branch try/home-mmdvm (73b0dee) fixes the nodespot card's hardware line (MMDVM_HS hats, background modes). Waiting for the owner to merge.
-
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
 
 ## Open questions
