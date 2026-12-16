@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.8] - 2026-12-16
+
+### Fixed
+
+- Dashboard tile: the caller's flag no longer blinks off and on during a call that keeps dropping out (a flaky transmission).
+
 ## [1.7.7] - 2026-12-15
 
 ### Changed

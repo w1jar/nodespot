@@ -1,18 +1,23 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
+  import { cachedFlag, loadFlag } from '../lib/flags';
   // The country flag of a caller, an SVG (flag-icons, 4:3, square, no outline), sized in the CSS cap unit of the callsign's monospace font: 15% taller
   // than the capitals and centred on them (a solid flag exactly cap high looks smaller than the letters). The em values before the cap ones are for
   // browsers without cap. The images are loaded one by one, when a caller needs them. Nothing is shown without a known code.
   let { cc = '', country = '' }: { cc?: string; country?: string } = $props();
   const flags = import.meta.glob('/node_modules/flag-icons/flags/4x3/*.svg', { query: '?url', import: 'default' }) as Record<string, () => Promise<string>>;
-  // flag-icons has no plain "ac" (Ascension Island); its file is named sh-ac, under Saint Helena.
-  const alias: Record<string, string> = { ac: 'sh-ac' };
-  let src = $state('');
+  // The URLs are cached (lib/flags), so a remounted flag, as when the tile swaps between the live caller and the last heard, shows at once.
+  let src = $state(untrack(() => (cc ? (cachedFlag(cc) ?? '') : '')));
   $effect(() => {
-    const code = cc.toLowerCase();
-    const load = Object.entries(flags).find(([k]) => k.endsWith(`/${alias[code] ?? code}.svg`))?.[1];
+    const code = cc;
     let live = true;
-    src = '';
-    if (cc && load) void load().then((u) => { if (live) src = u; }, () => {});
+    const hit = code ? cachedFlag(code) : undefined;
+    if (hit) src = hit;
+    else {
+      // Not loaded yet (a new caller's country, or none): show nothing until it is.
+      src = '';
+      if (code) void loadFlag(code, flags).then((u) => { if (live && u) src = u; });
+    }
     return () => { live = false; };
   });
 </script>
