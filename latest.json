@@ -1,5 +1,5 @@
 {
-  "version": "1.7.7",
-  "notes": "### Changed\n\n- The install page and the README list the supported hardware up front: MMDVM_HS compatible hats (DMR, simplex and duplex), the SHARI SA818 boards, URI-type interfaces, the experimental K4H818 boards and radioless.",
-  "date": "2026-12-15"
+  "version": "1.7.8",
+  "notes": "### Fixed\n\n- Dashboard tile: the caller's flag no longer blinks off and on during a call that keeps dropping out (a flaky transmission).",
+  "date": "2026-12-16"
 }
