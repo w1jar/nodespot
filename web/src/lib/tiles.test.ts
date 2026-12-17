@@ -89,8 +89,8 @@ test('rx: the talkgroup of the network talker on a tile with statics or a connec
 test('the static order of the mode drives the statics title and list; unlisted ones follow by number', () => {
   const dmr = { name: 'dmr', title: 'DMR+', statics: [{ slot: 2, group: 3100 }, { slot: 2, group: 3125 }, { slot: 2, group: 3181 }] };
   const tile = (staticOrder?: Record<string, number[]>) => tileModels({ ...inp({ active: 'dmr', mode: { state: 'connected' }, radio: {} }, [dmr]), staticOrder }, acts)[0];
-  assert.equal(tile().head, 'Static 3100, 3125, 3181');
+  assert.equal(tile().head, 'Static 3100 · 3125 · 3181');
   const t = tile({ dmr: [3181, 3100], bm: [3125] });
-  assert.equal(t.head, 'Static 3181, 3100, 3125');
+  assert.equal(t.head, 'Static 3181 · 3100 · 3125');
   assert.deepEqual(t.statics, [3181, 3100, 3125]);
 });

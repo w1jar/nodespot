@@ -181,14 +181,14 @@ export const BM_NO_KEY = 'Set a BrandMeister API key to change static talkgroups
 /** The most statics the title lists before "+N". */
 export const STATICS_MAX = 4;
 
-/** "91", "91, 93", truncated to `max` (default 4) talkgroups with "+N" for the rest: "91, 93, 94, 95 +1". Empty for no statics. */
+/** "91", "91 · 93", truncated to `max` (default 4) talkgroups with "+N" for the rest: "91 · 93 · 94 · 95 +1". Empty for no statics. */
 export function staticsList(tgs: readonly number[], max = STATICS_MAX): string {
   if (!tgs.length) return '';
-  const shown = tgs.slice(0, max).join(', ');
+  const shown = tgs.slice(0, max).join(' · ');
   return tgs.length > max ? `${shown} +${tgs.length - max}` : shown;
 }
 
-/** "Static 91, 93" (see staticsList): the statics as they read in a slot line. */
+/** "Static 91 · 93" (see staticsList): the statics as they read in a slot line. */
 export function staticsText(tgs: readonly number[], max = STATICS_MAX): string {
   return tgs.length ? `Static ${staticsList(tgs, max)}` : '';
 }
@@ -202,6 +202,11 @@ export function staticsFit(l: Pick<SlotLine, 'kind' | 'text' | 'others'>): Stati
 }
 /** The head of a statics-only tile listing `n` talkgroups (at least 1) before "+N": the lead and the list, without the word "Static" (the tile shows that on the line under). */
 export const staticsHead = (f: StaticsFit, n: number): string => f.lead + staticsList(f.tgs, Math.max(1, n));
+/** The same head as parts, so the view can style the separators: the lead, the talkgroups shown (at least 1, at most `n`) and how many are left out. */
+export const staticsParts = (f: StaticsFit, n: number): { lead: string; tgs: number[]; more: number } => {
+  const k = Math.min(f.tgs.length, Math.max(1, n));
+  return { lead: f.lead, tgs: f.tgs.slice(0, k), more: f.tgs.length - k };
+};
 
 /** Is the mode logged in (it can carry statics)? */
 export const loggedIn = (state: ModeState | undefined): boolean => state === 'ready' || state === 'connected' || state === 'connecting';
