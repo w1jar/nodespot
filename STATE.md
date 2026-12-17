@@ -7,12 +7,11 @@ Updated 2026-12-17.
 
 ## Releases
 
-- Latest release: v1.7.8 (tagged and promoted to stable 2026-12-16). Next release: 1.7.9 unless the owner says otherwise.
+- Latest release: v1.7.8 (tagged and promoted to stable 2026-12-16). Next release: 1.7.9 unless the owner says otherwise. On main for 1.7.9: Last heard 25 rows + Show more (PR #90, merged 2026-12-17, manual and PDF updated; not yet tried on a node).
 - Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
 
 ## In progress
 
-- try/lastheard-more (cdfd236, CHANGELOG 1.7.9 Changed, manual text updated): Last heard shows 25 rows (was 12) plus Show more (+25, up to the 200 the node keeps). Pushed, not merged. The manual PDF still needs `make manual` before 1.7.9.
 
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`.
