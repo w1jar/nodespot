@@ -46,7 +46,6 @@ Versions are plain `X.Y.Z`; the first release is 1.0.0. Every tag is first a bet
 - Never commit real secrets or IPs. Docs, screenshots and the mock use placeholders (N0CALL, node numbers 1997 to 2002, 192.0.2.x).
 - Before starting a task, ask "Is that it, or do you have more for this commit?" and put everything listed into one commit (CLAUDE.md).
 - Release numbers: latest tag patch + 1 unless the owner says otherwise; CHANGELOG entries go straight under `## [X.Y.Z] - date` for that release (never Unreleased), sections Added, Changed, Fixed. Before the owner tags, remind them of stale docs (screenshots, docs/API.md, docs/MANUAL.md and its PDF via `make manual`).
-- Design preferences from the maintainer: dark theme default; AllScan-like density (status table at top with red = TX / keyed link, green = local RX, then the connect bar with "Disconnect before Connect" on and "Disconnect before Monitor" off, then a favorites table; network list always open); no PHP; easy install/update; one port with public view + login.
 
 ## Decisions (owner)
 
