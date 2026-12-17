@@ -12,6 +12,7 @@ Release notes are taken from the section of the tag being released
 ### Fixed
 
 - Dashboard tile: the dots between the static talkgroups sit in the middle of the numbers in every font (they sat low in some browsers).
+- Dashboard tile: the past-QSO badge after a callsign (↺ 2) is smaller and sits in the middle of the callsign in every font (it sat low).
 
 ## [1.7.9] - 2026-12-17
 
