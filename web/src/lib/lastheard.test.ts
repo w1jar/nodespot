@@ -137,6 +137,13 @@ test('mergeHeard: the modes filter applies before the limit, and an empty set fi
   assert.equal(mergeHeard(undefined, heard, 12, () => false, ['ysf']).length, 0);
 });
 
+test('mergeHeard: an unbounded limit returns every row, so a caller can slice and tell whether more exist', () => {
+  const heard = [0, 1, 2, 3, 4].map((i) => h({ callsign: `N0X${i}`, start: `2026-11-20T10:0${i}:00Z`, end: `2026-11-20T10:0${i}:05Z` }));
+  const all = mergeHeard(undefined, heard, Infinity);
+  assert.equal(all.length, 5);
+  assert.deepEqual(all.slice(0, 3), mergeHeard(undefined, heard, 3));
+});
+
 test('items carry the raw mode name', () => {
   assert.equal(heardItems([h()])[0].modeName, 'bm');
   assert.equal(callItems([c()])[0].modeName, 'allstar');

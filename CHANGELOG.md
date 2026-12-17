@@ -3,6 +3,12 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.9] - 2026-12-17
+
+### Changed
+
+- Dashboard: Last heard shows the 25 latest calls (was 12), and Show more under the list adds 25 more, back to the 200 the node keeps.
+
 ## [1.7.8] - 2026-12-16
 
 ### Fixed

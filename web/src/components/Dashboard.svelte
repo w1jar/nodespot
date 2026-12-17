@@ -31,8 +31,13 @@
   const saveHeardAll = (v: boolean): void => { try { localStorage.setItem(HEARD_KEY, v ? '1' : '0'); } catch { /* storage may be blocked */ } };
   let heardAll = $state(loadHeardAll());
   const activeModes = $derived(hatSplit ? [modeOnSlot(node, 1), modeOnSlot(node, 2)].filter(Boolean) : [node?.active ?? ''].filter(Boolean));
-  const feed = $derived(mergeHeard(app.nowcalling?.recent, app.heard, 12, (k) => hasSlots(app.modes.find((m) => m.name === k)), heardAll ? undefined : activeModes));
-  const heardChoice = (v: boolean) => { heardAll = v; saveHeardAll(v); };
+  // The list shows HEARD_PAGE calls; Show more adds another page each press (the node keeps 200), back to one page when the mode filter changes.
+  const HEARD_PAGE = 25;
+  let heardShown = $state(HEARD_PAGE);
+  const heardRows = $derived(mergeHeard(app.nowcalling?.recent, app.heard, Infinity, (k) => hasSlots(app.modes.find((m) => m.name === k)), heardAll ? undefined : activeModes));
+  const feed = $derived(heardRows.slice(0, heardShown));
+  const heardMore = $derived(heardRows.length > heardShown);
+  const heardChoice = (v: boolean) => { heardAll = v; saveHeardAll(v); heardShown = HEARD_PAGE; };
   $effect(() => trackVocoder());
 
   // Alerts: one line each with where to fix it; × hides that alert, remembered in this browser until its text changes.
@@ -122,6 +127,11 @@
         <p class="py-4 text-sm text-muted" data-testid="activity-empty">{heardAll || activeModes.length === 0 ? 'Nothing heard yet.' : 'Nothing heard on the active mode yet.'}</p>
       {:else}
         <HeardList rows={feed} testid="activity" tag={hatSplit} />
+        {#if heardMore}
+          <div class="flex justify-center pt-1">
+            <button type="button" class="px-1 py-1 text-[11px] text-muted hover:text-fg" data-testid="heard-more" onclick={() => { heardShown += HEARD_PAGE; }}>Show more</button>
+          </div>
+        {/if}
       {/if}
     </section>
   {/if}
