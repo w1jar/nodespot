@@ -1,6 +1,6 @@
 <script lang="ts">
   // The statics title on one line: lists as many statics as fit the width of the line (at most 4), the rest as "+N".
-  import { STATICS_MAX, staticsHead, type StaticsFit } from '../lib/tglist';
+  import { STATICS_MAX, staticsHead, staticsParts, type StaticsFit } from '../lib/tglist';
   import { fitCount, textWidth } from '../lib/fitstatics';
   let { fit }: { fit: StaticsFit } = $props();
   let host = $state<HTMLElement>();
@@ -9,6 +9,7 @@
     if (!host || !width) return Math.min(STATICS_MAX, fit.tgs.length);
     return fitCount(fit, (t) => textWidth(host!.parentElement ?? host!, t) <= width);
   });
+  const parts = $derived(staticsParts(fit, n));
   $effect(() => {
     const p = host?.parentElement;
     if (!p) return;
@@ -20,4 +21,5 @@
   });
 </script>
 
-<span bind:this={host}>{staticsHead(fit, n)}</span>
+<!-- Fitting measures the plain text, a bit wider than the tight dots below, so it stays safe. -->
+<span bind:this={host} aria-label={staticsHead(fit, n)}>{parts.lead}{#each parts.tgs as t, i}{#if i > 0}<span class="mx-[0.15em] font-normal text-muted" aria-hidden="true">·</span>{/if}{t}{/each}{#if parts.more > 0} +{parts.more}{/if}</span>
