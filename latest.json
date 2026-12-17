@@ -1,5 +1,5 @@
 {
-  "version": "1.7.8",
-  "notes": "### Fixed\n\n- Dashboard tile: the caller's flag no longer blinks off and on during a call that keeps dropping out (a flaky transmission).",
-  "date": "2026-12-16"
+  "version": "1.7.9",
+  "notes": "### Changed\n\n- Dashboard: Last heard shows the 25 latest calls (was 12), and Show more under the list adds 25 more, back to the 200 the node keeps.\n- Dashboard tile: the static talkgroups read \"3125 \u00b7 3181 \u00b7 8804\" with small grey dots in place of commas (\"Static 3125 \u00b7 3181\" in the slot lines).",
+  "date": "2026-12-17"
 }
