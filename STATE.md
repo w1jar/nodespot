@@ -7,7 +7,7 @@ Updated 2026-12-17.
 
 ## Releases
 
-- Latest release: v1.7.9 (tagged and promoted to stable 2026-12-17). Next release: 1.7.10 unless the owner says otherwise. On `try/dots-lastcaller` (up to 4892c95, not merged; owner trying the debs): statics dots drawn as CSS circles centred on the digits; the tile's last caller greyed between calls, with " · 7s ago" after the callsign and the name/place line as during the call (no shift when a call ends); past-QSO badge (↺ 2) smaller; badge, dot and time centred on the callsign capitals via cap-unit offsets; CHANGELOG 1.7.10, manual and PDF retaken.
+- Latest release: v1.7.9 (tagged and promoted to stable 2026-12-17). Next release: 1.7.10 unless the owner says otherwise. Merged for 1.7.10 (PR #93, 73fd9f4, 2026-12-17): statics dots drawn as CSS circles centred on the digits; the tile's last caller greyed between calls, with " · 7s ago" after the callsign and the name/place line as during the call (no shift when a call ends); past-QSO badge (↺ 2) smaller; badge, dot and time centred on the callsign capitals via cap-unit offsets; CHANGELOG 1.7.10, manual and PDF retaken.
 
 ## In progress
 
