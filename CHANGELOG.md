@@ -7,7 +7,7 @@ Release notes are taken from the section of the tag being released
 
 ### Changed
 
-- Dashboard tile: between calls, the last caller is grey, so a finished call no longer looks like a live one, and "7s ago" follows the callsign; the line under it keeps the name and place as during the call, so the row no longer shifts when a call ends.
+- Dashboard tile: between calls, the last caller is grey, so a finished call no longer looks like a live one, and " · 7s ago" follows the callsign, centred on its line; the line under it keeps the name and place as during the call, so the row no longer shifts when a call ends.
 
 ### Fixed
 
