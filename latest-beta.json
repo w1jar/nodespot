@@ -1,5 +1,5 @@
 {
-  "version": "1.7.9",
-  "notes": "### Changed\n\n- Dashboard: Last heard shows the 25 latest calls (was 12), and Show more under the list adds 25 more, back to the 200 the node keeps.\n- Dashboard tile: the static talkgroups read \"3125 \u00b7 3181 \u00b7 8804\" with small grey dots in place of commas (\"Static 3125 \u00b7 3181\" in the slot lines).",
+  "version": "1.7.10",
+  "notes": "### Changed\n\n- Dashboard tile: between calls, the last caller is grey, so a finished call no longer looks like a live one, and \" \u00b7 7s ago\" follows the callsign, centred on its line; the line under it keeps the name and place as during the call, so the row no longer shifts when a call ends.\n\n### Fixed\n\n- Dashboard tile: the dots between the static talkgroups sit in the middle of the numbers in every font (they sat low in some browsers).\n- Dashboard tile: the past-QSO badge after a callsign (\u21ba 2) is smaller and sits in the middle of the callsign in every font (it sat low).",
   "date": "2026-12-17"
 }
