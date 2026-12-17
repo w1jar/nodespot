@@ -7,8 +7,8 @@ Updated 2026-12-17.
 
 ## Releases
 
-- Latest release: v1.7.8 (tagged and promoted to stable 2026-12-16). Next release: 1.7.9 unless the owner says otherwise. On main for 1.7.9: Last heard 25 rows + Show more (PR #90, merged 2026-12-17, manual and PDF updated; not yet tried on a node). Statics on the tile separated by small grey dots, "3125 · 3181 · 8804" (PR #91, merged 2026-12-17; manual screenshots retaken and PDF rebuilt after it; not yet tried on a node).
-- Clean-up after the 1.7.4 promote (2026-12-14): Delete releases (glob v1.*) removed the 18 old v1.x pre-releases (their tags kept); Remove from beta (glob 1.*) emptied the beta pool (1.6.5, 1.6.9, 1.6.10, 1.7.0). Left: GitHub pre-release dev-builds only; apt holds 1.6.11, 1.7.1-1.7.4 in stable.
+- Latest release: v1.7.9 (tagged and promoted to stable 2026-12-17). Next release: 1.7.10 unless the owner says otherwise.
+- Checked after the 1.7.9 promote (2026-12-17): no pre-releases left but dev-builds, beta pool empty; apt stable holds 1.7.5-1.7.9 (newest 5 per architecture). No clean-up workflow needed.
 
 ## In progress
 
