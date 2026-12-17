@@ -27,7 +27,7 @@
   import History from '@lucide/svelte/icons/history';
   import PastQsos from './PastQsos.svelte';
   import type { Caller } from '../lib/nowcalling';
-  import { agoShort, callerFromNow, hasCaller, who, noModeNote, sinceSec, slotHalves, stripState, tilePlace } from '../lib/nowcalling';
+  import { agoShort, callerFromNow, hasCaller, who, noModeNote, placeFull, sinceSec, slotHalves, stripState, tilePlace } from '../lib/nowcalling';
   import { chipOnSlot, slotUi, switchMode, tap, doTap } from '../lib/slotactions.svelte';
   import { hideHeard, noteTarget, tileKey, tileLast, type TileMemory } from '../lib/tilelast';
   import Flag from './Flag.svelte';
@@ -212,12 +212,20 @@
   const DOT = { off: 'bg-muted/50', idle: 'bg-muted/60', linked: 'bg-ok', busy: 'bg-warn animate-pulse', tx: 'bg-danger', rx: 'bg-accent', error: 'bg-danger' } as const;
   // Room in the caller's row (truncate clips) for the caller button's hover highlight, which reaches past the text (CallerButton, PAD).
   const HOVER_ROOM = 'padding: 0.2em 0.25em; margin: -0.2em -0.25em';
+  // The past-QSO badge is 0.7 of the callsign's size. Both offsets are in cap heights of its own (mono) font, so the digit
+  // and the icon centre on the callsign's capitals in any font: the badge's baseline rises by half the cap difference,
+  // and the icon's middle sits half a cap above that baseline.
+  const PAST_ALIGN = 'vertical-align: calc(0.5cap * (1 / 0.7 - 1))';
+  const PAST_ICON_ALIGN = 'vertical-align: calc(0.5cap - 0.4em)';
+  // The " · 7s ago" after the last caller: a box one em high in the callsign's (mono) font whose middle is at half its cap
+  // height (overflow-hidden puts the box's baseline at its bottom edge); the dot and the time centre in it.
+  const AGO_ALIGN = 'vertical-align: calc(0.5cap - 0.5em)';
 </script>
 
 <svelte:window onkeydown={onKey} onkeyup={onKey} />
 
 {#snippet pastBadge(call: string | undefined)}
-  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-flex items-center gap-0.5 rounded px-1 align-middle font-mono font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" aria-hidden="true" />{n}</button>{/if}
+  {#if app.user && call?.trim() && (pastCount(call) ?? 0) > 0}{@const n = pastCount(call)!}<button type="button" class="relative ml-1.5 inline-block rounded px-1 font-mono text-[0.7em] font-semibold leading-none text-muted after:absolute after:inset-x-0 after:-inset-y-3.5 after:content-[''] hover:bg-surface-2 hover:text-fg" style={PAST_ALIGN} aria-label={pastAria(n, call)} data-testid="slot-past-badge" onclick={() => { pastCall = call.trim(); pastOpen = true; }}><History size="0.8em" class="mr-0.5 inline-block" style={PAST_ICON_ALIGN} aria-hidden="true" />{n}</button>{/if}
 {/snippet}
 {#snippet logQso(caller: Caller)}
   {#if app.user && hasCaller(caller)}<button type="button" class="btn btn-sm min-h-9 shrink-0 gap-1 px-2.5" aria-label="Log QSO with {caller.call || caller.node || caller.dmrId}" data-testid="slot-log-qso" onclick={() => startQso(caller)}><NotebookPen size={14} aria-hidden="true" />Log<span class="max-sm:hidden"> QSO</span></button>{/if}
@@ -346,8 +354,8 @@
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{tilePlace(t.place, t.country)}</span>{/if}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span><Flag cc={n.cc} country={n.country} /></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
-        {:else if last}{@const lc = callerFromNow(last, !!c.slot)}
-          <div class="min-w-0 flex-1" data-testid="slot-last"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(last))}" data-testid="slot-last-call">{#if hasCaller(lc)}<CallerButton get={() => callerFromNow(last, !!c.slot)}><span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} /></CallerButton>{@render pastBadge(lc.call)}{:else}<span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} />{/if}</p><p class="truncate text-base text-fg/80">{#if lc.name}{lc.name}{' · '}{/if}<span class="text-muted">{agoShort(sinceSec(last, clock.now))}</span></p></div>
+        {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const ln = (last.name || last.first || '').trim()}{@const lp = placeFull(last) || (last.location ?? '').trim()}
+          <div class="min-w-0 flex-1" data-testid="slot-last"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight text-muted {longCall(who(last))}" data-testid="slot-last-call">{#if hasCaller(lc)}<CallerButton get={() => callerFromNow(last, !!c.slot)}><span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} /></CallerButton>{@render pastBadge(lc.call)}{:else}<span class="font-mono">{who(last)}</span><Flag cc={last.cc} country={last.country} />{/if}<span class="inline-block h-[1em] overflow-hidden font-mono" style={AGO_ALIGN}><span class="flex h-full items-center font-sans text-base font-normal tabular-nums" data-testid="slot-last-ago"><span class="mx-[0.6em] size-[0.25em] shrink-0 rounded-full bg-current" aria-hidden="true"></span>{agoShort(sinceSec(last, clock.now))}</span></span></p>{#if ln || lp}<p class="truncate text-base text-muted">{ln}{#if ln && lp}{' · '}{/if}{#if lp}<span title={lp}>{tilePlace(lp, last.country)}</span>{/if}</p>{/if}</div>
         {:else}
           <p class="min-w-0 flex-1 text-base text-muted max-sm:text-sm max-sm:leading-tight sm:-my-2 sm:truncate sm:py-2"><span data-testid="slot-nothing-heard">Nothing heard yet</span></p>
         {/if}
