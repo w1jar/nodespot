@@ -3,6 +3,16 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.10] - 2026-12-17
+
+### Changed
+
+- Dashboard tile: between calls, the last caller's callsign and name are grey, so a finished call no longer looks like a live one.
+
+### Fixed
+
+- Dashboard tile: the dots between the static talkgroups sit in the middle of the numbers in every font (they sat low in some browsers).
+
 ## [1.7.9] - 2026-12-17
 
 ### Changed

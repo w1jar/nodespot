@@ -21,5 +21,5 @@
   });
 </script>
 
-<!-- Fitting measures the plain text, a bit wider than the tight dots below, so it stays safe. -->
-<span bind:this={host} aria-label={staticsHead(fit, n)}>{parts.lead}{#each parts.tgs as t, i}{#if i > 0}<span class="mx-[0.35em] align-middle text-[0.7em] font-normal text-muted" aria-hidden="true">·</span>{/if}{t}{/each}{#if parts.more > 0} +{parts.more}{/if}</span>
+<!-- The dots are small circles (not a "·" glyph, whose height depends on the font), centred on the digits. Fitting measures the plain text, a bit wider than these, so it stays safe. -->
+<span bind:this={host} aria-label={staticsHead(fit, n)}>{parts.lead}{#each parts.tgs as t, i}{#if i > 0}<span class="mx-[0.4em] inline-block size-[0.14em] rounded-full bg-current align-[0.28em] text-muted" aria-hidden="true"></span>{/if}{t}{/each}{#if parts.more > 0} +{parts.more}{/if}</span>
