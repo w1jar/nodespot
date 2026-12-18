@@ -34,6 +34,7 @@
           {#if r.noAudio}<span class="shrink-0 rounded bg-surface-2 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted" data-testid="heard-noaudio" title="The call had no speech and was not sent to the radio">no audio</span>{/if}
         </p>
         {#if r.person}<p class="truncate text-xs text-muted" title={r.person} data-testid="heard-person">{r.person}</p>{/if}
+        {#if r.quality}<p class="truncate text-xs text-muted" data-testid="heard-quality" title="Received quality of the call on the radio">{r.quality}</p>{/if}
       </div>
       <div class="max-w-[45%] shrink-0 text-right">
         <p class="truncate font-mono text-[13px]">{r.target || r.mode}</p>

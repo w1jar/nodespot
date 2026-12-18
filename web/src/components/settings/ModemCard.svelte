@@ -4,7 +4,7 @@
   // node passes DMR calls heard from a handheld to the selected mode, on the slot they came in on. It transmits on RF once the callsign, DMR ID and frequencies are set (see the notes below).
   import { api } from '../../lib/api';
     import { toast, toastError } from '../../lib/toast.svelte';
-  import { modemBoardText, modemFlagList, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
+  import { modemBoardText, modemFlagList, modemLastRxText, modemRXText, modemStateText, prepareText } from '../../lib/mmdvm';
   import RxTuner from './RxTuner.svelte';
   import type { ModemInfo, RFDeviceCheck, RFPrepareResult } from '../../lib/types';
 
@@ -32,6 +32,7 @@
     try { m = await api.modemReset(); toast('Modem reopened'); } catch (e) { toastError(e); } finally { busy = ''; }
   }
   const rx = $derived(modemRXText(m));
+  const lastRx = $derived(modemLastRxText(m));
   const flags = $derived(modemFlagList(m?.flags));
   const reboot = $derived(!!prep?.rebootNeeded || !!chk?.rebootNeeded);
   const ok = $derived(!!m?.connected);
@@ -57,6 +58,7 @@
         <dt class="text-muted">Protocol</dt><dd>{m.protocol ?? 'Unknown'}</dd>
         {#if m.modes?.length}<dt class="text-muted">Modes</dt><dd>{m.modes.join(', ')}</dd>{/if}
         {#if rx}<dt class="text-muted">Receive</dt><dd data-testid="modem-rx" class:text-ok={m.rxState === 'receiving'}>{rx}</dd>{/if}
+        {#if lastRx}<dt class="text-muted">Last RF call</dt><dd class="tabular-nums" data-testid="modem-last-rx">{lastRx.replace(/^Last RF call: /, '')}</dd>{/if}
         <dt class="text-muted">State</dt><dd>{m.state || 'Unknown'}</dd>
         <dt class="text-muted">Flags</dt><dd>{flags.length ? flags.join(', ') : 'None'}</dd>
         <dt class="text-muted">Overflows</dt><dd class="tabular-nums">RX {m.rxOverflows}, TX {m.txOverflows}</dd>

@@ -581,6 +581,9 @@ type ModemInfo struct {
 	RXState string `json:"rxState,omitempty"`
 	// RXCall is the call being received from RF.
 	RXCall *ModemCall `json:"rxCall,omitempty"`
+	// LastRXCall is the last RF call the modem finished receiving since it
+	// started, with its end and quality.
+	LastRXCall *ModemCall `json:"lastRxCall,omitempty"`
 	// Notes are plain-words remarks for the operator.
 	Notes []string `json:"notes,omitempty"`
 
@@ -605,13 +608,24 @@ type ModemInfo struct {
 	LastError  string    `json:"lastError,omitempty"`
 }
 
-// ModemCall is a call being received on the modem.
+// ModemCall is a call received on the modem.
 type ModemCall struct {
 	Slot    int       `json:"slot"`
 	Src     uint32    `json:"src"`
 	Dst     uint32    `json:"dst"`
 	Private bool      `json:"private,omitempty"`
 	Since   time.Time `json:"since"`
+	// End is when it ended (LastRXCall only).
+	End time.Time `json:"end,omitzero"`
+	// Quality is its BER and loss (DMR only), so far for a call in progress.
+	Quality *radio.RFQuality `json:"quality,omitempty"`
+}
+
+func modemCall(c *radio.RXCall) *ModemCall {
+	if c == nil {
+		return nil
+	}
+	return &ModemCall{Slot: c.Slot, Src: c.Src, Dst: c.Dst, Private: c.Private, Since: c.Since, End: c.End, Quality: c.Quality}
 }
 
 // ModemFlags are the status flags the modem last reported.
@@ -655,11 +669,11 @@ func (e *Engine) ModemInfo() ModemInfo {
 		mi.RXState = "configured"
 	case s.RXCall != nil:
 		mi.RXState = "receiving"
-		c := s.RXCall
-		mi.RXCall = &ModemCall{Slot: c.Slot, Src: c.Src, Dst: c.Dst, Private: c.Private, Since: c.Since}
+		mi.RXCall = modemCall(s.RXCall)
 	default:
 		mi.RXState = "listening"
 	}
+	mi.LastRXCall = modemCall(s.LastRXCall)
 	if receive {
 		if cur.HatMode != HatDMR {
 			mi.Notes = append(mi.Notes, strings.ToUpper(cur.HatMode)+" is implemented but not tested on the air yet. The modem listens in simplex and never transmits.")

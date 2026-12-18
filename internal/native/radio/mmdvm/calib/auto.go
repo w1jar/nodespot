@@ -10,11 +10,12 @@ import (
 
 // The automatic search. The operator keys a handheld once and holds the
 // key; the search retunes the modem itself and scores each offset on the
-// bursts it hears there. It measures a fixed range, the saved offset
-// +-Span in Step steps (11 offsets by default), so every run covers the
-// same ground and gives the same answer, and the operator sees how far it
-// is. It first finds an offset that hears the handheld (the saved one, as
-// a rule), scores it, then the rest from low to high. [Analyze] suggests
+// bursts it hears there. It measures a fixed range, 0 +-Span in Step
+// steps (21 offsets by default) whatever the saved offset, so every run
+// covers the same ground and gives the same answer, and the operator sees
+// how far it is. It first finds an offset that hears the handheld (the
+// one nearest the saved offset, as a rule), scores it, then the rest from
+// low to high. [Analyze] suggests
 // the middle of the good range. It only ever calls [Session.SetOffset]:
 // the modem stays receive-only, RF power 0.
 //
@@ -43,10 +44,11 @@ const (
 
 // AutoOptions tune an automatic search. Zero values take the defaults.
 type AutoOptions struct {
-	// Saved is the offset in the config: the range is around it.
+	// Saved is the offset in the config: the search starts listening
+	// nearest it. The range does not move with it.
 	Saved int
-	// Span and Step: the search measures Saved +-Span in Step steps
-	// (defaults 500 and 100 Hz).
+	// Span and Step: the search measures 0 +-Span in Step steps
+	// (defaults 500 and 50 Hz).
 	Span, Step int
 	// Settle is how long after a retune bursts are not counted (default
 	// 200 ms): one read from the serial port may be from before it.
@@ -87,7 +89,7 @@ func (o *AutoOptions) defaults() {
 		}
 	}
 	def(&o.Span, 500)
-	def(&o.Step, 100)
+	def(&o.Step, 50)
 	def(&o.Bursts, 25)
 	defD(&o.Settle, 200*time.Millisecond)
 	defD(&o.Deaf, 1200*time.Millisecond)
@@ -199,7 +201,7 @@ func (a *Auto) Run(ctx context.Context) AutoStatus {
 func (a *Auto) run(ctx context.Context) error {
 	o := a.o
 	var grid []int
-	for off := o.Saved - o.Span; off <= o.Saved+o.Span; off += o.Step {
+	for off := -o.Span; off <= o.Span; off += o.Step {
 		if a.s.Check(off) == nil {
 			grid = append(grid, off)
 		}

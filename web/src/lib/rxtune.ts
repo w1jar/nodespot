@@ -2,7 +2,7 @@
 // handheld transmits, and suggests the offset with the lowest BER. Pure helpers for the panel.
 import type { RXTune, RXTunePoint } from './types';
 
-export const RXTUNE_INTRO = "Finds the hat's receive offset automatically: key a handheld once and hold PTT until it says done, about 25 seconds.";
+export const RXTUNE_INTRO = "Finds the hat's receive offset automatically: key a handheld once and hold PTT until it says done, about 50 seconds.";
 export const RXTUNE_CONFIRM = 'The node restarts and stops its modes for a few minutes while the hat is tuned. The hat only receives, it never transmits. Start?';
 
 /** Frequency in Hz as MHz with up to 6 decimals, at least 4 ("438.0125 MHz"). */

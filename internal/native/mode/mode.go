@@ -290,6 +290,11 @@ type Heard struct {
 	Duration time.Duration `json:"durationNs,omitempty"`
 	// NoAudio: a network call with no speech, never sent to the radio.
 	NoAudio bool `json:"noAudio,omitempty"`
+	// BER and Loss are the received quality of an RF call on the MMDVM hat
+	// (DMR only), as fractions: the bit error rate of the voice and the
+	// share of voice bursts lost. Absent for every other call.
+	BER  *float64 `json:"ber,omitempty"`
+	Loss *float64 `json:"loss,omitempty"`
 }
 
 // Mode is one network. The node builds it from its settings (Spec.New),

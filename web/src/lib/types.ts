@@ -212,6 +212,8 @@ export interface NodeJSON {
     needsTuning?: boolean;
     /** "hot" or "quiet" when the last few DMR transmissions on a hat were all off by more than 3 dB. */
     hatTrend?: string;
+    /** The quality of the RF call the hat is receiving now (DMR); present only during the call, updated about once a second. */
+    rfQuality?: RFQuality;
   };
   /** The active mode ("" or absent when the node is idle) and its status. */
   active?: string; since?: string; mode?: ModeStatus; registration?: Registration; refusedOut?: RefusedOut;
@@ -455,11 +457,15 @@ export interface ModemInfo {
   /** "detect", "configured", "listening" or "receiving"; absent when the modem is not running. */
   rxState?: 'detect' | 'configured' | 'listening' | 'receiving';
   rxCall?: ModemCall;
+  /** The last RF call the modem finished, with its end and quality. */
+  lastRxCall?: ModemCall;
   /** Plain-words remarks for the operator. */
   notes?: string[];
 }
-/** The call being received from RF. */
-export interface ModemCall { slot: number; src: number; dst: number; private?: boolean; since: string }
+/** The received quality of an RF call: bursts counted, and the bit error rate and the share of lost bursts as fractions (0.008 is 0.8 %). */
+export interface RFQuality { bursts: number; ber: number; loss: number }
+/** The call being received from RF, or the last one finished (end and quality are set then). */
+export interface ModemCall { slot: number; src: number; dst: number; private?: boolean; since: string; end?: string; quality?: RFQuality }
 export interface RFUnit { name: string; present: boolean; active: boolean; enabled: boolean; disabled: boolean; error?: string }
 /** POST /api/radio/prepare. */
 export interface RFPrepareResult { model: string; changes: string[]; units: RFUnit[]; rebootNeeded: boolean; reasons?: string[] }
@@ -602,6 +608,7 @@ export interface Heard {
   /** "rf" when the call came in over the radio (the MMDVM hat), "local" for a station on an analog radio, absent when it came from the network. */ via?: string; slot?: number;
   start: string; end?: string; durationNs?: number;
   /** A network call with no speech: never sent to the radio. */ noAudio?: boolean;
+  /** Received quality of an RF call on the hat, as fractions (0.008 is 0.8 %). */ ber?: number; loss?: number;
 }
 
 /** A reflector or master of GET /api/hostlists. */
@@ -746,7 +753,7 @@ export interface UserListStatus { enabled: boolean; entries: number; updated?: s
 
 /** SSE "nodeevent": something a mode reported (a talker started or ended, a state change, an error, text). */
 export interface NodeEvent {
-  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config'; mode: string; at: string;
+  kind: 'talk_start' | 'talk_end' | 'state' | 'error' | 'text' | 'tgif' | 'config' | 'rfquality'; mode: string; at: string;
   talker?: Talker; state?: ModeState; target?: Target; text?: string; error?: string;
 }
 

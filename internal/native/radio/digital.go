@@ -131,6 +131,9 @@ type ModemStatus struct {
 	Receive bool `json:"receive,omitempty"`
 	// RXCall is the call being received from RF, nil when none.
 	RXCall *RXCall `json:"rxCall,omitempty"`
+	// LastRXCall is the last RF call that ended, with End set; nil before
+	// the first.
+	LastRXCall *RXCall `json:"lastRxCall,omitempty"`
 	// Error is the last problem (open failure, no answer, a NAK).
 	Error string `json:"error,omitempty"`
 	// NotFound is true when the last open failed because the serial device
@@ -146,4 +149,20 @@ type RXCall struct {
 	Dst     uint32    `json:"dst"`
 	Private bool      `json:"private,omitempty"`
 	Since   time.Time `json:"since"`
+	// End is when the call ended (LastRXCall only).
+	End time.Time `json:"end,omitzero"`
+	// Quality is the received signal quality so far; nil when the radio
+	// cannot measure it (an MMDVM hat in a mode other than DMR) or no
+	// voice was heard yet.
+	Quality *RFQuality `json:"quality,omitempty"`
+}
+
+// RFQuality is the received signal quality of an RF call, as Pi-Star and
+// MMDVMHost show it. BER is the bit error rate of the FEC-protected voice
+// bits as a fraction (0.008 is 0.8 %); Loss the share of voice bursts that
+// were missing or too damaged to decode, 0 to 1.
+type RFQuality struct {
+	Bursts int     `json:"bursts"`
+	BER    float64 `json:"ber"`
+	Loss   float64 `json:"loss"`
 }

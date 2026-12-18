@@ -42,6 +42,7 @@
   import { installVocoder, vocoder } from '../lib/vocoder.svelte';
   import { loadHttps, mic, ptt, pttDown, pttToggle, pttUp, secureNow, stateFor } from '../lib/ptt.svelte';
   import { MIC_HREF } from '../lib/tuning';
+  import { rfQualityText } from '../lib/mmdvm';
   import { tiles } from '../lib/tiles.svelte';
   import type { Model } from '../lib/tiles';
   import { countdown, keyIgnored, listenKeyTarget, spaceTarget } from '../lib/ptt';
@@ -351,7 +352,7 @@
         {:else if c.localTx}
           <div class="min-w-0 flex-1" data-testid="local-tx"><p class="truncate text-3xl font-bold leading-tight {longCall(app.node?.callsign || 'You')}"><span class="font-mono">{app.node?.callsign || 'You'}</span></p><p class="truncate text-sm text-muted">Radio · sending to {title}</p></div>
         {:else if c.talker}{@const t = c.talker}
-          <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{t.place}</span>{/if}</p>{/if}</div>
+          <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(t.callsign || (t.id ? `ID ${t.id}` : 'Someone'))}"><CallerButton get={c.get!}><span class="font-mono">{t.callsign || (t.id ? `ID ${t.id}` : 'Someone')}</span><Flag cc={t.cc} country={t.country} /></CallerButton>{@render pastBadge(t.callsign)}</p>{#if t.name || t.place}<p class="truncate text-base text-fg/80">{t.name}{#if t.name && t.place}{' · '}{/if}{#if t.place}<span class="text-muted" title={t.place}>{t.place}</span>{/if}</p>{/if}{#if c.local && app.node?.radio.rfQuality}{@const q = app.node.radio.rfQuality}<p class="truncate text-sm text-muted" data-testid="rf-quality" title="Received quality of the call on the radio">{rfQualityText(q.ber, q.loss)}</p>{/if}</div>
         {:else if c.now}{@const n = c.now}
           <div class="min-w-0 flex-1"><p style={HOVER_ROOM} class="truncate text-3xl font-bold leading-tight {longCall(who(n))}"><CallerButton get={followNow(n, false)}><span class="font-mono">{who(n)}</span><Flag cc={n.cc} country={n.country} /></CallerButton>{@render pastBadge(followNow(n, false)().call)}</p>{#if noModeNote(n)}<p class="truncate text-sm text-muted" data-testid="talker-note">{noModeNote(n)}</p>{/if}</div>
         {:else if last}{@const lc = callerFromNow(last, !!c.slot)}{@const ln = (last.name || last.first || '').trim()}{@const lp = placeFull(last) || (last.location ?? '').trim()}

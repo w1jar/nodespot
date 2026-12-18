@@ -47,7 +47,7 @@ func (o hatRX) start(h network.CallHeader) {
 		d.endRXLocked(1)
 	}
 	d.ids++
-	r.active, r.call, r.seq, r.last = true, d.ids, 0, o.now
+	r.active, r.call, r.seq, r.last, r.since = true, d.ids, 0, o.now, o.now
 	r.lc = dmr.LC{Src: h.SrcID, Dst: h.TG}
 	h.Call, h.Slot = r.call, d.slotNumber(1)
 	d.rxCall = &radio.RXCall{Slot: h.Slot, Src: h.SrcID, Dst: h.TG, Private: h.Private, Since: o.now}

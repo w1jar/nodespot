@@ -1,6 +1,7 @@
 // The rows of the Dashboard's activity list (HeardList.svelte).
 // A call of any mode ends up in the same shape: callsign, mode, target, when, and the lookup links the callsign opens.
 import { isDMRPlus, modeTitle } from './modes.ts';
+import { rfQualityText } from './mmdvm.ts';
 import { callerFromHeard, callerFromNow, lookupCall, placeText, radioidUrl, viaTag } from './nowcalling.ts';
 import type { Caller } from './nowcalling.ts';
 import type { Heard, NowCall } from './types';
@@ -25,6 +26,8 @@ export interface HeardItem {
   via: string;
   /** A network call with no speech, never sent to the radio: the row says "no audio". */
   noAudio?: boolean;
+  /** "BER 0.8 % · loss 0.0 %" for an RF call on the hat; absent otherwise. */
+  quality?: string;
   /** The caller's name and place for the muted second line under the callsign ("Pat Example · Springfield, XX"); '' when not known. */
   person: string;
   /** Tooltip for the row. */
@@ -65,6 +68,7 @@ export function heardItems(heard: Heard[] | undefined, slotsOf: SlotsOf = () => 
       start: parseAt(h.start),
       via: viaTag(h.via),
       ...(h.noAudio ? { noAudio: true } : {}),
+      ...(h.ber !== undefined ? { quality: rfQualityText(h.ber, h.loss ?? 0) } : {}),
       person: personLine(h.name, h.place),
       title: h.id ? `ID ${h.id}` : undefined,
       qrz: lookupCall(call),
@@ -110,9 +114,10 @@ export function dedupeHeard(rows: HeardItem[]): HeardItem[] {
     const i = t ? out.findIndex((o) => o.mode === r.mode && o.target === r.target && Math.abs((o.start || o.at) - t) <= SAME_TX_MS) : -1;
     if (i < 0) out.push(r);
     else {
-      const noAudio = r.noAudio || out[i].noAudio;
+      const noAudio = r.noAudio || out[i].noAudio, quality = r.quality || out[i].quality;
       if (richness(r) > richness(out[i])) out[i] = r;
       if (noAudio) out[i] = { ...out[i], noAudio: true };
+      if (quality) out[i] = { ...out[i], quality }; // only the heard log carries it
     }
   }
   return out;

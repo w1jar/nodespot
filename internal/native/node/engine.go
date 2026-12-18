@@ -172,6 +172,9 @@ type Engine struct {
 	hat   struct {
 		ptt, cos, rx bool
 		modem        string
+		// rfAt is when EventRFQuality was last published for a call in
+		// progress; rfEnd the end of the last RF call handled.
+		rfAt, rfEnd time.Time
 	}
 
 	mu           sync.Mutex

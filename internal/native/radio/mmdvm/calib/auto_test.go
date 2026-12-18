@@ -97,12 +97,12 @@ func checkResult(t *testing.T, st calib.AutoStatus, r *rig, center int) {
 			t.Errorf("offset %d scored on %d bursts", p.Offset, p.Bursts)
 		}
 	}
-	// Saved +-500 Hz in 100 Hz steps, every offset once.
-	if len(st.Points) != 11 || st.Measured != 11 || st.Planned != 11 {
+	// -500..+500 Hz in 50 Hz steps whatever the saved offset, every offset once.
+	if len(st.Points) != 21 || st.Measured != 21 || st.Planned != 21 {
 		t.Errorf("measured %d of %d planned, %d points: %+v", st.Measured, st.Planned, len(st.Points), st.Points)
 	}
 	for _, p := range st.Points {
-		if d := p.Offset - st.Saved; d < -500 || d > 500 || d%100 != 0 {
+		if d := p.Offset; d < -500 || d > 500 || d%50 != 0 {
 			t.Errorf("offset %d outside the range", p.Offset)
 		}
 	}
@@ -118,16 +118,15 @@ func TestAutoKeyedThroughout(t *testing.T) {
 }
 
 func TestAutoSavedFarOff(t *testing.T) {
-	// The saved offset is too far off to decode: the search looks nearest
-	// first until it hears the handheld (-900), scores it first, marks the
-	// offsets that hear nothing deaf, and says the good range is at the end.
+	// The saved offset is outside the range: the range stays at -500..500,
+	// and the search starts listening at its end nearest the saved offset.
 	st, r := runAuto(t, -1200, &keyer{bursts: 400})
-	checkResult(t, st, r, -800) // the model caps the errors: -900..-700 are as good
-	if st.Points[0].Offset != -900 {
-		t.Errorf("first scored %d, want -900 where it was heard: %+v", st.Points[0].Offset, st.Points)
+	checkResult(t, st, r, 300)
+	if st.Points[0].Offset != -500 {
+		t.Errorf("first scored %d, want -500 nearest the saved offset: %+v", st.Points[0].Offset, st.Points)
 	}
-	if !st.Result.Edge {
-		t.Errorf("not at the edge: %+v", *st.Result)
+	if st.Result.Edge {
+		t.Errorf("edge: %+v", *st.Result)
 	}
 }
 
@@ -194,9 +193,8 @@ func TestTuner(t *testing.T) {
 	noTX(t, m)
 }
 
-func TestTunerAgainMovesOnEdge(t *testing.T) {
-	// A good range at the end of the range: Search again goes around the
-	// suggestion, not the saved offset.
+func TestTunerAgainSameRange(t *testing.T) {
+	// Search again measures the same range, whatever the last suggestion.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	m := fake.New(fake.Options{})
@@ -221,17 +219,20 @@ func TestTunerAgainMovesOnEdge(t *testing.T) {
 		t.Fatal("timed out")
 		return node.RXTune{}
 	}
-	st := waitDone()
-	if st.Result == nil || !st.Result.Edge || st.Result.OffsetHz != -800 {
-		t.Fatalf("%+v", st)
-	}
-	tn.Again()
-	st = waitDone()
-	lo, hi := 0, -10000
-	for _, p := range st.Points {
-		lo, hi = min(lo, p.OffsetHz), max(hi, p.OffsetHz)
-	}
-	if lo != -1300 || hi != -300 {
-		t.Errorf("again searched %d..%d, want -1300..-300 around -800: %+v", lo, hi, st.Points)
+	for run := range 2 {
+		st := waitDone()
+		if st.Result == nil || st.Result.OffsetHz != 300 {
+			t.Fatalf("run %d: %+v", run, st)
+		}
+		lo, hi := 0, 0
+		for _, p := range st.Points {
+			lo, hi = min(lo, p.OffsetHz), max(hi, p.OffsetHz)
+		}
+		if lo != -500 || hi != 500 || len(st.Points) != 21 {
+			t.Errorf("run %d searched %d..%d in %d points, want -500..500 in 21", run, lo, hi, len(st.Points))
+		}
+		if run == 0 {
+			tn.Again()
+		}
 	}
 }

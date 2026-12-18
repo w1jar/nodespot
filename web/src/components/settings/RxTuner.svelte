@@ -117,7 +117,7 @@
     {#if t.state === 'done' && r}
       <p class="mt-2 font-medium" data-testid="rxtune-result">{resultLine(r, t.savedHz)}</p>
       {#if r.flat}<p class="mt-1 text-xs text-muted" data-testid="rxtune-flat">Every offset was equally good, so the saved one is fine.</p>{/if}
-      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">The good range reaches the end of the search, so the best offset may lie beyond it. Search again to search around {offsetText(r.offsetHz)}.</p>{/if}
+      {#if r.edge}<p class="mt-1 text-xs text-warn" data-testid="rxtune-edge">The good range reaches the end of the search (±500 Hz), so the best offset may lie beyond it.</p>{/if}
       <div class="mt-2 flex flex-wrap gap-2">
         <button type="button" class="btn btn-sm btn-accent-outline" disabled={!!busy} onclick={() => act('save', r.offsetHz)} data-testid="rxtune-save">Save {offsetText(r.offsetHz)}</button>
         <button type="button" class="btn btn-sm" disabled={!!busy} onclick={() => act('again')} data-testid="rxtune-again">Search again</button>

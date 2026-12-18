@@ -50,9 +50,7 @@ func NewTuner(s *Session, o AutoOptions, wait time.Duration) *Tuner {
 	return t
 }
 
-// Again starts the search over, around the saved offset; or around the
-// last suggestion when its good range reached the end of the range, as the
-// best offset may lie beyond it.
+// Again starts the search over, on the same range.
 func (t *Tuner) Again() {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -63,11 +61,6 @@ func (t *Tuner) Again() {
 		t.stopRun()
 	}
 	o := t.o
-	if t.auto != nil {
-		if r := t.auto.Status().Result; r != nil && r.Edge {
-			o.Saved = r.Center
-		}
-	}
 	ctx, stop := context.WithCancel(t.ctx)
 	a := NewAuto(t.s, o)
 	t.auto, t.stopRun = a, stop

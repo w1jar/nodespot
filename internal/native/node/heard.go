@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/w1jar/nodespot/internal/native/mode"
+	"github.com/w1jar/nodespot/internal/native/radio"
 )
 
 // HeardMax is how many calls the last-heard list keeps.
@@ -130,6 +131,29 @@ func (h *heardLog) finish(i int, at time.Time) {
 	c.Duration = at.Sub(c.Start)
 }
 
+// setRF gives the RF call of DMR ID src that began at since its quality q,
+// and returns the row. The row is the newest call via RF from src that
+// began within rfMatch of since (the mode lists it a moment after the hat
+// decoded it).
+func (h *heardLog) setRF(src uint32, since time.Time, q radio.RFQuality) (mode.Heard, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for i := len(h.calls) - 1; i >= 0; i-- {
+		c := &h.calls[i]
+		d := c.Start.Sub(since)
+		if c.Via != "rf" || c.ID != src || d < -rfMatch || d > rfMatch {
+			continue
+		}
+		ber, loss := q.BER, q.Loss
+		c.BER, c.Loss = &ber, &loss
+		return *c, true
+	}
+	return mode.Heard{}, false
+}
+
+// rfMatch is how far apart the hat's start of a call and its row may be.
+const rfMatch = 3 * time.Second
+
 // list returns up to n calls, newest first (all when n <= 0).
 func (h *heardLog) list(n int) []mode.Heard {
 	h.mu.Lock()
@@ -174,6 +198,11 @@ const (
 	// EventModem: the MMDVM hat's modem state changed (Text: the new
 	// Status.Radio.Modem); the status is worth re-reading.
 	EventModem EventKind = "modem"
+	// EventRFQuality: the quality of an RF call on the MMDVM hat changed
+	// (Status.Radio.RFQuality, once a second during the call), or, with
+	// Text "call", a call ended and its row in the last-heard list has its
+	// BER and loss.
+	EventRFQuality EventKind = "rfquality"
 )
 
 // Event is what a control subscriber receives.
