@@ -154,6 +154,21 @@ test('hat modes: saved experimental settings round-trip', () => {
   assert.deepEqual(mmdvmConfig({ ...f, p25Nac: 659, nxdnRan: 0 }), { hatMode: 'p25', experimentalModes: true });
 });
 
+test('hat modes: the Experimental modes checkbox', () => {
+  const f = mmdvmForm({});
+  assert.equal(f.experimental, false);
+  assert.equal(hatSelectable('dstar', f.experimental), false);
+  // Ticked: an untested hat mode can be chosen and saved, and the flag is saved with it.
+  const on = { ...f, experimental: true, hatMode: 'dstar' };
+  assert.equal(mmdvmError(on), '');
+  assert.deepEqual(mmdvmConfig(on), { hatMode: 'dstar', experimentalModes: true });
+  // Ticked on DMR keeps the flag; unticked drops it.
+  assert.deepEqual(mmdvmConfig({ ...f, experimental: true }), { experimentalModes: true });
+  assert.deepEqual(mmdvmConfig({ ...f, experimental: false }), {});
+  // Unticked with an untested hat mode still chosen is refused (the checkbox switches the form back to DMR).
+  assert.match(mmdvmError({ ...on, experimental: false }), /cannot be saved/);
+});
+
 test('saving only the DMR leveler', () => {
   // On is the default: a saved config without the field reads as on, and an explicit false is off.
   const stored = { device: '/dev/ttyAMA0', txHold: true, voiceLevelDb: -6, levelerOn: false };

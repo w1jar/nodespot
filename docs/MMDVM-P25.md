@@ -6,9 +6,12 @@ Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 
 ## How to turn it on
 
-P25 is refused unless `experimentalModes` is on in `station.radio.mmdvm` of
-`node.json` (default off, no switch in the web UI, which shows "P25 (Not tested
-yet)" as a disabled choice):
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **P25** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "P25 (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "p25", "experimentalModes": true, "p25Nac": 659, "rxFreqHz": 441000000 }

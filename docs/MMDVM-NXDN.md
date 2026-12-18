@@ -6,9 +6,12 @@ Part of [MMDVM.md](MMDVM.md); see also [MMDVM-YSF.md](MMDVM-YSF.md) and
 
 ## How to turn it on
 
-NXDN is refused unless `experimentalModes` is on in `station.radio.mmdvm` of
-`node.json` (default off, no switch in the web UI, which shows "NXDN (Not tested
-yet)" as a disabled choice):
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **NXDN** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "NXDN (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "nxdn", "experimentalModes": true, "nxdnRan": 1, "rxFreqHz": 441000000 }

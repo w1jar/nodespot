@@ -6,7 +6,8 @@ Release notes are taken from the section of the tag being released
 ## [1.8.0] - 2026-12-18
 
 ### Added
-- D-Star for MMDVM hats (experimental, not tested on the air or against a real reflector). A new **D-Star** hat mode, refused unless `experimentalModes` is set in `node.json` like the YSF, NXDN and P25 hat modes, and a **D-Star** mode that links a D-Star radio to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`. The radio's frames pass through as they are, with no vocoder, so D-Star reaches only D-Star radios. Like the other non-DMR hat modes it is receive only for now: calls from the radio go to the reflector, reflector calls are not sent to the radio. REF reflectors (DPlus), linking from the radio (UR commands) and late entry are not supported yet. See docs/MMDVM-DSTAR.md.
+- D-Star for MMDVM hats (experimental, not tested on the air or against a real reflector). A new **D-Star** hat mode, available once **Experimental modes** is ticked, like the YSF, NXDN and P25 hat modes, and a **D-Star** mode that links a D-Star radio to XRF and XLX reflectors (DExtra) and DCS reflectors, for example `XRF757 A`. The radio's frames pass through as they are, with no vocoder, so D-Star reaches only D-Star radios. Like the other non-DMR hat modes it is receive only for now: calls from the radio go to the reflector, reflector calls are not sent to the radio. REF reflectors (DPlus), linking from the radio (UR commands) and late entry are not supported yet. See docs/MMDVM-DSTAR.md.
+- MMDVM hat settings: an **Experimental modes** checkbox under **Hat mode** (off by default) makes the untested D-Star, YSF, NXDN and P25 hat modes selectable. Before, they could only be turned on by editing `node.json`.
 - Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.
 
 ### Fixed

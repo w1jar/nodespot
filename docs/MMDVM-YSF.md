@@ -8,16 +8,18 @@ and [MMDVM-P25.md](MMDVM-P25.md).
 
 ## How to turn it on
 
-YSF is refused unless the experimental setting is on. It is named
-`experimentalModes` in `station.radio.mmdvm` of `node.json`, defaults to off,
-and has no switch in the web UI on purpose: the UI shows "YSF (Not tested yet)"
-as a disabled choice. To try it, stop the node, edit `node.json`:
+In the web app: **Settings, Station, Radio**, MMDVM hat card, tick
+**Experimental modes** under **Hat mode**, choose **YSF** and press **Save**.
+The setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`
+(default off); without it the hat mode shows "YSF (Not tested yet)" as a
+disabled choice. Unticking it switches the hat back to DMR. The same in
+`node.json`:
 
 ```json
 "mmdvm": { "hatMode": "ysf", "experimentalModes": true, "rxFreqHz": 441000000 }
 ```
 
-then start the node. The backend refuses `hatMode: "ysf"` on save without
+The backend refuses `hatMode: "ysf"` on save without
 `experimentalModes`, and a node that loads such a file anyway runs DMR.
 
 ## What was built

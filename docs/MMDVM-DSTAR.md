@@ -25,17 +25,14 @@ how to test it. It is part of [MMDVM.md](MMDVM.md); the other hat modes are
 
 ## How to turn it on
 
-1. Like the other experimental hat modes, D-Star is refused unless
-   `experimentalModes` is on in `station.radio.mmdvm` of `node.json`. It has
-   no switch in the web UI on purpose: the hat mode list shows
-   "D-Star (Not tested yet)" as a disabled choice. Stop the node, edit
-   `node.json`:
+1. **Settings, Station, Radio**, MMDVM hat card: tick **Experimental
+   modes** under **Hat mode**, choose **D-Star**, set the receive frequency
+   and press **Save**. Without the checkbox the hat mode is refused. The
+   setting is `experimentalModes` in `station.radio.mmdvm` of `node.json`:
 
    ```json
    "mmdvm": { "hatMode": "dstar", "experimentalModes": true, "rxFreqHz": 441000000 }
    ```
-
-   then start it.
 2. Add the **D-Star** mode in the Dashboard's mode row, check the callsign
    (required, at most 7 characters) and, under advanced, the **Node module**
    (default B: the module letter of the node's own "repeater" callsign).
