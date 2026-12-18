@@ -535,3 +535,29 @@ func TestAirOffTellsTheMode(t *testing.T) {
 		t.Fatal("no CallAired after AirOff")
 	}
 }
+
+// A call that carries on across a relink (two linked reflectors: the same
+// caller comes in from the new one while the radio is still keyed) takes the
+// new reflector as its target, so the new reflector's button shows it
+// (owner, 2026-12-18: KC-Wide stayed green while a call that started on
+// UFB played after switching back).
+func TestAirResumedTakesNewTarget(t *testing.T) {
+	r := newAirRig(t)
+	a := mode.Talker{Callsign: "N0CALL", Target: "UFB", Since: r.at(0)}
+	r.e.air.take(mode.YSF, -1, mode.Event{Kind: mode.EventTalkStart, Talker: &a}, airPTT, false, r.at(0))
+	r.e.air.ptt(true, airPTT, r.at(80))
+	talkEvent(t, r.next(), mode.EventTalkStart)
+	r.e.air.take(mode.YSF, -1, mode.Event{Kind: mode.EventTalkEnd, At: r.at(3000), Talker: &a}, airPTT, true, r.at(3000))
+	b := a
+	b.Target, b.Since = "KC-Wide", r.at(3200)
+	r.e.air.take(mode.YSF, -1, mode.Event{Kind: mode.EventTalkStart, Talker: &b}, airPTT, true, r.at(3200))
+	if s := talkEvent(t, r.next(), mode.EventTalkStart); s.Target != "KC-Wide" || !s.Since.Equal(r.at(80)) {
+		t.Errorf("start %+v", s)
+	}
+	if on := r.e.air.onAirTalkers(mode.YSF); len(on) != 1 || on[0].Target != "KC-Wide" {
+		t.Errorf("on the air %+v", on)
+	}
+	if h := r.e.Heard(1); len(h) != 1 || h[0].Target != "KC-Wide" {
+		t.Errorf("heard %+v", h)
+	}
+}

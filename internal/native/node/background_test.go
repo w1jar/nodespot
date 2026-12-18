@@ -248,3 +248,43 @@ func TestOneModeBoardDefault(t *testing.T) {
 		t.Fatalf("32-bit board, turned on: background %v", got)
 	}
 }
+
+// A call already in progress on a background mode shows as talking once
+// that mode is selected and the call goes on the radio, and is listed once
+// in Last heard (owner, 2026-12-18: YSF on a Shari played the call but its
+// tile stayed dark).
+func TestBackgroundCallInProgressShowsAfterSwitch(t *testing.T) {
+	g := newRig(t, quietConfig())
+	g.e.running.Store(true) // as Run: the sound-chip radio's PTT decides the air
+	g.sel(mode.AllStar, &mode.Target{ID: "2000"})
+	g.sel(mode.BM, &mode.Target{ID: "91"})
+	as := g.fake(mode.AllStar)
+	as.Key("N1CALL")
+	waitFor(t, func() bool { h := g.e.Heard(5); return len(h) == 1 && h[0].Callsign == "N1CALL" })
+	g.sel(mode.AllStar, nil)
+	talker := func() *mode.Talker {
+		for _, mi := range g.e.Modes() {
+			if mi.Name == mode.AllStar && mi.Status != nil {
+				return mi.Status.Talker
+			}
+		}
+		return nil
+	}
+	for i := 0; i < 50 && !g.r.PTT(); i++ {
+		as.Deliver(frame(1000))
+		g.step(1)
+	}
+	if !g.r.PTT() {
+		t.Fatal("the call does not reach the radio")
+	}
+	waitFor(t, func() bool { tk := talker(); return tk != nil && tk.Callsign == "N1CALL" })
+	as.Unkey()
+	for i := 0; i < 200 && g.r.PTT(); i++ {
+		g.step(1)
+	}
+	waitFor(t, func() bool { return talker() == nil })
+	waitFor(t, func() bool { h := g.e.Heard(5); return len(h) == 1 && !h[0].End.IsZero() })
+	if h := g.e.Heard(5); h[0].Callsign != "N1CALL" {
+		t.Fatalf("heard %+v", h)
+	}
+}

@@ -278,7 +278,9 @@ func (v *airView) update(c *airCall, t mode.Talker) {
 	if c.t.Callsign == "" {
 		c.t.Callsign = t.Callsign
 	}
-	if c.t.Target == "" {
+	if t.Target != "" {
+		// The network's target is the current one: a call that carries on
+		// across a relink (two linked reflectors) is now on the new one.
 		c.t.Target = t.Target
 	}
 	if c.aired && !c.done {

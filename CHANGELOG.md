@@ -3,6 +3,13 @@
 Release notes are taken from the section of the tag being released
 (`## [X.Y.Z]`) when the tag has no annotation.
 
+## [1.7.11] - 2026-12-18
+
+### Fixed
+
+- Sound-chip radios (such as the Shari): switching to a mode while one of its calls is in progress (a mode running in the background) now shows the caller on the dashboard tile as the call plays; the tile stayed dark until the next call. The call is listed once in Last heard.
+- Dashboard: a call that carries on after switching to a reflector linked to the one it started on (the same caller and audio from both) now lights the new reflector's button red and shows under it in Last heard; it kept the first reflector, so the new button stayed green.
+
 ## [1.7.10] - 2026-12-17
 
 ### Changed

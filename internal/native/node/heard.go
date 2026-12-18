@@ -101,6 +101,16 @@ func (h *heardLog) endSlot(m string, slot int, at time.Time) {
 	}
 }
 
+// dropOpen removes m's open call on slot (any slot with -1) when t is its
+// talker: a call that is listed again from another start.
+func (h *heardLog) dropOpen(m string, slot int, t mode.Talker) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if i := h.open(m, slot); i >= 0 && h.calls[i].Callsign == t.Callsign && h.calls[i].ID == t.ID {
+		h.calls = slices.Delete(h.calls, i, i+1)
+	}
+}
+
 // open is the index of m's newest open call on slot (any slot with -1).
 func (h *heardLog) open(m string, slot int) int {
 	for i := len(h.calls) - 1; i >= 0; i-- {
