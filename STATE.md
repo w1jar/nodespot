@@ -12,7 +12,7 @@ Updated 2026-12-18.
 - Docs gap (owner, 2026-12-18: leave for the next docs pass, i.e. 1.8.0): API.md's SSE event table has no `nodeevent` row and no list of its kinds (log, mode error/text, ID, config, tgif, rfquality "call"; see internal/api/node_watch.go nodeEvent); rfquality is described only in the via: rf paragraph. The `dv` event is also missing from that table.
 ## In progress
 
-- docs/IAX2.md (new, 2026-12-18): DVSwitch Mobile / phone apps on stock ASL3 over IAX2, and what the native node supports (Web Transceiver login yes; IAXRpt logins, DTMF commands and non-ulaw codecs no). Commit b9badcd on branch claude/clever-fermi-6v41vf (docs only, no PR yet).
+- docs/IAX2.md (new, 2026-12-18): DVSwitch Mobile / phone apps on stock ASL3 over IAX2, and what the native node supports (Web Transceiver login yes; IAXRpt logins, DTMF commands and non-ulaw codecs no). Commit b9badcd on branch try/iax2-doc (docs only, no PR yet; CI https://github.com/w1jar/nodespot/actions/runs/50403836767). Also pushed by mistake to claude/clever-fermi-6v41vf; leave that branch (branch deletes are blocked).
 
 - K4H818 follow-up: shipped as experimental in 1.5.2, untested on hardware; waiting for Kits4Hams' developer to try it. docs/K4H818.md section 10 "Next round" holds the open questions and the first-test checklist. Keep branch `try/k4h818`. New finding (2026-12-17): off a Pi the GPIO 19 reset falls back to gpiochip0 and could pulse an unrelated pin; written up in section 10 "Found since 1.5.2" (docs/K4H818.md, PR #92, merged 2026-12-17), code not fixed.
 
