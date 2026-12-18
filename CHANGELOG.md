@@ -11,6 +11,7 @@ Release notes are taken from the section of the tag being released
 - Host lists: the Pi-Star DExtra and DCS reflector lists (`dextra`, `dcs`), downloaded like the others; the D-Star picker shows both.
 
 ### Fixed
+- Removing a mode from the mode row right after switching modes could leave it running in the background.
 - MMDVM hat: the YSF and NXDN hat modes sent and expected the wrong command bytes (YSF used D-Star's, NXDN used YSF's), so they could not have worked with a real modem. Both modes are still experimental and untested on the air.
 
 ## [1.7.12] - 2026-12-18
