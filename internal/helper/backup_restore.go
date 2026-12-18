@@ -53,9 +53,10 @@ func readRestoreSet(in io.Reader) (*restoreSet, error) {
 }
 
 // mergeSecrets fills every blank secret of the restored config from the
-// config on this node, then leaves out the modes that still lack a required
-// setting (a backup made without passwords, restored on a node that has
-// none). It returns the titles of the modes left out.
+// config on this node. A mode that still lacks a required password (a backup
+// made without passwords, restored on a node that has none) keeps its other settings and is not left
+// selected: the owner only enters the password again. It returns the titles
+// of those modes.
 func mergeSecrets(restored, current *node.Config) []string {
 	var missing []string
 	names := make([]string, 0, len(restored.Modes))
@@ -76,26 +77,26 @@ func mergeSecrets(restored, current *node.Config) []string {
 		if current != nil {
 			cur = current.Modes[name]
 		}
-		blank := false
 		for _, f := range sp.Fields {
 			if !f.Secret || strings.TrimSpace(s.Values[f.Key]) != "" {
 				continue
 			}
+			delete(s.Values, f.Key) // no blank or spaces-only password is kept
 			if v := cur.Values[f.Key]; v != "" {
 				s.Values[f.Key] = v
-			} else if f.Required {
-				blank = true
 			}
 		}
 		if len(s.Values) == 0 {
 			s.Values = nil
 		}
 		restored.Modes[name] = s
-		if blank && sp.CheckEnv(mode.Env{Callsign: restored.Station.Callsign, DMRID: restored.Station.DMRID, NXDNID: restored.Station.NXDNID}, s) != nil {
-			delete(restored.Modes, name)
+		if len(sp.BlankSecrets(s)) > 0 {
 			missing = append(missing, sp.Title)
 			if a := restored.Station.Active; a != nil && a.Mode == name {
 				restored.Station.Active = nil
+			}
+			if a := restored.Station.ActiveTS1; a != nil && a.Mode == name {
+				restored.Station.ActiveTS1 = nil
 			}
 		}
 	}
@@ -191,7 +192,7 @@ func (o *Ops) BackupRestore(ctx context.Context, req *RestoreRequest, in io.Read
 			detail = "no modes set up"
 		}
 		if len(res.MissingSecrets) > 0 {
-			detail += "; set up again (no password in the backup): " + strings.Join(res.MissingSecrets, ", ")
+			detail += "; enter the password again (none in the backup): " + strings.Join(res.MissingSecrets, ", ")
 		}
 		if !step("Restore node settings", writeFileAt(o.nodeConfig(), nodeData, nuid, ngid, 0o600), detail) {
 			return res, nil

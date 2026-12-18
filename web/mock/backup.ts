@@ -14,7 +14,7 @@ let lastResult: unknown = null;
 const preview = () => ({
   backup: { hostname: 'node-demo', created: new Date(Date.now() - 3 * 86400e3).toISOString(), createdBy: 'admin', nodespotVersion: '1.0.0', arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL', channel: 'stable' },
   node: { arch: 'arm64', osId: 'debian', osCodename: 'trixie', osName: 'Debian GNU/Linux 13 (trixie)', callsign: 'N0CALL' },
-  warnings: [{ code: 'secrets_missing', message: 'The backup has no mode passwords. Set them up again after the restore.' }],
+  warnings: [{ code: 'secrets_missing', message: 'The backup has no mode passwords. Enter them again after the restore.' }],
   users: [{ username: 'admin' }],
   favorites: 5,
   schedules: 2,

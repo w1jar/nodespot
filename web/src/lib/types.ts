@@ -246,8 +246,8 @@ export interface ModeField {
   hatOnly?: boolean;
   /** Kept by the node and shown by its own card (the BrandMeister API key): the settings form leaves it out. */
   managed?: boolean;
-  /** A secret that no backup holds (the Beacon hotspot key): the form shows "Key set" with Replace and Clear instead of an input. */
-  neverBackup?: boolean;
+  /** A write-only secret (the Beacon hotspot key): the form shows "Key set" with Replace and Clear instead of an input. */
+  writeOnly?: boolean;
   /** The key of a bool field: this field is shown only while that one is on. "key=value": shown only while that field has that value. */
   showIf?: string;
 }
@@ -660,7 +660,7 @@ export interface RestorePreview {
   parts: { node: boolean; sa818: boolean; secrets: boolean; conf: boolean };
   /** The modes the restored node will have set up. */
   modes: string[];
-  /** Modes left out: no password in the backup and none on this node. Set them up again after the restore. */
+  /** Modes restored without their password: none in the backup and none on this node. Their other settings are kept; the password is entered again after the restore. */
   missingSecrets: string[];
 }
 export interface RestoreUpload { id: string; preview: RestorePreview }

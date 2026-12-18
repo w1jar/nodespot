@@ -17,7 +17,7 @@ const byNode = new Map(NODES.map((n) => [n.node, n]));
 const allstarInfo = (n: string) => byNode.get(n) ?? null;
 
 // ---- Modes. Fields are what the settings forms draw; secrets are never returned, only whether they are set.
-type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; neverBackup?: boolean };
+type Field = { key: string; label: string; kind: 'text' | 'number' | 'password' | 'bool' | 'select' | 'list'; required?: boolean; secret?: boolean; default?: string; options?: string[]; optionLabels?: Record<string, string>; help?: string; advanced?: boolean; stationDefault?: 'callsign' | 'dmrId' | 'nxdnId'; stationSuffix?: string; stationSuffixFrom?: string; hostList?: 'bm' | 'dmr-other'; writeOnly?: boolean };
 interface ModeDef { name: string; title: string; targetLabel: string; targetHelp: string; needsHost?: boolean; fields: Field[]; targets: string[] }
 const cs = (suffix?: string, required = true): Field => ({ key: 'callsign', label: suffix ? 'EchoLink callsign' : 'Callsign', kind: 'text', required, stationDefault: 'callsign', ...(suffix ? { stationSuffix: suffix, stationSuffixFrom: 'nodetype' } : {}), ...(required ? {} : { advanced: true }) });
 const pw = (key: string, label: string, required = true): Field => ({ key, label, kind: 'password', secret: true, required });
@@ -31,7 +31,7 @@ const MODES: ModeDef[] = [
   { name: 'tgif', title: 'TGIF', targetLabel: 'Talkgroup', targetHelp: 'A TGIF talkgroup number.', targets: ['31665', '9'],
     fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, pw('password', 'Hotspot password')] },
   { name: 'beacon', title: 'Beacon', targetLabel: 'Room', targetHelp: 'A Beacon (QSO One) room number, such as 38306 for Worldwide. Room numbers are listed at qso1.net/guides/beacon-rooms. 4000 stops Beacon sending.', targets: ['38306', '38305'],
-    fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Hotspot key'), neverBackup: true, help: 'Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is stored only in this node\'s config and never shown again.' },
+    fields: [{ key: 'id', label: 'DMR ID', kind: 'number', required: true, stationDefault: 'dmrId' }, { ...pw('password', 'Hotspot key'), writeOnly: true, help: 'Your QSO One hotspot key (QB1-...), made under My hotspots on qso1.net. One key per node. It is never shown again; a backup holds it only when made with passwords included.' },
       { key: 'address', label: 'Server address', kind: 'text', required: true, help: 'The server address shown under My hotspots on qso1.net after you make a hotspot key (the host name only; the port goes below).' },
       { key: 'port', label: 'Server port', kind: 'number', required: true, default: '62031', help: 'The server port shown under My hotspots on qso1.net. Usually 62031.' } ] },
   { name: 'dmr', title: 'DMR (other master)', targetLabel: 'Talkgroup', targetHelp: 'A talkgroup on the master you set up.', targets: ['9', '1'],

@@ -97,9 +97,9 @@ type Preview struct {
 	Parts     PartsPresent    `json:"parts"`
 	// Modes are the modes the restored node will have set up.
 	Modes []string `json:"modes"`
-	// MissingSecrets are the modes left out: the backup has no password
-	// for them and this node has none either. Set them up again after the
-	// restore.
+	// MissingSecrets are the modes restored without their password: the
+	// backup has none for them and this node has none either. Their other
+	// settings are kept; the password is entered again after the restore.
 	MissingSecrets []string `json:"missingSecrets"`
 }
 
@@ -352,7 +352,7 @@ func (s *Service) preview(m *backup.Manifest, plan helper.RestoreResult, insp st
 	}
 	if len(p.MissingSecrets) > 0 {
 		p.Warnings = append(p.Warnings, Warning{"missing_secrets",
-			"No password for " + strings.Join(p.MissingSecrets, ", ") + " in the backup or on this node: set these modes up again after the restore."})
+			"No password for " + strings.Join(p.MissingSecrets, ", ") + " in the backup or on this node: their other settings are restored; enter the password again after the restore."})
 	}
 	if !m.Parts.Node {
 		p.Warnings = append(p.Warnings, Warning{"no_node",

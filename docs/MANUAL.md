@@ -834,7 +834,7 @@ You need a DMR ID (your station settings have the field) and, for BrandMeister a
 
 **One key per node.** Use one hotspot key for one node only; QSO One asks for this. **nodespot** has one Beacon mode, and it refuses to log in to the same server twice with the same ID (for example from a DMR+ connection).
 
-**The key is never shown again.** The key is kept only in this node's own settings. After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. **Backups never hold it, even with "include passwords" ticked.** After you restore a backup onto a node that has no key, Beacon shows **Set up** again: paste the key once more (a node that already has a key keeps it).
+**The key is never shown again.** After you save it the settings show **Key set** with **Replace** and **Clear**; the key is never sent back to the web page, never written to the audit log or the logs, left out of diagnostics reports (by its exact value, not by what it looks like), and kept out of generated config files. A backup holds it only when you tick "include passwords", like the other passwords. After you restore a backup without passwords onto a node that has no key, Beacon keeps its other settings and shows **Set up**: paste the key once more (a node that already has a key keeps it).
 
 **Talk on is gone.** Earlier versions had a **Talk on** setting (TG 9 or the room number). Speech now always goes to the room, and a saved Talk on value is ignored.
 
@@ -1086,7 +1086,7 @@ Do not run the old node and the new one at the same time. Both would log in to t
 
 The QSO log is **merged**, not replaced: the QSOs already on the node stay (including the ones you logged after the backup was made), a QSO that is already there is not added twice, and a QSO you deleted after the backup comes back. A QSO that was in progress in the backup is only taken when none is in progress on the node. Backups made before version 1.4.8 are merged the same way.
 
-After the restart, sign in with your old account. A mode whose password was not in the backup shows **Set up** again; type its password once more. The Beacon hotspot key is never in a backup: enter it again after a restore.
+After the restart, sign in with your old account. A mode whose password was not in the backup keeps its other settings and shows **Set up**; type its password once more.
 
 ## Updates
 

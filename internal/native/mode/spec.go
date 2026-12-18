@@ -37,11 +37,11 @@ type Field struct {
 	// Secret fields are never returned by the control API. Saving an
 	// empty value keeps the stored one.
 	Secret bool `json:"secret,omitempty"`
-	// NeverBackup marks a Secret that is left out of every backup, whatever the backup's "include passwords"
-	// choice (the QSO One hotspot key: one key per node, kept only in the node's own config).
-	NeverBackup bool     `json:"neverBackup,omitempty"`
-	Default     string   `json:"default,omitempty"`
-	Options     []string `json:"options,omitempty"` // FieldSelect choices
+	// WriteOnly marks a Secret the form shows as "Key set" with Replace
+	// and Clear instead of an input (the QSO One hotspot key).
+	WriteOnly bool     `json:"writeOnly,omitempty"`
+	Default   string   `json:"default,omitempty"`
+	Options   []string `json:"options,omitempty"` // FieldSelect choices
 	// OptionLabels gives the UI a text for an option whose stored value
 	// reads badly ("1" shows as "TS1 only"). An option without one shows as it is.
 	OptionLabels map[string]string `json:"optionLabels,omitempty"`
@@ -482,6 +482,36 @@ func (sp Spec) CheckEnv(env Env, s Settings) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// BlankSecrets returns the required Secret fields that are blank in s.
+func (sp Spec) BlankSecrets(s Settings) []Field {
+	var out []Field
+	for _, f := range sp.Fields {
+		if f.Required && f.Secret && strings.TrimSpace(s.Values[f.Key]) == "" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// CheckSaved is CheckEnv for settings kept in the node config, where a
+// required password may be blank: cleared in Settings, or restored from a
+// backup that had none. Such a mode reports the password missing and does
+// not start (Build runs CheckEnv), but its other settings are kept.
+func (sp Spec) CheckSaved(env Env, s Settings) error {
+	blank := sp.BlankSecrets(s)
+	if len(blank) == 0 {
+		return sp.CheckEnv(env, s)
+	}
+	chk := s.Clone()
+	if chk.Values == nil {
+		chk.Values = map[string]string{}
+	}
+	for _, f := range blank {
+		chk.Values[f.Key] = "-"
+	}
+	return sp.CheckEnv(env, chk)
 }
 
 // Redact returns s with every Secret field blanked, for the control API.

@@ -796,7 +796,7 @@ func (c *Config) Validate() error {
 			errs = append(errs, fmt.Errorf("mode %q is not a known mode", n))
 			continue
 		}
-		if err := sp.CheckEnv(mode.Env{Callsign: st.Callsign, DMRID: st.DMRID, NXDNID: st.NXDNID}, c.Modes[n]); err != nil {
+		if err := sp.CheckSaved(mode.Env{Callsign: st.Callsign, DMRID: st.DMRID, NXDNID: st.NXDNID}, c.Modes[n]); err != nil {
 			errs = append(errs, err)
 		}
 	}

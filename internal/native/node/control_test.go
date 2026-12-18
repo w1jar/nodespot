@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -204,6 +205,34 @@ func TestSaveModeClear(t *testing.T) {
 	for _, m := range g.e.Modes() {
 		if m.Name == mode.AllStar && (m.SecretsSet["password"] || !m.Saved) {
 			t.Fatalf("after clear: %+v", m)
+		}
+	}
+}
+
+// TestSaveModeClearRequired checks that clearing a required password (here
+// EchoLink's) keeps a config that still loads at the next start: the mode
+// stays saved with its other settings and reports the password missing.
+func TestSaveModeClearRequired(t *testing.T) {
+	g, s, path := ctlRig(t)
+	save := func(st mode.Settings) Response {
+		return do(t, s, OpSaveMode, map[string]any{"mode": mode.EchoLink, "settings": st})
+	}
+	if r := save(mode.Settings{Values: map[string]string{"callsign": "N0CALL-L", "password": "example-pass"}}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	if r := save(mode.Settings{Clear: []string{"password"}}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	c, err := LoadConfig(path)
+	if err != nil {
+		t.Fatalf("the saved config does not load: %v", err)
+	}
+	if s := c.Modes[mode.EchoLink]; s.Values["callsign"] != "N0CALL-L" || s.Values["password"] != "" {
+		t.Fatalf("after clear: %+v", s)
+	}
+	for _, m := range g.e.Modes() {
+		if m.Name == mode.EchoLink && (!m.Saved || !slices.Contains(m.Missing, "password")) {
+			t.Fatalf("after clear: saved %v missing %v", m.Saved, m.Missing)
 		}
 	}
 }
