@@ -3,7 +3,7 @@
   // while a handheld transmits, and suggests the offset with the lowest BER. In this mode the hat only receives.
   import { api, lostConnection } from '../../lib/api';
   import { toast, toastError } from '../../lib/toast.svelte';
-  import { RXTUNE_CONFIRM, RXTUNE_INTRO, berText, chartOf, mhzText, offsetText, phaseText, progressPct, remainingText, resultLine, stateText } from '../../lib/rxtune';
+  import { RXTUNE_CONFIRM, RXTUNE_INTRO, berText, chartOf, mhzText, offsetText, progressText, remainingText, resultLine, stateText } from '../../lib/rxtune';
   import type { RXTune } from '../../lib/types';
   import Confirm from '../Confirm.svelte';
 
@@ -78,8 +78,7 @@
     {#if t.state === 'failed' && t.error}<p class="mt-1 text-danger" data-testid="rxtune-error">{t.error}</p>{/if}
     {#if t.state === 'measuring' || t.state === 'waiting'}
       <div class="mt-2" data-testid="rxtune-progress">
-        <div class="h-2 w-full overflow-hidden rounded bg-surface-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progressPct(t)}><div class="h-full bg-accent" style="width:{progressPct(t)}%"></div></div>
-        <p class="mt-1 text-xs text-muted tabular-nums">{t.measured} of {t.planned} offsets{t.phase ? `, ${phaseText(t.phase)}` : ''}, now at {offsetText(t.offsetHz)}</p>
+        <p class="mt-1 text-xs text-muted tabular-nums">{progressText(t)}</p>
       </div>
     {/if}
 

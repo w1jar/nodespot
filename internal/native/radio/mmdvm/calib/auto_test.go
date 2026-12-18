@@ -55,20 +55,20 @@ func (k *keyer) run(ctx context.Context, r *rig) {
 // further, and nothing decoded past 1200 Hz from it.
 var autoModel = fake.RXErrorModel{CenterHz: baseRX + 300, ErrsPerKHz: 30, DeadbandHz: 100, DeafHz: 1200}
 
-func runAuto(t *testing.T, k *keyer) (calib.AutoStatus, *rig) {
+func runAuto(t *testing.T, saved int, k *keyer) (calib.AutoStatus, *rig) {
 	t.Helper()
 	m := autoModel
-	r := newRig(t, 0, &m)
+	r := newRig(t, saved, &m)
 	kctx, stop := context.WithCancel(r.ctx)
 	done := make(chan struct{})
 	go func() { k.run(kctx, r); close(done) }()
 	defer func() { stop(); <-done }()
-	a := calib.NewAuto(r.s, fastAuto(0))
+	a := calib.NewAuto(r.s, fastAuto(saved))
 	st := a.Run(r.ctx)
 	return st, r
 }
 
-func checkResult(t *testing.T, st calib.AutoStatus, r *rig) {
+func checkResult(t *testing.T, st calib.AutoStatus, r *rig, maxPoints int) {
 	t.Helper()
 	if st.State != calib.AutoDone || st.Result == nil {
 		t.Fatalf("state %s, err %q", st.State, st.Err)
@@ -79,6 +79,7 @@ func checkResult(t *testing.T, st calib.AutoStatus, r *rig) {
 	if r.s.Offset() != 300 {
 		t.Errorf("left on %d, want the suggestion", r.s.Offset())
 	}
+	t.Logf("points %+v", st.Points)
 	seen := map[int]bool{}
 	for _, p := range st.Points {
 		if seen[p.Offset] {
@@ -92,29 +93,40 @@ func checkResult(t *testing.T, st calib.AutoStatus, r *rig) {
 		if p.Deaf != (d > 1200) {
 			t.Errorf("offset %d: deaf %v", p.Offset, p.Deaf)
 		}
-		if !p.Deaf && p.Bursts < 20 {
+		if !p.Deaf && p.Bursts < 15 {
 			t.Errorf("offset %d scored on %d bursts", p.Offset, p.Bursts)
 		}
 	}
-	// 17 coarse (-2000..2000 by 250) and the fine steps around 300 that
-	// the coarse pass did not have.
-	if len(st.Points) != st.Planned || st.Measured != st.Planned || st.Planned < 17+6 {
-		t.Errorf("measured %d of %d planned, %d points", st.Measured, st.Planned, len(st.Points))
+	// The walk stops each way at the first offset that is worse: it never
+	// goes far past the good range.
+	if len(st.Points) != st.Planned || st.Measured != st.Planned || len(st.Points) > maxPoints {
+		t.Errorf("measured %d of %d planned, %d points (at most %d): %+v", st.Measured, st.Planned, len(st.Points), maxPoints, st.Points)
 	}
 	noTX(t, r.m)
 }
 
 func TestAutoKeyedThroughout(t *testing.T) {
-	st, r := runAuto(t, &keyer{bursts: 400})
-	checkResult(t, st, r)
+	// From 0: 0, up 200 400 600 (worse), down -200 (worse), edges 100 500.
+	st, r := runAuto(t, 0, &keyer{bursts: 400})
+	checkResult(t, st, r, 7)
+}
+
+func TestAutoSavedFarOff(t *testing.T) {
+	// The saved offset is too far off to decode at all: the search looks
+	// nearest first until it hears the handheld (-800), then walks up.
+	st, r := runAuto(t, -1200, &keyer{bursts: 400})
+	checkResult(t, st, r, 12)
+	if st.Points[0].Offset != -800 {
+		t.Errorf("first scored %d, want -800 where it was heard: %+v", st.Points[0].Offset, st.Points)
+	}
 }
 
 func TestAutoKeyerLetsGo(t *testing.T) {
 	// Overs with gaps: the search has to tell a gap from a deaf offset, and
 	// wait. An over is longer than the deaf time and the probe together,
-	// as on the air (1.5 + 1.2 s, against overs of several seconds).
-	st, r := runAuto(t, &keyer{bursts: 300, pause: 250 * time.Millisecond})
-	checkResult(t, st, r)
+	// as on the air (1.2 + 1.2 s, against overs of several seconds).
+	st, r := runAuto(t, 0, &keyer{bursts: 300, pause: 250 * time.Millisecond})
+	checkResult(t, st, r, 7)
 }
 
 func TestAutoNothingHeard(t *testing.T) {

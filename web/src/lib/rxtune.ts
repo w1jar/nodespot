@@ -2,7 +2,7 @@
 // handheld transmits, and suggests the offset with the lowest BER. Pure helpers for the panel.
 import type { RXTune, RXTunePoint } from './types';
 
-export const RXTUNE_INTRO = "Finds the hat's receive offset automatically: key a handheld once and hold PTT for about a minute.";
+export const RXTUNE_INTRO = "Finds the hat's receive offset automatically: key a handheld once and hold PTT until it says done, about 20 seconds.";
 export const RXTUNE_CONFIRM = 'The node restarts and stops its modes for a few minutes while the hat is tuned. The hat only receives, it never transmits. Start?';
 
 /** Frequency in Hz as MHz with up to 6 decimals, at least 4 ("438.0125 MHz"). */
@@ -27,20 +27,22 @@ export function berText(ber: number): string {
 export function stateText(t: Pick<RXTune, 'state'> | null | undefined): string {
   switch (t?.state) {
     case 'opening': return 'Opening the hat…';
-    case 'listening': return 'Key up the handheld and hold PTT.';
+    case 'listening': return 'Key up the handheld and hold PTT until it says done.';
     case 'measuring': return 'Measuring… keep holding PTT.';
-    case 'waiting': return 'The handheld stopped. Key up again to carry on.';
+    case 'waiting': return 'The handheld stopped. Key up again and hold PTT to carry on.';
     case 'done': return 'Done.';
     case 'failed': return 'The tuner stopped.';
     default: return '';
   }
 }
 
-export const phaseText = (p?: string): string => (p === 'coarse' ? 'coarse search' : p === 'fine' ? 'fine search' : '');
+export const phaseText = (p?: string): string => (p === 'walk' ? 'stepping outward' : p === 'edges' ? 'checking the edges' : '');
 
-/** Progress 0..100 of the measured offsets. */
-export function progressPct(t: Pick<RXTune, 'measured' | 'planned'>): number {
-  return t.planned > 0 ? Math.max(0, Math.min(100, Math.round((t.measured / t.planned) * 100))) : 0;
+/** "3 offsets measured, stepping outward, now at +200 Hz". */
+export function progressText(t: Pick<RXTune, 'measured' | 'phase' | 'offsetHz'>): string {
+  const n = `${t.measured} ${t.measured === 1 ? 'offset' : 'offsets'} measured`;
+  const ph = phaseText(t.phase);
+  return `${n}${ph ? `, ${ph}` : ''}, now at ${offsetText(t.offsetHz)}`;
 }
 
 /** "3 min 5 s left" until the RFC3339 time; empty when unset, invalid or past. */

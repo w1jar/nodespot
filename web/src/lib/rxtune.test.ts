@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { berText, chartOf, mhzText, offsetText, phaseText, progressPct, remainingText, resultLine, stateText } from './rxtune.ts';
+import { berText, chartOf, mhzText, offsetText, phaseText, progressText, remainingText, resultLine, stateText } from './rxtune.ts';
 
 test('frequency and offset text', () => {
   assert.equal(mhzText(438012500), '438.0125 MHz');
@@ -14,17 +14,17 @@ test('frequency and offset text', () => {
 });
 test('state words', () => {
   assert.equal(stateText({ state: 'opening' }), 'Opening the hat…');
-  assert.equal(stateText({ state: 'listening' }), 'Key up the handheld and hold PTT.');
+  assert.equal(stateText({ state: 'listening' }), 'Key up the handheld and hold PTT until it says done.');
   assert.equal(stateText({ state: 'measuring' }), 'Measuring… keep holding PTT.');
-  assert.equal(stateText({ state: 'waiting' }), 'The handheld stopped. Key up again to carry on.');
+  assert.equal(stateText({ state: 'waiting' }), 'The handheld stopped. Key up again and hold PTT to carry on.');
   assert.equal(stateText(null), '');
-  assert.equal(phaseText('coarse'), 'coarse search');
+  assert.equal(phaseText('walk'), 'stepping outward');
+  assert.equal(phaseText('edges'), 'checking the edges');
   assert.equal(phaseText(undefined), '');
 });
 test('progress and time left', () => {
-  assert.equal(progressPct({ measured: 5, planned: 20 }), 25);
-  assert.equal(progressPct({ measured: 5, planned: 0 }), 0);
-  assert.equal(progressPct({ measured: 30, planned: 20 }), 100);
+  assert.equal(progressText({ measured: 3, phase: 'walk', offsetHz: 200 }), '3 offsets measured, stepping outward, now at +200 Hz');
+  assert.equal(progressText({ measured: 1, offsetHz: -100 }), '1 offset measured, now at -100 Hz');
   const now = Date.parse('2026-01-01T00:00:00Z');
   assert.equal(remainingText('2026-01-01T00:03:05Z', now), '3 min 5 s left');
   assert.equal(remainingText('2026-01-01T00:00:40Z', now), '40 s left');

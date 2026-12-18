@@ -24,5 +24,5 @@ func startRXTuner(ms node.MMDVMSettings, log *slog.Logger) *calib.Tuner {
 		return mmdvm.Freq{RX: rx, TX: tx}
 	}
 	s := calib.NewSession(modemSettings(m, log), freq, ms.Rules(), ms.RXOffsetHz)
-	return calib.NewTuner(s, calib.AutoOptions{Saved: ms.RXOffsetHz}, 20*time.Second)
+	return calib.NewTuner(s, calib.AutoOptions{Saved: ms.RXOffsetHz, Log: log.Info}, 20*time.Second)
 }
