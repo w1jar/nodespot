@@ -7,7 +7,7 @@ Updated 2026-12-18.
 
 ## Releases
 
-- Latest release: v1.7.14 (tagged by the owner 2026-12-18 on 9d8f5aef, https://github.com/w1jar/nodespot/pull/97): receive tuner, DMR RF BER/loss.
+- Latest release: v1.7.14 (tagged and promoted by the owner 2026-12-18 on 9d8f5aef, https://github.com/w1jar/nodespot/pull/97): receive tuner, DMR RF BER/loss.
 - Next: 1.8.0 = D-Star for MMDVM hats on try/dstar (head 83a7c08f, CI green https://github.com/w1jar/nodespot/actions/runs/50365938397), no PR yet (owner: "Not now"), no hardware to test. Experimental dstar hat mode (receive only) plus a D-Star mode with DExtra (XRF/XLX) and DCS reflector clients, passing frames with no vocoder; no REF/DPlus, no UR link commands, no late entry. Also on the branch: an Experimental modes checkbox under Hat mode in the MMDVM hat settings; a fix for a mode taken off the row that kept running; the YSF and NXDN hat modes' wrong MMDVM command bytes (YSF had 0x10/0x11, NXDN 0x20/0x21). Before its PR: merge main (expect CHANGELOG and PDF conflicts; its [1.8.0] section goes above [1.7.14]), then retake screenshots and the manual (CLAUDE.md rule). Turning on D-Star TX after a receive test is the owner's call.
 - Docs gap: API.md has no general section on node events (nodeevent kinds); rfquality is described only in the via: rf paragraph.
 ## In progress
