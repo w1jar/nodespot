@@ -23,8 +23,8 @@ import (
 //     mode's Tune hold (KeyTuneHold, minutes) after the tune, the last keyup
 //     or the last call with speech on it (a kerchunk does not count), so a
 //     net you only listen to keeps it. When it lapses the slot plays every
-//     talkgroup again; TGIF, which keeps a link until it is unlinked, is told
-//     to unlink it.
+//     talkgroup again. Nothing is sent: on TGIF, which keeps a link until it
+//     is unlinked, the link then plays like one more static.
 //   - A dynamic talkgroup on BrandMeister over Homebrew or DMR+ lasts
 //     TuneHold after the tune or the last keyup only: the master drops it
 //     then, whatever is heard.
@@ -39,9 +39,6 @@ const DefaultTuneHold = 15 * time.Minute
 // NoTuneNote is the note of a keyup with no talkgroup to go to: nothing
 // tuned, no call hang and not exactly one static.
 const NoTuneNote = "Tune a talkgroup to talk"
-
-// tgifUnlinkWait bounds the unlink sent to TGIF when a tune lapses.
-const tgifUnlinkWait = 10 * time.Second
 
 // arbitrates reports whether the mode's network arbitrates its timeslots.
 func (m *Mode) arbitrates() bool {
@@ -186,13 +183,12 @@ func (m *Mode) lapsedLocked(now time.Time) []int {
 }
 
 // releaseTune ends the lapsed tune of index k (rxKey: 0 is the mode's one
-// tune, 1 and 2 a slot's) and the slot plays every talkgroup again. On
-// BrandMeister over Homebrew and DMR+ nothing is sent to the master and the
-// talkgroup is not treated as unlinked (network.Releaser): a static stays
-// static, a dynamic is dropped by the master itself. TGIF keeps a link until
-// it is unlinked, so it is unlinked on that slot (a kerchunk to the unlink
-// talkgroup, as the X does), without cutting a call on the other slot. The
-// node is told as for an unlink from RF, quietly. A tune, keyup or call with
+// tune, 1 and 2 a slot's) and the slot plays every talkgroup again. Nothing
+// is sent to the master and the talkgroup is not treated as unlinked
+// (network.Releaser): a static stays static, a dynamic is dropped by the
+// master itself, and a TGIF link, which TGIF keeps until it is unlinked,
+// plays like one more static. The node is told as for an unlink from RF,
+// quietly. A tune, keyup or call with
 // speech since lapsedLocked keeps it.
 func (m *Mode) releaseTune(k int) {
 	m.mu.Lock()
@@ -206,8 +202,6 @@ func (m *Mode) releaseTune(k int) {
 	if m.voiceHoldLocked(nt) {
 		why = "no voice for " + fmtHold(hold)
 	}
-	unlink := m.cfg.Mode == ctl.ModeTGIF
-	n := m.n
 	var gone mode.Target
 	var rest *slotTune
 	if k == 0 {
@@ -224,14 +218,10 @@ func (m *Mode) releaseTune(k int) {
 			m.target, m.tunes = nil, nil
 		}
 	}
-	if r, ok := n.(network.Releaser); ok && !unlink {
+	if r, ok := m.n.(network.Releaser); ok {
 		_ = r.ReleaseSlot(context.Background(), k) // k 0: every target
 	}
 	m.mu.Unlock()
-	if unlink && n != nil {
-		why += ", unlinking"
-		go m.unlinkLapsed(n, k, gone, rest)
-	}
 	m.env.Logger().Info(m.d.name+": tune ended, "+why, "tg", describe(gone))
 	if rest != nil {
 		rt := rest.t
@@ -242,35 +232,6 @@ func (m *Mode) releaseTune(k int) {
 		m.SetState(mode.StateReady, "", "")
 	}
 	m.retuned(k, nil)
-}
-
-// unlinkLapsed unlinks the lapsed TGIF tune gone of index k (releaseTune):
-// on its slot alone where the network unlinks per slot, else every link,
-// and the other slot's tune rest is tuned again. It runs outside
-// housekeeping, since the unlink is a short call on the air; a tune on the
-// index since, which replaces the link anyway, skips it.
-func (m *Mode) unlinkLapsed(n network.Network, k int, gone mode.Target, rest *slotTune) {
-	m.mu.Lock()
-	_, again := m.tuneKeyLocked(k)
-	stale := m.n != n || again
-	m.mu.Unlock()
-	if stale {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), tgifUnlinkWait)
-	defer cancel()
-	var err error
-	if su, ok := n.(network.SlotUnlinker); ok && k != 0 {
-		err = su.UnlinkSlot(ctx, k)
-	} else {
-		err = n.Unlink(ctx)
-		if rest != nil && err == nil {
-			err = n.Tune(ctx, rest.nt)
-		}
-	}
-	if err != nil {
-		m.env.Logger().Warn(m.d.name+": unlink after the tune ended", "tg", describe(gone), "err", err)
-	}
 }
 
 func fmtHold(d time.Duration) string {

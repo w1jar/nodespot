@@ -212,7 +212,7 @@ func TuneHoldOf(s mode.Settings) time.Duration {
 // hang.
 func tuneHoldField(bm bool) mode.Field {
 	f := mode.Field{Key: KeyTuneHold, Label: "Tune hold (min)", Kind: mode.FieldNumber, Default: strconv.Itoa(DefaultTuneHoldMin), Advanced: true,
-		Help: "A static talkgroup you tune or key up on (on TGIF, any talkgroup) stays tuned until this many minutes pass with no voice on it; a kerchunk does not count. Then every static plays again, and on TGIF the node unlinks it. 0 keeps it until you change it. A dynamic talkgroup on BrandMeister or DMR+ still ends 15 minutes after your last keyup, as the master drops it."}
+		Help: "A static talkgroup you tune or key up on (on TGIF, any talkgroup) stays tuned until this many minutes pass with no voice on it; a kerchunk does not count. Then every static plays again (on TGIF the link stays and plays like a static). 0 keeps it until you change it. A dynamic talkgroup on BrandMeister or DMR+ still ends 15 minutes after your last keyup, as the master drops it."}
 	if bm {
 		f.HatOnly = true
 		f.Help += " Homebrew connection only."

@@ -184,9 +184,9 @@ func TestTuneLapses(t *testing.T) {
 
 // TGIF keeps a link until it is unlinked, so any TGIF tune is held by voice:
 // a call with speech on it restarts its 15 minutes, a call on another
-// talkgroup does not, and when it lapses the mode unlinks it (TG 4000) and
-// every static plays again. It still comes back on activation (it does not
-// start Open).
+// talkgroup does not, and when it lapses it is released (nothing sent, no
+// unlink) and every talkgroup plays again. It still comes back on
+// activation (it does not start Open).
 func TestTGIFTuneLapsesWithoutVoice(t *testing.T) {
 	m, n, clk := startArb(t, mode.TGIF, mode.Target{ID: "3100"})
 	if m.StartsOpen() {
@@ -202,16 +202,18 @@ func TestTGIFTuneLapsesWithoutVoice(t *testing.T) {
 	n.heard(2, 3100)
 	n.heard(2, 91) // another talkgroup: no hold
 	clk.add(14 * time.Minute)
-	quiet(t, n.unl, "unlink after voice")
+	quiet(t, n.released, "release after voice")
 	if d := m.Status().Detail; d != "TG 3100 · hang 1 min" {
 		t.Errorf("detail %q", d)
 	}
 	clk.add(time.Minute + time.Second)
-	recvT(t, n.unl, "unlink")
+	if s := recvT(t, n.released, "release"); s != 0 {
+		t.Errorf("released slot %d", s)
+	}
 	waitFor(t, "ready", func() bool { return m.Status().State == mode.StateReady && m.Status().Target == nil })
 	waitFor(t, "told", func() bool { mu.Lock(); defer mu.Unlock(); return len(told) == 1 && told[0] == nil })
-	quiet(t, n.released, "release (TGIF is unlinked, not released)")
-	quiet(t, n.unl, "a second unlink")
+	quiet(t, n.unl, "unlink")
+	quiet(t, n.released, "a second release")
 }
 
 // A tune hold of 0 keeps a TGIF tune until it is changed.
@@ -221,7 +223,7 @@ func TestTuneHoldZeroKeeps(t *testing.T) {
 		t.Errorf("detail %q", d)
 	}
 	clk.add(48 * time.Hour)
-	quiet(t, n.unl, "unlink")
+	quiet(t, n.released, "release")
 	if m.Status().Target == nil {
 		t.Fatal("tune ended")
 	}
@@ -311,8 +313,8 @@ type slotArbNet struct {
 func (n *slotArbNet) UnlinkSlot(_ context.Context, slot int) error { n.unlinked <- slot; return nil }
 func (n *slotArbNet) ForgetSlot(context.Context, int) error        { return nil }
 
-// With a tune per slot, a lapsed TGIF tune is unlinked on its slot alone and
-// the other slot's tune stays.
+// With a tune per slot, a lapsed TGIF tune is released on its slot alone
+// (nothing sent) and the other slot's tune stays.
 func TestTGIFSlotTuneLapses(t *testing.T) {
 	var sn *slotArbNet
 	m, n, clk := startArbWith(t, mode.TGIF, mode.Target{ID: "3100", Slot: 1}, arbSetup{
@@ -328,17 +330,18 @@ func TestTGIFSlotTuneLapses(t *testing.T) {
 	}
 	recvT(t, n.tunes, "tune TS2")
 	clk.add(5*time.Minute + time.Second)
-	if s := recvT(t, sn.unlinked, "unlink TS1"); s != 1 {
-		t.Errorf("unlinked TS%d", s)
+	if s := recvT(t, n.released, "release TS1"); s != 1 {
+		t.Errorf("released TS%d", s)
 	}
 	waitFor(t, "TS2 left", func() bool {
 		tg := m.Status().Target
 		return tg != nil && tg.ID == "91"
 	})
 	quiet(t, n.unl, "unlink of every slot")
+	quiet(t, sn.unlinked, "unlink TS1")
 	n.heard(2, 91)
 	clk.add(14 * time.Minute)
-	quiet(t, sn.unlinked, "unlink TS2 after voice")
+	quiet(t, n.released, "release TS2 after voice")
 }
 
 // With exactly one static and no call hang, a keyup with nothing tuned goes
